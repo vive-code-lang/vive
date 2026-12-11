@@ -35,7 +35,7 @@ Edit the prose outside the marked generated blocks in `SPEC.md`. For a generated
 
 ## Normal commands
 
-From the repository root, run `make setup` once to install the pinned documentation dependencies. After an editorial change, regenerate the pair. This command also checks the result.
+From the repository root, run `make setup` once to install the pinned documentation dependencies. After an editorial change, regenerate the pair. This command checks both readers before writing and leaves unchanged files alone.
 
 ```sh
 .venv/bin/python scripts/specs.py --write --readers

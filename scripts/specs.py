@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Maintain the paired Vive references and check named Core conformance fixtures."""
 import argparse
-from functools import cache
+from functools import cache, cached_property
 import html
 import json
 import os
@@ -17,6 +17,7 @@ from spec_grammar import Grammar
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'docs/spec'
 LAYERS = ('surface', 'core')
+EBNF = 'surface/spec/grammar.ebnf'
 
 
 def read_json(path):
@@ -44,7 +45,11 @@ class Edition:
         self.manifest = read_json(SHARED / 'compatibility.json')
         self.lock = read_json(SHARED / 'sources.lock.json')
         self.features = read_json(ROOT / 'surface/features.json')['features']
-        self.markdown = {layer: self._markdown(layer) for layer in LAYERS}
+        self.grammar = (ROOT / EBNF).read_text()
+
+    @cached_property
+    def markdown(self):
+        return {layer: self._markdown(layer) for layer in LAYERS}
 
     def _markdown(self, layer):
         manifest, lock = self.manifest, self.lock
@@ -67,7 +72,7 @@ class Edition:
             rows.append(f"| [{case['id']}]({link}) | {rules} |")
         text = block(text, 'compatibility', '\n'.join(rows))
         if layer == 'surface':
-            text = block(text, 'grammar', '```ebnf\n' + (base / 'grammar.ebnf').read_text().strip() + '\n```')
+            text = block(text, 'grammar', '```ebnf\n' + self.grammar.strip() + '\n```')
             resources = (ROOT / 'surface/RESOURCES.md').read_text()
             table = resources.split('| ID / family |', 1)[1].split('\n\n', 1)[0]
             text = block(text, 'resources', '| ID / family |' + table)
@@ -177,16 +182,8 @@ class Edition:
 </body></html>\n'''
 
 
-def check(*, readers_only=False, write=False):
-    edition = Edition()
+def check_manifest(edition):
     manifest, lock, features = edition.manifest, edition.lock, edition.features
-    rendered = {layer: edition.render(layer) for layer in LAYERS}
-    if write:
-        for layer in LAYERS:
-            base = ROOT / layer / 'spec'
-            (base / 'SPEC.md').write_text(edition.markdown[layer])
-            (base / 'SPEC.html').write_text(rendered[layer])
-        print('Built both Markdown appendices and canonical HTML editions.')
     checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
     assert manifest['core_reviewed_commit'] == lock['reviewed_commit'], 'reviewed revisions differ'
     assert manifest['automatic_surface_lowering'] == 'checked-core-profiles', 'unreviewed connector claim'
@@ -207,12 +204,10 @@ def check(*, readers_only=False, write=False):
         assert case['contracts'] and set(case['contracts']) <= ids, case['id']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
+    return ids
 
-    ebnf = 'surface/spec/grammar.ebnf'
-    grammar = Grammar((ROOT / ebnf).read_text(), ebnf)
-    if not readers_only:
-        from spec_research import check_evidence
-        check_evidence(manifest, grammar)
+
+def check_examples(grammar, manifest, ids):
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
         syntax[example.name] = grammar.check_example(example.read_text(), example.relative_to(ROOT))
@@ -223,17 +218,30 @@ def check(*, readers_only=False, write=False):
             pass
         else:
             raise AssertionError('grammar probe accepted a malformed source control')
+    for fixture in manifest['fixtures']:
+        assert (ROOT / fixture['path']).is_file(), fixture['id']
+        if fixture.get('grammar'):
+            grammar.check_example((ROOT / fixture['path']).read_text(), fixture['path'])
+        if fixture['profile'] == 'owning-rust-host':
+            assert (ROOT / fixture['api']).is_file(), fixture['id']
+        assert fixture['kind'] in ('positive', 'negative'), fixture['id']
+        assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
+    return syntax
+
+
+def checked_readers(edition, grammar, ids):
+    outputs = {}
     pages = {}
     for layer in LAYERS:
         base = ROOT / layer / 'spec'
         expected = edition.markdown[layer]
-        assert (base / 'SPEC.md').read_text() == expected, f'{layer}: stale generated Markdown appendices; run --write'
-        assert (base / 'SPEC.html').read_text() == rendered[layer], f'{layer}: stale HTML; run --write'
         found = re.findall(r'<a id="(vc-\d{3})"></a>', expected)
         assert len(found) == len(ids) and {s.upper() for s in found} == ids, f'{layer}: missing/duplicate contract rules'
         for anchor in found:
             assert f'<a id="{anchor}"></a>\n### {anchor.upper()} - ' in expected, f'{layer}: {anchor} must lead to its own heading'
-        page = Page(rendered[layer])
+        page = Page(edition.render(layer))
+        outputs[base / 'SPEC.md'] = expected
+        outputs[base / 'SPEC.html'] = page.content
         pages[base / 'SPEC.html'] = page
         assert all(count <= 1 for count in page.ids.values()), f'{layer}: duplicate HTML IDs'
         for match in re.finditer(r'```vive\n([\s\S]*?)\n```', expected):
@@ -244,14 +252,27 @@ def check(*, readers_only=False, write=False):
     check_html_links(ROOT, pages)
     resources = edition.markdown['surface']
     assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
-    for fixture in manifest['fixtures']:
-        assert (ROOT / fixture['path']).is_file(), fixture['id']
-        if fixture.get('grammar'):
-            grammar.check_example((ROOT / fixture['path']).read_text(), fixture['path'])
-        if fixture['profile'] == 'owning-rust-host':
-            assert (ROOT / fixture['api']).is_file(), fixture['id']
-        assert fixture['kind'] in ('positive', 'negative'), fixture['id']
-        assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
+    return outputs
+
+
+def check(*, readers_only=False, write=False):
+    edition = Edition()
+    manifest, lock, features = edition.manifest, edition.lock, edition.features
+    ids = check_manifest(edition)
+    grammar = Grammar(edition.grammar, EBNF)
+    syntax = check_examples(grammar, manifest, ids)
+    outputs = checked_readers(edition, grammar, ids)
+    if not readers_only:
+        from spec_research import check_evidence
+        check_evidence(manifest, grammar)
+    for path, content in outputs.items():
+        if path.is_file() and path.read_text() == content:
+            continue
+        if not write:
+            raise ValueError(f'{path.relative_to(ROOT)} is stale. Regenerate with --write --readers.')
+        path.write_text(content)
+    if write:
+        print('Built both Markdown appendices and canonical HTML editions.')
     scope = 'Paired readers' if readers_only else 'Paired specs'
     print(f'{scope} pass: {len(ids)} contracts, {len(features)} retained features, '
           f'24 resource profiles, {len(syntax)} candidate grammar examples.')
