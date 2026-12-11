@@ -3,7 +3,6 @@ import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
-import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
 import Vive.Source.Float
@@ -115,16 +114,16 @@ def staticFloat (t : Token) : Compile Bool := do
   unless (← callTarget t.text) == "static" do return false
   intrinsicAvailable "static"
 
-def floatIntrinsic? (name : String) : Compile (Option Nat) := do
-  let some arity := Source.floatIntrinsicArity? name | return none
-  return if ← intrinsicAvailable name then some arity else none
+def floatIntrinsic? (name : String) : Compile (Option Source.FloatIntrinsic) := do
+  let some op := Source.FloatIntrinsic.ofName? name | return none
+  return if ← intrinsicAvailable name then some op else none
 
 /-- A floating expression with no typed operand can use a peer's precision. -/
 def contextualFloat : Expr → Compile Bool
   | .name t => pure t.isDecimal
   | .call t ⟨args⟩ => do
     if ← staticFloat t then return true
-    if (Source.floatIntrinsicArity? t.text).isNone then return false
+    if (Source.FloatIntrinsic.ofName? t.text).isNone then return false
     unless (← floatIntrinsic? (← callTarget t.text)).isSome do return false
     for arg in args do
       unless (decimalAtom? arg).isSome || (← contextualFloat arg) do return false
@@ -161,27 +160,16 @@ private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
     if field.text == "bits" then some (value,field,first,count) else none
   | _ => none
 
-/-- Distinguish scalar selectors from sequence fields without evaluating
+/-- Distinguish scalar selectors from columns and sequence fields without evaluating
     the receiver or start. An omitted start needs no shift. -/
 def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (Site × Expr × Option Expr × Nat)) := do
   let some (value,field,first,count) := encodedWindow? e | return none
+  if (← indexedTable? (.field value field)).isSome then return none
   unless (← encodingType? (← typeOf value)).isSome do return none
   let .literal _ width := count | problem field "expected a constant bit count"
   if width > 64 then problem field "bit count exceeds word width"
   let start := if first matches .literal {text := "..", ..} 0 then none else some first
   return some (field.toSite,.field value field,start,width)
-
-def indexedTable? (base : Expr) : Compile (Option TableRead) := do
-  let some (root,field) := tableBase? base | return none
-  if (← nameType root.text).isSome then return none
-  let st ← get
-  match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
-  | .error msg => problem root msg
-  | .ok none => return none
-  | .ok (some item) =>
-    if let some key := item.cache? then
-      modify fun s => {s with tables := s.tables.insert key item.kind}
-    return some item
 
 private def isProducer : Expr → Bool
   | .propagate _ (.call ..) => true
@@ -269,13 +257,17 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty
-    if let some (ty,_) := constructorType? (← get).shapes (← get).calls t.text none then return ty
+    if t.text == "[]" then return ← arrayType (bindingHint true) t args
+    if let some (ty,.named record) := constructorType? (← get).shapes (← get).calls t.text none then
+      if record.needsInference then return (← recordItems (bindingHint true) t args ty record).1
+      return ty
   | .unary op arg =>
     if op.text == "&" then
       if projecting && (producer? arg).isSome then
         return "ref<" ++ unanchored (← bindingType arg) ++ ">"
       if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
       return ← (← resolvePlace op arg).borrowType op
+    if negativeAtom e && (← get).logical.isSome then return "i64"
     if op.text == "move" then return (← transfer op arg).2.2
     if op.text == "~" then return ← bindingHint true arg
     if op.text == "-" || (projecting && op.text == "edit") then return ← bindingType arg
@@ -288,5 +280,12 @@ def canBeNegative (e : Expr) : Compile Bool :=
 end Expressions
 
 def bindingType := bindingHint false
+
+/-- An implicit assignment can give a slot its type even when an earlier
+    raw instruction writes it. Core checks occupancy at each use. -/
+def assignmentPlace (n : Token) (e : Expr) : Compile String := do
+  let s ← get
+  if s.logical.isSome && !s.cursor.hasPlace n.text then bindLocal n (← bindingType e)
+  else writablePlace n
 
 end Vive.Surface.Frame

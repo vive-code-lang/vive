@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.TypeTraversal
 import Vive.Surface.Provider.Model
 import Vive.Surface.Operations.Frame
 
 namespace Vive.Surface.Operations
 
-private partial def closed : Core.Ty → Bool
+private def supportedTerm : Core.Ty → Bool
   | .word | .slice .word | .buf .word => true
-  | .named name args => Identifier.valid name && args.all closed
+  | .named name _ => Identifier.valid name
   | _ => false
 
 /-- An operation forwards its one original word slice together with the opaque duties
@@ -23,7 +24,7 @@ def project (catalog : Provider.Catalog) (name : String) : Except String Signatu
   unless root.entry && root.ok && root.err do throw "the exact root must remain live on both ordinary exits"
   let mut roles := #[]
   for f in p.formals do
-    unless closed f.ty do throw "operation plans require closed word/view/buffer/nominal types"
+    if f.ty.anyTerm (!supportedTerm ·) then throw "operation plans require closed word/view/buffer/nominal types"
     if f.loanFromAny?.isSome || f.pairedFrom?.isSome then throw "alternative or paired loans require a different profile"
     match f.ty with
     | .named n args =>

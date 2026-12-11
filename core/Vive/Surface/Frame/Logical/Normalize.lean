@@ -1,11 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.RecordSyntax
 import Vive.Surface.Frame.TypePolicy
 
 /-! Direct logical signatures supply parentheses and separators at
     the source positions that start or end the corresponding groups. -/
 namespace Vive.Surface.Frame.Logical
 
-def nameIndex (tokens : Array Token) := if tokens[0]?.any (fun t => ["private","policy"].contains t.text) then 2 else 1
+def nameIndex (tokens : Array Token) :=
+  if tokens[0]?.any (fun t => ["private","policy","pub"].contains t.text) &&
+      tokens[1]?.any (·.text == "fn") then 2 else 1
 
 def startsSelector (next : Token) := ["(", "[", "."].contains next.text
 
@@ -29,6 +32,20 @@ def argumentStart (tokens : Array Token) : Nat :=
   let first := nameIndex tokens + 1
   let i := if tokens[first]?.any (·.text == "<") then Direct.afterTypes tokens first 0 else first
   if tokens[i]?.any (·.text == "cold") then i+1 else i
+
+/-- A private callable can opt in to the same single-sibling scope as a
+    private product. The filename here may contain a contiguous hyphen. -/
+def siblingAt? (tokens : Array Token) (i : Nat) : Option (String × Nat) := do
+  guard (tokens[i]?.any (·.text == "open") && tokens[i+1]?.any (·.text == "in"))
+  let mut file := ""
+  for k in [i+2:tokens.size] do
+    let t := tokens[k]!
+    if k > i+2 then
+      let prev := tokens[k-1]!
+      guard (prev.line == t.line && prev.column+prev.text.length == t.column)
+    file := file ++ t.text
+    if Source.peerFilename file then return (file,k+1)
+  none
 
 def progressAt (tokens : Array Token) (i : Nat) :=
   tokens[i]?.any (·.text == "[") && tokens[i+1]?.any (·.text == "deadlock_free") &&
@@ -62,13 +79,24 @@ def arithmeticHeader (path : String) (tokens : Array Token) :
 
 namespace Direct
 
+inductive Section where
+  | bare | parenthesized | exits
+  deriving BEq
+
 structure Group where
-  inputs : Bool := true
+  kind : Section := .bare
   names : Bool := false
   closed : Bool := false
   nesting : Nat := 0
 
-def Group.restart (g : Group) : Group := {inputs := g.inputs}
+def Group.inputs (g : Group) := g.kind != .exits
+
+def Group.level (g : Group) := if g.kind == .parenthesized then 1 else 0
+
+def Group.restart (g : Group) : Group := {kind := g.kind, nesting := g.level}
+
+def initial (ts : Array Token) (i : Nat) : Group :=
+  {kind := if ts[i]?.any (·.text == "(") then .parenthesized else .exits}
 
 def nesting (before : Nat) (word : String) : Nat :=
   if word == "(" || word == "[" then before + 1
@@ -79,14 +107,18 @@ def mode (word : String) := ["edit","val","take","?"].contains word
 
 def separator (g : Group) (prior t next : Token) :=
   let name := Identifier.valid t.text (!g.inputs)
-  let special := g.inputs && (mode t.text || t.text == ".." || t.text == "&" || (name && startsSelector next))
-  (!g.inputs || g.names) && g.nesting == 0 && t.column > prior.endColumn &&
-    ![":","&","@",".","|"].contains prior.text && ((g.closed && (name || t.text == "?" || t.text == "..")) || special)
+  let complete := g.closed && (name || t.text == "?" || t.text == "..")
+  let direct := g.kind == .bare && g.names &&
+    (mode t.text || t.text == ".." || t.text == "&" || (name && startsSelector next))
+  g.nesting == g.level && t.column > prior.endColumn &&
+    ![":","&","@",".","|"].contains prior.text && (complete || direct)
 
 def consume (g : Group) (prior t : Token) : Group :=
   let nesting := nesting g.nesting t.text
-  if nesting != 0 then {g with nesting}
-  else if t.text == ":" || t.text == ")" || t.text == "]" || prior.text == ".." || (g.inputs && prior.text == "&") then {g with nesting,closed := true}
+  if g.kind == .parenthesized && nesting == 0 then {kind := .exits}
+  else if nesting != g.level || t.text == "(" then {g with nesting}
+  else if [":","=",")","]"].contains t.text || prior.text == ".." || (g.inputs && prior.text == "&") then
+    {g with nesting,closed := true}
   else if [",","->","!"].contains t.text then g.restart
   else
     let starts := !g.closed && (!mode t.text || mode prior.text)
@@ -98,11 +130,29 @@ def afterDefault? (ts : Array Token) (i : Nat) : Option String :=
   let j := i + if ts[i+1]?.any (·.text == "-") then 2 else 1
   if ts[j]?.any (·.text.front.isDigit) then ts[j+1]?.map (·.text) else none
 
-def bodyMarker (ts : Array Token) (i : Nat) (word : String) (results : Bool) :=
-  (word == "=" && (!results || afterDefault? ts i != some "!")) || word == "=>"
+def endInputs (word : String) := word == "->" || word == "!"
+
+def inputInitializer (ts : Array Token) (i : Nat) :=
+  (afterDefault? ts i).any fun word =>
+    endInputs word || [",","?","..","=","=>","<eof>"].contains word || Identifier.valid word
+
+def bodyMarker (ts : Array Token) (i : Nat) (word : String) (results inputs : Bool) :=
+  word == "=>" || (word == "=" &&
+    if inputs then !inputInitializer ts i else !results || afterDefault? ts i != some "!")
+
+/-- Only a marker outside a parenthesized group or subscript can
+    introduce an inline body or bind a foreign declaration. -/
+def firstMarker? (ts : Array Token) (results inputs : Bool) (i nested : Nat) : Option Nat :=
+  if h : i < ts.size then
+    let word := ts[i].text
+    if nested == 0 && bodyMarker ts i word results inputs then some i
+    else firstMarker? ts results (inputs && !(nested == 0 && endInputs word)) (i+1) (nesting nested word)
+  else none
+termination_by ts.size - i
 
 def completes (g : Group) (ts : Array Token) (i : Nat) (word : String) :=
-  g.nesting == 0 && (bodyMarker ts i word (!g.inputs) || (g.inputs && ["->","!"].contains word))
+  g.nesting == 0 && (bodyMarker ts i word (!g.inputs) (g.inputs && (g.names || g.closed)) ||
+    (g.inputs && endInputs word))
 
 def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array Token × Nat :=
   if h : i+1 < ts.size then
@@ -116,13 +166,26 @@ def scan (ts : Array Token) (i : Nat) (g : Group) (acc : Array Token) : Array To
   else (acc,i)
 termination_by ts.size - i
 
-/-- Add separators to explicitly typed places. Parenthesized inputs stay
-    intact and any expression after `=` keeps its original tokens. -/
+/-- Add separators to complete typed or defaulted groups. The outer
+    parentheses protect input defaults from the inline body marker. -/
 def finish (ts : Array Token) (i : Nat) (acc : Array Token) : Array Token :=
-  let (out,j) := scan ts i {inputs := false} acc
+  let (out,j) := scan ts i (initial ts i) acc
   out ++ ts.extract j ts.size
 
 end Direct
+
+/-- Parentheses and named signatures delimit their inputs. A direct
+    list can have literal defaults before either exit. -/
+def bareInputs (ts : Array Token) :=
+  let i := if ts[1]?.any (·.text == "(") then 1 else argumentStart ts
+  let i := ((siblingAt? ts i).map Prod.snd).getD i
+  let i := if progressAt ts i then i+3 else i
+  let mode := if ts[i]?.any (·.text == "[") then modeAt? ts i else none
+  let i := i + (mode.map fun m => 3 + m.ambient.toNat).getD 0
+  ts[i]?.any fun t => !["(",":","=","=>","<eof>"].contains t.text
+
+def bodyMarker? (ts : Array Token) (results := false) :=
+  Direct.firstMarker? ts results (bareInputs ts) 0 0
 
 /-- A named type table has only typed groups. Mode words are ordinary names. -/
 def declarationGroups (s : Cursor) : Cursor :=

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Masks.Graph
 import Vive.Core.Check.Flow
+import Vive.Core.Check.Flow.Owners
 
 /-! Reconstruct masks using the same owner order as admission. The proof
     reader can use arbitrary-precision packed bits for even the largest
@@ -31,29 +32,10 @@ def infer (frames : Frames) (d : Proc) : Rows :=
   let t := frames.getD d.name #[]
   (t.map (mask occupied),.masks (Check.ownerOrder d d.slots.toArray) (t.map (mask onUnwind)))
 
-private theorem order_nodup (d : Proc) : (Check.ownerOrder d d.slots.toArray).Nodup := by
-  let f := fun (p : Slot × Nat) => if p.1.ty.owns then some p.2 else none
-  have sub : ∀ xs : List (Slot × Nat), (xs.filterMap f).Sublist (xs.map Prod.snd) := by
-    intro xs; induction xs with
-    | nil => trivial
-    | cons x xs ih =>
-      by_cases owns : x.1.ty.owns
-      · simpa [f,owns] using ih.cons₂ x.2
-      simpa [f,owns] using ih.cons x.2
-  have order : (d.slots.zipIdx.reverse.filterMap f).Nodup := by
-    apply (sub _).nodup
-    rw [List.map_reverse,List.zipIdx_map_snd]
-    exact (List.reverse_perm _).nodup_iff.mpr (List.nodup_range' 1)
-  unfold Check.ownerOrder; dsimp only
-  split
-  · exact (List.mergeSort_perm _ _).nodup_iff.mpr order
-  · exact order
-
 private theorem order_mem (d : Proc) (i : Nat) : i ∈ Check.ownerOrder d d.slots.toArray ↔
     i < d.slots.length ∧ (d.slots[i]?.getD default).ty.owns := by
-  unfold Check.ownerOrder
-  dsimp only; split <;> simp [List.mem_filterMap,List.mem_zipIdx_iff_getElem?]
-  all_goals by_cases h : i < d.slots.length <;> simp [h, getElem?_neg]
+  rw [Check.ownerOrder_mem]
+  by_cases h : i < d.slots.length <;> simp [h,getElem?_neg]
 
 private theorem row {n : Notes} (hit : n.point name pc = some s) :
     (n.frames.getD name #[])[pc]? = some (some s) := by
@@ -76,7 +58,7 @@ theorem records {n : Notes} (present : n.point q.decl.name pc = some s) (scope :
   have size : s.frame.size = q.decl.slots.length := by simpa [env] using scope.1
   change Recorded _ over _ _
   refine ⟨by simp [occ],scope.1,?_,?_,?_⟩
-  · rw [cleanup]; exact List.filter_sublist.nodup (order_nodup _)
+  · rw [cleanup]; exact List.filter_sublist.nodup (Check.ownerOrder_distinct _ _)
   · intro i hi
     rw [cleanup] at hi
     rw [size]

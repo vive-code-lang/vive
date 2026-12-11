@@ -8,10 +8,9 @@ open Lean
 def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
     (result : TypeRef) (binders : Array Token := #[]) (effects : Array Token := #[]) :
     Driver.SignatureInfo := Id.run do
-  let qualifier := (m.name.splitOn ".").getLast!
+  let qualifier := Identifier.short m.name
   let target := qualifier ++ "." ++ name.text
   let arguments := String.intercalate ", " (params.toList.map (fun p => p.name.text))
-  let package := (m.package.splitOn "@").head!
   return {
     name := m.name ++ "." ++ name.text
     kind := "function", scope := "package", public_ := true
@@ -20,7 +19,7 @@ def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
     effects := effects.toList.map (fun t => t.text)
     parameters := params.toList.map Driver.SignatureParameter.declared
     success := [("result",result.spelling)]
-    calls := [("import","import " ++ package ++ "." ++ m.name ++ " as " ++ qualifier ++ ";"),
+    calls := [("import","import " ++ m.qualifiedName ++ " as " ++ qualifier ++ ";"),
       ("expression",target ++ "(" ++ arguments ++ ")")]
   }
 
@@ -32,6 +31,9 @@ def signatureModule (pair : String × Json) : Result Interface := do
 
 def signatureModules (logical : Json) : Result (List Interface) := do
   (← jsonPairs logical).mapM signatureModule
+
+def signatureScope (identity : String) (modules : List Interface) : Scope :=
+  modules.foldl (fun scope m => scope.add m (m.package == identity)) {}
 
 def checkPhysical (m : Interface) (selected name : String) : Result Unit := do
   if selected == m.name ++ "." ++ name && !m.members.contains name && !m.schemes.contains name then

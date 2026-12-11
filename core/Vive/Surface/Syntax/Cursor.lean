@@ -25,7 +25,7 @@ structure Cursor where
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
-  match c.fieldNames[t.text]? with
+  match if t.isColumn then none else c.fieldNames[t.text]? with
   | none => .name t
   | some path => path.expression t
 
@@ -150,7 +150,7 @@ def openedColumn? (symbols : ValueNames) (key field : Token) : Parse (Option Exp
   | .ok none => return none
   | .ok (some (table,n)) =>
     remember key
-    return some (.index (.name (key.toSite.token table)) field.toSite (imported key n))
+    return some (.index (.name (table.token key.toSite)) field.toSite (imported key n))
   | .error msg => syntaxError key msg
 
 def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after := c.pos) : Expr := Id.run do

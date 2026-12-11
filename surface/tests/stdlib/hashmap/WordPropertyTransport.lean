@@ -59,10 +59,15 @@ def main (args : List String) : IO UInt32 := do
   let [providerFile,snapshotFile] := args
     | throw (IO.userError "usage: WordPropertyTransport.lean CHECKED_CORE_PROVIDER INTERFACE_JSON")
   let direct <- Provider.Catalog.load (System.FilePath.mk providerFile)
+  let amended (p : Provider.Procedure) := {direct with procedures := direct.procedures.insert p.name (.checked p)}
   let wire <- IO.ofExcept (Json.parse (<- IO.FS.readFile (System.FilePath.mk snapshotFile)))
   let decoded <- IO.ofExcept (Provider.Catalog.ofJson wire)
   let original <- checkBase direct
   discard <| checkBase decoded
+  for name in ["ByteQuery_digest","map_merge_values"] do
+    let checked ← IO.ofExcept (direct.findProcedure name)
+    let saved ← IO.ofExcept (decoded.findProcedure name)
+    require (toJson checked == toJson saved) s!"saved method lost public binding metadata: {name}"
   let decodedDrop <- IO.ofExcept (decoded.findProcedure "map_drop")
   require (decodedDrop.requirements.all fun use =>
     use.location == "" && use.origin == .direct "checked projection")
@@ -76,8 +81,8 @@ def main (args : List String) : IO UInt32 := do
     "{\"kind\":\"key\",\"type\":{\"kind\":\"nominal\",\"name\":\"HashMap\",\"arguments\":[{\"kind\":\"parameter\",\"name\":\"K\"},{\"kind\":\"parameter\",\"name\":\"V\"}]},\"operation\":\"ref.hash\",\"location\":\"authority.vive:15\"}"]
   let application : Vive.Core.ProcInstance := .mk "map_insert" [.var "K",.var "V"]
   let retained : List Use := [
-    .mk (.binding application.name application.types) "authority.vive:12" (.call "hm_write") (some application),
-    .mk (.binding application.name application.types) "authority.vive:13" (.direct "ref.hash") none,
+    .mk (.binding application) "authority.vive:12" (.call "hm_write") (some application),
+    .mk (.binding application) "authority.vive:13" (.direct "ref.hash") none,
     .mk (.disposeOnFault application (.var "V")) "authority.vive:14" (.call "hm_write") none,
     .mk (.property .key (.named "HashMap" [.var "K",.var "V"])) "authority.vive:15" (.direct "ref.hash") none]
   for text in reports, expected in retained do
@@ -89,18 +94,18 @@ def main (args : List String) : IO UInt32 := do
       "wire route lost a conditional/method/fault/nominal obligation or explanation"
     -- Negative-only restrictions on a genuine checked frame, never a fake happy provider.
     let altered := {original with requirements := original.requirements ++ [expected]}
-    let directCatalog := {direct with procedures := direct.procedures.insert "map_insert" altered}
+    let directCatalog := amended altered
     let (_,directSelected) <- IO.ofExcept (directCatalog.select "map_insert" #[.word,.word])
     require (directSelected.requirements == [expected]) "direct residual authority changed"
   refuse direct #[.ref .word,.word] "supply exactly its explicit Core word type arguments"
   let unknown := {original with keyParams := ["Missing"]}
-  refuse {direct with procedures := direct.procedures.insert "map_insert" unknown} #[.word,.word]
+  refuse (amended unknown) #[.word,.word]
     "key bound names an unknown type parameter"
   let ordered := {original with orderParams := ["K"]}
-  refuse {direct with procedures := direct.procedures.insert "map_insert" ordered} #[.word,.word]
+  refuse (amended ordered) #[.word,.word]
     "constrained Core families require a separate binding"
   let floating := {original with floatParam? := some "K"}
-  refuse {direct with procedures := direct.procedures.insert "map_insert" floating} #[.word,.word]
+  refuse (amended floating) #[.word,.word]
     "constrained Core families require a separate binding"
   -- Malformed procedure rows are recorded lazily, not rejected as a whole catalog.
   let malformed <- IO.ofExcept (Json.parse "{\"kind\":\"mysteryAuthority\",\"type\":{\"kind\":\"parameter\",\"name\":\"K\"}}")

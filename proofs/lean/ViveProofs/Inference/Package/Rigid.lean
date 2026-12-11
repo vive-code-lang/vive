@@ -30,12 +30,12 @@ theorem rigid_ne_bool (t : NumericTemplate) : t.rigid ≠ Ty.named "Bool" := fun
   rigid_longer t "Bool" (by decide) (congrArg Ty.spelling h)
 
 theorem rigid_named (t : NumericTemplate) : Templates.Named {} t.rigid := by
-  have a := rigid_longer t "Bytes" (by decide)
-  have b := rigid_longer t "Words" (by decide)
-  unfold Templates.Named TypeEnv.asType
-  split
-  · rfl
-  split <;> first | contradiction | rfl
+  have notBuiltin (n : String) (h : n.length ≤ 5) := rigid_longer t n h
+  simp [Templates.Named,TypeEnv.asType,Intrinsic.lookup?,TypeEnv.declared,Intrinsic.boolean,Intrinsic.view?,
+    notBuiltin "Bytes" (by decide),notBuiltin "bytes" (by decide),notBuiltin "Words" (by decide),
+    notBuiltin "words" (by decide),notBuiltin "Bool" (by decide),notBuiltin "bool" (by decide),
+    notBuiltin "Word" (by decide),notBuiltin "word" (by decide)]
+  cases Intrinsic.integer? t.rigid.spelling <;> rfl
 
 /-- The work item checked before publishing a package definition. -/
 def Opened (path : String) (src : ParsedModule) (t : NumericTemplate) (w : Work) (a : Ty) :=
@@ -61,8 +61,8 @@ private theorem scanned (ok : schemeWork path src d = .ok out) :
 
 theorem Contract.opened (c : Contract d fn b) (one : src.declarations = #[d])
     (isolated : SelfContained path d fn b) :
-    ∃ w a, schemeWork path src d = .ok (w,a) ∧ Opened path src (plan path d fn b) w a := by
-  let t := plan path d fn b
+    ∃ w a, schemeWork path src d = .ok (w,a) ∧ Opened path src (plan {} path d fn b) w a := by
+  let t := plan {} path d fn b
   have ⟨header,refs⟩ := (c.collect one path).mpr ⟨isolated,rfl⟩
   have hit : (sole path d fn b)[d.name.text]? = some t := by simp [sole,t]
   obtain ⟨decl,sub,spec⟩ := (Templates.collected header hit).close (rigid_named t) d.name.text
@@ -77,7 +77,7 @@ theorem Contract.opened (c : Contract d fn b) (one : src.declarations = #[d])
 theorem Contract.work_iff (c : Contract d fn b) (one : src.declarations = #[d]) (path : String)
     (w : Work) (a : Ty) :
     schemeWork path src d = .ok (w,a) ↔
-      SelfContained path d fn b ∧ Opened path src (plan path d fn b) w a := by
+      SelfContained path d fn b ∧ Opened path src (plan {} path d fn b) w a := by
   constructor
   · intro ok
     obtain ⟨_,h⟩ := scanned ok

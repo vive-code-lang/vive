@@ -53,7 +53,6 @@ structure NumericTemplate where
   path : String := ""
   decl : Decl := default
   binder : Token := default
-  arity : Nat := 0
   /-- None names this call's binder; some is an already validated closed scalar. -/
   parameterTypes : Array (Option Ty) := #[]
   /-- None shares the numeric binder; some is the validated fixed Bool result.

@@ -115,7 +115,7 @@ theorem root_binding (asked : n ∈ roots) :
 end NativeWorkers.Basis
 
 namespace Plans.Certificate
-variable (h : Certificate p es trusted opts objects archive closed selection out l ws hs)
+variable (h : Certificate p es trusted config out l ws hs)
 include h
 
 /-- Every node classified as a concrete procedure has the advertised
@@ -144,7 +144,7 @@ theorem concrete_node {row : Node} (node : (n,row) ∈ out.nodes) (bound : row.c
 
 /-- The full source roots always supply concrete anchors for later
     incremental requests in the materialized native graph. -/
-theorem anchor (used : n ∈ rootsFor selection es) :
+theorem anchor (used : n ∈ rootsFor config.selection es) :
     ∃ row, (l.workers.root n,row) ∈ out.nodes ∧ row.source = some n ∧ row.concrete := by
   obtain ⟨_,_,src⟩ := h.layout.sources
   have key := (src.root_binding used).1
@@ -155,7 +155,7 @@ theorem anchor (used : n ∈ rootsFor selection es) :
   rw [h.units.nodes]
   refine ⟨_,h.layout.node.mpr ⟨q,mem,label,rfl⟩,?_,?_⟩ <;> simp [Vive.Compiler.Package.describe,label,key,concrete]
 
-theorem anchor_providers (used : n ∈ rootsFor selection es) {row : Node} (node : (l.workers.root n,row) ∈ out.nodes) :
+theorem anchor_providers (used : n ∈ rootsFor config.selection es) {row : Node} (node : (l.workers.root n,row) ∈ out.nodes) :
     row.source = some n ∧ row.concrete ∧
       (∀ k, k ∈ row.providers ↔ Providers.Requires p l.workers.named (workerName l.workers.named n) k) := by
   obtain ⟨_,_,src⟩ := h.layout.sources

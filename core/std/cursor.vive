@@ -6,19 +6,18 @@ private record BitsBE
 private record BitsLE
 private record Cursor<Unit> anchored bytes read first:word read stop:word
 
-private method cursor_bits<Unit> in data:bytes at:word width:word value?:word ok = value err =
+private method cursor_bits<Unit>(data:bytes at width value?:word) ok = value err =
 bind cursor_bits<BitsBE> bits_read
 bind cursor_bits<BitsLE> bits_read_le
 
 places: word
-places data:bytes
-places cursor:Cursor<Unit>@data
+places data:bytes cursor:Cursor<Unit>@data
 arithmetic wrapping
 
 # First and stop delimit the unread half-open interval of this exact input.
 static for (op, Kind, shift) in [(byte_cursor_open, Octets, 0), (bit_cursor_open_be, BitsBE, 3), (bit_cursor_open_le, BitsLE, 3)]
   fn op data, first stop -> cursor:Cursor<Kind>@data
-    guard data.len <= (0xffffffffffffffff >> shift)
+    guard data.len <= (word.max >> shift)
     guard first <= stop, stop <= (data.len << shift)
     lo, hi = first, stop
     pack cursor lo hi
@@ -54,17 +53,17 @@ static for (peek, read, consume, back) in [(peek, read, consume, 0), (peek_back,
     expand advance_cursor(back)
 
   fn byte_cursor_{peek} data, cursor:Cursor<Octets>@data, width -> part:bytes
-    invoke cursor_offset data cursor width back at ?
+    cursor_offset data cursor width back at ?
     bytes.window part data at width ?
 
   fn byte_cursor_{read} data edit cursor:Cursor<Octets>@data, width -> part:bytes
-    invoke byte_cursor_{peek} data cursor width part ?
+    byte_cursor_{peek} data cursor width part ?
     expand advance_cursor(back)
 
   fn bit_cursor_{peek}<Unit> data, cursor val width -> value
-    invoke cursor_offset data cursor width back at ?
-    invoke cursor_bits<Unit> data at width value ?
+    cursor_offset data cursor width back at ?
+    cursor_bits<Unit> .. ?
 
   fn bit_cursor_{read}<Unit> data edit cursor val width -> value
-    invoke bit_cursor_{peek} data cursor width value ?
+    bit_cursor_{peek} data cursor width value ?
     expand advance_cursor(back)

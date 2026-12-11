@@ -15,30 +15,37 @@ structure Access where
   hosts : Bool := true
   deriving Inhabited, Repr
 
-/-- Only public declarations in the checked provider interface are visible. -/
+/-- A file already supplies typed declarations. Decode a saved row only if
+    the caller selects its signature or follows a reference to its nominal. -/
+inductive PublicDecl (α : Type) where
+  | checked (value : α)
+  | saved (read : Thunk (Except String α))
+
+def PublicDecl.read (name : String) : PublicDecl α → Except String α
+  | .checked value => .ok value
+  | .saved row => row.get.mapError fun why => s!"{name}: {why}"
+
+/-- Every public declaration reserves its name. A saved signature can fail
+    to decode without preventing a client from selecting other declarations. -/
 structure Catalog where
   access : Access := {}
-  procedures : Std.HashMap String Procedure := {}
-  nominals : Std.HashMap String Nominal := {}
+  procedures : Std.HashMap String (PublicDecl Procedure) := {}
+  nominals : Std.HashMap String (PublicDecl Nominal) := {}
   nominalOrder : Array String := #[]
-  procedureErrors : Std.HashMap String String := {}
-  nominalErrors : Std.HashMap String String := {}
   deriving Inhabited
 
 def Catalog.ofInterface (i : Core.Declarations.Interface) : Catalog :=
-  { procedures := Std.HashMap.ofList (i.procedures.map fun p => (p.name,p))
-    nominals := Std.HashMap.ofList (i.nominals.map fun n => (n.name,n))
+  { procedures := Std.HashMap.ofList (i.procedures.map fun p => (p.name,.checked p))
+    nominals := Std.HashMap.ofList (i.nominals.map fun n => (n.name,.checked n))
     nominalOrder := (i.nominals.map (·.name)).toArray }
 
 def Catalog.findProcedure (c : Catalog) (name : String) : Except String Procedure := do
-  if let some why := c.procedureErrors[name]? then throw s!"{name}: {why}"
   let some p := c.procedures[name]? | throw s!"{name}: no public Core procedure with this name"
-  return p
+  p.read name
 
 def Catalog.findNominal (c : Catalog) (name : String) : Except String Nominal := do
-  if let some why := c.nominalErrors[name]? then throw s!"{name}: {why}"
   let some n := c.nominals[name]? | throw s!"{name}: no public Core nominal with this name"
-  return n
+  n.read name
 
 inductive ResultShape where
   | words (okWidth errWidth : Nat)

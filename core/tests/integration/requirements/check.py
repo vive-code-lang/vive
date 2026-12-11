@@ -31,6 +31,18 @@ def check():
     assert {(u["procedure"], u["types"][0]["name"], u["position"]) for u in duties
             if u["kind"] == "sharedBank"} == {("deliver", "T", 1), ("deliver", "T", 2)}
 
+    # Worker names in requirements must resolve to the same visible declaration.
+    def calls(row):
+        return {(u["kind"], u["procedure"]) for u in row["requirements"] if "procedure" in u}
+
+    for within, hidden in [(False, ("selectedCall", "pair")), (True, ("workerSafe", "hidden"))]:
+        pair = declarations(HERE / "workers.vive", within=within)["pair"]
+        assert calls(pair) == {("workerSafe", "inspect"), hidden}
+
+    local = declarations(HERE / "shadow.vive", within=True)
+    assert calls(local["local_pair"]) == {("workerSafe", "inspect")}
+    assert calls(local["pair"]) == {("selectedCall", "pair")}
+
     # Only the stored parameter needs a C representation. Label is phantom.
     layout = declarations(HERE.parent / "objects/packets.vive", within=True)
     pattern, = layout["plain_rows"]["requirements"]

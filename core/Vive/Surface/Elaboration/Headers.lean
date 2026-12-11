@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Environment
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Problem
 import Vive.Surface.Ownership.Signatures
 
 /-! Allocate shared signature cells and decide when a body can use them. -/
@@ -76,10 +76,10 @@ def Work.checkedResult (w : Work) (env : TypeEnv) (path : String) : Except Strin
   return some result
 
 def formals (w : Work) : Solve Signature := do
-  let q ← get
-  let nativeProvider := (w.function.body matches .signature | .provider ..) && !q.externalNames.contains w.decl.name.text
-  let (params, _) ← w.function.params.foldlM (w.addParameter q.env nativeProvider) (#[], {})
-  let result ← liftM <| w.checkedResult q.env q.path
+  let {env,path,externalNames,..} ← get
+  let nativeProvider := (w.function.body matches .signature | .provider ..) && !externalNames.contains w.decl.name.text
+  let (params, _) ← w.function.params.foldlM (w.addParameter env nativeProvider) (#[], {})
+  let result ← liftM <| w.checkedResult env path
   return ⟨params, ← fresh result⟩
 
 def importedFormals (f : FunctionType) : Solve Signature := do

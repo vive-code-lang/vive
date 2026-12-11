@@ -118,7 +118,7 @@ theorem issue_iff {p : Checked} (growth : finiteNativeInstantiations p = .ok ())
     exact (Diagnostics.list_error_iff ..).mpr ⟨_,first⟩
 
 def location (p : Checked) (i : ProcInstance) (why : String) :=
-  (p.findProc? i.name).elim why fun q => s!"{q.decl.location}: {why}"
+  (p.findProc? i.name).elim why fun q => p.methodError q i.types why
 
 theorem located {p : Checked} (growth : finiteNativeInstantiations p = .ok ()) (i) :
     p.methodCallees i = (targets p i).mapError (location p i) := by
@@ -130,7 +130,7 @@ theorem located {p : Checked} (growth : finiteNativeInstantiations p = .ok ()) (
   | some q =>
     obtain ⟨_,got,_⟩ := Vive.Core.TypeGrowth.collected (Vive.Core.TypeGrowth.extracted growth).1 q (Vive.Core.TypeGrowth.owner h).1
     rw [Packages.Instances.located_calls h got]
-    have eq : location p i = fun why => s!"{q.decl.location}: {why}" := by
+    have eq : location p i = p.methodError q i.types := by
       funext why
       simp only [location,h,Option.elim]
     rw [eq]

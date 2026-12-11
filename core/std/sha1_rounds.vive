@@ -22,7 +22,7 @@ private fn schedule edit ring:mutbytes edit round value
     static for item in [3, 8, 14]
       index = round - item
       invoke schedule_at ring index part ?
-      w = w ^ part
+      w ^= part
     invoke rotate w 1 ?
     ring.u32be[(round & 15) << 2] = w
   value = w
@@ -57,7 +57,7 @@ private fn round edit ring:mutbytes edit round, a edit b, c d edit e
   temp = a
   invoke rotate temp 5 ?
   static for field in [f, e, k, w]
-    temp = temp + field
+    temp += field
   invoke rotate b 30 ?
   e = temp & 0xffffffff
 
@@ -68,7 +68,7 @@ fn compress_words(edit state ring:mutbytes)
   round = 0
   while round < 80
     static for A B C D E in [a b c d e, e a b c d, d e a b c, c d e a b, b c d e a]
-      invoke round .. A B C D E ?
-      round += 1
+      round .. A B C D E ?
+      round++
   static for offset value in [0 a, 4 b, 8 c, 12 d, 16 e]
     invoke accumulate state offset value ?

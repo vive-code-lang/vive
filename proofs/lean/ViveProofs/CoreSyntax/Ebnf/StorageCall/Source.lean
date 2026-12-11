@@ -26,10 +26,27 @@ theorem qualified_packs : Preserves qualified :=
 private def dotted (w : String) :=
   w.contains '.' && !['%','@','"'].contains w.front && !vocabulary.token "GENERIC-NAME" w
 
+/-- Brackets inside the literal are data. Expose only the bounds after
+    the closing quote to the storage-call grammar. -/
+private def quoted (w : String) :=
+  let chars := w.toList.reverse
+  let base := String.mk (chars.dropWhile (· != '"')).reverse
+  let rest := String.mk (chars.takeWhile (· != '"')).reverse
+  [base] ++ pieces '[' (pieces ',' (pieces ']' component)) rest
+
+private theorem quoted_packs : Preserves quoted := by
+  intro w
+  unfold quoted
+  rw [pack_append,pack_one,Pieces.preserves (Pieces.preserves (Pieces.preserves component_packs))]
+  apply String.ext
+  simp [String.data_append,← List.reverse_append]
+
 def argument (w : String) :=
   match Window.parse w with
   | some v => v.parts
-  | none => if dotted w then qualified w else Ordinary.splitWord false w
+  | none =>
+    if w.front == '"' && w.back == ']' then quoted w
+    else if dotted w then qualified w else Ordinary.splitWord false w
 
 theorem argument_packs (w : String) : pack (argument w) = w := by
   unfold argument
@@ -37,8 +54,10 @@ theorem argument_packs (w : String) : pack (argument w) = w := by
   · rename_i v e
     exact (Window.parse_iff.mp e).1.symm
   · split
-    · exact qualified_packs w
-    · exact Ordinary.split_packs false w
+    · exact quoted_packs w
+    · split
+      · exact qualified_packs w
+      · exact Ordinary.split_packs false w
 
 def parts : List String → List (List String)
   | [] => []

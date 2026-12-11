@@ -49,6 +49,34 @@ def Emits (ok : Accepted α) (r : ReadRule α) :=
 abbrev Children (child : ExprRule) := ∀ m, Emits Term (child m)
 abbrev Items (q : Accepted α) (ts : Array Token) (xs : Array α) := ∀ x ∈ xs, q ts x
 
+theorem Emits.separated (f : Emits p r) (h : Separated r s xs t) (ctx : Input ts s) :
+    Input ts t ∧ ∀ x ∈ xs, p ts x := by
+  have tail : Emits (fun ts ys => ∀ x ∈ ys, p ts x) (Commas r) := by
+    intro _ _ _ rest _ here
+    induction rest with
+    | stop => exact ⟨here,by simp⟩
+    | more _ first _ ih =>
+      obtain ⟨next,ok⟩ := f first here.step
+      obtain ⟨end_,tail⟩ := ih next
+      exact ⟨end_,List.forall_mem_cons.mpr ⟨ok,tail⟩⟩
+  cases h with
+  | first value rest =>
+    obtain ⟨next,ok⟩ := f value ctx
+    obtain ⟨end_,all_⟩ := tail rest next
+    exact ⟨end_,List.forall_mem_cons.mpr ⟨ok,all_⟩⟩
+
+theorem locatedName : Emits Present LocatedName := by
+  intro _ _ _ h _ ctx
+  cases h with | token valid => exact ⟨ctx.step,ctx.named valid⟩
+
+theorem Emits.parens (f : Emits p r) (h : Parens r s xs t) (ctx : Input ts s) :
+    Input ts t ∧ ∀ x ∈ xs, p ts x := by
+  cases h with
+  | empty => exact ⟨ctx.step.step,by simp⟩
+  | items _ _ xs _ =>
+    obtain ⟨next,items⟩ := f.separated xs ctx.step
+    exact ⟨next.step,items⟩
+
 theorem Items.push (prev : Items p ts xs) (ok : p ts x) : Items p ts (xs.push x) := by
   intro y hit
   rcases Array.mem_push.mp hit with old|rfl

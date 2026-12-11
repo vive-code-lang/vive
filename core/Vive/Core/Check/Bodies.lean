@@ -390,7 +390,7 @@ private def concurrent {α β : Type} (xs : List α)
     these larger frames in parallel and leave small ones on the caller. -/
 private def wideFrame : Result Body → Bool
   | .error _ => false
-  | .ok b => b.decl.args.length + b.decl.locals.length > 64
+  | .ok b => b.decl.slotCount > 64
 
 def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) (excluded : Std.HashSet String) :
     Result (List CheckedProc × List Row) := do

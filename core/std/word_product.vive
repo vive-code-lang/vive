@@ -14,11 +14,11 @@ private fn divide_digit rem digit d:word -> q r:word
   q = estimate
   r = partial -% subtrahend
   if subtrahend > partial
-    q = q -% 1
-    r = r +% d
+    q -%= 1
+    r +%= d
     if subtrahend -% partial > d
-      q = q -% 1
-      r = r +% d
+      q -%= 1
+      r +%= d
 
 # Divide hi * 2^64 + lo, refusing a zero divisor or a quotient above 2^64-1.
 fn wide_divmod hi lo divisor:word -> quotient remainder:word
@@ -30,7 +30,7 @@ fn wide_divmod hi lo divisor:word -> quotient remainder:word
   d = divisor <<% shift
   prefix = hi <<% shift
   if shift != 0
-    prefix = prefix | (lo >>% (64 -% shift))
+    prefix |= (lo >>% (64 -% shift))
   suffix = lo <<% shift
   top, residual = divide_digit(prefix suffix.high d)?
   bottom, residual = divide_digit(residual suffix.low d)?
@@ -46,7 +46,7 @@ namespace limb
 fn length words =>
   n = words.len
   while n && !words[n - 1]
-    n -= 1
+    n--
   return n
 
 fn remainder_u32 dividend, divisor:u32 -> :u32
@@ -55,7 +55,7 @@ fn remainder_u32 dividend, divisor:u32 -> :u32
   r = 0
   at = dividend.len
   while at
-    at -= 1
+    at--
     r = ((r << 32) | dividend[at].bits) % d
   return u32.from_bits(r)
 
@@ -89,7 +89,7 @@ fn remainder edit dst, dividend divisor
   clz shift high
   d = window(factor, 0, shift)?
   while at
-    at -= 1
+    at--
     incoming = dividend[at].bits
     head = window(digits, incoming, shift)?
     # With 64 divisor bits, appending ones gives the true digit or one more.

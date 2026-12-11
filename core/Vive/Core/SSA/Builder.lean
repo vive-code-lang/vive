@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.SSA.Signatures
 import Vive.Core.SSA.Index
 import Vive.Core.ValueInputs
@@ -7,31 +8,25 @@ import Vive.ControlFlow.Reachable
 /-! Index the definitions and predecessor edges used to name frame values. -/
 namespace Vive.Core.SSA.Builder
 
-/-- Size, alignment and view stride can change when a generic body is
-    specialized. Only an explicit word assignment promises a stable literal. -/
+/-- Size, alignment and view stride keep their instruction identities
+    when specialization gives two queries the same value. An explicit
+    word assignment can name the literal itself. -/
 def deferredLiteral (d : Proc) (pc : Nat) : Bool :=
-  !d.params.isEmpty && d.body[pc]?.any (fun row => row.words.head? != some "set")
+  d.body[pc]?.any (fun row => row.words.head? != some "set")
 
 def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
   if deferred pc then .result pc dst true else .literal n
 
-private structure Retained where
-  contains : Nat → Bool
-
-private abbrev retain (_width : Nat) (positions : List Nat) : Retained := ⟨positions.contains⟩
-
-private def retainedSet (width : Nat) (positions : List Nat) : Retained :=
-  if SiteEffects.wide width && !positions.tail.isEmpty then
-    let set := Std.HashSet.ofList positions
-    ⟨set.contains⟩
-  else retain width positions
-
-@[csimp] private theorem retain_eq : retain = retainedSet := by
-  funext width positions
-  unfold retainedSet
-  split
-  · exact congrArg Retained.mk (funext fun _ => Std.HashSet.contains_ofList.symm)
-  · rfl
+/-- Shared references and retained inputs keep their names. Other actuals
+    publish a result or become vacant on each exit. -/
+def SiteEffects.argument (effects : SiteEffects) (pc i : Nat) (f : Formal) (preserved : Bool) :=
+  if preserved then
+    if f.input then effects.read i else effects
+  else
+    let result := fun (ok : Bool) =>
+      let live := f.occupied (if ok then .success else .refusal)
+      Definition.value (if live then .result pc i ok else .vacant)
+    effects.define i f.input (result true) (result false)
 
 def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     (returns : List Nat) (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
@@ -40,19 +35,16 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     return {success := cleanup.get.map fun i => (i,.value .vacant)}
   if let .call name _ args windows := op then
     let formals := calls.get! name
-    let kept := retain formals.size (retained name)
-    let mut effects := SiteEffects.start formals.size
-    for (i,j) in args.zipIdx do
-      let f := formals[j]!
-      if f.input then effects := effects.read i
-      unless f.sharedReference || kept.contains j do
-        for ok in [true,false] do
-          let live := f.occupied (if ok then .success else .refusal)
-          effects := effects.write ok i (.value (if live then .result pc i ok else .vacant))
-    for win in windows do
-      for a in [win.start,win.count] do
-        if let .reg i := a then effects := effects.read i
-    return effects
+    let capacity := if SiteEffects.wide formals.size then formals.size else 0
+    return Analysis.withMembers capacity (retained name) fun kept => Id.run do
+      let mut effects := SiteEffects.start formals.size
+      for (i,j) in args.zipIdx do
+        let f := formals[j]!
+        effects := effects.argument pc i f (f.sharedReference || kept j)
+      for win in windows do
+        for a in [win.start,win.count] do
+          if let .reg i := a then effects := effects.read i
+      return effects
   let value := fun i => match op with
     | .set _ (.lit n) => Definition.value (literalValue deferred pc i n)
     | .scalar _ (.boolSet b) => Definition.value (.boolean b)
@@ -60,7 +52,7 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     | _ => .value (.result pc i true)
   -- Primitive operands write only the success edge and never need a table.
   let read := fun (s : SiteEffects) i => inline ({s with slots := none}.read i)
-  let write := fun (s : SiteEffects) i v => inline ({s with slots := none}.write true i v)
+  let write := fun (s : SiteEffects) i v => {s with success := (i,v)::s.success, slots := none}
   let slot := fun (s : SiteEffects) role i => match role with
     | .read | .address => read s i
     | .write => write s i (value i)

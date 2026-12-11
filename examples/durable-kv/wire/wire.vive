@@ -8,7 +8,7 @@ pub fn packet() -> data:buffer<u8> {
 
 // Requests carry a version, operation, and two little-endian lengths.
 // Keep eight bytes free after the header for the journal's inverted header.
-fn decode(src:bytes) -> op:word, keys:word, values:word {
+fn decode(src:bytes) -> op keys values:word {
   h = src.u64le[0]?;
   guard (h & 0xffffff) == 0x014b56;
   kind = (h >> 24) & 255;
@@ -50,8 +50,7 @@ pub fn request(packet:bytes) -> req:Request@packet {
     req = Stop();
     return;
   }
-  let bytes:bytes;
-  bytes.window(bytes,packet,16,k)?;
+  let bytes:bytes = packet[16,k]?;
   invoke utf8_validate(bytes,valid,error)?;
   let key:Utf8Key@packet;
   pack(key,bytes);
@@ -61,18 +60,13 @@ pub fn request(packet:bytes) -> req:Request@packet {
   }
   let change:Mutation@packet;
   if op == 2 {
-    let value:bytes;
-    at = 16 +% k;
-    bytes.window(value,packet,at,v) else invalid;
+    on fail drop(key);
+    let value:bytes = packet[16 +% k,v]?;
     change = Put(move key,move value);
   } else {
     change = Delete(move key);
   }
   req = Write(move change);
-  return;
-invalid:
-  drop(key);
-  fail;
 }
 
 pub fn reply(edit dst:mutbytes, status:word) {
@@ -91,7 +85,7 @@ pub fn seal(edit dst:mutbytes, size:word) {
   h = dst.u64le[0]?;
   kind = (h >> 24) & 255;
   if kind == 1 || kind == 4 { return; }
-  dst.u64le[8] = h ^ 0xffffffffffffffff;
+  dst.u64le[8] = h ^ word.max;
   invoke checksum(dst[0,size],crc)?;
   dst.u32le[size] = crc;
 }
@@ -100,7 +94,7 @@ pub fn seal(edit dst:mutbytes, size:word) {
 pub fn journal_header(src:bytes) -> body:word {
   a = src.u64le[0]?;
   b = src.u64le[8]?;
-  guard (a ^ b) == 0xffffffffffffffff;
+  guard (a ^ b) == word.max;
   invoke decode(src,kind,k,v)?;
   guard kind == 2 || kind == 3;
   return k +% v +% 4;

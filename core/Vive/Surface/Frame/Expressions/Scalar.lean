@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
-import Vive.IEEE
-import Vive.IEEE.Decimal
 import Vive.Source.Float
 import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.Observe
@@ -77,27 +75,6 @@ def byteSet (site : Site) (x : String) (literal : Token) (yes : Option String) (
     let bit ← byteSetBit site x masks
     emit site (["lt","0",bit] ++ refusal)
     if let some label := yes then jump site label
-
-/-- Evaluate only explicitly constant arithmetic, rounding at each node. -/
-private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) := do
-  match e with
-  | .name t | .literal t _ =>
-    if t.isBase10 then return IEEE.ofDecimal p t.text
-  | .unary t x =>
-    if t.text == "-" then return IEEE.negate p (← constantBits p x)
-  | .binary t x y =>
-    if let some op := IEEE.Binary.ofSymbol? t.text then
-      return op.apply p (← constantBits p x) (← constantBits p y)
-  | _ => pure ()
-  problem (e.site.token "") "static expects decimal literals and arithmetic with +, -, * or /"
-
-def floatConstant (t : Token) (e : Expr) (dest : Option String) : Compile String := do
-  let out ← match dest with | some x => pure x | none => freshSlot "f64"
-  let some p := (← placeType out).bind (← get).shapes.floatPrecision?
-    | problem t "decimal literal requires f32 or f64"
-  let bits ← constantBits p e
-  emit t.toSite ["fp.from_bits",out,toString bits.toNat]
-  return out
 
 private def compareSequence (site : Site) (op src : String) (ty : Core.Ty) : Compile String := do
   if let some (opening, count) := Callables.comparisonView? op ty then

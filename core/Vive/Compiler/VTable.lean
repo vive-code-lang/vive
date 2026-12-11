@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.CommandSource
 import Vive.Compiler.LocalExports
 
 namespace Vive.Compiler.VTable
@@ -97,7 +98,7 @@ def exportTable (path view receiver symbol : String) (dest : System.FilePath)
     (flags : List String) : IO UInt32 := do
   try
     let options ← exportOptions [] flags
-    let files ← Source.load path (choices := options.modules)
+    let files := (← CommandSource.capture path options.modules).files
     let (head,code) ← IO.ofExcept (render files view receiver symbol options (← loopPolicy))
     IO.FS.createDirAll dest
     IO.FS.writeFile (dest / (symbol ++ ".abi.h")) head

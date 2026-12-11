@@ -148,7 +148,7 @@ end'''
             assert 'belongs to a different view' in error, error
             _, error = run('raw-trampoline-host', [CORE/'.lake/build/bin/nativeC', 'export',
                 out/'actual-returned/provider.vive', 'fixture_forward', 'vive_forbidden'], 1)
-            assert 'slice' in error or 'word' in error, error
+            assert "'Ready' has no inline host layout" in error, error
             rejected = []
             for case in json.loads((HERE/'rejections.json').read_text())['cases']:
                 source = out/(case['id']+'.surface.vive')

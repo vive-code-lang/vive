@@ -186,7 +186,7 @@ private def unchangedField (changes : Thunk (Option BitMask)) (i : Nat) :=
   changes.get.any (!·.contains i)
 
 /-- A checked boundary can query field stability. Resolve the worker's
-    effects on the first projection. Allocation, release and external
+    effects on the first query. Allocation, release and external
     effects rule out reuse for every root. -/
 def EffectPlan.stableFields? (plan : EffectPlan) (name : String) : Option (Nat → Bool) := do
   guard plan.ctx.admittedFields

@@ -22,12 +22,12 @@ def candidate (d : Decl) : Option (FunctionDecl × Token) := do
   let b ← fn.typeParameters[0]?
   return (fn, b)
 
-def plan (path : String) (d : Decl) (fn : FunctionDecl) (binder : Token) : NumericTemplate :=
-  { path, decl := d, binder, arity := fn.params.size
-    parameterTypes := fn.params.map fun p => slot binder.text p.type
-    resultType := slot binder.text fn.result }
+def plan (env : TypeEnv) (path : String) (d : Decl) (fn : FunctionDecl) (binder : Token) : NumericTemplate :=
+  { path, decl := d, binder
+    parameterTypes := fn.params.map fun p => slot env binder.text p.type
+    resultType := slot env binder.text fn.result }
 
-def described (path : String) (d : Decl) := (candidate d).map fun p => plan path d p.1 p.2
+def described (env : TypeEnv) (path : String) (d : Decl) := (candidate d).map fun p => plan env path d p.1 p.2
 
 def Form (fn : FunctionDecl) (binder : Token) :=
   fn.typeParameters = #[binder] ∧ fn.effects = none ∧ ∃ body, fn.body = .statements body
@@ -109,7 +109,7 @@ private theorem mapped {xs : Array α} {f : α → Except String β} {g : α →
     exact (h xs[i] (Array.getElem_mem b) _).mpr ⟨valid _ (Array.getElem_mem b), rfl⟩
 
 private theorem chosen (ready : candidate d = some (fn,b)) (out : Option NumericTemplate) :
-    Elaboration.Templates.header env pub path d = .ok out ↔ Valid env pub d fn b ∧ out = some (plan path d fn b) := by
+    Elaboration.Templates.header env pub path d = .ok out ↔ Valid env pub d fn b ∧ out = some (plan env path d fn b) := by
   obtain ⟨defn, first⟩ := (candidate_iff ..).mp ready
   simp only [Elaboration.Templates.header, defn, first]
   by_cases yes : headerForm fn = true
@@ -118,13 +118,13 @@ private theorem chosen (ready : candidate d = some (fn,b)) (out : Option Numeric
     have all (xs : Array (Option Ty)) :
         fn.params.mapM (Elaboration.Templates.inputType env path b pub (pub.contains d.name.text)) = .ok xs ↔
           (∀ p ∈ fn.params, p.mode = .value ∧ Allowed fixedInput b.text p.type) ∧
-            xs = fn.params.map (fun p => slot b.text p.type) := by
+            xs = fn.params.map (fun p => slot env b.text p.type) := by
       apply mapped
       intro p mem ty
       obtain ⟨mode, named⟩ := written p mem
-      rw [input_iff _ _ _ _ _ _ named, position_iff]
+      rw [input_iff _ _ _ _ _ _ named, Position]
       simp [mode, fixedInput]
-    simp only [yes, ↓reduceIte, pure_bind, bind_ok, result_iff, position_iff, all, pure_ok]
+    simp only [yes, ↓reduceIte, pure_bind, bind_ok, result_iff, Position, all, pure_ok]
     simp [Valid, Positions, form, plan, fixedInput, and_assoc, exists_and_left]
     exact fun _ _ => eq_comm
   · have no : ¬Valid env pub d fn b := fun h => yes (h.shape first)
@@ -141,7 +141,7 @@ private theorem ignored (missing : candidate d = none) : Elaboration.Templates.h
   simp [h, pure, Except.pure]
 
 theorem header_iff (env : TypeEnv) (pub : Visible) (path : String) (d : Decl) (out : Option NumericTemplate) :
-    Elaboration.Templates.header env pub path d = .ok out ↔ Legal env pub d ∧ out = described path d := by
+    Elaboration.Templates.header env pub path d = .ok out ↔ Legal env pub d ∧ out = described env path d := by
   cases h : candidate d with
   | none => simp [Legal, described, h, ignored h, eq_comm]
   | some pair =>

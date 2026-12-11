@@ -10,8 +10,7 @@ private fn rounded_capacity val requested =>
   if requested > i64.max fail
   return (requested + 7) & 0xfffffffffffffff8
 
-places vec:ByteVector
-places part:slice<u8>
+places vec:ByteVector part:slice<u8>
 
 namespace byte_vector
 
@@ -35,7 +34,7 @@ fn from_bytes edit src:bytes -> vec
     u8.from_word byte value else held
     buffer.put data byte else held
     drop(value)
-    i += 1
+    i++
   pack vec data size
   return
   held:
@@ -78,8 +77,8 @@ private fn pair_mask edit part val pos left right -> mask
   x = part.u64be[pos]
   next = pos + 1
   y = part.u64be[next]
-  invoke word_byte_equal_lanes x left a ?
-  invoke word_byte_equal_lanes y right b ?
+  word_byte_equal_lanes x left a ?
+  word_byte_equal_lanes y right b ?
   mask = a & b
 
 # A candidate must contain both octets. Search for the leading one in the
@@ -114,7 +113,7 @@ private fn pair_position edit part val first second reverse -> at
   rank = starts - anchor
   select.nz rank reverse rank anchor
   guard rank > used else masks
-  rank -= 1
+  rank--
   used .= max(rank)
   masks:
   left = first * 0x0101010101010101
@@ -129,7 +128,7 @@ private fn pair_position edit part val first second reverse -> at
       drop(mask)
       used += 8
       goto scan
-    invoke word_byte_matching_lane mask reverse lane ?
+    word_byte_matching_lane .. ?
     return pos + lane
   guard remaining != 0
   pos = remaining - 1
@@ -137,7 +136,7 @@ private fn pair_position edit part val first second reverse -> at
   value = part.u16be[pos]
   guard value != expected else found
   drop(value)
-  used += 1
+  used++
   goto scan
   found:
   return pos
@@ -252,8 +251,8 @@ fn vector_write(..ByteRead, edit out:mutbytes, offset)
   byte = part.u8[i]
   bytes.store out pos byte ?
   drop(byte)
-  i += 1
-  pos += 1
+  i++
+  pos++
   goto tail
   ready:
   drop(part)
@@ -489,7 +488,7 @@ fn equal_range edit left:ref<ByteVector> val start edit right:ref<ByteVector> va
     y = b.u8[i]
     guard x == y else different
     drop x, y
-    i += 1
+    i++
     goto next
     different:
     equal = 0
@@ -523,7 +522,7 @@ fn make_ascii_case_range edit vec val first stop upper
       u8.from_word byte raw else refused
       buffer.exchange data i byte else unplaced
       drop byte, raw
-      i += 1
+      i++
     return
     unplaced:
     drop(byte)

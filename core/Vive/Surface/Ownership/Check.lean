@@ -2,6 +2,8 @@
 import Vive.Surface.Effects
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Ownership.RefusalEvidence
+import Vive.Surface.Types.Cases
+import Vive.Surface.IntegerOp
 
 namespace Vive.Surface.Ownership
 
@@ -56,6 +58,12 @@ private def declareLocal (c : Walk) (ls : Locals) (n : Token) (ty : Ty) : Locals
 
 private def problem (c : Walk) (s : Site) (message : String) (code := "S_RESOURCE") : Check α :=
   liftM <| failAt c.path s code message
+
+private def hasPending (c : Walk) (live : List Duty) : Bool :=
+  live.any fun d => !d.retained && c.types.isPending d.ty
+
+private def checkedArithmetic (c : Walk) (t : Token) (live : List Duty) : Check Unit := do
+  if hasPending c live then problem c t.toSite pendingTrapMessage
 
 private def exprTy (c : Walk) (locals : Locals) (e : Expr) : Ty := Id.run do
   if let some item := c.checked.bind (fun f => f.exprs[e.site.key]?) then return item.type
@@ -198,8 +206,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       | problem c t.toSite "resource scalar match result metadata is missing" "S_UNSUPPORTED"
     let some input := checked.exprs[value.site.key]?
       | problem c value.site "resource scalar match scrutinee metadata is missing" "S_UNSUPPORTED"
-    let variants := c.types.alternatives input.type
-    unless copyableMatchResult c.types result.type && c.types.isOutcome input.type &&
+    let variants := c.types.matchCases input.type
+    unless copyableMatchResult c.types result.type &&
         !variants.isEmpty && variants.all (fun a => a.2.all (copyableMatchField c.types)) do
       problem c t.toSite "resource matches require a closed copyable result and scalar or validated record payloads" "S_UNSUPPORTED"
     let entry ← eval c ls live value
@@ -233,7 +241,11 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     if c.types.isLinear (exprTy c ls a) then
       problem c field.toSite "bind an owning record before projecting a field"
     eval c ls live a
-  | .unary _ a | .awaitTask _ a => eval c ls live a
+  | .unary t a =>
+    let after ← eval c ls live a
+    if t.text == "-" && !(a matches .literal ..) then checkedArithmetic c t after
+    return after
+  | .awaitTask _ a => eval c ls live a
   | .index a _ b => eval c ls (← eval c ls live a) b
   | .window a _ b z => eval c ls (← eval c ls (← eval c ls live a) b) z
   | .binary t a b =>
@@ -241,8 +253,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     let after ← eval c ls before b
     if ["&&","||"].contains t.text && !sameState before after then
       problem c t.toSite "short-circuit paths disagree about owner custody"
-    if ["+","-","*"].contains t.text && before.any (fun d => !d.retained && c.types.isPending d.ty) then
-      problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
+    if (IntegerOp.parse? t.text).any (fun op => op matches .add | .sub | .mul | .div | .rem) then
+      checkedArithmetic c t after
     return after
   | .propagate t a =>
     let mut after ← eval c ls live a
@@ -288,7 +300,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     if operands.any Option.isSome then
       modify fun p => {p with operands := p.operands.insert t.toSite.key operands}
     if let some sig := signature then
-      if after.any (fun d => !d.retained && c.types.isPending d.ty) && !c.terminals.contains t.text then
+      if hasPending c after && !c.terminals.contains t.text then
         problem c t.toSite "only the checked terminal may be called while this duty is pending"
       let helperWithLive := c.authored.contains t.text && !after.isEmpty
       let target := do
@@ -299,8 +311,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       after ← transfer c ls after formals modes args operands target
       if c.produces.contains t.text && !c.types.residentProducers.contains t.text then
         remember c t.toSite after sig.result helperWithLive
-    else if c.types.domains.contains t.text && live.any (fun d => !d.retained && c.types.isPending d.ty) then
-      problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
+    else if (resolution matches some .convert) || (resolution.isNone && c.types.converts t) then
+      checkedArithmetic c t after
     else if payload.any c.types.isLinear then
       after ← transfer c ls after payload modes args operands
     else if resolution.isNone && c.types.records.contains t.text && c.types.isLinear (.named t.text) then

@@ -26,6 +26,7 @@ open ViveProofs.Expressions.Resources (Meaning)
 open Results (Nominal Contract Profile Place Agrees)
 open Ownership.Divergence (Busy)
 open Exact.Paths (Walk Move Focus Outside)
+open Exact.Termination (Level)
 
 variable {src : Meaning} {owner : Nominal}
 
@@ -87,13 +88,6 @@ private def tryEach (previous : Methods src represented) (owned : (src.program.d
     | .ok ⟨proof⟩ => .ok ⟨p,proof⟩
     | .error why => if ps.isEmpty then .error why else tryEach previous owned ps
 
-private def memo (names : List String) (f : Methods src represented) : Methods src represented :=
-  let table := Std.DHashMap.ofList (β := fun n => Thunk (Summary src represented n))
-    (names.map fun n => ⟨n,Thunk.mk (fun _ => f n)⟩)
-  fun n => match table.get? n with
-    | some result => result.get
-    | none => f n
-
 theorem physical (quiet : ∀ a : Slots, a.size = (src.program.contracts name).width → QuietAt src.suppliers name a) :
     Implements src represented name empty :=
   fun args _ size => ⟨quiet args size,fun _ => emptySlots⟩
@@ -126,12 +120,6 @@ private def extend (previous : Methods src represented) (services : Methods src 
       | .error _ => unavailable src represented n
     else services n
 
-def hierarchy (names : List String) (services : Methods src represented) : Nat → Methods src represented
-  | 0 => services
-  | k+1 =>
-    let lower := Thunk.mk (fun _ => hierarchy names services k)
-    memo names (extend (fun n => lower.get n) services)
-
 structure Certificate (src : Meaning) (name : String) where
   inputs : List Requirement
   settled : ∀ {σ} policy (oracle : Provider.Oracle σ) args mem host,
@@ -152,15 +140,15 @@ theorem Certificate.deployed (c : ViveProofs.Expressions.Resources.Certificate t
   exact fun inf => proof.source c.read ok ((c.diverges_iff valid).mpr inf)
 
 def contracts (library : LibraryCheck) (g : Meaning) (quiet : Exact.Termination.Names (Quiet g.suppliers)) :=
-  let services := memo (g.suppliers.procs.map (·.decl.name)) (workers library g quiet)
+  let services := Level.memo (g.suppliers.procs.map (·.decl.name)) (workers library g quiet)
   let names := g.declarations.entries.map Prod.fst
-  hierarchy names services names.length
+  Level.hierarchy names services (fun prior => extend prior services.read) names.length
 
 def certify (library : LibraryCheck) (g : Meaning) (name : String)
     (quiet : Exact.Termination.Names (Quiet g.suppliers)) : Result (Certificate g name) := do
   if owned : (g.program.definition name).isSome then
     let ⟨local_⟩ ← Termination.client g name
-    let checked ← tryEach (contracts library g quiet) owned (proposals g name false)
+    let checked ← tryEach (contracts library g quiet).read owned (proposals g name false)
     return ⟨checked.requirements.inputs,by
       intro σ policy oracle args mem host ok inf
       obtain ⟨_,_,path,called⟩ := local_.external.mp inf

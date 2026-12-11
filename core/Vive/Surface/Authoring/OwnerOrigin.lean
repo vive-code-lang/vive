@@ -182,13 +182,13 @@ def query (source library : System.FilePath) (functionName : String) (actual pay
   let result := match inspect frontend.checked frontend.providers catalog program functionName actual payload with
     | .ok result => result
     | .error why => Json.mkObj [("status","unsupported"),("reason",toJson why)]
-  let providerSnapshot := files.sourceTexts
+  let providerSnapshot := files.sourceSnapshot
   let sourceSnapshot := graph.modules.map fun u => (u.path,u.source)
   let current ← Source.load library
-  unless current.sourceTexts == providerSnapshot && current.aliases == files.aliases do
+  unless current.sourceSnapshot == providerSnapshot do
     throw (IO.userError "Core provider changed during inspection")
   unless ← graph.unchanged do throw (IO.userError "Surface source changed during inspection")
   let result := result.setObjVal! "sourceSnapshot" (toJson (Driver.apiFingerprint (toJson sourceSnapshot)))
-  return result.setObjVal! "providerSnapshot" (toJson (Driver.apiFingerprint (toJson (providerSnapshot,files.aliases))))
+  return result.setObjVal! "providerSnapshot" (toJson (Driver.apiFingerprint (toJson providerSnapshot)))
 
 end Vive.Surface.Authoring.OwnerOrigin

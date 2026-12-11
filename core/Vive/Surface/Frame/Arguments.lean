@@ -67,25 +67,76 @@ def filledValue (value : Expr) (byValue : Bool) (mode : String) : Expr :=
 def FrameActual.range (arg : FrameActual) := arg.value matches .place ".."
 def FrameActual.named? (arg : FrameActual) := arg.label?.map fun label => (label,{arg with label? := none})
 
+def frameDefaults (c : Callable) := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
+
+def FrameActual.defaultInput (site : Site) (n : Int) : FrameActual :=
+  ⟨none,.resident (defaultLiteral site n),none⟩
+
 def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) :=
   namedRange site args c.frame.formals FrameActual.range FrameActual.named? fun _ omitted overrides => do
     if !overrides.isEmpty && c.frame.entry.length != c.frame.formals.length then
       problem site "forward named places from an expanded frame"
     if let some (label,_) := overrides.find? (·.2.range) then
       problem label "expected one operand after the label"
-    placeOverrides omitted overrides (·.name) fun field => do
-      requireRole site field.name field.live
-      return FrameActual.place field.name
+    let defaults := frameDefaults c
+    placeOverrides omitted overrides (·.name) fun field =>
+      forwardRole site field.name field.live FrameActual.place fun key =>
+        defaults[key]?.map (FrameActual.defaultInput site.toSite)
+
+/-- A label fixes a frame position. Only a declared input default can
+    fill a skipped position, never a vacant destination. -/
+private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
+  if args.any FrameActual.range then return ← forwardFrame site args c
+  unless args.any (·.label?.isSome) do return args
+  let fields := c.frame.formals
+  if fields.length != c.frame.entry.length then problem site "named places require an expanded frame"
+  let defaults := frameDefaults c
+  let supply := fun name => defaults[name]?.map (FrameActual.defaultInput site.toSite)
+  match namedSuffix "frame place" fields (·.name) args FrameActual.named? supply with
+  | .ok bound => return bound
+  | .error why => problem site why
 
 def State.bufferWindows (s : State) :=
   s.calls.bufferWindows s.shapes (fun n => s.shapes.placeType? s.types (s.path n))
 
-def hasBufferInputs (windows : Callables.BufferWindows) (c : Callable) :=
-  c.frame.entry.any fun | .slot f => f.live && f.type.any windows.slice | _ => false
+private def contextualInputs (windows : Callables.BufferWindows) (args : List FrameActual) (c : Callable) : Bool := Id.run do
+  let mut typed := false
+  let mut expanded := true
+  for field in c.frame.entry do
+    match field with
+    | .slot f =>
+      unless f.live do continue
+      let some ty := f.type | continue
+      if windows.slice ty then return true
+      typed := typed || ty != "word"
+    | _ => expanded := false
+  return expanded && args.any fun arg => match arg.value with
+    | .place name => name == "true" || name == "false" || (typed && name.front.isDigit)
+    | _ => false
 
-def FrameActual.lendBuffer (arg : FrameActual) (site : Site) (windows : Callables.BufferWindows)
-    (f : Source.Formal) : FrameActual := Id.run do
+/-- A bare range can supply defaults. Scalar literals and buffer
+    places can also need the type of the receiving input. -/
+def bindsFrameInputs (windows : Callables.BufferWindows) (args : List FrameActual) (c : Callable) :=
+  contextualInputs windows args c || ((c.frame.logical.bind (·.defaults?)).isSome && args.any FrameActual.range)
+
+/-- Use the expression reader for typed literals. A named place is
+    still read at dispatch, including a binding called true or false. -/
+private def inputAtom? (cursor : Cursor) (site : Site) (ty name : String) : Option Expr := do
+  guard cursor.logicalFrame
+  if name == "true" || name == "false" then
+    guard (!cursor.hasPlace name)
+    return .boolean site (name == "true")
+  guard (ty != "word" && name.front.isDigit && (cursor.scalarEndpoint? ty .width).isSome)
+  let t := site.token name
+  if t.isDecimal then return .name t
+  return .literal t (← number.value? name)
+
+private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site : Site)
+    (windows : Callables.BufferWindows) (f : Source.Formal) : FrameActual := Id.run do
   unless f.live do return arg
+  if let .place src := arg.value then
+    if let some e := f.type.bind (fun ty => inputAtom? cursor site ty src) then
+      return {arg with value := .resident e}
   let e ← match arg.value with
     | .window .. => return arg
     | .resident e => pure e
@@ -100,10 +151,10 @@ def FrameActual.lendBuffer (arg : FrameActual) (site : Site) (windows : Callable
     the same resident as its fully written path. -/
 def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
     (buffers : Callables.BufferWindows := {}) : Compile (List FrameActual) := do
-  let args ← forwardFrame site args c
-  let args := if hasBufferInputs buffers c && args.length == c.frame.formals.length then
-      args.zipWith (fun a f => a.lendBuffer site.toSite buffers f) c.frame.formals else args
+  let args ← bindFrame site args c
   let cursor := (← get).cursor
+  let args := if contextualInputs buffers args c && args.length == c.frame.formals.length then
+      args.zipWith (fun a f => a.contextual cursor site.toSite buffers f) c.frame.formals else args
   if cursor.fieldNames.isEmpty then return args
   return args.map fun arg => Id.run do
     let .place name := arg.value | return arg
@@ -159,21 +210,10 @@ def declaredOperands (kind : String) (site : Site) (defaults : List (String × I
     (fields : List β) (key : β → String) (args : List α)
     (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :
     Except String (List α) := do
-  let (front, rest) := args.span fun a => (namedArgument? (expr a)).isNone
-  let labels ← rest.mapM fun a => do
-    let some (label, value) := namedArgument? (expr a)
-      | throw "a positional operand follows a named operand"
-    return (label, unlabel a value)
   let values := Std.HashMap.ofList defaults
-  let unordered := fun (name : String) => s!"'{name}': supply unique names in declaration order"
-  let supply := fun (_ : β) (name : String) => do
-    if let some n := values[name]? then return literal (defaultLiteral site n)
-    if labels.any (·.1.text == name) then throw (unordered name)
-    throw s!"missing required {kind} '{name}'"
-  let extra := fun (label : Token) =>
-    if fields.any (fun f => key f == label.text) then .error (unordered label.text)
-    else .error s!"unknown {kind} '{label.text}'"
-  return (← selectOverrides key supply extra (fields.drop front.length) labels front.toArray).toList
+  let named := fun a => (namedArgument? (expr a)).map fun (label,e) => (label, unlabel a e)
+  namedSuffix kind fields key args named fun name =>
+    values[name]?.map fun n => literal (defaultLiteral site n)
 
 def constructorOperands (site : Site) (defaults : List (String × Int))
     (fields : List (String × String)) (args : List α)

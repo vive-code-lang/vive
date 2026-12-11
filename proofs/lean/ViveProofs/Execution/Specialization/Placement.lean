@@ -7,7 +7,7 @@ import ViveProofs.Execution.Specialization.Built
 namespace ViveProofs.Execution.Specialization
 open Vive.Core Check Result
 
-open Diagnostics.SourceRows (All Accepts introduced actualRows placed resolveArg)
+open Diagnostics.SourceRows (All Accepts introduced actualRows placed)
 open PlaceOperands
 variable {d : Proc} {site : Line}
 
@@ -70,18 +70,11 @@ private theorem projection (op : String) (xs : List String) :
 
 private theorem resolvePlaces (aliases : Aliases d) (source : Holds d site) (start : All (Holds d) b.before)
     (ok : PlaceOperands.resolvePlaces records d site b = .ok pair) : All (Holds d) pair.1.before ∧ Holds d pair.2 := by
-  unfold PlaceOperands.resolvePlaces at ok
-  repeat' first
-    | (cases Except.ok.inj ok
-       first
-         | exact ⟨start,source⟩
-         | exact ⟨start,projection _ _⟩
-         | exact ⟨(placed work).symm ▸ start,source⟩
-         | exact rebuilt aliases source start (by assumption) work)
-    | obtain ⟨_,work,ok⟩ := bind_ok ok
-    | simp only [pure_bind] at ok
-    | split at ok
-    | contradiction
+  cases resolvePlaces_cases ok with
+  | same => exact ⟨start,source⟩
+  | projection => exact ⟨start,projection _ _⟩
+  | destination hit => exact ⟨(placed hit).symm ▸ start,source⟩
+  | operands src ran => exact rebuilt aliases source start src ran
 
 theorem operation (aliases : Aliases d) (source : Holds d site) (start : All (Holds d) b.before)
     (ok : PlaceOperands.operation records d site b = .ok pair) : All (Holds d) pair.1.before ∧ Holds d pair.2 := by

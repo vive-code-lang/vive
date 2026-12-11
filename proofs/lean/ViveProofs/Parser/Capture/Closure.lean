@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.ModuleGraph
+import Vive.Surface.ModuleGraph.Traversal
 import ViveProofs.Parser.Capture.Termination
 
 /-! Captured graph reconstruction, from the first requested label to

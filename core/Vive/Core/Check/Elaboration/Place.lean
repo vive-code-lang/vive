@@ -4,6 +4,79 @@ import Vive.Core.Result
 
 namespace Vive.Core.Check.PlaceOperands
 
+/-- A field operand can reuse a place, expose its leaves, or add a
+    temporary read or loan at the referring line. -/
+inductive Actual (rs : List Record) (d : Proc) (line : Line) (b : Builder) (key : String) : Builder × String → Prop
+  | same : Actual rs d line b key (b,key)
+  | place (hit : b.place rs d root fields = .ok (out,i)) : Actual rs d line b key (out,out.slots[i]!.name)
+  | project (name fields ty borrow) : Actual rs d line b key (b.project line key name fields ty borrow)
+  | borrow (ty) : Actual rs d line b key (b.borrow line key ty)
+
+private theorem field_cases (ok : fieldActual rs d line b key formal snap = .ok pair) :
+    Actual rs d line b key pair := by
+  simp only [fieldActual,pure_bind] at ok
+  repeat' first
+    | (cases Except.ok.inj ok
+       first | exact .same | exact .project .. | exact .place work)
+    | obtain ⟨_,work,ok⟩ := Result.bind_ok ok
+    | split at ok
+    | contradiction
+
+theorem actual_cases (ok : actual rs d line b key formal snap = .ok pair) :
+    Actual rs d line b key pair := by
+  simp only [actual,pure_bind] at ok
+  repeat' first
+    | exact field_cases ok
+    | (cases Except.ok.inj ok; exact .borrow _)
+    | split at ok
+
+/-- Resolving a row can rewrite a field read, open its destination,
+    or expand its operands in their source order. -/
+inductive Resolved (rs : List Record) (d : Proc) (line : Line) (b : Builder) : Builder × Line → Prop
+  | same : Resolved rs d line b (b,line)
+  | projection (op dst root : String) (fields : List String) :
+      Resolved rs d line b (b,{line with content :=
+        [(if op == "ref.local" then "borrow.place" else "read.place"),dst,root] ++ fields})
+  | destination (hit : b.place rs d root fields = .ok (out,i)) : Resolved rs d line b (out,line)
+  | operands (src : line.words = cmd :: args)
+      (ran : args.zipIdx.foldlM (resolveArg rs d line cmd) (b,[]) = .ok (out,names)) :
+      Resolved rs d line b (out,{line with content := cmd :: names.reverse})
+
+theorem resolvePlaces_cases (ok : resolvePlaces rs d line b = .ok pair) :
+    Resolved rs d line b pair := by
+  simp only [resolvePlaces,pure_bind] at ok
+  repeat' first
+    | (cases Except.ok.inj ok
+       first
+       | exact .same
+       | exact .projection ..
+       | exact .destination work
+       | exact .operands (by assumption) work)
+    | obtain ⟨_,work,ok⟩ := Result.bind_ok ok
+    | split at ok
+    | contradiction
+
+/-- Transport a frame invariant through every exposure and operand. -/
+theorem Resolved.preserves (resolved : Resolved rs d line b pair) (p : Builder → Prop) (start : p b)
+    (member : ∀ {root path next i}, b.place rs d root path = .ok (next,i) → p next)
+    (arg : ∀ {prior name snap next n}, p prior → actual rs d line prior name none snap = .ok (next,n) → p next) :
+    p pair.1 := by
+  cases resolved with
+  | same | projection => exact start
+  | destination hit => exact member hit
+  | operands src ran =>
+    suffices ∀ {cmd xs init result}, p init.1 →
+        List.foldlM (resolveArg rs d line cmd) init xs = .ok result → p result.1 from this start ran
+    intro cmd xs init result prev ok
+    induction xs generalizing init with
+    | nil => cases ok; exact prev
+    | cons item xs ih =>
+      rw [List.foldlM_cons] at ok
+      obtain ⟨_,step,rest⟩ := Result.bind_ok ok
+      obtain ⟨⟨next,n⟩,use_,done⟩ := Result.bind_ok step
+      cases Except.ok.inj done
+      exact ih (arg prev use_) rest
+
 /-- After resolving the fields, the only possible prelude borrows a
     resident sequence and substitutes its descriptor as the parent. -/
 inductive Opened (b : Builder) (site : Line) : Builder × Line → Prop where

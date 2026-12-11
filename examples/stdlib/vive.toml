@@ -1,0 +1,38 @@
+[package]
+name = "stdlib_examples"
+version = "1"
+
+[dependencies]
+std = { modules = "std.bytes std.deque std.hashmap std.hashset std.search std.vector" }
+
+[[module]]
+name = "stdlib_bytes"
+surface = ["bytes.vive"]
+
+[[module]]
+name = "stdlib_deque"
+surface = ["deque.vive"]
+
+[[module]]
+name = "stdlib_hashmap"
+surface = ["hashmap.vive"]
+
+[[module]]
+name = "stdlib_hashset"
+surface = ["hashset.vive"]
+
+[[module]]
+name = "stdlib_search"
+surface = ["search.vive"]
+
+[[module]]
+name = "stdlib_vector"
+surface = ["vector.vive"]
+
+[exports]
+"stdlib_bytes.run" = "vive_bytes"
+"stdlib_deque.run" = "vive_deque"
+"stdlib_hashmap.run" = "vive_hashmap"
+"stdlib_hashset.run" = "vive_hashset"
+"stdlib_search.run" = "vive_search"
+"stdlib_vector.run" = "vive_vector"

@@ -69,6 +69,7 @@ private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFau
 
 theorem covers_visible {p : Checked} (ran : p.faultingProcs = .ok names) (mem : q ∈ p.procs) (vis : visible q) :
     Covers (.ofList names) q := by
+  rw [Checked.faultingProcs_eq] at ran
   obtain ⟨r,issued,reported⟩ := Result.bind_ok ran
   cases Except.ok.inj reported
   obtain ⟨set,all⟩ := Checked.restrictions_closed issued

@@ -18,10 +18,10 @@ def key (ids : Project.PrivateNames) (d : Declaration) (id : String) :=
   if d.isPrivate then ids[(d.header.file.getD "",d.sourceName?.getD id)]? else some id
 
 def frameInfo (d : Declaration) (id : String) (c : Callable) :=
-  Vive.Surface.Driver.frameSignatureInfo {} (Project.short (d.sourceName?.getD id)) c
+  Vive.Surface.Driver.frameSignatureInfo {} (Vive.Identifier.short (d.sourceName?.getD id)) c
 
 def name (doc : Document) (d : Declaration) (id : String) (c : Callable) :=
-  doc.frameName (Project.short (d.sourceName?.getD id)) c
+  doc.frameName (Vive.Identifier.short (d.sourceName?.getD id)) c
 
 set_option genInjectivity false in
 structure Entry (ids : Project.PrivateNames) (doc : Document) (d : Declaration) (p : Procedure) (k : String) (s : Symbol) where
@@ -57,7 +57,7 @@ theorem procedure_iff : Project.procedureSymbol ids doc d p = some (k,s) ↔ Non
     rfl
 
 theorem Entry.callName (e : Entry ids doc d p k s) :
-    s.target = Project.short (d.sourceName?.getD e.ident) :=
+    s.target = Vive.Identifier.short (d.sourceName?.getD e.ident) :=
   (congrArg Symbol.target e.result).trans rfl
 
 theorem Entry.target (e : Entry ids doc d p k s) : s.location = some (doc.atSpan e.site) :=

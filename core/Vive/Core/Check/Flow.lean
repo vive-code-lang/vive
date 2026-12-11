@@ -2,13 +2,13 @@
 import Vive.ControlFlow
 import Vive.Core.Loans.Rebase
 import Vive.Core.Check.Flow.Masks
+import Vive.Core.Check.Flow.Targets
 import Vive.Analysis.OrderedWorklist
 import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Join
 import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.LoanLiveness
-import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
 
@@ -51,19 +51,6 @@ structure Payload where
 abbrev Edge := Nat × Payload
 abbrev Tables (α : Type) := Array (Option Live) × Array (Option α)
 abbrev Summary (α : Type) := Nat → Live → Occupancy → Occupancy → α
-
-def countTargets (code : Array Instr) (counts : Array Nat) (ins : Instr) :=
-  let targets := ins.successors
-  let out := targets.foldl (fun rows dst => rows.modify dst (·+1)) counts
-  -- A back edge on the refusal path can queue a newer success
-  -- before the old one is visited, even with just one predecessor.
-  match targets with
-  | [yes,no] => if code[no]? matches some (.jump _) | some (.step ..) then out.modify yes (·+1) else out
-  | _ => out
-
-def predecessors (code : Array Instr) :=
-  let counts := code.foldl (countTargets code) (Array.replicate code.size 0)
-  if code.isEmpty then counts else counts.modify 0 (·+1)
 
 structure Config where
   code : Array Instr
@@ -111,7 +98,8 @@ def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
   let mayRefuse := d.mayRefuse withoutErr.contains
   let vacancies := VacantSuffix.analyze code plan mayRefuse
   { code, slots, materialize
-    scope := ⟨p,d,(slots[·]!),LoanLiveness.bindingSites p d code⟩
+    scope := { program := p, decl := d, slot := (slots[·]!)
+               bindingSites := LoanLiveness.bindingSites p d code }
     places := Places.ofSlots slots
     returnedWindows := namedWindows slots
     loanStates := slots.any fun slot => !slot.ty.isScalar
@@ -156,12 +144,6 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
       exact v.property
     · rfl
   · rfl
-
-/-- In-place partitions keep the same storage. Check reads of their fields,
-    including words used as register operands. -/
-def inspectionInputs (op : Op) := op.foldOperands [] (fun xs role i => match role with
-  | .read | .update | .address | .actual => i :: xs
-  | _ => xs) (fun xs w => match w with | .reg i => i :: xs | .lit _ => xs)
 
 @[inline] def checkAnchors (c : Config) (pc : Nat) (s : Live) (op : Op) : Result Unit := do
   if c.returnedWindows.isEmpty then return

@@ -28,12 +28,26 @@ def keyword (text : String) (pos : Nat) (word : String) : Option Nat := do
 def following (text : String) (pos : Nat) (word : String) : Option Nat := do
   skip text (← keyword text pos word)
 
-def finish (text : String) (pos : Nat) : Option String := do
-  let name := (tail text pos).takeWhile qualified
-  if name.isEmpty then none
-  else
-    let next ← skip text name.stopPos.byteIdx
-    if (tail text next).front == ';' then some name.toString else none
+/-- A module reference may contain comments or whitespace on either
+    side of a dot. A gap cannot join two parts of an identifier. -/
+def qualifiedName (text : String) (pos : Nat) (name : String) (gap : Bool) : Option String :=
+  if live : pos < text.utf8ByteSize then
+    match Lexer.leading text true pos 1 1 live with
+    | .skip i _ _ => qualifiedName text i.val name true
+    | .unfinished => none
+    | .visible _ =>
+      let c := text.get ⟨pos⟩
+      if c == ';' then if name.isEmpty then none else some name
+      else if qualified c && (!gap || c == '.' || name.back == '.') then
+        qualifiedName text (text.next ⟨pos⟩).byteIdx (name.push c) false
+      else none
+  else none
+termination_by text.utf8ByteSize - pos
+decreasing_by
+  · have := i.property; omega
+  · exact Nat.sub_lt_sub_left live (String.lt_next text ⟨pos⟩)
+
+def finish (text : String) (pos : Nat) : Option String := qualifiedName text pos "" false
 
 /-- A Core frame declaration can itself be named `module`.
     The semicolon distinguishes the Surface preamble. -/

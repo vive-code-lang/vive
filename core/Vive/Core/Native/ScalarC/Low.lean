@@ -57,7 +57,8 @@ private def expression (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : 
     else none
 
 private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worker)
-    (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule q pc mask w pcs i b)) :=
+    (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+    (i : Instr) (b : Block) : Option (PLift (Rule q pc mask w pcs i b)) :=
   match i with
   | .ret ok => if same : Block.ret ok = b then some ⟨same ▸ Rule.ret⟩ else none
   | .jump j => if h : j ∈ pcs ∧ Workers.jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
@@ -68,7 +69,10 @@ private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worke
       let edge ← Workers.checkBranch (Thunk.pure plan) pc (homes mask w) pcs cmp x y yes no b
       return ⟨.compare h.1 h.2 edge.down⟩
     none
-  | .step op yes _ => do
+  | .step op yes no => write op yes no
+  | _ => none
+where
+  write (op : Op) (yes no : Nat) : Option (PLift (Rule q pc mask w pcs (.step op yes no) b)) := do
     let ⟨dst,f,same⟩ ← Workers.writes op
     let rhs ← Workers.assigned b
     match out : binding w dst with
@@ -78,27 +82,31 @@ private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worke
         let e ← expression plan pc mask w dst f rhs
         return ⟨same ▸ h.2.2.2 ▸ Rule.write h.1 e.down out h.2.1 h.2.2.1⟩
       none
-  | _ => none
 
 abbrev Point (q : CheckedProc) (mask : Mask) (w : Worker) (pcs : List Nat) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc mask w pcs i b
 
-private def checkPoint (plan : StoredWord.Plan q) (mask : Mask) (w : Worker) (pcs : List Nat) (pc : Nat) :
+private def checkPoint (plan : StoredWord.Plan q) (mask : Mask) {w : Worker} (targets : Workers.Targets w pcs) (pc : Nat) :
     Result (PLift (Point q mask w pcs pc)) :=
-  match a : q.code[pc]?, b : w.fetch (C.label pc) with
-  | some i,some body =>
+  letI := targets.present
+  match a : q.code[pc]?, targets.blocks.read (C.label pc) with
+  | some i,some ⟨body,b⟩ =>
     match check plan pc mask w pcs i body with
     | some ok => .ok ⟨i,body,a,b,ok.down⟩
     | none => .error s!"PC {pc}: unproved C block over projected words"
   | _,_ => .error s!"PC {pc}: missing C block"
 
-def wideSlots (q : CheckedProc) (w : Worker) : Mask :=
-  q.decl.slots.toArray.mapIdx fun i _ => !(binding w i).any (·.ty == .u32)
+/-- Only a declared uint32_t local can supply a projected word. -/
+def mask (q : CheckedProc) (vars : Nat → Option Variable) : Mask :=
+  WordDemand.localMask q fun i => (vars i).any (·.ty == .u32)
+
+theorem mask_type (small : narrow (mask q vars) i) (hit : vars i = some v) : v.ty = .u32 := by
+  simpa [hit] using (WordDemand.narrow_localMask.mp small).2
 
 structure Certificate (q : CheckedProc) (w : Worker) where
   plan : StoredWord.Plan q
   demand : WordDemand.Certificate q plan
-  declared : demand.mask = WordDemand.localMask q (wideSlots q w)
+  declared : demand.mask = mask q (binding w)
   signature : Workers.Signature q w
   pcs : List Nat
   entry : w.entry = C.label 0
@@ -108,10 +116,11 @@ structure Certificate (q : CheckedProc) (w : Worker) where
 def certifyAt (q : CheckedProc) (w : Worker) (pcs : List Nat) : Result {c : Certificate q w // c.pcs = pcs} := do
   if h : Workers.Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     let plan := StoredWord.analyze q true
-    let mask := WordDemand.localMask q (wideSlots q w)
-    if ok : WordDemand.ValidMask mask plan then
-      let need : WordDemand.Certificate q plan := ⟨mask,⟨_,rfl⟩,ok⟩
-      let points ← Certification.all (checkPoint plan need.mask w pcs) pcs
+    let m := mask q (binding w)
+    if ok : WordDemand.ValidMask m plan then
+      let need : WordDemand.Certificate q plan := ⟨m,⟨_,rfl⟩,ok⟩
+      let targets := Workers.Targets.prepare w.labelIndex pcs
+      let points ← Certification.all (checkPoint plan need.mask targets) pcs
       return ⟨⟨plan,need,rfl,h.1,pcs,h.2.1,h.2.2,points.down⟩,rfl⟩
     throw "cannot justify discarded high bits at every read"
   throw "unsupported C slot layout or entry label"

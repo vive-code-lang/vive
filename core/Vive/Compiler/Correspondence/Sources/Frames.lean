@@ -18,12 +18,14 @@ structure Layouts where
   types : Option (Thunk (Result TypeScope))
   privateVariants : Std.HashMap String (List (List String))
   providers : Thunk (Result (Std.HashMap String Proc))
+  families : List Proc := []
 
 def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
   let layouts ← schemas.get
   let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
-  let s := {s with literals := layouts.literals,byteFields := layouts.fields,environment := {s.environment with calls}}
+  let s := {s with literals := layouts.literals,byteFields := layouts.fields,
+                   families := layouts.families,environment := {s.environment with calls}}
   unless s.signature.entry.any (· matches .group _) ||
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
   let s := {s with layouts := layouts.schemas}
@@ -63,22 +65,40 @@ where
 /-- Prefer a directly named frame to its generated workers. Rebuild
     enclosing frames only when the direct scan has no match. -/
 def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (target : Proc) (entries : Array α)
-    (read : α → Result (Option (String × Frame.Source))) : Result (Option Authored) := do
-  let mut scopes := []
-  for item in entries do
-    let some (name,source) ← read item | continue
-    if source.resolve name == some target.name then return some (.framed (← bindLayouts layouts file source))
-    if mayLift target source then scopes := source :: scopes
-  scopes.findSomeM? fun s => do lifted file target (← bindLayouts layouts file s)
+    (read : α → Result (String × Frame.Source)) : Result (Option Authored) := do
+  let direct ← entries.findSomeM? fun item => do
+    let (name,s) ← read item
+    return if s.resolve name == some target.name then some s else none
+  if let some s := direct then return some (.framed (← bindLayouts layouts file s))
+  entries.findSomeRevM? fun item => do
+    let (_,s) ← read item
+    unless mayLift target s do return none
+    lifted file target (← bindLayouts layouts file s)
 
-def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (unit : Surface.Frame.Pending)
+def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
+  if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
+  else []
+
+/-- Keep the declarations with bodies in source order, including any
+    name error at its original position. A later error cannot mask an
+    earlier match. The resolver still belongs to the requesting worker. -/
+abbrev FrameEntries := Array (Result (ProcedureName × Frame.Source))
+
+def FrameEntries.of (unit : Surface.Frame.Pending) : FrameEntries :=
+  unit.unit.declarations.filterMap fun d => do
+    let f ← d.procedure
+    match declaredProc f.name with
+    | .error e => return .error e
+    | .ok sig =>
+      let body ← unit.bodies[(d.header.number,d.header.column)]?
+      return .ok (sig,{signature := f.frame,body,params := sig.params,declaration := d})
+
+def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (frames : FrameEntries)
     (file : String) (target : Proc) (types : Surface.Frame.TypeNames) (resolve : String → Option String) :
     Result (Option Authored) :=
-  chooseFrame layouts file target unit.unit.declarations fun d => do
-    let some f := d.procedure | return none
-    let sig ← declaredProc f.name
-    let some body := unit.bodies[(d.header.number,d.header.column)]? | return none
-    return some (sig.name,{signature := f.frame,body,types,resolve,params := sig.params,declaration := d,environment})
+  chooseFrame layouts file target frames fun frame => do
+    let (sig,source) ← frame
+    return (sig.name,{source with environment,types,resolve,inst := familyTypes sig target})
 
 namespace LogicalSource
 
@@ -128,53 +148,73 @@ def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInte
   let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
   prior.foldlM (Scope.observe environment file hidden) ⟨.checked,[],shapes,{},""⟩
 
+/-- Pair each row with the scope immediately before it. A bad directive
+    affects only later rows. -/
+def scan (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface) (file : String)
+    (hidden : Std.HashSet Nat) (rows : Array Source.Rows.Row) :=
+  rows.foldl (init := (#[],preceding schemas env file hidden #[])) fun (index,prior) row =>
+    (index.push (row,prior),prior >>= fun s => s.observe env file hidden row)
+
+/-- One physical file may supply many workers with different resolvers.
+    Scan its lexical directives once, when a worker first needs a row. -/
+structure Document where
+  schemas : Thunk (Result Layouts)
+  file : String
+  snapshot : Surface.Package.FramedText
+  env : Source.FrameInterface
+  headers : List (Nat × Header)
+  rows : Thunk (Array (Source.Rows.Row × Result Scope))
+
+def prepare (schemas : Thunk (Result Layouts)) (env : Source.FrameInterface)
+    (file : String) (snapshot : Surface.Package.FramedText) : Document :=
+  let env := {env with tables := snapshot.tables}
+  let rows := Thunk.mk fun _ =>
+    let types := snapshot.names.types
+    let localScope := {env with codes := Surface.Frame.Logical.CodeScope.withTypes env.codes types,
+                                calls.nominals := env.calls.nominals.insertMany types}
+    (scan schemas localScope file (Source.Comments.hidden snapshot.text) (Source.Rows.all snapshot.text)).1
+  ⟨schemas,file,snapshot,env,snapshot.headers.toList,rows⟩
+
 /-- The retained inventory is keyed by one-based physical line numbers. -/
-def row? (rows : Array Source.Rows.Row) : Nat → Option Source.Rows.Row
+def row? (rows : Array α) : Nat → Option α
   | 0 => none
   | n+1 => rows[n]?
 
-def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (target : Proc) (captured : Surface.Package.FramedText) (resolve : String → Option String)
-    (rows : Array Source.Rows.Row) (hidden : Std.HashSet Nat) (own : Bool) (item : Nat × Header) : Result (Option Authored) := do
+def candidate (doc : Document) (target : Proc) (resolve : String → Option String)
+    (own : Bool) (item : Nat × Header) : Result (Option Authored) := do
   let (line,h) := item
   let some d := h.declaration.procedure | return none
   let sig ← declaredProc d.name
   if h.declaration.isTypedAssembly || h.declaration.words.head? == some "foreign" then return none
-  let some row := row? rows line | return none
+  let some (row,prior) := row? doc.rows.get line | return none
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 && !exchangeOwner target d then return none
-  let types := captured.names.types
-  let localScope := {environment with codes := Surface.Frame.Logical.CodeScope.withTypes environment.codes types,
-                                      calls.nominals := environment.calls.nominals.insertMany types}
-  let scope ← preceding schemas localScope file hidden (rows.extract 0 (line-1))
-  let codes := Surface.Frame.Logical.CodeScope.forHeader environment.codes types h
-  let environment := {environment with codes}
-  let body ← h.body file body (row.number+1) (h.collections environment.codes scope.shapes types) captured.sites
+  let scope ← prior
+  let types := doc.snapshot.names.types
+  let codes := Surface.Frame.Logical.CodeScope.forHeader doc.env.codes types h
+  let environment := {doc.env with codes,shapes := scope.shapes}
+  let body ← h.body doc.file body (row.number+1) (h.collections codes scope.shapes types) doc.snapshot.sites
   let logical ← h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
-    signature := d.frame,body := ⟨body,logical⟩,types := captured.names.types,resolve,params := sig.params
-    expansion := captured.expansion
-    declaration := h.declaration,environment := {environment with shapes := scope.shapes}
+    signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params
+    inst := familyTypes sig target
+    expansion := doc.snapshot.expansion
+    declaration := h.declaration,environment
     defaults := scope.defaults,imports := scope.imports}
-  let source ← bindLayouts schemas file source
+  let source ← bindLayouts doc.schemas doc.file source
   if own then return some (.framed source)
-  lifted file target source
+  lifted doc.file target source
 
 def targets (resolve : String → Option String) (proc : String) (item : Nat × Header) :=
   item.2.declaration.procedure.any fun d => resolve (Source.Targets.name d.name) == some proc
 
 /-- Prefer the named header. Otherwise search the enclosing bodies
     for the helper whose resolved name matches the requested worker. -/
-def find (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (target : Proc) (captured : Surface.Package.FramedText)
-    (resolve : String → Option String) : Result (Option Authored) :=
-  let environment := {environment with tables := captured.tables}
-  let headers := captured.headers.toList
-  let hidden := Source.Comments.hidden captured.text
-  let read := candidate schemas environment file target captured resolve (Source.Rows.all captured.text) hidden
-  match headers.find? (targets resolve target.name) with
+def find (doc : Document) (target : Proc) (resolve : String → Option String) : Result (Option Authored) :=
+  let read := candidate doc target resolve
+  match doc.headers.find? (targets resolve target.name) with
   | some item => read true item
-  | none => headers.findSomeM? (read false)
+  | none => doc.headers.findSomeM? (read false)
 
 end LogicalSource
 

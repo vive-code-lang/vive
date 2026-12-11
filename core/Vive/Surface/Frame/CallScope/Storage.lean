@@ -2,6 +2,7 @@
 import Vive.Core.Requirements.Structural
 import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Projection
 
 /-! Resolve the declared storage of places without evaluating them. -/
@@ -12,7 +13,9 @@ namespace Vive.Surface.Frame
 def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)
     (name : String) : Option String := do
   if let some ty := types[name]? then return ty
-  if name.front == '"' then return "bytes"
+  if name.front == '"' then
+    guard (name.back == '"')
+    return "bytes"
   guard (name.contains '.')
   let root :: fields := name.splitOn "." | none
   (shapes.project (← types[root]?) fields).toOption
@@ -60,7 +63,9 @@ def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) :
 
 namespace Callables
 
-private def typeScope (s : Callables) : Core.TypeScope :=
+/-- The prepared aliases are shared across callers and provider declarations.
+    Each query supplies the type parameters of its own declaration. -/
+def typeScope (s : Callables) : Core.TypeScope :=
   (s.aliasScope.bind fun f => f.get.toOption).getD {}
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=

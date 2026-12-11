@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Surface.Lanes
 import Vive.Compiler.Correspondence.Lexical.Joining
 import Vive.Compiler.Correspondence.Lexical.Propagation
@@ -206,6 +207,11 @@ private def actuals (name : String) (args : Array (Option Scalar × Option Loan)
 def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
   Domain.read types (← typeOf fn s)
 
+private def checkedRead (types : Surface.TypeEnv) (fn : Surface.CheckedFunction)
+    (site : Surface.Site) (raw : Scalar) : Result Scalar := do
+  let some ty := (fn.exprs[site.key]?).bind Surface.ExprInfo.conversion? | return raw
+  return .cast false (← Domain.read types ty) raw
+
 def Pattern.choose (p : Pattern) (yes no : Scalar) : Scalar :=
   let x := Scalar.var .subject
   let tag := Scalar.project ⟨0,.atom .word⟩ x
@@ -227,8 +233,9 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     let value ← read types fn arg
     if op.text == "!" then return .choose value (.lit 0) (.lit 1)
     if op.text == "~" then
-      let d ← scalarDomain types fn op.toSite
-      return .restrict d (.binary "^" value (.lit (-1)) d.signed)
+      let ty ← typeOf fn op.toSite
+      let d ← Domain.read types ty
+      return .restrict d (.binary "^" value (.lit (types.complementMask ty)) d.signed)
     if op.text == "-" then
       let d ← scalarDomain types fn op.toSite
       if d.signed then
@@ -255,16 +262,18 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
   | .window base _ first stop =>
     let some name := viewName? fn base | throw "expected a window on an incoming view"
     return .window name (← read types fn first) (← read types fn stop)
-  | .index root _ pos =>
+  | .index root site pos =>
     let index ← read types fn pos
-    if let some n := viewName? fn root then return .invoke (.access n .element) [index]
+    if let some n := viewName? fn root then
+      return ← checkedRead types fn site (.invoke (.access n .element) [index])
     if let .field base l := root then
       if let some n := viewName? fn base then
-        return .invoke (.access n (.packed (← Core.ByteLayout.parse l.text))) [index]
+        return ← checkedRead types fn site (.invoke (.access n (.packed (← Core.ByteLayout.parse l.text))) [index])
     throw "expected a view projection"
   | .field root name =>
     if name.text = "len" then
-      if let some n := viewName? fn root then return .invoke (.access n .length) []
+      if let some n := viewName? fn root then
+        return ← checkedRead types fn name.toSite (.invoke (.access n .length) [])
     let p ← Projection.field types (← typeOf fn root.site) name.text
     return .project p (← read types fn root)
   | .matchValue t scrutinee arms =>
@@ -284,10 +293,10 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
         | .lit bits => Core.IR.LaneWidth.ofBits? bits.toNat
         | _ => none
       return .wordOp (.lanes intrinsic lanes.width) lanes.left lanes.right
-    | some (.convert ty) =>
+    | some .convert =>
       if arity : args.size = 1 then
         let d ← scalarDomain types fn args[0].site
-        return .cast d.signed (← Domain.read types ty) (← read types fn args[0])
+        return .cast d.signed (← scalarDomain types fn op.toSite) (← read types fn args[0])
       throw "conversion requires one operand"
     | some (.procedure n) =>
       let operands ← args.mapM fun arg => do

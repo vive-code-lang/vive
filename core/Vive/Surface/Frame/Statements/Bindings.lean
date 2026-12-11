@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.Expressions.Lower
+import Vive.Surface.Frame.LocalSyntax
 import Vive.Surface.Frame.Logical.Parameters
 import Vive.Surface.Frame.PlaceBinding
 import Vive.Surface.Frame.TupleColumns
@@ -24,19 +25,13 @@ def nameFields : Compile Unit := do
     if !(← accept ",") then break
   expect ";"
 
-private def localType : Compile (Option String) := do
-  unless ← accept ":" do return none
-  let raw ← wordsUntil [",",";","="]
-  return some ((← get).calls.nominals.annotation raw)
-
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
   let dst ← localStorage n ((← get).initialType ty e)
   expressionTo dst e
   nameLocal n dst false
 
-private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
-  let input ← syntaxP localInitializer
+private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : Compile Unit := do
   let s ← get
   let annotation := ty <|> s.placeTypes.lookup n.text
   if let some (ty,items) := s.calls.descriptorTable? annotation input then
@@ -53,8 +48,8 @@ private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := 
   let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
   initialValue n ty e
 
-def localPlaces : Compile Unit := do
-  expect "let"
+def localPlaces (compact := false) : Compile Unit := do
+  unless compact do expect "let"
   if (← get).logical.isSome && (← accept "..") then
     let target ← name
     expect ";"
@@ -63,16 +58,21 @@ def localPlaces : Compile Unit := do
       discard <| declare (target.toSite.token field) ft
     return
   repeat
-    let mut names := #[← name]
-    discard <| accept "?"
-    if (← get).logical.isSome then
-      while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
-    let ty ← localType
-    if names.size == 1 && (← accept "=") then initializedPlace names[0]! ty
+    let group ← syntaxP (localGroup compact)
+    let ty := group.ty?.map (← get).calls.nominals.annotation
+    if let some input := group.initial? then
+      initializedPlace group.first ty input
+      let shared := Expr.name group.first
+      for n in group.rest do
+        let expected := ty <|> (← get).placeTypes.lookup n.text
+        initialValue n (← expected.elim (bindingType shared) pure) shared
     else
       let context := (← get).placeTypes
-      for n in names do discard <| declare n ((ty <|> context.lookup n.text).getD "")
+      for n in group.first :: group.rest do discard <| declare n ((ty <|> context.lookup n.text).getD "")
     if !(← accept ",") then break
+    if compact then
+      let groups := if (← get).logical.isSome then "a b := x, y" else "let a:T = x, b:T = y"
+      problem (← peek) s!"a typed binding takes one initializer. Use '{groups}' for separate values"
   expect ";"
 
 /-- A returned scalar is copied; a move explicitly consumes its origin. Stage
@@ -99,20 +99,18 @@ def returns (site : Site) : Compile Unit := do
         | some n => pure n
         | none => problem t s!"no positional place on the {arm.text} exit"
       if writes.any (·.1 == dst) then problem t s!"duplicate return destination '{dst}'"
-      let moving := (← peek).text == "move" && (← peekAt 1).text == "("
-      let tmp ← if moving then do
-        expect "move"; expect "("
-        let src ← resolve (← name).text
-        expect ")"
+      let (tmp,consume) ← if let some source ← syntaxP movedOutput? then do
+        let src ← resolve source.text
         let ty := ((← placeType src) <|> sig.resultType dst).getD ""
         let tmp ← freshSlot ty
         emit t.toSite ["move",src,tmp]
-        pure tmp
+        pure (tmp,true)
       else do
-        let tmp ← freshWord
+        let ty := ((← placeType dst) <|> sig.resultType dst).getD "word"
+        let tmp ← freshSlot ty
         expressionInto tmp
-        pure tmp
-      writes := writes.push (dst,tmp,moving)
+        pure (tmp,ty != "word")
+      writes := writes.push (dst,tmp,consume)
       if ← accept ")" then break
       expect ","
   expect ";"
@@ -233,13 +231,13 @@ def tupleAssign : Compile Unit := do
       emit n.toSite ["dup",dst,tmp]
       emit n.toSite ["clear",tmp]
 
-/-- A chained assignment evaluates its word once. The rightmost place receives
+/-- A chained assignment evaluates its value once. The rightmost place receives
     it first after successful evaluation. The refusal continuation sees no chained writes. -/
 def assignLocals (first : Token) : Compile Unit := do
   let declaration ← accept ":="
   unless declaration do expect "="
   let mut targets := #[first]
-  if !declaration && (← get).logical.isSome then
+  if !declaration then
     while placeName (← peek).text && (← peekAt 1).text == "=" do
       targets := targets.push (← name)
       expect "="
@@ -253,22 +251,20 @@ def assignLocals (first : Token) : Compile Unit := do
     initialValue first (← bindingType e) e
     expect ";"
     return
-  targets := targets.reverse
-  let mut destinations := #[]
-  for n in targets do
-    let dst ← if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
-      else writablePlace n
-    if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
-    destinations := destinations.push dst
-  if targets.size == 1 then expressionTo destinations[0]! e
+  if targets.size == 1 then expressionTo (← assignmentPlace first e) e
   else
-    let simple := match e with | .name _ | .literal .. | .boolean .. => true | _ => false
-    let value ← if simple then expressionValue e else do
-      let staged ← freshWord
+    targets := targets.reverse
+    let existing ← targets.findSomeM? fun n => nameType n.text
+    let ty ← existing.elim (bindingType e) pure
+    let destinations ← targets.mapM fun n => if logical then bindLocal n ty else writablePlace n
+    let simple := e matches .name _ | .literal .. | .boolean ..
+    let value ← if ty == "word" && simple then expressionValue e else do
+      let staged ← freshSlot ty
       expressionTo staged e
       pure staged
     for (n,dst) in targets.zip destinations do
-      emit n.toSite ["set",dst,value]
+      emit n.toSite [if ty == "word" then "set" else "dup",dst,value]
+    if ty != "word" then emit e.site ["clear",value]
   expect ";"
 
 def assignOpened? : Compile Bool := do
@@ -281,9 +277,10 @@ def assignOpened? : Compile Bool := do
     cleanup only once the initializer or assignment has succeeded. -/
 def scopedPlace : Compile Token := do
   let place ← name
-  if let some ty ← localType then
-    expect "="
-    initializedPlace place (some ty)
+  if let some raw ← syntaxP localAnnotation then
+    let ty := (← get).calls.nominals.annotation raw
+    unless ← accept ":=" do expect "="
+    initializedPlace place (some ty) (← syntaxP localInitializer)
     expect ";"
   else if ["=",":="].contains (← peek).text then assignLocals place
   else expect ";"

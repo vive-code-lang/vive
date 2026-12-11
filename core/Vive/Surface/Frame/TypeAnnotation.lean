@@ -11,8 +11,8 @@ def unanchored (ty : String) := ty.takeWhile (· != '@')
     the type arguments follow Core's nominal application grammar. -/
 def qualifiedApplication (target : String) : Except String (String × List String) := do
   let name := target.takeWhile (· != '<')
-  let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
-  return (name,args)
+  if name == target then return (name, [])
+  return (name, ← Core.TypeExpr.applicationArgs target.trimRight name)
 
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
   if (Core.decimalInt? ty).isSome then return ty
@@ -34,5 +34,15 @@ def mapAnchors (spelling : String) (root : String → String) : String := Id.run
 /-- A forwarded place can be a field of the borrowing root. -/
 def reanchor (spelling : String) (actual : String → String) : String :=
   mapAnchors spelling fun n => (actual n).takeWhile (· != '.')
+
+def typeArityError (name : String) (params : List String) (count : Nat) :=
+  let decl := (Core.Ty.named name (params.map Core.Ty.var)).spelling
+  let noun := if params.length == 1 then "argument" else "arguments"
+  s!"'{decl}' expects {params.length} type {noun}, found {count}"
+
+/-- Bind the complete argument list in declaration order. -/
+def bindTypeArguments (name : String) (params args : List String) : Except String (List (String × String)) := do
+  unless args.length == params.length do throw (typeArityError name params args.length)
+  return params.zip args
 
 end Vive.Surface.Frame

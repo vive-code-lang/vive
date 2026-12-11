@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration
+import Vive.Core.Check.Elaboration.Calls
 import ViveProofs.CoreSyntax.Types.Expression
+import ViveProofs.Text.Suffix
 
 /-! The call reader processes each actual and the corresponding
     formal together. First resolve literals and places, then bind
@@ -11,14 +12,59 @@ open Types (Each)
 
 abbrev Actual := Nat × Option CallWindow
 
-def base (text : String) := if text.contains '[' then text.takeWhile (· != '[') else text
-def restored (text place : String) := if base text == text then place else place ++ text.drop (base text).length
+section
+open Text
+
+private theorem previousBracket (h : Suffix s i (c :: rest)) :
+    s.revFindAux (· == '[') ⟨i + c.utf8Size⟩ =
+      if c = '[' then some ⟨i⟩ else s.revFindAux (· == '[') ⟨i⟩ := by
+  have nz : (⟨i + c.utf8Size⟩ : String.Pos) ≠ 0 := by
+    intro h
+    have := c.utf8Size_pos
+    have byPos : i + c.utf8Size = 0 := String.Pos.mk.inj h
+    omega
+  rw [String.revFindAux, dif_neg nz]
+  simp only [h.prev, h.char, beq_iff_eq]
+
+private theorem skipBounds (xs : List Char) (h : Suffix s i xs) (plain : '[' ∉ xs) :
+    s.revFind (· == '[') = s.revFindAux (· == '[') ⟨i⟩ := by
+  induction xs generalizing i with
+  | nil => simp [String.revFind, String.endPos, h.empty]
+  | cons c xs ih =>
+    simp only [List.mem_cons, not_or] at plain
+    rw [ih h.tail plain.2, previousBracket h, if_neg (Ne.symm plain.1)]
+
+/-- Separating call bounds preserves the entire parent, including bracket
+    characters and multibyte scalars inside a quoted operand. -/
+theorem split_window (base args : String) (plain : '[' ∉ args.toList) :
+    let bounds := "[" ++ args ++ "]"
+    splitActual (base ++ bounds) = (base, bounds) := by
+  let tail := args.toList ++ [']']
+  let s := base ++ ("[" ++ args ++ "]")
+  have full : Suffix s 0 (base.toList ++ '[' :: tail) := by
+    simpa [s,tail,String.toList,String.data_append] using Suffix.start s
+  have pivot : Suffix s (width base.toList) ('[' :: tail) := by simpa using full.advance
+  have last := (show Suffix s _ (args.toList ++ [']']) from pivot.tail).advance
+  have close : s.back = ']' := by
+    rw [String.back, String.endPos, last.size, width_cons, width_nil, Nat.add_zero, last.prev, last.char]
+  have at_ : s.revFind (· == '[') = some ⟨width base.toList⟩ := by
+    rw [skipBounds tail pivot.tail (by simpa [tail] using plain), previousBracket pivot, if_pos rfl]
+  change splitActual s = _
+  rw [splitActual, close, at_]
+  simp only [bne_self_eq_false, Bool.false_eq_true, if_false, Option.getD_some]
+  apply Prod.ext
+  · simpa using full.extract
+  · have rest : Suffix s (width base.toList) (('[' :: tail) ++ []) := by simpa
+    simp only [String.endPos, pivot.size]
+    exact rest.extract
+
+end
 
 inductive Input (records : List Record) (d : Proc) (ln : Line) (callee : Proc) : String × Slot → Option String → Prop
   | omitted : Input records d ln callee ("_",f) none
-  | place (b : Builder) (literal : b.literal d ln text = .ok (s,value))
-      (typed : PlaceOperands.actual records d ln s.toBuilder (base value) (some f) (callee.valueInputs.contains f.name) = .ok (v,name)) :
-      Input records d ln callee (text,f) (some (restored value name))
+  | place (b : Builder) (literal : b.literal d ln (splitActual text).1 = .ok (s,value))
+      (typed : PlaceOperands.actual records d ln s.toBuilder value (some f) (callee.valueInputs.contains f.name) = .ok (v,name)) :
+      Input records d ln callee (text,f) (some (name ++ (splitActual text).2))
 
 inductive Index (frame : Proc) : Option String × Nat → Operand → Prop
   | discard : Index frame (none,pos) .discard
@@ -29,7 +75,7 @@ def Wired (rs : List Record) (d : Proc) (ln : Line) (methods : MethodTable) (cal
   ∃ names : List (Option String), ∃ frame operands,
     Each (Input rs d ln callee) (xs.zip callee.args) names ∧
     Each (Index frame) names.zipIdx operands ∧
-    callTypes callee frame ts (operands.map Operand.actual?) methods = .ok inferred
+    callTypes callee (.ofProc frame) ts (operands.map Operand.actual?) methods = .ok inferred
 
 theorem collect {x : List α} {f : α → σ → Result (ForInStep σ)} (steady : σ → γ) (proj : σ → Array β) (rel : α → β → Prop)
     (ok : forIn x init f = .ok out)

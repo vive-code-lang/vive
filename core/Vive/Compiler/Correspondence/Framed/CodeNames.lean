@@ -18,7 +18,7 @@ def intrinsicName (ctx : Context) (target : String) : Bool :=
 
 def indexedTable? (base : Expr) : Read (Option Surface.Frame.TableRead) := do
   let some (root,field) := Surface.Frame.tableBase? base | return none
-  if (← nameType root.text).isSome then return none
+  if !root.isColumn && (← nameType root.text).isSome then return none
   let env := (← read).source.environment
   let columns := (← get).columns
   let known := fun key => env.tables[key]? <|> columns[key]?
@@ -63,7 +63,7 @@ def fieldName (site : Site) (arg : Expr) (target : Option String) : Read String 
   discard <| liftM ((← read).source.environment.shapes.project ty fields)
   namedLiteral site last target
 
-private def search (s : Site) (keys : Array Nat) (tag pos : String) : Read Unit := do
+private def search (s : Site) (pool : BytePool) (keys tag pos : String) : Read Unit := do
   let lo ← temporary
   let hi ← temporary
   let mid ← temporary
@@ -73,14 +73,14 @@ private def search (s : Site) (keys : Array Nat) (tag pos : String) : Read Unit 
   let smaller ← label
   let compare ← label
   effect s "set" [lo,"0"]
-  effect s "set" [hi,toString keys.size]
+  effect s "set" [hi,toString pool.size]
   mark s loop_
   effect s "lt" [lo,hi] .propagate
   effect s "sub" [mid,hi,lo]
   effect s "shr" [mid,mid,"1"]
   effect s "add" [mid,lo,mid]
-  effect s "mul" [pos,mid,"8"]
-  effect s "bytes.read" [key,Surface.Frame.packedWords keys,pos,"u64le"] .propagate
+  effect s "mul" [pos,mid,toString pool.layout.bytes]
+  effect s "bytes.read" [key,keys,pos,pool.layout.spelling] .propagate
   effect s "eq" [tag,key] (.branch hit compare)
   mark s compare
   effect s "lt" [key,tag] (.otherwise smaller)
@@ -94,14 +94,19 @@ private def search (s : Site) (keys : Array Nat) (tag pos : String) : Read Unit 
 def codeName (s : Site) (book tag : String) (target : Option String) : Read String := do
   let some g := (← read).source.environment.codes.group? book | throw "unknown code family"
   if let some text := g.spelling? tag then return ← namedLiteral s text target
-  let (keys,pool) := g.spellings
+  let (index,pool) := g.spellings
   let dst ← result target "bytes"
   let pos ← temporary
-  if keys.back! - keys[0]! + 1 == keys.size then
-    effect s "sub" [pos,tag,toString keys[0]!]
-    effect s "lt" [pos,toString keys.size] .propagate
-    effect s "mul" [pos,pos,"8"]
-  else search s keys tag pos
+  match index with
+  | .range first step =>
+    effect s "sub" [pos,tag,toString first]
+    if step != 1 then
+      let rest ← temporary
+      effect s "divmod" [pos,rest,pos,toString step] .propagate
+      effect s "eq" [rest,"0"] .propagate
+    effect s "lt" [pos,toString pool.size] .propagate
+    effect s "mul" [pos,pos,toString pool.layout.bytes]
+  | .sorted keys => search s pool keys tag pos
   windowAt s pool dst pos
 
 end Vive.Compiler.Correspondence.Framed

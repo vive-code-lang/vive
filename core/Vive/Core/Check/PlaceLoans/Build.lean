@@ -65,7 +65,7 @@ private theorem writes_mem (single : refreshAll op = false) : i ∈ writes op �
   apply Operation.foldOperands_rel op (fun (xs : List Nat) (seen : Bool) => i ∈ xs ↔ seen)
   · simp
   · intro role k xs seen ok
-    cases role <;> simp only [changed,List.mem_cons,Bool.false_and,Bool.true_and,Bool.or_false,Bool.or_eq_true,beq_iff_eq]
+    cases role <;> simp only [changed,↓reduceIte,List.mem_cons,Bool.false_and,Bool.true_and,Bool.or_false,Bool.or_eq_true,beq_iff_eq]
     all_goals first | exact ok | rw [show (i ∈ xs ↔ seen = true) from ok, @eq_comm _ i k,or_comm]
   · exact fun _ _ _ h => h
 
