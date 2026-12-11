@@ -413,6 +413,14 @@ one row. The scheduling check compares the actual worker actions and edges.
 | `workerSafety`, `isolation` | The [verdicts](../Vive/Compiler/Coverage/Policies.lean) decide whether every procedure reachable from a concrete root by calls or callbacks satisfies its [effect policy](../std/sync.md). The query analyzes the selected bodies in a module that also registers other methods. [Storage restrictions](../Vive/Core/CallEffects/Storage/Resolve.lean) follow nested type arguments and record fields to their provider. A [refuted static policy](../../proofs/lean/ViveProofs/Diagnostics/Policies.lean) carries the policy name and a path in `firstUnsupported.path`. Each hop records a feasible call PC or a declared callback. The final diagnostic identifies the offending worker, its source name, location and reason. An instruction issue includes its PC and source words. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
 
+For a service `main`, `serviceExecution` compares the public Reference reports
+before and after preparing the native workers. `serviceWorker` compares the
+Reference outcome with the parsed C worker. Check `pendingProfiles` for
+launches still pending at the 100,000-tick budget. The [Reference profile
+reader](../Vive/Compiler/Service/Trace.lean) can finish a profile early when
+every selectable worker is waiting and all options those waits observe are
+fixed. Lean proves that every remaining tick preserves the entire state.
+
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
 It selects a record field on one branch and a stored row on the other.
