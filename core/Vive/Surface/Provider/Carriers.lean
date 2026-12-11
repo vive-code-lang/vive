@@ -32,7 +32,7 @@ def Catalog.target (c : Catalog) (d : Decl) (body : FunctionBody) : Except Strin
     c.select name.text (Array.replicate args.size .word)
   | _ => c.select ((d.name.text.splitOn ".").getLastD d.name.text)
 
-def ownerType (c : Catalog) (t : Core.Ty) : Except String Core.Ty := do
+private def ownerType (c : Catalog) (t : Core.Ty) : Except String Core.Ty := do
   match t with
   | .buf .word => return t
   | .named name args =>
