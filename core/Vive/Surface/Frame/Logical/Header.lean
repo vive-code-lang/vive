@@ -33,13 +33,25 @@ def groupTokens? (table : Signatures) (defaults : PlaceTypes) (name : Token) :=
 
 def publicGroup (name : Token) := captured (name.toSite.token (publicKey name.text))
 
+/-- A placement hint follows the type parameters even when the
+    procedure supplies the hint and its signature supplies the types. -/
+def namedPrefix (tokens : Array Token) (i : Nat) (sig : Array Token) : Array Token :=
+  if i > nameIndex tokens + 1 && tokens[i-1]?.any (·.text == "cold") then
+    let j := if sig[0]?.any (·.text == "<") then Direct.afterTypes sig 0 0 else 0
+    let rest := if sig[j]?.any (·.text == "cold") then j+1 else j
+    let head := tokens.extract 0 (i-1) ++ sig.extract 0 j
+    head.push tokens[i-1]! ++ sig.extract rest sig.size
+  else tokens.extract 0 i ++ sig
+
 def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens
   let site := tokens[i+1]!
   let some sig := groupTokens? table defaults site | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
   if tokens[i+2]?.any (·.text == "=>") then
     failAt path tokens[i+2]!.toSite "S_SIGNATURE" "use '=' for the body of a named signature"
-  return tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
+  if tokens[nameIndex tokens+1]?.any (·.text == "<") && sig[0]?.any (·.text == "<") then
+    failAt path site.toSite "S_SIGNATURE" s!"signature '{site.text}' already supplies the procedure's type parameters"
+  return namedPrefix tokens i sig ++ tokens.extract (i+2) tokens.size
 
 namespace InputGroup
 
@@ -155,7 +167,7 @@ def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array To
 def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (defaults : PlaceTypes) (qualifier : String) :
     Except String (Array Token) := do
   let index := nameIndex tokens
-  let named ← expandNamed path signatures defaults tokens (index+1)
+  let named ← expandNamed path signatures defaults tokens (argumentStart tokens)
   return qualify (← InputGroup.expand path signatures defaults named) index qualifier
 
 def decorate (prepared : Prepared) (h : Header) : Header :=

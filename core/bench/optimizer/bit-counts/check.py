@@ -1,7 +1,6 @@
 """Compare total word counts with a bit-string oracle in Core and native code."""
 import argparse
 import ctypes as C
-import os
 from pathlib import Path
 import random
 import subprocess
@@ -55,9 +54,8 @@ def main():
         if args.lean:
             casefile = root / "cases"
             casefile.write_text("".join(" ".join(map(str, row)) + "\n" for row in cases))
-            env = dict(os.environ, LEAN_PATH=str(CORE / ".lake/build/lib/lean"))
-            subprocess.run([args.lean, "--run", HERE / "Reference.lean", HERE / "words.vive",
-                            casefile], check=True, env=env, cwd=CORE)
+            subprocess.run(["lake", "env", args.lean, "--run", HERE / "Reference.lean", HERE / "words.vive",
+                            casefile], check=True, cwd=CORE)
         for mode, flags in (("native", []), ("portable", ["-DVV_PORTABLE_BITCOUNT"])):
             library = root / (mode + ".so")
             subprocess.run([args.cc, "-std=c11", "-O3", "-shared", "-fPIC", "-I", CORE / "runtime",

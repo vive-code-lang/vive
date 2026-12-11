@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer
 import Vive.Core.IndexedBuffer.Move.Model
 
 /-! The value of every slot after moveWithin, including overlapping

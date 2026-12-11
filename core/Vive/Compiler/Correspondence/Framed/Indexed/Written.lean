@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Indexed.Assignment
+import Vive.Compiler.Correspondence.Framed.Indexed.Recording
 import Vive.Compiler.Correspondence.Framed.Indexed.Run
 
 /-! Perform the store with the earlier coordinate reads and the row

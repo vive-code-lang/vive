@@ -45,7 +45,7 @@ def inspect (p : Checked) (root : String) (u : C.TranslationUnit) (sym : String)
   | none => .error "unknown managed worker"
   | some proc => do
     if sig : accepts proc 1 then
-      let all ← profiles root u fun ds => Native.ObjectC.Managed.partition p proc ds sym (initial p) cut fuel
+      let all ← profiles u fun ds => Native.ObjectC.Managed.partition p proc ds sym (initial p) cut fuel
       return ⟨proc,named,sig,cut,fuel,all⟩
     throw "expected a single managed scalar input"
 

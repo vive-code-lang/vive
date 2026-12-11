@@ -22,7 +22,7 @@ private theorem location (items : List α) (p : α → Bool) : items[items.findI
   | nil => rfl
   | cons x xs ih => cases h : p x <;> simp [List.findIdx_cons,h,ih]
 
-abbrev Files (us : Images) (rs : List Record) := Batch us (·.records) Record.name rs
+abbrev Files (us : Images) (rs : List Record) := Batch us (·.records) Record.name id rs
 
 theorem Files.local_row (h : Files us rs) (mem : r ∈ rs) :
     findDecl? (scope us (owner us r.name)) Record.name r.name = some r := by

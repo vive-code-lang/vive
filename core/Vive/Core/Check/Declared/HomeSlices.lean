@@ -38,7 +38,7 @@ private theorem group_plain (run : lowerProc records scope ids edits n pairs bou
     refine ⟨extend ?_,?_⟩
     · simp [Clean,ChildFrame.worker,ChildFrame.head,liveSlot,ordinary,plain.2]
     intro k _
-    cases k <;> simp [Clean,Wrapper.install,ChildFrame.wrapper,liveSlot,ordinary]
+    rcases k with (op | op) <;> cases op <;> simp [Clean,Wrapper.install,ChildFrame.wrapper,liveSlot,ordinary]
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : Clear p.procs) : Clear q.procs := by
   exact generation done input (fun made => ⟨every made.args,every made.locals⟩)

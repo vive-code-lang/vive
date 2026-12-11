@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Std.Data.HashMap.Lemmas
+import Std.Data.HashSet.Basic
 
 /-! Propagate types of bare physical formals. A fact is queued
     only when its slot has no previous type. Element reads of a

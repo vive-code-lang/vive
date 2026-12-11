@@ -17,7 +17,7 @@ private def reenter (indices : List Nat) (e : Scalar) :=
 
 def Header.transfer (h : Header) (label : Nat) := Scalar.tuple (.lit (label+1).toUInt64 :: h.live.map slot)
 
-private def labelled (s : Frame.Script) (find : Scripts) (t : FrameType) (marks : Array Header) : Result Block := do
+private def labelled (s : Frame.Script.Reader) (find : Scripts) (t : FrameType) (marks : Array Header) : Result Block := do
   let views := t.views
   let stop := fun pc => do
     let (h,i) ← marks.toList.zipIdx.find? fun (h,_) => h.pc == pc
@@ -40,7 +40,7 @@ structure Provider where
   marks : Array Header
 
 def Scripts.provider (find : Scripts) (name : String) : Result Provider := do
-  let body ← find name
+  let body := (← find name).reader
   let sig ← FrameType.read body.frame
   let marks ← headers body sig find
   let code ← labelled body find sig marks

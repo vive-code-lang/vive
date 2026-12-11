@@ -54,6 +54,7 @@ def bundledFile (label : String) (project : FilePath) (files : Std.HashMap Strin
 def entryLabel (name : String) : String :=
   if name.startsWith "std." && !name.endsWith ".vive" &&
       (name.splitOn ".").all (Identifier.valid · true) then name.replace "." "/" ++ ".vive"
+  else if name.startsWith "std/" then Source.PathLiteral.fileName name
   else name
 
 /-- A direct command can name a standard module exactly as a caller imports
@@ -63,7 +64,7 @@ def entryPath (path : FilePath) (files : Std.HashMap String String := {})
   let name := path.toString
   let label := entryLabel name
   unless standardLabel label do return path
-  let lexical := label != name
+  let lexical := name.startsWith "std." && label != name
   let dir ← project.elim IO.currentDir pure
   if lexical && (files.contains name || (← (dir / path).pathExists)) then return path
   let target := dir / label

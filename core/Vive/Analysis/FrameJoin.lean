@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! The pointwise join of two frames often leaves most of the new
     frame unchanged. Preserve that storage without changing the solver

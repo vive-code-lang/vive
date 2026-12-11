@@ -187,7 +187,7 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
   let mut direct := cs.destinations
   if let (some [(_,dst)], [src]) := (direct,saved) then
     let shapes := (← read).source.environment.shapes
-    if (← cs.signature.resultPromotion? shapes typeOf src (some dst) none).isSome then
+    if (← cs.signature.resultConversion? shapes typeOf src (some dst) none).isSome then
       direct := none
   let results ← match direct,saved with
     | some destinations,_ => do
@@ -372,11 +372,12 @@ def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destinat
     | some [.binding key _] => pure (some ((← get).scope.names.place key))
     | _ => return values
   let shapes := (← read).source.environment.shapes
-  let some (target,promotion) ← c.signature.resultPromotion? shapes typeOf src dst expected | return values
+  let some (target,conversion) ← c.signature.resultConversion? shapes typeOf src dst expected | return values
   let out ← result dst target
-  match promotion with
+  match conversion with
   | .integer domain => integerInto c.target.toSite (some domain) out src
   | .boolWord => effect c.target.toSite "bool-word" [out, src]
+  | .requiresCast _ => throw "call result requires a checked conversion"
   return [out]
 
 end Vive.Compiler.Correspondence.Framed

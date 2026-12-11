@@ -29,4 +29,19 @@ def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstan
   let reader := p.instanceReader
   ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst reader.find?)
 
+/-- A receiver implementation can contribute a growing arc. Match the
+    same candidate calls used for admission. -/
+private def growthError (p : Checked) (e : TypeGrowth.Edge) : String := Id.run do
+  let some caller := p.findProc? e.src.1 | return TypeGrowth.why e
+  let some callee := p.findProc? e.dst.1 | return TypeGrowth.why e
+  let contributes := fun (call : TypeGrowth.Call) =>
+    call.1 == e.dst.1 && (TypeGrowth.add [] e.src.1 call.1 callee.decl.params call.2).contains e
+  let pc := caller.firstCall? [] fun req pc =>
+    if (TypeGrowth.recipes p (req.name,req.types)).any contributes then some pc else none
+  let source := {e with src := (caller.decl.sourceName,e.src.2), dst := (callee.decl.sourceName,e.dst.2)}
+  return s!"{caller.callLocation pc}: {TypeGrowth.why source}"
+
+def finiteNativeInstantiations (p : Checked) : Result Unit := do
+  TypeGrowth.check (← p.nativeEdges) (growthError p)
+
 end Vive.Core

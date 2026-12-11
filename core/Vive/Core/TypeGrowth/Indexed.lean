@@ -21,13 +21,19 @@ theorem first?_eq (es : List Edge) : first? es = es.find? (bad (index es) (color
     exact (absent (List.any_eq_true.mpr ⟨e,mem,ok⟩)).elim
   simp [bad,flag]
 
-theorem indexed (es : List Edge) : check es = .ok () ↔ ∀ e ∈ es, bad (index es) (colors es) e = false := by
-  rw [check]
-  have result (o : Option Edge) : verdict o = .ok () ↔ o = none := by cases o <;> simp [verdict]
-  simp [result,first?_eq,List.find?_eq_none]
+theorem check_ok (es : List Edge) (report : Edge → String) : check es report = .ok () ↔ first? es = none := by
+  unfold check
+  cases first? es <;> simp
 
-theorem error_iff : check es = .error msg ↔ ∃ e, first? es = some e ∧ why e = msg := by
-  rw [check]
-  cases first? es <;> simp [verdict]
+theorem checked {es} {report : Edge → String} (ok : check es report = .ok ()) : check es = .ok () :=
+  (check_ok es why).mpr ((check_ok es report).mp ok)
+
+theorem indexed (es : List Edge) : check es = .ok () ↔ ∀ e ∈ es, bad (index es) (colors es) e = false := by
+  simp [check_ok,first?_eq,List.find?_eq_none]
+
+theorem error_iff (report : Edge → String) :
+    check es report = .error msg ↔ ∃ e, first? es = some e ∧ report e = msg := by
+  unfold check
+  cases first? es <;> simp
 
 end Vive.Core.TypeGrowth

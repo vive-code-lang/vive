@@ -117,9 +117,9 @@ def boundTargets (scope : ProcedureScope) (b : MethodBinding) : Result (List Str
   if (children generic).isEmpty then return []
   return [generic.name, (← scope.resolve b.origin b.target).name]
 
-private def PairTargets.forms (pairs : PairTargets) (name : String) : List PairForm :=
-  let ranges := if pairs.ranges.contains name then [.ranges,.rangesChild] else []
-  .split :: (if pairs.nestedSplits.contains name then .splitChild :: ranges else ranges)
+private def pairForms (nestedSplits ranges : Bool) : List PairForm :=
+  let rest := if ranges then [PairForm.owner .ranges,.child .ranges] else []
+  .owner .split :: (if nestedSplits then .child .split :: rest else rest)
 
 /-- A source declaration emits its callable worker first, followed by
     any wrappers needed to adapt split or range arguments. -/
@@ -167,7 +167,8 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : ChildTarge
     let some count := body.findIdx? (·.name == c.count) | throw (header "missing child count")
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
-  let forms := if cs.length == 1 then [] else pairs.forms linked.name
+  let forms := if cs.length == 1 then [] else
+    pairForms (pairs.nestedSplits.contains linked.name) (pairs.ranges.contains linked.name)
   return ⟨worker, forms.map fun k => (frame.wrapper d n k).install d⟩
 
 /-- Policy bindings are checked against authored signatures. Only afterwards do
@@ -186,7 +187,8 @@ def Authored.interfaces (a : Authored) (scope : ProcedureScope) : List SliceInte
   a.scope.procs.filterMap fun d => do
     guard (!d.isPrivate && !(children d).isEmpty)
     let (origin, base) ← a.targets[d.name]?
-    let entries := ["","_split","_split_child","_ranges","_ranges_child"].filterMap fun suffix => do
+    let forms := pairForms (nestedSplits := true) (ranges := true)
+    let entries := ("" :: forms.map PairForm.suffix).filterMap fun suffix => do
       let entry ← scope.locals[(origin,base ++ suffix)]?
       return (suffix,entry.name)
     return ⟨{d with body := #[], labels := [], locals := []},entries⟩

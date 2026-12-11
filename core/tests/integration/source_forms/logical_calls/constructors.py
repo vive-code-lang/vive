@@ -46,6 +46,19 @@ fn caller(value) -> a b c
         assert observe(fn, 511) == (66047, 4, 12)
         self.check_framed()
 
+    def test_defaults_after_input_groups(self):
+        fn = self.export("""defaults word wrapping
+signature X x
+signature Y y
+struct Triple x y:word fee:word=3
+private fn score(..one:X, ..two:Y, fee=5) => one.x + two.y + fee
+fn caller ..left:X ..right:Y fee -> a b c
+  row := Triple(..left, ..right)
+  return row.fee, score(..left, ..right)?, score(..left, ..right, y: 11)?
+""", [WORD, WORD, WORD])
+        assert observe(fn, 4, 5, 100) == (3, 14, 20)
+        self.check_framed()
+
     def test_field_initializers(self):
         (self.work / "width.vive").write_text("private record Width open in caller.vive x y:u8=7 derive copy forget\n")
         fn = self.export("""imports width

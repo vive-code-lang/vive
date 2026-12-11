@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Difference.Reference
 import Vive.Core.Optimize.Elision.Provider

@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Two ways to compute an unsigned mean without overflowing the
     width of the operands. Shared and distinct bits account for the

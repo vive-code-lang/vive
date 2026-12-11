@@ -8,6 +8,7 @@ namespace Vive.Compiler.Rendered.ObjectStorage
 open Core
 open Native.ObjectC.Managed (Agreement)
 open C.Service (Profile)
+open C.Service.Body.Parser (Selection)
 abbrev ordinary : Profile := {observe := false}
 def initial (p : Checked) : Reference.Memory := {regions := p.byteData.map ByteArray.mk}
 
@@ -35,23 +36,29 @@ structure Profiles (u : C.TranslationUnit) (a : C.Service.Body.Definitions → T
   primary : Ordinary u a
   covered : ∀ cfg, cfg.observe = false → Nonempty (a (C.Objects.Managed.parse u cfg))
 
-private def validation {a : C.Service.Body.Definitions → Type} (test : ∀ ds,Result (a ds))
-    (base : Ordinary u a) (cfg : Profile) :
-    Result (PLift (cfg.observe = false → Nonempty (a (C.Objects.Managed.parse u cfg)))) := do
-  if disabled : cfg.observe = true then return ⟨by simp [disabled]⟩
-  if identical : C.Objects.Managed.source u cfg = C.Objects.Managed.source u ordinary then
-    have same : C.Objects.Managed.parse u cfg = C.Objects.Managed.parse u ordinary := by
-      simp [C.Objects.Managed.parse,identical]
-    return ⟨fun _ => ⟨by rw [same]; exact base⟩⟩
-  let verified ← test (C.Objects.Managed.parse u cfg)
-  return ⟨fun _ => ⟨verified⟩⟩
+/-- Pass the prepared reader into the traversal so every profile
+    shares one normalization of the selected unit. -/
+private def validateProfiles (input : Selection.Reader (C.Objects.Managed.unguarded u))
+    {a : C.Service.Body.Definitions → Type} (test : ∀ ds, Result (a ds)) : Result (Profiles u a) := do
+  let parse := fun key => C.Service.Body.Parser.compileWith u key (typed := true)
+  have same (cfg : Profile) : parse (input.read cfg) = C.Objects.Managed.parse u cfg := by
+    rw [input.same cfg]
+    rfl
+  let first := input.read ordinary
+  let base ← test (parse first)
+  let visit (cfg : Profile) : Result (PLift (cfg.observe = false → Nonempty (a (C.Objects.Managed.parse u cfg)))) := do
+    if disabled : cfg.observe = true then return ⟨by simp [disabled]⟩
+    let key := input.read cfg
+    let verified : a (parse key) ←
+      if equal : key = first then pure (equal.symm ▸ base) else test (parse key)
+    return ⟨fun _ => ⟨same cfg ▸ verified⟩⟩
+  let proof ← Certification.all visit Profile.all
+  let primary : a (C.Objects.Managed.parse u ordinary) := same ordinary ▸ base
+  return ⟨primary,fun cfg => proof.down cfg cfg.listed⟩
 
-def profiles (root : String) (u : C.TranslationUnit) {a : C.Service.Body.Definitions → Type}
-    (test : ∀ ds,Result (a ds)) : Result (Profiles u a) := do
-  let base ← test (C.Objects.Managed.parse u ordinary)
-  let visit (cfg : Profile) := (validation test base cfg).mapError (fun e => Certification.Failure.mk root none e)
-  let proof ← (Certification.all visit Profile.all).mapError (·.reason)
-  return ⟨base,fun cfg => proof.down cfg cfg.listed⟩
+def profiles (u : C.TranslationUnit) {a : C.Service.Body.Definitions → Type}
+    (test : ∀ ds, Result (a ds)) : Result (Profiles u a) :=
+  validateProfiles (Selection.prepare (C.Objects.Managed.unguarded u)) test
 
 def inspect (p : Checked) (root : String) (u : C.TranslationUnit) (sym : String) (xs : List UInt64) (fuel := 100000) :
     Result (Certificate p root u sym xs) :=
@@ -59,7 +66,7 @@ def inspect (p : Checked) (root : String) (u : C.TranslationUnit) (sym : String)
   | none => .error "unknown managed worker"
   | some proc => do
     if sig : accepts proc xs.length then
-      let all ← profiles root u fun ds => Native.ObjectC.Managed.check p proc ds sym xs (initial p) fuel
+      let all ← profiles u fun ds => Native.ObjectC.Managed.check p proc ds sym xs (initial p) fuel
       return ⟨proc,named,sig,fuel,all.primary,all.covered⟩
     throw "managed worker expects a different initial argument tuple"
 

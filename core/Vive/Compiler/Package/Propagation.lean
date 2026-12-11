@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Std.Data.HashMap.Basic
 
 /-! Propagate native package facts between named workers. A changed
     fact schedules its dependents. Object placement uses a fixed sender

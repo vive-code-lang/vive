@@ -15,7 +15,7 @@ def public_ (file : String) (d : Declaration) :=
   if d.isPrivate then [] else (definition file d).map fun (site,_) => (site.2,site)
 
 def annotations (file : String) (d : Declaration) :=
-  (definition file d).flatMap fun (site,p) => p.frame.formals.filterMap (formalType? site p.frame)
+  (definition file d).flatMap fun (site,p) => p.frame.formals.filterMap (formalType? site p.frame.declaredType)
 
 def hosts (_ : String) (d : Declaration) : List (String × Unit) :=
   match d.words with

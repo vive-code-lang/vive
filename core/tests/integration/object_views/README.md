@@ -341,11 +341,20 @@ any incomplete trailing field. In `data.u24be[offset]`, the explicit layout
 reads at a byte offset. In `samples[i]`, the declared type selects a field
 by ordinal. C callers pass a byte pointer and byte count.
 
-With Clang installed, run the [native comparison](check.py) from the root.
+From the repository root, build and run the [execution checks](execution.py)
+with the host C compiler.
 
 ```sh
-./dev build vive nativeC
-python3 core/tests/integration/object_views/check.py
+./dev check source --match object_views/execution.py
 ```
 
-The runner compares the full byte image to Reference on success and refusal, including malformed fields and the padding sentinel. It tests address alignment separately by starting one byte into aligned storage and opening a view seven bytes later. It also checks that the compiler rejects a parent read while the mutable child is live.
+The runner compares the full byte image to Reference on success and refusal,
+including malformed fields and the padding sentinel. It tests address alignment
+separately by starting one byte into aligned storage and opening a view seven
+bytes later.
+
+Use `--match object_views/admission.py` to check [borrow and layout errors](admission.py),
+including reads of a parent with a live mutable child. Use `--match object_views/proofs.py`
+to check [proof coverage](proofs.py) of indexed accesses and [disjoint windows](packed.vive).
+Only the proof client needs `viveCoverage`. Use `--match object_views` for the
+[complete suite](check.py).

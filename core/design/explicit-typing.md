@@ -198,12 +198,18 @@ obligations](../Vive/Core/Typing/Contracts.lean) and [fault dependencies](../Viv
 `contracts_terminate` covers rejection as well as success.
 
 The [plan solver](../Vive/Core/Preservation.lean) follows demanded inputs
-through calls and solves both exits together. Each dependency comes from a
-finite argument list. Requeuing removes a claim, and the worklist shrinks
-between removals. `CallFrame.infer_iff` says an input is preserved on an
-exit exactly when some closed plan justifies it. The solver considers all
-syntactic paths to the exit. A property that depends on a particular runtime
-value or an opaque implementation may therefore be unavailable.
+through calls and solves both exits together. As it discovers a formal, it
+records which callees receive it and which callers to revisit if a claim
+fails. Each dependency comes from a finite argument list. Requeuing removes
+a claim, and the worklist shrinks between removals. `CallFrame.infer_iff`
+says an input is preserved on an exit exactly when some closed plan
+justifies it. For each claim, the
+[control-flow traversal](../Vive/ControlFlow/Reachable.lean) can visit an
+instruction twice, once with the input held and once after a possible change.
+[`CallFrame.checks_iff`](../Vive/Core/CallFrame/Checks.lean) relates this
+check to all syntactic paths to the exit. A property that depends on a
+particular runtime value or an opaque implementation may therefore be
+unavailable.
 
 The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
 before resolving procedure bodies. Procedure arguments and record declarations
@@ -217,6 +223,9 @@ A declared slot, a
 and a type used in a layout query pass the same
 [slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
 a storable element type and a C object layout for that element.
+Views of the same product and type arguments reuse its declaration check.
+[`Admissions.require_eq`](../Vive/Core/IR/ObjectQueries.lean) proves that
+this gives the same answer as validating the layout from scratch.
 [`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
 the recursive type check with `Typing.Formed` for a supplied record lookup
 and for the program's record table.
@@ -228,6 +237,11 @@ parent must be covered. The search builds a graph of borrowers only
 when direct traversal cannot settle the query.
 [`CoveredBy.check_iff`](../Vive/Core/Loans.lean) equates this decision
 with the inductive rule, including for cycles.
+
+The [lender lookup](../Vive/Core/Check/LenderNames.lean)
+selects the first matching argument in declaration order. Loan checks
+read that argument's type and lifetime. Method comparisons use its
+position so the two procedures can name their arguments differently.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.

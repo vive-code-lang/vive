@@ -76,8 +76,8 @@ def main():
         got = json.loads(sp.check_output([native, "reference", SOURCE, "word_sign_extend", str(raw), str(width)]))
         ok, value = extend(raw, width)
         assert got == dict(status="ok" if ok else "err", result=value if ok else None)
-    compare("Reference readers", ["lean", "--run", HERE / "Reference.lean", SOURCE, out / "reads"],
-            read_gold, env=os.environ | {"LEAN_PATH": str(issuer / ".lake/build/lib/lean")})
+    compare("Reference readers", ["lake", "env", "lean", "--run", HERE / "Reference.lean", SOURCE, out / "reads"],
+            read_gold, cwd=issuer)
     sources = [out / ("vive_" + name + ".c") for name in PROCS]
     for cc in a.cc:
         folder = out / Path(cc).name

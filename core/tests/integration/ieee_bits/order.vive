@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports std/ieee_order
+instantiate FloatNumberKey rank32 u32 f32.inf.bits
+instantiate FloatNumberKey rank64 u64 f64.inf.bits

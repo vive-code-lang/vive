@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Group
 
 /-! Each helper call in an inspected worker has a definition with its

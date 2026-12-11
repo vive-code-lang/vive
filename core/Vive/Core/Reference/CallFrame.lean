@@ -56,7 +56,7 @@ def prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :=
   prepareWindows slots args windows (gatherArgs slots args) []
 
 theorem prepare_empty (s : Slots) (args : List Nat) :
-    prepareCall s args [] = .ok (some ((args.map (fun i => s[i]!)).toArray,[])) := rfl
+    prepareCall s args [] = .ok (some (gatherArgs s args,[])) := rfl
 
 def restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
   views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
