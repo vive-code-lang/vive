@@ -23,19 +23,34 @@ def add (edges : List Edge) (caller callee : String) (params : List String) (arg
     add more caller callee ps ts
   | _, _ => edges
 
-def check (edges : List Edge) : Result Unit := do
-  unless edges.any (·.grows) do return
-  let mut ids : Std.HashMap Vertex Nat := {}
-  for e in edges do
-    for vertex in [e.src,e.dst] do
-      unless ids.contains vertex do ids := ids.insert vertex ids.size
-  let mut graph := Array.replicate ids.size []
-  for e in edges do graph := graph.modify ids[e.src]! (ids[e.dst]! :: ·)
-  let mut component := Array.replicate ids.size 0
-  for (members,id) in (Vive.ControlFlow.components? graph).get!.zipIdx do
-    for v in members do component := component.set! v id
-  for e in edges do
-    if e.grows && component[ids[e.src]!]! == component[ids[e.dst]!]! then
-      throw s!"unbounded type specialization: {e.src.1}.{e.src.2} grows through {e.dst.1}.{e.dst.2}"
+abbrev IDs := Std.HashMap Vertex Nat
+abbrev Network := Vive.ControlFlow.Forest.Graph
+
+def intern (ids : IDs) (v : Vertex) := if ids.contains v then ids else ids.insert v ids.size
+def endpoints (ids : IDs) (e : Edge) := intern (intern ids e.src) e.dst
+def index (es : List Edge) := es.foldl endpoints {}
+
+def connect (ids : IDs) (graph : Network) (e : Edge) := graph.modify ids[e.src]! (ids[e.dst]! :: ·)
+def graph (ids : IDs) (es : List Edge) := es.foldl (connect ids) (Array.replicate ids.size [])
+
+def record (xs : Array Nat) (item : List Nat × Nat) := item.1.foldl (fun out v => out.set! v item.2) xs
+def labels (n : Nat) (trees : List (List Nat)) := trees.zipIdx.foldl record (Array.replicate n 0)
+
+def bad (ids : IDs) (out : Array Nat) (e : Edge) := e.grows && out[ids[e.src]!]! == out[ids[e.dst]!]!
+
+/-- Return the first growing edge whose endpoints lie in the same
+    strongly connected component. Without growth there is no graph to build. -/
+def first? (es : List Edge) : Option Edge :=
+  if es.any Edge.grows then
+    let ids := index es
+    let trees := (Vive.ControlFlow.components? (graph ids es)).get!
+    es.find? (bad ids (labels ids.size trees))
+  else none
+
+def why (e : Edge) := s!"unbounded type specialization: {e.src.1}.{e.src.2} grows through {e.dst.1}.{e.dst.2}"
+
+def verdict (selected : Option Edge) : Result Unit := selected.elim (.ok ()) (fun e => .error (why e))
+
+def check (es : List Edge) : Result Unit := verdict (first? es)
 
 end Vive.Core.TypeGrowth
