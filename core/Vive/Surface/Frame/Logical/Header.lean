@@ -6,18 +6,20 @@ namespace Vive.Surface.Frame.Logical
 
 def hasBodyMarker (ts : Array Token) := (bodyMarker? ts).isSome
 
+/-- InputGroup.expand has already normalized the signature and spliced
+    its dependencies. Keep the original groups and their source sites. -/
 def signatureHeader (path : String) (ts : Array Token) : Except String (Array Token) := do
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
-  let signature := ts.extract 2 (ts.size-1)
   if hasBodyMarker ts then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
-  return signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
+  return ts.set! 0 (name.toSite.token "fn")
 
 def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
+  let name := (ts[1]?.getD ts.back!).text
   let tokens ← signatureHeader path ts
   discard <| Pass.finish (parseHeader none defaults) {path,tokens}
-  return ((ts[1]?.getD ts.back!).text,tokens.extract 2 (tokens.size-1))
+  return (name,tokens.extract 2 (tokens.size-1))
 
 /-- Separate the group's namespace from callable declaration families. -/
 def publicKey (name : String) := ".." ++ name
