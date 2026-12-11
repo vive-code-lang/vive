@@ -47,6 +47,10 @@ def lean(path, *args, run=True):
     return Check(path, (imports(path),), command, CORE)
 
 
+def compiled(path, target):
+    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target,), CORE)
+
+
 def python(path, *targets, args=(), replay=None):
     path = INTEGRATION / path
     return Check(path, targets, (sys.executable, path, *args), replay=replay)
@@ -63,7 +67,7 @@ NETWORK_CHECK = python(NETWORK / 'replay.py', 'vive', 'viveCoverage',
 LINKED_CALLS = python('linked_calls.py', 'vive', 'nativeC', 'declarations')
 CORRESPONDENCE = [
     unit('CoreTyping'), unit('ReferenceOwnership'),
-    lean('tooling/Correspondence.lean'), lean('tooling/SurfacePrograms.lean'),
+    lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
     lean('tooling/Linking.lean'), lean('tooling/NativeTransfers.lean'),
 ]
 BYTE_FRAMES = imports('ByteFrames.lean')
@@ -81,7 +85,7 @@ SUITES = {
         lean(CORE / 'examples/check-interleaving.lean', run=False),
         lean(CORE / 'std/tests/sync/Arena.lean'),
         python('tooling/programs.py', 'viveCoverage'),
-        lean('integers/Rendered.lean'), lean('foreign_callback/Ownership.lean'),
+        compiled('integers/Rendered.lean', 'renderedIntegers'), lean('foreign_callback/Ownership.lean'),
         lean('checked_optimizer/Elision.lean'), NETWORK_CHECK,
     ],
     'core-packages': [

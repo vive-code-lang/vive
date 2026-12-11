@@ -81,6 +81,8 @@ Name the observation in the report. A retained-corpus check exercises its valida
 
 Run the commands in this table from the checkout root. `./dev check calls source host` builds the combined prerequisites once and runs the independent clients concurrently. Choose any combination of Core and standard-library suites listed by `./dev check --help`. The [suite runner](../core/tests/run.py) lists the precise build targets and clients. Use `lake build CoreUnits` in `core/` for all compile-time unit assertions.
 
+The suite compiles the [integer statement reader](../core/tests/integration/integers/Rendered.lean) and [Surface program reader](../core/tests/integration/tooling/SurfacePrograms.lean) once. Lake checks the declarations when it builds them. Each invocation runs the fixture programs again. To replay either client directly from `core/`, run `lake exe renderedIntegers` or `lake exe surfacePrograms`.
+
 To narrow a run, pass one or more test paths after `--test` or filter the paths with `--match` and a substring or quoted glob. The runner builds only the selected checks’ prerequisites and supplies each client’s arguments. This example compares the C loop guards with Lean’s trip counts and span checks.
 
 <!-- vive:run -->
