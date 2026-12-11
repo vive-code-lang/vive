@@ -72,6 +72,20 @@ def object_clients(directory, *execution_tools):
     ]
 
 
+def framed_clients():
+    replay = INTEGRATION / 'source_forms/frame_places.py'
+    root = replay.with_suffix('')
+    tools = ('vive', 'nativeC', REFERENCE_CASES)
+    return [
+        python(root / 'declarations.py', *tools, replay=replay),
+        python(root / 'ownership.py', *tools, replay=replay),
+        python(root / 'exports.py', *tools, 'surfaceCompiler', replay=replay),
+        python(root / 'inputs.py', *tools, 'viveCoverage', replay=replay),
+        python(root / 'transfers.py', *tools, 'viveCoverage', replay=replay),
+        python(root / 'package.py', 'packageCore', replay=replay),
+    ]
+
+
 def logical_clients():
     replay = INTEGRATION / 'source_forms/logical_calls.py'
     for script in sorted(replay.with_suffix('').glob('*.py')):
@@ -175,7 +189,7 @@ SUITES = {
         python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
         python('allocators/check.py', 'vive', 'nativeC', 'packageCore'),
         python('source_forms/check.py', 'vive', 'surfaceCompiler'),
-        python('source_forms/frame_places.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'viveCoverage'),
+        *framed_clients(),
         *logical_clients(),
         python('source_forms/hex.py', 'vive'),
         python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
