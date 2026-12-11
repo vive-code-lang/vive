@@ -283,18 +283,17 @@ def render? (frame : LaneFrame p) (admittedFP : Bool) (replay : Nat → Array St
   let lanes := mapLanes plan
   let size := extent lanes
   let (target,body) ← group? frame (fun () => replay lanes) share lanes (check == .beforeEffects)
-  let guards := plan.cSeparationTests "lane_count" frame.place frame.arg frame.admittedByteLoans
   -- A deterministic entry admits its controls before any source effect
   -- and restores them across foreign calls, including protected links.
   let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"]
       else if admittedFP then [] else ["vv_ieee_admitted()"]
-  let test := String.intercalate " && " (s!"lane_count >= {size}" :: controls ++ guards)
+  let test := String.intercalate " && " (s!"lane_count >= {size}" :: controls ++ frame.separationTests)
   let mut lines := #[s!"  if ({test})" ++ " {"]
   if lanes != PackedTranspose.recordLanes then
     let offsets := String.intercalate ", " ((List.range lanes).map toString)
     lines := lines.push s!"    VV_IEEE_PACK({size}, {offsets});"
   lines := lines.push "    do {" ++ body
-  for i in plan.cursors do lines := lines.push s!"      {frame.place i} += {size};"
+  lines := frame.advance lines size
   return (target, lines ++ #[s!"      lane_count -= {size};",
     "    } while (lane_count >= " ++ size ++ ");", "  }"])
 

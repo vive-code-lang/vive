@@ -227,7 +227,7 @@ private def translatedAt? (p : CheckedProc) (r : Region) (counter : SSA.Value) (
 /-- Recover `(base * scale + lap * step) * unit` for a zero-based cursor. -/
 def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
     Array Span := Id.run do
-  unless !t.postTest && t.phase == 0 && t.step == 1 && t.relation == .less do return #[]
+  unless t.UnitAscent do return #[]
   let some recu := f.recurrences.find? (·.home == t.counter) | return #[]
   unless recu.initial.all (·.2 == .literal 0) do return #[]
   -- Version scaled streams together. A remaining indexed refusal in the

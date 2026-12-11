@@ -32,28 +32,18 @@ theorem present (has : Present s i) : Present (project mask s) i := by
   simp only [Present,project,Array.getElem?_mapIdx,seen,Option.map_some]
   cases v <;> exact ⟨_,rfl⟩
 
-private theorem reads_iff : readArg s (.reg i) = .ok a ↔ s[i]? = some (some (.word a)) := by
-  constructor
-  · intro read
-    obtain ⟨v,hit,done⟩ := Result.bind_ok read
-    cases v <;> try contradiction
-    cases done
-    exact Workers.live_cell hit
-  · intro hit
-    simp [readArg,liveAt,hit,bind,Except.bind,pure,Except.pure]
-
 theorem original (got : readArg (project mask s) x = .ok a) :
     ∃ n, readArg s x = .ok n ∧ a = operand mask x n := by
   cases x with
   | lit k => exact ⟨k,rfl,(Except.ok.inj got).symm⟩
   | reg i =>
-    rw [reads_iff,project,Array.getElem?_mapIdx] at got
+    rw [readArg_reg_iff,project,Array.getElem?_mapIdx] at got
     obtain ⟨v,hit,eq⟩ := Option.map_eq_some'.mp got
     cases v with
     | none => contradiction
     | some y =>
       cases y <;> simp only [projectCell,Option.some.injEq] at eq <;> try contradiction
-      exact ⟨_,reads_iff.mpr hit,(Value.word.inj eq).symm⟩
+      exact ⟨_,readArg_reg_iff.mpr hit,(Value.word.inj eq).symm⟩
 
 theorem smaller (mask : Mask) (x : Arg) (n : UInt64) : (operand mask x n).toNat ≤ n.toNat := by
   cases x with
@@ -83,7 +73,7 @@ private theorem word_cell (live : Aligned w addr store s) (slot : binding w i = 
   obtain ⟨_,got⟩ := has
   obtain ⟨n,found,fit,_,encoded⟩ := live.read slot got
   have nonbyte : v.ty ≠ .fixed IntDomain.octet.rep := by rw [kind,ty]; split <;> decide
-  refine ⟨intWord n,reads_iff.mpr (by rwa [encoded nonbyte] at got),?_⟩
+  refine ⟨intWord n,readArg_reg_iff.mpr (by rwa [encoded nonbyte] at got),?_⟩
   rwa [Workers.decoded n (unsigned (kind ▸ fit))]
 
 theorem readable (live : Aligned w addr store (project mask s)) (valid : Word mask w x)
