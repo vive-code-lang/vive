@@ -59,49 +59,76 @@ private def runtimeTypes : List String :=
 
 def Layout.typeNames (l : Layout) : List String := runtimeTypes ++ l.types.map l.ctype
 
+/-- Every unit shares the runtime types. Extend that set with its own layout. -/
+def Layout.typeIndex (l : Layout) : Std.HashSet String :=
+  runtime.insertMany (l.types.map l.ctype)
+where
+  runtime : Std.HashSet String := Std.HashSet.ofList runtimeTypes
+
 private def runtimeFunctions : List String :=
   ["vv_clz64", "vv_ctz64", "vv_pack_flags", "vv_byte_mismatch", "vv_byte_word_mismatch",
    "vv_slots_find", "vv_slots_mask", "vv_fill_uniform", "vv_fill_ends"]
 
+/-- Build the entry index once. Most providers never need the generated
+    worker names or the IEEE environment, so resolve those on demand. -/
+structure ProviderRule where
+  lowering : Lowering
+  entries : EntryIndex
+  types : Thunk (Std.HashSet String)
+  generated : Thunk (List (Optimizer.Workers.Frame × String))
+  ieee : Thunk Bool
+
+def Lowering.providerRule (l : Lowering) (exported : String) : ProviderRule where
+  lowering := l
+  entries := l.graph.entryIndex exported
+  types := Thunk.mk fun _ => l.layout.typeIndex
+  generated := Thunk.mk fun _ => l.workerFrames.zip (l.graph.procs.map (l.symbol ·.decl.name))
+  ieee := Thunk.mk fun _ => l.usesIeeeRuntime
+
 /-- Prototypes must be usable alongside the selected C declarations. -/
-def Lowering.providerRule (l : Lowering) (exported : String) : String → Provider → Result Unit :=
-  let p := l.graph
-  let isEntry := (p.entryIndex exported).contains
+def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider) : Result Unit := do
+  let l := rule.lowering
   let namePrefix := l.layout.namePrefix
-  let generated := Thunk.mk fun _ => l.workerFrames.zip (p.procs.map (l.symbol ·.decl.name))
-  let usesIeeeRuntime := Thunk.mk fun _ => l.usesIeeeRuntime
-  let types := Thunk.mk fun _ => Std.HashSet.ofList l.layout.typeNames
-  fun symbol shape => do
-    -- A header call uses the declaration already supplied by pthread.h.
-    if shape != .header && symbol.startsWith "pthread_" && p.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
-      throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
-    if isEntry symbol then
-      throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-    if fpRuntimeSymbol symbol && usesIeeeRuntime.get then
-      throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-    if runtimeFunctions.contains symbol ||
-        l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
-        l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
-        (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
-      throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
-    if types.get.contains symbol then
-      throw s!"foreign C symbol '{symbol}' conflicts with a C type name"
+  -- A header call uses the declaration already supplied by pthread.h.
+  if shape != .header && symbol.startsWith "pthread_" && l.graph.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
+    throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
+  if rule.entries.contains symbol then
+    throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+  if fpRuntimeSymbol symbol && rule.ieee.get then
+    throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
+  if runtimeFunctions.contains symbol ||
+      l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
+      l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
+      (symbol.startsWith namePrefix && rule.generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
+    throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+  if rule.types.get.contains symbol then
+    throw s!"foreign C symbol '{symbol}' conflicts with a C type name"
 
 /-- Keep one declaration per provider in discovery order. A repeated
     symbol must agree on its complete C parameter roles. -/
-@[specialize] def Provider.collect (check : String → Provider → Result Unit) :
-    List (String × Provider) → List (String × Provider) → Result (List (String × Provider))
-  | [], seen => .ok seen.reverse
-  | (symbol,shape)::rest, seen => do
-    check symbol shape
-    if let some prior := seen.lookup symbol then
-      unless prior == shape do
-        throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
-      collect check rest seen
-    else collect check rest ((symbol,shape)::seen)
+@[inline] def Provider.collect (check : String → Provider → Result Unit) (rows : List (String × Provider)) :
+    Result (List (String × Provider)) :=
+  go check rows [] {}
+where
+  @[specialize] go (check : String → Provider → Result Unit) :
+      List (String × Provider) → List (String × Provider) → Std.HashMap String Provider →
+      Result (List (String × Provider))
+    | [], seen, _ => .ok seen.reverse
+    | (symbol,shape)::rest, seen, names => do
+      match names[symbol]? with
+      | some prior =>
+        if prior == shape then go check rest seen names
+        else
+          check symbol shape
+          throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
+      | none =>
+        check symbol shape
+        go check rest ((symbol,shape)::seen) (names.insert symbol shape)
 
 def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × Provider)) := do
   let calls ← providerCalls l.graph
-  Provider.collect (l.providerRule exported) (calls ++ l.layout.storageProviders) []
+  let rows := calls ++ l.layout.storageProviders
+  if rows.isEmpty then return []
+  Provider.collect (l.providerRule exported).check rows
 
 end Vive.Core.Native
