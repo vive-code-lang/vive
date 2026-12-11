@@ -26,8 +26,6 @@ theorem word_step (val : liveAt slots src = .ok (.span xs)) (idx : readArg slots
   cases read : xs[i.toNat]? <;>
     simp [runOp,readWords,val,idx,read,apply,effect,save,bind,Except.bind,pure,Except.pure]
 
-def fromLayout (l : ByteLayout) : Access := if l = .u8 then .element else .packed l
-
 @[simp] theorem selected : apply (fromLayout l) (.bytes b) m [i] = (Packet.atom (readPacked b m i l),m) := by
   unfold fromLayout; split <;> simp_all [apply]
 

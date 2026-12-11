@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
 import Vive.Compiler.Correspondence.Lexical.Services.Reader
 
 /-! Check a family of retained value bodies under an independent set

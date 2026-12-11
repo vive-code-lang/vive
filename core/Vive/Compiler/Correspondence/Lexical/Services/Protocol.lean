@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Services.Contract
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Formals
 
 /-! The ordinary outcome protocol uses either a declared singleton or the
     published word lanes. The constructor ordinal and payload capacity
