@@ -53,7 +53,7 @@ def codec (m : Meaning) (name : String) : Result Codec := do
   let some s := m.bodies[name]? | throw s!"missing source procedure '{name}'"
   let some layout := s.layouts[s.fn.decl.name.text]? | throw s!"missing source interface '{name}'"
   let header ← Vive.Frontend.Header.read parseTy [] s.fn.path s.fn.path name layout.isPrivate layout.frame
-  Codec.ofHeader header
+  Codec.ofHeader {header with sourceName := m.sourceNames.getD header.name header.sourceName}
 
 def parse (t : Text) (name : String) (args : List String) : Result HostCall := do
   let fmt ← codec (← t.read) name
