@@ -80,23 +80,6 @@ private def splitDemands (uses : Array Demand) : Option (Array Demand × Array D
   let left := (keys.extract 0 (keys.size / 2)).foldl (·.insert ·) ({} : Std.HashSet (Value × Value))
   return some (uses.partition (fun u => left.contains (key u)))
 
-private def Answers.remember (s : Answers p) (c : Certificate p) (u : Demand) : Answers p :=
-  match bound : c.width? u.pc u.high u.low with
-  | none => s
-  | some k =>
-    if (s.facts[(u.pc,u.high,u.low)]?).any (k ≤ ·) then s else
-    ⟨s.facts.insert (u.pc,u.high,u.low) k, by
-      intro pc high low width found
-      rw [Std.HashMap.getElem?_insert] at found
-      split at found
-      · rename_i same
-        have eq := beq_iff_eq.mp same
-        simp only [Prod.mk.injEq] at eq
-        obtain ⟨rfl,rfl,rfl⟩ := eq
-        cases found
-        exact ⟨c,bound⟩
-      · exact s.certified _ _ _ _ found⟩
-
 private def demandSlices (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Array Demand) :
     Array DemandSlice := Id.run do
   if uses.isEmpty then return #[]
@@ -123,21 +106,10 @@ private def demandSlices (p : CheckedProc) (dependencies : SSA.Dependencies) (us
     unless duplicate do slices := slices.push part
   return slices
 
-private def replaySlices (p : CheckedProc) (slices : Array DemandSlice) (hi lo : Value) :=
-  slices.toList.reverse.flatMap fun batch =>
-    if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch).certificates else []
-
 private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) (noExtentBound : Std.HashSet Nat) : Replay p where
   noExtentBound
-  certificates hi lo := replaySlices p slices.get hi lo
-  query uses answers := Id.run do
-    let mut result := answers
-    for batch in slices.get do
-      let relevant := uses.filter (fun u => batch.basis.tracks u.high && batch.basis.tracks u.low)
-      if !relevant.isEmpty then
-        for c in (solve p batch).certificates do
-          result := relevant.foldl (fun a u => a.remember c u) result
-    return result
+  groups := deferredIndex fun _ => slices.get.map fun batch =>
+    ⟨batch.basis, fun _ => (solve p batch).certificates⟩
 
 /-- A positive width must occur explicitly in a compressed incoming row.
     Stop searching once every requested extent has such a witness. -/
