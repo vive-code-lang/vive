@@ -103,7 +103,7 @@ private def exchangedViews : Bool := Id.run do
 
 private def separation : Bool := Id.run do
   let d := proc "windows" [formal "a" .bytes, formal "b" .bytes, formal "c" .mutbytes, formal "cut" .word] #[.ret true]
-  let origins := (EffectPlan.build {records := [],procs := [d]} {}).backings d #[0,1,2]
+  let origins := (EffectPlan.build {records := [],procs := [d]} {}).backings d.slotTable #[0,1,2]
   let a : Window := ⟨2,some ⟨0,.lit 0,.reg 3⟩⟩
   let b : Window := ⟨2,some ⟨1,.reg 3,.lit 3⟩⟩
   return origins.windowSeparationAt 0 false a b == .proved &&
@@ -230,7 +230,7 @@ private def nestedCuts : Bool := Id.run do
     .ret true, .ret false] (["prefix","tail","low","high","item"].map slot) [cut.decl]
   let effect : CallSummary := { success := some {descriptors := 12}, refusal := some {}, split? := some ⟨0,2,3⟩ }
   let plan := EffectPlan.build {records := [], procs := [row]} {} { lookup := fun _ _ => effect }
-  let backing := plan.backings row #[2,4,6]
+  let backing := plan.backings row.slotTable #[2,4,6]
   let apart := fun pc i => (backing.at? pc i).any fun x =>
     (backing.at? pc 6).any (x.splitApart ·)
   -- Keep the previous prefix across a second trip through the same
@@ -240,7 +240,7 @@ private def nestedCuts : Bool := Id.run do
     .step (.call "cut" [] [0,1,2,3] []) 2 4,
     .step (.openWindow ⟨4,2,.lit 0,.reg 1,none⟩) 3 4,
     .step (.bin .sub 1 (.reg 1) (.lit 1)) 1 4, .ret false] row.decl.locals [cut.decl]
-  let paths := plan.backings repeatCut #[2,3,4]
+  let paths := plan.backings repeatCut.slotTable #[2,3,4]
   let some old := paths.at? 2 4 | return false
   let some x := paths.at? 2 2 | return false
   let some y := paths.at? 2 3 | return false
