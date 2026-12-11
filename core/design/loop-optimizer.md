@@ -1115,7 +1115,24 @@ computed in 32 bits. A wide destination alone does not force narrow
 arithmetic or comparisons into wider lanes. The checked values and
 the order of writes stay the same.
 
-Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
+In the JSON report, `facts.effects.during` includes everything observed
+during an iteration, including a callback followed by a fault.
+`facts.effects.continuing` tells you what the next iteration can reuse.
+If a helper shrinks a buffer only on refusal and refusal exits the loop,
+the successful continuation still has its original length. If refusal
+rejoins the loop, the next access needs a new bound. The first ordering
+`barrier` identifies the operation that constrains motion.
+[Region effects](../Vive/Core/Optimize/Loops/Effects.lean) ·
+[Host projections](../Vive/HostView/ABI.lean)
+
+In Lean, [build the effect plan](../Vive/Core/Optimize/EffectSummary.lean)
+once for the checked graph. Pass it to `Loops.Definitions.build p effects info`
+and reuse `defs.facts` across the regions in `info`. A pass that reads
+[call effects](../Vive/Core/Optimize/EffectPlan.lean) can import
+`Vive.Core.Optimize.EffectPlan` without loading the analyses that infer
+[published summaries](../Vive/Core/Optimize/CallSummary.lean).
+Use `EffectPlan.standalone p` only when examining a procedure in isolation.
+It has no contracts for other workers.
 
 - In the [direct RGB converter](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.
 - In [`paired_mask`](../tests/integration/typed_lanes/words.vive), a single byte view holds an interleaved source, a contiguous mask and the output. When each iteration reads the first of two little-endian 16- or 32-bit fields, the lane plan can read the pair and retain its low field. This plan has two input streams. Wider loads can shorten the native vectors for additional contiguous inputs. The report shows the wider read. The grouped prefix stops before a short pair or an overlapping output. The original loop can still read an unpaired final field and preserves writes up to the first refusal.

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable
 import Vive.Surface.Effects
 
 /-! S-EFFECT-001. A name requires spawn authority exactly when a finite

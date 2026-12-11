@@ -15,8 +15,8 @@ structure Definitions (p : CheckedProc) where
   accessSites : Array (Nat × Nat) := #[]
   deriving Inhabited
 
-def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
-    (info : Info p := discover p) (effects : EffectPlan := EffectPlan.build {records := [],procs := [p]} {})
+def Definitions.build (p : CheckedProc) (effects : EffectPlan) (info : Info p := discover p)
+    (decisions : Std.HashMap Nat Bool := {})
     (stored : StoredWord.Plan p := none) : Definitions p := Id.run do
   let mut decisions := decisions
   let slots := p.decl.slots.toArray
@@ -416,7 +416,5 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
       if let some span ← q.span? recurs pc then spans := spans.push span
     return ⟨Thunk.mk (fun _ => defs.effects r.header),recurs,trip,sites,spans,required⟩
   return action.run' {}
-
-def facts (p : CheckedProc) (r : Region) : Facts p := (Definitions.build p).facts r
 
 end Vive.Core.Loops

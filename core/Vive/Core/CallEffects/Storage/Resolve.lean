@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Dependents.Closure
 import Vive.Core.CallEffects
 import Vive.Core.CallEffects.Storage.Terms
 
@@ -51,12 +52,9 @@ private theorem reachable (ran : dependents (edges records) (seeds records) = .o
   · intro source
     induction source with
     | direct member origin =>
-      apply Classical.byContradiction
-      exact fun h => (unaffected_calls ran h).1 (seeds_iff.mpr ⟨_,member,origin,rfl⟩)
+      exact (dependents_closed ran).1 (seeds_iff.mpr ⟨_,member,origin,rfl⟩)
     | field member field ref _ ih =>
-      apply Classical.byContradiction
-      intro h
-      exact (unaffected_calls ran h).2 _ (edges_iff.mpr ⟨_,member,_,field,rfl,ref⟩) ih
+      exact (dependents_closed ran).2 _ _ (edges_iff.mpr ⟨_,member,_,field,rfl,ref⟩) ih
 
 /-- The nominal storage set is the least one containing the explicit
     providers and closed under field dependencies. -/
