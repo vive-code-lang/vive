@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Views
+import Vive.C.Export
 import Vive.C.Preprocessor.Projection
 
 /-! A view certificate can consume the complete export or the
