@@ -124,7 +124,7 @@ private def reply (r : ProcInstance) (ready : Option ProcInstance) : Result Proc
 
 private theorem response (t : MethodTable) (r : ProcInstance) :
     t.select r = reply r (t.select r).toOption := by
-  unfold MethodTable.select ProcedureBindings.choose
+  unfold MethodTable.select MethodTable.choice ProcedureBindings.choose
   cases t.lookup r.name
   · rfl
   rename_i row

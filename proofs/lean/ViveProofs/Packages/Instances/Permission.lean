@@ -20,8 +20,8 @@ theorem redirect {p : Checked} (select : p.selectMethod i = .ok j) :
   have selected := requested select
   cases found : p.methods.lookup i.name with
   | none =>
-    simp [MethodTable.select,found] at selected
-    exact .inl (Except.ok.inj selected)
+    left
+    simpa [MethodTable.select,found] using selected
   | some b =>
     rcases chosen selected with same | ⟨item,used,selection⟩
     · exact .inl same.symm
