@@ -352,6 +352,6 @@ def verifyEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts
   if all : facts.all Form.obvious then return ⟨.inl all⟩
   let rows ← entryRows p head inside facts
   let c ← verify p .opaque {} {} rows
-  if h : external p head inside facts c.rows then some ⟨.inr ⟨c,h⟩⟩ else none
+  if h : External p head inside facts c.rows then some ⟨.inr ⟨c,h⟩⟩ else none
 
 end Vive.Core.Optimizer.Elision

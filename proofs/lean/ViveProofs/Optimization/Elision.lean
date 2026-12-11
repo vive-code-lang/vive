@@ -76,7 +76,7 @@ inductive Reached (p : CheckedProc) (inputs : Frames) (scope : Scope) : Nat → 
 
 /-- The two structural exclusions cannot prune a goal justified by any
     closed table at a reachable site, including on cyclic paths. -/
-theorem excludes_false (valid : closed p inputs scope hints rows)
+theorem excludes_false (valid : Closed p inputs scope hints rows)
     (path : Reached p inputs scope pc) (used : (rows.getD pc []).entails g) :
     scope.excludes hints g = false := by
   by_cases empty : scope.entry = []
@@ -85,10 +85,10 @@ theorem excludes_false (valid : closed p inputs scope hints rows)
       induction path with
       | enter =>
         intro f mem
-        exact entails (by simp [empty]) (List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).1 _ mem)
+        exact entails (by simp [empty]) (valid.1 _ mem)
       | next _ src target code edge prior =>
         intro f mem
-        obtain ⟨needs,chosen,proof⟩ := closed_next valid src target code edge f mem
+        obtain ⟨needs,chosen,proof⟩ := valid.2 code src _ edge target f mem
         have prev := fun f h => entails prior (proof f h)
         obtain ⟨_,_,⟨_,rfl⟩|⟨r,rule,_,factor,done⟩⟩ := Edge.alternative chosen
         · exact prev _ (by simp)
