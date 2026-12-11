@@ -40,7 +40,7 @@ def validate (doc : Document) (files : Std.HashMap String String) (s : Server) :
     if Surface.Preamble.present doc.map.source then
       let graph ← Surface.ModuleGraph.load doc.path (some doc.map.source) files
       if graph.frames.isEmpty then return ← surface doc graph s.provider files
-      return ← physical doc files (some graph)
+      return ← physical doc files (some graph) s.provider.library?
     return ← physical doc files
   catch e => return {doc,error := some e.toString}
 
@@ -159,7 +159,8 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
       pure s!"line:{pos.line+1}"
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
   let shorten ← IO.ofExcept (params.getObjValAs? (Option Bool) "shorten")
-  return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []) (shorten.getD false))
+  return toJson (← inspect f.index.doc s.texts s.project name selector
+    (trials.getD []) (shorten.getD false) s.provider.library?)
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/

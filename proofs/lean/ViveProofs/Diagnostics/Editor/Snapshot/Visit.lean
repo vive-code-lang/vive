@@ -52,35 +52,36 @@ def Law (tab : Table) (key : String) (s : Snapshot) (action : IO Snapshot) :=
 private theorem admissible_law (tab : Table) (key : String) (s : Snapshot) : admissible (Law tab key s) :=
   Vive.Analysis.IOOrder.success (fun _ z _ => Recorded tab s → After tab s key z)
 
-abbrev Walker := FilePath → Snapshot → Option String → IO Snapshot
+abbrev Walker := FilePath → Snapshot → ImportContext → IO Snapshot
 
 private def Safe (tab : Table) (f : Walker) := ∀ key s site, Law tab key.toString s (f key s site)
 
 private theorem admissible_safe (tab : Table) : admissible (Safe tab) := by
   unfold Safe
-  apply admissible_pi_apply (fun (key : FilePath) (g : Snapshot → Option String → IO Snapshot) => ∀ s site, Law tab key.toString s (g s site))
+  apply admissible_pi_apply (fun (key : FilePath) (g : Snapshot → ImportContext → IO Snapshot) => ∀ s site, Law tab key.toString s (g s site))
   intro key
-  apply admissible_pi_apply (fun (s : Snapshot) (g : Option String → IO Snapshot) => ∀ site, Law tab key.toString s (g site))
+  apply admissible_pi_apply (fun (s : Snapshot) (g : ImportContext → IO Snapshot) => ∀ site, Law tab key.toString s (g site))
   intro s
   exact admissible_pi_apply (fun _ => Law tab key.toString s) (fun _ => admissible_law tab key.toString s)
 
-private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun k s site => Snapshot.visit k s tab choices site) := by
-  apply Snapshot.visit.fixpoint_induct tab choices (Safe tab) (admissible_safe tab)
+private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun k s site => Snapshot.collect k s tab choices site) := by
+  apply Snapshot.collect.fixpoint_induct tab choices (Safe tab) (admissible_safe tab)
   intro go ih path prior site u z v run valid
   simp only [proceed] at run
   split at run
   · rename_i already
     cases (given.mp run).1
-    exact ⟨valid,.refl _,(valid.index _).mp already,.inl rfl⟩
+    exact ⟨valid.copy ⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl),(valid.index _).mp already,.inl rfl⟩
   rename_i missing
   obtain ⟨text,_,fetch,run⟩ := then_.mp run
-  obtain ⟨⟨initial,imports,values⟩,_,parse,run⟩ := then_.mp run
+  obtain ⟨⟨initial,⟨imports,values,providers⟩⟩,_,parse,run⟩ := then_.mp run
   obtain ⟨updated,unchanged,selection⟩ := parsed parse List.mem_cons_self
   have base : After tab prior path.toString initial := .added valid missing ⟨_,_,_,fetch⟩ updated unchanged
   obtain ⟨out,_,steps,run⟩ := then_.mp run
   have deps : After tab initial path.toString out := by
     rw [←Array.forIn_toList] at steps
-    refine loop steps (After tab initial path.toString) ⟨base.valid,.refl _,base.present,.inl rfl⟩ ?_
+    refine loop steps (After tab initial path.toString)
+      ⟨base.valid.copy ⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl),base.present,.inl rfl⟩ ?_
     intro dep state a move b prev step
     obtain ⟨selector,_,_,step⟩ := then_.mp step
     obtain ⟨⟨parent,child⟩,_,sel,step⟩ := then_.mp step
@@ -126,7 +127,12 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
     exact ⟨deps.valid.copy final_.1.1,moved.trans final_.1.2,final_.1.1.2.symm ▸ deps.present,final_.2⟩
 
 theorem visit (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s) :
-    After tab s path.toString z := visits tab choices path s site u z v run before
+    After tab s path.toString z := by
+  unfold Snapshot.visit at run
+  obtain ⟨_,_,collected,run⟩ := then_.mp run
+  obtain ⟨_,_,_,done⟩ := then_.mp run
+  cases (given.mp done).1
+  exact visits tab choices path s site _ _ _ collected before
 
 theorem requested_text (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s)
     (supply : tab[path.toString]? = some source) : (path.toString,source) ∈ z.texts := by

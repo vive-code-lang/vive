@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import Vive.Core.Check.Flow.Touches
 import Vive.Core.Check.Flow.Pairs
 
@@ -87,23 +88,13 @@ def Holds (P : α → Prop) : ForInStep α → Prop
 
 theorem loop {xs : List α} {f : α → β → Result (ForInStep β)} (init : P base)
     (step : ∀ x ∈ xs, ∀ s, P s → Ensures (Holds P) (f x s)) : Ensures P (forIn xs base f) := by
-  induction xs generalizing base with
-  | nil => rw [List.forIn_nil]; exact out init
-  | cons x xs ih =>
-    rw [List.forIn_cons]
-    apply through (step x List.mem_cons_self _ init)
-    intro action h
-    cases action with
-    | done _ => exact out h
-    | yield _ => exact ih h (fun x hx => step x (List.mem_cons_of_mem _ hx))
+  unfold Ensures at *
+  exact fun _ done => forIn_inv done P init fun x mem a b h hit => step x mem a h b hit
 
 theorem fold {xs : List α} {f : β → α → Result β} (init : P base)
     (step : ∀ x ∈ xs, ∀ s, P s → Ensures P (f s x)) : Ensures P (xs.foldlM f base) := by
-  induction xs generalizing base with
-  | nil => exact out init
-  | cons x xs ih =>
-    exact through (step x List.mem_cons_self _ init)
-      (fun _ h => ih h (fun x hx => step x (List.mem_cons_of_mem _ hx)))
+  unfold Ensures at *
+  exact fun _ done => foldlM_inv done P init fun x mem a b h hit => step x mem a h b hit
 
 end Edits
 

@@ -3,6 +3,13 @@ import Vive.Surface.ModuleGraph
 
 namespace Vive.Surface.ModuleGraph
 
+/-- Resolve an explicit provider selection at the command or source directory. -/
+def providerPaths (paths : List System.FilePath) (buffers : Std.HashMap String String := {})
+    (directory : Option System.FilePath := none) : IO (List System.FilePath) := do
+  if paths.isEmpty then return []
+  let dir ← directory.elim IO.currentDir pure
+  paths.mapM fun file => do return dir / (← entryPath file buffers dir)
+
 /-- The Core source that implements a bundled value module. -/
 def providerFile? : String → Option String
   | "std.bytes" => some "byte_order.vive"
@@ -23,5 +30,10 @@ def Libraries.providers (lib : Libraries) (graph : ModuleGraph) : List System.Fi
     let path := lib.surface / (name.replace "." "/" ++ ".vive")
     guard (unit.path == path.toString)
     return lib.core / "std" / provider
+
+/-- Explicit implementations replace the entire inferred provider selection. -/
+def selectProviders (graph : ModuleGraph) (explicit : List System.FilePath) : IO (List System.FilePath) := do
+  unless explicit.isEmpty do return explicit
+  return (← libraries).providers graph
 
 end Vive.Surface.ModuleGraph

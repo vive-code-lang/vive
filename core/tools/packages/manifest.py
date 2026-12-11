@@ -8,8 +8,6 @@ from pathlib import Path
 import subprocess
 import tomllib
 
-from . import distribution
-
 SDK_ROOT = Path(__file__).resolve().parents[2]
 STDLIB = SDK_ROOT / "std" / "vive.toml"
 VALUE_LIBRARY = (SDK_ROOT if (SDK_ROOT / "revision").is_file() else SDK_ROOT.parent) / "surface/std/vive.toml"
@@ -25,16 +23,21 @@ def manifest_path(path):
     return (path / "vive.toml" if path.is_dir() else path).resolve(strict=True)
 
 
-def exported_member(pkg, image, name):
-    if '.' not in name:
-        return name
-    module, local = name.rsplit('.', 1)
+def public_worker(pkg, image, name):
+    module, _, local = name.rpartition('.')
     api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
     for member in api.get("functions", ()):
         if member["name"] == local:
             return member["symbol"]
-    if local in api.get('core', {}):
-        return api['core'][local]
+    return api.get('core', {}).get(local)
+
+
+def exported_member(pkg, image, name):
+    if '.' not in name:
+        return name
+    symbol = public_worker(pkg, image, name)
+    if symbol is not None:
+        return symbol
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
 
 
@@ -304,7 +307,9 @@ def resolve(root, requested):
             raise ValueError("package dependency cycle through " + str(path))
         binary = path.suffix == ".vpkg"
         if binary:
-            info = by_path[path].archive if path in by_path else distribution.metadata(path)
+            from .distribution import metadata
+
+            info = by_path[path].archive if path in by_path else metadata(path)
             if features and sorted(features) != sorted(info["features"]):
                 raise ValueError(f"{path} was built with features {info['features']}")
             features = info["features"]

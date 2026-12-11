@@ -180,10 +180,10 @@ mutual
     let logical := (← get).logical
     let form ← if next == "." then dottedStore else pure .other
     let cursor := (← get).cursor
-    let typed := typedBinding? cursor
+    let binding := localHead cursor
     let closure := Closure.read (fun slot => compileBody contents slot)
-    if logical.isSome && Closure.starts cursor typed then discard closure
-    else if typed.isSome then localPlaces true
+    if logical.isSome && Closure.starts cursor binding then discard closure
+    else if binding matches .typed _ then localPlaces true
     else if next == ":" then
       let n ← name; expect ":"
       let s ← get
@@ -191,16 +191,9 @@ mutual
       let labels := (n.text,aliases) :: s.labelPlaces
       set {s with pastLabel := true, labelPlaces := labels}
       mark n.toSite n.text
-    else if logical.isSome && ["drop","clear"].contains t.text && next != "(" && next != "=" then
-      discard take
-      let mut places := #[]
-      repeat
-        places := places.push (← resolve (← name).text)
-        if !(← accept ",") then break
-      cleanupPlaces t.toSite t.text places.toList
     else if logical.isSome && ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence
-    else if logical.isSome && (← syntaxP (roleAssignment next)) then tupleAssign
+    else if logical.isSome && ((binding matches .tuple) || (← syntaxP (roleAssignment next))) then tupleAssign
     else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
     else if logical.isSome && Logical.Updates.writesPlace (← get).cursor t.text next then store true
     else if next == ":=" || next == "=" then assignLocals (← name)
@@ -210,6 +203,13 @@ mutual
     else if form == .indexed || next == "[" &&
         (logical.isNone || !Logical.Terminal.exitHead t.text || (← get).cursor.hasPlace t.text) then
       store false
+    else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then
+      discard take
+      let mut places := #[]
+      repeat
+        places := places.push (← resolve (← name).text)
+        if !(← accept ",") then break
+      cleanupPlaces t.toSite t.text places.toList
     else if logical.isSome && Logical.Terminal.exitHead t.text then
       let call ← if t.text == Logical.Terminal.contextual then hasCall (← callTarget next) else pure false
       logicalExit (← syntaxP (Logical.Terminal.readExit call)) logical.get!

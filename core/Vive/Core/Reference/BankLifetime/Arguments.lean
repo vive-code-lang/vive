@@ -5,17 +5,6 @@ namespace Vive.Core.Reference.BankLifetime
 
 variable {i j k : Nat} {ids : List Nat} {ss : Slots}
 
-theorem once (unique : ids.Nodup) (jSlot : ids[j]? = some i) (kSlot : ids[k]? = some i) : j = k := by
-  induction ids generalizing j k with
-  | nil => simp at jSlot
-  | cons x xs ih =>
-    obtain ⟨apart,tail⟩ := List.nodup_cons.mp unique
-    cases j <;> cases k
-    · rfl
-    · cases jSlot; exact (apart (List.mem_of_getElem? kSlot)).elim
-    · cases kSlot; exact (apart (List.mem_of_getElem? jSlot)).elim
-    · exact congrArg Nat.succ (ih tail jSlot kSlot)
-
 def Picked (slots : Slots) (actuals : List Nat) (args : Slots) :=
   ∀ j i : Nat, actuals[j]? = some i → Grows slots[i]! args[j]!
 

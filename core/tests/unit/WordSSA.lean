@@ -4,6 +4,8 @@ import Vive.Core.SSA.Retained
 import Vive.Core.SSA.Coalescing
 import Vive.Core.SSA.ArrayLength
 import Vive.Core.SSA.Dependencies
+import Vive.Core.SSA.Physical
+import Vive.Core.SSA.Print
 
 open Vive.Core
 
@@ -192,6 +194,13 @@ private def refusedCalls : Bool := Id.run do
     (g.enter (.from i .refusal) env).read arg.value == some x
 
 #guard refusedCalls
+
+-- An allocated frame has branch targets but no SSA block headers.
+#guard Id.run do
+  let d : Proc := {(default : Proc) with args := [slot "x"], yes := ["x"]}
+  let g := SSA.physical #[.step (.cmp .eq (.reg 0) (.lit 0)) 1 2, .ret true, .ret false]
+  let lines := (g.format d).splitOn "\n"
+  return [1,2].all fun pc => lines.contains s!"^{pc}" && lines.contains (g.formatSites d [pc])
 
 -- The two indices select identically sized arrays. Only the first row
 -- supplied the checked length that reaches this edit.

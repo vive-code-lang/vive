@@ -147,7 +147,7 @@ theorem completed (h : Environment u.bindings) (srcs : Omitted u) :
     | done => exact prev
     | yield st =>
       have one : Single (DeclarationFamily.markedDefault x.2 st.2.1 st.2.2).1 := by
-        rw [marking]; exact Projection.substituted_text (srcs _ mem) prev.2
+        rw [marking]; exact substituted_text (srcs _ mem) prev.2
       dsimp only
       split <;> exact ⟨prev.1.insert _ one,prev.2.insert _ one⟩
 

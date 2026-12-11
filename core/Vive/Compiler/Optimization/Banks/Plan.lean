@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Calls
+import Vive.Core.Optimize.Calls.Facts
 import Vive.Core.Reference.BankLifetime.Direct
 import Vive.Compiler.Correspondence.Scheduling.Plan
 import Vive.Compiler.Correspondence.Homes
@@ -250,13 +250,10 @@ private def signatures (q : Checked) := q.procs.map fun f => (f.decl.name,f.decl
 /-- Read the native optimizer's bank-alias closure. The checker
 re-establishes the proposed marks at entry, transfer and return. -/
 def proposed (q : Checked) (root : String) : Methods :=
-  let indices := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) => (proc.decl.name,i))
-  let plan := Optimizer.savedSlots q indices root true
-  let masks := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) =>
-    (proc.decl.name,(List.range proc.decl.slots.length).filter (plan.mayHold i)))
-  let hints := Optimizer.silentReturns q
-  { signatures := signatures q, mark := fun name => masks.getD name [], fixed := q.procs.any Parallel.hasGate,
-    mayReturn := fun n => Optimization.allowed hints q n [] }
+  let facts := Optimizer.Calls.analyze q root true
+  let masks := facts.masks q
+  { signatures := signatures q, mark := fun name => masks.getD name [], fixed := facts.joined,
+    mayReturn := fun n => Optimization.allowed facts.silent q n [] }
 
 def inspect (p q : Checked) (name : String) (choices : List Worker := []) : Option (Certificate p q name) :=
   checkGraph p q name {} <|> checkGraph p q name {signatures := signatures q} <|>

@@ -20,6 +20,17 @@ fn caller(n:i16) -> input value accepted:word
         self.source.write_text(source.replace("i32(word(n)?)?", "word(n)?"))
         self.assert_rejected([VIVE, "check", self.source], "expects i32", "i32(word(n)?)")
 
+    def test_typed_word_literals(self):
+        fn = self.export("""type Word = i16
+fn caller(n:i32, v:u8) -> total byte wide:word
+  sum := Word(1) +% n
+  low := 1 +% v
+  high := word(1) +% v
+  return sum.bits low.bits high
+""", [c.c_int32, c.c_uint8])
+        assert observe(fn, 65535, 255) == (65536, 0, 256)
+        self.check_framed()
+
     def test_integer_choices(self):
         fn = self.export("""private fn first<T>(value cue:T) -> r:T = value
 fn caller(flag:word) -> wide small ok:word

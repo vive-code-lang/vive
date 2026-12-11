@@ -10,7 +10,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference FrameOccupancy
 open Frame.Order.Serial (Stack Entry Visit Joint)
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 namespace PairCall
 open EditCall (Roles frameOf advance)
 variable {p : Frame.Order.Program} {policy : RunPolicy} {oracle : Provider.Oracle σ}

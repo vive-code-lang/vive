@@ -9,7 +9,6 @@ open Vive.Surface.Elaboration
 open Effects.Generation (Relates)
 open scoped ViveProofs.Scheduling.Scope.Usage
 
-set_option maxHeartbeats 300000 in
 theorem binary_checks (t : Token) (x y : Expr)
     (a : Checks (ofExpr x) (Elaboration.expression x))
     (b : Checks (ofExpr y) (Elaboration.expression y))

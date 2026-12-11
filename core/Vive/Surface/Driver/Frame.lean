@@ -34,8 +34,6 @@ private def api (i : Input) (name : Option String) : Except String Json := do
     ("functions",.arr (ds.map fun d => json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]))]
   return contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 
-private def inputText (val : Json) : String := val.getStr?.toOption.getD val.compress
-
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
   inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
 
@@ -51,6 +49,11 @@ private def forward (target : Source.Declaration) (alias : String) : Source.Decl
     body := #[{target.header with content := ["tail", proc.name]}]
     procedure := some {proc with name := alias} }
 
+private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declaration :=
+  if i.providers.isEmpty then #[] else
+    let paths := i.providers.map fun (path : String) => Program.relativeImport path out
+    #[{header := ⟨1,"providers" :: paths,i.root.file,1⟩}]
+
 /-- Re-admission needs both the selected file and any explicit qualifier
     that gave its public procedures their module identity. -/
 private def relocated (i : Input) (out : FilePath) : Array Source.Declaration := Id.run do
@@ -59,9 +62,10 @@ private def relocated (i : Input) (out : FilePath) : Array Source.Declaration :=
   let imports := ds.zipIdx.filter fun (d,_) => (Source.FileImport.parse? d.header.number d.words).isSome
   for (d,index) in imports, (dep,path) in i.files.importsAt file src do
     let alias := dep.alias.elim [] fun name => ["as",name]
-    let header := {d.header with content := ["import",Program.relativeImport path out] ++ alias}
+    let directive := if dep.kind == .provider then "providers" else "import"
+    let header := {d.header with content := [directive,Program.relativeImport path out] ++ alias}
     ds := ds.set! index {d with header}
-  return ds
+  return selectedProviders i out ++ ds
 
 /-- Loading source columns rounds decimal cells, decodes bytes and creates
     lookup tables. Keep the compiled declarations for in-memory admission
@@ -102,7 +106,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     let values ← entryInput root values
     let args ← match ← i.valueEntry? name with
       | some (types,fn) => boundWords types fn values
-      | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (inputText a)
+      | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (frameInputText a)
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
     let mut inner := "_frame_main"
     while i.root.declarations.any (·.procedure.any (·.name == inner)) do inner := inner ++ "_"
@@ -129,8 +133,11 @@ private def graph (i : Input) : IO Json := do
     json [("name",json [("text",p.name),("line",toJson d.header.number),("column",toJson d.header.column)]),
           ("public",toJson (!d.isPrivate)),("body",.null)]
   let outline := json [("module",i.name),("functions",.arr functions),("imports",sources.imports)]
+  let (path,src) := i.files.texts.head!
+  let roots := if i.providers.isEmpty && i.files.surfaceCaptures.contains path then
+    i.files.providerRoots path (i.files.importsAt path src).size else []
   return json [("root",outline),("files",sources.filesJson libraries),("limits",json []),
-               ("capture",toJson sources.capture)]
+               ("inferredProviders",toJson roots),("capture",toJson sources.capture)]
 
 private def directory (r : Json) : IO FilePath := do
   ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")
@@ -141,11 +148,10 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
   if let some (types,fn) ← i.valueEntry? entry then
     let target := ValueEntry.ofFunction fn
     return ← target.run types i.checked entry (← target.bind types args)
-  let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map inputText))
-  let result ← abi.reference i.checked entry
-  return result.setObjVal! "value" ((field? result "result").getD .null)
+  let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map frameInputText))
+  return frameObservation (← abi.reference i.checked entry)
 
-def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Json := do
+def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped : Bool) : IO Json := do
   let i ← load path source r
   match op with
   | "authoring-graph" => graph i
@@ -161,9 +167,9 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Js
         let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
         if i.root.declarations.any (·.procedure.any (·.name == target)) then
           failAt path (Site.atPosition d.header.number 1) "S_DUPLICATE" s!"bundle symbol {target} already exists"
-        pure (Export.render target #[dep,forward d target])
+        pure (Export.render target (selectedProviders i out ++ #[dep,forward d target]))
       else product i out n none
-      return (productJson p).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
+      return (productJson p mapped).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
     return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
@@ -176,11 +182,11 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Js
       return executionJson r p result
     return json [("observation",result)]
   | "emit-core-export" | "emit-core-unit" =>
-    return productJson (← IO.ofExcept <| product i (← directory r) (← callEntry r) (string? r "exportName"))
+    return productJson (← IO.ofExcept <| product i (← directory r) (← callEntry r) (string? r "exportName")) mapped
   | "emit-core" | "build" =>
     let dir ← if op == "emit-core" then directory r else IO.currentDir
     let p ← IO.ofExcept <| product i dir (← callEntry r) none (some (requestInputs r))
-    if op == "emit-core" then return productJson p
+    if op == "emit-core" then return productJson p mapped
     let out ← buildCore p (← stringField r "output") ((string? r "opt").getD "2")
     return executionJson r p out
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"

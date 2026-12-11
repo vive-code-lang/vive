@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Ownership.Termination.WordBounds
+import ViveProofs.Ownership.Termination.Size
 
 /-!
 # Reading guarded word updates from the reference machine

@@ -11,7 +11,7 @@ import ViveProofs.Typing.Producer.Records
 import ViveProofs.Typing.Producer.Operands
 import ViveProofs.Typing.Producer.Forwarding
 import ViveProofs.Typing.Producer.TablePolicy
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import ViveProofs.ControlFlow
 
 /-! Ordinary admission checks a body against the signatures and exit

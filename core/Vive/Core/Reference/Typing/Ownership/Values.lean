@@ -76,7 +76,9 @@ private theorem nominal {r : Record} (found : findDecl? rs Record.name n = some 
   split
   · exact covers
   · intro ts member t hit
-    obtain ⟨tag,_,rfl⟩ := List.mem_map.mp member
+    obtain ⟨i,at_⟩ := List.getElem?_of_mem member
+    rw [Record.payloadTypes_at] at at_
+    obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp at_
     exact covers t (part hit)
 
 /-- With all parameter requirements discharged, a value permitting

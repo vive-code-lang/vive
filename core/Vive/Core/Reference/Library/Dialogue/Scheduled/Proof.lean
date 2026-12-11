@@ -22,13 +22,13 @@ def Probe.plan (h : Probe world p q start) (silent : Quiet o) (after : At o p q 
 def return_ : Ending α := fun _ _ b s xs tag out => xs = [] ∧ tag = b ∧ Prefix s out
 
 def Plan.done (here : q.code[pc]? = some (.ret b)) (size : Nat) : At o p q pc s return_ where
-  route := .done b (s.toList.take size).toArray
+  route := .done b (s.extract 0 size)
   covers := by
     intro σ d e post log tag out except given run
     obtain ⟨rfl,rfl,rfl⟩ := run.finished here
     apply Exception.normal
     refine ⟨[],[],_,_,rfl,given,rfl,rfl,?_⟩
-    simp [Prefix,site,Adapter.site,Env.slots,Adapter.Env.slots]
+    exact e.publicSlots s size
 
 def Plan.branch (here : q.code[pc]? = some (.step (.cmp test a b) y n)) (silent : Quiet o)
     (left : s.number? a = some lhs) (right : s.number? b = some rhs)

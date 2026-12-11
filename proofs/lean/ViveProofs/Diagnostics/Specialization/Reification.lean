@@ -44,7 +44,7 @@ private theorem branch : Bound line op ([.text (raw line ++ ["->",a,b])],extra) 
 
 private theorem bound (plan d bindings locals line ins next) :
     Result.Ensures (Bound line ins) (reifyInstruction plan d bindings locals line ins next) := by
-  unfold reifyInstruction
+  unfold reifyInstruction primitiveWords
   repeat' first
     | exact explicit
     | exact direct

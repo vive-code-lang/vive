@@ -116,11 +116,11 @@ def constructorType? (key : String) (expected : Option String) : Read (Option (S
   return Surface.Frame.constructorType? c.source.environment.shapes c.calls key expected
 
 def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
-  let shapes := (← read).source.environment.shapes
+  let ctx ← read
   let s ← get
-  let lookup := fun n => s.types[s.scope.names.place n]?.bind shapes.hostType?
+  let lookup := fun n => s.types[s.scope.names.place n]?.bind ctx.calls.hostType?
   let member := fun record field =>
-    match (shapes.hostField? record field).bind shapes.hostType? with
+    match (ctx.source.environment.shapes.hostField? record field).bind ctx.calls.hostType? with
     | some ty => .ok ty
     | none => .error s!"unknown host field {record}.{field}"
   liftM (Surface.Host.resolveWith member lookup e)

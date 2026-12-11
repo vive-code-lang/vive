@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.State
 import Vive.C.Scalar.Foreign.Handler
 
 /-! A provider sees ordered word arguments and vacant output positions.

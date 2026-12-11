@@ -44,10 +44,10 @@ def groupResult (known : PlaceTable) (s : Cursor) : Bool :=
 def results (types : ExitTypes) : Parse (List Parameter) := do
   let t ← Surface.peek
   if t.text == "=>" then
-    let some ty := types.defaults.defaultType | Surface.syntaxError t "an anonymous result needs a default place type"
+    let some ty := types.defaults.lookup anonymousResult | Surface.syntaxError t "an anonymous result needs a default place type"
     return [{name := anonymousResult, ty}]
   let arrow ← Surface.accept "->"
-  let stop := ["!","=","<eof>"]
+  let stop := "!" :: headerEnd
   let typed ← if ← Surface.accept ":" then pure true else if arrow then arrowType stop types else pure false
   if typed then
     let ty ← typeWord ("," :: stop)
@@ -69,8 +69,8 @@ def failureFields (types : ExitTypes) (outputs : List Parameter)
     (n,if declared then none else ty)
 
 def failureGroup (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
-  let names ← parameterNames ["=","<eof>"] (.results types.known)
-  let ty ← annotation ["=","<eof>"]
+  let names ← parameterNames headerEnd (.results types.known)
+  let ty ← annotation headerEnd
   discard <| Surface.accept ","
   return failureFields types outputs names ty
 
@@ -78,7 +78,7 @@ def failures (types : ExitTypes) (outputs : List Parameter) : Parse (List Failur
   unless ← Surface.accept "!" do return []
   let read := failureGroup types outputs
   let first ← read
-  let rest ← Parser.manyWhile (fun t => !["=","<eof>"].contains t.text) read
+  let rest ← Parser.manyWhile (fun t => !headerEnd.contains t.text) read
   return first ++ rest.toList.flatten
 
 def readExits (defaults : PlaceTypes) (declared : List Parameter) : Parse Ports := do

@@ -311,6 +311,8 @@ core = ["reader.vive", "client.vive"]
 ```
 
 Run the same procedure with a full word and a short buffer, then inspect the policy.
+For files, projects and archives, `signature` prints one compact JSON object.
+Pipe it through `python3 -m json.tool` to indent the report.
 
 ```sh
 packet=core/tests/integration/packages/mixed
@@ -326,7 +328,9 @@ The first call returns `{"status":"ok","result":1}`. The reader found the little
 
 Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
 to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
-and uses the public declaration to decode results and split exits. To run
+and uses the public declaration to decode results and split exits. Select
+`packet.accept` to call a framed procedure with the same inputs. Its
+response repeats the physical `result` in `value` as in a file. To run
 a packed copy, include the reachable bodies with `pack --body '*'`.
 Both `run` forms accept the same qualified names in the archive.
 If a checked body is missing, Reference names the procedure, its
@@ -348,7 +352,7 @@ possible method implementations before specialization. Omit `--entry`
 to start at every procedure in the root package. The query uses the
 checked package headers and skips native planning and compilation.
 
-Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/mixed_check.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
+Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/interop_policies.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
 
 If either implementation can run workers in parallel, put `!{spawn}` after
 the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
@@ -498,7 +502,7 @@ static for group sizes in Groups
 This defines `offset_prefix_1`, `offset_prefix_2`, `offset_suffix_4`
 and `offset_suffix_8`. A `static codes` declaration or a procedure
 can use the same two loops to build an index or call the generated
-functions. The [package example](../tests/integration/packages/mixed_check.py)
+functions. The [package example](../tests/integration/packages/interop_templates.py)
 reorders an imported table and exercises the rebuilt index.
 
 A row can supply a standalone infix operator. After substitution,
@@ -844,6 +848,12 @@ For example, one callback can collect all the original spellings.
 sparse ordinal. A callback can expand the list several times with
 different row projections. Reserve `VIVE_CODE_TABLES` for the callback.
 A row macro with that name disables the catalog.
+
+The [catalog client](../tests/integration/packages/catalog-client.c)
+compares the projected names, ordinals and floating-point values with
+the results of compiled Vive calls. From the checkout root, run
+`./dev check packages --match interop_codes.py` to build and run it
+as both C and C++.
 
 ### Use source names in C++
 
@@ -1800,7 +1810,7 @@ so an edit rebuilds affected objects. Only the final package supplies
 these names and grants. For checked bodies from a package archive, use
 the original declaration’s module. An existing native object keeps the
 provider it was compiled with.
-[Inline and linked client](../tests/integration/packages/mixed_check.py)
+[Inline and linked client](../tests/integration/packages/interop_exports.py)
 
 Each reachable assembly leaf requires the declaring module's `asm:` grant.
 The header uses the caller's target and compiler flags. CPU checks still
@@ -3915,7 +3925,9 @@ Place the archive beside the client directory and change the dependency to `wire
 Each saved source slot carries a `mode` of `place`, `read` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the
-diagnostic includes the decoder error. Older archives that lack slot modes
+diagnostic includes the decoder error. For a damaged ZIP archive the
+driver also names the affected file. Replace a truncated download with
+a complete copy. Older archives that lack slot modes
 need a new build. Use the consumer’s compiler to repack the library at
 the path its clients reference, then refresh the client lock and build.
 
@@ -4139,7 +4151,7 @@ Builders whose inputs are unchanged can commit their edits independently.
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. |
 
-The driver starts the `seconds` and `check_seconds` timers just before it resolves the manifest. To include Python startup and imports in a comparison, time the whole command. Queries such as `check`, `interface` and `run --entry` skip loading the native build planner.
+The driver starts the `seconds` and `check_seconds` timers just before it resolves the manifest. To include Python startup and imports in a comparison, time the whole command. Queries such as `check`, `interface` and `run --entry` skip loading the native build planner. They load the archive reader for `.vpkg` inputs and create a thread pool only when independent packages need to be checked. Both setup costs fall inside the timers.
 
 Release builds can import a loop helper when it and its hot callees
 fit within the caller's original instruction count. Local word
@@ -4203,7 +4215,7 @@ matching interfaces, even if the set is empty. Adding one can
 select a different procedure. Adding two with the same method
 can make the call ambiguous. In either case Vive rechecks the
 caller. Aliases use the underlying type, including type arguments.
-[Example and edit test](../tests/integration/packages/scoped_imports.py)
+[Example and edit test](../tests/integration/packages/import_methods.py)
 
 The disk cache stores each procedure's checked frame and inputs together.
 A rebuild reads the frames in declaration order and writes only changed rows.
@@ -4248,15 +4260,20 @@ Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.
 
-Checked bodies record which slots are occupied at each instruction. The
-checker builds each group of 64 bits once and skips empty groups in a
+Each checked procedure supplies one [saved frame](../Vive/Compiler/Package/Unit.lean)
+to both its archived body and the editor memo. It records cleanup actions,
+occupied slots at each instruction and implicit discards. The
+[publication proof](../Vive/Compiler/Package/Admission.lean) shows that
+sharing these facts gives the same two outputs as capturing them separately.
+
+The checker builds each group of 64 occupancy bits once and skips empty groups in a
 wide frame. Later changes update just the relevant group. The
 [occupancy proof](../Vive/Core/Check/Flow/Presence.lean)
 relates both operations to the state of each slot. When
 a mask needs more than 64 bits, the [image writer](../Vive/Compiler/Package/Image.lean)
-stores just the words that changed since the preceding instruction. [The decoder restores every
-mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
-full masks remain readable. To share a checked body with an older
+encodes the changes in one pass over the mask array. An empty row
+reuses the previous mask. [The decoder restores every mask](../Vive/Compiler/Package/MaskDeltas.lean).
+Existing archives with full masks remain readable. To share a checked body with an older
 compiler that cannot read `xor64`, pack it with that compiler. Native
 objects, headers and the calling convention are unaffected.
 

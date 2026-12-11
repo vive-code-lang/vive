@@ -90,7 +90,7 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
       callback := binding.callback,effect := binding.effect,abi := binding.abi}
   | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
     return {header := ln,name,sig,frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
-  | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
+  | words => throw s!"{loc}: {Syntax.expectedDeclaration words}"
 
 def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
   let ln := locatedLine path d.header

@@ -77,7 +77,7 @@ def render (c : Context) (frame : Frame) (entry : Live) (b : Build) :
     finalFrame.id x.name ++ (if vacant then "?:" else ":") ++ x.coreType ++ (x.anchor.map ("@"++finalFrame.id ·) |>.getD "")
   let fields := roles.map fun f => typed ((b.frame.slot? f.name).get!) (!f.entry)
   let exitSlots := fun (edge : Bool) => (roles.filter (·.live edge)).toList.map (finalFrame.id ·.name)
-  let header := String.intercalate " " (["private","proc","surface_"++s.name.text,"in"] ++ fields.toList ++ ["ok"] ++ exitSlots true ++ ["err"] ++ exitSlots false)
+  let header := String.intercalate " " (["private","proc",unitName s.name.text,"in"] ++ fields.toList ++ ["ok"] ++ exitSlots true ++ ["err"] ++ exitSlots false)
   let mut lines := #[⟨header,origin⟩]
   let locals := (finalFrame.slots.filter (fun x => !exposed.contains x.name)).map (typed · false)
   if !locals.isEmpty then lines := lines.push ⟨"  locals " ++ String.intercalate " " locals.toList,origin⟩

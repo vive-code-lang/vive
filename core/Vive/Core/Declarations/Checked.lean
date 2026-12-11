@@ -2,6 +2,7 @@
 import Vive.Core.Check
 import Vive.Core.Declarations.Interface
 import Vive.Core.Declarations.Requirements
+import Vive.Core.IR.CaseFields
 import Vive.Core.IR.ExitMasks
 
 /-! Caller-visible declarations of a checked Core program. -/
@@ -15,7 +16,7 @@ private def receiverBinding (params : List String) (procs : Std.HashMap String P
   return ⟨entry.1, required impl.keyParams, required impl.orderParams⟩
 
 def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Bool) : Procedure :=
-  let methods := view.methods
+  let binding := view.methods.lookup d.name
   let uses := view.forProcedure d
   let unconditional := fun k n => uses.any fun u => u.selectedBody.isNone && u.goal == .property k (.var n)
   let keys := d.params.filter fun n => d.keyParams.contains n || unconditional .key n
@@ -25,16 +26,16 @@ def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Boo
     | _, _ => true
   { name, params := d.params, keyParams := keys, orderParams := orders, requirements, explainRequirements := explain
     deadlockFree := d.deadlockFree
-    defaultOverrides := ((methods.lookup d.name).filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
+    defaultOverrides := (binding.filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
     floatParam? := if d.floatFamily then d.params.head? else none
-    methodBindings? := if d.isMethod then (methods.lookup d.name).map fun b => b.targets.reverse.map (·.1) else none
+    methodBindings? := if d.isMethod then binding.map fun b => b.targets.reverse.map (·.1) else none
     interfaceMember? := d.interfaceMember
     methodFamilies? := do
-      let b ← methods.lookup d.name
+      let b ← binding
       guard (!b.families.isEmpty)
       return b.families.reverse.map fun (name,f) => Ty.named name (f.params.map Ty.var) :: f.associated
     methodReceiverBindings? := do
-      let b ← methods.lookup d.name
+      let b ← binding
       guard (!b.receivers.isEmpty)
       return b.receivers.reverse.filterMap (receiverBinding d.params.tail view.procedures)
     formals :=
@@ -57,7 +58,7 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
     pairedFields? := if r.canOpenFrom origin then r.pairedFields else none,
     constructible := r.canOpenFrom origin, fields := if r.cases.isEmpty then fields else []
     alternatives := if r.openCases || r.canOpenFrom origin then
-      r.cases.zipIdx.map fun ((name,_),i) => (name,(r.caseFields (r.params.map Ty.var) i).map (·.1.ty))
+      (r.casesAt (r.params.map Ty.var)).map fun (name,fs) => (name,fs.map (·.1.ty))
       else []
     uses := r.derives.map ValueUse.spelling
     openMethods := r.vtable.map Prod.fst
@@ -68,7 +69,7 @@ private def requirementView (methods : MethodTable) (rows : Requirements.Table)
     (procs : List Proc) (records : List Record) (caller : Option LocalNames) : RequirementView :=
   let byName := if methods.isEmpty && rows.isEmpty then {} else
     procs.foldl (fun index d => index.insert d.name d) ({} : Std.HashMap String Proc)
-  ⟨methods, rows, byName, records, caller⟩
+  ⟨.ofList methods, rows, byName, records, caller⟩
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/

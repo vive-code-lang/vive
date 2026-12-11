@@ -7,7 +7,7 @@ import Vive.Core.Check.Resolve
 import Vive.Compiler.Correspondence.Frame.Bindings
 import Vive.Frontend.Body
 import Vive.Frontend.Inputs
-import Vive.Source.LineLexer
+import Vive.Compiler.Correspondence.Frame.Operation
 
 /-! Read the same lexical places and arguments as the framed parser.
     Continuations remain symbolic until a separate translation check. -/
@@ -248,15 +248,5 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
   let scope := (scope.withFamilies s.families).val
   let p : Program := {records := input.records,procs := scope.procs}
   scriptOf p input.methods d origin o s.literals scope
-
-/-- A provider operation unit carries the authored site of each labelled
-    command. Preserve those sites from the header through both exits. -/
-def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source.Declaration := do
-  let lines := u.lines.map fun l =>
-    ({file := some path,number := l.origin.line,column := l.origin.column
-      content := .ofWords (Vive.Source.lineTokens l.text.toSubstring)} : Vive.Source.Line)
-  let d : Vive.Source.Declaration := {
-    header := lines[0]!,body := lines.extract 1 (lines.size - 1),sourceName? := some u.name.text}
-  return {d with procedure := some (← d.parseProcedure)}
 
 end Vive.Compiler.Correspondence.Frame

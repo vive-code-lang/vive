@@ -54,6 +54,19 @@ class RunCommand(unittest.TestCase):
             self.assertEqual(selector['error']['diagnostic']['code'], 'S_ENTRY')
             self.assertEqual(good['result']['observation']['status'], 'ok')
 
+    def test_floating_calls_preserve_precision_and_payloads(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            source = Path(cwd) / 'pair.vive'
+            source.write_text('fn pair(x:f32, y:f64) -> a:f32, b:f64\n  return x, y\n')
+            run = [ROOT / 'vive', 'run', source, '--entry', 'pair', '--inputs']
+            # Just above the binary32 midpoint. Rounding through binary64 loses the last digit.
+            out = json.loads(subprocess.check_output([*run, '1.0000000596046447753906250001', '-0.0']))
+            self.assertEqual(out['result'], [0x3f800001, 1 << 63])
+            out = json.loads(subprocess.check_output([*run, 'bits:0xff800001', 'bits:0x7ff123456789abcd']))
+            self.assertEqual(out['result'], [0xff800001, 0x7ff123456789abcd])
+            for bad in ('bits:4294967296', '-'):
+                self.assertEqual(subprocess.run([*run, bad, '1'], capture_output=True).returncode, 2)
+
     def test_reference_with_no_scratch_directory(self):
         with tempfile.TemporaryDirectory() as cwd:
             env = dict(os.environ, TMPDIR=str(Path(cwd) / 'missing'))
@@ -83,6 +96,41 @@ class RunCommand(unittest.TestCase):
                 self.assertTrue(maps[0]['mappings'])
                 self.assertEqual(*maps)
 
+    def test_framed_archive_calls_keep_edits_on_both_exits(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            root = Path(cwd)
+            source = root / 'bytes.vive'
+            source.write_text('module edits;\n'
+                              'pub fn replace(edit b:mutbytes, n:word) -> y:word { b[0]=42; y=b[n]; }')
+            (root / 'vive.toml').write_text('[package]\nname="edits"\nversion="1"\n'
+                                           '[[module]]\nname="edits"\nsurface=["bytes.vive"]\n')
+            archive = root / 'edits.vpkg'
+            subprocess.check_output([ROOT / 'vive', 'package', 'pack', root, '--body', '*', '-o', archive])
+            source.unlink()
+            call = [ROOT / 'vive', 'surface', 'run', archive, '--entry', 'edits.replace', '--inputs', 'hex:010203']
+            for index, status, value in [('1', 'ok', 2), ('9', 'err', None)]:
+                out = json.loads(subprocess.check_output([*call, index]))
+                self.assertEqual(out, dict(status=status, value=value, result=value, mutableBytes=[[42, 2, 3]]))
+            bad = subprocess.run(call, capture_output=True)
+            self.assertEqual(bad.returncode, 2, bad.stderr)
+            self.assertIn('edits.replace(b, n)', json.loads(bad.stderr)['diagnostic']['message'])
+
+    def test_calling_an_owner_factory_reports_its_declaration(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            root = Path(cwd)
+            source = root / 'factory.vive'
+            source.write_text('module factory; import std.vector as v;\n'
+                              'pub create(n:v.Count)->Result[v.Vector,v.Refused] => v.init(n);')
+            (root / 'vive.toml').write_text('[package]\nname="creator"\nversion="1"\n'
+                                           '[dependencies]\nstd={modules="std.vector"}\n'
+                                           '[[module]]\nname="factory"\nsurface=["factory.vive"]\n')
+            for target, name in ((source, 'create'), (root, 'factory.create')):
+                call = subprocess.run([ROOT / 'vive', 'surface', 'run', target,
+                                       '--entry', name, '--inputs', '4'], capture_output=True)
+                self.assertEqual(call.returncode, 2, call.stderr)
+                d = json.loads(call.stderr)['diagnostic']
+                self.assertEqual((d['code'], Path(d['source']).name, d['line']), ('S_ENTRY', source.name, 2))
+
     def test_package_values_roundtrip_without_sources(self):
         with tempfile.TemporaryDirectory() as cwd:
             root = Path(cwd)
@@ -95,6 +143,10 @@ class RunCommand(unittest.TestCase):
             subprocess.check_output([*command, 'package', 'pack', root, '--body', '*', '-o', archive])
             lines = source.read_text().splitlines()
             source.unlink()
+            missing = subprocess.run([*command, 'surface', 'run', archive, '--entry',
+                                      'packets.unknown'], capture_output=True)
+            self.assertEqual(missing.returncode, 2, missing.stderr)
+            self.assertEqual(json.loads(missing.stderr)['diagnostic']['code'], 'S_ENTRY')
             raw = subprocess.check_output([*command, 'run', archive, '--entry', 'packets.make_result',
                                            '--inputs', '7', '1'])
             self.assertEqual(json.loads(raw), dict(status='ok', result=[0, 7, 1]))
