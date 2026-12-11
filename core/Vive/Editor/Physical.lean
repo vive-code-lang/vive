@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Surface
+import Vive.Source.Comments
 import Vive.Surface.Driver.FrameSignature
 import Vive.Compiler.Load
 import Vive.Core.DebugInfo
@@ -165,14 +166,13 @@ def Index.headers (idx : Index) (docs : Std.HashMap String Document) : Index := 
 /-- Retain only changes of procedure namespace. A bare directive closes the
     preceding one, while a type namespace leaves procedure names alone. -/
 private def Document.namespaces (doc : Document) : Array (Nat × String) :=
-  doc.rows.filterMap fun row => do
-    let t ← row[0]?
-    guard (t.text == "namespace")
-    let cursor : Source.Rows.Cursor := ⟨doc.map.positions[t.line-1]!.byteIdx,t.line-1⟩
-    let slice := (cursor.row doc.map.source).slice
-    guard (Source.Bodies.isNamespace slice)
-    let qualifier ← (Source.Bodies.namespacePrefix doc.path t.line slice).toOption
-    return (t.line,qualifier)
+  let source := doc.map.source
+  let collect (changes : Array (Nat × String)) (row : Source.Rows.Row) :=
+    if !Source.Bodies.isNamespace row.slice then changes else
+    match Source.Bodies.namespacePrefix doc.path row.number row.slice with
+    | .ok qualifier => changes.push (row.number,qualifier)
+    | .error _ => changes
+  Source.Rows.foldHeaders source (Source.Comments.hidden source) collect #[]
 
 /-- Index a family's possible short spellings. The caller's compiler
     scope decides which of them an ordinary body can use. -/
