@@ -88,29 +88,27 @@ private theorem unoccupied {e : TypeEnv} (free : e.declared n = false) : e.domai
 
 theorem fixed_domain (e : TypeEnv) (r : IntRep) (free : e.declared r.spelling = false) :
     e.asType r.spelling = .named r.spelling ∧
-      e.domain (.named r.spelling) = some ⟨r.lower,r.upper⟩ := by
+      e.domain (.named r.spelling) = some (.integer r) := by
   have hit := ViveProofs.Surface.Intrinsic.width_lookup r free
   simp [TypeEnv.asType,TypeEnv.domain,unoccupied free,hit,Vive.Surface.Intrinsic.Binding.type,IntDomain.full]
 
 theorem word_domain (e : TypeEnv) (free : e.declared "word" = false) :
     e.asType "word" = .named (if e.declared "Word" then "word" else "Word") ∧
-    e.domain (e.asType "word") = some ⟨0,2^64-1⟩ := by
-  have lo : IntDomain.word.lo = 0 := rfl
-  have hi : IntDomain.word.hi = 2^64-1 := rfl
+    e.domain (e.asType "word") = some (.integer IntDomain.word.rep) := by
   cases upper : e.declared "Word" <;>
     simp [TypeEnv.asType,TypeEnv.domain,unoccupied,upper,free,Vive.Surface.Intrinsic.lookup?,
-      Vive.Surface.Intrinsic.boolean,Vive.Surface.Intrinsic.view?,Vive.Surface.Intrinsic.integer?,Vive.Surface.Intrinsic.Binding.type,lo,hi]
+      Vive.Surface.Intrinsic.boolean,Vive.Surface.Intrinsic.view?,Vive.Surface.Intrinsic.integer?,Vive.Surface.Intrinsic.Binding.type]
 
 /-- A width after `domain Name =` and the same unshadowed value type
     denote the same interval. The declared domain keeps its own name. -/
 theorem NamedBounds.resolves (h : NamedBounds name d) (e : TypeEnv) (free : e.declared name = false) :
-    e.domain (e.asType name) = some ⟨d.lo,d.hi⟩ := by
+    e.domain (e.asType name) = some (.integer d.rep) ∧ d = .full d.rep := by
   cases h with
-  | word => exact (word_domain e free).2
+  | word => exact ⟨(word_domain e free).2,rfl⟩
   | fixed r =>
     obtain ⟨name,bounds⟩ := fixed_domain e r free
     rw [name]
-    exact bounds
+    exact ⟨bounds,rfl⟩
 
 private theorem numeral_start (h : Numeral chars) : Digit false (chars.headD ' ') := by
   cases h with
