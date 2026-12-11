@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Pools
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Check
 
 namespace Vive.Core.Reference.Ownership.Arena.Scoped

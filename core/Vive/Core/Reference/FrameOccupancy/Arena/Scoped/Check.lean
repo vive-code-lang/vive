@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Arena.OperandRules
-import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Pools
+import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Check
 
 namespace Vive.Core.Reference.Ownership.Arena.Scoped
 open FrameOccupancy.Composition (Facts)
