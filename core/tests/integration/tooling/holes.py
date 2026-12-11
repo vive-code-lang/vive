@@ -148,6 +148,11 @@ fn delta(x:i16, flag:word): i16
 
 
 def scalar(path):
+    path.write_text("fn offset(): range<-9,-2,i8> = ??shift\nfn zero(): f32 = ??amount\n")
+    offset, zero = query(path)
+    assert "-2" in options(offset) and "0.0" in options(zero)
+    assert not query(path, shift="-2", amount="0.0")
+
     (path.parent / "helper.vive").write_text(
         "module helper; pub domain N = 1..255;\n"
         "aside(x:N) -> N { return x; } pub step(x:N) -> N { return aside(x); }")
