@@ -67,6 +67,43 @@ fn probe x:word -> word = independent(x)?
             observed = subprocess.check_output([ROOT/'core/.lake/build/bin/vive', 'run', path, 'probe', '41'])
             self.assertEqual(json.loads(observed)['result'], 42)
 
+    def test_logical_caller_grounds_an_outcome_test(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'bounded.vive'
+            body = """signature Bounds(n:word)
+private fn within(value, floor:word=1, limit=255)
+  guard floor <= value
+  guard value <= limit
+private fn next(value) -> word
+  return value +% 1
+pub fn probe(..arg:Bounds) -> word
+  if !try within arg.n limit:arg.n
+    return 22
+  return next(arg.n)?
+"""
+            path.write_text(body)
+            for n, expected in [(0, 22), (301, 302)]:
+                observed = subprocess.check_output([ROOT/'core/.lake/build/bin/vive', 'run', path, 'probe', str(n)])
+                self.assertEqual(json.loads(observed)['result'], expected)
+            path.write_text(body.replace('n:word', 'n:u8'))
+            self.assertNotEqual(self.check(path).returncode, 0)
+
+    def test_nested_place_cannot_supply_the_public_formals_type(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'shadow.vive'
+            body = """private fn valid(value)
+  guard value < 128
+pub fn probe(n:word) -> word
+  if n
+    let n:u8 = 7
+    valid(n)?
+  return n
+"""
+            path.write_text(body)
+            self.assertNotEqual(self.check(path).returncode, 0)
+            path.write_text(body.replace('fn valid(value)', 'fn valid(value:word)'))
+            self.assertEqual(self.check(path).returncode, 0)
+
     def test_explicit_default_and_holes_admit_same_seven_procedures(self):
         for name in ('explicit.vive', 'default.vive', 'type-holes.vive'):
             with self.subTest(lane=name):

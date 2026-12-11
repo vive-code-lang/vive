@@ -85,7 +85,7 @@ private def omissions (defaults : Frame.PlaceTypes) : Parse Omissions := do
   return .places unknown
 
 private def selected (path text : String) (line : Nat) (signatures : Frame.Logical.Signatures)
-    (defaults : Frame.PlaceTypes) : Except String (Option Header) := do
+    (defaults : Frame.PlaceTypes) (inferInputs := true) : Except String (Option Header) := do
   let prepared ← Frame.Logical.prepareHeader path (← lexFrame path text line)
   let tokens ← Frame.Logical.substitute path prepared.tokens signatures defaults ""
   let index := Frame.Logical.nameIndex tokens
@@ -94,7 +94,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types) {path,tokens}).map Prod.fst
   if tokens[index+1]?.any (·.text == "<") then return ← (read defaults).map fun _ => none
   let name := tokens[index]!
-  let unknown ← if defaults.defaultType.isSome then pure #[] else
+  let unknown ← if !inferInputs || defaults.defaultType.isSome then pure #[] else
     match Pass.finish (omissions defaults) {path,tokens,pos := start} with
     | .ok (.required t,_) => failAt path t.toSite "S_SYNTAX" "result and custody parameter types must remain explicit"
     | .ok (.places slots,_) => pure slots
@@ -129,11 +129,20 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
+private abbrev Anchor := Thunk (Except String (Option Header))
+
+private structure Declarations where
+  helpers : Array Header
+  names : Std.HashSet String
+  ambiguous : Std.HashSet String
+  anchors : Std.HashMap Nat Anchor
+
 private def headers (path : String) (spans : Comments.Spans) (groups : Frame.InputScope) :
-    Except String (Array Header × Std.HashSet String × Std.HashSet String) := do
+    Except String Declarations := do
   let mut out := #[]
   let mut names := {}
   let mut ambiguous := {}
+  let mut anchors := {}
   let mut scope : Frame.HeaderScope := {defaults := {groups}}
   let mut section_ := Rows.Section.declarations
   for (text,line) in spans do
@@ -157,7 +166,12 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
       scope ← Frame.Logical.scopedSignature scope path (← lexFrame path text line)
     else if Bodies.privateHead text.toSubstring then
       if let some h ← selected path text line scope.signatures scope.defaults then out := out.push h
-  return (out,names,ambiguous)
+    else if Bodies.functionHead text.toSubstring then
+      -- Keep the declaration scope, but read a public contract only when
+      -- this body supplies an actual to a selected private component.
+      let read := Thunk.mk fun _ => selected path text line scope.signatures scope.defaults false
+      anchors := anchors.insert line read
+  return ⟨out,names,ambiguous,anchors⟩
 
 private def readCall : Parse (Token × Array Token) := do
   expect "call"
@@ -292,7 +306,8 @@ private def directCall (path : String) (tokens : Array Token) (caller : Header) 
   let placeNames := if tokens.any (fun t => transferWord t.text) then
       Std.HashSet.ofList (caller.positions.keys ++ caller.groups.widths.keys)
     else {}
-  let (expression,_) ← Pass.finish parse {path,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true,placeNames}
+  let pos := if tokens[0]!.text == "return" then 1 else (Frame.Logical.Calls.testHead? tokens 0).getD 0
+  let (expression,_) ← Pass.finish parse {path,pos,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true,placeNames}
   let expression := match expression with | .propagate _ e => e | e => e
   let .call target args := expression |
     failAt path tokens[0]!.toSite "S_UNSUPPORTED" "expected a direct private helper call statement"
@@ -305,8 +320,15 @@ private def namedInputs (h : Header) (args : Array Expr) : Except String (List (
   Frame.namedSuffix "input" h.inputs Frame.Logical.Parameter.label (args.toList.map some) named
     (fun p => p.defaultValue?.map fun _ => none)
 
-private def connect (path : String) (caller callee : Header) (from_ which : Nat)
-    (target : Token) (args : Array Expr) (out : Array Equality) : Except String (Array Equality) := do
+private def connect (path : String) (hs : Array Header) (byName : Std.HashMap String Nat)
+    (caller : Header) (from_ : Option Nat) (sites : CallSites) (out : Array Equality) : Except String (Array Equality) := do
+  let (target,args) ← directCall path sites.tokens caller
+  let some which := byName[Frame.symbolText target]? |
+    failAt path sites.targets[0]!.2.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
+  let callee := hs[which]!
+  let wordsOnly := fun (h : Header) => h.types.all (·.all (· == "word"))
+  unless wordsOnly callee && (from_.isNone || wordsOnly caller) do
+    failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
   let edge : Nat → Expr → Except String Equality := fun slot arg => do
     let arg := match arg with
       | .unary op e => if transferWord op.text || op.text == "&" then e else arg
@@ -315,7 +337,10 @@ private def connect (path : String) (caller callee : Header) (from_ which : Nat)
       failAt path arg.site "S_UNSUPPORTED" "private graph arguments require direct formal places"
     let some parameter := caller.positions[actual.text]? |
       failAt path actual.toSite "S_INFERENCE" "private graph actual requires an authored formal place"
-    return ⟨which,slot,actual,.formal from_ parameter⟩
+    if let some id := from_ then return ⟨which,slot,actual,.formal id parameter⟩
+    let some ty := caller.types[parameter]! |
+      failAt path actual.toSite "S_INFERENCE" "private helper actual requires a typed caller place"
+    return ⟨which,slot,actual,.ground (physical ty)⟩
   let mut out := out
   if args.any (fun a => (Frame.namedArgument? a).isSome) then
     let bound ← match namedInputs callee args with
@@ -330,13 +355,18 @@ private def connect (path : String) (caller callee : Header) (from_ which : Nat)
       out := out.push (← edge slot arg)
   return out
 
-private def constraints (path : String) (spans : Comments.Spans) (hs : Array Header) (names : Std.HashSet String)
+private inductive Caller where
+  | none
+  | helper (index : Nat)
+  | logical (read : Anchor) (margin : Option Nat)
+  | physical (known : Std.HashMap String Ty)
+
+private def constraints (path : String) (spans : Comments.Spans) (decls : Declarations)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat)
     (component : Component) : Except String (Array Equality) := do
+  let hs := decls.helpers
   let mut family : Option Catalog := none
-  let mut helper : Option Nat := none
-  let mut caller := false
-  let mut known : Std.HashMap String Ty := {}
+  let mut caller := Caller.none
   let mut out := #[]
   for (text,line) in spans do
     let row := text.toSubstring
@@ -348,56 +378,56 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     | .outside =>
       family := catalogAt? row
       if family.isSome then
-        helper := none
+        caller := .none
         continue
-    if let some selected := byLine[line]? then
-      helper := some selected
-      caller := false
-      known := {}
+    if let some index := byLine[line]? then
+      caller := .helper index
       continue
+    -- Retained helper calls have already been tokenized as body rows.
+    if let .helper i := caller then
+      if let some sites := component.calls[line]? then
+        if component.active.contains i then
+          out ← connect path hs byName hs[i]! (some i) sites out
+        continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := unmarked words
-    let fileGroup := fileGroupDirective row
-    if top text && (fileGroup || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
-      let ts ← lexFrame path text line
-      failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
-    if top text && Bodies.functionHead row then
-      helper := none
-      caller := false
-      known := {}
-      continue
-    if top text && raw.head? == some "proc" then
-      helper := none
-      let rest := raw.drop 2
-      let frame ← Signature.parse (if rest.head? == some "cold" then rest.drop 1 else rest)
-      caller := frame.entry.length == frame.formals.length
-      known ← if caller then seed path text line frame {} else pure {}
-      continue
-    if words == ["end"] then
-      helper := none; caller := false; known := {}; continue
-    if top text then helper := none
-    if let some from_ := helper then
-      unless component.active.contains from_ do continue
-      let some sites := component.calls[line]? | do
-        callFree path (← lexFrame path text line) names
+    if top text then
+      if fileGroupDirective row || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·) then
+        let ts ← lexFrame path text line
+        failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
+      if Bodies.functionHead row then
+        caller := decls.anchors[line]?.elim .none (fun read => .logical read none)
         continue
-      let local_ := hs[from_]!
-      let (target,actuals) ← directCall path sites.tokens local_
-      let some which := byName[Frame.symbolText target]? |
-        failAt path sites.targets[0]!.2.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
-      let h := hs[which]!
-      for node in #[local_,h] do
-        unless node.types.all (·.all (· == "word")) do
-          failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
-      out ← connect path local_ h from_ which target actuals out
+      if raw.head? == some "proc" then
+        let rest := raw.drop 2
+        let frame ← Signature.parse (if rest.head? == some "cold" then rest.drop 1 else rest)
+        caller ← if frame.entry.length == frame.formals.length then
+            pure (.physical (← seed path text line frame {}))
+          else pure .none
+        continue
+      unless caller matches .physical _ do caller := .none
+    if words == ["end"] then caller := .none; continue
+    if let .logical read none := caller then
+      caller := .logical read (some (row.takeWhile Char.isWhitespace).bsize)
+    if let .helper i := caller then
+      if component.active.contains i then callFree path (← lexFrame path text line) decls.names
       continue
-    if caller && words.head? == some "locals" then
-      let frame ← Signature.parse (Signature.words (sharedTypes (words.drop 1)) ["="] ["="])
-      known ← seed path text line frame known
+    if let .physical known := caller then
+      if words.head? == some "locals" then
+        let frame ← Signature.parse (Signature.words (sharedTypes (words.drop 1)) ["="] ["="])
+        caller := .physical (← seed path text line frame known)
     let some sites ← callSites? path text line words byName | continue
     let some (_,occurrence) := sites.targets.find? (fun x => component.active.contains x.1) | continue
-    unless caller && words.head? == some "call" do
+    if let .logical read margin := caller then
+      let some header ← read.get |
+        failAt path occurrence.toSite "S_UNSUPPORTED" "private helper requires a typed, separate logical caller"
+      -- Nested bindings can shadow a formal with a different type.
+      unless margin == some (row.takeWhile Char.isWhitespace).bsize do
+        failAt path occurrence.toSite "S_INFERENCE" "annotate private helper inputs when calling from a nested public scope"
+      out ← connect path hs byName header none sites out
+      continue
+    let (.physical known, some "call") := (caller,words.head?) |
       failAt path occurrence.toSite "S_UNSUPPORTED" "inferred helper requires a direct positional caller"
     let ((target,actuals),_) ← Pass.finish readCall {path,tokens := sites.tokens}
     let some which := byName[target.text]? |
@@ -415,15 +445,16 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
 /-- Infer only missing private monomorphic word input types. The returned map is
     per original header line and contains only named entries, never a default.
     Apply it to both header passes; leave body defaults and source bytes intact.
-    Local direct helper calls unify exact formal cells; explicit typed
-    headers and physical callers supply grounds. Bodies never choose defaults.
+    Direct private calls unify exact formal cells. Typed callers supply
+    ground contracts from their declarations. Bodies never choose defaults.
     Imports/foreign declarations, inline bodies, nested/compound operations and
     parenthesized control heads require explicit private types in this profile. -/
 def infer (path source : String) (groups : Frame.InputScope := {}) : Except String (Std.HashMap Nat Frame.PlaceTypes) := do
   -- The ordinary reader requests inference only for an incomplete header.
   -- Collect its possible typed anchors in the same lexical pass.
   let spans := Comments.spans source
-  let (hs,names,ambiguous) ← headers path spans groups
+  let decls ← headers path spans groups
+  let hs := decls.helpers
   if hs.all (·.holes.isEmpty) then return {}
   let mut byName : Std.HashMap String Nat := {}
   let mut byLine : Std.HashMap Nat Nat := {}
@@ -434,9 +465,9 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
   let active := component.active
   for i in [:hs.size] do
     let h := hs[i]!
-    if active.contains i && ambiguous.contains h.name.text then
+    if active.contains i && decls.ambiguous.contains h.name.text then
       failAt path h.name.toSite "S_DUPLICATE" "ambiguous private helper name"
-  let equalities ← constraints path spans hs names byName byLine component
+  let equalities ← constraints path spans decls byName byLine component
   let solve : Elaboration.Solve (Std.HashMap Nat Frame.PlaceTypes) := do
     let mut cells : Array (Array Elaboration.Var) := #[]
     for h in hs do

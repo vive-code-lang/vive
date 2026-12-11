@@ -287,6 +287,12 @@ You can name a trailing input, as in `within(cfg.x, limit:cfg.high)?`.
 The supplied place determines the type of `limit` even when you skip
 another input with a default.
 
+A fully typed public function can supply the same word types. At the
+outermost level of its body, write a direct call, return a call such as
+`return next(cfg.x)?`, or test its outcome with `if try within cfg.x cfg.high`.
+Use explicit private input types
+inside nested public scopes, where a local can shadow a formal place.
+
 ## Read both exits of a procedure
 
 A *place* is a typed location that can hold a value or be vacant. The signature describes its state at entry and on each exit. Consider `pair` in the [logical call examples](../core/tests/integration/source_forms/logical_calls.vive). The file sets the default place type to `word`.

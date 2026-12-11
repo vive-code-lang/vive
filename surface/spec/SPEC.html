@@ -399,8 +399,11 @@ The physical argument layout stays the same.
 input types when exact constraints determine them. A direct positional physical
 call supplies the explicit type of each caller place. A direct private logical
 call equates its actual formal's cell with the corresponding callee input cell.
-Only explicit header annotations, declared defaults and explicitly typed physical
-caller/local places supply ground contracts. Literals, name spellings and body
+In the outermost body scope of a typed public logical caller, its formal
+places supply their declared types. Nested public scopes can shadow those
+places and require explicit private input types. Only header annotations,
+declared type defaults and explicitly typed physical caller/local places
+supply ground contracts. Literals, name spellings and body
 arithmetic MUST NOT select a word default. Every missing input MUST resolve to
 exactly <code>word</code>; exact conflicting contracts or unresolved cells MUST refuse.</p>
 <p>A private helper reads the same preceding signatures as a fully typed
@@ -420,7 +423,10 @@ written <code>limit=7</code> still needs its type from a declaration or a caller
 that supplies the argument.</p>
 <p>The private-call extension accepts direct call statements in a separate
 body, optionally followed by <code>?</code>. Write <code>within(x limits.high)?</code> or
-<code>within x limits.high ?</code>. Each actual MUST be a direct formal place.
+<code>within x limits.high ?</code>. A direct call can supply the whole returned
+value, as in <code>return next(x)?</code>, or the entire outcome test before an
+indented body, as in <code>if !try within x limits.high</code>.
+Each actual MUST be a direct formal place.
 In <code>valid(valid)?</code> only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any <code>edit</code>, <code>move</code> or
 <code>&amp;</code> mode on an argument. Private inference does not

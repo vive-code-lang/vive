@@ -102,7 +102,8 @@ theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
 theorem named_source (word : ts[i]!.text = "static")
     (name : ts[afterBinderAt ts i+1]?.map Token.text ≠ some "[") (row : Line ts i j) :
     Step ts i j none := by
-  have raw : tested? ts i = none := by simp [tested?,word,guard]
+  have noTest : testHead? ts i = none := by simp [testHead?,word,guard]
+  have raw : tested? ts i = none := by simp [tested?,noTest]
   refine .plain (fun t => name t.source) (.ordinary row (by simp [raw])) ?_
   intro ins call
   have first := call.first

@@ -462,8 +462,11 @@ In a plain Core-facing file, a local monomorphic private helper MAY omit word
 input types when exact constraints determine them. A direct positional physical
 call supplies the explicit type of each caller place. A direct private logical
 call equates its actual formal's cell with the corresponding callee input cell.
-Only explicit header annotations, declared defaults and explicitly typed physical
-caller/local places supply ground contracts. Literals, name spellings and body
+In the outermost body scope of a typed public logical caller, its formal
+places supply their declared types. Nested public scopes can shadow those
+places and require explicit private input types. Only header annotations,
+declared type defaults and explicitly typed physical caller/local places
+supply ground contracts. Literals, name spellings and body
 arithmetic MUST NOT select a word default. Every missing input MUST resolve to
 exactly `word`; exact conflicting contracts or unresolved cells MUST refuse.
 
@@ -485,7 +488,10 @@ that supplies the argument.
 
 The private-call extension accepts direct call statements in a separate
 body, optionally followed by `?`. Write `within(x limits.high)?` or
-`within x limits.high ?`. Each actual MUST be a direct formal place.
+`within x limits.high ?`. A direct call can supply the whole returned
+value, as in `return next(x)?`, or the entire outcome test before an
+indented body, as in `if !try within x limits.high`.
+Each actual MUST be a direct formal place.
 In `valid(valid)?` only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any `edit`, `move` or
 `&` mode on an argument. Private inference does not
