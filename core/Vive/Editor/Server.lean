@@ -133,7 +133,7 @@ def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDo
   return (arg,f)
 
 private def Server.holeSources (s : Server) : Holes.Sources :=
-  ⟨s.texts,(s.project.map (·.packages)).getD #[],s.provider.library?⟩
+  ⟨s.texts,s.project,s.provider.library?⟩
 
 private def Server.holes (s : Server) (params : Json) : IO Json := do
   let (arg,f) ← s.versioned params
