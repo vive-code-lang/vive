@@ -76,5 +76,20 @@ def instruction (slots : Nat) (op : Op) (ok : Bool) : List Rule :=
     if ok then [{before := .within v i l.bytes}] else []
   | _ => []
 
+/-- A stride suggested by the loop scheduler affects which combination
+    is tried. Every multiplier must still work on the original edge. -/
+def factors (r : Rule) (g : Form) (hints : List Nat) : List Nat :=
+  let basis := if r.after.terms.isEmpty then r.before else r.after
+  let cancel := basis.terms.filterMap fun (x,k) =>
+    let n := (g.coeff x / k).toNat
+    if n == 0 then none else some n
+  -- To show y ≥ c from x ≥ d with d ≥ c, ask for
+  -- y - x ≥ c - d. The two lower bounds need not share a variable.
+  let transfer := match g.terms,r.before.terms with
+    | [(_,a)],[(_,b)] => r.after.terms.isEmpty && a == b && a > 0 &&
+        g.offset < 0 && r.before.offset ≤ g.offset
+    | _,_ => false
+  (cancel ++ (if transfer then 1 :: hints else hints)).eraseDups
+
 end Rule
 end Vive.Core.Optimizer.Elision
