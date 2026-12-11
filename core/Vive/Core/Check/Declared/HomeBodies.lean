@@ -78,7 +78,7 @@ theorem line (hit : prepareLine p scope methods d visible names b pc site = .ok 
 
 theorem lines (hit : prepareLines p scope methods d names = .ok (b,index)) :
     Appends p.records d.layoutSite (frame (ValueInputs.bodyScope d).slots.toArray) (frame b.slots) {} b.plan := by
-  unfold prepareLines foldLines at hit
+  simp only [prepareLines,Frames.ofBody_eq,foldLines] at hit
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
   let initial := frame (ValueInputs.bodyScope d).slots.toArray
   apply forIn'_inv hit (fun st => Appends p.records d.layoutSite initial (frame st.1.slots) {} st.1.plan) (.refl _)

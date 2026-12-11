@@ -9,7 +9,7 @@ namespace Vive.Compiler.Correspondence.Framed.Custody
 open Core FieldLoan
 
 def children (s : Frame.Script) (slot : Nat) : Option (List Node) := do
-  let prod ← s.products.products.find? (·.parent == slot)
+  let prod ← s.products.product? slot
   return prod.fields.zipIdx.map (fun (sub,i) => ⟨i,sub⟩)
 
 inductive Part (s : Frame.Script) : Nat → List Node → Prop
@@ -101,7 +101,7 @@ def check (p : Frame.Order.Program) (q : CheckedProc) (dst : Nat) (name : String
       match typed : locate p root ks .loan with
       | .ok (base,path) => do
         let f := make p root ks path dst
-        let ok ← inspect p.script p.script.products.products.length base
+        let ok ← inspect p.script p.script.products.products.size base
           (fun suffix => (f suffix).Valid p.graph q) (fun suffix => (f suffix).check p.graph q)
         return ⟨root,base,path,slot,typed,ok.down⟩
       | .error e => .error e

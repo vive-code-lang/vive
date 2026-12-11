@@ -31,10 +31,10 @@ private def matchBindings (records : List Record) (d callee : Proc) (result : Va
     (args arms : List String) : Result TypeBindings.Env := do
   let visible := ValueInputs.bodyScope d
   let initial := Elaboration.Builder.initial visible
-  let frames := Elaboration.Frames.ofScope visible (.fromNames visible initial.slots initial.positions) rfl
+  let frames := Elaboration.Frames.ofBody d (.fromNames visible initial.slots initial.positions) rfl
   let mut bindings := []
   if callee.args.any (fun s => !TypeGrowth.isGround s.ty) then
-    let (b,names) ← Elaboration.bindNames records d frames.scope callee line initial args
+    let (b,names) ← Elaboration.bindNames records frames callee line initial args
     let operands ← frames.operands b names
     bindings ← argumentBindings callee (frames.read b) (operands.map Elaboration.Operand.actual?)
   for arm in Syntax.Variants.alternatives arms do

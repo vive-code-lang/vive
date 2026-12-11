@@ -110,15 +110,37 @@ also uses the header reader to infer loan origins.
 When several slots need a lookup, the reader indexes the annotations once
 per pass. Lean proves that the index preserves the direct search result.
 
+When [field resolution](../Vive/Core/Check/PlaceOperands.lean) opens a
+product, the [plan](../Vive/Core/Check/PlaceOperands/Plan.lean) records
+its parent slot and ordered field slots. Products stay in the order
+in which they were opened. The resolver, lowering pass and lexical
+reader share a parent index. `Plan.product?_eq` and
+`Plan.contains_eq` show that each lookup agrees with searching the
+ordered products, including which field list is first.
+[Lowering](../Vive/Core/Check/PlaceOperands/Lower.lean)
+packs nested children before their parents for a whole-value operation.
+Each exit that keeps the product live unpacks parents before children.
+The [transfer proof](../Vive/Core/Check/OperandTypes/Planned.lean)
+shows that every generated pack or unpack uses exactly the fields
+of a product in the plan.
+
+A dotted name can already denote a declared slot. To distinguish it
+from fields opened during preparation, the resolver keeps the original
+name index. If private inputs or staged results rename slots, it builds
+a separate index on the first projected path.
+[`Frames.ofBody_eq`](../Vive/Core/Check/Elaboration/Builder.lean) shows
+that these lookups agree with reading the declarations directly.
+
 When a call expands a field group, each argument still names one slot.
 The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
-The [lookup proofs](../Vive/Core/Check/OperandTypes.lean) show that this
-index returns the first slot with a given name. A call operand `_` uses
-a visible slot of that name. If none exists, it requests a discarded
-scalar result.
+`SlotNames.position` proves that the index selects the first slot with
+the requested name. [`OperandScope.index_eq`](../Vive/Core/Check/Operands.lean)
+shows that indexed lookup agrees with searching the procedure's slots.
+A call operand `_` uses a visible slot of that name. If none exists,
+it requests a discarded scalar result.
 The argument checker reads the caller's type parameters, lexical owner
 and slot array directly. A call with explicit operands skips the list of
 implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaboration/CallStages.lean)
