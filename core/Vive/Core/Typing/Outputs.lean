@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Operands
 import Vive.Core.Typing.Permissions
+import Vive.Core.Loans.Octets
 
 /-! The types of scalar assignments and reads of host fields. They are
     shared by the position analysis and the physical ownership proof. -/
@@ -40,8 +41,9 @@ theorem mutable_lender (h : Shape g (.returnOctets v root true)) : g.ty root = .
   have mutView := h.2.mp rfl
   have src := h.1
   rw [mutView] at src
-  unfold Ty.lendsOctets at src
-  split at src <;> first | contradiction | assumption
+  rcases Ty.octet_view src with ⟨wrong,_⟩ | ⟨_,buffer⟩
+  · contradiction
+  exact buffer
 
 theorem host_get (shape : Host g (.get d i x)) : hostValue (g.ty d) := by
   simp only [Host,Ty.hostElement?] at shape

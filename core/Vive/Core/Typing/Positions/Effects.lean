@@ -159,9 +159,7 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     rw [←Option.some.inj same,supplied child] at pos
     contradiction
   case lendOctets =>
-    unfold Ty.lendsOctets at typed
-    split at typed <;> try contradiction
-    all_goals rename_i a b; first | rw [a] at pos; contradiction | rw [b] at pos; contradiction
+    rcases Ty.octet_view typed with ⟨view,_⟩ | ⟨view,_⟩ <;> rw [view] at pos <;> contradiction
 
 theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCopies g op) (typed : Shape g op)
     (kind : (g.ty i).isLoan = false) (declared : g.roots i = some root) (port : (.write,i) ∈ (operands op).1) :

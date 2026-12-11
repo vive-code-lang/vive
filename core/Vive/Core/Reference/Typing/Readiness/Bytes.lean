@@ -12,20 +12,16 @@ theorem lend_inputs (types : HasOperands g (.lendOctets v src)) (reads : Reads g
     ByteOperands (row g f) (.lendOctets v src) := by
   have refs := sources reads
   operand_facts at refs
-  have kind := types.1
-  simp only [Shape, Ty.lendsOctets] at kind
-  unfold ByteOperands lends
-  split at kind <;> try contradiction
-  all_goals
-    rename_i from_ loan
-    simp [refs, from_, Fact.kind, layout]
+  dsimp only [ByteOperands,lends]
+  rcases Ty.octet_source types.1 with source | source | source <;> simp [refs,source,Fact.kind,layout]
 
 theorem loan_inputs (types : HasOperands g (.returnOctets v root edit)) (reads : Reads g f (.returnOctets v root edit)) :
     ByteOperands (row g f) (.returnOctets v root edit) := by
   have loan : Holds f v true := (reads.2.1 (.read, v) (List.mem_cons_of_mem _ List.mem_cons_self)).1
   have ty := byte_layout (rs := g.records) (byte_of_lends types.1.1)
   have lender_ := live_fact (g := g) (lender_live reads)
-  simp only [ByteOperands, returnsLoan, live_fact loan, ty, lender_, Fact.present]
+  dsimp only [ByteOperands]
+  simp only [returnsLoan, live_fact loan, ty, lender_, Fact.present]
   refine ⟨data_fits, trivial, ?_⟩
   intro mutable
   cases mutable
@@ -60,6 +56,7 @@ theorem series_inputs (types : HasOperands g (.openWindow w)) (reads : Reads g f
   all_goals
     change (g.ty src).isByteView = true at byte
     have source := refs .address src (.inl ⟨rfl, rfl⟩) rfl
-    simp [ByteOperands, SeriesOperands, source, byte_layout byte, data_fits, args]
+    dsimp only [ByteOperands]
+    simp [SeriesOperands, source, byte_layout byte, data_fits, args]
 
 end Vive.Core.Reference.Typed
