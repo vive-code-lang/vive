@@ -138,18 +138,19 @@ fn caller -> item count score:word
 
     def test_inner_static_binders(self):
         fn = self.export("""fn pair(x y:word) -> out:word = x *% 10 +% y
-fn caller(i:word) -> total arguments limit:word
+fn caller(i:word) -> total arguments saved:word
   acc := 0
   static for n in [i]
     static for n in ..2
       acc +%= i +% n
+  static {n} := 9
   static n := 3
   static for n in ..n
     acc +%= n
   value := pair(static for n in 1..n => n)? +% n
-  return acc, value, n
+  return acc, value, {n}
 """, [WORD])
-        assert observe(fn, 10) == (24, 15, 3)
+        assert observe(fn, 10) == (24, 15, 9)
 
     def test_table_cells_in_nested_scopes(self):
         (self.work / "rows.vive").write_text("static table Entries\n  First value, Second 4\n")

@@ -2177,9 +2177,10 @@ An `asm fragment` or an `instructions` block in an assembly declaration or assem
 
 Families, fragments and static loops accept both `name` and `{name}`
 as parameters. A bare parameter replaces whole occurrences of `name`
-and explicit interpolations such as `prefix_{name}`. A braced parameter
-replaces only `{name}`, including inside longer names. Each parameter
-name must be distinct even after removing the braces.
+and supplies interpolations such as `prefix_{name}` unless a braced
+binding is in scope. A braced parameter replaces only `{name}`,
+including inside longer names. Parameter names in the same header
+must be distinct even after removing the braces.
 
 An `expand` or `instantiate` call can use a single complete argument
 `..` in either the parenthesized or bare form. The operands before
@@ -2284,8 +2285,9 @@ Its binders keep their names. Given `static n := 3`, the body of
 in declaration families, generated tables, code families and assembly
 fragments. In `static for {n} in ..{n}`,
 the outer `{n}` supplies the limit. Within the body, the braced
-binder shadows only the braced spelling. Dedenting restores the
-outer binding. A literal list can refer to outer parameters.
+binder shadows only the braced spelling. After `static {n} := 9`
+and `static n := 3`, `{n}` is still 9 and `n` is 3. Dedenting
+restores the outer bindings. A literal list can refer to outer parameters.
 A named static table resolves symbolic cells at each use. For a cell
 named `amount` inside `static amount := 3`, both a loop over the table
 and an inline operand selection receive 3. Outside that scope the same

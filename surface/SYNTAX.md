@@ -2464,7 +2464,9 @@ aliases and generic parameters are resolved.
 In a static loop, family or fragment, a parameter declared as `{field}`
 replaces only occurrences of `{field}`. A bare `field` can still refer to
 a local or to a member named `field`. A parameter declared as `field`
-replaces both spellings. Inside another static loop,
+also supplies `{field}` unless a braced binding is in scope.
+After `static {n} := 9` and `static n := 3`, `{n}` is 9 and `n` is 3.
+Inside another static loop,
 `static for {i} in [0, {i}]` uses the outer `{i}` to choose the
 second value. Within the inner body, `{i}` refers to the selected
 value and a bare `i` keeps its outer meaning.
