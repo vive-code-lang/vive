@@ -83,7 +83,7 @@ private fn set_find_ref<K> edit cells:ref<slots<K>> edit meta:ref<owner> mask ed
     drop(idx)
     goto probe
 
-private fn set_find<K> edit cells edit meta, mask edit item, hash -> pred idx ! pred
+private fn set_find<K> edit cells meta, mask edit item, hash -> pred idx ! pred
   let resident:ref<K>
   view = &cells
   links = &meta
@@ -281,7 +281,7 @@ fn replace_result<K>(take returned:HashSetReturned<K>) -> key ! key
 
 # A bucket or preceding slot points to this resident. Replace that link with
 # its successor, then put the vacant slot on the free list.
-private fn unlink_at<K> edit cells edit meta edit free, pred edit slot, link_cell -> key
+private fn unlink_at<K> edit cells meta free, pred edit slot, link_cell -> key
   let follow
   on fail goto broken
   owner.load follow meta link_cell ?
@@ -564,13 +564,13 @@ private fn set_lookup_bytes edit set:ref<HashSet<PackedBytes>> edit query:bytes 
 fn set_get<K> ..Reader edit query -> key:ref<K>@set
   set_lookup .. ?
 
-fn set_take_ref<K> edit set edit query -> stored
+fn set_take_ref<K> edit set query -> stored
   let key:ref<K>, pred idx
   view = &set
   set_lookup view .. ?
   set_take_at .. idx stored ?
 
-fn set_erase_ref<K> edit set edit query
+fn set_erase_ref<K> edit set query
   let stored
   set_take_ref .. ?
   drop(stored)

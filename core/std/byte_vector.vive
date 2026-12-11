@@ -264,7 +264,7 @@ fn vector_write(..ByteRead, edit out:mutbytes, offset)
 
 namespace
 
-fn byte_vector_truncate edit vec edit length
+fn byte_vector_truncate edit vec length
   with edit vec as data cap
     vector_truncate data length else refused
     return
