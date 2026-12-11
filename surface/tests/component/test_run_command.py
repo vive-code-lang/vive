@@ -111,6 +111,10 @@ class RunCommand(unittest.TestCase):
             subprocess.check_output([*command, 'package', 'pack', root, '--body', '*', '-o', archive])
             lines = source.read_text().splitlines()
             source.unlink()
+            missing = subprocess.run([*command, 'surface', 'run', archive, '--entry',
+                                      'packets.unknown'], capture_output=True)
+            self.assertEqual(missing.returncode, 2, missing.stderr)
+            self.assertEqual(json.loads(missing.stderr)['diagnostic']['code'], 'S_ENTRY')
             raw = subprocess.check_output([*command, 'run', archive, '--entry', 'packets.make_result',
                                            '--inputs', '7', '1'])
             self.assertEqual(json.loads(raw), dict(status='ok', result=[0, 7, 1]))

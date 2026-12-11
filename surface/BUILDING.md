@@ -128,7 +128,7 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 
 ## Call a package function by its declared types
 
-Use `signature` to find the qualified name. This [package policy](../core/tests/integration/packages/mixed/policy.vive) returns a `Bool` after reading a word.
+Use `signature PROJECT` to find the qualified name. An unknown name reports `S_ENTRY` on stderr and exits 2. This [package policy](../core/tests/integration/packages/mixed/policy.vive) returns a `Bool` after reading a word.
 
 <!-- vive:run -->
 ```sh
