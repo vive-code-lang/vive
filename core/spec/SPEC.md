@@ -194,7 +194,8 @@ A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slo
 
 [Built-in integer domains](../../surface/spec/SPEC.md#built-in-value-types)
 in Surface value functions use the same word transport and range checks as
-declared domains. A logical procedure with a fixed-width place uses the
+declared domains. Each such field of a [value record](../../surface/spec/SPEC.md#s-record-001)
+occupies one word. A logical procedure with a fixed-width place uses the
 object layout of that width.
 
 The [word product module](../std/word_product.vive) also supplies `wide_divmod hi lo divisor`. It divides `hi * 2^64 + lo` by an unsigned word. It returns a word quotient and remainder when `hi < divisor` and refuses when the divisor is zero or the quotient exceeds a word.

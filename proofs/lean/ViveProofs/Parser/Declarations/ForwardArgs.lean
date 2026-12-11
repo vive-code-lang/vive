@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.BodyRules
 import ViveProofs.Parser.Declarations.Literal
-import ViveProofs.Parser.Declarations.Members
+import ViveProofs.Parser.Declarations.Claims
 import ViveProofs.Parser.Declarations.Names
 
 /-! A forwarding argument binds a formal to one scalar literal. Commas

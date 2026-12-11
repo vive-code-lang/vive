@@ -74,6 +74,20 @@ sets the interval and keeps the 64-bit carrier.
 `u8`. Use `domain` for a distinct named interval. For borrowed inputs,
 write `view src:bytes`, `edit dst:bytes` or `view values:words`.
 
+In a module of value functions, records accept the same integer and
+Boolean types. Write `record Interval { lo hi:u8; }` to group
+fields with one type. The [interval example](spec/examples/value-record.vive)
+passes `Interval(lo, hi)` to a helper that reads the two fields.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/value-record.vive --entry between --inputs '[3,1,4]'
+```
+
+```json
+{"status":"ok","value":true}
+```
+
 The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.
 In the [complete example](spec/examples/concise.vive), the public signature
 determines the input and result type of the private helper.

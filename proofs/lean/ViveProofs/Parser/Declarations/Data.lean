@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.Members
+import ViveProofs.Parser.Declarations.Names
 import ViveProofs.Parser.TypeSyntax
 
 /-! Monomorphic record and sum declarations. Both require at least one
@@ -8,15 +9,16 @@ payload type list. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Cursor Token TypeRef DeclValue typeRef validName)
-open Vive.Surface.Parser (parseField parseVariant parseRecord parseSum duplicate)
+open Vive.Surface.Parser (parseField parseVariant parseRecord parseSum adjacentNames)
 open Grammar (Rule Rules Supplies)
 open Grammar.Rule (literal ref optional many)
 local infixr:60 " ⋅ " => Rule.seq
 
-inductive Field (s : Cursor) : (Token × TypeRef) → Cursor → Prop
+inductive Field (s : Cursor) : Array (Token × TypeRef) → Cursor → Prop
   | typed (private_ : (token s).text ≠ "pub") (name : Named s (token s).text)
-      (colon : (token (advance s)).text = ":") (ty : TypeForm (advance (advance s)) a u)
-      (semi : (token u).text = ";") : Field s (token s, a) (advance u)
+      (more : MoreNames (advance s) ns.toList u)
+      (colon : (token u).text = ":") (ty : TypeForm (advance u) a v)
+      (semi : (token v).text = ";") : Field s ((#[token s] ++ ns).map (fun n => (n,a))) (advance v)
 
 inductive Payload (s : Cursor) : Array TypeRef → Cursor → Prop
   | nullary (end_ : (token s).text ≠ "(") : Payload s #[] s
@@ -28,43 +30,41 @@ inductive Variant (s : Cursor) : (Token × Array TypeRef) → Cursor → Prop
   | tagged (name : Named s (token s).text) (tag : (token s).text ≠ "_")
       (args : Payload (advance s) ts u) : Variant s (token s,ts) u
 
-theorem field_iff : ChecksKeys parseField Field := by
-  intro ns s x t
-  simp [parseField, duplicate, typeRef_iff, reads_ite, and_assoc, exists_and_left]
+theorem field_iff (s x t) : Reads parseField s x t ↔ Field s x t := by
+  simp [parseField,adjacentNames,manyWhile_iff locatedName_iff,typeRef_iff,reads_ite,and_assoc,exists_and_left,-Array.map_append]
   constructor
-  · rintro ⟨notPub,id,colon,ty,u,ct,semi,unique_,rfl,rfl⟩
-    exact ⟨.typed notPub id colon ct semi,unique_⟩
-  · rintro ⟨⟨notPub,id,colon,ct,semi⟩,unique_⟩
-    exact ⟨notPub,id,colon,_,_,ct,semi,unique_,rfl,rfl⟩
+  · rintro ⟨notPub,id,ns,u,more,colon,ty,v,ct,semi,rfl,rfl⟩
+    exact .typed notPub id more colon ct semi
+  · rintro ⟨notPub,id,more,colon,ct,semi⟩
+    exact ⟨notPub,id,_,_,more,colon,_,_,ct,semi,rfl,rfl⟩
 
 private theorem typeList_iff : Reads (Vive.Surface.Parser.commaList typeRef) s xs t ↔
     Separated TypeForm s xs.toList t := by
   rw [commaList_iff]
   exact ⟨fun h => h.map (fun _ _ _ => typeRef_iff.mp), fun h => h.map (fun _ _ _ => typeRef_iff.mpr)⟩
 
-theorem variant_iff : ChecksKeys parseVariant Variant := by
-  intro ns s x t
-  simp [parseVariant, duplicate, typeList_iff, reads_ite, and_assoc, exists_and_left]
+theorem variant_iff (s x t) : Reads parseVariant s x t ↔ Variant s x t := by
+  simp [parseVariant,typeList_iff,reads_ite,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨id,tag,unique_,(⟨end_,rfl,rfl⟩ | ⟨op,start,ys,u,body,cl,rfl,rfl⟩)⟩
-    · exact ⟨.tagged id tag (.nullary end_),unique_⟩
-    · exact ⟨.tagged id tag (.types op start body cl),unique_⟩
-  · rintro ⟨⟨id,tag,args⟩,unique_⟩
-    refine ⟨id,tag,unique_,?_⟩
+  · rintro ⟨id,tag,(⟨end_,rfl,rfl⟩ | ⟨op,start,ys,u,body,cl,rfl,rfl⟩)⟩
+    · exact .tagged id tag (.nullary end_)
+    · exact .tagged id tag (.types op start body cl)
+  · rintro ⟨id,tag,args⟩
+    refine ⟨id,tag,?_⟩
     cases args with
     | nullary end_ => exact .inl ⟨end_,rfl,rfl⟩
     | types op start body cl => exact .inr ⟨op,start,_,_,body,cl,rfl,rfl⟩
 
-inductive DataDecl (commas : Bool) (r : Cursor → (Token × α) → Cursor → Prop)
+inductive DataDecl (commas : Bool) (r : Cursor → β → Cursor → Prop) (expand : Array β → Array (Token × α))
     (ctor : Array (Token × α) → DeclValue) (s : Cursor) : DeclValue → Cursor → Prop
-  | defined (body : Members r commas s xs.toList t) (nonempty : xs.toList ≠ []) :
-      DataDecl commas r ctor s (ctor xs) t
+  | defined (body : Members r expand commas s xs.toList t) (nonempty : xs.toList ≠ []) :
+      DataDecl commas r expand ctor s (ctor xs) t
 
-abbrev RecordDecl := DataDecl false Field DeclValue.record
-abbrev SumDecl := DataDecl true Variant DeclValue.sum
+abbrev RecordDecl := DataDecl false Field Array.flatten DeclValue.record
+abbrev SumDecl := DataDecl true Variant id DeclValue.sum
 
-private theorem data_iff {ctor : Array (Token × α) → DeclValue} : DataDecl c r ctor s v t ↔ (token s).text ≠ "[" ∧
-    ∃ xs u, Members r c s xs.toList u ∧ xs.isEmpty = false ∧ ctor xs = v ∧ u = t := by
+private theorem data_iff {ctor : Array (Token × α) → DeclValue} : DataDecl c r expand ctor s v t ↔ (token s).text ≠ "[" ∧
+    ∃ xs u, Members r expand c s xs.toList u ∧ xs.isEmpty = false ∧ ctor xs = v ∧ u = t := by
   constructor
   · rintro ⟨body,n⟩
     have op : (token s).text = "{" := by cases body; assumption
@@ -79,8 +79,8 @@ theorem sum_iff : Reads (parseSum name) s value t ↔ SumDecl s value t := by
   simp [parseSum, SumDecl, data_iff, members_iff variant_iff, reads_ite, and_assoc, exists_and_left]
 
 theorem Field.span (f : Field s x t) : Span s t := by
-  obtain ⟨_,_,_,ty,_⟩ := f
-  exact ((Span.advance.trans .advance).trans ty.span.1).trans .advance
+  obtain ⟨_,_,more,_,ty,_⟩ := f
+  exact (((Span.advance.trans (more.span (fun n => n.span))).trans .advance).trans ty.span.1).trans .advance
 
 theorem Payload.span (h : Payload s ts t) : Span s t := by
   cases h with
@@ -91,11 +91,11 @@ theorem Variant.span (h : Variant s x t) : Span s t := by
   obtain ⟨_,_,payload⟩ := h
   exact Span.advance.trans payload.span
 
-theorem DataDecl.span (h : DataDecl c r ctor s v t) (ok : Framed r) : Span s t := by
+theorem DataDecl.span (h : DataDecl c r expand ctor s v t) (ok : Framed r) : Span s t := by
   obtain ⟨body,_⟩ := h
   exact body.span ok
 
-private def fieldShape := Rule.token "IDENT" ⋅ literal ":" ⋅ ref "type" ⋅ literal ";"
+private def fieldShape := Rule.token "IDENT" ⋅ many (Rule.token "IDENT") ⋅ literal ":" ⋅ ref "type" ⋅ literal ";"
 private def payloadShape := literal "(" ⋅ itemsShape (ref "type") ⋅ literal ")"
 private def variantShape := Rule.token "IDENT" ⋅ optional payloadShape
 
@@ -110,9 +110,11 @@ def dataShapes : Rules := [("field",fieldShape),("variant",variantShape),
 
 theorem Field.syntax (h : Field s x t) (rules : Supplies g dataShapes)
     (types : Supplies g typeShapes) (plain : PlainNames s) : Syntax g (ref "field") s t := by
-  obtain ⟨_,id,col,ty,semi⟩ := h
-  exact ((Syntax.ident (plain _ id)).seq ((Syntax.literal col).seq ((ty.grammar types plain.advance.advance).seq
-    (Syntax.literal semi)))).grant (rules "field" fieldShape (by simp [dataShapes]))
+  obtain ⟨_,id,more,col,ty,semi⟩ := h
+  have names := more.syntax (g := g) plain.advance
+  have tail_ := ty.grammar types (plain.advance.span (more.span (fun n => n.span))).advance
+  exact ((Syntax.ident (plain _ id)).seq (names.seq ((Syntax.literal col).seq (tail_.seq
+    (Syntax.literal semi))))).grant (rules "field" fieldShape (by simp [dataShapes]))
 
 private theorem Payload.syntax (h : Payload s ts t)
     (types : Supplies g typeShapes) (plain : PlainNames s) : Syntax g (optional payloadShape) s t := by
@@ -132,7 +134,7 @@ theorem RecordDecl.syntax (h : RecordDecl (advance (advance s)) value t)
     (rules : Supplies g dataShapes) (types : Supplies g typeShapes) (plain : PlainNames s)
     (kw : (token s).text = "record") (name : validName (token (advance s)).text) :
     Syntax g (ref "record-decl") s t := by
-  obtain ⟨⟨op,body,_,cl⟩,_⟩ := h
+  obtain ⟨⟨op,body,ordered,_,cl⟩,_⟩ := h
   have fields := body.fields (fun x => x.span) (fun x => x.syntax rules types) plain.advance.advance.advance
   exact ((Syntax.literal kw).seq ((Syntax.ident name).seq ((Syntax.literal op).seq (fields.seq (Syntax.literal cl))))).grant
     (rules "record-decl" recordShape (by simp [dataShapes]))
@@ -141,7 +143,8 @@ theorem SumDecl.syntax (h : SumDecl (advance (advance s)) value t)
     (rules : Supplies g dataShapes) (types : Supplies g typeShapes) (plain : PlainNames s)
     (kw : (token s).text = "sum") (name : validName (token (advance s)).text) :
     Syntax g (ref "sum-decl") s t := by
-  obtain ⟨⟨op,body,_,cl⟩,n⟩ := h
+  obtain ⟨⟨op,body,ordered,_,cl⟩,n⟩ := h
+  rw [←ordered] at n
   have terms := body.variants (fun x => x.span) (fun x => x.syntax rules types) plain.advance.advance.advance n
   exact ((Syntax.literal kw).seq ((Syntax.ident name).seq ((Syntax.literal op).seq (terms.seq (Syntax.literal cl))))).grant
     (rules "sum-decl" sumShape (by simp [dataShapes]))

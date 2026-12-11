@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Declarations.Headers
 import ViveProofs.Parser.Declarations.Claims
 import ViveProofs.Parser.Lists.Syntax
 
@@ -10,8 +11,7 @@ namespace ViveProofs.Parser.Declarations
 open Vive.Surface (Cursor Parse Token accept peek expect)
 open Vive.Surface.Parser (members)
 open scoped Vive.Surface.Pass.Recursion
-open Std (HashSet)
-variable {α : Type}
+variable {α β : Type}
 
 inductive Join : Bool → Cursor → Cursor → Prop
   | bare : Join false s s
@@ -25,90 +25,78 @@ inductive Interior (r : Cursor → α → Cursor → Prop) (commas : Bool) :
   | next (open_ : (token s).text ≠ "}") (item : r s x u) (join : Join commas u v)
       (rest : Interior r commas v xs t) : Interior r commas s (x :: xs) t
 
-def keys (xs : List (Token × α)) : List String := xs.map (·.1.text)
+inductive Members (r : Cursor → α → Cursor → Prop) (expand : Array α → Array (Token × β))
+    (commas : Bool) (s : Cursor) (xs : List (Token × β)) : Cursor → Prop
+  | braced (op : (token s).text = "{") (items : Interior r commas (advance s) rows.toList t)
+      (ordered : (expand rows).toList = xs) (unique_ : (keys xs).Nodup)
+      (cl : (token t).text = "}") : Members r expand commas s xs (advance t)
 
-inductive Members (r : Cursor → (Token × α) → Cursor → Prop) (commas : Bool)
-    (s : Cursor) (xs : List (Token × α)) : Cursor → Prop
-  | braced (op : (token s).text = "{") (items : Interior r commas (advance s) xs t)
-      (unique_ : (keys xs).Nodup) (cl : (token t).text = "}") : Members r commas s xs (advance t)
-
-def ChecksKeys (p : HashSet String → Parse (Token × α)) (r : Cursor → (Token × α) → Cursor → Prop) :=
-  ∀ ns s x t, Reads (p ns) s x t ↔ r s x t ∧ ns.contains x.1.text = false
-
-private def Clean (ns : HashSet String) (xs : List (Token × α)) := Fresh ns (keys xs)
-
-@[local simp] private theorem clean_nil : Clean ns ([] : List (Token × α)) := by simp [Clean,Fresh,keys]
-@[local simp] private theorem clean_empty : Clean ∅ xs ↔ (keys xs).Nodup := by simp [Clean,Fresh]
-
-@[local simp] private theorem clean_cons : Clean ns (x :: xs) ↔
-    ns.contains x.1.text = false ∧ Clean (ns.insert x.1.text) xs := fresh_cons
-
-private abbrev Acc (α : Type) := MProd (HashSet String) (Array (Token × α))
-
-private def add (a : Acc α) (x : Token × α) : Acc α := ⟨a.fst.insert x.1.text,a.snd.push x⟩
-
-private def step (commas : Bool) (p : HashSet String → Parse (Token × α)) (a : Acc α) :
-    Parse (ForInStep (Acc α)) := do
+private def step (commas : Bool) (p : Parse α) (a : Array α) :
+    Parse (ForInStep (Array α)) := do
   if (← peek).text != "}" then
-    let x ← p a.fst
+    let b := a.push (← p)
     if commas then
-      unless ← accept "," do return .done (add a x)
-    return .yield (add a x)
+      unless ← accept "," do return .done b
+    return .yield b
   return .done a
 
-private theorem step_done (ok : ChecksKeys p r) : Reads (step c p a) s (.done b) t ↔
-    ((token s).text = "}" ∧ a = b ∧ s = t) ∨
-    (c = true ∧ (token s).text ≠ "}" ∧ ∃ x, r s x t ∧ a.fst.contains x.1.text = false ∧
-      (token t).text ≠ "," ∧ add a x = b) := by
-  unfold ChecksKeys at ok
-  cases c <;> by_cases e : (token s).text = "}" <;> simp [step,e,ok,and_assoc,and_comm,and_left_comm,exists_and_left]
+variable {p : Parse α} {r : Cursor → α → Cursor → Prop}
 
-private theorem step_more (ok : ChecksKeys p r) : Reads (step c p a) s (.yield b) t ↔
-    (token s).text ≠ "}" ∧ ∃ x u, r s x u ∧ a.fst.contains x.1.text = false ∧ Join c u t ∧ add a x = b := by
+private theorem member_done (ok : ∀ s x t, Reads p s x t ↔ r s x t) :
+    Reads (step c p a) s (.done b) t ↔
+    ((token s).text = "}" ∧ a = b ∧ s = t) ∨
+    (c = true ∧ (token s).text ≠ "}" ∧ ∃ x, r s x t ∧ (token t).text ≠ "," ∧ a.push x = b) := by
+  cases c <;> by_cases e : (token s).text = "}" <;> simp [step,e,ok,and_assoc,and_comm,and_left_comm,exists_and_left]
+  constructor
+  · rintro ⟨x,_,read,rfl,add,stop⟩; exact ⟨x,read,add,stop⟩
+  · rintro ⟨x,read,add,stop⟩; exact ⟨x,t,read,rfl,add,stop⟩
+
+private theorem member_more (ok : ∀ s x t, Reads p s x t ↔ r s x t) :
+    Reads (step c p a) s (.yield b) t ↔
+    (token s).text ≠ "}" ∧ ∃ x u, r s x u ∧ Join c u t ∧ a.push x = b := by
   have bare (u t) : Join false u t ↔ u = t := ⟨fun j => by cases j; rfl, fun e => e ▸ .bare⟩
   have comma (u t) : Join true u t ↔ (token u).text = "," ∧ advance u = t :=
     ⟨fun j => by cases j; exact ⟨by assumption,rfl⟩, fun ⟨c,e⟩ => e ▸ .comma c⟩
-  unfold ChecksKeys at ok
   cases c <;> by_cases e : (token s).text = "}" <;> simp [step,e,ok,bare,comma,and_assoc,and_comm,and_left_comm,exists_and_left]
+  constructor
+  · rintro ⟨x,read,add⟩; exact ⟨x,t,read,rfl,add⟩
+  · rintro ⟨x,_,read,rfl,add⟩; exact ⟨x,read,add⟩
 
-private theorem of_steps (ok : ChecksKeys p r) (steps : Steps (fun a => Reads (step c p a)) a s b t) :
-    ∃ ys, Interior r c s ys t ∧ Clean a.fst ys ∧ b.snd.toList = a.snd.toList ++ ys := by
+private theorem of_steps (ok : ∀ s x t, Reads p s x t ↔ r s x t)
+    (steps : Steps (fun a => Reads (step c p a)) a s b t) :
+    ∃ ys, Interior r c s ys t ∧ b.toList = a.toList ++ ys := by
   induction steps with
   | done stop =>
-    rcases (step_done ok).mp stop with ⟨cl,rfl,rfl⟩ | ⟨commas,op,x,item,unused,end_,rfl⟩
-    · exact ⟨[],.finish cl,clean_nil,by simp⟩
-    · exact ⟨[x],.last commas op item end_,by simp [unused],by simp [add]⟩
+    rcases (member_done ok).mp stop with ⟨cl,rfl,rfl⟩ | ⟨commas,op,x,item,end_,rfl⟩
+    · exact ⟨[],.finish cl,by simp⟩
+    · exact ⟨[x],.last commas op item end_,by simp⟩
   | more next _ ih =>
-    obtain ⟨op,x,u,item,unused,sep,rfl⟩ := (step_more ok).mp next
-    obtain ⟨ys,rest,clean,arr⟩ := ih
-    exact ⟨x :: ys,.next op item sep rest,clean_cons.mpr ⟨unused,clean⟩,by simpa [add] using arr⟩
+    obtain ⟨op,x,u,item,sep,rfl⟩ := (member_more ok).mp next
+    obtain ⟨ys,rest,arr⟩ := ih
+    exact ⟨x :: ys,.next op item sep rest,by simpa using arr⟩
 
-private theorem Interior.steps (ok : ChecksKeys p r) (h : Interior r c s ys t) (a : Acc α)
-    (clean : Clean a.fst ys) :
-    ∃ b, Steps (fun a => Reads (step c p a)) a s b t ∧ b.snd.toList = a.snd.toList ++ ys := by
+private theorem Interior.steps (ok : ∀ s x t, Reads p s x t ↔ r s x t) (h : Interior r c s ys t)
+    (arr : b.toList = a.toList ++ ys) : Steps (fun a => Reads (step c p a)) a s b t := by
   induction h generalizing a with
-  | finish cl => exact ⟨a,.done ((step_done ok).mpr (.inl ⟨cl,rfl,rfl⟩)),by simp⟩
+  | finish cl => exact .done ((member_done ok).mpr (.inl ⟨cl,by simpa using arr.symm,rfl⟩))
   | last commas op item last =>
-    exact ⟨_,.done ((step_done ok).mpr (.inr ⟨commas,op,_,item,(clean_cons.mp clean).1,last,rfl⟩)),by simp [add]⟩
+    exact .done ((member_done ok).mpr (.inr ⟨commas,op,_,item,last,Array.ext' (by simpa using arr.symm)⟩))
   | @next s x u v ys t op item sep rest ih =>
-    obtain ⟨unused,tail⟩ := clean_cons.mp clean
-    obtain ⟨b,steps,arr⟩ := ih (add a x) tail
-    exact ⟨b,.more ((step_more ok).mpr ⟨op,x,u,item,unused,sep,rfl⟩) steps,by simpa [add] using arr⟩
+    exact .more ((member_more ok).mpr ⟨op,x,u,item,sep,rfl⟩) (ih (by simpa using arr))
 
-theorem members_iff {xs : Array (Token × α)} (ok : ChecksKeys p r) : Reads (members c p) s xs t ↔ Members r c s xs.toList t := by
-  let initial : Acc α := ⟨∅,#[]⟩
-  change Reads (expect "{" >>= fun _ => forIn Lean.Loop.mk initial (fun _ => step c p) >>= fun acc =>
-    expect "}" >>= fun _ => pure acc.snd) s xs t ↔ _
-  simp [forIn_iff,and_assoc,exists_and_left]
+theorem members_iff {xs : Array (Token × β)} (ok : ∀ s x t, Reads p s x t ↔ r s x t) :
+    Reads (members c p expand message) s xs t ↔ Members r expand c s xs.toList t := by
+  change Reads (expect "{" >>= fun _ => forIn Lean.Loop.mk #[] (fun _ => step c p) >>= fun rows =>
+    expect "}" >>= fun _ => (discard <| Vive.Surface.Parser.claimBy {} (expand rows) Prod.fst message) >>=
+      fun _ => pure (expand rows)) s xs t ↔ _
+  simp [forIn_iff,claimBy_iff,and_assoc,exists_and_left,empty_claims]
   constructor
-  · rintro ⟨op,b,u,steps,cl,rfl,rfl⟩
-    obtain ⟨ys,body,clean,arr⟩ := of_steps ok steps
-    have e : b.snd.toList = ys := arr
-    rw [e]
-    exact .braced op body (clean_empty.mp clean) cl
-  · rintro ⟨op,body,distinct_,cl⟩
-    obtain ⟨b,steps,arr⟩ := body.steps ok initial (clean_empty.mpr distinct_)
-    exact ⟨op,b,_,steps,cl,rfl,by simpa [initial] using arr⟩
+  · rintro ⟨op,rows,u,steps,cl,unique_,rfl,rfl⟩
+    obtain ⟨ys,body,arr⟩ := of_steps ok steps
+    have e : rows.toList = ys := arr
+    exact .braced op (e.symm ▸ body) rfl unique_ cl
+  · rintro ⟨op,body,ordered,unique_,cl⟩
+    exact ⟨op,_,_,body.steps ok rfl,cl,by simpa [ordered,keys] using unique_,rfl,Array.ext' ordered⟩
 
 theorem Interior.span (h : Interior r c s xs t) (move : Framed r) : Span s t := by
   induction h with
@@ -119,8 +107,8 @@ theorem Interior.span (h : Interior r c s xs t) (move : Framed r) : Span s t := 
     | bare => exact (move item).trans ih
     | comma => exact ((move item).trans .advance).trans ih
 
-theorem Members.span (h : Members r c s xs t) (move : Framed r) : Span s t := by
-  obtain ⟨_,body,_,_⟩ := h
+theorem Members.span (h : Members r expand c s xs t) (move : Framed r) : Span s t := by
+  obtain ⟨_,body,_,_,_⟩ := h
   exact (Span.advance.trans (body.span move)).trans .advance
 
 open Grammar (Rule)
