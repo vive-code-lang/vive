@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Provenance
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Records
 import Vive.Core.Result.Lists
 
 /-! Readonly positions identify live inputs. When validation specializes

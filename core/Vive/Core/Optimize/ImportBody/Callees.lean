@@ -110,19 +110,17 @@ private def scalarBody (p : CheckedProc) (allowRefusal : Bool) (sites : Nat := 1
       if target ≤ pc then return false
       costs := costs.modify target (max next)
   if !succeeds || (count == 0 && !refuses) then return false
-  let retained := Thunk.mk fun _ => Std.HashSet.ofList p.decl.yes
-  if needsStore then
-    let names := retained.get
-    unless args.any (fun s => !s.live && names.contains s.name) do return false
-  if refuses || !allowRefusal then
-    let returned := retained.get
-    unless args.all (fun s => returned.contains s.name) do return false
-  if refuses then
-    let restored := Std.HashSet.ofList p.decl.no
-    unless args.all (fun s => restored.contains s.name == s.live) do return false
-  return p.decl.slots.all fun s =>
-    s.ty.isScalar || (s.live && (s.ty.isWindow || s.ty matches .slice _)) ||
-      (recordInput s && retained.get.contains s.name)
+  let direct (s : Slot) := s.ty.isScalar || (s.live && (s.ty.isWindow || s.ty matches .slice _))
+  let publishAll := refuses || !allowRefusal
+  let slots := p.decl.slots
+  -- A total worker can often be priced without reading either exit.
+  if !needsStore && !publishAll && slots.all direct then return true
+  return p.decl.withExitMask true args.size fun kept =>
+    (!needsStore || args.any (fun s => !s.live && kept s.name)) &&
+    (!publishAll || args.all (fun s => kept s.name)) &&
+    (!refuses || p.decl.withExitMask false args.size fun restored =>
+      args.all fun s => restored s.name == s.live) &&
+    slots.all (fun s => direct s || (recordInput s && kept s.name))
 
 /-- In a shared native unit the caller can also use the success or refusal
     of a small calculation. Its inputs survive both outcomes and its fresh

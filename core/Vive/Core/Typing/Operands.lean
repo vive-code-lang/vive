@@ -1,15 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Identifier.Distinct
-import Vive.Core.DeferredIndex
+import Vive.Core.Typing.Environment
+import Vive.Core.Typing.Records
 import Vive.Core.Typing.Objects
 import Vive.Core.IR.Object.Selection
+import Vive.Core.IR.PositionWindows
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
 import Vive.Core.Check.CallTyping.Windows
-import Vive.Core.Typing.Records
-import Vive.Core.Check.Refusals
-import Vive.Core.CallFrame.Model
-import Vive.Core.IR.Operands
 import Vive.SystemViewCheck
 
 /-! Declarative typing for allocated instructions. Slot numbers, type arguments,
@@ -18,51 +15,6 @@ import Vive.SystemViewCheck
 namespace Vive.Core.Typing
 
 attribute [local instance] decideDistinct
-
-structure Env where
-  records : List Record
-  callee : String → Option Proc
-  withoutErr : String → Bool
-  caller : Proc
-  slots : Array Slot
-  plan : CallFrame.Plan
-
-abbrev Env.ofLookup (p : Checked) (plan : CallFrame.Plan)
-    (find : String → Option CheckedProc) (d : Proc) : Env :=
-  let quiet := fun n => (find n).any (fun q => q.decl.fixedExit q.code)
-  ⟨p.records,fun n => (find n).map (·.decl),
-    fun n => quiet n && (p.methods.lookup n).all (·.fixedExits quiet),
-    d,d.slots.toArray,plan⟩
-
-def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
-  Env.ofLookup p plan p.findProc? d
-
-/-- Share a first-match procedure index over a batch of workers. -/
-def environments (p : Checked) (plan : CallFrame.Plan) :
-    {get : Proc → Env // get = (env p · plan)} :=
-  let procs := deferredIndex fun _ => p.proceduresByName
-  let find := fun name => procs.get[name]?
-  ⟨Env.ofLookup p plan find, by
-    have same : find = p.findProc? := funext p.proceduresByName_eq
-    rw [same]; rfl⟩
-
-def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default
-def Env.ty (g : Env) (i : Nat) := (g.slot i).ty
-abbrev Env.record (g : Env) := findDecl? g.records Record.name
-
-def Env.projectField (g : Env) (t : Ty) (j : Nat) : Option Ty := do
-  let .named n args := t | none
-  let r ← g.record n
-  let f ← (r.fieldsAt args)[j]?
-  guard (r.cases.isEmpty && r.canReadFieldAt g.caller.layoutSite f.name)
-  return f.ty
-
-/-- Projection follows the actual indices from the outer record inwards. -/
-def Env.project (g : Env) (i : Nat) (path : PlacePath) : Option Ty := do
-  let base ← g.slots[i]?
-  guard (!path.indirect || base.ty matches .ref _)
-  let root := if path.indirect then base.ty.referent else base.ty
-  path.fieldsRev.reverse.foldlM g.projectField root
 
 def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
   if op.compares || op == .cast || op == .bits then
@@ -103,20 +55,6 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
   | .fma p a b c => dst = .fp p ∧ g.ty a = .fp p ∧ g.ty b = .fp p ∧ g.ty c = .fp p
 
 instance : Decidable (Scalar g t op) := by unfold Scalar; split <;> infer_instance
-
-def Env.fields (g : Env) (t : Ty) : Option (List Ty) := do
-  if let .array n elem := t then return List.replicate n elem
-  let .named n args := t | none
-  let r ← g.record n
-  guard (r.cases.isEmpty && r.canOpenAt g.caller.layoutSite)
-  return (r.fieldsAt args).map (·.ty)
-
-def Env.payload (g : Env) (t : Ty) (tag : Nat) (opening borrowed : Bool) : Option (List Ty) := do
-  guard ((t matches .ref _) == borrowed)
-  let .named n args := t.referent | none
-  let r ← g.record n
-  guard (tag < r.cases.length && (r.canOpenFrom (some g.caller.origin) || opening && r.openCases))
-  return (r.caseFields args tag).map fun (f,_) => if borrowed then .ref f.ty else f.ty
 
 private def element : Ty → Option Ty
   | .destinations t | .destination t | .array _ t | .arrayPrefix _ t | .cell t | .buf t | .slots t | .compact t | .view _ t | .slice t => some t
@@ -199,6 +137,56 @@ def actuals (q : Proc) (ts : List Ty) (args : List Nat) (windows : List CallWind
   (args.zip q.args).zipIdx.map fun ((i,s),n) =>
     ⟨i, s.ty.subst (q.params.zip ts), windows.find? (·.position == n)⟩
 
+private def preparedActuals (q : Proc) (ts : List Ty) (args : List Nat) (ws : List CallWindow) : List WindowActual :=
+  let pairs := args.zip q.args
+  let positions := if ws.tail.isEmpty then none else some (CallWindow.byPosition pairs.length ws id)
+  let bindings := q.params.zip ts
+  pairs.zipIdx.map fun ((i,s),n) =>
+    let window := match positions with
+      | none => ws.find? (·.position == n)
+      | some p => p[n]?.join
+    ⟨i,s.ty.subst bindings,window⟩
+
+@[csimp] private theorem actuals_eq : actuals = preparedActuals := by
+  funext q ts args ws
+  unfold actuals preparedActuals
+  apply List.map_congr_left
+  rintro ⟨⟨i,s⟩,n⟩ used
+  have inside : n < (args.zip q.args).length :=
+    (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp used)).1
+  by_cases small : ws.tail.isEmpty
+  · simp only [small,if_true]
+  · simp only [if_neg small,Option.map_id,id_eq,(CallWindow.byPosition_eq ws id inside).2]
+
+/-- A projected argument must be live and preserve every live position's backing. -/
+def Projectable (q : Proc) (w : CallWindow) : Prop :=
+  Found q.args[w.position]? fun root => root.live ∧
+    ∀ s ∈ q.args, !s.ty.isWindow ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots
+
+private theorem projectable_iff (q : Proc) (w : CallWindow) :
+    Projectable q w ↔ Found q.args[w.position]? (·.live = true) ∧
+      ¬q.args[w.position]?.any (fun root => q.positionUses root.name) := by
+  unfold Projectable
+  cases q.args[w.position]? with
+  | none => simp [Found]
+  | some root =>
+    have found (p : Slot → Prop) : Found (some root) p ↔ p root := by simp [Found]
+    simp only [found,Option.any_some,Proc.positionUses,List.any_eq_true,
+      Bool.and_eq_true,Bool.or_eq_true,or_assoc,List.contains_iff_mem]
+    constructor
+    · rintro ⟨live,ok⟩
+      exact ⟨live,fun ⟨s,hit,⟨pos,name⟩,held⟩ => ok s hit ⟨pos,held⟩ name⟩
+    · rintro ⟨live,free⟩
+      exact ⟨live,fun s hit ⟨pos,held⟩ name => free ⟨s,hit,⟨pos,name⟩,held⟩⟩
+
+private def decideProjections (q : Proc) (ws : List CallWindow) : Decidable (∀ w ∈ ws, Projectable q w) :=
+  match ws with
+  | [] => isTrue (by simp)
+  | w :: rest =>
+    let slots := q.args.toArray
+    decidable_of_iff ((∀ v ∈ w :: rest, Found slots[v.position]? (·.live = true)) ∧ q.projectsPosition (w :: rest) = false)
+      (by simp only [slots,List.getElem?_toArray,Proc.projectsPosition_eq,List.any_eq_false,projectable_iff,forall_and])
+
 private def ownedBrand (origin : String) (s : Slot) := s.brand.all (·.owner == origin)
 
 def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows : List CallWindow) : Prop :=
@@ -209,8 +197,7 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
     (actual.brand = formal.brand ∨ (g.caller.origin = q.origin ∧
       ownedBrand q.origin actual ∧ ownedBrand q.origin formal)) ∧
     (!formal.live ∧ actual.ty.isWindow → actual.ty = formal.ty.subst (q.params.zip ts))) ∧
-  (∀ w ∈ windows, Found q.args[w.position]? fun root => root.live ∧
-    ∀ s ∈ q.args, !s.ty.isWindow ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots) ∧
+  (∀ w ∈ windows, Projectable q w) ∧
   (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot).sharedView? = some a.formal) ∧
     (a.window.isSome → a.formal.isByteView)) ∧
   (actuals q ts args windows).Pairwise (fun a b => a.compatible b)
@@ -218,6 +205,7 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
 instance : Decidable (Application g q ts args ws) := by
   unfold Application
   generalize actuals q ts args ws = xs
+  letI := decideProjections q ws
   letI : Decidable (xs.Pairwise (fun a b => a.compatible b)) :=
     decidable_of_iff (WindowSeparation.conflict xs).isNone (by
       rw [Option.isNone_iff_eq_none,WindowSeparation.conflict_none_iff])
@@ -294,12 +282,6 @@ def Shape (g : Env) : Op → Prop
   | .call name ts args ws => Found (g.callee name) (fun q => Application g q ts args ws)
 
 instance : Decidable (Shape g op) := by unfold Shape; split <;> infer_instance
-
-/-- Numbered storage places and register operands in the allocated frame.
-    Integer expressions have typed register domains instead of plain words. -/
-def operands (op : Op) : List (IR.Role × Nat) × List Nat :=
-  op.foldOperands ([],[]) (fun s r i => ((r,i) :: s.1,s.2)) fun s w =>
-    match w with | .lit _ => s | .reg i => (s.1,i :: s.2)
 
 def HasOperands (g : Env) (op : Op) : Prop :=
   Shape g op ∧ (∀ v ∈ (operands op).1, v.2 < g.slots.size) ∧

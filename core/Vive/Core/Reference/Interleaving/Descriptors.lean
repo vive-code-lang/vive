@@ -30,11 +30,12 @@ private theorem additional_kept (ran : runOp policy s m op = .ok out) (away : pr
 
 theorem preserved (known : stable p q ins) (held : descriptor q i = true) :
     preserves p q.decl i ins = true := by
-  have inside : i < q.decl.args.length := by
-    by_cases h : i < q.decl.args.length
-    · exact h
-    · simp [descriptor,List.getElem?_eq_none (Nat.le_of_not_gt h)] at held
-  simpa [held] using List.all_eq_true.mp known i (List.mem_range.mpr inside)
+  cases slot : q.decl.args[i]? with
+  | none => simp [descriptor,slot] at held
+  | some s =>
+    have kept := List.all_eq_true.mp known (s,i) (List.mem_zipIdx_iff_getElem?.mpr slot)
+    simp only [descriptor,slot,Option.any_some] at held
+    simpa [held] using kept
 
 theorem primitive_kept (held : preserves p d i (.step op y n) = true)
     (ran : runOp policy s m op = .ok out) : out.slots[i]? = s[i]? := by

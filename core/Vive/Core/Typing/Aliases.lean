@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.SlotCounts
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Environment
+import Vive.Core.Typing.Records
 import Vive.Core.ValueInputs
 
 /-! Sharing a scalar actual requires read-only forwarding. Two windows

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.PartitionPoint
+import Vive.Analysis.Postorder
 import Vive.Core.Optimize.Loops.Effects
 import Vive.Core.Optimize.Loops.Linear
 import Vive.Core.Optimize.IndexedAccess
@@ -27,6 +28,18 @@ private def Sites.within (sites : Sites) (r : Region) : Array Nat :=
   if sites.isEmpty then #[] else
     let slice := sites.extract (sites.start r.first) (sites.start r.stop)
     (slice.map Prod.snd).qsort (· < ·)
+
+/-- Ordinary and translated spans keep the source order of their access sites. -/
+def spanAt? (spans : Array Span) (pc : Nat) : Option Span :=
+  let i := Analysis.partitionPoint spans (·.pc < pc)
+  (spans[i]?).filter (·.pc == pc)
+
+theorem spanAt?_of_sorted {spans : Array Span} {i : Nat} (h : i < spans.size)
+    (sorted : ∀ j (ok : j < spans.size), spans[j].pc < spans[i].pc ↔ j < i) :
+    spanAt? spans spans[i].pc = some spans[i] := by
+  unfold spanAt?
+  rw [Analysis.partitionPoint_eq (Nat.le_of_lt h) (by simpa using sorted)]
+  simp [h]
 
 /-- Share effects, resolved comparisons and access sites across loop regions. -/
 structure Definitions (p : CheckedProc) where
@@ -69,10 +82,9 @@ def Definitions.resolve (source : Definitions p) (info : Info p)
 def Definitions.hasDecision (d : Definitions p) (r : Region) :=
   !d.resolved.isEmpty && d.resolved.overlaps r
 
-private structure Paths where
-  members : Std.HashSet Nat := {}
-  edges : Std.HashSet (SSA.Edge × Nat) := {}
-  deriving Inhabited
+/-- A reached instruction owns its retained outcomes, including those
+    leaving the region. Absence means the instruction was unreachable. -/
+private abbrev Paths := Std.HashMap Nat (List (Nat × SSA.Exit))
 
 private structure Projection (p : CheckedProc) where
   region : Region
@@ -84,7 +96,8 @@ private structure Projection (p : CheckedProc) where
 
 private def Projection.admits (q : Projection p) (edge : SSA.Edge) (target : Nat) := match edge with
   | .entry => true
-  | .from source _ => !q.region.contains source || q.paths.elim true (fun paths => paths.edges.contains (edge,target))
+  | .from source exit => q.paths.elim true fun paths =>
+      !q.region.contains source || (paths.getD source []).contains (target,exit)
 
 private abbrev Cache := Std.HashMap SSA.Value (Option Linear)
 
@@ -92,7 +105,8 @@ private abbrev Cache := Std.HashMap SSA.Value (Option Linear)
     unknown. All access and induction queries in this region share the cache. -/
 private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : SSA.Value) :
     StateM Cache (Option Linear) := do
-  if let some n := q.constants[v]? then return some ⟨none,0,n⟩
+  unless q.constants.isEmpty do
+    if let some n := q.constants[v]? then return some ⟨none,0,n⟩
   if let .literal n := v then return some ⟨none,0,n⟩
   if v == .vacant || (v matches .boolean _) then return none
   if let some limit := q.entryLimit then
@@ -105,8 +119,8 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
     if invariant q.region v then return some ⟨some v,1,0⟩
     if let .param pc _ := v then
       if pc == q.region.header then return some ⟨some v,1,0⟩
-  if let some previous := (← get)[v]? then return previous
-  modify (·.insert v none)
+  let prior ← modifyGet fun (cache : Cache) => cache.getThenInsertIfNew? v none
+  if let some previous := prior then return previous
   let answer ← match v with
     | .param pc _ => do
       let some param := p.graph.parameter? v | pure none
@@ -127,7 +141,7 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
       let some y ← Projection.linear q b | pure none
       pure (x.binary op y)
     | _ => pure none
-  modify (·.insert v answer)
+  if answer.isSome then modify (·.insert v answer)
   return answer
 
 /-- An entry guard may make an entire layout arm unreachable. Keep ordinary
@@ -138,8 +152,7 @@ private def Projection.reachable (q : Projection p) : StateM Cache Paths := do
   while !pending.isEmpty do
     let pc :: rest := pending | break
     pending := rest
-    if paths.members.contains pc then continue
-    paths := { paths with members := paths.members.insert pc }
+    if paths.contains pc then continue
     let mut next := SSA.successors p.code[pc]!
     if let some take := q.defs.decisions[pc]? then
       next := next.filter (·.2 == (if take then .success else .refusal))
@@ -150,8 +163,8 @@ private def Projection.reachable (q : Projection p) : StateM Cache Paths := do
             if let some ⟨none,_,y⟩ ← q.linear b then
               let taken := if cmp.eval x y then SSA.Exit.success else .refusal
               next := next.filter (·.2 == taken)
-    for (target,exit) in next do
-      paths := { paths with edges := paths.edges.insert (.from pc exit,target) }
+    paths := paths.insert pc next
+    for (target,_) in next do
       if q.region.contains target then pending := target :: pending
   return paths
 
@@ -225,37 +238,20 @@ private def Projection.recurrence? (q : Projection p) (param : SSA.Parameter) :
   if initial.isEmpty then return none
   return delta.map fun k => ⟨param.value,home,initial.reverse,k⟩
 
-/-- Every admitted body path reaches a backedge or the controlling exit. Keep
-    an upper bound when an opaque operation may terminate, or a nested cycle
-    can keep one lap running indefinitely. -/
-private def exactLaps (p : CheckedProc) (r : Region) (test : Nat) : Bool := Id.run do
-  unless r.exits.all (fun e => match e.edge with | .from pc _ => pc == test | .entry => false) do
-    return false
-  unless r.children.isEmpty do return false
-  let mut degrees : Std.HashMap Nat Nat := {}
-  let mut edges : Std.HashMap Nat (List Nat) := {}
-  for pc in r.members do
-    let ins := p.code[pc]!
-    match ins with
-    | .jump _ => pure ()
-    | .step op .. =>
-      unless op matches .set .. | .bin .. | .cmp .. | .countZeros .. | .select .. | .move .. | .clear .. do
-        return false
-    | _ => return false
-    let next := (Instr.successors ins).filter fun dst => dst != r.header && r.contains dst
-    edges := edges.insert pc next
-    for dst in next do degrees := degrees.insert dst (degrees.getD dst 0 + 1)
-  let mut todo := r.members.toList.filter fun pc => degrees.getD pc 0 == 0
-  let mut visited := 0
-  while !todo.isEmpty do
-    let pc :: rest := todo | break
-    todo := rest
-    visited := visited + 1
-    for dst in edges.getD pc [] do
-      let n := degrees.getD dst 0 - 1
-      degrees := degrees.insert dst n
-      if n == 0 then todo := dst :: todo
-  return visited == r.size
+/-- An exact trip excludes early exits, operations that may terminate the
+    worker, and cycles inside one lap. Removing edges into the header leaves
+    only the steps before reaching another lap or the controlling exit. -/
+def exactLaps (p : CheckedProc) (r : Region) (test : Nat) : Bool :=
+  r.children.isEmpty &&
+  r.exits.all (fun e => match e.edge with | .from pc _ => pc == test | .entry => false) &&
+  r.members.all (fun pc => match p.code[pc]! with
+    | .jump _ => true
+    | .step op .. => (op matches .set .. | .bin .. | .cmp .. | .countZeros .. | .select .. | .move .. | .clear ..)
+    | _ => false) &&
+  match Analysis.Postorder.ofRoots r.members.toList (fun pc =>
+      .ok ((Instr.successors p.code[pc]!).filter fun dst => dst != r.header && r.contains dst)) with
+  | .ok (order,false) => order.length == r.size
+  | _ => false
 
 private def Projection.tripAt? (q : Projection p) (recurs : Array Recurrence) (pc : Nat)
     (post : Bool) : StateM Cache (Option Trip) := do
@@ -306,49 +302,6 @@ private def Projection.span? (q : Projection p) (recurs : Array Recurrence) (pc 
   let offset := if x.atom.isNone then Int.ofNat x.offset.toNat else Linear.signed x.offset
   return some ⟨pc,a.owner,a.width,base,Linear.signed x.scale,offset,step⟩
 
-abbrev StepCache := Std.HashMap (Nat × SSA.Value) (Option Linear)
-
-/-- Project only the rate relative to the counted column. Every nonliteral
-    origin stays symbolic, even at rate zero, so a varying column times an
-    unknown pitch cannot masquerade as a known stride. -/
-private partial def column? (p : CheckedProc) (r : Region) (counter v : SSA.Value) :
-    StateM StepCache (Option Linear) := do
-  let moving := fun n => ({atom := some counter,scale := n,offset := 0} : Linear)
-  if let .literal n := v then return some ⟨none,0,n⟩
-  if invariant r v then return some (moving 0)
-  if v == counter then return some (moving 1)
-  let .result pc home true := v | return none
-  let key := (r.header,v)
-  if let some previous := (← get)[key]? then return previous
-  modify (·.insert key none)
-  let .step (.bin op dst left right) .. := p.graph.sites[pc]!.instruction | return none
-  unless dst.home == home do return none
-  let some a := left.value? | return none
-  let some b := right.value? | return none
-  let some x ← column? p r counter a | return none
-  let some y ← column? p r counter b | return none
-  let rate :=
-    if x.atom.isNone && y.atom.isNone then x.binary op y
-    else if x.scale == 0 && y.scale == 0 then some (moving 0)
-    else (x.binary op y).map (fun z => moving z.scale)
-  modify (·.insert key rate)
-  return rate
-
-/-- An independent row origin may prevent a one-base span. For load width
-    decisions the change per lap still suffices. -/
-def Facts.readStep? {p : CheckedProc} (f : Facts p) (r : Region) (pc : Nat) :
-    StateM StepCache (Option Int) := do
-  if let some span := f.accesses.binSearch {(default : Span) with pc} (fun x y => x.pc < y.pc) then
-    return some span.step
-  let some trip := f.trip | return none
-  let .step op .. := p.graph.sites[pc]!.instruction | return none
-  let index := match op with
-    | .byteLoad _ _ i _ | .octetLoad _ _ i _ => i.value?
-    | _ => none
-  let some index := index | return none
-  let rate ← column? p r (.param r.header trip.counter) index
-  return rate.map fun x => Linear.signed x.scale * trip.step
-
 /-- Guarded specialization substitutes only values defined outside this loop
     and available in the nominated frame home at the header. -/
 private def Projection.build {p : CheckedProc} (defs : Definitions p) (r : Region)
@@ -394,7 +347,7 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
     let mut spans := #[]
     let sites := Sites.within defs.accessSites r
     for pc in sites do
-      if q.paths.any (!·.members.contains pc) then continue
+      if q.paths.any (!·.contains pc) then continue
       -- A pre-test block executes once more on the final failed comparison.
       if trip.any (fun t => !t.postTest && p.graph.heads[pc]! == r.header && pc < t.test) then continue
       if let some span ← q.span? recurs pc then spans := spans.push span

@@ -79,7 +79,7 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
   let mut edits : Std.HashMap String Proc := {}
   for f in frames, p in graph.procs, original in linked.frames do
     original.checkLayout f
-    if original.blocks != f.blocks then edits := edits.insert f.name (← f.declaration original p)
+    unless original.sameBlocks f do edits := edits.insert f.name (← f.declaration original p)
   if edits.isEmpty then return linked.entry
   let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do
     if let some changed := edits[p.decl.name]? then return changed

@@ -317,8 +317,12 @@ def compare_passes(tmp):
     assert opt('replay', snap, '--emit', 'c') == subprocess.check_output(disabled, text=True)
     small = tmp/'small.vir'
     opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
+    # The selected procedure lives between unrelated declarations in an import.
+    modules = json.loads(small.read_text())['modules']
+    headers = [line for m in modules for line in m['lines'] if 'proc ' in line]
+    assert len(headers) == 1 and 'proc read_sized ' in headers[0], headers
     reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
-    assert any(x['proved'] for x in reduced['accesses'])
+    assert any(x['proved'] and x['location'] == r['accesses'][0]['location'] for x in reduced['accesses'])
 
 
 def main():

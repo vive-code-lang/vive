@@ -43,10 +43,11 @@ private def scanned (k : Lines.Kind) (plan : Lines.Plan k p q) (m : Native.Modul
 def callbackClient (p : Checked) (m : Native.Module) (u : C.TranslationUnit) (name : String) : Result Value := do
   let some q := p.findProc? name | throw "missing callback client"
   let src := p.declarations
+  let calls := Dialogue.callees p q
   for k in [BorrowedCallback.Kind.weigh,.read] do
-    if let some b := BorrowedCallback.select? k src p q then return ← typed b m u
+    if let some b := BorrowedCallback.select? k src p q calls then return ← typed b m u
   for k in [Lines.Kind.score,.cancel] do
-    if let some b := Lines.source k p q then return ← scanned k b m u
+    if let some b := Lines.source k p q calls then return ← scanned k b m u
   throw "no client contract for the selected provider and callback"
 
 end Vive.Compiler.Coverage

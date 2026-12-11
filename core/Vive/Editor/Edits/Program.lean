@@ -133,7 +133,7 @@ def ofProject (project : Project) : IO Program := do
           x := {x with interfaces := x.interfaces.push <| Json.mkObj [
             ("file",toJson doc.path),("target",toJson target),("range",toJson (chars.valueRange d))]}
   let rows := linked.images.flatMap (·.2.unit.members)
-  let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))
+  let requirements := Compiler.Package.Member.requirementsByName rows
   return ⟨.project linked,requirements,modules.toList,linked.documents,paths,x⟩
 
 def load (r : Input) : IO Program := do

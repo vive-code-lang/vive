@@ -4,6 +4,7 @@ import Vive.Core.Loans.Homes
 import Vive.Analysis.Membership.Decide
 import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Origins
+import Vive.Core.Typing.Records
 import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.ChildLoans
 import Vive.Core.Check.PlaceKeys
@@ -206,23 +207,39 @@ def ExclusiveReads (g : Env) (f : Frame) (op : Op) : Prop :=
   restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
     ∀ a ∈ (operands op).1, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents
 
-def PlaceAccess (locations : Array (Nat × List Nat)) (op : Op) (available : Nat → Prop) : Prop :=
+/-- A place that may change must be available and disjoint from the
+    other operands. Admission and typing supply their own overlap test. -/
+def PlaceAccess (overlap : Nat → Nat → Bool) (op : Op) (available : Nat → Prop) : Prop :=
   let ops := (operands op).1
   ∀ a ∈ ops, (a.1 matches .read | .address) = false →
-    (∀ b ∈ ops, placeOverlap locations a.2 b.2 = false) ∧ available a.2
+    (∀ b ∈ ops, overlap a.2 b.2 = false) ∧ available a.2
 
-instance [DecidablePred available] : Decidable (PlaceAccess locations op available) := by
+@[inline] instance decidePlaceAccess [DecidablePred available] : Decidable (PlaceAccess overlap op available) := by
   unfold PlaceAccess; infer_instance
 
 def SeparatePlaces (g : Env) (f : Frame) (op : Op) : Prop :=
   partitioned g op ∨ !g.slots.any (·.placeHome.isSome) ∨
-    let locations := Slot.addresses g.slots
-    PlaceAccess locations op fun a => ∀ t ∈ f.toList, ∀ i ∈ t.parents, placeOverlap locations a i = false
+    let overlap := placeOverlap (Slot.addresses g.slots)
+    PlaceAccess overlap op fun a => ∀ t ∈ f.toList, ∀ i ∈ t.parents, overlap a i = false
+
+/-- When an operand can modify a place, share its address table with
+    the other operands and the search for retained parents. -/
+instance : Decidable (SeparatePlaces g f op) := by
+  unfold SeparatePlaces
+  repeat' refine @instDecidableOr _ _ inferInstance ?_
+  if reads : (operands op).1.all (fun a => a.1 matches .read | .address) then
+    exact isTrue fun a h writes => Bool.noConfusion ((List.all_eq_true.mp reads a h).symm.trans writes)
+  else
+    generalize Slot.addresses g.slots = locations
+    refine @decidePlaceAccess _ _ _ ?_
+    intro a
+    exact decidable_of_iff (f.all fun t => t.parents.all fun i => !placeOverlap locations a i)
+      (by rw [Array.all_eq_true_iff_forall_mem]; simp)
 
 def Separates (g : Env) (f : Frame) (op : Op) : Prop := ExclusiveReads g f op ∧ SeparatePlaces g f op
 
 instance : Decidable (Separates g f op) := by
-  unfold Separates ExclusiveReads SeparatePlaces PlaceAccess
+  unfold Separates ExclusiveReads
   refine @instDecidableAnd _ _ ?_ inferInstance
   refine @instDecidableOr _ _ inferInstance ?_
   refine @decideIndexed _ f _ ?_

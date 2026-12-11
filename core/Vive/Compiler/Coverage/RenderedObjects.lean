@@ -43,17 +43,18 @@ private def inspectStatements (l : Native.Lowering) (root : String) (u : C.Trans
 
 /-- Inspect the actual public export when available. A private
     lowering can supply the same statement-level evidence. -/
-def renderedObjects? (graph : Checked) (root : String) (units : Products) : Option Value := do
+def renderedObjects? (graph : Checked) (root : String) (units : Products)
+    (workers : Result WorkerProduct) : Option Value := do
   guard (Native.ObjectC.applicable graph)
   if let .ok product := units.external.get then
     match units.publicLowering.get with
     | .error why => return unsupported graph root none why
     | .ok lowering => return inspectStatements lowering root product.unit true
-  match units.lowering.get with
+  match workers with
   | .error why => return unsupported graph root none why
-  | .ok l =>
-    match l.render with
+  | .ok ⟨l,product⟩ =>
+    match product.get with
     | .error why => return unsupported graph root none why
-    | .ok u => return inspectStatements l root u false
+    | .ok u => return inspectStatements l root u.unit false
 
 end Vive.Compiler.Coverage

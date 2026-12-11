@@ -52,7 +52,7 @@ theorem enterCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n))
     (cut : Capabilities.callCut q pc f.decl = plainCut) :
     ∃ bs v, Scheduler.active p cfg policy ⟨⟨q,pc,slots⟩,stack,noGrants,banks,saved⟩ w =
       .ok (.active ⟨Machine.frame f args,
-        ⟨⟨q,pc,moveArgs slots xs⟩,xs,parents,y,n⟩ :: stack,noGrants,bs,
+        Machine.Frame.save ⟨q,pc,slots⟩ xs parents y n :: stack,noGrants,bs,
         ⟨plainCut,noGrants,banks,xs,q.decl.body[pc]!.tailCall⟩ :: saved⟩,v) ∧ v.memory = w.memory := by
   simp only [Scheduler.active,hit site]
   rw [←cut]

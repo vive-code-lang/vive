@@ -61,12 +61,12 @@ private theorem step (ok : Valid rs) (s : Shapes rs base types) (mem : t ∈ typ
     obtain ⟨r,h,used⟩ := List.mem_flatMap.mp hit
     obtain ⟨f,hf,rfl⟩ := List.mem_map.mp used
     apply s.fieldsAt mem _ hf
-    have lookup : (Storage.fields rs)[n]? = some r := by simpa using h
-    simpa [Storage.fields,indexed_findDecl? ok.distinct,findDecl?,List.findM?_id] using lookup
+    have lookup : (Record.byName rs)[n]? = some r := by simpa using h
+    simpa [Record.byName,Vive.Analysis.toMap,indexed_findDecl? ok.distinct,findDecl?,List.findM?_id] using lookup
   all_goals exact ⟨_,rfl,s.components _ mem⟩
 
 theorem stored_types (ok : Valid rs) (seeds : List Ty) :
-    ∃ ts, Ty.storedTypes (Storage.fields rs) seeds = .ok ts := by
+    ∃ ts, Ty.storedTypes (Record.byName rs) seeds = .ok ts := by
   obtain ⟨rank,limit,r,h⟩ := ok.growth.ranks
   obtain ⟨types,s⟩ := finite_types r h seeds
   change ∃ ts, reachableFromRoots seeds (Storage.children rs) = .ok ts
@@ -75,7 +75,6 @@ theorem stored_types (ok : Valid rs) (seeds : List Ty) :
 theorem pools (ok : Valid rs) (seeds : List Ty) : ∃ providers, Storage.required rs seeds = .ok providers := by
   obtain ⟨types,found⟩ := stored_types ok seeds
   unfold Storage.required StorageProvider.required?
-  unfold Storage.fields at found
   cases e : (rs.filter StorageProvider.has).isEmpty <;> simp [e,guard,bind,Option.bind,pure,Except.pure,Except.bind,found]
 
 end ViveProofs.Packages.Records

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Compiler.Optimization.Staging
 import Vive.Core.Reference.FrameOccupancy.Ready
 
@@ -40,18 +41,15 @@ private theorem restored (eq : PrefixEqual args.length s t) : restoreArgs parked
   simpa only [id] using (Visibility.restore (edit := fun _ => none) (m := fun _ => true) (saved := parked)
     (fun _ _ => rfl) eq)
 
-private def waiting (f : Frame) (args : List Nat) (yes no : Nat) : Continuation :=
-  ⟨{f with slots := moveArgs f.slots args},args,[],yes,no⟩
-
 private theorem opened (w : Expansion p name args size) (site : f.proc.code[f.pc]? = some (.step (.call name [] args []) y n)) :
-    advance p policy f stack m = .ok (.next (frame w.proc (gatherArgs f.slots args)) (waiting f args y n :: stack) m) := by
+    advance p policy f stack m = .ok (.next (frame w.proc (gatherArgs f.slots args)) (f.save args [] y n :: stack) m) := by
   have found : findProc p name = .ok w.proc := by simp only [findProc,w.resolved]
-  simp [advance,site,prepare_empty,found,w.local_,waiting,bind,Except.bind,pure,Except.pure]
+  exact advance_call site (prepare_empty ..) found (by simp [w.local_])
 
-private theorem closed (site : proc.code[pc]? = some (.ret ok)) :
-    advance p policy ⟨proc,pc,returned⟩ (waiting f args y n :: stack) m =
+private theorem closed {f : Frame} (site : proc.code[pc]? = some (.ret ok)) :
+    advance p policy ⟨proc,pc,returned⟩ (f.save args [] y n :: stack) m =
       .ok (.next ⟨f.proc,if ok then y else n,restoreArgs (moveArgs f.slots args) args returned⟩ stack m) := by
-  simp only [advance,site,waiting,pure,Except.pure]
+  simp only [advance,site,Frame.save,pure,Except.pure]
   rfl
 
 /-- The leading call step is explicit. The remaining deterministic
@@ -61,7 +59,7 @@ theorem Expansion.expand (w : Expansion p name args size) (current : f.slots.siz
     (raw : runOp policy f.slots m w.action = .ok out) :
     ∃ entered rest, advance p policy f stack m = .ok (.next entered rest m) ∧
       Segment p policy entered rest m ⟨f.proc,if out.ok then y else n,out.slots⟩ stack out.mem := by
-  let k := waiting f args y n
+  let k := f.save args [] y n
   let inp := gatherArgs f.slots args
   have params : inp.size = w.proc.decl.args.length := by simpa [inp] using w.count
   obtain ⟨post,run,result⟩ := InlineAccess.apply (Transport.entry f.slots args w.proc) w.mapped (by rw [current]; exact w.output) raw

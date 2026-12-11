@@ -67,6 +67,23 @@ private def arrayTaps (path : System.FilePath) : IO Unit := do
   let bad := (q.code.set! first (.step (.scalar z (.copy a)) y n)).set! second (.step (.scalar x (.copy b)) v w)
   if let .ok _ := inspect (q.withCode bad) then throw (IO.userError "accepted swapped array cells")
 
+  let aliases ← IO.ofExcept (Vive.Compiler.fromSource "private fn next_value(x:f32) -> :f32 = x + 1.0
+fn copied_sample(x:f32) -> :f32
+  let cells:f32[3] = ..0
+  cells[0] = x
+  cells[1] = next_value(x)?
+  return cells[0] + cells[1] + cells[2] + cells[0]
+
+fn copied_word(x n:word) -> :word
+  let cells:word[3] = ..0
+  cells[0] = x
+  cells[2] = x
+  for i in ..n
+    cells[1] = cells[1] +% x
+  return cells[1] +% cells[0] +% cells[0]")
+  for root in ["copied_sample","copied_word"] do
+    certified (← IO.ofExcept (lowerKeys aliases root)) root
+
 private def importCalls (graph : Checked) (name : String) : Checked :=
   let sources := Optimizer.ImportBody.Sources.build graph (Std.HashMap.ofList <| graph.procs.map fun q => (q.decl.name,q))
   let procs := graph.procs.map fun q => if q.decl.name == name then (Optimizer.ImportBody.atCalls sources q).1 else q

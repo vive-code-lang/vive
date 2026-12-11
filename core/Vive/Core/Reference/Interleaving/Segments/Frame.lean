@@ -43,7 +43,7 @@ structure Saved (p : Checked) (W V : Type) where
   deriving DecidableEq
 
 def Saved.frame (s : Saved p W V) (e : Env W V) : Machine.Continuation :=
-  ⟨{s.origin.frame e with slots := moveArgs (e.slots s.origin.slots) s.args},s.args,[],s.yes,s.no⟩
+  (s.origin.frame e).save s.args [] s.yes s.no
 
 def Saved.return_ (s : Saved p W V) (ok : Bool) (out : Template W V) : Point p W V :=
   {s.origin with pc := if ok then s.yes else s.no, slots := s.origin.slots.restore s.args out}

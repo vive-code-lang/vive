@@ -7,27 +7,30 @@ variable {α : Type u} {β : Type v}
 abbrev flatMapArray (items : Array α) (f : Nat → α → List β) : List β :=
   items.toList.zipIdx.flatMap fun (x,i) => f i x
 
-@[specialize] private def prepend (items : Array α) (f : Nat → α → List β) :
+/-- Walk backwards so a selected value can go straight onto the result. -/
+@[specialize] private def prepend (items : Array α) (add : Nat → α → List β → List β) :
     (n : Nat) → n ≤ items.size → List β → List β
   | 0, _, tail => tail
-  | i+1, h, tail => prepend items f i (by omega) (f i items[i] ++ tail)
+  | i+1, h, tail => prepend items add i (by omega) (add i items[i] tail)
 
-private theorem prepend_eq (items : Array α) (f : Nat → α → List β)
+private theorem prepend_eq (items : Array α) (add : Nat → α → List β → List β)
     (n : Nat) (h : n ≤ items.size) (tail : List β) :
-    prepend items f n h tail = ((items.toList.take n).zipIdx.flatMap fun (x,i) => f i x) ++ tail := by
+    prepend items add n h tail = (items.toList.take n).zipIdx.foldr (fun (x,i) ys => add i x ys) tail := by
   induction n generalizing tail with
   | zero => rfl
   | succ i ih =>
     have inside : i < items.toList.length := by simpa using h
-    rw [prepend,ih,List.take_succ_eq_append_getElem inside,List.zipIdx_append,List.flatMap_append]
-    simp [List.append_assoc,Nat.min_eq_left (Nat.le_of_lt inside)]
+    rw [prepend,ih,List.take_succ_eq_append_getElem inside,List.zipIdx_append,List.foldr_append]
+    simp [Nat.min_eq_left (Nat.le_of_lt inside)]
 
 @[inline] private def flatMapDirect (items : Array α) (f : Nat → α → List β) :=
-  prepend items f items.size (Nat.le_refl _) []
+  prepend items (fun i x ys => f i x ++ ys) items.size (Nat.le_refl _) []
 
 @[csimp] private theorem flatMapArray_eq : @flatMapArray.{u,v} = @flatMapDirect.{u,v} := by
   funext α β items f
-  simp [flatMapArray,flatMapDirect,prepend_eq]
+  simp only [flatMapArray,flatMapDirect,prepend_eq,←Array.length_toList,List.take_length]
+  generalize items.toList.zipIdx = xs
+  induction xs <;> simp_all
 
 /-- Fold the elements in order, passing the array index to each step. -/
 abbrev foldlArray (items : Array α) (init : β) (step : β → Nat → α → β) : β :=
@@ -80,11 +83,11 @@ abbrev filterMapArray (items : Array α) (f : Nat → α → Option β) : List �
   items.toList.zipIdx.filterMap fun (x,i) => f i x
 
 @[inline] private def collect (items : Array α) (f : Nat → α → Option β) :=
-  flatMapArray items fun i x => (f i x).toList
+  prepend items (fun i x ys => (f i x).elim ys (· :: ys)) items.size (Nat.le_refl _) []
 
 @[csimp] private theorem filterMapArray_eq : @filterMapArray.{u,v} = @collect.{u,v} := by
   funext α β items f
-  unfold filterMapArray collect flatMapArray
+  simp only [filterMapArray,collect,prepend_eq,←Array.length_toList,List.take_length]
   generalize items.toList.zipIdx = xs
   induction xs with
   | nil => rfl

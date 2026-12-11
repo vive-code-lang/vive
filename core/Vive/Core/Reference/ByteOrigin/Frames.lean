@@ -76,7 +76,7 @@ theorem Context.rejoin (h : Context p outside post args f ks held) (typed : Type
 theorem Context.enter (h : Context p outside post args f ks held) (plan : Plan p) (typed : Typed p f)
     (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n))
     (found : Machine.findProc p name = .ok child) (prep : prepareCall f.slots ids ws = .ok (some (actual,parents))) :
-    State p outside post (Machine.frame child actual) (⟨{f with slots := moveArgs f.slots ids},ids,parents,y,n⟩ :: ks) held := by
+    State p outside post (Machine.frame child actual) (f.save ids parents y n :: ks) held := by
   obtain ⟨_,pos,_⟩ := h.position
   have childInput := h.prepare typed (pos.body.arguments site) (pos.body.align site found) prep
   exact .begin plan (Interleaving.Hosted.found found) ((prepare_size prep).trans (pos.loans.body.arity site found)) childInput

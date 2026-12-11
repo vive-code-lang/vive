@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Operands
 import Vive.Core.Typing.Traversal
 
 /-! Primitive instructions have no call actuals. For a typed primitive,

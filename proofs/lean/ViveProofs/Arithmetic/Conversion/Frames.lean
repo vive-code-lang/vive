@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Arithmetic.Conversion.Model
 
 /-!
@@ -90,9 +91,8 @@ theorem enter_call {q child : CheckedProc} {pc : Nat}
     (site : q.code[pc]? = some (.step (.call name ts xs []) y z)) (found : p.findProc? name = some child)
     (ordinary : child.decl.nativeLeaf.isNone) :
     Machine.advance p policy ⟨q,pc,slots⟩ stack m =
-      .ok (.next (Machine.frame child (gatherArgs slots xs)) (⟨⟨q,pc,moveArgs slots xs⟩,xs,[],y,z⟩ :: stack) m) := by
+      .ok (.next (Machine.frame child (gatherArgs slots xs)) (Machine.Frame.save ⟨q,pc,slots⟩ xs [] y z :: stack) m) := by
   have local_ := Option.isNone_iff_eq_none.mp ordinary
-  simp only [Machine.advance, site, prepare_empty, Machine.findProc, found, local_,
-    Option.isSome_none, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
+  exact Machine.advance_call site (prepare_empty ..) (by rw [Machine.findProc, found]) (by simp [local_])
 
 end ViveProofs.Arithmetic.Conversion

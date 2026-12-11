@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.LenderNames
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Environment
 
 /-! Resolve lexical lenders in the caller's frame or at a call's actual positions. -/
 namespace Vive.Core.Typing

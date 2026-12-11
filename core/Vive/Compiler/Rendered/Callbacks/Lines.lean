@@ -20,10 +20,11 @@ abbrev Plan (k : Kind) (p : Checked) (q : CheckedProc) :=
   | .score => VisitLines.Score.Plan p.declarations p q
   | .cancel => VisitLines.Cancel.Plan p.declarations p q
 
-def source (k : Kind) (p : Checked) (q : CheckedProc) : Option (Plan k p q) :=
+def source (k : Kind) (p : Checked) (q : CheckedProc)
+    (calls : Dialogue.Callees := Dialogue.callees p q) : Option (Plan k p q) :=
   match k with
-  | .score => VisitLines.Score.select? p.declarations p q
-  | .cancel => VisitLines.Cancel.select? p.declarations p q
+  | .score => VisitLines.Score.select? p.declarations p q calls
+  | .cancel => VisitLines.Cancel.select? p.declarations p q calls
 
 def wire (k : Kind) : Plan k p q → CheckedProc × CheckedProc :=
   match k with

@@ -15,7 +15,7 @@ inductive Parents (p : Checked) (policy : RunPolicy) (root : CheckedProc) (initi
       (prepare : prepareCall slots xs ws = .ok (some (actual,parents)))
       (found : p.procs.find? (·.decl.name == name) = some child) :
       Parents p policy root initial base child (entrySlots child actual)
-        (⟨⟨q,pc,moveArgs slots xs⟩,xs,parents,y,n⟩ :: stack) (past ++ replies)
+        (Machine.Frame.save ⟨q,pc,slots⟩ xs parents y n :: stack) (past ++ replies)
 
 private theorem Parents.depth (parents : Parents p policy q args base child start ks log) :
     base.length ≤ ks.length := by

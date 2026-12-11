@@ -167,29 +167,44 @@ private theorem routed : perform (route i) policy s m = perform i policy s m := 
     | ok v =>
       rcases runOp_outcome h with taken | fallible <;> simp [Except.map, *]
 
+def redirect (aliases : Homes.Facts) (op : Op) :=
+  Homes.mapScalars (Homes.register aliases) (substitute (Homes.original aliases) op)
+
+theorem redirected (held : Homes.Holds aliases s) :
+    (perform (.step (redirect aliases op) y n) policy s m).toOption =
+    (perform (.step op y n) policy s m).toOption := by
+  have map (result : Result Effect) (f : Effect → After) :
+      (result.map f).toOption = result.toOption.map f := by cases result <;> rfl
+  simp only [perform,redirect,map,Homes.run_mapScalars (fun _ => Homes.original_register held),substituted held]
+
 def normalized (facts : Point) (i : Instr) : Instr :=
   match i with
-  | .step op y n => route <| fold facts (substitute (Homes.original facts.copies.get) op) y n
+  | .step op y n => route <| fold facts (redirect facts.copies.get op) y n
   | _ => i
 
+/-- Ill-typed scalar reads can name a different slot in the error text.
+    Both frames must still take the same transition or both fail. -/
+def Equivalent (facts : Point) (i j : Instr) :=
+  ∀ {s policy m}, Holds facts s → (perform i policy s m).toOption = (perform j policy s m).toOption
+
 theorem normalize (h : Holds facts s) :
-    perform (normalized facts i) policy s m = perform i policy s m := by
+    (perform (normalized facts i) policy s m).toOption = (perform i policy s m).toOption := by
   obtain ⟨⟨_,seen⟩,aliases,_,_,bounds⟩ := h
   cases i <;> try rfl
   case step op y n =>
     dsimp only [normalized]
     rw [routed,folded seen bounds]
-    simp only [perform,substituted aliases]
+    exact redirected aliases
 
-def Equivalent (facts : Point) (i j : Instr) :=
-  ∀ {s policy m}, Holds facts s → perform i policy s m = perform j policy s m
+theorem Paired.results (both : Paired rel a b) (left : x.toOption = a.toOption) (right : y.toOption = b.toOption) :
+    Paired rel x y := by
+  cases both <;> cases x <;> cases y <;> cases left <;> cases right
+  · exact .error
+  · exact .done (by assumption)
 
 theorem Local.rewrite (h : Local m positions facts j k) (ord : ordinary i) (eq : Equivalent facts i j) :
-    Local m positions facts i k := by
-  refine ⟨ord,h.right,?_⟩
-  intro _ _ _ _ known slots
-  rw [eq known]
-  exact h.step known slots
+    Local m positions facts i k :=
+  ⟨ord,h.right,fun known slots => (h.step known slots).results (eq known) rfl⟩
 
 /-- First compare the instruction directly. This keeps the copy analysis
 lazy for bodies whose operations are already identical after projection. -/

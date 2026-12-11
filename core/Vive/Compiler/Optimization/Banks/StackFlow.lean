@@ -108,16 +108,15 @@ def transfer (env : Methods) (q : CheckedProc) (pc : Nat) (full : Mask) :=
   | some i => (steps env q pc i).map (fun (j,both) => (j,marks env q full i j both))
   | none => []
 
-def union (s t : Mask) := s ++ t.filter (!s.contains ·)
-def solve (env : Methods) (q : CheckedProc) := Analysis.forward q.code.size (env.bound q) union (transfer env q)
+def solve (env : Methods) (q : CheckedProc) := Analysis.forward q.code.size (env.bound q) Flow.joinSlots (transfer env q)
 
 abbrev Covers (full held : Mask) := ∀ i ∈ held, i ∈ full
 
-private theorem union_covers (same : union old out == old) (prior : Covers out mask) : Covers old mask := by
+private theorem union_covers (same : Flow.joinSlots old out == old) (prior : Covers out mask) : Covers old mask := by
   intro i hit
   have seen := prior i hit
   rw [←beq_iff_eq.mp same]
-  by_cases known : i ∈ old <;> simp [union,seen,known]
+  by_cases known : i ∈ old <;> simp [Flow.joinSlots,seen,known]
 
 private theorem filtered {keep : Nat → Bool} (h : Covers full held) : Covers (full.filter keep) (held.filter keep) := by
   intro i hit

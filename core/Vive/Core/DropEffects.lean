@@ -33,7 +33,7 @@ decreasing_by
     Recursive stores converge without expanding type applications. -/
 def index (records : List Record) : Option (Ty → Bool) :=
   if !records.any (fun r => r.disposer.any StorageProvider.clobbersFP) then none else
-  let decls := Std.HashMap.ofList (records.map fun r => (r.name,r))
+  let decls := Record.byName records
   let users := (CallPolicy.Storage.edges records).foldl (init := ({} : Std.HashMap String (List String)))
     fun back (r,n) => back.alter n fun xs => some (r :: xs.getD [])
   let visit : Analysis.Worklist.Visitor String Rows := fun n pending rows =>

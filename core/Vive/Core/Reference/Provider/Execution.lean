@@ -27,7 +27,7 @@ inductive SavedPath (p : Checked) (policy : RunPolicy) (supplied : Supply) (root
       (found : p.procs.find? (·.decl.name == name) = some callee)
       (ordinary : callee.decl.nativeLeaf.isSome = false) :
       SavedPath p policy supplied root initial callee (entrySlots callee values)
-        (⟨⟨proc,pc,moveArgs s args⟩,args,parents,yes,no⟩ :: stack)
+        (Machine.Frame.save ⟨proc,pc,s⟩ args parents yes no :: stack)
 
 def Current (p : Checked) (policy : RunPolicy) (supplied : Supply) (root : CheckedProc) (initial : Slots)
     (f : Frame) (stack : List Continuation) :=

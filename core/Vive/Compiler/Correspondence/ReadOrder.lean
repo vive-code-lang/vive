@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lifetimes
+import Vive.Compiler.Correspondence.Frame.Availability
 
 /-! Earlier scalar values must survive intervening operands. Check every
     predecessor using the actual write footprints. -/
@@ -14,8 +14,9 @@ abbrev Begins (r : ReadUse) := Lifetime.Begins r.lifetime
 abbrev Protects (r : ReadUse) := Lifetime.Protects r.lifetime
 abbrev Valid (r : ReadUse) := Lifetime.Valid r.lifetime
 
-def certify (p : Order.Program) (size : Nat) : Result (PLift (∀ r ∈ p.script.reads, r.Valid p size)) :=
-  if ok : ∀ r ∈ p.script.reads, r.Valid p size then .ok ⟨ok⟩
+def certify (checks : Lifetime.Checks p q) : Result (PLift (∀ r ∈ p.script.reads, r.Valid p q.decl.slots.length)) :=
+  letI (r : ReadUse) : Decidable (r.Valid p q.decl.slots.length) := checks.valid r.lifetime
+  if ok : ∀ r ∈ p.script.reads, r.Valid p q.decl.slots.length then .ok ⟨ok⟩
   else .error "an earlier scalar operand may change while evaluating the later operands"
 
 /-- In the very same execution history, the value presented at the use

@@ -277,16 +277,16 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     (packet := Correspondence.Lexical.packetCheck catalog graph named root)
     (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
+    let workers := units.workers
     renderedCallbackReports graph root units ++ renderedSyncReports graph root units ++
-    (renderedObjects? graph root units).toList.map ("renderedObjects", ·) ++
-    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
+    (renderedObjects? graph root units workers).toList.map ("renderedObjects", ·) ++
+    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match workers with
     | .error why =>
       let gap := unsupported graph root none why
       let pair := beforeLayout graph root checks links why
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
-    | .ok l =>
+    | .ok ⟨l,product⟩ =>
       let workerChecks : WorkerChecks l.graph root := {}
-      let product := Thunk.mk fun _ => Rendered.Emitted.read l
       let cursor := cursorWorkers graph l root product
       let report := Native.Bounds.inspect l
       let pair := comparisons graph l.graph (Optimization.choices l) root checks links

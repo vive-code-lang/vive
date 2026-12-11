@@ -50,8 +50,9 @@ structure Plan (src : Program) (p : Checked) (q : CheckedProc) where
   binding : Binding src p root.visit.call.callee.decl
   trigger : Trigger p binding.proc
 
-def select? (src : Program) (p : Checked) (q : CheckedProc) : Option (Plan src p q) := do
-  guard (calls p q)
+def select? (src : Program) (p : Checked) (q : CheckedProc)
+    (calls : Dialogue.Callees := Dialogue.callees p q) : Option (Plan src p q) := do
+  guard (calls.foreign symbol)
   for ins in q.code do
     if let .step (.set _ (.lit fallback)) .. := ins then
       if let some root := Transfer.exchange? (reader p) q symbol input requested received (fun _ => true) (result fallback) then

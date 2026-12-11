@@ -41,9 +41,24 @@ theorem transfer_sound
   · exact rule.sound transition
       (fun premise h => good premise (List.contains_iff_mem.mp ((List.all_eq_true.mp checked) premise h)))
 
-def join (left right : List Fact) := left.filter right.contains
+/-- Preserve the left order. An incoming edge that forgets all facts
+    clears the row without walking the old facts. -/
+@[inline] def join (left right : List Fact) :=
+  if right.isEmpty then [] else left.filter right.contains
+
+theorem join_eq (left right : List Fact) : join left right = left.filter right.contains := by
+  cases right <;> simp [join]
+
+theorem mem_right (member : x ∈ join left right) : x ∈ right := by
+  rw [join_eq] at member
+  exact List.contains_iff_mem.mp (List.mem_filter.mp member).2
 
 theorem join_right (good : Valid holds right s) : Valid holds (join left right) s :=
-  fun fact member => good fact (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
+  fun fact member => good fact (mem_right member)
+
+theorem joined {p : Fact → Prop} (agreed : join left right == left)
+    (known : ∀ x ∈ right, p x) : ∀ x ∈ left, p x := by
+  rw [←beq_iff_eq.mp agreed]
+  exact fun x member => known x (mem_right member)
 
 end Vive.Analysis.FactRules

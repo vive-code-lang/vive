@@ -271,7 +271,7 @@ A `.vir` contains editable JSON with the linked declarations, module choices, ty
 | Preserve a failure | `--keep mismatch` follows the first differing stage, field and kind, including a mutable byte offset, exit direction or native process exit code. |
 | Preserve an application-specific symptom | `--oracle /path/to/executable` passes the candidate, root and input arguments to an external test. Exit 0 keeps the candidate, exit 1 discards it, and any other code reports an oracle failure. |
 
-An unchanged layout query keeps its resolved type, and a literal lookup keeps its table from the embedded source. To change the type or table, edit the module and run `opt refresh`.
+If the instruction tokens stay the same, a layout query keeps its resolved type and a literal lookup keeps its table from the embedded source. You can adjust whitespace between tokens or add a trailing `#` comment without losing those operands. To change the type or table, edit the module and run `opt refresh`.
 
 An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd with fd` allows a read on input 0. The `with` marker is optional here. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
 
@@ -281,7 +281,7 @@ Two modules can each declare a private `helper`. To edit a call's operands, keep
 
 If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
-When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
+When the saved blocks match the linked declarations, the reducer tries removing groups of declarations, then smaller line ranges. It uses procedure headers from the checked program to group the lines in each module. Removed lines stay blank so the retained instructions keep their original locations. Each source candidate must pass admission and reproduce the symptom with freshly generated frames. Finally, the reducer removes blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 
 With `--keep mismatch`, the reducer runs Reference first. If the expectation rules out the saved symptom, it skips the native build. It runs both executors on each accepted candidate. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
 

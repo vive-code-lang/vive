@@ -69,46 +69,6 @@ theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat ×
   · exact ⟨eq, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
   rcases Ty.sharedView_cases shared with ⟨_ | _,_,bad⟩ | ⟨_,_,bad⟩ <;> cases bad
 
-private theorem projected_name (d : Proc) (ws : List CallWindow) (name : String) :
-    (Std.HashSet.ofList (ws.filterMap fun w => d.args.toArray[w.position]?.map (·.name))).contains name ↔
-    ∃ w ∈ ws, ∃ root, d.args[w.position]? = some root ∧ root.name = name := by
-  simp [Std.HashSet.contains_ofList]
-
-private theorem holders_projected (d : Proc) (ws : List CallWindow) :
-    let holders := d.args.filter (fun s => s.origins.isSome && !s.ty.isWindow)
-    let names := Std.HashSet.ofList (ws.filterMap fun w => d.args.toArray[w.position]?.map (·.name))
-    (holders.any fun s => s.roots.any names.contains &&
-      (s.live || d.liveOnExit true s || d.liveOnExit false s)) =
-    ws.any (fun w => d.args[w.position]?.any (fun root => d.positionUses root.name)) := by
-  dsimp only
-  have found (o : Option Slot) (p : Slot → Bool) : o.any p ↔ ∃ s, o = some s ∧ p s := by
-    cases o <;> simp
-  apply Bool.eq_iff_iff.mpr
-  simp only [List.any_eq_true,List.mem_filter,found,Proc.positionUses,
-    Bool.and_eq_true,List.contains_iff_mem,projected_name]
-  constructor
-  · rintro ⟨s,⟨used,_,position⟩,⟨name,has,w,hw,root,slot,rfl⟩,live⟩
-    exact ⟨w,hw,root,slot,s,used,⟨position,has⟩,live⟩
-  · rintro ⟨w,hw,root,slot,s,used,⟨position,has⟩,live⟩
-    have origin : s.origins.isSome := by
-      cases o : s.origins <;> simp_all [Slot.roots]
-    exact ⟨s,⟨used,origin,position⟩,⟨root.name,has,w,hw,root,slot,rfl⟩,live⟩
-
-theorem Proc.projectsPosition_eq (d : Proc) (ws : List CallWindow) :
-    d.projectsPosition ws = ws.any (fun w => d.args[w.position]?.any (fun root => d.positionUses root.name)) := by
-  cases ws with
-  | nil => rfl
-  | cons w rest =>
-    cases rest with
-    | nil => simp [projectsPosition]
-    | cons v vs =>
-      simp only [projectsPosition,← holders_projected]
-      split
-      · rename_i empty
-        rw [List.isEmpty_iff.mp empty]
-        rfl
-      · rfl
-
 theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat} {root : Slot}
     (ok : checkPositionWindows d ws = .ok ()) (atRoot : d.args[j]? = some root)
     (held : d.positionUses root.name = true) : ∀ w ∈ ws, w.position ≠ j := by

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Records
 
 /-! Substituting well-formed arguments into a record parameter list
     yields well-formed field representations. The top-level local flag

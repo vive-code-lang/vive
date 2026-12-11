@@ -5,7 +5,7 @@ import ViveProofs.Parser.Family.Projection.Splice
     An invocation contributes the projection of its expanded physical lines. -/
 namespace ViveProofs.Parser.Family.Projection
 open Vive.Surface.Frame Vive.Surface.Frame.CodeProjection
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok of_mapError)
 
 def physical (text : String) := (text.splitOn "\n").toArray
 
@@ -29,10 +29,6 @@ def FragmentPiece (grouped : Bool) (path : String) (codes : Codes) (parent r : E
     Rows grouped codes path (physical src) {} none 2 (bodyRows (physical src) 1) ys ∧
     ∃ y ∈ ys, r = {text:=y.text,origin:={number:=parent.origin.number}}
 
-private theorem mapped {e : Except String α} (h : e.mapError f = .ok x) : e = .ok x := by
-  cases e <;> simp [Except.mapError] at h ⊢
-  exact h
-
 theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem : r ∈ rs.toList) :
     FragmentPiece grouped path codes parent r := by
   unfold contribution at h
@@ -42,7 +38,7 @@ theorem piece (h : contribution grouped path fs codes parent body = .ok rs) (mem
   | some src =>
     obtain ⟨raw,done,h⟩ := bind_ok h
     cases h
-    obtain ⟨ys,rows,eq⟩ := emitted (mapped done) (by
+    obtain ⟨ys,rows,eq⟩ := emitted (of_mapError done) (by
       intro r hit
       obtain ⟨i,hi,rfl⟩ := physical_member hit
       simpa using hi)
