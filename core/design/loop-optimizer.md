@@ -1348,8 +1348,16 @@ visits `i = first + k` on lap `k`. The [trip and span proofs](../Vive/Core/Optim
 bound these visits even when a side exit ends the loop early. For a
 view of four-byte cells indexed by `i`, the coalesced guard uses `stop <= len(view) / 4` even when the first cell seeds a
 reduction and the loop starts at cell one. A view of exactly `stop`
-cells then reaches the fitted loop. The bound also covers a field
-offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)
+cells then reaches the fitted loop. The [absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)
+also covers a field offset within each cell.
+
+When an earlier read contributes to an index, the [row planner](../Vive/Core/Optimize/IndexedRows.lean)
+checks the stability of each distinct entry guard. It shares the
+[loop invariant lookup](../Vive/Core/Optimize/Loops/Invariants.lean)
+with the window and field planners. An inconclusive lookup falls back
+to the original loop edges. The [arithmetic proof](../Vive/Core/Optimize/IndexedRows/Proof.lean)
+covers wrapping word operations. The [edge checker](../Vive/Core/Optimize/Elision/Rows.lean)
+validates each comparison and read bound the plan would omit.
 
 An integer map can start at any index and visit consecutive cells of
 different widths. If each stream uses the same index, take the smallest
