@@ -604,9 +604,13 @@ checks sibling storage, publication and required launch failure against
 the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
 shares native turns across launches until a quiet worker needs a Reference
-response. It proves that resuming at that layer preserves the result and
-selector budget of a fresh search for each configuration. If every state
-in a nonempty frontier also appears among its productive successors, the
+response. At effect granularity, the [order and history checks](../Vive/Compiler/Service/Worker/Schedules/Verify.lean)
+also share the turns they both accept. Each check can resume independently
+at the first unverified layer. The reader proves that resuming preserves
+the result and selector budget of a fresh search for each configuration.
+A rejected history therefore leaves the schedule verdict intact.
+
+If every state in a nonempty frontier also appears among its productive successors, the
 [checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
 search depth can settle every order. A spinning worker remains active
 for the deadlock check.

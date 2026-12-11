@@ -182,6 +182,14 @@ run_cmd
   let run := fun n => Vive.C.Service.Body.Scheduling.Starting.run defs {} ok.body (fun i => (i,false)) n
   unless (run ok.budget).any Vive.C.Service.Body.Scheduling.Failure.halted do
     throwError "mandatory pthread failure did not end the process"
+  -- The same refusal violates a goal that excludes fatal exits.
+  -- The independent order and its bound still hold.
+  let noExit : Vive.C.Service.Body.Scheduling.Goal :=
+    {finish := fun s => !Vive.C.Service.Body.Scheduling.Failure.halted s}
+  let (shared,history) := Vive.Compiler.Service.Worker.Schedules.inspect (c := c)
+    (model := Vive.Compiler.Service.Worker.backend c.unit) ok.toImage (.request noExit id)
+  unless history.isNone && (← IO.ofExcept shared).budget == ok.budget do
+    throwError "a rejected history changed the independent order certificate"
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
 
