@@ -6,7 +6,6 @@ from pathlib import Path
 from surface.tools.core_interface import read_projection
 from surface.tools.core_declarations import validate_interface
 from surface.tools.edit import EditError, revision
-from surface.tools.native_frontend import request
 from surface.tools.source_file import open_regular
 
 MAX_FILES = 128
@@ -111,20 +110,12 @@ def decode(requested, envelope, *, additional=()):
     return ProviderSnapshot(**vars(closure), interface=validate_interface(envelope.get('interface')))
 
 
-def _read(source, additional, projection, lake, engine, batch):
-    source = Path(source).absolute()
-    additional = tuple(Path(path).absolute() for path in additional)
-    if engine == 'surface':
-        return request('provider-' + projection, path=source, additionalRoots=additional)
-    return read_projection(source, *additional, lake=lake, engine=engine, projection=projection, batch=batch)
-
-
 def capture(source, *additional, lake=None, engine='interpreted', batch=None):
-    envelope = _read(source, additional, 'snapshot', lake, engine, batch)
+    envelope = read_projection(source, *additional, lake=lake, engine=engine, projection='snapshot', batch=batch)
     return decode(source, envelope, additional=additional)
 
 
 def capture_sources(source, *additional, lake=None, engine='interpreted', batch=None):
     """Identity evidence only; this result carries no checked declarations."""
-    envelope = _read(source, additional, 'sources', lake, engine, batch)
+    envelope = read_projection(source, *additional, lake=lake, engine=engine, projection='sources', batch=batch)
     return decode_sources(source, envelope, additional=additional)
