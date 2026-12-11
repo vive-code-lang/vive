@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Interface
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Shape
 
 /-! Publish the checked types and resident loan origins of a package.
     Sealed outcome carriers also guide physical declaration emission. -/
