@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.Certify
 import Vive.Compiler.Correspondence.Alignment.Graph
 import Vive.Compiler.Correspondence.Link.Pairs
 import Vive.Core.Parallel.Site
@@ -183,17 +184,12 @@ private def body (p : Checked) (scope : Scope) (a b : CheckedProc) :
     Result (PLift (Body p scope a b)) := do
   if same : Header a b then
     if foreign : a.decl.nativeLeaf.isSome then return ⟨⟨same,fun h => by simp [h] at foreign⟩⟩
-    match scan : reachableFromRoots [(0,0)] (edges p scope a b) with
-    | .error e => throw e
-    | .ok pairs =>
-      return ⟨⟨same,fun _ => ⟨Point p scope a b,.root (by simp),fun i j reached => by
-        obtain ⟨_,coverage,closed⟩ := reachableFromRoots_exact scan
-        obtain ⟨cs,move,inside⟩ := closed (i,j) ((coverage _).mpr reached)
-        cases got : describe p scope a b i j with
-        | error _ => simp [edges,got,Except.map] at move
-        | ok fact =>
-          simp only [edges,got,Except.map,Except.ok.injEq] at move
-          exact fact.close (fun x member => (coverage x).mp (inside x (move ▸ member)))⟩⟩⟩
+    let transitions ← certifyFromRoots [(0,0)] (edges p scope a b)
+    return ⟨⟨same,fun _ => ⟨Point p scope a b,.root (by simp),fun i j reached => by
+      obtain ⟨_,move⟩ := transitions.down reached
+      cases got : describe p scope a b i j with
+      | error _ => simp [edges,got,Except.map] at move
+      | ok fact => exact fact.close (fun _ member => .step reached (by simp [edges,got,Except.map]) member)⟩⟩⟩
   else throw s!"{a.decl.name}: scheduler frames or native identities differ"
 
 abbrev Covered (p q : Checked) (scope : Scope) (name : String) :=
