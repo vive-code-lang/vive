@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from surface.tools.core_interface import read_projection
-from surface.tools.core_declarations import source_aliases, validate_interface
+from surface.tools.core_declarations import source_layout, validate_interface
 from surface.tools.edit import EditError, revision
 from surface.tools.source_file import open_regular
 
@@ -19,7 +19,7 @@ class SourceClosure:
     sources: tuple[tuple[str, str], ...]
     revision: str
     aliases: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
-    sibling_imports: bool | None = field(default=None, kw_only=True, compare=False)
+    module_roots: tuple[str, ...] = field(default=(), kw_only=True)
 
     @property
     def requested(self):
@@ -65,7 +65,7 @@ class ProviderSnapshot(SourceClosure):
         return current
 
 
-def identify_sources(requests, roots, sources, *, aliases=(), sibling_imports=None):
+def identify_sources(requests, roots, sources, *, aliases=(), module_roots=()):
     """Identify the ordered sources and redirected imports without reopening files."""
     identity = dict(entry=roots[0], sources=sources)
     if len(roots) > 1:
@@ -74,7 +74,7 @@ def identify_sources(requests, roots, sources, *, aliases=(), sibling_imports=No
         identity['aliases'] = aliases
     manifest = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
     return SourceClosure(requests, roots, sources, revision(b'vive-core-provider-source-v1\0' + manifest),
-                         aliases=aliases, sibling_imports=sibling_imports)
+                         aliases=aliases, module_roots=module_roots)
 
 
 def decode_sources(requested, envelope, *, additional=()):
@@ -105,9 +105,9 @@ def decode_sources(requested, envelope, *, additional=()):
             any(not isinstance(path, str) or path not in files for path in roots)):
         raise ValueError('provider roots must name loaded sources starting with the entry')
     requests = tuple(Path(p).absolute() for p in (requested, *additional))
+    aliases, module_roots = source_layout(envelope, files)
     result = identify_sources(requests, tuple(roots), tuple(files.items()),
-                              aliases=source_aliases(envelope, files),
-                              sibling_imports=envelope.get('siblingImports'))
+                              aliases=aliases, module_roots=module_roots)
     result.check_bytes()
     return result
 

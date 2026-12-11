@@ -22,19 +22,34 @@ def Snapshot.resolve (input : Snapshot) (choices : Implementations)
   if requested == selected then return (input, selected)
   return ({input with aliases := input.aliases.push (requested.toString,selected.toString)}, selected)
 
+private def moduleRoot (dir : System.FilePath) (owner : Option String) : System.FilePath := Id.run do
+  let mut root := dir
+  if let some mod := owner then
+    for part in (mod.splitOn ".").reverse.drop 1 do
+      if root.fileName != some part then break
+      root := root.parent.getD "."
+  return root
+
 /-- The library label and requested path before any bundled fallback.
     Dotted names resolve from the module root, paths from beside the caller. -/
 def importPath (path : System.FilePath) (owner : Option String) (name : String) :
     String × System.FilePath := Id.run do
   let dir := path.parent.getD "."
   if FileImport.isPath name then return (name,dir / name)
-  let mut root := dir
-  if let some mod := owner then
-    for part in (mod.splitOn ".").reverse.drop 1 do
-      if root.fileName != some part then break
-      root := root.parent.getD "."
   let label := name.replace "." "/" ++ ".vive"
-  return (label,root / label)
+  return (label,moduleRoot dir owner / label)
+
+/-- Copying sibling modules can still require their shared namespace directories. -/
+def Files.moduleRoots (files : Files) : Array String := Id.run do
+  if files.localImports || files.frames.isEmpty then return #[]
+  let mut roots := #[]
+  for (file,_) in files.texts do
+    let some owner := files.frames[file]?.bind (·.sourceModule) | continue
+    unless files.dependencies.contains file do continue
+    let dir := (System.FilePath.mk file).parent.getD "."
+    let root := moduleRoot dir (some owner)
+    if dir != root && !roots.contains root.toString then roots := roots.push root.toString
+  return roots
 
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with

@@ -123,8 +123,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   if op == "provider-snapshot" || op == "provider-sources" then
     let file := FilePath.mk path
     let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
-    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot")
-      (roots.map FilePath.mk) (staging := true))
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
