@@ -26,7 +26,7 @@ private def mixedSources (files : Source.Files) (names : Definitions) (file : St
   let some front := front | missing
   let scope := files.names.getD file {}
   let (_,targets) := Source.valueCalls front.graph
-  let (layouts,_) ← front.physical targets
+  let (layouts,_) ← front.physical (Source.sharedTargets front targets)
   return ValueSources.of front.toPipeline layouts (names.resolve file ∘ scope.symbol)
 
 /-- Admission and lexical replay read the same original modules. Holding

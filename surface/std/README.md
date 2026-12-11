@@ -39,6 +39,8 @@ valid(view text:Bytes) -> Bool => utf8.valid(text);
 pub fn count(n:word) -> total:word { total = n +% valid("é")?; }
 ```
 
+The same pattern works with owning collections. If a factory imports `std.vector as v` and returns `Result[v.Vector,v.Refused]`, the value caller can match the result directly or store it for a later match. On success, it owns the vector and must release it or transfer it to another owner.
+
 ## Choose a module and provider
 
 Some modules declare procedures implemented by a Core source file called a *provider*. A bundled value module selects the provider in the last column. If you import several modules, the compiler checks their providers together. Use `vive check FILE` to check the linked program, or `vive api FILE` to inspect the public Surface contract. A dash means the module supplies all its own definitions.
