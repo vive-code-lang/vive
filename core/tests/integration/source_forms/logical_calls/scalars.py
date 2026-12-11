@@ -6,6 +6,20 @@ from caller import BYTE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Scalars(Caller):
+    def test_preserve_word_conversion(self):
+        source = """private fn checked(n:i16): i32 = i32(word(n)?)?
+fn caller(n:i16) -> input value accepted:word
+  on fail return n.bits 0 0
+  x := checked(n)?
+  return n.bits x.bits 1
+"""
+        fn = self.export(source, [c.c_int16])
+        assert observe(fn, -1) == (WORD(-1).value, 0, 0)
+        assert observe(fn, 32767) == (32767, 32767, 1)
+        self.check_framed()
+        self.source.write_text(source.replace("i32(word(n)?)?", "word(n)?"))
+        self.assert_rejected([VIVE, "check", self.source], "expects i32", "i32(word(n)?)")
+
     def test_integer_choices(self):
         fn = self.export("""private fn first<T>(value cue:T) -> r:T = value
 fn caller(flag:word) -> wide small ok:word

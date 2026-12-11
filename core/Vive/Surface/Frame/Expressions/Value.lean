@@ -246,9 +246,13 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           discard <| eval.value a (some dst)
         else if (← eval.typedPredicate? a (some dst) none).isNone then
           castInto t.toSite dst (← eval.word a)
+    let s ← get
+    if let some dst := dest then
+      if let some ty := (← placeType dst).filter s.shapes.narrowsWord then
+        let arg := if let .name n := a then n.text else "value"
+        conversionError t dst ty s!"'{t.text}' returns an unsigned word" s!"{t.text}({arg})?"
     if integerAtom a then return ← eval.word a dest (some "word")
     let call ← expressionCall? a
-    let s ← get
     let convert ← if call.isSome then pure false
       else pure (s.shapes.convertsToWord s.calls.storageType? (← bindingType a))
     if call.isNone && !convert && !(a matches .binary ..) then return ← eval.word a dest

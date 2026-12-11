@@ -89,6 +89,11 @@ def IntegerRead.implicit (r : IntegerRead) : Bool :=
 def RecordShapes.convertsToWord (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
   shapes.fixedInteger ty || ((resolve ty).bind integerReferent?).isSome
 
+/-- A destination for an explicit word conversion must admit the
+    unsigned word domain. Otherwise using it could erase the sign check. -/
+def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
+  shapes.fixedInteger ty && (shapes.integerFit (some "word") (some ty) matches .checked)
+
 /-- For a comparison against an in-domain literal, a total word promotion
     lets the test branch directly. Preserve contextual typing elsewhere. -/
 def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)

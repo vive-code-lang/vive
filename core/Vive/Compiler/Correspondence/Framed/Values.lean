@@ -243,6 +243,8 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
             (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
           discard <| arg.eval (some out)
         else castInto token.toSite out (← arg.word)
+    if (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
+      throw "word conversion needs an unsigned word destination"
     if Surface.Frame.integerAtom arg.term then return ← arg.readAs dst (some "word")
     let called ← arg.produce?.elim (pure none) (·.word? dst)
     let convert ← if called.isSome then pure false

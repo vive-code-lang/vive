@@ -835,6 +835,11 @@ An integer can widen to the declared type. To narrow a `word` named
 refuses if the value exceeds `u32.max`.
 [Typed call example](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
+An explicit `word(n)` keeps its unsigned domain. For `n:i16`, write
+`x:i32 := n` to preserve the sign. Write `x := i32(word(n)?)?` if
+negative inputs must refuse.
+[Signed conversion example](../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 Use `:=` to introduce several locals with different types in one scope.
 A single call can supply all the results. Initializers can still use the
 surrounding names. For example, `x := step(x)?` inside a nested block

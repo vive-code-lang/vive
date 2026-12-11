@@ -4007,6 +4007,11 @@ value fits. Refusal of the call or cast leaves the outer destination
 unchanged. A call returning a word directly keeps its declared publication
 on either exit. [Conversion cases](../../core/tests/integration/source_forms/frame_places.py)
 
+A narrower integer destination cannot replace the domain of an explicit
+`word` conversion. For `n:i16`, `x:i32 := n` preserves negative values
+and `x := i32(word(n)?)?` refuses them. `x:i32 := word(n)?` is invalid.
+[Signed conversion example](../../core/tests/integration/source_forms/logical_calls/scalars.py)
+
 A typed literal must fit. Checked arithmetic, shifts and casts preserve
 the destination on refusal, including a zero divisor, an unrepresentable
 result or an invalid shift count. Signed quotient truncates toward zero.
