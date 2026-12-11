@@ -102,6 +102,11 @@ private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (
                                       ("failure",toJson sig.failure)]
   else row := row.setObjVal! "frame" (toJson sig.frame)
   if sig.kind == "foreign" then return {row := row.setObjVal! "body" "foreign declaration"}
+  if p.isMethod then
+    if let some member := c.frame.member then
+      row := row.setObjVal! "interface" (toJson (s.types.getD member.protocol member.protocol))
+      row := row.setObjVal! "method" (toJson member.name)
+    return {row := row.setObjVal! "body" "implementation selected by concrete type arguments"}
   unless selected do return {row := row.setObjVal! "body" (toJson ("omitted; use --expand " ++ name))}
   if let some text := s.documents[sig.file]? then
     let doc ← text.get

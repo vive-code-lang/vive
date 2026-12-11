@@ -182,6 +182,14 @@ class ContextFormats(unittest.TestCase):
         self.assertEqual({row['family'] for row in result['functions'].values()}, {key})
         self.assertEqual(result['families'][key]['declaration'], table)
 
+    def test_indirect_method_contract_does_not_promise_an_expandable_body(self):
+        path = ROOT/'core/std/accumulate.vive'
+        result = context.inspect(path, 'accumulate_bytes')
+        target, = result['functions']['accumulate_bytes']['calls']
+        row = result['functions'][target]
+        self.assertEqual((row['interface'], row['method']), ('Accumulate', 'push'))
+        self.assertEqual(row['body'], context.inspect(path, target)['functions'][target]['body'])
+
     def test_frame_nominals_use_caller_aliases_and_keep_the_lender(self):
         path = ROOT/'core/tests/integration/typed_modules/reader.vive'
         signature, = request('signature', path=path, entry='db.read_hit')['signatures']
