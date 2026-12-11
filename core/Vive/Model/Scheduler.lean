@@ -146,12 +146,7 @@ theorem returned {a : Grants} {id : Nat} {t : Ctx}
     (births : (System.born x.1.1).Perm issued) : Returned a id issued x g := by
   obtain ⟨released, noEnds, observed, settled⟩ := exitTy
   obtain ⟨receipts, once⟩ := System.receipts_on_return rep.1.1 released
-  have tx := rep.1.2.link .tx rfl
-  have rx := rep.1.2.link .rx rfl
-  rw [noEnds] at tx rx
-  have closed : g.1.2.ends = {} := by
-    cases eq : g.1.2.ends with
-    | mk u v => simp [eq, Channel.Rights.has] at tx rx; simp [tx, rx]
+  have closed := (Channel.Fits.ends rep.1.2).trans noEnds
   refine ⟨receipts.trans births, once, closed, world.1.2.drained (by rw [closed]), ?_, ?_⟩
   · have fit := rep.2.1
     change Frame.Rep (AtomicLibrary.model Standard.ticket) _ (granted a.publication ())
