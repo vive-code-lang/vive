@@ -4,6 +4,7 @@ import Vive.Compiler.Correspondence.FrameReader
 import Vive.Compiler.Correspondence.Lexical.Module
 import Vive.Compiler.Correspondence.Lexical.Services.Exits
 import Vive.Compiler.Correspondence.Lexical.Services.Contract
+import Vive.Core.Declarations.Linked
 import Vive.Compiler.Correspondence.Lexical.Services.Body
 
 /-! Bind a supplied protocol to the original retained value body. An
@@ -18,7 +19,7 @@ structure Declarations where
   methods : Core.MethodTable
 
 def Declarations.ofProgram (p : Core.Checked) : Declarations :=
-  ⟨{records := p.records,procs := p.procs.map (·.decl)},p.methods⟩
+  ⟨p.declarations,p.methods⟩
 
 def Declarations.script (d : Declarations) (key : String) : Result Frame.Script := do
   let some q := d.scope.procs.find? (·.name == key) | throw s!"missing declared provider '{key}'"

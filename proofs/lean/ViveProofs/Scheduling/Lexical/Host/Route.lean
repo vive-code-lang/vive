@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Scheduling.Lexical.Execute
 
 namespace ViveProofs.Scheduling.Lexical.Host
@@ -14,12 +15,12 @@ open Interleaving
 inductive Route (graph : Checked) (target : String) where
   | plain (serial : graph.procs.any Capabilities.usesSchedule = false)
   | scheduled (active : graph.procs.any Capabilities.usesSchedule)
-      (group : Interference.Certificate (Vive.Compiler.Inspect.declarations graph) graph target)
+      (group : Interference.Certificate graph.declarations graph target)
       (replay : Serial.replayable graph)
 
 def route (graph : Checked) (target : String) : Result (Route graph target) := do
   if active : graph.procs.any Capabilities.usesSchedule then
-    let group ← Interference.certify (Vive.Compiler.Inspect.declarations graph) graph target
+    let group ← Interference.certify graph.declarations graph target
     if replay : Serial.replayable graph then return .scheduled active group replay
     throw "the selected workers lack a serial replay proof"
   else return .plain (Bool.eq_false_iff.mpr active)

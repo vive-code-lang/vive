@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import ViveProofs.Scheduling.Admission.Dynamic.External.Session
 import ViveProofs.Scheduling.Admission.Dynamic.External.Order
 import ViveProofs.Concurrency.Interference
@@ -11,7 +11,6 @@ open ViveProofs.Concurrency
 open Vive.Compiler.Correspondence
 open Interleaving
 open Lexical (Verifier HostFrame)
-open Vive.Compiler.Inspect (declarations)
 
 private def localPair (p : Checked) (key : String) := (p.findProc? key).any (·.decl.nativeLeaf.isNone)
 def localWorkers (p : Checked) := Interference.eachGate p fun fork => localPair p fork.left.name && localPair p fork.right.name
@@ -28,8 +27,8 @@ theorem resolves (h : localWorkers p) : Engine.WorkersReady p := by
 
 structure Workers (src : Lexical.Borrowed.Program) (p : Checked) (name target : String) (nominal := false)
     extends Sequential src p name target nominal true where
-  scope : Hosted.Certificate (declarations p) p target
-  runnable : Runnable.Certificate (declarations p) p scope.proc scope.frame.names
+  scope : Hosted.Certificate p.declarations p target
+  runnable : Runnable.Certificate p.declarations p scope.proc scope.frame.names
   validOps : Interference.inventory p Interference.allowed
   replayable : Serial.replayable p
   resolvedArms : Engine.WorkersReady p
@@ -37,7 +36,7 @@ structure Workers (src : Lexical.Borrowed.Program) (p : Checked) (name target : 
 theorem Workers.local_ (c : Workers src p name target nominal) : Engine.Children p := Engine.WorkersReady.children c.resolvedArms
 
 def workers (seq : Sequential src p name target nominal true) : Result (Workers src p name target nominal) := do
-  let raw := declarations p
+  let raw := p.declarations
   let scope ← (Hosted.certify raw p target).mapError reprStr
   let cuts ← (Authority.certify p).mapError reprStr
   let run ← (Runnable.certify raw p target scope.proc scope.frame.names scope.resolved cuts).mapError reprStr

@@ -121,7 +121,7 @@ private def checkProc (src : Program) (p : Checked) (total : Std.HashSet String)
 
 def certify (c : Arena.Certificate src p entry) : Result (Certificate c) := do
   if valid : Hosted.Control p c.names then
-    let all ← each (checkProc src p p.withoutErr (CallFrame.infer p)) p.procs
+    let all ← Certification.all (checkProc src p p.withoutErr (CallFrame.infer p)) p.procs
     have member (q) (hit : Hosted.Registered p c.names q) : q ∈ p.procs := by
       obtain ⟨_,_,found⟩ := hit
       exact List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found)

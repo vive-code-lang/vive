@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification
+import Vive.Certification.Traversal
 import Vive.Core.Reference.FrameOccupancy.Operations
 import Vive.Core.Reference.FrameOccupancy.Guard
 import Vive.Core.Reference.FrameOccupancy.Moving
@@ -928,15 +929,6 @@ theorem returned (cert : Certificate source program name)
   obtain ⟨_,path,site⟩ := history_of_exec ran
   exact atReturn cert resolved inputs path site
 
-private def checkEach {P : α → Prop} (xs : List α)
-    (check : (x : α) → Certification.Result (PLift (P x))) : Certification.Result (PLift (∀ x ∈ xs, P x)) := do
-  match xs with
-  | [] => return ⟨by simp⟩
-  | x :: rest =>
-    let head ← check x
-    let tail ← checkEach rest check
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,tail.down⟩⟩
-
 private def returns (proc : CheckedProc) (ok : Bool) :=
   proc.decl.nativeLeaf.isSome || proc.code.any fun | .ret b => b == ok | _ => false
 
@@ -1011,7 +1003,7 @@ private def checkBody (source : Program) (program : Checked) (total : Std.HashSe
     let facts := factsAt program.records proc.decl rows
     let vacancies := VacantSuffix.analyze proc.code plan
     if start : Refines (initial program.records proc.decl first) (facts 0) then
-      let sites ← checkEach (List.finRange proc.code.size)
+      let sites ← Certification.indices
         (P := fun pc : Fin proc.code.size => (state rows pc).size = (state rows 0).size →
           At program names proc.decl facts pc (edge vacancies pc proc.code[pc]) ∧ dispatchable program names proc (facts pc) pc proc.code[pc] ∧
             Ownership.safeAt program.records proc.decl (facts pc) proc.code[pc])
@@ -1028,7 +1020,7 @@ private def checkBody (source : Program) (program : Checked) (total : Std.HashSe
         intro pc instr atPC
         obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp atPC
         rw [← frame]
-        exact sites.down ⟨pc,inside⟩ (List.mem_ofFn.mpr ⟨_,rfl⟩)⟩⟩
+        exact sites.down ⟨pc,inside⟩⟩⟩
     throw (fail "entry requires an origin beyond argument occupancy")
 
 /-- Direct call targets, including the calls named by a dispatch site. -/
@@ -1045,7 +1037,7 @@ def certify (source : Program) (program : Checked) (name : String) (hosted : Boo
   | .ok names =>
     let total := program.withoutErr
     let plan := CallFrame.infer program
-    let all ← checkEach names (P := fun child => Covered source program names child ∨
+    let all ← Certification.all (xs := names) (P := fun child => Covered source program names child ∨
         (hosted = true ∧ child ≠ name ∧ Supplied program child = true)) fun child => do
       if leaf : hosted = true ∧ child ≠ name ∧ Supplied program child = true then return ⟨.inr leaf⟩
       let body ← checkBody source program total rfl plan rfl names child

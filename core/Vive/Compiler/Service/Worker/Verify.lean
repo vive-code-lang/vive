@@ -60,7 +60,7 @@ def read (c : Product p trusted opts) (engine : Engine α) (model : Backend := b
   let defs := model.defs
   unless (C.Service.Body.find? defs image.body.call.symbol).isSome do throw "the emitted service entry is outside the C worker grammar"
   let rows := profiles c.graph (engine defs) image.body model.observe
-  let ok ← Reference.Ownership.Arena.each (P := fun x => Equal x.2) each rows.values
+  let ok ← Certification.all (P := fun x => Equal x.2) each rows.values
   return ⟨image,rows,fun cfg => by
     obtain ⟨x,mem,eq⟩ := rows.complete cfg
     exact eq.symm ▸ ok.down x mem⟩

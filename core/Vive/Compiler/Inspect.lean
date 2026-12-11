@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Std.GrantSyntax
 import Vive.Compiler.Inspect.Replacements
 import Vive.Compiler.Correspondence.Link
@@ -20,9 +21,6 @@ def options? : List String → Option (Bool × List String)
   | "--shorten" :: more => (options? more).map fun (_,lines) => (true,lines)
   | "--try" :: line :: more => (options? more).map fun (shorten,lines) => (shorten,line :: lines)
   | _ => none
-
-def declarations (p : Checked) : Program :=
-  { records := p.records, procs := p.procs.map (·.decl) }
 
 open Vive.Std.GrantSyntax (grantWords)
 
@@ -139,7 +137,7 @@ structure Site where
 /-- Replay the procedure once for all selected sites, including unfinished branches. -/
 def sites (p : Checked) (q : CheckedProc) (e : Effects) (pcs : List Nat) :
     Result (List Site) := do
-  let source := declarations p
+  let source := p.declarations
   let body := ValueInputs.bodyScope q.decl
   let states ← Check.flowStates source body q.code e.withoutErr
   let protocol ← Capabilities.states p e.faults.names q
