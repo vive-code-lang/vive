@@ -44,10 +44,10 @@ def main():
         replay = pool.submit(run, 'proofAudit', *core_dir)
         runs = {pool.submit(run, 'lean', '--error=hasSorry', client): client for client in clients}
         failed = []
-        for run in as_completed(runs):
-            client = runs[run]
+        for future in as_completed(runs):
+            client = runs[future]
             try:
-                output = run.result()
+                output = future.result()
             except subprocess.CalledProcessError as error:
                 print(f'{client} exited {error.returncode}\n{error.stdout}', file=sys.stderr)
                 failed.append(str(client))
