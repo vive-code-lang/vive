@@ -84,6 +84,8 @@ Given an accepted program, a represented entry, a valid initial world and primit
 
 The [grant checker](Vive/Core/Check/Capabilities.lean) maps each protocol instruction to an operation on the [standard context](Vive/Std/Rules.lean). Its [protocol rules](Vive/Protocol/Rules.lean) say which permissions each reachable exit retains. The [standard model](Vive/Std/Model.lean) proves that the [linked runtime](Vive/Std/Runtime.lean) obeys these same rules. Import `Vive.Model.Encoding` to check permissions, `Vive.Std.Runtime` to execute a step and `Vive.Std.Model` to use the library laws.
 
+The [scheduler graph](Vive/Language/Program.lean) pairs each instruction with its input type. [Inference](Vive/Elaborate.lean) computes these types from the procedure boundaries. The [checker](Vive/Language/Check.lean) validates each possible transfer before the [machine](Vive/Language/Runtime.lean) runs the erased instructions.
+
 The [common theorem](Vive/Language.lean) composes with [library laws](Vive/Link.lean). For instance, [allocation history](Vive/StandardHistory.lean) accounts for each issued buffer by its live holder or release receipt. The [view checker](Vive/Memory/Check.lean) admits compatible loans. The [view model](Vive/ViewOrder.lean) and [native lowering proof](Vive/NativeViews/Proof.lean) relate the emitted access sequence to the final store of each legal interleaving. The [publication model](Vive/AtomicLibrary.lean) ties a read to an acquire that observes the matching release. The [host resource theorem](Vive/HostCompilerProof.lean) concerns the acquisitions, transfers and releases in its checked host plan. Each theorem has its own representation and premises.
 
 ## Source algorithms and native support

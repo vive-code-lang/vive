@@ -1,4 +1,4 @@
-import Vive.Language
+import Vive.Language.Check
 
 namespace Vive.Elaborate
 

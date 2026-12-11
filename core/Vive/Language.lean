@@ -1,3 +1,4 @@
+import Vive.Language.Check
 import Vive.Language.Runtime
 
 /-! The scheduler model is a finite table of recursive procedures.
