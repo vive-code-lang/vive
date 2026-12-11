@@ -149,15 +149,34 @@ def session(work):
     qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
     frame = "  score(seed 2 3, right.y: 4, value: result, code: why)?"
     bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
+    method = "  if try task.item.n(v, why)"
     open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
               "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
               "  if !left.x fail 9\n  return left.x + right.y + fee\n"
-              f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n")
+              f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n"
+              "struct Box n:word\nsignature Work item:Box\nfn peek ..task:Work => task.item.n\n"
+              "private fn Box_n(box:Box, fee=2) -> value ! code\n"
+              "  if !box.n fail 8\n  return box.n + fee\n"
+              f"fn fetch ..task:Work =>\n{method}\n"
+              "    let boxes:Box[1] = [task.item]\n    return boxes[0].n(3)?\n  return why\n")
     ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
     ask(87, "signatureHelp", "groups", 7, frame.index("why"))
     ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
     ask(89, "signatureHelp", "groups", 8, bundle.index("5"))
     ask(90, "signatureHelp", "groups", 7, frame.index("3"))
+    ask(91, "completion", "groups", 4, len("  return left."))
+    ask(92, "hover", "groups", 4, len("  return left."))
+    ask(93, "definition", "groups", 11, len("fn peek ..task:Work => task.item."))
+    ask(94, "definition", "groups", 16, method.index("n("))
+    ask(95, "signatureHelp", "groups", 16, method.index("why"))
+    ask(96, "signatureHelp", "groups", 18, len("    return boxes[0].n("))
+    ask(97, "references", "groups", 12, len("private fn "), context={"includeDeclaration": False})
+    row = "  return id.read()? + x.read()?"
+    open_file("ids", "defaults word wrapping\ntype ID = word\n"
+              "private fn ID_read(x:ID) => x + 3\nprivate fn word_read(x:word) => x + 7\n"
+              f"fn result x =>\n  let id:ID = x\n{row}\n")
+    ask(98, "definition", "ids", 6, row.index("read"))
+    ask(99, "definition", "ids", 6, row.rindex("read"))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -261,6 +280,15 @@ def session(work):
     assert values[87]["signatures"][0]["label"].count("right.y") == 3, values[87]
     active = [values[n]["activeParameter"] for n in (88, 89, 90)]
     assert active == [3, 4, 2], active
+    assert [s["label"] for s in values[91]] == ["left.x", "left.y"], values[91]
+    assert values[92]["contents"]["value"] == "left.x: word", values[92]
+    assert values[93]["range"]["start"] == at(9, len("struct Box ")), values[93]
+    assert values[94]["range"]["start"] == at(12, len("private fn ")), values[94]
+    assert values[95]["activeParameter"] == 3, values[95]
+    assert values[96]["activeParameter"] == 1, values[96]
+    assert len(values[96]["signatures"][0]["parameters"]) == 2, values[96]
+    assert {r["range"]["start"]["line"] for r in values[97]} == {16, 18}, values[97]
+    assert [values[n]["range"]["start"]["line"] for n in (98, 99)] == [2, 3]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]

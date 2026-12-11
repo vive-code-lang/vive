@@ -128,6 +128,24 @@ def Document.before (d : Document) (p : Position) : String × Position :=
   let name := prefix_.takeRightWhile referenceChar
   (name.toString,d.map.utf8PosToLspPos name.startPos)
 
+/-- Token bounds of the same-line receiver preceding a dotted suffix. -/
+def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × Nat) := do
+  let row := doc.row (dot.line + 1)
+  let column := (doc.map.toPosition (Document.offset doc.map dot)).column + 1
+  let stop ← row.findIdx? fun t => t.column == column && t.text == "."
+  let mut depth := 0
+  for k in [:stop] do
+    let j := stop-1-k
+    let text := row[j]!.text
+    if text == ")" || text == "]" then depth := depth + 1
+    else if depth > 0 then
+      if text == "(" || text == "[" then depth := depth - 1
+    else if text != "?" && text != "." then
+      guard (Identifier.valid text)
+      if j > 0 && row[j-1]!.text == "." then continue
+      return (j,stop)
+  none
+
 structure OpenCall where
   name : String
   callee : Token
@@ -150,9 +168,11 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
           if t.text == "<" then nesting := nesting - 1
         else
           guard (Identifier.valid t.text)
-          let name := (d.before (d.stop t)).1
-          let start := t.column + t.text.length - name.length
-          let prior := (d.row t.line).findRev? (·.column < start)
+          let (name,point) := d.before (d.stop t)
+          let row := d.row t.line
+          let head := if name.startsWith "." then (d.receiverBounds? point).map (fun (j,_) => row[j]!.column) else none
+          let start := head.getD (t.column + t.text.length - name.length)
+          let prior := row.findRev? (·.column < start)
           -- A closing bracket can end a permit list before the callee.
           let explicit := prior.any fun w => ["invoke","try","isolated","]"].contains w.text
           return ⟨name,t,paren,argument,explicit⟩

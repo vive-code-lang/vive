@@ -19,15 +19,19 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
   for line in [bounds.start.line:bounds.end.line+1] do
     for t in doc.row (line+1) do
       if contains bounds (doc.start t) && !first.contains t.text then first := first.insert t.text t
+  let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index
   for s in p.slots do
+    let name := Surface.Frame.inputLabel labels s.name
+    -- A splice declares each of its places at the qualifier.
+    let key := if name == s.name then name else name.takeWhile (· != '.')
     let named := s.location.bind fun loc => do
       let (_,line) ← Core.sourceLine? loc
-      let t ← doc.findName s.name line 1
+      let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
-    let some t := named <|> first[s.name]? | continue
-    let sym := doc.symbol t .variable (s.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
+    let some t := named <|> first[key]? | continue
+    let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do
     if let some t := first[n]? then idx := idx.bind (doc.symbol t .typeParameter n) bounds
@@ -81,6 +85,35 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
     let detail := packedDetail (name.text ++ "." ++ key) f
     fields := fields.insert key (doc.symbol t .field detail)
   return fields
+
+/-- A lowered receiver call retains the source column and the selected
+    target. Storage types alone cannot recover an alias-specific method. -/
+private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
+  let .ok (some call) := line.content.call? | none
+  let tokens := idx.doc.row line.number
+  let pos ← tokens.findIdx? (·.column == line.column)
+  -- An indexed receiver locates its call at the member after the dot.
+  let suffix := pos > 0 && tokens[pos-1]!.text == "."
+  guard (suffix || tokens[pos+1]?.any (·.text == "."))
+  let (name,next) ← (Surface.reference.finish {path := idx.doc.path,tokens,pos}).toOption
+  guard (tokens[next.pos]?.any fun t => t.text == "(" || t.text == "<")
+  let member ← tokens[next.pos-1]?
+  let point := idx.doc.start member
+  let spelling := if suffix then (idx.doc.before (idx.doc.stop member)).1 else name.text
+  guard ((idx.callee? point spelling).isNone)
+  let key := Source.Targets.name call.target
+  let sym ← idx.callee? point key
+  return (point,{sym with name := key})
+
+/-- Attach method sites after the file's private headers are visible. -/
+def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String) : Index := Id.run do
+  let mut uses := idx.uses
+  for unit in units do
+    for d in unit.declarations do
+      unless d.procedure.isSome && d.header.file == some origin do continue
+      for line in d.body do
+        if let some (point,sym) := idx.methodUse? line then uses := uses.insert point sym
+  return {idx with uses}
 
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
@@ -304,7 +337,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   match declarations with
   | .error e => return {idx with error := some e}
   | .ok decls =>
-    let idx := idx.frameTypes docs units decls.program.records doc.path
+    let idx := (idx.frameTypes docs units decls.program.records doc.path).methodUses units doc.path
     match Core.check decls.program with
     | .error e => return {idx.frames decls.program.procs with error := some e}
     | .ok checked => return idx.frames (checked.procs.map (·.decl))
