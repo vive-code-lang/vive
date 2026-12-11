@@ -34,7 +34,7 @@ namespace Vive.Surface.Frame.Observe
 
 /-- Finish all reads together, immediately before the consuming operation.
     Nested expressions have their own independent group. -/
-@[inline] def group (evaluate : Compile α) : Compile α := do
+def group (evaluate : Compile α) : Compile α := do
   let some outer := (← get).observed | return ← evaluate
   modify fun st => {st with observed := some {outer with pending := #[]}}
   let result ← evaluate
