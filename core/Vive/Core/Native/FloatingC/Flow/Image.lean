@@ -176,13 +176,15 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
 abbrev BlockAt (q : CheckedProc) (w : Worker) (pcs : List Nat) (rule : Instr → Block → Prop) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ rule i b ∧ (∀ j ∈ Instr.successors i, j ∈ pcs)
 
-private def checkBlock (q : CheckedProc) (w : Worker) (pcs : List Nat)
+private def checkBlock (q : CheckedProc) {w : Worker} (targets : ScalarC.Workers.Targets w pcs)
     (check : (i : Instr) → (b : Block) → Option (PLift (rule i b))) (pc : Nat) :
-    Option (PLift (BlockAt q w pcs rule pc)) := do
-  let ⟨i,ins⟩ ← (q.code[pc]?).attach
-  let ⟨b,body⟩ ← (w.fetch (C.label pc)).attach
-  let matched ← check i b
-  if h : ∀ j ∈ Instr.successors i, j ∈ pcs then return ⟨i,b,ins,body,matched.down,h⟩ else none
+    Option (PLift (BlockAt q w pcs rule pc)) :=
+  letI := targets.present
+  do
+    let ⟨i,ins⟩ ← (q.code[pc]?).attach
+    let ⟨b,body⟩ ← targets.blocks.read (C.label pc)
+    let matched ← check i b
+    if h : ∀ j ∈ Instr.successors i, j ∈ pcs then return ⟨i,b,ins,body,matched.down,h⟩ else none
 
 abbrev ExactPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) :=
   BlockAt q w pcs (Rule q (locations q w))
@@ -244,7 +246,8 @@ def read (q : CheckedProc) (w : Worker) (pcs : List Nat) : Option (PLift (Plan q
     let m := mask q vars
     let bounds := StoredWord.analyze q true
     if valid : WordDemand.ValidMask m bounds then
-      let checks ← Certification.all (checkBlock q w pcs (check m vars)) pcs
+      let targets := ScalarC.Workers.Targets.prepare w.labelIndex pcs
+      let checks ← Certification.all (checkBlock q targets (check m vars)) pcs
       return ⟨h.1,h.2,valid,checks.down⟩
   none
 
@@ -264,17 +267,22 @@ structure Request where
 abbrev Request.key (r : Request) := (r.name, r.site.symbol)
 
 def request? (q : CheckedProc) (w : Worker) (pc : Nat) : Option Request :=
-  match q.code[pc]?, w.fetch (C.label pc) with
-  | some (.step (.call n [] xs []) y z), some (.call site) => some ⟨n,xs,y,z,site⟩
-  | _, _ => none
+  match q.code[pc]? with
+  | some (.step (.call n [] xs []) y z) =>
+    match w.fetch (C.label pc) with
+    | some (.call site) => some ⟨n,xs,y,z,site⟩
+    | _ => none
+  | _ => none
 
 theorem request_spec (read : request? q w pc = some r) :
     q.code[pc]? = some (.step (.call r.name [] r.args []) r.yes r.no) ∧
       w.fetch (C.label pc) = some (.call r.site) := by
   unfold request? at read
   split at read
-  · cases Option.some.inj read
-    constructor <;> assumption
+  · split at read
+    · cases Option.some.inj read
+      constructor <;> assumption
+    · contradiction
   · contradiction
 
 abbrev Site (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) (openCalls : Bool) :=
@@ -282,7 +290,8 @@ abbrev Site (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) (openCall
 
 private def checkPoints (q : CheckedProc) (w : Worker) (pcs : List Nat) (openCalls : Bool) :
     Result (PLift (∀ pc ∈ pcs, Site q w pcs pc openCalls)) :=
-  let check := checkBlock q w pcs (checkRule (limits q) (locations q w))
+  let targets := ScalarC.Workers.Targets.prepare w.labelIndex pcs
+  let check := checkBlock q targets (checkRule (limits q) (locations q w))
   Certification.all (fun pc => do
     if h : openCalls ∧ (request? q w pc).isSome then return ⟨.inr h⟩
     let some t := check pc | throw s!"PC {pc}: unproved mixed operation or control label"
