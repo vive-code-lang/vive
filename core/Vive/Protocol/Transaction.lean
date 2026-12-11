@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Protocol.Rules
+import Vive.Protocol.Runtime
 import Vive.Language
 import Vive.Interface
 
@@ -8,38 +8,8 @@ operation, split and join respects its abstract phase. -/
 
 namespace Vive.ProtocolLibrary
 
-open Language (Effect)
-open Interface.Settlement (Phase Network api invoke rep post)
+open Interface.Settlement (Phase api invoke rep post)
 open TaskProtocol.Transaction (terminal)
-
-structure Event where
-  network : Option Network := none
-  cancel : Bool := false
-  deriving Repr
-
-structure Global where
-  applied : Nat := 0
-  receipts : List Resource.Receipt := []
-  deriving Repr, DecidableEq
-
-abbrev Local := Option Nat
-
-def effect : Op → Local → Global → Event → Option (Effect Local Global)
-  | .invoke a, some id, g, e =>
-    match e.network with
-    | none => some .wait
-    | some reply => do
-      let (b, applied) ← invoke a g.applied reply
-      return .next b (some id) {g with applied}
-  | .finish r, some id, g, _ =>
-    some (.next true none {g with receipts := ⟨id, terminal r⟩ :: g.receipts})
-  | .poll, x, g, e => some (.next (!e.cancel) x g)
-  | _, _, _, _ => none
-
-def runtime : Language.Runtime Local Op Unit Event Global where
-  prim := effect
-  split _ x := some (x, none)
-  join _ l r := if r.isNone then some l else none
 
 def Settled (id : Nat) (g : Global) : Prop :=
   ∃ r, g.receipts = [⟨id, terminal r⟩] ∧ post r g.applied

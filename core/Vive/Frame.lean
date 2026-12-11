@@ -7,15 +7,6 @@ namespace Vive.Frame
 
 open Language
 
-private def effect : Effect X G → Effect (Option X) G
-  | .wait => .wait
-  | .next b x g => .next b (some x) g
-
-def runtime (rt : Runtime X Op C E G) : Runtime (Option X) Op (Cut C) E G where
-  prim op x g e := x.bind fun x => (rt.prim op x g e).map effect
-  split := splitAt rt.split
-  join := joinAt rt.join
-
 inductive Rep (m : Model D T X C G) (g : G) : Option D → Option T → Option X → Prop where
   | empty : Rep m g none none none
   | held : m.rep d t x g → Rep m g (some d) (some t) (some x)
@@ -114,8 +105,8 @@ theorem laws (law : Laws r rt m) : Laws (rules r) (runtime rt) (model m) where
         have eq : mapArms some source = outs := by simpa [rules,rule] using checked
         subst outs
         rcases law.primitive (e := e) rule valid world with wait | ⟨b,y,h,u,raw,arm,ok,good,changed⟩
-        · exact Or.inl (by simp [runtime,wait,effect])
-        · exact Or.inr ⟨b,some y,h,some u,by simp [runtime,raw,effect],by simp [pick_mapArms,arm],
+        · exact Or.inl (by simp [runtime,wait,mapEffect])
+        · exact Or.inr ⟨b,some y,h,some u,by simp [runtime,raw,mapEffect],by simp [pick_mapArms,arm],
             .held ok,good,changed⟩
   partition := by
     intro k d t l v x g checked rep world
