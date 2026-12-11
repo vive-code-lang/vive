@@ -52,15 +52,15 @@ def Law (tab : Table) (key : String) (s : Snapshot) (action : IO Snapshot) :=
 private theorem admissible_law (tab : Table) (key : String) (s : Snapshot) : admissible (Law tab key s) :=
   Vive.Analysis.IOOrder.success (fun _ z _ => Recorded tab s → After tab s key z)
 
-abbrev Walker := FilePath → Snapshot → Option String → IO Snapshot
+abbrev Walker := FilePath → Snapshot → ImportContext → IO Snapshot
 
 private def Safe (tab : Table) (f : Walker) := ∀ key s site, Law tab key.toString s (f key s site)
 
 private theorem admissible_safe (tab : Table) : admissible (Safe tab) := by
   unfold Safe
-  apply admissible_pi_apply (fun (key : FilePath) (g : Snapshot → Option String → IO Snapshot) => ∀ s site, Law tab key.toString s (g s site))
+  apply admissible_pi_apply (fun (key : FilePath) (g : Snapshot → ImportContext → IO Snapshot) => ∀ s site, Law tab key.toString s (g s site))
   intro key
-  apply admissible_pi_apply (fun (s : Snapshot) (g : Option String → IO Snapshot) => ∀ site, Law tab key.toString s (g site))
+  apply admissible_pi_apply (fun (s : Snapshot) (g : ImportContext → IO Snapshot) => ∀ site, Law tab key.toString s (g site))
   intro s
   exact admissible_pi_apply (fun _ => Law tab key.toString s) (fun _ => admissible_law tab key.toString s)
 
@@ -74,7 +74,7 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
     exact ⟨valid,.refl _,(valid.index _).mp already,.inl rfl⟩
   rename_i missing
   obtain ⟨text,_,fetch,run⟩ := then_.mp run
-  obtain ⟨⟨initial,imports,values⟩,_,parse,run⟩ := then_.mp run
+  obtain ⟨⟨initial,⟨imports,values,providers⟩⟩,_,parse,run⟩ := then_.mp run
   obtain ⟨updated,unchanged,selection⟩ := parsed parse List.mem_cons_self
   have base : After tab prior path.toString initial := .added valid missing ⟨_,_,_,fetch⟩ updated unchanged
   obtain ⟨out,_,steps,run⟩ := then_.mp run

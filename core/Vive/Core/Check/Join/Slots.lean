@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.ListCounts
+import Vive.Core.Check.ParentOrder
 import Vive.Core.Check.Join
 import Vive.Core.Typing.Join
 
@@ -11,28 +11,6 @@ namespace Vive.Core.Check
 open Typing
 open Analysis (Domain)
 
-theorem ordered_unique {xs ys : List Nat} (a : xs.Pairwise (· ≤ ·)) (b : ys.Pairwise (· ≤ ·))
-    (left : xs.Nodup) (right : ys.Nodup) (same : ∀ i, i ∈ xs ↔ i ∈ ys) : xs = ys := by
-  exact (Analysis.ListCounts.perm_of_mem left right same).eq_of_sorted
-    (fun _ _ _ _ => Nat.le_antisymm) a b
-
-private def indexed (n : Nat) (ps : List Nat) :=
-  ((Std.HashSet.ofList ps).toList.filter (· < n)).mergeSort
-
-private theorem indexed_eq (n : Nat) (ps : List Nat) :
-    indexed n ps = (List.range n).filter ps.contains := by
-  unfold indexed
-  let set := Std.HashSet.ofList ps
-  have distinct : set.toList.Nodup := by
-    simpa only [List.Nodup, beq_eq_false_iff_ne] using set.distinct_toList
-  refine ordered_unique ?_ ((List.pairwise_le_range).filter _) ?_
-    (List.filter_sublist.nodup List.nodup_range) ?_
-  · simpa using List.sorted_mergeSort (le := fun a b : Nat => decide (a ≤ b))
-      (by intros; simp_all; omega) (by intros; simp; omega) (set.toList.filter (· < n))
-  · exact (List.mergeSort_perm _ _).nodup_iff.mpr (List.filter_sublist.nodup distinct)
-  · intro i
-    simp [Std.HashSet.mem_toList, Std.HashSet.mem_iff_contains, Std.HashSet.contains_ofList, and_comm]
-
 private theorem joinReads_shape (a b : SlotState) (n : Nat) :
     a.joinReads? b n = if reader a && reader b then
       match (List.range n).filter (a.parents ++ b.parents).contains with
@@ -40,11 +18,11 @@ private theorem joinReads_shape (a b : SlotState) (n : Nat) :
       | p :: rest => some (.fromOrigins p rest)
     else none := by
   change (if reader a && reader b then
-    match indexed n (a.parents ++ b.parents) with
+    match SlotState.orderedParents n (a.parents ++ b.parents) with
     | [] => none
     | p :: rest => some (SlotState.fromOrigins p rest)
     else none) = _
-  rw [indexed_eq]
+  rw [orderedParents_eq]
 
 private theorem joinReads_result (hit : SlotState.joinReads? a b n = some t) :
     reader a ∧ reader b ∧ t = States.collect n (a.parents ++ b.parents) ∧ States.Plain n t := by

@@ -8,13 +8,8 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
 theorem Matches.gathered (seen : Matches records args a s) (xs : List Nat) :
-    Matches records args (gather a xs) (gather s xs) := by
-  refine ⟨by simp [Composition.gather], fun j => ?_⟩
-  simp only [Composition.gather,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
-    List.getElem?_toArray,List.getElem?_map]
-  cases xs[j]? with
-  | none => trivial
-  | some i => simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using seen.slot i
+    Matches records args (gatherArgs a xs) (gatherArgs s xs) :=
+  SlotRelation.gather seen xs
 
 theorem Matches.views (seen : Matches records args a s) (views : List (Nat × ByteView))
     (typed : ∀ i ∈ views.map Prod.fst, a[i]! = Fact.bytes) :
@@ -53,10 +48,10 @@ private theorem Fact.subst_holds (seen : Matches records args actuals values)
     | payload i => exact fun _ hit => Fact.linked (hit ▸ seen.slot i) which base sources
 
 theorem Matches.resume (seen : Matches records args a s) (xs : List Nat)
-    (entered : Matches records args (gather a xs) values) (done : Matches records values out returned) :
+    (entered : Matches records args (gatherArgs a xs) values) (done : Matches records values out returned) :
     Matches records args (resume a xs out) (restoreArgs (moveArgs s xs) xs returned) := by
   have applyWrites {f : Facts} {slots : Slots} (writes : List (Nat × Nat)) (before : Matches records args f slots) :
-      Matches records args (writes.foldl (fun frame (i,j) => frame.set! i (out[j]!.subst (gather a xs))) f)
+      Matches records args (writes.foldl (fun frame (i,j) => frame.set! i (out[j]!.subst (gatherArgs a xs))) f)
         (writes.foldl (fun frame (i,j) => frame.set! i returned[j]!) slots) := by
     induction writes generalizing f slots with
     | nil => exact before

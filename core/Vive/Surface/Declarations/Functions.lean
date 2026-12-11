@@ -103,9 +103,11 @@ def opensBody (t : Token) := t.text == "{" || t.text == "=>"
 def resultContract (isPublic : Bool) (role : ModuleRole) (binders : Array Token) (params : Array ParamDecl) :
     Parse (Option TypeRef) := do
   if ← accept "->" then return some (← typeRef)
-  unless !isPublic && role != .interface && binders.isEmpty &&
-      params.all ParamDecl.permitsInferredReturn && opensBody (← peek) do
-    parseError (← peek) "S_UNSUPPORTED" "an explicit return contract is required"
+  let start ← peek
+  unless !isPublic && role != .interface && binders.isEmpty && opensBody start do
+    parseError start "S_UNSUPPORTED" "an explicit return contract is required"
+  if let some p := params.find? (!·.permitsInferredReturn) then
+    parseError p.name "S_UNSUPPORTED" s!"write the type of {p.name.text} for {p.mode.spelling} access"
   return none
 
 def checkTemplate (binders : Array Token) (params : Array ParamDecl) (result : Option TypeRef) : Parse Unit := do

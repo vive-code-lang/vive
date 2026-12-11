@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.FileSource
 import Vive.Compiler.Correspondence.Sources.Readers
 import Vive.Source.Module.Values
 import Vive.Surface.ModuleGraph.Traversal
@@ -28,20 +29,6 @@ private def mixedSources (files : Source.Files) (names : Definitions) (file : St
   let (_,targets) := Source.valueCalls front.graph
   let (layouts,_) ← front.physical (Source.sharedTargets front targets)
   return ValueSources.of front.toPipeline layouts (names.resolve file ∘ scope.symbol)
-
-/-- Admission and lexical replay read the same original modules. Holding
-    the parse with its inputs also prevents an edited file from reusing it. -/
-structure FileSource extends Source.Files where
-  parsed : Thunk (Result (List Source.Module))
-  retained : parsed = Thunk.mk fun _ => toFiles.modules
-
-instance : Coe FileSource Source.Files := ⟨FileSource.toFiles⟩
-
-def FileSource.of (files : Source.Files) : FileSource :=
-  ⟨files,deferredIndex fun _ => files.modules,rfl⟩
-
-theorem FileSource.of_files (src : FileSource) : FileSource.of src.toFiles = src := by
-  cases src with | mk files modules retained => cases retained; rfl
 
 def FileSource.tables (src : FileSource) (p : Checked) : Tables.Pool :=
   {names := Definitions.index p,modules := src.parsed}
@@ -89,7 +76,7 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let some doc := docs[origin]?.bind Thunk.get | return none
-      directSource doc target (lookup.resolve names ∘ (files.names.getD origin {}).symbol)
+      directSource doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
 
 abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files).catalog p
 

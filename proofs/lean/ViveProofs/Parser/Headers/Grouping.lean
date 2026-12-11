@@ -9,7 +9,7 @@ open Vive.Surface.Frame.Logical.Direct (consume separator afterDefault? bodyMark
 abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
 def Boundary (st : Context) (prior t next : Token) :=
-  st.nesting = st.level ∧ prior.endColumn < t.column ∧ prior.text ∉ [":","&","@",".","|"] ∧
+  st.nesting = st.level ∧ prior.endColumn < t.column ∧ prior.text ∉ [":","=","&","@",".","|"] ∧
     ((st.closed ∧ (Grammar.Lexical.Name t.text (!st.inputs) ∨ t.text = "?" ∨ t.text = "..")) ∨
       (st.kind == .bare ∧ st.names ∧ (t.text ∈ ["edit","val","take","?","..","&"] ∨
         (Grammar.Lexical.Name t.text (!st.inputs) ∧ next.text ∈ ["(", "[", "."]))))
@@ -19,11 +19,13 @@ theorem separator_iff : separator st prior t next ↔ Boundary st prior t next :
 
 def AfterLiteral (ts : Array Token) (i : Nat) (word : String) : Prop :=
   let j := i + if ts[i+1]?.any (·.text == "-") then 2 else 1
-  ts[j]?.any (·.text.front.isDigit) ∧ ts[j+1]?.map (·.text) = some word
+  if ts[j]?.any (·.text.front.isDigit) then ts[j+1]?.map (·.text) = some word
+  else ts[i+2]?.any (·.text == ".") ∧
+    ts[i+1]?.any (fun t => (Vive.Surface.Intrinsic.integer? t.text).isSome) ∧ ts[i+4]?.map (·.text) = some word
 
 theorem afterDefault_iff {word : String} : afterDefault? ts i = some word ↔ AfterLiteral ts i word := by
   simp only [afterDefault?,AfterLiteral]
-  split <;> simp_all
+  split <;> split <;> simp_all [and_assoc]
 
 def InputLiteral (ts : Array Token) (i : Nat) :=
   ∃ w, AfterLiteral ts i w ∧ (w ∈ ["->","!",",","?","..","=","=>","<eof>"] ∨ Grammar.Lexical.Name w false)

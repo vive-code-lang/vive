@@ -18,10 +18,6 @@ theorem Holds.within (have_ : Holds schema space mem r c s) (mem_ : (i,t) ∈ r)
 theorem entry_size {q : CheckedProc} {args : Slots} (size : args.size = q.decl.args.length) :
     (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,size]
 
-theorem restored_size (s : Slots) (xs : List Nat) (out : Slots) :
-    (SlotTransfer.restored s xs out).size = s.size := by
-  simp [SlotTransfer.restored,restoreArgs_size,moveArgs_size]
-
 theorem passed (send : passes src dest r xs call) (current : Holds schema space mem r c s) :
     call.ready c ∧ (gatherArgs s xs).size = dest.proc.decl.args.length ∧
       Holds schema space mem (inputs dest.proc) (call.passed c) (gatherArgs s xs) := by

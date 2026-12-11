@@ -17,23 +17,12 @@ def Recoverable : Packet → Prop
   | .retained .. => True
   | .fresh h => (decode (toJson h).compress).map descriptor = .ok (descriptor h)
 
-def sameFrame (x y : SavedFrame) : Decidable (x = y) := by
-  letI := Text.Json.equal (toJson x) (toJson y)
-  apply decidable_of_iff (toJson x = toJson y)
-  constructor
-  · intro eq
-    have got := congrArg (fromJson? (α := SavedFrame)) eq
-    rw [Roundtrip.restored,Roundtrip.restored] at got
-    exact Except.ok.inj got
-  · intro eq;rw [eq]
-
 def accepted {α : Type} [DecidableEq α] (r : Result α) (expected : α) : Decidable (r = .ok expected) := by
   cases r with
   | error _ => exact isFalse (fun bad => by contradiction)
   | ok x => exact decidable_of_iff (x = expected) (by simp)
 
 instance (p : Packet) : Decidable (Recoverable p) := by
-  letI : DecidableEq SavedFrame := sameFrame
   cases p with
   | retained => exact isTrue True.intro
   | fresh h => exact accepted ((decode (toJson h).compress).map descriptor) (descriptor h)
@@ -103,10 +92,9 @@ theorem skipped (ok : (prepare result c inc p m).omitBody) :
         rename_i b
         refine ⟨yes,by simpa [Std.HashSet.contains_ofList] using reused,b,line,info,rfl,ok,?_,earlier,?_⟩
         · change b.details?.isSome at ok
-          rcases b with ⟨d,_,_,_,_,_⟩
           unfold Vive.Compiler.Package.Body.details? at ok
           simp only at ok
-          cases e : d.locals.any (·.byteLiteral.isSome)
+          cases e : b.decl.locals.any (·.byteLiteral.isSome)
           · rfl
           · rw [e] at ok; contradiction
         · simpa [yes,h] using same

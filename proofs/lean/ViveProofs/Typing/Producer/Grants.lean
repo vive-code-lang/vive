@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Capabilities.Projection
 import Vive.Core.KeyLower.Reuse
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 
 /-! The selected workers retain a common checked unit for their
     grant obligations, including through concrete rechecking. -/

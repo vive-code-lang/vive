@@ -125,7 +125,9 @@ theorem simplified_bound (e : Evidence w) (which : why = .simplified ∨ why = .
     (path : History e.graph policy w.proc start pc s) (shape : w.proc.decl.slots.length ≤ start.size)
     (index : readArg s a.index = .ok v) (size : extent s a.owner = n) :
     v.toNat + a.width ≤ n := by
-  have kept : Frames.Valid e.graph e.basic.frames := by rw [e.basic.origin]; exact Frames.valid input
+  have kept : Frames.Valid e.graph e.basic.frames := by
+    obtain ⟨_,issued⟩ := e.basic.origin
+    rw [issued]; exact Frames.valid input
   obtain ⟨cert,fit⟩ : ∃ c : Certificate w.proc e.basic.frames {}, c.admits pc a := by
     rcases which with rfl | rfl
     · exact e.basic.sites.get.checked pc a hit site
@@ -247,7 +249,8 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
   have checked_ (t : Sites w.proc e.basic.frames) (use_ : t.pcs.contains pc) : v.toNat + a.width ≤ n := by
     obtain ⟨proof,fit⟩ := t.checked pc a use_ site
     have input : Frames.Supplied e.graph e.basic.frames (ReturnBounds.Supply e.inputs e.summary.returned) := by
-      rw [e.basic.origin]; exact ⟨kept,Frames.authorized⟩
+      obtain ⟨_,issued⟩ := e.basic.origin
+      rw [issued]; exact ⟨kept,Frames.authorized⟩
     exact proof.safe_at (proof.supplied input path (Nat.le_of_eq shape.symm)) fit index storage.extent
   cases why with
   | unknown => cases body <;> contradiction

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Optimize.IndexedAccess
 
 namespace Vive.Core.Optimizer.Elision
@@ -31,17 +32,29 @@ def add (ys : Terms) (factor : Int) : Terms → Terms
   | (.size _,k) => k < 0
   | _ => false
 
-/-- Each term reads one physical home, even when it observes the size. -/
-def untouched (writes : List Nat) : Terms → Bool
-  | [] => true
-  | (x,_) :: xs => !writes.contains x.slot && untouched writes xs
+/-- A term can observe the word or extent of its frame slot. -/
+def Untouched (writes : List Nat) (xs : Terms) : Prop :=
+  ∀ term ∈ xs, term.1.slot ∉ writes
+
+instance : Decidable (Untouched writes xs) :=
+  if empty : writes.isEmpty then isTrue (by simp [Untouched,List.isEmpty_iff.mp empty])
+  else
+    letI (term : Variable × Int) : Decidable (term.1.slot ∉ writes) :=
+      decidable_of_iff (!writes.contains term.1.slot) (by simp [List.contains_iff_mem])
+    Certification.decideAll xs
 
 end Terms
 
 structure Form where
   offset : Int := 0
   terms : Terms := []
-  deriving DecidableEq, Repr, Inhabited, Hashable
+  deriving Repr, Inhabited, Hashable
+
+/-- Carried bounds often share a form or its list of terms. -/
+instance : DecidableEq Form := fun a b =>
+  withPtrEqDecEq a b fun _ =>
+    letI := withPtrEqDecEq a.terms b.terms fun _ => decidable_of_iff (a.terms == b.terms) beq_iff_eq
+    decidable_of_iff (a.offset = b.offset ∧ a.terms = b.terms) (by cases a; cases b; simp)
 
 namespace Form
 
@@ -81,7 +94,7 @@ def obvious (f : Form) :=
   f.offset ≥ 0 && (f.terms.all (fun t => 0 ≤ t.2) ||
     (f.offset ≥ 2^64-1 && (lower f.terms).any fun n => f.offset + n ≥ 0))
 
-def untouched (f : Form) (writes : List Nat) := Terms.untouched writes f.terms
+abbrev Untouched (f : Form) (writes : List Nat) := Terms.Untouched writes f.terms
 
 end Form
 end Vive.Core.Optimizer.Elision

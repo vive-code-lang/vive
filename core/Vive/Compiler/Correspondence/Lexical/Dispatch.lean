@@ -101,10 +101,9 @@ theorem outcome_of_published (seen : s.Valid v slots w.proc.decl.slots.length)
       obtain ⟨x,lane,present⟩ := Encoding.carried out index picked
       have got : (restoreParents parents returned)[k]? = some (some (.word x)) := by
         rw [restoreParents_other parents returned (prepare_plain prep plain).2]; exact present
-      have room : i < (moveArgs slots inputs).size := by rw [moveArgs_size,seen.size]; exact inside
-      have placed := Lexical.restored (ins := []) (outs := inputs) (returned := restoreParents parents returned) room distinct used
-      simp only [List.nil_append,List.length_nil,Nat.zero_add] at placed
-      change (writeback slots d.inputs d.outputs (restoreParents parents returned))[i]? = some ((restoreParents parents returned)[k]!) at placed
+      have placed : (writeback slots d.inputs d.outputs (restoreParents parents returned))[i]? =
+          some (restoreParents parents returned)[k]! :=
+        SlotTransfer.restored_at (Analysis.ListCounts.Last.idxOf distinct used) (by rwa [seen.size])
       exact ⟨x,lane,by simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,got] using placed⟩
     · cases picked
   have h := seen.reply (d.fresh seen) d.once stays d.profile.encoding (r := r) (value := value) (fun j size => by

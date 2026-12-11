@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 
 namespace Vive.Core
 
@@ -11,10 +12,10 @@ structure DebugInfo where
 
 /-- Decode a checked PC's location from the right so paths can contain colons. -/
 def sourceLine? (location : String) : Option (String × Nat) := do
-  let n :: path := (location.splitOn ":").reverse | none
+  let (path,n) ← splitAtLast? location ':'
   let line ← n.toNat?
-  guard (line > 0 && !path.isEmpty)
-  return (String.intercalate ":" path.reverse, line)
+  guard (line > 0)
+  return (path,line)
 
 def DebugInfo.sourcePath (d : DebugInfo) (file : String) : String := Id.run do
   for (identity,dir) in d.sourceDirs do

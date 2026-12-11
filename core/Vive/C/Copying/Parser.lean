@@ -19,8 +19,10 @@ private def ends : Nat → Tokens → Option (List Anchor)
   | _,_ => none
 
 private def smallCopyBytes (header : String) : Option Nat := do
-  let [row] := (header.splitOn "\n").filter (·.startsWith "enum { VV_SMALL_COPY_BYTES") | none
-  let .number n :: ts ← consume "enum { VV_SMALL_COPY_BYTES =" (← Scalar.Lexer.tokenize row) | none
+  let matches_ := fun row : Substring => (row.dropPrefix? "enum { VV_SMALL_COPY_BYTES".toSubstring).isSome
+  let row ← (Source.Rows.seek header matches_ {}).2
+  guard (Source.Rows.seek header matches_ row.after).2.isNone
+  let .number n :: ts ← consume "enum { VV_SMALL_COPY_BYTES =" (← Scalar.Lexer.tokenize row.slice.toString) | none
   complete "};" ts
   return n
 

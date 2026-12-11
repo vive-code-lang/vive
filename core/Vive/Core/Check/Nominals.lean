@@ -15,25 +15,8 @@ theorem params_distinct (hit : checkParams xs = .ok ()) : xs.Nodup := by
   obtain ⟨_,ok,_⟩ := bind_ok hit
   exact Identifier.distinct_iff.mp ok
 
-theorem records_checked (hit : checkDeclarations p locals concrete = .ok rs) :
-    ∃ ordered, checkRecords p = .ok ordered := by
-  obtain ⟨_,h,_⟩ := bind_ok hit
-  exact ⟨_,h⟩
-
-theorem records_distinct (hit : checkRecords p = .ok rs) : (p.records.map Record.name).Nodup := by
-  obtain ⟨_,h,_⟩ := bind_ok hit
-  exact (Analysis.NameIndex.checked_iff.mp h).1
-
-theorem record_checked (hit : checkRecords p = .ok rs) (member : r ∈ p.records) :
-    checkRecord p (findRecord p) r = .ok () := by
-  obtain ⟨_,checked,next⟩ := bind_ok hit
-  obtain ⟨_,rfl⟩ := Analysis.NameIndex.checked_iff.mp checked
-  obtain ⟨_,each,_⟩ := bind_ok next
-  have names : indexedRecord (Analysis.NameIndex.first Record.name p.records).get = findRecord p := by
-    funext n
-    simp [indexedRecord,Analysis.NameIndex.first,findRecord,findDecl?_eq]
-  rw [names] at each
-  exact forM_ok each member
+theorem CheckedRecords.record (scope : CheckedRecords p rs) (member : r ∈ p.records) :
+    checkRecord p (findDecl? p.records Record.name) r = .ok () := forM_ok scope.fields member
 
 private theorem layout (hit : checkRecord p find r = .ok ()) :
     checkCases r = .ok () ∧ r.params.Nodup ∧ (r.fields.map Field.name).Nodup ∧ ∀ f ∈ r.fields, checkField p find r f = .ok () := by
@@ -85,7 +68,7 @@ theorem prefix_not_field (ok : checkField p find r f = .ok ()) : f.ty ≠ .array
   obtain ⟨_,good,_⟩ := bind_ok ok
   intro eq; rw [eq] at good; contradiction
 
-theorem field_type (hit : checkField p (findRecord p) r f = .ok ()) : Typing.FieldType p.records r f := by
+theorem field_type (hit : checkField p (findDecl? p.records Record.name) r f = .ok ()) : Typing.FieldType p.records r f := by
   unfold checkField at hit
   obtain ⟨_,_,hit⟩ := bind_ok hit
   unfold Typing.FieldType
@@ -136,12 +119,11 @@ theorem case_shape (ok : checkRecord p find r = .ok ()) : CaseShape r :=
 
 theorem variant_shapes (done : checkDeclarations p locals concrete = .ok rs) :
     ∀ r ∈ p.records, CaseShape r := by
-  obtain ⟨_,checked⟩ := records_checked done
-  exact fun _ h => case_shape (record_checked checked h)
+  exact fun _ h => case_shape ((records_checked done).record h)
 
-theorem record_nominal (hit : checkRecords p = .ok rs) (h : r ∈ p.records) (shape : CaseShape r) :
+theorem CheckedRecords.nominal (scope : CheckedRecords p rs) (h : r ∈ p.records) (shape : CaseShape r) :
     Typing.Nominal p.records r := by
-  obtain ⟨params,names,fields⟩ := record_fields (record_checked hit h)
+  obtain ⟨params,names,fields⟩ := record_fields (scope.record h)
   exact ⟨params,names,shape,fun f hf => field_type (fields f hf)⟩
 
 def SameLookup (rs ts : List Record) := findDecl? rs Record.name = findDecl? ts Record.name
@@ -181,8 +163,8 @@ theorem SameLookup.nominal (same : SameLookup rs ts) : Typing.Nominal rs r = Typ
   simp only [Typing.Nominal,same.field]
 
 theorem declaration_lookup (done : checkDeclarations p locals concrete = .ok rs) : SameLookup p.records rs := by
-  obtain ⟨_,checked⟩ := records_checked done
-  exact findDecl?_perm (declaration_records done).symm (records_distinct checked)
+  have scope := records_checked done
+  exact findDecl?_perm scope.perm.symm scope.distinct
 
 theorem declaration_nominal_iff (done : checkDeclarations p locals concrete = .ok rs) :
     (∀ r ∈ rs, Typing.Nominal rs r) ↔ ∀ r ∈ p.records, CaseShape r := by
@@ -190,9 +172,8 @@ theorem declaration_nominal_iff (done : checkDeclarations p locals concrete = .o
   constructor
   · exact fun all r h => (all r (member.mem_iff.mpr h)).2.2.1
   intro shape r h
-  obtain ⟨_,checked⟩ := records_checked done
   rw [← (declaration_lookup done).nominal]
-  exact record_nominal checked (member.mem_iff.mp h) (shape _ (member.mem_iff.mp h))
+  exact (records_checked done).nominal (member.mem_iff.mp h) (shape _ (member.mem_iff.mp h))
 
 end Check
 end Vive.Core

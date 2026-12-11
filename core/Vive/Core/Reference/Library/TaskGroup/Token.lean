@@ -51,7 +51,7 @@ theorem Atomic.check (f : Atomic p dst .check) (port : Ports p oracle load key t
     ReturnsAs stop (!flag) (tokenArgs s.id) ∧ load k = s.state cell flag ∧ mem = m := by
   obtain ⟨_,reply,move,bank,count,mem⟩ := f.effect (id_ := s.id.token) port run
   obtain ⟨seen,tokens⟩ := checking at_ reply move
-  exact ⟨SharedCell.reveal seen,(Store.ext bank count tokens).trans at_,mem⟩
+  exact ⟨Dialogue.reveal seen,(Store.ext bank count tokens).trans at_,mem⟩
 
 private theorem setting {start : Store} (at_ : start = s.state cell flag)
     (resp : Response s.id.token .request e seen) (move : Change start.tokens e final) :
@@ -70,6 +70,6 @@ theorem Atomic.request (f : Atomic p dst .request) (port : Ports p oracle load k
   obtain ⟨_,reply,move,bank,count,mem⟩ := f.effect (id_ := s.id.token) port run
   obtain ⟨seen,tokens⟩ := setting at_ reply move
   rw [at_] at bank count
-  exact ⟨SharedCell.reveal seen,Store.ext bank count tokens,mem⟩
+  exact ⟨Dialogue.reveal seen,Store.ext bank count tokens,mem⟩
 
 end Vive.Core.Reference.Library.TaskGroup

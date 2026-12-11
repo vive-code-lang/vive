@@ -1,4 +1,4 @@
-import Vive.SourceSlots
+import Vive.SourceSlots.Names
 import Vive.Source.Call
 import Vive.Core.IR.ByteFields
 import Vive.Core.ByteLayout

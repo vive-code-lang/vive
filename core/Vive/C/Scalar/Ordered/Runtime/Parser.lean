@@ -82,16 +82,9 @@ private def arms : Nat → Tokens → Option (List (WordRelation × Body) × Bod
     return ((rel,← follow (some suffix) body)::more,suffix)
   | _,_ => none
 
-private def enum_ (header : String) : Option Unit := do
-  let tag := "enum vv_loop_relation {"
-  let lines := (header.splitOn "\n").dropWhile (· != tag)
-  let (decl,_::_) := lines.span (· != "};") | none
-  let tokens ← Lexer.tokenize (String.intercalate "\n" decl)
-  let rest ← consume (tag ++ " VV_LOOP_LT, VV_LOOP_LE, VV_LOOP_GT, VV_LOOP_GE, VV_LOOP_EQ, VV_LOOP_NE") tokens
-  guard rest.isEmpty
-
 def library (header : String) : Option Library := do
-  enum_ header
+  Header.layout header "enum vv_loop_relation {"
+    "VV_LOOP_LT, VV_LOOP_LE, VV_LOOP_GT, VV_LOOP_GE, VV_LOOP_EQ, VV_LOOP_NE" "};"
   let offset ← function_ header "vv_loop_offset"
     "uint64_t base, bool negative, uint64_t offset, uint64_t *value"
   let count ← function_ header "vv_loop_count"

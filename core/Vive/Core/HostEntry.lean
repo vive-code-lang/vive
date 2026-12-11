@@ -14,8 +14,8 @@ def Proc.checkHostEntry (d : Proc) (exposed : List Slot) : Result Unit := do
 def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (byteSlices := false) : Result (List (Slot × Nat)) := do
   d.checkHostEntry d.args
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
-  unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
-      (objects && (a.ty.isWindow || (a.ty matches .array .. | .named .. | .fp _ | .ref _ | .slice _) ||
+  unless d.params.isEmpty && d.args.all (fun a => a.ty.isScalar ||
+      (objects && (a.ty.isWindow || (a.ty matches .array .. | .named .. | .ref _ | .slice _) ||
         (a.live && (a.ty matches .slots _ | .buf _)))) ||
       ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner) || (byteSlices && a.ty == .slice .bytes)) && a.live)) do
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"

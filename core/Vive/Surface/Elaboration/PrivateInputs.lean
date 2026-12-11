@@ -229,7 +229,7 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
     for _mem : row in arms do
       modify fun q => {q with locals := visible}
       pattern ty row.1 row.2.1
-      discard <| probe row.2.2.2 (some result)
+      discard <| probe row.2.2.2 (some result) deferTag
     modify fun q => {q with locals := visible}
     return result
   | .spawn .. | .awaitTask .. => allocate
@@ -331,7 +331,9 @@ def finishScan (q : Snapshot old) : Snapshot old :=
     let v ← project (← probe e) successType none
     setLocal t v
   | .capture t e => let v ← probe e; setLocal t v
-  | .ret _ (some e) => discard <| probe e (some out)
+  -- A caller can supply an outcome context even when the returned tag
+  -- also names an ordinary declaration. Wait for that context as in a call argument.
+  | .ret _ (some e) => discard <| probe e (some out) true
   | .branch e y n =>
     discard <| probe e (some (← allocate (some (.named "Bool"))))
     scope (block y (by simp; omega))

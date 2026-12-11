@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.FieldLookup.Proof
 import Vive.Core.Check.OperandTypes
 import Vive.Core.Check.Nominals
 import Vive.Core.FieldProjection
@@ -20,7 +21,9 @@ theorem field (lookup : SameLookup rs g.records) (origin : caller = g.caller.lay
   unfold FieldProjection.field
   rw [origin,lookup]
   repeat' first | exact ensures_throw _ | (split <;> try simp only [pure_bind])
-  rename_i _ r found plain _ visible _ j index
+  rename_i _ r found plain _ visible _ selected hit
+  rw [Record.fieldType?_eq] at hit
+  obtain ⟨j,index,rfl⟩ := Option.map_eq_some'.mp hit
   obtain ⟨_,exists_,name_⟩ := indexedField index
   apply (ensures_pure _).mpr
   simp [Typing.Env.projectField,Typing.Env.record,found,exists_,guard,List.isEmpty_iff.mp plain,name_,visible,getElem!_def]

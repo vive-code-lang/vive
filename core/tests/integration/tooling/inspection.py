@@ -160,6 +160,11 @@ def forward_inputs():
 
 def compact_bindings(root):
     path = root / "plus.vive"
+
+    def expect(entry, line, spelling):
+        edit = query("inspect", path, entry, f"line:{line}", "--shorten")["shorter"]
+        assert edit["trial"]["sameBody"] and edit["trial"]["line"].strip() == spelling
+
     path.write_text("""places: word
 struct Row count:u8
 fn plus(row:Row, offset:word) -> size
@@ -171,19 +176,35 @@ fn plus(row:Row, offset:word) -> size
   return count + extra
 fn inline(row:Row, offset:word) => plus(row, offset)?
 """)
-    for entry, n, expected in [
-        ("plus", 4, "count:word := row.count"),
-        ("plus", 5, "extra := offset"),
-        ("plus", 6, "extra +%= 1"),
-        ("plus", 7, "count++"),
-        ("inline", 10, "fn inline(row:Row, offset:word) => plus(..)?"),
-    ]:
-        edit = query("inspect", path, entry, f"line:{n}", "--shorten")["shorter"]
-        assert edit["trial"]["sameBody"] and edit["trial"]["line"].strip() == expected
+    expect("plus", 4, "count:word := row.count")
+    expect("plus", 5, "extra := offset")
+    expect("plus", 6, "extra +%= 1")
+    expect("plus", 7, "count++")
+    expect("inline", 10, "fn inline(row:Row, offset:word) => plus(..)?")
     assert "shorter" not in query("inspect", path, "plus", "line:8", "--shorten")
-    path.write_text("module steps;\npub fn step(edit n:word) {\n  n -= 1;\n}\n")
-    edit = query("inspect", path, "step", "line:3", "--shorten")["shorter"]
-    assert edit["trial"]["line"].strip() == "n--;"
+    path.write_text("""module steps;
+pub fn step(edit n:word) {
+  n -= 1;
+}
+domain Count = 0..99;
+pub odd(n:Count) -> Count { x:Count := n;
+x = x + n;
+x += 1;
+return x;
+}
+pub accumulate(n:Count) -> Count {
+  x := 0;
+  for i in 0..n { x = x + i; }
+  if n > 3 { x = x - 1; }
+  return x;
+}
+""")
+    expect("step", 3, "n--;")
+    expect("odd", 6, "pub odd(n:Count) -> Count { x := n;")
+    expect("odd", 7, "x += n;")
+    expect("odd", 8, "x++;")
+    expect("accumulate", 13, "for i in 0..n { x += i; }")
+    expect("accumulate", 14, "if n > 3 { x--; }")
 
 
 def check():

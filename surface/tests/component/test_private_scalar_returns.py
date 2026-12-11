@@ -81,11 +81,13 @@ class PrivateScalarReturns(unittest.TestCase):
             self.assertEqual(apis[0], apis[1])
             self.assertEqual(apis[1], apis[2])
 
-    def test_omitted_results_require_types_on_access_parameters(self):
-        for mode in ('view', 'edit', 'take'):
+    def test_omitted_results_require_types_on_edit_and_take_parameters(self):
+        for mode in ('edit', 'take'):
             with self.subTest(mode=mode), self.assertRaises(Diagnostic) as caught:
                 parse(f'module explicit_modes; helper({mode} input) => true;')
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+            self.assertEqual(caught.exception.token.text, 'input')
+            self.assertIn('type of input', caught.exception.message)
 
     def test_omitted_result_does_not_infer_a_default_or_skip_a_bad_branch(self):
         prefix = 'module boundaries; pub domain N=0..9; domain Other=0..9; '

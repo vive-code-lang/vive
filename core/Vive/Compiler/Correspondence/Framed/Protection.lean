@@ -21,7 +21,7 @@ private def protect (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc)
   | none => return ⟨by simp [Protected,path_]⟩
   | some (_,[]) => return ⟨by simp [Protected,path_]⟩
   | some (place,k::ks) =>
-    match pos : Capture.operand p.script place with
+    match pos : ownerSlot p.script place with
     | .ok (.reg index) =>
       let parts := FieldLoan.trail p index (k::ks)
       let sub := Residence.Place.storage index parts parts.length

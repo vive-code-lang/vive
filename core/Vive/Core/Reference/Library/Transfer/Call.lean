@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Transfer.Cursor
+import Vive.Core.Reference.Library.Adapter.Reader
+import Vive.Core.Reference.Library.Transfer.Segment
+import Vive.Core.Reference.Provider.Invocation
 
 /-! Follow a local segment to its selected external symbol.
     The invocation uses exactly the prepared arguments. Its
@@ -20,7 +22,7 @@ def Point.at (pt : Point W V) (q : CheckedProc) (env : Env W V) : Machine.Frame 
 
 structure Call (e : World I W V) (p : Checked) (q : CheckedProc) (point : Point W V) (symbol : String) (input : Template W V) where
   pc : Nat
-  pre : Cursor e p q (site e q point.pc point.slots) 0 pc
+  pre : Adapter.Segment e p q (site e q point.pc point.slots) 0 pc
   name : String
   callee : CheckedProc
   found : Machine.findProc p name = .ok callee
@@ -42,7 +44,7 @@ private def at? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedPro
       match spec : callee.decl.nativeLeaf with
       | some (.external desc) =>
         if nat : desc = symbol then
-          let pre ← Cursor.from? r q point.pc point.slots pc 0
+          let pre ← r.segment? q point.pc pc point.slots
           if size : pre.out.gather pos = input then
             return ⟨pc,pre,name,callee,found,by rw [spec,nat],pos,size,ts,y,n,site⟩
           none

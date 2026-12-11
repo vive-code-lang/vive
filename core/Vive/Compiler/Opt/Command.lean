@@ -22,7 +22,7 @@ private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO
 private def observation (entry : Root) (r : Request) : IO (Optimizer.Options → IO String) := do
   let p := entry.program
   if r.emit == "c" || r.stage == "c" then
-    return fun options => IO.ofExcept (cSource p {r with options})
+    return fun options => IO.ofExcept ((entry.cExport {r with options}).map (·.code))
   if r.emit == "reference" then
     let result ← IO.ofExcept do
       if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
@@ -43,13 +43,6 @@ private def diff (a b : String) := IO.FS.withTempFile fun left l =>
     if result.exitCode > 1 then throw (IO.userError result.stderr)
     return result.stdout
 
-private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
-  let x := a.difference
-  let y := b.difference
-  a.stage == b.stage && x.path == y.path && x.kind == y.kind &&
-    (x.kind != "native-exit" || x.actual == y.actual) &&
-    (x.kind != "status" || x.expected == y.expected)
-
 private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot) (entry : Root) : IO (Option Snapshot) := do
   if let some oracle := r.oracle then
     return ← IO.FS.withTempDir fun dir => do
@@ -59,11 +52,7 @@ private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot
       if result.exitCode > 1 then throw (IO.userError s!"oracle failed ({result.exitCode}): {result.stderr}")
       return if result.exitCode == 0 then some s else none
   if r.predicate == "mismatch" then
-    let p := entry.program
-    unless (HostCall.prepare p r.root r.inputs >>= fun abi => abi.reference p r.root).isOk do return none
-    let (_, some failure) ← probe p r | return none
-    if let some previous := s.probe?.bind (·.failure) then
-      unless previous.sameSymptom failure do return none
+    let some failure ← entry.reproduce? r (s.probe?.bind (·.failure)) | return none
     return some (s.withProbe r.toProbeInput (some failure))
   let .ok rows := entry.boundDecisions r | return none
   let keep := rows.any fun row => row.proved == (r.predicate == "proved") &&
@@ -71,8 +60,7 @@ private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot
   return if keep then some s else none
 
 private def updateSnapshot (mode : String) (input : ProgramInput) (r : Request) : IO Snapshot := do
-  let s ← IO.ofExcept (input.capture r)
-  let linked ← IO.ofExcept s.link
+  let (s,linked) ← IO.ofExcept (input.link r)
   let r ← if input matches .snapshot _ then IO.ofExcept (linked.resolveWorker r) else pure r
   let (s,linked) ← match mode with
     | "refresh" => pure ({s with frames := linked.frames},linked)
@@ -133,19 +121,20 @@ def run (args : List String) : IO UInt32 := do
       return (0 : UInt32)
     unless ["inspect","compare","replay","probe"].contains mode do throw (IO.userError usage)
     let (r,entry) ← IO.ofExcept (input.admit r)
-    let p := entry.program
     let result ← if mode == "probe" then do
       let admissionNs := (← IO.monoNanosNow) - start
       let capture ← if let some out := r.saveCase then do
-        let snapshot := (← IO.ofExcept (input.capture r (some p))).withProbe r.toProbeInput
+        let snapshot := (← IO.ofExcept (input.capture entry)).withProbe r.toProbeInput
         writeSnapshot snapshot out
         pure (some (out,snapshot))
       else pure none
-      let (run,failure) ← probe p r
+      let (run,failure) ← entry.probe r
       let mut result := run.setObjVal! "coreAdmissionNs" (toJson admissionNs)
       if let some (out,snapshot) := capture then
         if failure.isSome then writeSnapshot (snapshot.withProbe r.toProbeInput failure) out
         result := result.setObjVal! "savedCase" (toJson out.toString)
+      if r.stage == "guards" then
+        result := result.setObjVal! "solver" (← IO.ofExcept (entry.guardDecisions r))
       if let some out := r.output then IO.FS.writeFile out (result.pretty ++ "\n") else IO.println result.pretty
       return (if failure.isNone then 0 else 1 : UInt32)
     else do

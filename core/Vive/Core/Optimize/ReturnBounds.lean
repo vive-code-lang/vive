@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Difference.Plan
 import Vive.Core.Optimize.ReturnBounds.Certificate
 
@@ -30,6 +31,19 @@ def carry (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option (Certi
   let next := transfer p calls inputs
   let table ← (Analysis.iterate p.code.size [] (fun _ _ => meet) next).2
   if closed : Analysis.closedBy covers [] next table then some ⟨table,closed⟩ else none
+
+/-- Only a call argument, byte-search result or register copy can carry
+    an index promise to a later access. Other indices need no callee search. -/
+def forAccesses (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option (Certificate p calls inputs) := do
+  let indices := deferredIndex fun _ => p.code.foldl (init := ({} : Std.HashSet Nat)) fun slots ins =>
+    match (Optimizer.Access.atInstr ins).map (·.index) with
+    | some (.reg i) => slots.insert i
+    | _ => slots
+  guard (p.code.any fun
+    | .step (.set d (.reg _)) .. | .step (.octetFind d ..) .. => indices.get.contains d
+    | .step (.call _ [] args []) .. => args.any indices.get.contains
+    | _ => false)
+  carry p calls inputs
 
 def Fact.demand (f : Fact) (pc : Nat) : GapPlan.Demand :=
   .indexed pc f.view (.reg f.index) f.width

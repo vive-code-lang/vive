@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Native.ViewC.Ordinal.Region
 import Vive.Core.Optimize.Loops.Info
 
@@ -13,8 +14,7 @@ open C.Views.Control (name)
 open Ordinal (Schedule Audit indices primary)
 
 def fence (w : Worker) (labels : List String) (entry : String) :=
-  w.blocks.all fun (src,b) => b.targets.all fun dst =>
-    !labels.contains dst || src == entry || labels.contains src && primary b
+  Ordinal.edgeFence w labels entry (fun _ => true) (fun _ => primary)
 
 structure Region (q : CheckedProc) (w : Worker) where
   entry : String
@@ -45,7 +45,7 @@ def region? (q : CheckedProc) (w : Worker) (loops : Loops.Info q) (entry : Strin
   | _ => none
 
 def regions (q : CheckedProc) (w : Worker) :=
-  let cfg := Thunk.mk fun _ => Loops.discover q
+  let cfg := deferredIndex fun _ => Loops.discover q
   w.blocks.filterMap fun (l,b) => if b matches .mark _ then region? q w cfg.get l else none
 
 def covers (r : Region q w) (loc : String) (pc : Nat) (op : Op) (slot : Nat) :=

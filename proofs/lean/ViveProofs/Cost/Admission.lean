@@ -181,8 +181,8 @@ def Accounted := Bounded p d code quiet plan summary materialize (walkStates p d
 
 theorem walked (graph : Covered (setup p d code d.slots.toArray quiet plan materialize) site) :
     Accounted p d code quiet plan summary materialize := by
-  unfold Accounted Bounded walkStates
-  simp only [dispatch_eq]
+  unfold Accounted Bounded
+  rw [walkStates_run]
   cases ok : d.slots.toArray.mapM (Check.entrySlot d) with
   | error e => simp only [ok,bind,Except.bind]
   | ok x =>

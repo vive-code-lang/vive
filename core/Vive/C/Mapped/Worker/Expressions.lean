@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Execution
 import Vive.C.Mapped.Worker.Scalars
 
 /-! Execute the parsed C labels. A restricted pointer formal names

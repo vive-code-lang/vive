@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
 import argparse
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -16,11 +17,32 @@ SURFACE_TESTS = ROOT / 'surface/tests'
 sys.path.insert(0, str(ROOT))
 
 TOOLS = ['vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations']
+SOURCE_TREES = {CORE / 'Vive': CORE, CORE / 'tests/unit': CORE, PROOFS / 'ViveProofs': PROOFS}
+
+
+@cache
+def standalone_modules():
+    """Find single-name Lake roots, including executables in custom source directories."""
+    import tomllib
+    sources = {}
+    for project in (CORE, PROOFS):
+        manifest = project / 'lakefile.toml'
+        if not manifest.is_file():
+            continue
+        config = tomllib.loads(manifest.read_text())
+        for target in config['lean_lib'] + config['lean_exe']:
+            roots = target.get('roots', [target.get('root', target['name'])])
+            for name in roots + target.get('globs', []):
+                if not name.isidentifier():
+                    continue
+                path = project / target.get('srcDir', '') / (name + '.lean')
+                if path.is_file():
+                    sources[path] = project
+    return sources
 
 
 def edited_modules():
-    roots = ['core/Vive', 'core/Vive.lean', 'core/tests/unit',
-             'proofs/lean/ViveProofs', 'proofs/lean/ViveProofs.lean']
+    roots = [p.relative_to(ROOT) for p in (*SOURCE_TREES, *standalone_modules())]
     tracked = ['diff', '--name-only', '--diff-filter=ACMR', '-z', 'HEAD']
     added = ['ls-files', '--others', '--exclude-standard', '-z']
     files = set()
@@ -30,27 +52,33 @@ def edited_modules():
     return sorted(files)
 
 
+def module_indexes():
+    for sources, project in SOURCE_TREES.items():
+        library = project / '.lake/build/lib/lean' / sources.name
+        for index in library.rglob('*.ilean'):
+            yield sources / index.relative_to(library).with_suffix('.lean'), index
+    for path, project in standalone_modules().items():
+        index = project / '.lake/build/lib/lean' / path.with_suffix('.ilean').name
+        if index.is_file():
+            yield path, index
+
+
 def indexed_modules(declarations):
     """Find compiler, unit and proof clients by resolved Lean declaration name."""
     hits = {name: set() for name in declarations}
     # Lean stores reference identifiers as JSON strings inside each .ilean file.
     needles = [json.dumps(json.dumps(name, ensure_ascii=False), ensure_ascii=False)[1:-1].encode()
                for name in hits]
-    for project, prefix, sources in ((CORE, 'Vive', CORE / 'Vive'),
-                                     (CORE, 'unit', CORE / 'tests/unit'),
-                                     (PROOFS, 'ViveProofs', PROOFS / 'ViveProofs')):
-        library = project / '.lake/build/lib/lean' / prefix
-        for index in library.rglob('*.ilean'):
-            raw = index.read_bytes()
-            if not any(name in raw for name in needles):
-                continue
-            path = sources / index.relative_to(library).with_suffix('.lean')
-            if not path.is_file():
-                continue
-            for identifier in json.loads(raw)['references']:
-                name = json.loads(identifier).get('c', {}).get('n')
-                if name in hits:
-                    hits[name].add(str(path.relative_to(ROOT)))
+    for path, index in module_indexes():
+        raw = index.read_bytes()
+        if not any(name in raw for name in needles):
+            continue
+        if not path.is_file():
+            continue
+        for identifier in json.loads(raw)['references']:
+            name = json.loads(identifier).get('c', {}).get('n')
+            if name in hits:
+                hits[name].add(str(path.relative_to(ROOT)))
     return hits
 
 
@@ -59,6 +87,8 @@ def lake_target(target):
         return target
     from scripts.lean_tools import module_name
     path = (ROOT / target).resolve()
+    if path in standalone_modules():
+        return '+' + path.stem
     if path.is_relative_to(PROOFS):
         base = PROOFS
     else:

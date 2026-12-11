@@ -96,6 +96,18 @@ private theorem Visit.step (prior : Visit plan p entry pc s)
   have hit : (p.code.map addressInstr)[pc]? = some (.step (addressOp op) yes no) := by simp [site,addressInstr]
   exact CallFrame.edge hit (by rwa [declared])
 
+private theorem addressCode_eq (code : Array Instr) : addressCode code = code.map addressInstr := by
+  unfold addressCode
+  split
+  · rfl
+  rename_i h
+  have same (ins : Instr) (mem : ins ∈ code) : addressInstr ins = id ins := by
+    have absent := Array.any_eq_false'.mp (Bool.eq_false_iff.mpr h) ins mem
+    cases ins <;> try rfl
+    simp only [addressInstr,addressOp]
+    split <;> first | rfl | contradiction
+  simpa using (Array.map_congr_left same).symm
+
 private theorem restored (valid : Authorized prog plan)
     (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (found : prog.procs.find? (·.decl.name == name) = some q)
@@ -109,6 +121,7 @@ private theorem restored (valid : Authorized prog plan)
   have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
   obtain ⟨code,available,all⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ both.1)
   obtain ⟨src,read,rfl⟩ := Option.map_eq_some'.mp available
+  rw [addressCode_eq] at all
   obtain ⟨_,lookup,rfl⟩ := CallFrame.body_of read
   cases Option.some.inj (lookup.symm.trans found)
   obtain ⟨h,trace,same⟩ := body j
@@ -186,12 +199,12 @@ theorem Frames.exempt (inputs : Frames) (candidate : i ∈ inputs.retained.write
 def Frames.Valid (prog : Checked) (inputs : Frames) :=
   ReturnBounds.InputEvidence prog inputs.retained ∧ Authorized prog inputs.payload.get
 
-theorem Frames.authorized : Authorized prog (Frames.prepare (CallFrame.bodies prog) inputs proc).payload.get := by
+theorem Frames.authorized : Authorized prog (Frames.infer (CallFrame.bodies prog) inputs request).payload.get := by
   unfold Authorized
   exact CallFrame.inferredFrom_closed _ _
 
 theorem Frames.valid (input : ReturnBounds.InputEvidence prog inputs) :
-    Frames.Valid prog (Frames.prepare (CallFrame.bodies prog) inputs proc) :=
+    Frames.Valid prog (Frames.infer (CallFrame.bodies prog) inputs request) :=
   ⟨input,Frames.authorized⟩
 
 def Edge.applies (e : Edge) (s t : Slots) :=

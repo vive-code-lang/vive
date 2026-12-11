@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Dispatch.Selection.Origin
 import ViveProofs.CoreSyntax.Dispatch.Selection.Return
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 
 /-! Pair the actual compiler result with the indexed-call coverage
     of the supplied sources. The certificate contains a concrete
