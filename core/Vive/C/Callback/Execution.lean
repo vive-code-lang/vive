@@ -6,18 +6,6 @@ namespace Vive.C.Callback
 
 abbrev Slot := Option UInt64
 
-inductive Status where
-  | failure
-  | success
-  | fault
-  deriving DecidableEq, Repr
-
-def Status.ofBool (ok : Bool) := if ok then Status.success else .failure
-def Status.code : Status → Int
-  | .failure => 0
-  | .success => 1
-  | .fault => -1
-
 structure Report where
   status : Status
   slot : Slot

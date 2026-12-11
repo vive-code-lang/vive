@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.CallStep
 import ViveProofs.Concurrency.Interference.Full.Local
 import Vive.Core.Reference.Interleaving.Bridge.Arms
 
@@ -14,17 +15,13 @@ private theorem call {a : Activation}
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name types xs []) y n))
     (found : Machine.findProc p name = .ok q) (empty : q.decl.locals = []) : Free (Scheduler.active p cfg policy) a := by
   intro w u z ran other
-  simp [Scheduler.active,Interleaving.hit site,Scheduler.advanceFrame,Machine.advance,site,prepare_empty,found,bind,Except.bind,
-    pure,Except.pure] at ran ⊢
-  cases h : q.decl.nativeLeaf.isSome <;> simp only [h,Bool.false_eq_true,if_false,if_true] at ran ⊢
-  · simp [Machine.frame,empty,Scheduler.privateBanks] at ran ⊢
-    cases h : Scheduler.partition (Capabilities.callCut a.frame.proc a.frame.pc q.decl) a.held <;> simp only [h] at ran ⊢
-    · contradiction
-    rename_i pair
-    obtain ⟨_,_⟩ := pair
-    cases ran
-    rfl
-  · contradiction
+  simp only [Scheduler.active,Interleaving.hit site] at ran ⊢
+  cases Interleaving.frame_call site ran with
+  | refused prep => exact Interleaving.CallStep.runs site (.refused prep)
+  | entered prep lookup plain parts =>
+    cases lookup.symm.trans found
+    rw [Interleaving.CallStep.runs site (.entered prep found plain parts)]
+    simp [Scheduler.privateBanks,empty]
 
 abbrev isolated := Vive.Core.Reference.Interleaving.Bridge.Arms.isolated
 

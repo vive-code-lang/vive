@@ -22,7 +22,7 @@ private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO
 private def observation (entry : Root) (r : Request) : IO (Optimizer.Options → IO String) := do
   let p := entry.program
   if r.emit == "c" || r.stage == "c" then
-    return fun options => IO.ofExcept ((entry.cExport {r with options}).map (·.code))
+    return fun options => IO.ofExcept (entry.cExport {r with options} fun _ unit => unit.code)
   if r.emit == "reference" then
     let result ← IO.ofExcept do
       if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
@@ -128,13 +128,15 @@ def run (args : List String) : IO UInt32 := do
         writeSnapshot snapshot out
         pure (some (out,snapshot))
       else pure none
-      let (run,failure) ← entry.probe r
+      let ⟨run,failure,worker⟩ ← entry.probe r
       let mut result := run.setObjVal! "coreAdmissionNs" (toJson admissionNs)
       if let some (out,snapshot) := capture then
         if failure.isSome then writeSnapshot (snapshot.withProbe r.toProbeInput failure) out
         result := result.setObjVal! "savedCase" (toJson out.toString)
       if r.stage == "guards" then
-        result := result.setObjVal! "solver" (← IO.ofExcept (entry.guardDecisions r))
+        let some w := worker | throw (IO.userError s!"unknown reachable worker '{r.worker.getD r.root}'")
+        let (_,solver) ← IO.ofExcept (guardDecisions w r.site)
+        result := result.setObjVal! "solver" solver
       if let some out := r.output then IO.FS.writeFile out (result.pretty ++ "\n") else IO.println result.pretty
       return (if failure.isNone then 0 else 1 : UInt32)
     else do

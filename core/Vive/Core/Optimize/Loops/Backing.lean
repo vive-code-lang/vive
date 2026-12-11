@@ -124,16 +124,17 @@ partial_fixpoint
     can be derived. Each join can lose an exact offset, extent, or root once.
     A failed preflight preserves the original row, even if the callee's
     ordinary refusal replaces a descriptor at the very same destination. -/
-def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings p := Id.run do
-  let slots := p.decl.slots.toArray
-  let cursor := effects.atProc p
+def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (table : SlotTable p)
+    (wanted : Array Nat) : Backings p := Id.run do
+  let slots := table.val
+  let cursor := effects.atProc p table
   let (selected,sites) := dependencies effects p slots.size wanted
   let mut indices : Array (Option Nat) := Array.replicate slots.size none
   for (i,j) in selected.toList.zipIdx do indices := indices.set! i (some j)
   let mut rows : Array (Option Row) := Array.replicate p.code.size none
-  if p.code.isEmpty || selected.isEmpty then return ⟨indices,rows,⟨slots,rfl⟩⟩
+  if p.code.isEmpty || selected.isEmpty then return ⟨indices,rows,table⟩
   rows := rows.set! 0 (some (selected.map (Backing.entry p slots)))
   let result := Backing.solve (Backing.transfer cursor p slots indices selected sites) p [0] rows
-  return ⟨indices,result.getD #[],⟨slots,rfl⟩⟩
+  return ⟨indices,result.getD #[],table⟩
 
 end Vive.Core.Loops

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Editor.Position.Point
+import ViveProofs.Diagnostics.Editor.Position.Relative
 import ViveProofs.Text.Trim
 
 /-! A qualified name or place path is recovered from the original source scalars at the cursor. -/
@@ -20,25 +20,29 @@ private theorem split_word (front : List Char) : dropEnd referenceChar front ++ 
 
 /-- The complete qualifier before the cursor is the maximal suffix
     of letters, digits, underscores and dots in the source prefix. -/
-theorem before {text : String} (origin : text.toList = front ++ rest) :
-    ((Document.parse path text).before (point front)).1 = String.mk (word front) := by
+theorem before_exact {text : String} (origin : text.toList = front ++ rest) :
+    (Document.parse path text).before (point front) =
+      (String.mk (word front),point (dropEnd referenceChar front)) := by
   let d := Document.parse path text
   let stop := Document.offset d.map (point front)
-  change d.map.source.extract (takeRightWhileAux d.map.source 0 referenceChar stop) stop = _
-  dsimp only [stop,d]
-  rw [(Position.doc ..).2,Position.inverted origin]
-  change text.extract (takeRightWhileAux text 0 referenceChar ⟨width front⟩) ⟨width front⟩ = _
+  let first := takeRightWhileAux d.map.source 0 referenceChar stop
+  change (d.map.source.extract first stop,d.map.position first) = _
+  dsimp only [first,stop,d]
+  rw [(Position.doc ..).2,Position.inverted origin,Position.mapSource]
   have h : Suffix text 0 (front ++ rest) := origin ▸ Suffix.start text
-  have from_ : takeRightWhileAux text 0 referenceChar ⟨width front⟩ = ⟨width (dropEnd referenceChar front)⟩ := by
-    simpa using h.takeRightWhile_pos referenceChar
-  rw [from_]
   let initial := dropEnd referenceChar front
-  have names : Suffix text (width initial) (word front ++ rest) :=
-    ⟨initial,String.ext (by simpa [initial,←List.append_assoc,split_word] using origin),rfl⟩
+  have from_ : takeRightWhileAux text 0 referenceChar ⟨width front⟩ = ⟨width initial⟩ := by
+    simpa using h.takeRightWhile_pos referenceChar
+  have split : text.toList = initial ++ (word front ++ rest) := by
+    simpa [initial,←List.append_assoc,split_word] using origin
+  have names : Suffix text (width initial) (word front ++ rest) := ⟨initial,String.ext split,rfl⟩
   have len : width front = width initial + width (word front) := by
     rw [←ViveProofs.Text.width_append,split_word]
-  rw [len]
-  exact names.extract
+  rw [from_,Position.positioned split,len,names.extract]
+
+theorem before {text : String} (origin : text.toList = front ++ rest) :
+    ((Document.parse path text).before (point front)).1 = String.mk (word front) :=
+  congrArg Prod.fst (before_exact origin)
 
 def name {t : Vive.Surface.Token} (src : Spelling text t) :=
   String.mk (word (src.rows ++ src.before ++ t.text.toList))

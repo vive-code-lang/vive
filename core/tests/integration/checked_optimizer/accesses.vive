@@ -73,6 +73,42 @@ restore:
   return err
 end
 
+proc reloaded_copy in data:owner out?:word ok = out err =
+  locals seen:word saved:word
+  load seen data 0 ?
+  set saved seen
+  store data 1 seen ?
+  load seen data 1 ?
+  add out saved seen
+  return ok
+end
+
+proc stored_zero in data:owner out?:word ok = out err =
+  locals word:word reloaded:word
+  load word data 0 ?
+  xor word word word
+  store data 1 word ?
+  set word 7
+  load reloaded data 1 ?
+  add out reloaded word
+  return ok
+end
+
+proc retained_refusal in data:owner out?:word ok = out err =
+  locals first:word copy:word
+  load first data 0 ?
+  store data 1 first ?
+  load copy data 1 ?
+  sub copy first copy
+  store data 1 copy ?
+  set copy 27
+  load out data 1 else missing
+  return ok
+missing:
+  set out copy
+  return ok
+end
+
 proc banked in input:word out?:word ok = out err =
   locals saved:word
   save saved input

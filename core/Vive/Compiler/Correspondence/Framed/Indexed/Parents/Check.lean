@@ -49,7 +49,7 @@ private def check (pool : List Producer) (p : Frame.Order.Program) (q : CheckedP
   | .cell x => do
     let l ← Cells.layout x p q
     let input ← checkInput pool p q (← table.get) x l.val
-    return ⟨fun r h => l.property.unique h ▸ input.down⟩
+    return ⟨fun _ h => l.property.unique h ▸ input.down⟩
   | .field x => do
     let t ← table.get
     let f ← locateField x p q t

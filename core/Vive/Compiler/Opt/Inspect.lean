@@ -1,6 +1,6 @@
 import Vive.Compiler.Opt.Request
 import Vive.Core.Optimize.Pipeline
-import Vive.HostView.ABI
+import Vive.Core.Native.Module
 import Vive.Compiler.Opt.Input
 import Vive.Compiler.Opt.Evidence
 import Vive.Compiler.Opt.Frontier
@@ -32,22 +32,27 @@ private def accessReports (w : Procedure) (trace : Optimizer.Inspection w.proc)
   return sites.map fun (a,q) =>
     let pc := q.pc
     let proof := w.bounds[pc]!
+    -- Only detailed reports replay compressed certificates. Reuse them
+    -- for both the incoming facts and their history.
+    let certs := if pcs.isSome then trace.differences.certificatesFor q.high q.low else []
     let (history,groups) :=
       if pcs.isNone then ([],[])
       else if proof matches .simplified then (accessEvidence p slot trace.frames trace.accesses preds pc a,[])
-      else evidence p slot trace.differences q
+      else evidence p slot certs q
     { toBoundDecision := decision w slot q
       source := String.intercalate " " p.decl.body[pc]!.words
       guarded := w.inBounds pc .guarded, full := w.inBounds pc .full
       availableProof := proof.producer, evidence := history, certifiedGroups := groups
-      facts := if pcs.isSome then (facts slot trace.differences q).eraseDups else []
+      facts := (facts slot certs q).eraseDups
       predecessors := preds[pc]!.eraseDups }
 
 private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
   let p := w.proc
-  let table : StoredWord.Plan p := w.storedWords.orElse fun _ => StoredWord.analyze p true
+  let sites := pcs.getD (List.range p.code.size)
+  let table : StoredWord.Plan p := w.storedWords.orElse fun _ =>
+    if sites.any (fun pc => p.code[pc]! matches .step (.cmp ..) ..) then StoredWord.analyze p true else none
   let mut rows := #[]
-  for pc in pcs.getD (List.range p.code.size) do
+  for pc in sites do
     let .step (.cmp cmp x y) .. := p.code[pc]! | continue
     let operand := fun (a : Arg) => Id.run do
       let upper := table.upper? pc a
@@ -61,11 +66,13 @@ private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
       ("left",operand x),("right",operand y),("decision",toJson (w.wordDecision? pc cmp x y))]
   return Json.mkObj [("boundsAvailableInProduction",toJson w.storedWords.isSome),("guards",toJson rows)]
 
-private def context : EffectContext := {isCallback := (HostView.ABI.direct none).isCallback}
+private def context (boundary : Native.CallBoundary) : EffectContext :=
+  boundary.context (fun _ => CallSummary.unknown) (.direct none)
 
-private def Selection.plan (s : Selection) (r : Request) (trace : Bool) : Result Procedure := do
+private def Selection.plan (s : Selection) (r : Request) (trace : Bool)
+    (boundary : Native.CallBoundary := .bare) : Result Procedure := do
   let options := {r.options with observeBounds := if trace then some s.worker else none}
-  let some w ← Optimizer.runWorker? s.graph s.root s.worker r.policy options context
+  let some w ← Optimizer.runWorker? s.graph s.root s.worker r.policy options (context boundary)
     | throw s!"unknown reachable worker '{s.worker}'"
   return w
 
@@ -78,12 +85,10 @@ def Root.boundDecisions (entry : Root) (r : Request) : Result (List BoundDecisio
   let slot := SSA.slotName w.proc.decl.slots.toArray
   return sites.map fun (_,q) => decision w slot q
 
-/-- A mapped probe already has the checked root. Collect its word decisions
-    without formatting SSA or retaining access histories. -/
-def Root.guardDecisions (entry : Root) (r : Request) : Result Json := do
-  let s ← entry.select r.worker
-  let w ← s.plan r false
-  return wordGuards w (← selected w.proc r.site)
+/-- Both the emitted worker and direct inspection use the same site projection. -/
+def guardDecisions (w : Procedure) (site : Option String) : Result (Option (List Nat) × Json) := do
+  let pcs ← selected w.proc site
+  return (pcs,wordGuards w pcs)
 
 def Selection.inspect (s : Selection) (r : Request) : Result Report := do
   let base := s.report r.stage
@@ -91,12 +96,16 @@ def Selection.inspect (s : Selection) (r : Request) : Result Report := do
     if stage == .input then return ← s.input r.site r.json
     let input ← s.graph.procedure s.worker
     let retained := Optimizer.retainedInputs s.graph
-    let p ← rewriteThrough input retained (EffectPlan.build s.graph retained context) r.options stage
+    let p ← rewriteThrough input retained (EffectPlan.build s.graph retained (context .bare)) r.options stage
     return base p (← selected p r.site)
   if r.stage == "calls" then
-    let plan ← throughCalls s.graph s.root true r.options context
+    let plan ← throughCalls s.graph s.root true r.options (context .bare)
     let p ← plan.called.graph.procedure s.worker
     return base p (← selected p r.site)
+  if r.stage == "guards" then
+    let w ← s.plan r false .host
+    let (pcs,solver) ← guardDecisions w r.site
+    return {base w.proc pcs with solver}
   let w ← s.plan r true
   let some t := w.inspection | throw "missing optimizer inspection"
   if r.stage == "frontier" then
@@ -108,7 +117,6 @@ def Selection.inspect (s : Selection) (r : Request) : Result Report := do
     return {base w.proc pcs with frontier? := some frontier}
   let pcs ← selected w.proc r.site
   let result := base w.proc pcs
-  if r.stage == "guards" then return {result with solver := wordGuards w pcs}
   let solver := Json.mkObj [("certificates",toJson (t.differences.certificates.length + t.differences.replayCount)),
     ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)]
   return {result with solver, accesses := accessReports w t pcs}

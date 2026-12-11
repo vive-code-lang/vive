@@ -6,7 +6,7 @@ import Vive.Core.IR.Operation
 /-! Package transport for resolved instructions and their operands. -/
 namespace Vive
 open Lean
-open scoped Compiler.Package.WordCodec
+open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
 deriving instance ToJson, FromJson for Channel.Op
 deriving instance ToJson, FromJson for AtomicLibrary.Op

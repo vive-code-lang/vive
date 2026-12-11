@@ -87,26 +87,22 @@ theorem execute_more (done : Scheduler.execute p root args grants cfg policy cou
 /-- The executable runner observes a prefix of the same scheduler step.
     Its final bank receipt projection does not change the returned frame or memory. -/
 theorem executed_prefix (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
-    let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
-      (System.initial args.size).toArray root.decl.locals.length
-    ∃ count ≤ fuel, ∃ last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
-      start (List.range count) = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory ∧ w.protocols = out.protocols := by
+    let (t,w) := Scheduler.boot root args grants memory 17
+    ∃ count ≤ fuel, ∃ last z, run p cfg policy t w (List.range count) = .ok (.returned out.stop out.held last,z) ∧
+      z.memory = out.memory ∧ z.protocols = out.protocols := by
   obtain ⟨stop,held,banks,w,ran,rfl⟩ := executed_iff.mp done
   exact ⟨fuel,Nat.le_refl fuel,banks,w,ran,rfl,rfl⟩
 
 theorem executed_state (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
-    let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
-      (System.initial args.size).toArray root.decl.locals.length
-    ∃ ticks last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
-      start ticks = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory ∧ w.protocols = out.protocols := by
+    let (t,w) := Scheduler.boot root args grants memory 17
+    ∃ ticks last z, run p cfg policy t w ticks = .ok (.returned out.stop out.held last,z) ∧
+      z.memory = out.memory ∧ z.protocols = out.protocols := by
   obtain ⟨n,_,last,w,ran,same⟩ := executed_prefix done
   exact ⟨List.range n,last,w,ran,same⟩
 
 theorem executed (done : Scheduler.execute p root args grants cfg policy fuel memory = .ok out) :
-    let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory}
-      (System.initial args.size).toArray root.decl.locals.length
-    ∃ ticks last w, run p cfg policy (.active {frame := Machine.frame root args,held := grants.initial 17,banks})
-      start ticks = .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory := by
+    let (t,w) := Scheduler.boot root args grants memory 17
+    ∃ ticks last z, run p cfg policy t w ticks = .ok (.returned out.stop out.held last,z) ∧ z.memory = out.memory := by
   obtain ⟨ticks,last,w,ran,mem,_⟩ := executed_state done
   exact ⟨ticks,last,w,ran,mem⟩
 

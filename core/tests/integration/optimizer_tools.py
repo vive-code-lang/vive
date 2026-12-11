@@ -157,6 +157,21 @@ def word_guards(tmp):
         assert run['solver'] == report
         assert run['match'] and run['native']['result'] == result
 
+    hosts = os.path.relpath(CORE/'tests/integration/checked_optimizer/hosts.vive', tmp)
+    source = tmp/'fields.vive'
+    source.write_text(f'import "{hosts}"\n'
+                      'proc host in dst:mutbytes ready:word observed:word count:word ok = err =\n'
+                      '  locals pair:FieldPair view:ref<FieldPair> x:word y:word\n'
+                      '  set x ready\n  set y observed\n  pack pair x y\n  ref.local view pair\n'
+                      '  call observe_field dst view count ?\n  return ok\nend\n')
+    # With host loans, propagation replaces the stored value with a constant.
+    for flags, needs_table in [((), False), (('--without', 'constants'), True)]:
+        args = (source, 'host', '--proc', 'observe_field', '--through', 'guards', *flags)
+        solver = json.loads(opt('inspect', *args, '--json'))['solver']
+        run = json.loads(opt('probe', *args, '--', 'hex:ff', '1', str(2**64-1), '1'))
+        assert run['match'] and run['native']['mutableBytes'] == [[0]]
+        assert run['solver'] == solver and solver['boundsAvailableInProduction'] == needs_table
+
 
 def word_instructions():
     packed = CORE/'tests/integration/source_forms/packed_words.vive'

@@ -6,6 +6,7 @@ import Vive.Compiler.Package.MaskDeltas
 /-! Package transport for checked bodies, summaries and source headers. -/
 namespace Vive
 open Lean
+open scoped Compiler.Package.TreeCodec
 
 deriving instance ToJson, FromJson for Core.Requirements.Property
 deriving instance ToJson, FromJson for Core.ProcInstance
@@ -37,6 +38,15 @@ instance : FromJson FrameMasks where
     | j => MaskDeltas.decode <$> j.getObjValAs? (Array MaskDeltas.Change) "xor64"
 
 deriving instance ToJson, FromJson for SavedFrame
+
+-- A body uses the shared opcode codecs. Specializing them for its physical
+-- operands duplicates the entire operation and operand dispatch here.
+@[noinline, nospecialize] local instance [ToJson S] [ToJson W] : ToJson (Core.Operation S W) :=
+  inferInstance
+
+@[noinline, nospecialize] local instance [FromJson S] [FromJson W] : FromJson (Core.Operation S W) :=
+  inferInstance
+
 deriving instance ToJson, FromJson for Body
 deriving instance ToJson, FromJson for Member
 deriving instance ToJson, FromJson for Unit

@@ -13,6 +13,13 @@ class Parser(unittest.TestCase):
                 self.assertEqual(node['op']['text'], outer)
                 self.assertEqual(node[child]['op']['text'], inner)
 
+    def test_unfinished_wide_signature_reports_the_end_of_input(self):
+        header = 'pub f(' + ','.join(f'p{i}:N' for i in range(16384))
+        with self.assertRaises(Diagnostic) as caught:
+            parse('module t;\n' + header)
+        error = caught.exception
+        self.assertEqual((error.code, error.token.line, error.token.column), ('S_SYNTAX', 2, len(header) + 1))
+
     def test_nested_expression_and_statement_groups(self):
         source = ('module t; pub f(n:N)->N {' + 'if n == 0 {' * 40 +
                   'return ' + '(' * 60 + 'n' + ')' * 60 + ';' + '}' * 40 + 'return n;}')

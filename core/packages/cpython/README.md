@@ -598,7 +598,7 @@ a full row refuses the next item. A failed conversion retains its Python
 exception. The slice is borrowed only for the call.
 
 ```vive
-fn signed_tuple values:i64[] -> :PyRef
+fn signed_tuple values:i64[] -> PyRef
   using row := py_begin(values.len 1)?
   row.extend(values)?
   row.finish()?
@@ -629,7 +629,7 @@ are sparse or out of order. It returns a new `PyRef` to the declared spelling.
 codes Side = Right=32 Left=8
 instantiate PyFieldNames Side make_names side_name
 
-fn labels tags:bytes -> :PyRef
+fn labels tags:bytes -> PyRef
   using names := make_names()?
   using row := py_begin(tags.len 1)?
   for tag in tags

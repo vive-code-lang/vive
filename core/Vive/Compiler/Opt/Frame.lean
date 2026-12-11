@@ -87,7 +87,7 @@ private def Projection.words (names : Projection) (line : Line) (op : Op) : List
 
 private def blockOf (p : CheckedProc) (names : Projection) (pc : Nat) (ins : Instr) : Block :=
   let line := p.decl.body[pc]!
-  let loc := (line.location.splitOn ":").getLast?.bind String.toNat?
+  let loc := (line.location.toSubstring.takeRightWhile (· != ':')).toNat?
   match ins with
   | .ret ok => ⟨if ok then "return ok" else "return err",none,none,loc,some pc⟩
   | .jump dst => ⟨"jump",some dst,none,loc,some pc⟩

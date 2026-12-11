@@ -48,7 +48,7 @@ theorem dispatch (grant : Grants ids req wait) (unique : Singular ss ids) (width
     have member := List.mem_of_getElem? actual
     have room := width i member
     have previous : rs[i]? = some r := by
-      rw [Range.gather_actual actual,getElem!_pos rs i room] at bank
+      rw [gatherArgs_slot actual,getElem!_pos rs i room] at bank
       rw [getElem?_pos rs i room]; exact bank
     have grow := passed _ _ actual
     have obtain_ : ids.Nodup := by

@@ -2,8 +2,7 @@
 import ctypes
 import shutil
 
-from check import HERE, run
-from mixed_check import command
+from check import HERE, invoke, run
 
 
 def filtered_catalog(tmp):
@@ -50,16 +49,16 @@ codes Operation columns lane:u8<Lane>={mode} bits:u16<Lane.mask>=0
 codes Route columns lane:u8<Lane>=..
   (Single Pair)
 """)
-        command('pack', book, cache, '-o', tmp/'lanes.vpkg')
+        invoke(book, cache, 'pack', '-o', tmp/'lanes.vpkg')
         for dep in (manifest, manifest.replace('path="../lanes"', 'artifact="../lanes.vpkg"')):
             (app / 'vive.toml').write_text(dep)
-            assert command('run', app, cache, '--entry', 'last') == {'status': 'ok', 'result': expected}
-            assert command('run', app, cache, '--entry', 'route') == {'status': 'ok', 'result': 10}
+            assert invoke(app, cache, 'run', '--entry', 'last') == {'status': 'ok', 'result': expected}
+            assert invoke(app, cache, 'run', '--entry', 'route') == {'status': 'ok', 'result': 10}
             bits = 513 if mode == "Hidden" else 514
-            assert command('run', app, cache, '--entry', 'flags') == {'status': 'ok', 'result': bits}
+            assert invoke(app, cache, 'run', '--entry', 'flags') == {'status': 'ok', 'result': bits}
     source = book / 'lib.vive'
     source.write_text(source.read_text().replace('bits:u16', 'bits:u8'))
-    command('pack', book, cache, '-o', tmp/'lanes.vpkg', error="'Lane::Pair.mask' does not fit u8")
+    invoke(book, cache, 'pack', '-o', tmp/'lanes.vpkg', error="'Lane::Pair.mask' does not fit u8")
 
 
 def record_templates(tmp):
@@ -105,21 +104,21 @@ edit_rows = "vive_edit_rows"
     shutil.copyfile(HERE / 'record-client.vive', app / 'lib.vive')
 
     def read():
-        return command('run', app, cache, '--entry', 'observation', '--inputs', '104')['result']
+        return invoke(app, cache, 'run', '--entry', 'observation', '--inputs', '104')['result']
 
-    assert command('run', app, cache, '--entry', 'compare_samples', '--inputs', '1')['result'] == 1
+    assert invoke(app, cache, 'run', '--entry', 'compare_samples', '--inputs', '1')['result'] == 1
     assert read() == 3
     rows.write_text(rows.read_text().replace('first last', 'first middle last'))
     assert read() == 6
-    command('emit', app, cache, '-o', tmp / 'units')
+    invoke(app, cache, 'emit', '-o', tmp / 'units')
     rows.write_text(rows.read_text().replace('position + 1', 'position + 2'))
     assert read() == 9
-    edit = command('emit', app, cache, '-o', tmp / 'units')
+    edit = invoke(app, cache, 'emit', '-o', tmp / 'units')
     assert edit['planned'] == ['vive_observe'], edit['planned']
-    command('pack', api, cache, '-o', tmp / 'schema.vpkg')
+    invoke(api, cache, 'pack', '-o', tmp / 'schema.vpkg')
     manifest.write_text(manifest.read_text().replace('path = "../schema"', 'artifact = "../schema.vpkg"'))
     library = tmp / 'record-client.so'
-    command('build', app, cache, '-o', library)
+    invoke(app, cache, 'build', '-o', library)
     lib = ctypes.CDLL(str(library))
     word = ctypes.c_uint64
 
@@ -180,11 +179,11 @@ edit_rows = "vive_edit_rows"
     compare = scalar(lib.vive_compare_samples, 1)
     for i, same in enumerate((0, 1, 0, 0)):
         assert compare(i, ctypes.byref(result)) and result.value == same
-        assert command('run', app, cache, '--entry', 'compare_samples', '--inputs', str(i))['result'] == same
+        assert invoke(app, cache, 'run', '--entry', 'compare_samples', '--inputs', str(i))['result'] == same
     peaks = scalar(lib.vive_row_peaks, 1)
     assert peaks(0, ctypes.byref(result)) and result.value == 10
     assert not peaks(1, ctypes.byref(result)) and result.value == 10
-    assert command('run', app, cache, '--entry', 'row_peaks', '--inputs', '0')['result'] == 10
+    assert invoke(app, cache, 'run', '--entry', 'row_peaks', '--inputs', '0')['result'] == 10
     digits = scalar(lib.vive_digits, 1)
     assert digits(0, ctypes.byref(result)) and result.value == 2
     assert digits(2, ctypes.byref(result)) and result.value == 248
@@ -193,10 +192,10 @@ edit_rows = "vive_edit_rows"
     # Failed range opens leave the source intact. A failed call keeps its edits.
     for count, value in enumerate((7, 114, 21, 7)):
         assert edit(count, ctypes.byref(result)) and result.value == value
-        assert command('run', app, cache, '--entry', 'edit_rows', '--inputs', str(count))['result'] == value
+        assert invoke(app, cache, 'run', '--entry', 'edit_rows', '--inputs', str(count))['result'] == value
     with (app / 'lib.vive').open('a') as source:
         source.write('\nfn float_difference(a b:slice<f32>) -> v:word = different(a,b)?\n')
-    command('check', app, cache, error="'f32' is not an integer type")
+    invoke(app, cache, 'check', error="'f32' is not an integer type")
 
 
 def literal_row_templates(tmp):
@@ -261,10 +260,10 @@ fn position -> :word
 ''')
 
     def score():
-        return command('run', app, cache, '--entry', 'score', '--inputs', '4')['result']
+        return invoke(app, cache, 'run', '--entry', 'score', '--inputs', '4')['result']
 
     def position():
-        return command('run', app, cache, '--entry', 'position')['result']
+        return invoke(app, cache, 'run', '--entry', 'position')['result']
 
     assert position() == 23
     table.write_text(table.read_text().replace('left 7, right 0', 'right 0, left 7'))
@@ -274,11 +273,11 @@ fn position -> :word
     assert score() == 48
     table.write_text(table.read_text().replace('Main, Extra', 'Extra, Main'))
     assert score() == 49
-    command('pack', api, cache, '-o', tmp / 'rules.vpkg')
+    invoke(api, cache, 'pack', '-o', tmp / 'rules.vpkg')
     manifest.write_text(manifest.read_text().replace('path="../rules"', 'artifact="../rules.vpkg"'))
     assert score() == 49 and position() == 13
     maximum = (1 << 64) - 1
-    assert command('run', app, cache, '--entry', 'score', '--inputs', str(maximum))['result'] == maximum
+    assert invoke(app, cache, 'run', '--entry', 'score', '--inputs', str(maximum))['result'] == maximum
 
 
 if __name__ == "__main__":

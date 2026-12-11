@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Scheduling.Transactions.Owners
 import Vive.C.Service.Body.Scheduling.Edges
-import Vive.C.Service.Body.Scheduling.Resolution
 
 /-!
 # Checking the transaction ledger at each native turn
@@ -23,13 +22,20 @@ def Follows (e : Mark) (cfg : RunOptions) (z : State) :=
   view z.2 = e.after cfg ∧ (e.receipt.isSome → e.before.receipt = none)
 instance : Decidable (Follows e cfg z) := by unfold Follows; infer_instance
 
-private def check (writers : List String) (s : State) (lane : Path) (b : Bool) (t : State) :=
-  let m := locate s lane
-  decide (Held writers m ∧ Follows m {deliver := b} t)
+/-- An unrelated statement retains the ledger without consulting
+    delivery or needing the enclosing transaction owner. -/
+private def check (writers : List String) (s : State) (lane : Path) (_ : Bool) : Edges.Check :=
+  match (statement (s.1.locate lane)).bind action with
+  | none => .fixed fun t => decide (view t.2 = view s.2)
+  | some _ =>
+    let m := locate s lane
+    .deliver fun b t => decide (Held writers m ∧ Follows m {deliver := b} t)
 
-def monitor (defs : Definitions) : Goal :=
-  let writes := users defs
-  ⟨fun _ => true, fun s => decide (Coherent (view s.2)) && Edges.all .deliver (check writes) defs s⟩
+def checks (defs : Definitions) : Monitor where
+  before s := decide (Coherent (view s.2))
+  turn := Edges.onPath (check (users defs))
+
+def monitor (defs : Definitions) : Goal := (checks defs).goal defs
 
 def Rule (defs : Definitions) (s : State) := ∀ cfg i b t,
   (step defs i b s).run cfg = some t → Held (users defs) (mark s i) ∧ Follows (mark s i) cfg t
@@ -38,6 +44,12 @@ theorem sound (ok : (monitor defs).always s) : Coherent (view s.2) ∧ Rule defs
   obtain ⟨safe,checks⟩ := Bool.and_eq_true_iff.mp ok
   refine ⟨of_decide_eq_true safe,fun cfg i b t got => ?_⟩
   have hit := Edges.sound checks got
-  exact of_decide_eq_true hit
+  unfold check at hit
+  split at hit
+  · rename_i absent
+    have retained : view t.2 = view s.2 := of_decide_eq_true hit
+    simp [mark,locate,Held,Mark.touches,Follows,Mark.receipt,Mark.after,Mark.delivered,absent,retained]
+    rfl
+  · exact of_decide_eq_true hit
 
 end Vive.C.Service.Body.Scheduling.Transactions

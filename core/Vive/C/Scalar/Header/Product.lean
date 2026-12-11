@@ -51,19 +51,16 @@ private def body : Nat → Option CType → Tokens → Option Function
     let more ← body k same remaining
     return {more with locals := (id,declared,expr) :: more.locals}
 
-private def getType (text : String) : Bool :=
-  (text.splitOn "\n").any fun line =>
-    line.trim.endsWith "vv_product_words;" &&
-      (Lexer.tokenize line == some [.name "typedef",.name "struct",.symbol "{",.name "uint64_t",.name "hi",
-        .symbol ",",.name "lo",.symbol ";",.symbol "}",.name "vv_product_words",.symbol ";"])
+private def declaresProduct (text : String) : Bool :=
+  let layout := Header.complete "typedef struct { uint64_t hi, lo; } vv_product_words;"
+  Source.Rows.any text fun row =>
+    (row.trim.dropSuffix? "vv_product_words;".toSubstring).isSome &&
+      ((Lexer.tokenize row.toString).bind layout).isSome
 
 def read (wide : Bool) (text : String) : Option Function := do
-  guard (getType text)
+  guard (declaresProduct text)
   let switch := fun line => if line == "#if defined(__SIZEOF_INT128__)" then some wide else none
-  let source ← Header.source switch text "vv_word_product" "vv_product_words"
-  let .name "static" :: .name "inline" :: .name "vv_product_words" :: .name "vv_word_product" ::
-      .symbol "(" :: .name "uint64_t" :: .name "a" :: .symbol "," :: .name "uint64_t" :: .name "b" ::
-      .symbol ")" :: .symbol "{" :: rest ← Lexer.tokenize source | none
+  let rest ← Header.functionTokens text "vv_word_product" "uint64_t a, uint64_t b" "vv_product_words" switch
   body rest.length none rest
 
 def load (x : String) := Expr.load (.outer (.name x))

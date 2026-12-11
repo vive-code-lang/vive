@@ -10,7 +10,10 @@ open Vive.Editor
 
 def review (idx : Index) := (idx.doc,idx.error)
 
-private def columns (idx : Index) := (review idx,idx.globals)
+/-- A local-value pass can add checked uses while preserving these fields. -/
+def inspection (idx : Index) := (review idx,idx.methodSites)
+
+private def columns (idx : Index) := (inspection idx,idx.globals)
 
 private theorem indexed (idx : Index) : columns (idx.scalarLocals fs) = columns idx := by
   unfold Index.scalarLocals; index_loops
@@ -21,7 +24,11 @@ private theorem indexed (idx : Index) : columns (idx.scalarLocals fs) = columns 
   simp only [Id.run]
   repeat' first | rfl | split
 
-@[simp] theorem locals_review (idx : Index) : review (idx.scalarLocals fs) = review idx := congrArg Prod.fst (indexed idx)
+@[simp] theorem locals_inspection (idx : Index) : inspection (idx.scalarLocals fs) = inspection idx :=
+  congrArg Prod.fst (indexed idx)
+
+@[simp] theorem locals_review (idx : Index) : review (idx.scalarLocals fs) = review idx :=
+  congrArg Prod.fst (locals_inspection idx)
 
 @[simp] theorem locals_globals (idx : Index) : (idx.scalarLocals fs).globals = idx.globals := congrArg Prod.snd (indexed idx)
 

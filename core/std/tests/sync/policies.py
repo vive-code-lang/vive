@@ -1,0 +1,139 @@
+"""Check effect permits and progress through workers, providers and callbacks."""
+from functools import partial
+import json
+import os
+import subprocess
+
+from check import HERE, VIVE, check_source, replay
+
+
+def policies(work):
+    """Refusal and hidden dispatch can change both the handle and the wait."""
+    path = work / "policies.vive"
+    check = partial(check_source, path)
+
+    forwarded = """private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =
+private proc adjust in x:word gate:word spare:word fd:word ok = err =
+  call read_fd fd ?
+  add x x gate
+  return ok
+end
+proc apply in x:word gate:word spare:word fd:word result?:word ok = result err =
+  call.permit[read@fd] adjust x => result gate spare fd ?
+  return ok
+end
+"""
+    check(forwarded)
+    check(forwarded.replace("[read@fd]", "[read@gate]"), "effect 'read' on fd is outside the permitted resources")
+
+    children = """frame Tail gate:word
+end
+private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =
+private proc access in left:mutslice<word> right:mutslice<word> fd:word a:word b:word %Tail ok = err =
+  call read_fd fd ?
+  return ok
+end
+proc forward in left:mutslice<word> right:mutslice<word> fd:word a:word b:word %Tail ok = err =
+  call.permit[read@right,read@fd] access left right fd a b %Tail ?
+  return ok
+end
+"""
+    check(children)
+    check(children.replace("read@right,read@fd", "read@gate"), "effect 'read' on fd is outside the permitted resources")
+    check(children.replace("  call read_fd fd ?", "  slice.len fd left\n  call read_fd fd ?"), "outside the permitted resources")
+    check(children.replace("access left right fd a b", "access with left right fd a b"))
+    check(children.replace("access left right fd a b %Tail ?", "access ?"))
+    check(children.replace("Tail gate:word", "Tail else:word"))
+
+    callback = """module callbacks;
+interface Visitor { fn line(edit self:Self, part:bytes) -> size:word; }
+record Resource { fd:word; }
+extern c threadsafe sync(fd:word) = flush effect sync@fd;
+extern c threadsafe noescape walk<C>(edit state:C, data:bytes) -> n:word = walk via Visitor.line<C> effect pure;
+fn run(edit ctx:Resource, part:bytes) -> size:word {
+  fd = ctx.fd;
+  invoke sync(fd)?;
+  return part.len;
+}
+impl Visitor for Resource { line = run; }
+pub fn allowed(edit pair:Resource, data:bytes) -> n:word {
+  permit[sync@pair.fd] walk(pair,data,n)?;
+}
+"""
+    check(callback)
+    check(callback.replace("  fd = ctx.fd;\n  invoke sync(fd)?;",
+                           "  with edit ctx { permit[sync@ctx.fd] sync(ctx.fd)?; }"))
+    # The provider can invoke this callback again on a different handle.
+    check(callback.replace("return part.len;", "ctx.fd = 99; return part.len;"), "unproven resource")
+    check(callback.replace("effect sync", "effect lock.acquire"), "outside the permitted resources")
+    check(callback.replace("effect pure", ""), "unknown provider effects")
+    check(callback.replace("allowed(", "allowed [deadlock_free]("), "unknown wait behavior")
+    promised_callback = callback.replace("fn line(", "fn line [deadlock_free](")
+    check(promised_callback.replace("effect sync", "nowait sync"))
+    check(promised_callback, "unknown wait behavior")
+
+    ordered = """extern c threadsafe make() -> id:word = fresh effect lock.new@id
+extern c threadsafe acquire(id:word) = acquire effect lock.acquire@id
+extern c threadsafe release(id:word) = release effect lock.release@id
+private fn use(a:word,b:word)
+  invoke acquire(a)?
+  if try invoke acquire(b)
+    invoke release(b) either
+  invoke release(a) either
+fn root [deadlock_free]()
+  invoke make(x)?
+  invoke make(y)?
+  parallel use(x,y) | use(x,y) either
+"""
+    check(ordered)
+    check(ordered.replace("| use(x,y)", "| use(y,x)"), "circular wait")
+    check(ordered[:ordered.index("fn root")].replace("use(", "use [deadlock_free]("), "locks that may alias")
+    check(ordered.replace("    invoke release(b)", "    invoke release(a)"), "unlock does not match")
+    cancel = "extern c threadsafe poll(id:word) = poll nowait cancel@id\n"
+    check(cancel + ordered.replace("  invoke acquire(a)?", "  invoke acquire(a)?\n  invoke poll(a)?"),
+          "worker returns while holding a lock")
+
+    # A silent worker can also strand a join after its sibling returns.
+    spin = HERE.parents[2] / "design/protocol-obligations/fifo-progress/busy.vive"
+    path.write_text(spin.read_text() + """
+fn idle()
+  return
+fn joined()
+  parallel main() | idle() either
+""")
+    for name in ("main", "joined"):
+        proof = json.loads(subprocess.check_output([VIVE, "coverage", path, name, "--waits"]))
+        assert proof["status"] == "unsupported" and "local cycle" in proof["firstUnsupported"]["reason"], proof
+
+    promised = """record Tag
+method task<T> deadlock_free in id:word ok = err =
+extern c threadsafe update(id:word) = store nowait store@id
+private fn work(id:word)
+  invoke update(id)?
+bind task<Tag> work
+fn main(id:word)
+  invoke task<Tag>(id)?
+"""
+    check(promised)
+    check(promised.replace("nowait", "effect"), "unknown wait behavior")
+
+    imports = "import " + os.path.relpath(HERE.parents[1] / "sync.vive", work.resolve()) + "\n"
+    joined = imports + """private fn edit_one(edit s:Shared<word>)
+  shared_lock s held n either
+  shared_unlock held n s either
+private fn idle()
+  return
+fn root [deadlock_free](edit s:Shared<word>)
+  shared_clone s other either
+  parallel edit_one(other) | edit_one(s) either
+  shared_release other either
+"""
+    check(joined)
+    check(joined.replace("  parallel edit_one(other) | edit_one(s) either", """  shared_lock s held n either
+  parallel edit_one(other) | idle() either
+  shared_unlock held n s either"""), "circular wait")
+    print("Effect permits, callback isolation and wait-cycle checks passed")
+
+
+if __name__ == "__main__":
+    replay(policies)

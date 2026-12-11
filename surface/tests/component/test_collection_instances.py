@@ -157,7 +157,7 @@ class CollectionInstances(unittest.TestCase):
         data = provider(); broken = deepcopy(data.interface)
         broken['procedures'][0]['formals'][0]['ty'] = dict(kind='nominal',name='Other',arguments=[])
         broken['nominals'].append(dict(name='Other', params=[], resource=True, hostOwned=False, constructible=False, fields=[]))
-        with self.assertRaisesRegex(Diagnostic, 'incorrect returned owner carrier|differs from the selected resource finalizer'):
+        with self.assertRaisesRegex(Diagnostic, 'success.*Other.*Left.*buffer<word>'):
             check((HERE/'identities.surface.vive').read_text(), Provider(data.entry, broken))
 
 

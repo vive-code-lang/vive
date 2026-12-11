@@ -83,7 +83,7 @@ theorem Checked.reachableNamed_forced (made : Checked.reachableNamed p name = .o
   | some _ => cases done; contradiction
   | none =>
     change KeyLower.lowerInstances p name all false = .ok (graph,names) at done
-    simp [lowerKeys, found, done, bind, Except.bind, pure, Except.pure]
+    simp [lowerKeys, KeyLower.concreteInstances, found, done, bind, Except.bind, pure, Except.pure]
 
 theorem Checked.reachableNamed_records (made : Checked.reachableNamed p name = .ok (graph, names)) :
     graph.records.Perm p.records := by

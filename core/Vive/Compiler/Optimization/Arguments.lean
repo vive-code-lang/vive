@@ -44,10 +44,7 @@ private theorem instantiated (w : Worker) (h : w.parameters.all (plain facts arg
   | some i =>
     simp only [hit,Option.any_some,Bool.and_eq_true,beq_iff_eq] at yes
     have noWindow : ∀ window ∈ ws, window.position ≠ j := by simpa using yes.1
-    have copied := (prepare_plain prepared noWindow).1
-    have valid : j < actual.size := by rw [prepare_size prepared]; exact (List.getElem?_eq_some_iff.mp hit).1
-    simp only [Homes.meaning,liveAt,entrySlots,Array.getElem?_append_left valid,copied,
-      List.getElem?_toArray,List.getElem?_map,hit,Option.map,literal known yes.2]
+    simp only [Homes.meaning,liveAt,prepare_entry prepared noWindow hit,literal known yes.2]
     rfl
 
 def Worker.check (w : Worker) (facts : Point) (args : List Nat) (ws : List CallWindow) :

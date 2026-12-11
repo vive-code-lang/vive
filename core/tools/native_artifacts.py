@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 
-from native_build_inputs import current, locked, publish_if_changed, remember
+from native_build_inputs import current, locked, publish_if_changed, remember, watched_inputs
 
 
 def _export(native, directory, key, args, source=None, local=None, destinations=None, cwd=None):
@@ -26,9 +26,12 @@ def _export(native, directory, key, args, source=None, local=None, destinations=
     manifest = directory / 'interfaces' / (key + '.json')
     receipt = directory / '.vive' / (key + '.export.json')
     profile = os.environ.get('VIVE_LOOP_PROFILE')
+    library = os.environ.get('VIVE_LIBRARY_ROOT')
+    if library is not None:
+        library = os.path.realpath(cwd / library)
     destinations = destinations or {}
     args = list(map(str, args))
-    recipe = [program, str(cwd), mode, source, local, args, destinations, profile]
+    recipe = [program, str(cwd), mode, source, local, args, destinations, profile, library]
     with locked(manifest):
         if current(receipt, recipe):
             return json.loads(manifest.read_bytes())
@@ -57,7 +60,7 @@ def _export(native, directory, key, args, source=None, local=None, destinations=
                 publish_if_changed(directory / name, (stage / original).read_bytes())
             publish_if_changed(manifest, json.dumps(metadata).encode() + b'\n')
 
-        inputs = [program, *metadata['sources']]
+        inputs = [program, *watched_inputs(metadata['sources'])]
         if profile:
             inputs.append(cwd / profile)
         products = [manifest, *(directory / name for name in files.values())]

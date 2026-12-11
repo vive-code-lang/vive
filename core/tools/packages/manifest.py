@@ -8,8 +8,6 @@ from pathlib import Path
 import subprocess
 import tomllib
 
-from . import distribution
-
 SDK_ROOT = Path(__file__).resolve().parents[2]
 STDLIB = SDK_ROOT / "std" / "vive.toml"
 VALUE_LIBRARY = (SDK_ROOT if (SDK_ROOT / "revision").is_file() else SDK_ROOT.parent) / "surface/std/vive.toml"
@@ -309,7 +307,9 @@ def resolve(root, requested):
             raise ValueError("package dependency cycle through " + str(path))
         binary = path.suffix == ".vpkg"
         if binary:
-            info = by_path[path].archive if path in by_path else distribution.metadata(path)
+            from .distribution import metadata
+
+            info = by_path[path].archive if path in by_path else metadata(path)
             if features and sorted(features) != sorted(info["features"]):
                 raise ValueError(f"{path} was built with features {info['features']}")
             features = info["features"]

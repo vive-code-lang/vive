@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Dispatch
 import Vive.Core.Check.SparseOps
+import Vive.Core.IR.FieldLookup.Proof
 import Vive.Core.Check.Nominals
 
 namespace Vive.Core.Check.OperandScope
@@ -42,9 +43,12 @@ theorem Matched.destination (m : Matched d g) (tickets : RootNames d g) :
 private theorem member_type {g : Typing.Env} {k : Nat} (same : SameLookup records g.records)
     (known : findDecl? records Record.name n = some r)
     (valid : (r.canOpenAt g.caller.layoutSite ∧ r.isHostOwned = false) ∧ r.cases = [])
-    (hit : (r.fieldsAt args).zipIdx.find? select = some (f,k)) :
-    ((g.fields (.named n args)).bind (fun xs => xs[k]?)) = some f.ty := by
-  have cell := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some hit)
+    (hit : r.fieldType? args field = some (k,t)) :
+    ((g.fields (.named n args)).bind (fun xs => xs[k]?)) = some t := by
+  rw [Record.fieldType?_zipIdx] at hit
+  obtain ⟨⟨f,_⟩,selected,eq⟩ := Option.map_eq_some'.mp hit
+  cases eq
+  have cell := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some selected)
   rw [same] at known
   simp [Typing.Env.fields,Typing.Env.record,known,valid.1.1,valid.2,cell,guard,Option.bind]
 

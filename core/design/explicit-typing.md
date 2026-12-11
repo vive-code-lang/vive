@@ -183,10 +183,12 @@ at the first slot whose incoming state the earlier visit cannot absorb.
 [The proof](../Vive/Core/Check/JoinProof.lean) shows that skipping this
 prefix preserves the result and the first error of a full scan.
 
-The [priority queue](../Vive/Analysis/OrderedWorklist.lean) merges sorted
-runs of pending edges. For any priority function its proof relates the
-implementation to a single list ordered by that function, including
-duplicate edges and the first error. The
+The [priority queue](../Vive/Analysis/OrderedQueue.lean) merges sorted runs.
+The [worklist proof](../Vive/Analysis/OrderedWorklist.lean) relates frame
+admission to a single list in priority order, including duplicate edges
+and the first error. The [gap solver](../Vive/Core/Difference/Plan.lean)
+uses this queue to [widen in source order](../Vive/Analysis/Flow/Solver.lean),
+with at most one pending entry per instruction. The
 [checker benchmark](../../benchmarks/studies/core/surface_lift/README.md#measure-joins-in-the-checker)
 varies the frame width and the number of pending branches separately.
 

@@ -198,6 +198,10 @@ private def prefixCursor? (unitCursors : Array Nat) (relation : IR.WordRelation)
   | .less | .atMost | .different => return (i,limit)
   | _ => none
 
+/-- Untouched homes keep the input value object when the frame is copied. -/
+@[inline] private def sameInput (a b : Option Value) : Bool :=
+  withPtrEq a b (fun _ => a == b) (by intro h; simp [h])
+
 private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
     Array Nat × Array Reduction × Array (Nat × Value) := Id.run do
   let mut cursors := #[]
@@ -206,9 +210,12 @@ private def Lap.updates (lap : Lap) (initial : Array (Option Value)) :
   -- A scan or reduction publishes the full scalar frame. A memory map
   -- needs only the live scalar homes when it advances to the next group.
   let fullFrame := lap.body.stores.isEmpty
-  for i in [:initial.size] do
-    if (!fullFrame && initial[i]!.isNone) || lap.frame[i]! == initial[i]! then continue
-    let some v := lap.frame[i]! | continue
+  for h : i in [:initial.size] do
+    let before := initial[i]
+    if !fullFrame && before.isNone then continue
+    let after := lap.frame[i]!
+    if sameInput after before then continue
+    let some v := after | continue
     match lap.body.reduction? i v with
     | some ⟨_,.add,.literal 1⟩ => cursors := cursors.push i
     | some r => reductions := reductions.push r
@@ -282,7 +289,7 @@ private def compileLap (effects : EffectPlan) (table : SlotTable p) (region : Re
   let initial := start.frame
   return fun arm joinStore => do
     let (lap,decision,streams) ← walk.run? start arm (ordinal := some counter) (joinStore := joinStore)
-    let unchanged := fun (i : Nat) => lap.frame[i]! == initial[i]!
+    let unchanged := fun (i : Nat) => sameInput lap.frame[i]! initial[i]!
     let intactView := fun i => p.occupiedAt head i && (match lap.views[i]?.join with
       | some (.whole root) => root == i
       | _ => false)
