@@ -126,10 +126,10 @@ def hostStorage? (e : Expr) : Read (Option String) :=
 def staticFloat (ctx : Context) (name : String) : Bool :=
   name == "static" && resolveTarget ctx name == name && reflectionAvailable ctx name
 
-def floatIntrinsic? (ctx : Context) (target : String) : Option Nat := do
-  let arity ← Source.floatIntrinsicArity? target
+def floatIntrinsic? (ctx : Context) (target : String) : Option Source.FloatIntrinsic := do
+  let op ← Source.FloatIntrinsic.ofName? target
   guard (reflectionAvailable ctx target)
-  return arity
+  return op
 
 def contextualFloat (ctx : Context) : Expr → Bool
   | .name t => t.isDecimal

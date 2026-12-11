@@ -3018,7 +3018,8 @@ A visible procedure or constructor of the same name takes precedence.
 A floating parameter can take a computed constant such as
 `static(7 / 2)`. Each whole or fractional decimal literal takes the
 parameter’s floating precision. The compiler rounds each step and passes
-the result, here 3.5, as a literal. See the [rounding
+the result, here 3.5, as a literal. Use `sqrt` and `fma` inside `static`
+to compute constants such as `static(sqrt(2))` in either policy. See the [rounding
 examples](../core/design/ieee/README.md).
 
 ## Parameter access and writeback

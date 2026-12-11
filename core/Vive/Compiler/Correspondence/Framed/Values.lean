@@ -203,8 +203,8 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let out ← result dst
         effect token.toSite query.op [out,ty]
         return out
-  if let some arity := floatIntrinsic? ctx target then
-    unless args.length == arity do throw "incorrect floating operand count"
+  if let some op := floatIntrinsic? ctx target then
+    unless args.length == op.arity do throw "incorrect floating operand count"
     let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType args) pure
     let inputs ← inputValues args fun arg => arg.pass ty (some ty)
