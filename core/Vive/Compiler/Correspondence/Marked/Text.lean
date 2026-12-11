@@ -1,10 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.History
+import Vive.Core.ReferenceFacts
+import Vive.Core.IndexedBuffer.Equality
 
 /-! Equality of text reached through host projections reads the byte
 ranges in the current memory. The two views may use different regions. -/
 namespace Vive.Compiler.Correspondence.Marked
 open Core Reference
+
+attribute [local simp] IndexedBuffer.equalBytes_eq
 
 def contents (m : Memory) : Option Value → Option (Array UInt8)
   | some (.byteView v) => (m.regions[v.region]?).map (fun bytes => (bytes.extract v.start (v.start+v.length)).data)

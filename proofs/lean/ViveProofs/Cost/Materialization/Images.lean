@@ -11,22 +11,14 @@ open Vive.Core KeyLower
 open Cost.Specialization (ordinary Discovered)
 open KeyRequests (Receipt)
 
-private theorem assigned (all : List ProcInstance) (f : Nat → ProcInstance → String) :
-    (all.mapIdx fun i x => (x,f i x)).map Prod.fst = all := by
-  apply List.ext_getElem <;> simp
-
 /-- All cloning failures have been excluded by source admission and
     closed instance selection. The remaining diagnostic is exactly
     the result of generating the requested structural workers. -/
 theorem build_error (ok : check src = .ok p) (found : p.instancesFrom roots = .ok all) :
     ConcreteImage.build p entry all ks = .error msg ↔
       Keys.generate p.records ks (keySymbol entry) (helperSymbol entry) = .error msg := by
-  let symbol := fun (i : Nat) => freshPrefix entry ++ "proc_" ++ toString i
-  let name := fun i x => if x == ProcInstance.mk entry [] then entry else symbol i
-  let ns := all.mapIdx fun j i => (i,name j i)
-  obtain ⟨ps,copied⟩ := copies ok found (named:=ns) (assigned all name)
-    (name:=symbol) (key:=keySymbol entry)
-  simp only [ns,name,symbol] at copied
+  obtain ⟨ps,copied⟩ := copies ok found (named:=workerNames entry all) workerNames_instances
+    (name:=instanceSymbol entry) (key:=keySymbol entry)
   simp only [ConcreteImage.build,copied,bind,Except.bind]
   cases Keys.generate p.records ks (keySymbol entry) (helperSymbol entry) <;> simp [pure,Except.pure]
 
@@ -62,7 +54,6 @@ theorem entry (src : Vive.Compiler.fromFiles fs = .ok p) (known : p.findProc? na
     ∃ all keys image, concreteInstances p name = .ok all ∧ Created p [⟨name,[]⟩] name all keys image := by
   have root : Packages.Resolution.ClosedInput p ⟨name,[]⟩ := ⟨rfl,_,known,by simp [closed]⟩
   obtain ⟨all,ks,img,built⟩ := files (roots:=[⟨name,[]⟩]) src (fun _ m=>List.mem_singleton.mp m ▸ root.member) library_ name
-  refine ⟨all,ks,img,?_,built⟩
-  simpa [concreteInstances,Packages.Instances.procedure_iff.mpr known,closed,Checked.reachableInstances,bind,Except.bind] using built.selected.1
+  exact ⟨all,ks,img,(KeyRequests.concrete_entry known closed).trans built.selected.1,built⟩
 
 end ViveProofs.Cost.Materialization

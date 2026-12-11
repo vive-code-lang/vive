@@ -69,17 +69,19 @@ structure Code (kind : ElementKind) (g : Checked) (q : CheckedProc) (l : Layout)
   bound : l.dst < q.decl.slots.length
 
 private def probe (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) (l : Layout) (kind : ElementKind) (pc : Nat) :
-    Result (PLift (∃ c, Code kind p.graph q l pc c)) := do
-  let some op := read? q.code[pc]? | throw s!"missing indexed read at {pc}"
-  if form : op.method.kind = kind ∧ named p.graph.records q l op.method then
-    if site : q.code[pc]? = some (op.instruction l) ∧ Views.Same q pc l.index.value op.arg then
-      if uses : Runnable p.graph q pc (op.op l) table.states then
-        if get : copies q l op.yes op.method ∧ l.dst < q.decl.slots.length then
-          return ⟨op,form.1,form.2,site.1,site.2,table.flow ▸ uses,get.1,get.2⟩
-        else throw s!"different cell result at {pc}"
-      else throw s!"an operand of the indexed read is unavailable at {pc}"
-    else throw s!"different cell or coordinate at {pc}"
-  else throw s!"changed the lookup kind at {pc}"
+    Result (PLift (∃ c, Code kind p.graph q l pc c)) :=
+  letI := Views.same table.pcs.homes pc
+  do
+    let some op := read? q.code[pc]? | throw s!"missing indexed read at {pc}"
+    if form : op.method.kind = kind ∧ named p.graph.records q l op.method then
+      if site : q.code[pc]? = some (op.instruction l) ∧ Views.Same q pc l.index.value op.arg then
+        if uses : Runnable p.graph q pc (op.op l) table.states then
+          if get : copies q l op.yes op.method ∧ l.dst < q.decl.slots.length then
+            return ⟨op,form.1,form.2,site.1,site.2,table.flow ▸ uses,get.1,get.2⟩
+          else throw s!"different cell result at {pc}"
+        else throw s!"an operand of the indexed read is unavailable at {pc}"
+      else throw s!"different cell or coordinate at {pc}"
+    else throw s!"changed the lookup kind at {pc}"
 
 def Query.Valid (x : Query) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∃ l, Prepared x p q l ∧ ∀ pc, Frame.Order.Reached p q l.pc pc →

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration.CallStages
+import Vive.Core.Check.Elaboration.Materialization
 import ViveProofs.CoreSyntax.Policy.Transport.Record
 import ViveProofs.CoreSyntax.Policy.Transport.Choice
 
@@ -9,13 +9,11 @@ import ViveProofs.CoreSyntax.Policy.Transport.Choice
 namespace ViveProofs.CoreSyntax.Policy.Transport
 open Vive.Core Check Elaboration
 
-theorem literal {b : Builder} (run : b.literal d site token = .ok pair) : stream pair.1 = stream b := by
-  unfold Builder.literal at run
-  repeat' first
-    | cases Except.ok.inj run; rfl
-    | obtain ⟨_,_,run⟩ := Result.bind_ok run
-    | split at run
-    | contradiction
+private theorem retained (kept : Retained b c) : stream c = stream b := by
+  rw [stream,stream,kept.lines,kept.calls]
+
+theorem literal {b : Builder} (run : b.literal d site token = .ok pair) : stream pair.1 = stream b :=
+  retained (literal_keeps run)
 
 theorem Extends.line (b : Builder) (line) : Extends (stream b) (stream (b.addLine line)) :=
   ((stream b).appending b.before).trans (((stream b).append b.before).pushing line)
@@ -30,6 +28,16 @@ private theorem put (b : Builder) (site : Line) (same : metadata site = metadata
   simpa only [stream,Stream.add,Stream.append,Array.size_append,Builder.addLine] using
     added (stream b) b.before op payload
 
+private theorem projected (layout : Materialization.Layout base size pairs xs) (pos : Nat) :
+    Types.Each Arguments.Projected (pairs.zipIdx pos) xs := by
+  induction layout generalizing pos with
+  | nil => exact .nil
+  | cons place _ ih =>
+    refine .cons ?_ (ih (pos+1))
+    cases place with
+    | whole => exact .whole
+    | direct | loan => exact .carry
+
 theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) original c.op := by
   unfold prepareCall at ok
@@ -39,12 +47,12 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   obtain ⟨callee,lookup,rest⟩ := Result.bind_ok rest
   obtain ⟨inputs,bound,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨start,names⟩,args,rest⟩ := Result.bind_ok rest
-  simp only [bindNames,DeclaredSlots.eq_direct frames.declared,bind_pure] at args
+  simp only [bindNames,DeclaredSlots.eq_direct frames.declared,Vive.Analysis.Indexed.foldPairsM_unindexed] at args
   obtain ⟨first,staged⟩ := Arguments.gathered (fun v => stream v.1) (fun v => v.2)
     (Arguments.Input p.records d ln callee) args rfl (by
       rintro ⟨token,formal⟩ ⟨prior,bound_⟩ next read
       dsimp only at read
-      split at read
+      split at read <;> simp only [bind_assoc,pure_bind] at read
       · rename_i skip
         have n := eq_of_beq (Bool.and_eq_true_iff.mp skip).1
         subst token
@@ -60,18 +68,9 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at types
   obtain ⟨filled,places,rest⟩ := Result.bind_ok rest
-  simp only [materializeArgs,bind_pure] at places
-  obtain ⟨sameRows,issued⟩ := Arguments.gathered (fun v => stream v.builder) CallArgs.actuals
-    Arguments.Projected places rfl (by
-      rintro ⟨⟨operand,formal⟩,pos⟩ args next read
-      dsimp only [CallArgs.push] at read
-      repeat' first
-        | cases Except.ok.inj read
-          refine ⟨_,_,rfl,rfl,rfl,?_⟩
-          first | exact .whole | exact .carry
-        | obtain ⟨_,_,read⟩ := Result.bind_ok read
-        | split at read
-        | contradiction)
+  obtain ⟨frame,layout⟩ := Materialization.layout places
+  have sameRows := retained frame.toRetained
+  have issued := projected layout 0
   obtain ⟨final,links,rest⟩ := Result.bind_ok rest
   have last := rebindResults_keeps links (fun v => stream v = stream b) (sameRows.trans first) (fun _ _ _ h => h)
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest

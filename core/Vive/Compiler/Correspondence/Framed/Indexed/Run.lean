@@ -78,17 +78,13 @@ def Seen (q : CheckedProc) (policy : RunPolicy) (pc : Nat) (slots : Slots) :=
 theorem Seen.same (h : Seen q policy pc slots) (match_ : Same q pc actual idx) :
     readArg slots actual = readArg slots idx := by
   obtain ⟨_,size,path⟩ := h
-  rcases match_ with rfl|alias_
-  · rfl
-  · exact Frame.Homes.same_read alias_ (Frame.Homes.knowledge size path)
+  exact Frame.Homes.same_read match_ (Frame.Homes.knowledge size path)
 
 private theorem Seen.live (h : Seen q policy pc slots) (e : Same q pc (.reg a) (.reg b)) :
     liveAt slots a = liveAt slots b := by
   obtain ⟨_,size,path⟩ := h
   have same := Frame.Homes.knowledge size path
-  rcases e with eq|other
-  · cases eq; rfl
-  rcases Bool.or_eq_true_iff.mp other with eq|norm
+  rcases Bool.or_eq_true_iff.mp e with eq|norm
   · cases eq_of_beq eq; rfl
   exact (Frame.Homes.original_value same (a:=.reg a)).symm.trans
     ((congrArg (Frame.Homes.meaning slots) (eq_of_beq norm)).trans (Frame.Homes.original_value same))

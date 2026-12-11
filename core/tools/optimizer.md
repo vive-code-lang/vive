@@ -22,7 +22,20 @@ When the first pass succeeds, the solver need not build a separate
 group for this site. Disable both passes to see the length check in C.
 Ordinary compilation drops the trace after validation.
 
-For a retained check, inspect the guaranteed gap on each incoming edge. A null gap means the solver has no certified lower bound for that pair. With `--json`, the report includes the required inequality, the producer of the proof and the solver's certificate, edge and visit counts. The report counts projections once if they track the same words and extents and use the same sequence of widening thresholds at loop backedges. Requesting extra projections can increase memory use. See the [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
+For a retained check, inspect the guaranteed gap on each incoming edge.
+A null gap means the solver has no certified lower bound for that pair.
+With `--json`, the report includes the required inequality, the producer
+of the proof and the solver's certificate, edge and visit counts.
+Projections that track the same words and extents and use the same
+sequence of widening thresholds at loop backedges count once.
+
+A plan can report several certificates with zero edges and visits.
+[Abstract counterexamples](../Vive/Core/Difference/CertificateProof.lean)
+can rule out every requested width before the solver propagates any
+facts. The certificate count includes projections available for replay.
+A narrower request or a detailed `--at` report can still solve them.
+Extra projections can increase memory use. See the
+[compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 
 ## Build a batch before reading its prefix
 
@@ -156,7 +169,9 @@ the reachable graph and builds a local plan only for the selected worker.
 agrees with selecting the worker from the full Core plan given the same
 graph, root, policy, pass options and effect context.
 
-For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
+The `guards` stage uses the host export's loan rules. A probe reads the worker plan that produced its C. `boundsAvailableInProduction` says whether native lowering already had a word bounds certificate. If it did not, inspection can compute one for the selected comparisons. For example, in [`observe_field`](../tests/integration/checked_optimizer/hosts.vive), constant propagation can reuse a record field across a disjoint byte store. Disabling `constants` makes the store need the bounds table.
+
+For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
 For an indexed read, the loop report gives the table prefix the keys
 can reach. Byte views use bytes. Typed arrays, buffers and slices use
@@ -252,7 +267,11 @@ An unchanged layout query keeps its resolved type, and a literal lookup keeps it
 
 An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd with fd` allows a read on input 0. The `with` marker is optional here. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
 
-In `call f with with else`, the first `with` is the marker and the next two words name slots. A window such as `data[i,2]` reads `i` in the caller’s body, including any updates to a value parameter.
+In `call f with with else`, the first `with` is the marker and the next two words name slots. A window such as `data[i,size]` reads both slots in the caller’s body, including any updates to a value parameter. If `set size i` made the two values equal, editing that assignment changes just the length.
+
+Two modules can each declare a private `helper`. To edit a call's operands, keep its saved target (for example, `helper@3`). Replay binds it to the same module's worker. A replacement callee must be visible to the caller.
+
+If another compiler revision issues different frames or template source lines, keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
 When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 
@@ -299,12 +318,14 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 | --- | --- |
 | `referenceNs` | Reference execution and result collection after argument decoding |
 | `coreAdmissionNs` | Core loading and admission |
-| `coreExportNs` | Checked program optimization and C export |
+| `coreExportNs` | Worker selection if needed, optimization and C export |
 | `cCompileAndLinkNs` | C compilation and linking |
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
 The [host call](../Vive/Compiler/HostCall.lean) binds the same arguments and result slots for the typed file runner, packages, the editor and probes. A native probe also [renders a C caller](../Vive/Compiler/Opt/ProbeCaller.lean) and [compares its outputs](../Vive/Compiler/Opt/ProbeResult.lean) with Reference. The timers above exclude argument decoding and writing the caller.
+
+For an unedited snapshot, Core selects the concrete workers during admission. A block edit can change which workers are reachable. With `--save-case` on a source file, it selects them while creating the snapshot. C export reuses that selection and checks the native grants. Snapshot I/O and the optional guard report fall outside the timing fields.
 
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 
@@ -323,6 +344,6 @@ If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` 
 
 Use `--core-library FILE` to supply a provider. For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
 
-With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
+With `--line N`, mapped comparisons include guard decisions and operand bounds from the same checked input as the probe. For a Core file or saved graph, `./dev opt probe FILE ROOT --through guards` adds these decisions under `solver.guards`. Use `--proc` and `--at` to select a worker and site. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
 Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. Use `./dev check optimizer --match optimizer_replay.py` for [block edits and linked replay](../tests/integration/optimizer_replay.py) or `./dev check optimizer --match Decisions.lean` for optimizer decisions on the checked fixture. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).

@@ -248,6 +248,7 @@ private def State.typeQueries (s : State) (header : Option (List String)) : Opti
   let mut seen := s.missingTypes.insertMany (header.getD [])
   if !types.prefixes.isEmpty then
     for name in s.reserved do
+      unless Lexer.letter (Lexer.byteAt name 0) do continue
       let call := s.missingCalls.contains name || s.missingTypes.contains name
       seen := types.queries name seen call
   return if seen.isEmpty then none else some seen.toList

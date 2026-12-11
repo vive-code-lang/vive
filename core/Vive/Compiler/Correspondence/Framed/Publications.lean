@@ -23,7 +23,7 @@ def ReturnSite.Verified (site : ReturnSite) (s : Frame.Order.Program) (q : Check
   ∀ row, site.tuple? = some row → row.result.Verified s q
 
 def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc)
-    (checks : Thunk (Capture.Checks s q)) : Result (PLift (site.Verified s q)) := do
+    (checks : Thunk (Frame.Lifetime.Checks s q)) : Result (PLift (site.Verified s q)) := do
   match h : site.tuple? with
   | none => return ⟨by simp [Verified,h]⟩
   | some row =>
@@ -99,7 +99,7 @@ theorem Publications.execution {b : Body src ctx g q} (h : b.Publications)
       ∀ site ∈ p.exits.toList, ∀ row, site.tuple? = some row → row.result.returnPC b.script = .ok i →
         row.spec.1 = ok ∧ row.result.Timeline (Frame.Expansion.source b) q policy (entrySlots q args) slots events := by
   obtain ⟨pc,events,path,ret⟩ := Frame.Order.execution run
-  obtain ⟨i,active⟩ := h.returned raw (by simp [entrySlots,Proc.slots,size]) path ret
+  obtain ⟨i,active⟩ := h.returned raw (entrySlots_width size) path ret
   exact ⟨pc,events,i,path,ret,active⟩
 
 structure Properties (b : Body src ctx g q) : Prop where
@@ -153,7 +153,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let body : Body src ctx g q := by unfold Body; rw [script_eq read]; rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let source := Frame.Expansion.source body
-    let checks := deferredIndex fun _ => Capture.Checks.prepare source q
+    let checks := deferredIndex fun _ => Frame.Lifetime.Checks.prepare source q
     let exits ← Certification.all (fun x => x.verify source q checks) plan.exits.toList
     let invocations ← InvocationPlan.all src source q plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList

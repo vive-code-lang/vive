@@ -10,8 +10,7 @@ import Vive.Core.Optimize.Loops.Info
 namespace Vive.Core.Native.ViewC.Hoisted
 open C.Views (Worker Block)
 open C.Views.Hoisted (Set)
-open C.Views.Control (name)
-open Ordinal (Schedule Audit indices primary)
+open Ordinal (Schedule Audit headerPC? indices primary)
 
 def fence (w : Worker) (labels : List String) (entry : String) :=
   Ordinal.edgeFence w labels entry (fun _ => true) (fun _ => primary)
@@ -21,7 +20,7 @@ structure Region (q : CheckedProc) (w : Worker) where
   head : Nat
   gate : Set
   fetch : w.fetch entry = some (.mark gate)
-  belongs : ∀ i ∈ List.range q.code.size, name entry = C.label i → i = head
+  numbered : headerPC? entry = some head
   labels : List String
   start : w.entry ∉ labels
   closed : fence w labels entry
@@ -32,14 +31,14 @@ structure Region (q : CheckedProc) (w : Worker) where
 def region? (q : CheckedProc) (w : Worker) (loops : Loops.Info q) (entry : String) : Option (Region q w) := do
   match found : w.fetch entry with
   | some (.mark g) =>
-    let head ← ((name entry).drop 1).toNat?
+    let ⟨head,numbered⟩ ← (headerPC? entry).attach
     let region ← loops.atHeader? head
     let labels := region.members.toList.map C.label
-    if ok : (∀ i ∈ List.range q.code.size, name entry = C.label i → i = head) ∧ w.entry ∉ labels ∧ fence w labels entry then
+    if ok : w.entry ∉ labels ∧ fence w labels entry then
       match parsed : Schedule.parse? w.vars g.guard_ with
       | some s =>
         let audit ← Ordinal.inspect? q head (indices q labels) s
-        return ⟨entry,head,g,found,ok.1,labels,ok.2.1,ok.2.2,s,parsed,audit⟩
+        return ⟨entry,head,g,found,numbered,labels,ok.1,ok.2,s,parsed,audit⟩
       | none => none
     else none
   | _ => none

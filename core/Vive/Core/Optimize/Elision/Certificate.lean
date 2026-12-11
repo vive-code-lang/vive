@@ -30,15 +30,73 @@ private abbrev unchanged : Edge :=
 def edges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Edge) :=
   ins.mapEdges unchanged fun ok op => .ofOp len inputs op ok
 
+@[inline] private def pending (len : Nat) (inputs : Frames) (ok : Bool) (op : Op) : Thunk Edge :=
+  Thunk.mk fun _ => ⟨Elision.writes inputs op ok,Thunk.pure (Rule.instruction len op ok)⟩
+
 /-- Search tries reductions first. Delay each predecessor's frame
     effects and rules together until its first use. -/
 @[inline] def pendingEdges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Thunk Edge) :=
-  ins.mapEdges (Thunk.pure unchanged) fun ok op =>
-    Thunk.mk fun _ => ⟨Elision.writes inputs op ok,Thunk.pure (Rule.instruction len op ok)⟩
+  ins.mapEdges (Thunk.pure unchanged) (pending len inputs)
 
 theorem pendingEdges_eq (len : Nat) (inputs : Frames) (ins : Instr) :
     (pendingEdges len inputs ins).map (fun (dst,e) => (dst,e.get)) = edges len inputs ins := by
   cases ins <;> rfl
+
+/-- Keep one representative when both physical edges supply the same
+    evidence at the same instruction. -/
+@[inline] def coalesceEdges (out : List (Nat × α)) (same : α → α → Bool) :=
+  match out with
+  | [a,b] => if a.1 == b.1 && same a.2 b.2 then [a] else out
+  | _ => out
+
+/-- These assignments have the same write set and arithmetic rules on both exits. -/
+private def sameBounds : Op → Bool
+  | .set .. | .bin .. | .len .. | .select .. => true
+  | _ => false
+
+private theorem sameBounds_eq (h : sameBounds op) :
+    Edge.ofOp len inputs op true = Edge.ofOp len inputs op false := by
+  unfold sameBounds at h
+  split at h <;> first | contradiction | rfl
+
+def searchEdges (len : Nat) (inputs : Frames) (ins : Instr) :=
+  coalesceEdges (pendingEdges len inputs ins) fun _ _ =>
+    match ins with
+    | .step op .. => sameBounds op
+    | _ => false
+
+@[inline] private def directEdges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Thunk Edge) :=
+  match ins with
+  | .step op y n =>
+    (y,pending len inputs true op) ::
+      if y == n && sameBounds op then [] else [(n,pending len inputs false op)]
+  | _ => pendingEdges len inputs ins
+
+/-- Avoid allocating the delayed effect of an identical exit. -/
+@[csimp] private theorem searchEdges_eq : searchEdges = directEdges := by
+  funext len inputs ins
+  cases ins with
+  | step op y n =>
+    simp only [directEdges,searchEdges,coalesceEdges,pendingEdges,Instr.mapEdges,
+      IR.Instruction.mapEdges]
+    split <;> rfl
+  | _ => rfl
+
+theorem mem_searchEdges : edge ∈ (searchEdges len inputs ins).map (fun (dst,e) => (dst,e.get)) ↔
+    edge ∈ edges len inputs ins := by
+  unfold searchEdges
+  cases ins with
+  | jump _ | ret _ | fault => rfl
+  | step op y n =>
+    simp only [coalesceEdges,pendingEdges,Instr.mapEdges,IR.Instruction.mapEdges]
+    split
+    · rename_i same
+      simp only [Bool.and_eq_true,beq_iff_eq] at same
+      obtain ⟨rfl,equal⟩ := same
+      change edge ∈ [(y,Edge.ofOp len inputs op true)] ↔
+        edge ∈ [(y,Edge.ofOp len inputs op true),(y,Edge.ofOp len inputs op false)]
+      simp [sameBounds_eq equal]
+    · rfl
 
 /-- Inspect both physical outcomes, even when they target the same instruction. -/
 @[inline] def allEdges (ins : Instr) (jump : Nat → Bool) (step : Nat → Bool → Op → Bool) : Bool :=
@@ -125,12 +183,22 @@ attribute [local instance high] instDecidableForall in
     Decidable (Transfers len inputs code src dst rows facts hints) := by
   let test (pc : Nat) (ins : Instr) :=
     let check := transfer dst rows facts hints pc
-    allEdges ins (fun d => check d fun _ => unchanged)
-      (fun d ok op => check d fun _ => .ofOp len inputs op ok)
+    let same := match ins with
+      | .step op y n => y == n && sameBounds op
+      | _ => false
+    allEdges ins (fun d => check d fun _ => unchanged) fun d ok op =>
+      (!ok && same) || check d (fun _ => .ofOp len inputs op ok)
   letI (pc : Nat) (ins : Instr) :
       Decidable (∀ edge ∈ edges len inputs ins, dst edge.1 →
         ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g) :=
-    decidable_of_iff (test pc ins) (by cases ins <;> simp [test,allEdges,transfer_ok,edges])
+    decidable_of_iff (test pc ins) (by
+      cases ins with
+      | jump _ | ret _ | fault => simp [test,allEdges,transfer_ok,edges]
+      | step op y n =>
+        by_cases same : y = n ∧ sameBounds op
+        · obtain ⟨rfl,both⟩ := same
+          simp [test,allEdges,transfer_ok,edges,both,sameBounds_eq both]
+        · simp [test,allEdges,transfer_ok,edges,same])
   unfold Transfers
   infer_instance
 

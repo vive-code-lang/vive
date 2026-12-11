@@ -197,6 +197,6 @@ theorem returned (cert : FrameOccupancy.Composition.Certificate source p name)
     refine ⟨FrameOccupancy.Composition.atReturn cert resolved inputs path exit,fun i original => ?_⟩
     have bound : i.val < args.size := inputs.arity.symm ▸ i.isLt
     have present := List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ resolved)
-    rw [descriptor_kept proof.2 present original path, entrySlots, Array.getElem?_append_left bound]
+    rw [descriptor_kept proof.2 present original path, entrySlots_arg bound]
 
 end Vive.Core.Reference.Interleaving.Schedule

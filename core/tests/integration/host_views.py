@@ -82,12 +82,13 @@ def check_invalidation(native, out):
     source = FIXTURES / "host_callbacks.vive"
     export = [native, "export-many", source, out]
     flags = ["--trust-foreign-module", source, "--c-host"]
-    for name in ("missed_refresh", "cached", "cached_change"):
+    cached = ("cached", "cached_change", "copied_rows")
+    for name in ("missed_refresh", *cached):
         expect_rejection([*export, name, f"vive_{name}", *flags, MAPPING], "invalidated")
     cache = out / "cache.c-host"
     cache.write_text(MAPPING.read_text() + "\npreserves touch_cache\n")
-    subprocess.run([*export, "after_edit", "vive_after_edit", "cached", "vive_cached",
-                    "cached_change", "vive_cached_change", *flags, cache], check=True)
+    entries = [arg for name in ("after_edit", *cached) for arg in (name, f"vive_{name}")]
+    subprocess.run([*export, *entries, *flags, cache], check=True)
 
 
 if __name__ == "__main__":

@@ -181,26 +181,56 @@ private theorem unprotected_eq (plan : CallFrame.Plan) (args : List Nat) (ws : L
   apply Bool.eq_iff_iff.mpr
   simp [unprotectedActuals,List.contains_iff_mem,addressKept,addressOp,CallFrame.keeps,and_comm]
 
+/-- Remove exactly the writes whose address the plan proves unchanged on this exit. -/
+theorem Frames.callWrites_eq (inputs : Frames) (types : List Ty) :
+    inputs.callWrites name args ws ok = (inputs.retained.writes name args).filter
+      (fun i => !addressKept (inputs.payload name) i ok (.call name types args ws)) := by
+  unfold callWrites
+  dsimp only
+  split
+  · rename_i no
+    simp only [List.isEmpty_iff.mp no,List.filter_nil]
+  split
+  · rename_i no
+    symm
+    apply List.filter_eq_self.mpr
+    intro i member
+    cases kept : addressKept (inputs.payload name) i ok (.call name types args ws)
+    · rfl
+    obtain ⟨j,pair,_⟩ := InputPlan.mem_writes.mp member
+    have ok_ := List.all_eq_true.mp kept (i,j) pair
+    simp only [bne_self_eq_false,Bool.false_or,Bool.and_eq_true] at ok_
+    have live := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr
+      ⟨(name,j,ok),Std.HashSet.mem_iff_contains.mpr ok_.1⟩
+    rw [no] at live
+    contradiction
+  · split
+    · rename_i i single
+      have same : addressKept (inputs.payload name) i ok (.call name [] args ws) =
+        addressKept (inputs.payload name) i ok (.call name types args ws) := rfl
+      rw [same,single]
+      cases held : addressKept (inputs.payload name) i ok (.call name types args ws) <;> simp [held]
+    · apply List.filter_congr
+      exact fun _ _ => unprotected_eq _ _ _
+
+@[simp] theorem Frames.opaque_callWrites : Frames.opaque.callWrites name args windows ok = args := by
+  simp [Frames.callWrites,Frames.opaque,InputPlan.writes]
+
 theorem Frames.exempt (inputs : Frames) (candidate : i ∈ inputs.retained.writes name args)
-    (kept : i ∉ inputs.callWrites name args ws ok) : addressKept inputs.payload.get i ok (.call name types args ws) := by
-  unfold callWrites at kept
-  dsimp only at kept
-  split at kept
-  · contradiction
-  split at kept
-  · rename_i j one
-    have same : i = j := by simpa [one] using candidate
-    subst j
-    split at kept
-    · assumption
-    · simp at kept
-  · simpa [unprotected_eq (types := types),candidate] using kept
+    (kept : i ∉ inputs.callWrites name args ws ok) : addressKept (inputs.payload name) i ok (.call name types args ws) := by
+  rw [Frames.callWrites_eq inputs types] at kept
+  simpa [candidate] using kept
 
 def Frames.Valid (prog : Checked) (inputs : Frames) :=
-  ReturnBounds.InputEvidence prog inputs.retained ∧ Authorized prog inputs.payload.get
+  ReturnBounds.InputEvidence prog inputs.retained ∧ ∀ name, Authorized prog (inputs.payload name)
 
-theorem Frames.authorized : Authorized prog (Frames.infer (CallFrame.bodies prog) inputs request).payload.get := by
-  unfold Authorized
+theorem Frames.payload_eq (lookup : CallFrame.Bodies) (inputs : InputPlan)
+    (request : Unit → List CallFrame.Formal) (name : String) :
+    (infer lookup inputs request).payload name =
+      CallFrame.inferFrom (addressBodies lookup) ((request ()).filter (·.1 == name)) := rfl
+
+theorem Frames.authorized : ∀ name, Authorized prog ((Frames.infer (CallFrame.bodies prog) inputs request).payload name) := by
+  intro name
   exact CallFrame.inferredFrom_closed _ _
 
 theorem Frames.valid (input : ReturnBounds.InputEvidence prog inputs) :
@@ -236,7 +266,7 @@ theorem Edge.call (input : Frames.Valid prog inputs)
   cases writes
   by_cases written : x.slot ∈ inputs.retained.writes name args
   · apply observed
-    apply restored (types := types) input.2 prepared found (visit input.2 (Provider.History.lift (supplied := fun _ _ _ _ => False) child)) exits
+    apply restored (types := types) (input.2 name) prepared found (visit (input.2 name) (Provider.History.lift (supplied := fun _ _ _ _ => False) child)) exits
     exact inputs.exempt written kept
   · exact values_eq (ReturnBounds.retained_call input.1 prepared found child written)
 
@@ -254,7 +284,7 @@ theorem Edge.scheduled {op : Op} (event : Provider.Observed dec op s ok t) : (of
   · cases event <;> simp [ofOp,Rule.instruction]
 
 def Frames.Supplied (p : Checked) (inputs : Frames) (grant : Provider.Supply) :=
-  InputPlan.Held p inputs.retained grant ∧ Authorized p inputs.payload.get
+  InputPlan.Held p inputs.retained grant ∧ ∀ name, Authorized p (inputs.payload name)
 
 theorem Edge.localCall (input : Frames.Supplied prog inputs grant)
     (prepared : prepareCall s args ws = .ok (some (actual,parents)))
@@ -268,7 +298,7 @@ theorem Edge.localCall (input : Frames.Supplied prog inputs grant)
   cases writes
   by_cases written : x.slot ∈ inputs.retained.writes name args
   · apply observed
-    apply restored (types := types) input.2 prepared found (visit input.2 child) exits
+    apply restored (types := types) (input.2 name) prepared found (visit (input.2 name) child) exits
     exact inputs.exempt written kept
   · exact values_eq (input.1.call prepared found child written)
 
@@ -284,7 +314,7 @@ theorem Edge.externalCall (input : Frames.Supplied prog inputs grant)
   apply values_eq
   by_cases written : x.slot ∈ inputs.retained.writes name args
   · apply Range.call_other
-    apply external_call (types := types) (ws := ws) (ok := ok) input.2 found leaf
+    apply external_call (types := types) (ws := ws) (ok := ok) (input.2 name) found leaf
     exact inputs.exempt written kept
   · exact input.1.native prepared found returned_ written
 

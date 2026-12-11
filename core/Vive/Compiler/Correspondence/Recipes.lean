@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Symbols
-import Vive.Compiler.Correspondence.Selection
+import Vive.Compiler.Correspondence.Selection.Instruction
 
 /-! An unlowered key operation denotes a call to the Vive structural key
     library, specialized at the type of the operand in the admitted frame.

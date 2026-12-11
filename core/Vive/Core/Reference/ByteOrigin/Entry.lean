@@ -9,9 +9,7 @@ private theorem input (size : args.size = q.decl.args.length)
     Knows p q (selected p q) (scope p q args live current) (inputs q) (entrySlots q args) := by
   intro i member v read
   by_cases param : i < q.decl.args.length
-  · have slot : (entrySlots q args)[i]! = args[i]! := by
-      simp only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (size ▸ param)]
-    rw [slot] at read
+  · rw [entrySlots_value (size ▸ param)] at read
     exact ⟨.arg i,by simp [inputs,param],Derived.sized read _⟩
   have room : i < q.decl.slots.length := List.mem_range.mp (List.mem_filter.mp member).1
   have local_ : i-args.size < q.decl.locals.length := by simp [Proc.slots] at room; omega
@@ -19,10 +17,9 @@ private theorem input (size : args.size = q.decl.args.length)
   have where_ : q.decl.slots[i]! = slot := by
     rw [getElem!_pos q.decl.slots i room]
     simp [Proc.slots,List.getElem_append,slot,param,size]
-  have value : (entrySlots q args)[i]! = (slot.byteSource.bind (initialView args)).map Value.byteView := by
-    rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_right (by omega),Array.getElem?_map,List.getElem?_toArray,
-      getElem?_pos q.decl.locals _ local_]; rfl
-  rw [value] at read
+  have value : (entrySlots q args)[i]! = initialLocal args slot :=
+    entrySlots_local_value (by omega) (getElem?_pos q.decl.locals _ local_)
+  rw [value,initialLocal] at read
   have valid : initialMatches p slot := List.all_eq_true.mp used _ (List.getElem_mem local_)
   obtain ⟨allowed, normal⟩ := Bool.and_eq_true_iff.mp valid
   simp only [inputs,param,if_false,where_]

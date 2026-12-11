@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveScanSources
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import Vive.Core.Native.Prepare
 import Vive.Core.Native.WorkerBody
 import Vive.Core.Tabulate

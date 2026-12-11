@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.TreeSet.Basic
+import Vive.Analysis.OrderedQueue
 
 namespace Vive.Analysis
 
@@ -26,8 +26,16 @@ def closed [BEq α] (entry : α) (join : α → α → α)
     (transfer : Nat → α → List (Nat × α)) (a : Array (Option α)) : Bool :=
   closedBy (fun stored out => stored == out || join stored out == stored) entry transfer a
 
+/-- A changed input needs another visit. An equal row leaves the worklist alone. -/
+@[inline] def changed? [BEq α] (old next : α) : Option α :=
+  if old == next then none else some next
+
+@[inline] private def mergeUpdate? [BEq α] (merge : Nat → Nat → α → α → α)
+    (pc dst : Nat) (old incoming : α) : Option α :=
+  if old == incoming then none else changed? old (merge pc dst old incoming)
+
 /-- Worklist result before closure validation, with the number of blocks visited. -/
-@[specialize] private def runWorklist [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α → α → α)
+@[specialize] private def runWorklist (size : Nat) (entry : α) (update : Nat → Nat → α → α → Option α)
     (transfer : Nat → α → List (Nat × α))
     (first : β) (take : β → Option (Nat × β)) (push : Nat → β → β) : Nat × Option (Array (Option α)) := Id.run do
   if size == 0 then return (0,none)
@@ -43,26 +51,32 @@ def closed [BEq α] (entry : α) (join : α → α → α)
       -- A conservative transfer can enumerate an impossible outcome whose
       -- target was never required to exist by the checker.
       if dst ≥ size then return (visit+1,none)
-      let mut next := out
-      if let some old := facts[dst]! then
-        if old == out then continue
-        next := merge pc dst old out
-        if old == next then continue
+      let next ← match facts[dst]! with
+        | none => pure out
+        | some old =>
+          let some row := update pc dst old out | continue
+          pure row
       facts := facts.set! dst (some next)
       unless queued[dst]! do
         pending := push dst pending
         queued := queued.set! dst true
   return (32*size+1,none)
 
+/-- Domains with their own change detection can decline an update directly. -/
+opaque iterateChanges (size : Nat) (entry : α) (update : Nat → Nat → α → α → Option α)
+    (transfer : Nat → α → List (Nat × α)) : Nat × Option (Array (Option α)) :=
+  runWorklist size entry update transfer [0] (fun | [] => none | pc :: rest => some (pc,rest)) List.cons
+
 opaque iterate [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α → α → α)
     (transfer : Nat → α → List (Nat × α)) : Nat × Option (Array (Option α)) :=
-  runWorklist size entry merge transfer [0] (fun | [] => none | pc :: rest => some (pc,rest)) List.cons
+  iterateChanges size entry (mergeUpdate? merge) transfer
 
-/-- Preserve source-order widening without linearly searching the pending PCs. -/
+open Worklist.Ordered (Queue) in
+/-- Widen in increasing PC order. The worklist's membership mask
+    ensures that each pending instruction occurs only once. -/
 opaque iterateInSourceOrder [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α → α → α)
     (transfer : Nat → α → List (Nat × α)) : Nat × Option (Array (Option α)) :=
-  runWorklist size entry merge transfer (({} : Std.TreeSet Nat).insert 0)
-    (fun pending => pending.min?.map fun pc => (pc,pending.erase pc)) (fun pc q => q.insert pc)
+  runWorklist size entry (mergeUpdate? merge) transfer (Queue.singleton 0) (Queue.pop id) (Queue.insert id)
 
 /-- Unreached labels have no facts. Exhaustion abandons the entire analysis;
     a partially visited CFG must never license removal of a check. -/

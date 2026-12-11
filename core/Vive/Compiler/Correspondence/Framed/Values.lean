@@ -245,7 +245,8 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         else castInto token.toSite out (← arg.word)
     if (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
       throw "word conversion needs an unsigned word destination"
-    if Surface.Frame.integerAtom arg.term then return ← arg.readAs dst (some "word")
+    if Surface.Frame.integerAtom arg.term || arg.term matches .boolean .. then
+      return ← arg.readAs (some (← result dst)) (some "word")
     let called ← arg.produce?.elim (pure none) (·.word? dst)
     let convert ← if called.isSome then pure false
       else pure (ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? (← arg.typeHint))

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Scope.Observation
-import ViveProofs.Effects.Generation.Flow
+import ViveProofs.Effects.Generation.Relations
 
 namespace ViveProofs.Scheduling.Scope
 open Vive.Surface

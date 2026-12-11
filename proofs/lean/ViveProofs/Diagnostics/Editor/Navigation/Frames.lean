@@ -23,6 +23,8 @@ open Vive.Surface (Frontend)
 @[simp] theorem type_uses (i : Index) : (i.frameTypes docs units rs orig).uses = i.uses :=
   congrArg State.Anchors.uses (State.types_anchors i)
 
+@[simp] theorem method_uses (i : Index) : (i.methodUses units orig).uses = i.uses := rfl
+
 def program (f : Frontend) : Vive.Surface.Program := {toFrontend := f}
 
 def table (i : Index) (f : Frontend) := (surfaceHeader i.doc f.graph).scalarMembers (program f)
@@ -50,14 +52,15 @@ theorem optional (i : Index) (fs : Option Frontend) (hit : lookup p sym (fs.elim
 def Mixed (d : Document) (graph : Option Vive.Surface.ModuleGraph) (p : Pos) (sym : Symbol) :=
   ∃ g f, graph = some g ∧ Capture.FromGraph g f ∧ targets (program f) d p sym
 
-theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files graph) u idx v)
+theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files graph library?) u idx v)
     (hit : lookup p sym idx) : Mixed doc graph p sym := by
   unfold Vive.Editor.physical at run
+  obtain ⟨providers,_,_,run⟩ := then_.mp run
   obtain ⟨⟨data,fs⟩,_,loaded,run⟩ := then_.mp run
   simp only [proceed] at run
   obtain ⟨infos,_,_,run⟩ := then_.mp run
   repeat' first
-    | cases (given.mp run).1; simp only [lookup,frame_uses,type_uses] at hit
+    | cases (given.mp run).1; simp only [lookup,frame_uses,method_uses,type_uses] at hit
     | split at run
   all_goals
     obtain ⟨f,eq,origin_⟩ := optional _ _ hit (by simp)

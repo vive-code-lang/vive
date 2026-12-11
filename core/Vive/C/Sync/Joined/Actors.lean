@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Joined.Fork
+import Vive.C.Sync.Joined.Protocol
 
 /-! The two independent local controllers after launch. Each controller offers its next native request, then advances using the actual reply. Combining their paths gives every interleaving admitted by the selected source actors. -/
 namespace Vive.C.Sync.Joined

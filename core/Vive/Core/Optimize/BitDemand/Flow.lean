@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.Optimize.BitDemand.Masks
+import Vive.Core.Typing.Indexed
 
 /-! A bit-demand certificate indexed by raw Core program counters
     and mutable slots. A caller needs the callee's entry bits and the
@@ -114,16 +115,20 @@ abbrev original (pick : Reads) (name : String) (pc : Nat) (ins : Instr) :=
 
 def selected (plans : Std.HashMap String Plan) : Reads := fun name => (plans.getD name {}).read
 
-abbrev fits (l : ByteLayout) (mask : UInt64) (f : Footprint) :=
+def fits (l : ByteLayout) (mask : UInt64) (f : Footprint) :=
   let low := f.shift/8
   f.logical = l ∧ low + f.layout.bytes ≤ l.bytes ∧ (f.layout = .u8 ∨ f.layout.bigEndian = l.bigEndian) ∧
     f.shift = 8*low ∧ f.offset = (if l.bigEndian then l.bytes-low-f.layout.bytes else low) ∧
     ∀ i ∈ List.range l.bytes, (mask >>> (8*i).toUInt64).toUInt8 ≠ 0 → low ≤ i ∧ i < low+f.layout.bytes
 
+instance : Decidable (fits l mask f) := by
+  unfold fits
+  repeat' first | exact Typing.decideRange _ _ | refine @instDecidableAnd _ _ inferInstance ?_
+
 /-- Construct the demand once before checking all slots. Expanding this
     predicate in each caller would rebuild a call's index at every slot. -/
 def supports (r : Row) (d : Need) := ∀ i ∈ List.range r.size, d i &&& r.need i = d i
-instance : Decidable (supports r d) := by unfold supports; infer_instance
+instance : Decidable (supports r d) := Typing.decideRange r.size _
 
 def effects (r : Reads) (t : Table) (name : String) (pc : Nat) : Instr → Prop
   | .step (.byteLoad dst _ _ l) y _ | .step (.octetLoad dst _ _ l) y _ =>

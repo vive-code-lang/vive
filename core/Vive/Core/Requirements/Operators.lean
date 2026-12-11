@@ -86,8 +86,7 @@ theorem Inference.declared (r : Inference p instances seeds table) (proc : q ∈
   let u : Use := ⟨.property k (.var x),q.decl.location,.direct "declared bound",none⟩
   have item : u ∈ Requirements.declared q.decl := List.mem_map_of_mem bound
   have direct : u ∈ initialUses r.ctx q := by
-    unfold initialUses
-    split <;> (try split) <;> simp_all
+    simp [initialUses,item]
   obtain ⟨b,hb,ok⟩ := Result.mapM_keeps r.prepared proc
   obtain ⟨fs,yes,mem⟩ := prepared_all (ctx := r.ctx) ok (u := u) (by simp [localUses,direct])
   obtain ⟨ps,some_,all⟩ := property_reduced (kind := k) (ty := .var x) rfl yes (fun f h => r.least.2.1.root _ hb f (mem h))

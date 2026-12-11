@@ -57,10 +57,7 @@ structure Arc where
 /-- Both exits use the same assignment. If they also have the same
     target and write set, one transition supplies both obligations. -/
 def distinctArcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
-  let out := arcs slots ins inputs
-  match out with
-  | [a,b] => if a.1 == b.1 && a.2.changes == b.2.changes then [a] else out
-  | _ => out
+  coalesceEdges (arcs slots ins inputs) fun a b => a.changes == b.changes
 
 def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation := do
   let changed ← e.changes
@@ -76,7 +73,8 @@ def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation :=
 /-- Only named, exit-specific local formals can exempt an actual from
     the write set. Empty requirements give the original opaque analysis. -/
 def frame (claims : List CallFrame.Claim) : Frames :=
-  ⟨{},Thunk.mk fun _ => .ofList claims⟩
+  let plan := deferredIndex fun _ => Std.HashSet.ofList claims
+  ⟨{},fun _ => plan.get⟩
 
 abbrev Guards := List (Nat × UInt64)
 

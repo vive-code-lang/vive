@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Objects.Machine.State
+import Vive.C.Scalar.Lexer
 
 namespace Vive.C.Objects.Machine
 abbrev References := List (String × String)
@@ -9,6 +9,8 @@ def referenceType (text : String) : Option (String × String) := do
   guard (Scalar.Lexer.identifier id)
   return (id,elem)
 
-def references (decls : List String) := (decls.flatMap (·.splitOn "\n")).filterMap referenceType
+def referencesIn (lines : List String) : References := lines.filterMap referenceType
+
+def references (decls : List String) := decls.flatMap fun text => referencesIn (text.splitOn "\n")
 
 end Vive.C.Objects.Machine

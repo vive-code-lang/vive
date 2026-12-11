@@ -7,7 +7,7 @@ import ViveProofs.Wire.Decimal
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Parse peek accept)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart parameterGroup parameters inputNames parameterSequence afterReceiver symbol)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart parameterGroup parameters inputMode inputNames parameterSequence afterReceiver symbol)
 open scoped Vive.Surface.Pass.Recursion
 
 abbrev Roots := Option (Std.HashSet String)
@@ -138,15 +138,23 @@ def permitted : HeaderPart → String → Prop
   | .inputs,m => m ∈ ["","out","edit","take","val"]
   | _,m => m = ""
 
-theorem mode.allowed (h : mode part s m t) : permitted part m := by
+theorem mode.allowed (h : mode part s m t) :
+    permitted part (inputMode part defaults m ty name) := by
   cases part with
-  | places | roles | results | suffix => exact h.1
+  | places | roles | results | suffix => simp [permitted,inputMode,h.1]
   | inputs =>
+    by_cases shared : m = "view"
+    · simp [permitted,inputMode,shared]
+    simp only [inputMode,beq_iff_eq,shared,↓reduceIte]
+    split
+    · simp [permitted]
     simp only [mode] at h
     split at h
     · simp [permitted,h.1]
     · rcases h with ⟨active,rfl,_⟩ | ⟨_,rfl,_⟩
-      · simp [permitted,active.2]
+      · have marker := active.2
+        simp [permitted,shared] at marker ⊢
+        exact Or.inr (Or.inr marker)
       · simp [permitted]
 
 open Grammar.Lexical (Name Subsequent Initial)
@@ -194,10 +202,6 @@ theorem FieldName.valid (h : FieldName part s n t) : Name n true := by
 theorem Names.valid (h : Names stop part s names t) : ∀ n ∈ names, Name n true := by
   cases h with | group x rest => exact List.forall_mem_cons.mpr ⟨x.valid,seriesNames rest FieldName.valid⟩
 
-private theorem permitting (h : permitted part m) :
-    permitted part (Vive.Surface.Frame.Logical.inputMode part defaults m ty name) := by
-  cases part <;> simp [Vive.Surface.Frame.Logical.inputMode,permitted] at * <;> first | assumption | split <;> simp_all
-
 private def Valid (part : HeaderPart) (x : Parameter) :=
   (Name x.name true ∧ permitted part x.mode) ∧ ∀ n ∈ x.inputPath, Name n true
 
@@ -215,13 +219,13 @@ private theorem Group.fields (h : Group stop part defaults s ps t) :
   · exact List.forall_mem_singleton.mpr ⟨⟨name.2.1,by simp [permitted]⟩,by simp⟩
   obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
   · obtain ⟨_,⟨_,_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
-    exact List.forall_mem_singleton.mpr ⟨⟨n.valid,permitting m.allowed⟩,by simp⟩
+    exact List.forall_mem_singleton.mpr ⟨⟨n.valid,m.allowed⟩,by simp⟩
   · obtain ⟨_,_,ns,_,_,xs,_,types,defaults⟩ := group
     have valid : ∀ x ∈ xs, Valid part x := by
       intro x mem
       refine ⟨⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩,by simp [types.unqualified x mem]⟩
       rw [(types.fields x mem).1]
-      exact permitting m.allowed
+      exact m.allowed
     rcases defaults with ⟨_,rfl,_⟩ | ⟨_,_,_,_,rfl⟩
     · exact valid
     · intro x mem

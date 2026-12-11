@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Delivery
 import Vive.Compiler.Correspondence.Framed.Windows.Prepare
-import Vive.Core.Reference.WindowCall
+import Vive.Core.Reference.Preparation
 
 /-! Each prepared formal receives the complete issued descriptor or
     the requested interval of that descriptor. Slice intervals are
@@ -53,7 +53,7 @@ theorem Presented.passed (ok : Presented x policy start slots log seen)
     have named := x.atPosition
     rw [miss] at named
     have plain : ∀ w ∈ inv.windows, w.position ≠ x.pos := by simpa using List.filter_eq_nil_iff.mp named
-    rw [(prepare_plain prep plain).1,List.getElem?_toArray,List.getElem?_map,index]; rfl
+    exact prepare_actual prep plain index
   · rename_i b tag
     obtain ⟨same,used⟩ := Bound.clipped tag
     rcases prepare_exact inv.windows (preparedInputs prep x.suitable.2) x.suitable.1 with no|⟨vals,_,reply,all⟩
@@ -75,7 +75,7 @@ theorem Presented.entry (ok : Presented x policy start slots log seen)
   have use_ := ok.passed prep
   have fits : x.pos < args.size := by rw [prepare_size prep]; exact (List.getElem?_eq_some_iff.mp x.position).1
   unfold Bound.Passed at use_ ⊢
-  cases c : x.clip? <;> simpa only [c,entrySlots,Array.getElem?_append_left fits] using use_
+  cases c : x.clip? <;> simpa only [c,entrySlots_arg fits] using use_
 
 theorem Bound.restored {x : Bound plan inv p q e input} (clipped : x.clip? = some b)
     (applied : inv.Applied ctx slots name_ ts actual ws)

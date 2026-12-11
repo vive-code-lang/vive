@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Lines.Simulation
+import Vive.C.Callback.Workers
 import Vive.C.Callback.Workers.Symbolic
 
 /-! Interpret the actual C worker selected by the trampoline. The stack receiver’s fields, the supplied byte descriptor and the uninitialized result form the worker’s parameter cells. Their final values determine the edited receiver and staged reply. -/

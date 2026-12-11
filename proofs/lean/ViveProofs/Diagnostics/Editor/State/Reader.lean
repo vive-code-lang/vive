@@ -27,13 +27,14 @@ theorem surface (ok : Returned (Vive.Editor.surface d graph provider tab) u i v)
 @[simp] theorem optional {fs : Option Vive.Surface.Frontend} (idx : Index) :
     (fs.elim idx idx.frameValues).doc = idx.doc := by cases fs <;> rfl
 
-theorem physical (ok : Returned (Vive.Editor.physical d tab graph) u i v) : i.doc = d := by
+theorem physical (ok : Returned (Vive.Editor.physical d tab graph library?) u i v) : i.doc = d := by
   unfold Vive.Editor.physical at ok
+  obtain ⟨providers,_,_,ok⟩ := then_.mp ok
   obtain ⟨⟨files,fs⟩,_,_,ok⟩ := then_.mp ok
   simp only [proceed] at ok
   obtain ⟨infos,_,_,ok⟩ := then_.mp ok
   repeat' first
-    | cases (given.mp ok).1; simp only [frames,types,optional,headers]
+    | cases (given.mp ok).1; simp only [methods,frames,types,optional,headers]
     | split at ok
 
 

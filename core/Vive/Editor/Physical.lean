@@ -25,12 +25,17 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
     let name := Surface.Frame.inputLabel labels s.name
     -- A splice declares each of its places at the qualifier.
     let key := if name == s.name then name else name.takeWhile (· != '.')
+    let initial := first[key]?
     let named := s.location.bind fun loc => do
       let (_,line) ← Core.sourceLine? loc
+      -- The first full spelling often sits on the declared line. Only
+      -- fragmented names or a different declaration site need a scan.
+      if let some t := initial then
+        if t.line == line then return t
       let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
-    let some t := named <|> first[key]? | continue
+    let some t := named <|> initial | continue
     let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do
@@ -88,7 +93,7 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
 
 /-- A lowered receiver call retains the source column and the selected
     target. Storage types alone cannot recover an alias-specific method. -/
-private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
+def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
   let .ok (some call) := line.content.call? | none
   let tokens := idx.doc.row line.number
   let pos ← tokens.findIdx? (·.column == line.column)
@@ -107,13 +112,13 @@ private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Positi
 
 /-- Attach method sites after the file's private headers are visible. -/
 def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String) : Index := Id.run do
-  let mut uses := idx.uses
+  let mut methodSites := idx.methodSites
   for unit in units do
     for d in unit.declarations do
       unless d.procedure.isSome && d.header.file == some origin do continue
       for line in d.body do
-        if let some (point,sym) := idx.methodUse? line then uses := uses.insert point sym
-  return {idx with uses}
+        if let some (point,sym) := idx.methodUse? line then methodSites := methodSites.insert point sym
+  return {idx with methodSites}
 
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
@@ -315,8 +320,9 @@ private def fileModules (doc : Document) (input : Source.Files) (docs : Std.Hash
   return idx.importSites imports
 
 def physical (doc : Document) (files : Std.HashMap String String)
-    (graph : Option Surface.ModuleGraph := none) : IO Index := do
-  let (input,values) ← Source.loadEntry doc.path files.toList graph
+    (graph : Option Surface.ModuleGraph := none) (library? : Option _root_.System.FilePath := none) : IO Index := do
+  let providers ← Surface.ModuleGraph.providerPaths library?.toList files
+  let (input,values) ← Source.loadEntry doc.path files.toList graph providers
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}

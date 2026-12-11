@@ -15,6 +15,7 @@ grammar.
 -/
 
 namespace Vive.C.Scalar.Parser
+open TokenReader (argumentPair)
 
 structure Scope where
   names : List String := []
@@ -117,13 +118,12 @@ def unary? : String → Option Unary
   | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
   | _ => none
 
-def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : String) (ts : Tokens) :
+def readCall (expr : TokenReader Expr) (scope : Scope) (id : String) (ts : Tokens) :
     Option (Expr × Tokens) := do
   if let some ty := macroType? id then return ← macroLiteral ty ts
   if id == "vv_select" || id == "vv_select32" then
     let (test,.symbol "," :: ts) ← expr ts | none
-    let (yes,.symbol "," :: ts) ← expr ts | none
-    let (no,.symbol ")" :: rest) ← expr ts | none
+    let ((yes,no),rest) ← argumentPair expr ts
     -- Both arguments are evaluated, even when the result uses only one.
     let choice := Expr.wordSelect test yes no
     return (if id == "vv_select32" then .cast .u32 choice else choice,rest)
@@ -135,20 +135,17 @@ def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : S
     let (arg,.symbol ")" :: rest) ← expr ts | none
     return (.wordCount fn arg,rest)
   if id == "vv_word_product" then
-    let (x,.symbol "," :: ts) ← expr ts | none
-    let (y,.symbol ")" :: .symbol "." :: .name field :: rest) ← expr ts | none
+    let ((x,y),.symbol "." :: .name field :: rest) ← argumentPair expr ts | none
     return (← WordProduct.field? field (WordProduct.full x y),rest)
   if let some fn := WordHelper.Kind.parse? id then
-    let (x,.symbol "," :: ts) ← expr ts | none
-    let (y,.symbol ")" :: rest) ← expr ts | none
+    let ((x,y),rest) ← argumentPair expr ts
     return (fn.call x y,rest)
   if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
     let (arg,.symbol ")" :: rest) ← expr ts | none
     return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)
   let builtin := scope.intrinsics && (id == "__builtin_elementwise_min" || id == "__builtin_elementwise_max")
   unless id == "vv_word_min" || id == "vv_word_max" || builtin do return ← primary scope (.name id :: .symbol "(" :: ts)
-  let (x,.symbol "," :: ts) ← expr ts | none
-  let (y,.symbol ")" :: rest) ← expr ts | none
+  let ((x,y),rest) ← argumentPair expr ts
   if builtin then return (.elementwise (id == "__builtin_elementwise_max") x y,rest)
   return (.wordExtreme (id == "vv_word_max") x y,rest)
 

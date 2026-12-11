@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Callback.Workers.Symbolic
 import Vive.C.Sync.Workers.Host
 
 /-! A worker path is checked over symbolic inputs and an arbitrary returned word. Creation covers failure and success. A token check covers both results of the comparison with zero. The inserted offer is the external C symbol, so the trace includes the staged call inside the parsed adapter. -/
@@ -41,7 +42,6 @@ theorem point_issue (r : Role) (v : Option Term) :
       issue r id x y z (v.map (point x y z n).eval) := by
   cases r <;> rename_i op <;> cases op <;> cases v <;> rfl
 
-def choice (r : Role) (rep : Atomic.Reply) := if r.tests then rep.output.getD 0 == 0 else rep.ok
 
 theorem test (r : Role) (v : Atomic.Reply) : Valid (point x y z (v.output.getD 0)) (guarded r (choice r v)) := by
   unfold guarded choice

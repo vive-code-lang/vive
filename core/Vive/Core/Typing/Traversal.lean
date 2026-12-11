@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Operands.Laws
 import Vive.Core.Typing.Operands
 
 /-! The operands of the same instruction are traversed by both

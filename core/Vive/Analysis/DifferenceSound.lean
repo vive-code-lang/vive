@@ -4,7 +4,6 @@ import Vive.Analysis.Difference
 
 namespace Vive.Analysis.Difference
 
-abbrev Values := Value → Nat
 def Gap.Holds (v : Values) (g : Gap) := v g.low + g.width ≤ v g.high
 def Difference.Holds (v : Values) (d : Difference) := v d.result + v d.low ≤ v d.high
 structure Valid (v : Values) (f : Facts) : Prop where
@@ -69,7 +68,7 @@ theorem meet_right (zero : v .zero = 0) (valid : Valid v b) : Valid v (meet a b)
       simp only [Gap.Holds]; omega
     · obtain ⟨e,mem,h⟩ := List.mem_filterMap.mp right
       split at h <;> try contradiction
-      obtain ⟨n,_,rfl⟩ := Option.map_eq_some'.mp h
+      cases h
       have := valid.gaps _ mem
       simp only [Gap.Holds] at *; omega
   · intro d h
@@ -150,16 +149,6 @@ theorem rename_sound (valid : Valid v f) (keeps : ∀ a b, name a = some b → w
     obtain ⟨r,hr,h⟩ := Option.bind_eq_some.mp h
     cases h
     simpa [Difference.Holds,keeps _ _ hx,keeps _ _ hl,keeps _ _ hr] using valid.definitions d mem
-
-def Action.Permits (s t : Values) : Action → Prop
-  | .keep => True
-  | .establish a b k => t a + k ≤ t b
-  | .copy d src => t d ≤ s src ∧ t src = s src
-  | .subtract d a b => s a ≤ s b → t d+t a ≤ t b
-  | .advance d src n => t d ≤ s src+n
-  | .compare a b rel => rel.holds (t a) (t b)
-  | .retreat d src n => n ≤ s src → t d + n ≤ s src ∧
-      (d ≠ src → t src = s src)
 
 theorem transfer_sound {tr : Transfer} {before after : Values} (beforeZero : before .zero = 0) (afterZero : after .zero = 0)
     (valid : Valid before f) (same : ∀ x, x.untouched tr.writes = true → after x = before x)

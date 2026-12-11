@@ -15,6 +15,14 @@ end Vive.Core.Check
 
 namespace Vive.Source
 
+def CallMode.parse? : String → Option CallMode
+  | "call" => some .ordinary
+  | "call.isolated" => some .isolated
+  | "tail" => some .tail
+  | op =>
+    if op.startsWith "call.permit[" && op.endsWith "]" then some (.permit ((op.drop 12).dropRight 1))
+    else none
+
 /-- Direct call modes share the same physical binding and callee
     type requirements. The body reader handles each mode's effects. -/
 def Call.direct (op : String) :=
@@ -68,6 +76,21 @@ def Instruction.ofWords (words : List String) : Instruction :=
     | .ok (some invocation) => .invoke invocation
     | _ => .text words
   else .text words
+
+/-- Expanded frame operands remain distinct from the call's control words. -/
+def SuppliedCall.inputs (c : SuppliedCall) := "with" :: c.args
+
+def Instruction.unmarked (body : List String) : Instruction → Instruction
+  | .supplied c => .supplied {c with label := none}
+  | _ => .text body
+
+def Instruction.asCall (target : String) (args : List String) (suffix : List String) : Instruction → Instruction
+  | .supplied c => .supplied {c with label := none, mode := .ordinary, target, suffix := c.suffix ++ suffix}
+  | _ => .text ("call" :: target :: (args ++ suffix))
+
+def Instruction.before (args : List String) : Instruction → List String
+  | .supplied c => c.inputs
+  | _ => args.takeWhile (fun w => !["->","else","?"].contains w)
 
 /-- Build a prefix of caller formals only when the operands are implicit. -/
 @[macro_inline] def Call.bind (call : Call) (name : String) (locals : List String) (arity : Nat) :

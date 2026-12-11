@@ -2,6 +2,7 @@
 import Vive.Core.KeyLower.Defaults
 import ViveProofs.Packages.Resolution.Renaming
 import Vive.Core.SourceScope.Visibility
+import Vive.Core.ExclusiveSlices.Emission
 
 /-! Recover the exact method-binding derivation used by ordinary and
     incremental Core admission, including the original scoped names
@@ -25,18 +26,13 @@ private theorem lower (hit : Admission.lowerSlices mode p headers deps memo = .o
   simp only [Admission.lowerSlices] at hit
   split at hit
   · cases Except.ok.inj hit; simp
-  simp only [ExclusiveSlices.lower,pure_bind] at hit
-  split at hit
-  · obtain ⟨base,bind_,hit⟩ := bind_ok hit
-    obtain ⟨scope,visible,hit⟩ := bind_ok hit
-    have ready : Scoped scope := ⟨_,_,_,_,bind_,visible⟩
-    obtain ⟨_,_,hit⟩ := bind_ok hit
-    obtain ⟨⟨_,_⟩,_,hit⟩ := bind_ok hit
-    obtain ⟨_,_,hit⟩ := bind_ok hit
-    obtain ⟨_,_,hit⟩ := bind_ok hit
-    cases Except.ok.inj hit
-    exact ⟨rfl,fun _ e => by cases Option.some.inj e; exact ready⟩
-  · cases Except.ok.inj hit; simp
+  cases ExclusiveSlices.emission hit with
+  | unchanged => simp
+  | expanded _ _ bind_ visible =>
+    refine ⟨rfl,?_⟩
+    intro _ eq
+    cases Option.some.inj eq
+    exact ⟨_,_,_,_,bind_,visible⟩
 
 def relocate (unit : Admission.BoundBodies) : String → String :=
   unit.authored.elim id (·.rename unit.scope)

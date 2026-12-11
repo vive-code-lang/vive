@@ -25,7 +25,7 @@ namespace Projection
 variable (b : Projection copies original) {d : Hosted.Driver σ}
 
 theorem boot (q : CheckedProc) : Runnable.boot (b.proc q) args mem = b.pair (Runnable.boot q args mem) := by
-  simp only [Runnable.boot,Authority.boot,Runnable.grants,b.header,b.entry]
+  simp only [Runnable.boot,Authority.boot,Scheduler.rootBanks,Runnable.grants,b.header,b.entry]
   rfl
 
 abbrev choices (f : Nat → Activation → Bool) := fun tick a => f tick (b.leaf a)

@@ -40,8 +40,8 @@ private def Link.common (tree : Array Link) (left right : Nat) : Nat := Id.run d
 /-- In finish order, the immediate postdominator is the nearest common
     ancestor of the successors. If one is unfinished the projection has
     a cycle. Unreachable sites and terminal blocks use the synthetic exit. -/
-def acyclicJoins? (edges : Array (List Nat)) : Option (Array Nat) := do
-  let [order] ← finishForest edges [0] | none
+def acyclicJoins? (edges : Array (List Nat)) (root : Nat) : Option (Array Nat) := do
+  let order ← Forest.order? edges root
   let exit := edges.size
   let mut tree := Array.replicate (exit+1) (⟨exit,exit,0⟩ : Link)
   for pc in order.reverse do

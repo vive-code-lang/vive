@@ -48,6 +48,7 @@ theorem named_object (found : namedAt vars i) : ∃ x ∈ objects vars, vars[i]?
     exact ⟨x,List.mem_filter.mpr ⟨List.mem_of_getElem? pos,valid⟩,rfl⟩
 
 theorem located (hit : index? vars p = some i) (slot : vars[i]? = some x) : x.place = p := by
+  rw [index?,Vive.C.Scalar.Place.index?_eq] at hit
   have exact_ := List.of_findIdx?_eq_some (Option.filter_eq_some.mp hit).1
   simpa [slot] using exact_
 

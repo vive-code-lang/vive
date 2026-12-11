@@ -26,12 +26,12 @@ theorem selected (ok : Returned (Snapshot.resolve s choices path site) u (out,ke
 def Roots (choices : Implementations) (dir : FilePath) (paths : List FilePath) (texts : Texts) :=
   ∀ req ∈ paths, ∃ path, Selected choices (dir / req) path ∧ has texts path.toString
 
-private def source (tab : Table) (choices : Implementations) (dir path : FilePath) (s : Snapshot) :
+private def source (tab : Table) (choices : Implementations) (providers : List FilePath) (dir path : FilePath) (s : Snapshot) :
     IO (ForInStep Snapshot) := do
   let (next,key) ← s.resolve choices (dir / path) none
-  return .yield (← Snapshot.visit key next tab choices)
+  return .yield (← Snapshot.visit key next tab choices {providers})
 
-private theorem walk {paths : List FilePath} (ok : Returned (forIn paths s (source tab choices dir)) u out v)
+private theorem walk {paths : List FilePath} (ok : Returned (forIn paths s (source tab choices providers dir)) u out v)
     (first : Recorded tab s) :
     Recorded tab out ∧ Extends s out ∧ Roots choices dir paths out.texts ∧ Entry s out.entryValues? := by
   induction paths generalizing u s with
@@ -111,29 +111,24 @@ theorem loadRoots (ok : Returned (Vive.Source.loadRoots ps texts choices frames 
 
 /-- Seeded capture preserves the same physical overlay and obtains its
     value contracts by admitting the caller's original lexical graph. -/
-theorem loadEntry (ok : Returned (Vive.Source.loadEntry path texts graph) u (files,values) v) :
+theorem loadEntry (ok : Returned (Vive.Source.loadEntry path texts graph providers) u (files,values) v) :
     (∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup texts) {} dir [path] files.texts) ∧
       ∀ f, values = some f → ∃ g, graph = some g ∧ FromGraph g f := by
   unfold Vive.Source.loadEntry at ok
-  cases graph with
-  | none =>
-    obtain ⟨_,_,read,done⟩ := then_.mp ok
-    cases (given.mp done).1
-    exact ⟨loadRoots read,by simp⟩
-  | some g =>
-    obtain ⟨_,_,captured,finish⟩ := then_.mp ok
-    obtain ⟨_,bound,done⟩ := before.mp finish
-    cases (given.mp done).1
-    obtain ⟨dir,_,directory,run⟩ := then_.mp captured
-    obtain ⟨s,_,scan,ret⟩ := then_.mp run
-    cases (given.mp ret).1
-    obtain ⟨valid,_,roots,entry⟩ := walk scan (Recorded.empty rfl rfl)
-    refine ⟨⟨_,_,directory,?_⟩,?_⟩
-    · rw [Captured.bound bound]; exact publish valid roots
-    intro f hit
-    rcases entry with absent | ⟨_,supplied⟩
-    · cases absent.symm.trans hit
-    exact ⟨_,rfl,supplied _ _ rfl hit⟩
+  obtain ⟨_,_,captured,finish⟩ := then_.mp ok
+  obtain ⟨_,bound,done⟩ := before.mp finish
+  cases (given.mp done).1
+  obtain ⟨dir,_,directory,run⟩ := then_.mp captured
+  obtain ⟨s,_,scan,ret⟩ := then_.mp run
+  cases (given.mp ret).1
+  obtain ⟨valid,_,roots,entry⟩ := walk scan (Recorded.empty rfl rfl)
+  refine ⟨⟨_,_,directory,?_⟩,?_⟩
+  · rw [Captured.bound bound]; exact publish valid roots
+  intro f hit
+  obtain ⟨g,seed,hit⟩ := Option.bind_eq_some.mp hit
+  rcases entry with absent | ⟨_,supplied⟩
+  · cases absent.symm.trans hit
+  exact ⟨g,seed,supplied _ _ seed hit⟩
 
 end Capture
 

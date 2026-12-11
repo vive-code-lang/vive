@@ -90,9 +90,9 @@ inductive Related (env : Methods) (policy : RunPolicy) (a b : Context) : Process
   | next {pc : Nat} {s : Slots} (live : Match env policy a.proc b.proc pc full s l r) : Related env policy a b (state a pc s h l w) (state b pc s h r w)
 
 private theorem fresh {args : Slots} (q : CheckedProc) :
-    Empty (keys (privateBanks w (System.initial args.size).toArray q.decl.locals.length).1) full := by
+    Empty (keys (privateBanks w (inputBanks args.size) q.decl.locals.length).1) full := by
   intro i k _ at_
-  simp [keys,privateBanks,System.initial,List.getElem?_map] at at_
+  simp [keys,privateBanks,inputBanks_eq_initial,System.initial,List.getElem?_map] at at_
   rcases List.mem_append.mp (List.mem_of_getElem? at_) with h|h <;>
     obtain ⟨_,_,rfl⟩ := List.mem_map.mp h <;> rfl
 
@@ -100,11 +100,11 @@ theorem start (ok : Body a b scope) (empty : (scope.methods.worker b.decl.name).
     Related scope.methods policy a b (some (boot a args grants memory id_)) (some (boot b args grants memory id_)) := by
   have count : a.decl.locals.length = b.decl.locals.length := by
     simpa using congrArg Array.size ok.layout.2.2.2.2
-  simp only [boot,Machine.frame,←count,←Correspondence.Link.entrySlots_eq ok.layout]
+  simp only [boot,rootBanks,Machine.frame,←count,←Correspondence.Link.entrySlots_eq ok.layout]
   apply Related.next (full := scope.methods.bound b)
   have width : (entrySlots a args).size = b.decl.slots.length := by
     simp [entrySlots,Proc.slots,arity,count,ok.layout.1]
-  refine ⟨.entry,by simp [entrySlots,Proc.slots,arity],?_,rfl,fresh a,_,width,by simp [empty,Correspondence.Frame.Homes.Holds],.entry⟩
+  refine ⟨.entry,entrySlots_width arity,?_,rfl,fresh a,_,width,by simp [empty,Correspondence.Frame.Homes.Holds],.entry⟩
   simp [entrySlots,privateBanks,System.initial]
 
 end Vive.Compiler.Optimization.Banks

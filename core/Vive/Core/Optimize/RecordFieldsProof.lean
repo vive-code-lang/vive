@@ -104,12 +104,10 @@ theorem field_call_entry {caller callee : CheckedProc} {slots : Slots} {front la
   let k : Machine.Continuation := ⟨⟨caller,pc,moveArgs slots args⟩,args,[],yes,no⟩
   refine ⟨child,k,?_,?_,rfl,rfl,rfl⟩
   · simp [Machine.advance,edge,prepare_empty,target,ordinary,args,child,values,k,bind,Except.bind,pure,Except.pure]
-  · have bound : front.length < values.size := by simp [values,args]
-    have arg : args[front.length]? = some field := by simp [args,List.getElem?_append_right]
+  · have arg : args[front.length]? = some field := by simp [args,List.getElem?_append_right]
     have value : slots[field]! = some v := by rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,resident]; rfl
     change (entrySlots callee values)[front.length]? = _
-    rw [entrySlots, Array.getElem?_append_left bound]
-    simp only [values,Range.gather_actual arg]
+    simp only [values,entrySlots_actual arg]
     exact congrArg some value
 
 /-- For either ordinary outcome the real return edge restores the callee's

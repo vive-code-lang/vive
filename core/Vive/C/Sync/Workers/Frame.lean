@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Callback.Workers.Provider
+import Vive.C.Callback.Workers.Frame
 import Vive.C.Sync.Cancel.History
 
 /-! A private worker for a synchronization operation has one physical word for each source slot, nested in the declared resource structs where appropriate. The consumed handle’s bytes survive in private storage on release. Source observations consult the live slots at the returned exit. -/
@@ -27,6 +27,7 @@ def Role.primitive : Role → Op
 
 def Role.create (r : Role) := r.primitive == .create
 def Role.tests (r : Role) := r == .token .check
+def choice (r : Role) (rep : Atomic.Reply) := if r.tests then rep.output.getD 0 == 0 else rep.ok
 
 def Role.request (r : Role) (x y z : UInt64) (alloc : Option UInt64) : Atomic.Request :=
   match r with

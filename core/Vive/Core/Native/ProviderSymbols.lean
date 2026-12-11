@@ -98,7 +98,7 @@ def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider
     throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
   if rule.entries.contains symbol then
     throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-  if rule.frameRuntime && shape != .header && HostABI.frameRuntimeSymbol symbol then
+  if shape != .header && HostABI.runtimeSymbol symbol rule.frameRuntime then
     throw s!"foreign C symbol '{symbol}' is reserved by the native runtime"
   if fpRuntimeSymbol symbol && rule.ieee.get then
     throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
@@ -112,24 +112,24 @@ def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider
 
 /-- Keep one declaration per provider in discovery order. A repeated
     symbol must agree on its complete C parameter roles. -/
-@[inline] def Provider.collect (check : String → Provider → Result Unit) (rows : List (String × Provider)) :
-    Result (List (String × Provider)) :=
-  go check rows [] {}
+@[inline] def Provider.collect (check : String → Provider → Result Unit) (rows : List (String × Provider))
+    (category := "foreign parameter types") : Result (List (String × Provider)) :=
+  go check category rows [] {}
 where
-  @[specialize] go (check : String → Provider → Result Unit) :
+  @[specialize] go (check : String → Provider → Result Unit) (category : String) :
       List (String × Provider) → List (String × Provider) → Std.HashMap String Provider →
       Result (List (String × Provider))
     | [], seen, _ => .ok seen.reverse
     | (symbol,shape)::rest, seen, names => do
       match names[symbol]? with
       | some prior =>
-        if prior == shape then go check rest seen names
+        if prior == shape then go check category rest seen names
         else
           check symbol shape
-          throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
+          throw s!"foreign C symbol '{symbol}' has incompatible {category}"
       | none =>
         check symbol shape
-        go check rest ((symbol,shape)::seen) (names.insert symbol shape)
+        go check category rest ((symbol,shape)::seen) (names.insert symbol shape)
 
 def checkForeignSymbols (l : Lowering) (exported : String) (frameRuntime := l.frames.runtime) :
     Result (List (String × Provider)) := do

@@ -58,7 +58,7 @@ private theorem unpassed (other : i ∉ args) :
   simp only [advance,fixed,result]
   apply update_elsewhere
   intro e mem
-  simp only [updates,List.mem_filterMap] at mem
+  simp only [updates,callWrites,List.mem_filterMap] at mem
   obtain ⟨⟨slot,formal⟩,bound,saved⟩ := mem
   have : slot ∈ args := (List.of_mem_zip bound).1
   simp at saved

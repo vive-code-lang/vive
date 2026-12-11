@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Except
 import ViveProofs.Diagnostics.Ordered
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import Vive.Core.Result.Lists
 
 /-! Admission of a captured module set or an individual brace file. -/

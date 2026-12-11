@@ -7,6 +7,7 @@ import ViveProofs.Renderer.Operands.Phrase
 namespace ViveProofs.Renderer.Words.Readback
 open Vive.C.Scalar (Expr Token Tokens CType)
 open Vive.C.Scalar.Parser (head readCall Scope)
+open Vive.C.Scalar.TokenReader (argumentPair)
 variable {scope : Scope}
 open Grammar.Lexical (Name)
 open Operands (Primary Simple NoPostfix Standalone Closed)
@@ -30,7 +31,7 @@ private theorem helper (ok : Kind.parse? name_ = some fn) : Call name_ [] fn.cal
   refine ⟨ty,?_⟩
   intro scope n left right tail x y a b
   rw [ordinary _ size]
-  unfold readCall
+  unfold readCall argumentPair
   simp only [Bool.or_eq_true,beq_iff_eq,noMacro,sel,sel32,or_self,builtin,count,prod,↓reduceIte,ok,
     a,b,List.nil_append,Option.bind_eq_bind,Option.some_bind]
   rfl
@@ -39,7 +40,7 @@ private theorem product : Call "vv_word_product" [.symbol ".",.name "hi"] (fun x
   refine ⟨rfl,?_⟩
   intro scope n left right tail x y a b
   rw [ordinary _ (by decide)]
-  unfold readCall
+  unfold readCall argumentPair
   simp [Vive.C.Scalar.Parser.macroType?,Vive.C.Scalar.Counter.builtin?,Vive.C.Scalar.Counter.parse?,a,b,Vive.C.Scalar.WordProduct.field?]
 
 private def args (id_ : String) (xs ys : Tokens) :=

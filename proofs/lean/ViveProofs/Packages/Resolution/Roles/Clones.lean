@@ -40,18 +40,7 @@ private theorem block : Separate (Keys.fromBlocks name src args locals outs part
 private theorem template (lib : ∀ d ∈ source.procs, Separate d)
     (made : Diagnostics.KeySources.Derived source rs name rename req q) : Separate q := by
   cases made with
-  | owned kind part t _ =>
-    unfold Keys.owned
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | exact block | split
-  | integer kind domain =>
-    unfold Keys.integerTraversal
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | exact block | split
-  | record kind sym ts found =>
-    unfold Keys.recordTraversal
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | exact block | split
+  | owned | integer | record => exact block
   | template _ _ h =>
     have flag := lib _ (List.mem_of_find?_eq_some h)
     unfold worker

@@ -43,7 +43,11 @@ private fn relay(x)
             refused = self.check(path)
             self.assertNotEqual(refused.returncode, 0)
             self.assertIn('unresolved private type hole', refused.stderr)
-            path.write_text(inferred + 'private fn supply(x bound:word)\n  limit(x bound)?\n')
+            path.write_text(inferred + """pub signature Pair(x bound:word)
+signature Inputs(..limits:Pair)
+private fn supply: Inputs
+  limit(limits.x limits.bound)?
+""")
             grounded = self.check(path)
             self.assertEqual(grounded.returncode, 0, grounded.stderr)
 
@@ -52,11 +56,11 @@ private fn relay(x)
             path = Path(tmp) / 'helpers.vive'
             path.write_text("""private fn within(n limit)
   guard n <= limit
-private fn identity(x:word cap:word=7) -> result:vacant
-  within(x cap)?
-  return x
-private fn independent(x:word) -> value:vacant
-  return x +% 1
+private fn identity(within:word cap:word=7) -> result:vacant
+  within within cap ? // within(within, cap)?
+  return within
+private fn independent(within:word) -> value:vacant
+  return within +% 1
 fn probe x:word -> word = independent(x)?
 """)
             observed = subprocess.check_output([ROOT/'core/.lake/build/bin/vive', 'run', path, 'probe', '41'])

@@ -1,0 +1,4 @@
+fn utf8_validate(edit src:bytes) -> valid:word ! valid:word, error:word
+  valid = 0
+  error = 1
+  fail

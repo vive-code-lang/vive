@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer.Equality
 import Vive.Core.Reference.Typing.ScalarEntry
 import Vive.Core.ByteLiterals.Issuance
 import ViveProofs.HostEntry.Arguments
@@ -109,7 +110,7 @@ theorem comparison {f : Machine.Frame} {r : Resources}
   obtain ⟨x, first, payload, off, len⟩ := string_source h later stores active types.1.1 l
   obtain ⟨y, second, data, pos, size⟩ := string_source h later stores active types.1.2 r
   refine ⟨a, b, x, y, l, r, first, second, ?_⟩
-  simp [runOp, hostOp, hostResult, l, r, payload, data, off, pos, len, size, string_bytes,
+  simp [runOp, hostOp, hostResult, IndexedBuffer.equalBytes_eq, l, r, payload, data, off, pos, len, size, string_bytes,
     Vive.HostView.Operation.destination, bind, Except.bind, pure, Except.pure]
 
 end ViveProofs.HostEntry

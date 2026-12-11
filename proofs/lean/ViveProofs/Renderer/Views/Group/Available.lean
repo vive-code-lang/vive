@@ -18,7 +18,7 @@ theorem viewRetained (cur : Current im notes policy scope m f start pc s cs loc 
     have same := kept.kept (cur.history.preserves kept) (kept.seed (.head [])) f.found
     have valid : i < args.size := (Array.getElem?_eq_some_iff.mp (Workers.live_cell source)).1
     have steady := same
-    rw [eq,entrySlots,Array.getElem?_append_left valid] at same
+    rw [eq,entrySlots_arg valid] at same
     have before : liveAt s i = .ok (.byteView d) := by simpa only [liveAt,same] using source
     have read : readByteView s i = .ok d := by simp [readByteView,before,bind,Except.bind,pure,Except.pure]
     have projectedRead : readByteView (representedBy projection s) i = .ok d := by
@@ -59,7 +59,7 @@ theorem firstBound (cur : Current im notes policy scope m f start pc s cs loc pr
         split <;> rfl
       | some slot =>
         have small : j < args.size := by rw [given.arity]; exact (List.getElem?_eq_some_iff.mp hit).1
-        simp only [entrySlots,Array.getElem?_append_left small]
+        simp only [entrySlots_arg small]
         have missing := given.present j slot hit
         have unset : slot.live = false := by simpa [hit] using h
         rw [unset] at missing

@@ -52,12 +52,12 @@ private theorem prune (xs : List Nat) (left right : Nat → Option Value) (keep_
 private theorem preserved {s : Slots} (here : keep g notes q pc args i) :
     (moveArgs s args)[i]! = s[i]! := by
   have no : i ∉ args := by simpa using (Bool.and_eq_true_iff.mp here).1
-  rw [Reference.Ownership.move_at, if_neg no]
+  rw [Reference.moveArgs_value, if_neg no]
 
 private theorem ignored {a : Location σ} (live : Active p ctx a)
     (here : keep g ctx.notes a.proc a.pc args i = false) (held : (moveArgs a.slots args)[i]! = some v) :
     ∀ m, Reference.release v m = m := by
-  rw [Reference.Ownership.move_at] at held
+  rw [Reference.moveArgs_value] at held
   split at held <;> try contradiction
   rename_i retained
   have inert : inertSlot g ctx.notes a.proc a.pc i = true := by

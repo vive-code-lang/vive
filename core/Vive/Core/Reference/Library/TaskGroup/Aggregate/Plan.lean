@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.TaskGroup.Aggregate.Inspect
     selecting the certificate only needs the loop bodies. -/
 namespace Vive.Core.Reference.Library.TaskGroup.Aggregate
 
-open Interleaving.CallTree (linear)
+open Interleaving.CallTree (Boundary boundary linear)
 
 structure Entry (c : Config) (p : Checked) (q : CheckedProc) (f : Methods src p) where
   new_ : Visit c p q .idle (first q) f.fresh.method.name unused
@@ -17,11 +17,11 @@ structure Entry (c : Config) (p : Checked) (q : CheckedProc) (f : Methods src p)
 
 def Entry.point {f : Methods src p} (e : Entry c p q f) : Point := e.new_.next true live
 
-private def entry? (c : Config) (p : Checked) (q : CheckedProc) (f : Methods src p) : Option (Entry c p q f) := do
-  let open_ ← visit? c p q .idle (first q) f.fresh.method.name unused
+private def entry? (c : Config) (view : Boundary p) (q : CheckedProc) (f : Methods src p) : Option (Entry c p q f) := do
+  let open_ ← visit? c view q .idle (first q) f.fresh.method.name unused
   if h : open_.call.pre.out = (first q).slots then
-    let refused ← finish? c p q (open_.next false unused) false request
-    let denied ← terminal? c p q (open_.next true live) (.allocate false) f.release.method.name false 1
+    let refused ← finish? c view q (open_.next false unused) false request
+    let denied ← terminal? c view q (open_.next true live) (.allocate false) f.release.method.name false 1
     return ⟨open_,h,refused,denied⟩
   none
 
@@ -34,15 +34,15 @@ structure Submit (c : Config) (p : Checked) (q : CheckedProc) (f : Methods src p
   read : Read c p q (visit.next true (received true)) (l.query at_)
   drain : Drain c p q l at_ f.query.method.name f.release.method.name
 
-private def submit? (c : Config) (p : Checked) (q : CheckedProc) (f : Methods src p) (i : Sites) :
+private def submit? (c : Config) (view : Boundary p) (q : CheckedProc) (f : Methods src p) (i : Sites) :
     Option (Submit c p q f i.layout i.submit) := do
   let l := i.layout
   let point := l.submit i.submit
-  let use_ ← visit? c p q .idle point f.submit.name callArgs
+  let use_ ← visit? c view q .idle point f.submit.name callArgs
   if h : use_.call.pre.out = point.slots then
-    let decline ← path? c p q .idle (use_.next false (received false)) (l.pick i.query (num c.offset))
-    let read ← i.heads.findSome? (read? c p q (use_.next true (received true)) (l.query i.query))
-    let drain ← drain? c p q l i.query f.query.method.name f.release.method.name i.take_
+    let decline ← path? c view q .idle (use_.next false (received false)) (l.pick i.query (num c.offset))
+    let read ← i.heads.findSome? (read? c view q (use_.next true (received true)) (l.query i.query))
+    let drain ← drain? c view q l i.query f.query.method.name f.release.method.name i.take_
     return ⟨use_,h,i.query,decline.down,read,drain⟩
   none
 
@@ -59,14 +59,16 @@ structure Plan (src : Program) (p : Checked) (q : CheckedProc) where
   fill : Build c p q entry_.point f.signal.method.name layout pc
   submit : Submit c p q f layout pc
 
-def select? (src : Program) (p : Checked) (q : CheckedProc) : Option (Plan src p q) := do
-  let f ← methods? src p q
+def select? (src : Program) (p : Checked) (q : CheckedProc) (caller : Caller src p q := {}) :
+    Option (Plan src p q) := do
+  let f ← methods? caller
   let i ← sites? q f
   let c ← config? f q i
   if h : c.bad = f.linked.task.bad ∧ linear p q ∧ VacantLocals q q.decl.locals.length then
-    let first_ ← entry? c p q f
-    let fill ← i.heads.findSome? (build? c p q first_.point f.signal.method.name i.layout i.submit)
-    let submit ← submit? c p q f i
+    let view : Boundary p := ⟨boundary p,rfl⟩
+    let first_ ← entry? c view q f
+    let fill ← i.heads.findSome? (build? c view q first_.point f.signal.method.name i.layout i.submit)
+    let submit ← submit? c view q f i
     return ⟨f,c,h.1,h.2.1,h.2.2,first_,i.layout,i.submit,fill,submit⟩
   none
 

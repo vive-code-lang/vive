@@ -168,7 +168,8 @@ def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
     let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩
     return .call name types actuals ranges
 
-@[inline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
+/-- Share the pure instruction dispatch across SSA and optimizer renamings. -/
+@[noinline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
     Operation T B := Id.run (op.traverse (m := Id) s w)
 
 /-- These operations can reach frame slots outside the explicit operand list. -/
@@ -212,8 +213,5 @@ private theorem map_state (xs : List α) (visit : α → StateM σ β) (init : �
     change ((windows.mapM (m := StateM σ) window).run ((args.mapM (m := StateM σ) actual).run init).2).2 = _
     rw [map_state,map_state]
     rfl
-
--- Generate the instruction equations once for all proofs that use them.
-attribute [local simp] Operation.traverse ScalarOp.traverse
 
 end Vive.Core

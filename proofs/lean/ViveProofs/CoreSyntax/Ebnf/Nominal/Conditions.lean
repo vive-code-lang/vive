@@ -24,7 +24,7 @@ private theorem reject (q : Bool) {failure : String} {rest : Result Unit}
   · rfl
   · cases h
 
-theorem hostName (ok : checkRecord p find r = .ok ()) (flag : r.isHostView) : r.params = [] := by
+theorem hostName (ok : checkRecord find r = .ok ()) (flag : r.isHostView) : r.params = [] := by
   unfold checkRecord at ok
   split at ok <;> try contradiction
   simp only [pure_bind] at ok

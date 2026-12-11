@@ -47,17 +47,27 @@ def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Boo
           ⟨a.name, a.ty, a.live, ok a.name, err a.name, a.exactRoot?, choices, a.productRoots?,
            if byValue a.name then some true else none⟩ }
 
+/-- Specialize the permission once for a batch of field queries. -/
+private def readPermission (r : Record) (origin : Option String) :
+    {read : String → Bool // read = r.canReadFieldFrom origin} :=
+  let all := r.canOpenFrom origin
+  let width := if all || r.isHostOwned then 0 else r.fields.length
+  ⟨Analysis.withMembers width r.readableFields fun listed name => all || (!r.isHostOwned && listed name),rfl⟩
+
 private def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=
   let origin := origin.map fun file => r.layoutAuthority ⟨file,some file⟩
-  let fields := r.fields.filterMap fun f =>
-    if r.canReadFieldFrom origin f.name then some ⟨f.name, f.ty⟩ else none
+  let canOpen := r.canOpenFrom origin
   { name := r.name, params := r.params, resource := r.isResource, hostOwned := r.isHostOwned,
     anchor := r.anchor, anchorView? := r.anchor.map Ty.anchorView,
-    anchorField? := if r.canOpenFrom origin then r.anchorField else none,
+    anchorField? := if canOpen then r.anchorField else none,
     pairedRoots? := r.pairRoots? records (r.params.map Ty.var),
-    pairedFields? := if r.canOpenFrom origin then r.pairedFields else none,
-    constructible := r.canOpenFrom origin, fields := if r.cases.isEmpty then fields else []
-    alternatives := if r.openCases || r.canOpenFrom origin then
+    pairedFields? := if canOpen then r.pairedFields else none,
+    constructible := canOpen
+    fields := if r.cases.isEmpty then
+      let read := (readPermission r origin).val
+      r.fields.filterMap fun f => if read f.name then some ⟨f.name,f.ty⟩ else none
+      else []
+    alternatives := if r.openCases || canOpen then
       (r.casesAt (r.params.map Ty.var)).map fun (name,fs) => (name,fs.map (·.1.ty))
       else []
     uses := r.derives.map ValueUse.spelling

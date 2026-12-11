@@ -16,6 +16,12 @@ open Vive.Core
 private def bounds (source : Checked) (name : String) : Result (List Bool) := do
   elisions (← lowerKeys source name) name
 
+private def certified (graph : Checked) (name : String) : IO Unit := do
+  let target ← IO.ofExcept (Vive.Compiler.Optimization.beforeLayout graph name)
+  let choices := Vive.Compiler.Optimization.selectedChoices target
+  if let .error gap := Vive.Compiler.Optimization.inspectGraph graph target.graph name (picks := choices) then
+    throw (IO.userError s!"{name} failed at {gap.procedure} {gap.pc} ({gap.reason})")
+
 private def projections (path : System.FilePath) : IO Unit := do
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("shared",1),("adjacent",2),("delegated",2),("mutable",0),("escaped",0),("observed",0),
@@ -28,6 +34,7 @@ private def projections (path : System.FilePath) : IO Unit := do
       | (.step (.borrow _ a _) .., .step (.borrow _ b _) ..) => a != b
       | _ => false
     unless redirected == wanted do throw (IO.userError s!"redirected {redirected} snapshot loans in {name}")
+    if redirected > 0 then certified graph name
 
   -- Host admission separates fixed from current. The loop overwrites the
   -- comparison temporary, but fixed.x stays constant on both call exits.
@@ -75,6 +82,8 @@ def main (args : List String) : IO Unit := do
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
   let source ← Vive.Compiler.load path
   predicates source
+  for name in ["reloaded_copy", "stored_zero", "retained_refusal"] do
+    certified (← IO.ofExcept (lowerKeys source name)) name
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),
                         ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("move_reads",[false,false]), ("record_margin",[false,true]),
@@ -194,11 +203,14 @@ def main (args : List String) : IO Unit := do
 
   -- A later guard can establish a width absent from every initial site.
   -- Without one, the implicit zero-width bound still holds.
-  for size in [0,8] do
+  for size in [0,1,8] do
     let g ← IO.ofExcept (Vive.Compiler.fromSource
       s!"proc late in src:bytes {formals} ok = err =\nlocals n:word\nbytes.len n src\nle {size} n ?\nreturn ok\nend")
     let p ← IO.ofExcept (g.procedure "late")
-    let plan := GapPlan.analyze p ((Array.range names.length).map fun i => .indexed 0 0 (.reg (i+1)) 1)
+    let uses := (Array.range names.length).map fun i => GapPlan.Demand.indexed 0 0 (.reg (i+1)) 1
+    -- Refuting a wide request at this site must still allow a narrower replay.
+    let uses := if size == 1 then uses.push (.indexed 2 0 (.lit 0) 2) else uses
+    let plan := GapPlan.analyze p uses
     let after := plan.atSites #[.indexed 2 0 (.lit 0) 1]
     unless after.proveGap 2 (.extent 0) .zero size && !after.proveGap 2 (.extent 0) .zero (size+1) do
       throw (IO.userError s!"wrong extent after guarding {size} bytes")

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Ordinal.Region
+import ViveProofs.Text.Prefix
+import ViveProofs.Wire.Decimal
 import ViveProofs.Renderer.Views.Ordinal.Access
 import ViveProofs.Renderer.Views.Iteration.Words
 import ViveProofs.Renderer.Views.Iteration.Slots
@@ -13,6 +15,18 @@ open Vive.C.Views (Worker Block)
 open Vive.C.Views.Control (Attached name)
 open Vive.Core.Native.ViewC.Ordinal
 variable {q : CheckedProc} {w : Worker} {b : Block}
+
+/-- The label of an attached instruction decodes to its source PC. -/
+theorem header_read (marked : name entry = Vive.C.label pc) : headerPC? entry = some pc := by
+  have strip : (Vive.C.label pc).drop 1 = toString pc := by
+    apply String.ext
+    rw [ViveProofs.Text.drop_eq]
+    rfl
+  rw [headerPC?,marked,strip,(ViveProofs.Wire.Numeral.rendered pc).parse]
+
+theorem header_site (read : headerPC? entry = some head) (marked : name entry = Vive.C.label pc) :
+    pc = head :=
+  Option.some.inj ((header_read marked).symm.trans read)
 
 theorem index (mark : name label = Vive.C.label pc) (mem : label ∈ labels) (valid : pc < q.code.size) :
     pc ∈ indices q labels := by

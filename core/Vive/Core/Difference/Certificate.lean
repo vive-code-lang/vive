@@ -48,6 +48,40 @@ def operation (names : Names) (ok : Bool) : Op → Action
   | .cmp c (.lit k) (.reg a) => .establish .zero (key names a) ((c.edge ok).flip.lowerBound k.toNat)
   | _ => .keep
 
+/-- A fixed valuation of the abstract frame. A word has the same value
+    under every SSA name. -/
+structure Model where
+  word : Nat → Nat
+  extent : Nat → Nat
+
+def Model.value (m : Model) : Values
+  | .zero => 0
+  | .word i | .result i | .version i _ => m.word i
+  | .extent i => m.extent i
+
+/-- Follow only edges whose unprojected premises hold in this model.
+    Dropping an operation during projection can only relax its premises. -/
+def Model.successors (m : Model) (p : CheckedProc) (pc : Nat) : List Nat :=
+  match p.code[pc]? with
+  | some (.jump dst) => [dst]
+  | some (.step op yes no) => [true,false].filterMap fun side =>
+    if (operation ⟨0,{}⟩ side op).Permits m.value m.value then some (if side then yes else no) else none
+  | _ => []
+
+def Model.reached (m : Model) (p : CheckedProc) : Array Bool :=
+  (ControlFlow.reachable p.code.size (m.successors p)).toOption.getD #[]
+
+/-- Refute a width only on a reachable path. There is no need to
+    traverse the graph when the valuation satisfies every request. -/
+def Model.remaining (m : Model) (p : CheckedProc) (uses : Array Demand) : Array Demand :=
+  let fits := fun (u : Demand) => decide (m.value u.low + u.width ≤ m.value u.high)
+  if uses.all fits then uses else
+    let reached := m.reached p
+    uses.filter fun u => reached[u.pc]? != some true || fits u
+
+def Model.rulesOut (p : CheckedProc) (models : List Model) (uses : Array Demand) : Bool :=
+  (models.foldl (fun pending m => m.remaining p pending) uses).isEmpty
+
 @[inline] def Slice.atPC (s : Slice) (pc : Nat) : Names := ⟨s.names.size,s.names[pc]?.getD {}⟩
 
 def Slice.transfer (s : Slice) (pc dst : Nat) (op : Op) (ok : Bool) : EdgeTransfer :=
@@ -116,7 +150,8 @@ structure Answers (p : CheckedProc) where
 structure Replay (p : CheckedProc) where
   certificates : Value → Value → List (Certificate p)
   query : Array Demand → Answers p → Answers p
-  known : Std.HashSet (Nat × Value × Value) := {}
+  /-- All widths at or above this threshold need no further replay. -/
+  known : Std.HashMap (Nat × Value × Value) Nat := {}
   /-- No replayed slice can supply a positive width to these extents. -/
   noExtentBound : Std.HashSet Nat := {}
 
@@ -142,7 +177,7 @@ private def Replay.needed (r : Replay p) (pc : Nat) (high low : Value) (width : 
   let possible := match high with
     | .extent i => width == 0 || !r.noExtentBound.contains i
     | _ => true
-  possible && !r.known.contains (pc,high,low)
+  possible && !(r.known[(pc,high,low)]?).any (· ≤ width)
 
 def Plan.proveGap (plan : Plan p) (pc : Nat) (high low : Value) (width : Nat) : Bool :=
   (plan.answers.facts[(pc,high,low)]?).any (width ≤ ·) || plan.certificates.any (established · pc high low width) ||
@@ -169,8 +204,9 @@ theorem Plan.witness (plan : Plan p) (hit : plan.proveGap pc high low width = tr
 
 def Plan.proves (plan : Plan p) (q : Demand) := plan.proveGap q.pc q.high q.low q.width
 
-def Replay.record (extra : Replay p) (uses : Array Demand) : Replay p :=
-  {extra with known := uses.foldl (fun ks u => ks.insert (u.pc,u.high,u.low)) extra.known}
+def Replay.record (extra : Replay p) (uses : Array Demand)
+    (fromWidth : Demand → Nat := fun _ => 0) : Replay p :=
+  {extra with known := uses.foldl (fun ks u => ks.insert (u.pc,u.high,u.low) (fromWidth u)) extra.known}
 
 /-- Replay once per original slice for new query sites. Remember strongest
     bounds and misses, retaining no additional certificates. -/

@@ -1,13 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.CallCustody
+import Vive.Core.Reference.CallFrame
 import Vive.Core.Reference.FrameOccupancy.Inventory
 
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
-
-theorem move_at (s : Slots) (ids : List Nat) (i : Nat) :
-    (moveArgs s ids)[i]! = if i ∈ ids then none else s[i]! := by
-  simp only [CallInventory.value_eq_join,CallCustody.saved_slot]
 
 theorem set_other (s : Slots) (v : Option Value) (apart : i ≠ j) :
     (s.set! i v)[j]! = s[j]! := by
@@ -65,7 +61,7 @@ theorem pack (a : Asset) (read : ids.mapM (liveAt s) = .ok vs) (distinct : ids.N
   obtain ⟨inside,weight⟩ := a.gather read
   have old := a.move s distinct inside
   have put := a.set (moveArgs s ids) (i := dst) (by simpa [moveArgs_size] using room) (.some v)
-  simp only [some,bound,move_at,apply_ite a.slot,none,spare,ite_self,Nat.add_zero] at put
+  simp only [some,bound,moveArgs_value,apply_ite a.slot,none,spare,ite_self,Nat.add_zero] at put
   omega
 
 def publish (s : Slots) (writes : List (Nat × Option Value)) :=
@@ -145,16 +141,17 @@ theorem entry (a : Asset) (proc : CheckedProc) (args : Slots) :
     a.frame (entrySlots proc args) = a.frame args := by
   unfold entrySlots frame
   rw [Array.toList_append,weight.append]
-  suffices weight a.slot (proc.decl.locals.toArray.map (fun s =>
-      (s.byteSource.bind (initialView args)).map Value.byteView)).toList = 0 by exact congrArg (fun n => weight a.slot args.toList + n) this
+  suffices weight a.slot (proc.decl.locals.toArray.map (initialLocal args)).toList = 0 by
+    exact congrArg (fun n => weight a.slot args.toList + n) this
   apply weight.zero
   intro x mem
   obtain ⟨s,_,rfl⟩ := Array.mem_map.mp (Array.mem_toList.mp mem)
+  unfold initialLocal
   cases s.byteSource.bind (initialView args) <;> simp
 
 theorem gathered (a : Asset) (s : Slots) (ids : List Nat) :
-    a.frame ((ids.map fun i => s[i]!).toArray) = weight (fun i => a.slot s[i]!) ids := by
-  simp [frame,weight,List.map_map,Function.comp_def]
+    a.frame (gatherArgs s ids) = weight (fun i => a.slot s[i]!) ids := by
+  simp [gatherArgs,frame,weight,List.map_map,Function.comp_def]
 
 private theorem range_le (f : Nat → Nat) (n k : Nat) (le : n ≤ k) (endAt : ∀ i, n ≤ i → f i = 0) :
     weight f (List.range k) = weight f (List.range n) := by
@@ -197,7 +194,7 @@ theorem restoreShared (a : Asset) (s : Slots) (ids : List Nat) (returned : Slots
       simp [writes]
   have updated := a.installShared (moveArgs s ids) writes (List.pairwise_map.mpr distinct) (by
     rw [dest]
-    exact fun i hi => ⟨by simpa [moveArgs_size] using inside i hi,by simp [move_at,hi]⟩)
+    exact fun i hi => ⟨by simpa [moveArgs_size] using inside i hi,by simp [moveArgs_value,hi]⟩)
   rw [payload] at updated
   rw [← prefixSize a returned free]
   simpa only [publish,restoreArgs,writes,List.foldl_map,weight,List.map_map,Function.comp_def] using updated

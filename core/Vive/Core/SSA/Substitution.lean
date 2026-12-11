@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Resolution
-import Std.Data.TreeSet.AdditionalOperations
+import Std.Data.TreeSet.Basic
 
 namespace Vive.Core.SSA
 
@@ -42,17 +42,17 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
             if current matches .param .. then
               users := users.alter current fun us => some (i :: us.getD [])
         let key := p.column norm
-        if let some j := leaders[key]? then
-          let other := ps[j.val]
-          if matched : i != j && !aliases.val.contains other.value && other.column norm == key then
-            have eq : other.column norm = p.column norm := eq_of_beq (Bool.and_eq_true_iff.mp matched).2
-            have prev : other ∈ ps := Array.getElem_mem j.isLt
-            if j < i then pure (⟨(p.value,other.value),.merge here prev norm prior eq.symm⟩ : Edit initial ps) else
-              leaders := leaders.insert key i
-              pure (⟨(other.value,p.value),.merge prev here norm prior eq⟩ : Edit initial ps)
-          else
+        let (priorLeader,updated) := leaders.getThenInsertIfNew? key i
+        leaders := updated
+        let some j := priorLeader | continue
+        if i == j then continue
+        let other := ps[j.val]
+        if matched : !aliases.val.contains other.value && other.column norm == key then
+          have eq : other.column norm = p.column norm := eq_of_beq (Bool.and_eq_true_iff.mp matched).2
+          have prev : other ∈ ps := Array.getElem_mem j.isLt
+          if j < i then pure (⟨(p.value,other.value),.merge here prev norm prior eq.symm⟩ : Edit initial ps) else
             leaders := leaders.insert key i
-            continue
+            pure (⟨(other.value,p.value),.merge prev here norm prior eq⟩ : Edit initial ps)
         else
           leaders := leaders.insert key i
           continue

@@ -199,7 +199,7 @@ theorem execute {c : Certificate p name} (ready : Arguments p c.proc.decl args m
       Confined (authorized ⟨c.proc.decl,args⟩) m out.memory := by
   have observed := Schedule.executed ran
   let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
-  let boot := Scheduler.privateBanks {protocols := g.shared,memory := m} (System.initial args.size).toArray c.proc.decl.locals.length
+  let boot := Scheduler.rootBanks c.proc args g m
   change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.proc args boot.1) boot.2 ticks =
     .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
   obtain ⟨ticks,last,w,done,same⟩ := observed
@@ -211,6 +211,6 @@ theorem execute {c : Certificate p name} (ready : Arguments p c.proc.decl args m
   refine ⟨tag,slots,exit,auth,FrameOccupancy.Composition.atReturn frame resolved typed path stop,?_,same ▸ limited⟩
   intro i original
   have bound : i.val < args.size := typed.arity.symm ▸ i.isLt
-  rw [Schedule.descriptor_kept stable (List.mem_of_find?_eq_some found) original path,entrySlots,Array.getElem?_append_left bound]
+  rw [Schedule.descriptor_kept stable (List.mem_of_find?_eq_some found) original path,entrySlots_arg bound]
 
 end Vive.Core.Reference.Interleaving.Projected

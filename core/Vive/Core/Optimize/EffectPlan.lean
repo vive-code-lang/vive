@@ -220,7 +220,8 @@ def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : S
 def EffectPlan.region (plan : EffectPlan) (slots : SlotTable p) (pcs : Array Nat) : Footprint :=
   let cursor := plan.atProc p slots
   pcs.foldl (init := ({} : Footprint)) fun row pc =>
-    row.join (cursor.instruction p.code[pc]!).during
+    let during := (cursor.instruction p.code[pc]!).during
+    if during == {} then row else row.join during
 
 def EffectPlan.stableExtent (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) (slot : Nat) : Bool :=
   (plan.region p.slotTable pcs).stableExtent slot

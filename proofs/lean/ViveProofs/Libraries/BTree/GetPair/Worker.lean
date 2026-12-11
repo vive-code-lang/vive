@@ -21,9 +21,9 @@ private theorem header (down : Descend p pol q m x t) : Route p pol q m x a l h 
   refine At.write (g.body.site 7) 9 0 rfl ?_
   refine testZero (g.body.site 8) width rfl ?_ ?_
   · intro zero
-    exact At.rebase (down _ (Nat.zero_le _) (x.emptyNode part zero)) rfl
+    exact down _ (Nat.zero_le _) (x.emptyNode part zero) s
   · intro nz
-    exact At.rebase (last g down nz part) rfl
+    exact last g down nz part s
 
 private theorem route {depth : Nat} (tree : Tree v a l h depth) : Route p pol q m x a l h := by
   induction tree with

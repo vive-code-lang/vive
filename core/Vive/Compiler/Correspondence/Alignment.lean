@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Link
 import Vive.Analysis.Reachable.QueryProof
 import Vive.Core.Reference.Refusal
@@ -75,13 +74,13 @@ abbrev Point (p q : Checked) (a b : CheckedProc) (i j : Nat) :=
 abbrev Header (names : List String) (a b : CheckedProc) :=
   Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf ∧
     Link.SameBoundary id a.decl b.decl ∧ (∀ cb ∈ a.decl.callback, cb.1 ∈ names) ∧
-    ∀ n ∈ a.code.toList.filterMap Link.target, n ∈ names
+    Link.Closed a.code names
 
 structure Body (p q : Checked) (names : List String) (a b : CheckedProc) : Prop where
   header : Header names a b
   visit : a.decl.nativeLeaf = none → ∀ i j, Point p q a b i j → ∃ more, edges p q a b (i,j) = .ok more
 
-def checkBody (p q : Checked) (names : List String) (a b : CheckedProc) :
+def checkBody (p q : Checked) (names : List String) [DecidablePred (· ∈ names)] (a b : CheckedProc) :
     Result (PLift (Body p q names a b)) := do
   if same : Header names a b then
     if foreign : a.decl.nativeLeaf.isSome then
@@ -96,16 +95,13 @@ def checkBody (p q : Checked) (names : List String) (a b : CheckedProc) :
   else throw s!"{a.decl.name}: frame, provider contract, or set of callees differs"
 
 abbrev Covered (p q : Checked) (names : List String) (n : String) :=
-  ∃ a b, p.findProc? n = some a ∧ q.findProc? n = some b ∧ Body p q names a b
+  Link.Paired p q n n (Body p q names)
 
 private def checkAll (p q : Checked) (names : List String) :
     Result (PLift (∀ n ∈ names, Covered p q names n)) :=
-  Certification.all (xs := names) fun n => do
-    match h : p.findProc? n, h' : q.findProc? n with
-    | some a,some b =>
-      let pair ← checkBody p q names a b
-      return ⟨a,b,h,h',pair.down⟩
-    | _,_ => throw s!"missing instantiated definition '{n}'"
+  let members := Analysis.indexedMembers names.length names
+  letI := Analysis.decideMembers members
+  Link.checkPairs p q names (checkBody p q names) fun n => s!"missing instantiated definition '{n}'"
 
 structure Certificate (left right : Checked) (root : String) where
   names : List String
@@ -238,9 +234,8 @@ theorem Site.step (s : Site p q names a b i j) (hit : a.code[i]? = some (.step o
   · unfold branches; split <;> simp_all
 
 theorem Body.calls {pc : Nat} (pair : Body p q names a b)
-    (fetch : a.code[pc]? = some (.step (.call n ts xs ws) y z)) : n ∈ names := by
-  apply pair.header.2.2.2.2
-  exact List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? fetch),rfl⟩
+    (fetch : a.code[pc]? = some (.step (.call n ts xs ws) y z)) : n ∈ names :=
+  pair.header.2.2.2.2.called fetch
 
 theorem Site.calls (s : Site p q names a b i j)
     (hit : a.code[i]? = some (.step (.call name ts args windows) y z)) : name ∈ names := s.body.calls hit

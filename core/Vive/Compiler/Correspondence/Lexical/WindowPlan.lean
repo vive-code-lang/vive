@@ -39,31 +39,12 @@ theorem Chain.prepared (p : Chain s ws 0 ins xs) (ok : shapes ws ins.length) (ou
       exact rel.prepared (by simp [List.getElem?_append_left h,h]) prep project
     · have k : j-ins.length < outs.length := by omega
       have len := p.size
-      rw [output (by omega) (by omega),(prepare_plain prep (ok.plain (by omega))).1]
+      have index : (ins ++ outs)[j]? = some outs[j-ins.length] := by
+        rw [List.getElem?_append_right (by omega),List.getElem?_eq_getElem k]
+      rw [output (by omega) (by omega),prepare_actual prep (ok.plain (by omega)) index]
       have fresh := occupied (out _ (List.getElem_mem k))
-      rw [List.getElem?_toArray,List.getElem?_map,List.getElem?_append_right (by omega),List.getElem?_eq_getElem k]
       exact congrArg some fresh
   exact ⟨kept,by rwa [←exact_]⟩
-
-theorem preserved {j : Nat} {val : Option Value} {kept : List (Nat × ByteView)}
-    (bound : j < (ret : Slots).size) (original : ret[j]? = some val ∨ ∃ v, (j,v) ∈ kept)
-    (all : ∀ v, (j,v) ∈ kept → some (Value.byteView v) = val) :
-    (restoreParents kept ret)[j]? = some val := by
-  induction kept generalizing ret with
-  | nil => simpa [restoreParents] using original
-  | cons pair tl ih =>
-    obtain ⟨i,v⟩ := pair
-    let after_ := ret.set! i (some (.byteView v))
-    change (restoreParents tl after_)[j]? = _
-    apply ih (by simpa [after_] using bound) _ (fun w hit => all w (List.mem_cons_of_mem _ hit))
-    by_cases same : i = j
-    · subst i
-      left
-      have := all v (by simp)
-      simp [after_,Array.set!_eq_setIfInBounds,bound,this]
-    · rcases original with before|⟨w,prior⟩
-      · left; simpa [after_,Array.set!_eq_setIfInBounds,same] using before
-      · right; exact ⟨w,by simpa [Ne.symm same] using prior⟩
 
 private theorem borrow {x : Actual} {b : Borrow} (a : tie s ws j i x) (h : s[i]? = some (some b.encode)) :
     ∃ child, x = .view child := by
@@ -90,7 +71,7 @@ theorem Chain.restored (p : Chain s ws 0 ins xs)
   have at_ : (ins++outs)[j]? = some i := by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp idx).1,idx]
   obtain ⟨which,all⟩ := prepare_projection ready (List.mem_zipIdx_iff_getElem?.mpr at_)
   rw [occupied h] at which all
-  apply preserved (Array.getElem?_eq_some_iff.mp loc).1 _ all
+  apply restoreParents_slot (Array.getElem?_eq_some_iff.mp loc).1 _ all
   rcases which with r|r
   · left
     rw [input item] at r

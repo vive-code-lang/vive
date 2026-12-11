@@ -373,7 +373,7 @@ theorem Valid.returned (valid : Valid s q) (size : args.size = q.decl.args.lengt
     ∃ pc i events, Actual s.graph q policy (entrySlots q args) pc slots events ∧
       Authored s q.decl policy (entrySlots q args) i slots events ∧ s.script.forms[i]? = some (.halt ok) := by
   obtain ⟨pc,events,path,ret⟩ := execution run
-  obtain ⟨i,at_,story⟩ := valid.prefix (by simp [entrySlots,Proc.slots,size]) path
+  obtain ⟨i,at_,story⟩ := valid.prefix (entrySlots_width size) path
   exact ⟨pc,i,events,path,story,valid.exit at_ ret⟩
 
 end Vive.Compiler.Correspondence.Frame.Order

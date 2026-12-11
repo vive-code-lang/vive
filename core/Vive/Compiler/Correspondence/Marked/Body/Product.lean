@@ -105,6 +105,15 @@ def matchOwner (c : Expression.Source) (name : String) (args : Array Token) (key
   openFields c args (← give o.ty (.owner key)) 1 fields.toList
   return true
 
+/-- Opening the active case consumes a stored sum on either path.
+    An ignored payload still goes through the ordinary field checks. -/
+def refutableOwner (c : Expression.Source) (tag : Token) (names : Array Token) (key : Key) : Action Bool := do
+  for (name,fields) in c.types.alternatives (← held key).ty do
+    let selected := name == tag.tagName
+    let bindings := if selected then names else Array.replicate fields.size {tag with text := "_"}
+    if ← matchOwner c name bindings key then return selected
+  missing "missing owning alternative"
+
 /-- Propagation opens a represented helper Result at its use site.
 The owning payload is received before any subsequent computation. -/
 def active (c : Expression.Source) (site : Site) (cause : Cause) (v : Datum) : Action Datum := do

@@ -75,4 +75,21 @@ theorem foldlRange_list (size : Nat) (init : α) (step : α → Nat → α) :
   | zero => rfl
   | succ n ih => rw [List.range_succ,List.foldl_append,List.foldl_cons,List.foldl_nil,ih,Nat.fold]
 
+/-- Select entries without first materializing their ordinal pairs. -/
+abbrev filterMapArray (items : Array α) (f : Nat → α → Option β) : List β :=
+  items.toList.zipIdx.filterMap fun (x,i) => f i x
+
+@[inline] private def collect (items : Array α) (f : Nat → α → Option β) :=
+  flatMapArray items fun i x => (f i x).toList
+
+@[csimp] private theorem filterMapArray_eq : @filterMapArray.{u,v} = @collect.{u,v} := by
+  funext α β items f
+  unfold filterMapArray collect flatMapArray
+  generalize items.toList.zipIdx = xs
+  induction xs with
+  | nil => rfl
+  | cons pair xs ih =>
+    obtain ⟨x,i⟩ := pair
+    cases h : f i x <;> simp [h,ih]
+
 end Vive.Analysis.Indexed

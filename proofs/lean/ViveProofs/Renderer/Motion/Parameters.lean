@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Motion.Entry
-import Vive.C.Scalar.Adapter
+import Vive.C.Scalar.Adapter.Transfer
 
 /-! Word inputs to a scalar C wrapper already have the width of
     its parameters. Its private result slot occupies a visible

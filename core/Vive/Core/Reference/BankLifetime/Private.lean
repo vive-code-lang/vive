@@ -9,20 +9,6 @@ open Table (frame Flow)
 
 variable {i : Nat} {w : World} {rs : Array Row} {args : Slots}
 
-theorem extended_size : (privateBanks w rs k).1.size = rs.size+k := by simp [privateBanks]
-
-theorem untouched (room : i < rs.size) : (privateBanks w rs k).1[i]? = rs[i]? := by
-  simp [privateBanks,Array.getElem?_append,room]
-
-theorem local_name (outside : rs.size ≤ i) (at_ : (privateBanks w rs k).1[i]? = some r) :
-    r.bank = w.nextBank + (i-rs.size) := by
-  have inside := (Array.getElem?_eq_some_iff.mp at_).1
-  rw [extended_size] at inside
-  have room : i-rs.size < k := by omega
-  simp [privateBanks,Array.getElem?_append_right outside,room] at at_
-  cases at_
-  rfl
-
 theorem unowned {q : CheckedProc} (local_ : args.size ≤ i) (r : Row) :
     Minted r (entrySlots q args)[i]! := by
   intro token xs held
@@ -68,14 +54,13 @@ theorem enter (q : CheckedProc) (width : rs.size = args.size) :
     change Nat at i
     obtain ⟨_,at_,slot⟩ := Table.frame_get.mp got
     by_cases room : i < rs.size
-    · rw [untouched room] at at_
+    · rw [Scheduler.privateBanks_left room] at at_
       have before : args[i]! = y.value := by
-        simpa only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (width ▸ room)] using slot
+        simpa only [entrySlots_value (width ▸ room)] using slot
       exact .inl ⟨y,Table.frame_get.mpr ⟨by simp,at_,before⟩,.same _ _⟩
     · have outside : rs.size ≤ i := by omega
-      have inside := (Array.getElem?_eq_some_iff.mp at_).1
-      rw [extended_size] at inside
-      exact .inr ⟨outside,inside,local_name outside at_,show Minted y.row y.value from slot ▸ unowned (width ▸ outside) _⟩
+      obtain ⟨inside,row⟩ := Scheduler.privateBank outside at_
+      exact .inr ⟨outside,inside,congrArg Row.bank row,show Minted y.row y.value from slot ▸ unowned (width ▸ outside) _⟩
 
 theorem supplied (q : CheckedProc) (allowed : Passable rs.size ids) (separate : ∀ i ∈ ids, i ∉ hidden)
     (values : Picked caller ids args) (size : args.size = ids.length)

@@ -183,10 +183,12 @@ at the first slot whose incoming state the earlier visit cannot absorb.
 [The proof](../Vive/Core/Check/JoinProof.lean) shows that skipping this
 prefix preserves the result and the first error of a full scan.
 
-The [priority queue](../Vive/Analysis/OrderedWorklist.lean) merges sorted
-runs of pending edges. For any priority function its proof relates the
-implementation to a single list ordered by that function, including
-duplicate edges and the first error. The
+The [priority queue](../Vive/Analysis/OrderedQueue.lean) merges sorted runs.
+The [worklist proof](../Vive/Analysis/OrderedWorklist.lean) relates frame
+admission to a single list in priority order, including duplicate edges
+and the first error. The [gap solver](../Vive/Core/Difference/Plan.lean)
+uses this queue to [widen in source order](../Vive/Analysis/Flow/Solver.lean),
+with at most one pending entry per instruction. The
 [checker benchmark](../../benchmarks/studies/core/surface_lift/README.md#measure-joins-in-the-checker)
 varies the frame width and the number of pending branches separately.
 
@@ -223,10 +225,18 @@ use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
 reports a repeated name. `NameIndex.checked_iff` proves that it accepts
 exactly the lists with distinct names and finds the same declaration as a
 search in source order. The [record checker](../Vive/Core/Check/Records.lean)
-keeps that index for derived permissions, C object layouts and procedure slots.
+uses the index for anchored fields, paired positions and projections.
+For a refused `paired` declaration, the diagnostic identifies repeated,
+missing or ineligible fields. A `via` mismatch reports the anchor type
+expected for the nested position. The same index serves derived permissions,
+C object layouts and procedure slots.
 `Check.records_checked` proves that every input record passed its field
 and attribute checks and that ordering returned the checked record list.
 `CheckedRecords.perm` shows that ordering preserved every declaration.
+When inline layouts form a cycle, the [layout checker](../Vive/Core/Check/Inline.lean)
+traces the fields in one cycle, such as `Right.payload -> Left.next -> Right`.
+Other records that depend on that cycle are omitted. Storing recursive
+children in `slots<T>` breaks the inline dependency on `T`.
 
 A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
@@ -255,6 +265,19 @@ When merging read loans or opening a record in place, the checker keeps
 each immediate parent once in slot order. [`orderedParents_eq`](../Vive/Core/Check/ParentOrder.lean)
 proves that ordering just those parents agrees with scanning the whole frame.
 
+The slot checker uses the record index to resolve a position's
+[view roots](../Vive/Core/ScopedRecords.lean) and check whether an
+edited record can lend a window. [`Check.declared_checks`](../Vive/Core/Check/SlotDeclarations.lean)
+recovers the position, loan and initial local checks in source order.
+For positions, [`PositionViews`](../Vive/Core/IR/PositionViews.lean)
+resolves each backing view to the first slot of that name in the frame.
+For a position argument, the view must be a live argument on both exits.
+Two positions can hand off a mutable descriptor if their lifetimes do
+not overlap. The [position checker](../Vive/Core/Check/PositionDeclarations.lean)
+reports both names, the descriptor and the boundary if they overlap.
+[`Check.mutable_positions_exclusive`](../Vive/Core/Check/Anchors.lean)
+proves that declaration admission excludes such an overlap at entry,
+on success and on refusal.
 The [lender lookup](../Vive/Core/Check/LenderNames.lean)
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its

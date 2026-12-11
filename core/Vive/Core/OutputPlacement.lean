@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Structural
 import Std.Data.TreeSet.Basic
 import Vive.Core.SlotUse
@@ -23,7 +24,9 @@ open SlotUse (argUses disjoint)
 private structure State where
   pc : Nat
   full : Bool
-  deriving BEq, Inhabited
+
+/-- Each instruction can be visited once vacant and once full. -/
+private def State.index (s : State) := 2 * s.pc + s.full.toNat
 
 private structure Exits where
   yes : List Bool := []
@@ -37,7 +40,7 @@ private structure Key where
   name : String
   selected : Option Nat
   initial : Bool
-  deriving BEq
+  deriving BEq, Hashable
 
 /-- The complete dependency set includes the summarized procedure itself. -/
 private structure Summary where
@@ -46,15 +49,11 @@ private structure Summary where
 
 /-- Only membership is observable. Insert the smaller set into the larger tree. -/
 def mergeDependencies (left right : Std.TreeSet String) : Std.TreeSet String :=
-  if left.size < right.size then right.insertMany left.toList else left.insertMany right.toList
-
-private structure Cached where
-  key : Key
-  summary : Summary
+  if left.size < right.size then right.insertMany left else left.insertMany right
 
 private structure Search where
   remaining : Nat
-  cache : List Cached := []
+  cache : Std.HashMap Key Summary := {}
   deriving Inhabited
 
 /-- Failure must retain the root's remaining budget and completed summaries. -/
@@ -108,6 +107,20 @@ private def permits (d : Proc) (full : Bool) : Op → Bool
   | .sput .. | .stake .. | .smove .. => true
   | _ => false
 
+/-- A refused primitive always preserves fullness. On success, only a
+    recognized initializer may touch the selected place, and only once. -/
+private def success? (d : Proc) (selected : Option Nat) (full : Bool) (op : Op) : Option Bool := do
+  -- Opening a compact cursor cannot fill a word or opaque output. Occupancy
+  -- rules out reading a vacant output as the optional starting index.
+  if op matches .compactOpen .. then
+    guard (!full)
+    return false
+  guard (permits d full op)
+  let some i := selected | return full
+  if disjoint i op then return full
+  guard (!full && creates i op)
+  return true
+
 private def windowUses (i : Nat) (w : CallWindow) : Bool :=
   argUses i w.start || argUses i w.count
 
@@ -115,99 +128,73 @@ private def windowUses (i : Nat) (w : CallWindow) : Bool :=
     The selected index is a callee formal, not the original root argument.
     Recursion is refused before cache lookup; a cached subtree also cannot
     contain any active ancestor. Failed/exhausted analyses install nothing. -/
-private partial def analyze (p : Checked) (stack : List String) (name : String)
+private partial def analyze (lookup : String → Option CheckedProc) (stack : List String) (proc : CheckedProc)
     (selected : Option Nat) (initial : Bool) : Analysis Summary := do
   spend
+  let name := proc.decl.name
   if stack.contains name then failure
   let key : Key := ⟨name, selected, initial⟩
   let search ← OptionT.lift (get : StateM Search Search)
-  if let some cached := search.cache.find? (·.key == key) then
-    if stack.any cached.summary.dependencies.contains then failure
-    return cached.summary
-  let proc ← ofOption <| p.procs.find? (·.decl.name == name)
+  if let some cached := search.cache[key]? then
+    if stack.any cached.dependencies.contains then failure
+    return cached
   if proc.decl.nativeLeaf.isSome || !proc.decl.params.isEmpty then failure
   if let some i := selected then
     let slot ← ofOption proc.decl.args[i]?
     if initial || slot.live || slot.origins.isSome then failure
   let stack := name :: stack
   let mut pending : List State := [⟨0, initial⟩]
-  let mut seen : List State := []
+  let mut seen := Array.replicate (2 * proc.code.size) false
   let mut exits : Exits := {}
   let mut dependencies : Std.TreeSet String := {name}
-  while !pending.isEmpty do
+  while true do
+    let state :: tail := pending | break
+    pending := tail
     spend
-    let state := pending.head!
-    pending := pending.tail
-    if seen.contains state then continue
-    seen := state :: seen
     let instruction ← ofOption proc.code[state.pc]?
+    if seen[state.index]! then continue
+    seen := seen.set! state.index true
     match instruction with
     | .ret ok => exits := exits.add ok state.full
     | .fault => failure
     | .jump next => pending := ⟨next, state.full⟩ :: pending
     | .step (.call target _ args windows) yes no =>
-      let callee ← ofOption <| p.procs.find? (·.decl.name == target)
+      let callee ← ofOption (lookup target)
       if args.length != callee.decl.args.length then failure
       let mut position : Option Nat := none
       if let some i := selected then
         if args.count i > 1 || windows.any (windowUses i) then failure
-        if args.contains i then
+        if let some j := args.idxOf? i then
           if state.full then failure
-          let j := args.idxOf i
-          let actual ← ofOption proc.decl.slots[i]?
+          let actual ← ofOption proc.decl.args[i]?
           let formal ← ofOption callee.decl.args[j]?
           if actual.ty != formal.ty || formal.live then failure
           position := some j
-      let summary ← analyze p stack target position state.full
+      let summary ← analyze lookup stack callee position state.full
       dependencies := mergeDependencies dependencies summary.dependencies
       for full in summary.exits.yes do pending := ⟨yes, full⟩ :: pending
       for full in summary.exits.no do pending := ⟨no, full⟩ :: pending
       -- A failed call-window guard has no callee effects.
       if !windows.isEmpty then pending := ⟨no, state.full⟩ :: pending
     | .step op yes no =>
-      -- The positioned and zero-start compactOpen versions have different
-      -- arities. Neither can create a word/opaque destination. Its index cannot
-      -- read the selected vacant word in a checked graph. Do not admit it after
-      -- creation, where a selected word could become an index operand.
-      if op matches .compactOpen .. then
-        if state.full then failure
-        pending := ⟨yes, false⟩ :: pending
-        if op.canTakeFailure then pending := ⟨no, false⟩ :: pending
-      else
-        unless permits proc.decl state.full op do failure
-        let used := selected.any (fun i => !disjoint i op)
-        if state.full then
-          if used then failure
-          pending := ⟨yes, true⟩ :: pending
-          if op.canTakeFailure then pending := ⟨no, true⟩ :: pending
-        else if used then
-          unless selected.any (fun i => creates i op) do failure
-          pending := ⟨yes, true⟩ :: pending
-          if op.canTakeFailure then pending := ⟨no, false⟩ :: pending
-        else
-          pending := ⟨yes, false⟩ :: pending
-          if op.canTakeFailure then pending := ⟨no, false⟩ :: pending
+      let full ← ofOption (success? proc.decl selected state.full op)
+      pending := ⟨yes, full⟩ :: pending
+      if op.canTakeFailure then pending := ⟨no, state.full⟩ :: pending
   let summary : Summary := ⟨exits, dependencies⟩
-  OptionT.lift <| modify fun state => { state with cache := ⟨key, summary⟩ :: state.cache }
+  OptionT.lift <| modify fun state => { state with cache := state.cache.insert key summary }
   return summary
 
-/-- One state can enqueue at most both fullnesses on both call outcomes, plus
-    an unchanged refusal for a call-window guard. Other primitives have at most
-    two successors. These are graph/state bounds, not workload thresholds. -/
-private def successorBound : Instr → Nat
+/-- Charge all successors, including duplicate enqueues. A call adds a
+    nested entry, both fullnesses on both exits and an optional window refusal. -/
+private def stepWork : Instr → Nat
   | .ret _ | .fault => 0
   | .jump _ => 1
-  | .step (.call _ _ _ windows) _ _ => 2 * 2 + if windows.isEmpty then 0 else 1
+  | .step (.call _ _ _ windows) _ _ => 1 + 2 * 2 + if windows.isEmpty then 0 else 1
   | .step op _ _ => if op.canTakeFailure then 2 else 1
 
-/-- Entry + initial pending state + at most two visits per instruction. Nested
-    call entries are charged even on cache hits. Duplicate enqueues are counted
-    because each processed state contributes its complete successor bound. -/
+/-- Entry, initial dequeue and at most two visits per instruction. -/
 private def contextWork (proc : CheckedProc) : Nat :=
-  let pushes := proc.code.toList.foldl (fun total ins => total + successorBound ins) 0
-  let calls := proc.code.toList.foldl (fun total ins =>
-    match ins with | .step (.call ..) _ _ => total + 1 | _ => total) 0
-  1 + (1 + 2 * pushes) + 2 * calls
+  2 + 2 * proc.code.foldl (fun total ins => total + stepWork ins) 0
 
 /-- There are two incoming fullnesses for each formal-or-none key. Successful
     contexts are computed once; an unsuccessful context aborts its candidate.
@@ -220,29 +207,27 @@ private def workBudget (p : Checked) (root : CheckedProc) : Nat :=
 /-- Select only fresh success-only word or nominal host outputs. The root must
     still filter the actual ABI caller to wordOutput/hostOutput and use this only
     in its private typed head. An absent certificate preserves staged lowering. -/
-private def choose (p : Checked) (entry : String) : StateM Search (List Nat) := do
-  let some proc := p.procs.find? (·.decl.name == entry) | return []
-  let mut selected := []
-  for (slot, i) in proc.decl.args.zipIdx do
-    if slot.live || !proc.decl.liveOnExit true slot || proc.decl.liveOnExit false slot then continue
-    if slot.ty != .word && (slot.ty.hostOwnedBinding p.records).isNone then continue
-    let some summary ← (analyze p [] entry (some i) false).run | continue
+private def choose (p : Checked) (proc : CheckedProc) : StateM Search (List Nat) := do
+  let names := deferredIndex fun _ => p.proceduresByName
+  proc.decl.args.zipIdx.filterMapM fun (slot, i) => do
+    unless proc.decl.isFreshSuccessResult slot do return none
+    if slot.ty != .word && (slot.ty.hostOwnedBinding p.records).isNone then return none
+    let some summary ← (analyze (names.get[·]?) [] proc (some i) false).run | return none
     let exits := summary.exits
-    if exits.yes.contains true && !exits.yes.contains false && !exits.no.contains true then
-      selected := selected ++ [i]
-  return selected
+    return if exits.yes.contains true && !exits.yes.contains false && !exits.no.contains true then some i else none
 
 /-- An explicit smaller cap can only remove placements by restoring staging.
     This entry supports bounded counterexample replay; it changes no host ABI.
     No failure rolls state back or accepts a partially accumulated summary. -/
 def selectWithBudget (p : Checked) (entry : String) (budget : Nat) : List Nat :=
-  ((choose p entry).run { remaining := budget }).1
-
-/-- Normal export uses a finite budget derived from this immutable graph. It
-    retains all v1 checks; absent/exhausted certificates preserve staging. -/
-def select (p : Checked) (entry : String) : List Nat :=
-  match p.procs.find? (·.decl.name == entry) with
+  match p.findProc? entry with
   | none => []
-  | some root => selectWithBudget p entry (workBudget p root)
+  | some root => ((choose p root).run {remaining := budget}).1
+
+/-- Normal export derives its budget from the checked graph. -/
+def select (p : Checked) (entry : String) : List Nat :=
+  match p.findProc? entry with
+  | none => []
+  | some root => ((choose p root).run {remaining := workBudget p root}).1
 
 end Vive.Core.OutputPlacement

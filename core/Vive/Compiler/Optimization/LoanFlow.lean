@@ -23,12 +23,14 @@ private theorem recorded (read : value s loc = .ok v) (hit : record s.size d loc
 private def capture (project : Nat → Nat → Bool) (size : Nat) (before : Facts) (op : Op) :=
   match op with
   | .borrow d i path => record size d (resolve before i path) true
-  | .scalar d (.project i path) =>
-    if project i d then record size d (resolve before i path) false else none
   | .set d (.reg i) =>
     match get before i false with
     | some loc => record size d loc false
     | none => none
+  | .scalar d (.project i path) =>
+    if project i d then record size d (resolve before i path) false else none
+  | .scalar d (.copy i) =>
+    if project i d then record size d ⟨i,{}⟩ false else none
   | _ => none
 
 private def tracker (project : Nat → Nat → Bool) : Flow.Tracker Fact where
@@ -48,18 +50,21 @@ private def tracker (project : Nat → Nat → Bool) : Flow.Tracker Fact where
       cases hit
       exact recorded ((resolved prior).trans read) candidate
     · split at candidate <;> try contradiction
-      obtain ⟨_,result,hit⟩ := Result.bind_ok raw
-      obtain ⟨v,read,ok⟩ := Result.bind_ok result
-      cases ok
-      cases hit
-      exact recorded ((resolved prior).trans read) candidate
-    · split at candidate <;> try contradiction
       rename_i loc found
       obtain ⟨v,slot,read⟩ := find prior found
       simp only [Bool.false_eq_true,↓reduceIte] at slot
       simp only [runOp,readArg,slot,bind,Except.bind,pure,Except.pure] at raw
       cases v <;> cases raw
       exact recorded read candidate
+    all_goals
+      split at candidate <;> try contradiction
+      obtain ⟨_,result,hit⟩ := Result.bind_ok raw
+      obtain ⟨v,read,ok⟩ := Result.bind_ok result
+      cases ok
+      cases hit
+      apply recorded (hit := candidate)
+    · exact (resolved prior).trans read
+    · simpa only [value,direct] using read
   passive := by
     intro _ _ _ _ other
     unfold capture
@@ -78,9 +83,8 @@ private def track (q : CheckedProc) : Flow.Tracker Fact :=
   let homes := borrowed q
   let slots := q.decl.slots.toArray
   tracker fun i d =>
-    let shared := args[i]?.any Slot.sharedReferenceInput
-    if slots[d]?.any (·.ty == .word) then shared || q.graph.fixedInputs[i]?.getD false
-    else shared && homes.get.contains d
+    (slots[d]?.any (·.ty == .word) && (args[i]?.any Slot.sharedReferenceInput || q.graph.fixedInputs[i]?.getD false))
+      || homes.get.contains d
 
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) := (track q).infer plan q
 
