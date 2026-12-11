@@ -1,3 +1,4 @@
+import Vive.Core.IR.AmbientSignature
 import Vive.Identifier
 import Vive.Core.Foreign.Parameters
 import Vive.Core.Foreign.SlotEffects
