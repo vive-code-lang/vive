@@ -608,7 +608,7 @@ fn sum() -> n:word
     assert "prefixes@1" not in invoke(app)["admitted_packages"]
     # Both a file-level selection and an interpolated static selector
     # disappear before body lowering. Their provider choices still matter.
-    for declaration, reason in (("struct SignalPhase id:word", "unknown code family 'Phase'"),
+    for declaration, reason in (("struct SignalPhase id:word", "ambiguous short name 'Phase'"),
                                 ("struct Leaf missing:word", "unknown code 'Canon::missing'")):
         other.write_text(declaration + "\n")
         for cache in ("cache", "cold"):
@@ -616,7 +616,7 @@ fn sum() -> n:word
     other.write_text("codes Phase = Busy=2 Ready=4\n")
     assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 4
     other.write_text("codes SignalPhase = Busy=2 Ready=4\n")
-    invoke(app, error="unknown code family 'Phase'")
+    invoke(app, error="ambiguous short name 'Phase'")
     source = app / "lib.vive"
     source.write_text("types Lane: Phase\n" + body)
     assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 9

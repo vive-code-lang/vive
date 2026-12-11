@@ -1998,8 +1998,8 @@ choose one with `types Lane: Packet` or use the full name.
 The same prefix selects code families in a logical body. With
 `codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
-If another opened prefix supplies `Phase`, select `types Lane: Phase`
-explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
+If two opened prefixes supply `Phase`, the diagnostic gives both names.
+Use `LanePhase` or select `types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
 ### Declare types under one public prefix
 

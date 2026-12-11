@@ -34,18 +34,27 @@ def intrinsic (name : String) : Bool :=
   | .ok (.named ..) => name == "Word"
   | _ => true
 
-/-- Exact names and explicit aliases retain their spelling. Two distinct
-    providers leave the short name unavailable. -/
-def lookup? (s : TypeNames) (name : String) : Option String := Id.run do
-  if let some target := s.bindings[name]? then return some target
-  if s.prefixes.isEmpty || name.isEmpty || name.contains '.' || name.contains ':' then return none
+/-- An explicit alias wins. Keep both providers of an ambiguous
+    suffix so users can resolve it without searching their imports. -/
+def selection (s : TypeNames) (name : String) : Except (String × String) (Option String) := Id.run do
+  if let some target := s.bindings[name]? then return .ok (some target)
+  if s.prefixes.isEmpty || name.isEmpty || name.contains '.' || name.contains ':' then return .ok none
   let mut selected := none
   for stem in s.prefixes do
     if let some target := s.provider? (stem ++ name) then
-      if selected.any (· != target) then return none
+      if let some first := selected then
+        if first != target then return .error (first,target)
       selected := some target
-  if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return none
-  return selected
+  if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return .ok none
+  return .ok selected
+
+def lookup? (s : TypeNames) (name : String) : Option String :=
+  (s.selection name).toOption.join
+
+def ambiguity? (s : TypeNames) (name : String) : Option String := do
+  let .error (first,second) := s.selection name | none
+  guard ((s.provider? name).isNone && !intrinsic name)
+  return s!"ambiguous short name '{name}' matches '{first}' and '{second}'. Write the full name"
 
 /-- A selected suffix depends on the whole family choice. A call
     whose lookup missed may also change meaning if a type is added. -/
