@@ -113,7 +113,7 @@ private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool
     for row in idx.doc.rows do
       for t in row do
         if t.text != target.name then continue
-        let some (sym,r) := idx.resolve? (idx.doc.start t) | continue
+        let some (sym,r) := idx.resolveToken? t (idx.doc.start t) | continue
         let loc : Location := ⟨idx.doc.uri,r⟩
         if sym.location == target.location && loc != definition then found := found.push loc
   return toJson found
