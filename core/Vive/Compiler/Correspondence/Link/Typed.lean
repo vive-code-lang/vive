@@ -70,10 +70,10 @@ private theorem names (h : certify p q rename n mode = .ok c) :
   unfold certify at h
   dsimp only at h
   split at h
-  · split at h
-    · cases h; rfl
-    · cases h
-  · cases h
+  · obtain ⟨_,_,done⟩ := Result.bind_ok h
+    cases done
+    rfl
+  · contradiction
 
 theorem supplies (h : certify p q rename n mode = .ok c) (same : p.records = q.records)
     (given : Provider.Supplies q oracle (Typed.Reply q.records)) :
