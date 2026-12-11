@@ -10,6 +10,7 @@ open Callback.Workers (Program Shape Mode Cell Slots Return Term)
 open Lock (Buf Heap Choices)
 open Native (Question)
 open Lock (Buffer Request Reply Event)
+open Core.Reference.Library (Prefix)
 open Core.Reference.Library.SharedCell (Operation)
 open Callback.Workers (Map Algebra Preserves)
 variable {α β W X : Type}
@@ -45,7 +46,7 @@ def Matches (view : α → Value) (arg : Typed.Sample) (s : Scenario) (n : Nat) 
     (state : Host) (actual : Outcome α) (stop : Machine.Stop) (w' : World) (k : Host) :=
   let xs := s.role.calls s.decision (s.count n)
   ∃ slots_,
-    stop = .returned (actual.value.status == .success) slots_ ∧ Typed.frame slots_ (visible view actual.value s.role) ∧
+    stop = .returned (actual.value.status == .success) slots_ ∧ Prefix (visible view actual.value s.role) slots_ ∧
     w'.memory = Typed.finalMem arg.policy arg.mem s.role s.decision ∧
     k.heap = project view actual.heap ∧ k.words = state.words ∧ Packed actual.heap ∧
     Typed.journal k = Typed.journal state ++ xs.filterMap (Typed.note arg) ∧ actual.journal = xs.map (Call.physical x.values)
@@ -64,6 +65,6 @@ theorem Linked.observed (ln : Linked src q u sym name s.role) (lib : Runtime.Ins
   have tag : (val.status == .success) = s.decision.ok := by rw [status_]; cases s.decision.ok <;> rfl
   refine ⟨tags,slots_,?_,?_,mem,heap,word,preserved,log,rfl⟩
   · change stop = .returned (val.status == .success) slots_; rw [tag]; exact stop_
-  · change Typed.frame slots_ (visible view val s.role); rw [output]; exact slots
+  · change Prefix (visible view val s.role) slots_; rw [output]; exact slots
 
 end Vive.C.Sync.Carried
