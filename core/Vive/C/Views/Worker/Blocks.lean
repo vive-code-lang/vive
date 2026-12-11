@@ -80,7 +80,7 @@ def uniqueLabels (w : Worker) : Bool :=
     | .tiled s => s.labels
     | .counted t => (t.next :: t.rows.map Prod.fst).map (·.drop 1)
     | _ => []
-  scope.isEmpty || decide ((scope ++ w.blocks.map Prod.fst).Nodup)
+  scope.isEmpty || allDistinct (scope ++ w.blocks.map Prod.fst)
 
 def Counted.Loop.entries (t : Counted.Loop) := t.rows.map fun (l,b) => (l,t.proposal l b)
 
@@ -205,16 +205,18 @@ private def block : Tokens → Option (Block × Tokens)
 
 /-- Each block ends in a jump or return. Further statements before
     the next label occupy unreachable positions in the function. -/
-private def unlabeled : Nat → Tokens → Tokens
-  | 0,ts => ts
-  | _+1,.name label :: .symbol ":" :: rest => .name label :: .symbol ":" :: rest
-  | n+1,ts => match block ts with
-    | some (_,rest) => unlabeled n rest
+private def unlabeled : Fuel → Tokens → Tokens
+  | .done,ts => ts
+  | .more _,ts@(.name _ :: .symbol ":" :: _) => ts
+  | .more next,ts => match block ts with
+    | some (_,rest) => unlabeled (next ()) rest
     | none => ts
+
+def Forever.skip (ts : Tokens) := unlabeled (.length ts) ts
 
 def labeled (ts : Tokens) : Option (Block × Tokens) := do
   let (b,rest) ← block ts
-  return (b,unlabeled rest.length rest)
+  return (b,Forever.skip rest)
 
 namespace Motion
 
@@ -269,9 +271,9 @@ private def prefixRows (scope entry : String) (head : Block) (ts : Tokens) :
 
 def region (label : String) : Tokens → Option (List (String × Block) × Tokens)
   | .symbol "{" :: source => do
-    let (head,rest) ← labeled source
     let scope := (label.splitOn "_").headD ""
     guard (label == scope ++ "_entry")
+    let (head,rest) ← labeled source
     let (first,name,.name init :: .symbol ":" :: .symbol ";" :: ts) ← prefixRows scope label head rest | none
     guard (init == scope ++ "_motion_init")
     let (batch,rest) ← Views.Motion.initial scope ts
@@ -312,8 +314,6 @@ def region (label : String) : Tokens → Option (List (String × Block) × Token
 end Iteration
 
 namespace Forever
-
-def skip (ts : Tokens) := unlabeled ts.length ts
 
 /-- The emitter negates the test when it places the exit jump first. -/
 def header : Block → Block
