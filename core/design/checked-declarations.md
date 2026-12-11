@@ -149,6 +149,17 @@ establishes `firstConflict_eq`, which equates this result with searching
 each operand's successors in source order. `firstConflict_none_iff`
 shows that every refused sweep has a witness.
 
+For a byte window retained on a prepared call,
+[`Choice.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Arguments/Index.lean)
+recovers the resolved operand at the same position with the same start
+and count. A loan can change the slot that supplies the bytes.
+For a direct invocation followed through admission,
+[`Route.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Route.lean)
+traces each allocated window to that source operand. The worker's
+[read map](../Vive/Core/IR/ReadTypes.lean) can rename word registers
+while preserving their types. Literal bounds and formal positions stay
+unchanged.
+
 A scoped position also needs its original descriptor. For multiple windows,
 the checker indexes projected formal names only if the callee has a
 position holder. `Proc.projectsPosition_eq` proves this finds exactly the
