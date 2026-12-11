@@ -789,6 +789,14 @@ To share an existing reference, borrow it again. In the
 second worker a reference to the same destination arena. The first
 worker keeps `view`. Their caller waits for both workers to finish.
 
+A variant can share a type within a case. The
+[binary tree](../examples/benchmarks-game/binary-trees.vive) declares
+`private variant Node = Leaf | Branch left right:Box<Node>`.
+`Branch(move left, move right)` takes both boxes in that order.
+In a braced module, write `Branch(left right:Box<Node>)`. A comma
+ends a group, so `Shift(first last:word, word)` has two named fields
+and a third, anonymous word.
+
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
 `Payload::Mark` is zero and `Payload.len` is two.

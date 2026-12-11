@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import io.vive
 
-private variant Node = Leaf | Branch left:Box<Node> right:Box<Node>
+private variant Node = Leaf | Branch left right:Box<Node>
 
 places: word
 places tree left right:Box<Node>

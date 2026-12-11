@@ -9,6 +9,7 @@ open Vive.Core (TypeScope)
 open Vive.Frontend (RecordSource)
 open Vive.Frontend.RecordSource (Arm readArms)
 open Vive.Frontend.RecordSource.readArms (gather)
+open Vive.Core.Syntax.Variants (typedArm)
 open Types (Each)
 
 def initial : List String → List String
@@ -56,7 +57,7 @@ private theorem scan (scope : TypeScope) : gather scope.resolve raw parts tags r
         exact ⟨a,⟨fresh,arm⟩,arms,tail,unique,free,by simpa using eq⟩
 
 def Cases (scope : TypeScope) (raw : RecordSource) (words : List String) (arms : List Arm) :=
-  ∃ parts, Sections (initial words) parts ∧ Each (Case scope raw) parts arms ∧ Unique arms
+  ∃ parts, Sections (initial words) parts ∧ Each (Case scope raw) (parts.map typedArm) arms ∧ Unique arms
 
 theorem cases_iff (scope : TypeScope) : readArms scope.resolve raw words = .ok arms ↔ Cases scope raw words arms := by
   rw [readArms,Vive.Core.Syntax.Variants.declaredArms,initial_eq]
@@ -65,7 +66,8 @@ theorem cases_iff (scope : TypeScope) : readArms scope.resolve raw words = .ok a
 theorem Cases.nonempty (h : Cases scope raw ws arms) : arms ≠ [] := by
   obtain ⟨parts,split,rows,_⟩ := h
   rintro rfl
-  cases rows
-  exact split.atLeastOne rfl
+  cases parts with
+  | nil => exact split.atLeastOne rfl
+  | cons => cases rows
 
 end ViveProofs.CoreSyntax.Physical.Nominal
