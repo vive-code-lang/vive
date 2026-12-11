@@ -73,18 +73,18 @@ def Slot.localWindow (s : Slot) (args locals : List Slot) : Bool :=
 
 /-- A product can retain an allocation through its fields. Inline C objects
     and scoped positions can lend temporary storage that ends with the frame. -/
-def Ty.isWindowOwner (ty : Ty) (records : List Record) : Bool :=
+@[specialize] def Ty.isWindowOwner (ty : Ty) (find : String → Option Record) : Bool :=
   match ty with
-  | .named name _ => (findDecl? records Record.name name).any fun r =>
+  | .named name _ => (find name).any fun r =>
       !r.reprC && !r.isScoped && !r.derives.contains .duplicate && r.cases.isEmpty && r.vtable.isEmpty
   | _ => false
 
 /-- Region providers create windows. Checked workers can return a window
     derived from the same retained edit, including through a product field. -/
-def Proc.regionLender (d : Proc) (records : List Record) (view owner : Slot) : Bool :=
+def Proc.regionLender (d : Proc) (find : String → Option Record) (view owner : Slot) : Bool :=
   view.ty.isWindow && view.exactRoot? == some owner.name && decide (owner.methodMode = .edit) &&
     (if d.isRegion then view.ty.isExclusiveView && (owner.ty matches .named ..)
-     else owner.ty.isWindowOwner records)
+     else owner.ty.isWindowOwner find)
 
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool

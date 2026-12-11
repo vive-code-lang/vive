@@ -75,7 +75,7 @@ theorem Bound.initial (sig : Signature (g.withProc d)) (claimed : Bound names d 
 theorem entry_at {q : CheckedProc} {args : Slots} (arity : args.size = q.decl.args.length) (arg : q.decl.args[i]? = some dst) :
     (entrySlots q args)[i]! = args[i]! := by
   have bound := arity.symm ▸ (List.getElem?_eq_some_iff.mp arg).1
-  simp only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left bound]
+  simp only [entrySlots_value bound]
 
 theorem Bound.enter {q : CheckedProc} {args : Slots} (from_ : Bound names q.decl args args)
     (arity : args.size = q.decl.args.length) : Bound names q.decl (entrySlots q args) (entrySlots q args) := by

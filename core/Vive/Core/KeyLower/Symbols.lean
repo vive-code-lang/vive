@@ -2,6 +2,7 @@
 import Vive.Core.TypeLabel
 import Vive.Core.IR.ProcInstance
 import Vive.Core.Keys.Kind
+import Vive.Analysis.Associations
 
 namespace Vive.Core.KeyLower
 
@@ -38,6 +39,32 @@ theorem workerNames_root (member : (⟨root,[]⟩ : ProcInstance) ∈ all) :
 def keySymbol (entry : String) : Keys.Kind → Ty → String :=
   let stem := freshPrefix entry
   fun kind t => stem ++ "key_" ++ Identifier.sequence [kind.name, Naming.typeLabel t]
+
+/-- A prepared lookup returns the canonical key symbol for this entry. -/
+abbrev KeyLookup (entry : String) := {name : Keys.Kind → Ty → String // name = keySymbol entry}
+
+/-- Name requested workers once across reification, derivation and
+    the check of borrowed effects. Other lookups retain the same spelling. -/
+abbrev KeyLookup.shared (entry : String) (_requests : List (Keys.Kind × Ty)) : KeyLookup entry :=
+  ⟨keySymbol entry,rfl⟩
+
+private def indexedKeys (entry : String) (requests : List (Keys.Kind × Ty)) : KeyLookup entry :=
+  if requests.isEmpty then ⟨keySymbol entry,rfl⟩ else
+  let names := Analysis.Associations.indexBy id (fun x => keySymbol entry x.1 x.2) requests
+  ⟨fun kind t => match names[(kind,t)]? with
+    | some name => name
+    | none => keySymbol entry kind t, by
+    funext kind t
+    simp only [names,Analysis.Associations.lookup_indexBy,id_eq]
+    cases h : requests.find? (fun x => x == (kind,t)) with
+    | none => rfl
+    | some x =>
+      have same : x = (kind,t) := by simpa using List.find?_some h
+      cases same
+      rfl⟩
+
+@[csimp] private theorem keyLookup_eq : KeyLookup.shared = indexedKeys :=
+  funext fun entry => funext fun requests => Subtype.ext (indexedKeys entry requests).property.symm
 
 def helperSymbol (entry : String) : String → String :=
   let stem := freshPrefix entry ++ "lib_"

@@ -14,7 +14,7 @@ private fn at_least(z:&Fraction, endpoint, d) -> yes
   gap = 0
   i = z.len
   while i
-    i -= 1
+    i--
     limb = z[i]
     n = limb.low
     if endpoint == 4
@@ -99,10 +99,10 @@ fn pidigits(edit out:Stream, n)
     d = extract(&z, 3)?
     other = extract(&z, 4)?
     if d == other
-      count += 1
+      count++
       invoke emit_digit out row d count n ?
       produce(edit z, d)?
     else
       consume(edit z, k)?
-      k += 1
+      k++
   drop row, z

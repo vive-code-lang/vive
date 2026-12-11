@@ -90,7 +90,7 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     | rw [typed.1] at pos; contradiction
     | rw [typed.2.1] at pos; contradiction
     | split at typed <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
-  case divmod => rcases m with eq | eq <;> subst i <;> simp [typed.1,typed.2.1,Ty.scopedRoots?,needsOrigin,Ty.isLoan] at pos
+  case divmod => rcases m with eq | eq <;> subst i <;> simp [typed.1,typed.2.1,Ty.scopedRoots?,ScopedRecords.roots?,needsOrigin,Ty.isLoan] at pos
   case caseOf.true =>
     have loan := inspect_type typed.2 m
     cases eq : g.ty i <;> rw [eq] at loan pos <;> contradiction

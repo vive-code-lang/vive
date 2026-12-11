@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Execution
-import Vive.Core.Reference.ObjectCodec.Memory
+import Vive.Core.Reference.ObjectCodec.Lens
 
 namespace Vive.Core.Native.ObjectC
 open C.Objects (View)
@@ -12,6 +12,18 @@ def logical (v : View) : ByteView := ⟨v.region,v.start.toNat,v.length.toNat⟩
 structure Resident (m : Memory) (v : View) (width : Nat) : Prop where
   valid : Interleaving.valid m (Interleaving.Objects.scale (logical v) width)
   extent : m.regions[v.region]!.size < 2^64
+
+section
+variable {m : Memory} {v : View}
+
+theorem stored_extent {id j : Nat} (has : id < m.regions.size) :
+    (rewritten t m q j item).regions[id]!.size = m.regions[id]!.size :=
+  rewritten_extent (k:=.stored id) has
+
+theorem Resident.edited (live : Resident m v width) : Resident (rewritten t m q k item) v width :=
+  ⟨rewritten_valid live.valid,by rw [stored_extent (show v.region < m.regions.size from live.valid.1)]; exact live.extent⟩
+
+end
 
 variable {v : View} {m : Memory} {i : UInt64} {s : ObjectShape}
 

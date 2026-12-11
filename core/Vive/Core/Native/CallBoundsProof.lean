@@ -76,7 +76,7 @@ theorem full_access
     k.toNat + a.width ≤ size := by
   have links := (Bool.and_eq_true_iff.mp passed).1
   have r := List.mem_of_find?_eq_some rootAt
-  have shape := parent.size r (by simp [entrySlots,Proc.slots,arity]) (linked_arity links (parent.member r))
+  have shape := parent.size r (entrySlots_width arity) (linked_arity links (parent.member r))
   have lookup := linked_name links (CallBounds.planned ((prepared ran).route callee).1).1
   obtain ⟨_,_,_,site⟩ := source_call direct
   exact provider_frame ran passed callee selected address rootAt arity

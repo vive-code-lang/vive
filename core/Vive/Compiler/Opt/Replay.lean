@@ -74,10 +74,10 @@ private def Frame.originalDeclaration (frame : Frame) (p : CheckedProc) : Result
 def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Result Root := do
   let (graph,_) ← linked.entry.concrete.get
   unless frames.map (·.name) == linked.frames.map (·.name) do
-    throw "concrete closure disagrees with the linked declarations; use opt refresh after editing a module"
+    throw (frameMismatch "concrete closure disagrees with the linked declarations")
   let mut edits : Std.HashMap String Proc := {}
   for f in frames, p in graph.procs, original in linked.frames do
-    unless original.matchesLayout f do throw s!"{f.name}: frame disagrees with its linked declaration"
+    original.checkLayout f
     if original.blocks != f.blocks then edits := edits.insert f.name (← f.declaration original p)
   if edits.isEmpty then return linked.entry
   let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do

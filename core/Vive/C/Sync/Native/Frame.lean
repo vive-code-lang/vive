@@ -85,6 +85,10 @@ inductive Head (W V : Type) where
   | fork (site : Branch W V)
   deriving DecidableEq, Repr
 
+abbrev Descriptor := Views.Descriptor
+abbrev LiveHead := Head UInt64 Descriptor
+abbrev TestHead := Head Callback.Workers.Term Nat
+
 inductive Step (W V : Type) where
   | cont (pc : Cursor W V)
   | yielded (head : Head W V)

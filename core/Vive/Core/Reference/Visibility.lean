@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Operands.Laws
 import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.Reference.Visibility.Operands
 
@@ -22,12 +23,12 @@ theorem get (h : m i = true) : (project m edit s)[i]? = s[i]? := by simp [projec
 theorem live (h : m i = true) : liveAt (project m edit s) i = liveAt s i := by simp [liveAt,get h]
 
 theorem word (h : argument m a = true) : readArg (project m edit s) a = readArg s a := by
-  cases a <;> simp_all [argument,readArg,live]
+  cases a <;> simp_all [argument, IR.Arg.onRegister, readArg, live]
 
 theorem reg (h : m i = true) : readArg (project m edit s) (.reg i) = readArg s (.reg i) := word h
 
 theorem integer (h : argument m a = true) : readInteger (project m edit s) a = readInteger s a := by
-  cases a <;> simp_all [argument,readInteger,live]
+  cases a <;> simp_all [argument, IR.Arg.onRegister, readInteger, live]
 
 theorem write (h : m i = true) : project m edit (s.set! i v) = (project m edit s).set! i v := by
   simp [project,Array.set!_eq_setIfInBounds,h]

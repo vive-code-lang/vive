@@ -13,26 +13,7 @@ abbrev Rows := Nat → Option Intervals.Row
 
 def blank : Rows := fun _ => none
 
-/-- Retain the program-wide table in the group, and one local
-    table per prepared worker. Each delayed table is forced only
-    when an instruction needs a contextual bound. -/
-structure Entries (p : Checked) (name : String) where
-  table : Thunk (Option Intervals.Table)
-  correct : table.get = Intervals.Program.inputs p name (preserved p .unrestricted)
-
-def entries (p : Checked) (name : String) : Entries p name :=
-  ⟨Thunk.mk fun _ => Intervals.Program.inputs p name (preserved p .unrestricted),rfl⟩
-
-structure Incoming (p : Checked) (name : String) (q : CheckedProc) where
-  table : Thunk (Option (Option Intervals.Table))
-  computed : table.get = Intervals.Program.localTable p name (preserved p .unrestricted) q
-
-def Entries.forProc (e : Entries p name) (q : CheckedProc) : Incoming p name q :=
-  ⟨Thunk.mk fun _ => Intervals.Program.localTable p name (preserved p .unrestricted) q e.table.get,by
-    change Intervals.Program.localTable p name _ q e.table.get = _
-    rw [e.correct]⟩
-
-def incoming (p : Checked) (name : String) := (entries p name).forProc
+abbrev Incoming (p : Checked) (name : String) := Intervals.Program.Incoming p name .unrestricted
 
 def Incoming.rows (w : Incoming p name q) (pc : Nat) := w.table.get.bind (Intervals.atPC · pc)
 

@@ -63,6 +63,6 @@ theorem ReturnsFrom.entry {q : CheckedProc} {inputs : Slots} (returned : Returns
     obtain ⟨_,arg,_⟩ := source
     exact arity.symm ▸ (List.getElem?_eq_some_iff.mp arg).1
   refine ⟨parent,⟨j,source,?_⟩,path⟩
-  simpa only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left bound] using old
+  simpa only [entrySlots_value bound] using old
 
 end Vive.Core.Reference.Typed.Loans

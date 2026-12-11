@@ -48,7 +48,7 @@ private def productLocal (scope : Scope) (types : List CType) (ts : Tokens) :
   let rest ← Tokens.dropPrefix? start [.symbol "=", .name "vv_word_product", .symbol "("]
   guard (Lexer.identifier id && !scope.contains id)
   let scope := {scope with names := scope.names ++ [id], product := some id}
-  let ((x,y),.symbol ";" :: ts) ← argumentPair (expression scope) rest | none
+  let ((x,y),.symbol ";" :: ts) ← TokenReader.argumentPair (expression scope) rest | none
   return (scope,types ++ [.uwide],[.initializeConst types.length (WordProduct.full x y)],ts)
 
 def constants (scope : Scope) (types : List CType) :

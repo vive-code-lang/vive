@@ -62,7 +62,7 @@ theorem Scope.of_mixed (scanned : lexMixed path text line = .ok s.tokens) (lexic
     exact last.member
   refine ⟨lexMixed_decimals scanned, ?_, ?_, ?_, spawned⟩
   · intro u span n
-    exact lexical.names _ (member span) (by simpa [Named,span.names] using n)
+    exact lexical.names _ (member span) (span.named.mp n)
   · exact fun span => lexical.bytes _ (member span)
   · intro u stop span h
     obtain ⟨next,inside,_⟩ := h.call

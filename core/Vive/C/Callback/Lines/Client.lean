@@ -27,13 +27,13 @@ theorem Frame.supplies (h : Frame l count)
     (ran : invoke text u s.worker (machine u fuel) heap before d none = some j) :
     host text u fuel heap s.worker (modes l.alias count) (args before d) =
       some ⟨j.output.status,args j.state d j.output.slot⟩ := by
-  simp [host,l.image.found,h.enclosing,guard,args,stage,Cell.word?,ran]
+  simp [host,l.image.found,h.enclosing,guard,args,ran]
 
 def publicModes (limit : Bool) : List Mode :=
   if limit then [⟨.bytes,false⟩,⟨.word,false⟩,⟨.word,true⟩] else [⟨.bytes,false⟩,⟨.word,true⟩]
 
 def publicArgs (data : V) (limit val : Option W) : Slots W V :=
-  .bytes data :: (limit.toList.map Cell.word ++ [stage val])
+  .bytes data :: (limit.toList.map Cell.word ++ [Cell.stage val])
 
 def callPath (key : String) (limit : Option Workers.Term) (request : Workers.Offer)
     (tag : Status) (out : Option Workers.Term) : Workers.Path :=

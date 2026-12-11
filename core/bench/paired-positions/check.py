@@ -39,8 +39,12 @@ end
         'weaken-item': (src.replace('item?:ref<word>@a|b','item?:ref<word>@a'),"must derive from 'a'"),
         'ref-pair': (src.replace('item?:ref<word>@a|b','item?:ref<word>@a&b'),'requires a paired position'),
         'unknown-second': (src.replace('pos?:PairPos@a&b','pos?:PairPos@a&other'),'unknown scoped view'),
-        'duplicate-role': (src.replace('paired left right','paired left left'),'two distinct fields'),
-        'nonscoped-role': (src.replace('paired left right','paired marker right'),'two distinct fields'),
+        'duplicate-role': (src.replace('paired left right','paired left left'),"'PairPos.left' is named twice"),
+        'nonscoped-role': (src.replace('paired left right','paired marker right'),
+                           "'PairPos.marker' has type 'word' with no single scoped root"),
+        'missing-role': (src.replace('paired left right','paired absent right'),"Unknown field 'PairPos.absent'"),
+        'mutable-role': (src.replace('RowPos anchored PairRow','RowPos anchored mutbytes'),
+                         "'PairPos.left' borrows mutable bytes and cannot be paired"),
         'stored': (src+'\nrecord Leak value:PairPos\n','cannot be stored or used as a type argument'),
         'return-swap': (src+'''
 proc wrong in a:ref<PairRow> b:ref<PairRow> pos:PairPos@a&b out?:PairPos@b&a ok a b err a b out

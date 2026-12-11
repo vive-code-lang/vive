@@ -49,7 +49,7 @@ def initial (d : Document) : Buckets := Array.replicate d.map.positions.size #[]
 
 private theorem rowsOf (ok : lexFrame path text 1 = .ok ts) :
     (Document.parse path text).rows = Id.run (forIn ts (initial (Document.parse path text)) move) := by
-  simp only [Document.parse,ok,initial,Id.run,bind,pure,Id.instMonad]
+  simp only [Document.parse,Document.ofMap,mapSource,ok,initial,Id.run,bind,pure,Id.instMonad]
   rfl
 
 theorem lexed (ok : lexFrame path text 1 = .ok ts) (h : n-1 < (Document.parse path text).map.positions.size) :

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Scheduled.Note
+import Vive.C.Sync.Scheduled.Profile
+import Vive.C.Sync.Scheduled.History
 
 /-! The source/public frames of a scheduled atomic operation. Binding the one raw answer to the script determines its status and every retained, consumed and written slot. For a cancellation check the branch compares the returned word with zero. -/
 namespace Vive.C.Sync.Scheduled
@@ -9,6 +10,11 @@ open Core.Reference.Library
 open Dialogue (Cells wordAt Replies Script Env Runs)
 open Workers (Role)
 open Cancellation (packed token)
+
+def Initialized (r : Role) (v : Atomic.Reply) :=
+  v.output.isSome = Atomic.Public.writes r.primitive v.ok ∧ v.ok = Atomic.Public.result r.primitive v.ok
+
+def entry (r : Role) (x y z : UInt64) (v : Atomic.Reply) : Note := ⟨r.request x y z v.output,v⟩
 
 def context (x y z : UInt64) (policy : Core.RunPolicy) := Env.initial #[word x,word y,word z] {} policy
 

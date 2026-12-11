@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration.CallStages
+import Vive.Core.Check.Elaboration.Materialization
 import ViveProofs.ControlFlow.Spans
 import ViveProofs.Diagnostics.Preparation
 
@@ -8,17 +8,6 @@ import ViveProofs.Diagnostics.Preparation
 namespace ViveProofs.ControlFlow
 
 open Vive.Core Check Elaboration
-
-private theorem literal {b : Builder} (hit : b.literal d site token = .ok value) :
-    value.1.lines = b.lines := by
-  obtain ⟨out,name⟩ := value
-  change out.lines = b.lines
-  unfold Builder.literal at hit
-  repeat' first
-    | exact (Prod.mk.inj (Except.ok.inj hit)).1 ▸ rfl
-    | obtain ⟨_,_,hit⟩ := Result.bind_ok hit
-    | split at hit
-    | contradiction
 
 private theorem call (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) :
     b.lines.size < out.lines.size := by
@@ -30,17 +19,11 @@ private theorem call (hit : prepareCall p scope methods d visible b site pc inv 
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := Result.bind_ok rest
   have initial : firstB.lines = b.lines := by
     apply bindNames_keeps first (fun s => s.lines = b.lines) rfl
-    exact fun prior used _ => (literal used).trans prior
+    exact fun prior used _ => (literal_keeps used).lines.trans prior
   obtain ⟨ops,got,rest⟩ := Result.bind_ok rest
   obtain ⟨types,typed,rest⟩ := Result.bind_ok rest
   obtain ⟨filled,second,rest⟩ := Result.bind_ok rest
-  have carried : filled.builder.lines = firstB.lines := by
-    apply materialize_keeps second (fun args => args.builder.lines = firstB.lines) rfl
-    intro args pos op mode prior
-    cases op
-    case' place => cases mode
-    all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
-    all_goals repeat' first | exact prior | split
+  have carried := (Materialization.layout second).1.lines
   obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
   have final := rebindResults_keeps third (fun v => v.lines = filled.builder.lines) rfl (fun _ _ _ h => h)
   obtain ⟨op,selected,done⟩ := Result.bind_ok rest
@@ -65,7 +48,7 @@ private theorem line_grows (hit : prepareLine p scope methods d visible names b 
       rintro i _ ⟨builder,ln⟩ _ prior ok
       obtain ⟨⟨_,_⟩,read,done⟩ := Result.bind_ok ok
       cases Except.ok.inj done
-      exact (literal read).trans prior
+      exact (literal_keeps read).lines.trans prior
     obtain ⟨⟨places,ln⟩,_,done⟩ := Result.bind_ok rest
     cases Except.ok.inj done
     simp [Builder.addLine,same]

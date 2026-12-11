@@ -72,9 +72,7 @@ theorem Route.copied (h : Route d q.decl xs ws)
     s[xs[j]!]! = (entrySlots q actual)[j]! := by
   obtain ⟨_,rfl⟩ := h.1.plain member prepared
   have here := beq_iff_eq.mp (Bool.and_eq_true_iff.mp (h.1.2.2.2 j member).1).1
-  have inside := (List.getElem?_eq_some_iff.mp here).1
-  rw [CallInventory.value_eq_join (entrySlots q _),entrySlots,Array.getElem?_append_left (by simpa using inside),
-    List.getElem?_toArray,List.getElem?_map,here]
+  rw [CallInventory.value_eq_join (entrySlots q _),entrySlots_actual here]
   rfl
 
 theorem Route.entered (h : Route d q.decl xs ws) (closed : ClosedOver d s xs)

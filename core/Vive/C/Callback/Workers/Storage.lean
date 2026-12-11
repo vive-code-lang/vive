@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Workers.Code
-import Vive.C.Mapped.Worker.Products
+import Vive.C.Mapped.Worker.Typedefs
+import Vive.C.Objects.Headers
 import Vive.C.Objects.Machine.References
 
 /-! Resolve C declarations to shapes, allocate the worker's cells in
@@ -21,21 +22,21 @@ structure Layout where
   opaqueTypes : List String := []
   deriving Repr, DecidableEq
 
-private def product (lines : List String) : Option (String × Nat) := do
+private def recordTokens (lines : List String) : Option Tokens := do
   guard (lines.head? == some "typedef struct {")
   let (pre,last::_) := lines.span (!·.startsWith "}") | none
-  let part := String.intercalate "\n" (pre ++ [last])
-  if let some [entry] := Mapped.Body.typedefs part then return entry
+  Scalar.Lexer.tokenize (String.intercalate "\n" (pre ++ [last]))
+
+private def product (ts : Tokens) : Option (String × Nat) := do
+  if let some [entry] := Mapped.Body.typedefsFromTokens ts then return entry
   let [.name "typedef",.name "struct",.symbol "{",.name "unsigned",.name "char",.name "unused",.symbol ";",
-       .symbol "}",.name alias,.symbol ";"] ← Scalar.Lexer.tokenize part | none
+       .symbol "}",.name alias,.symbol ";"] := ts | none
   guard (Scalar.Lexer.identifier alias)
   return (alias,0)
 
-private def boxed (lines : List String) : Option (String × String) := do
-  guard (lines.head? == some "typedef struct {")
-  let (pre,last::_) := lines.span (!·.startsWith "}") | none
+private def boxed (ts : Tokens) : Option (String × String) := do
   let [.name "typedef",.name "struct",.symbol "{",.name inner,.name "f0",.symbol ";",
-    .symbol "}",.name alias,.symbol ";"] ← Scalar.Lexer.tokenize (String.intercalate "\n" (pre ++ [last])) | none
+    .symbol "}",.name alias,.symbol ";"] := ts | none
   guard (Scalar.Lexer.identifier alias && Scalar.Lexer.identifier inner)
   return (alias,inner)
 
@@ -53,13 +54,15 @@ private def entries (read : List String → Option α) : List String → List α
 
 def layout (ds : List String) : Layout :=
   let blocks := ds.map (·.splitOn "\n")
-  let leading := (Objects.Declarations.registry ds).filterMap fun d =>
+  let leading := (blocks.flatMap Objects.Declarations.readHeader).filterMap fun d =>
     match d.form with
     | .record _ (f::_) => if f.type_ == "uint64_t" then some d.name else none
     | _ => none
-  let products := blocks.flatMap (entries product)
-  let wraps := (blocks.flatMap (entries boxed)).filter fun (_,inner) => products.lookup inner == some 1
-  ⟨products,blocks.flatMap (entries emptyDrop),Objects.Machine.references ds,leading,wraps,none,[],[]⟩
+  let records := blocks.flatMap (entries fun rows => (recordTokens rows).map fun ts => (product ts,boxed ts))
+  let products := records.filterMap Prod.fst
+  let wraps := (records.filterMap Prod.snd).filter fun (_,inner) => products.lookup inner == some 1
+  let refs := blocks.flatMap Objects.Machine.referencesIn
+  ⟨products,blocks.flatMap (entries emptyDrop),refs,leading,wraps,none,[],[]⟩
 
 def Layout.target (l : Layout) (name : String) : Target :=
   if name == "uint64_t" then .word
@@ -90,16 +93,15 @@ def Object.member (obj : Object) (id : String) : Option Object := do
     guard (id == "f0")
     return {obj with shape := .record inner 1}
   if let .aggregate _ fields := obj.shape then
-    let k ← (id.drop 1).toNat?
-    guard (id == Mapped.Body.memberName k)
+    let k ← memberIndex? id
     let part ← fields[k]?
     let offset := ((fields.take k).map Part.width).sum
     let shape := match part with | .buffer => Shape.buffer | .word => .word | .whole name => .whole name
     return ⟨shape,obj.start+offset,obj.mutable_⟩
   let .record _ n := obj.shape | none
   if n == 0 && id == "unused" then return {obj with shape := .unused}
-  let i ← (id.drop 1).toNat?
-  guard (i < n && id == Mapped.Body.memberName i)
+  let i ← memberIndex? id
+  guard (i < n)
   return ⟨.word,obj.start+i,obj.mutable_⟩
 
 abbrev Frame := List (Place × Object)

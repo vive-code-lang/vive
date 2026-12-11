@@ -16,6 +16,33 @@ private def constants : Array UInt32 := #[
 
 private def rotate (word n : UInt32) := (word >>> n) ||| (word <<< (32-n))
 
+private def schedule (bytes : ByteArray) (start : Nat) : Array UInt32 := Id.run do
+  let mut words := Array.mkEmpty 64
+  for i in [:16] do
+    let offset := start + i*4
+    let byte := fun j => bytes[offset+j]!.toUInt32
+    words := words.push ((byte 0 <<< 24) ||| (byte 1 <<< 16) ||| (byte 2 <<< 8) ||| byte 3)
+  for i in [16:64] do
+    let x := words[i-15]!; let y := words[i-2]!
+    let s0 := rotate x 7 ^^^ rotate x 18 ^^^ (x >>> 3)
+    let s1 := rotate y 17 ^^^ rotate y 19 ^^^ (y >>> 10)
+    words := words.push (words[i-16]! + s0 + words[i-7]! + s1)
+  return words
+
+private structure Digest where
+  (a b c d e f g h : UInt32)
+
+private def Digest.compress (base : Digest) (words : Array UInt32) : Digest := Id.run do
+  let mut s := base
+  for word in words, k in constants do
+    let choice := (s.e &&& s.f) ^^^ (~~~s.e &&& s.g)
+    let majority := (s.a &&& s.b) ^^^ (s.a &&& s.c) ^^^ (s.b &&& s.c)
+    let t1 := s.h + (rotate s.e 6 ^^^ rotate s.e 11 ^^^ rotate s.e 25) + choice + k + word
+    let t2 := (rotate s.a 2 ^^^ rotate s.a 13 ^^^ rotate s.a 22) + majority
+    s := ⟨t1+t2,s.a,s.b,s.c,s.d+t1,s.e,s.f,s.g⟩
+  return ⟨base.a+s.a,base.b+s.b,base.c+s.c,base.d+s.d,
+          base.e+s.e,base.f+s.f,base.g+s.g,base.h+s.h⟩
+
 /-- SHA-256 of the selected semantic interface, as specified by the original public API. -/
 def apiFingerprint (contract : Json) : String := Id.run do
   let source := (canonicalJson contract).toUTF8
@@ -23,29 +50,12 @@ def apiFingerprint (contract : Json) : String := Id.run do
   while padded.size % 64 != 56 do padded := padded.push 0
   let bits := (source.size*8).toUInt64
   for i in [:8] do padded := padded.push ((bits >>> (8*(7-i)).toUInt64).toUInt8)
-  let mut digest : Array UInt32 := #[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
-                                   0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]
+  let mut digest : Digest := ⟨0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+                              0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19⟩
   for block in [:padded.size/64] do
-    let mut words := Array.mkEmpty 64
-    for i in [:16] do
-      let mut word : UInt32 := 0
-      for j in [:4] do word := word <<< 8 ||| padded[block*64+i*4+j]!.toUInt32
-      words := words.push word
-    for i in [16:64] do
-      let x := words[i-15]!; let y := words[i-2]!
-      let s0 := rotate x 7 ^^^ rotate x 18 ^^^ (x >>> 3)
-      let s1 := rotate y 17 ^^^ rotate y 19 ^^^ (y >>> 10)
-      words := words.push (words[i-16]! + s0 + words[i-7]! + s1)
-    let mut a := digest[0]!; let mut b := digest[1]!; let mut c := digest[2]!; let mut d := digest[3]!
-    let mut e := digest[4]!; let mut f := digest[5]!; let mut g := digest[6]!; let mut h := digest[7]!
-    for i in [:64] do
-      let choice := (e &&& f) ^^^ (~~~e &&& g)
-      let majority := (a &&& b) ^^^ (a &&& c) ^^^ (b &&& c)
-      let t1 := h + (rotate e 6 ^^^ rotate e 11 ^^^ rotate e 25) + choice + constants[i]! + words[i]!
-      let t2 := (rotate a 2 ^^^ rotate a 13 ^^^ rotate a 22) + majority
-      h := g; g := f; f := e; e := d+t1; d := c; c := b; b := a; a := t1+t2
-    digest := digest.zipWith (· + ·) #[a,b,c,d,e,f,g,h]
-  return String.join (digest.toList.map fun word =>
+    digest := digest.compress (schedule padded (block*64))
+  let output := [digest.a,digest.b,digest.c,digest.d,digest.e,digest.f,digest.g,digest.h]
+  return String.join (output.map fun word =>
     let hex := Nat.toDigits 16 word.toNat
     (String.mk (List.replicate (8-hex.length) '0' ++ hex)).toLower)
 

@@ -73,7 +73,8 @@ def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation :=
 /-- Only named, exit-specific local formals can exempt an actual from
     the write set. Empty requirements give the original opaque analysis. -/
 def frame (claims : List CallFrame.Claim) : Frames :=
-  ⟨{},Thunk.mk fun _ => .ofList claims⟩
+  let plan := deferredIndex fun _ => Std.HashSet.ofList claims
+  ⟨{},fun _ => plan.get⟩
 
 abbrev Guards := List (Nat × UInt64)
 

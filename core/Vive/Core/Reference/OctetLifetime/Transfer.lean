@@ -50,6 +50,10 @@ theorem receive (law : stable p q live (.step (.call name ts ids ws) y n))
   have inside := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp at_)).1
   exact same_at returned target ((prepare_size preflight) ▸ inside)
 
+theorem Body.arity {pc : Nat} (h : Body p q) (site : q.code[pc]? = some (.step (.call name ts ids ws) y n))
+    (called : Machine.findProc p name = .ok child) : ids.length = child.decl.args.length := by
+  simpa only [dispatch,Hosted.found called,Option.any_some,beq_iff_eq] using h.route site
+
 theorem Body.native (body : Body p q) (leaf : q.decl.nativeLeaf = some provider)
     (size : args.size = q.decl.args.length) (committed : out = Provider.commit q.decl args staged tag) :
     SameSlots q args out := by

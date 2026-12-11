@@ -92,10 +92,12 @@ private def collect (xs : List String) (depth : Nat) : Registry :=
     let item := if depth = 0 then (group xs).bind (read ·.1) else none
     item.toList ++ collect tail (level h depth)
 
+def readHeader (lines : List String) : Registry := collect lines 0
+
 /-- Headers use the generated, newline-delimited preprocessor
     grammar. The C profile selects the branch under #else after
     #ifdef __cplusplus and supplies the named object guard. -/
-def registry (headers : List String) := headers.flatMap fun source => collect (source.splitOn "\n") 0
+def registry (headers : List String) := headers.flatMap fun source => readHeader (source.splitOn "\n")
 
 structure Written (headers : List String) (decl : Declaration) where
   text : String

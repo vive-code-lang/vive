@@ -13,7 +13,7 @@ namespace Lines
 open Vive.Source (Line)
 namespace Projection
 open Vive.Source (Declaration)
-open Vive.Surface.Frame (CodeGroup)
+open Vive.Surface.Frame (CodeGroup TypeNames)
 open Vive.Surface.Frame.CodeProjection (Prefix)
 open Vive.Core.Result (bind_ok forIn_inv)
 open Vive.Surface.Frame renaming Codes → Library, Expansion → Image
@@ -98,8 +98,36 @@ private theorem physical {lines : Array String} (input : Written lines.toList) (
   | none => exact (by decide : Single "")
   | some s => exact input s (Array.mem_toList_iff.mpr (Array.mem_of_getElem? e))
 
+/-- Short names can only reach an otherwise visible code group. -/
+private theorem scoped_iff (codes : Library) (names : TypeNames) :
+    Books (Vive.Surface.Frame.Logical.CodeScope.withTypes codes names) ↔ Books codes := by
+  let aliases : TypeNames := {names with provider? := fun name => (codes.group? name).map CodeGroup.family <|> names.provider? name}
+  unfold Vive.Surface.Frame.Logical.CodeScope.withTypes
+  split
+  · rfl
+  constructor
+  · intro expanded k g found
+    apply expanded k g
+    change (codes.direct[k]? <|> (codes.indirect.bind (· k) <|> (aliases.lookup? k).bind codes.group?)) = some g
+    unfold Library.group? at found
+    cases d : codes.direct[k]? <;> simp [d] at found ⊢
+    · simp [found]
+    · exact found
+  · intro base k g found
+    change (codes.direct[k]? <|> (codes.indirect.bind (· k) <|> (aliases.lookup? k).bind codes.group?)) = some g at found
+    cases d : codes.direct[k]? with
+    | some value => exact base k g (by simpa [Library.group?,d] using found)
+    | none =>
+      cases imp : codes.indirect.bind (· k) with
+      | some value => exact base k g (by simpa [Library.group?,d,imp] using found)
+      | none =>
+        simp only [d,imp,Option.none_orElse] at found
+        obtain ⟨name,_,read⟩ := Option.bind_eq_some.mp found
+        exact base name g read
+
 theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p.codes)
     (h : p.advance path previous = .ok out) : Books out.codes := by
+  rw [Prefix.codes,scoped_iff] at old ⊢
   unfold Prefix.advance at h
   dsimp only at h
   generalize e : (previous.extract p.stop previous.size).map ExpandedRow.text = lines at h
@@ -108,7 +136,7 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   obtain ⟨codes,loop,eq⟩ := bind_ok h
   cases eq
   rw [Std.Range.forIn_eq_forIn_range'] at loop
-  apply forIn_inv loop (fun s => Books s.codes) old
+  apply forIn_inv loop (fun s => Books s.groups) old
   intro i _ next s inv step
   split at step
   · cases step; exact inv
@@ -117,6 +145,9 @@ theorem advance {p : Prefix} (input : OutputRows previous.toList) (old : Books p
   · cases step; exact inv
   split at step
   · split at step <;> cases step <;> exact inv
+  split at step
+  · obtain ⟨_,_,step⟩ := bind_ok step
+    cases step; exact inv
   split at step
   · obtain ⟨_,_,step⟩ := bind_ok step
     cases step; exact inv

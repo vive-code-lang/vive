@@ -193,20 +193,52 @@ def loan_sources(width, shape):
     return width, repeats + 1, sources
 
 
-def loans(area, width, rounds, compiler, shape):
-    inputs, projections, sources = loan_sources(width, shape)
+def paired_checks(area, rounds, compiler, sources, prefix, count):
     area.mkdir(parents=True, exist_ok=True)
     files = {}
-    for position, text in sources.items():
-        path = area / f'loan-{position}.vive'
+    for kind, text in sources.items():
+        path = area / f'{prefix}-{kind}.vive'
         path.write_text(text)
-        check(compiler, path, 1)
-        files[position] = path
-    times = {position: [] for position in files}
+        check(compiler, path, count)
+        files[kind] = path
+    times = {kind: [] for kind in files}
     for i in range(rounds):
-        for position in reversed(files) if i % 2 else files:
-            times[position].append(measure(lambda: check(compiler, files[position], 1)))
+        for kind in reversed(files) if i % 2 else files:
+            times[kind].append(measure(lambda: check(compiler, files[kind], count)))
+    return times
+
+
+def loans(area, width, rounds, compiler, shape):
+    inputs, projections, sources = loan_sources(width, shape)
+    times = paired_checks(area, rounds, compiler, sources, 'loan', 1)
     return dict(shape=shape, inputs=inputs, projections=projections, check=times)
+
+
+def field_calls(area, width, rounds, compiler):
+    fields = ' '.join(f'f{i}' for i in range(width))
+    inputs = ' '.join(f'x{i}:word' for i in range(width))
+    callee = f"""proc sum_ends in {inputs} out?:word ok = out err =
+  add out x0 x{width-1}
+  return ok
+end
+"""
+    siblings = ' '.join(f'row.f{i}' for i in range(width))
+    roots = ' '.join(f'x{i}' for i in range(width))
+    sources = {
+        'siblings': f"""record Row {fields}:word
+{callee}proc caller in row:Row out?:word ok = out err =
+  call sum_ends {siblings} out ?
+  return ok
+end
+""",
+        'roots': f"""record Pair first second:word
+{callee}proc caller in pair:Pair {inputs} out?:word ok = out err =
+  add pair.first pair.first 1
+  call sum_ends {roots} out ?
+  return ok
+end
+"""}
+    return dict(inputs=width, check=paired_checks(area, rounds, compiler, sources, 'call', 2))
 
 
 def main():
@@ -217,7 +249,8 @@ def main():
     p.add_argument('--compiler', type=Path, default=ROOT/'core/.lake/build/bin/vive')
     p.add_argument('--rounds', type=int, default=5)
     cases = p.add_mutually_exclusive_group()
-    cases.add_argument('--records', action='store_true', help='visit every field of a plain and generic product')
+    cases.add_argument('--records', choices=['read', 'call'], nargs='?', const='read',
+                       help='visit each field or pass all fields in a single call')
     cases.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
     cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch', 'guards'],
                        help='check a procedure with many branch joins')
@@ -235,6 +268,8 @@ def main():
     if a.records or a.loans:
         if a.loans:
             rows = [loans(a.work/str(n), n, a.rounds, compiler, a.loans) for n in a.sizes]
+        elif a.records == 'call':
+            rows = [field_calls(a.work/str(n), n, a.rounds, compiler) for n in a.sizes]
         else:
             rows = [records(a.work/str(n), n, a.rounds, compiler, native) for n in a.sizes]
         a.output.write_text(json.dumps(dict(host=platform.platform(), rows=rows), indent=2)+'\n')

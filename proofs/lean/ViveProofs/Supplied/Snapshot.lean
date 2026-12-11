@@ -39,7 +39,7 @@ def restore (s : Snapshot .surface) : Result Vive.Source.Files := do
   let reader := Vive.Surface.ModuleGraph.Traversal.captured s.client s.documents
   let site := Vive.Surface.Site.atPosition 1 1
   let entry := s.client.entry
-  let path ← reader.resolve entry site entry
+  let path := (← reader.resolve entry site entry).path
   let text ← reader.read entry site entry path
   let files : Vive.Source.Files := {texts := [(path,text.text)],lexicalTexts := s.documents}
   files.restore #[(path,s.client)]

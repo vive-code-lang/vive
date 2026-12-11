@@ -22,7 +22,20 @@ When the first pass succeeds, the solver need not build a separate
 group for this site. Disable both passes to see the length check in C.
 Ordinary compilation drops the trace after validation.
 
-For a retained check, inspect the guaranteed gap on each incoming edge. A null gap means the solver has no certified lower bound for that pair. With `--json`, the report includes the required inequality, the producer of the proof and the solver's certificate, edge and visit counts. The report counts projections once if they track the same words and extents and use the same sequence of widening thresholds at loop backedges. Requesting extra projections can increase memory use. See the [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
+For a retained check, inspect the guaranteed gap on each incoming edge.
+A null gap means the solver has no certified lower bound for that pair.
+With `--json`, the report includes the required inequality, the producer
+of the proof and the solver's certificate, edge and visit counts.
+Projections that track the same words and extents and use the same
+sequence of widening thresholds at loop backedges count once.
+
+A plan can report several certificates with zero edges and visits.
+[Abstract counterexamples](../Vive/Core/Difference/CertificateProof.lean)
+can rule out every requested width before the solver propagates any
+facts. The certificate count includes projections available for replay.
+A narrower request or a detailed `--at` report can still solve them.
+Extra projections can increase memory use. See the
+[compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 
 ## Build a batch before reading its prefix
 
@@ -155,8 +168,13 @@ the reachable graph and builds a local plan only for the selected worker.
 [`runWorker?_eq`](../Vive/Core/Optimize/PipelineProof.lean) proves this lookup
 agrees with selecting the worker from the full Core plan given the same
 graph, root, policy, pass options and effect context.
+For successful native preparation with the default bank and row-image
+settings, [`prepared_lookup`](../Vive/Core/Native/BoundsProof.lean)
+also identifies that plan in the native worker frames.
 
-For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
+The `guards` stage uses the host export's loan rules. A probe reads the worker plan that produced its C. `boundsAvailableInProduction` says whether native lowering already had a word bounds certificate. If it did not, inspection can compute one for the selected comparisons. For example, in [`observe_field`](../tests/integration/checked_optimizer/hosts.vive), constant propagation can reuse a record field across a disjoint byte store. Disabling `constants` makes the store need the bounds table.
+
+For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
 For an indexed read, the loop report gives the table prefix the keys
 can reach. Byte views use bytes. Typed arrays, buffers and slices use
@@ -256,7 +274,7 @@ In `call f with with else`, the first `with` is the marker and the next two word
 
 Two modules can each declare a private `helper`. To edit a call's operands, keep its saved target (for example, `helper@3`). Replay binds it to the same module's worker. A replacement callee must be visible to the caller.
 
-If another compiler revision issues different frames or template source lines, keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
+If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
 
 When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 

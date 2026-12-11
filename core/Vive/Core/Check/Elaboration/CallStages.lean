@@ -40,6 +40,25 @@ theorem Frames.actual_eq (f : Frames visible d) (b : Builder) :
     rw [←OperandScope.fromNames_eq b.positions slots]
     rfl
 
+/-- Literal and argument storage can grow the frame without changing
+    earlier instructions, their bindings or the product-opening plan. -/
+structure Retained (b c : Builder) : Prop where
+  arity : c.originalArity = b.originalArity
+  plan : c.plan = b.plan
+  lines : c.lines = b.lines
+  calls : c.calls = b.calls
+
+theorem literal_keeps {b : Builder} (ok : b.literal d site token = .ok pair) : Retained b pair.1 := by
+  simp only [Builder.literal,pure_bind] at ok
+  split at ok <;> obtain ⟨v,_,ok⟩ := bind_ok ok
+  · generalize ByteLiterals.bind b.byteLiterals v site.location = bound at ok
+    obtain ⟨_,_⟩ := bound
+    split at ok <;> cases Except.ok.inj ok <;> exact ⟨rfl,rfl,rfl,rfl⟩
+  cases v
+  · cases Except.ok.inj ok; exact ⟨rfl,rfl,rfl,rfl⟩
+  dsimp only at ok
+  split at ok <;> cases Except.ok.inj ok <;> exact ⟨rfl,rfl,rfl,rfl⟩
+
 theorem bindNames_keeps {frames : Frames visible d} (hit : bindNames rs frames callee site b tokens = .ok (last,names))
     (inv : Builder → Prop) (initial : inv b)
     (step : ∀ {before lit : Builder} {token root formal copy placed name},

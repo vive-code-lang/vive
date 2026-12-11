@@ -4,6 +4,7 @@ import Vive.Core.Check.SlotNames
 import Vive.Core.WordLiteral
 import Vive.Core.Requirements.Predicate
 import Vive.Core.ScopedRecords
+import Vive.SourceSlots.Names
 
 /-! Resolve typed instruction operands and check the permission of a single call argument. -/
 namespace Vive.Core
@@ -23,7 +24,13 @@ private partial def scopedTy : Ty → String
 
 private def typeMismatch (slot : Slot) (ty : Ty) : String :=
   let showTy := if slot.ty.spelling == ty.spelling then scopedTy else Ty.spelling
-  s!"'{slot.name}': expected {showTy ty}, found {showTy slot.ty}"
+  let expected := showTy ty
+  let found := showTy slot.ty
+  if slot.name == SourceSlots.anonymousResult then
+    let hint := if Identifier.valid found then
+      s!" If '{found}' names the result, write '-> {found}:{expected}'." else ""
+    s!"The unnamed result has type {found}, but this operation requires {expected}.{hint}"
+  else s!"'{slot.name}': expected {expected}, found {found}"
 
 def Check.expectTy (slot : Slot) (ty : Ty) : Result Unit := do
   unless slot.ty == ty do throw (typeMismatch slot ty)

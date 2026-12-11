@@ -75,7 +75,7 @@ def localHeader (units : List ExportNames) (hostPrototypes : Bool) (reserved : L
       throw s!"foreign C symbol '{name}' conflicts with the scalar runtime"
   let declaration := if hostPrototypes then Core.Native.foreignTypeCheck else Core.Native.foreignPrototype
   let declarations := providers.map fun (name,params) => declaration name params
-  let objects := (units.flatMap (·.providerObjects)).eraseDups
+  let objects := Analysis.unique (units.flatMap (·.providerObjects))
   return String.intercalate "\n" (Core.Native.exportHeader ieee :: objects ++ declarations)
 
 private def localOptions (hostPrototypes : Bool) (roots : List String) (metadata : Option String) :

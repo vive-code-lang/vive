@@ -29,8 +29,8 @@ theorem transition_of (h : Vive.Surface.ModuleGraph.Traversal.advance (captured 
   · cases h; exact .finish (by assumption)
   · cases h; exact .close (by assumption)
   · rename_i label fromFile site expected rest at_
-    obtain ⟨p,rs,h⟩ := (except_bind_ok _ _).mp h
-    have resolved := resolve_iff.mp rs
+    obtain ⟨file,rs,h⟩ := (except_bind_ok _ _).mp h
+    obtain ⟨p,resolved,rfl⟩ := Option.map_eq_some.mp (resolve_iff.mp rs)
     by_cases active : s.active.contains p
     · simp [active] at h; cases h
     simp only [if_neg active,pure_bind] at h
@@ -59,11 +59,11 @@ theorem Transition.exec (h : Transition c docs s r) :
   cases h with
   | finish at_ | close at_ => rw [at_]; rfl
   | share at_ resolved inactive old name =>
-    simp only [at_,except_bind_ok,resolve_iff,resolved,Option.some.injEq,exists_eq_left',if_neg inactive,old,
+    simp only [at_,except_bind_ok,resolve_iff,resolved,Option.map,Option.some.injEq,exists_eq_left',if_neg inactive,old,
       if_neg (matches_iff.mpr name),pure_bind]
     rfl
   | @open_ rest label fromFile site expected path text out at_ resolved inactive old source load =>
-    simp only [at_,except_bind_ok,resolve_iff,resolved,Option.some.injEq,exists_eq_left',if_neg inactive,old,pure_bind]
+    simp only [at_,except_bind_ok,resolve_iff,resolved,Option.map,Option.some.injEq,exists_eq_left',if_neg inactive,old,pure_bind]
     refine ⟨⟨_,none⟩,read_iff.mpr ⟨source,rfl⟩,?_⟩
     simp only [captured, (readUnit_iff (site := site) (fromFile := fromFile)).mpr load]
     rfl

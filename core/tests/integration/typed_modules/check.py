@@ -70,6 +70,13 @@ def typed_path_scopes(work):
     app.write_text('imports bridge high\nimport low as l\n'
                    'fn choose(x:word) -> word = l.value(x)?\n')
     run_native_and_reference(work, app, 'choose', [(1, 3)])
+    app.write_text('import "low.vive" as a.b\nfn choose(x:word) -> word = x\n')
+    error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+    assert error.returncode and "invalid import qualifier 'a.b'" in error.stderr, error
+    (work / 'qualified.vive').write_text('import low as l\n')
+    app.write_text('imports qualified\nfn choose(x:word) -> word = l.value(x)?\n')
+    error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+    assert error.returncode and "qualified name 'l.value'" in error.stderr, error
 
     read = 'fn read_cell(item:Cell) -> word = item.b\n'
     for paths in ['low high', 'high low']:
@@ -222,6 +229,25 @@ def selected_providers(work):
     assert json.loads(replay) == {'status':'ok','result':4}
 
 
+def shared_providers(work):
+    shared = work / 'shared'
+    shared.mkdir()
+    for name in ['selected', 'refuse']:
+        (shared / f'{name}.vive').write_bytes((HERE / f'{name}.vive').read_bytes())
+    (shared / 'bridge.vive').write_text('import selected.vive\nfn pass(x:word) -> n:word = present(x)?\n')
+    body = 'import bridge.vive\nfn {}(x:word) -> n:word = pass(x)?\n'
+    (shared / 'left.vive').write_text('providers refuse\n' + body.format('left'))
+    right, app = shared / 'right.vive', shared / 'app.vive'
+    for order in ['left right', 'right left']:
+        app.write_text(f'imports {order}\nfn test(x:word) -> n:word = right(x)?\n')
+        right.write_text(body.format('right'))
+        bad = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert bad.returncode and 'conflicting providers' in bad.stderr and 'selected.vive' in bad.stderr, bad.stderr
+        right.write_text('providers ./refuse.vive\n' + body.format('right'))
+        got = json.loads(subprocess.check_output([BIN / 'vive', 'run', app, 'test', '4']))
+        assert got == {'status':'ok','result':4}
+
+
 def run_native_and_reference(work, source, entry, cases):
     c = work / (entry + '.c')
     c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', source, entry, 'vive_probe']))
@@ -319,6 +345,7 @@ if __name__ == '__main__':
         lexical_imports(work)
         value_imports(work)
         selected_providers(work)
+        shared_providers(work)
         typed_path_scopes(work)
         imported_marker_names(work)
         ordinary(work)

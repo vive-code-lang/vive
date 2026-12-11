@@ -49,7 +49,7 @@ def certify (c : Expression.Source) (q : CheckedProc) (scope : Scope) : Result (
 theorem Certificate.performs (cert : Certificate c q scope) (arity : args.size = q.decl.args.length)
     (run : Observes p policy oracle q 0 (entrySlots q args) m h calls point n k) (included : scope.Includes p) :
     Performs point cert.plan (entrySlots q args) calls :=
-  cert.checked.performs included (by simp [entrySlots,Proc.slots,arity]) run
+  cert.checked.performs included (entrySlots_width arity) run
 
 theorem Certificate.execution (cert : Certificate c q scope) (arity : args.size = q.decl.args.length)
     (run : Provider.Execution p policy oracle (Machine.frame q args) [] m h (.returned ok out) n k)

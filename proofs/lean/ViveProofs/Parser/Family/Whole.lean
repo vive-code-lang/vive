@@ -80,8 +80,7 @@ theorem Header.ends (h : Header scope s f t)
   · refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
     intro bad
     have same := (Span.advance.trans .advance).trans (head.span.1.trans .advance)
-    have no : validName "<eof>" = false := by decide +kernel
-    simp [Named,bad,no,same.names,plain rfl] at named
+    simp [bad,same.names,plain rfl] at named
 
 def Whole {α} (syntax_ : Reading α) (path : String) (ts : Array Token) (value : α) :=
   ∃ t, syntax_ {path,tokens:=ts} value t ∧ t.pos+1=ts.size

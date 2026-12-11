@@ -27,6 +27,7 @@ def Role.primitive : Role → Op
 
 def Role.create (r : Role) := r.primitive == .create
 def Role.tests (r : Role) := r == .token .check
+def choice (r : Role) (rep : Atomic.Reply) := if r.tests then rep.output.getD 0 == 0 else rep.ok
 
 def Role.request (r : Role) (x y z : UInt64) (alloc : Option UInt64) : Atomic.Request :=
   match r with
@@ -71,21 +72,19 @@ def signature (r : Role) (n : Names) : List Mode :=
   | .token .requested => [token n,output]
   | .token _ => [token n]
 
-def stage (v : Option W) : Cell W V := v.map .word |>.getD .vacant
-
 def frame (r : Role) (x y z : W) (v : Option W) (copied : Bool) : Slots W V :=
   match r with
   | .atomic .clone | .token .clone => [.word x,if copied then .word x else .vacant]
-  | .atomic op => raw op (.word x) (.word y) (.word z) (stage v)
-  | .token .create => [stage v]
-  | .token .requested => [.word x,stage v]
+  | .atomic op => raw op (.word x) (.word y) (.word z) (Cell.stage v)
+  | .token .create => [Cell.stage v]
+  | .token .requested => [.word x,Cell.stage v]
   | .token _ => [.word x]
 
 def issue (r : Role) (lit : UInt64 → W) (x y z : W) (out : Option W) : Slots W V :=
   match r with
-  | .token .create => [.word (lit 0),stage out]
+  | .token .create => [.word (lit 0),Cell.stage out]
   | .token .request => [.word x,.word (lit 1)]
-  | _ => raw r.primitive (.word x) (.word y) (.word z) (stage out)
+  | _ => raw r.primitive (.word x) (.word y) (.word z) (Cell.stage out)
 
 def response (r : Role) (lit : UInt64 → W) (x y z : W) (ok : Bool) (out : Option W) : Leaf W V :=
   ⟨r.primitive.symbol,issue r lit x y z none,⟨.ofBool ok,issue r lit x y z out⟩⟩

@@ -101,7 +101,13 @@ def functionName (names : Names) (s : Scope) (t : Token) : Except String Token :
 
 def callName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   if let some lane := Lanes.resolve? t (s.imports.contains "lane") then return lane
-  let (owner,n,d) ← member names s t
+  let lexical := member names s t
+  if let .error _ := lexical then
+    let find := fun owner => do
+      let (declaring,n,some decl) ← (member names s owner).toOption | none
+      return (names.canonical declaring.unit.parsed.name.text n true,decl)
+    if let some tag := NameRewrite.constructor? find t then return tag
+  let (owner,n,d) ← lexical
   let tag := names.tags.contains t.text
   if let some decl := d then
     unless decl.value matches .domain .. | .record .. | .function .. | .projection .. do

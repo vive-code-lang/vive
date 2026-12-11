@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeMap.Basic
 import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax.Declarations
 
@@ -220,6 +221,10 @@ def ExprInfo.conversion? (info : ExprInfo) : Option Ty :=
   if info.call matches some .convert then some info.type else none
 
 abbrev SiteMap (α : Type) := Std.HashMap (Nat × Nat) α
+
+/-- Block entry retains the visible bindings. A persistent tree shares
+    unchanged paths when an inner block introduces or shadows a name. -/
+abbrev ScopedBindings (α : Type) := Std.TreeMap String α
 
 def Site.key (s : Site) :=
   if s.ordinal == 0 then (s.line, s.column) else (0, s.ordinal)

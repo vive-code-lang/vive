@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Provider.Frame
+import Vive.Core.Range.Restoration
+import Vive.Core.Reference.Machine
+import Vive.Core.Reference.Preparation
 import Vive.ScopedTraversal
 
 /-! An ordinary window call lends a descriptor into the caller's
@@ -53,21 +55,6 @@ theorem ByteView.element (plan : ScopedTraversal.Plan) (parent : ByteView) (i : 
 theorem ByteView.loan (plan : ScopedTraversal.Plan) (parent : ByteView) (inside : i < parent.length) :
     (⟨(parent.cell i).span,.write⟩ : Vive.Memory.Loan ByteRegion).reborrow ⟨parent.span,plan.input⟩ :=
   plan.element_reborrow parent.span inside
-
-/-- On either exit every window position in the result is overwritten
-    with its saved parent, independent of the worker's final descriptor. -/
-theorem restore_window (prep : prepareCall s args windows = .ok (some (values,parents)))
-    (window : w ∈ windows) (arg : args[w.position]? = some i) (inside : w.position < returned.size) :
-    (restoreParents parents returned)[w.position]! = s[i]! := by
-  obtain ⟨_,_,_,saved⟩ := prepare_views prep
-  obtain ⟨_,same⟩ := prepare_projection prep (List.mem_zipIdx_iff_getElem?.mpr arg)
-  apply Provider.restored _ _ _ inside _ same
-  right
-  have present : w.position ∈ parents.map Prod.fst := by
-    rw [saved,List.mem_reverse]
-    exact List.mem_map_of_mem window
-  obtain ⟨⟨j,v⟩,found,rfl⟩ := List.mem_map.mp present
-  exact ⟨v,found⟩
 
 theorem restored_slot {s returned : Slots} (arg : args[j]? = some i) (last : i ∉ args.drop (j+1))
     (inside : i < s.size) (same : returned[j]! = s[i]!) :

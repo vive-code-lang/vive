@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Link.Observation
+import Vive.Compiler.Correspondence.Alignment.Refusal
 import Vive.Compiler.Correspondence.Scheduling.Plan
 
 /-! Relate the two sides of a live scheduler tree. Frames remember

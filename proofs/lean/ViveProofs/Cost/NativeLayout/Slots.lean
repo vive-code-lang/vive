@@ -189,14 +189,14 @@ private theorem unscoped (checked : Check.methodSlot p rs member ty mode = .ok (
   obtain ⟨direct,obj,bytes,rows⟩ : ty.referent = ty ∧ referent ty = ty ∧ ty.isByteView = false ∧ (ty == .slice .bytes) = false := by
     cases ty <;> first | contradiction | exact ⟨rfl,rfl,rfl,rfl⟩
   apply Typing.Formed.unscoped (ps:=[])
-  apply (Check.validTy_iff p).mp
+  apply (Check.validType_iff ..).mp
   simp only [Check.methodSlot,direct,bytes,rows,Bool.and_false,Bool.false_eq_true,↓reduceIte,pure_bind] at checked
   rcases branch checked with ⟨_,checked⟩|checked
   · obtain ⟨_,ok,_⟩ := bind_ok checked
     exact ok
   repeat' replace checked := (branch checked).resolve_left (by rintro ⟨_,bad⟩; cases bad)
   obtain ⟨_,ok,_⟩ := bind_ok checked
-  change Check.validTy p [] false (referent ty) = .ok () at ok
+  change Check.validType (findDecl? p.records Record.name) [] false (referent ty) = .ok () at ok
   rwa [obj] at ok
 
 /-- A direct owner result has no receiver loan. Its checked place is

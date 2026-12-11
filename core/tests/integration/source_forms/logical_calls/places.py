@@ -6,6 +6,23 @@ from caller import BYTE, Caller, WORD, observe
 
 
 class Places(Caller):
+    def test_field_and_fresh_method_place(self):
+        fn = self.export("""struct Page view:word
+namespace page for Page
+fn read(page:ref<Page>) -> value:word
+  guard page.view
+  return page.view
+namespace
+fn caller(n:word) -> ok input out:word
+  using page := Page(n)
+  if try page.read(value: view)
+    return 1 n view
+  return 0 n 0
+""", [WORD])
+        assert observe(fn, 17) == (1, 17, 17)
+        assert observe(fn, 0) == (0, 0, 0)
+        self.check_framed()
+
     def test_indexed_methods(self):
         fn = self.export("""struct Cell value:word
 

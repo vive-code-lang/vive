@@ -72,7 +72,7 @@ theorem host_sound (seen : Matches rs args a s)
       obtain ⟨v,_,eq⟩ := Result.bind_ok next
       cases eq; cases done
       refine ⟨?_,fun _ => unchanged _ _⟩
-      change (if u == v then Matches rs args a s else ∃ f, some a = some f ∧ Matches rs args f s)
+      change (if IndexedBuffer.equalBytes u v then Matches rs args a s else ∃ f, some a = some f ∧ Matches rs args f s)
       split
       · exact seen
       · exact ⟨_,rfl,seen⟩

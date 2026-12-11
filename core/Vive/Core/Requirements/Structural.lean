@@ -27,13 +27,17 @@ def ParamStep.children (step : Ty → Option ParamStep) (t : Ty) := ParamStep.ex
 
 def ParamStep.parameters (step : Ty → Option ParamStep) (t : Ty) := ParamStep.names (step t)
 
-/-- Visit each reachable nominal specialization once, in field order.
-    A recursive edge contributes no additional leaf or requirement. -/
+/-- Visit each reachable specialization once, in field order. Keep one
+    compiled traversal for all structural permission queries. -/
+@[noinline] def ParamStep.collect (step : Ty → Option ParamStep) (t : Ty) : Option (List String) :=
+  (Analysis.Reachable.collectFromRoots [t] step expand names).toOption.map List.eraseDups
+
+/-- Answer leaf queries without building a worklist. -/
 @[macro_inline] def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) : Option (List String) :=
   match step t with
   | none => none
   | some (.done ps) => some ps
-  | _ => (Analysis.Reachable.collectFromRoots [t] step ParamStep.expand ParamStep.names).toOption.map List.eraseDups
+  | _ => ParamStep.collect step t
 
 /-- Transferring a value gives one worker custody. Sharing gives several
     workers read access to the same reachable representation. -/

@@ -1,4 +1,4 @@
-import Vive.Core.Check.Parameters
+import Vive.Core.Check.FloatFamily
 import Vive.Core.Result.Lists
 
 /-! Selection of the two concrete procedures checked for a private float family. -/

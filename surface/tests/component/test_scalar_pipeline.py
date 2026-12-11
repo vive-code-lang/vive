@@ -1,7 +1,7 @@
 """Public source/diagnostic contracts, not snapshots of compiler internals."""
 import unittest
 
-from surface.tests.native import Diagnostic, check, compile_source
+from surface.tests.native import Diagnostic, check, compile_source, request
 
 PREFIX = 'module t; domain N = 0..10; '
 
@@ -39,6 +39,23 @@ class SourceContracts(unittest.TestCase):
                     check(PREFIX + source)
                 self.assertEqual(caught.exception.code, code)
                 self.assertGreater(caught.exception.token.column, 0)
+
+    def test_nested_shadows_restore_names_and_keep_writes_to_enclosing_slots(self):
+        program = check("""module scopes;
+            widen(v) -> word => word(v);
+            pub f(a k:word)->word {
+                result := a;
+                if k == 0 {
+                    a := a + 1;
+                    if a < 10 { a := i8(a + 2); result = widen(a); }
+                    result += a;
+                } else { result += a; }
+                return result + a;
+            }
+        """)
+        for a, k, value in [(1, 0, 7), (15, 0, 46), (1, 1, 3)]:
+            observed = request('run', **program.fields, entry='f', inputs=[a, k])
+            self.assertEqual(observed['observation'], {'status': 'ok', 'value': value})
 
     def test_full_word_candidate_promotes_the_old_domain_budget_case(self):
         # The original literal is retained as an explicit positive promotion;

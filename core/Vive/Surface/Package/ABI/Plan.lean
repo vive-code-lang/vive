@@ -28,12 +28,13 @@ def argument (env : TypeEnv) (ty : FunctionType) (loans : Array ResidentInput)
   let (((name,t),i),mode) := arg
   let origin := (loans.find? (·.residentInput == i)).map (fun loan => ty.params[loan.parentInput]!.1)
   let (carrier,borrow) := Layout.inputCarrier env t mode origin
+  let first := args.slots.formals.size
   let (slots,names) := args.slots.group name carrier (Layout.carrierCount env t) true (inputMode mode carrier)
   {slots, groups := args.groups.push names,
    ownerViews := if borrow then args.ownerViews.push i else args.ownerViews,
    live := if mode == .take then args.live else args.live ++ names,
    consumed := if mode == .take then args.consumed ++ names else args.consumed,
-   contracts := args.contracts ++ ranges env t args.slots.formals.size "entry"}
+   contracts := args.contracts ++ ranges env t first "entry"}
 
 def arguments (env : TypeEnv) (ty : FunctionType) (symbol : String) :=
   let loans := env.residentInputs.getD symbol #[]
@@ -50,8 +51,9 @@ structure ResultSlots where
 
 /-- A tagged or scalar return occupies one fresh group on success. -/
 def single (env : TypeEnv) (t : Ty) (start : Slots) : ResultSlots :=
+  let first := start.formals.size
   let (slots,outputs) := start.result (Layout.carriers env t)
-  {slots, outputs, yes := outputs, contracts := ranges env t start.formals.size "ok"}
+  {slots, outputs, yes := outputs, contracts := ranges env t first "ok"}
 
 /-- Acquisition lends one slot on success. The refusal carries a singleton. -/
 def acquire (env : TypeEnv) (args : Arguments) (ty : FunctionType) (symbol site role : String) : Result ResultSlots := do

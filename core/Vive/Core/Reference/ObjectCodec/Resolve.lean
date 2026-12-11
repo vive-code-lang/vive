@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.FieldLookup.Proof
+import Vive.Core.IR.Object.Selection
 import Vive.Core.Reference.ObjectCodec.Declarations
 
 namespace Vive.Core.Reference.ObjectCodec

@@ -2,36 +2,35 @@
 import shutil
 import subprocess
 
-from check import HERE, ROOT, run
-from mixed_check import command
+from check import HERE, ROOT, invoke, run
 
 
 def native_returns(tmp):
     """Call named and runtime providers through linked and inline entries."""
     project = shutil.copytree(HERE / 'header', tmp/'header')
     cache, lib = tmp/'headers-cache', project/'lib.vive'
-    command('build', project, cache, '--kind', 'static', '--header', tmp/'exports.h', '-o', tmp/'keys.a')
+    invoke(project, cache, 'build', '--kind', 'static', '--header', tmp/'exports.h', '-o', tmp/'keys.a')
     for cc in ['cc', 'c++']:
         subprocess.run([cc, '-O2', '-I', ROOT/'core/runtime', '-I', project, '-I', tmp,
                         project/'client.c', tmp/'keys.a', '-o', tmp/'keys'], check=True)
         subprocess.run([tmp/'keys'], check=True)
     original = lib.read_text()
     lib.write_text(original.replace('.code(const Key*) value', '.code value'))
-    command('check', project, cache, error='requires one typed pointer')
+    invoke(project, cache, 'check', error='requires one typed pointer')
     lib.write_text(original.replace('noescape selected', 'selected'))
-    command('check', project, cache, error='retained noescape word input')
+    invoke(project, cache, 'check', error='retained noescape word input')
     lib.write_text(original.replace('written used:word', 'written used:i32'))
-    command('check', project, cache, error='C length result requires a word')
+    invoke(project, cache, 'check', error='C length result requires a word')
     lib.write_text(original.replace('const char*', 'char*', 1))
-    command('check', project, cache, error='incompatible C pointer hint')
+    invoke(project, cache, 'check', error='incompatible C pointer hint')
     lib.write_text(original.replace('*fp(', '*key_at(', 1))
-    command('check', project, cache, error='first live word input')
+    invoke(project, cache, 'check', error='first live word input')
     lib.write_text(original.replace('out:uint64_t*) value', 'out:uint64_t*) value(size_t)'))
-    command('check', project, cache, error='product result uses its declared C type')
+    invoke(project, cache, 'check', error='product result uses its declared C type')
     lib.write_text(original.replace('struct Item', 'private record Item'))
-    command('check', project, cache, error='needs repr C')
+    invoke(project, cache, 'check', error='needs repr C')
     lib.write_text(original.replace('end(data)', 'end(item)'))
-    command('check', project, cache, error='named byte view')
+    invoke(project, cache, 'check', error='named byte view')
 
 
 def open_edits(tmp):
@@ -73,7 +72,7 @@ fn open_rows(src:ref<Observer>, edit item:Item, edit data:mutbytes, n:word) -> s
     toml.write_text(manifest)
     lib.write_text(source)
     cache = tmp/'visitor-cache'
-    command('emit', project, cache, '-o', tmp/'denied', error='requires host trust')
+    invoke(project, cache, 'emit', '-o', tmp/'denied', error='requires host trust')
     toml.write_text(manifest + 'trust = ["visitor@1/lib.vive"]\n')
     (project/'tally.h').write_text("""#pragma once
 #include "limit.h"
@@ -132,13 +131,13 @@ int main(void) {
     # Changing a transitive include updates the library and both inline callers.
     for cc, limit in [('cc', 4), ('c++', 6)]:
         (project/'limit.h').write_text(f'#define LIMIT {limit}\n')
-        plan = command('build', project, cache, '--kind', 'static', '--header', tmp/'visitor.h', '-o', tmp/'visitor.a')
+        plan = invoke(project, cache, 'build', '--kind', 'static', '--header', tmp/'visitor.h', '-o', tmp/'visitor.a')
         assert plan['imported_bodies']['vive_total']
         subprocess.run([cc, '-O2', '-I', ROOT/'core/runtime', '-I', project,
                         client, tmp/'visitor.a', '-o', tmp/'visit'], check=True)
         subprocess.run([tmp/'visit'], check=True)
     lib.write_text(source.replace('tag:u8', 'tag:bool'))
-    command('check', project, cache, error='open edits require unrestricted elements')
+    invoke(project, cache, 'check', error='open edits require unrestricted elements')
 
 
 def archived_lender(tmp):
@@ -156,7 +155,7 @@ fn read_label(r:ref<Reader>) -> first:word
   label := labels[word(offsets[0])]
   return word(label[0])
 """)
-    command('pack', lib, cache, '-o', tmp/'catalog.vpkg')
+    invoke(lib, cache, 'pack', '-o', tmp/'catalog.vpkg')
     (app/'vive.toml').write_text("""[package]
 name = "client"
 version = "1"
@@ -171,7 +170,7 @@ read_label = "vive_read"
   chosen := u8(1)
   buffer.put offsets chosen ?
 """)
-    command('build', app, cache, '--kind', 'static', '--header', tmp/'labels.h', '-o', tmp/'labels.a')
+    invoke(app, cache, 'build', '--kind', 'static', '--header', tmp/'labels.h', '-o', tmp/'labels.a')
     client = tmp/'labels.c'
     client.write_text("""#include "labels.h"
 #include <assert.h>
