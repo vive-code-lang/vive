@@ -262,6 +262,9 @@ The [recursive type check](../Vive/Core/Check/Type.lean) takes a lookup
 from a name to an optional record. [`validType_iff`](../Vive/Core/Typing/Type.lean)
 proves that it decides `Typing.Formed` for any such lookup. Both readers
 work without a procedure or C layout catalogue.
+The [open interface checker](../Vive/Core/Check/Interfaces.lean) names the
+interface, method and type when a slot fails. `Check.method_checked` proves
+that each slot passed the rules for its transfer, edit or loan.
 
 Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
 lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact
