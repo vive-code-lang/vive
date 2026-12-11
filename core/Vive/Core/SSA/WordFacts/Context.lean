@@ -9,9 +9,10 @@ namespace Vive.Core.SSA.WordFacts
 structure Context where
   p : CheckedProc
   formals : Array (Option UInt64)
-  params : Std.HashMap SSA.Value SSA.Parameter
   incoming : Thunk (Array (Option Edge))
   mayCycle : Thunk Bool
+
+@[inline] def Context.params (c : Context) := c.p.graph.joins.get.byValue
 
 abbrev Cache := Std.HashMap SSA.Value Known
 
@@ -37,7 +38,7 @@ private def hasBackwardEdge (p : CheckedProc) : Bool := Id.run do
   return false
 
 def contextOf (p : CheckedProc) (formals : Array (Option UInt64)) : Context :=
-  ⟨p,formals,p.graph.joins.get.byValue,Thunk.mk (fun _ => incomingGuards p),
+  ⟨p,formals,Thunk.mk (fun _ => incomingGuards p),
     Thunk.mk (fun _ => !p.graph.parameters.isEmpty && hasBackwardEdge p)⟩
 
 abbrev Predicate := IR.WordRelation × UInt64
@@ -71,7 +72,7 @@ def onEdge (p : CheckedProc) (edge : Edge) (value : Value) (base : Known) : Know
   match v with
   | .param defPC _ | .result defPC .. => if c.p.graph.heads[defPC]! == head then none else pure ()
   | _ => pure ()
-  c.incoming.get[head]!
+  if head == 0 then none else c.incoming.get[head]!
 
 @[inline] def sitePredicate (c : Context) (pc : Nat) (v : Value) : Option Predicate := do
   edgePredicate c.p (← siteEdge? c pc v) v

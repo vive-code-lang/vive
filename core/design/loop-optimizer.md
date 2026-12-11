@@ -424,7 +424,12 @@ cursor or a load indexed by a different word without revisiting its body.
 [Word facts](../Vive/Core/SSA/WordFacts.lean) combine the
 [interval and bit-mask rules](../Vive/Core/SSA/WordFacts/Domain.lean)
 with [predicates and overflow tests](../Vive/Core/SSA/WordFacts/Context.lean)
-from the checked SSA graph. An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
+from the checked SSA graph. Queries use the graph's shared parameter
+index when they reach a join. The entry block has an unconditional
+incoming path, so a query there cannot assume a comparison on a
+backedge and needs no guard index.
+
+An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 
 The forward word analysis and the [backward bit-demand proof](../../proofs/lean/ViveProofs/Optimization/BitDemand/Operands.lean)
 both use `SSA.WordFacts.Matches` for inclusive bounds and masks of known zero and one bits.
