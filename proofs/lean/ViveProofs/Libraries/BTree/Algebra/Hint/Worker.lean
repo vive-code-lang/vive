@@ -41,7 +41,7 @@ theorem formula (g : Layout q) (t : Trees) (s : State) (ok : Good t s) :
 theorem worker (g : Layout q) (t : Trees) (s : State) (ok : Good t s) :
     ∃ n, Returns p pol n (Machine.frame q (args t s none)) m true (args t s (some (s.report t).bounds)) m := by
   rw [←shape t s ok]
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g (n:=10) (s:=init t s) ?_ rfl
   refine Records.unpack (g.site 0) (Next.fields t s) rfl ?_
   exact select g (formula g t s ok)

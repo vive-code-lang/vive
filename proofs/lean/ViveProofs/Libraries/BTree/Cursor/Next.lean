@@ -58,7 +58,7 @@ private theorem empty (end_ : visit v r k = none) :
   let a := state v r k s
   let b := open_ v r k s
   have flag : (handleAt v r k).toUInt64 = 0 := by simp [handleAt,end_]
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=7) (s:=a) ?_ rfl
   refine At.advance (g.body.site 0) (ok:=true) (t:=b) (after:=m) rfl ?_
   refine At.zero (g.body.site 1) _ rfl (fun _ => ?_) (fun no => (no flag).elim)
@@ -80,7 +80,7 @@ private theorem present (ready : Prepared v r s k) (hit : visit v r k = some i) 
   obtain ⟨_,t,step,ok,same⟩ := Side.worker (pol:=pol) (m:=m) g.advance v s r j h ready.ready
   have ran : ∃ fuel, Returns p pol fuel (Machine.frame q (args v r k s none)) m true (args v r j t val) m := by
     let b := open_ v r k s
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=state v r k s) ?_ rfl
     refine At.advance (g.body.site 0) (ok:=true) (t:=b) (after:=m) rfl ?_
     refine testZero (g.body.site 1) fit rfl (fun inc => (ne inc).elim) (fun _ => ?_)

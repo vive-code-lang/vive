@@ -184,6 +184,8 @@ During an edit, run `./dev build --changed` from the checkout root to build the 
 
 For a library catalog, import [`ViveProofs.Libraries.Authored.Rule`](ViveProofs/Libraries/Authored/Rule.lean) to describe a checked procedure and register its contract. Import [`ViveProofs.Libraries.Authored.Certificate`](ViveProofs/Libraries/Authored/Certificate.lean) when you need `Worker.read` or `assess` to connect the contract to a selected source procedure.
 
+In [`IndexedSort.Target`](ViveProofs/Libraries/IndexedSort/Target.lean), `Post.exact` specifies the returned status, fields and memory. Use `Produces.returns` to prove there is a finite execution with those outputs.
+
 Use [`IndexedSort.Model.Rank`](ViveProofs/Libraries/IndexedSort/Model/Rank.lean) for order laws and [`IndexedSort.Comparator`](ViveProofs/Libraries/IndexedSort/Comparator.lean) to prove a checked comparison worker implements an order. Both modules are independent of the sorting algorithms.
 
 To replay a few modules through the kernel, name them from the checkout root.

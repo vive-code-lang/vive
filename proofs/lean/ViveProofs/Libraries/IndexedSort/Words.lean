@@ -53,10 +53,7 @@ theorem compare (body : Body q code 2) (x y initial : UInt64) :
     let result := pair (.word x) (.word y) (rank x y)
     ∃ fuel, Returns p pol fuel (Machine.frame q (pair (.word x) (.word y) initial)) m true result m := by
   let out := pair (.word x) (.word y) (rank x y)
-  suffices h : Produces p pol (Machine.frame q (pair (.word x) (.word y) initial)) m
-      (fun ok fields t => ok = true ∧ fields = out ∧ t = m) by
-    obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := h
-    exact ⟨fuel,ran⟩
+  apply Produces.returns
   refine Produces.start body (s := bank (.word x) (.word y) initial) (n := 5) ?_ rfl
   refine At.write (body.site 0) 3 x rfl ?_
   refine At.write (body.site 1) 4 y rfl ?_

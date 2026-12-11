@@ -57,7 +57,7 @@ theorem worker (g : Layout p q) (size : n < UInt64.size) :
   let u := Bank.empty.set 1 (reg n)
   obtain ⟨_,ok,mem,run_,state⟩ := Allocation.worker (pol:=pol) (m:=m) g.create (fits size)
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args n none)) m ok (args n (Allocation.value m k ok)) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=3) (s:=u) ?_ rfl
     refine selectMax (g.body.site 0) size (show 4 < UInt64.size by decide) rfl rfl ?_
     refine At.call g.target (g.body.site 1) (·.set 0 (Allocation.value m k ok)) run_ rfl

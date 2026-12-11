@@ -53,7 +53,7 @@ theorem worker (g : Region) (s : Tape) (ok : g.Ready s (g.at_ i)) (low : i < g.v
 
 theorem empty (g : Region) (s : Tape) (nil_ : s.used = 0) (init : Option Value) :
     ∃ cost, Returns p pol cost (Machine.frame q (args g s init)) m false (args g s init) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start w.body (n:=11) (s:=base g s init Bank.empty) ?_ rfl
   refine testZero (i:=s.used) (w.body.site 0) (by rw [nil_]; decide) rfl ?_ (fun no => (no nil_).elim)
   intro _

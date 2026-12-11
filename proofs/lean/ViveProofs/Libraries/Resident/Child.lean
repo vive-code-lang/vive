@@ -62,7 +62,7 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs)
     (ran : Returns p pol fuel (Machine.frame g.shared.proc (w.sharedArgs xs i j none)) m
       r.isSome (w.sharedArgs xs i j r) m) :
     ∃ n, Returns p pol n (Machine.frame q (w.cmpArgs xs i j none)) m r.isSome (w.cmpArgs xs i j r) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let s := ((w.child xs Bank.empty).set 4 (reg i)).set 5 (reg j)
   let body := g.body
   refine Produces.start body (n := 10) (s := s) ?_ rfl

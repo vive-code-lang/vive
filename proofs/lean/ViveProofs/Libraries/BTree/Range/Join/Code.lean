@@ -68,7 +68,7 @@ def head_ (v : Arena) (x : Interval) (s : Paths) (u : Bank) :=
   ((bank v x s u).set 13 (reg (ticket v x false))).set 14 (reg (ticket v x true))
 
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (v : Arena) (x : Interval) (s : Paths) (i : Nat) (u : Bank) :=
-  At p pol q 15 i m u (StructuralKeys.Owned.output true (output v x s) m)
+  At p pol q 15 i m u (Post.exact true (output v x s) m)
 
 variable {p : Checked} {pol : RunPolicy} {m : Memory} {q : CheckedProc} {v : Arena} {x : Interval} {s : Paths}
   (w : Layout p q v.projection)

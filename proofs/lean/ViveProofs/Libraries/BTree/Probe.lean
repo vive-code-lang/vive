@@ -37,7 +37,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.R
   have proof : ∃ fuel, Returns p pol fuel (Machine.frame q (args v needle a none initial)) m true
       (args v needle a (ref (v.pair i)) (word rank)) m := by
     let s := ((((Bank.empty.set 0 (ref v.table)).set 1 (ref v.entries)).set 2 (ref needle)).set 3 (reg a)).set 5 initial
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=8) (s:=s) ?_ rfl
     refine v.load (g.body.site 0) hit.inside hit.equal rfl rfl ?_
     refine v.toStore.borrow (g.body.site 1) hit.rank (.inl rfl) rfl ?_

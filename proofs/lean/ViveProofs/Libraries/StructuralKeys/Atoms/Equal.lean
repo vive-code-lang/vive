@@ -24,13 +24,13 @@ def integerCode (r : IntRep) : List Instr :=
 
 def octetCode := Keys.Octet.pairCode (.select .eq 2 (.reg 4) (.reg 6) (.lit 1) (.lit 0))
 
-private def post (a : Atom) (x y : Value) (m : Memory) : Post := fun ok fields t =>
-  ok = true ∧ fields = pair x y (bit (a.bits x == a.bits y)) ∧ t = m
+private def post (a : Atom) (x y : Value) (m : Memory) : Post :=
+  Post.exact true (pair x y (bit (a.bits x == a.bits y))) m
 
 private theorem equal {a : Atom} (out : Produces p pol (Machine.frame q (pair x y 1)) m (post a x y m)) :
     ∃ fuel r, Returns p pol fuel (Machine.frame q (pair x y 1)) m true (pair x y r) m ∧
       Answer .equality (.atom a) x y r := by
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := out
+  obtain ⟨fuel,ran⟩ := Produces.returns out
   exact ⟨fuel,_,ran,by simp only [Answer,Plan.same,bit,beq_iff_eq,Atom.bits_eq]⟩
 
 private theorem select (site : q.code[pc]? = some (.step (.select .eq dst (.reg a) (.reg b) (.lit 1) (.lit 0)) yes no))

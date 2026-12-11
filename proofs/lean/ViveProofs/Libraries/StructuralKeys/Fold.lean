@@ -16,13 +16,12 @@ abbrev Hashing (p : Checked) (q : CheckedProc) (k : Plan) := Transform p q k (fu
 
 namespace Fold
 
-def post (x : Value) (after : UInt64) (m : Memory) : Post := fun ok fields t =>
-  ok = true ∧ fields = single x after ∧ t = m
+def post (x : Value) (after : UInt64) (m : Memory) : Post :=
+  Post.exact true (single x after) m
 
 theorem runs (out : Produces p pol (Machine.frame q (single x r)) m (post x v m)) :
-    ∃ fuel, Returns p pol fuel (Machine.frame q (single x r)) m true (single x v) m := by
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := out
-  exact ⟨fuel,ran⟩
+    ∃ fuel, Returns p pol fuel (Machine.frame q (single x r)) m true (single x v) m :=
+  Produces.returns out
 
 def bank (x : Value) (state : UInt64) : Bank := (Bank.empty.set 0 (ref x)).put 1 state
 

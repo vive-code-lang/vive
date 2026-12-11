@@ -71,7 +71,7 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
     ∃ n, Returns p pol n (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m := by
   let x := w.read xs i
   let y := w.read xs j
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let body := g.body
   refine Produces.start body (n := 10) (s := w.sharedBank xs i j) ?_ rfl
   refine At.write (body.site 0) 8 i.toUInt64 rfl ?_

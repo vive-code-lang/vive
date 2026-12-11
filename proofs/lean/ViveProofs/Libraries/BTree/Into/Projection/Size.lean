@@ -18,7 +18,7 @@ namespace Size
 theorem count (g : Count.Layout p q) (v : Arena) :
     ∃ cost, Returns p pol cost (Machine.frame q #[ref (wrap v.object),none]) m true #[ref (wrap v.object),reg v.n] m := by
   obtain ⟨_,len⟩ := Length.count (p:=p) (m:=m) (pol:=pol) g.inner.down v
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref (wrap v.object))) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
   refine At.call g.target (g.body.site 1) (·.set 1 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
@@ -62,7 +62,7 @@ theorem worker {set : Bool} (g : Layout p q set) (v : Arena) :
   let a := Bank.empty.set 0 obj
   let b := a.set 2 (reg v.n)
   let val : UInt64 := if v.n = 0 then 1 else 0
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=3) (s:=a) ?_ rfl
   refine At.call g.target (g.body.site 0) (·.set 2 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
   refine At.write (g.body.site 1) 1 val ?_ ?_

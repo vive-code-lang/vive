@@ -41,7 +41,7 @@ theorem worker {v : Rows} (g : Layout p q v.plan) (a : i < v.n) (b : j < v.n) (i
   have two := v.ready j b
   obtain ⟨_,rank,ran,cmp⟩ := g.relation pol m _ _ one.2 two.2
   have output : ∃ n, Returns p pol n (Machine.frame q (args v i j initial)) m true (args v i j (word rank)) m := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     let s := (((Bank.empty.set 0 v.slot).set 1 (reg i)).set 2 (reg j)).set 3 initial
     refine Produces.start g.body (n := 10) (s := s) ?_ rfl
     refine At.write (g.body.site 0) 8 i.toUInt64 rfl ?_

@@ -47,7 +47,7 @@ private theorem wrap (g : Default rs p q ty) (pol_ : w.policy = defaultPolicy)
     ∃ n, Returns p pol n (Machine.frame q (publicArgs w w.initial k)) m ok (publicArgs w ys k) m := by
   let b := start w w.initial k
   let packedPolicy := ((b.set 6 (reg k)).set 4 (some defaultPolicy))
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (s := b) (n := 7) ?_ rfl
   refine At.write (g.body.site 0) 6 k.toUInt64 rfl ?_
   refine At.advance (g.body.site 1) (ok := true) (after := m) (t := packedPolicy) rfl ?_

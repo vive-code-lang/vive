@@ -65,7 +65,7 @@ def prepared (t : Trees) (c : State) :=
   ((heads.put 7 c.mode.word).set 8 (reg c.a.n)).set 9 (reg c.b.n)
 abbrev ask (c : State) := bounds c.mode c.a.n c.b.n
 def post (t : Trees) (c : State) (m : Memory) (out : Limits) : Post :=
-  StructuralKeys.Owned.output true (args t c (some out)) m
+  Post.exact true (args t c (some out)) m
 abbrev PC (p : Checked) (pol : RunPolicy) (q : CheckedProc) (t : Trees) (m : Memory) (c : State) (i : Nat) (out : Limits) :=
   At p pol q 10 i m (prepared t c) (post t c m out)
 

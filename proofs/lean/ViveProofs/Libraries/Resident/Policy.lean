@@ -81,7 +81,7 @@ theorem keys (t : Target p) (body : Body q (keysCode t.name) 1)
     (ran : Returns p pol fuel (Machine.frame t.proc (pair x y 1)) m true (pair x y r) m) :
     ∃ n, Returns p pol n (Machine.frame q (comparison x y none)) m true (comparison x y (some r)) m := by
   let s := (Bank.empty.set 0 (ref x)).set 1 (ref y)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (n := 4) (s := s) ?_ rfl
   refine At.write (body.site 0) 3 1 rfl ?_
   refine At.call t (body.site 1) (·.put 3 r) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
@@ -92,7 +92,7 @@ private theorem forward (t : Target p) (body : Body q (orderCode t.name) 0) (pol
     (ran : Returns p pol fuel (Machine.frame t.proc (comparison x y none)) m true (comparison x y (some r)) m) :
     ∃ n, Returns p pol n (Machine.frame q (callback policy x y none)) m true (callback policy x y (some r)) m := by
   let s := ((Bank.empty.set 0 (ref policy)).set 1 (ref x)).set 2 (ref y)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (n := 4) (s := s) ?_ rfl
   refine At.call t (body.site 0) (·.set 3 (some (orderTag r))) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
   exact At.finish (body.site 1) (callback policy x y (some r)) rfl ⟨rfl,rfl,rfl⟩

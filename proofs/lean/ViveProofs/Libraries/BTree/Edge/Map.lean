@@ -36,7 +36,7 @@ def args (v : Arena) (out : Option Value) := #[ref v.object,out]
 theorem worker (g : Layout p q last) (v : Arena) (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v none)) m (rank v last).isSome (args v (item v last)) m := by
   obtain ⟨_,ran⟩ := Edge.worker (pol:=pol) (m:=m) g.child v (flag last) valid
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref v.object)) ?_ rfl
   refine At.write (g.body.site 0) 2 (flag last) rfl ?_
   refine At.call g.target_ (g.body.site 1) (·.set 1 (item v last)) ran rfl (by exact Nat.le_refl 3)
@@ -95,7 +95,7 @@ private theorem afterPair (g : Layout p q) (v : Arena) (last : Bool) (k : Option
 theorem worker (g : Layout p q) (v : Arena) (last : Bool) (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v last none)) m (rank v last).isSome
       (args v last (key v last)) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=start v last) ?_ rfl
   cases last with
   | false =>

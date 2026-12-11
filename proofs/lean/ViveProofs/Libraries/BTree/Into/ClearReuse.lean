@@ -53,7 +53,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) (sized : Reuse.sized v) :
   let b := some (value v out y)
   let c := some (Reuse.image v out)
   have result : ∃ cost, Returns p pol cost (Machine.frame q #[some v.object]) m true #[c] (mem v m) := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some v.object)) ?_ rfl
     refine At.call g.first (g.body.site 0) (fun u => (u.set 0 none).set 1 a) first rfl
       (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_

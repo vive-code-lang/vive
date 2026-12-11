@@ -60,7 +60,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     cases b <;> first | exact g.body.site 4 | exact g.body.site 5
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m (useful x) (args v y out b (item v x b)) m := by
     let init := ((Bank.empty.set 0 (loan v)).set 1 (some (wrap (Iter.image v x s)))).put 2 (dir b)
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=8) (s:=init) ?_ rfl
     refine At.write (g.body.site 0) 7 (dir b) rfl ?_
     refine At.borrow (g.body.site 1) v.object rfl ?_

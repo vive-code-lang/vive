@@ -65,7 +65,7 @@ private theorem wrap {v : Arena} {x : Needle} {t : Option Tape} (g : Layout p q 
     ∃ cost, Returns p pol cost (Machine.frame q (args v x r k none)) m t.isSome (args v x r k t) after_ := by
   let i := index x.isSome
   let store := base v x r
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=i+4) (s:=store) ?_ (by cases x <;> rfl)
   refine At.call g.ctor (g.body.site 0) (fun b => (b.set (i+1) (t.map Tape.value)).set (i+2) (stored v r k t)) ran
     (by cases x <;> rfl) (by cases x <;> apply Nat.le_refl)
