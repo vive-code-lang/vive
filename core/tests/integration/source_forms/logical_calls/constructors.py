@@ -182,6 +182,26 @@ fn caller(first second) -> seen left right
             bad.write_text(source.replace("[7 9]", initializer))
             self.assert_rejected([VIVE, "check", bad], "requires 2 positional elements")
 
+    def test_inferred_array(self):
+        source = """fn caller(i:word) -> x y n:word
+  value := u16(42)
+  row := [4 value]
+  matrix := [row, [7 19]]
+  ids := [5 8]
+  on fail return ..0
+  return word(matrix[0][i]), word(matrix[1][i]), ids[i]
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 0) == (4, 7, 5)
+        assert observe(fn, 1) == (42, 19, 8)
+        assert observe(fn, 2) == (0, 0, 0)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        for values, reason in [("[i value]", "declare an array type"), ("[]", "at least one element")]:
+            bad.write_text(source.replace("[4 value]", values))
+            self.assert_rejected([VIVE, "check", bad], reason)
+
     def test_owned_array(self):
         (self.work / "bins.vive").write_text("""places: word
 private mobile record Bin read items:buffer<word> read total:word derive zero(total:7)

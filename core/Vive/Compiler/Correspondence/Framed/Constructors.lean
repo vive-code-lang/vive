@@ -54,6 +54,14 @@ private def payload (arg : Input) (ty : String) (checked : Bool) : Read String :
   discard <| arg.payload out checked
   retainField arg.term.site ty out
 
+private def fieldHints (ctx : Context) (s : Environment) : Surface.Frame.FieldHints Read Input :=
+  let shapes := ctx.source.environment.shapes
+  let lookup := fun n => shapes.placeType? s.types (s.scope.names.place n)
+  ⟨ctx.calls,fun arg => shapes.placeEvidence lookup arg.term,(·.typeHint true)⟩
+
+def arrayType (args : List Input) : Read String := do
+  (fieldHints (← read) (← get)).arrayType args
+
 def recordItems (site : Site) (args : List Input) (ty : String) (record : Surface.Frame.NamedConstructor) :
     Read (String × List (Input × String)) := do
   let ctx ← read
@@ -68,13 +76,12 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
       else pure args
     unless fields.length = args.length do throw "wrong number of constructor fields"
     pure args
-  let shapes := ctx.source.environment.shapes
-  let lookup := fun n => shapes.placeType? s.types (s.scope.names.place n)
-  record.prepare ty ctx.calls expand (fun arg => shapes.placeEvidence lookup arg.term) (·.typeHint true)
+  record.prepare ty (fieldHints ctx s) expand
 
 def construct (site : Site) (key : String) (args : List Input)
     (expected dst : Option String) (checked := false) : Read String := do
   let expected := (← dst.mapM typeOf).join <|> expected
+  let expected ← if key == "[]" && expected.isNone then some <$> arrayType args else pure expected
   let some (ty, layout) ← constructorType? key expected | throw s!"unknown value constructor '{key}'"
   let (ty, tag, items) ← match layout with
     | .named record =>

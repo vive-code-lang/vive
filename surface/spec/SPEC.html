@@ -1226,8 +1226,14 @@ transfers and refusals unchanged.
 <p>For a destination of type <code>T[n]</code>, <code>[v0, v1, ...]</code> and <code>.(v0, v1, ...)</code>
 take exactly <code>n</code> positional expressions, in increasing index order. A
 nested field, parameter, result or concrete alias can supply the
-element type and length. In brackets, a comma may follow each
-expression. An operator continues the preceding expression, so write
+element type and length. Without an expected type, a nonempty bracket
+list infers its length from the number of elements. Declared places
+supply a common element type. When none is present, the ordinary
+expression types must agree. With <code>n:u16</code>, <code>row := [7 n]</code> creates
+a <code>u16[2]</code>, and <code>grid := [row, [1 2]]</code> creates a <code>u16[2][2]</code>.
+Specify an array type to resolve conflicting types.
+In brackets, a comma may follow each expression.
+An operator continues the preceding expression, so write
 <code>[x, -y]</code> for two elements. A local <code>bytes[]</code> declaration uses the
 same list syntax to borrow rows into a descriptor table.
 Each array operand uses the ordinary field conversion, copy or explicit

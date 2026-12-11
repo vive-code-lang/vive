@@ -341,6 +341,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   if Surface.Frame.extremum target && intrinsic (← read) target then
     return (← extremumType? target args).getD "word"
   let fallback := do
+    if t.text == "[]" then return ← arrayType args
     if let some (ty,.named record) ← constructorType? t.text none then
       if record.needsInference then return (← recordItems t.toSite args ty record).1
     typeFor e

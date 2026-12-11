@@ -834,8 +834,10 @@ This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
 An expression with typed operands finishes in its own arithmetic domain
 before the result is converted. A refusal skips the remaining fields.
 
-For a fixed array, put one value per element in brackets. The type can
-come from a local, field, parameter or result. With
+For a fixed array, put one value per element in brackets. A fresh
+`ids := [1 2 3]` creates a `word[3]`. With `n:u16`, `row := [7 n]`
+creates a `u16[2]`. If the element types differ, specify the array type.
+A local, field, parameter or result can also supply it. With
 `struct Sample values:u16[2]`, write `let sample:Sample = .([7 9])`.
 To replace the pair together, write `sample.values = [left right]?`.
 If either conversion refuses, the previous pair stays in the field.

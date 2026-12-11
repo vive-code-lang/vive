@@ -58,12 +58,39 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (calls : Callab
   let bindings ← formal.receiverBindings? (← calls.storageType? expected)
   c.shape.parameters.mapM fun p => (bindings.lookup p).map Core.Ty.spelling
 
+/-- A place has a declared type before evaluation. Other operands can
+    supply their ordinary expression type if no place fixes the context. -/
+structure FieldHints (m : Type → Type) (α : Type) where
+  calls : Callables
+  declared : α → Option String
+  ordinary : α → m String
+
+/-- Every position in a fixed array has the same type. A known place
+    supplies that type to literals and nested constructors. -/
+def FieldHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (h : FieldHints m α) (values : List α) : m String := do
+  let known := values.filterMap h.declared
+  let types ← if known.isEmpty then values.mapM h.ordinary else pure known
+  let resolve : Except String String := do
+    let first :: rest := types | throw "a fixed array needs at least one element"
+    let scope ← h.calls.aliasScope.elim (pure {}) (·.get)
+    let element ← scope.resolve h.calls.parameters (unanchored first)
+    if element.isByteView then throw "declare a local bytes[] table to borrow byte rows"
+    for next in rest do
+      if first == next then continue
+      let other ← scope.resolve h.calls.parameters (unanchored next)
+      unless element == other do
+        throw s!"declare an array type for elements of both '{element.spelling}' and '{other.spelling}'"
+    return (Core.Ty.array values.length element).spelling
+  liftM resolve
+
 /-- Match declared places by the same structural rule as a generic call.
     Fields still missing type arguments use their ordinary expression types.
     Read no operands and leave a literal's type to a sibling when possible. -/
 private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (c : NamedConstructor) (calls : Callables) (fields : List (String × String))
-    (values : List α) (evidence : α → Option String) (hint : α → m String) : m (List Core.Ty) := do
+    (c : NamedConstructor) (h : FieldHints m α) (fields : List (String × String))
+    (values : List α) : m (List Core.Ty) := do
+  let calls := h.calls
   let scope ← liftM <| calls.aliasScope.elim (pure {}) (·.get)
   let bind := fun bindings formal ty => do
     let actual ← scope.resolve calls.parameters (unanchored ty)
@@ -72,13 +99,13 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
   let mut pending := #[]
   for ((_,f),value) in fields.zip values do
     let formal ← liftM <| scope.resolve c.shape.parameters (unanchored f)
-    if let some ty := evidence value then
+    if let some ty := h.declared value then
       known ← liftM <| bind known formal ty
     else pending := pending.push (formal,value)
   let mut bindings := known
   for (formal,value) in pending do
     if (Core.TypeGrowth.variables formal).any (fun (p,_) => (known.lookup p).isNone) then
-      bindings ← liftM <| bind bindings formal (← hint value)
+      bindings ← liftM <| bind bindings formal (← h.ordinary value)
   liftM <| c.shape.parameters.mapM (m := Except String) fun p => do
     let some t := bindings.lookup p
       | throw s!"cannot infer '{p}' for '{c.name}'. Declare the result type or supply type arguments"
@@ -87,13 +114,13 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
 /-- Expand by declared field name before specializing the field types.
     Neither specialization nor inference evaluates a field or its index. -/
 @[inline] def NamedConstructor.prepare {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (c : NamedConstructor) (ty : String) (calls : Callables)
-    (expand : List (String × String) → List (String × Int) → m (List α))
-    (evidence : α → Option String) (hint : α → m String) : m (String × List (α × String)) := do
+    (c : NamedConstructor) (ty : String) (hints : FieldHints m α)
+    (expand : List (String × String) → List (String × Int) → m (List α)) :
+    m (String × List (α × String)) := do
   let fields ← liftM <| c.shape.fields c.name c.tag
   let values ← expand fields c.shape.constructorDefaults
   let (ty,args) ← if c.needsInference then do
-    let args ← c.infer calls fields values evidence hint
+    let args ← c.infer hints fields values
     pure ((Core.Ty.named c.name args).spelling,args.map Core.Ty.spelling)
     else pure (ty,c.args)
   let bindings ← liftM <| bindTypeArguments c.name c.shape.parameters args

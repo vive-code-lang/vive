@@ -51,6 +51,17 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
     emit s (["pack",out] ++ operands)
   return out
 
+private def fieldHints (ctx : State) (hint : Expr → Compile String) : FieldHints Compile Expr :=
+  let lookup := fun n => ctx.shapes.placeType? ctx.types (ctx.path n)
+  ⟨ctx.calls,ctx.shapes.placeEvidence lookup,hint⟩
+
+private def fieldLift (t : Token) : MonadLiftT (Except String) Compile :=
+  ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩
+
+def arrayType (hint : Expr → Compile String) (t : Token) (args : Array Expr) : Compile String := do
+  letI := fieldLift t
+  (fieldHints (← get) hint).arrayType args.toList
+
 def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr) (ty : String) (record : NamedConstructor) :
     Compile (String × List (Expr × String)) := do
   let ctx ← get
@@ -63,11 +74,8 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
       else pure args
     unless args.length == fields.length do problem t "wrong number of record fields"
     pure args
-  let lookup := fun n => ctx.shapes.placeType? ctx.types (ctx.path n)
-  letI : MonadLiftT (Except String) Compile := ⟨fun r => match r with
-    | .ok x => pure x
-    | .error why => problem t why⟩
-  record.prepare ty ctx.calls expand (ctx.shapes.placeEvidence lookup) hint
+  letI := fieldLift t
+  record.prepare ty (fieldHints ctx hint) expand
 
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
@@ -75,6 +83,7 @@ def construct? (evalField : Expr → String → Bool → Compile String) (hint :
     (t : Token) (args : Array Expr) (expected : Option String)
     (dest : Option String) (checked : Bool) : Compile (Option String) := do
   let ctx ← get
+  let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
   let some (ty,layout) := constructorType? ctx.shapes ctx.calls t.text expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
     if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
