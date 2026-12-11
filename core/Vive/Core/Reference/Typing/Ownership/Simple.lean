@@ -97,7 +97,7 @@ theorem Realizes.simple_cost (h : Realizes g f s) (perm : Discards g) (types : H
   case clear => exact clear_cost h perm reads ran
   all_goals
     refine simple_balance seen ?_ enough ran known
-    simp only [safeOp]
+    dsimp only [safeOp]
   case alloc | fromWords => exact owner (by write_port) shape rfl
   case releaseEmpty =>
     have src := sources reads

@@ -111,7 +111,7 @@ theorem Realizes.scalarValue (h : Realizes g f s)
     state before the successor context is weakened. -/
 theorem scalar_writes : result g f (.scalar d expr) true =
     f.setIfInBounds d (writeState g (.scalar d expr) d) := by
-  cases expr <;> simp only [result, updates, Bool.not_true, Bool.false_eq_true, ↓reduceIte] <;> operand_facts at ⊢
+  cases expr <;> dsimp only [result, updates] <;> operand_facts at ⊢
 
 theorem Realizes.scalar (h : Realizes g f s)
     (types : HasOperands g (.scalar d expr)) (reads : Reads g f (.scalar d expr))
