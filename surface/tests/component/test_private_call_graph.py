@@ -109,6 +109,11 @@ pub fn probe(n:word) -> word
                 self.assertNotEqual(self.check(path).returncode, 0)
                 path.write_text(private.replace('    valid(n)?', '    guard n == 7\n  valid(n)?'))
                 self.assertEqual(self.check(path).returncode, 0)
+            loop = body.replace('pub fn probe', 'private fn relay').replace('if n\n    let n:u8 = 7', 'for n in 0..2')
+            path.write_text(loop)
+            self.assertNotEqual(self.check(path).returncode, 0)
+            path.write_text(loop.replace('    valid(n)?', '    guard n < 2\n  valid(n)?'))
+            self.assertEqual(self.check(path).returncode, 0)
 
     def test_explicit_default_and_holes_admit_same_seven_procedures(self):
         for name in ('explicit.vive', 'default.vive', 'type-holes.vive'):
