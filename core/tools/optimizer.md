@@ -252,6 +252,8 @@ An unchanged layout query keeps its resolved type, and a literal lookup keeps it
 
 An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd with fd` allows a read on input 0. The `with` marker is optional here. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
 
+In `call f with with else`, the first `with` is the marker and the next two words name slots. A window such as `data[i,2]` reads `i` in the caller’s body, including any updates to a value parameter.
+
 When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
 
 With `--keep mismatch`, the reducer runs Reference first. If the expectation rules out the saved symptom, it skips the native build. It runs both executors on each accepted candidate. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.

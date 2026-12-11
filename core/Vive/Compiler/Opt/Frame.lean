@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
 import Vive.Core.IR.ExitMasks
-import Vive.Core.IR.Program
+import Vive.Core.KeyLower.Clone
 import Vive.Core.Syntax.CallResults
 import Vive.Core.ValueInputs
 import Vive.Source.LineLexer
+import Vive.Surface.Frame.Operands.Argument
 
 /-! Read and write editable blocks against the frame issued by the checker. -/
 namespace Vive.Compiler.Opt
@@ -49,26 +50,38 @@ private def slotsOf (d : Proc) : List FrameSlot := Id.run do
 
 private abbrev Names := Std.HashMap String String
 
-private def printNames (working : List String) (slots : List FrameSlot) : Names :=
-  .ofList (working.zip (slots.map (·.name)))
+private structure Projection where
+  slots : Array String
+  aliases : Names
 
-/-- Use the resolved callee even for calls written with a generic or local
-    name. Keep operands as tokens so an unchanged template can restore
-    internal words that cannot be recovered from the displayed text. -/
-private def issuedWords (line : Line) (op : Op) (names : Names) : List String :=
-  let target := match op with
-    | .call name .. => some name
-    | _ => none
-  let words := line.words.takeWhile fun w => !["->","else","?"].contains w
-  let spell := fun w => names.getD w w
-  match target, words with
-  | some name, _ :: _ :: args =>
+/-- Project checked actuals by position. A slot may itself be named
+    `with` or `else`. The continuation is separate from these operands. -/
+private def Projection.call? (names : Projection) : Op → Option Source.Invocation
+  | .call name _ args windows =>
+    some (KeyLower.reifyCall (names.slots[·]!) name args windows .next)
+  | _ => none
+
+private def Projection.instruction (names : Projection) (line : Line) (op : Op) : Source.Instruction :=
+  match names.call? op with
+  | some call => .invoke call
+  | none =>
+    let words := line.words.takeWhile fun w => !["->","else","?"].contains w
+    match words with
+    | head :: args => .text (head :: args.map fun w => names.aliases.getD w w)
+    | [] => .text []
+
+private def Projection.words (names : Projection) (line : Line) (op : Op) : List String :=
+  match names.instruction line op with
+  | .invoke c =>
     let verb := line.effectLimit.elim (if line.isolatedCall then "call.isolated" else "call") Effects.callSpelling
-    verb :: name :: args.map spell
-  | _, head :: args => head :: args.map spell
-  | _, [] => []
+    let grants := if line.grantCut.isSome then (Source.Call.parse (line.words.drop 2)).grants else []
+    let args := c.binding.operands.getD []
+    let places := args.map fun n => names.aliases.getD n n
+    let binding : Source.Call := ⟨if places.isEmpty then none else some places, grants⟩
+    verb :: c.target :: binding.words
+  | ins => ins.words
 
-private def blockOf (p : CheckedProc) (names : Names) (pc : Nat) (ins : Instr) : Block :=
+private def blockOf (p : CheckedProc) (names : Projection) (pc : Nat) (ins : Instr) : Block :=
   let line := p.decl.body[pc]!
   let loc := (line.location.splitOn ":").getLast?.bind String.toNat?
   match ins with
@@ -76,12 +89,13 @@ private def blockOf (p : CheckedProc) (names : Names) (pc : Nat) (ins : Instr) :
   | .jump dst => ⟨"jump",some dst,none,loc,some pc⟩
   | .fault => ⟨"fault",none,none,loc,some pc⟩
   | .step op yes no =>
-    let text := String.intercalate " " (issuedWords line op names)
+    let text := String.intercalate " " (names.words line op)
     ⟨text,some yes,if op.mayFail then some no else none,loc,some pc⟩
 
 def Frame.ofProc (p : CheckedProc) : Frame :=
   let slots := slotsOf p.decl
-  let names := printNames (ValueInputs.workingNames p.decl) slots
+  let working := ValueInputs.workingNames p.decl
+  let names : Projection := ⟨working.toArray, .ofList (working.zip (slots.map (·.name)))⟩
   ⟨p.decl.name,slots,p.code.mapIdx (blockOf p names)⟩
 
 private def wordsOf (text : String) : Result (List String) := do
@@ -89,7 +103,14 @@ private def wordsOf (text : String) : Result (List String) := do
   let [words] := rows | throw "expected one instruction"
   return words
 
-private def readLine (p : Proc) (names : Names) (location : String) (words : List String) : Result Line := do
+/-- Inline windows retain the caller's body-visible names, including
+    copies of value inputs. Standalone slots use their frame aliases. -/
+private def readArgument (names working : Names) (word : String) : String :=
+  if word.contains '[' then
+    Id.run (Surface.Frame.mapArgument (fun n => pure (working.getD n (names.getD n n))) word)
+  else names.getD word word
+
+private def readLine (p : Proc) (names working : Names) (location : String) (words : List String) : Result Line := do
   let verb :: args := words | throw "missing instruction"
   let actual := fun w => names.getD w w
   match Source.CallMode.parse? verb with
@@ -97,7 +118,9 @@ private def readLine (p : Proc) (names : Names) (location : String) (words : Lis
   | some mode =>
     let callee :: rest := args | throw "call requires a named target"
     let effectLimit ← if mode matches .permit _ then some <$> Core.Syntax.limitFor p verb rest else pure none
-    return {location, content := "call" :: callee :: rest.map actual,
+    let binding := Source.Call.parse rest
+    let binding := {binding with operands := binding.operands.map (List.map (readArgument names working))}
+    return {location, content := .invoke ⟨callee,binding,.next⟩,
             isolatedCall := mode matches .isolated, effectLimit}
 
 private def label (n : Nat) := s!"ir{n}"
@@ -113,6 +136,8 @@ private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line)
     throw s!"{name} [{pc}]: jump needs one successor"
   match b.success,b.refusal with
   | some yes, some no =>
+    if let .invoke c := line.content then
+      return [{line with content := .invoke {c with edge := .branch (label yes) (label no)}}]
     let op := if words matches ["branch",_,_] then ["branch"] else words ++ ["->"]
     return [{line with content := op ++ [label yes,label no]}]
   | some yes, none =>
@@ -130,10 +155,11 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
   unless p.decl.byteMap.isNone && p.decl.childWindows.isEmpty && p.decl.nativeLeaf.isNone && p.decl.body.all (fun l => l.grantCut.isNone && !l.totalFork) do
     throw s!"{f.name}: edit this compiler-issued frame through its linked declaration"
   let working := ValueInputs.bodyScope p.decl
-  let print := printNames (working.slots.map (·.name)) original.slots
-  let read := Std.HashMap.ofList ((original.slots.map (·.name)).zip (p.decl.slots.map (·.name)))
+  let actual := p.decl.slots.map (·.name)
+  let physical : Projection := ⟨actual.toArray, .ofList ((working.slots.map (·.name)).zip actual)⟩
+  let read := Std.HashMap.ofList ((original.slots.map (·.name)).zip actual)
   let edited := fun (location text : String) => do
-    let line ← readLine p.decl read location (← wordsOf text)
+    let line ← readLine p.decl read physical.aliases location (← wordsOf text)
     pure (line, false)
   let mut body := #[]
   let mut labels := []
@@ -150,8 +176,11 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
         let old := p.decl.body[i]!
         match b.instruction == template.instruction, p.code[i]! with
         | true, .step op .. =>
-          let line ← readLine p.decl read old.location (issuedWords old op print)
-          pure ({line with resolvedCall := old.resolvedCall, literalTable := old.literalTable}, !op.mayFail)
+          let line : Line := {
+            location := old.location, content := physical.instruction old op,
+            resolvedCall := old.resolvedCall, literalTable := old.literalTable,
+            isolatedCall := old.isolatedCall, effectLimit := old.effectLimit}
+          pure (line, !op.mayFail)
         | _, _ => edited old.location b.instruction
     for item in ← b.lines f.name pc line infallible do body := body.push item
   -- The blocks already include entry copies and result publication.
