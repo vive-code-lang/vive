@@ -2,7 +2,7 @@
 import ViveProofs.Parser.Family.Lines.Substitution
 import ViveProofs.Parser.Family.Lines.Static
 import ViveProofs.Parser.Family.Lines.Providers
-import ViveProofs.Parser.Family.Output.Source
+import ViveProofs.Parser.Family.Output.Index
 
 /-! Each output copy contributes one physical row per source
     template row. Arithmetic-mode directives at its boundaries
