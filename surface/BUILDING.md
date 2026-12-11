@@ -99,6 +99,18 @@ A typed file call returns a copyable record as an object with named fields. For 
 
 With `--inputs 7 false`, the same function returns `{"status":"ok","value":{"tag":"Err","payload":[0]}}`. With `--inputs 18 true`, the conversion to `Count` exceeds its upper bound of 17. The command reports `{"status":"trap"}` and exits 1.
 
+To pass a copyable record or alternative as an argument, give `--inputs` the same JSON object you would read from `value`. Use the declared field names in any order. A `payload` array follows the constructor’s argument order. Quote large integers inside these objects as you would in a JSON input array.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/records/outcomes/public/packets.vive --entry copy_result \
+  --inputs '{"tag":"Ok","payload":[{"ready":true,"left":7}]}'
+```
+
+```json
+{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+```
+
 ## Build a fixed-input executable
 
 `run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Calling the binary again repeats the same calculation.
