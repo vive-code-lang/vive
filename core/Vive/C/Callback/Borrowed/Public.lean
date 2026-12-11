@@ -2,7 +2,7 @@
 import Vive.C.Callback.Borrowed.Layout
 import Vive.C.Views.Public.Guards
 import Vive.C.Views.Admission
-import Vive.C.Scalar.Adapter
+import Vive.C.Scalar.Adapter.Parser
 
 /-! Read the public function of a borrowed callback client. A scalar input uses the ordinary scalar adapter grammar. A reference input points to a checked single-word repr C object and is subject to alignment, addressability and separation tests. Both entries stage a private word and condition its publication on the worker’s return. -/
 namespace Vive.C.Callback.Borrowed

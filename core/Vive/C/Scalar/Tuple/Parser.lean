@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Adapter
+import Vive.C.Scalar.Adapter.Parser
+import Vive.C.Scalar.Worker.Calls
 
 /-!
 # C wrappers for tuples of unsigned words
@@ -11,35 +12,6 @@ The grammar checks every binding from the signature to the call and
 from the call to its publication sites.
 -/
 namespace Vive.C.Scalar
-
-inductive RangeTest where
-  | valid (i : Nat)
-  | apart (i j : Nat)
-  deriving DecidableEq, Repr
-
-/-- The public wrapper's branch after a worker returns. A worker
-with an explicit fault code succeeds exactly on status one. -/
-inductive StatusTest where
-  | nonzero | one
-  deriving DecidableEq, Repr
-
-def StatusTest.accepts (t : StatusTest) (status : Int) :=
-  match t with
-  | .nonzero => status != 0
-  | .one => status == 1
-
-theorem StatusTest.boolean (test : StatusTest) (ok : Bool) : test.accepts (if ok then 1 else 0) = ok := by
-  cases test <;> cases ok <;> rfl
-
-structure TupleAdapter where
-  name : String
-  inputs : List Variable
-  outputs : List String
-  resultType : Option String
-  checks : List Expr
-  ranges : List RangeTest
-  target : String
-  deriving DecidableEq, Repr
 
 namespace Parser.Tuple
 
