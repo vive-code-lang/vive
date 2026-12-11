@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Membership.Decide
 import Vive.Core.IR.PositionViews
+import Vive.Core.IR.RecordIndex
 import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Operands
 
@@ -46,17 +47,18 @@ private theorem lender_eq (d : Proc) (n : String) :
   simp only [List.any_eq_true,← List.find?_isSome]
   cases d.args.find? (·.name == n) <;> rfl
 
-private def decideRoots (g : Env) (views : PositionViews) (exact_ : views = PositionViews.direct g.caller)
-    (s : Slot) : Decidable (RootsMatch g s) := by
+private def decideRoots (g : Env) (records : RecordIndex g.records) (views : PositionViews)
+    (exact_ : views = PositionViews.direct g.caller) (s : Slot) : Decidable (RootsMatch g s) := by
   have slot (n) : g.caller.slots.find? (·.name == n) = views.slot n := by rw [exact_]; rfl
   have arg (n) : g.caller.args.find? (·.name == n) = lender views n := by rw [exact_,lender_eq]
   letI := decideMembers (keys := g.caller.yes) ⟨views.yes,by rw [exact_]; rfl⟩
   letI := decideMembers (keys := g.caller.no) ⟨views.no,by rw [exact_]; rfl⟩
-  unfold RootsMatch anchor
-  simp only [slot,arg]
+  unfold RootsMatch anchor Ty.scopedRoots? Env.record
+  simp only [slot,arg,← records.lookup_eq]
   split <;> infer_instance
 
-instance : Decidable (RootsMatch g s) := decideRoots g (.direct g.caller) rfl s
+instance : Decidable (RootsMatch g s) :=
+  decideRoots g (.direct g.records) (.direct g.caller) rfl s
 
 def Signature (g : Env) : Prop :=
   let d := g.caller
@@ -73,7 +75,24 @@ def Signature (g : Env) : Prop :=
       ∀ root ∈ s.roots, ∃ t ∈ d.args, t.name = root ∧ t.live ∧ root ∈ d.yes ∧ root ∈ d.no
     else (s.byteSource.isSome = s.live ∧ (∀ src ∈ s.byteSource.toList, src.admitted d.args ∧ s.ty.isByteView))
 
-instance : Decidable (Signature g) := by
+private def decideSlotType (records : RecordIndex rs) (ps : List String) (t : Ty) :
+    Decidable (SlotType rs ps t) := by
+  unfold SlotType
+  rw [← records.lookup_eq]
+  split <;> infer_instance
+
+/-- Fields and procedure slots consult the same first declaration of each record name. -/
+def decideNominal (records : RecordIndex rs) (r : Record) : Decidable (Nominal rs r) := by
+  letI := decideSlotType records r.params
+  letI : DecidablePred (FieldType rs r) := by
+    intro f
+    unfold FieldType Record.sameRootField Ty.scopedRoots? Ty.scopeRoot?
+    rw [← records.lookup_eq]
+    infer_instance
+  unfold Nominal
+  infer_instance
+
+def decideSignature (g : Env) (records : RecordIndex g.records) : Decidable (Signature g) := by
   unfold Signature
   dsimp only
   generalize g.caller.args.length = arity
@@ -84,10 +103,13 @@ instance : Decidable (Signature g) := by
     decidable_of_iff (views.formal name) (formal_iff g.caller name)
   letI : DecidablePred (fun n => ∃ t ∈ g.caller.args, t.name = n ∧ t.live ∧ n ∈ g.caller.yes ∧ n ∈ g.caller.no) :=
     fun n => decidable_of_iff (views.retained n) (retained_iff g.caller n)
-  letI : DecidablePred (RootsMatch g) := decideRoots g views rfl
+  letI := decideSlotType records g.caller.params
+  letI : DecidablePred (RootsMatch g) := decideRoots g records views rfl
   repeat' first | refine @decideIndexed _ g.slots _ ?_ | refine @instDecidableAnd _ _ inferInstance ?_
   intro pair
   dsimp only
   split <;> infer_instance
+
+instance : Decidable (Signature g) := decideSignature g (.direct g.records)
 
 end Vive.Core.Typing
