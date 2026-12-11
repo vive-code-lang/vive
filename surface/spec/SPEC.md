@@ -303,9 +303,21 @@ only. The label names the callee's member. Each component is a field
 name and can use a contextual word such as `view`. After a source group,
 `score(..first, ..second, right.x: c)?` and
 `score(..first, ..second, x: c)?` both replace the first member of
-the second group. After several source groups expand, any omitted
-trailing inputs or record fields must have declared defaults. A
-same-named local does not replace those defaults.
+the second group. After several source groups expand, the last
+fixed group can be followed by ordinary positional operands and
+an ordered named suffix. Labels immediately after the group
+override its members first. For a later input with the same short
+name, supply its value positionally. Any omitted trailing input
+or record field must have a declared default. A same-named local
+does not replace that default.
+
+A complete frame call expands each input group at its declared width,
+even when the call uses only one group. Given a logical procedure
+`combine(..point:Point, delta=7) -> total ! code`, write
+`if try combine(..left, total: n, code: why)` to supply the two
+members of `left`, use the declared default and name both destinations.
+With `..left, .., total: n, code: why`, a visible `delta` takes precedence
+over the default. The callee’s entry and exit masks still apply.
 [Qualified inputs](../../core/tests/integration/source_forms/frame_places.py)
 
 In a borrow annotation,
@@ -3076,7 +3088,8 @@ frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
-frame-argument = [ place-path, ":" ], ( frame-operand | logical-value ) | ".." | "group", frame-arguments ;
+frame-argument = [ place-path, ":" ], ( frame-operand | logical-value )
+               | "..", [ place-path, [ ".." ] ] | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
               | [ "edit" | "&" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;

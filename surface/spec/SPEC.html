@@ -265,9 +265,20 @@ only. The label names the callee's member. Each component is a field
 name and can use a contextual word such as <code>view</code>. After a source group,
 <code>score(..first, ..second, right.x: c)?</code> and
 <code>score(..first, ..second, x: c)?</code> both replace the first member of
-the second group. After several source groups expand, any omitted
-trailing inputs or record fields must have declared defaults. A
-same-named local does not replace those defaults.
+the second group. After several source groups expand, the last
+fixed group can be followed by ordinary positional operands and
+an ordered named suffix. Labels immediately after the group
+override its members first. For a later input with the same short
+name, supply its value positionally. Any omitted trailing input
+or record field must have a declared default. A same-named local
+does not replace that default.</p>
+<p>A complete frame call expands each input group at its declared width,
+even when the call uses only one group. Given a logical procedure
+<code>combine(..point:Point, delta=7) -&gt; total ! code</code>, write
+<code>if try combine(..left, total: n, code: why)</code> to supply the two
+members of <code>left</code>, use the declared default and name both destinations.
+With <code>..left, .., total: n, code: why</code>, a visible <code>delta</code> takes precedence
+over the default. The callee’s entry and exit masks still apply.
 <a href="../../core/tests/integration/source_forms/frame_places.py">Qualified inputs</a></p>
 <p>In a borrow annotation,
 a source name resolves within the nearest enclosing group that declares
@@ -2657,7 +2668,8 @@ frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argume
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
-frame-argument = [ place-path, &quot;:&quot; ], ( frame-operand | logical-value ) | &quot;..&quot; | &quot;group&quot;, frame-arguments ;
+frame-argument = [ place-path, &quot;:&quot; ], ( frame-operand | logical-value )
+               | &quot;..&quot;, [ place-path, [ &quot;..&quot; ] ] | &quot;group&quot;, frame-arguments ;
 frame-operand = [ &quot;edit&quot; | &quot;move&quot; | &quot;take&quot; | &quot;&amp;&quot; ], frame-word
               | [ &quot;edit&quot; ], frame-word, &quot;[&quot;, frame-window, &quot;]&quot;
               | [ &quot;edit&quot; | &quot;&amp;&quot; ], frame-word, &quot;[&quot;, logical-value, &quot;]&quot;, { &quot;.&quot;, CORE-NAME } ;
