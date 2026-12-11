@@ -147,7 +147,13 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
 - [Scalar JSON](../../surface/spec/SPEC.md#s-tool-001) uses [`boundWords_iff`](ViveProofs/Wire/Arguments.lean#L52) and [`rejection_iff`](ViveProofs/Wire/Diagnostics.lean#L78) for input shape and carrier range. [`observed_argument`](ViveProofs/Wire.lean#L27) recovers the original JSON if the entry returns that parameter’s word under the same type. [`emitted_exact`](ViveProofs/Wire/Binary64.lean#L46) proves the numeric form survives binary64 packing and the string form parses to the original integer.
 - [Codes](../../surface/spec/SPEC.md#s-frame-003) use [`Codes.tag`](ViveProofs/Codes/Header.lean#L98) for explicit wire assignments and [`Codes.wildcard`](ViveProofs/Codes/Access.lean#L76) for exact membership.
   [`Codes.column_owner`](ViveProofs/Codes/Access.lean#L87) identifies the source family of a qualified column read.
-  For equally spaced word tags with positive spacing, [`Codes.index_stride`](ViveProofs/Codes/Access.lean#L132) gives the row selected by `nameof` and [`Codes.accepts_tag`](ViveProofs/Codes/Access.lean#L160) characterizes which tags pass the range and remainder tests.
+  When `nameof` uses arithmetic indexing, [`Codes.Group.accepts_name`](ViveProofs/Codes/Spelling/Rows.lean#L181) proves that the word tests admit exactly the declared tags.
+  [`Codes.Group.named_row`](ViveProofs/Codes/Spelling/Rows.lean#L140) identifies each tag’s row, even if the declaration lists tags out of order.
+  For a sparse lookup, [`Codes.Group.sparse_keys`](ViveProofs/Codes/Spelling/Rows.lean#L222) identifies the strictly increasing keys.
+  [`Codes.packed_at`](ViveProofs/Codes/Spelling/Packed.lean#L116) recovers each fitting key or offset from its decoded little-endian bytes.
+  When the combined spelling length fits a word, [`Codes.Group.spelling_window`](ViveProofs/Codes/Spelling.lean#L181) identifies each row’s UTF-8 bytes between its two offsets.
+  [`Codes.Group.regular_window`](ViveProofs/Codes/Spelling.lean#L203) connects that window to the declared tag in an arithmetic lookup.
+  These proofs cover the selected indices and literal data. The [framed reader](../../core/Vive/Compiler/Correspondence/Framed/CodeNames.lean) checks the emitted instructions.
   [`Imports.visible_iff`](ViveProofs/Imports/Visibility.lean#L62) characterizes local and imported families from a unique-origin catalog.
   For attribute rows, [`CodeColumns.elaborate_iff`](ViveProofs/CodeColumns/Document.lean#L106) gives the complete emitted header and numeric tables.
   [`CodeColumns.archive_roundtrip`](ViveProofs/CodeColumns/Archive.lean#L34) recovers their index.

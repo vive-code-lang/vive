@@ -3,7 +3,7 @@ import ViveProofs.Codes.Subset
 import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Expressions.Place
 
-/-! Qualified reads, membership and regular spelling indices. -/
+/-! Qualified reads, owning columns and whole-family membership. -/
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
 open Vive.Surface (Token ColumnName Cursor Site)
@@ -100,74 +100,5 @@ theorem column_owner {cs : Codes} {owner field : String} {col : ColumnName}
     simp only [bind,Option.bind_eq_some,pure,Option.some.injEq,←and_assoc,exists_and_right] at found
     cases found.2
     exact ⟨g,group,rfl,rfl⟩
-
-/-- Every offset up to the pool limit fits its
-    little-endian load, including a final offset exactly at a width boundary. -/
-theorem index_layout {stop n : Nat} (fits : stop < 2 ^ 64) (bound_ : n ≤ stop) :
-    let fmt := BytePool.layoutFor stop
-    !fmt.bigEndian ∧ n < 2 ^ (8 * fmt.bytes) := by
-  unfold BytePool.layoutFor
-  split <;> try (split <;> try split)
-  all_goals simp [Vive.Core.ByteLayout.bigEndian, Vive.Core.ByteLayout.bytes]; omega
-
-/-- The entire sorted vocabulary follows the proposed progression. -/
-theorem regular_iff (rows : Array (String × Nat)) (first step : Nat) :
-    NameIndex.regular rows first step ↔
-      ∀ i < rows.size, rows[i]!.2 = first + i * step := by
-  unfold NameIndex.regular
-  generalize rows.size = n
-  induction n with
-  | zero => simp [NameIndex.regular.go]
-  | succ n ih =>
-    simp only [NameIndex.regular.go, Bool.and_eq_true, beq_iff_eq, ih]
-    constructor
-    · rintro ⟨last,row⟩ i bound
-      if final : i = n then simpa [final] using last
-      else exact row i (by omega)
-    · intro row
-      exact ⟨row _ (by omega),fun i h => row i (by omega)⟩
-
-/-- For a regular vocabulary, word subtraction and exact division
-    recover the index of each declared tag despite wrapping. -/
-theorem index_stride {rows : Array (String × Nat)} {tag first step : UInt64}
-    (regular : NameIndex.regular rows first.toNat step.toNat) (stride : step ≠ 0)
-    (bound_ : i < rows.size) (key : rows[i]!.2 < 2^64) :
-    let distance := tag - first
-    (distance / step).toNat = i ∧ distance % step = 0 ↔ tag.toNat = rows[i]!.2 := by
-  rw [(regular_iff ..).mp regular i bound_] at key ⊢
-  have positive : 0 < step.toNat :=
-    Nat.pos_of_ne_zero (fun eq => stride (UInt64.toNat_inj.mp (by simpa using eq)))
-  let d := (tag - first).toNat
-  have cancel : d = i * step.toNat ↔ tag.toNat = first.toNat + i * step.toNat := by
-    unfold d
-    rw [UInt64.toNat_sub]
-    have := tag.toNat_lt
-    omega
-  dsimp only
-  rw [←UInt64.toNat_inj,UInt64.toNat_zero,UInt64.toNat_mod,UInt64.toNat_div,←cancel]
-  change d / step.toNat = i ∧ d % step.toNat = 0 ↔ d = i * step.toNat
-  constructor
-  · rintro ⟨quot,rem⟩
-    have same := Nat.mod_add_div d step.toNat
-    rw [quot,rem,Nat.zero_add,Nat.mul_comm] at same
-    exact same.symm
-  · intro eq
-    rw [eq]
-    simp [positive]
-
-/-- Passing both emitted tests is equivalent to membership. Neither
-    a hole nor a value below the first tag can pass. -/
-theorem accepts_tag {rows : Array (String × Nat)} {tag first step : UInt64}
-    (regular : NameIndex.regular rows first.toNat step.toNat) (stride : step ≠ 0)
-    (keys : ∀ i < rows.size, rows[i]!.2 < 2^64) :
-    let distance := tag - first
-    (distance / step).toNat < rows.size ∧ distance % step = 0 ↔
-      ∃ i < rows.size, tag.toNat = rows[i]!.2 := by
-  constructor
-  · rintro ⟨bound_,exact_⟩
-    exact ⟨_,bound_,(index_stride regular stride bound_ (keys _ bound_)).mp ⟨rfl,exact_⟩⟩
-  · rintro ⟨i,bound_,tag_⟩
-    obtain ⟨rfl,exact_⟩ := (index_stride regular stride bound_ (keys i bound_)).mpr tag_
-    exact ⟨bound_,exact_⟩
 
 end ViveProofs.Codes
