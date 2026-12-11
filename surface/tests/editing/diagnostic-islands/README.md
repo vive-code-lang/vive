@@ -116,3 +116,50 @@ before a failure. `checkNs` times admission, excluding subset selection.
 profiling, checks and freshness validation, but not process startup, oracle
 checks, fixture writes or Core execution. Compare paired samples within
 one case and build; these are not editor latency or application benchmarks.
+
+## Time a failed edit and its repair with native binaries
+
+[The startup-inclusive study](compiled_edit.py) copies the unmodified
+[named-export example](../../named-exports/left.vive), breaks the private
+helper by changing `n + 1` to `x + 1`, then restores the original bytes.
+The public `left` must be blocked only while `step` fails. The study checks
+the exact return, operator, error and call sites, compares complete reports
+and refuses each preceding revision even though the edit has the same
+length. After repair, `left(3)` returns 4 and `left(7)` traps.
+
+Use x86-64 Linux, Python 3.11+ and the pinned Lean toolchain. Both executables
+must be native builds of the **same checkout**, not shell launchers or
+`lean --run`. On a host with room for a normal Core build, the following
+adds the study target to a temporary copy of the existing Lake configuration.
+Run from the repository root:
+
+```sh
+(
+  cd core || exit 1
+  config=$(mktemp --suffix=.toml)
+  trap 'rm -f "$config"' EXIT
+  cat lakefile.toml > "$config"
+  printf '\\n[[lean_exe]]\\nname = "diagnosticSnapshot"\\nsrcDir = "../surface/tests/editing/diagnostic-islands"\\nroot = "Snapshot"\\n' >> "$config"
+  lake -f "$config" build surfaceCompiler diagnosticSnapshot
+) &&
+python3 -B surface/tests/editing/diagnostic-islands/compiled_edit.py \
+  --surface-compiler core/.lake/build/bin/surfaceCompiler \
+  --adapter core/.lake/build/bin/diagnosticSnapshot
+```
+
+Each of 12 pairs contains a failure and repair. For each state, the
+ordinary CLI uses the real Surface `serve` path and the snapshot CLI uses
+the compiled research adapter. The first arm alternates. Wall time starts
+before spawning Python and ends after CLI output and process exit; it
+includes compiler startup, revision hashing, parsing, checking and report
+serialization. Input writes, expected revision preparation, validation and
+the final executions are outside the clock. Processes are fresh, not the
+OS page cache. The receipt includes the executable digests, reports, raw
+observations and paired snapshot/ordinary ratios.
+
+Decision rule: require the upper end of the paired ratio band to be below
+0.90 for **both** edit states before investigating a default change. The
+band uses the third and tenth ordered ratios out of twelve; it describes
+one host and module, not a guarantee for editor workloads. The two arms
+use different native entry points; their end-to-end difference cannot be
+attributed solely to parsing.
