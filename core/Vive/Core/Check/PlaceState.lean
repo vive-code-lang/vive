@@ -15,15 +15,6 @@ def partition (slot : Nat → Slot) (root : Nat) (members : List Nat) : Bool :=
     nominal obligation survives even when the fields own nothing. -/
 def keepsOwner (r : Record) : Bool := r.isResource || r.disposer.isSome
 
-/-- Destruction order for whole owners, including projected homes. -/
-@[inline] def ownerOrder (d : Proc) (slots : Array Slot) : List Nat :=
-  let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
-    if slot.ty.owns then some i else none
-  if slots.any (·.placeHome.isSome) then
-    let addresses := Slot.addresses slots
-    owners.mergeSort (fun a b => compare addresses[a]! addresses[b]! != .lt)
-  else owners
-
 /-- Root multiplicities serve exact and mutable loan checks. The
     place tables count loans at a label and beneath a prefix. -/
 structure PlaceLoans where
