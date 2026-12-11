@@ -2253,6 +2253,8 @@ The names in its cells resolve where the loop uses them. Put each
 row on its own line or separate rows with commas.
 For a cell named `value`, an enclosing `static value := 3` supplies 3
 whether you visit the table in a block or use it for call arguments.
+If a fragment takes `value` as a parameter, the same cell uses
+the argument supplied to that invocation.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to

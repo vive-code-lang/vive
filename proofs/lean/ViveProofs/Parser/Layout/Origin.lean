@@ -395,11 +395,11 @@ theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result �
     braced sequence after preprocessing and offside expansion. -/
 def Body (h : Header) (path source : String) (firstLine : Nat) (codes : Frame.Family.Scope)
     (sites : Array Frame.RowOrigin) (tokens : ScopedBody) :=
-  ∃ raw, Input h path source firstLine sites raw ∧ Prepared path (if h.expression.isEmpty then Frame.Logical.bodyTables codes sites else codes) h.codeNames raw tokens h
+  ∃ raw, Input h path source firstLine sites raw ∧ Prepared path (Frame.Logical.bodyTables codes sites) h.codeNames raw tokens h
 
 theorem inline_iff (h : Header) (ne : h.expression.isEmpty ≠ true) :
     h.body path source firstLine codes sites = .ok out ↔ Grammar.Lexer.Silent true source.toList ∧
-      Prepared path codes h.codeNames (inlineBody h).toArray out h := by
+      Prepared path (Frame.Logical.bodyTables codes sites) h.codeNames (inlineBody h).toArray out h := by
   simp only [Frame.Logical.Header.body,if_neg ne,bind_result,←expression_iff]
   constructor
   · rintro ⟨ts,scan,body⟩
@@ -441,7 +441,7 @@ theorem body_iff (h : Header) : h.body path source firstLine codes sites = .ok r
       | physical _ raw read marked =>
         exact ⟨raw,read,_,(Terminal.indent_iff ..).mpr marked,prepared⟩
       | inline ne => contradiction
-  · rw [inline_iff h empty,if_neg empty]
+  · rw [inline_iff h empty]
     constructor
     · rintro ⟨trivia,done⟩; exact ⟨_,.inline empty trivia,done⟩
     · rintro ⟨ts,read,prepared⟩

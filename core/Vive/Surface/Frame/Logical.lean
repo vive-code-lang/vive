@@ -266,7 +266,7 @@ def Header.indented (h : Header) (path : String) (ts : Array Token) :=
   if h.hasFinalValue then Terminal.mark path ts (!h.anonymousOutput) else .ok ts
 
 def bodyTables (tables : Family.Scope) (sites : Array RowOrigin) : Family.Scope :=
-  {tables with privateRoots := fun line => sites[line-1]?.map RowOrigin.privateRoots |>.getD (.pure {})}
+  {tables with sites}
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : Family.Scope := {})
     (sites : Array RowOrigin := #[]) : Except String ScopedBody := do
@@ -274,6 +274,6 @@ def Header.body (h : Header) (path source : String) (firstLine : Nat) (tables : 
   if h.expression.isEmpty then prepareBody path (← h.indented path (privateTokens sites tokens true)) (bodyTables tables sites) h.codeNames h
   else if _extra : tokens.size > 1 then
     failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
-  else h.expressionBody path tables
+  else h.expressionBody path (bodyTables tables sites)
 
 end Vive.Surface.Frame.Logical

@@ -111,6 +111,30 @@ fn caller(value:word) -> total nested outside:word
 """, [WORD])
         assert observe(fn, 9) == (16, 64, 94)
 
+    def test_table_cells_in_templates(self):
+        fn = self.export("""static table Entries
+  First item, Second 4
+private fn pair(x y:word) -> out:word = x *% 10 +% y
+family Maker item
+  fn generated -> out:word = pair(static for _ amount in Entries => amount)?
+instantiate Maker 5
+fragment Visit item total
+  static for _ amount in Entries
+    total +%= amount
+fragment Outer(index:word, dest) local items
+  let items:word[2] = [7 9]
+  Visit(items[index], dest)
+fn caller(i:word) -> first second third:word
+  sum := 0
+  Outer(i, sum)
+  prior := sum
+  static n := 3
+  Visit(n, sum)
+  return prior, sum, generated()?
+""", [WORD])
+        assert observe(fn, 0) == (11, 18, 54)
+        assert observe(fn, 1) == (13, 20, 54)
+
     def test_mixed_template_input(self):
         (self.work / "family.vive").write_text("""family Named name fields
   signature {name}Inputs fields
