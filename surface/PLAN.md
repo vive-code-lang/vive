@@ -49,7 +49,7 @@ The [original requirements](../docs/vive/05-requirements.md), [backlog](../docs/
 
 The [frontend study](../benchmarks/results/2026-11-16-surface-frontend-cutover/README.md) compares standalone, package and framed programs. The [scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md) separates checking, rebuilding and export. For a new optimization, time the stage that does the extra work and check the complete command on the same workload. In particular, retargeting an import can change the dependencies of a failed lookup even when the name stays missing. The [lookup experiment](../docs/research/math-corpus-coverage/experiments.md#refresh-a-missing-surface-lookup-after-retargeting) supplies a two-edit correctness case for reuse.
 
-For [independent return diagnostics](tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module), the opt-in observer can parse a module once while still checking every eligible return. Before changing the editor default, compare the end-to-end cost on real editing workloads, including startup, and require exact agreement on diagnostics, source freshness and which callers were not checked.
+For [independent return diagnostics](tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module), keep the masking observer as the default. [Compiled CLI timings](../benchmarks/results/2026-12-11-surface-compiled-edit/README.md) on a failed private helper and repair did not meet the 10% threshold in either state. If a real client keeps its compiler alive across edits, measure that lifecycle separately; do not infer its cost from fresh CLI or interpreted adapter timings.
 
 ## Value-use contracts and call transport
 

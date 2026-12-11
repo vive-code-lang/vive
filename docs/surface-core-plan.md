@@ -337,10 +337,10 @@ preserves the actual leaf and records `not-run` for a blocked caller.
 The [parsed snapshot comparison](../surface/tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module)
 retains the original declarations for one observation. It compares complete
 reports, including source coordinates, with the masking observer. This
-removes repeated parsing, not repeated checking. Before considering a
-default change, measure the whole command on representative editor inputs
-with the compiled driver. Do not widen the one-edge boundary, infer a
-value for a failed expression or use a snapshot after its revision changes.
+removes repeated parsing, not repeated checking. The [compiled edit and repair](../benchmarks/results/2026-12-11-surface-compiled-edit/README.md)
+preserved the reports but missed the threshold for changing the default.
+Keep the one-edge boundary. Do not recover a value for a failed expression
+or reuse a snapshot after its revision changes.
 
 ### 6. Core: prove one projection step against the actual Reference machine
 

@@ -622,8 +622,9 @@ excluding process startup; counts are per observation.
 
 This measures a single generated module shape and an interpreted adapter,
 not compiled editor latency. The remaining admissions still consume time.
-Keep the feature opt-in until a representative end-to-end workload shows
-an advantage. To inspect the [raw paired samples](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-snapshot-20261211.tar.gz)
+The subsequent [compiled edit and repair](../../../benchmarks/results/2026-12-11-surface-compiled-edit/README.md)
+included startup and did not meet the adoption threshold. Keep the feature
+opt-in. To inspect the [raw interpreted samples](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-snapshot-20261211.tar.gz)
 from the repository root:
 
 ```sh

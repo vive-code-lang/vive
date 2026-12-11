@@ -19,6 +19,8 @@ frame and its handoff, the user requested: "go ahead and implement both
 experiments and verify them". These are the checked Core motion classifier
 and the Surface single-edge diagnostic snapshot comparison. Neither changes
 the language contract or asks for a new grammar or optimizer default.
+The follow-up requested a verified run "with the compiled Surface driver";
+the startup-inclusive edit and repair are complete, not queued.
 
 Work autonomously, preserve the already recovered Pi-Sol history, publish
 qualified changes separately on `main`, and retire task-owned scratch. The
@@ -55,12 +57,14 @@ draft or review in isolation. No shared Git hold applies.
 | Shared signed Core frame | Published for successful scalar shared `compare_value`. Checks actual Reference return, all physical caller slots and unchanged memory. Shared branch has only a local theorem. | **VERIFIED** publication and source. **CLAIMED** from the [producing receipt](docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame), not rerun: exit 0, 177 Surface, 295 Reference and 590 native observations. No native theorem. |
 | Core loop motion | `ec4cb5ee22` distinguishes eight anticipation/permission controls and does not move any fallible operation. | **VERIFIED**: focused runner exit 0, including guarded and peeled workers, 13 Reference, 52 untouched native and 13 instrumented histories, plus four Reference and eight native division decisions. [Receipt](docs/research/math-corpus-coverage/experiments.md#distinguish-anticipation-from-permission). |
 | Surface diagnostics | `70c9b228d8` reuses one parse per observation; all eligible admissions still run. | **VERIFIED**: original regression and scaled comparison both exited 0. Across 12 timed pairs on a 24-function module the complete reports matched, including the blocked caller. [Timing boundary and samples](docs/research/math-corpus-coverage/experiments.md#reuse-a-parsed-module-without-reusing-diagnostics). The separate arithmetic-guidance cohort was not rerun. |
+| Compiled Surface edit | `5a2aaa63c3` compares fresh native processes on the named-export example at compiler source `d468b69e3b`. | **VERIFIED**: [48 observed reports and four stale refusals](benchmarks/results/2026-12-11-surface-compiled-edit/README.md); unchanged reports and repaired execution. Neither state met the performance threshold. |
 | Build capacity | At setup Linux had 711 GiB free and the backing Windows volume had 11 GiB free. Use the pinned Lean 4.19.0 with checked-out compiler sources, not an unrelated cached compiler. | **VERIFIED** with `df -h / /mnt/c`. Recheck before building. |
 
-Expect a clean implementation worktree after publication. The replay built
-867 matched Lean imports in RAM; the import build and focused runners
-exited 0. No production optimizer, public syntax or default editor behavior
-changed. No application benchmark, model cohort or full suite was run.
+Expect a clean implementation worktree after publication. The earlier
+interpreted replay built 867 matched imports; the subsequent compiled
+study built 859 distinct modules and linked both native executables.
+The compiled regression, scaled control and startup-inclusive runner
+exited 0. No public syntax, optimizer policy or editor default changed.
 
 ## 5. Latest deliveries
 
@@ -122,15 +126,13 @@ Check fresh board claims before starting another experiment.
 
 ## 7. First action and roadmap
 
-**First: decide whether the Surface result transfers to a real edit.**
-Fetch current `origin/main`, check current claims, and start at the
-[snapshot replay](surface/tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module).
-Select a representative standalone module within the existing profile,
-record its ordinary reports through a failed leaf and repair, then compare
-startup-inclusive latency with matched compiled tools. Retain the independent
-per-declaration and whole-report assertions. A positive finding needs lower
-end-to-end cost without weakening freshness or skipping checks. Until then,
-keep the masking observer as the default.
+**Surface: keep the current default.** The [compiled fresh-process experiment](benchmarks/results/2026-12-11-surface-compiled-edit/README.md)
+already covered the failed private helper and its repair. Do not repeat it
+as evidence for a persistent editor. If an editor client actually retains
+a native process, first specify its session lifetime, typical modules and
+edits. Then compare that lifecycle with equivalent reports and the same
+mid-edit freshness controls. Without that client, park this optimization
+and select an open item from the owning plan.
 
 **Core: no new placement rule follows from this result.** If a real worker
 needs to move a fallible operation, record the expected observable write
