@@ -62,7 +62,7 @@ Core query. For example, `slice.equal` on elements of type `T` can require
 `integer`. Selecting that procedure with `[word]` discharges the property
 through the Core integer check.
 
-For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
+Lean clients can import [`Vive.Compiler.Check`](../core/Vive/Compiler/Check.lean) to check captured files with `fromFiles`, a single string with `fromSource`, or parsed modules with `check`. Import [`Vive.Compiler.Load`](../core/Vive/Compiler/Load.lean) to read a file and its imports with `load`. These entry points return a checked program on success. See the [build and export commands](BUILDING.md).
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
 

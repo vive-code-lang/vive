@@ -10,7 +10,7 @@ Run checkout commands from the repository root. The [command dispatcher](../pyth
 
 | What you have | Start here | What runs |
 | --- | --- | --- |
-| Surface or Core source | `./vive check FILE` | The [file loader](../core/Vive/Compiler/Load.lean) lowers and links the declarations and checks their frames. |
+| Surface or Core source | `./vive check FILE` | The [file loader](../core/Vive/Compiler/Load.lean) reads the import closure. [Source admission](../core/Vive/Compiler/Check.lean) links its declarations and checks their frames. |
 | A Surface module or a client with an explicit library | `./vive surface check FILE [--core-library LIB]` | The [Surface driver](../surface/BUILDING.md) reports the profile and whether it checked the lowered graph. |
 | A project with a `vive.toml` | `./vive check DIRECTORY` | The [package driver](../core/design/packages.md) resolves dependencies and implementation choices. |
 | A C or C++ project consuming a Vive package through an installed wheel | `python -m vive.stage PACKAGE OUTPUT` | The [Python distribution](../python/README.md) stages generated C, headers and runtime sources for the host build. |
