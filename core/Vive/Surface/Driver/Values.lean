@@ -9,6 +9,8 @@ open Lean
 
 def frameInputText : Json → String
   | .str text => text
+  -- JsonNumber can compress 0e-100 to 0.e-90, which is not a decimal literal.
+  | .num ⟨0,_⟩ => "0"
   | v => v.compress
 
 /-- Preserve the physical exit and byte edits when projecting a Surface frame. -/
