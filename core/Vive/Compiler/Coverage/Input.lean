@@ -55,7 +55,7 @@ def ProviderSource.bind (s : ProviderSource) (graph : Surface.ModuleGraph) : Res
 
 def FileInput.admit (files : Source.Files) (configure : Program → Result Program := pure) : Result FileInput := do
   let src := Correspondence.FileSource.of files
-  let checked ← src.parsed.get.bind fun modules => Compiler.check modules configure
+  let checked ← src.check configure
   return ⟨checked,files.texts.head!.1,.standalone (some src)⟩
 
 def loadFile (path : System.FilePath) (library : Option System.FilePath := none)
