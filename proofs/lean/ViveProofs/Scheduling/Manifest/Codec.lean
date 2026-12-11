@@ -21,9 +21,9 @@ private def slot (x : String × Ty) : Slot := {name := x.1,ty := x.2}
 
 def Codec.ofHeader (d : Proc) : Result Codec := do
   let outputs ← d.hostSuccessResults
-  unless outputs.all (fun (s,_) => s.ty.intDomain?.isSome) do
+  unless outputs.all (fun (s,_) => s.ty.hostResultCarrier.intDomain?.isSome) do
     throw "use an external oracle for this result ABI"
-  return ⟨(d.args.filter (·.live)).map parameter,outputs.toArray.map fun (s,_) => (s.name,s.ty.intDomain?.get!.rep)⟩
+  return ⟨(d.args.filter (·.live)).map parameter,outputs.toArray.map fun (s,_) => (s.name,s.ty.hostResultCarrier.intDomain?.get!.rep)⟩
 
 def Codec.bind (abi : Codec) (name : String) (values : List String) : Result HostCall := do
   unless abi.inputs.length == values.length do throw (Vive.inputArityError name (abi.inputs.map Prod.fst) values.length)

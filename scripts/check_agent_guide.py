@@ -18,6 +18,8 @@ CASES = [
     ("meter", "settle", [4, 6], [4, 2]),
     ("sizes", "pages", [U, 2], 2**63),
     ("sizes", "pages", [0, 0], None),
+    ("sizes", "fits", [U, 0, U], 1),
+    ("sizes", "fits", [U, 1, U], 0),
     ("sizes", "next_index", [255], 256),
     ("sizes", "next_byte", [255], 0),
     ("sizes", "change", [0, 61], None),
