@@ -199,7 +199,7 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
       -- Report an illegal propagated exit at its operation.
       if d.body[pc]!.words.getLast? == some refusalLabel && (c.code[no]? matches some (.ret false)) then
         d.atInstruction pc ((checkReturn d onNo false c.scope.program.records c.returnPlan).mapError fun e =>
-          s!"{e} when '?' returns err from procedure '{d.name}'")
+          s!"{e} when '?' returns err from procedure '{d.sourceName}'")
       return (no,child c input op onNo) :: work
     return work
 
