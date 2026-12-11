@@ -405,6 +405,11 @@ then the bundled value module and its checked provider. A dotted name
 without a bundled value module can select a named Core module such as
 <code>std.map</code>. A path such as <code>import std/utf8.vive</code> selects a local file
 or the bundled Core file.</p>
+<p>A <a href="../../core/design/packages.md#select-standard-value-modules">package Surface unit</a>
+can import a bundled value module selected by its dotted name in
+<code>std.modules</code>, such as <code>"std.utf8"</code>. Its Core provider is a dependency
+of the value library. Selecting <code>"utf8"</code> admits the Core file directly.
+Both forms share the same provider.</p>
 <p>In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition

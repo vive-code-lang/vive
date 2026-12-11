@@ -153,6 +153,35 @@ the declaring header of each owner. A change to a private layout
 updates the unit even if the prototypes stay the same. Omit
 `signatures` to leave the tables out of the build.
 
+### Select standard value modules
+
+In a Surface package unit, keep the same dotted imports as in a
+standalone file. Select those names under `[dependencies]` in
+`vive.toml`.
+
+```toml
+[dependencies]
+std = { modules = ["std.order", "std.utf8"] }
+```
+
+The [text module](../tests/integration/packages/value_imports/lib.vive)
+checks its bytes with `utf8.valid` and limits their count with
+`order.min`. Run it using the [complete manifest](../tests/integration/packages/value_imports/vive.toml).
+
+<!-- vive:run -->
+```sh
+p=core/tests/integration/packages/value_imports
+./vive package run "$p" --entry text.length --inputs hex:c3a9 1
+./vive package run "$p" --entry text.length --inputs hex:c328 4
+```
+
+The first call returns 1. The second returns 0 because the bytes are
+invalid UTF-8. The driver selects the required Core providers and checks
+one copy of each across the dependency graph. In `vive.lock`,
+`std.values` owns the [value modules](../../surface/std/README.md)
+and `std` owns their providers. Both use the SDK revision. To call the
+Core procedures directly, select `"utf8"`. You can select both forms.
+
 ### Select a native standard module
 
 List standard modules by path within the library, without the `.vive` suffix.

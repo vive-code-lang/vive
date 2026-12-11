@@ -100,9 +100,7 @@ def installed_wheel(store, binary, wheel):
 def source_request(p, deps, project, *, full):
     images = project.images
     modules = {k: v for d in deps for k, v in project.index(d).items() if k.startswith("module/")}
-    return dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates,
-                contract=p.contract, logicalModules=p.modules, providers=sorted(p.providers.items()),
-                dataSymbols=p.data_symbols, logicalImports=list(modules.values()),
+    return dict(p.source_request(), logicalImports=list(modules.values()),
                 templateImports=[t for d in deps for t in images.header(d).get("templates", ())],
                 imports=[images.admission_path(d, full) for d in deps])
 
@@ -113,6 +111,8 @@ def source_inputs(pkg, driver):
                   modules=pkg.modules, contract=file_stamps([pkg.path.parent / pkg.contract]) if pkg.contract else None)
     if symbols := pkg.data_symbols:
         inputs["dataSymbols"] = symbols
+    if pkg.standard_values:
+        inputs["standardValues"] = pkg.standard_values
     return inputs
 
 

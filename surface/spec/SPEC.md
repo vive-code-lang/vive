@@ -474,6 +474,12 @@ without a bundled value module can select a named Core module such as
 `std.map`. A path such as `import std/utf8.vive` selects a local file
 or the bundled Core file.
 
+A [package Surface unit](../../core/design/packages.md#select-standard-value-modules)
+can import a bundled value module selected by its dotted name in
+`std.modules`, such as `"std.utf8"`. Its Core provider is a dependency
+of the value library. Selecting `"utf8"` admits the Core file directly.
+Both forms share the same provider.
+
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition

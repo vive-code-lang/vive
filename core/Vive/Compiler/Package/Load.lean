@@ -14,6 +14,7 @@ structure SourceRequest where
   identity : String
   directory : String
   sources : List String
+  standardValues : Option (List String) := none
   templates : Option (List String) := none
   templateImports : Option Templates := none
   logicalModules : Option (List Surface.Package.ModuleSpec) := none
@@ -84,7 +85,8 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let mut supplied := (overlay.getD {}).toList
   for (disk,text) in prepared.coreText do
     supplied := ((← Surface.ModuleGraph.overlayPath (root / disk)).toString,text) :: supplied
-  let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
+  let providers := (r.standardValues.getD []).filterMap Surface.ModuleGraph.providerFile?
+  let roots := r.sources ++ providers.filter (!r.sources.contains ·) ++ prepared.coreText.toList.map Prod.fst
   let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut codes : Surface.Frame.Codes := {}
