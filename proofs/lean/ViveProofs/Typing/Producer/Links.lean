@@ -2,12 +2,10 @@
 import Vive.Core.Check.Join.Formation
 import Vive.Core.Check.Anchors
 import Vive.Core.Check.CallBoundary
-import ViveProofs.Typing.Producer.Images
 import Vive.Core.Check.MethodNames
 import Vive.Core.Check.ProcedureNames
 import ViveProofs.Typing.Producer.Cleanup
 import ViveProofs.Typing.Producer.Exits
-import ViveProofs.Typing.Producer.Records
 import ViveProofs.Typing.Producer.Operands
 import ViveProofs.Typing.Producer.Forwarding
 import ViveProofs.Typing.Producer.TablePolicy
