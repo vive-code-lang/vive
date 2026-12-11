@@ -791,6 +791,11 @@ texts. `ofProgram` starts after expansion.
 
 ### Resolve generic requirements and returned loans
 
+If Vive cannot infer a call's type arguments, the diagnostic names the
+source procedure and the missing or conflicting parameter. For example,
+neither input of the [cached slice sorter](../bench/slice-bound-sort/README.md#cached-key-sorting)
+determines its key type. Supply the type arguments at the call.
+
 A helper using `ref.hash` on `ref<T>` requires `key(T)`. Passing `ref<A>`
 propagates `key(A)` to the caller. `keyParams` and `orderParams` include
 unconditional inferred and declared bounds in parameter order. A key

@@ -147,7 +147,7 @@ def Check.callTypes (callee : Proc) (d : Proc) (spelled : List Ty)
   if callee.params.isEmpty || !spelled.isEmpty then return spelled
   let bindings ← (callee.args.zip actuals).foldlM (init := []) fun bs (formal, actual) =>
     match actual with
-    | some (i,_) => inferCallBinding callee.name bs formal.ty (read.val i).ty
+    | some (i,_) => inferCallBinding callee.sourceName bs formal.ty (read.val i).ty
     | none => pure bs
   if callee.interfaceMember.isSome then
     if let some receiver := bindings.lookup "Self" then
@@ -158,7 +158,7 @@ def Check.callTypes (callee : Proc) (d : Proc) (spelled : List Ty)
         if let .named n args := receiver then
           if let some family := choices.families.lookup n then
             return receiver :: family.types args
-  inferredCallTypes callee.name callee.params bindings
+  inferredCallTypes callee.sourceName callee.params bindings
 
 /-- Find the concrete declaration selected by a fixed binding or a
     float-family application. Other calls keep their lexical header. -/
