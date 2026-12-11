@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.IndexedSort.Access
+import ViveProofs.Libraries.IndexedSort.Comparator
 
 namespace ViveProofs.Libraries.IndexedSort
 
@@ -38,20 +38,8 @@ theorem loaded (h : Window.Loaded (.scalar .word) x) : ∃ a, x = .word a := by
   rw [read] at h
   exact ⟨_,Option.some.inj h.symm⟩
 
-def rank (x y : UInt64) := IR.Bin.order.eval x y
-
-theorem sound (x y : UInt64) : Three order (.word x) (.word y) (rank x y) := by
-  unfold rank IR.Bin.eval
-  by_cases lt : x < y
-  · simp only [lt,↓reduceIte]
-    exact ⟨.inl rfl,fun _ => Nat.le_of_lt (UInt64.lt_iff_toNat_lt.mp lt),by simp⟩
-  · by_cases eq : x = y
-    · subst y
-      simp only [lt,beq_self_eq_true,↓reduceIte]
-      exact ⟨.inr (.inl rfl),fun _ => order.refl _,fun _ => order.refl _⟩
-    · have high : y.toNat ≤ x.toNat := Nat.le_of_not_gt (fun h => lt (UInt64.lt_iff_toNat_lt.mpr h))
-      simp only [lt,beq_iff_eq,eq,↓reduceIte]
-      exact ⟨.inr (.inr rfl),by simp,fun _ => high⟩
+theorem sound (x y : UInt64) : Three order (.word x) (.word y) (rank x y) :=
+  Rank.three (Rank.integerKeys x y UInt64.le_iff_toNat_le UInt64.le_iff_toNat_le)
 
 def code : List Instr :=
   [.step (.scalar 3 (.project 0 { indirect := true, fieldsRev := [] })) 1 1,

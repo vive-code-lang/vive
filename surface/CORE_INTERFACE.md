@@ -123,7 +123,14 @@ including when one of its fields needs a missing record.
 An owner can have a different Surface name when exactly one Core input
 has the required type. If several inputs share that type, use the names
 listed by the diagnostic. An edit or a view must retain the corresponding
-Core input on both exits.
+Core input on both exits. If an exit returns a different carrier, compare
+the reported Core type with the type the resource's finalizer consumes.
+
+A stored variant can declare its constructors in a different order.
+Match their names and keep the payload fields in order. A misspelled
+constructor shows the unexpected and missing names. A payload mismatch
+shows the instantiated Core types and the types bound by Surface.
+For example, a Surface domain backed by a word appears as `word`.
 
 If two providers return the same owning sum as a stored Core variant,
 both must use the same variant. The diagnostic at the second prototype

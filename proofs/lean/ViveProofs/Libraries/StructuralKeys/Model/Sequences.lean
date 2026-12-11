@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.IndexedSort.Keys.Order
+import ViveProofs.Libraries.IndexedSort.Model.Rank
 
 namespace ViveProofs.Libraries.StructuralKeys
 
-open Vive.Core Reference Library IndexedSort
+open IndexedSort
 
 /-- Ordinary owner ordering is lexicographic on the live word sequence.
     The empty sequence precedes every nonempty sequence. -/
