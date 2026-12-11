@@ -203,7 +203,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     root = packages[-1].path
     name = None if args.cache_key is None else (packages[-1].identity, args.cache_key)
     source = args.reuse_from or args.seed_from
-    seed = manifest_path(source) if source else None
+    seed = manifest_path(source).resolve(strict=True) if source else None
     trial = args.reuse_from is not None
     seed_report = {}
     release = wheel_identity(binary)
