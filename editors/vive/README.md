@@ -37,7 +37,7 @@ cp -R editors/vive/syntaxes editors/vive/extension.cjs editors/vive/package*.jso
 (
   cd "$stage" &&
   npm ci --omit=dev &&
-  npx --yes --package=@vscode/vsce@3.9.2 vsce package \
+  npx --yes --package=@vscode/vsce@3.9.2 vsce package --no-gitHubIssueLinking \
     --baseContentUrl https://github.com/vive-code-lang/vive/blob/main/editors/vive \
     --out vive-syntax.vsix
 )
