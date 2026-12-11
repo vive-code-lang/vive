@@ -75,12 +75,12 @@ def Check.checkCallLoanSource (concreteImage : Bool) (d : Proc) : Result Unit :=
       throw s!"{l.location}: temporary views are issued by call elaboration"
 
 def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc)
-    (objects : Option (ObjectShape.Admissions p.records) := none) : Result Unit := do
+    (types : SlotChecks p := {}) : Result Unit := do
   checkCallLoanSource concreteImage d
   if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
   atSource d.location (checkDecl p d concreteImage)
   atSource d.location (checkWorkingNames d)
-  d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty objects)
+  d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty types)
 
 def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty : Ty) (mode : MethodMode) : Result Unit := do
   if Foreign.isStore ty || (Foreign.receiverStore? (ty,mode)).isSome then
@@ -158,8 +158,8 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       declarations.flatMap (fun d => d.slots.map (·.ty))
     for t in ← instances roots do
       objects ← (objects.require t).mapError fun e => s!"{t.spelling}: {e}"
-  let layouts := objects.reuse?
-  declarations.forM fun d => checkLocal p concreteImage d layouts
+  let types := scope.slotChecks objects
+  declarations.forM fun d => checkLocal p concreteImage d types
   return records
 
 theorem Check.records_checked (checked : checkDeclarations p locals concrete = .ok rs) : CheckedRecords p rs := by

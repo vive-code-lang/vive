@@ -24,12 +24,12 @@ private theorem slot_iff : Check.checkSlotType p ps t = .ok () ↔ QueryType p.r
     simp only [Check.checkHostKind,Typing.SlotType]
     split <;> simp [Typing.Found,Check.findRecord,bind,Except.bind,pure,Except.pure]
     all_goals rename_i n; cases findDecl? p.records Record.name n <;> simp [throw]
-  case slice elem => cases elem <;> simp [QueryType,Typing.SlotType,Check.checkSlotType,Check.validTy_iff,pure,Except.pure]
   case view w elem =>
-    simp [QueryType,Typing.SlotType,Check.checkSlotType,ObjectShape.validateIn,ObjectShape.validate,←Check.validTy_iff]
-    cases Check.validTy p ps false elem <;> cases ObjectShape.ofType p.records elem <;>
+    simp [QueryType,Typing.SlotType,Check.checkSlotType,ObjectShape.validate,←Check.validTy_iff,Check.validTy]
+    cases Check.validType (Check.findRecord p) ps false elem <;> cases ObjectShape.ofType p.records elem <;>
       simp [bind,Except.bind,discard,Functor.mapConst,Functor.map,Except.map,Except.isOk,Except.toBool]
-  all_goals simp [QueryType,Typing.SlotType,Check.checkSlotType,Check.validTy_iff,pure,Except.pure]
+  case' slice elem => cases elem
+  all_goals simp [QueryType,Typing.SlotType,Check.checkSlotType,←Check.validTy_iff,Check.validTy,pure,Except.pure]
 
 def Measurement (rs : List Record) (s : OperandScope) (types : Option (List Ty))
     (q : LayoutQuery) (dst arg : String) (op : Op) :=

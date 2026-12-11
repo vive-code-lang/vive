@@ -223,7 +223,7 @@ use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
 reports a repeated name. `NameIndex.checked_iff` proves that it accepts
 exactly the lists with distinct names and finds the same declaration as a
 search in source order. The [record checker](../Vive/Core/Check/Records.lean)
-keeps that index for derived permissions and C object layouts.
+keeps that index for derived permissions, C object layouts and procedure slots.
 `Check.records_checked` proves that every input record passed its field
 and attribute checks and that ordering returned the checked record list.
 `CheckedRecords.perm` shows that ordering preserved every declaration.
@@ -236,6 +236,8 @@ a storable element type and a C object layout for that element.
 Views of the same product and type arguments reuse its declaration check.
 [`Admissions.require_eq`](../Vive/Core/IR/ObjectQueries.lean) proves that
 this gives the same answer as validating the layout from scratch.
+`SlotChecks.eq_direct` proves that the shared name and layout lookups
+return the same values and errors as the direct slot check.
 [`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
 the recursive type check with `Typing.Formed` for a supplied record lookup
 and for the program's record table.

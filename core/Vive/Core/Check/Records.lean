@@ -15,10 +15,6 @@ def checkCaseAnchor (p : Program) (r : Record) (t : Ty) : Result Unit := do
       let .single root := roots | throw "a stored position needs each of its exact roots"
       unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
 
-def completeType : Ty → Result Unit
-  | .arrayPrefix .. => throw "an array prefix must be a local slot"
-  | _ => pure ()
-
 def checkField (p : Program) (find : String → Result Record) (r : Record) (f : Field) : Result Unit := do
   completeType f.ty
   let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
@@ -26,7 +22,7 @@ def checkField (p : Program) (find : String → Result Record) (r : Record) (f :
   if r.isHostView then
     match f.ty with
     | .word | .boolean => pure ()
-    | .host kind => checkHostKind p kind
+    | .host kind => checkHostKind find kind
     | _ => throw "host fields must refer to declared records, supported slices or scalars"
   else if r.anchor.isSome then
     match f.ty with
@@ -93,13 +89,20 @@ structure RecordScope (p : Program) where
   index : RecordIndex p.records
   checked : CheckedRecords p ordered
 
+private theorem indexedRecord_eq {p : Program} (index : RecordIndex p.records) :
+    indexedRecord index.val = findRecord p := by rw [index.lookup_eq]; rfl
+
+/-- Share both readers across the procedure declarations in this scope. -/
+def RecordScope.slotChecks (scope : RecordScope p) (objects : ObjectShape.Admissions p.records) : SlotChecks p :=
+  ⟨⟨indexedRecord scope.index.val, indexedRecord_eq scope.index⟩,objects.validator⟩
+
 def checkRecords (p : Program) : Result (RecordScope p) := do
   let table ← Result.attach (Analysis.NameIndex.checked "record name" Record.name p.records)
   have facts := Analysis.NameIndex.checked_iff.mp table.property
   let index : RecordIndex p.records := ⟨table.val.get, by rw [←facts.2]; intro _; rfl⟩
   let fields ← Result.attach (p.records.forM (checkRecord p (indexedRecord index.val)))
   let ordered ← Result.attach (orderRecords p.records index.val)
-  have same : indexedRecord index.val = findRecord p := by rw [index.lookup_eq]; rfl
-  return ⟨ordered.val, index, facts.1, same ▸ fields.property, index.lookup_eq ▸ ordered.property⟩
+  return ⟨ordered.val, index,
+    {distinct := facts.1, fields := indexedRecord_eq index ▸ fields.property, order := index.lookup_eq ▸ ordered.property}⟩
 
 end Vive.Core.Check

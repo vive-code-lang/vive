@@ -39,21 +39,35 @@ end
 
 def validTy (p : Program) := validType (findRecord p)
 
-def checkHostKind (p : Program) : HostView.Kind → Result Unit
+def checkHostKind (find : String → Result Record) : HostView.Kind → Result Unit
   | .record name | .slice (.record name) => do
-    let record ← findRecord p name
+    let record ← find name
     unless record.isHostView do throw s!"'{name}' must name a borrowed host record"
   | .text | .slice .text => pure ()
 
-def checkSlotType (p : Program) (params : List String) (ty : Ty)
-    (objects : Option (ObjectShape.Admissions p.records) := none) : Result Unit :=
+/-- Each reader agrees with the direct check, including errors. -/
+structure SlotChecks (p : Program) where
+  record : {find : String → Result Record // find = findRecord p} := ⟨_,rfl⟩
+  product : {check : Ty → Result Unit // check = ObjectShape.validate p.records} := ⟨_,rfl⟩
+
+theorem SlotChecks.eq_direct (types : SlotChecks p) : types = {} := by
+  obtain ⟨⟨_,rfl⟩,⟨_,rfl⟩⟩ := types
+  rfl
+
+@[inline] def checkSlotType (p : Program) (params : List String) (ty : Ty)
+    (types : SlotChecks p := {}) : Result Unit :=
   match ty with
-  | .host kind => checkHostKind p kind
+  | .host kind => checkHostKind types.record.val kind
   | .span | .bytes | .mutbytes | .packedBytes .. | .slice .bytes => pure ()
   | .view _ t => do
-    validTy p params false t
-    ObjectShape.validateIn objects t
-  | .ref t | .slice t => validTy p params false t
-  | t => validTy p params true t
+    validType types.record.val params false t
+    types.product.val t
+  | .ref t | .slice t => validType types.record.val params false t
+  | t => validType types.record.val params true t
+
+/-- Only a local slot can hold a partially filled array. -/
+def completeType : Ty → Result Unit
+  | .arrayPrefix .. => throw "an array prefix must be a local slot"
+  | _ => pure ()
 
 end Vive.Core.Check
