@@ -137,23 +137,24 @@ private def liveAddresses (p : CheckedProc) (body : Array Instr) (refs : Array B
         todo := parent :: todo
   return live
 
-/-- No reference can leave the call, and no effect can distinguish the
-    address of a copied value from that of its immutable source. -/
-private def observer? (p : CheckedProc) (slots : Array Slot) (summary : String → CallSummary)
-    (op : Op) : Option CallSummary := do
-  let .call name _ args [] := op | none
+/-- Restrict the call to scalars and shared reference inputs so that
+    no reference can leave it. -/
+private def sharedSummary? (p : CheckedProc) (slots : Array Slot) (summary : String → CallSummary)
+    (name : String) (args : List Nat) : Option CallSummary := do
   let formals ← p.graph.calls[name]?
   for i in args, f in formals do
     guard (f.sharedReference || slots[i]!.ty.isScalar)
-  let s := summary name
-  guard (s.readOnly || (s.indexedReads?.isSome && s.readOnlyForShared))
-  return s
+  return summary name
 
-private inductive UseAtCall where
-  | unused
-  | once (start pc : Nat)
-  | repeated
-  deriving Inhabited
+private structure UseAtCall where
+  first : Nat
+  pc : Nat
+  formal : Nat
+  effects : Thunk (Option CallSummary)
+
+private def UseAtCall.permits (use : UseAtCall) (immutable : Bool) : Bool :=
+  use.effects.get.any fun s =>
+    (immutable && s.readOnly) || (s.readOnlyForShared && s.indexedReads?.any (·.contains use.formal))
 
 /-- Redirect a private snapshot to its source place when every observer sees
     the value at the original read. A shared incoming reference is immutable
@@ -174,22 +175,24 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
   if loans.isEmpty then return {}
   let mut uses := Array.replicate slots.size 0
   let mut sources : Std.HashMap Nat (Nat × Location) := {}
-  let mut runs := Array.replicate slots.size UseAtCall.unused
+  let mut calls := Array.replicate slots.size ([] : List UseAtCall)
   let mut start := 0
   for s in slots do
     if let some (parent,_) := s.placeHome then uses := uses.modify parent (· + 1)
   for h : pc in [:p.code.size] do
     let .step op .. := p.code[pc] | continue
-    let observer := observer? p slots summary op
-    if let some s := observer then
-      if let .call _ _ args _ := op then
-        -- An actual bound to a field can overwrite its enclosing value.
-        let first := if args.any (fun i => slots[i]!.placeHome.isSome) then pc else max start p.graph.heads[pc]!
-        for i in args, pos in [:args.length] do
-          if slots[i]!.ty.isLoan then
-            let indexed := (s.indexedReads?.getD 0).contains pos
-            if !indexed && !s.readOnly then uses := uses.modify i (· + 1)
-            runs := runs.modify i fun | .unused => .once (if indexed then first else pc) pc | _ => .repeated
+    if let .call name _ args [] := op then
+      -- An actual bound to a field can overwrite its enclosing value.
+      let first := if args.any (fun i => slots[i]!.placeHome.isSome) then pc else max start p.graph.heads[pc]!
+      -- Demand the callee's effects only for otherwise eligible snapshots.
+      let effects := Thunk.mk fun _ => sharedSummary? p slots summary name args
+      for i in args, formal in [:args.length] do
+        if slots[i]!.ty.isLoan then
+          calls := calls.modify i (⟨first,pc,formal,effects⟩ :: ·)
+        else
+          uses := uses.modify i (· + 1)
+      start := pc + 1
+      continue
     let mut dst? := none
     match op with
     | .scalar dst (.project src path) =>
@@ -205,10 +208,7 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
     if op matches .endLoans .. then continue
     if let .drop i := op then
       if slots[i]!.ty.isLoan then continue
-    uses := op.foldOperands uses
-      (fun counts role i =>
-        if observer.isSome && role == .actual && slots[i]!.ty.isLoan then counts
-        else counts.modify i (· + 1))
+    uses := op.foldOperands uses (fun counts _ i => counts.modify i (· + 1))
       (fun counts arg => match arg with | .reg i => counts.modify i (· + 1) | .lit .. => counts)
   let mut found := {}
   for (src,dst,atLoan) in loans do
@@ -218,9 +218,10 @@ private def borrowedSnapshots (p : CheckedProc) (slots : Array Slot)
       let some (atCopy,origin) := sources[src]? | continue
       let immutable := origin.path.indirect && origin.base < n && slots[origin.base]!.sharedReferenceInput
       unless immutable do
-        let .once first atCall := runs[dst]! | continue
-        unless aggregate src && first ≤ atCopy && atCopy < atLoan && atLoan < atCall do continue
-      found := found.insert src origin
+        let [use] := calls[dst]! | continue
+        unless aggregate src && use.first ≤ atCopy && atCopy < atLoan && atLoan < use.pc do continue
+      if calls[dst]!.all (·.permits immutable) then
+        found := found.insert src origin
   return found
 
 /-- A single producer of a vacant local supplies its value wherever the

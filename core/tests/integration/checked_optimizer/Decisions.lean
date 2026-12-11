@@ -19,7 +19,7 @@ private def bounds (source : Checked) (name : String) : Result (List Bool) := do
 private def projections (path : System.FilePath) : IO Unit := do
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("shared",1),("adjacent",2),("delegated",2),("mutable",0),("escaped",0),("observed",0),
-                        ("sibling",0),("joined",0),("fields",0)] do
+                        ("shared_twice",1),("observed_after_read",0),("sibling",0),("joined",0),("fields",0)] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let q ← IO.ofExcept (graph.procedure name)
     let kept := Optimizer.retainedInputs graph
