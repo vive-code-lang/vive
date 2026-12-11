@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow
 import Vive.Core.Optimize.Compaction.Vacancy
+import Vive.Core.CallFrame
 import Vive.Core.CallFrameProof
 
 namespace Vive.Core.CursorVacancy
