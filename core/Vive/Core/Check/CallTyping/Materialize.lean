@@ -38,7 +38,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
     exact fun prior used place => prior.trans ((preserved_literal used).trans (preserved_actual place))
   obtain ⟨ops,spelling,rest⟩ := bind_ok rest
   have current := ok.move outer
-  simp only [Frames.actual_eq] at spelling
+  simp only [Frames.operands,Frames.actual_eq] at spelling
   have mapped : (bound.toList.zipIdx).mapM (spell (firstB.frame visible)) = .ok ops := spelling
   have pending := inputs mapped
   rw [current.1.frame] at pending

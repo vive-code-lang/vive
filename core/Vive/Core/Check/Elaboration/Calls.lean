@@ -204,6 +204,14 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
                else OperandScope.fromNames visible b.slots b.positions
   scope.callActual
 
+@[inline] def Frames.operands (frames : Frames visible) (b : Builder) (boundNames : Array (Option String)) :
+    Result (List Operand) :=
+  let actual := frames.actual b
+  boundNames.toList.zipIdx.mapM fun (word,pos) => do
+    let some n := word | return .discard
+    let (i,w) ← actual n pos
+    return .place n i w
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) (frames : Frames visible := .ofProc visible) : Result Builder := do
@@ -212,11 +220,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   let callee ← scope.resolveCall d.layoutSite name
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
   let (b,boundNames) ← bindNames p.records d frames.scope callee line b tokens
-  let actual := frames.actual b
-  let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (word,pos) => do
-    let some n := word | return .discard
-    let (i,w) ← actual n pos
-    return .place n i w
+  let operands ← frames.operands b boundNames
   let types ← callTypes callee (frames.read b) spelled (operands.map Operand.actual?) methods
   let args ← materializeArgs p.records callee name types line pc edge b operands
   let b ← args.rebindResults tokens matchResults

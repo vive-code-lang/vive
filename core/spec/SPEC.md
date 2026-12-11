@@ -474,6 +474,12 @@ Within one case, a type applies to the preceding untyped payload names. In `priv
 
 `inject result Displaced old` moves the payload into the result. `return result Displaced old` also takes the procedure's ordinary success exit. `case result Displaced old -> hit other` consumes the result and initializes the selected fields on a hit. A miss retains the result. `match result Inserted -> fresh | Displaced old -> replaced | Refused key -> declined` must name every alternative exactly once. `match call replace set key with …` supplies the fresh variant result and dispatches its cases directly. An optional `else label` before `with` handles ordinary call refusal. Without it, ordinary refusal propagates through `?`. Both spellings use the same checked type and payload duties.
 
+An inferred `match call` resolves its operands like an ordinary call.
+Case payload slots can determine type parameters. A discarded scalar
+result supplies no type evidence. In the [`classified` example](../tests/integration/place_values/values.vive),
+`"A["[offset,1]` supplies a one-byte window. An out-of-bounds offset
+refuses the call before either payload arm runs.
+
 A returned or expression match selects one arm after evaluating the scrutinee once. Every arm must establish the required result contract and live duties. An expression join preserves the incoming duties. Call-scoped references and windows are closed before the caller resumes. [Surface match rules](../../surface/spec/SPEC.md#s-outcome-016)
 
 A shared `ref<Replacement<K>>` can be the subject of the same `case` or
