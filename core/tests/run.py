@@ -244,7 +244,7 @@ SUITES = {
         python('loop_affine/check.py', 'nativeC', REFERENCE_CASES),
         python('loop_affine/rank.py', 'vive', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/refusing_nest.py', 'nativeC', REFERENCE_CASES),
-        python('loop_qualification/linear_fold.py', 'nativeC'),
+        python('loop_qualification/linear_fold.py', 'vive', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/packed_word.py', 'nativeC'),
         python('ambient_region/check.py', 'nativeC'),
         python('loop_qualification/overlap.py', 'nativeC', REFERENCE_CASES),
