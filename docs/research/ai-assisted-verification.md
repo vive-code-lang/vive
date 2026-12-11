@@ -181,7 +181,7 @@ and leave all bytes unchanged. Eight bytes with `reject = 7` must refuse after
 writing `00 07` at offsets 4-5, leaving byte 1 unchanged. Eight bytes with
 `reject = 8` must succeed and also write `07` at offset 1. The tiny case is a
 semantic control, not proof of grouped-path selection; inspect the actual
-plan and use the [33-record fixture](../../core/tests/integration/typed_lanes/check.py)
+plan and use the [33-record fixture](../../core/tests/integration/typed_lanes/map_windows.py)
 for a refusal within a group. A useful smaller proof can cover only the first
 uncommitted iteration and ordered effects; it need not justify the whole pass.
 
