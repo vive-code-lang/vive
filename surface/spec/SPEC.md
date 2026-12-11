@@ -258,6 +258,12 @@ between distinct inherited providers. Input group dependencies must
 be acyclic. A package template root exports the resolved parameters
 to source and archive consumers. [Input group examples](../SYNTAX.md#share-a-signature-across-procedures)
 
+To reuse a whole local signature, write `fn echo: Echo = x` after
+`signature Echo<T> x:T -> T`. The type parameters may instead belong
+to the procedure, as in `signature Echo x:T -> T` and
+`fn echo<T>: Echo = x`. Declare them once. A `cold` hint on either
+declaration applies to the procedure.
+
 In a braced module, end each named signature or `signature:` declaration
 with `;`. The declaration applies to later headers in the same file.
 Importers see each public procedure's expanded contract.
@@ -2788,7 +2794,7 @@ family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
 signature-declaration = "signature", ( [ "edit" ], ":", typed-role, { [ "," ], typed-role }
-                                  | place-name, logical-signature ) ;
+                                  | place-name, [ "cold" ], logical-signature ) ;
 typed-role = typed-names | place-selection, ":", frame-word ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;

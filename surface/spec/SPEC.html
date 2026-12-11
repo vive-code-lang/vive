@@ -226,6 +226,11 @@ declaration family visibility, including diamond imports and ambiguity
 between distinct inherited providers. Input group dependencies must
 be acyclic. A package template root exports the resolved parameters
 to source and archive consumers. <a href="../SYNTAX.md#share-a-signature-across-procedures">Input group examples</a></p>
+<p>To reuse a whole local signature, write <code>fn echo: Echo = x</code> after
+<code>signature Echo&lt;T&gt; x:T -&gt; T</code>. The type parameters may instead belong
+to the procedure, as in <code>signature Echo x:T -&gt; T</code> and
+<code>fn echo&lt;T&gt;: Echo = x</code>. Declare them once. A <code>cold</code> hint on either
+declaration applies to the procedure.</p>
 <p>In a braced module, end each named signature or <code>signature:</code> declaration
 with <code>;</code>. The declaration applies to later headers in the same file.
 Importers see each public procedure's expanded contract.</p>
@@ -2379,7 +2384,7 @@ family-member = logical-procedure | logical-provider | &quot;arithmetic&quot;, a
                     | &quot;places&quot;, ( &quot;:&quot;, frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
 signature-declaration = &quot;signature&quot;, ( [ &quot;edit&quot; ], &quot;:&quot;, typed-role, { [ &quot;,&quot; ], typed-role }
-                                  | place-name, logical-signature ) ;
+                                  | place-name, [ &quot;cold&quot; ], logical-signature ) ;
 typed-role = typed-names | place-selection, &quot;:&quot;, frame-word ;
 typed-groups = typed-names, { [ &quot;,&quot; ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, &quot;:&quot;, frame-word ;

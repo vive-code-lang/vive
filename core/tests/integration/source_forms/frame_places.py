@@ -189,6 +189,17 @@ fn measure x:word -> word
     run_cases(source, 'measure', work, [(0, 9), (2**64 - 1, 8)])
 
 
+def named_families(work):
+    source = work / 'families.vive'
+    source.write_text("""signature Value x:T -> T
+private fn echo<T>: Value = x
+signature Relay<T> x:T -> T
+private fn forward cold: Relay = echo(x)?
+fn probe n:word -> word = forward(n)?
+""")
+    run_cases(source, 'probe', work, [(1, 1), (2**64 - 1, 2**64 - 1)])
+
+
 def mixed_calls(work):
     path = work/'mixed.vive'
     path.write_text("""module mixed;
@@ -556,6 +567,7 @@ def main():
         typed_inputs(work)
         refusal_groups(work)
         input_defaults(work)
+        named_families(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)
