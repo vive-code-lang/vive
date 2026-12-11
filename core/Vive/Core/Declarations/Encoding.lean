@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Interface
-import Vive.Core.IR.Declarations
 import Vive.JsonOutput
 
 /-! JSON representation shared by declaration queries and saved provider interfaces. -/
