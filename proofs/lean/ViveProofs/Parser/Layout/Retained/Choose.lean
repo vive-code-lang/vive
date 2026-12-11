@@ -9,10 +9,16 @@ open Vive.Compiler.Correspondence
 open Vive.Core (Result)
 open Vive.Core.Result (bind_ok)
 
-abbrev Reader (α : Type) := α → Result (String × Frame.Source)
-
-def Listed (fetch : Reader α) (entries : Array α) (name : String) (raw : Frame.Source) :=
-  ∃ item ∈ entries.toList, fetch item = .ok (name,raw)
+theorem named_entry {key : α → Option String} {entries : List (Result α)}
+    (ok : (Vive.Analysis.NameIndex.firstResult key entries).get name = .ok (some value)) :
+    .ok value ∈ entries ∧ key value = some name := by
+  obtain ⟨item,seen,selected⟩ := (search _ _).mp ok
+  obtain ⟨a,rfl,hit⟩ := bind_ok selected
+  split at hit
+  · rename_i named
+    cases hit
+    exact ⟨seen.member,by simpa using named⟩
+  · cases hit
 
 def Related (file proc name : String) (owner worker : Frame.Source) :=
   (owner.resolve name = some proc ∧ worker = owner) ∨ Helper file proc owner worker
@@ -22,40 +28,30 @@ theorem Related.body (h : Related file proc name owner worker) : worker.body = o
   · rfl
   · exact helper.body.1
 
-def Recovered (layouts : Thunk (Result Layouts)) (file proc : String)
-    (entries : Array α) (fetch : Reader α) (worker : Frame.Source) :=
-  ∃ name raw owner, Listed fetch entries name raw ∧ bindLayouts layouts file raw = .ok owner ∧
-    Related file proc name owner worker
-
-theorem choose_origin (ok : chooseFrame layouts file target entries fetch = .ok (some (.framed worker))) :
-    Recovered layouts file target.name entries fetch worker := by
+theorem choose_origin (ok : (chooseFrame layouts file entries resolve scope).read target = .ok (some (.framed worker))) :
+    ∃ sig raw owner, .ok (sig,raw) ∈ entries.toList ∧
+      bindLayouts layouts file (instantiateFrame scope resolve target (sig,raw)) = .ok owner ∧
+      Related file target.name sig.name owner worker := by
   unfold chooseFrame at ok
+  dsimp only at ok
   obtain ⟨direct,scan,ok⟩ := bind_ok ok
   cases direct with
-  | some raw =>
+  | some item =>
     obtain ⟨owner,made,ok⟩ := bind_ok ok
     cases ok
-    rw [←Array.findSomeM?_toList] at scan
-    obtain ⟨item,seen,hit⟩ := (search _ _).mp scan
-    obtain ⟨⟨n,s⟩,read,hit⟩ := bind_ok hit
-    dsimp only at hit
-    split at hit
-    · rename_i named
-      cases hit
-      exact ⟨n,raw,_,⟨item,seen.member,read⟩,made,.inl ⟨by rw [(bound made).resolve]; simpa using named,rfl⟩⟩
-    · cases hit
+    obtain ⟨mem,hit⟩ := named_entry scan
+    exact ⟨item.1,item.2,_,mem,made,.inl ⟨by rw [(bound made).resolve]; exact hit,rfl⟩⟩
   | none =>
     obtain ⟨_,_,ok⟩ := bind_ok ok
     rw [Array.findSomeRevM?_eq_findSomeM?_reverse,←Array.findSomeM?_toList,Array.toList_reverse] at ok
-    obtain ⟨item,seen,hit⟩ := (search _ _).mp ok
-    obtain ⟨⟨name,raw⟩,read,hit⟩ := bind_ok hit
-    dsimp only at hit
+    obtain ⟨item,seen,selected⟩ := (search _ _).mp ok
+    obtain ⟨⟨sig,raw⟩,rfl,hit⟩ := bind_ok selected
     split at hit
     · obtain ⟨_,_,hit⟩ := bind_ok hit
       obtain ⟨owner,made,got⟩ := bind_ok hit
       obtain ⟨_,eq,helper⟩ := (lifted_iff.mp got).2
       cases eq
-      exact ⟨name,raw,owner,⟨item,List.mem_reverse.mp seen.member,read⟩,made,.inr helper⟩
+      exact ⟨sig,raw,owner,List.mem_reverse.mp seen.member,made,.inr helper⟩
     · cases hit
 
 theorem Related.clean (h : Related file proc name owner worker) (absent : owner.slice? = none) :
