@@ -12,6 +12,8 @@ open Interleaving (valid)
 open Interleaving.Objects (scale)
 open FrameOccupancy
 open Frame.Order (Visit Reached)
+variable {name : String} {shape : ObjectShape}
+
 namespace Indexed
 
 theorem Usable.operands {g : Checked} {q : CheckedProc} {pc : Nat} {slots : Slots}
@@ -27,7 +29,6 @@ theorem Usable.operands {g : Checked} {q : CheckedProc} {pc : Nat} {slots : Slot
 
 end Indexed
 
-variable {name : String} {shape : ObjectShape}
 local instance : ByteOrigin.Measure := ByteOrigin.Measure.bytes
 
 namespace Indexed.Views
