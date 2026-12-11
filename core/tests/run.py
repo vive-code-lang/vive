@@ -86,6 +86,7 @@ CORRESPONDENCE = [
 ]
 BYTE_FRAMES = 'byteFrames'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
+OBJECT_VIEWS = INTEGRATION / 'object_views/check.py'
 FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
 
@@ -143,7 +144,9 @@ SUITES = {
         python('callable/check.py', 'vive', 'nativeC'), python('callable/packages.py', 'packageCore'),
         python('integers/check.py', 'vive', 'nativeC', 'viveCoverage'),
         python('objects/check.py', 'vive', 'nativeC'),
-        python('object_views/check.py', 'vive', 'nativeC', 'viveCoverage'),
+        python('object_views/admission.py', 'vive', replay=OBJECT_VIEWS),
+        python('object_views/execution.py', 'nativeC', 'vive', BYTE_FRAMES, replay=OBJECT_VIEWS),
+        python('object_views/proofs.py', 'vive', 'viveCoverage', replay=OBJECT_VIEWS),
         python('object_providers/check.py', 'vive', 'nativeC'),
         python('foreign_callback/check.py', 'vive', 'nativeC', 'packageCore'),
         python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
@@ -218,8 +221,6 @@ def run_client(check):
     start = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='vive-check-') as scratch:
         env = {'VIVE_RUST_LIB_DIR': scratch, **os.environ}
-        if BYTE_FRAMES in check.targets:
-            env['VIVE_TEST_BYTE_FRAMES'] = str(CORE / '.lake/build/bin' / BYTE_FRAMES)
         proc = subprocess.run(check.command, cwd=check.cwd, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return check.path.relative_to(ROOT), time.monotonic() - start, proc
@@ -255,6 +256,8 @@ def main():
     if code:
         return code
     print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
+    if BYTE_FRAMES in targets:
+        os.environ['VIVE_TEST_BYTE_FRAMES'] = str(CORE / '.lake/build/bin' / BYTE_FRAMES)
     # Resolve the host compiler before lake env prepends its own toolchain.
     cc = os.environ.get('CC', 'cc')
     os.environ['CC'] = shutil.which(cc) or cc
