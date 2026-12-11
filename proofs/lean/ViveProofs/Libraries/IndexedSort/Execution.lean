@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Objects.Operations
 import Vive.Core.Reference.SlotTransfer
 import ViveProofs.Libraries.IndexedSort.Target
 
@@ -140,6 +139,26 @@ theorem Produces.start (body : Body q code locals) (run_ : At p pol q n 0 m s P)
 
 @[simp] theorem packed_size (s : Bank) (n : Nat) : (packed n s).size = n := by simp [packed]
 
+@[simp] theorem packed_index (s : Bank) (bound : i < (packed n s).size) : (packed n s)[i] = s i := by
+  simp [packed]
+
+theorem packed_at {s : Bank} (room : i < n) : (packed n s)[i]! = s i := by
+  simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room]
+
+theorem packed_set (s : Bank) (i : Nat) (v) : (packed n s).set! i v = packed n (s.set i v) := by
+  rw [Array.set!_eq_setIfInBounds]
+  apply Array.ext
+  · simp
+  intro j hi hj
+  have room : j < n := by simpa using hj
+  suffices eq : ((packed n s).setIfInBounds i v)[j]? = (packed n (s.set i v))[j]? by
+    simpa only [getElem?_pos ((packed n s).setIfInBounds i v) j hi,getElem?_pos (packed n (s.set i v)) j hj,
+      Option.some.injEq] using eq
+  rw [packed_get _ room]
+  by_cases same : i = j
+  · subst j; simp [Bank.set,room]
+  · simp [Bank.set,room,same]
+
 /-- A caller bank after a call is determined by the returned actuals
     and the values at all positions omitted from the argument list. -/
 theorem restore_bank {s t : Bank} {args : List Nat}
@@ -188,33 +207,9 @@ theorem half (fit : j < UInt64.size) : j.toUInt64 >>> 1 = (j/2).toUInt64 := shif
 
 theorem dec (j : Nat) : (j+1).toUInt64 - 1 = j.toUInt64 := by simp
 
-open ViveProofs.Objects (Window)
-
 def ref (x : Value) : Option Value := some (.reference x)
 
 def pair (x y : Value) (r : UInt64) : Slots := #[ref x,ref y,word r]
-
-theorem At.load (w : Window) (site : q.code[pc]? = some (.step (.object (.read dst src idx w.shape)) yes no))
-    (view_ : readByteView (packed n s) src = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
-    (update : ∀ value, (packed n s).set! dst (some value) = packed n (s.set dst (some value)))
-    (bound : i < w.n) (fits : w.n < UInt64.size)
-    (pass : ∀ value, w.get m i = some value → At p pol q n yes m (s.set dst (some value)) P)
-    (fail : w.get m i = none → At p pol q n no m s P) : At p pol q n pc m s P := by
-  have read := w.read (m := m) (pol := pol) (dst := dst) view_ index (Nat.lt_trans bound fits)
-  rw [if_pos bound] at read
-  cases found : w.get m i with
-  | none =>
-    rw [found] at read
-    exact advance site read (fail found)
-  | some x =>
-    simp only [found,update] at read
-    exact advance site read (pass x found)
-
-theorem At.store (w : Window) (site : q.code[pc]? = some (.step (.object (.write dst idx src w.shape)) yes no))
-    (view_ : readByteView (packed n s) dst = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
-    (source : liveAt (packed n s) src = .ok value) (bound : i < w.n) (fits : w.n < UInt64.size)
-    (external : w.view.external) (next : At p pol q n yes (w.set m i value) s P) : At p pol q n pc m s P := by
-  exact advance site ((w.write view_ index source (Nat.lt_trans bound fits)).trans (if_pos ⟨bound,external⟩)) next
 
 theorem At.borrow (site : q.code[pc]? = some (.step (.borrow i from_ path) yes no)) (x : Value)
     (op : runOp pol (packed n s) m (.borrow i from_ path) = .ok ⟨true,packed n (s.set i (ref x)),m⟩)

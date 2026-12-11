@@ -50,7 +50,7 @@ theorem take {xs : Storage} (site : q.code[pc]? = some (.step (.take src dst) y 
     (next : At p pol q n y m ((Bank.set s src (some (.buffer cap xs))).set dst (some item)) P) :
     At p pol q n pc m s P := by
   refine At.advance site (ok := true) ?_ next
-  simp [runOp,read,readBuffer,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,read,readBuffer,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 end Settle
 

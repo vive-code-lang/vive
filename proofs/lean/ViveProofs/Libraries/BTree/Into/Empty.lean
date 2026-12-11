@@ -35,7 +35,7 @@ private theorem remove (site : q.code[pc]? = some (.step (.releaseEmpty i) y z))
     (no : 0<k → At p pol q n z m u P) : At p pol q n pc m u P := by
   by_cases zero : k=0
   · refine At.advance site (ok:=true) ?_ (ok zero)
-    simp [runOp,read,zero,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,read,zero,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · refine At.advance site (ok:=false) ?_ (no (Nat.pos_of_ne_zero zero))
     simp [runOp,read,zero,bind,pure,Except.bind,Except.pure]
 

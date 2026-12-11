@@ -82,9 +82,9 @@ theorem largest (site : q.code[pc]? = some (.step (.select .lt i a b b a) y z))
   have cmp := Library.cmp_lt low high
   by_cases less : l < r
   · rw [Nat.max_eq_right (by omega)]
-    simp [runOp,one,two,cmp,less,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,one,two,cmp,less,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · rw [Nat.max_eq_left (by omega)]
-    simp [runOp,one,two,cmp,less,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,one,two,cmp,less,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem lower (site : q.code[pc]? = some (.step (.select .lt i a b (.lit 0) old) y z))
     (low : l < UInt64.size) (high : r < UInt64.size)
@@ -96,9 +96,9 @@ theorem lower (site : q.code[pc]? = some (.step (.select .lt i a b (.lit 0) old)
   by_cases less : l < r
   · rw [Nat.sub_eq_zero_of_le (by omega)]
     have zero_ : readArg (packed n s) (.lit 0) = .ok 0 := rfl
-    simp [runOp,one,two,cmp,less,zero_,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,one,two,cmp,less,zero_,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · rw [Library.word_sub (show r ≤ l by omega)] at diff
-    simp [runOp,one,two,cmp,less,diff,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,one,two,cmp,less,diff,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 end Hint
 

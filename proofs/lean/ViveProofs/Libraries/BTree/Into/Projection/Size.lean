@@ -74,7 +74,7 @@ theorem worker {set : Bool} (g : Layout p q set) (v : Arena) :
     have lit (k) : readArg (packed 3 b) (.lit k) = .ok k := rfl
     change runOp pol (packed 3 b) m (.select .eq 1 (.reg 2) (.lit 0) (.lit 1) (.lit 0)) = .ok ⟨true,packed 3 (b.put 1 val),m⟩
     by_cases h : v.n = 0 <;>
-      simp [runOp,slot,lit,IR.Cmp.eval,eq,val,h,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+      simp [runOp,slot,lit,IR.Cmp.eval,eq,val,h,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · exact At.finish (g.body.site 2) #[obj,word val] rfl ⟨rfl,rfl,rfl⟩
 
 end IsEmpty

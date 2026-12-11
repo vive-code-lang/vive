@@ -53,9 +53,9 @@ private theorem select (site : q.code[pc]? = some (.step (.select .lt 3 (.reg 4)
   have equiv := earlier_iff (side := side) rank
   by_cases first : r < side.limit
   · refine At.write site _ _ ?_ (set (equiv.mpr first))
-    simp [runOp,IR.Cmp.eval,first,read,bound,one,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,IR.Cmp.eval,first,read,bound,one,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · refine At.write site _ _ ?_ (keep (fun h => first (equiv.mp h)))
-    simp [runOp,IR.Cmp.eval,first,read,bound,two,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,IR.Cmp.eval,first,read,bound,two,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 abbrev Active (side : Side) (key : StructuralKeys.Plan) (v : View) (x : Value) :=
   Cursor (fun i => earlier side key.order (v.read i) x) v.n

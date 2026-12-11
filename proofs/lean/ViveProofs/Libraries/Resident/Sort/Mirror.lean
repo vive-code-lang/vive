@@ -95,7 +95,7 @@ theorem step (site : q.code[pc]? = some (.step (.reverseRange 0 (.reg 1) (.reg 2
   change IndexedBuffer.reverseRange xs w.first.toNat w.n = some ys at action
   rw [action] at effect
   refine At.advance site (ok := true) ?_ (more ys live rev)
-  simpa only [Keys.packed_set] using effect
+  simpa only [packed_set] using effect
 
 end Mirror
 

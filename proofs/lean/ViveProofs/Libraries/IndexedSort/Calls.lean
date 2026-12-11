@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Objects.Operations
 import ViveProofs.Libraries.IndexedSort.Execution
 import ViveProofs.Libraries.IndexedSort.Kernel
 import ViveProofs.Libraries.IndexedSort.Model.Rank
@@ -6,6 +7,30 @@ import ViveProofs.Libraries.IndexedSort.Model.Rank
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
+
+open ViveProofs.Objects (Window)
+
+theorem At.load (w : Window) (site : q.code[pc]? = some (.step (.object (.read dst src idx w.shape)) yes no))
+    (view_ : readByteView (packed n s) src = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
+    (update : ∀ value, (packed n s).set! dst (some value) = packed n (s.set dst (some value)))
+    (bound : i < w.n) (fits : w.n < UInt64.size)
+    (pass : ∀ value, w.get m i = some value → At p pol q n yes m (s.set dst (some value)) P)
+    (fail : w.get m i = none → At p pol q n no m s P) : At p pol q n pc m s P := by
+  have read := w.read (m := m) (pol := pol) (dst := dst) view_ index (Nat.lt_trans bound fits)
+  rw [if_pos bound] at read
+  cases found : w.get m i with
+  | none =>
+    rw [found] at read
+    exact advance site read (fail found)
+  | some x =>
+    simp only [found,update] at read
+    exact advance site read (pass x found)
+
+theorem At.store (w : Window) (site : q.code[pc]? = some (.step (.object (.write dst idx src w.shape)) yes no))
+    (view_ : readByteView (packed n s) dst = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
+    (source : liveAt (packed n s) src = .ok value) (bound : i < w.n) (fits : w.n < UInt64.size)
+    (external : w.view.external) (next : At p pol q n yes (w.set m i value) s P) : At p pol q n pc m s P := by
+  exact advance site ((w.write view_ index source (Nat.lt_trans bound fits)).trans (if_pos ⟨bound,external⟩)) next
 
 section
 

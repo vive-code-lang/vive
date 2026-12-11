@@ -21,7 +21,7 @@ theorem rank (live : Collection.Linked.Resident a n) (u : z.cmp.key.Ready n.item
   refine At.write (b.site 6) 15 w rfl ?_
   refine At.advance (ok:=true) (after:=m) (t:=candidate.set 5 (IndexedSort.ref n.item)) (b.site 7) ?_ ?_
   · change runOp _ (packed 16 candidate) _ (.borrowCell 5 6 (.reg 15))=_
-    rw [loan live (slots:=packed 16 candidate) rfl rfl,Keys.packed_set]
+    rw [loan live (slots:=packed 16 candidate) rfl rfl,packed_set]
   refine At.write (b.site 8) 3 1 rfl ?_
   refine z.cmp.invoke (b.site 9) u v rfl (fun _ => rfl) ?_
   intro r h

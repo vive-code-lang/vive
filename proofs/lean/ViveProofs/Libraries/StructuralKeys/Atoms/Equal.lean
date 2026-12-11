@@ -39,7 +39,7 @@ private theorem select (site : q.code[pc]? = some (.step (.select .eq dst (.reg 
   refine At.write site dst (bit (x == y)) ?_ next
   have read (i) : readArg (packed n s) (.lit i) = .ok i := rfl
   by_cases eq : x = y <;> simp [runOp,left,right,read,IR.Cmp.eval,bit,eq,bind,pure,Except.bind,Except.pure,
-    Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem words (body : Body q wordCode 2) : Related .equality p q (.atom .word) := by
   rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩

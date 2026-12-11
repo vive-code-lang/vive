@@ -45,9 +45,9 @@ private theorem selectMax (site : q.code[pc]? = some (.step (.select .lt i a b b
   have cmp := Library.cmp_lt low high
   by_cases smaller : left < right
   · rw [Nat.max_eq_right (by omega)]
-    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · rw [Nat.max_eq_left (by omega)]
-    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 
 theorem worker (g : Layout p q) (size : n < UInt64.size) :
