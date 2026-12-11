@@ -218,7 +218,7 @@ class ResourceInspectionObservation(unittest.TestCase):
 
         with patch.object(edit, 'read_source', side_effect=AssertionError('already read')), \
              patch.object(edit, 'source_graph', side_effect=AssertionError('already parsed')), \
-             patch.object(resource_edit, 'selected_span', side_effect=AssertionError('already selected')), \
+             patch.object(edit.BodySource, 'span', side_effect=AssertionError('already selected')), \
              patch.object(provider_snapshot, 'capture', side_effect=AssertionError('already owned')), \
              patch.object(provider_snapshot.ProviderSnapshot, 'require_current',
                           side_effect=AssertionError('finalization is separate')), \

@@ -9,11 +9,6 @@ from surface.tools.edit import PROFILE
 from surface.tools import edit, provider_snapshot
 
 
-def selected_span(root, entry):
-    return edit.parsed_body_span(root.text, root.functions, entry,
-                                 selection_error='select a root Surface function with a brace-delimited body')
-
-
 def bound_revision(graph, root, provider):
     manifest = json.dumps([edit.source_revision(graph, root), provider.revision],
                           separators=(',', ':')).encode()
@@ -68,7 +63,7 @@ def _capture_inspection(path, entry, provider, *, lake=None, core_query='interpr
 def _prepare_inspection(path, entry):
     """Own the ordinary source graph and selected body before any provider query."""
     source = edit.BodySource(path)
-    return source.graph, source.root, selected_span(source.root, entry)
+    return source.graph, source.root, source.span(entry)
 
 
 def _check_inspection(graph, root, span, entry, captured, *, include_context=False):
@@ -107,7 +102,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
     replacement = edit.BodyReplacement.parse(body, experimental_failure_scopes=True)
     with edit.edit_lock():
         source = edit.BodySource(path)
-        span = selected_span(source.root, entry)
+        span = source.span(entry)
         captured = provider_snapshot.capture(provider, lake=lake, engine=core_query)
         if bound_revision(source.graph, source.root, captured) != expected:
             raise edit.EditError('E_STALE', 'Surface or Core source changed; inspect again')
