@@ -294,8 +294,9 @@ frame-slot = CORE-NAME, [ "?" ] ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
-(* In a logical procedure, name the trailing places of a complete frame
-   or override positions immediately after a forwarded range. *)
+(* In a logical procedure, name trailing operands in declaration order
+   or override positions immediately after a forwarded range.
+   A skipped input needs a declared default or a forwarded place. *)
 frame-argument = [ CORE-NAME, ":" ], ( frame-operand | logical-value ) | ".." | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"

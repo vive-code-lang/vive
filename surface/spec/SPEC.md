@@ -169,9 +169,8 @@ For a named input group such as `..p:Point`, a call with `..p` forwards
 the group members. An absent optional member uses the callee's declared
 default. Named overrides and any requested lexical fallback resolve
 before the default. A vacant, moved or ill-typed place is still an
-error. Record field ranges and `..0` keep their own rules. A physical
-invocation and the native interface
-still use the complete frame. Changing a default changes calls
+error. Record field ranges and `..0` keep their own rules. Core calls
+and the native interface still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.
 
 In an indented file, `fn` and `pub fn` both export a procedure. In an ordinary braced module, `fn` is local and `pub fn` exports the procedure. [Imported procedures](../../core/tests/integration/source_forms/logical_calls.vive)
@@ -846,15 +845,18 @@ frame, including result places. Inside a logical procedure, the same
 ordered override rule applies after `..` in a frame call to a visible
 procedure. Each named operand must be valid at that frame position.
 For example, `if try invoke byte_limits(.., code: status)` binds the
-callee's refusal output `code` to `status`. Only live positions without
-an override need a matching name in scope.
+callee's refusal output `code` to `status`. A forwarded live input
+takes the visible place of its name or, if absent, its declared default.
 
 In a logical procedure, an expanded frame call without a range can name
-its trailing operands. Supply every input and destination, even if a
-logical input has a default. The names must be unique and in declaration
-order. For `fn read(x:word) -> value:word ! code:word`,
+its trailing operands. A label naming a vacant destination in a
+propagated statement selects the frame call. Supply all destinations
+and all required inputs. Each skipped input takes its declared default.
+Labels must be unique and in declaration order. Given
+`fn read(x:word, scale:word=2) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` binds the same frame as
-`if try read(x, n, reason)`.
+`if try read(x, 2, n, reason)` even if `scale` is visible.
+A positional frame call still supplies every slot.
 
 A tested receiver call binds its live inputs as a logical call, including
 declared defaults. Supply the vacant places after those inputs. You can
@@ -1401,6 +1403,12 @@ edits to a parent and its child.
 
 In a logical procedure, a complete frame accepts an expression for
 a read-only scalar input or an explicit shared loan such as `&rows[i]`.
+A bare numeric literal takes the parameter's scalar type, including
+transparent aliases. An integer must fit the parameter's domain.
+A decimal rounds at the declared floating-point precision. For a
+Boolean input use `true` or `false`. An existing place of either name
+keeps its meaning. [Literal inputs](../../core/tests/integration/source_forms/frame_places.py)
+
 For example, `if try vector_swap(edit values,
 i, i + 7)` computes the second index before invoking the swap. Expressions
 and bounds evaluate in their written order. A bare name supplies its place

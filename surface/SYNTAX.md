@@ -511,12 +511,16 @@ To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible
 procedure, put the overrides immediately after `..` in declaration
 order. You can rename an output on either exit the same way.
-When you supply the entire frame, you can omit `..` and name the
-trailing places. For `fn read(x:word) -> value:word ! code:word`,
-`if try read(x, value: n, code: reason)` binds `n` on success and
-`reason` on refusal. A tested method such as
-`if try meter.read(x, value: n, code: reason)` also accepts these labels.
-Its inputs use the usual method defaults.
+You can also name trailing operands without `..`. Supply every destination.
+For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
+`if try read(x, value: n, code: reason)` uses scale 2 and binds `n` on
+success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)`,
+a visible `scale` takes precedence over 2. The same defaults and labels
+work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
+
+Pass scalar literals directly to typed inputs. For a procedure that
+takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
+value, write `if try decode(0xff, 2.5, true, result)`.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
