@@ -49,14 +49,17 @@ tracks that relation through later instructions in the caller.
 Each natural loop and its children occupy a contiguous interval of
 instruction ranks, even if the source places a body before its header.
 All regions of the worker share one array mapping instructions to ranks.
+[Discovery](../Vive/Core/Optimize/Loops/Info.lean) records SSA arguments
+on entries, backedges and exits. An edge between blocks of the same
+innermost loop needs this record only when it reaches the header.
 [Loop facts](../Vive/Core/Optimize/Loops/Facts.lean) use that interval
 to find memory accesses and comparisons already resolved in the worker.
 The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
-Lane candidates, affine schedules and regional effect checks share the
-slot array built for each worker’s loop facts.
+Loop facts, entry checks and schedule validation share a slot array
+for each worker. Lane and affine candidates also use it during selection.
 The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
 the array lists exactly the slots from the checked declaration. The
 [proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
@@ -77,7 +80,8 @@ visits successors first. Their nearest common ancestor in the
 postdominator tree is the first block all projected paths must reach.
 A reachable cycle prevents this match. Paths with separate returns meet
 at a synthetic exit. [Byte folds](../Vive/Core/Optimize/LinearByteFold/Transition.lean)
-use the same search and check each path to the proposed join.
+start the same search at the inner loop header and check each path
+to the proposed join.
 
 The [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) decides which
 updates can run as a group. When a helper branches on an invariant
@@ -788,8 +792,10 @@ written by a loop. For a selected path, the planner also tracks which
 scalars are read before their first write. An instruction that reads
 and replaces the same slot still needs its incoming value.
 
-The planner shares the backing table across pairs of views and
-consecutive candidates that request the same slots in the same order.
+[Backing analysis](../Vive/Core/Optimize/Loops/Backing.lean)
+reads the same indexed declaration as the effect checks. The planner
+shares its result across pairs of views and consecutive candidates
+that request the same slots in the same order.
 Each candidate checks separation at its own entry. For a proposed change
 of order, the [schedule](../Vive/Core/Optimize/Loops/Affine/Schedule.lean)
 constructs an integer conflict system for each pair of accesses to the

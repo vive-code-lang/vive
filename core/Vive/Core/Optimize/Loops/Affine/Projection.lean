@@ -334,32 +334,30 @@ def Plan.validates (a : Plan p) (info : Info p) (frame : Projector p) : Bool := 
 /-- A repeated request for the same views yields exactly the same backing
     information. The witness ties the whole procedure and effect plan to
     the cached table, including the order of its descriptor indices. -/
-private abbrev Origins (p : CheckedProc) (effects : EffectPlan) (views : List Nat) :=
-  {table : Thunk (Backings p) // table.get = effects.backings p views.toArray}
+private abbrev Origins (frame : Projector p) (views : List Nat) :=
+  {table : Thunk (Backings p) // table.get = frame.effects.backings frame.slots.get views.toArray}
 
 /-- Consecutive candidates often use the same streams. Carry the last
     request across candidates without retaining every worker-sized table. -/
-private abbrev Search (p : CheckedProc) (effects : EffectPlan) :=
-  StateM (Option (Sigma (Origins p effects)))
+private abbrev Search (frame : Projector p) :=
+  StateM (Option (Sigma (Origins frame)))
 
-@[inline] private def search (p : CheckedProc) (effects : EffectPlan)
-    (run : Search p effects α) : α :=
+@[inline] private def search (frame : Projector p) (run : Search frame α) : α :=
   run.run' none
 
-private def originsFor (p : CheckedProc) (effects : EffectPlan) (views : List Nat) :
-    Search p effects (Origins p effects views) := do
+private def originsFor (frame : Projector p) (views : List Nat) : Search frame (Origins frame views) := do
   if let some saved ← get then
     if h : saved.1 = views then return h ▸ saved.2
-  let origins : Origins p effects views := ⟨deferredIndex fun _ => effects.backings p views.toArray, rfl⟩
-  set (some (⟨views,origins⟩ : Sigma (Origins p effects)))
+  let origins : Origins frame views := ⟨deferredIndex fun _ => frame.effects.backings frame.slots.get views.toArray, rfl⟩
+  set (some (⟨views,origins⟩ : Sigma (Origins frame)))
   return origins
 
-private def guarded (p : CheckedProc) (effects : EffectPlan) (r : Region) (observed : Footprint) :
-    Search p effects (Option Region) := do
+private def guarded (frame : Projector p) (r : Region) (observed : Footprint) :
+    Search frame (Option Region) := do
   let accesses := r.stages.toList.flatMap (·.accesses.toList)
   let views := (accesses.map (·.view)).eraseDups
   unless views.all observed.stableExtent do return none
-  let origins ← originsFor p effects views
+  let origins ← originsFor frame views
   let writers := (accesses.filterMap fun a => if a.write then some a.view else none).eraseDups
   let mut disjoint := []
   for a in writers do
@@ -473,10 +471,10 @@ private def projectNest (frame : Projector p) (loops : Std.HashMap Nat Loop) (ou
     pitchCaps caps stage.accesses,#[stage],[],known⟩
 
 private def nestRegion (frame : Projector p) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
-    (known : List (Nat × UInt64)) : Search p frame.effects (Except String Region) := do
+    (known : List (Nat × UInt64)) : Search frame (Except String Region) := do
   let candidate := projectNest frame loops outer inner known
   let .ok r := candidate | return candidate
-  let some fitted ← guarded p frame.effects r outer.effects.get.continuing
+  let some fitted ← guarded frame r outer.effects.get.continuing
     | return .error "storage provenance or a stable extent is missing"
   return .ok fitted
 
@@ -518,7 +516,7 @@ private def contexts (p : CheckedProc) (l : Loop) (known : List (Nat × UInt64))
     return [known]
 
 private def nested? (frame : Projector p) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
-    (known : List (Nat × UInt64)) : Search p frame.effects (Option (Plan p)) := do
+    (known : List (Nat × UInt64)) : Search frame (Option (Plan p)) := do
   for ctx in contexts p outer known do
     let .ok r ← nestRegion frame loops outer inner ctx | continue
     let some kind := order? r | return none
@@ -556,7 +554,7 @@ private def outerStage (frame : Projector p) (loops : Std.HashMap Nat Loop)
     the only cross-stage reversal has a later producer outer coordinate. -/
 private def sibling? (frame : Projector p) (loops : Std.HashMap Nat Loop)
     (a b : Loop) (bridge : Array Nat) (known : List (Nat × UInt64)) :
-    Search p frame.effects (Option (FusionAssessment × Option (Plan p))) := do
+    Search frame (Option (FusionAssessment × Option (Plan p))) := do
   let members := a.region.members ++ bridge ++ b.region.members
   if !(bodyBudget members.size).isOk then return none
   let between := frame.written bridge
@@ -577,7 +575,7 @@ private def sibling? (frame : Projector p) (loops : Std.HashMap Nat Loop)
         ⟨some 1,limitCap ctx a.trip.limit⟩,#[l,r],[],ctx⟩
       -- Exiting the first stage enters the bridge and the next stage.
       let changed := a.effects.get.footprint.join (frame.effects.region frame.slots.get bridge)
-      let some region ← guarded p frame.effects region (changed.join b.effects.get.continuing) | continue
+      let some region ← guarded frame region (changed.join b.effects.get.continuing) | continue
       match Plan.certify p region .fusion 1 with
       | .error why =>
         let reason := why.message "a later producer can overlap an earlier consumer"
@@ -597,7 +595,7 @@ private def tripIndex (frame : Projector p) (info : Info p) (facts : Array (Fact
 
 def Projector.assess (frame : Projector p) (info : Info p) (facts : Array (Facts p))
     (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) :
-    Array Assessment := search p frame.effects do
+    Array Assessment := search frame do
   let mut out := #[]
   let loops := tripIndex frame info facts
   for r in info.regions do
@@ -633,7 +631,7 @@ def Projector.assess (frame : Projector p) (info : Info p) (facts : Array (Facts
 
 def Projector.select (frame : Projector p) (info : Info p) (facts : Array (Facts p))
     (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) :
-    Array (Plan p) := search p frame.effects do
+    Array (Plan p) := search frame do
   if info.regions.isEmpty then return #[]
   let loops := tripIndex frame info facts
   let mut result := #[]

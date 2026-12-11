@@ -102,7 +102,7 @@ structure Context (p : CheckedProc) where
   gaps : GapPlan.Plan p
   ranges : Thunk SSA.WordFacts.Context
 
-private def index (p : CheckedProc) (effects : EffectPlan) : Edges := Id.run do
+private def index (table : SlotTable p) (effects : EffectPlan) : Edges := Id.run do
   let mut preds := Array.replicate p.code.size []
   let live := (p.graph.flow.get.toOption.map (·.live)).getD #[]
   preds := preds.modify 0 (.entry :: ·)
@@ -110,10 +110,11 @@ private def index (p : CheckedProc) (effects : EffectPlan) : Edges := Id.run do
     unless live[pc]?.getD false do continue
     for (dst,kind) in SSA.successors p.code[pc] do
       preds := preds.modify dst (.from pc kind :: ·)
-  return ⟨preds,effects.atProc p⟩
+  return ⟨preds,effects.atProc p table⟩
 
-def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {}) : Context p :=
-  ⟨Thunk.mk fun _ => index p effects,gaps,Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]⟩
+def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {})
+    (table : Thunk (SlotTable p) := Thunk.mk fun _ => p.slotTable) : Context p :=
+  ⟨Thunk.mk fun _ => index table.get effects,gaps,Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]⟩
 
 private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
     Option Vive.Analysis.Difference.Value := do
