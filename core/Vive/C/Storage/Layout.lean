@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Lexer
+import Vive.C.Scalar.Types
 
 /-!
 # Typed C objects on the observed service ABI

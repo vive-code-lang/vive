@@ -68,9 +68,7 @@ private theorem Inst.subst (left right : List (String × Ty))
   case cons _ _ h t => exact .cons h t
   all_goals simp only [Ty.subst]; exact .same
 
-theorem subst_empty (t : Ty) : t.subst [] = t := by
-  induction t using Ty.rec (motive_2 := fun xs => xs.map (·.subst []) = xs)
-  all_goals simp_all [Ty.subst,List.lookup]
+export Ty (subst_empty)
 
 private theorem Inst.actual (env : List (String × Ty)) (t : Ty) : Inst env t (t.subst env) := by
   have varCase (n : String) : Inst env ((Ty.var n).subst []) ((Ty.var n).subst env) := by
