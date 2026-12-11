@@ -16,6 +16,12 @@ structure Relabel where
   proc : CheckedProc → CheckedProc
   header : ∀ q, (proc q).decl = {q.decl with name := name q.decl.name}
 
+/-- A copied procedure has its own dispatch name. The projection
+    retains the caller's positions and restores ordinary call targets. -/
+def Copies.redirect (name : String → String) : IR.Instruction (Operation α β) → IR.Instruction (Operation α β)
+  | .step (.call fn ts args ws) y n => .step (.call (name fn) ts args ws) y n
+  | ins => ins
+
 namespace Relabel
 variable (b : Relabel) {a : Activation}
 
