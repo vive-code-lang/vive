@@ -32,11 +32,11 @@ private def Options.query (opts : Options) (project : Bool) : Option Coverage.Qu
     let [name] := opts.positional.toList | none
     guard (!name.startsWith "--")
     return .external name opts.without.toList
-  match opts.positional.toList with
+  let args := opts.positional.toList
+  if let some check := Coverage.CheckQuery.parse? args then return .check check
+  match args with
   | [] => return if project then .entries else .exports
-  | ["--typing"] => return .typing
   | ["--entries"] => return .entries
-  | [name,"--waits"] => return .waits name
   | [name] => return .procedure name
   | _ => none
 
@@ -50,7 +50,7 @@ private def usage : IO UInt32 := do
   return 2
 
 private def run (path : System.FilePath) (opts : Options) : IO UInt32 := do
-  let project := (← path.isDir) || path.extension == some "toml" || path.extension == some "vpkg"
+  let project ← Coverage.isProject path
   let some query := opts.query project | return ← usage
   let input ← if project then loadProject path.toString opts.features else do
     let entry ← Surface.ModuleGraph.entryPath path

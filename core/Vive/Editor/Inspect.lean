@@ -8,9 +8,6 @@ namespace Vive.Editor
 
 open Compiler.Inspect
 
-private def symbol (graph : Core.Checked) (file entry : String) : Core.Result String :=
-  Compiler.Entries.select (graph.procs.filter (·.decl.origin == file)) file entry
-
 /-- Cached headers include inline body tokens. Reuse a header only for edits
     below it, and stop before any later header whose offsets may have moved. -/
 private def identicalCaller (project : Project) (doc : Document) (file : String) (site : Point) (text : String) : Bool := Id.run do
@@ -37,7 +34,7 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
     let graph := input.checked
     let docs := input.documents
     if let some (file,_) := docs.toList.find? (·.2.path == doc.path) then
-      let name ← IO.ofExcept (symbol graph file entry)
+      let name ← IO.ofExcept (Compiler.Entries.inFile graph file entry)
       let sources := docs.toList.map fun (k,d) => (k,d.map.source)
       let site ← IO.ofExcept (point sources graph name selector)
       let overlay := docs.fold (fun m _ d => m.insert d.path d.map.source) texts
@@ -56,7 +53,7 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
       return site.report reports
   let files ← Source.load doc.path texts.toList
   let graph ← IO.ofExcept (Compiler.fromFiles files)
-  let name ← IO.ofExcept (symbol graph doc.path entry)
+  let name ← IO.ofExcept (Compiler.Entries.inFile graph doc.path entry files.surfaceModules[doc.path]?)
   IO.ofExcept (atSite files graph name selector trials shorten)
 
 end Vive.Editor
