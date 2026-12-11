@@ -46,28 +46,6 @@ structure Argument where
 
 def Argument.writes (a : Argument) : Bool := a.passing matches .address
 
-/-- Address-mode scalars need to know whether any other formal shares their slot. -/
-abbrev withRepeatedSlots (_values : Nat) (args : List Nat) (visit : (Nat → Bool) → α) : α :=
-  visit (repeatedSlots args)
-
-@[noinline] private def delayedCounts (xs : List Nat) := Thunk.mk fun _ => slotCounts xs
-
-/-- Count directly for a few address arguments. On a wide call, defer the
-    shared table until a whole scalar needs it. Projected windows never do. -/
-@[inline] private def indexedRepeats (values : Nat) (args : List Nat) (visit : (Nat → Bool) → α) :=
-  if args.length - values ≤ 64 then visit (repeatedSlots args) else
-    let counts := delayedCounts args
-    visit fun i => counts.get.getD i 0 > 1
-
-@[csimp] private theorem withRepeatedSlots_eq : @withRepeatedSlots = @indexedRepeats := by
-  funext α values args visit
-  unfold indexedRepeats
-  split
-  · rfl
-  · apply congrArg visit
-    funext i
-    simp [repeatedSlots,delayedCounts,Thunk.get,slotCounts_eq]
-
 @[inline] def wholeArgument (views : Thunk (Std.HashSet Nat)) (value : Bool) (repeated : Nat → Bool)
     (i : Nat) (formal : Slot) (actual : Ty) : Argument :=
   let localView := !value && formal.live && formal.ty.isWindow && !formal.ty.isExclusiveView &&

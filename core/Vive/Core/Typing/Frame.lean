@@ -74,9 +74,16 @@ def Fits (g : Env) (a b : Frame) : Prop :=
   a.size = g.slots.size ∧ b.size = g.slots.size ∧ ∀ i ∈ List.range g.slots.size,
     Weakens (g.slot i) (a[i]?.getD .vacant) (b[i]?.getD .vacant)
 
+/-- Compare shared frames and their loan origins without rebuilding either. -/
+def equalFrame : DecidableEq Frame := fun a b =>
+  withPtrEqDecEq a b fun _ => decidable_of_iff (a == b) beq_iff_eq
+
 instance : Decidable (Fits g a b) := by
   unfold Fits
-  repeat' first | exact decideRange _ _ | refine @instDecidableAnd _ _ inferInstance ?_
+  refine @instDecidableAnd _ _ inferInstance (@instDecidableAnd _ _ inferInstance ?_)
+  match equalFrame a b with
+  | isTrue same => exact isTrue (by subst b; exact fun _ _ => .inl rfl)
+  | isFalse _ => exact decideRange _ _
 
 def Holds (f : Frame) (i : Nat) (live : Bool) : Prop :=
   if live then Found f[i]? fun s => occupied s else f[i]? = some .vacant
