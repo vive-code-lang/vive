@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Renderer.Views.Packed
 import ViveProofs.Renderer.Views.Comparison
 
@@ -78,14 +79,6 @@ private theorem plain (rule : ViewC.operation vars y n op b) :
   rintro name sig args wins rfl
   exact Bool.false_ne_true (atomic rule)
 
-private theorem primitive (site : q.code[pc]? = some (.step op y n))
-    (ordinary : ∀ name sig args wins, op ≠ .call name sig args wins) :
-    Machine.advance p policy ⟨q,pc,s⟩ stack m = (do
-      let e ← runOp policy s m op
-      return .next ⟨q,if e.ok then y else n,e.slots⟩ stack e.mem) := by
-  simp only [Machine.advance,site]
-  rfl
-
 theorem corresponding (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
     (ran : Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok next) :
     match next with
@@ -114,7 +107,7 @@ theorem corresponding (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
       cases rule
       exact ⟨rfl,rfl,by simp [C.Views.step,fetch,Block.eval]⟩
     | step op y n =>
-      rw [primitive site (plain rule)] at ran
+      rw [Machine.advance_primitive (f := ⟨q,pc,s⟩) site (plain rule)] at ran
       obtain ⟨effect,raw,e⟩ := Result.bind_ok ran
       cases e
       obtain ⟨d,go,state,edits⟩ := follows h rule raw
