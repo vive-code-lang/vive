@@ -374,11 +374,12 @@ A logical call can omit a trailing defaulted input. A parameter written
 <code>limit:word=7</code> supplies its declared type to the component. A parameter
 written <code>limit=7</code> still needs its type from a declaration or a caller
 that supplies the argument.</p>
-<p>The private-call extension accepts a separate body containing bare direct
-parenthesized call statements, optionally followed by <code>?</code>. A call such as
-<code>within(x limits.high)?</code> can separate formal places with spaces. Each actual
-MUST be a direct authored formal place. The existing <code>edit</code>, <code>move</code> and <code>&amp;</code> spellings may
-mark it, but ordinary call binding still checks the authored mode. It does not
+<p>The private-call extension accepts direct call statements in a separate
+body, optionally followed by <code>?</code>. Write <code>within(x limits.high)?</code> or
+<code>within x limits.high ?</code>. Each actual MUST be a direct formal place.
+In <code>valid(valid)?</code> only the callee denotes the helper. The argument
+names a place. The ordinary call binder checks any <code>edit</code>, <code>move</code> or
+<code>&amp;</code> mode on an argument. Private inference does not
 admit arbitrary expression calls, assignments of call results, <code>invoke</code>, nested
 or compound calls. Both sides of each participating new private edge MUST have
 only absent or exactly <code>word</code> formal annotations, including explicit outputs.

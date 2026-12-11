@@ -435,11 +435,12 @@ A logical call can omit a trailing defaulted input. A parameter written
 written `limit=7` still needs its type from a declaration or a caller
 that supplies the argument.
 
-The private-call extension accepts a separate body containing bare direct
-parenthesized call statements, optionally followed by `?`. A call such as
-`within(x limits.high)?` can separate formal places with spaces. Each actual
-MUST be a direct authored formal place. The existing `edit`, `move` and `&` spellings may
-mark it, but ordinary call binding still checks the authored mode. It does not
+The private-call extension accepts direct call statements in a separate
+body, optionally followed by `?`. Write `within(x limits.high)?` or
+`within x limits.high ?`. Each actual MUST be a direct formal place.
+In `valid(valid)?` only the callee denotes the helper. The argument
+names a place. The ordinary call binder checks any `edit`, `move` or
+`&` mode on an argument. Private inference does not
 admit arbitrary expression calls, assignments of call results, `invoke`, nested
 or compound calls. Both sides of each participating new private edge MUST have
 only absent or exactly `word` formal annotations, including explicit outputs.

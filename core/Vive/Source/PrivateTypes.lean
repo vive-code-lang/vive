@@ -4,6 +4,7 @@ import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
+import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Elaboration.Problem
 import Vive.Core.IR.Word
@@ -209,27 +210,55 @@ private def callFree (path : String) (tokens : Array Token) (names : Std.HashSet
       operation := some i
   if let some start := operation then primitive path tokens start names
 
+private structure CallSites where
+  tokens : Array Token
+  targets : Array (Nat × Token)
+
+/-- A word can name both a place and a procedure. Only call targets
+    connect helpers, including in statements with space-separated inputs. -/
+private def callSites? (path text : String) (line : Nat) (words : List String)
+    (byName : Std.HashMap String Nat) : Except String (Option CallSites) := do
+  let physical := Targets.names words
+  if physical.isEmpty && !text.contains '(' && !words.any byName.contains then return none
+  let tokens ← lexFrame path text line
+  let spaced := physical.isEmpty && !tokens[1]?.any (·.text == "(")
+  let tokens := if spaced then Frame.Logical.placeCalls tokens else tokens
+  let mut targets := #[]
+  for i in [:tokens.size-1] do
+    let next := tokens[i+1]!.text
+    if physical.isEmpty && next != "(" && next != "<" then continue
+    if i > 0 && tokens[i-1]!.text == "." then continue
+    let t := tokens[i]!
+    let name := Frame.symbolText t
+    let some n := byName[name]? | continue
+    if physical.contains name || next == "(" || (next == "<" && (Parser.angleEnd tokens (i+2) 1).isSome) then
+      targets := targets.push (n,t)
+  return if targets.isEmpty then none else some ⟨tokens,targets⟩
+
+private structure Component where
+  active : Std.HashSet Nat
+  calls : Std.HashMap Nat CallSites
+
 /-- Close the local component around holes in both directions. This pass only
     discovers candidate edges; each participating call is parsed and checked below.
     Unrelated typed private declarations are not subjected to this profile. -/
 private def graph (path : String) (spans : Comments.Spans) (hs : Array Header)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat) :
-    Except String (Std.HashSet Nat) := do
+    Except String Component := do
   let mut helper : Option Nat := none
+  let mut calls : Std.HashMap Nat CallSites := {}
   let mut adjacent : Array (Array Nat) := Array.replicate hs.size #[]
   for (text,line) in spans do
-    let words := Source.tokens text
-    if words.isEmpty then continue
     if top text then
-      helper := byLine[line]?
+      if let some h := byLine[line]? then helper := some h
+      else if !(Source.tokens text).isEmpty then helper := none
       continue
     let some caller := helper | continue
-    let tokens ← lexFrame path text line
-    for i in [:tokens.size-1] do
-      let some callee := byName[Frame.symbolText tokens[i]!]? | continue
-      if tokens[i+1]!.text == "(" || (i == 1 && tokens[0]!.text == "call") then
-        adjacent := adjacent.modify caller (·.push callee)
-        adjacent := adjacent.modify callee (·.push caller)
+    let some sites ← callSites? path text line (Source.tokens text) byName | continue
+    calls := calls.insert line sites
+    for (callee,_) in sites.targets do
+      adjacent := adjacent.modify caller (·.push callee)
+      adjacent := adjacent.modify callee (·.push caller)
   let mut active : Std.HashSet Nat := {}
   let mut reachable : Array Nat := #[]
   for i in [:hs.size] do
@@ -244,7 +273,7 @@ private def graph (path : String) (spans : Comments.Spans) (hs : Array Header)
       unless active.contains next do
         active := active.insert next
         reachable := reachable.push next
-  return active
+  return ⟨active,calls⟩
 
 private def formal? (groups : InputGroups) (arg : Expr) : Option Token := do
   if let .name t := arg then return t
@@ -274,7 +303,7 @@ private def directCall (path : String) (tokens : Array Token) (groups : InputGro
 
 private def constraints (path : String) (spans : Comments.Spans) (hs : Array Header) (names : Std.HashSet String)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat)
-    (active : Std.HashSet Nat) : Except String (Array Equality) := do
+    (component : Component) : Except String (Array Equality) := do
   let mut family : Option Catalog := none
   let mut helper : Option Nat := none
   let mut caller := false
@@ -292,6 +321,11 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
       if family.isSome then
         helper := none
         continue
+    if let some selected := byLine[line]? then
+      helper := some selected
+      caller := false
+      known := {}
+      continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := unmarked words
@@ -300,7 +334,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
     if top text && Bodies.functionHead row then
-      helper := byLine[line]?
+      helper := none
       caller := false
       known := {}
       continue
@@ -314,39 +348,35 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     if words == ["end"] then
       helper := none; caller := false; known := {}; continue
     if top text then helper := none
-    let tokens ← lexFrame path text line
     if let some from_ := helper then
-      if active.contains from_ then
-        let occurrence := tokens.find? (fun t =>
-          (byName[Frame.symbolText t]?.map active.contains).getD false)
-        if let some occurrence := occurrence then
-          let (target,actuals) ← directCall path tokens hs[from_]!.groups
-          let some which := byName[Frame.symbolText target]? |
-            failAt path occurrence.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
-          let h := hs[which]!
-          -- The new graph edge profile infers words only. Keep explicitly
-          -- non-word/owning frames on the ordinary fully annotated path.
-          for node in #[hs[from_]!,h] do
-            unless node.types.all (·.all (· == "word")) do
-              failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
-          unless h.required <= actuals.size && actuals.size <= h.inputs.size do
-            failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored inputs"
-          for i in [:actuals.size] do
-            let actual := actuals[i]!
-            let some parameter := hs[from_]!.positions[actual.text]? |
-              failAt path actual.toSite "S_INFERENCE" "private graph actual requires an authored formal place"
-            out := out.push ⟨which,h.inputs[i]!,actual,.formal from_ parameter⟩
-          continue
-        callFree path tokens names
+      unless component.active.contains from_ do continue
+      let some sites := component.calls[line]? | do
+        callFree path (← lexFrame path text line) names
         continue
+      let local_ := hs[from_]!
+      let (target,actuals) ← directCall path sites.tokens local_.groups
+      let some which := byName[Frame.symbolText target]? |
+        failAt path sites.targets[0]!.2.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
+      let h := hs[which]!
+      for node in #[local_,h] do
+        unless node.types.all (·.all (· == "word")) do
+          failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
+      unless h.required <= actuals.size && actuals.size <= h.inputs.size do
+        failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored inputs"
+      for i in [:actuals.size] do
+        let actual := actuals[i]!
+        let some parameter := local_.positions[actual.text]? |
+          failAt path actual.toSite "S_INFERENCE" "private graph actual requires an authored formal place"
+        out := out.push ⟨which,h.inputs[i]!,actual,.formal from_ parameter⟩
+      continue
     if caller && words.head? == some "locals" then
       let frame ← Signature.parse (Signature.words (sharedTypes (words.drop 1)) ["="] ["="])
       known ← seed path text line frame known
-    let some occurrence := tokens.find? (fun t =>
-      (byName[Frame.symbolText t]?.map active.contains).getD false) | continue
+    let some sites ← callSites? path text line words byName | continue
+    let some (_,occurrence) := sites.targets.find? (fun x => component.active.contains x.1) | continue
     unless caller && words.head? == some "call" do
       failAt path occurrence.toSite "S_UNSUPPORTED" "inferred helper requires a direct positional caller"
-    let ((target,actuals),_) ← Pass.finish readCall {path,tokens}
+    let ((target,actuals),_) ← Pass.finish readCall {path,tokens := sites.tokens}
     let some which := byName[target.text]? |
       failAt path occurrence.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
     let h := hs[which]!
@@ -377,12 +407,13 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
   for i in [:hs.size] do
     byName := byName.insert hs[i]!.name.text i
     byLine := byLine.insert hs[i]!.line i
-  let active ← graph path spans hs byName byLine
+  let component ← graph path spans hs byName byLine
+  let active := component.active
   for i in [:hs.size] do
     let h := hs[i]!
     if active.contains i && ambiguous.contains h.name.text then
       failAt path h.name.toSite "S_DUPLICATE" "ambiguous private helper name"
-  let equalities ← constraints path spans hs names byName byLine active
+  let equalities ← constraints path spans hs names byName byLine component
   let solve : Elaboration.Solve (Std.HashMap Nat Frame.PlaceTypes) := do
     let mut cells : Array (Array Elaboration.Var) := #[]
     for h in hs do

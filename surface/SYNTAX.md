@@ -214,7 +214,7 @@ In a logical procedure, a named signature can supply word types
 to a private helper. For example, after `signature Bounds(x high:word)`,
 `private fn relay: Bounds` can call `within(x high)?` to supply both
 types for `private fn within(n limit)`. With `..cfg:Bounds` as the
-input group, write `within(cfg.x cfg.high)?`.
+input group, write `within(cfg.x cfg.high)?` or `within cfg.x cfg.high ?`.
 
 ## Read both exits of a procedure
 

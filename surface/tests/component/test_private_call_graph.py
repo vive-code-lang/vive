@@ -56,11 +56,11 @@ private fn supply: Inputs
             path = Path(tmp) / 'helpers.vive'
             path.write_text("""private fn within(n limit)
   guard n <= limit
-private fn identity(x:word cap:word=7) -> result:vacant
-  within(x cap)?
-  return x
-private fn independent(x:word) -> value:vacant
-  return x +% 1
+private fn identity(within:word cap:word=7) -> result:vacant
+  within within cap ? // within(within, cap)?
+  return within
+private fn independent(within:word) -> value:vacant
+  return within +% 1
 fn probe x:word -> word = independent(x)?
 """)
             observed = subprocess.check_output([ROOT/'core/.lake/build/bin/vive', 'run', path, 'probe', '41'])
