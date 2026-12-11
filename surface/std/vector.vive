@@ -22,14 +22,14 @@ pub reserve_exact(edit vec:Vector,additional:Count)->Result[Done,Refused] = vect
 pub shrink_to(edit vec:Vector,minimum:Count)->Result[Done,Refused] = vector_shrink_to[word];
 pub shrink_to_fit(edit vec:Vector)->Result[Done,Refused] = vector_shrink_to_fit[word];
 pub split_off(edit vec:Vector,at:Count)->Result[Vector,Refused] = vector_split_off[word];
-pub swap(edit vec:Vector,i:Count,j:Count)->Result[Done,Refused] = vector_swap[word];
+pub swap(edit vec:Vector,i j:Count)->Result[Done,Refused] = vector_swap[word];
 pub clear(edit vec:Vector)->Result[Done,Refused] = vector_clear[word];
 pub truncate(edit vec:Vector,length:Count)->Result[Done,Refused] = vector_truncate[word];
 pub dedup(edit vec:Vector)->Result[Done,Refused] = vector_dedup[word];
 pub resize(edit vec:Vector,target:Count,value:Value)->Result[Done,Refused] = vector_resize_words;
 
-append_impl(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] = vector_append[word];
-pub append(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] {
+append_impl(edit vec donor:Vector)->Result[Done,Refused] = vector_append[word];
+pub append(edit vec donor:Vector)->Result[Done,Refused] {
   return append_impl(vec,donor);
 }
 
@@ -48,7 +48,7 @@ pub find(view vec:Vector,key:Value)->Search {
           Err(_) => { return ReadRefused(); }
           Ok(resident) => { if Value(resident.value)==key { return Found(index); } }
         }
-        index=index+1;
+        index += 1;
       }
       return Missing();
     }

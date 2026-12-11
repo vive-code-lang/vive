@@ -307,6 +307,11 @@ If either implementation can run workers in parallel, put `!{spawn}` after
 the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
 reads that effect from the worker ABI, even when the body is reused.
 
+Use the short module name or its package-qualified spelling, such as
+`import packets.packet as p`. File and package imports share one set of qualifiers.
+If two imports use the same qualifier for different paths, give them
+distinct aliases and qualify each call with the one you intend.
+
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
 By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.
@@ -1004,7 +1009,7 @@ Without `order by name`, the first row is `Red`. A group such as
 places each name independently. Duplicates are errors in either order.
 You can also write `expand Member slot_{i}` inside a loop that binds
 `i`. All rows supplied by a fragment participate in sorting and lookup.
-Later projections and importers see the same rows. [Imported table example](../tests/integration/source_forms/logical_calls.py)
+Later projections and importers see the same rows. [Imported table example](../tests/integration/source_forms/logical_calls/families.py)
 
 A fragment invoked in a static catalog can take an indented block. The
 catalog substitutes the enclosing loop's names in the block before
@@ -4028,7 +4033,7 @@ An adapter can pass its own scalar copy to a worker that consumes it on
 success. When the adapter immediately returns on both exits and is that
 worker's sole caller, a speed build can inline the worker. The native
 compiler can then discard writes to the copy on refusal. Edits to the
-caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls.py)
+caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls/arguments.py)
 
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.

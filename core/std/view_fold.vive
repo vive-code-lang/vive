@@ -20,7 +20,7 @@ fragment RowSums rows count step row at sample local {acc}
 # Copy the first row, then visit the remaining cells in row order.
 # A word pitch can encode a negative byte stride.
 fragment FoldColumns bits dst src cols rows first pitch base column local row i scale
-  static let scale = bits / 8
+  static scale := bits / 8
   for i in ..cols
     dst.LE{bits}[i] = src.u{bits}le[first + scale * i]
   for row in 1..rows
@@ -30,7 +30,7 @@ fragment FoldColumns bits dst src cols rows first pitch base column local row i 
 
 # Add samples in row order. The caller chooses how to publish NaNs.
 fragment ColumnSums bits dst src cols rows first pitch local base col term size
-  static let size = bits / 8
+  static size := bits / 8
   expand FoldColumns bits dst src cols rows first pitch base col
     term := src.f{bits}le[base + size * col]
     dst.f{bits}le[size * col] = dst.f{bits}le[size * col] + term

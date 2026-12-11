@@ -120,7 +120,8 @@ def projectedPiece (codes : Codes) (token : String) : Except String String := do
   if token.startsWith ".." && token != ".." then return ← joinedColumn codes (token.drop 2)
   if token.front == '"' then return token
   let some key := CodeLabel.joined? token codes | return token
-  let .column table := key.read | return token
+  let .column col := key.read | return token
+  let table := col.table
   let some group := codes.group? key.family | throw s!"unknown code family '{key.family}'"
   let index ← group.value key.family key.member
   let some attrs := group.attributes | throw s!"missing column '{table}'"

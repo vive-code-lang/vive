@@ -46,6 +46,10 @@ private fn same_window<T>(a b:view<T>) -> same:word = a == b
 
 fn has_marker(data:mutbytes) -> same:word = "X\0" == data[..2]
 
+fn is_suffix(data:mutbytes) -> same:word
+  size := "é.\0".len
+  return data == "é.\0"[size - data.len..]
+
 fn label_mask(label:mutbytes) -> mask:word
   let row:u8[3] = ..0
   row[0] = 65

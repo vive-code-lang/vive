@@ -217,6 +217,8 @@ def check_std_import(work):
 
     fold = signature("std/fold.vive", "ViewFold", "templates")
     assert fold["calls"][0]["form"] == "instantiate"
+    assert signature("std.search", "lower")["parameters"][0]["type"] == "Words"
+    assert signature("std/search.vive", "lower_bound")["parameters"][0]["type"] == "span"
     info = signature(draft, "byte_lookup_rows")
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
@@ -251,6 +253,8 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     def run():
         cli = [sys.executable, "-I", "-m", "vive"]
         reference = json.loads(subprocess.check_output([*cli, "run", path]))
+        direct = [*cli, "run", "std/bit_unpack.vive", "bits_expand_msb8", "128"]
+        assert json.loads(subprocess.check_output(direct, cwd=work)) == reference
         binary = work / "bitmap"
         subprocess.run([*cli, "build", path, "-o", binary], check=True)
         assert json.loads(subprocess.check_output([binary]))["rows"][0]["word"] == reference["result"]

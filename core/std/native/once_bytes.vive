@@ -20,7 +20,7 @@ extern c noescape once_store handle address size = vv_once_publish(vv_byte_once*
 # A slab gives every mutex its final address before initialization. The
 # slot owners destroy only the initialized prefix before freeing the slab.
 fn make_once_bytes count -> table:OnceBytes
-  using on fail result:OnceBytes = ..0
+  using on fail result:OnceBytes := ..0
   if count
     stride = once_width()?
     result.slots.reserve(count)?

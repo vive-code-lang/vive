@@ -103,7 +103,7 @@ def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := 
 inductive CodeRead where
   | ordinal
   | mask
-  | column (table : String)
+  | column (name : ColumnName)
   deriving DecidableEq
 
 def CodeRead.suffix? (codes : Codes) (family field : String) : Option CodeRead :=
@@ -168,13 +168,13 @@ def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token :
   | .ok value =>
     let ordinal := {token with text := toString value}
     match read with
-    | .column table =>
+    | .column col =>
       match readCell with
       | none =>
         let name := token.toSite.token
-        return result ++ #[name table,name "[",ordinal,name "]"]
+        return result ++ #[col.token token.toSite,name "[",ordinal,name "]"]
       | some atRow =>
-        match atRow group table value with
+        match atRow group col.table value with
         | .ok digits => return result.push {token with text := digits}
         | .error msg => failAt path token.toSite "S_SYNTAX" msg
     | _ => return result.push ordinal

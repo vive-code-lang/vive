@@ -4,7 +4,7 @@ import journal as log;
 import wire as codec;
 
 fn receive(edit client:Stream, edit stop:Cancellation, edit packet:mutbytes,
-           start:word, length:word) {
+           start length:word) {
   at = start;
   left = length;
   while left {
@@ -13,8 +13,8 @@ fn receive(edit client:Stream, edit stop:Cancellation, edit packet:mutbytes,
     if ready {
       invoke os_read_at(client,packet,at,left,n,error)?;
       guard n != 0;
-      left = left -% n;
-      at = at +% n;
+      left -%= n;
+      at +%= n;
       drop(n);
     }
     drop(ready);
@@ -29,15 +29,14 @@ fn finish(edit client:Stream, edit response:mutbytes, status:word) {
 // Each worker owns its connection and reusable framing buffers. Never
 // hold the shared store while waiting for a socket.
 fn exchange(edit client:Stream, edit share:Shared<log.Store>, edit stop:Cancellation,
-            edit packet:mutbytes, edit response:mutbytes) -> more:word {
+            edit packet response:mutbytes) -> more:word {
   invoke receive(client,stop,packet,0,8)?;
   invoke codec.body_size(packet,body) else malformed;
   invoke receive(client,stop,packet,16,body)?;
   end = 16 +% body;
   invoke codec.seal(packet,end)?;
   size = end +% 4;
-  let view:bytes;
-  bytes.window(view,packet,0,size)?;
+  let view:bytes = packet[0,size]?;
   invoke codec.request(view,req) else malformed;
   invoke shared_lock(share,held,store) either;
   if try permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n) {
@@ -60,9 +59,9 @@ malformed:
 }
 
 fn worker(edit listener:Stream, edit share:Shared<log.Store>, edit stop:Cancellation) {
-  invoke codec.packet(packet)?;
+  using packet := codec.packet()?;
   // A 12-byte response header followed by at most 65,535 bytes of payload.
-  invoke byte_buffer_zeroed(65547,response) else no_reply;
+  using response := byte_buffer_zeroed(65547)?;
   while 1 {
     invoke cancel_requested(stop,done) either;
     if done { break; }
@@ -74,22 +73,14 @@ fn worker(edit listener:Stream, edit share:Shared<log.Store>, edit stop:Cancella
           drop(more);
         } else { break; }
       }
-      invoke os_close(client,error) else failed;
+      invoke os_close(client,error)?;
     } else {
-      invoke os_timed_out(error,timed) else failed;
-      guard timed else failed;
+      invoke os_timed_out(error,timed)?;
+      guard timed;
       drop(error);
       drop(timed);
     }
   }
-  drop(response);
-  drop(packet);
-  return;
-failed:
-  drop(response);
-no_reply:
-  drop(packet);
-  fail;
 }
 
 // Split the requested thread count evenly. All launches rejoin, including
@@ -132,7 +123,7 @@ no_output:
   fail;
 }
 
-fn listen(edit store:log.Store, port:word, count:word) {
+fn listen(edit store:log.Store, port count:word) {
   invoke os_listen(0x7f000001,port,listener,error)?;
   invoke cancel_new(stop) else close_listener;
   invoke shared_new(store,root,share) else release_stop;
@@ -153,7 +144,7 @@ close_listener:
   fail;
 }
 
-fn run(path:bytes, port:word, count:word) {
+fn run(path:bytes, port count:word) {
   invoke codec.packet(packet)?;
   invoke log.open(path,packet,store) else failed;
   drop(packet);
@@ -168,18 +159,17 @@ failed:
   fail;
 }
 
-fn number(arg:word, limit:word) -> n:word {
+fn number(arg limit:word) -> n:word {
   invoke os_arg(arg,data,error)?;
-  on fail drop(data);
+  using data;
   invoke ascii_decimal(data,limit,n)?;
-  drop(data);
 }
 
 pub fn main() -> status:word {
   invoke os_argc(argc)?;
   guard argc == 4 else usage;
   invoke number(2,65535,port) else usage;
-  invoke number(3,0xffffffffffffffff,count) else usage;
+  invoke number(3,word.max,count) else usage;
   guard count != 0 else usage;
   invoke os_arg(1,path,error)?;
   if try invoke run(path,port,count) {

@@ -8,4 +8,4 @@ family EmptyValue Item
 
 # Declare a fresh local with the type’s checked zero initializer.
 fragment Zero value Type
-  let value:Type = ..0
+  value:Type := ..0

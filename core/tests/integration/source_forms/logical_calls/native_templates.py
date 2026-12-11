@@ -1,0 +1,380 @@
+"""Native template substitution and table lookup."""
+import ctypes as c
+import unittest
+
+from caller import BYTE, Caller, NATIVE, WORD, observe
+
+
+class NativeTemplates(Caller):
+    def test_nested_static_rows(self):
+        fn = self.export("""static codes Level =
+  static for n in [3]
+    static for {n} in ..{n}
+      Item{n}={n}
+    static for value in [n]
+      Count=value
+family Reads Count
+  static for member in Level
+    fn score_{member} -> out:word = Count
+instantiate Reads 7
+fn caller -> item count score:word
+  return Level::Item2, Level::Count, score_Count()?
+""", [])
+        assert observe(fn) == (2, 3, 7)
+
+    def test_mixed_template_input(self):
+        (self.work / "family.vive").write_text("""family Named name fields
+  signature {name}Inputs fields
+  fn name ..{name}Inputs =>
+
+fragment Apply worker inputs
+  return worker inputs?
+""")
+        source = """import family.vive
+places: word
+
+instantiate Named offset (base:word, delta:u8)
+  base + word(delta)
+
+fn shifted base =>
+  expand Apply offset (base, u8(7))
+
+fn caller x -> low high original
+  first = shifted(x)?
+  next = offset(first, u8(1))?
+  return first next x
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 12) == (19, 20, 12)
+        site = self.work / "invalid.vive"
+        for original, broken, location in [
+            ("(base:word, delta:u8)", "(base:word,, delta:u8)", "4:37"),
+            ("(base:word, delta:u8)", "(base:word, delta:u8,)", "4:47"),
+            ("(base, u8(7))", "(base, u8(7])", "8:30"),
+        ]:
+            site.write_text(source.replace(original, broken))
+            self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:{location}:")
+
+    def test_template_forwarding(self):
+        source = """places: word
+fragment Combine(score, scale, saved:word, left:expr, right:expr)
+  ..body
+  score = saved * scale + left * 10 + right + left
+fragment Apply(worker, score, scale, saved:expr, left:expr, n)
+  expand worker(score, .., step(..)?)
+    ..body
+private fn step edit n -> value
+  n += 1
+  guard n != 3
+  return n
+
+family Invoker(name, scale, worker, use)
+  fn name val n -> state result good
+    on fail goto failed
+    use Apply(worker, sum, .., n, step(edit n)?, n)
+      n += 1
+    return n, sum, 1
+    failed:
+    return n, 0, 0
+
+static for name scale in [(caller,100)]
+  instantiate Invoker .. Combine expand
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 3) == (6, 349, 1)
+        assert observe(fn, 1) == (3, 0, 0)
+        assert observe(fn, 2) == (3, 0, 0)
+
+        site = self.work / "broken.vive"
+        site.write_text(source.replace("score, .., step", "score, .., .., step"))
+        self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:6:")
+
+    def test_direct_fragments(self):
+        (self.work / "provider.vive").write_text("""fragment step dst amount
+  dst += 2 * amount
+fragment Rows entries columns
+  static for columns in entries
+    ..body
+fragment nested left right amount
+  expand step left amount
+  step right amount
+""")
+        source = """imports provider
+places: word
+fragment plus dst amount
+  dst += amount
+fragment set dst amount
+  dst += 3 * amount
+fragment Install dst
+  if dst > 0
+    let plus = fn(seed amount:word)
+      dst = dst +% seed +% amount
+    ..body
+fragment Twice dst amount
+  plus(dst, amount)
+  expand plus dst amount
+fragment Finish
+  return result, left, right
+private step dst amount
+  guard amount != 0
+
+fn caller val n -> final used good
+  result := 0
+  set result 1
+  plus result n
+  step result n ?
+  expand step result n
+  expand set result n
+  static for item in [
+    plus step
+  ]
+    result += 1
+  left := 1
+  right := 1
+  nested(left, right, n)
+  Install(left)
+    plus right n
+    Twice right n
+  plus right n
+  let Twice = fn(a b:word) /* This binding shadows
+                              the earlier fragment. */
+    result = result +% a +% b
+  Twice(left, right)
+  Rows [3 9, 4 1, 4 2] (key, increment)
+    if key == n
+      result += increment
+  Finish()
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 4) == (58, 19, 9)
+
+    def test_conditional_masks(self):
+        source = """places: word
+codes Signal
+  Read=2 Write=8 Last=63
+end
+private fn exchange(edit data:mutbytes, x) -> previous
+  before = data[0]
+  data[0] = x
+  return before
+fragment Latch(dst, input:expr)
+  dst = maskof(Signal, Read, Last: input != 0, # )
+    Read: exchange(edit data, input +% 1)?)
+fn caller(edit data:mutbytes, Read) -> selected latched seen
+  mask = maskof(Signal, Read: exchange(edit data, Read)?, /* ( */
+    Write: data[0], Last: data[1])
+  expand Latch again Read
+  return mask, again, data[0]
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 2)(0, 0)
+        assert observe(fn, data, len(data), 7) == (256, 2**63 + 4, 8)
+        data[1] = 2
+        assert observe(fn, data, len(data), 0) == (2**63 + 4, 4, 1)
+        # The first condition mutates data before the third refuses.
+        result = [WORD(77), WORD(88), WORD(99)]
+        assert not fn(data, 1, 9, *(c.byref(x) for x in result))
+        assert [x.value for x in result] == [77, 88, 99]
+        assert data[0] == 9
+        file = self.source
+        for text, reason in [
+            (source.replace("Last=63", "Last=64").replace("Last: data[1]", "Last: 0"), "Signal::Last"),
+            (source.replace("Write: data[0]", "Missing: data[0]"), "caller.vive:14:5:"),
+        ]:
+            file.write_text(text)
+            self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], reason)
+
+    def test_static_offsets(self):
+        fn = self.export("""static for i, name in [start, end]
+  fn offset_{name} x:word -> result:word = x +% i
+places: word
+fn caller(x) -> lo hi sum
+  lo = offset_start(x)?
+  hi = offset_end(x)?
+  total = 0
+  static expand i, field factor in [hi 2, lo 4]
+    total +%= field *% (factor +% i)
+  return lo, hi, total
+""", [WORD])
+        assert observe(fn, 7) == (7, 8, 51)
+
+    def test_static_rows(self):
+        fn = self.export("""places: word
+fn caller(val x) -> first second total
+  static for dst cell bias in [
+    a x 1,
+    b a 2,
+  ]
+    dst = cell +% bias
+  return a, b, a +% b
+""", [WORD])
+        for x in (0, 5, 2**64-1):
+            assert observe(fn, x) == tuple(n % 2**64 for n in (x+1, x+3, 2*x+4))
+
+    def test_instruction_names(self):
+        fn = self.export("""places: word
+signature update edit acc, x
+private fn fold: update
+  acc +%= x
+private fn touch x: word -> y ! y
+  y = 19
+  guard x != 0
+  y = x
+private fn select(x) => x != 0
+fn caller(x) -> packed acc accepted
+  select = select(x)?
+  lo, high, acc, accepted = 0, 0, 1, 0
+  static for (dst, factor) in [(lo, 2), (high, 3)]
+    select.nz dst select factor 1
+  pack:
+  packed = lo *% 10 +% high
+  invoke fold acc packed ?
+  touch x y else refusal
+  accepted = y
+  return
+  refusal:
+  accepted = y
+""", [WORD])
+        assert observe(fn, 0) == (11, 12, 19)
+        assert observe(fn, 5) == (23, 24, 5)
+
+    def test_imported_family(self):
+        (self.work / "family.vive").write_text("""family Offset(name, delta, enabled)
+  places: word
+  fn {name}_offset(val x) -> value
+    value = x
+    static for active target step in [true absent 0, enabled value delta]
+      static if step > 0
+        static if active
+          target +%= step
+        static else
+          target -%= step
+""")
+        (self.work / "offsets.vive").write_text("""import family.vive
+instantiate Offset(first, 2, false)
+instantiate Offset(second, 5, true)
+""")
+        fn = self.export("""import offsets.vive
+places: word
+fn caller(x) -> low high original
+  low = first_offset(x)?
+  high = second_offset(x)?
+  original = x
+""", [WORD])
+        assert observe(fn, 7) == (5, 12, 7)
+
+    def test_static_relations(self):
+        fn = self.export("""codes Op
+  compare_lt compare_le
+end
+codes Relation
+  LessEqual Less
+end
+places: word
+private fn relation_lt() -> value = Relation::Less
+private fn relation_le() -> value = Relation::LessEqual
+fragment Match(code, read, expected)
+  if tag == code
+    value = read()?
+    guard value == expected
+    return tag, value, tag == check
+fn caller(tag) -> op relation strict
+  static for (suffix, kind, first) in [(lt, Less, Op::compare_lt), (le, LessEqual, Op::compare_lt)]
+    static for (check, group) in [(first, Relation)]
+      expand Match(Op::compare_{suffix}, relation_{suffix}, {group}::{kind})
+  fail
+""", [WORD])
+        assert observe(fn, 0) == (0, 1, 1)
+        assert observe(fn, 1) == (1, 0, 0)
+
+    def test_static_match_calls(self):
+        fn = self.export("""codes Op
+  cheap costly
+end
+places: word
+static for name in [cheap, costly]
+  private fn score_{name}(x) -> y = x + Op::name
+fn caller(code) -> tag value okbit
+  static for name in [
+    cheap, costly
+  ]
+    if Op::name == code
+      v = score_{name}(42)?
+      return code, v, 1
+  fail
+""", [WORD])
+        assert observe(fn, 0) == (0, 42, 1)
+        assert observe(fn, 1) == (1, 43, 1)
+
+    def test_lexical_arithmetic(self):
+        (self.work / "family.vive").write_text("""static for mode in [checked, wrapping]
+  arithmetic mode
+  fn dec_{mode} x:word -> y:word = x - 1
+family Check(name)
+  fn name x:word -> y:word
+    expand Dec()
+arithmetic wrapping
+fragment Dec()
+  y = x - 1
+family Wrap(name)
+  fn name x:word -> y:word
+    expand Dec()
+family Switch(name)
+  arithmetic checked
+  fn name x:word -> y:word
+    expand Dec()
+""")
+        fn = self.export("""import family.vive
+instantiate Wrap(wrap_dec)
+arithmetic wrapping
+instantiate Check(check_dec)
+instantiate Switch(switched)
+places: word
+fn caller(x select_check) -> low high rest
+  a = wrap_dec(x)?
+  guard dec_wrapping(x)? == a
+  b = 42
+  if select_check == 1
+    b = check_dec(x)?
+  if select_check == 2
+    b = switched(x)?
+  if select_check == 3
+    b = dec_checked(x)?
+  return a, b, x - 1
+""", [WORD, WORD])
+        assert observe(fn, 0, 0) == (2**64 - 1, 42, 2**64 - 1)
+        assert observe(fn, 1, 1) == (0, 0, 0)
+        for checked in (1, 2, 3):
+            assert not fn(0, checked, *(c.byref(WORD()) for _ in range(3)))
+
+    def test_column_tables(self):
+        fn = self.export("""places: word
+private table wrapped u64
+  18446744073709551612 18446744073709551615 2 5 8 11 14 17
+end
+private table varying u8
+  3 5 7 9 11 14 15 17
+end
+fn reverse i =>
+  if i == 0 return 8
+  if i == 1 return 7
+  if i == 2 return 6
+  if i == 3 return 5
+  if i == 4 return 4
+  if i == 5 return 3
+  if i == 6 return 2
+  fail
+fn caller i -> first second third
+  x = wrapped[i]
+  y = varying[i]
+  z = reverse(i)?
+  return x y z
+""", [WORD])
+        for i, value in enumerate((3, 5, 7, 9, 11, 14, 15)):
+            assert observe(fn, i) == ((3 * i - 4) % 2**64, value, 8 - i)
+        for i in (7, 8, 2**64 - 1):
+            assert not fn(i, *(c.byref(WORD()) for _ in range(3)))
+
+
+if __name__ == "__main__":
+    unittest.main()
