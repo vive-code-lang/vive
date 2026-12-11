@@ -52,7 +52,7 @@ private theorem chars_append (a b : String) : (a ++ b).toList = a.toList ++ b.to
 private theorem source (e : Emitter) (i : Nat) (b : ByteLiteral) (plain : b.linked = none) :
     (e.byteLiteralDecl i b).toList =
       header (e.place i) ++ b.data.toList.flatMap escape ++ '"' :: trailer (toString b.data.size).toList := by
-  rw [Emitter.byteLiteralDecl,plain]
+  rw [Emitter.byteLiteralDecl,plain,Vive.C.Octal.literal_eq]
   change ("  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++
     ("\"" ++ String.mk (b.data.toList.flatMap escape) ++ "\"") ++ ", " ++ toString b.data.size ++ " };").toList = _
   simp only [header, trailer, chars_append, List.append_assoc]
