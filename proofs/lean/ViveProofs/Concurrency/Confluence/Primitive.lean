@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Confluence.Projection
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.Interleaving.Bridge.Arms
 
 /-! Instructions whose decision and result slots depend only on the

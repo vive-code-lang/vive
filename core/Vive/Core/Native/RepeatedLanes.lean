@@ -68,13 +68,12 @@ def pitched (e : Emitter) (plan : Plan e.proc) (m : PitchedMap plan)
   -- A fitted range consumes a whole row. A fixed batch repeats only
   -- when it divides the row. Otherwise the clipped inner loop handles
   -- full batches and its own tail with the same status observations.
-  let advance := fun (n : String) => plan.cursors.map fun i => s!"      {e.place i} += {n};"
   let groups := fun (width : String) (body : Array String) =>
-    #["      do {"] ++ body ++ advance width ++
+    #["      do {"] ++ frame.advance body width ++
       #["      } while (" ++ e.place plan.counter ++ " < columns);"]
   let width := rowPlan.batch.extent
   let mut exact := if rowPlan.direct then #[] else #[s!"  if (columns % {width} == 0)"]
-  let mut lines := if rowPlan.direct then group ++ advance width else groups width group
+  let mut lines := if rowPlan.direct then frame.advance group width else groups width group
   if plan.hasFloat then
     let some replay := if rowPlan.direct then scalar schedule.replay else some group | return ""
     let some (target,packed) := PackedLanes.group? frame (fun () => replay) | return ""
@@ -122,7 +121,7 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
     lines := lines.push (span.cClipPrefix e.arg (e.place span.view ++ ".len"))
   lines := lines ++ #["    if (lane_count != VV_IEEE_GROUP) break;", "#if " ++ target] ++
     packed ++ #["#else"] ++ scalar ++ #["#endif", s!"    (memcpy)({dest}.data, carry, sizeof carry);"]
-  for c in plan.cursors do lines := lines.push s!"    {e.place c} += VV_IEEE_GROUP;"
+  lines := frame.advance lines "VV_IEEE_GROUP" "    "
   let body := Statement.text (String.intercalate "\n" lines.toList)
   return body ++ (← steps e cleanups mode plan.header path) ++ "\n  }\n}\n"
 

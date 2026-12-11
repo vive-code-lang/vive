@@ -7,6 +7,9 @@ import Vive.IEEE.Format
 /-! Types shared by the source reader, procedure signatures and checked instructions. -/
 namespace Vive.Core
 
+/-- Concrete floating-point precisions in family specialization order. -/
+def floatFamilyDomain : List IEEE.Precision := [.binary32, .binary64]
+
 inductive Ty where
   | integer (domain : IntDomain)
   | array (count : Nat) (elem : Ty)
@@ -48,9 +51,10 @@ end
 
 theorem beq_iff (a b : Ty) : beq a b = true ↔ a = b := by
   induction a using Ty.rec (motive_2 := fun xs => ∀ ys, beqArgs xs ys = true ↔ xs = ys) generalizing b
-  case nil ys => cases ys <;> simp [beqArgs]
-  case cons _ _ _ _ ys => cases ys <;> simp_all [beqArgs]
-  all_goals cases b <;> simp_all [beq, leafEq]
+  -- Reduce each constructor pair directly to avoid generating large matcher lemmas.
+  case nil ys => cases ys <;> dsimp only [beqArgs] <;> simp
+  case cons _ _ _ _ ys => cases ys <;> dsimp only [beqArgs] <;> simp_all
+  all_goals cases b <;> dsimp only [beq, leafEq] <;> simp_all
 
 instance : BEq Ty := ⟨beq⟩
 instance : DecidableEq Ty := fun a b => decidable_of_iff (a == b) (beq_iff a b)

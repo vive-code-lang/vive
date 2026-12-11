@@ -1,4 +1,4 @@
-import Vive.Memory.Check
+import Vive.Memory.Runtime
 
 /-!
 Structured forks of borrowed views into a fixed, live heap. Addresses name cells by
@@ -249,14 +249,6 @@ theorem sound (p : Program) (l : Loan) (accepted : p.check l = true) :
 
 end Program
 
-/-- Reads and writes in the raw machine operate on absolute addresses. -/
-abbrev Store := Address → Nat
-
-def Event.perform (e : Event) (mem : Store) : Store × Nat :=
-  match e.action with
-  | .load => (mem, mem e.addr)
-  | .store v => (fun a => if a = e.addr then v else mem a, v)
-
 /-- Swapping independent steps preserves the final heap and both workers' own
 observations, including when the workers read the same location. -/
 theorem Event.commute {e f : Event} (independent : ¬ e.races f) (mem : Store) :
@@ -278,10 +270,6 @@ theorem Event.commute {e f : Event} (independent : ¬ e.races f) (mem : Store) :
     funext z
     by_cases az : z = a <;> by_cases bz : z = b <;> simp_all [perform]
 
-def step? (sizes : Layout) (mem : Store) (e : Event) : Option (Store × Nat) := do
-  let size ← sizes[e.addr.1]?
-  if e.addr.2 < size then some (e.perform mem) else none
-
 theorem event_noFault {sizes : Layout} (mem : Store) {l : Loan} {e : Event}
     (hf : l.span.fits sizes) (he : l.covers e) : step? sizes mem e = some (e.perform mem) := by
   obtain ⟨i, hi, haddr, _⟩ := he
@@ -297,18 +285,6 @@ theorem access_noFault {sizes : Layout} (mem : Store) {l : Loan} {op : Instr}
     (hf : l.span.fits sizes) (hi : l.allows op) :
     ∃ next result, step? sizes mem (op.erase l) = some (next, result) :=
   ⟨_, _, event_noFault mem hf ⟨op.index, hi.1, rfl, hi.2⟩⟩
-
-def run? (sizes : Layout) (mem : Store) : List Event → Option Store
-  | [] => some mem
-  | e :: tail => do
-    let (next, _) ← step? sizes mem e
-    run? sizes next tail
-
-/-- A scheduler chooses which branch to step while preserving each branch's order. -/
-inductive Interleave {α : Type} : List α → List α → List α → Prop where
-  | nil : Interleave [] [] []
-  | left : Interleave xs ys zs → Interleave (x :: xs) ys (x :: zs)
-  | right : Interleave xs ys zs → Interleave xs (y :: ys) (y :: zs)
 
 theorem Interleave.mem_source {xs ys zs : List α} (hs : Interleave xs ys zs)
     {x : α} (hx : x ∈ zs) : x ∈ xs ∨ x ∈ ys := by
@@ -326,14 +302,6 @@ theorem Interleave.mem_source {xs ys zs : List α} (hs : Interleave xs ys zs)
     · rcases ih hx with hl | hr
       · exact .inl hl
       · exact .inr (List.mem_cons_of_mem _ hr)
-
-/-- The parent of a fork contributes no operations until both children join. This
-relation is defined for raw programs whether or not the checker accepts them. -/
-inductive Trace : Program → Loan → List Event → Prop where
-  | skip : Trace .skip l []
-  | access : Trace (.access op) l [op.erase l]
-  | seq : Trace p l xs → Trace q l ys → Trace (.seq p q) l (xs ++ ys)
-  | fork : Trace p a xs → Trace q b ys → Interleave xs ys zs → Trace (.fork a p b q) l zs
 
 theorem Trace.mem_events {p : Program} {l : Loan} {xs : List Event} (tr : Trace p l xs)
     {e : Event} (he : e ∈ xs) : e ∈ p.events l := by
@@ -379,10 +347,6 @@ theorem Trace.read_observation {sizes : Layout} {s : Span} {p : Program}
       rw [← addr]
       exact agree i inside
     simp [Event.perform, same]
-
-/-- Read a word at an index relative to the start of a span. -/
-def Span.readAt (s : Span) (m : Store) (i : Nat) : Option Nat :=
-  if i < s.len then some (m (s.addr i)) else none
 
 theorem readAt_matches_step {s : Span} (fits : s.fits sizes) (valid : i < s.len) :
     step? sizes m ((⟨i, .load⟩ : Instr).erase ⟨s, .read⟩) =

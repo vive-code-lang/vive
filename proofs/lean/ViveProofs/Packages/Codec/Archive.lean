@@ -28,8 +28,8 @@ payload_codec EarlySuccess
 record_codec CallSummary
 payload_codec CallSummary
 variant_codec Requirements.Property
-record_codec Requirements.Application
-payload_codec Requirements.Application
+record_codec ProcInstance
+payload_codec ProcInstance
 variant_codec Requirements.Predicate
 variant_codec Requirements.Origin
 record_codec Requirements.Use

@@ -10,7 +10,7 @@ private def Graph.edgeParameters (g : Graph) (edge : Edge) : List Parameter := I
       let some ins := g.frame[pc]? | return []
       let some target := (successors ins).find? (·.2 == exit) | return []
       pure target.1
-  let params := g.parametersAt[dst]?.getD []
+  let params := g.parametersAt dst
   if let first :: _ := params then
     if !first.edges.contains edge then return []
   return params

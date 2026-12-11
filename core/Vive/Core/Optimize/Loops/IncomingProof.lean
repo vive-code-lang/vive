@@ -177,7 +177,7 @@ private theorem materialized (path : Analysis.Visit (RawStep proc policy) start 
         intro hit
         obtain ⟨w,h,same⟩ := List.any_eq_true.mp hit
         exact plain w h (beq_iff_eq.mp same)
-      have same : (entrySlots callee values)[j]?.join = s[i]?.join := by rw [entered,eq,slot_eq_join]; rfl
+      have same : (entrySlots callee values)[j]?.join = s[i]?.join := by rw [entered,eq,CallInventory.value_eq_join]; rfl
       rw [length_congr same]
       have bound (r : Extents) (valid : Valid kept r s) (room : (r.lookup i).any (n ≤ ·)) : n ≤ length s i := by
         cases found : r.lookup i with

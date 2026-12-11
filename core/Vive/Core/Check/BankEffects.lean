@@ -85,7 +85,7 @@ def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (Lis
     let rows ← table.get
     let children ← rows[i]!.mapError fun why => s!"'{inst.name}.{proc.decl.args[i]!.name}'. {why}"
     let bindings := proc.decl.params.zip inst.types
-    return children.map fun (child,j) => (ProcInstance.ofCall child.name child.types bindings,j)
+    return children.map fun (child,j) => (child.subst bindings,j)
 
 /-- Stop at previously checked formals or at choices awaiting substitution.
     Any definite write along the remaining paths still refuses the call. -/

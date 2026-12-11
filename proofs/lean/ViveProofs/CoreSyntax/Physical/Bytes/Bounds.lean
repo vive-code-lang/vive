@@ -21,7 +21,7 @@ theorem Fits.within (fits : Fits size f) (inside : Occupies f i) : i < size.toNa
   Nat.lt_of_lt_of_le inside.2 fits.2
 
 theorem first_byte (f : ByteField) : Occupies f (start f) :=
-  ⟨Nat.le_refl _,by unfold stop start; have := (layout_width f.layout).1; omega⟩
+  ⟨Nat.le_refl _,by unfold stop start; have := f.layout.width.1; omega⟩
 
 theorem Separate.symm (h : Separate a b) : Separate b a := ⟨Ne.symm h.1,h.2.symm⟩
 

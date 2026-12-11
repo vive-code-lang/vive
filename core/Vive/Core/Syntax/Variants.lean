@@ -1,14 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.Syntax.Alternatives
 import Vive.Source.Clauses
 
 namespace Vive.Core.Syntax.Variants
-
-def alternatives (words : List String) : List (List String) :=
-  words.foldr (fun token groups => match token,groups with
-    | "|", rest => [] :: rest
-    | s, arm :: rest => (s :: arm) :: rest
-    | s, [] => [[s]]) [[]]
 
 /-- A selected arm takes its payload from an owned value or borrows it from a shared view. The
     final miss is unreachable for a value constructed by any declared case. -/
