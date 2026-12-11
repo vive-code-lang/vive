@@ -295,6 +295,12 @@ packet=core/tests/integration/packages/mixed
 
 The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
 
+Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
+to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
+and uses the public declaration to decode results and split exits. To run
+a packed copy, include the reachable bodies with `pack --body '*'`.
+Both `run` forms accept the same qualified names in the archive.
+
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
 and `origin` identify the procedure and file. `inputs` gives the checked

@@ -314,9 +314,12 @@ fn plain(x:word) -> y:word = value(x)?
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.
     manifest.write_text('[package]\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')
-    shutil.copy(HERE / "forward.vive", project)
+    source = (HERE / "forward.vive").read_text()
+    source += "fn inline_copy(src:&Pair) -> result:word = joined(src.first, src.second)?\n"
+    inline = len(source.splitlines())
+    (project / "forward.vive").write_text(source)
     stream = [message("initialize", {"capabilities": {}}, 1), message("initialized", {}), open_file("forward")]
-    for entry, line in [("copy", 13), ("relay", 15)]:
+    for entry, line in [("copy", 13), ("relay", 15), ("inline_copy", inline)]:
         stream.append(message("vive/inspect", {
             "textDocument": {**doc("forward"), "version": 1}, "entry": entry, "position": at(line - 1, 2),
             "shorten": True,
@@ -324,7 +327,7 @@ fn plain(x:word) -> y:word = value(x)?
     stream += [message("shutdown", id=2), message("exit")]
     proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True, check=True)
     values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
-    assert "shorter" not in values[13]
+    assert "shorter" not in values[13] and "shorter" not in values[inline]
     assert values[15]["shorter"]["trial"]["line"].strip() == "return joined(..)?"
 
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")

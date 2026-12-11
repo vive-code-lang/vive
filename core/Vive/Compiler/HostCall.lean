@@ -143,14 +143,20 @@ def integers (abi : HostCall) (ok : Bool) (values : Array UInt64) : Array Int :=
     let value := rep.decode raw
     if !ok && value == rep.decode 0xffffffffffffffff then sentinel else value
 
+def mutableRegions (arguments : List Argument) (regions : Array ByteArray) : Array (Array Nat) :=
+  ((arguments.filterMap (·.byteRegion)).zip regions.toList).filterMap (fun (writable,data) =>
+    if writable then some (data.data.map UInt8.toNat) else none) |>.toArray
+
+def initialRegions (arguments : List Argument) : Array (Array Nat) :=
+  (arguments.filterMap fun a => match a.input with
+    | .mutbytes data => some (data.data.map UInt8.toNat) | _ => none).toArray
+
 def observe (abi : HostCall) (result : RunReport × Array ByteArray) : Result Observation := do
   let (report,regions) := result
   if let some fault := report.fault then throw fault
   let words := if report.ok then abi.integers true (report.outputs.toArray.map Prod.snd)
     else Array.replicate abi.outputs.size sentinel
-  let mutableBytes := ((abi.arguments.filterMap (·.byteRegion)).zip regions.toList).filterMap
-    fun (writable,data) => if writable then some (data.data.map UInt8.toNat) else none
-  return ⟨report.ok,words,mutableBytes.toArray⟩
+  return ⟨report.ok,words,mutableRegions abi.arguments regions⟩
 
 def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000)
     (policy : RunPolicy := {}) : Result Observation := do
@@ -160,9 +166,7 @@ def reference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000) : 
   toJson <$> abi.observeReference p root fuel
 
 def refused (abi : HostCall) : Json :=
-  let regions := abi.arguments.filterMap fun a => match a.input with
-    | .mutbytes data => some (data.data.map UInt8.toNat) | _ => none
-  toJson (Observation.mk false (Array.replicate abi.outputs.size sentinel) regions.toArray)
+  toJson (Observation.mk false (Array.replicate abi.outputs.size sentinel) (initialRegions abi.arguments))
 
 end HostCall
 end Vive.Compiler

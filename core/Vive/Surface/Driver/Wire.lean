@@ -29,6 +29,16 @@ private def safeInteger : Int := 2^53-1
 def integerJson (number : Int) : Json :=
   if -safeInteger ≤ number && number ≤ safeInteger then toJson number else .str (toString number)
 
+/-- Accept the same unquoted inputs as package calls, or one JSON array. -/
+def inputArray (args : List String) : Except String (Array Json) := do
+  let values : List Json ← args.mapM fun arg => do
+    if let some n := arg.toInt? then return integerJson n
+    if arg.startsWith "hex:" || arg.startsWith "span:" then return .str arg
+    Json.parse arg
+  match values with
+  | [.arr xs] => return xs
+  | _ => return values.toArray
+
 def inputError (path : String) (site : Site) (message : String) : Except String α :=
   failAt path site "S_INPUT" message
 

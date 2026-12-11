@@ -63,8 +63,13 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     project = session.admit(packages, located=located)
     images = project.images
+    entry = args.entry
+    if entry and args.action in ("run", "inspect", "calls"):
+        header = images.header(root)
+        module = entry.rpartition(".")[0]
+        if root.modules or root.identity + "/" + module in header.get("logical", {}):
+            entry = exported_member(root, header, entry)
     if args.action == "calls":
-        entry = exported_member(root, images.header(root), args.entry) if args.entry and root.modules else args.entry
         return images.call_graph(packages, entry), None
     if args.action == "contract":
         header = images.header(root)
@@ -94,16 +99,25 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action in ("run", "inspect"):
         if not args.entry:
             raise ValueError(f"package {args.action} requires --entry MODULE.MEMBER")
-        name = exported_member(root, images.header(root), args.entry) if root.modules else args.entry
-        needed = images.call_index(packages).reachable([name])
-        query = dict(packages=images.link_inputs(packages, needed), root=name, inputs=args.inputs)
+        needed = images.call_index(packages).reachable([entry])
+        query = dict(packages=images.link_inputs(packages, needed), root=entry, inputs=args.inputs)
         if args.action == "run" and data.versions:
             refs = {r for p in packages for n, names in images.header(p).get("dataReads", {}).items()
                     if n in needed for r in names}
             query["byteFiles"] = data.files(sorted(refs))
-        query["entryRanges"] = images.header(root).get("entryRanges", {}).get(name, [])
+        query["entryRanges"] = images.header(root).get("entryRanges", {}).get(entry, [])
+        if args.surface:
+            logical = {key: api for p in packages for key, api in images.header(p).get("logical", {}).items()}
+            site = next((d["header"] for d in procedure_headers(root.identity, header)
+                         if d["procedure"]["name"] == entry), None)
+            query["valueCall"] = dict(identity=root.identity, entry=args.entry, logical=logical, site=site)
         return session.query(args.action, query), None
     return args.native.NativeBuild(session, args, project, data).run()
+
+
+def procedure_headers(identity, header):
+    return (d for file in header["headers"] if file["file"].startswith(identity + "/")
+            for d in file["declarations"] if d["procedure"])
 
 
 def signature_frames(identity, header, entry):
@@ -118,8 +132,7 @@ def signature_frames(identity, header, entry):
                     and (not entry or s["name"] == entry)}
     if not selected:
         return []
-    return [d for file in header["headers"] if file["file"].startswith(identity + "/")
-            for d in file["declarations"] if d["procedure"] and d["procedure"]["name"] in selected]
+    return [d for d in procedure_headers(identity, header) if d["procedure"]["name"] in selected]
 
 
 def build_target(args, root, name, entry):
@@ -251,6 +264,7 @@ def main(args=None):
     target.add_argument("--bin", help="select a native program by name")
     target.add_argument("--test", help="select one native test by name")
     p.add_argument("--inputs", nargs="*", default=[])
+    p.add_argument("--surface", action="store_true", help="call a named package member with logical values")
     p.add_argument("--locked", action="store_true")
     p.add_argument("--profile", choices=("dev", "release"), default="release")
     p.add_argument("--target")
@@ -272,6 +286,8 @@ def main(args=None):
     argv = list(sys.argv[1:] if args is None else args)
     separator = argv.index("--") if "--" in argv else len(argv)
     ns = p.parse_args(argv[:separator])
+    if ns.surface and (ns.action != "run" or not ns.entry):
+        p.error("--surface requires run --entry MODULE.MEMBER")
     if ns.cache_key is not None and ns.reuse_from:
         p.error("--cache-key selects a writable cache and cannot be combined with --reuse-from")
     if (ns.reuse_from or ns.seed_from) and ns.action not in ("emit", "build"):
@@ -343,6 +359,12 @@ def main(args=None):
                 print(f"{program.name}: exit {code}", file=sys.stderr)
                 failures += code != 0
             return int(failures != 0)
+        if ns.surface:
+            record = results[0]
+            code = {"ok": 0, "trap": 1, "rejected": 2, "tool-error": 3}[record["status"]]
+            print(json.dumps(record, separators=(",", ":"), ensure_ascii=False),
+                  file=sys.stderr if code >= 2 else sys.stdout)
+            return code
         print(json.dumps(results[0] if len(results) == 1 else {"targets": results}, indent=2))
         return 0
     except (ValueError, KeyError, OSError, sqlite3.Error) as e:

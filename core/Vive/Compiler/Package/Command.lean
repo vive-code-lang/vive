@@ -4,7 +4,7 @@ import Vive.Compiler.Package.Recipes
 import Vive.Compiler.Package.Together
 import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
-import Vive.Compiler.Package.Reference
+import Vive.Compiler.Package.ValueCall
 import Vive.Compiler.LoopReport.Profiles
 import Vive.Compiler.Opt.Inspect
 import Vive.Core.Declarations.Encoding
@@ -25,6 +25,7 @@ structure RunRequest where
   root : String
   inputs : List String
   entryRanges : List WordContract := []
+  valueCall : Option ValueCall := none
   byteFiles : Option (List (String × String)) := none
   deriving FromJson
 
@@ -268,7 +269,11 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let r : RunRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
       let bytes ← readByteFiles r.byteFiles
-      IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
+      if let some call := r.valueCall then
+        match call.invoke units r.inputs r.entryRanges bytes with
+        | .ok result => pure result
+        | .error why => pure (Surface.Driver.failure (IO.userError why)).2
+      else IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
     | "data-reads" => do
       let r : DataRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
