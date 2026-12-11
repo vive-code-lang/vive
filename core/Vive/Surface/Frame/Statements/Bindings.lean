@@ -67,6 +67,12 @@ def localPlaces (compact := false) : Compile Unit := do
     let group ← syntaxP (localGroup compact)
     let ty ← group.ty?.mapM (localType group.first)
     if let some input := group.initial? then
+      if group.capture then
+        let value := match input with | .propagate _ e => e | e => e
+        let path ← hostPath? value
+        unless path.any (fun p => p.type matches .host _ | .hostSlice _) do
+          let n := group.first.text
+          problem group.first s!"view binds a host record or slice. Use '{n} :=' for a value or 'view, {n} :=' for two destinations."
       initializedPlace group.first ty input
       let shared := Expr.name group.first
       for n in group.rest do

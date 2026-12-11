@@ -15,6 +15,8 @@ inductive LocalHead where
     the names bind successive results. A keyword retains its statement. -/
 def localHead (c : Cursor) : LocalHead := Id.run do
   let ts := c.tokens
+  if c.logicalFrame then
+    if let some i := Logical.viewInitializer? c.tokens c.pos then return .typed i
   let next := c.pos+1
   let stop := Logical.Calls.through ts.size (fun j => placeName ts[j]!.text) next
   let typed := Logical.typedInitializer? ts (stop-1)
@@ -39,6 +41,7 @@ structure LocalGroup where
   rest : List Token
   ty? : Option String
   initial? : Option Expr
+  capture : Bool
 
 open scoped Vive.Surface.Pass.Recursion in
 def localNames (key : Parse Token) : Parse (Token × List Token) := do
@@ -49,10 +52,17 @@ def localNames (key : Parse Token) : Parse (Token × List Token) := do
   return (first,rest.reverse)
 
 def localGroup (compact : Bool) : Parse LocalGroup := do
+  let c ← get
+  if compact && c.logicalFrame && (Logical.viewInitializer? c.tokens c.pos).isSome then
+    discard Surface.take
+    let name ← parseName
+    let ty ← localAnnotation
+    Surface.expect ":="
+    return ⟨name,[],ty,some (← localInitializer),true⟩
   let (first,rest) ← localNames parseName
   let ty ← localAnnotation
   let op := if compact then ":=" else "="
   let initial ← if ← Surface.accept op then some <$> localInitializer else pure none
-  return ⟨first,rest,ty,initial⟩
+  return ⟨first,rest,ty,initial,false⟩
 
 end Vive.Surface.Frame

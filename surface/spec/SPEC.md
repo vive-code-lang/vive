@@ -7498,6 +7498,14 @@ fn checked_amount(val detail:Detail) -> amount:word ! amount
 
 In the caller, `row = group.rows[index]` yields a borrowed `Row`. An index outside `group.rows.len` takes the current refusal continuation. `row.label == needle` compares complete byte strings, including embedded zeros. `amount = checked_amount(row.detail)?` passes the borrowed detail to the helper. Both exits publish `amount` because the assignment precedes the guard and the signature includes `amount` on both sides of `!`. The `ready` field selects the exit. [Declarations](../../core/tests/integration/checked_optimizer/member_fields.vive) · [Caller](../../core/tests/integration/checked_optimizer/members.vive)
 
+In a logical procedure, `view row := group.rows[index]` and
+`view rows:Row[] := group.rows` each bind one host descriptor. The
+optional `view` marker requires a host record or a host slice. A
+declaration reads its initializer at that point in the procedure.
+If `view` names the first of two destinations, write a comma as in
+`view, size := pair()?`. To initialize both names from one typed value,
+write `let view x:T = value`.
+
 Binding `rows := group.rows` and then `saved := rows` copies the borrowed
 descriptor. Both names refer to the same backing and are subject to the
 same callback invalidation. [Copied slice](../../core/tests/integration/checked_optimizer/host_callbacks.vive)

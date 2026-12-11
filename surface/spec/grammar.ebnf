@@ -497,7 +497,8 @@ logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 (* One initializer supplies the same value to every name in its group. *)
 logical-local = ( CORE-NAME | family-name ), [ "?" ], { CORE-NAME }, [ ":", frame-word ], [ "=", logical-value ] ;
-logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) ;
+logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } )
+               | "view", CORE-NAME, [ ":", frame-word ], ":=", logical-value ;
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;

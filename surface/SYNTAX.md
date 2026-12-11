@@ -2759,6 +2759,9 @@ typed fields below `host Group`. In a braced module, use
 `pub host Group { rows:Row[]; }`. Each `group.rows[i]` borrows a `Row`
 and refuses if `i` is outside the slice. You can name the borrow with
 `rows:Row[] := group.rows` and use an alias of `Row[]` in either annotation.
+Write `view row := group.rows[i]` when you want the compiler to require a
+host record or slice at this binding. If `view` is the name of a tuple
+result, separate it from the next name, as in `view, n := pair()?`.
 A copy such as `saved := rows` borrows the same records. After a callback
 that can replace them, project `group.rows` again.
 [Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
