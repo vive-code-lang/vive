@@ -40,14 +40,12 @@ private def inventory? (p : CheckedProc) (lookup? : Op → Option Nat := fun _ =
     let ins := p.code[pc]
     for dst in Instr.successors ins do edges := edges.modify dst (· + 1)
     let .step op .. := ins | continue
-    guard (!(op matches .bank .. | .protocol .. | .choice | .joinStart))
+    guard (!op.implicitFrame)
     let result := lookup? op
     let visit := fun (xs : Array Usage) role i =>
       let role := if result == some i then .write else role
       xs.modify i (·.visit pc role (op matches .borrowCell ..))
-    usage := op.foldOperands usage visit (fun xs arg => match arg with
-      | .reg i => visit xs .read i
-      | .lit _ => xs)
+    usage := SlotUse.fold op usage visit
   return ⟨usage,edges⟩
 
 private def scalarRead? (p : CheckedProc) (uses : Uses) (ptr pc : Nat) : Option (Nat × Nat) := do

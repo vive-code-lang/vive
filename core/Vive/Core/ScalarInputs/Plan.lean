@@ -16,21 +16,13 @@ def initial (proc : CheckedProc) : WordSlots :=
   | some (some needs) => slots.set! a (if window j then none else some ((name,j) :: needs))
   | _ => slots
 
-@[inline] def restrict (op : Op) (rows : WordSlots) (i : Nat) :=
-  if rows[i]!.isSome && !SlotUse.disjoint i op then rows.set! i none else rows
-
-def restrictAll (op : Op) (slots : WordSlots) : WordSlots := Id.run do
-  let mut rows := slots
-  for i in [:slots.size] do rows := restrict op rows i
-  return rows
-
 def wordStep (slots : WordSlots) : Instr → WordSlots
   | .step (.call name _ args windows) .. =>
     args.zipIdx.foldl (pass name (fun j => windows.any (·.position == j))) slots
   | .step op .. =>
-    match written true op with
+    match clobbers true op with
     | some changed => changed.foldl (fun rows i => rows.setIfInBounds i none) slots
-    | none => restrictAll op slots
+    | none => #[]
   | _ => slots
 
 /-- Scan the body once. Writes discard a formal, and calls record the positions
@@ -68,16 +60,33 @@ private theorem calls_eq (slots : List Nat) (actuals : List (Nat × Nat)) (allow
     · simpa [present] using h a present (a,j) hp
     · simp [present]
 
+/-- On either edge, the batched footprint answers the same question as
+    checking each slot separately. -/
+theorem clobbers_unlisted (unknown : written ok op = none) :
+    (clobbers ok op).any (fun ds => !ds.contains i) = SlotUse.disjoint i op := by
+  simp only [clobbers, unknown]
+  apply Bool.eq_iff_iff.mpr
+  cases op <;> try contradiction
+  all_goals simp [SlotUse.fold, SlotUse.disjoint, Operation.foldOperands,
+    Operation.traverse, SlotUse.argUses, List.contains_iff_mem] <;> omega
+
+theorem primitiveKeeps_eq (i : Nat) (op : Op) :
+    primitiveKeeps i op = (clobbers true op).any (fun ds => !ds.contains i) := by
+  cases h : written true op with
+  | none => simp only [primitiveKeeps, h, clobbers_unlisted h]
+  | some ds => simp [primitiveKeeps, clobbers, h]
+
 private def primitiveGroup (slots : List Nat) (members : Std.HashSet Nat) (op : Op) : Bool :=
-  match written true op with
+  match clobbers true op with
   | some changed => changed.all fun i => !members.contains i
-  | none => slots.all fun i => SlotUse.disjoint i op
+  | none => slots.isEmpty
 
 private theorem primitiveGroup_eq (slots : List Nat) (op : Op) :
     primitiveGroup slots (.ofList slots) op = slots.all (fun i => primitiveKeeps i op) := by
-  cases found : written true op with
-  | none => simp only [primitiveGroup,primitiveKeeps,found]
-  | some changed => simpa only [primitiveGroup,primitiveKeeps,found,Std.HashSet.contains_ofList] using disjoint_eq changed slots
+  simp only [primitiveGroup, primitiveKeeps_eq]
+  cases clobbers true op with
+  | none => cases slots <;> rfl
+  | some changed => simpa only [Option.any_some, Std.HashSet.contains_ofList] using disjoint_eq changed slots
 
 private def permitsGroup (formals : Std.HashSet Formal) (slots : List Nat) (members : Std.HashSet Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>

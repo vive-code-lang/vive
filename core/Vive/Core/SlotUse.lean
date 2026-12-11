@@ -4,6 +4,15 @@ import Vive.Core.IR.ControlFlow
 
 namespace Vive.Core.SlotUse
 
+/-- Visit every explicit slot in operand order, including registers read
+    as words. Scheduler and bank effects may reach other slots. -/
+@[inline] def fold (op : Op) (init : α) (slot : α → IR.Role → Nat → α) : α :=
+  op.foldOperands init slot fun xs a =>
+    match a with | .reg i => slot xs .read i | .lit _ => xs
+
+def count (op : Op) (counts : Array Nat) :=
+  fold op counts fun ns _ i => ns.modify i (· + 1)
+
 def argUses (i : Nat) : Arg → Bool
   | .reg j => i == j
   | .lit _ => false

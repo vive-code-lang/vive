@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.LiteralBranches
 import Vive.Core.SSA.Build
+import Vive.Core.SlotUse
 
 /-! A selected pair of constants can become control flow when its
     only use is a comparison, including across an inlined return. -/
@@ -44,8 +45,7 @@ private def references (p : CheckedProc) : Array Nat := Id.run do
     if let some (parent,_) := slot.placeHome then counts := counts.modify parent (·+1)
   for ins in p.code do
     if let .step op .. := ins then
-      counts := op.foldOperands counts (fun a _ i => a.modify i (·+1)) fun a arg =>
-        match arg with | .reg i => a.modify i (·+1) | .lit _ => a
+      counts := SlotUse.count op counts
   return counts
 
 private def incoming (p : CheckedProc) : Array Nat :=
