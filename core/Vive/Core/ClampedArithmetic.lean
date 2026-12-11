@@ -1,3 +1,4 @@
+import Vive.Core.Clamped.Plan
 import Vive.Core.RangeReference
 
 namespace Vive.Core.Clamped
@@ -51,31 +52,6 @@ private theorem bin_result {s : Slots} (raw : runOp policy s m (.bin fn d a b) =
   obtain ⟨y,r,done⟩ := Result.bind_ok next
   cases done
   exact ⟨x,y,l,r,read_after_set read⟩
-
-/-- Both unsigned comparison spellings select the same mathematical minimum. -/
-inductive OrderTest where
-  | strict | inclusive
-  deriving DecidableEq, Repr
-
-def OrderTest.cmp : OrderTest → Cmp
-  | .strict => .lt
-  | .inclusive => .le
-
-def OrderTest.ofCmp? (cmp : Cmp) : Option { t : OrderTest // t.cmp = cmp } :=
-  match cmp with
-  | .lt => some ⟨.strict,rfl⟩
-  | .le => some ⟨.inclusive,rfl⟩
-  | .eq => none
-
-def operands (swapped : Bool) (a b : Arg) : Arg × Arg := if swapped then (b,a) else (a,b)
-
-def sum (swapped : Bool) (d : Nat) (a b : Arg) : Op :=
-  let p := operands swapped a b
-  .bin .add d p.1 p.2
-
-def minimum (test : OrderTest) (swapped : Bool) (d : Nat) (a b : Arg) : Op :=
-  let p := operands swapped a b
-  .select test.cmp d p.1 p.2 p.1 p.2
 
 private def smaller (x y : UInt64) := if x < y then x else y
 
