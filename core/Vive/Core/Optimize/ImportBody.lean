@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
 import Vive.Core.IR.BodyFlow
 import Vive.Core.SSA.Build
 import Vive.Core.Difference.Plan
@@ -174,6 +175,6 @@ def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Boo
   let .ok calls := caller.callSites | return (caller,[])
   let program : Program := {records := p.records, procs := calls.filterMap fun (n,_) => p.procs[n]?.map (·.decl)}
   let .ok (unwind,occupied,forgets) := Check.flow program (ValueInputs.bodyScope decl) code p.never.get | return (caller,[])
-  return ({CheckedProc.ofFrame decl code unwind occupied caller.graph.calls with implicitForgets := forgets}, imported.eraseDups)
+  return ({CheckedProc.ofFrame decl code unwind occupied caller.graph.calls with implicitForgets := forgets}, Analysis.unique imported)
 
 end Vive.Core.Optimizer.ImportBody
