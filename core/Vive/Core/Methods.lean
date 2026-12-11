@@ -58,7 +58,7 @@ def checkOwner (p : Program) (b : MethodBinding) (m : Proc) : Result Unit := do
 /-- Instantiate the method's formals in the implementation's scope. -/
 def assignments (b : MethodBinding) (m dest : Proc) :=
   let vars := dest.params.map Ty.var
-  let tuple := if !b.params.isEmpty then b.types.map (·.subst (b.params.zip vars)) else b.types ++ vars
+  let tuple := if !b.params.isEmpty then TypeBindings.substTuple b.types (b.params.zip vars) else b.types ++ vars
   m.params.zip tuple
 
 def permittedLeaf (m dest : Proc) :=
