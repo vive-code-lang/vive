@@ -4,7 +4,7 @@ import Vive.Compiler.Service.Worker.Targets.Creation
 import Vive.Compiler.Service.Worker.Targets.Transactions
 import Vive.Compiler.Service.Worker.Targets.Channels
 import Vive.Compiler.Service.Worker.Targets.Joins
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 /-! Report the common guarantee of the label and effect executions
 for the C profiles actually covered by the worker certificate. -/

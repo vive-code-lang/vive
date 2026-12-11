@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Tasks.History
 import Vive.Compiler.Correspondence.Tasks.Ordinary
 import Vive.Compiler.Correspondence.Equality
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 namespace Vive.Compiler.Correspondence.Tasks
 open Core

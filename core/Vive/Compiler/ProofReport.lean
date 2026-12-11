@@ -3,42 +3,10 @@ import Vive.Compiler.Inspect
 import Vive.Core.Reference.Interleaving.Unwind
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Check
 import Vive.Core.Typing
+import Vive.Compiler.ProofReport.Claims
 
 namespace Vive.Compiler.ProofReport
 open Core JsonOutput
-
-private def emitClaim (detail : Value) (status : String) (theorems claims assumptions : List String) :=
-  object [("status",encode status),("theorems",encode theorems),("claims",encode claims),
-          ("assumptions",encode assumptions),("firstUnsupported",detail)]
-
-private def claim := emitClaim .null
-
-def proved := claim "proved"
-def conditional := claim "conditional"
-def refuted := claim "refuted"
-def refutedAt (detail : Value) := emitClaim detail "refuted"
-
-def withField (result : Value) (name : String) (extra : Value) : Value :=
-  match result with
-  | .object fields => object ((name,extra) :: fields)
-  | _ => result
-
-def counted (result : Value) (counts : List (String × Value)) :=
-  withField result "counts" (object counts)
-
-def failureAt (name : String) (d : Option Proc) (pc : Option Nat) (reason : String) : Value :=
-  let line := pc.bind fun i => d.bind fun p => p.body[i]?
-  object [("procedure",encode name),("sourceName",encode (d.map (·.sourceName))),
-    ("location",encode (line.map (·.location) <|> d.map (·.location))),("pc",encode pc),
-    ("instruction",encode (line.map (·.words))),("reason",encode reason)]
-
-def unsupportedAt (name : String) (d : Option Proc) (pc : Option Nat) (reason : String) : Value :=
-  let failure := failureAt name d pc reason
-  object [("status",encode "unsupported"),("theorems",.array []),("claims",.array []),
-    ("firstUnsupported",failure)]
-
-def unsupported (graph : Checked) (name : String) (pc : Option Nat) (reason : String) :=
-  unsupportedAt name ((graph.findProc? name).map (·.decl)) pc reason
 
 abbrev TypeProof (graph : Checked) (root : String) :=
   Except Typing.Failure { notes // Typing.WellTyped graph root notes }
@@ -76,8 +44,6 @@ def checkArena (graph : Checked) (root : String) : Result (ArenaProof graph root
   if h : Reference.Interleaving.Hosted.Control graph c.names then
     return ⟨c,h,Reference.Ownership.Arena.Linear.certify c,Reference.Ownership.Arena.Scoped.certify c⟩
   throw "unresolved destination worker or unsupported scheduler exit"
-
-abbrev Report := List String → List String → List String → Value
 
 def ArenaProof.report (a : ArenaProof graph root) : Report := fun proofs facts given =>
   let providers := graph.procs.any (·.decl.nativeLeaf.isSome)

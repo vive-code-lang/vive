@@ -3,7 +3,7 @@ import Vive.Compiler.Coverage.FloatingHosted
 import Vive.Compiler.RenderedFloating.Export
 import Vive.Compiler.Correspondence.Conversion.Floating
 import Vive.Compiler.Correspondence.Conversion.Unsigned
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 /-!
 # Reporting the guarantee of a complete mixed scalar public export
