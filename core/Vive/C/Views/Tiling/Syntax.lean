@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Header.Tokens
 import Vive.C.Views.Tiling.Limits
 
 /-! Read a guarded, increasing column loop. Body transfers advance to
@@ -7,6 +8,7 @@ import Vive.C.Views.Tiling.Limits
     for comparison with the selected source graph. -/
 namespace Vive.C.Views.Tiling
 open Scalar (Expr Place Tokens)
+open Scalar.Header (consume)
 open Counted (Loop Statement operand constant)
 
 structure Strip where
@@ -15,11 +17,6 @@ structure Strip where
   guard_ : Expr
   labels : List String
   deriving DecidableEq, Repr
-
-private def consume (text : String) (ts : Tokens) : Option Tokens := do
-  let items ← Scalar.Lexer.tokenize text
-  guard (ts.take items.length == items)
-  return ts.drop items.length
 
 private def assignment (ts : Tokens) : Option (Place × Expr × Tokens) := do
   let (.outer dst,.symbol "=" :: ts) ← Scalar.Parser.object {} ts | none

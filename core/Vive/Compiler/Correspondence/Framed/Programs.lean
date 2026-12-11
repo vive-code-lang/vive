@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Frame.Contract
+import Vive.Core.KeyLower.Symbols
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
@@ -58,15 +60,6 @@ structure Program where
 
 def Program.lines (p : Program) (file : String) : Array Source.Line :=
   p.commands.map fun (site, c) => ⟨site.line, c.instruction, some file, site.column⟩
-
-/-- Core resolves the primitive operands, indexed fields, call grants
-    and frame layouts of the interpreted actions in the ordinary way. -/
-def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) : Result Frame.Script := do
-  let s := {s with signature := p.origin.signature s.signature}
-  let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
-  let script ← Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
-    p.calculations {} p.reads p.predicates counts
-  return {script with loans := ← outstanding script p.calls}
 
 /-- Names occurring in the enclosing block or its live and vacant
     formals. Quoted names are compared by their decoded spelling. -/

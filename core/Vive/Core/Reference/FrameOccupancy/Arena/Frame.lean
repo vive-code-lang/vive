@@ -20,7 +20,7 @@ theorem Point.extend (point : Point p q rows args pc s) (step : RawStep q policy
   ⟨matched,size.trans point.width,point.path.step step matched.valuesAt⟩
 
 theorem Point.atSite (point : Point p q rows args pc s) (body : Body src p names q rows)
-    (ins : q.code[pc]? = some op) : Rule p names q.decl rows pc op :=
+    (ins : q.code[pc]? = some op) : Rule p names q.decl (factsAt p.records q.decl rows) pc op :=
   (body.site pc op ins (point.matched.realizes.size_eq.trans point.width)).1
 
 def FrameOK (c : Certificate src p entry) (args : Slots) (f : Frame) :=

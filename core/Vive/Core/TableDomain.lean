@@ -1,22 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.IR.Comparison
+import Vive.Core.TableDomain.Storage
 
 /-! A certificate for a computed table whose remaining ordinals
     all reach a plain refusal. The prefix may build local scratch.
     It cannot change the input, publish the result, call user code
     or loop. -/
 namespace Vive.Core.TableDomain
-
-/-- Cover the argument's physical unsigned storage, including values
-    that a host may supply outside a narrower declared refinement. -/
-def coversStorage (ty : Ty) (count : Nat) : Bool :=
-  ty.intDomain?.any fun d => !d.rep.signed && 2 ^ d.rep.bits ≤ count
-
-theorem coversStorage_bound (covered : coversStorage ty count) (domain : ty.intDomain? = some d)
-    (key : BitVec d.rep.bits) : d.rep.signed = false ∧ key.toNat < count := by
-  simp [coversStorage,domain] at covered
-  exact ⟨covered.1,Nat.lt_of_lt_of_le key.isLt covered.2⟩
 
 inductive Kind where
   | unknown | ordinal | word | array | value

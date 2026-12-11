@@ -46,4 +46,4 @@ The [native manual](tools/native.md#native-instructions-and-module-selection) sh
 
 ## Import provenance
 
-Core entered Vive from revision `2e1614ad189f911498260097195af4cadc0c304f`. The original Git history and labels in archived tables, generated code and experiment diffs identify the implementation that was measured. The repository’s `./vive` runs a separate [numeric research frontend](../docs/vive/18-domain-frontend.md). See the [documentation map](../docs/README.md) for other entry points.
+Core entered Vive from revision `2e1614ad189f911498260097195af4cadc0c304f`. The original Git history and labels in archived tables, generated code and experiment diffs identify the implementation that was measured. To replay arithmetic experiments, use [`./vive numeric`](../docs/numeric-control.md). See the [source migration guide](../docs/migration.md) for the current file and package commands.

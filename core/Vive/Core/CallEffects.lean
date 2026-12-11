@@ -73,23 +73,23 @@ def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet Str
     if policy == .isolated then return some {reason := "native provider"}
     if policy == .concurrent && !d.threadSafeForeign then return some {reason := "provider lacks threadsafe permission"}
   if policy == .isolated && d.capabilities.used then return some {reason := "protocol authority"}
-  if policy != .noFault && d.slots.any (fun s => CallPolicy.nativeInput native s.ty) then
+  let externalSlot := fun s : Slot => CallPolicy.nativeInput native s.ty
+  if policy != .noFault && (d.args.any externalSlot || d.locals.any externalSlot) then
     return some {reason := "storage with an implicit native provider"}
   return none
 
-def CallPolicy.instructionIssue? (policy : CallPolicy) (native : Std.HashSet String)
+@[inline] def CallPolicy.instructionIssue? (policy : CallPolicy) (native : Std.HashSet String)
     (q : CheckedProc) (ins : Instr) (pc : Nat) : Option PolicyViolation :=
+  let issue := fun reason => some (PolicyViolation.mk reason (some pc))
   match ins with
   | .step (.call _ ts ..) .. =>
-    if policy != .noFault && ts.any (CallPolicy.nativeInput native) then some (PolicyViolation.mk "native type argument" (some pc)) else none
+    if policy != .noFault && ts.any (CallPolicy.nativeInput native) then issue "native type argument" else none
   | .step (.destination _) .. =>
-    if policy == .isolated && ins.nonblockingEffect?.isSome then
-      some (PolicyViolation.mk "shared destination" (some pc))
-    else none
+    if policy == .isolated && ins.nonblockingEffect?.isSome then issue "shared destination" else none
   | .step (.protocol _) .. | .step .choice .. =>
-    if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
-  | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))
-  | _ => if (ins.faultArgs []).isSome then some (PolicyViolation.mk "faulting operation" (some pc)) else none
+    if policy == .isolated then issue "protocol or external choice" else none
+  | .fault => if q.excludesExplicitFault then none else issue "reachable fault"
+  | _ => if (ins.faultArgs []).isSome then issue "faulting operation" else none
 
 def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
     (native : Std.HashSet String) : Result (Option PolicyViolation) := do
@@ -147,10 +147,11 @@ def CallRestrictions.bodyEffect (r : CallRestrictions) (f : OpenCallEffects) (na
 def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : List Ty) : EffectVerdict := Id.run do
   let some f := r.openEffects | return if r.contains name types then .excluded else .safe
   if let some b := f.methods[name]? then
-    if let some target := b.targets.lookup types then return r.bodyEffect f target []
-    if let some target := b.fixedReceiver? types then return r.bodyEffect f target types.tail
-    if let some (target,args) := b.familyTarget? types then return r.bodyEffect f target args
-    if !b.hasDefault || b.mayOverride types then return .conditional
+    match b.choose types ProcedureBindings.fixedReceiver? with
+    | .exact target => return r.bodyEffect f target []
+    | .forward target => return r.bodyEffect f target.name target.types
+    | .missing => return .conditional
+    | .original => if b.mayOverride types then return .conditional
   return r.bodyEffect f name types
 
 def CallPolicy.openEffects (p : Checked) (direct : List String) (edges : Edges)

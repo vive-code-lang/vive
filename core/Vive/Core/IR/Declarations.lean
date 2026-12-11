@@ -153,6 +153,12 @@ def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSaf
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
+/-- Share the slot array across a pass without building it for a worker
+    that has no applicable instructions. Inlining reconstructs the array
+    at each lookup in the native compiler. -/
+@[noinline] def Proc.indexedSlots (p : Proc) : Thunk (Array Slot) :=
+  Thunk.mk fun _ => p.slots.toArray
+
 /-- Rebase logical obligations when generated wrappers replace argument prefixes.
     Only an erased exclusive-view root may disappear: its fixed non-scalar
     constructor cannot become a scalar under substitution. Other missing binders
@@ -165,8 +171,6 @@ def Proc.requiredReadOnlyFor (p : Proc) (args : List Slot) : List Nat :=
       | none => match old.ty with
         | .named "mutslice" [_] => none
         | _ => some args.length
-
-def floatFamilyDomain : List IEEE.Precision := [.binary32, .binary64]
 
 /-- Source identifiers cannot contain the separator in a concrete private implementation name. -/
 def Proc.floatInstanceName (d : Proc) (precision : IEEE.Precision) : String :=
@@ -186,40 +190,6 @@ def Proc.exitNames (d : Proc) (ok : Bool) : Std.HashSet String :=
 /-- An initially vacant formal returned on success alone. -/
 def Proc.isFreshSuccessResult (d : Proc) (s : Slot) : Bool :=
   !s.live && d.liveOnExit true s && !d.liveOnExit false s
-
-/-- A host can bind only the exposed, unbranded slots of a public procedure. -/
-def Proc.checkHostEntry (d : Proc) (exposed : List Slot) : Result Unit := do
-  if d.isPrivate then throw s!"'{d.name}': a private procedure cannot be a host entry"
-  if exposed.any (·.brand.isSome) then
-    throw s!"'{d.name}': host arguments and results must be raw slots; wrap the frame in a public procedure"
-
-/-- The checked exits select results from vacant formal slots in declaration order. -/
-def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (byteSlices := false) : Result (List (Slot × Nat)) := do
-  d.checkHostEntry d.args
-  if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
-  unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
-      (objects && (a.ty.isWindow || (a.ty matches .array .. | .named .. | .fp _ | .ref _ | .slice _) ||
-        (a.live && (a.ty matches .slots _ | .buf _)))) ||
-      ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner) || (byteSlices && a.ty == .slice .bytes)) && a.live)) do
-    throw "host entry requires concrete scalar results and scalar or borrowed inputs"
-  return vacantParams d.args.zipIdx
-
-/-- The C status ABI publishes results on success. -/
-def Proc.hostSuccessResults (d : Proc) (objects := false) : Result (List (Slot × Nat)) := do
-  let outputs ← d.hostEntryResults (objects := objects)
-  for (output, _) in outputs do
-    unless d.liveOnExit true output do throw s!"value entry result '{output.name}' must be live on success"
-  return outputs
-
-def Proc.hostEntryResult (d : Proc) : Result Nat := do
-  let [(_, i)] ← d.hostSuccessResults | throw "value entry needs exactly one vacant word result"
-  return i
-
-def Proc.wordEntryResult (d : Proc) : Result Nat := do
-  let result ← d.hostEntryResult
-  unless d.args.all (·.ty == .word) do
-    throw "value entry needs a non-generic procedure with only word arguments"
-  return result
 
 /-- An exclusive source frame is called through one of its checked entry
     shapes. Only split lowering can resolve these private worker aliases. -/

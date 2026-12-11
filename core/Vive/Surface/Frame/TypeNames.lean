@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
+import Vive.Source.Syntax
 import Vive.Source.Targets
 import Vive.Source.LayoutQuery
 
@@ -235,7 +236,7 @@ def declaration (env : TypeNames) (d : Source.Declaration)
   let words := d.header.words
   if let some p := d.procedure then
     let types := env.shadow p.name
-    let (before,after) := words.span (· != "in")
+    let (before,after) := words.span (fun w => w != "in" && w != "(")
     let slot := match resolved with
       | none => types.procedureSlot
       | some names => fun w => if names.contains (w.takeWhile (· != ':')) then w else types.procedureSlot w

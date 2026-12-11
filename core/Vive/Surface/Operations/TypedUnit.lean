@@ -9,7 +9,7 @@ namespace Vive.Surface.Operations
     the same origin as the checked terminal. Ordinary Surface control flow, provider
     calls and scalar results use the standard lowerer. -/
 def emitDuty (m : CheckedModule) (plans : Std.HashMap String Provider.CallPlan)
-    (catalog : Provider.Catalog) (path entry importPath : String) : Except String (String × Array Lean.Json) := do
+    (catalog : Provider.Catalog) (path entry : String) : Except String (String × Array Lean.Json) := do
   let some fn := m.functions.find? (fun f => f.path == path && f.decl.name.text == entry)
     | failAt path {line := 1, column := 1} "S_OPERATION" "select a private one-view/one-duty body"
   let error_ := fun (msg : String) => s!"{path}:{fn.decl.name.line}:{fn.decl.name.column}: S_OPERATION: {msg}"
@@ -22,10 +22,6 @@ def emitDuty (m : CheckedModule) (plans : Std.HashMap String Provider.CallPlan)
   let layout := { defaultLayout m.types fn name true with checkedInputs := true }
   let ds ← lowerProcedureGroup path m.types fn layout {} plans
   let product := Export.render name ds
-  let mappings := product.mapping.map fun row =>
-    match row.getObjValAs? Nat "core_line" with
-    | .ok n => row.setObjVal! "core_line" (Lean.toJson (n+2))
-    | _ => row
-  return ("import " ++ importPath ++ "\n\n" ++ product.text,mappings)
+  return (product.text,product.mapping)
 
 end Vive.Surface.Operations

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Operands.Names
-import Vive.Core.Native.Instructions
+import Vive.Core.Native.Operands
 import Vive.C.Scalar.Expressions
 
 /-! The native spellings of a C lvalue or word operand, their

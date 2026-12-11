@@ -111,8 +111,19 @@ def main():
         else: raise AssertionError('missing source accepted')
         leaf.write_bytes(saved)
         passed('missing-source-refusal')
-        assert len(report['cases']) == 8
-        report['status'] = 'passed'; save(); print('PASS: 8 real-loader source-only controls')
+
+        # One linked Core module may contain multiple lexical Surface files.
+        entry, helper = out/'entry.vive', out/'helper.vive'
+        entry.write_text('module entry; import helper; pub run(n:helper.N)->helper.N {return helper.step(n);}')
+        helper.write_text('module helper; pub domain N=0..10; pub step(n:N)->N {return n;}')
+        linked = snapshot.capture(entry, lake=lake, engine=args.core_query)
+        assert linked.sources == ((str(entry), entry.read_text()), (str(helper), helper.read_text()))
+        linked.require_current(mode='sources', lake=lake, engine=args.core_query)
+        helper.write_text(helper.read_text().replace('return n;', 'return 1;'))
+        stale(linked)
+        passed('lexical-provider-import-change', stale_rejected=True)
+
+        report['status'] = 'passed'; save(); print(f"PASS: {len(report['cases'])} real-loader source-only controls")
     except BaseException:
         report['status'] = 'failed'; save(); raise
 

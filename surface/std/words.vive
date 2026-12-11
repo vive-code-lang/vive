@@ -1,6 +1,6 @@
 module std.words;
-pub domain Index=0..18446744073709551615;
-pub domain Value=0..18446744073709551615;
+pub domain Index = word;
+pub domain Value = word;
 pub sum Match { Missing, Found(Index) }
 
 pub total(view input:Words)->Value {

@@ -1,7 +1,12 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.SlotEffects
 
+/-! Loan protection during slot transfer. Import this module for proofs
+    that simplify `Check.transfer` to share its generated equations. -/
 namespace Vive.Core
 open Check
+
+attribute [local simp] requireExclusive requireFresh requireAvailable
 
 /-- While a scoped value keeps a view slot live, the checker admits no edge
     that drops the slot, moves it in either direction, or opens a new slice into it. -/
@@ -15,7 +20,7 @@ theorem Check.held_view_excludes_transfer (p : Program) (d : Proc) (s : Array Sl
     cases lo : SlotState.hasLoan s other <;>
     simp [effect,transfer, hr, ho, retained, lo, bind, Except.bind, pure, Except.pure, throw]
 
-/--Any nested path of live word views keeps its owner unavailable for a
+/-- Any nested path of live word views keeps its owner unavailable for a
     write, transfer or drop. The guard is the ordinary machine admission
     used before a checked call or either arm of a join. -/
 theorem Check.borrowed_word_backing (p : Program) (d : Proc) (s : Check.Live)

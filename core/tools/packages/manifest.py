@@ -4,11 +4,11 @@ from functools import cached_property
 import json
 import os
 import re
-
-import distribution
 from pathlib import Path
 import subprocess
 import tomllib
+
+from . import distribution
 
 SDK_ROOT = Path(__file__).resolve().parents[2]
 STDLIB = SDK_ROOT / "std" / "vive.toml"
@@ -185,7 +185,7 @@ class Package:
     dependencies: list
     exports: dict
     trusted: list
-    binary: bool = False
+    archive: dict | None = None
     modules: list = field(default_factory=list)
     binaries: dict = field(default_factory=dict)
     tests: dict = field(default_factory=dict)
@@ -205,6 +205,10 @@ class Package:
     data: dict = field(default_factory=dict)
     signatures: str | None = None
     c_abi: dict = field(default_factory=dict)
+
+    @property
+    def binary(self):
+        return self.archive is not None
 
     @property
     def sdk(self):
@@ -237,7 +241,7 @@ def resolve(root, requested):
             raise ValueError("package dependency cycle through " + str(path))
         binary = path.suffix == ".vpkg"
         if binary:
-            info = distribution.metadata(path)
+            info = by_path[path].archive if path in by_path else distribution.metadata(path)
             if features and sorted(features) != sorted(info["features"]):
                 raise ValueError(f"{path} was built with features {info['features']}")
             features = info["features"]
@@ -270,8 +274,9 @@ def resolve(root, requested):
             raise ValueError(f"{path}: native.members expects source or qualified")
         exports, placement = export_groups(path, data.get("exports", {}), native)
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
-                      exports, grant_origins(native.get("trust", [])), binary, modules,
-                      data.get("bin", {}), data.get("test", {}), decl.get("contract"),
+                      exports, grant_origins(native.get("trust", [])), archive=info if binary else None,
+                      modules=modules, binaries=data.get("bin", {}), tests=data.get("test", {}),
+                      contract=decl.get("contract"),
                       **placement, reborrow=selection_table(native, "reborrow", "export symbols", "input names"),
                       inline_in=selection_table(native, "inline_in", "source procedures", "worker names"),
                       separate=native.get("separate", []),
@@ -361,7 +366,7 @@ def closure(pkg):
 
 def revision(pkg):
     if pkg.binary:
-        return distribution.metadata(pkg.path)["revision"]
+        return pkg.archive["revision"]
     installed_revision = SDK_ROOT / "revision"
     if pkg.sdk and installed_revision.is_file():
         return installed_revision.read_text().strip()

@@ -7,10 +7,10 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 with TemporaryDirectory() as tmp:
     build = Path(tmp)
-    for name in ("observe", "nested_read", "scanned_state"):
-        with (build / (name + ".rs")).open("wb") as dest:
-            subprocess.run([CORE / "tools/rust_host.py", "export", HERE / "borrowed.vive", name],
-                           cwd=CORE, stdout=dest, check=True)
+    rust = CORE / "tools/rust_host.py"
+    entries = [arg for name in ("observe", "nested_read", "scanned_state")
+               for arg in (HERE / "borrowed.vive", name, build / f"{name}.rs")]
+    subprocess.run([rust, "export-many", "--lib-dir", build, *entries], cwd=CORE, check=True)
     main = build / "main.rs"
     main.write_text("""mod observe;
 mod nested_read;
@@ -43,5 +43,5 @@ fn main() {
     }
 }
 """)
-    subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-O", main, "-o", build / "run"], check=True)
+    subprocess.run([rust, "rustc", "-L", build, "--edition=2021", "-O", main, "-o", build / "run"], check=True)
     subprocess.run([build / "run"], check=True)

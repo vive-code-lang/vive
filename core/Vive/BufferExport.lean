@@ -125,18 +125,12 @@ theorem call_safe {p : Model.Scheduler.Checked} (e : Entry p) (words : Array Sys
       model.world g ∧ StandardHistory.HeapPrefix s issued ∧ StandardHistory.HeapUnwind s issued ∧
       ∀ b x, s.result? = some (b,x) →
         model.rep e.grants.territory (output e.scratch) x g ∧ Result x issued := by
-  have world : (Standard.model 1 Standard.ticket 0).world e.grants.shared := by
-    exact ⟨⟨True.intro, by constructor <;> simp [Vive.Runtime.Service.Grants.shared]⟩,
-      Publish.empty_valid _, ⟨by change 0 ≤ 1; decide, Or.inl rfl⟩⟩
   obtain ⟨s,g,ran,typed,good,fin⟩ := checked_run (Standard.laws 1 Standard.ticket 0)
-    p.admitted e.lookup (represented e words) world turns
-  have custody := StandardHistory.typed_custody typed
-  have unique := custody.names.nodup_iff.mpr custody.unique
+    p.admitted e.lookup (represented e words) (Model.Scheduler.validWorld e.grants 0) turns
   have actual := StandardHistory.run_births ran
   simp only [StandardHistory.rows, StandardHistory.heapTree, System.allRows,
     initialBirths, List.singleton_append] at actual
-  have hp : StandardHistory.HeapPrefix s _ := ⟨(System.global_accounted custody.good).trans actual,
-    System.global_nodup custody.good unique, System.forkSafe_of_banks _ unique⟩
+  have hp := StandardHistory.HeapPrefix.of_typed typed actual
   refine ⟨s,g,ran,good,hp,hp.unwind,?_⟩
   intro b x out
   have rep := fin b x out

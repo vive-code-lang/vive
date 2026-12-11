@@ -1,6 +1,5 @@
 import Vive.Std.Operations
-import Vive.Runtime.Grants
-import Vive.Frontend.Names
+import Vive.Runtime.Inputs
 
 /-! Native adapters for the standard library. Each checked operation either
 tests a C expression or takes a

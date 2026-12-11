@@ -1,4 +1,6 @@
-import Vive.Compiler.LoopReport
+import Vive.Compiler.Opt.Request
+import Vive.Core.Optimize.Pipeline
+import Vive.HostView.ABI
 import Vive.Core.SSA.Print
 import Vive.Compiler.Opt.Evidence
 import Vive.Compiler.Opt.Frontier
@@ -6,75 +8,6 @@ import Vive.Compiler.Opt.Frontier
 namespace Vive.Compiler.Opt
 open Core Lean
 open Core.Optimizer
-
-/-- Portable probe settings. Host executables and native trust grants remain local. -/
-structure ProbeInput where
-  inputs : List String := []
-  expected : Option Json := none
-  disabled : List String := []
-  loopProfile : Option String := none
-  deriving FromJson, ToJson, BEq
-
-structure Request extends ProbeInput where
-  root : String
-  worker : Option String := none
-  stage : String := "bounds"
-  site : Option String := none
-  options : Optimizer.Options := {}
-  output : Option System.FilePath := none
-  saveC : Option System.FilePath := none
-  saveCase : Option System.FilePath := none
-  json : Bool := false
-  emit : String := "ssa"
-  replacement : Option String := none
-  oracle : Option String := none
-  policy : Loops.PolicyFile := {}
-  runtime : Option String := none
-  nativeFlags : List String := []
-  trusted : List String := []
-  predicate : String := "kept"
-
-def stages := ["input","borrows","constants","accesses","calls","bounds","guards","frontier","loops","c"]
-
-def parse (r : Request) : List String → Result Request
-  | [] => pure r
-  | "--proc" :: w :: rest => parse {r with worker := some w} rest
-  | "--through" :: s :: rest => do
-    unless stages.contains s do throw s!"unknown stage '{s}'"
-    parse {r with stage := s} rest
-  | "--without" :: p :: rest => do
-    parse {r with options := ← r.options.disable p, disabled := r.disabled.insert p} rest
-  | "--expect" :: s :: rest => do
-    parse {r with expected := ← fromJson? (← Json.parse s)} rest
-  | "--use-module" :: src :: impl :: rest =>
-    parse {r with nativeFlags := r.nativeFlags ++ ["--use-module",src,impl]} rest
-  | flag@"--trust-asm-module" :: path :: rest | flag@"--trust-region-module" :: path :: rest
-  | flag@"--trust-foreign-module" :: path :: rest =>
-    parse {r with nativeFlags := r.nativeFlags ++ [flag,path]} rest
-  | "--runtime" :: path :: rest => parse {r with runtime := some path} rest
-  | "--replace" :: op :: rest => parse {r with replacement := some op} rest
-  | "--oracle" :: exe :: rest => parse {r with oracle := some exe} rest
-  | "--at" :: a :: rest => parse {r with site := some a} rest
-  | "--save-c" :: p :: rest => parse {r with saveC := some p} rest
-  | "--save-case" :: p :: rest => parse {r with saveCase := some p} rest
-  | "--out" :: p :: rest => parse {r with output := some p} rest
-  | "--emit" :: e :: rest => do
-    unless ["ssa","c","bounds","reference"].contains e do throw "expected --emit ssa, bounds, c or reference"
-    parse {r with emit := e} rest
-  | "--keep" :: p :: rest => do
-    unless ["proved","kept","mismatch"].contains p do throw "expected --keep proved, kept or mismatch"
-    parse {r with predicate := p} rest
-  | "--json" :: rest => parse {r with json := true} rest
-  | "--" :: args => pure {r with inputs := args}
-  | other => throw s!"unexpected option {other.head!}"
-
-def selectedSite (p : CheckedProc) (pc : Nat) (atSite : Option String) := atSite.all fun sel =>
-  if let some n := sel.toNat? then n == pc else
-    (p.decl.body[pc]?).any fun line => line.location == sel || ((String.intercalate " " line.words).splitOn sel).length > 1
-
-def cSource (p : Checked) (r : Request) : Result String := do
-  let emit ← prepareExports p r.trusted (policy := r.policy) (options := r.options)
-  return (← emit r.root "vive_probe" .external).code
 
 private def facts (p : CheckedProc) (g : GapPlan.Plan p) (q : GapPlan.Demand) :=
   (g.certificatesFor q.high q.low).flatMap fun c =>
@@ -113,16 +46,6 @@ def decisions (w : Optimizer.Procedure) (sel : Option String) : List Json := Id.
       ("evidence",toJson history),("certifiedGroups",toJson groups),
       ("facts",toJson evidence.eraseDups),("predecessors",toJson incoming)]
   return rows.toList
-
-def concreteWorker (source : Checked) (r : Request) : Result (Checked × String × List (String × String)) := do
-  let (graph,names) ← source.reachableNamed r.root
-  let name := r.worker.getD r.root
-  let resolved ← if (graph.findProc? name).isSome then pure name else
-    match names.filter (fun (i,_) => i.spelling == name || i.name == name) with
-    | [(_,symbol)] => pure symbol
-    | [] => pure name
-    | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => i.spelling))
-  return (graph,resolved,names.map fun (i,n) => (i.spelling,n))
 
 private structure FPSite where
   procedure : String

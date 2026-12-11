@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Host
-import Vive.Core.Reference.FrameOccupancy.Composition
 
 /-!
 # Binding host arguments (VC-001, VC-013)

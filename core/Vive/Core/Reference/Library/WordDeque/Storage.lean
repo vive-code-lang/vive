@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.Reference.Library.WordDeque.Model
 
 /-! The sparse storage primitives report the logical count and

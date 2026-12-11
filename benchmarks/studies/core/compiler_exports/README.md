@@ -95,7 +95,7 @@ From the repository root, build each checkout with `./dev build`. The [driver](h
 ./benchmarks/bench study core-host-bindings -- --before-core /path/to/previous/core --seed 41 > /tmp/bindings.json
 ```
 
-The [package test](../../../../core/tests/integration/packages/check.py) supplies the operation. It adds one counter to another. The synthetic arguments widen the signature without adding work to the body. The default adds 20 writable and 8 read-only counters, and 8 of each kind of byte view. Counting the two original counters and the writable binding frame gives 47 regions and 30 writers. Set `--views 0 0` for a fixed-width control.
+The [package test](../../../../core/tests/integration/packages/native_exports.py) supplies the operation. It adds one counter to another. The synthetic arguments widen the signature without adding work to the body. The default adds 20 writable and 8 read-only counters, and 8 of each kind of byte view. Counting the two original counters and the writable binding frame gives 47 regions and 30 writers. Set `--views 0 0` for a fixed-width control.
 
 [The planner](../../../../core/Vive/Core/Native/HostABI/Ranges.lean)
 counts the pairs involving at least one writer. For `N` regions and

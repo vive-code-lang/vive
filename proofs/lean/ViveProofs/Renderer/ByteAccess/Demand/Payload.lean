@@ -28,7 +28,7 @@ theorem value_lane (v : ByteView) (m : Memory) (at_ : Nat) (l : ByteLayout) (ins
 theorem value_past (v : ByteView) (m : Memory) (at_ : Nat) (l : ByteLayout) (hi : k < 8) (out : l.bytes ≤ k) :
     octet (v.wordAt m at_ l) k = 0 := by
   apply high _ hi
-  have max : l.maxValue.toNat+1 = 256^l.bytes := by cases l <;> decide
+  have max := l.maxValue_octets
   have bound := UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits v m at_ l)
   have power := Nat.pow_le_pow_right (n := 256) (by decide) out
   omega

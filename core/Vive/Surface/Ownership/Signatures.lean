@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Shape
 
 namespace Vive.Surface.Ownership.Signatures
 
@@ -7,6 +7,12 @@ namespace Vive.Surface.Ownership.Signatures
 def privateViewInference (d : Decl) (fn : FunctionDecl) : Bool :=
   !d.isPublic && fn.typeParameters.isEmpty && (fn.body matches .statements _) &&
     fn.params.any (fun p => p.mode == .view && p.type.isNone)
+
+/-- A value inferred at a private input or result cannot introduce custody.
+    The type must name a scalar or a closed copyable product or sum. -/
+@[inline] def inferredValue (env : TypeEnv) (ty : Ty) : Bool :=
+  (coreType? env ty).isNone && !env.hasResident ty &&
+    (env.isRecord ty || env.isOutcome ty || env.isScalar ty)
 
 /-- The prepared Source nominal and its exact finalizer establish this ordinary
     retained input. Carrier spellings never equate different Source resources. -/
@@ -74,14 +80,13 @@ def imported (env : TypeEnv) (headers : Array (String × String × Array ParamDe
 /-- Value inference cannot introduce a move or borrow. Destructive inputs
     always transfer the complete nominal place, whichever arm is active. -/
 def resolved (m : CheckedModule) : Except String CheckedModule := do
-  let model := Model.infer m.types
   let mut inputs := m.types.residentInputs
   for f in m.functions do
     let .function decl := f.decl.value | continue
     if m.types.hasResident f.result && !m.types.residentProducers.contains f.decl.name.text then
       failAt f.path f.decl.name.toSite "S_RESOURCE" "only a checked producer can return a resident"
     for p in decl.params, (_,t) in f.params do
-      unless model.linear t do continue
+      unless m.types.isLinear t do continue
       if p.type.isNone && p.mode != .view then
         failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit type and access mode"
       if !m.types.isResource t && p.mode != .take then

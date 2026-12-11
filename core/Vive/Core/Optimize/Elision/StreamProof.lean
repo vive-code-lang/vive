@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Elision.Stream
+import Vive.Core.Optimize.Elision.Stream.Certificate
+import Vive.Core.Optimize.Loops.IterationProof
 import Vive.Core.Optimize.Elision.Walk
 
 namespace Vive.Core.Optimizer.Elision.Stream
@@ -118,12 +119,16 @@ theorem Equation.advance (real : Arc.applies arc s t) (check : g.before? arc bac
     cases back <;> simp [base,Int.mul_add]; omega
   unfold before? at check
   obtain ⟨diff,writes_ ,more⟩ := Option.bind_eq_some.mp check
-  change (if g.now.untouched diff then some (equation g.now base g.stride) else _) = some prior at more
+  change (if g.now.untouched diff then some (if back then equation g.now base g.stride else g) else _) = some prior at more
   split at more
   · rename_i unchanged
     cases more
-    rw [holds,Form.frame (real.1 _ writes_) unchanged,← focus]
-    exact equation_holds.mp known
+    rw [holds,Form.frame (real.1 _ writes_) unchanged]
+    by_cases looped : back
+    · simp only [looped,↓reduceIte] at known
+      rw [← focus]
+      exact equation_holds.mp known
+    · simpa [holds,looped] using known
   · obtain ⟨_,_,changed⟩ := Option.bind_eq_some.mp more
     obtain ⟨⟨d,f⟩,assigned_,later⟩ := Option.bind_eq_some.mp changed
     dsimp only at later
@@ -169,23 +174,22 @@ theorem Segment.map (path : Segment exec members head init j pc s)
   | enter => exact .enter
   | edge _ here there edge ih => exact .edge ih here there (trace edge)
 
+private theorem target_accepted (edge : RawStep p policy pc s dst t) (accept : Nat → Bool)
+    (all : ∀ ins, p.code[pc]? = some ins → allTargets accept ins) : accept dst := by
+  cases edge with
+  | jump site => exact all _ site
+  | windowRefused site | denied site _ => exact (Bool.and_eq_true_iff.mp (all _ site)).2
+  | op site _ | scheduled site _ | call site _ _ =>
+    obtain ⟨yes,no⟩ := Bool.and_eq_true_iff.mp (all _ site)
+    split <;> assumption
+
 theorem external (single : singleEntry p head members) (edge : RawStep p policy pc s dst t)
     (outside : members.contains pc = false) (inside : members.contains dst) : dst = head := by
   have all := (Bool.and_eq_true_iff.mp single).2
-  have lands (ins : Instr) (hit : p.code[pc]? = some ins) :=
-    List.all_eq_true.mp all (ins,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit))
-  cases edge with
-  | jump site => simpa [outside,inside] using lands _ site
-  | windowRefused site | denied site _ =>
-    have both := lands _ site
-    simp only [outside,Bool.false_or,Bool.and_eq_true] at both
-    simpa [inside] using both.2
-  | op site _ | scheduled site _ | call site _ _ =>
-    have both := lands _ site
-    simp only [outside,Bool.false_or,Bool.and_eq_true] at both
-    split at inside <;> rename_i outcome
-    · simpa [inside,outcome] using both.1
-    · simpa [inside,outcome] using both.2
+  have lands := target_accepted edge (fun dst => !members.contains dst || dst == head) fun ins hit => by
+    have local_ := List.all_eq_true.mp all (ins,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit))
+    simpa [outside] using local_
+  simpa [inside] using lands
 
 def Guarded (given : Guards) (slots : Slots) :=
   ∀ i w, given.lookup i = some w → readArg slots (.reg i) = .ok w
@@ -236,7 +240,7 @@ theorem Trace.facts (c : Trace p head members given views inputs) (shape : p.dec
     c.observes init j pc s := by
   obtain ⟨start,checked⟩ := Bool.and_eq_true_iff.mp c.checked
   let fixed := if c.narrow then given else []
-  let kept := if c.narrow then (given.map (·.1)) ++ views else views
+  let kept := fixed.map (·.1) ++ views
   have arrived : given.Fixed init := fun i w found => congrArg Int.ofNat (Range.seen (passed i w found))
   suffices p.decl.slots.length ≤ s.size ∧ fixed.Fixed s ∧ c.observes init j pc s from this.2.2
   induction path with
@@ -258,20 +262,20 @@ theorem Trace.facts (c : Trace p head members given views inputs) (shape : p.dec
       | none => simp [writes_] at ok
       | some ds =>
         simp only [writes_,Option.any_some] at ok
-        have away : v.slot ∉ ds := by simpa [List.contains_iff_mem] using List.all_eq_true.mp ok.1 v.slot member
+        have away : v.slot ∉ ds := by
+          intro changed
+          have absent := List.all_eq_true.mp ok.1 v.slot changed
+          change (!(Std.HashSet.ofList kept).contains v.slot) = true at absent
+          simp [member] at absent
         exact actual.1 ds writes_ v away
     refine ⟨size ▸ prior.1,?_,?_,?_⟩
     · intro i x found
       have member : i ∈ kept := by
-        cases narrow : c.narrow
-        · simp [fixed,narrow] at found
-        · simp only [fixed,narrow,↓reduceIte] at found
-          simp only [kept,narrow,↓reduceIte,List.mem_append,List.mem_map]
-          obtain ⟨_,_,eq,_⟩ := List.lookup_eq_some_iff.mp found
-          exact .inl ⟨(i,x),by simp [eq],rfl⟩
+        obtain ⟨_,_,eq,_⟩ := List.lookup_eq_some_iff.mp found
+        exact List.mem_append_left _ (List.mem_map.mpr ⟨(i,x),by simp [eq],rfl⟩)
       exact (held (.word i) member).trans (prior.2.1 _ _ found)
     · intro v member
-      have inside : v ∈ kept := by unfold kept; split <;> simp [member]
+      have inside : v ∈ kept := List.mem_append_right _ member
       exact (Int.ofNat_inj.mp (held (.size v) inside)).trans (prior.2.2.1 v member)
     · intro g member
       have origin := List.all_eq_true.mp ok.2 g member
@@ -378,10 +382,8 @@ theorem Schedule.visits (c : Schedule p head members t given spans inputs fitted
         rcases Bool.or_eq_true_iff.mp hit with test|away
         · have := active_ (beq_iff_eq.mp test)
           simp [loops]; omega
-        · obtain ⟨_,ins,e,code,edge,_⟩ := projected step.raw (by rwa [Path.size path])
-          simp only [code,Option.any_some] at away
-          have := List.all_eq_true.mp away (dst,e) edge
-          simp [loops] at this
+        · have miss := target_accepted step.raw (· != head) fun ins hit => by simpa [hit] using away
+          simp [loops] at miss
       · simpa [loops] using prior.1
 
 theorem Schedule.site (c : Schedule p head members t given spans inputs fitted) (member : span ∈ spans)

@@ -47,7 +47,7 @@ theorem read_select32 (test : readArg args = some (c,Token.symbol "," :: ys))
     (no : readArg ns = some (n,Token.symbol ")" :: rest)) :
     Vive.C.Scalar.Parser.readCall readArg scope "vv_select32" args =
       some (.cast .u32 (.wordSelect c y n),rest) := by
-  simp [Vive.C.Scalar.Parser.readCall,test,yes,no]
+  simp [Vive.C.Scalar.Parser.readCall,Vive.C.Scalar.Parser.macroType?,test,yes,no]
 
 /-- The reader models the narrow helper by selecting a word, then
     narrowing it. Like the actual call this evaluates both alternatives

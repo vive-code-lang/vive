@@ -12,8 +12,9 @@ def Instr.faultArgsWith (blocked : String → List Ty → Bool) : Instr → Opti
   | .step (.call name types args _) .. => if blocked name types then some args else none
   | _ => none
 
-def Instr.faultArgs (faulty : List String) : Instr → Option (List Nat) :=
-  Instr.faultArgsWith fun name _ => faulty.contains name
+/-- Specialize the transfer to a name list. An empty list leaves only local faults. -/
+@[inline] def Instr.faultArgs (faulty : List String) (ins : Instr) : Option (List Nat) :=
+  inline <| ins.faultArgsWith fun name _ => faulty.contains name
 
 def Proc.lendsStore (d : Proc) : Bool :=
   (d.nativeLeaf matches some (.indirect _)) &&

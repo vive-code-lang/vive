@@ -42,7 +42,7 @@ theorem ordinary_order : ordinary e pc dst .order x y yes := .inr ⟨rfl,rfl,Tru
 theorem emits (h : ordinary e pc dst f x y yes) :
     Instructions.emitOp e plans pc (.bin f dst x y) yes no body gate fp window =
       .ok (assignment e f dst x y yes) := by
-  unfold Instructions.emitOp
+  unfold Instructions.emitOp Emitter.wordBinary
   cases step_ : e.debugInfo.any (·.stepping)
   · obtain ⟨pair,low,wide,rotate⟩ := h.resolve_left (by simp [step_])
     simp only [step_,Bool.false_eq_true,↓reduceIte,pair,low,rotate]

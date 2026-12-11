@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
+import Vive.Source.Signature.Render
 import Vive.Source.Syntax
 import Vive.Core.IR.Declarations
 
@@ -68,7 +70,7 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
     unless mode == .noescape do d.header.problem "region requires nounwind noescape"
     let extent :: body := sig | d.header.problem "expected region ADDRESS EXTENT"
     let (callback,frame) := ForeignBinding.readCallback body
-    return ⟨← read frame,.region first extent,mode,callback,none,none⟩
+    return ⟨← read frame,.region (.ofFields first extent),mode,callback,none,none⟩
   let target ← ForeignBinding.readTarget d.header kind first
   let (callback,sig) := ForeignBinding.readCallback sig
   let (effect,sig) := ForeignBinding.readEffect sig
@@ -112,32 +114,32 @@ def Declaration.procedure? (d : Declaration) : Except String (Option Procedure) 
     return some (← d.parseProcedure)
   return none
 
+private def nameIndex (d : Declaration) :=
+  let keyword := if d.words.head? == some "method" then "method" else "proc"
+  d.header.words.idxOf keyword + 1
+
 /-- Procedure modifiers precede the proc keyword. Renaming a foreign
     procedure changes its Vive name and preserves its native target. -/
 def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration :=
-  let kind := if d.words.head? == some "method" then "method" else "proc"
-  let words := d.header.words.set (d.header.words.idxOf kind + 1) name
+  let words := d.header.words.set (nameIndex d) name
   {d with header := {d.header with content := .text words}, procedure := d.procedure.map fun p => {p with name}}
 
+/-- Expanded physical spelling for API fingerprints and forwarding workers. -/
 def Declaration.frameWords (d : Declaration) : List String :=
-  match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
-  | "region" :: _ :: _ :: frame => (ForeignBinding.readCallback frame).2
-  | "c" :: _ :: frame | "vtable" :: _ :: frame =>
-    let (_,frame) := ForeignBinding.readCallback frame
-    let (_,frame) := ForeignBinding.readEffect frame
-    (ForeignBinding.readABI frame).2
-  | frame => frame
+  let raw := match d.header.words.drop (nameIndex d + 1) with
+    | "region" :: _ :: _ :: frame => (ForeignBinding.readCallback frame).2
+    | "c" :: _ :: frame | "vtable" :: _ :: frame =>
+      let (_,frame) := ForeignBinding.readCallback frame
+      let (_,frame) := ForeignBinding.readEffect frame
+      (ForeignBinding.readABI frame).2
+    | frame => frame
+  let (flags,entry) := raw.span (fun w => w == "cold" || w == "deadlock_free")
+  if entry.head? == some "(" then flags ++ d.procedure.get!.frame.render else raw
 
 /-- Reconstruct the physical contract for a generated logical worker. The
     structured signature keeps logical modes and ordered results as well. -/
 def Declaration.worker (site : Line) (name : String) (sig : Signature) (body : Array Line) : Declaration :=
-  let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
-  let inputs := sig.entry.flatMap fun
-    | .slot f => (if f.byValue then ["val"] else []) ++
-      [f.name ++ (if f.live then "" else "?") ++ (f.type.map (":" ++ ·)).getD ""]
-    | f => [f.entryToken]
-  let exit := fun (e : Exit) => clause ((if e.inheritEntry then ["="] else []) ++ e.fields)
-  let words := ["private","proc",name,"in"] ++ clause inputs ++ ["ok"] ++ exit sig.ok ++ ["err"] ++ exit sig.err
+  let words := ["private","proc",name] ++ sig.render
   {header := {site with content := .text words}, body, procedure := some ⟨name,sig,false⟩}
 
 end Vive.Source

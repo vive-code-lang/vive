@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Dialogue.Reader
-import Vive.Core.Reference.CallInventory
+import Vive.Core.ReferenceFacts
 
 /-! The actual destination fill in a lane. The reservation ticket is
     the position in the result arena, and the payload is the value

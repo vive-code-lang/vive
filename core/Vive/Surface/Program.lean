@@ -3,46 +3,53 @@ import Vive.Surface.Frontend
 import Vive.Surface.Export
 import Vive.Surface.Provider.Load
 import Vive.Surface.Provider.Json
+import Vive.Surface.ModuleGraph.Providers
 
 namespace Vive.Surface
 open _root_.System
 
-/-- A standalone compilation records the path of its provider for emitted Core imports. -/
+/-- Standalone exports import the same provider roots that supplied the checked signatures. -/
 structure Program extends Frontend where
-  providerFile : Option FilePath := none
+  providerFiles : List FilePath := []
   deriving Inhabited
 
 namespace Program
 
 structure LoadOptions extends Frontend.Options where
-  provider : Option FilePath := none
+  providers : List FilePath := []
   providerInterface : Option Lean.Json := none
   source : Option String := none
   files : Std.HashMap String String := {}
 
+private def LoadOptions.providerFiles (options : LoadOptions) (graph : ModuleGraph) : IO (List FilePath) := do
+  unless options.providers.isEmpty do
+    let dir ← IO.currentDir
+    return options.providers.map (dir / ·)
+  if options.providerInterface.isSome then return []
+  return (← ModuleGraph.libraries).providers graph
+
 /-- Admit a frozen module graph, including the exact topology restored by authoring tools. -/
 def ofGraph (graph : ModuleGraph) (options : LoadOptions := {}) : IO Program := do
-  let providerFile <- options.provider.mapM fun file => do
-    if file.isAbsolute then return file
-    return (<- IO.currentDir) / file
-  let provider ← match options.providerInterface, options.provider with
+  let providerFiles ← options.providerFiles graph
+  let provider ← match options.providerInterface, providerFiles with
     | some api,_ =>
       let entry := graph.modules[0]!
       some <$> IO.ofExcept ((Provider.Catalog.ofJson api).mapError fun msg =>
         s!"{entry.label}:{entry.parsed.name.line}:{entry.parsed.name.column}: S_LIBRARY: {msg}")
-    | _,some file => some <$> Provider.Catalog.load file
-    | _,_ => pure none
+    | _,file :: rest => some <$> Provider.Catalog.load file rest
+    | _,[] => pure none
   let frontend ← IO.ofExcept (Frontend.admit graph provider options.toOptions)
   unless ← graph.unchanged do
     let entry := graph.modules[0]!
     return ← IO.ofExcept (failAt entry.label entry.parsed.name.toSite "S_STALE" "module source changed during checking")
-  return {toFrontend := frontend, providerFile}
+  return {toFrontend := frontend, providerFiles}
 
 def loadWith (path : FilePath) (options : LoadOptions := {}) (entryRead : Option String := none) : IO Program := do
   let standalone := (options.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
   ofGraph (← ModuleGraph.load path options.source options.files standalone entryRead) options
 
-def load (path : FilePath) (provider : Option FilePath := none) := loadWith path {provider}
+def load (path : FilePath) (provider : Option FilePath := none) :=
+  loadWith path {providers := provider.toList}
 
 abbrev relativeImport := Source.relativeImport
 
@@ -92,9 +99,10 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
   let mut entryChecks := {}
   let mut preamble := #[]
   let mut imported : Std.HashSet String := {}
-  if let some file := p.providerFile.filter (fun _ => !p.providers.isEmpty || !p.checked.types.hosts.isEmpty) then
-    preamble := preamble.push {header := {number := 1,content := ["import",outputDir.elim file.toString (relativeImport file)],file := some root.label}}
-    imported := reserved
+  unless p.providers.isEmpty && p.checked.types.hosts.isEmpty do
+    for file in p.providerFiles do
+      preamble := preamble.push {header := {number := 1,content := ["import",outputDir.elim file.toString (relativeImport file)],file := some root.label}}
+      imported := reserved
   preamble := preamble ++ Ownership.declarations p.checked.types
   let mut helpers : GeneratedHelpers := {}
   for f in checked do

@@ -1,7 +1,7 @@
 import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups.Preflight
 import Vive.Core.FixedGroupBounds
-import Vive.Core.RangeHistory
+import Vive.Core.Range.Observations
 
 namespace Vive.Core.FixedGroups.Preflight
 open Reference
@@ -31,11 +31,6 @@ structure Valid (start s : Slots) (env : Env) : Prop where
   tests : ∀ t ∈ env.tests, t.holds start
 
 variable {start s t : Slots} {env next : Env} {term : Word}
-
-private theorem read_set (present : i < s.size) :
-    readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
-  simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt present,
-    bind,Except.bind,pure,Except.pure]
 
 private theorem length_frame (same : s[i]? = t[i]?) : readLength s i = readLength t i := by
   simp [readLength,liveAt,same]
@@ -68,7 +63,7 @@ theorem Valid.put (valid : Valid start s env) (recorded : ∀ term, chosen = som
       simp [Env.put,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]] at hit
     cases hit
     refine ⟨by simp,fun term known => ?_⟩
-    rw [read_set current,recorded term known]
+    rw [readArg_set_word_self current,recorded term known]
     rfl
   · have oldCell : env.cells[i]? = some c := by simpa [Env.put,Array.set!_eq_setIfInBounds,same] using hit
     have oldSlot := Range.set_other (s := s) dst (some (.word w)) i (by simpa using Ne.symm same)

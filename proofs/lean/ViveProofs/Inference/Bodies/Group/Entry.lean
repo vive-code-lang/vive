@@ -42,6 +42,7 @@ private theorem passive (w : Work) (f : Signature) : ReadOnly (w.checkContract f
     | with_reducible exact read_known ..
     | with_reducible exact refuse ..
     | with_reducible exact Relates.get
+    | with_reducible exact Relates.lift _
     | with_reducible exact Relates.pure _
     | flow_step Relates.bind
 

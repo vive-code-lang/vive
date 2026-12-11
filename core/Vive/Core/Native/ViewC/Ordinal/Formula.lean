@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.Elision.Address
+import Vive.Core.Optimize.Elision.Form
 import Vive.C.Views.Preheader.Schedule
 
 /-! An affine word is a mathematical expression in the frame at

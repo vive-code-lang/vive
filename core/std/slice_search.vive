@@ -1,5 +1,4 @@
-import ordered_bound.vive
-import slice.vive
+imports ordered_bound slice
 
 places: word
 

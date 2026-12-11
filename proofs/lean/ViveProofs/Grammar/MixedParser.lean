@@ -40,9 +40,7 @@ private theorem source_after_frame (file : Option String) :
   refine ⟨?_, ?_⟩
   rotate_left
   intro text classified
-  simp only [Source.parse, classified, ↓reduceIte]
-  change ((Source.frameWithValues (file.getD "<source>") text file >>= fun r => pure (r.1,r.2.1)) >>= _) = _
-  simp only [bind_assoc, pure_bind, bind_pure]
+  simp only [Source.parse, classified, ↓reduceIte, bind_pure]
   congr 1
   funext result
   generalize result.2.1 = pending

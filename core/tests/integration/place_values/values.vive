@@ -35,7 +35,7 @@ private proc length in view:ref<owner> n?:word ok = n err =
 end
 
 proc projected in input:word result?:word ok = result err =
-  locals a:owner b:owner pair:Pair old:owner seen:ref<owner> n:word k:word plus:Offset other:Offset
+  locals a b:owner pair:Pair old:owner seen:ref<owner> n k:word plus other:Offset
   owner.from a input ?
   owner.from b input input else no_b
   pack pair a b

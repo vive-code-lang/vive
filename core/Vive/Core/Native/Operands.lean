@@ -45,7 +45,10 @@ def Emitter.place (e : Emitter) (i : Nat) : String :=
 
 /-- The storage object of a value or a borrowed reference to that value. -/
 def Emitter.storagePlace (e : Emitter) (i : Nat) (ty := e.slots[i]!.ty) : String :=
-  if ty matches .ref _ then "(*" ++ e.place i ++ ")" else e.place i
+  let place := e.place i
+  if isRef ty then "(*" ++ place ++ ")" else place
+where
+  isRef (t : Ty) := t matches .ref _
 
 def Emitter.contents (e : Emitter) (i : Nat) : Result String := do
   return e.storagePlace i (← e.typeAt i)

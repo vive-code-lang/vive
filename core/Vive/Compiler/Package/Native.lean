@@ -35,7 +35,7 @@ structure AccessRemark where
 
 structure InlineHost where
   symbol : String
-  fpEnvironment : Bool
+  preamble : String
   wrapper : Native.HostABI.Wrapper
   unit : C.TranslationUnit
   typeExtents : List Native.TypeExtent
@@ -48,11 +48,6 @@ private def importTable (layout : Native.Layout) (b : Native.HeaderImports) :=
   let drops := b.stores.map layout.dropName
   b.declaration layout ++ String.intercalate "\n" declarations ++ "\nconst struct " ++ b.symbol ++ " " ++
     b.symbol ++ " = { " ++ String.intercalate ", " (drops ++ b.workers.map Prod.fst) ++ " };"
-
-/-- Redirect direct calls only. Taking the address still names the external ABI. -/
-private def InlineHost.preamble (h : InlineHost) :=
-  Native.exportHeader h.fpEnvironment ++ "\n" ++
-    s!"#define {h.symbol}(...) VIVE_INLINE_FN({h.symbol})(__VA_ARGS__)\n"
 
 def InlineHost.extentsAt (h : InlineHost) (start : Nat) :=
   let offset := start + h.preamble.utf8ByteSize
@@ -168,8 +163,8 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
                        imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
   let layout ← layout.withMembers graph policy.sourceMembers
   let l := {l with layout}
-  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
-    (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
+  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol
+    {protectCancellation := false, embedded := true, invalidInputs := recipe.entryRanges.map WordContract.invalidInput}
   let (unit,extents) ← (← localRecipe.emitted l).renderWithTypes (tables := localRecipe.tables graph) (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
     (providerIncludes := includes headers layout recipe.inlineBodies)
     (inlineWorkers := policy.inlineWorkers.getD symbol {})
@@ -177,7 +172,10 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
   let providers ← Native.checkForeignSymbols l symbol
   let foreigns := if providers.isEmpty then [] else [Native.providerDeclarations providers]
   let declarations := unit.declarations ++ foreigns
-  return some ⟨symbol,l.fpEnvironment,wrapper,{unit with declarations},extents,layout.linkedImports?⟩
+  -- Redirect direct calls only. Taking the address still names the external ABI.
+  let preamble := layout.exportHeader l.fpEnvironment ++ "\n" ++
+    s!"#define {symbol}(...) VIVE_INLINE_FN({symbol})(__VA_ARGS__)\n"
+  return some ⟨symbol,preamble,wrapper,{unit with declarations},extents,layout.linkedImports?⟩
 
 /-- Constructors and projections publish a package disposer. Their bound wrapper must
     run in the group that owns that address, even when the body is separate. -/
@@ -248,7 +246,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let root := recipe.root
   let symbol := recipe.symbol
   let routed ← recipe.workerContexts l protect
-  let mut decls := [Native.exportHeader l.fpEnvironment]
+  let mut decls := [l.layout.exportHeader l.fpEnvironment]
   let cleanup := recipe.host && symbol.startsWith StorageProvider.cleanupPrefix
   let cleanupFP := cleanup && (l.entryFP || (recipe.flags.testBit 4 && !symbol.startsWith StorageProvider.effectPrefix))
   if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
@@ -260,13 +258,13 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
     let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q
-    let invalid := recipe.entryRanges.map WordContract.invalidInput
-    let declared := seen.frames.contains symbol
-    let masked := concurrent || options.masked.contains symbol
-    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol masked false false
-      (cleanupFP := cleanupFP) (invalidInputs := invalid) (reborrow := recipe.reborrow) (sharedFrame := recipe.sharedFrame) (storageDeclared := declared)
+    let frame : Native.HostABI.FrameOptions :=
+      { protectCancellation := concurrent || options.masked.contains symbol
+        invalidInputs := recipe.entryRanges.map WordContract.invalidInput
+        reborrow := recipe.reborrow, sharedFrame := recipe.sharedFrame, storageDeclared := seen.frames.contains symbol }
+    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol {toFrameOptions := frame, cleanupFP}
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
-      Native.HostABI.companion form l.toModule q symbol masked invalid reborrow recipe.sharedFrame declared
+      Native.HostABI.companion form l.toModule q symbol {frame with reborrow}
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
     let embedded ← recipe.inlineHost? headers options
@@ -281,8 +279,9 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       let frames ← recipe.splitFrames.mapM fun frame => do
         let q ← graph.procedure root
         let masked := concurrent || options.masked.contains recipe.symbol
-        let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol masked false false
-          (form := .bound .execute) (reborrow := frame.reborrow) (storageDeclared := seen.frames.contains frame.symbol)
+        let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol
+          {protectCancellation := masked, form := .bound .execute, reborrow := frame.reborrow,
+           storageDeclared := seen.frames.contains frame.symbol}
         return w.code
       return workers ++ extra ++ frames
     pure (output.flatten, none, none)

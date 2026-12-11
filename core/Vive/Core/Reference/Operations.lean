@@ -1,4 +1,5 @@
-import Vive.Core.Reference.Primitive
+import Vive.Core.IR.Program
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.CallSlots
 
 /-! Call arguments, byte-window projection and restoration on ordinary returns. -/

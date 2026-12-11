@@ -1,3 +1,4 @@
+import Vive.InputArity
 import Vive.Core.Check
 import Vive.Core.Reference.Host
 
@@ -38,7 +39,7 @@ def runEntry (p : Checked) (flags : List String) : Result String := do
   let output ← proc.hostEntryResult
   let some d := proc.args[output]!.ty.intDomain? | throw "expected an integer result"
   let live := proc.args.filter (·.live)
-  unless live.length == words.length do throw s!"value entry expects {live.length} word input(s)"
+  unless live.length == words.length do throw (inputArityError name (live.map (·.name)) words.length)
   let inputs ← (live.zip words).mapM fun (s,n) => HostInput.word <$> parseIntInput s.ty n
   let policy : RunPolicy := {
     maxElements := (limits.lookup "--max-elements").getD ({} : RunPolicy).maxElements,
@@ -48,10 +49,5 @@ def runEntry (p : Checked) (flags : List String) : Result String := do
   if ok then
     return "{\"status\":\"ok\",\"result\":" ++ toString (d.rep.decode word.get!) ++ "}"
   return "{\"status\":\"err\",\"result\":null}"
-
-def checkMain (p : Checked) : Result Unit := do
-  let some entry := p.procs.find? (·.decl.name == "main") | throw "expected a main procedure"
-  if entry.decl.args.any (·.live) then throw "executable main must take no input"
-  discard <| entry.decl.wordEntryResult
 
 end Vive.Core.Reference

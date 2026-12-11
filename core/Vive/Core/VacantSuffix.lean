@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flat
-import Vive.Core.CallFrame
+import Vive.Core.CallFrame.Model
 
 namespace Vive.Core.VacantSuffix
 

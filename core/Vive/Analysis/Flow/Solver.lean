@@ -1,0 +1,74 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeSet.Basic
+
+namespace Vive.Analysis
+
+/-- Limit remembered owner facts per edge. Dropping a fact keeps the original
+    access checked and bounds the cost of intersections at wide joins. -/
+def factLimit : Nat := 32
+
+@[inline] def factAt (a : Array (Option α)) (i : Nat) : Option α := (a[i]?).join
+
+/-- Visit an index range without allocating a list of labels. -/
+@[specialize] def Flow.allIndices (p : Nat → Bool) : Nat → Bool
+  | 0 => true
+  | n+1 => p n && Flow.allIndices p n
+
+/-- Check a forward solution independently of the visitation order. A reachable
+    label must account for *every* incoming edge, including loop backedges. -/
+def closedBy (covers : α → α → Bool) (entry : α)
+    (transfer : Nat → α → List (Nat × α)) (a : Array (Option α)) : Bool :=
+  (factAt a 0).any (covers · entry) &&
+    Flow.allIndices (fun pc => (factAt a pc).all fun f =>
+      (transfer pc f).all fun (dst, out) => (factAt a dst).any (covers · out)) a.size
+
+def closed [BEq α] (entry : α) (join : α → α → α)
+    (transfer : Nat → α → List (Nat × α)) (a : Array (Option α)) : Bool :=
+  closedBy (fun stored out => stored == out || join stored out == stored) entry transfer a
+
+/-- Worklist result before closure validation, with the number of blocks visited. -/
+@[specialize] private def runWorklist [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α → α → α)
+    (transfer : Nat → α → List (Nat × α))
+    (first : β) (take : β → Option (Nat × β)) (push : Nat → β → β) : Nat × Option (Array (Option α)) := Id.run do
+  if size == 0 then return (0,none)
+  let mut facts := (Array.replicate size (none : Option α)).set! 0 (some entry)
+  let mut pending := first
+  let mut queued := (Array.replicate size false).set! 0 true
+  for visit in [:32 * size + 1] do
+    let some (pc,rest) := take pending | return (visit,some facts)
+    pending := rest
+    queued := queued.set! pc false
+    let some input := facts[pc]! | continue
+    for (dst, out) in transfer pc input do
+      -- A conservative transfer can enumerate an impossible outcome whose
+      -- target was never required to exist by the checker.
+      if dst ≥ size then return (visit+1,none)
+      let mut next := out
+      if let some old := facts[dst]! then
+        if old == out then continue
+        next := merge pc dst old out
+        if old == next then continue
+      facts := facts.set! dst (some next)
+      unless queued[dst]! do
+        pending := push dst pending
+        queued := queued.set! dst true
+  return (32*size+1,none)
+
+opaque iterate [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α → α → α)
+    (transfer : Nat → α → List (Nat × α)) : Nat × Option (Array (Option α)) :=
+  runWorklist size entry merge transfer [0] (fun | [] => none | pc :: rest => some (pc,rest)) List.cons
+
+/-- Preserve source-order widening without linearly searching the pending PCs. -/
+opaque iterateInSourceOrder [BEq α] (size : Nat) (entry : α) (merge : Nat → Nat → α → α → α)
+    (transfer : Nat → α → List (Nat × α)) : Nat × Option (Array (Option α)) :=
+  runWorklist size entry merge transfer (({} : Std.TreeSet Nat).insert 0)
+    (fun pending => pending.min?.map fun pc => (pc,pending.erase pc)) (fun pc q => q.insert pc)
+
+/-- Unreached labels have no facts. Exhaustion abandons the entire analysis;
+    a partially visited CFG must never license removal of a check. -/
+def forward [BEq α] (size : Nat) (entry : α) (join : α → α → α)
+    (transfer : Nat → α → List (Nat × α)) : Option (Array (Option α)) := do
+  let a ← (iterate size entry (fun _ _ => join) transfer).2
+  if closed entry join transfer a then return a else none
+
+end Vive.Analysis

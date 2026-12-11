@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Compiler.Optimization.OwnerDefaults.Foreign
 
 /-! The modeled allocator takes the ordinary Reference decision and

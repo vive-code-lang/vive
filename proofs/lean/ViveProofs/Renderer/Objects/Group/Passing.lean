@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Group.Preflight
 import Vive.Core.Native.ObjectC.Machine.Supply
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import ViveProofs.Renderer.Views.Group.Projection
 
 namespace ViveProofs.Renderer.Objects.Group

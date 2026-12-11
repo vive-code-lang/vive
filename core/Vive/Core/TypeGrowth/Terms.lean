@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth.Assignments
-import Vive.Core.Typing.Nominals
+import Vive.Core.Typing.Nominals.Terms
 
 /-! Subterms of a supplied template and projections of its instances.
     Family dispatch can read arguments inside a substituted receiver. -/

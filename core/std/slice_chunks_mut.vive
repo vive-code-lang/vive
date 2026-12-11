@@ -3,9 +3,9 @@ import iter_steps.vive
 # The policy receives just the yielded range. It retains its state on either exit.
 method visit_mut_chunk<P,T> in child:mutslice<T> state:P ok = err =
 
-private record ChunkBounds front:word stop:word width:word short:word left:word reverse:word
+private record ChunkBounds front stop width short left reverse:word
 resource SliceChunksMut<T> data:buffer<T> bounds:ChunkBounds
-resource SliceChunksExactMut<T> chunks:SliceChunksMut<T> remainder:word length:word
+resource SliceChunksExactMut<T> chunks:SliceChunksMut<T> remainder length:word
 
 places: word
 

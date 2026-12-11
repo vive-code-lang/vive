@@ -4,7 +4,7 @@ import Vive.Core.CallEffects.Permissions
 import Vive.Core.Optimize.Inputs
 import Vive.Core.TypeLabel
 import Vive.Core.ScalarInputs
-import Vive.Core.StorageProvider
+import Vive.Core.Foreign.Grants
 import Vive.Identifier
 import Vive.Compiler.Package.Dependencies
 
@@ -87,15 +87,9 @@ def environment (p : Checked) : Std.HashMap String Nat :=
 abbrev StorageLookup := Option (List Ty → Result (List (Record × StorageProvider)))
 
 def grantSite (policies : StorageLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
-  let grants := match q.decl.nativeLeaf with
-    | some (.assembly _) => ["asm:" ++ q.decl.origin]
-    | some (.region ..) => ["region:" ++ q.decl.origin]
-    | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
-    | some (.linked w) => w.grants
-    | none => []
   let storage ← policies.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
   let targets := storage.filterMap (·.2.callee?)
-  return ⟨q.decl.name,calls q ++ targets,(grants ++ StorageProvider.hostOrigins storage).eraseDups⟩
+  return ⟨q.decl.name,calls q ++ targets,(q.providerGrants ++ StorageProvider.hostOrigins storage).eraseDups⟩
 
 /-- An ABI exposes a set of provider grants. Its serialized order
     is independent of root traversal and dependency order. -/

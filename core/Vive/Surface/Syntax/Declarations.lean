@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Tree
 
 namespace Vive.Surface
 
@@ -72,7 +72,7 @@ structure Decl where
   /-- Inclusive range from the visibility modifier or declaration keyword/name to the last
       delimiter, in the original file. Useful for authoring tools editing a complete unit. -/
   span : Token × Token := default
-  /-- Ordinary definitions and `implements` both retain the braces delimiting editable code. -/
+  /-- Ordinary definitions and `implements` retain the delimiters of the editable body. -/
   bodySpan : Option (Token × Token) := none
   deriving Inhabited, Repr
 

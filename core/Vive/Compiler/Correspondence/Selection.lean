@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link
-import Vive.Compiler.Package.Admission
-import Vive.Core.KeyLower
+import Vive.Compiler.Correspondence.Selection.Instances
+import Vive.Compiler.Package.Image
+import Vive.Core.Check.Resolve
+import Vive.Core.Instantiation.Callees
 import Vive.Core.SSA.Physical
 import Vive.Core.TypeLayout
 
@@ -10,16 +12,6 @@ import Vive.Core.TypeLayout
     linked output. Only its list of concrete worker names is a proposal. -/
 namespace Vive.Compiler.Correspondence.Selection
 open Core Reference
-
-abbrev Names := List (ProcInstance × String)
-
-def instanceOf (named : Names) (symbol : String) : Option ProcInstance :=
-  if named.isEmpty then some ⟨symbol,[]⟩
-  else (named.find? (·.2 == symbol)).map Prod.fst
-
-def symbolOf (named : Names) (i : ProcInstance) : Option String :=
-  if named.isEmpty then if i.types.isEmpty then some i.name else none
-  else named.lookup i
 
 structure Inputs where
   definition : String → Option Package.Body
@@ -30,15 +22,6 @@ structure Inputs where
 def standalone (input : Checked) : Inputs :=
   {definition := fun n => (input.findProc? n).map Package.Body.pack,
    bindings := input.methods, records := input.records}
-
-/-- The admitted member and body must describe the same call, including
-    each formal's entry/exit occupancy and exact or alternative parents. -/
-abbrev SameContract (signature body : Proc) :=
-  signature.name = body.name ∧ signature.params = body.params ∧
-  signature.args.length = body.args.length ∧
-  (Link.places signature).take signature.args.length = (Link.places body).take body.args.length ∧
-  signature.requiredReadOnly = body.requiredReadOnly ∧ signature.capabilities = body.capabilities ∧
-  signature.nativeLeaf = body.nativeLeaf ∧ Link.SameBoundary id signature body
 
 private def definition (m : Package.Member) (name : String) : Option Package.Body := do
   let body ← m.body
@@ -244,10 +227,6 @@ def instruction (src : Inputs) (linked : Checked) (named : Names)
   | .step (.set dst (.lit value)) y z =>
     (specializedLiteral src d args pc dst value).map fun size => .step (.set dst (.lit size)) y z
   | ins => some ins
-
-def decl (d : Proc) (inst : ProcInstance) (symbol : String) : Proc :=
-  let slot := fun (s : Slot) => {s with ty := s.ty.subst (d.params.zip inst.types)}
-  { d with name := symbol, params := [], args := d.args.map slot, locals := d.locals.map slot }
 
 /-- Represent already resolved instructions without asking the SSA builder
     to optimize them again. SSA.physical_frame gives the exact allocation. -/

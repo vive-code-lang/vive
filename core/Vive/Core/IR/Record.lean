@@ -24,6 +24,11 @@ inductive ValueUse where
   | duplicate | forget | share
   deriving BEq, DecidableEq, Repr, Inhabited
 
+def ValueUse.spelling : ValueUse → String
+  | .duplicate => "copy"
+  | .forget => "forget"
+  | .share => "share"
+
 /-- A nominal resident selects both sides of its storage contract. -/
 structure StorageAllocator where
   allocate : String
@@ -74,8 +79,19 @@ structure Record where
   emptyValue? : Option (List (String × Int)) := none
   deriving Repr, Inhabited
 
+def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
+
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
-  r.fields.map fun f => { f with ty := f.ty.subst (r.params.zip args) }
+  let bindings := r.params.zip args
+  r.fields.map fun f => { f with ty := f.ty.subst bindings }
+
+/-- A layout without type arguments can reuse its declared fields on every projection. -/
+@[inline] private def Record.specializedFields (r : Record) (args : List Ty) : List Field :=
+  if args.isEmpty then r.fields else r.fieldsAt args
+
+@[csimp] private theorem Record.fieldsAt_eq : Record.fieldsAt = Record.specializedFields := by
+  funext r args
+  cases args <;> simp [specializedFields, fieldsAt, Ty.subst_empty]
 
 /-- The same field indices describe the checker, the reference payload and the native union. -/
 def Record.caseFields (r : Record) (args : List Ty) (tag : Nat) : List (Field × Nat) :=

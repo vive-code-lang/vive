@@ -1,0 +1,10 @@
+host A_b c:word
+host A b_c:word
+
+proc difference in val left:A_b val right:A result?:word ok = result err =
+  locals other:word
+  field result left A_b.c
+  field other right A.b_c
+  sub result result other
+  return ok
+end

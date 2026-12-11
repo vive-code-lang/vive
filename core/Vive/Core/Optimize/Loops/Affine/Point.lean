@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Affine.Schedule
-import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.Elision.Address
+import Vive.Core.Optimize.IndexedAccess
 
 namespace Vive.Core.Loops.Affine
 
