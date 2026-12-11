@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Diagnostic
 import Vive.Core.Instantiation.ReachProof
 
 /-! Locate a diagnostic edge in the calling worker. Only edges on
