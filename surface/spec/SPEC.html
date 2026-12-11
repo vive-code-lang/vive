@@ -3142,10 +3142,12 @@ literal range.</p>
 <code>-1 | rhs</code>. A failure in <code>rhs</code> is observable. Constant folding checks
 each intermediate. The logical operators <code>&amp;&amp;</code> and <code>||</code> take <code>Bool</code> and
 short-circuit. Numeric operators reject <code>Bool</code> and distinct nominal domains.
-Prefix <code>~</code> complements a numeric operand in its 64-bit carrier.
-It yields <code>2^64 - 1 - x</code> for an unsigned domain and <code>-1 - x</code> for
-a signed domain. The ordinary nominal bounds apply to the result,
-including an intermediate such as the inner <code>~x</code> in <code>~~x</code>.
+Prefix <code>~x</code> flips the bits of the operand before any outer conversion.
+For an unsigned built-in of width <code>w</code>, it yields <code>2^w - 1 - x</code>.
+For a signed value, it yields <code>-1 - x</code>. A named unsigned domain uses
+a 64-bit carrier even when its interval is written as <code>domain Octet = u8;</code>.
+Use <code>~u8(x)</code> to flip eight bits. The nominal bounds apply to each
+result, including the inner <code>~x</code> in <code>~~x</code>.
 The parser uses <code>..</code> as a
 separator in count loops and byte windows. <a href="#s-expr-001">Precedence</a> · <a href="../tests/numeric/bitwise/README.md">Nonnegative bitwise cases</a> · <a href="../tests/numeric/signed/bits/CONTRACT.md">Sign-extension contract</a></p>
 <h4 id="shifting-by-a-checked-count">Shifting by a checked count</h4>

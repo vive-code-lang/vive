@@ -57,6 +57,9 @@ Use `word`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`
 and `bool` directly. Integer widths set the checked range. For a
 [signed difference of two bytes](spec/examples/value-widths.vive),
 convert both inputs to `i16` before subtracting.
+For a byte `x:u8`, `word(~x)` flips eight bits before widening.
+`~word(x)` flips all 64 bits. A named domain such as `domain Octet = u8;`
+sets the interval and keeps the 64-bit carrier.
 
 <!-- vive:run -->
 ```sh

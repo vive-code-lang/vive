@@ -3526,10 +3526,12 @@ Both operands evaluate once, left to right, even in `0 & rhs` or
 `-1 | rhs`. A failure in `rhs` is observable. Constant folding checks
 each intermediate. The logical operators `&&` and `||` take `Bool` and
 short-circuit. Numeric operators reject `Bool` and distinct nominal domains.
-Prefix `~` complements a numeric operand in its 64-bit carrier.
-It yields `2^64 - 1 - x` for an unsigned domain and `-1 - x` for
-a signed domain. The ordinary nominal bounds apply to the result,
-including an intermediate such as the inner `~x` in `~~x`.
+Prefix `~x` flips the bits of the operand before any outer conversion.
+For an unsigned built-in of width `w`, it yields `2^w - 1 - x`.
+For a signed value, it yields `-1 - x`. A named unsigned domain uses
+a 64-bit carrier even when its interval is written as `domain Octet = u8;`.
+Use `~u8(x)` to flip eight bits. The nominal bounds apply to each
+result, including the inner `~x` in `~~x`.
 The parser uses `..` as a
 separator in count loops and byte windows. [Precedence](#s-expr-001) · [Nonnegative bitwise cases](../tests/numeric/bitwise/README.md) · [Sign-extension contract](../tests/numeric/signed/bits/CONTRACT.md)
 

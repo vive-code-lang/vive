@@ -20,8 +20,11 @@ abbrev Fold := Pass Constants
 /-- Complement depends on the carrier's signedness even at zero.
     A rigid numeric parameter has no domain until specialization. -/
 def unaryValue (types : TypeEnv) (operand : Option Ty) (op : Token) (v : Int) : Option Int :=
-  if op.text == "~" then
-    (operand.bind types.domain).map fun d => if d.lower < 0 then -1 - v else (2^64 : Int) - 1 - v
+  if op.text == "~" then do
+    let ty ← operand
+    let d ← types.domain ty
+    if d.lower < 0 then return -1 - v
+    return Int.ofNat (types.complementMask ty).toNat - v
   else some (if op.text == "!" then 1-v else -v)
 
 /-- Negative operands use signed transport. A symbolic pair of

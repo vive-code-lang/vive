@@ -100,6 +100,12 @@ def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
     return ⟨d.lo,d.hi⟩
   | _ => none
 
+/-- Unsigned built-ins complement their representation bits. Signed values
+    are sign-extended and declared intervals use the full word carrier. -/
+def TypeEnv.complementMask (e : TypeEnv) (ty : Ty) : UInt64 := Id.run do
+  let some (.integer d) := Intrinsic.lookup? ty.spelling e.declared | return -1
+  return if d.rep.signed then -1 else d.hi.toNat.toUInt64
+
 /-- A resolved type keeps its meaning across module boundaries. In a
     local body a helper wins even while its signature awaits inference. -/
 def TypeEnv.converts (e : TypeEnv) (t : Token) :=
