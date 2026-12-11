@@ -13,10 +13,11 @@ def sourceType : Core.Ty → Except String Ty
   | .host (.slice (.record n)) => pure (.hostSlice (.host n))
   | t => throw s!"unsupported Core host field '{t.spelling}'"
 
-/-- Visit requested public schemas and their reachable record fields once, including cycles. -/
-def schemas (catalog : Provider.Catalog) (roots : Array String) : Except String Schemas := do
-  let mut result : Schemas := {}
-  let mut pending := roots.toList
+/-- Add one public root and its reachable records. Sharing the result across roots
+    visits each record once and keeps errors with the original request. -/
+def collect (catalog : Provider.Catalog) (known : Schemas) (name : String) : Except String Schemas := do
+  let mut result := known
+  let mut pending := [name]
   while !pending.isEmpty do
     let root := pending.head!
     pending := pending.tail
@@ -30,12 +31,15 @@ def schemas (catalog : Provider.Catalog) (roots : Array String) : Except String 
       throw s!"{root}: requires a complete available public host schema"
     let mut fields := #[]
     for f in n.fields do
-      let ty ← sourceType f.ty
+      let ty ← (sourceType f.ty).mapError fun why => s!"{root}.{f.name}: {why}"
       match ty with
       | .host child | .hostSlice (.host child) => pending := child :: pending
       | _ => pure ()
       fields := fields.push (f.name,ty)
     result := result.insert root fields
   return result
+
+def schemas (catalog : Provider.Catalog) (roots : Array String) : Except String Schemas :=
+  roots.foldlM (collect catalog) {}
 
 end Vive.Surface.Host

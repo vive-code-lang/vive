@@ -105,7 +105,9 @@ Write one `word` per Core type parameter in the explicit target, such as
 `= vector_push[word]`. If the count is wrong, the diagnostic shows the
 target spelling. For a mismatched scalar parameter, use the missing Core
 input name in the prototype and keep the Surface domain. Parameter order
-can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
+can differ. A host schema error points to the parameter’s `host` type,
+including when one of its fields needs a missing record.
+[Provider binding rules](spec/SPEC.md#s-library-002)
 
 For file-backed providers, the Surface request server reads the sources and
 resolves imports on each check. It can reuse the last checked declarations

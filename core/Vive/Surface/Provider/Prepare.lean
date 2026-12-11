@@ -21,16 +21,34 @@ private def localVariant (m : ParsedModule) (env : TypeEnv) (d : Decl)
     m.declarations.any fun decl => decl.name.text == t.spelling && decl.isPublic == result.isPublic &&
       (decl.value matches .resource (some _))
 
+private def hostSite (decl : Decl) (param : String) : Token := Id.run do
+  let .function fn := decl.value | return decl.name
+  let some arg := fn.params.find? (·.name.text == param) | return decl.name
+  let some (.host tag) := arg.type | return arg.name
+  return tag
+
+private def hostSchemas (c : Catalog) (env : TypeEnv) (decls : Sites)
+    (entry : String × ParsedModule) : Except String Host.Schemas := do
+  let mut schemas := {}
+  for (name,sig) in env.signatures do
+    for (param,ty) in sig.params do
+      let .host root := ty | continue
+      let checked := if c.access.hosts then Host.collect c schemas root
+        else .error "explicit host types require a checked Source host provider"
+      match checked with
+      | .ok more => schemas := more
+      | .error why =>
+        let (path,site) := (decls[name]?.map fun (p,d) => (p,hostSite d param)).getD (entry.1,entry.2.name)
+        failAt path site.toSite (if c.access.hosts then "S_TYPE" else "S_LIBRARY") why
+  return schemas
+
 /-- Bind providers before checking bodies. Package imports and operation targets may
     supply ordinary signatures separately via the caller's exclusions. -/
 def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : TypeEnv)
     (exclude : Std.HashSet String := {}) : Except String (TypeEnv × Plans) := do
   let mut decls : Sites := {}
-  let mut roots := #[]
   for (path,m) in sources do
     for d in m.declarations do decls := decls.insert d.name.text (path,d)
-  for (_,sig) in env.signatures do
-    for (_,t) in sig.params do if let .host n := t then roots := roots.push n
   let (env,residents) <- prepareResidents c sources env decls
   let operations := {env with resources := env.resources.filter (fun name _ => !env.residents.contains name)}
   let duties <- Operations.prepareDuties (some c) sources operations
@@ -44,12 +62,7 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
       failAt path d.name.toSite "S_RESOURCE" "trap finalizer must consume only this owner on both exits"
     if fn.body matches .provider .. then explicitResources := explicitResources.insert resource
   let owners ← resourceTypes c env decls sources[0]! duties.carriers
-  if !roots.isEmpty && !c.access.hosts then
-    let head := sources[0]!
-    failAt head.1 head.2.name.toSite "S_LIBRARY" "explicit host types require a checked Source host provider"
-  let schemas ← (Host.schemas c roots).mapError fun why =>
-    let head := sources[0]!
-    s!"{head.1}:{head.2.name.line}:{head.2.name.column}: S_TYPE: {why}"
+  let schemas ← hostSchemas c env decls sources[0]!
   let env := {env with hosts := schemas, pendingRoots := duties.roots
                        ownerTypes := owners.fold (init := env.ownerTypes) fun m n t => m.insert n t.spelling}
   let mut plans := residents.fold (init := duties.plans) fun found name plan => found.insert name plan
