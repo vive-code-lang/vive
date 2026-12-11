@@ -1,4 +1,4 @@
-"""Check generic host text policies and the reserved associated-type spelling."""
+"""Check generic host text policies and escaped Rust names."""
 import os
 from pathlib import Path
 import subprocess
@@ -16,6 +16,7 @@ def main():
             ("equal.vive", "equal_pair", "driver.rs", "VIVE_TEXT_EQUALITY_MODULE",
              "4490 independent complete-byte equality histories; 8980 policy observations\n"),
             ("record.vive", "read_value", "record_driver.rs", "VIVE_TEXT_RECORD_MODULE", ""),
+            ("names.vive", "difference", "names.rs", "VIVE_NAMES_MODULE", ""),
         ):
             generated = out / (procedure + ".rs")
             emitted = subprocess.run([EXPORT, "export", HERE / source, procedure],
@@ -29,7 +30,7 @@ def main():
                                     check=True, timeout=120)
             if emitted.stderr or result.stderr or result.stdout != expected:
                 raise ValueError("unexpected generic host text result: " + procedure)
-    print("Generic host text policies and the reserved record name passed.")
+    print("Generic host text policies and Rust name resolution passed.")
 
 
 if __name__ == "__main__":

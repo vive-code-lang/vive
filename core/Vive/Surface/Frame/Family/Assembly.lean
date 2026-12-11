@@ -37,9 +37,9 @@ def read (path line : String) (number : Nat) (env : Substitution.Bindings)
     (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Directive := do
   let tokens := rowTemplate (← lexFrame path line number)
   let c : Cursor := {path,tokens,pos := 2}
-  match tokens[1]!.text with
+  match FamilyDirective.operation tokens 0 with
   | "let" =>
-    let (_,c) ← Pass.finish StaticWord.binder c
+    let (_,c) ← StaticWord.binder path tokens 0
     let (key,n,_) ← StaticWord.read books path (bound env tokens c.pos) 0
     return .binding key n
   | "if" =>

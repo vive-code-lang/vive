@@ -3,7 +3,7 @@ import Vive.Surface.Authoring.Graph
 import Vive.Surface.Authoring.Sites
 import Vive.Surface.Ownership.Reports
 import Vive.Surface.Authoring.Context
-import Vive.Surface.Driver.FrameInput
+import Vive.Surface.Authoring.Frames
 import Vive.Surface.Driver.Module
 
 namespace Vive.Surface.Authoring
@@ -59,8 +59,8 @@ private def selectContext (p : Program) (obj : Json) : Except String Json := do
   if full then answer := answer.setObjVal! "source_context" fullFacts
   return answer
 
-private def context (prog : Program) (obj : Json) : IO Json := do
-  match selectContext prog obj with
+private def reply (selected : Except String Json) : IO Json := do
+  match selected with
   | .ok value => return value
   | .error err =>
     if err.startsWith "E_ENTRY: " then return Json.mkObj [("selection_error",toJson (err.drop 9))]
@@ -70,16 +70,22 @@ private def context (prog : Program) (obj : Json) : IO Json := do
     For mixed modules, check physical declarations before projecting value bodies. -/
 private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions) : IO Json := do
   let text ← Driver.stringField obj "source"
-  let (prog,files) ← if Source.isPhysicalSource text then do
+  let (answer,files) ← if Source.isPhysicalSource text then do
     let input ← Driver.FrameRequest.load path text obj
-    let files ← input.sources
-    let graph ← IO.ofExcept <| ModuleGraph.restore files.capture files.texts
-    pure (← Program.ofGraph graph options, files)
+    let files := input.sources
+    let entry ← Driver.stringField obj "entry"
+    if frameEntry input entry then
+      let expand := (obj.getObjValAs? (Array String) "expand").toOption.getD #[]
+      pure (frameContext input files entry expand (enabled obj "dependencies"), files)
+    else
+      let graph ← IO.ofExcept <| ModuleGraph.restore files.capture files.texts
+      pure (selectContext (← Program.ofGraph graph options) obj,files)
   else do
     let prog ← Program.loadWith path options
-    pure (prog, CapturedSources.ofGraph prog.graph)
-  let value ← context prog obj
-  return (value.setObjVal! "files" files.filesJson).setObjVal! "imports" files.imports
+    pure (selectContext prog obj, CapturedSources.ofGraph prog.graph)
+  let value ← reply answer
+  let lib ← ModuleGraph.libraries
+  return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
 def request (operation : String) (obj : Json) : IO Json := do
@@ -103,6 +109,6 @@ def request (operation : String) (obj : Json) : IO Json := do
       if unit.label == org.label then names := names.insert org.name n
     return sites unit.parsed prog.checked prog.ownership names (Driver.string? obj "entry")
       ((Driver.string? obj "sourceName").getD unit.label)
-  context prog obj
+  reply (selectContext prog obj)
 
 end Vive.Surface.Authoring

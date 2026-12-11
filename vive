@@ -1,106 +1,83 @@
 #!/usr/bin/env python3
-"""Research workbench CLI. Arithmetic compiler scope is intentionally explicit."""
-import argparse
-import json
+"""Run Vive from a checkout."""
 import os
-import subprocess
-import sys
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "python/vive"))
+from commands import USAGE, dispatch
 
-def project_command(argv):
-    if not argv:
-        return False
-    if argv[0] in ("test", "lock", "deps"):
-        return True
-    if argv[0] not in ("check", "build", "run"):
-        return False
-    if len(argv) == 1 or argv[1].startswith("-"):
-        return Path("vive.toml").is_file()
-    path = Path(argv[1])
-    return path.is_dir() or path.suffix in (".toml", ".vpkg")
+
+def utility(argv):
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="vive")
+    sub = parser.add_subparsers(dest="command")
+    docs = sub.add_parser("docs", description="Build and serve the manual. Run 'make setup' first.")
+    docs.add_argument("--port", type=int, default=8787, help="localhost port (default: %(default)s)")
+    docs.add_argument("--build-only", action="store_true", help="write the manual to site/ and exit")
+    sub.add_parser("verify")
+    experiment = sub.add_parser("experiment")
+    experiment.add_argument("kind", choices=("resources", "size", "parallel", "size-optimization",
+                                             "generic-sharing", "defra-counter", "all", "all-research"))
+    args = parser.parse_args(argv)
+    if args.command == "docs":
+        command = ["scripts/build_site.py"]
+        if not args.build_only:
+            command += ["--serve", "--port", str(args.port)]
+    elif args.command == "verify":
+        command = ["scripts/verify.py"]
+    else:
+        command = ["experiments/run.py", args.kind]
+    os.chdir(ROOT)
+    venv = ROOT / ".venv/bin/python"
+    python = venv if venv.is_file() else sys.executable
+    os.execv(python, [python, *command])
+
+
+def tool(name, args):
+    binary = ROOT / "core/.lake/build/bin" / name
+    try:
+        os.execv(binary, [binary, *args])
+    except FileNotFoundError:
+        sys.exit(f"Build the compiler from the checkout root with './dev build {name}'.")
+
+
+def main(argv):
+    if argv == ["--version"]:
+        import tomllib
+        print(tomllib.loads((ROOT / "core/lakefile.toml").read_text())["version"])
+        return
+    if argv and argv[0] in ("docs", "verify", "experiment"):
+        utility(argv)
+    if argv[:1] == ["lsp"]:
+        tool("viveLsp", argv[1:])
+    if argv[:1] == ["numeric"]:
+        sys.path.insert(0, str(ROOT / "experiments"))
+        from numeric import main as numeric_main
+        return numeric_main(argv[1:])
+
+    route, args = dispatch(argv, checkout=True)
+    if route == "help":
+        print(USAGE + """
+
+Checkout commands
+  context FILE --entry NAME [--expand NAME] [--dependencies] [--format structured|source|auto]
+  build-lib | emit-core-exports | core-api | edit | request | serve
+  opt | coverage | lsp
+  docs | numeric | experiment | verify""")
+        return
+    if route == "host":
+        sys.path.insert(0, str(ROOT))
+        from surface.tools.driver_host import main as host_main
+        return host_main(args)
+    if route == "package":
+        sys.path.insert(0, str(ROOT))
+        from core.tools.packages.build import main as package_main
+        return package_main(args)
+    tool({"core": "vive", "surface": "surfaceCompiler", "native": "nativeC"}[route], args)
 
 
 if __name__ == "__main__":
-    argv = sys.argv[1:]
-    if argv[:1] == ["lsp"]:
-        server = ROOT / "core/.lake/build/bin/viveLsp"
-        if not server.is_file():
-            sys.exit("Build the language server with 'cd core && lake build viveLsp'.")
-        os.execv(server, [str(server), *argv[1:]])
-    if argv[:1] == ["package"] or project_command(argv):
-        sys.path.insert(0, str(ROOT / "core/tools/packages"))
-        from build import main as package_main
-        sys.exit(package_main(argv[1:] if argv[0] == "package" else argv))
-sys.path.insert(0, str(ROOT / 'experiments'))
-from compiler import Diagnostic, build, compile_source, run
-
-
-def main():
-    parser = argparse.ArgumentParser(prog='vive', description="Use build, run, check, test, deps or lock with a package directory. "
-                                                 "Run './vive package --help' for project options and './vive lsp' for the language server. "
-                                                 "For a Surface module, use './surface/vive'. Passing a standalone .vive file "
-                                                 "to this driver selects the numeric research control.")
-    parser.add_argument('--version', action='version', version='vive 0.2.0-research (arithmetic + numeric-domain subsets)')
-    sub = parser.add_subparsers(dest='command', required=True)
-    for command in ('check', 'api', 'build', 'run'):
-        child = sub.add_parser(command)
-        child.add_argument('source')
-        child.add_argument('--json', action='store_true')
-        if command in ('build','run'):
-            child.add_argument('--profile', choices=['dev', 'size', 'speed'], default='size')
-        if command == 'build':
-            child.add_argument('--target', choices=['native', 'wasm'], default='native')
-            child.add_argument('-o', '--output')
-            child.add_argument('--export',dest='exports',action='append',help='Keep only this external entry; repeat for multiple roots')
-            child.add_argument('--unwind-tables',choices=['keep','omit'],default='keep',help='Native metadata policy; arithmetic checks are unchanged')
-        if command == 'run':
-            child.add_argument('--input', type=int, default=10)
-            child.add_argument('--entry', default='kernel')
-    docs = sub.add_parser('docs', help='build and serve the local manual',
-                          description="Build the local manual, language references and research atlas. "
-                                      "Run 'make setup' once to install the documentation dependencies.")
-    docs.add_argument('--port', type=int, default=8787, help='HTTP port on localhost (default: %(default)s)')
-    docs.add_argument('--build-only', action='store_true', help='write the static reader to site/ and exit')
-    sub.add_parser('verify')
-    experiment = sub.add_parser('experiment')
-    experiment.add_argument('kind', choices=['resources', 'size', 'parallel', 'size-optimization', 'generic-sharing', 'defra-counter', 'all', 'all-research'])
-    args = parser.parse_args()
-    try:
-        if args.command == 'check':
-            functions = compile_source(Path(args.source).read_text())
-            result = dict(ok=True, functions=[f['name'] for f in functions if not f.get('internal')], scope='numeric-domain subset' if hasattr(functions,'manifest') else 'arithmetic subset only')
-            if hasattr(functions,'manifest'):result['inference']=functions.manifest
-        elif args.command == 'api':
-            functions=compile_source(Path(args.source).read_text())
-            if hasattr(functions,'manifest'):result=functions.manifest
-            else:result=dict(scope='arithmetic subset',functions=[dict(name=f['name'],public=f.get('public',False),parameters=f['params'],result=f['result']) for f in functions])
-        elif args.command == 'build':
-            result = build(args.source, args.target, args.profile, args.output,args.exports,args.unwind_tables)
-        elif args.command == 'run':
-            result = run(args.source, args.input, args.entry, args.profile)
-        else:
-            python = ROOT / '.venv/bin/python'
-            interpreter = str(python) if python.exists() else sys.executable
-            if args.command == 'docs':
-                command = [interpreter, str(ROOT / 'scripts/build_site.py')]
-                if not args.build_only:
-                    command += ['--serve', '--port', str(args.port)]
-            elif args.command == 'verify':
-                command = [interpreter, str(ROOT / 'scripts/verify.py')]
-            else:
-                command = [interpreter, str(ROOT / 'experiments/run.py'), args.kind]
-            return subprocess.call(command, cwd=ROOT)
-        print(json.dumps(result, indent=2))
-        return 0
-    except Diagnostic as error:
-        print(json.dumps(dict(ok=False, diagnostic=error.as_dict())), file=sys.stderr)
-        return 1
-    except (OSError, ValueError) as error:
-        print(json.dumps(dict(ok=False, diagnostic=dict(code='T000', message=str(error)))), file=sys.stderr)
-        return 1
-
-
-if __name__ == '__main__':
-    raise SystemExit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -109,6 +109,13 @@ fn use(x:word) -> y:word = ??use
     query(path, keep="return err", reject="grants")
 
 
+def large_draft(path):
+    # A late marker used to overflow the stack while scanning ordinary tokens.
+    helpers = "".join(f"fn f{i}(x:word) -> y:word = x\n" for i in range(1024))
+    path.write_text(helpers + "fn last(x:word) -> y:word = ??pick\n")
+    assert not query(path, pick="x")
+
+
 def local_places(path):
     path.write_text("""fn test(flag:word,x:word) -> y:word
   if flag
@@ -182,6 +189,7 @@ if __name__ == "__main__":
         path = root / "entry.vive"
         split(path)
         calls(path)
+        large_draft(path)
         local_places(path)
         scalar(path)
         project(root / "packet")

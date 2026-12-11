@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Linked
 import Vive.Std.GrantSyntax
-import Vive.Compiler.Inspect.Replacements
-import Vive.Compiler.Correspondence.Link
+import Vive.Core.CallEffects.Permissions
+import Vive.Compiler.Inspect.Difference
+import Vive.Compiler.Load
 import Vive.Core.DebugInfo
-import Vive.Core.Declarations.Projection
+import Vive.Core.Declarations.Encoding
 
 /-! Point queries use the same slot and grant transfers as admission. Candidate
     lines are checked in separate copies of the captured import closure. -/
@@ -23,17 +24,13 @@ def options? : List String → Option (Bool × List String)
 
 open Vive.Std.GrantSyntax (grantWords)
 
-structure Effects where
-  faults : CallRestrictions
-  workers : CallRestrictions
-  isolation : CallRestrictions
+structure Effects extends CallPolicies where
   byteBankWrites : Std.HashMap String (List Nat)
   withoutErr : Std.HashSet String
 
 def Effects.ofChecked (p : Checked) : Result Effects := do
   let instances ← p.methodInstances
-  return ⟨← p.callRestrictions instances .noFault, ← p.callRestrictions instances .concurrent,
-          ← p.callRestrictions instances .isolated, ← BankEffects.byteBankWrites p p.proceduresByName (fun _ => true), p.withoutErr⟩
+  return ⟨← p.callPolicies instances, ← BankEffects.byteBankWrites p p.proceduresByName (fun _ => true), p.withoutErr⟩
 
 /-- The entry editor and site trials report the same permissions. An open
     type can acquire a thread-affine provider when instantiated. -/

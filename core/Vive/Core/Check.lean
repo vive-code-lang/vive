@@ -1,4 +1,5 @@
 import Vive.Core.Check.Bodies
+import Vive.Core.Check.Declarations
 import Vive.Core.Check.Capabilities
 import Vive.Core.CallEnvironment
 import Vive.Core.ByteMap
@@ -6,7 +7,6 @@ import Vive.Core.ExclusiveSlices
 import Vive.Core.ScalarInputs
 import Vive.Core.Requirements
 import Vive.Core.TableCheck
-import Vive.Core.KeyLower.Concrete
 import Vive.Core.AdmissionInstances
 
 /-! Check element procedures once, with the element type abstract. Each edge of a
@@ -193,11 +193,6 @@ def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable �
 def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
     Result α := Admission.checkBindings p false fun unit _ table =>
       finish unit.sourceScope unit.sourceMethods unit.checked (unit.project table)
-
-/-- Concrete instances retain the certified bounds of the checked bodies from
-    which their instructions were rebuilt. User input cannot construct an image. -/
-def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
-  Admission.checkBindings image.program true (fun unit _ _ => unit.checked) (excludedFaults := image.excludedFaults)
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

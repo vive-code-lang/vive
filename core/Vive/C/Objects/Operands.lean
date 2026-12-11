@@ -7,7 +7,7 @@ open Scalar (Tokens Expr Place)
 
 abbrev Reader (α : Type) := Tokens → Option (α × Tokens)
 
-def operand (ts : Tokens) := Scalar.Parser.head (2*ts.length+1) {} ts
+def operand (ts : Tokens) := Scalar.Parser.operand {} ts
 
 def exterior (ts : Tokens) : Option (Place × Tokens) := do
   let (.load (.outer p),rest) ← operand ts | none

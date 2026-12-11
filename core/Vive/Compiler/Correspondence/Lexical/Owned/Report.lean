@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport.Claims
 import Vive.Core.Typing
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Link
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Interruption
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
 import Vive.Compiler.Correspondence.Marked.Report
 
 namespace Vive.Compiler.Correspondence.Lexical.Owned

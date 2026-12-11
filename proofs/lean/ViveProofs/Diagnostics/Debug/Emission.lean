@@ -55,7 +55,7 @@ theorem indexed {w : WorkerPlan} {frame : SelectedFrame w.proc w.storedWords}
 
 /-- The three actual emission routes for a worker in the debug unit. -/
 inductive Output (info : DebugInfo) (w : WorkerPlan) (site : String) (rows : Array Line)
-    (read_ : LinearByteFold.ReadTable) (sig : String) (sites : List Parallel.Site) (text : String) : Prop where
+    (read_ : TableReader) (sig : String) (sites : List Parallel.Site) (text : String) : Prop where
   | leaf (foreign_ : w.proc.decl.nativeLeaf.isSome) (raw : String)
       (emit : w.emit read_ sig sites = .ok raw) (displayed : Annotation info site raw text)
   | resident (ordinary_ : w.proc.decl.nativeLeaf = none) (optimized : info.stepping = false)

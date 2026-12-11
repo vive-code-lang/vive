@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 import shutil
 import sys
-import tempfile
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from check import run_groups
 from mixed_check import ROOT, command
 
 ORACLE = ROOT/'surface/tests/package-interop/independent'
@@ -462,6 +462,9 @@ def history(tmp):
 
 
 if __name__=='__main__':
-    with tempfile.TemporaryDirectory(prefix='vive-mixed-oracle-') as directory:
-        for run in (independent,effects,places,shared_nominal,task_exits,word_window,utf8,owned_provider_package,borrowed_deque_package,history):
-            run(Path(directory))
+    run_groups(
+        (independent,),
+        (effects, places, shared_nominal, task_exits),
+        (word_window, utf8, history),
+        (owned_provider_package, borrowed_deque_package),
+    )

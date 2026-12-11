@@ -2,7 +2,7 @@ import Vive.Core.WordDemand
 import Vive.Core.StoredWordBounds
 import Vive.Core.LowWordBounds
 import Vive.Core.FieldSlice
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.WordDemand
 open Reference
@@ -76,15 +76,8 @@ theorem project_read (mask : Mask) (read : readArg s a = .ok x) :
   cases a with
   | lit k => simpa [readArg,operand] using read
   | reg i =>
-    cases h : s[i]? with
-    | none => simp [readArg,liveAt,h,bind,Except.bind,throw,MonadExceptOf.throw] at read
-    | some v =>
-      cases v with
-      | none => simp [readArg,liveAt,h,bind,Except.bind,throw,MonadExceptOf.throw] at read
-      | some v =>
-        cases v <;> simp [readArg,liveAt,h,bind,pure,Except.bind,Except.pure,throw,MonadExceptOf.throw] at read
-        subst x
-        simp [project,projectCell,readArg,liveAt,h,operand,bind,pure,Except.bind,Except.pure]
+    apply readArg_reg_iff.mpr
+    simp [project,projectCell,operand,readArg_reg_iff.mp read]
 
 theorem project_set (mask : Mask) (s : Slots) (i : Nat) (v : Option Value) :
     project mask (s.set! i v) = (project mask s).set! i (projectCell mask i v) := by

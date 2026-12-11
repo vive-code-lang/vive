@@ -1,5 +1,6 @@
 import Vive.Core.LowWordPlan
 import Vive.Core.Reference.Operations
+import Vive.Core.ReferenceFacts
 
 namespace Vive.Core.LowWord
 open Reference
@@ -172,13 +173,9 @@ private theorem Frame.read (h : Frame i s t) (read : readArg s a = .ok x) :
     subst x; exact ⟨w,rfl,rfl,rfl⟩
   | reg j =>
     rcases (h.cell j).cases_words with eq | ⟨lhs,rhs,loc,low,before,after⟩
-    ·
-      have same : readArg t (.reg j) = readArg s (.reg j) := by simp only [readArg,liveAt,eq]
-      exact ⟨x,same.trans read,exact_agrees rfl⟩
-    · have sx : readArg s (.reg j) = .ok lhs := by simp [readArg,liveAt,before,bind,pure,Except.bind,Except.pure]
-      have tx : readArg t (.reg j) = .ok rhs := by simp [readArg,liveAt,after,bind,pure,Except.bind,Except.pure]
-      cases sx.symm.trans read
-      exact ⟨rhs,tx,by simpa [Operand,agrees,loc] using low⟩
+    · exact ⟨x,(readArg_reg_congr eq.symm).trans read,exact_agrees rfl⟩
+    · cases (readArg_reg_iff.mpr before).symm.trans read
+      exact ⟨rhs,readArg_reg_iff.mpr after,by simpa [Operand,agrees,loc] using low⟩
 
 /-- Every actual instruction in a selected procedure takes the same edge and
     preserves the entire memory when this local holds a low-word representative. -/

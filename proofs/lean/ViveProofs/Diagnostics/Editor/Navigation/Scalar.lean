@@ -60,7 +60,7 @@ theorem root (hit : lookup p sym ((surfaceHeader doc graph).scalarMembers prog))
   · rwa [own] at from_
 
 theorem producer (run : Returned (surface d graph provider) u idx v) (hit : lookup p sym idx) :
-    ∃ prog, Returned (Vive.Surface.Program.ofGraph graph {provider}) u prog v ∧ targets prog d p sym := by
+    ∃ prog, Returned (Vive.Surface.Program.ofGraph graph {providers := provider.toList}) u prog v ∧ targets prog d p sym := by
   unfold surface at run
   simp only [bind_pure,pure_bind] at run
   rcases caught run with run | ⟨_,_,run⟩

@@ -23,7 +23,7 @@ open Vive.Surface
 /-- The hard reserved words of the value grammar. Other quoted words are
     contextual, interpreted by the production that names them. -/
 def keywords : List String :=
-  ["module", "import", "pub", "domain", "sum", "resource", "type", "record", "interface",
+  ["module", "import", "pub", "domain", "resource", "type", "record", "interface",
    "impl", "const", "view", "edit", "take", "using", "return", "if", "else", "while",
    "for", "parallel", "in", "match", "scope", "break", "continue", "unsafe", "spawn",
    "await", "true", "false"]

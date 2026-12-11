@@ -50,7 +50,7 @@ def profiles (root : String) (u : C.TranslationUnit) {a : C.Service.Body.Definit
     (test : ∀ ds,Result (a ds)) : Result (Profiles u a) := do
   let base ← test (C.Objects.Managed.parse u ordinary)
   let visit (cfg : Profile) := (validation test base cfg).mapError (fun e => Certification.Failure.mk root none e)
-  let proof ← (Native.ObjectC.visit visit Profile.all).mapError (·.reason)
+  let proof ← (Certification.all visit Profile.all).mapError (·.reason)
   return ⟨base,fun cfg => proof.down cfg cfg.listed⟩
 
 def inspect (p : Checked) (root : String) (u : C.TranslationUnit) (sym : String) (xs : List UInt64) (fuel := 100000) :

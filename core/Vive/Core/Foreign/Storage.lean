@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ScopedRecords
 import Vive.Core.Requirements.Structural
 
 /-! A host may carry a closed product while its stores keep their payload

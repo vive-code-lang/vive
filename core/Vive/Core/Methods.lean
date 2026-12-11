@@ -1,4 +1,6 @@
-import Vive.Core.Check.Operands
+import Vive.Core.IR.Program
+import Vive.Core.Requirements.Predicate
+import Vive.Core.Check.SlotType
 import Vive.Core.SourceScope
 
 /-! Link concrete implementations owned by a nominal policy or by the author

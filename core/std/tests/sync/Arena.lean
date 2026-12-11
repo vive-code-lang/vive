@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Core.Declarations.Linked
 import Vive.Core.KeyLower
 import Vive.Core.Reference.FrameOccupancy.Arena.Execution
 import Vive.Core.Reference.FrameOccupancy.Arena.Explore
@@ -14,11 +15,8 @@ open Vive Core Reference Ownership
 private def graph (program : Checked) (entry : String) : IO Checked :=
   IO.ofExcept (program.reachable entry)
 
-private def source (p : Checked) : Program :=
-  {records := p.records,procs := p.procs.map (·.decl)}
-
-private def certify (p : Checked) (entry : String) : IO ((c : Arena.Certificate (source p) p entry) × Arena.Linear.Certificate c) := do
-  let c ← IO.ofExcept (Arena.certify (source p) p entry)
+private def certify (p : Checked) (entry : String) : IO ((c : Arena.Certificate p.declarations p entry) × Arena.Linear.Certificate c) := do
+  let c ← IO.ofExcept (Arena.certify p.declarations p entry)
   let linear ← IO.ofExcept (Arena.Linear.certify c)
   let _ ← IO.ofExcept (Arena.Scoped.certify c)
   discard <| IO.ofExcept (Interleaving.Hosted.accessFor p entry c.names |>.mapError reprStr)
@@ -47,7 +45,7 @@ private def run (p : Checked) (entry : String) (input expected : List Nat) (poli
 private def choices (init : Bool) : C.Sync.Runtime.Choices := fun symbol _ _ =>
   {key := some (if symbol == "vv_atomic_new" then 2 else 5), initialized := init, actor := 0, denied := false}
 
-private def taskGroup (g : Checked) (c : Arena.Certificate (source g) g "grouped") (element : Ty) : IO Unit := do
+private def taskGroup (g : Checked) (c : Arena.Certificate g.declarations g "grouped") (element : Ty) : IO Unit := do
   unless Provider.Shared.covered g do throw (IO.userError "unaccounted provider")
   let text ← IO.FS.readFile "runtime/sync.c"
   let cert ← IO.ofExcept (if h : C.Sync.Runtime.Installed text then .ok (PLift.up h) else .error "invalid synchronization runtime")
@@ -95,7 +93,7 @@ private def mixed := "fn concurrent()
 
 private def certifyScoped (program : Checked) (name : String) : IO (Checked × CheckedProc) := do
   let g ← graph program name
-  let c ← IO.ofExcept (Arena.certify (source g) g name)
+  let c ← IO.ofExcept (Arena.certify g.declarations g name)
   let _ ← IO.ofExcept (Arena.Scoped.certify c)
   return (g,c.root)
 
@@ -178,7 +176,7 @@ def main : IO Unit := do
   run allocated "pending" [] [1]
   run allocated "pending" [] [0] {denyAttempt := some 1}
   let both ← graph (← IO.ofExcept (Compiler.fromSource mixed)) "concurrent"
-  let concurrent ← IO.ofExcept (Arena.certify (source both) both "concurrent")
+  let concurrent ← IO.ofExcept (Arena.certify both.declarations both "concurrent")
   let _ ← IO.ofExcept (Arena.Scoped.certify concurrent)
   if (Arena.Linear.certify concurrent).isOk then
     throw (IO.userError "accepted simultaneous arena owners under the single-arena theorem")

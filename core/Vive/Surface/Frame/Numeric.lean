@@ -1,0 +1,166 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.RecordShapes
+import Vive.Surface.Syntax.Tree
+
+/-! Select operand domains and conversions from the visible scalar types. -/
+namespace Vive.Surface.Frame
+
+def RecordShapes.isWord (shapes : RecordShapes) (ty : String) : Bool :=
+  shapes.scalar? ty matches some .word
+
+def RecordShapes.integerDomain? (shapes : RecordShapes) (ty : String) : Option Core.IntDomain :=
+  (shapes.scalar? ty).bind Core.Ty.intDomain?
+
+/-- Resolve the scalar carrier before interpreting the spelling as a bit
+    projection. A record can itself have a field named `bits`. -/
+def RecordShapes.bitType? (shapes : RecordShapes) (name : String) (floatParam : Option String := none) : Option Core.Ty := do
+  if floatParam == some name then return .var name
+  let ty ← shapes.scalar? name
+  match ty with
+  | .word | .fp _ | .octet | .integer _ => some ty
+  | _ => none
+
+def RecordShapes.isInteger (shapes : RecordShapes) (ty : String) (wordAllowed := true) :=
+  match shapes.scalar? ty with
+  | some .word => wordAllowed
+  | some (.integer _) | some .octet => true
+  | _ => false
+
+def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
+  shapes.isInteger ty false
+
+def RecordShapes.boolean (shapes : RecordShapes) (ty : String) :=
+  shapes.scalar? ty matches some .boolean
+
+/-- The same integer moves unchanged. A wider type preserves every
+    value. Every other conversion needs a check. -/
+inductive IntegerFit where
+  | identity
+  | wider (target : Core.IntDomain)
+  | checked
+
+def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
+  | .wider d => some d
+  | _ => none
+
+@[inline] def RecordShapes.integerFit (shapes : RecordShapes) (source target : Option String) :
+    IntegerFit := Id.run do
+  let some u := source | return .checked
+  let some v := target | return .checked
+  if u == v then return .identity
+  let some a := shapes.scalar? u | return .checked
+  let some b := shapes.scalar? v | return .checked
+  if a == b then return .identity
+  let some src := a.intDomain? | return .checked
+  let some dst := b.intDomain? | return .checked
+  if dst.lo ≤ src.lo ∧ src.hi ≤ dst.hi then return .wider dst
+  return .checked
+
+def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
+  (shapes.integerFit (some source) (some target)).promotion?
+
+/-- For a comparison against an in-domain literal, a total word promotion
+    lets the test branch directly. Preserve contextual typing elsewhere. -/
+def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
+    (typeFor : Expr → m String) (e other : Expr) : m Bool := do
+  let .literal _ n := other | return false
+  unless e matches .name .. | .field .. | .index .. do return false
+  let ty ← typeFor e
+  return ty != "word" && (shapes.integerDomain? ty).any (fun d => d.lo ≥ 0 && d.contains n)
+
+def wordConstructor (name : String) (logical := true) :=
+  name == "Word" || (name == "word" && logical)
+
+def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option IEEE.Precision :=
+  match shapes.scalar? ty with
+  | some (.fp p) => some p
+  | _ => none
+
+def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option String :=
+  (shapes.floatPrecision? ty).map (·.spelling)
+
+/-- In call position, a declared procedure takes priority over a numeric type. -/
+def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
+    (bound : String → m Bool) (name : String) (words := false) : m (Option String) := do
+  let ty := if shapes.fixedInteger name || (words && wordConstructor name) then some name
+    else shapes.floatName? name
+  if ty.isSome && (← bound name) then return none
+  return ty
+
+/-- Ambient integer leaves take a full word containing a canonical signed
+    or unsigned input. Small representations fit their 32-bit leaf. -/
+def floatIntegerLeaf (rep : Core.IntRep) :=
+  let promoted := if rep.bits < 32 then {rep with width := .u32} else rep
+  "from_" ++ promoted.spelling
+
+def extremum (name : String) := name == "min" || name == "max"
+
+/-- A decimal operand defaults to f64. A binary32 peer supplies a
+    narrower precision. Core checks that the materialized pair agrees. -/
+def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Option String :=
+  let b := shapes.floatName? right
+  if b == some "f32" then b else shapes.floatName? left <|> b
+
+/-- At most one operand needs promotion. Literal operands have no
+    storage type and keep their existing contextual interpretation. -/
+@[inline] def RecordShapes.integerOperands {m : Type → Type} [Monad m] (shapes : RecordShapes)
+    (x y : String) (left right : Option String) (cast : String → String → Core.IntDomain → m String) :
+    m (String × String) := do
+  let some a := left | return (x,y)
+  let some b := right | return (x,y)
+  if let some d := shapes.widening? a b then return (← cast x b d,y)
+  if let some d := shapes.widening? b a then return (x,← cast y a d)
+  return (x,y)
+
+/-- A shift count has its own domain. Other integer operators
+    compute in the domain of one of their operands. -/
+def commonArithmetic (op : String) :=
+  ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^"].contains op
+
+private def untyped : Expr → Bool
+  | .literal .. | .boolean .. | .unary _ (.literal ..) => true
+  | .call t ⟨[e]⟩ => wordConstructor t.text && untyped e
+  | _ => false
+
+def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
+    (left right : String) (widen := true) : String := Id.run do
+  let known (e : Expr) (ty : String) :=
+    if untyped e then none else some (if ty == "bool" then "word" else ty)
+  -- Preserve the left domain when two representations have equal bounds.
+  let (b,a) ← if widen then
+      shapes.integerOperands right left (known rhs right) (known lhs left) fun _ ty _ => pure ty
+    else pure (right,left)
+  if shapes.fixedInteger a then return a
+  if shapes.fixedInteger b then return b
+  return (shapes.floatPair? a b).getD "word"
+
+def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=
+  (shapes.integerDomain? ty).any (·.rep.signed)
+
+def RecordShapes.canBeNegative (shapes : RecordShapes) (ty : String) :=
+  (shapes.integerDomain? ty).any (fun d => d.lo < 0)
+
+/-- Intervals over nonnegative domains share the word representation.
+    In a signed interval, literals get the signed context and typed
+    operands keep their storage type for the two pairwise promotions. -/
+def intervalType (peer? : Option String) (e : Expr) (ty : String) : String :=
+  match peer? with
+  | none => "word"
+  | some peer => if untyped e then peer else ty
+
+/-- A conditional or extremum keeps word promotion when both inputs fit.
+    Selecting floats needs ambient arithmetic only for an extremum. -/
+def RecordShapes.selectionType? (shapes : RecordShapes) (floating : Bool) (a b : Expr)
+    (x y : String) : Option String := do
+  if floating then
+    if let some ty := shapes.floatPair? x y then return ty
+  let ty := shapes.operandType a b x y
+  guard (shapes.canBeNegative ty)
+  return ty
+
+/-- Test the evaluated operand before word promotion erases its domain. -/
+def RecordShapes.extremumFits (shapes : RecordShapes) (target value : String) (source : Option String) : Bool :=
+  if let some n := value.toNat? then (shapes.integerDomain? target).any (·.contains n)
+  else !(source.any shapes.canBeNegative || shapes.integerFit source (some target) matches .checked)
+
+end Vive.Surface.Frame

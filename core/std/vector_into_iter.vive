@@ -1,7 +1,4 @@
-import iter_steps.vive
-import owned_vector.vive
-import compaction.vive
-import rearrange.vive
+imports iter_steps owned_vector compaction rearrange
 
 # The cursor owns exactly the unvisited elements of the original allocation.
 # Its front and back steps never keep an item or grow the vector.

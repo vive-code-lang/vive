@@ -15,6 +15,12 @@ structure Reader (p : Parts) : Prop where
   body : Emits Body p.body
   stmt : Emits Action p.stmt
 
+private theorem updated (lhs : Term ts a) (rhs : Term ts b) (op : Option Token) :
+    Term ts (Vive.Surface.Parser.updated op a b) := by
+  cases op
+  · exact rhs
+  · exact .binary lhs rhs
+
 private theorem update (r : Reader p) (h : Update p n s st t) (ctx : Input ts s) (name : Present ts n) :
     Input ts t ∧ Action ts st := by
   cases h with
@@ -22,9 +28,9 @@ private theorem update (r : Reader p) (h : Update p n s st t) (ctx : Input ts s)
     obtain ⟨u,pos⟩ := r.term index ctx.step
     obtain ⟨v,value⟩ := r.term rhs u.step.step
     exact ⟨v.step,.store name pos value⟩
-  | field _ _ _ rhs _ =>
-    obtain ⟨v,value⟩ := r.term rhs ctx.step.step.step
-    exact ⟨v.step,.assignField name value⟩
+  | field _ _ op rhs _ =>
+    obtain ⟨v,value⟩ := r.term rhs (ctx.step.step.next op.span)
+    exact ⟨v.step,.assignField name (updated (.field (.name name)) value _)⟩
   | outcome payload _ val _ tail =>
     obtain ⟨u,fields_⟩ := payloads payload ctx
     obtain ⟨v,value⟩ := r.term val u.step
@@ -36,9 +42,9 @@ private theorem update (r : Reader p) (h : Update p n s st t) (ctx : Input ts s)
   | bind _ rhs _ =>
     obtain ⟨v,value⟩ := r.term rhs ctx.step
     exact ⟨v.step,.bind name value⟩
-  | assign _ rhs _ =>
-    obtain ⟨v,value⟩ := r.term rhs ctx.step
-    exact ⟨v.step,.assign name value⟩
+  | assign op rhs _ =>
+    obtain ⟨v,value⟩ := r.term rhs (ctx.next op.span)
+    exact ⟨v.step,.assign name (updated (.name name) value _)⟩
 
 theorem named_update (r : Reader p) : Emits Action (NamedUpdate p) := by
   rintro _ _ _ ⟨_,_,name,up⟩ _ ctx

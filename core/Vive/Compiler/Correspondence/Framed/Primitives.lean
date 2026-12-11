@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Windows
+import Vive.Surface.Frame.OperationSyntax
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
@@ -49,12 +50,6 @@ def freshResults (site : Site) (callee : Callable) (args : List String) (store :
       let names := (← get).scope.names
       let place := c.calls.resultPlace spelling (fun n => names.argument ((named.lookup n).getD n))
       discard <| inferOutput key place.ty (some site)
-
-def policyName (p : Policy) (args : List String) : Core.Result String := do
-  match p with
-  | .permit items => return Core.Effects.callSpelling (← items.mapM (Surface.Frame.permitActual args))
-  | .isolated => return "call.isolated"
-  | _ => return "call"
 
 abbrev Written (op : Operation) := {r : Windows.Rows // op.windows? = some r.written}
 
@@ -154,7 +149,7 @@ private def issueResident (site : Site) (op : Operation) (args : List Surface.Fr
 
 private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
   let args ← actuals site op target
-  let kind ← liftM (policyName op.policy args.supplied)
+  let kind ← liftM (op.policy.opcode args.supplied)
   let command := effect site kind (target :: args.places) edge
   let some rows := args.windows? | return ← command
   let names := (← get).scope.names

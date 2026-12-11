@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json.FromToJson
+import Vive.Source.LineLexer
 import Vive.Surface.Document
 import Vive.Surface.Frame.Logical.Header
+import Vive.Surface.Syntax.Declarations
 
 namespace Vive.Surface.Authoring
 open Frame.Logical (explicitHeader)

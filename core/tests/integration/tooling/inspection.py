@@ -213,6 +213,8 @@ fn enclosing() -> n
     assert supplied["status"] == "conditional" and supplied["service"]["providers"] == ["zero"]
     rows = query("coverage", "design/protocol-obligations/fifo-progress/stranded-join.vive", "--entries")["exports"]
     stranded = next(row for row in rows if row["procedure"] == "main")
+    observed = stranded["proofs"]["serviceWorker"]
+    assert observed["status"] == "proved" and 0 < observed["pendingProfiles"] < observed["launchProfiles"], observed
     blocked = stranded["proofs"]["workerService"]
     assert blocked["status"] == "refuted" and blocked["service"]["stockTurns"] == 9
     assert [w["procedure"] for w in blocked["service"]["blockedWorkers"]] == ["receive"]

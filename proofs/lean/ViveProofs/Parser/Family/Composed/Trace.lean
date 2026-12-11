@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Composed.Directive
 import ViveProofs.Parser.Family.Assembly.Stage
 import ViveProofs.Parser.Family.Composed.Block
 import ViveProofs.Parser.Family.Projection.Rows
-import ViveProofs.Parser.Family.Output.Source
+import ViveProofs.Parser.Family.Output.Refusal
 import ViveProofs.Parser.Family.Composed.Binding
 
 /-! A composed template alternates between copying its body for

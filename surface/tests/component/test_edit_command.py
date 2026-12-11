@@ -4,6 +4,7 @@ from copy import deepcopy
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -67,6 +68,23 @@ class BodyEditCommand(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout), (2, ''))
         self.assertEqual(json.loads(result.stderr)['status'], 'rejected')
         self.assertEqual(self.source.read_text(), SOURCE)
+
+    @patch.dict('os.environ', LAKE='')
+    def test_native_provider_editor_binds_unused_imports(self):
+        fixtures = edit_command.ROOT / 'surface/tests/editing/provider-snapshot/fixtures'
+        shutil.copytree(fixtures, self.root, dirs_exist_ok=True)
+        options = [self.source, '--entry', 'choose', '--core-library', self.root/'provider.vive']
+        code, out, err = self.run_command('inspect', *options, '--context')
+        self.assertEqual((code, err), (0, ''))
+        inspected = json.loads(out)
+        self.assertEqual(inspected['context_status'], 'checked-signatures')
+        self.body.write_text('{ return Seed(3); }')
+        with (self.root/'unused.vive').open('a') as imported:
+            imported.write('\n# provider changed\n')
+        code, out, err = self.run_command('apply', *options, '--expect', inspected['revision'],
+                                          '--body-file', self.body)
+        self.assertEqual((code, out, json.loads(err)['code']), (2, '', 'E_STALE'))
+        self.assertEqual(self.source.read_bytes(), (fixtures/'client.vive').read_bytes())
 
     def test_provider_query_selection_is_explicit_and_preserves_reply(self):
         provider = self.root/'provider.vive'

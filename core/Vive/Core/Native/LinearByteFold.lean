@@ -1,5 +1,5 @@
 import Vive.Core.Optimize.LinearByteFold
-import Vive.Core.Native.Instructions
+import Vive.Core.Native.Literals
 
 open Vive.C (Statement)
 
@@ -26,7 +26,7 @@ def Emitter.linearByteFold (e : Emitter) (loop : LinearByteFold.Plan) : Statemen
   return Statement.join "\n" [
     "{", "uint64_t at = " ++ index ++ "; const uint64_t stop = " ++ e.arg loop.bound ++ ";",
     "if (at < stop && " ++ fits ++ "stop <= " ++ view ++ ".len" ++ enough ++ " && " ++ state ++ " <= UINT32_MAX) {",
-    Instructions.tableDeclaration loop.kernel .u32,
+    tableDeclaration loop.kernel .u32,
     "uint32_t acc = (uint32_t)" ++ state ++ ";",
     "while (stop - at " ++ another ++ " " ++ stride ++ ") {",
     "  const uint8_t *p = " ++ view ++ ".data + (size_t)at;",

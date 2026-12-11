@@ -12,11 +12,6 @@ private abbrev Configure := Program → Result Program
 
 private abbrev Loaded (files : Vive.Source.Files) (f : Configure) := Result {p : Checked // fromFiles files f = .ok p}
 
-private def retain (step : Result α) : Result {v : α // step = .ok v} :=
-  match step with
-  | .error why => .error why
-  | .ok p => .ok ⟨p,rfl⟩
-
 abbrev FileCertificate (files : Vive.Source.Files) (f : Configure) (root : String) :=
   Verified fun t : Surface.Translation files root f => Certificate t.selected
 
@@ -45,18 +40,15 @@ private def share (files : Vive.Source.Files) (input : Loaded files f) : Reader 
         simp [select, withInput, bind, Except.bind]
         split <;> rfl⟩
 
-private theorem retained {r : Result α} (h : r = .ok p) : retain r = .ok ⟨p,h⟩ := by
-  cases h; rfl
-
 def admitted (files : Vive.Source.Files) (f : Configure) (p : Checked) (ok : fromFiles files f = .ok p) :
     Reader (fun root => Specification.certify files root f) :=
   let prepared := share files (.ok ⟨p,ok⟩)
   ⟨prepared.get, by
     intro n
     rw [prepared.same]
-    change _ = withInput files (retain (fromFiles files f)) n
-    rw [retained ok]⟩
+    change _ = withInput files (Result.attach (fromFiles files f)) n
+    rw [Result.attach_ok ok]⟩
 
 def reader (files : Vive.Source.Files) (f : Configure) : Reader (fun root => Specification.certify files root f) :=
-  share files (retain (fromFiles files f))
+  share files (Result.attach (fromFiles files f))
 end ViveProofs.Specification.FileReader

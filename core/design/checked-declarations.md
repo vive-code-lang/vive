@@ -36,8 +36,14 @@ success and returns it to the caller on refusal.
 | --- | --- |
 | `declarations FILE` | Public interface of the file and its imports, using the compiler's resolver. |
 | `declarations --within FILE` | Lexical view inside the entry file, including local private names. A local name shadows an imported public name. |
-| `declarations --snapshot FILE` | Resolved entry path, loaded source texts and the public `interface` checked from those exact texts. Use this when an editor needs both the source and its declarations. |
-| `declarations --sources FILE` | Resolved entry path and loaded source texts. This mode stops before checking the interface. |
+| `declarations --snapshot FILE...` | Resolved entry path, loaded source texts and the public `interface` checked from those exact texts. Use this when an editor needs both the source and its declarations. |
+| `declarations --sources FILE...` | Resolved entry path and loaded source texts. This mode stops before checking the interface. |
+
+For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.vive`
+checks the two libraries together. When you supply several files, `roots`
+lists their canonical paths in command order and `entry` names the first one.
+The loader preserves each file’s private scope and includes each dependency
+once in `sources`.
 
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
@@ -50,14 +56,21 @@ the declaration module.
 
 ```sh
 lake build Vive.Core.Declarations
-lake env lean --run tools/declarations.lean examples/resource/cursor.vive
+VIVE_LIBRARY_ROOT=.. lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
 
-Lean clients import `Vive.Core.Declarations`. Use `fromFile path` for the
-public view and `withinFile path` for lexical scope. `ofSource sources`
-accepts loaded texts, and `ofProgram program` accepts a parsed program.
-Pass `(some origin)` to either to select a module's scope. See the
-[projection and CLI implementation](../Vive/Core/Declarations/Projection.lean).
+When invoking Lean directly from `core/`, set `VIVE_LIBRARY_ROOT` to the
+checkout root so the loader can find both `core/std` and `surface/std`.
+The Surface query commands supply the location automatically.
+
+For [file queries](../Vive/Core/Declarations/Projection.lean), import
+`Vive.Core.Declarations` in Lean. Use `fromFile path` for the public view
+and `withinFile path` for lexical scope. For a [stored snapshot](../Vive/Core/Declarations/Snapshot.lean),
+import `Vive.Core.Declarations.Snapshot` and use `ofFiles files` to retain
+import edges or `ofSource sources` for a list of texts. For a parsed
+program, import [`Vive.Core.Declarations.Checked`](../Vive/Core/Declarations/Checked.lean)
+and call `ofProgram program`. These three pure queries accept
+`(some origin)` to select a module's scope.
 
 ## Interpret exit occupancy
 
@@ -417,6 +430,20 @@ one row. The scheduling check compares the actual worker actions and edges.
 | `protocolRetirement` | With fresh grants at `main`, both exits checked and the fault classification verified, every reported stop retires the grants. A transaction or publication excludes explicit faults. The [custody proof](../../proofs/lean/ViveProofs/Protocols/Reference/Custody.lean) accounts for one live transaction owner or one receipt across parked callers and workers. The [request grammar](../Vive/Protocol/Completion.lean) requires reconciliation after an uncertain attempt and before a retry. When delivery succeeds but the acknowledgment is lost, the remaining operations are reconciliation and settlement as applied, interspersed with cancellation polls. This assumes definitive reconciliation. |
 | `workerSafety`, `isolation` | The [verdicts](../Vive/Compiler/Coverage/Policies.lean) decide whether every procedure reachable from a concrete root by calls or callbacks satisfies its [effect policy](../std/sync.md). The query analyzes the selected bodies in a module that also registers other methods. [Storage restrictions](../Vive/Core/CallEffects/Storage/Resolve.lean) follow nested type arguments and record fields to their provider. A [refuted static policy](../../proofs/lean/ViveProofs/Diagnostics/Policies.lean) carries the policy name and a path in `firstUnsupported.path`. Each hop records a feasible call PC or a declared callback. The final diagnostic identifies the offending worker, its source name, location and reason. An instruction issue includes its PC and source words. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
+
+For a service `main`, `serviceExecution` compares the public Reference reports
+before and after preparing the native workers. `serviceWorker` compares the
+Reference outcome with the parsed C worker. Check `pendingProfiles` for
+launches still pending at the 100,000-tick budget. The [Reference](../Vive/Compiler/Service/Trace.lean)
+and [parsed C](../Vive/Compiler/Service/Worker/Waiting.lean) readers can finish
+a profile early when every selectable worker is waiting and all options those
+waits observe are fixed. Each reader proves that every remaining tick
+preserves its entire state.
+
+For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
+covers both success and refusal. When the reader rules out a fork on the
+next turn, it proves that both choices give the same transition and
+checks it once.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
@@ -780,7 +807,7 @@ not establish whole-program equivalence to machine code.
 ## Read the JSON interface
 
 The [interface types](../Vive/Core/Declarations/Interface.lean) define the
-information available to a frontend. The [projection](../Vive/Core/Declarations/Projection.lean)
+information available to a frontend. The [encoder](../Vive/Core/Declarations/Encoding.lean)
 defines the JSON field names and when optional fields appear. File queries
 visit the entry module first, then imports depth first in source order.
 Shared and cyclic imports appear once at first visit. Procedures and nominals
@@ -800,6 +827,11 @@ positions. Use `ofSource` to retain byte layouts when querying loaded
 texts. `ofProgram` starts after expansion.
 
 ### Resolve generic requirements and returned loans
+
+If Vive cannot infer a call's type arguments, the diagnostic names the
+source procedure and the missing or conflicting parameter. For example,
+neither input of the [cached slice sorter](../bench/slice-bound-sort/README.md#cached-key-sorting)
+determines its key type. Supply the type arguments at the call.
 
 A helper using `ref.hash` on `ref<T>` requires `key(T)`. Passing `ref<A>`
 propagates `key(A)` to the caller. `keyParams` and `orderParams` include
@@ -882,7 +914,7 @@ checks cursor exits, error payloads, returned loans, shadowing, visible
 fields, source snapshots and rejection of an invalid imported private body.
 
 The [visibility theorems](../bench/declarations/Visibility.lean) characterize
-the [access rules](../Vive/Core/IR/Declarations.lean) for every module and
+the [access rules](../Vive/Core/IR/Record.lean) for every module and
 for an external caller. Host ownership rules out both operations.
 `localOpen` requires an empty method table. Only the declaring module
 may open a private record or resource. `localRead` grants permission when

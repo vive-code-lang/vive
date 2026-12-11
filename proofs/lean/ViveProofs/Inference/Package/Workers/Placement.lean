@@ -50,7 +50,7 @@ theorem materialized (ok : materialize i e p req ids targets m sealed keep = .ok
     obtain ⟨rows,groups,ok⟩ := bind_ok ok
     obtain ⟨files,placed,ok⟩ := bind_ok ok
     cases Except.ok.inj ok
-    exact ⟨by cases keep <;> simp [Kept],providers,wrappers,_,rows,groups,placed⟩
+    exact ⟨by cases keep <;> simp [Kept],providers,_,_,rows,groups,placed⟩
 
 theorem retained (ok : materialize i e (some p) req ids targets m sealed true = .ok out) :
     ∃ idx, out.index? = some idx ∧ idx.units = i.units ∧ idx.types = e ∧ idx.functions = p.checked.functions :=

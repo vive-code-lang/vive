@@ -2,7 +2,7 @@ import slice.vive
 
 # A position owns two indices tied to this particular shared descriptor.
 # Element and remainder loans borrow the source directly.
-private record SliceIter<T> anchored slice<T> front:word end:word
+private record SliceIter<T> anchored slice<T> front end:word
 
 places: word
 

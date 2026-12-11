@@ -33,10 +33,10 @@ structure File (files : Vive.Source.Files) (root : String) (req : Request) (ty :
 
 def verifyWith (certify : ∀ r l, Reader law r l) (files : Vive.Source.Files) (root : String) (ty : Ty) (req : Request := {symbol := "vive_entry"}) :
     Result (File files root req ty law) := do
-  let ⟨p,source⟩ ← Inputs.get (Vive.Compiler.fromFiles files)
-  let ⟨(g,names),selected⟩ ← Inputs.get (p.reachableNamed root)
-  let ⟨e,ready⟩ ← Inputs.get (req.prepare g root)
-  let ⟨code,issued⟩ ← Inputs.get (req.emit p root)
+  let ⟨p,source⟩ ← Result.attach (Vive.Compiler.fromFiles files)
+  let ⟨(g,names),selected⟩ ← Result.attach (p.reachableNamed root)
+  let ⟨e,ready⟩ ← Result.attach (req.prepare g root)
+  let ⟨code,issued⟩ ← Result.attach (req.emit p root)
   let match_ ← inspectWith (certify (Vive.C.Resources.read code.unit.declarations) e.lowering) ty
   return ⟨p,source,g,⟨names,selected⟩,e,ready,code,issued,match_⟩
 

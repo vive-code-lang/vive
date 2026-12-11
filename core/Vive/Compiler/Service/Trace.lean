@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Step
+import Vive.Core.Reference.Interleaving.Waiting.Tree
 import Vive.Core.Reference.Interleaving.Execute
 
 /-! Execute a supplied selector while refining the domain only when
@@ -23,8 +24,24 @@ private theorem move (pick : Nat → Nat) (same : restrict (selected w.memory (p
   unfold playWith
   rw [List.range'_succ,List.map_cons,Schedule.run,step_same same]
 
-abbrev Continue (domain : Domain) (input : RunOptions → α) (goal : RunOptions → β) :=
-  ∀ s x, Refines s domain → Fixed s input x → Build s goal
+/-- The resolved wait must apply to every launch in this domain. -/
+private def parked (s : Domain) (w : World) (a : Scheduler.Activation) : Bool :=
+  Waiting.blocks w.protocols (Authority.action s.value a) &&
+    a.held.1.1.isEmpty && (question a w.memory).tests.all s.fixedAt
+
+/-- Every remaining tick selects a wait. This includes arbitrary selectors
+    and both admission policies. No worker, bank or protocol state changes. -/
+private theorem parked_run (blocked : Waiting.allBlocked (parked s w) t) (member : s.has cfg)
+    (ticks : List Nat) : Schedule.run p cfg (policy cfg admitted) t w ticks = .ok (t,w) := by
+  have idle (tick : Nat) : Scheduler.step p cfg (policy cfg admitted) tick w t = .ok (t,w) := by
+    apply Waiting.allBlocked_visit _ blocked
+    intro a h
+    simp only [parked,Bool.and_eq_true] at h
+    rw [active (Query.answer (Domain.ready h.2) member)]
+    exact Waiting.blocked_active (by simpa using h.1.2) h.1.1
+  induction ticks with
+  | nil => rfl
+  | cons tick rest ih => rw [Schedule.run,idle]; exact ih
 
 private def loop {g : RunOptions → Result Stock} {goal : RunOptions → α} (admitted : Bool) (pick : Nat → Nat) (p : Checked) (finish : Continue domain g goal)
     (i n : Nat) (t : Task) (w : World) (s : Domain)
@@ -35,9 +52,13 @@ private def loop {g : RunOptions → Result Stock} {goal : RunOptions → α} (a
   | node => match n with
     | 0 => finish s (.ok (node,w)) sub valid
     | k+1 =>
-      resolve s (selected w.memory (pick i) node).tests fun next smaller known =>
+      let query := selected w.memory (pick i) node
+      resolve s query.tests fun next smaller known =>
         have refined : Refines next domain := fun cfg ok => sub cfg (smaller cfg ok)
-        match ran : Scheduler.step p next.value (policy next.value admitted) (pick i) w node with
+        if blocked : (query matches .channel | .publication) && Waiting.allBlocked (parked next w) node then
+          finish next (.ok (node,w)) refined (fun cfg ok =>
+            (valid cfg (smaller cfg ok)).trans (parked_run (Bool.and_eq_true_iff.mp blocked).2 ok _))
+        else match ran : Scheduler.step p next.value (policy next.value admitted) (pick i) w node with
         | .error why =>
           finish next (.error why) refined (fun cfg ok => by
             rw [valid cfg (smaller cfg ok),move pick (Query.answer known ok),ran]; rfl)
