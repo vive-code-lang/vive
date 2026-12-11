@@ -721,7 +721,9 @@ one row. The scheduling check compares the actual worker actions and edges.
 
 For a service `main`, `serviceExecution` compares the public Reference reports
 before and after preparing the native workers. `serviceWorker` compares the
-Reference outcome with the parsed C worker. Check `pendingProfiles` for
+Reference outcome with the parsed C worker. The [schedule and creation checks](../Vive/Compiler/Service/Worker/Orders.lean)
+use the same verified caller. The [target reader](../Vive/Compiler/Service/Worker/Targets.lean)
+also checks that caller under each preprocessing profile. Check `pendingProfiles` for
 launches still pending at the [100,000-tick budget](../Vive/Compiler/Service/Launch.lean).
 The [Reference](../Vive/Compiler/Service/Trace.lean)
 and [parsed C](../Vive/Compiler/Service/Worker/Stationary.lean) readers
@@ -768,10 +770,12 @@ it borrows. For a nested owner, [`Child.origin`](../Vive/C/Service/Body/Scheduli
 identifies the parallel scope whose right arm contains the child. That
 scope’s path is strictly shorter, so the ownership graph has no cycle.
 
-If every state in a nonempty frontier also appears among its productive successors, the
-[checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
-search depth can settle every order. A spinning worker remains active
-for the deadlock check.
+If a later productive layer contains every state from an earlier
+nonempty layer, the [checker](../Vive/C/Service/Body/Scheduling/Checker.lean)
+proves that no search depth can settle every order. It compares full
+worker states, including the heap. To catch longer cycles, the [reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
+retains one earlier layer for successively doubled intervals. A spinning
+worker remains active for the deadlock check.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
