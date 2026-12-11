@@ -62,7 +62,6 @@ theorem entry (src : Vive.Compiler.fromFiles fs = .ok p) (known : p.findProc? na
     ∃ all keys image, concreteInstances p name = .ok all ∧ Created p [⟨name,[]⟩] name all keys image := by
   have root : Packages.Resolution.ClosedInput p ⟨name,[]⟩ := ⟨rfl,_,known,by simp [closed]⟩
   obtain ⟨all,ks,img,built⟩ := files (roots:=[⟨name,[]⟩]) src (fun _ m=>List.mem_singleton.mp m ▸ root.member) library_ name
-  refine ⟨all,ks,img,?_,built⟩
-  simpa [concreteInstances,Packages.Instances.procedure_iff.mpr known,closed,Checked.reachableInstances,bind,Except.bind] using built.selected.1
+  exact ⟨all,ks,img,(KeyRequests.concrete_entry known closed).trans built.selected.1,built⟩
 
 end ViveProofs.Cost.Materialization

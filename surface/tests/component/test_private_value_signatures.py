@@ -51,6 +51,14 @@ class PrivateValueSignatures(unittest.TestCase):
                 actual = request('run', **model.fields, entry='run', inputs=[data, 3], calls=mode)
                 self.assertEqual(actual['observation'], expected)
 
+    def test_untyped_view_refuses_a_byte_descriptor(self):
+        with self.assertRaises(Diagnostic) as caught:
+            check('''module borrowed;
+                head(view data) => u8(data[0]);
+                pub read(view data:bytes) -> u8 => head(data);
+            ''', source_profile='readonly-bytes')
+        self.assertEqual(caught.exception.code, 'S_INFERENCE')
+
     def test_inferred_result_keeps_the_duty_to_consume_a_taken_owner(self):
         source = '''module taking; import std.vector as v;
             consume(take xs:v.Vector) { gone := v.release(xs); return true; }
@@ -68,7 +76,7 @@ class PrivateValueSignatures(unittest.TestCase):
     def test_grouped_views_share_a_mode_and_infer_distinct_resources(self):
         source = '''module capacities; import std.vector as v; import std.deque as d;
             record Counts { n:v.Count; m:d.Count; }
-            query(view vec queue) -> Counts {
+            query(view vec queue) {
                 Ok(n) := v.capacity(vec) else { return Counts(0,0); }
                 Ok(m) := d.capacity(queue) else { return Counts(0,0); }
                 return Counts(n,m);
@@ -81,6 +89,20 @@ class PrivateValueSignatures(unittest.TestCase):
             check(source.replace('query(xs,ys)', 'query(ys,xs)'))
         self.assertEqual(caught.exception.code, 'S_TYPE')
         self.assertNotIn('conversion', caught.exception.message)
+
+    def test_caller_selects_a_returned_tag_in_either_declaration_order(self):
+        prefix = '''module choose; import std.vector as v;
+            pub sum Choice { Fresh(v.Count), Empty }
+            Fresh(n:v.Count) -> Result[v.Vector,v.Refused] => v.init(n);
+        '''
+        caller = 'pub run(n:v.Count) -> Choice => relay(n);'
+        for expr in ['Fresh(n)', 'if n==0 then Empty() else Fresh(n)']:
+            helper = f'relay(n) => {expr};'
+            for decls in [(caller, helper), (helper, caller)]:
+                model = check(prefix + '\n'.join(decls))
+                actual = request('run', **model.fields, entry='run', inputs=[3])
+                self.assertEqual(actual['observation'],
+                                 {'status': 'ok', 'value': {'tag': 'Fresh', 'payload': [3]}})
 
     def test_identical_layouts_do_not_unify_at_call_sites(self):
         with self.assertRaises(Diagnostic) as caught:

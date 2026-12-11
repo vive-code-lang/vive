@@ -60,24 +60,9 @@ private theorem adding_one {α : Type} {step : Links → α → Links} {xs : Lis
     (h : ∀ a x, Adds a (step a x) 1) : Adds a (xs.foldl step a) xs.length := by
   simpa using adding (step := step) (xs := xs) (a := a) (price := fun _ => 1) h
 
-private def addName (lookup : String → Option Nat) (i : Nat) (name : String) (a : Links) : Id (ForInStep Links) :=
-  match lookup name with
-  | some j => .yield (a.modify i (j :: ·))
-  | _ => .yield a
-
-private theorem names (lookup : String → Option Nat) (i : Nat) (xs : List String) (a : Links) :
-    Adds a (forIn (m := Id) xs a (addName lookup i)) xs.length := by
-  induction xs generalizing a with
-  | nil => exact Adds.stay a 0
-  | cons x xs ih =>
-    rw [List.forIn_cons,List.length_cons,Nat.add_comm xs.length]
-    cases h : lookup x <;> simp only [addName,h,pure_bind]
-    · exact (Adds.stay a 1).append (ih a)
-    · exact (Adds.put a _ _).append (ih _)
-
 private theorem added (slots : Array Slot) (raw : Array Uses) :
     Adds (Array.replicate slots.size []) (parentsOf slots raw) (occurrences slots raw) := by
-  simp [parentsOf,Id.run,occurrences,←Array.foldl_toList]
+  simp only [parentsOf,Vive.Analysis.Indexed.foldlArray,occurrences,←Array.foldl_toList]
   apply Adds.append
   rotate_left
   · apply adding
@@ -87,8 +72,11 @@ private theorem added (slots : Array Slot) (raw : Array Uses) :
     exact Adds.put _ _ _
   · apply adding
     rintro a ⟨s,i⟩
-    exact names _ i _ _
-
+    apply adding_one
+    intro ps name
+    split
+    · exact Adds.put _ _ _
+    · exact Adds.stay _ _
 
 theorem inputs (slots : Array Slot) (raw : Array Uses) :
     (parentsOf slots raw).size = slots.size ∧ Links.edges (parentsOf slots raw) ≤ occurrences slots raw := by

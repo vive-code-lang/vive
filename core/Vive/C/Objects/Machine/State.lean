@@ -38,7 +38,7 @@ def inherit (args : Slots) := args.map (Option.map lift)
 
 def slot (s : Slots) (outer : List Slots) (d i : Nat) := ((s::outer)[d]?).bind (·[i]?.join)
 
-def index (vars : Vars) (p : Place) := (vars.map Variable.place).idxOf? p
+def index (vars : Vars) (p : Place) := p.index? vars Variable.name Variable.pointer
 def get (vars : Vars) (s : Slots) (p : Place) := (index vars p).bind (fun i => s[i]?.join)
 
 def kind (vars : Vars) (p : Place) := (index vars p).bind (fun i => (vars[i]?).map Variable.ty)

@@ -133,7 +133,7 @@ private def canOpen (records : List Record) (origin : LayoutSite) (ty : Ty) (fie
     let .named n args := t | none
     let r ← records.find? (·.name == n)
     guard (r.canOpenAt origin && r.cases.isEmpty)
-    return (← (r.fieldsAt args).find? (·.name == f)).ty).isSome
+    return (← r.fieldType? args f).2).isSome
 
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool)

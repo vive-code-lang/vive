@@ -13,9 +13,7 @@ def Mirrors (args : List Nat) (s t : Slots) := ∀ {j i : Nat}, args[j]? = some 
 
 theorem entry (s : Slots) (args : List Nat) (callee : CheckedProc) : Mirrors args s (entrySlots callee (gatherArgs s args)) := by
   intro j i hit
-  have inside : j < (gatherArgs s args).size := by simpa using (List.getElem?_eq_some_iff.mp hit).1
-  rw [entrySlots,Array.getElem?_append_left inside]
-  exact Range.gather_actual hit
+  exact entrySlots_actual hit
 
 theorem Mirrors.live (same : Mirrors args s t) (at_ : args[j]? = some i) (read : liveAt s i = .ok v) :
     liveAt t j = .ok v := by

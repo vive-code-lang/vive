@@ -15,7 +15,7 @@ def schema (origin : String) (prior : List FrameSyntax.Frame) (d : Source.Declar
     if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
     let f ← (FrameSyntax.declare origin name fields).mapError fun e => s!"{d.header.location}: {e}"
     let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
-    f.checkLayouts
+    f.checkLayouts.mapError fun e => s!"{d.header.location}: {e}"
     return f :: prior
   | _ => return prior
 

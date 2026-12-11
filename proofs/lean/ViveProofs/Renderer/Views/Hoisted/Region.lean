@@ -61,7 +61,7 @@ theorem set (fetch : w.fetch loc = some (.mark o)) (here : Attached w loc pc) (s
     refine ⟨bit,same ▸ state,?_⟩
     intro truth
     obtain ⟨x,y,n,enabled⟩ := on truth r same
-    have head := r.belongs pc (List.mem_range.mpr valid) (src ▸ here.marked)
+    have head := Ordinal.header_site r.numbered (src ▸ here.marked)
     exact ⟨s,0,x,y,n,size,enabled,head.symm ▸ .enter⟩
   · contradiction
 

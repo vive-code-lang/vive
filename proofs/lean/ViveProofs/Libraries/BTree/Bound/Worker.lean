@@ -33,7 +33,7 @@ private theorem header : Route p pol q m x k a l h := by
   refine v.load (g.body.site 7) t.base t.header rfl rfl ?_
   refine At.compute (g.body.site 8) 13 (inc a) rfl ?_
   refine At.write (g.body.site 9) 14 0 rfl ?_
-  exact At.rebase (scan g cut down upper known 0 (Nat.zero_le _) lower) rfl
+  exact scan g cut down upper known 0 (Nat.zero_le _) lower s
 
 private theorem route {depth : Nat} (tree : Tree v a l h depth) : Route p pol q m x k a l h := by
   induction tree with

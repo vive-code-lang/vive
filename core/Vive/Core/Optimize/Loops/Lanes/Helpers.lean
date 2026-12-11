@@ -39,7 +39,7 @@ private def joinsFrom? (p : CheckedProc) (first budget : Nat) (continues : Nat �
           pcs := pcs.push dst
         next := i :: next
     edges := edges.push next.reverse
-  let post ← ControlFlow.acyclicJoins? edges
+  let post ← ControlFlow.acyclicJoins? edges 0
   let stop := p.code.size
   return fun pc => pcs[post[ids[pc]!]!]?.getD stop
 

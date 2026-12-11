@@ -239,6 +239,29 @@ fn caller data:bytes<u16le> pos -> a b c
             file.write_text(source + entry + body + "\n")
             self.assert_rejected([VIVE, "check", file])
 
+    def test_terminal_float_and_mask(self):
+        fn = self.export("""places: word
+codes Signal
+  Idle Retry=6
+end
+private fn root x:f64 -> :f64
+  sqrt(x)
+private fn linear x y:f64 -> :f64
+  fma(x,y,1.0)
+private fn flags() =>
+  maskof(Signal, Retry)
+private fn scale() -> :f64
+  static(sqrt(4))
+fn caller n -> root_bits linear_bits mask
+  x:f64 := f64(n)
+  a:f64 := root(x)?
+  b:f64 := linear(x,scale()?)?
+  return a.bits, b.bits, flags()?
+""", [WORD])
+        # Binary64 encodings of 3 and 19, followed by the Retry mask.
+        assert observe(fn, 9) == (0x4008000000000000, 0x4033000000000000, 64)
+        self.check_framed()
+
     def test_ordered_value(self):
         source = (HERE / "ordered_value.vive").read_text()
         fn = self.export(source, [WORD, WORD])
@@ -294,6 +317,18 @@ fn caller i flag -> cell accepted extra
         assert observe(index, 0, 2) == (24, 1, 9)
         assert observe(index, 0, 3) == (7, 1, 9)
         assert observe(index, 1, 3) == (5, 0, 9)
+
+    def test_braced_positional_groups(self):
+        fn = self.export("""frame module groups;
+fn pair(n step:word) -> low high:word { return n, n +% step; }
+fn caller(n:word) -> first other saved:word {
+  a b := pair(n 3)?;
+  a b = b a;
+  return a b n;
+}
+""", [WORD])
+        assert observe(fn, 8) == (11, 8, 8)
+        self.check_framed()
 
     def test_braced_assignment(self):
         pair = self.export("""frame module writes;

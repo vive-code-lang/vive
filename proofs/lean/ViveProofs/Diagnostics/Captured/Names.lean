@@ -99,10 +99,10 @@ theorem link (names : FileNames) (unit : Module) : Linked unit (names.link unit)
   split
   · rename_i p parsed
     split
-    · exact ⟨fun _ h => h,rfl,rfl,renamedRows names,fun h => h,rfl⟩
-    · exact ⟨fun _ h => renamed h,rfl,rfl,renamedRows names,SameName.renamed parsed rfl,
+    · exact ⟨fun _ h => h,rfl,rfl,renamedRows (names.inModule unit),fun h => h,rfl⟩
+    · exact ⟨fun _ h => renamed h,rfl,rfl,renamedRows (names.inModule unit),SameName.renamed parsed rfl,
         by simp [Declaration.renameProcedure,parsed]⟩
-  refine ⟨?_,rfl,rfl,renamedRows names,fun h => h,rfl⟩
+  refine ⟨?_,rfl,rfl,renamedRows (names.inModule unit),fun h => h,rfl⟩
   rename_i none_
   intro impossible
   change raw.procedure.isSome at impossible

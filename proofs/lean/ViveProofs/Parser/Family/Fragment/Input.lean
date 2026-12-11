@@ -1,15 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Fragment.Walk
+import ViveProofs.Parser.Family.Fragment.Series
+import ViveProofs.Parser.Family.Pass.Document
 import ViveProofs.Parser.Family.Fragment.Packing
 
 /-! The shortcut for a file with no fragment calls agrees with
     traversing all its rows. The mask sees the emitted text
     after a declaration expansion and the original input otherwise. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
-open Vive.Surface.Frame.DeclarationFamily (Use application)
-open Vive.Surface.Frame.FamilyFragment
-open Vive.Core.Result (bind_ok)
+open Vive.Surface.Frame (ExpandedRow)
+open Vive.Surface.Frame.FamilyFragment (Active Batch commentMask hidden invokes entries startAt tableMask)
 
 namespace Fragment
 open Vive.Surface.Frame.FamilyPass (Prepared)
@@ -54,39 +53,26 @@ private theorem copied (xs : List ExpandedRow) :
 
 def initial (p : Prepared) : Batch := ⟨p.expanded,#[]⟩
 
-theorem execute_eq (path : String) (p : Prepared) :
-    execute path p = walk path p p.rows (hidden p) 0 (initial p) := by
-  rw [execute]; split
-  · rfl
-  · rename_i none_
-    have idle : (entries p).isEmpty = true := by simp_all [interested]
-    have allRows : ∀ r ∈ p.rows.toList, ¬Invokes r := by
-      intro r mem yes
-      apply none_
-      simp only [interested,idle,Bool.not_true,Bool.false_or]
-      rw [←Array.any_toList,List.any_eq_true]
-      exact ⟨r,mem,invokes_iff.mpr yes⟩
-    symm
-    refine (walk_iff (mask:=fun k => (hidden p).contains k) (fun _ => Iff.rfl)).mpr
-      ⟨_,copies idle allRows,?_⟩
-    obtain ⟨output,unchanged⟩ := copied p.rows.toList
-    simp [extend,initial,output,unchanged]
-
 def Roots (file src : String) (p : Prepared) :=
   Series file p (Protected src p) 1 p.rows.toList
 
 def Interrupted (file src : String) (p : Prepared) :=
   Failure file p (Protected src p) 1 p.rows.toList
 
-theorem execute_iff (h : Pass.Record path source imports p codes) :
-    execute path p = .ok out ↔ ∃ ts, Roots path source p ts ∧ out = extend (initial p) ts := by
-  rw [execute_eq,walk_iff (mask h)]
-  rfl
+def interested (p : Prepared) := !(entries p).isEmpty || p.rows.any invokes
 
-theorem interrupted_iff (h : Pass.Record path source imports p codes) :
-    execute path p = .error msg ↔ Interrupted path source p msg := by
-  rw [execute_eq,failure_iff (mask h)]
-  rfl
+theorem idle (no : ¬interested p) :
+    ∃ ts, Roots path src p ts ∧ extend (initial p) ts = ⟨p.expanded,p.rows⟩ := by
+  have empty_ : (entries p).isEmpty = true := by simp_all [interested]
+  have allRows : ∀ r ∈ p.rows.toList, ¬Invokes r := by
+    intro r mem yes
+    apply no
+    simp only [interested,empty_,Bool.not_true,Bool.false_or]
+    rw [←Array.any_toList,List.any_eq_true]
+    exact ⟨r,mem,invokes_iff.mpr yes⟩
+  refine ⟨_,copies empty_ allRows,?_⟩
+  obtain ⟨output,unchanged⟩ := copied p.rows.toList
+  simp [extend,initial,output,unchanged]
 
 end Fragment
 

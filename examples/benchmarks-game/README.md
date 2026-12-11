@@ -40,17 +40,21 @@ The study uses the sample and full inputs below. Give numeric sizes after `--` a
 | Program | What to look for in the source | Sample | Full | Game rules |
 |---|---|---:|---:|---|
 | [binary-trees](binary-trees.vive) | Walk a recursive variant by reference, then drop the tree and its boxed children. | 10 | 21 | [Trees][binarytrees] |
-| [fannkuch-redux](fannkuch-redux.vive) | Borrow a permutation as a slice and count prefix reversals in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
+| [fannkuch-redux](fannkuch-redux.vive) | Hold the first entry in a word. Each flip swaps the ends of a prefix and reverses its middle in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
 | [fasta](fasta.vive) | Select random bases by comparing each seeded draw with cumulative probabilities. | 1,000 | 25,000,000 | [Generator][fasta] |
-| [k-nucleotide](k-nucleotide.vive) | Pack overlapping sequences into word keys and merge counts in a hash map. | `fasta 1000` | `fasta 25000000` | [Frequencies][knucleotide] |
+| [k-nucleotide](k-nucleotide.vive) | Pack each `bases[at,k]` slice into a word and merge counts across reading frames in a hash map. | `fasta 1000` | `fasta 25000000` | [Frequencies][knucleotide] |
 | [mandelbrot](mandelbrot.vive) | Iterate complex points in binary64 and pack pixels into bytes, one row at a time. | 200 | 16,000 | [Image][mandelbrot] |
 | [n-body](n-body.vive) | Load the planets from binary64 constants and update the velocity of each pair. | 1,000 | 50,000,000 | [Orbits][nbody] |
 | [pidigits](pidigits.vive) | Compute π using a growing buffer of integer limbs and emit each digit when two estimates agree. | 30 | 10,000 | [Digits][pidigits] |
 | [regex-redux](regex-redux.vive) | Count nine patterns and apply five ordered replacements with a [byte matcher](byte-regex.vive). | `fasta 1000` | `fasta 5000000` | [Regexes][regexredux] |
 | [reverse-complement](reverse-complement.vive) | Preserve each header, reverse and complement its sequence, then wrap lines at 60 bases. | `fasta 1000` | `fasta 25000000` | [Sequences][revcomp] |
-| [spectral-norm](spectral-norm.vive) | Generate two matrix-vector products with `static for` and run the power method. | 100 | 5,500 | [Norm][spectralnorm] |
+| [spectral-norm](spectral-norm.vive) | Generate row and column products with `static for`. Each step updates the denominator of a matrix entry by integer addition. | 100 | 5,500 | [Norm][spectralnorm] |
 
-Two kinds of compile-time loops appear in these programs. In `regex-redux`, `static for` generates one call per pattern, in order. In `spectral-norm`, `static expand` allocates three vectors in the enclosing scope. If a later allocation fails, the earlier vectors’ `on fail drop` handlers are still active.
+In `regex-redux`, `static for` generates one call per pattern, in order. In `n-body`, `static for axis in [x y z]` updates each coordinate with its matching velocity. For the first axis, `a.axis += dt*a.v{axis}` becomes `a.x += dt*a.vx`.
+
+In `spectral-norm`, `static expand` puts three `using` bindings in the enclosing scope. Each [`vector_filled(n,1.0)`](../../core/std/owned-vector.md#start-with-a-repeated-value) call allocates and initializes a vector. The vectors stay live through the power method and are released on exit. If an allocation fails, earlier bindings are released automatically.
+
+The input reader and regex matcher append byte ranges with `dst.extend_bytes(src)?`. Use that method in code that called the example’s former `append_bytes(edit dst,src)?` helper.
 
 ## Verify and time
 

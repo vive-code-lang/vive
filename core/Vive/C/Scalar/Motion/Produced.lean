@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Facts
 import Vive.C.Scalar.Peeling.Writes
+import Std.Data.HashMap.Basic
 
 /-! Determine which lexical locals must be initialized on entry to
     each label. An unconditional assignment supplies a new word.

@@ -18,10 +18,7 @@ instance : LawfulBEq InterfaceImpl where
     change (params == ps && (associated == ts && target == n)) = true at h
     simpa [and_assoc] using h
 
-inductive Binding where
-  | tuple (types : List Ty) (target : String)
-  | receiver (type : Ty) (target : String)
-  | family (name : String) (target : InterfaceImpl)
+abbrev Binding := Vive.Core.Methods.Binding
 
 def Offered (row : ProcedureBindings) : Binding → Prop
   | .tuple ts target => (ts,target) ∈ row.targets
@@ -57,7 +54,7 @@ private structure Joined [BEq α] (old added out : List (α × β)) : Prop where
   values : ∀ k v, (k,v) ∈ out ↔ (k,v) ∈ old ∨ (k,v) ∈ added
   stored : ∀ k v, out.lookup k = some v ↔ old.lookup k = some v ∨ (k,v) ∈ added
 
-private theorem joined [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β] {old added : List (α × β)}
+private theorem joined [BEq α] [Hashable α] [LawfulBEq α] [BEq β] [LawfulBEq β] {old added : List (α × β)}
     (ran : mergeTargets n old added = .ok out) : Joined old added out := by
   obtain ⟨_,loop,done⟩ := Result.bind_ok ran
   cases done

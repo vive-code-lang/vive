@@ -23,11 +23,10 @@ structure Issuer (c : Report files root) (f : Machine.Frame) (msg : String) : Pr
 def Visited (p : Checked) (root : CheckedProc) (args : Slots) (policy : RunPolicy)
     (fuel : Nat) (m : Memory) (worker : Scheduler.Activation) (msg : String) : Prop :=
   let grants := Vive.Runtime.Service.Grants.ofEntry root.decl.capabilities.entry.model
-  let (banks,w) := Scheduler.privateBanks {protocols := grants.shared,memory := m}
-    (Vive.System.initial args.size).toArray root.decl.locals.length
+  let (t,w) := Scheduler.boot root args grants m 17
   ∃ count ≤ fuel, ∃ (pre : List Nat) (tick : Nat) (suffix : List Nat)
     (tree : Scheduler.Task) (world : Scheduler.World) (path : List Bool), List.range count = pre ++ tick :: suffix ∧
-    Vive.Core.Reference.Interleaving.Schedule.run p {} policy (begin root args (grants.initial 17) banks) w pre = Except.ok (tree,world) ∧
+    Vive.Core.Reference.Interleaving.Schedule.run p {} policy t w pre = Except.ok (tree,world) ∧
     Hosted.focus path tree = some worker ∧ action tick tree = some (faultAt worker.frame.proc.decl.name path) ∧
     Raised p worker world.memory msg
 

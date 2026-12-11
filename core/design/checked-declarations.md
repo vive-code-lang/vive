@@ -113,6 +113,11 @@ The [delimiter reader](../Vive/Source/Delimited.lean) compares individual
 Unicode scalars. Its proofs establish the same fields and leading markers
 as string splitting and prefix comparison, including empty fields.
 
+In a physical return, each positional value uses its position in the full
+argument list. For `ok(=, low, high)`, `return ok(low = 1, 2)` writes
+`2` to `high`. Writing `return ok(high = 1, 2)` targets `high` twice
+and is rejected.
+
 When displaying a bare exit name, `Signature.exitFields` takes the type
 from the first matching formal. A named return can read the destination
 names directly from the chosen exit. The
@@ -141,7 +146,8 @@ a separate index on the first projected path.
 that these lookups agree with reading the declarations directly.
 
 When a call expands a field group, each argument still names one slot.
-The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
+Ordinary calls and variant-result inference use the same
+[operand reader](../Vive/Core/Check/Elaboration/Inputs.lean). It shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
@@ -156,12 +162,35 @@ implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaborat
 show that name, window and ordinal lookup agree with rebuilding the
 declaration from the current frame.
 
-For a whole-slot call the checker counts
-an actual directly when only one formal needs a unique slot. It builds a
-count table only when several formals need uniqueness.
+The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
+an omitted output contains its scalar type. A supplied place can keep
+its slot, open a range or reuse a loan descriptor. If multiple
+fresh byte results name the same destination, earlier results use
+temporary slots. The last result remains visible.
+`CallArgs.issue` applies these decisions in formal order.
+[`materialize_keeps`](../Vive/Core/Check/Elaboration/CallStages.lean)
+lets a proof establish a frame property for each kind of decision
+and carry it through the entire call.
+The checker and [native argument emitter](../Vive/Core/Native/Arguments.lean)
+visit each actual and formal together. The [indexed traversal proofs](../Vive/Analysis/Indexed/Monadic.lean)
+equate these direct walks with pairing and numbering the inputs first.
+They preserve operand order and the first failure.
+
+For a whole-slot call the checker counts an actual directly when only
+one formal needs a unique slot. When several formals need uniqueness,
+it builds a [count table](../Vive/Core/IR/SlotCounts.lean).
 [`checkCallArgs_eq`](../Vive/Core/Check/CallTyping/Arguments.lean)
 proves that either path returns the same first error as individual checks in
-declaration order. The
+declaration order. The [native planner](../Vive/Core/Native/Arguments.lean)
+uses the same counting rule to give repeated scalars distinct addresses
+when passing them by pointer. `slotCounts_eq` proves that the table
+counts every occurrence, including arguments passed by value.
+For a linked call, [`Argument.plainValue_iff`](../Vive/Core/Native/Transfers/Layout.lean)
+shows that a whole slot of the exact formal type passes unchanged as a value
+precisely when the callee requests a value. Borrowing an exclusive view
+as a shared one changes the type and requires a separate descriptor.
+
+The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
 exclusive views a shared formal may borrow. For projected arguments, the
 [window proof](../Vive/Core/Check/CallTyping/Windows.lean) establishes
@@ -263,8 +292,9 @@ code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
 Add `--shorten` to look for a shorter spelling in a function body.
-For a one-line function the edit starts after `=` or `=>`. Its columns
-still refer to the full source line. For example, `choose(mode, bits)` can become
+If the first statement shares a line with the header, the edit starts
+after `{`, `=` or `=>`. Its columns still refer to the full source line.
+In a logical function, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. If one run mixes
 record fields and local variables, the tool can propose `..row ..`.
@@ -292,10 +322,13 @@ When the fresh destination is named `count`, it can suggest
 For `let count:word = row.count`, the tool tries `count := row.count`.
 If inference would give `count` the field’s narrower type, it tries
 `count:word := row.count` to keep the widening.
+For an annotated binding such as `i:Count := n;` in a value function,
+it tries `i := n;` with the same check.
 
 A numeric update such as `count = count + step` can become `count += step`.
 Adding or subtracting one can become `count++` or `count--`.
-In a braced procedure the edit keeps the terminating semicolon.
+The edit keeps any enclosing loop or branch and the terminating semicolon.
+For example, `if active { count = count + 1; }` becomes `if active { count++; }`.
 An explicit wrapping addition keeps `+%=`. The tool leaves
 `count = count * 31 + step` alone because `count *= 31 + step` would
 add before multiplying.
@@ -494,7 +527,13 @@ the Surface parser’s scope. The
 identify the target and operands that a call contributes to the lexical program.
 
 An exclusive child such as `right` in a `split.call` has a shared
-backing owner and its own start and count. For `right[i].count += n`,
+backing owner and its own start and count. When `flip(edit right, 1)?`
+passes that child to another worker, `Framed.InvocationPlan.Targets.child`
+checks that the first three arguments are the owner and both coordinates
+of `right`. The [worker signature](../Vive/Compiler/Correspondence/Framed/ChildForward.lean)
+keeps the remaining inputs and results in their physical positions.
+
+For `right[i].count += n`,
 `sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
 It follows the same bounds, saved index and replacement through the
 [bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
@@ -676,8 +715,17 @@ scheduler still counts the jump as a non-waiting turn.
 
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
 and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
+The readers split a profile only on the [options queried by an instruction](../Vive/Compiler/Service/Step.lean).
+A cancellation poll reads `--cancel`. Submission reads `--undelivered` and
+`--lost-ack`. Reconciliation uses the stored application count, so it
+needs no new host input. Sending and receiving query `--channel-io-error`.
+Closing an endpoint needs no I/O decision. `launchProfiles` counts the
+resulting representatives. Each stands for every launch with the same
+answers along that execution.
+
 The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
-across all workers. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
+across all workers. With `--allocation-fails`, every bank is refused, so
+changing the denial key creates no extra profiles. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
 show how this rules out a FIFO race that would require two distinct
 denials after a successful allocation.
 
@@ -689,9 +737,13 @@ checks sibling storage, publication and required launch failure against
 the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
 shares native turns across launches until a quiet worker needs a Reference
-response. It proves that resuming at that layer preserves the result and
-selector budget of a fresh search for each configuration. If every state
-in a nonempty frontier also appears among its productive successors, the
+response. At effect granularity, the [order and history checks](../Vive/Compiler/Service/Worker/Schedules/Verify.lean)
+also share the turns they both accept. Each check can resume independently
+at the first unverified layer. The reader proves that resuming preserves
+the result and selector budget of a fresh search for each configuration.
+A rejected history therefore leaves the schedule verdict intact.
+
+If every state in a nonempty frontier also appears among its productive successors, the
 [checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
 search depth can settle every order. A spinning worker remains active
 for the deadlock check.
@@ -788,9 +840,18 @@ in a forwarding chain and follows [private copies](../Vive/Compiler/Optimization
 that stage the index or the loaded value.
 
 [Load forwarding](../Vive/Compiler/Optimization/Cells.lean) remembers
-the index and value of each successful word access. A later load can
-read the saved value while the source, index and value keep their
-meaning. This also proves the value used by subsequent scalar operations.
+the index and value of each successful word access alongside
+[proved word equalities](../Vive/Compiler/Optimization/WordFlow.lean).
+If a store writes a computed constant, the checker can reuse that value
+after the register changes, as long as the owner and index still refer
+to the same cell. Reloading a word into its own register preserves
+equalities with earlier copies.
+
+The target can retain a refusal block that the source can never enter.
+The [graph check](../Vive/Compiler/Optimization/Reader.lean) can omit
+an instruction pairing there only when a validated source table excludes
+that site. If inference fails, every target-reachable site still needs
+a pairing. See the [store and reload examples](../tests/integration/checked_optimizer/accesses.vive).
 
 [Borrow projections](../Vive/Compiler/Optimization/Borrows.lean) use
 the original place and field path while both the loan and its base

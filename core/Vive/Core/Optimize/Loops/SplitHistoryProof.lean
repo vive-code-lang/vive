@@ -237,8 +237,8 @@ private theorem Issued.solve (valid : Issued rows) :
     | nil => cases ran; exact ok
     | cons pc rest => exact ih _ _ _ ran (ok.edges (fun e => ok.next) _ _)
 
-private theorem Issued.fresh (h : Issued rows) (indices : Array (Option Nat))
-    (seen : (⟨indices,rows,⟨p.decl.slots.toArray,rfl⟩⟩ : Backings p).at? pc i = some b) : b.splits.Fresh pc := by
+private theorem Issued.fresh (h : Issued rows) (table : SlotTable p) (indices : Array (Option Nat))
+    (seen : (⟨indices,rows,table⟩ : Backings p).at? pc i = some b) : b.splits.Fresh pc := by
   simp only [Backings.at?,Option.bind_eq_bind,Option.bind_eq_some] at seen
   obtain ⟨r,got,j,_,v⟩ := seen
   intro side
@@ -254,12 +254,12 @@ private theorem Issued.start (sel : Array Nat) :
 
 /-- At every projected instruction, repeating a successful split cannot
     confuse a retained descriptor from that site with either new child. -/
-theorem atFresh (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat)
-    (seen : (effects.backings p wanted).at? pc i = some b) : b.splits.Fresh pc := by
+theorem atFresh (effects : EffectPlan) (table : SlotTable p) (wanted : Array Nat)
+    (seen : (effects.backings table wanted).at? pc i = some b) : b.splits.Fresh pc := by
   dsimp only [EffectPlan.backings,Id.run,bind,pure] at seen
   split at seen
-  · exact Issued.empty.fresh _ seen
-  · apply Issued.fresh _ _ seen
+  · exact Issued.empty.fresh table _ seen
+  · apply Issued.fresh _ table _ seen
     apply Issued.solve
     exact Issued.start _
 

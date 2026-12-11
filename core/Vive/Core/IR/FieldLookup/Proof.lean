@@ -32,4 +32,16 @@ theorem Record.fieldType?_eq (r : Record) (args : List Ty) (name : String) :
     obtain ⟨bound,_,_⟩ := List.findIdx?_eq_some_iff_getElem.mp h
     cases args <;> simp [fieldsAt,bound,Ty.subst_empty]
 
+theorem Record.fieldType?_zipIdx (r : Record) (args : List Ty) (name : String) :
+    r.fieldType? args name =
+      ((r.fieldsAt args).zipIdx.find? (·.1.name == name)).map fun (f,i) => (i,f.ty) := by
+  rw [fieldType?_eq,List.findIdx?_eq_fst_find?_zipIdx]
+  change (((r.fieldsAt args).zipIdx.find? (·.1.name == name)).map (·.2)).map _ = _
+  cases hit : (r.fieldsAt args).zipIdx.find? (·.1.name == name) with
+  | none => rfl
+  | some pair =>
+    obtain ⟨f,i⟩ := pair
+    have cell := List.mem_zipIdx_iff_getElem?.mp (List.mem_of_find?_eq_some hit)
+    simp [getElem!_def,cell]
+
 end Vive.Core

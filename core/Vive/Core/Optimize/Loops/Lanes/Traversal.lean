@@ -184,8 +184,9 @@ def Traversal.enter (walk : Traversal p) (unitCursors : Array Nat)
   -- Resume each batch with the scalar homes live at the header.
   -- A formal or addressable place can also be observable by the caller.
   let arity := p.decl.args.length
+  let live := p.occupancy[head]?
   let mut initial : Array (Option Value) := slots.mapIdx fun i s =>
-    if s.ty.isScalar && (i < arity || s.placeHome.isSome || p.occupiedAt head i)
+    if (inline s.ty.isScalar) && (i < arity || s.placeHome.isSome || live.any (·.contains i))
     then some (Value.input i) else none
   -- A prepared SSA result can dominate this header after removing
   -- an untaken edge from the source graph.
@@ -195,7 +196,7 @@ def Traversal.enter (walk : Traversal p) (unitCursors : Array Nat)
       initial := initial.set! i (some (Value.input i))
   for (i,n) in known do
     if initial[i]? matches some (some (Value.input _)) then initial := initial.set! i (some (.literal n))
-  let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
+  let views := slots.mapIdx fun i s => if inline s.ty.isByteView then some (ViewBinding.whole i) else none
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
   return {frame := initial, views, cursors := unitCursors, mapperSteps := Lap.allowance walk.region.size}

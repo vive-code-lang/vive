@@ -54,8 +54,10 @@ theorem read (p : Checked) (plan : CallFrame.Plan) (qs : List CheckedProc) :
   | nil => exact ⟨[],.finish⟩
   | cons q qs ih =>
     obtain ⟨cs,done⟩ := ih
-    rw [contexts]
-    cases row : contexts p plan qs with
+    have get : environments p plan = ⟨_,rfl⟩ := Subtype.ext (environments p plan).property
+    simp only [contexts,get] at done ⊢
+    rw [contexts.go]
+    cases row : contexts.go p plan ⟨_,rfl⟩ qs with
     | failed why _ =>
       rw [row] at done
       exact ⟨cs,.failure done⟩

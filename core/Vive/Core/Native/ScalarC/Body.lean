@@ -23,13 +23,14 @@ def Body.narrowed : Body q w → List Nat
   | .exact _ => []
   | .projected proof => proof.demand.locals
 
-def certifyBody (q : CheckedProc) (w : Worker) : Result (Body q w) := do
-  match Workers.certify q w with
-  | .ok proof => return .exact proof
-  | .error why =>
-    if w.locals.any (·.ty == .u32) then
-      if let .ok proof := Low.certify q w then return .projected proof
-    throw why
+def certifyBody (q : CheckedProc) (w : Worker) : Result (Body q w) :=
+  Workers.readFrame q w fun _ frame => do
+    match Workers.certifyFrame frame with
+    | .ok proof => return .exact proof
+    | .error why =>
+      if w.locals.any (·.ty == .u32) then
+        if let .ok proof := Low.certifyFrame frame then return .projected proof.val
+      throw why
 
 abbrev BodyImage (p : Checked) (name symbol : String) (u : C.TranslationUnit) :=
   Image p name symbol u Body

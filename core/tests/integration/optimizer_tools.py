@@ -152,7 +152,9 @@ def word_guards(tmp):
     assert entry['decision'] is None and joined['decision'] is True
     assert len(joined['left']['origins']) == 2
     for value, result in [('17', 17), ('37', 5)]:
-        run = json.loads(opt('probe', source, 'guarded_byte', '--', 'hex:00', value))
+        run = json.loads(opt('probe', source, 'guarded_byte', '--through', 'guards',
+                             '--at', ' 17', '--', 'hex:00', value))
+        assert run['solver'] == report
         assert run['match'] and run['native']['result'] == result
 
 

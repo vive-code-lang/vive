@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Source.Module
 import Vive.C.RuntimeHeader
 import Vive.Compiler.Service.Worker.Schedules
 import Vive.C.Service.Runtime
@@ -165,7 +166,12 @@ run_cmd
   let recursive ← Vive.Source.load "../../core/bench/optimizer/scratch/fixtures/nested.vive"
   discard <| IO.ofExcept (certifyFiles recursive)
   discard <| IO.ofExcept witness
-  discard <| IO.ofExcept (certify (← IO.ofExcept (Vive.Compiler.fromSource guarded)))
+  let closed ← IO.ofExcept (certify (← IO.ofExcept (Vive.Compiler.fromSource guarded)))
+  -- Global allocation failure closes both ends without a channel transfer.
+  -- Neither the denial key nor the I/O response can affect this path.
+  let rows := (Vive.Compiler.Service.Launch.observations closed.graph).values
+  unless (rows.filter (fun row => !row.1.allocation)).length == 1 do
+    throwError "split a launch on an unused denial or I/O option"
   native files
   native recursive
   -- This blocking fork exits on creation failure. A single refusal
@@ -177,6 +183,14 @@ run_cmd
   let run := fun n => Vive.C.Service.Body.Scheduling.Starting.run defs {} ok.body (fun i => (i,false)) n
   unless (run ok.budget).any Vive.C.Service.Body.Scheduling.Failure.halted do
     throwError "mandatory pthread failure did not end the process"
+  -- The same refusal violates a goal that excludes fatal exits.
+  -- The independent order and its bound still hold.
+  let noExit : Vive.C.Service.Body.Scheduling.Goal :=
+    {finish := fun s => !Vive.C.Service.Body.Scheduling.Failure.halted s}
+  let (shared,history) := Vive.Compiler.Service.Worker.Schedules.inspect (c := c)
+    (model := Vive.Compiler.Service.Worker.backend c.unit) ok.toImage (.request noExit id)
+  unless history.isNone && (← IO.ofExcept shared).budget == ok.budget do
+    throwError "a rejected history changed the independent order certificate"
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
 

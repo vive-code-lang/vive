@@ -15,17 +15,16 @@ def Row (a b : TypeEnv) (x y : String × CheckedFunction) := x.1 = y.1 ∧ Heade
 
 abbrev Procedures (i j : Interface) := Paired (Row i.checked.types j.checked.types)
 
+theorem Header.surface {i j : Interface} (h : Header i.checked.types j.checked.types f g) (s : Shapes i.checked.types j.checked.types) :
+    Driver.sourceOnly i f = Driver.sourceOnly j g := by
+  unfold Driver.sourceOnly Driver.ValueEntry.sourceOnly Driver.ValueEntry.ofFunction
+  dsimp only
+  rw [s.owners,h.params,h.result]
+
 theorem Header.native {i j : Interface} (h : Header i.checked.types j.checked.types f g) (s : Shapes i.checked.types j.checked.types) :
     Driver.nativeRecord i f = Driver.nativeRecord j g := by
   unfold Driver.nativeRecord Driver.hasRecordBoundary
-  dsimp only
-  rw [h.params,h.result,s.owners,s.contains]
-
-theorem Header.surface {i j : Interface} (h : Header i.checked.types j.checked.types f g) (s : Shapes i.checked.types j.checked.types) :
-    Driver.sourceOnly i f = Driver.sourceOnly j g := by
-  unfold Driver.sourceOnly
-  dsimp only
-  rw [s.owners,h.params,h.result]
+  rw [h.surface s,h.params,h.result,s.contains]
 
 theorem Header.flat (h : Header a b f g) (s : Shapes a b) : Driver.flatLayout a f = Driver.flatLayout b g := by
   unfold Driver.flatLayout

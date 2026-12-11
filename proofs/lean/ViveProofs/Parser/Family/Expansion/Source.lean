@@ -8,9 +8,7 @@ import ViveProofs.Parser.Family.Directive.File
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow TemplateScope expandFamilies)
 open Vive.Surface.Frame.FamilyPass (Prepared prepare)
-open Vive.Surface.Frame.FamilyFragment (execute finish)
 open Fragment (Tree Roots leaves packed)
-open Vive.Core.Result (bind_ok)
 
 namespace Expansion
 open Vive.Source (expandFrame)

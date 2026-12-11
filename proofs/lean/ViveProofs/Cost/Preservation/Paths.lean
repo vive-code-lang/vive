@@ -46,7 +46,8 @@ theorem body_cost (code : Array Instr) (plan : Plan) (i : Nat) :
       w.transfers = xs.length ∧ w.transfers ≤ w.probes ∧ w.peak ≤ 1+2*code.size := by
   let inspect_ := edges code plan i
   let pcs := points code.size
-  obtain ⟨xs,read_⟩ := paths_finite code plan i
+  obtain ⟨xs,read_⟩ := Worklist.finite (roots := [(0,true)]) (next := edges code plan i)
+    (fun _ => ⟨_,rfl⟩) (support code plan i)
   have once := (reachableFromRoots_exact read_).1
   have cost (f : Nat × Bool → Nat) (n : Nat) (cap : ∀ x, f x ≤ n) (zero : ∀ x, degree inspect_ x = 0 → f x = 0) :
       weight f xs ≤ pcs.length*n :=

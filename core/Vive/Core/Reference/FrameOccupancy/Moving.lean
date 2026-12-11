@@ -153,8 +153,8 @@ theorem entry (a : Asset) (proc : CheckedProc) (args : Slots) :
   cases s.byteSource.bind (initialView args) <;> simp
 
 theorem gathered (a : Asset) (s : Slots) (ids : List Nat) :
-    a.frame ((ids.map fun i => s[i]!).toArray) = weight (fun i => a.slot s[i]!) ids := by
-  simp [frame,weight,List.map_map,Function.comp_def]
+    a.frame (gatherArgs s ids) = weight (fun i => a.slot s[i]!) ids := by
+  simp [gatherArgs,frame,weight,List.map_map,Function.comp_def]
 
 private theorem range_le (f : Nat → Nat) (n k : Nat) (le : n ≤ k) (endAt : ∀ i, n ≤ i → f i = 0) :
     weight f (List.range k) = weight f (List.range n) := by

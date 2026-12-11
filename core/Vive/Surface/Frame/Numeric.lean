@@ -172,9 +172,10 @@ def negativeAtom (e : Expr) := (negatedInteger? e).any (· != 0)
 def signedLiterals (a b : Expr) :=
   (negativeAtom a && integerAtom b) || (negativeAtom b && integerAtom a)
 
+def numericAtom (e : Expr) := integerAtom e || (decimalAtom? e).isSome
+
 private def untyped : Expr → Bool
   | .literal .. | .boolean .. | .unary _ (.literal ..) => true
-  | .call t ⟨[e]⟩ => wordConstructor t.text && untyped e
   | _ => false
 
 def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)

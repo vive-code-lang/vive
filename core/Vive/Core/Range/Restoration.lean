@@ -6,15 +6,6 @@ import Vive.Analysis.ListCounts
 namespace Vive.Core.Range
 open Reference Analysis
 
-/-- A gathered formal reads its corresponding caller slot. -/
-theorem gather_actual [Inhabited α] {s : Array α} {ids : List Nat} {i j : Nat}
-    (actual : ids[j]? = some i) : (gatherArgs s ids)[j]? = some s[i]! := by
-  simp [gatherArgs,actual]
-
-theorem gather_at [Inhabited α] {i j : Nat} (s : Array α) (ids : List Nat) (actual : ids[j]? = some i) :
-    (gatherArgs s ids)[j]! = s[i]! := by
-  simp [gatherArgs,actual]
-
 theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
     ∀ j, j ∉ [d] → (s.set! d v)[j]? = s[j]? := by
   intro j h
@@ -102,6 +93,19 @@ theorem restore_eq [Inhabited α] {saved returned target : Array α} {ids : List
     rw [restore_at last (same.symm ▸ ht),written _ _ ht last]
   · rw [restore_unpassed _ _ _ _ used,outside _ ht used]
 
+/-- Projecting a restored frame only requires agreement on the passed positions. -/
+theorem restore_map [Inhabited α] [Inhabited β] (f : α → β) (s : Array α) (args : List Nat) (out : Array α)
+    {returned : Array β} (values : ∀ k < args.length, returned[k]! = f out[k]!) :
+    (restoreArgs s args out).map f = restoreArgs (s.map f) args returned := by
+  symm
+  apply restore_eq (by simp [restoreArgs_size])
+  · intro i _ outside
+    rw [Array.getElem?_map,Array.getElem?_map,restore_unpassed _ _ _ _ outside]
+  · intro i j inside last
+    rw [Array.getElem?_map,restore_at last (by simpa [restoreArgs_size] using inside),
+      values j (List.getElem?_eq_some_iff.mp last.1).1]
+    rfl
+
 /-- All slots vacated on entry receive a write on return. -/
 theorem restore_moved (s values : Slots) (xs : List Nat) :
     restoreArgs (moveArgs s xs) xs values = restoreArgs s xs values := by
@@ -118,7 +122,7 @@ theorem restore_gathered [Inhabited α] {saved target : Array α} {ids : List Na
     restoreArgs saved ids (gatherArgs target ids) = target := by
   apply restore_eq same outside
   intro i j inside last
-  rw [gather_at target _ last.1,getElem!_pos target i inside,getElem?_pos target i inside]
+  rw [gatherArgs_value target _ last.1,getElem!_pos target i inside,getElem?_pos target i inside]
 
 theorem restore_gather [Inhabited α] (saved : Array α) (ids : List Nat) :
     restoreArgs saved ids (gatherArgs saved ids) = saved :=

@@ -150,8 +150,24 @@ def joins(area, shape, n, rounds, compiler):
                 check=[measure(action) for _ in range(rounds)])
 
 
-def loans(area, width, rounds, compiler, shape):
-    area.mkdir(parents=True, exist_ok=True)
+def joined_lenders(width, reverse):
+    args = ' '.join(f'a{i}:ref<Box>' for i in range(width))
+    rows = ['record Box value:word',
+            f'proc choose in side:word {args} result?:word ok = result err =',
+            '  locals selected:ref<word>']
+    indices = range(width)
+    for i in reversed(indices) if reverse else indices:
+        rows += [f'  eq side {i} else next{i}', f'  ref.field selected a{i} value',
+                 '  jump read', f'next{i}:']
+    rows += ['  return err', 'read:', '  ref.word result selected', '  drop selected',
+             '  return ok', 'end']
+    return '\n'.join(rows) + '\n'
+
+
+def loan_sources(width, shape):
+    if shape == 'joined':
+        return width + 1, width, {'forward': joined_lenders(width, False),
+                                  'reverse': joined_lenders(width, True)}
     words = [f'x{i}:word' for i in range(width - 1)]
     records = 'record Box item:word\n'
     if shape == 'nested':
@@ -170,19 +186,27 @@ def loans(area, width, rounds, compiler, shape):
     else:
         repeats = width
     body = setup + '  set total 0\n' + read * repeats + projection + '  return ok\nend\n'
-    files = {}
+    sources = {}
     for position, args in [('first', [lender, *words]), ('last', [*words, lender])]:
+        header = f"proc fold in {' '.join(args)} held?:ref<word>@view total?:word ok = held total err =\n"
+        sources[position] = records + header + body
+    return width, repeats + 1, sources
+
+
+def loans(area, width, rounds, compiler, shape):
+    inputs, projections, sources = loan_sources(width, shape)
+    area.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for position, text in sources.items():
         path = area / f'loan-{position}.vive'
-        path.write_text(records +
-                        f"proc fold in {' '.join(args)} held?:ref<word>@view total?:word ok = held total err =\n"
-                        + body)
+        path.write_text(text)
         check(compiler, path, 1)
         files[position] = path
     times = {position: [] for position in files}
     for i in range(rounds):
         for position in reversed(files) if i % 2 else files:
             times[position].append(measure(lambda: check(compiler, files[position], 1)))
-    return dict(shape=shape, inputs=width, projections=repeats + 1, check=times)
+    return dict(shape=shape, inputs=inputs, projections=projections, check=times)
 
 
 def main():
@@ -197,8 +221,8 @@ def main():
     cases.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
     cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch', 'guards'],
                        help='check a procedure with many branch joins')
-    cases.add_argument('--loans', choices=['direct', 'nested', 'guarded'], nargs='?', const='direct',
-                       help='compare lender lookup at either end of a wide signature')
+    cases.add_argument('--loans', choices=['direct', 'nested', 'guarded', 'joined'], nargs='?', const='direct',
+                       help='compare lender positions or the order of branches that share a result')
     a = p.parse_args()
     compiler = a.compiler.resolve()
     native = compiler.with_name('nativeC')

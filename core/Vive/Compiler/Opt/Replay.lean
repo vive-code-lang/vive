@@ -54,6 +54,23 @@ def Snapshot.link (s : Snapshot) : Result Snapshot.Linked := do
 
 deriving instance DecidableEq for ResidentCall
 
+/-- An untouched worker keeps its source labels unless the checker has
+    inserted copies or loan ends. Bind calls to their checked symbols:
+    two modules may have used the same spelling for private callees. -/
+private def Frame.originalDeclaration (frame : Frame) (p : CheckedProc) : Result Proc := do
+  if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
+    return ← frame.declaration frame p
+  let mut d := p.decl
+  for h : pc in [:p.code.size] do
+    match p.code[pc] with
+    | .step (.endLoans _) .. => return ← frame.declaration frame p
+    | .step (.call name ..) .. =>
+      let line := d.body[pc]!
+      unless line.words[1]? == some name do
+        d := {d with body := d.body.set! pc (Check.retargetWorker name line)}
+    | _ => pure ()
+  return d
+
 def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Result Root := do
   let (graph,_) ← linked.entry.concrete.get
   unless frames.map (·.name) == linked.frames.map (·.name) do
@@ -65,18 +82,14 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
   if edits.isEmpty then return linked.entry
   let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do
     if let some changed := edits[p.decl.name]? then return changed
-    -- The checker appends lifetime ends. Their continuations and incoming
-    -- edges live in the executable graph, outside the declaration's labels.
-    if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty ||
-        p.code.any (· matches .step (.endLoans _) ..) then
-      return ← frame.declaration frame p
-    return p.decl
+    frame.originalDeclaration p
   let result ← Core.check {records := graph.records,procs}
   unless graph.residentEdits = result.residentEdits do
     throw "resident call admission depends on linked declarations; edit the module and use opt refresh"
+  let reader := result.instanceReader
   for p in graph.procs do
     unless edits.contains p.decl.name do
-      let other ← result.procedure p.decl.name
+      let other ← reader.procedure p.decl.name
       unless p.code = other.code do
         throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
   return {program := result, name := linked.entry.name}

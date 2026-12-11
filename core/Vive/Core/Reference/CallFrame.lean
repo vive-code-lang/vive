@@ -23,6 +23,16 @@ def gatherArgs [Inhabited α] (slots : Array α) (args : List Nat) : Array α :=
 @[simp] theorem gatherArgs_size [Inhabited α] (slots : Array α) (args : List Nat) :
     (gatherArgs slots args).size = args.length := by simp [gatherArgs]
 
+/-- A gathered formal reads its corresponding caller slot. -/
+theorem gatherArgs_slot [Inhabited α] {s : Array α} {ids : List Nat} {i j : Nat}
+    (pos : ids[j]? = some i) : (gatherArgs s ids)[j]? = some s[i]! := by
+  simp [gatherArgs,pos]
+
+theorem gatherArgs_value [Inhabited α] {i j : Nat} (s : Array α) (ids : List Nat) (pos : ids[j]? = some i) :
+    (gatherArgs s ids)[j]! = s[i]! := by
+  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,gatherArgs_slot pos]
+  rfl
+
 def restoreArgs [Inhabited α] (saved : Array α) (args : List Nat) (returned : Array α) : Array α :=
   args.zipIdx.foldl (fun (s : Array α) (i,j) => s.set! i returned[j]!) saved
 
@@ -58,6 +68,33 @@ def prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :=
 theorem prepare_empty (s : Slots) (args : List Nat) :
     prepareCall s args [] = .ok (some (gatherArgs s args,[])) := rfl
 
+def WindowSlice (s : Slots) (w : CallWindow) (parent child : ByteView) : Prop :=
+  ∃ i n, readArg s w.start = .ok i ∧ readArg s w.count = .ok n ∧ parent.window i.toNat n.toNat = some child
+
+/-- Each successful step reads the original caller, then replaces one formal
+    and saves its parent before processing the remaining windows. -/
+theorem prepare_cons (done : prepareWindows s args (w::ws) initial parents = .ok (some (actual,kept))) :
+    ∃ parent child, readByteView s args[w.position]! = .ok parent ∧ WindowSlice s w parent child ∧
+      prepareWindows s args ws (initial.set! w.position (some (.byteView child)))
+        ((w.position,parent)::parents) = .ok (some (actual,kept)) := by
+  obtain ⟨parent,read,next⟩ := Result.bind_ok done
+  obtain ⟨i,first,next⟩ := Result.bind_ok next
+  obtain ⟨n,count,next⟩ := Result.bind_ok next
+  cases narrowed : parent.window i.toNat n.toNat with
+  | none => simp [narrowed,pure,Except.pure] at next
+  | some child => exact ⟨parent,child,read,⟨i,n,first,count,narrowed⟩,by simpa only [narrowed] using next⟩
+
+theorem prepare_size (done : prepareCall s args windows = .ok (some (actual,kept))) :
+    actual.size = args.length := by
+  have size (ws : List CallWindow) (initial parents)
+      (ran : prepareWindows s args ws initial parents = .ok (some (actual,kept))) : actual.size = initial.size := by
+    induction ws generalizing initial parents with
+    | nil => cases ran; rfl
+    | cons w ws ih =>
+      obtain ⟨_,_,_,_,more⟩ := prepare_cons ran
+      simpa using ih _ _ more
+  simpa using size windows _ [] done
+
 def restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
   views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
 
@@ -70,6 +107,27 @@ private def initialLocal (args : Slots) (s : Slot) : Option Value :=
 
 def entrySlots (p : CheckedProc) (args : Slots) : Slots :=
   args ++ p.decl.locals.toArray.map (initialLocal args)
+
+/-- Initialize directly in the frame. Byte sources still read the original arguments. -/
+private def initializeSlots (p : CheckedProc) (args : Slots) : Slots :=
+  p.decl.locals.foldl (fun frame slot => frame.push (initialLocal args slot)) args
+
+@[csimp] private theorem entrySlots_eq_initialize : entrySlots = initializeSlots := by
+  funext p args
+  rw [entrySlots,initializeSlots,←List.foldl_map (f := initialLocal args) (g := Array.push),List.foldl_push]
+  simp
+
+/-- Local initialization preserves every formal, including vacant outputs. -/
+theorem entrySlots_arg {q : CheckedProc} {args : Slots} (room : i < args.size) :
+    (entrySlots q args)[i]? = args[i]? := by rw [entrySlots,Array.getElem?_append_left room]
+
+theorem entrySlots_value {q : CheckedProc} {args : Slots} (room : i < args.size) :
+    (entrySlots q args)[i]! = args[i]! := by
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,entrySlots_arg room]
+
+theorem entrySlots_actual {q : CheckedProc} {s : Slots} {xs : List Nat} {i j : Nat} (pos : xs[j]? = some i) :
+    (entrySlots q (gatherArgs s xs))[j]? = some s[i]! := by
+  rw [entrySlots_arg (by simpa using (List.getElem?_eq_some_iff.mp pos).1),gatherArgs_slot pos]
 
 /-- A local without a byte initializer contributes a vacant cell to the
 new frame. An out-of-range slot also reads as vacant. -/

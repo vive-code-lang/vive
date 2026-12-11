@@ -22,9 +22,7 @@ theorem Contract.transport {i j : Nat} {f : Machine.Frame} (host : Contract shap
     actual[j]! = f.slots[i]! ∧ (moveArgs f.slots xs)[i]! = none ∧
     (∀ k, xs[k]? = some i → k = j) ∧
     Exchange shape elem f.slots[i]! out.ok (resume f xs parents yes no out).slots[i]! := by
-  have entry : actual[j]! = f.slots[i]! := by
-    rw [CallInventory.value_eq_join,(prepare_plain prepared whole).1]
-    simp [List.getElem?_toArray,List.getElem?_map,arg]
+  have entry := prepare_value prepared whole arg
   refine ⟨entry,?_,fun _ hit => Analysis.ListCounts.unique_position once hit arg,?_⟩
   · rw [CallInventory.value_eq_join, CallCustody.saved_slot, if_pos (List.mem_of_getElem? arg)]
   have last := (Analysis.ListCounts.Last.of_once once arg).2

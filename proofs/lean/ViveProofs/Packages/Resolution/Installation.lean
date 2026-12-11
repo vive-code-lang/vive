@@ -9,14 +9,9 @@ import ViveProofs.Packages.Resolution.Target
 namespace ViveProofs.Packages.Resolution
 open Vive.Core Methods
 
-def Binding.insert (row : ProcedureBindings) : Binding → ProcedureBindings
-  | .tuple ts t => {row with targets := (ts,t)::row.targets}
-  | .receiver ty t => {row with receivers := (ty,t)::row.receivers}
-  | .family key f => {row with families := (key,f)::row.families}
-
 theorem Binding.insertion (before) (item offered) :
     Offered (Binding.insert before item) offered ↔ offered = item ∨ Offered before offered := by
-  cases item <;> cases offered <;> simp [insert,Offered]
+  cases item <;> cases offered <;> simp [Methods.Binding.insert,Offered]
 
 inductive Supplies (b : MethodBinding) (dest : Proc) : Binding → Prop where
   | tuple (fixed : b.openArity = 0) (simple : b.params = []) :
@@ -29,27 +24,24 @@ inductive Supplies (b : MethodBinding) (dest : Proc) : Binding → Prop where
 
 def ReadOnly (m dest : Proc) := (m.isMethod || m.interfaceMember.isSome) → m.requiredReadOnly ⊆ dest.requiredReadOnly
 
-def Extends (b : MethodBinding) (dest : Proc) (current result : ProcedureBindings) :=
-  ∃ item, Supplies b dest item ∧ result = Binding.insert current item
-
 private theorem single (simple : b.params = []) (args : OpenArguments b m receiver)
-    (hit : installSingle b dest receiver current = .ok result) : Extends b dest current result := by
-  unfold installSingle at hit
+    (hit : singleBinding b dest receiver current = .ok result) : Supplies b dest result := by
+  unfold singleBinding at hit
   rcases args.2 with ⟨fixed,none_⟩ | ⟨open_,_,n,ts,nominal,some_⟩
   · simp only [none_] at hit
     split at hit
     case isTrue => cases hit
     cases hit
-    exact ⟨_,.tuple fixed simple,rfl⟩
+    exact .tuple fixed simple
   · simp only [some_] at hit
     split at hit
     case isTrue => cases hit
     cases hit
-    exact ⟨_,.receiver open_ simple nominal,rfl⟩
+    exact .receiver open_ simple nominal
 
 private theorem family (generic : b.params ≠ []) (zero : b.openArity = 0)
-    (hit : installFamily b dest current = .ok result) : Extends b dest current result := by
-  unfold installFamily at hit
+    (hit : familyBinding b dest = .ok result) : Supplies b dest result := by
+  unfold familyBinding at hit
   split at hit
   case h_2 => cases hit
   rename_i n tys ts shape
@@ -57,12 +49,12 @@ private theorem family (generic : b.params ≠ []) (zero : b.openArity = 0)
   case isFalse => cases hit
   rename_i labels
   cases hit
-  exact ⟨_,.family generic zero (by rw [shape,eq_of_beq labels]),rfl⟩
+  exact .family generic zero (by rw [shape,eq_of_beq labels])
 
-theorem installed (hit : install b m dest receiver current = .ok result)
+theorem installed (hit : selectBinding b m dest receiver current = .ok result)
     (args : OpenArguments b m receiver) (allows : b.params ≠ [] → m.interfaceMember ≠ none ∧ b.openArity = 0) :
-    ReadOnly m dest ∧ Extends b dest current result := by
-  unfold install at hit
+    ReadOnly m dest ∧ Supplies b dest result := by
+  unfold selectBinding at hit
   obtain ⟨_,allowed,hit⟩ := Result.bind_ok hit
   refine ⟨?_,?_⟩
   · intro method k used

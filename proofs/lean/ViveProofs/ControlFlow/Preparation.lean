@@ -20,31 +20,6 @@ private theorem literal {b : Builder} (hit : b.literal d site token = .ok value)
     | split at hit
     | contradiction
 
-private theorem unchanged {xs : List α} {step : α → β → Result (ForInStep β)}
-    (lines : β → Array Line) (ok : forIn xs init step = .ok out)
-    (each : ∀ x v, Result.Ensures (Yields (fun w => lines w = lines v)) (step x v)) :
-    lines out = lines init := by
-  apply progress (i := 0) (fun _ w => lines w = lines init) rfl ok
-  intro _ x v prior
-  have h := each x v
-  rw [prior] at h
-  exact h
-
-private theorem either {p : Prop} [Decidable p] (yes : Result.Ensures post x) (no : Result.Ensures post y) :
-    Result.Ensures post (if p then x else y) := by split <;> assumption
-
-local macro "preserves" : tactic => `(tactic|
-  dsimp only <;> repeat' first
-    | rfl
-    | apply literal; assumption
-    | apply Result.ensures_bind.mpr
-    | apply (Result.ensures_pure _).mpr
-    | apply either
-    | exact Result.ensures_throw _
-    | intro _
-    | simp only [Yields]
-    | split)
-
 private theorem call (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) :
     b.lines.size < out.lines.size := by
   unfold prepareCall at hit
@@ -59,10 +34,13 @@ private theorem call (hit : prepareCall p scope methods d visible b site pc inv 
   obtain ⟨ops,got,rest⟩ := Result.bind_ok rest
   obtain ⟨types,typed,rest⟩ := Result.bind_ok rest
   obtain ⟨filled,second,rest⟩ := Result.bind_ok rest
-  simp only [materializeArgs,bind_pure] at second
-  have carried := unchanged (fun v => v.builder.lines) second (by
-    rintro ⟨⟨operand,formal⟩,pos⟩ args
-    preserves)
+  have carried : filled.builder.lines = firstB.lines := by
+    apply materialize_keeps second (fun args => args.builder.lines = firstB.lines) rfl
+    intro args pos op mode prior
+    cases op
+    case' place => cases mode
+    all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
+    all_goals repeat' first | exact prior | split
   obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
   have final := rebindResults_keeps third (fun v => v.lines = filled.builder.lines) rfl (fun _ _ _ h => h)
   obtain ⟨op,selected,done⟩ := Result.bind_ok rest
@@ -82,11 +60,13 @@ private theorem line_grows (hit : prepareLine p scope methods d visible names b 
     simp only [pure_bind] at rest
     obtain ⟨state,run,rest⟩ := Result.bind_ok rest
     obtain ⟨ready,line⟩ := state
-    have keep := unchanged (fun v => v.1.lines) run (by
-      rintro i ⟨builder,site⟩
-      preserves)
+    have same : ready.lines = b.lines := by
+      apply Result.forIn_inv run (fun st => st.1.lines = b.lines) rfl
+      rintro i _ ⟨builder,ln⟩ _ prior ok
+      obtain ⟨⟨_,_⟩,read,done⟩ := Result.bind_ok ok
+      cases Except.ok.inj done
+      exact (literal read).trans prior
     obtain ⟨⟨places,ln⟩,_,done⟩ := Result.bind_ok rest
-    have same : ready.lines = b.lines := keep
     cases Except.ok.inj done
     simp [Builder.addLine,same]
 

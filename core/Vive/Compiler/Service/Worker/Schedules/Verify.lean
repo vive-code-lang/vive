@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
-import Vive.Compiler.Service.Worker.Schedules.Options
+import Vive.Compiler.Service.Worker.Schedules.Inspect
 import Vive.Compiler.Service.Worker.Schedules.Solo
 
 /-!
@@ -13,11 +13,10 @@ the stock native selector.
 -/
 namespace Vive.Compiler.Service.Worker.Schedules
 
-open C.Service.Body.Parser (translation)
 open Core Launch
 open Runtime.Service (RunOptions)
 open C.Service.Body (Definitions)
-open C.Service.Body.Scheduling (Profile Starts Resolved cost cost_ok)
+open C.Service.Body.Scheduling (Goal Profile Starts Resolved cost cost_ok examine)
 variable {c : Product p trusted opts} {model : Backend} {profile : Profile}
 
 abbrev Tested := Answer × Option Nat
@@ -26,20 +25,46 @@ def test (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode : B
   let expected := Worker.source g cfg mode
   (expected,expected.toOption.bind (fun answer => cost defs cfg main answer Worker.fuel profile how))
 
+private def prefixGoal (how : Starts) (defs : Definitions) (profile : Profile) :=
+  profile.observing defs (fun _ => false) how
+
+private theorem accepts (profile : Profile) (how : Starts) :
+    (profile.goal defs main out how).Relaxes (prefixGoal how defs profile) := by
+  constructor
+  · cases how <;> exact fun _ h => h
+  · intro s done
+    cases how
+    · contradiction
+    · simp [prefixGoal,Profile.observing] at done
+      simp [Profile.goal,Profile.observing,done]
+
+/-- Refused mandatory starts need no source response. Defer the
+    source option splits until the first ordinary quiescent outcome. -/
+private def afterResponse (g : Checked) (mode : Bool) {profile : Profile} {probe : Goal}
+    (ok : ∀ out, (profile.goal defs main out how).Relaxes probe)
+    (resume : Resume how defs main Worker.fuel profile.granularity probe domain goal)
+    (smaller : Domain.Refines scope domain)
+    (done : Continue scope (test g defs main mode profile (how := how)) goal) : Build scope goal :=
+  Worker.cases g mode scope fun part out sub seen =>
+    match out with
+    | .error msg => done part (.error msg,none) sub (fun cfg hit => by
+      have ref : Worker.source g cfg mode = _ := seen cfg hit
+      change test g defs main mode profile cfg how = _
+      rw [test,ref]
+      rfl)
+    | .ok answer =>
+      resume part (fun c h => smaller c (sub c h)) _ (ok answer) fun last value holds fixed =>
+        done last (.ok answer,value) (fun c h => sub c (holds c h)) (fun cfg hit => by
+          have ref : Worker.source g cfg mode = _ := seen cfg (holds cfg hit)
+          change test g defs main mode profile cfg how = _
+          rw [test,ref]
+          exact congrArg (Except.ok answer, ·) (fixed cfg hit))
+
 def samples (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode := true) (profile : Profile := {}) (how : Starts := true) :
     Profiles {} (test g defs main mode profile (how := how)) [] :=
-  beforeResponse how defs main Worker.fuel profile {} (fun domain resume =>
-    Worker.cases g mode domain (fun scope out refined seen =>
-      match out with
-      | .error msg => Profiles.single scope (.error msg,none) (fun cfg ok => by
-        have ref : Worker.source g cfg mode = _ := seen cfg ok
-        rw [test,ref]
-        rfl)
-      | .ok answer => resume scope refined answer fun part value sub done =>
-          Profiles.single part (.ok answer,value) (fun cfg ok => by
-            have ref : Worker.source g cfg mode = _ := seen cfg (sub cfg ok)
-            rw [test,ref]
-            exact congrArg (Except.ok answer, ·) (done cfg ok)))) []
+  sharedPrefix how defs main Worker.fuel profile.granularity (prefixGoal how defs profile) {} (fun _ resume =>
+    afterResponse g mode (fun _ => accepts profile how) resume (fun _ h => h)
+      (fun part value _ fixed => Profiles.single part value fixed)) []
 
 def maximum : List (Sample (α × Option Nat)) → Nat
   | [] => 0
@@ -72,9 +97,9 @@ structure Certificate (c : Product p trusted opts) (model : Backend := backend c
 
 def Certificate.budget (a : Certificate c model profile how) := maximum a.launches
 
-def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (profile : Profile := {}) (how : Starts := true) : Result (Certificate c model profile how) := do
-  let w ← Wrapper.read c.unit c.workers model.observe
-  let profiles := samples c.graph model.defs w.body model.observe profile how
+private def checked (w : Wrapper.Image c.unit c.workers model.observe)
+    (profiles : Profiles {} (test c.graph model.defs w.body model.observe profile (how := how)) []) :
+    Result (Certificate c model profile how) := do
   let ok ← Certification.all (P := fun x => Covered x.2) each profiles.values
   return ⟨w,profiles.values,fun cfg => by
     obtain ⟨x,mem,seen⟩ := profiles.complete cfg
@@ -88,5 +113,36 @@ def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (pr
       exact value
     obtain ⟨s,ran,witness⟩ := cost_ok success
     exact ⟨answer,val,s,ran,witness.mono (by simpa [h] using room mem)⟩⟩
+
+def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (profile : Profile := {}) (how : Starts := true) : Result (Certificate c model profile how) := do
+  let w ← Wrapper.read c.unit c.workers model.observe
+  checked w (samples c.graph model.defs w.body model.observe profile how)
+
+/-- Response and history checks share every layer the strict probe
+    accepts. Resume both at the frontier it rejected. A failed
+    history cannot hide an order guarantee, or vice versa. -/
+private def combined (w : Wrapper.Image c.unit c.workers model.observe) (watch : Goal) :
+    Profiles {} (fun cfg => (test c.graph model.defs w.body model.observe .fine cfg .either,
+      examine model.defs cfg w.body watch Worker.fuel .effect .either)) [] :=
+  let initial := prefixGoal .either model.defs .fine
+  sharedPrefix .either model.defs w.body Worker.fuel .effect (both initial watch) {} (fun domain resume =>
+    resume domain (fun _ h => h) watch (both.right (.refl watch)) fun _ result smaller recorded =>
+      afterResponse c.graph model.observe (profile := .fine) (fun _ => both.left (accepts .fine .either))
+        resume smaller fun part value sub same =>
+          Profiles.single part (value,result) (fun cfg ok => Prod.ext (same cfg ok) (recorded cfg (sub cfg ok)))) []
+
+def inspect (w : Wrapper.Image c.unit c.workers model.observe) (query : Inspection model.defs w.body α) :
+    Result (Certificate c model .fine .either) × α :=
+  match query with
+  | .ready x => (checked w (samples c.graph model.defs w.body model.observe .fine .either),x)
+  | .pending watch answer =>
+    let rows := combined w watch
+    (checked w (rows.map Prod.fst),answer Worker.fuel (decideWithin (rows.map Prod.snd)))
+
+theorem inspect_history (w : Wrapper.Image c.unit c.workers model.observe) (query : Inspection model.defs w.body α) :
+    (inspect (c := c) (model := model) w query).2 = query.run Worker.fuel := by
+  cases query with
+  | ready => rfl
+  | pending goal answer => exact congrArg (answer Worker.fuel) (Subsingleton.elim _ _)
 
 end Vive.Compiler.Service.Worker.Schedules

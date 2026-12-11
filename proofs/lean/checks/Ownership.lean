@@ -9,6 +9,14 @@ selected instructions must distinguish that case. -/
 open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 
 run_cmd
+  let files := Std.HashMap.ofList [("std/vector.vive", ← IO.FS.readFile "../../surface/std/vector.vive")]
+  let graph ← Vive.Surface.ModuleGraph.load "../../surface/tests/pattern-bindings/owners.vive" (files := files)
+  let provider ← IO.ofExcept (Coverage.ProviderSource.admit (← Vive.Source.load "../../core/std/vector_transfer.vive"))
+  let input ← IO.ofExcept (provider.bind graph)
+  let reader := input.evidence.reader input.program
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers input.program reader.catalog "run" .owners)
+
+run_cmd
   let base := "../../surface/tests/"
   let cases := [("pattern-in-scope/additions/placement/before-acquisition.vive","../../surface/authoring/count-resource/control.vive","run"),
     ("modules/composition/boxes.vive",base ++ "modules/composition/host-provider.vive","add")]

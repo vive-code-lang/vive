@@ -13,7 +13,8 @@ def Claimed (row : Option ProcedureBindings) : Binding → Prop
   | .family name _ => (row.bind (·.families.lookup name)).isSome
 
 private theorem fresh_line : Offered (freshImplementations old row) i ↔ Offered row i ∧ ¬ Claimed old i := by
-  cases i <;> simp [Offered,Claimed,freshImplementations]
+  cases old <;> cases i <;>
+    simp [Offered,Claimed,freshImplementations,freshTargets,Vive.Analysis.withMembers]
 
 private theorem retained (val : Offered row i) (flag : Bool) :
     (flag || !row.targets.isEmpty || !row.receivers.isEmpty || !row.families.isEmpty) := by
@@ -21,6 +22,11 @@ private theorem retained (val : Offered row i) (flag : Bool) :
 
 theorem publish_iff : Published (publishMethods methods deps) n i ↔
     Published methods n i ∧ ¬Claimed (deps.lookup n) i := by
+  unfold publishMethods
+  split
+  · rename_i empty
+    cases List.isEmpty_iff.mp empty
+    cases i <;> simp [Claimed]
   constructor
   · rintro ⟨v,mem,entry⟩
     obtain ⟨⟨key,row⟩,pub,hit⟩ := List.mem_filterMap.mp mem

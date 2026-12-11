@@ -10,7 +10,7 @@ Run checkout commands from the repository root. The [command dispatcher](../pyth
 
 | What you have | Start here | What runs |
 | --- | --- | --- |
-| Surface or Core source | `./vive check FILE` | The [file loader](../core/Vive/Compiler/Load.lean) lowers and links the declarations and checks their frames. |
+| Surface or Core source | `./vive check FILE` | The [file loader](../core/Vive/Compiler/Load.lean) reads the import closure. [Source admission](../core/Vive/Compiler/Check.lean) links its declarations and checks their frames. |
 | A Surface module or a client with an explicit library | `./vive surface check FILE [--core-library LIB]` | The [Surface driver](../surface/BUILDING.md) reports the profile and whether it checked the lowered graph. |
 | A project with a `vive.toml` | `./vive check DIRECTORY` | The [package driver](../core/design/packages.md) resolves dependencies and implementation choices. |
 | A C or C++ project consuming a Vive package through an installed wheel | `python -m vive.stage PACKAGE OUTPUT` | The [Python distribution](../python/README.md) stages generated C, headers and runtime sources for the host build. |
@@ -61,11 +61,11 @@ The [Lean specification](../proofs/lean/README.md) imports the Core compiler wit
 
 ## Iterate on the compiler
 
-From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules under `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`, including their imports. To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
+From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules under `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`, including their imports. It also selects standalone modules declared in the Core and proof Lake projects. For example, an edit to `core/tools/CompiledDeclarations.lean` selects `+CompiledDeclarations`. To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
 
 To build the modules Lean last recorded as defining or using a declaration, run `./dev build --uses Vive.Core.Reference.gatherArgs`. Use the name in the defining namespace. Lean records that name even when the client uses a shorter spelling or a re-export. Repeat `--uses` to include more declarations or add `--changed` to include new and edited files.
 
-The search reads this checkout’s compiled `.ilean` indexes for `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`. The results reflect the last build of each module. They omit unbuilt modules, deleted files, unrecorded uses and clients outside those directories. When renaming a declaration, look up the old name before rebuilding its clients.
+The search reads this checkout’s compiled `.ilean` indexes for the same source trees and standalone modules as `--changed`. The results reflect the last build of each module. They omit unbuilt modules, deleted files, unrecorded uses and clients outside that selection. When renaming a declaration, look up the old name before rebuilding its clients.
 
 You can also build a registered Lean client by path, including names with hyphens. For example, `./dev build core/examples/check-service.lean` builds the [service example](../core/examples/check-service.lean). Use `./dev check formal --test core/examples/check-service.lean` to replay it even when the build is up to date.
 
@@ -79,7 +79,11 @@ Import the Lean module that defines the type or operation you need. Lake rebuild
 
 A package can reach the same dependency through several paths. The [linker](../core/Vive/Compiler/Package/Imports.lean) compares [typed declarations](../core/Vive/Compiler/Package/Normalized/Declarations.lean) using the words stored for each source instruction. If you change an archive field, check the [comparison proofs](../proofs/lean/ViveProofs/Packages/Codec/Write.lean). They use each type’s reader and writer to show that the comparison agrees with equality of the encoded Lean JSON values.
 
-The Core driver uses [Coverage.Checks](../core/Vive/Compiler/Coverage/Checks.lean) for typing and wait queries on standalone files. [Coverage.Input](../core/Vive/Compiler/Coverage/Input.lean) admits source with an optional provider. [Coverage.File](../core/Vive/Compiler/Coverage/File.lean) reads the full set of certificates in the separate [coverage executable](../core/CoverageMain.lean). Changing a source or C proof reader can leave all five daily tools up to date. Run `./dev coverage FILE NAME` to build the full reader and query a procedure. Run `./dev check formal` to rebuild and audit the Lean declarations.
+[Package method linking](../core/Vive/Compiler/Package/Methods.lean) and [source bindings](../core/Vive/Core/Methods.lean) share the [ordered method table](../core/Vive/Core/Methods/Rows.lean). The [selection rule](../core/Vive/Core/Instantiation/Selection.lean) decides which body a call uses. The [method index](../core/Vive/Core/Instantiation/MethodIndex.lean) shares that rule across open and concrete calls and proves that indexed lookup preserves the first matching name and tuple.
+
+[Source.Instruction](../core/Vive/Source/Instruction.lean) holds the instruction forms and their word representations. [Source.Call](../core/Vive/Source/Call.lean) parses physical calls and preserves their operand boundaries for the body reader. A parser edit can leave the SSA builder and the package image codec up to date.
+
+The Core driver uses [Coverage.Checks](../core/Vive/Compiler/Coverage/Checks.lean) for typing and wait queries on standalone files. [Coverage.Input](../core/Vive/Compiler/Coverage/Input.lean) admits captured files with an optional provider. Import [Coverage.Load](../core/Vive/Compiler/Coverage/Load.lean) for `Coverage.loadFile` to read files and apply host grants. [Coverage.File](../core/Vive/Compiler/Coverage/File.lean) reads the full set of certificates in the separate [coverage executable](../core/CoverageMain.lean). Changing a source or C proof reader can leave all five daily tools up to date. Run `./dev coverage FILE NAME` to build the full reader and query a procedure. Run `./dev check formal` to rebuild and audit the Lean declarations.
 
 Lean 4.19 starts its own compiler even for JSON and language-server protocol imports. The [Lake options](../core/lakefile.toml) select runtime startup for `vive`, `nativeC`, `nativeOwn`, `packageCore`, `surfaceCompiler`, `declarations`, `viveEdit`, `viveLsp`, `viveCoverage` and the `referenceCases` test client. The [Python wheel](../python/backend.py) uses the same initializer. All imported modules still initialize. `viveCoverage` runs compiled certificate readers. Building and auditing their proofs still uses Lean's elaborator and kernel. Remove the executable's `moreLeancArgs` override if it starts using either at runtime.
 

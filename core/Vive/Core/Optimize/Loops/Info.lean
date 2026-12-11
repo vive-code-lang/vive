@@ -99,8 +99,7 @@ def discover (p : CheckedProc) : Info p := Id.run do
     let pc := stop b - 1
     let row := SSA.successors p.code[pc]!
     edges := edges.push ((row.map fun (dst, _) => blockOf[dst]!).eraseDups)
-    outgoing := outgoing.push (row.toArray.map fun (dst, kind) =>
-      Continuation.ofEdge p (.from pc kind) dst)
+    outgoing := outgoing.push row
   let forest := ControlFlow.LoopForest.discover edges
   if forest.loops.isEmpty then return { irreducible := forest.irreducible.map pcs }
   let mut indices := Array.replicate heads.size forest.loops.size
@@ -123,16 +122,20 @@ def discover (p : CheckedProc) : Info p := Id.run do
   -- Charge an edge to precisely the regions it exits, stopping at the first
   -- common ancestor. A dead predecessor contributes no entry or SSA argument.
   for b in forest.reachable do
-    for e in outgoing[b]! do
-      let dst := blockOf[e.target]!
+    let owner := forest.owner[b]!
+    let pc := stop b - 1
+    for (targetPC,kind) in outgoing[b]! do
+      let dst := blockOf[targetPC]!
       let index := indices[dst]!
+      -- Within one owner, only an edge to a header needs SSA arguments.
+      if index == forest.loops.size && owner == forest.owner[dst]! then continue
+      let e := Continuation.ofEdge p (.from pc kind) targetPC
       if let some target := forest.loops[index]? then
         if target.covers forest.rank[b]! then
           backs := backs.modify index (·.push e)
-          let pc := stop b - 1
           if latches[index]!.back? != some pc then latches := latches.modify index (·.push pc)
         else entries := entries.modify index (·.push e)
-      let mut src := forest.owner[b]!
+      let mut src := owner
       while src < heads.size do
         let i := indices[src]!
         let loop := forest.loops[i]!

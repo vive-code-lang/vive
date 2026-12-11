@@ -14,8 +14,7 @@ theorem table_get {i : Interface} (distinct : DistinctFunctions i.checked) (mem 
   have exists_ : ((table i)[row.decl.name.text]?).isSome := by simp [table,key]
   obtain ⟨f,hit⟩ := Option.isSome_iff_exists.mp exists_
   obtain ⟨seen,name⟩ := Surface.CheckedIndex.member hit
-  have same := unique_key (fun r : CheckedFunction => r.decl.name.text) _ distinct
-    (Array.mem_toList.mpr seen) (Array.mem_toList.mpr mem) name
+  have same := unique_array_key distinct seen mem name
   exact hit.trans (congrArg some same)
 
 private theorem find {m : CheckedModule} (distinct : DistinctFunctions m) (mem : row ∈ m.functions) :

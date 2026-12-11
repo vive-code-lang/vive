@@ -121,8 +121,8 @@ theorem Covered.start (h : Covered p rule) (selected : p.findProc? name = some q
     Admitted p args.size (.active (BankLifetime.start base q args grants)) rule := by
   have proc := h.found selected
   refine .live ⟨proc,?_,fun h => h,.root ?_⟩
-  · simp [width,arity,Proc.slots,start,Machine.frame,Scheduler.privateBanks,System.initial]
-  · simp [Scheduler.privateBanks,System.initial]
+  · simp [width,arity,Proc.slots,start,Machine.frame]
+  · simp
 
 end Linked
 

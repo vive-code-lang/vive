@@ -95,16 +95,19 @@ def point (sources : Source.Texts) (p : Checked) (name selector : String) : Resu
     ("location",encode loc),("source",encode line),("effects",e.report q (q.decl.params.map Ty.var)),
     ("sites",encode sites)]⟩
 
-/-- Keep token columns relative to the authored line. For an inline
-    body, the signature can have its own parentheses. -/
+/-- Keep token columns relative to the authored line. Braced modules use
+    delimiters for body extent. A logical file uses indentation. -/
 private def Point.inputLine? (site : Point) : Option (String × Array Surface.Token) := do
   let (_,line) ← site.source.toOption
   let h ← site.header?
-  guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented h.slice.str h.after).number)
+  let braced := Surface.Preamble.present h.slice.str
+  unless braced do
+    guard (Source.Bodies.logicalHead h.slice && line.number ≤ (Source.Rows.endIndented h.slice.str h.after).number)
   let row := line.slice.toString
   let tokens ← (Surface.lexFrame "" row line.number).toOption
   if h.number == line.number then
-    let marker ← Surface.Authoring.inlineMarker? tokens
+    let block := if braced then tokens.find? (·.text == "{") else none
+    let marker ← block <|> Surface.Authoring.inlineMarker? tokens
     return (row,tokens.filter (·.column > marker.column))
   return (row,tokens)
 

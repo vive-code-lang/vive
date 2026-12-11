@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Scheduling.Relabel.Projection
 import Vive.Core.Reference.InstructionStep
 import Vive.Compiler.Correspondence.Scheduling.Routing
 
@@ -9,49 +10,8 @@ open Machine (Frame Continuation Next)
 open Scheduler (Activation Task)
 open Vive.Compiler.Correspondence.Scheduling (Branch turn phase forms)
 
-/-- Change program labels in an activation and its callers.
-    Live slots, grants, bank numbers and reply data stay with
-    their original owners. -/
-structure Relabel where
-  name : String → String
-  proc : CheckedProc → CheckedProc
-  header : ∀ q, (proc q).decl = {q.decl with name := name q.decl.name}
-
-/-- A copied procedure has its own dispatch name. The projection
-    retains the caller's positions and restores ordinary call targets. -/
-def Copies.redirect (name : String → String) : IR.Instruction (Operation α β) → IR.Instruction (Operation α β)
-  | .step (.call fn ts args ws) y n => .step (.call (name fn) ts args ws) y n
-  | ins => ins
-
 namespace Relabel
 variable (b : Relabel) {a : Activation}
-
-def restore (name : String → String) (s : Parallel.Site) : Parallel.Site :=
-  {s with left := {s.left with name := name s.left.name}, right := {s.right with name := name s.right.name}}
-
-@[simp] theorem slots : entrySlots (b.proc q) args = entrySlots q args := by
-  simp [entrySlots,b.header q]
-
-def frame (f : Frame) := {f with proc := b.proc f.proc}
-def caller (k : Continuation) := {k with caller := b.frame k.caller}
-def stack (ks : List Continuation) := ks.map b.caller
-def next : Next → Next
-  | .stop reason mem => .stop reason mem
-  | .next f ks mem => .next (b.frame f) (b.stack ks) mem
-
-def leaf (a : Activation) := {a with frame := b.frame a.frame,stack := b.stack a.stack}
-
-def task : Task → Task
-  | .active a => .active (b.leaf a)
-  | .joining a site c l r => .joining (b.leaf a) (restore b.name site) c (task l) (task r)
-  | .returned o hs bs => .returned o hs bs
-
-def pair (v : Task × σ) := (b.task v.1,v.2)
-
-@[simp] theorem stack_length (ks : List Continuation) : (b.stack ks).length = ks.length := by simp [stack]
-
-theorem entry : Machine.frame (b.proc q) xs = b.frame (Machine.frame q xs) := by
-  simp [Machine.frame,frame,b.slots]
 
 /-- Only the call at the current instruction can use the
     procedure lookup during a single machine step. -/
@@ -77,7 +37,7 @@ theorem machine (b : Relabel) {f : Frame} (hit : (b.proc f.proc).code[f.pc]? = f
   | some instr =>
     cases instr with
     | fault =>
-      simp [Machine.advance,frame,hit,at_,stack,caller,List.foldl_map,Except.map,next,b.header]
+      simp [Machine.advance,frame,hit,at_,stack,caller,List.foldl_map,Except.map,next,nextWith,b.header]
       rfl
     | ret ok => simp only [Machine.advance,frame,hit,at_]; cases ks <;> rfl
     | jump dst => simp only [Machine.advance,frame,hit,at_]; rfl
@@ -97,7 +57,7 @@ theorem machine (b : Relabel) {f : Frame} (hit : (b.proc f.proc).code[f.pc]? = f
             cases found : Machine.findProc p name with
             | error => rfl
             | ok q =>
-              simp [found,pure,Except.pure,Except.map,Machine.frame,next,b.header]
+              simp [found,pure,Except.pure,Except.map,Machine.frame,next,nextWith,b.header]
               split <;> rfl
       · rw [Machine.advance_primitive (f := b.frame f) (hit.trans at_) ordinary,
           Machine.advance_primitive at_ ordinary,show (b.frame f).slots = f.slots from rfl]

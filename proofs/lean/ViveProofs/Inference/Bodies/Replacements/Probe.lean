@@ -50,9 +50,9 @@ theorem free : Sample q σ (probe e none false q) t (Reads plan q w path e) := b
   rw [reads (w := w) (path := path) h.input form] at probe_
   exact ⟨probe_.congr (by simp [Discovery.Matches]),candidate h term⟩
 
-theorem against_slot (hi : i < width q) (eq : σ i = t) :
-    Sample q σ (probe e (some i) false q) t (fun τ u => Reads plan q w path e τ u ∧ τ i = u) := by
-  have probe_ := probes h form term q h.input.inputs (some i) (by simpa [Discovery.Allocated]) false
+theorem against_slot (hi : i < width q) (eq : σ i = t) (deferTag : Bool) :
+    Sample q σ (probe e (some i) deferTag q) t (fun τ u => Reads plan q w path e τ u ∧ τ i = u) := by
+  have probe_ := probes h form term q h.input.inputs (some i) (by simpa [Discovery.Allocated]) deferTag
   rw [reads (w := w) (path := path) h.input form] at probe_
   exact ⟨probe_.congr (by simp [Discovery.Matches]),candidate h term,eq⟩
 
