@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CopyBytes.Fields
 import ViveProofs.Renderer.ByteIO.Model
 
 /-! Packed elements in the reference machine and the two C
@@ -37,8 +38,8 @@ def fetch (v : ByteView) (m : Memory) (i k : Nat) := m.regions[v.region]![v.star
 
 theorem assembled (l : ByteLayout) (v : ByteView) (m : Memory) (i : Nat) :
     assemble (lanes l) (fetch v m i) = v.wordAt m i l := by
-  cases l <;> simp [assemble,lanes,ByteView.wordAt,ByteLayout.bytes,fetch,List.range,List.range.loop,
-    Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
+  rw [CopyBytes.wordAt_eq, assemble, lanes, List.foldl_map]
+  rfl
 
 theorem read_eq (l : ByteLayout) (host : Host) (v : ByteView) (m : Memory) (i : Nat) :
     (layout l).read host (fetch v m i) = v.wordAt m i l := by
