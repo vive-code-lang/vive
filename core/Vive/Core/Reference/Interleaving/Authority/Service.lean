@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Authority.Hosted
 import Vive.Core.Reference.Interleaving.Runnable.Grants
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import Vive.Compiler.Service
 
 /-! The service launcher binds protocol grants to a named root, checks
@@ -26,6 +27,17 @@ theorem Entry.member (entry : Entry p q g) : q ∈ p.procs :=
 theorem Entry.slot_count (entry : Entry p q g) : g.slots = 0 := by
   have eq := congrArg (fun t : Ctx => t.1.1.length) entry.fresh
   simpa [Grants.entry, IR.Grants.model] using eq.symm
+
+theorem Entry.inputs (checked : Entry p q g) :
+    FrameOccupancy.Composition.Inputs p.records q.decl (Array.replicate q.decl.args.length none) := by
+  refine ⟨by simp,?_,?_,?_⟩
+  · intro i a got
+    rw [checked.vacant a (List.mem_of_getElem? got)]
+    simp [(List.getElem?_eq_some_iff.mp got).1]
+  all_goals
+    intro _ a got present
+    rw [checked.vacant a (List.mem_of_getElem? got)] at present
+    contradiction
 
 theorem entry_spec (ran : Compiler.Service.entry p = .ok (q,g)) : Entry p q g := by
   unfold Compiler.Service.entry at ran

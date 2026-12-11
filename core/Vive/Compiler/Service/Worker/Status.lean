@@ -17,7 +17,6 @@ open C.Service.Body (Driver)
 open Runtime.Service (RunOptions)
 open Launch (Domain Continue Build Profiles)
 abbrev Answer := Result (Option Response)
-def fuel := 100000
 def diagnostic := s!"execution has not returned after {fuel} steps"
 
 private def finish (mode : Bool) (q : CheckedProc) : Result Launch.Stock → Answer
@@ -26,9 +25,7 @@ private def finish (mode : Bool) (q : CheckedProc) : Result Launch.Stock → Ans
   | .error why => .error why
 
 def source (g : Checked) (cfg : RunOptions) (mode := true) : Answer :=
-  match entry g.declineAssembly with
-  | .error why => .error why
-  | .ok (q,grants) => finish mode q (Wrapper.stock g.declineAssembly q grants cfg)
+  Launch.observeStock g Except.error (finish mode) cfg
 
 def Public (text : Result String) (out : Option Response) (mode := true) : Prop :=
   match out with
@@ -49,7 +46,7 @@ private theorem got (ok : finish mode q raw = .ok out) : Public (Launch.report q
       exact result
 
 theorem public (seen : source g cfg mode = .ok out) : Public (run g cfg) out mode := by
-  unfold source at seen
+  unfold source Launch.observeStock at seen
   split at seen
   · cases seen
   · rename_i q grants hit
@@ -58,26 +55,17 @@ theorem public (seen : source g cfg mode = .ok out) : Public (run g cfg) out mod
 
 theorem complete (term : Wrapper.completed g cfg = some info) :
     source g cfg mode = (Wrapper.expected mode info.text).map some := by
-  unfold source Wrapper.completed at *
+  unfold source Wrapper.completed Launch.observeStock at *
   split at term
   · contradiction
-  · rename_i q grants issued
-    simp only [issued]
-    generalize Wrapper.stock _ _ _ _ = state at *
+  · generalize Launch.stock _ _ _ _ = state at *
     unfold Wrapper.completion at term
     split at term
     · cases term; rfl
     · contradiction
 
 def cases (g : Checked) (mode : Bool) (s : Domain) (done : Continue s (fun cfg => source g cfg mode) f) : Build s f :=
-  match found : entry g.declineAssembly with
-  | .error why => done s (.error why) (fun _ h => h) (fun _ _ => by simp only [source,found])
-  | .ok (q,grants) =>
-    let start := Wrapper.initial g.declineAssembly q grants
-    Launch.trace g.declineAssembly 0 fuel start.1 start.2 s fun t raw sub valid =>
-      done t (finish mode q raw) sub (fun cfg ok => by
-        simp only [source,found]
-        exact congrArg (finish mode q) (valid cfg ok))
+  Launch.exploreStock g Except.error (finish mode) s done
 
 def publish (main : C.Service.Wrapper) (d : Driver α) (state : Option α) : Answer := do
   let some s := state | throw "C worker reached an unsupported operation, undefined access or missing function"
