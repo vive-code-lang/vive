@@ -28,26 +28,22 @@ private def emitElements (e : Emitter) (cleanup : List (List Nat)) (mode : Optim
   let mut guards := [s!"{e.place m.read} == 0",s!"{e.place m.written} == 0",
     s!"{length} == {src}.len",s!"{length} % {iw} == 0",s!"{length} / {iw} <= {dst}.len / {ow}"]
   if minimum > 1 then guards := s!"{length} / {iw} >= {minimum}" :: guards
-  if let some (.word,home) := m.capture then
-    if !m.valueFit && m.captureFit && m.overflow.isSome && ow < 8 then
-      guards := guards ++ [s!"{e.place home} <= {word m.output.maxValue.toNat}"]
+  if let some home := m.boundedCapture? then
+    guards := guards ++ [s!"{e.place home} <= {word m.output.maxValue.toNat}"]
   let mut out : List Statement := [
     "if (" ++ String.intercalate " && " guards ++ ") {",
     s!"const size_t elements = (size_t){length} / {iw};"]
-  if m.selectedByte && m.output == .u8 then
-    if let some (.word,home) := m.capture then
-      let shift := e.place home
-      let lane := if m.input.bigEndian then s!"{iw-1} - ({shift} >> 3)" else s!"({shift} >> 3)"
-      out := out ++ ([s!"if (({shift} & 7) == 0 && {shift} < {8*iw}) " ++ "{",
-        s!"const size_t lane = {lane};",
-        s!"for (size_t i = 0; i < elements; ++i) {dst}.data[i] = {src}.data[i * {iw} + lane];",
-        doneElements e m,"}"] : List Statement)
-  if iw == ow && (m.identity || m.zeroIdentity) then
-    let condition := if m.identity then [] else m.capture.toList.map fun (_,home) => s!"{e.place home} == 0"
-    let disjoint := m.source == m.destination || e.admittedByteLoans &&
-      ByteRanges.separateArgs e.proc.decl m.source m.destination
-    let condition := condition ++ (if disjoint then [] else
-      [s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length})"])
+  if let some home := m.byteShift? then
+    let shift := e.place home
+    let lane := if m.input.bigEndian then s!"{iw-1} - ({shift} >> 3)" else s!"({shift} >> 3)"
+    out := out ++ ([s!"if (({shift} & 7) == 0 && {shift} < {8*iw}) " ++ "{",
+      s!"const size_t lane = {lane};",
+      s!"for (size_t i = 0; i < elements; ++i) {dst}.data[i] = {src}.data[i * {iw} + lane];",
+      doneElements e m,"}"] : List Statement)
+  if let some arm := m.identityArm? e.proc.decl e.admittedByteLoans then
+    let condition := arm.zeroCapture?.toList.map fun home => s!"{e.place home} == 0"
+    let condition := if arm.checkSeparation then
+      condition ++ [s!"!vv_byte_ranges_overlap({src}.data, {length}, {dst}.data, {length})"] else condition
     out := out ++ [Statement.text (if condition.isEmpty then "{" else
       "if (" ++ String.intercalate " && " condition ++ ") {")]
     if m.input == m.output then
@@ -62,7 +58,7 @@ private def emitElements (e : Emitter) (cleanup : List (List Nat)) (mode : Optim
   out := out ++ [Statement.text "for (size_t i = 0; i < elements; ++i) {", "{"] ++
     (readElement m.input (s!"{src}.data + i * {iw}")).map Statement.text ++
     ([s!"{e.place c.sample} = value;", "}"] : List Statement)
-  if let some (.word,home) := m.capture then
+  if let some home := m.wordCapture? then
     if let some target := c.captureHome then out := out ++ [Statement.text s!"{e.place target} = {e.place home};"]
   out := out ++ [invoke.retarget (label c.success) store, Statement.mark store ++ " {",
     s!"const uint64_t value = {e.place c.sample};"]
