@@ -155,6 +155,9 @@ the reachable graph and builds a local plan only for the selected worker.
 [`runWorker?_eq`](../Vive/Core/Optimize/PipelineProof.lean) proves this lookup
 agrees with selecting the worker from the full Core plan given the same
 graph, root, policy, pass options and effect context.
+For successful native preparation with the default bank and row-image
+settings, [`prepared_lookup`](../Vive/Core/Native/BoundsProof.lean)
+also identifies that plan in the native worker frames.
 
 The `guards` stage uses the host export's loan rules. A probe reads the worker plan that produced its C. `boundsAvailableInProduction` says whether native lowering already had a word bounds certificate. If it did not, inspection can compute one for the selected comparisons. For example, in [`observe_field`](../tests/integration/checked_optimizer/hosts.vive), constant propagation can reuse a record field across a disjoint byte store. Disabling `constants` makes the store need the bounds table.
 
