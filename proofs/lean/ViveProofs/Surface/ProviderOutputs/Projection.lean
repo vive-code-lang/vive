@@ -19,14 +19,8 @@ def Eligible (fs : Array Formal) (taken : Std.HashSet Nat) (success : Bool) (f :
   fs[i]? = some f ∧ (if success then f.ok else f.err) = true ∧ (f.entry = false ∨ i ∈ taken)
 
 theorem offered_iff : (f,i) ∈ offered fs taken success ↔ Eligible fs taken success f i := by
-  simp only [offered,List.mem_filter,Array.mem_toList,outputOn,liveOn,Bool.and_eq_true,Bool.or_eq_true,
-    Bool.not_eq_true',Eligible,Std.HashSet.mem_iff_contains]
-  constructor
-  · rintro ⟨mem,rest⟩
-    obtain ⟨_,bound,eq⟩ := Array.mem_zipIdx mem
-    exact ⟨by simp [eq,show i < fs.size by simpa using bound],rest⟩
-  · rintro ⟨pos,rest⟩
-    exact ⟨Array.mem_of_getElem? (i := i) (by simp [Array.getElem?_zipIdx,pos]),rest⟩
+  simp only [offered,List.mem_filter,Array.mem_toList,Array.mk_mem_zipIdx_iff_getElem?,
+    outputOn,liveOn,Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true',Eligible,Std.HashSet.mem_iff_contains]
 
 inductive Partition : List Row → List Nat → Held → Prop
   | empty : Partition [] [] []
