@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Word
 import Vive.Language.Check
+import Vive.System.SlotKind
 import Vive.SystemViewCheck
 
 /-! Slot kinds at the two exits of an operation on the system heap. -/
