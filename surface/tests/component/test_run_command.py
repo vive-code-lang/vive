@@ -76,6 +76,16 @@ class RunCommand(unittest.TestCase):
             self.assertEqual([row['word'] for row in result['rows']], [713, 713, None])
             self.assertEqual(result['transaction']['applied'], 1)
 
+    def test_import_diagnostic_reads_the_unsaved_token(self):
+        source = ROOT / 'core/tests/integration/tooling/entry.vive'
+        dep = source.with_name('arithmetic.vive')
+        check = dict(operation='check', path=str(source))
+        requests = [dict(check, files={path: 'modul arithmetic;'}) for path in (str(dep), './arithmetic.vive')]
+        out = subprocess.check_output([ROOT / 'vive', 'serve'], text=True,
+                                      input=''.join(json.dumps(r) + '\n' for r in requests))
+        errors = [json.loads(line)['error']['token'] for line in out.splitlines()]
+        self.assertEqual(errors, ['modul', 'modul'])
+
     def test_malformed_request_does_not_call_main(self):
         for text in ('module zero; pub main() -> Bool { return true; }',
                      'proc main(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):
