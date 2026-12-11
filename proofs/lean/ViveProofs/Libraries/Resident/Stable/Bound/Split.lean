@@ -46,11 +46,11 @@ theorem split (range : SearchAt w data lo hi pivot up l r) (index_ : Within l r 
   | some code =>
     refine pick g (up := up) code rfl rfl ?_ ?_
     · intro pass_
-      refine At.drop (g.body.site 14) code rfl rfl ?_
+      refine At.drop (g.body.site 14) code rfl ?_
       refine At.bin (g.body.site 15) (inc k) rfl (At.jump (g.body.site 16) ?_)
       exact At.rebase (left (range.left sorted index_ (low reply pass_))) rfl
     · intro fail_
-      refine At.drop (g.body.site 17) code rfl rfl ?_
+      refine At.drop (g.body.site 17) code rfl ?_
       refine At.set (g.body.site 18) k.toUInt64 rfl (At.jump (g.body.site 19) ?_)
       exact At.rebase (right (range.right sorted index_ (high reply fail_))) rfl
 

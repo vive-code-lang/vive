@@ -110,13 +110,13 @@ private theorem inner (next : Next g pol v testing i m) {j used : Nat} {data : S
         refine At.zero (g.insertion_.site 11) raw rfl ?_ ?_
         · intro earlier
           have compare := compare.lower earlier
-          refine At.drop (g.insertion_.site 12) raw rfl rfl ?_
+          refine At.drop (g.insertion_.site 12) raw rfl ?_
           have more := fun t (valid : v.ready t) (fit : charge testing used < UInt64.size) =>
             inner next (j := k) (by omega) valid fit
           exact At.rebase (shift g range ready pos budget compare more) rfl
         · intro later
           have compare := compare.right later
-          refine At.drop (g.insertion_.site 22) raw rfl rfl (At.jump (g.insertion_.site 23) ?_)
+          refine At.drop (g.insertion_.site 22) raw rfl (At.jump (g.insertion_.site 23) ?_)
           apply At.rebase (advance g range next ready budget ?_) rfl
           intro p eq
           have : p = k := by omega

@@ -76,7 +76,7 @@ variable {v : View α} {key : α} {lo l r k last : Nat} (g : Kernel p q) (a : Ac
 private theorem advance (more : Next g pol v key lo k last) (ready : v.ready m)
     (placed : Front v.order key lo l r (k+1) last (v.read m)) (rank : UInt64) (b : Bank) :
     PC g pol 32 m (tested v lo l r k last rank b) (result v lo (last+1) key m) := by
-  refine At.drop (g.partition.site 32) rank rfl rfl ?_
+  refine At.drop (g.partition.site 32) rank rfl ?_
   refine At.bin (g.partition.site 33) (v.after k) rfl (At.jump (g.partition.site 34) ?_)
   exact At.rebase (more l r m ready placed) rfl
 
@@ -163,14 +163,14 @@ private theorem divide (more : Following g pol v key lo k last) (ready : v.ready
   · exact fun deny => refused g ready deny rfl
   intro t live same
   refine before ?_ (one same ⟨by omega,by omega⟩ ⟨by omega,by omega⟩)
-  refine At.selectEq (g.partition.site 15) rank 1 0 rfl rfl rfl (fun _ => rfl) ?_ ?_
+  refine At.selectEq (g.partition.site 15) rank 1 0 rfl rfl rfl ?_ ?_
   · intro lt
-    refine At.drop (g.partition.site 16) rank rfl rfl ?_
+    refine At.drop (g.partition.site 16) rank rfl ?_
     refine At.bin (g.partition.site 17) (v.after l) rfl ?_
     refine At.bin (g.partition.site 18) (v.after k) rfl (At.jump (g.partition.site 19) ?_)
     exact At.rebase (more (l+1) t live (same ▸ front.lowSwap inside (cmp.lower lt))) rfl
   · intro high
-    refine At.drop (g.partition.site 16) rank rfl rfl ?_
+    refine At.drop (g.partition.site 16) rank rfl ?_
     refine At.bin (g.partition.site 17) (UInt64.add_zero (v.pos l).toUInt64) rfl ?_
     refine At.bin (g.partition.site 18) (v.after k) rfl (At.jump (g.partition.site 19) ?_)
     exact At.rebase (more l t live (same ▸ front.highSwap inside (cmp.right high))) rfl
@@ -204,7 +204,7 @@ theorem start {k l : Nat} {m : Memory} (ready : v.ready m)
       rw [front.atLast] at cmp
       refine At.eq (g.partition.site 13) rank rfl ?_ ?_
       · intro eq
-        refine At.drop (g.partition.site 20) rank rfl rfl ?_
+        refine At.drop (g.partition.site 20) rank rfl ?_
         exact At.rebase (enterMiddle g a limit ready front inside (cmp.equal eq)) rfl
       · intro _
         exact divide g a limit (fun _ _ => start) ready front inside rank cmp b

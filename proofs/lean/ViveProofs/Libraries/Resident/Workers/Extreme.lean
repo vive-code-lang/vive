@@ -83,7 +83,7 @@ private theorem advance (good : Extreme edge w.order (w.read xs) i best) (low : 
     refine At.call layout.decode (body.site 10) (fun s => (s.set 7 none).put 8 r) (Natural.decode layout.decoder r)
       rfl (restore_pair rfl) ?_
     refine choose (body.site 11) (x := r) (v := edge.wanted) (i := i) (j := best) rfl rfl rfl rfl ?_
-    refine At.drop (body.site 12) r rfl rfl ?_
+    refine At.drop (body.site 12) r rfl ?_
     refine At.bin (body.site 13) (inc i) rfl ?_
     refine At.jump (body.site 14) ?_
     exact At.rebase (next _ (good.step answer)) rfl

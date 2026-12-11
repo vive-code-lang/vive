@@ -27,7 +27,7 @@ private theorem compare {back : Bool} (before : lo < k) (inside : k+1 < hi)
   | some r =>
     refine sites.choose (r := r) rfl ?_ ?_
     · intro yes
-      refine At.drop sites.clear r rfl rfl (At.jump sites.branch ?_)
+      refine At.drop sites.clear r rfl (At.jump sites.branch ?_)
       have longer : Chain w back lo (k+1+1) := chain.next ((match_iff rank).mp yes)
       exact At.rebase (next longer) rfl
     · intro no

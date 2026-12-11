@@ -62,7 +62,7 @@ private theorem edges (wide : 2 ≤ mid-lo ∨ 2 ≤ hi-mid) (s : Bank) :
       have lower := Bound.low (up := false) post (.inl first)
       exact At.rebase (all g h (h.facing.cross lower.1 (lower.2 rfl)) code) rfl
     · intro _
-      refine At.drop (g.body.site 22) code rfl rfl ?_
+      refine At.drop (g.body.site 22) code rfl ?_
       exact At.rebase (pivot g more cmp h wide) rfl
 
 theorem out_of_order (lower : Below w.order true (w.read xs mid) (w.read xs (mid-1))) (s : Bank) :

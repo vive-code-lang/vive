@@ -75,7 +75,7 @@ variable {v : Window} {key : Value} {lo l r k last : Nat} (g : Engine p) (a : g.
 private theorem advance (more : Next g pol v key m pos lo k last) (ready : v.Valid data)
     (placed : Front v.order key lo l r (k+1) last (v.read data)) (rank : UInt64) (b : Bank) :
     PC g pol 28 m (tested v data pos lo l r k last rank b) (result v pos lo (last+1) key data m) := by
-  refine At.drop (g.partitionAt_.site 28) rank rfl rfl ?_
+  refine At.drop (g.partitionAt_.site 28) rank rfl ?_
   refine At.bin (g.partitionAt_.site 29) (inc k) rfl (At.jump (g.partitionAt_.site 30) ?_)
   exact At.rebase (more l r data ready placed) rfl
 
@@ -157,14 +157,14 @@ private theorem divide (more : Following g pol v key m pos lo k last) (ready : v
   refine g.exchange (g.partitionAt_.site 10) ready (i := l) (j := k) (by omega) (by omega) rfl (fun _ => rfl) ?_
   intro t live same
   refine before ?_ (one same ⟨by omega,by omega⟩ ⟨by omega,by omega⟩)
-  refine At.selectEq (g.partitionAt_.site 11) rank 1 0 rfl rfl rfl (fun _ => rfl) ?_ ?_
+  refine At.selectEq (g.partitionAt_.site 11) rank 1 0 rfl rfl rfl ?_ ?_
   · intro lt
-    refine At.drop (g.partitionAt_.site 12) rank rfl rfl ?_
+    refine At.drop (g.partitionAt_.site 12) rank rfl ?_
     refine At.bin (g.partitionAt_.site 13) (inc l) rfl ?_
     refine At.bin (g.partitionAt_.site 14) (inc k) rfl (At.jump (g.partitionAt_.site 15) ?_)
     exact At.rebase (more (l+1) t live (same ▸ front.lowSwap inside (cmp.lower lt))) rfl
   · intro high
-    refine At.drop (g.partitionAt_.site 12) rank rfl rfl ?_
+    refine At.drop (g.partitionAt_.site 12) rank rfl ?_
     refine At.bin (g.partitionAt_.site 13) (UInt64.add_zero l.toUInt64) rfl ?_
     refine At.bin (g.partitionAt_.site 14) (inc k) rfl (At.jump (g.partitionAt_.site 15) ?_)
     exact At.rebase (more l t live (same ▸ front.highSwap inside (cmp.right high))) rfl
@@ -197,7 +197,7 @@ private theorem start {k l : Nat} {data : Storage} (ready : v.Valid data)
       rw [front.atLast] at cmp
       refine At.eq (g.partitionAt_.site 9) rank rfl ?_ ?_
       · intro eq
-        refine At.drop (g.partitionAt_.site 16) rank rfl rfl ?_
+        refine At.drop (g.partitionAt_.site 16) rank rfl ?_
         exact At.rebase (enterMiddle g a limit ready front inside (cmp.equal eq)) rfl
       · intro _
         exact divide g limit (fun _ _ => start) ready front inside rank cmp b

@@ -88,7 +88,7 @@ theorem empty (body : Body q emptyBody 1) : Decides p pol q m (args v) (v.n = 0)
   apply decideResult
   refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 3) ?_ rfl
   refine length (body.site 0) (v := v) rfl ?_
-  refine At.selectEq (body.site 1) v.n.toUInt64 1 0 rfl rfl rfl (fun _ => rfl) ?_ ?_
+  refine At.selectEq (body.site 1) v.n.toUInt64 1 0 rfl rfl rfl ?_ ?_
   · intro eq
     have zero : v.n = 0 := by simpa [UInt64.toNat_ofNat_of_lt' v.sized] using congrArg UInt64.toNat eq
     exact At.finish (body.site 2) (args v (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [zero]⟩

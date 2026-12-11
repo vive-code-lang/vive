@@ -35,7 +35,7 @@ private theorem advance (inside : pos ≤ last) (r : UInt64) (choice : seen = 0 
     PC g pol 10 m ((state w xs last prior pos seen b).put 11 r) (result w xs m) := by
   let body := g.candidate_
   have size := w.sized
-  refine At.drop (body.site 10) r rfl rfl ?_
+  refine At.drop (body.site 10) r rfl ?_
   refine testEq (body.site 11) (i := pos) (j := last) rfl rfl (by omega) (by omega) ?_ ?_
   · intro _
     refine At.set (body.site 17) seen rfl ?_
@@ -65,7 +65,7 @@ private theorem sample (hasStride : 8 ≤ last) {prior pos : Nat} (order : prior
         refine advance g limit inside r flag s ?_
         intro lt bank
         exact sample hasStride (prior := pos) (pos := pos+distance last pos) (by omega) (by unfold distance; omega) v flag bank
-      refine At.selectEq (body.site 9) r 1 seen rfl rfl rfl (fun _ => rfl) ?_ ?_
+      refine At.selectEq (body.site 9) r 1 seen rfl rfl rfl ?_ ?_
       · intro _; exact At.rebase (tick 1 (.inr rfl)) rfl
       · intro _; exact At.rebase (tick seen choice) rfl
   · intro deny

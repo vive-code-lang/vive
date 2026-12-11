@@ -37,7 +37,7 @@ private theorem parent (best : Best v.order (v.read m) n i j) (t : Bank)
     refine At.zero (g.sift.site 19) r rfl ?_ ?_
     · intro low
       have cmp := cmp.lower low
-      refine At.drop (g.sift.site 20) r rfl rfl ?_
+      refine At.drop (g.sift.site 20) r rfl ?_
       refine a.exchange (g.sift.site 21) valid left right rfl ?_ ?_
       · intro u ready swapped
         refine At.set (g.sift.site 22) j.toUInt64 rfl (At.jump (g.sift.site 23) ?_)
@@ -78,11 +78,11 @@ private theorem children (existsLeft : i < n/2) (t : Bank)
       · intro low
         have cmp := cmp.lower low
         refine At.set (g.sift.site 14) r.toUInt64 rfl ?_
-        refine At.drop (g.sift.site 15) word_ rfl rfl ?_
+        refine At.drop (g.sift.site 15) word_ rfl ?_
         exact At.rebase (next r (Best.right inside cmp)) rfl
       · intro high
         have cmp := cmp.right high
-        refine At.drop (g.sift.site 15) word_ rfl rfl ?_
+        refine At.drop (g.sift.site 15) word_ rfl ?_
         exact At.rebase (next l (Best.left left (fun _ => cmp))) rfl
     · intro h
       exact At.finish (g.sift.site 25) (args v start n) rfl ⟨rfl,valid,fun _ => h,.refused⟩

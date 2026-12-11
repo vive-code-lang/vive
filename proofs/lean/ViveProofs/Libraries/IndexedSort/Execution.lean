@@ -109,20 +109,6 @@ theorem At.eq (site : q.code[pc]? = some (.step (.cmp .eq x (.lit k)) yes no)) (
   simp [runOp,read,bind,pure,Except.bind,Except.pure,IR.Cmp.eval,show readArg (packed n s) (.lit k) = .ok k from rfl]
   exact Bool.eq_iff_iff.mpr (by simp)
 
-theorem At.selectEq (site : q.code[pc]? = some (.step (.select .eq dst x (.lit k) a b) next no))
-    (r yesValue noValue : UInt64) (read : readArg (packed n s) x = .ok r)
-    (takeYes : readArg (packed n s) a = .ok yesValue) (takeNo : readArg (packed n s) b = .ok noValue)
-    (set : ∀ w, (packed n s).set! dst (word w) = packed n (s.put dst w))
-    (pass : r = k → At p pol q n next m (s.put dst yesValue) P)
-    (fail : r ≠ k → At p pol q n next m (s.put dst noValue) P) : At p pol q n pc m s P := by
-  by_cases h : r = k
-  · refine write site dst yesValue ?_ (pass h)
-    simp [runOp,IR.Cmp.eval,read,h,takeYes,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
-      show readArg (packed n s) (.lit k) = .ok k from rfl]
-  · refine write site dst noValue ?_ (fail h)
-    simp [runOp,IR.Cmp.eval,read,h,takeNo,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
-      show readArg (packed n s) (.lit k) = .ok k from rfl]
-
 theorem At.zero (site : q.code[pc]? = some (.step (.cmp .eq x (.lit 0)) yes no)) (r : UInt64)
     (read : readArg (packed n s) x = .ok r)
     (pass : r = 0 → At p pol q n yes m s P) (fail : r ≠ 0 → At p pol q n no m s P) :
@@ -199,12 +185,24 @@ theorem restore_pair {s : Bank} {args : List Nat}
   restore_bank received fun k absent => by
     simp only [Bank.set_away a absent,Bank.set_away b absent]
 
+theorem At.selectEq (site : q.code[pc]? = some (.step (.select .eq dst x (.lit k) a b) next no))
+    (r yesValue noValue : UInt64) (read : readArg (packed n s) x = .ok r)
+    (takeYes : readArg (packed n s) a = .ok yesValue) (takeNo : readArg (packed n s) b = .ok noValue)
+    (pass : r = k → At p pol q n next m (s.put dst yesValue) P)
+    (fail : r ≠ k → At p pol q n next m (s.put dst noValue) P) : At p pol q n pc m s P := by
+  by_cases h : r = k
+  · refine write site dst yesValue ?_ (pass h)
+    simp [runOp,IR.Cmp.eval,read,h,takeYes,packed_set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
+      show readArg (packed n s) (.lit k) = .ok k from rfl]
+  · refine write site dst noValue ?_ (fail h)
+    simp [runOp,IR.Cmp.eval,read,h,takeNo,packed_set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
+      show readArg (packed n s) (.lit k) = .ok k from rfl]
+
 theorem At.drop (site : q.code[pc]? = some (.step (.drop i) yes no)) (r : UInt64)
     (value : liveAt (packed n s) i = .ok (.word r))
-    (erase : (packed n s).set! i none = packed n (s.set i none))
     (next : At p pol q n yes m (s.set i none) P) : At p pol q n pc m s P := by
   apply clear site i _ next
-  simp [runOp,value,erase,-Array.set!_eq_setIfInBounds,release,bind,Except.bind,pure,Except.pure]
+  simp [runOp,value,packed_set,-Array.set!_eq_setIfInBounds,release,bind,Except.bind,pure,Except.pure]
 
 theorem At.set (site : q.code[pc]? = some (.step (.set dst arg) yes no))
     (v : UInt64) (read : readArg (packed n s) arg = .ok v)

@@ -59,13 +59,13 @@ theorem select (left : i < d.mid) (right : j < d.n) (s : Bank) : PC p pol q 22 m
   refine Runs.compare d.key (i:=d.ix i) (k:=d.ix j) (g.body.site 24) rfl rfl ?_ ?_
   · intro le
     have pick : d.v.positions.le (d.ix i) (d.ix j) := ⟨le,by omega⟩
-    refine At.drop (g.body.site 25) x rfl rfl ?_
-    refine At.drop (g.body.site 26) y rfl rfl (At.jump (g.body.site 27) ?_)
+    refine At.drop (g.body.site 25) x rfl ?_
+    refine At.drop (g.body.site 26) y rfl (At.jump (g.body.site 27) ?_)
     exact At.rebase (takeLeft g d size more same state left (fun _ => pick)) rfl
   · intro le no
     have pick : d.v.positions.le (d.ix j) (d.ix i) := ⟨le,fun yes => (no yes).elim⟩
-    refine At.drop (g.body.site 28) x rfl rfl ?_
-    refine At.drop (g.body.site 29) y rfl rfl ?_
+    refine At.drop (g.body.site 28) x rfl ?_
+    refine At.drop (g.body.site 29) y rfl ?_
     exact At.rebase (takeRight g d size more same state right (fun _ => pick)) rfl
 
 end Merge

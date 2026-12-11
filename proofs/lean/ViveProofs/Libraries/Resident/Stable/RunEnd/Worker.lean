@@ -29,10 +29,10 @@ private theorem classify (pair : lo+1 < hi) (s : Bank) :
       exact scan g valid bound cmp back (lo+1) (by omega) pair (first.next ((match_iff rank).mp yes))
     refine At.eq (g.body.site 5) r rfl ?_ ?_
     · intro yes
-      refine At.drop (g.body.site 14) r rfl rfl ?_
+      refine At.drop (g.body.site 14) r rfl ?_
       exact At.rebase (begin_ true yes) rfl
     · intro no
-      refine At.drop (g.body.site 6) r rfl rfl ?_
+      refine At.drop (g.body.site 6) r rfl ?_
       exact At.rebase (begin_ false no) rfl
 
 /-- The reader finds a maximal nondecreasing or strictly decreasing

@@ -44,7 +44,7 @@ include a ready high in
 private theorem check (left : i < v.n) (right : j < v.n) (pair : Pair x y i j)
     (le : v.order.le (v.read m i) (v.read m j)) (r : UInt64) (s : Bank) :
     PC g pol 10 m (choose v x y z i j r s) (result v x y z m) := by
-  refine At.drop (g.pivot.site 10) r rfl rfl ?_
+  refine At.drop (g.pivot.site 10) r rfl ?_
   refine a.compare (g.pivot.site 11) ready right high rfl (fun _ => rfl) ?_ ?_
   rotate_left
   · intro denied
@@ -53,10 +53,10 @@ private theorem check (left : i < v.n) (right : j < v.n) (pair : Pair x y i j)
   refine At.eq (g.pivot.site 12) rank rfl ?_ ?_
   · intro upper
     have higher := cmp.upper upper
-    refine At.drop (g.pivot.site 15) rank rfl rfl ?_
+    refine At.drop (g.pivot.site 15) rank rfl ?_
     refine a.compare (g.pivot.site 16) ready left high rfl (fun _ => rfl) ?_ ?_
     · intro cmp_ rel
-      refine At.selectEq (g.pivot.site 17) cmp_ (v.pos i).toUInt64 (v.pos z).toUInt64 rfl rfl rfl (fun _ => rfl) ?_ ?_
+      refine At.selectEq (g.pivot.site 17) cmp_ (v.pos i).toUInt64 (v.pos z).toUInt64 rfl rfl rfl ?_ ?_
       · intro gt
         exact At.finish (g.pivot.site 18) (args v x y z (some i)) rfl
           ⟨some i,rfl,rfl,rfl,.low pair ⟨rel.upper gt,le⟩⟩
