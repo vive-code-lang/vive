@@ -12,7 +12,7 @@ import Vive.ControlFlow
 
 namespace Vive.Core
 
-private def bit (i : Nat) : Nat := 1 <<< i
+open BitMask (bit)
 
 /-- Remove descriptor changes for places whose value is preserved. Writes
     through handles and all other effects of a provider remain observable. -/
@@ -62,12 +62,12 @@ private def payloadSources (p : CheckedProc) (slots : Array Slot) (inputs : Inpu
 /-- A summary needs the input origins of each observed set, never a set
     of all possible origins for every slot. Visit each edge at most once
     per observation, including cycles shared by multiple call arguments. -/
-private def payloadInputs (edges : Array (List Nat)) (slots : Array Slot) (arity seen : Nat) : Nat := Id.run do
+private def payloadInputs (edges : Array (List Nat)) (slots : Array Slot) (arity : Nat) (seen : BitMask) : BitMask := Id.run do
   if seen == 0 then return 0
   let mut marked := Array.replicate edges.size false
   let mut work := []
   for i in [:slots.size] do
-    if seen.testBit i then
+    if seen.contains i then
       marked := marked.set! i true
       work := i :: work
   let mut roots := 0
@@ -107,7 +107,7 @@ private def reachable (rows : Array EffectTransfer) : Array Nat × Bool := Id.ru
 /-- A reachable edge contributes to a return if its destination can reach
     that return. Propagating two exit bits visits a block at most twice and
     avoids repeatedly propagating growing memory footprints around a cycle. -/
-private def returning (p : CheckedProc) (rows : Array EffectTransfer) (live : Array Nat) : Array Nat := Id.run do
+private def returning (p : CheckedProc) (rows : Array EffectTransfer) (live : Array Nat) : Array BitMask := Id.run do
   let mut preds : Array (List Nat) := Array.replicate rows.size []
   let mut ends := Array.replicate rows.size 0
   let mut work := []
@@ -139,8 +139,8 @@ private def ambientSummary (op : AmbientOp) : CallSummary :=
 /-- Opening a product and rejoining its fields in place need not change
     the caller's value. Look through those transfers to each field's home. -/
 private def unchangedPartitions (slots : Array Slot) (inputs : InputPlan) (p : CheckedProc) (live : Array Nat)
-    (rows : Array EffectTransfer) (keptScalar : String → Nat → Bool) (candidates : Nat) : Nat := Id.run do
-  unless candidates != 0 && slots.any (fun s => s.placeHome.any fun h => candidates.testBit h.1) do return 0
+    (rows : Array EffectTransfer) (keptScalar : String → Nat → Bool) (candidates : BitMask) : BitMask := Id.run do
+  unless candidates != 0 && slots.any (fun s => s.placeHome.any fun h => candidates.contains h.1) do return 0
   -- Parents precede children. Only the root matters here, even for deep paths.
   let mut roots := Array.emptyWithCapacity slots.size
   for s in slots do
@@ -156,21 +156,21 @@ private def unchangedPartitions (slots : Array Slot) (inputs : InputPlan) (p : C
       if Check.partition (slots[·]!) dst fs then
         let i := root dst
         let s := slots[i]!
-        if candidates.testBit i && s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s then
+        if candidates.contains i && s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s then
           opened := opened ||| bit i
         continue
     | .call name _ args _ =>
       for (i,j) in args.zipIdx do
-        unless candidates.testBit (root i) do continue
+        unless candidates.contains (root i) do continue
         let writes := if slots[i]!.ty.isScalar then
           root i != i && !(inputs.getD name []).contains j && !keptScalar name j
-          else rows[pc]!.during.descriptors.testBit i
+          else rows[pc]!.during.descriptors.contains i
         if writes then
           changed := changed ||| bit (root i)
       continue
     | _ => pure ()
     changed := op.foldOperands changed (fun m role i =>
-      if (role matches .write | .update | .take | .clear) && candidates.testBit (root i)
+      if (role matches .write | .update | .take | .clear) && candidates.contains (root i)
         then m ||| bit (root i) else m) fun m _ => m
   return opened ^^^ (opened &&& changed)
 
@@ -199,7 +199,7 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
     | .step (.call name _ args _) .. =>
       if let some mask := (ctx.lookup name args.length).indexedReads? then
         for (arg, i) in args.zipIdx do
-          if mask.testBit i then indexedSlots := indexedSlots ||| bit arg
+          if mask.contains i then indexedSlots := indexedSlots ||| bit arg
     | _ => pure ()
     -- Direct array writes replace inline values without changing the array's
     -- extent. Calls already distinguish these from writes to detached copies.
@@ -214,8 +214,8 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
       mayFault := result.mayFault || row.mayFault
       mayDiverge := result.mayDiverge || row.mayDiverge}
     for (dst,e) in row.next do
-      if ends[dst]!.testBit 0 then yes := yes.join e
-      if ends[dst]!.testBit 1 then no := no.join e
+      if ends[dst]!.contains 0 then yes := yes.join e
+      if ends[dst]!.contains 1 then no := no.join e
   let arity := p.decl.args.length
   let edges := if result.during.reads == 0 && result.during.writes == 0 then #[] else payloadSources p slots inputs
   let backing := payloadInputs edges slots arity
@@ -224,8 +224,8 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
   let contract := {result with
     earlySuccess? := EarlySuccess.ofProc? p
     indexedReads? := if indexed == 0 then none else some indexed
-    success := if ends[0]!.testBit 0 then some (formal yes) else none
-    refusal := if ends[0]!.testBit 1 then some (formal no) else none
+    success := if ends[0]!.contains 0 then some (formal yes) else none
+    refusal := if ends[0]!.contains 1 then some (formal no) else none
     during := formal result.during, exactAccess := access p.decl.name}
   return contract.preserving (unchangedPartitions slots inputs p live rows keptScalar contract.during.descriptors)
 

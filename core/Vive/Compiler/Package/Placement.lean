@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Workers
 import Vive.Core.TableDomain
-import Vive.Compiler.Package.Imports
-import Vive.Compiler.Package.Refinements
-import Vive.Core.Native.TableShape
-import Vive.Core.Native.HostABI.Snapshot
+import Vive.Core.Check.Admission
+import Vive.Compiler.Package.Plan
 import Vive.Core.Native.HostABI.State
+import Vive.Core.Native.HostABI.Snapshot
 import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.ImportBody
@@ -16,71 +15,6 @@ import Vive.Compiler.Package.Objects
     workers, then assigns them to native object boundaries. -/
 namespace Vive.Compiler.Package
 open Core Lean
-
-deriving instance ToJson, FromJson for Native.TableShape, Native.RowImage
-
-structure Export where
-  name : String
-  symbol : String
-  host : Bool := true
-  entryRanges : List WordContract := []
-  callSite : Bool := false
-  /-- Positions of inputs supplied again at each bound call. -/
-  boundCall : Option (List Nat) := none
-  headerInline : Bool := false
-  localBodies : Bool := false
-  /-- The complete package index found no other user of this local worker. -/
-  frameOnly : Option Bool := none
-  deriving ToJson, FromJson
-
-structure BoundEntry where
-  symbol : String
-  reborrow : List Nat
-  exclusive : Bool
-  deriving ToJson, FromJson
-
-def Export.boundEntry? (e : Export) : Option BoundEntry :=
-  if e.host then e.boundCall.map (fun indices => ⟨e.symbol, indices, e.frameOnly == some true⟩) else none
-
-/-- Placement depends on the concrete graph, including shared helpers and
-    symbols referenced by prebuilt objects. A slice keeps those boundaries. -/
-structure Selection where
-  roots : List String
-  boundaries : List String
-  selected : List String
-  singleUses : List String
-  bankRoots : List String
-  deriving FromJson
-
-structure Node where
-  source : Option String
-  generatedTypes : List Ty
-  providers : List String
-  concrete : Bool
-  privateWorker : Bool
-  materialized : Bool
-  /-- A store change can join or split a host group during incremental planning. -/
-  stateTypes : List Ty
-  /-- Crossing the header boundary requires replanning even with unchanged callees. -/
-  changesStore : Bool
-  directEntry : Bool
-  carriesBanks : Bool
-  saves : Bool
-  calls : List String
-  price : Option Nat
-  deriving ToJson
-
-/-- What another object can observe across this boundary. The syntax-level
-    refusal fact is also used when rechecking a composed byte access. -/
-structure Boundary where
-  body : Body
-  effects : CallSummary
-  flags : Nat
-  neverRefuses : Bool
-  literal? : Option Native.TableShape := none
-  rowImage? : Option Native.RowImage := none
-  scalarWorker : Bool := false
-  deriving ToJson
 
 def rootsFor (selection : Option Selection) (exports : List Export) :=
   selection.elim (exports.map (·.name)) (·.roots)
@@ -121,21 +55,6 @@ def saves (closed : Bool) (q : CheckedProc) :=
   q.code.any fun ins => match ins with
     | .step op .. => BankEffects.needsBank q.decl.args.length false false op
     | _ => false
-
-/-- A resident operation can delegate to an additional callback. -/
-def withResident (residents : Std.HashMap String ResidentCall) (name : String) (direct : List String) :=
-  match residents[name]? with
-  | some callback => direct ++ [callback.target]
-  | none => direct
-
-def dependencies (residents : Std.HashMap String ResidentCall) (q : CheckedProc) :=
-  withResident residents q.decl.name (calls q)
-
-/-- A packed image already has the allocated instructions and callback.
-    Link selection needs no SSA or caller signatures. -/
-def Body.dependencies (b : Body) (residents : Std.HashMap String ResidentCall) :=
-  let direct := (b.decl.bodyFlow b.code).toOption.elim [] fun flow => flow.calls.map Prod.fst
-  withResident residents b.decl.name direct
 
 def plainValue (g : Checked) (ty : Ty) := (ObjectShape.validate g.records ty).isOk
 
@@ -198,13 +117,9 @@ def Workers.headerEntries (w : Workers) (deps : CheckedProc → List String) (es
       (n,directEntry w.graph deps q true eligible)
     ⟨scalar, .ofList direct⟩
 
-/-- Count a store type once per host, even if several formals use it. -/
-def storeTypes (d : Proc) : List Ty :=
-  ((Native.HostABI.stateSlots d).map (·.1.ty.referent)).eraseDups
-
 /-- At the host boundary an inline record can also carry a disposer. -/
 def hostStateTypes (records : List Record) (d : Proc) :=
-  storeTypes d ++ Native.HostABI.Snapshot.ownerTypes records d
+  Native.HostABI.storeTypes d ++ Native.HostABI.Snapshot.ownerTypes records d
 
 private def Body.descriptorAccess (b : Body) (headerLocals : Bool) : Bool := Id.run do
   -- Linked workers and open methods transfer descriptors under their
@@ -265,7 +180,7 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
     generatedTypes := if inst.isSome then [] else q.decl.args.map (·.ty)
     providers := workers.index.bindings.getD n []
     privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf workers.graph.records q.decl).isNone
-    stateTypes := storeTypes q.decl ++ handles
+    stateTypes := Native.HostABI.storeTypes q.decl ++ handles
     changesStore := (Body.pack q).linksStore false editors
     directEntry := entries.direct[n]?.getD (directEntry workers.graph deps q), price := importPrice q lookup
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q,
@@ -367,17 +282,6 @@ def opaqueBody (q : CheckedProc) (w : LinkedWorker) : CheckedProc :=
   let call := NativeLeaf.linked ⟨w, q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code⟩
   let decl := {clientSignature (Admission.header q.decl) with nativeLeaf := some call}
   CheckedProc.ofCode decl #[] #[] #[] q.graph.calls
-
-/-- Only an actual table definition can supply its backing data.
-    An archived signature keeps the ordinary call protocol. -/
-def literalWorker? (p : CheckedProc) : Option WordTable := do
-  guard p.decl.linkageOrigin.isNone
-  guard p.decl.nativeLeaf.isNone
-  guard (p.code.size == 3 && (p.decl.args matches [_]))
-  let .step (.lookup 0 words) 1 2 := p.code[0]! | none
-  let .ret true := p.code[1]! | none
-  let .ret false := p.code[2]! | none
-  return words
 
 /-- A computed C value can be shared across its source copies. -/
 private def rowSource? (g : Checked) (find : TableDomain.Lookup g)

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.HostABI
 import Vive.Core.SlotUse
-import Vive.HostView.Rust
+import Vive.HostView.Rust.Adapter
 
 /-! A synchronous native entry borrows caller storage for the duration of the call.
     The status selects which scalar fields of its result are initialized. -/
@@ -28,48 +28,6 @@ private def rustType : Ty → String
   | .mutbytes | .packedBytes true _ => "&'call mut [u8]"
   | _ => "u64"
 
-private def table (schema : List Record) (concrete : Option String) (symbol : String) (members : List Member) : String := Id.run do
-  let mut fields := ["text_at: unsafe extern \"C-unwind\" fn(*const u8, usize) -> RawSlice,"]
-  let mut entries := ["text_at: text_at,"]
-  let mut methods := ["unsafe extern \"C-unwind\" fn text_at(p: *const u8, i: usize) -> RawSlice {",
-    "    let value = unsafe { &*p.cast::<String>().add(i) };",
-    "    RawSlice { data: value.as_ptr(), len: value.len() }", "}"]
-  for r in schema do
-    let name := Rust.associated r.name
-    let stride := Projection.stride schema r.name
-    fields := fields ++ [stride ++ ": usize,"]
-    entries := entries ++ [stride ++ ": core::mem::size_of::<H::" ++ name ++ ">(),"]
-    for f in r.fields do
-      let key := Projection.field schema r.name f.name
-      let output := Rust.rawType f.ty
-      fields := fields ++ [key ++ ": unsafe extern \"C-unwind\" fn(*const u8) -> " ++ output ++ ","]
-      entries := entries ++ [key ++ ": " ++ key ++ "::<H>,"]
-      if (Member.find? members r.name f.name).isSome then continue
-      methods := methods ++ ["unsafe extern \"C-unwind\" fn " ++ key ++ "<H: Host>(p: *const u8) -> " ++ output ++ " {",
-        "    let value = H::" ++ Rust.accessor schema r.name f.name ++ "(unsafe { &*p.cast::<H::" ++ name ++ ">() });",
-        "    " ++ Rust.encode "value" f.ty, "}"]
-  if concrete.isSome then
-    let symbol := Projection.adapterPrefix symbol
-    let attr := fun key => "#[unsafe(export_name = \"" ++ symbol ++ "_" ++ key ++ "\")]"
-    methods := methods ++ [attr "text_at", "unsafe extern \"C-unwind\" fn bound_text(p: *const u8, i: usize) -> RawSlice { unsafe { text_at(p, i) } }"]
-    if !members.isEmpty then
-      methods := methods ++ [attr "text_stride", "static TEXT_STRIDE: usize = core::mem::size_of::<self::alloc::string::String>();"]
-    for r in schema do
-      let width := Projection.stride schema r.name
-      methods := methods ++ [attr width, "static " ++ width.toUpper ++ ": usize = core::mem::size_of::<<BoundHost as Host>::" ++ Rust.associated r.name ++ ">();"]
-      for f in r.fields do
-        let key := Projection.field schema r.name f.name
-        if let some m := Member.find? members r.name f.name then
-          methods := methods ++ Rust.memberGetter symbol key r.name f.ty m
-          continue
-        methods := methods ++ [attr key, "unsafe extern \"C-unwind\" fn bound_" ++ key ++ "(p: *const u8) -> " ++ Rust.rawType f.ty ++
-          " { unsafe { " ++ key ++ "::<BoundHost>(p) } }"]
-    return String.intercalate "\n" (["#[repr(C)]", "struct RawSlice { data: *const u8, len: usize }"] ++ methods)
-  let generics := if schema.isEmpty then "" else "<H: Host>"
-  return String.intercalate "\n" (["#[repr(C)]", "struct RawSlice { data: *const u8, len: usize }",
-    "#[repr(C)]", "struct HostApi {"] ++ fields ++ ["}"] ++ methods ++
-    ["fn host_api" ++ generics ++ "() -> &'static HostApi {", "    &HostApi {"] ++ entries ++ ["    }", "}"])
-
 private def rustArgument (s : Slot) (i : Nat) : List String × List String := Id.run do
   let x := "x" ++ toString i
   if view s.ty || (s.ty matches .host (.slice _)) then
@@ -91,12 +49,29 @@ private def cArgument (layout : Layout) (s : Slot) (i : Nat) : List String × Li
     return ([s!"{ty} *p{i}", s!"size_t n{i}"], ["  " ++ layout.ctype s.ty ++ " " ++ x ++ " = {" ++ pointer ++ s!"p{i}, n{i}" ++ extra ++ "};"])
   return ([layout.ctype s.ty ++ " " ++ x], [])
 
-private def rustResult (outputs : List (Slot × Nat)) (decl : Proc) : String × String := Id.run do
-  let slots := fun ok => outputs.filter fun (s, _) => decl.liveOnExit ok s
+/-- The public C struct contains the union in formal order. Each outcome
+    selects the same lanes for C initialization and the Rust return value. -/
+private structure Outputs where
+  fields : List (Slot × Nat) := []
+  yes : List (Slot × Nat) := []
+  no : List (Slot × Nat) := []
+
+private def Outputs.select (decl : Proc) (vacant : List (Slot × Nat)) : Outputs :=
+  let width := vacant.length
+  decl.withHostExit true width fun yes =>
+  decl.withHostExit false width fun no =>
+    vacant.foldr (fun x out =>
+      let y := yes x.1
+      let n := no x.1
+      { fields := if y || n then x :: out.fields else out.fields,
+        yes := if y then x :: out.yes else out.yes,
+        no := if n then x :: out.no else out.no }) {}
+
+private def rustResult (outputs : Outputs) : String × String := Id.run do
   let types := fun (xs : List (Slot × Nat)) => xs.map fun (s, _) => rustType s.ty
   let values := fun (xs : List (Slot × Nat)) => xs.map fun (_, i) => s!"out.f{i}"
-  let yes := slots true
-  let no := slots false
+  let yes := outputs.yes
+  let no := outputs.no
   if no.isEmpty then return ("Option<" ++ tuple (types yes) ++ ">", "if out.ok { Some(" ++ tuple (values yes) ++ ") } else { None }")
   if yes.map Prod.snd == no.map Prod.snd then return (tuple ("bool" :: types yes), tuple ("out.ok" :: values yes))
   return ("Result<" ++ tuple (types yes) ++ ", " ++ tuple (types no) ++ ">",
@@ -141,17 +116,17 @@ def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) 
   else String.intercalate "\n" (prefix_ ++ ["  if (" ++ target ++ ") return " ++ yes ++ ";","  return " ++ no ++ ";"])
 
 private def checkedOutputs (m : Module) (proc : CheckedProc) (symbol : String)
-    (request : Request) : Result (List (Slot × Nat)) := do
+    (request : Request) : Result Outputs := do
   let decl := proc.decl
   HostABI.checkEdits m proc
   HostABI.checkSymbol symbol m.frames.runtime
   if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
-  let outputs := (← decl.hostEntryResults true).filter fun (s,_) => decl.liveOnExit true s || decl.liveOnExit false s
+  let vacant ← decl.hostEntryResults (borrowOwner := true)
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"
   if request.host.isSome && m.layout.hostViews.isEmpty then throw "a concrete host binding needs a declared host record"
   Member.validate request.members m.graph.records
-  return outputs
+  return Outputs.select decl vacant
 
 def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
     (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
@@ -165,7 +140,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let rootViews := entryViews m.layout decl members
   let root := fun (s : Slot) => match s.ty with | .host (.record r) => rootViews.lookup r | _ => none
   let shapes := memberShapes schema members
-  let (foreigns, context) := if concrete.isSome then Projection.direct schema symbol members rootViews shapes else ([], [])
+  let (foreigns, context) := if concrete.isSome then Rust.Adapter.direct schema symbol members rootViews shapes else ([], [])
   let needsTable := projected && concrete.isNone
   let cs := inputs.map fun (s,i) =>
     if (root s).isSome then
@@ -178,15 +153,14 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let borrowedRoots := inputs.filterMap fun (s,i) => (root s).map fun key => s!"    let view{i} = member_{key}(x{i});"
   let joined := String.intercalate ", "
   let resultName := symbol ++ "_result"
-  let fields := (if m.entryFP then ["  bool admitted;"] else []) ++ outputs.map fun (s,i) => s!"  {m.layout.ctype s.ty} f{i};"
+  let fields := (if m.entryFP then ["  bool admitted;"] else []) ++ outputs.fields.map fun (s,i) => s!"  {m.layout.ctype s.ty} f{i};"
   let ret := fun ok =>
-    let members := outputs.filterMap fun (s,i) => if decl.liveOnExit ok s then some s!".f{i} = x{i}" else none
+    let members := (if ok then outputs.yes else outputs.no).map fun (_,i) => s!".f{i} = x{i}"
     "(struct " ++ resultName ++ "){ " ++ joined ((".ok = " ++ toString ok) :: (if m.entryFP then [".admitted = true"] else []) ++ members) ++ " }"
-  let args := decl.args.zipIdx.map fun (_,i) => (if (m.inputs.getD decl.name []).contains i then "" else "&") ++ s!"x{i}"
-  let target := m.symbol decl.name ++ "(" ++ joined args ++ ")"
+  let target := HostABI.workerCall m decl.name decl.args.zipIdx ""
   let params := (if needsTable then ["const struct vv_host_api *api"] else []) ++ cs.flatMap Prod.fst
   let locals := (vacantParams decl.args.zipIdx).map fun (s,i) => s!"  {m.layout.ctype s.ty} x{i};"
-  let shapedName := Projection.adapterPrefix symbol ++ "_layout"
+  let shapedName := Rust.Adapter.symbolPrefix symbol ++ "_layout"
   let comparesText := !schema.isEmpty && m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
   -- Each entry supplies a constant projection table. Inline this call so Clang can
   -- substitute its getters throughout the worker even when several entries share it.
@@ -210,7 +184,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let publicHeader := HostABI.hostHeaderStart symbol ++ HostABI.resultIncludes ++
     (if needsTable then "struct vv_host_api;\n" else "") ++
     resultType ++ HostABI.cLinkage declaration ++ "#endif\n"
-  let (returnType, convert) := rustResult outputs decl
+  let (returnType, convert) := rustResult outputs
   let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t
   let safe := inputs.map fun (s,i) => s!"x{i}: {resolve (rustType s.ty)}"
@@ -231,9 +205,9 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let invoke := if shapes.isEmpty then call "entry" else
     "if MATCHES_LAYOUT { " ++ call "entry_layout" ++ " } else { " ++ call "entry" ++ " }"
   let binding := String.intercalate "\n" (hostTrait ++ tags ++ concrete.toList.map (fun name => "type BoundHost = " ++ name ++ ";") ++ ["#[allow(unsafe_code, non_snake_case, dead_code)]", "mod binding {", "#[allow(unused_imports)] use super::*;"] ++
-    (if members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [table schema concrete symbol members] else []) ++ mirrors ++
+    (if members.isEmpty then [] else ["extern crate alloc;"]) ++ (if projected then [Rust.Adapter.table schema concrete symbol members] else []) ++ mirrors ++
     (if shapes.isEmpty then [] else ["const MATCHES_LAYOUT: bool = " ++ String.intercalate " &&\n    " matchesLayout ++ ";"]) ++ ["#[repr(C)]", "struct Output { ok: bool,"] ++
-    (if m.entryFP then ["admitted: bool,"] else []) ++ outputs.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
+    (if m.entryFP then ["admitted: bool,"] else []) ++ outputs.fields.map (fun (s,i) => s!"f{i}: {rustType s.ty},") ++ ["}", "unsafe extern \"C-unwind\" {", s!"#[link_name = \"{symbol}\"]",
     "fn entry(" ++ joined raw ++ ") -> Output;"] ++
     (if shapes.isEmpty then [] else [s!"#[link_name = \"{shapedName}\"]", "fn entry_layout(" ++ joined raw ++ ") -> Output;"]) ++
     ["}", "#[inline]",

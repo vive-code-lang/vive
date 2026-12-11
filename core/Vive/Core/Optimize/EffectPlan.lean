@@ -27,7 +27,7 @@ structure EffectContext where
 private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := Id.run do
   let mut e : Footprint := match op with
     | .destination (.claim _ a _) | .destination (.cancel a _) | .destination (.fill a ..) =>
-      { writes := if ok then (1 <<< a) else 0 }
+      { writes := if ok then BitMask.bit a else 0 }
     | .destination (.prepare ..) | .alloc .. | .fromWords .. | .cellNew .. | .init .. | .sinit .. | .reserve .. => { allocation := true }
     | .shrinkTo .. => { allocation := true, release := ok }
     | .cellTake .. | .releaseEmpty .. => { release := ok }
@@ -40,7 +40,7 @@ private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok :
   e := op.foldOperands e (fun state role i => Id.run do
     let t := slots[i]!.ty
     if t.isScalar then return state
-    let m := 1 <<< i
+    let m := BitMask.bit i
     let mut f := state
     -- Borrowed reads and updates can inspect payload. Treat descriptor-only
     -- reads conservatively here; scalar expressions remain completely pure.
@@ -71,10 +71,10 @@ private def EffectCursor.instantiate (c : EffectCursor) (name : String) (args : 
   let formals := c.calls.get! name
   let mut r := {e with reads := 0, writes := 0, descriptors := 0}
   for (a,j) in args.zipIdx do
-    let m := (1 <<< a)
-    if e.reads.testBit j then r := {r with reads := r.reads ||| m}
-    if e.writes.testBit j then r := {r with writes := r.writes ||| m}
-    let changes := e.descriptors.testBit j || (!c.slots[a]!.ty.isScalar &&
+    let m := BitMask.bit a
+    if e.reads.contains j then r := {r with reads := r.reads ||| m}
+    if e.writes.contains j then r := {r with writes := r.writes ||| m}
+    let changes := e.descriptors.contains j || (!c.slots[a]!.ty.isScalar &&
       exit.any fun side => formals[j]!.input != formals[j]!.occupied side)
     if changes && !retained.contains j && !ws.any (Â·.position == j) then
       r := {r with descriptors := r.descriptors ||| m}
@@ -163,8 +163,8 @@ def EffectPlan.stableFields? (plan : EffectPlan) (name : String) : Option (Nat â
   guard plan.ctx.admittedFields
   let effects := (plan.summary name).during
   guard (!(effects.external || effects.allocation || effects.release))
-  let changes := effects.writes ||| effects.descriptors
-  return fun i => !changes.testBit i
+  let changes : BitMask := effects.writes ||| effects.descriptors
+  return fun i => !changes.contains i
 
 def EffectPlan.returned (plan : EffectPlan) (name : String) (ok : Bool) : ReturnBounds.Row :=
   plan.indices.get.lookup name ok

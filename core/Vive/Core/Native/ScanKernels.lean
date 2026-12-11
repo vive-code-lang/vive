@@ -4,19 +4,17 @@ import Vive.Compiler.Load
 import Vive.Core.Native.Prepare
 import Vive.Core.Native.WorkerBody
 import Vive.Core.Tabulate
+import Vive.Source.Embedded
 
 namespace Vive.Core.Native.Scan
 
+private def Kernel.sources : Kernel → Source.Texts
+  | .find | .rfind => [("byte_search.vive", Sources.byteSearch), ("word_byte_lanes.vive", Sources.wordByteLanes)]
+  | .finite => [("ieee_bits.vive", Sources.ieeeBits), ("ieee_formats.vive", Sources.ieeeFormats)]
+  | .ascii | .equal => [("byte_scans.vive", Sources.byteScans)]
+
 private def compileKernel (k : Kernel) : Result String := do
-  let files : Source.Files := match k with
-    | .find | .rfind => {
-        texts := [("byte_search.vive", Sources.byteSearch), ("word_byte_lanes.vive", Sources.wordByteLanes)]
-        dependencies := ({} : Std.HashMap String (List String)).insert
-          "byte_search.vive" ["word_byte_lanes.vive"]
-      }
-    | .finite => {texts := [("ieee_bits.vive", Sources.ieeeBits)]}
-    | _ => {texts := [("byte_scans.vive", Sources.byteScans)]}
-  let graph ← Compiler.fromFiles files
+  let graph ← Compiler.fromFiles (← Source.Files.embedded k.sources)
   let root := k.root
   let some proc := graph.procs.find? (·.decl.name == root) | throw s!"missing scan kernel '{root}'"
   let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if s.live then some i else none

@@ -1,4 +1,4 @@
-import Vive.Core.Optimize.LinearByteFold.Algebra
+import Vive.Core.Optimize.LinearByteFold.Recurrence
 import Vive.Core.Optimize.LinearByteFold.Transition
 import Vive.Core.TableReader
 
