@@ -96,8 +96,7 @@ def main():
     elif rest:
         parser.error('unrecognized arguments: ' + ' '.join(rest))
 
-    from benchmarks.build import lake_for
-    from scripts.lean_tools import lean_tools
+    from scripts.lean_tools import lake_for, lean_tools
     with lean_tools(lake_for(CORE, args.lake)) as (lake, env):
         run_command(args, parser, lake, env)
 

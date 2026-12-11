@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'proofs' / 'lean'
 sys.path.insert(0, str(ROOT))
-from benchmarks.build import lake_for
+from scripts.lean_tools import lake_for
 
 
 def main():

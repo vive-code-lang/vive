@@ -2,8 +2,27 @@
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import platform
 import shutil
+import subprocess
 import tempfile
+
+
+def lake_for(project, requested):
+    """Find the selected Lake, or the pinned toolchain cached by the main checkout."""
+    lake = requested or os.environ.get('VIVE_BENCH_LAKE') or shutil.which('lake')
+    if lake:
+        return lake
+    version = (project / 'lean-toolchain').read_text().strip().split(':v')[-1]
+    common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                                     cwd=project, text=True).strip()
+    target = platform.system().lower()
+    if platform.machine().lower() in {'aarch64', 'arm64'}:
+        target += '_aarch64'
+    cached = Path(common).parent / '.research-cache/toolchains' / f'lean-{version}-{target}/bin/lake'
+    if cached.is_file():
+        return str(cached)
+    raise ValueError(f'Install Lean {version} with elan or pass --lake /path/to/lake')
 
 
 @contextmanager
