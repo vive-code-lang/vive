@@ -604,12 +604,21 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     assert Path((build / "policy_units").read_text()) == bundle / "packet" / changed
     assert "vive_packet_accept(" in Path((build / "accept_units").read_text()).read_text()
 
-    # Adding a local module changes rounding to truncation for the first value.
+    # A dangling override gains a target, then switches to an older implementation.
     override = work / "std/bfloat16.vive"
     override.parent.mkdir(exist_ok=True)
-    override.write_text("module std.bfloat16;\n"
+    truncate = work / "truncate.vive"
+    upward = work / "upward.vive"
+    upward.write_text("module std.bfloat16;\n"
+                      "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]+1; dst[1]=src[3]; }\n")
+    override.symlink_to(truncate)
+    run(build, "edited")
+    truncate.write_text("module std.bfloat16;\n"
                         "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]; dst[1]=src[3]; }\n")
     run(build, "edited", "truncate")
+    override.unlink()
+    override.symlink_to(upward)
+    run(build, "edited")
     override.unlink()
     run(build, "edited")
 
