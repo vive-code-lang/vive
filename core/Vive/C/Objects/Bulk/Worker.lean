@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Bulk.Syntax
 import Vive.C.Objects.Group.Bindings
-import Vive.Core.Native.ObjectC.Selection
+import Vive.Core.Native.ObjectC.Command
 
 namespace Vive.C.Objects.Bulk
 open Machine (Code Block)

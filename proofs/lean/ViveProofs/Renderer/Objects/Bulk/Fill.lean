@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Bulk.Fill
+import Vive.Core.Native.ObjectC.Assignment
 import ViveProofs.Renderer.Objects.Bulk.FillRuntime
 
 namespace ViveProofs.Renderer.Objects.Bulk
