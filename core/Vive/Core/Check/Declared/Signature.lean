@@ -72,14 +72,6 @@ theorem decl_header (hit : checkDecl p d concrete = .ok ()) : Signature.Header d
   obtain ⟨no,right⟩ := all d.no (by simp)
   exact ⟨params form,Identifier.distinct_iff.mp keys,by simpa using allowable bound,yes,no,List.forall_mem_append.mpr ⟨left,right⟩⟩
 
-theorem decl_slots (checked : checkDecl p d concrete = .ok ()) : checkSlotDeclarations p d = .ok () := by
-  obtain ⟨_,_,checked⟩ := bind_ok checked
-  obtain ⟨_,_,checked⟩ := bind_ok checked
-  obtain ⟨_,_,checked⟩ := bind_ok checked
-  obtain ⟨_,_,checked⟩ := bind_ok checked
-  obtain ⟨_,slot,_⟩ := bind_ok checked
-  exact slot
-
 /-- Only a vacant local may hold a partially initialized array. -/
 theorem prefix_local (ok : checkDecl p d mode = .ok ()) (mem : s ∈ d.slots)
     (ty : s.ty = .arrayPrefix n t) : s ∈ d.locals ∧ s.live = false := by

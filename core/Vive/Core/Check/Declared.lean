@@ -57,6 +57,11 @@ theorem local_decl (hit : checkLocal p concrete d = .ok ()) :
     have slot := forM_ok work h
     exact atSource_ok slot
 
+theorem decl_slots (checked : checkDecl p d concrete = .ok ()) : checkSlotDeclarations p d = .ok () := by
+  iterate 4 obtain ⟨_,_,checked⟩ := bind_ok checked
+  obtain ⟨_,slot,_⟩ := bind_ok checked
+  exact slot
+
 theorem checked_callback (done : checkDecl p d mode = .ok ()) : checkCallbackHeader p d = .ok () := by
   unfold checkDecl at done
   repeat' first | exact done | obtain ⟨_,_,done⟩ := bind_ok done | split at done | contradiction

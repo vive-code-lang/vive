@@ -55,6 +55,46 @@ theorem declaration_anchors (done : checkDeclarations p locals concrete = .ok rs
   have scope := records_checked done
   exact projection_anchors (projections_checked (scope.record (scope.perm.mem_iff.mp member)))
 
+private theorem exclusive_claim (anchors : ∀ r ∈ rs, Typing.Anchors r)
+    (ok : checkPosition (findDecl? rs Record.name) (.direct d) s = .ok name)
+    (arg : s ∈ d.args) (mutable_ : s.ty.mutablePosition rs) :
+    ∃ src, s.exactRoot? = some src ∧ name = some src := by
+  cases found : s.ty.scopeRoot? rs
+  · simp [Ty.mutablePosition,found] at mutable_
+  rename_i root
+  have bytes : (root.byteCarrier == .mutbytes) = true := by simpa [Ty.mutablePosition,found] using mutable_
+  have single := Typing.Anchors.single anchors found
+  change ScopedRecords.roots? (findDecl? rs Record.name) s.ty = some (.single root) at single
+  have formal : (PositionViews.direct d).formal s.name := List.any_eq_true.mpr ⟨s,arg,by simp⟩
+  unfold checkPosition at ok
+  rw [single] at ok
+  dsimp only at ok
+  split at ok <;> try contradiction
+  rename_i src eq
+  obtain ⟨_,_,arrived⟩ := Result.bind_ok ok
+  simp only [bytes,formal,Bool.and_self,↓reduceIte] at arrived
+  exact ⟨src,eq, (Except.ok.inj arrived).symm⟩
+
+/-- Distinct formal positions attached to one mutable byte descriptor
+    cannot both be live at entry or on either exit. -/
+theorem mutable_positions_exclusive (checked : checkDeclarations p locals mode = .ok rs)
+    (here : d ∈ locals.getD p.procs) (ha : a ∈ d.args) (hb : b ∈ d.args) (different : a ≠ b)
+    (ma : a.ty.mutablePosition rs) (mb : b.ty.mutablePosition rs) (same : a.exactRoot? = b.exactRoot?) :
+    ((a.live && b.live) || (d.liveOnExit true a && d.liveOnExit true b) ||
+      (d.liveOnExit false a && d.liveOnExit false b)) = false := by
+  have ok := (declared_checks (decl_slots (local_decl (declaration_local checked here)).1)).1
+  rw [declaration_lookup checked] at ok
+  obtain ⟨table,all⟩ := registered_positions ok
+  have owner (s : Slot) (arg : s ∈ d.args) (mutable_ : s.ty.mutablePosition rs) :
+      ∃ src, s.exactRoot? = some src ∧ table.Registered (.direct d) src s := by
+    obtain ⟨_,accepted,held⟩ := all s (by simp [Proc.slots,arg])
+    obtain ⟨src,eq,named⟩ := exclusive_claim (fun _ m => declaration_anchors checked m) accepted arg mutable_
+    exact ⟨src,eq,held _ named⟩
+  obtain ⟨_,ax,x⟩ := owner a ha ma
+  obtain ⟨_,by_,y⟩ := owner b hb mb
+  cases Option.some.inj (ax.symm.trans (same.trans by_))
+  exact x.exclusive y different
+
 end Vive.Core.Check
 
 namespace Vive.Core

@@ -264,6 +264,12 @@ recovers the position, loan and initial local checks in source order.
 For positions, [`PositionViews`](../Vive/Core/IR/PositionViews.lean)
 resolves each backing view to the first slot of that name in the frame.
 For a position argument, the view must be a live argument on both exits.
+Two positions can hand off a mutable descriptor if their lifetimes do
+not overlap. The [position checker](../Vive/Core/Check/PositionDeclarations.lean)
+reports both names, the descriptor and the boundary if they overlap.
+[`Check.mutable_positions_exclusive`](../Vive/Core/Check/Anchors.lean)
+proves that declaration admission excludes such an overlap at entry,
+on success and on refusal.
 The [lender lookup](../Vive/Core/Check/LenderNames.lean)
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its

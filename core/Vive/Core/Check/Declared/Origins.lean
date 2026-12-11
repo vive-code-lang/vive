@@ -45,13 +45,10 @@ private def PositionLaw (p : Program) (d : Proc) (s : Slot) :=
 
 private theorem checked_positions {p : Program} (hit : checkPositions (findDecl? p.records Record.name) d xs = .ok ()) :
     ∀ s ∈ xs, PositionLaw p d s := by
-  unfold checkPositions at hit
-  obtain ⟨_,ok,_⟩ := bind_ok hit
-  refine each (p := PositionLaw p d) ok ?_
-  intro s prev ack ran
-  dsimp only at ran
-  constructor
-  · repeat' first | exact ⟨_,(Except.ok.inj ran).symm⟩ | obtain ⟨_,_,ran⟩ := bind_ok ran | split at ran | contradiction
+  obtain ⟨_,all⟩ := registered_positions hit
+  intro s mem
+  obtain ⟨_,ran,_⟩ := all s mem
+  unfold checkPosition at ran
   unfold PositionLaw
   split at ran
   · rename_i left right eq
@@ -221,14 +218,8 @@ theorem slot_origins (hit : checkSlotDeclarations p d = .ok ()) : Described p.re
   obtain ⟨a,h,eq,_⟩ := names n name
   exact List.mem_map.mpr ⟨a,h,eq⟩
 
-theorem decl_origins (hit : checkDecl p d concrete = .ok ()) : Described p.records d := by
-  unfold checkDecl at hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨_,s,_⟩ := bind_ok hit
-  exact slot_origins s
+theorem decl_origins (hit : checkDecl p d concrete = .ok ()) : Described p.records d :=
+  slot_origins (decl_slots hit)
 
 theorem declaration_origins (hit : checkDeclarations p locals concrete = .ok rs) (mem : d ∈ locals.getD p.procs) :
     Described p.records d := decl_origins (local_decl (declaration_local hit mem)).1
