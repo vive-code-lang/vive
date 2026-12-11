@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
-import Vive.Core.Native.LoopLanes
+import Vive.Core.Native.LaneWorker
+import Vive.Core.Native.LoopLanes.Group
+import Vive.Core.Native.PackedLanes
 import Vive.Core.Optimize.Loops.Lanes.Pitched
 
 namespace Vive.Core.Native.RepeatedLanes

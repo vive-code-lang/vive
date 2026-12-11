@@ -12,6 +12,7 @@ import Vive.Core.Native.LinearByteFold
 import Vive.Core.Native.LinkedChoice
 import Vive.Core.Native.BoundWorker
 import Vive.Core.Native.WorkerSelection
+import Vive.Core.Native.LoopLanes
 import Vive.Core.Native.LoopOrdered
 import Vive.Core.Native.RepeatedLanes
 import Vive.Core.Native.StructuredLoop
