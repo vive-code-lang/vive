@@ -60,7 +60,7 @@ private def constraints (ctx : Context) (q : CheckedProc) :=
   (ctx.program.requirements.getD q.decl.name []).map (Declarations.requirement false)
 
 private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
-    (cursor? : Option Hole) : Result (Array Json) := do
+    (cursor? : Option Hole) : Result (Array Reply) := do
   let p := input.checked
   let idx? := input.project?.bind (·.index? doc)
   let (peers,decls) ← bindings input doc idx?
@@ -96,7 +96,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
   let ctx : Context := ⟨input,effects,Requirements.Context.ofProgram p effects.faults (some effects.workers),
     p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
     (idx?.map (·.typeNames)).getD {}, Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
-  let mut reports : Std.HashMap String (Array Json) := {}
+  let mut reports : Std.HashMap String (Array Reply) := {}
   for (q,decl,sites) in points do
     let states ← Compiler.Inspect.sites p q effects (sites.map Prod.fst)
     let targets := sites.filterMap fun (_,_,target) => (target.bind (·.value?)).map (·.fn.decl.name.text)
@@ -104,17 +104,18 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
       Surface.Authoring.callScopes v.fn (.ofList targets)
     let grantReport := toJson (effects.report q (q.decl.params.map Ty.var))
     for ((pc,hole,target),snapshot) in sites.zip states do
-      let details ← if let some callee := target then do
+      let reply ← if let some callee := target then do
         let some v := callee.value? | throw s!"{hole.name}: missing Surface type"
         let some visible := scopes.bind (·[v.fn.decl.name.text]?) | throw s!"{hole.name}: missing expression site"
         pure (valueReply ctx visible v)
       else frameReply ctx q pc decl hole snapshot
       let state := toJson snapshot.report
       let fields ← ["slots","owners","heldGrants","reachable"].mapM fun key => do return (key,← state.getObjVal? key)
-      let result := Json.mkObj <| fields ++ [
+      let fields := fields ++ [
         ("name",toJson hole.name),("range",toJson hole.range),("entry",toJson q.decl.sourceName),
         ("grants",← grantReport.getObjVal? "grants"),("requirements",toJson (constraints ctx q))]
-      reports := reports.alter hole.name fun old => some ((old.getD #[]).push (result.mergeObj details))
+      let reply := {reply with fields := fields ++ reply.fields}
+      reports := reports.alter hole.name fun old => some ((old.getD #[]).push reply)
   let mut rows := #[]
   let requested := if let some h := cursor? then #[h] else holes
   for h in requested do
@@ -124,7 +125,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
 
 /-- Both the CLI and completion use the same admitted overlay. -/
 private def checkDraft (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
-    (draft : Draft) (cursor? : Option Hole := none) : IO (Array Json) := do
+    (draft : Draft) (cursor? : Option Hole := none) : IO (Array Reply) := do
   let input ← Edits.load ⟨doc.path,(project.map (·.packages)).getD #[],
     (texts.insert doc.path draft.source).toList⟩
   let some (_,checked) := input.docs.toList.find? (·.2.path == doc.path)
@@ -145,11 +146,9 @@ def completion (doc : Document) (texts : Std.HashMap String String) (project : O
     (holes : Array Hole) (h : Hole) : IO Json := do
   let draft ← IO.ofExcept (overlay doc holes [])
   let rows ← checkDraft doc texts project draft (some h)
-  let options ← IO.ofExcept (rows[0]!.getObjValAs? (Array Json) "completions")
-  return .arr <| options.map fun item =>
-    let text := (Surface.Driver.string? item "text").get!
-    let edit : Lean.Lsp.TextEdit := {range := h.range,newText := text}
-    Json.mkObj [("label",toJson text),("textEdit",toJson edit)]
+  return .arr <| rows[0]!.options.toArray.map fun suggestion =>
+    let edit : Lean.Lsp.TextEdit := {range := h.range,newText := suggestion.text}
+    Json.mkObj [("label",toJson suggestion.text),("textEdit",toJson edit)]
 
 private structure Options where
   project : Array String := #[]
