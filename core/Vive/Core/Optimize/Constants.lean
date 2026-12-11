@@ -60,45 +60,59 @@ private def Context.enter (c : Context) (dst : Nat) (edge : SSA.Edge) (f : Facts
   else if c.aliases.isEmpty then c.graph.enter edge f
   else c.graph.enterWith edge f c.aliases.contains c.aliases.resolve
 
-private def read (c : Context) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
-  match a with
-  | .lit _ => a
-  | .reg i => match c.valueAt? pc i with
-    | none => a
-    | some v => match SSA.Environment.read facts v with
-      | some n => .lit n
-      | none => match v.home? with
-        | some j => if i != j && c.valueAt? pc j == some v then .reg j else a
-        | none => a
+@[inline] private def name? (c : Context) (pc : Nat) : Arg → Option SSA.Value
+  | .reg i => c.valueAt? pc i
+  | .lit _ => none
 
-private def same (c : Context) (pc : Nat) (a b : Arg) : Bool :=
-  match a,b with
-  | .reg x,.reg y => (c.valueAt? pc x).any fun v => v != .vacant && c.valueAt? pc y == some v
-  | _,_ => a == b
+private def substitute (c : Context) (pc : Nat) (facts : Facts) (a : Arg) (name : Option SSA.Value) : Arg :=
+  match a,name with
+  | .reg i,some v => match facts.read v with
+    | some n => .lit n
+    | none => match v.home? with
+      | some j => if i != j && c.valueAt? pc j == some v then .reg j else a
+      | none => a
+  | _,_ => a
+
+private def read (c : Context) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
+  substitute c pc facts a (name? c pc a)
+
+/-- Folding can exploit a shared definition even when the two allocations
+    differ. Retain both operands for emission if the operation survives. -/
+@[inline] private def operands (c : Context) (pc : Nat) (facts : Facts) (x y : Arg) : Arg × Arg × Bool :=
+  let v := name? c pc x
+  let w := name? c pc y
+  let same := v.any fun key => key != .vacant && w == some key
+  (substitute c pc facts x v,substitute c pc facts y w,same)
 
 private def rewrite (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Instr × Bool := Id.run do
   let .step original yes no := ins | return (ins,false)
+  let folded := fun (o : Op) => ((.step o yes no : Instr),true)
+  match original with
+  | .bin f d x y =>
+    let (a,b,same) := operands g pc facts x y
+    if let some v := WordFacts.foldBin f a (if same then a else b) then return folded (.set d v)
+    if f matches .mulHi then
+      if let some v := g.products.get[pc]? then return folded (.set d (.lit v))
+    return if a == x && b == y then (ins,false) else folded (.bin f d a b)
+  | .cmp c x y =>
+    let (a,b,same) := operands g pc facts x y
+    if let some ok := WordFacts.foldCmp c a (if same then a else b) then
+      return (.jump (if ok then yes else no), true)
+    return if a == x && b == y then (ins,false) else folded (.cmp c a b)
+  | _ => pure ()
   let word := fun a => show StateM Bool Arg from do
     let r := read g pc facts a
     if r != a then set true
     return r
   let (op,changed) := (original.traverse (fun _ s => pure s) word).run false
-  let folded := fun (o : Op) => ((.step o yes no : Instr),true)
-  match op,original with
-  | .scalar d (.project ..),_ =>
+  match op with
+  | .scalar d (.project ..) =>
     if let some value := g.fields[pc]? then
       if let some n := facts[value]? then return folded (.set d (.lit n))
-  | .bin f d a b, .bin _ _ x y =>
-    if let some v := WordFacts.foldBin f a (if same g pc x y then a else b) then return folded (.set d v)
-    if f matches .mulHi then
-      if let some v := g.products.get[pc]? then return folded (.set d (.lit v))
-  | .cmp c a b, .cmp _ x y =>
-    if let some ok := WordFacts.foldCmp c a (if same g pc x y then a else b) then
-      return (.jump (if ok then yes else no), true)
-  | .countZeros side d (.lit n), _ => return folded (.set d (.lit (side.count n)))
-  | .select f d a b x y, _ =>
+  | .countZeros side d (.lit n) => return folded (.set d (.lit (side.count n)))
+  | .select f d a b x y =>
     if let some ok := WordFacts.foldCmp f a b then return folded (.set d (if ok then x else y))
-  | _,_ => pure ()
+  | _ => pure ()
   return (.step op yes no,changed)
 
 private def knownResult (ins : Instr) (slot : Nat) : Option UInt64 :=
@@ -145,9 +159,8 @@ private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : 
     (dst,c.enter dst (.from pc exit) (transfer c pc s ins rewritten exit))
   -- Both exits can target the same block, so retain the comparison outcome.
   if let .cmp f a b := op then
-    let x := read c pc s a
-    let y := if same c pc a b then x else read c pc s b
-    if let some ok := WordFacts.foldCmp f x y then
+    let (x,y,same) := operands c pc s a b
+    if let some ok := WordFacts.foldCmp f x (if same then x else y) then
       return [if ok then edge yes .success else edge no .refusal]
   let mut edges := [edge yes .success]
   let canRefuse := match rewritten with | .step o .. => o.canTakeFailure | _ => false
