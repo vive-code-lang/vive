@@ -74,9 +74,9 @@ private structure Growth where
 
 /-- Every external entry supplies a seed. Join all backedges by taking
     the componentwise maximum of their nonnegative transfer functions. -/
-private def growth (defs : Definitions p) (r : Region) (v : SSA.Value) :
+private def growth (p : CheckedProc) (r : Region) (v : SSA.Value) :
     StateM Memo (Option Growth) := do
-  let some param := defs.joins[v]? | return none
+  let some param := p.graph.parameter? v | return none
   let mut g : Growth := {}
   for (edge,src) in param.incoming do
     if let .from pc _ := edge then
@@ -173,7 +173,7 @@ def select (defs : Definitions p) (r : Region) (spans : Array Span) : Plan := Id
     let some u := x.combine test.op y | continue
     let some v := u.parameter | continue
     if !growths.contains v then
-      let (g,m) := (growth defs r v).run memo
+      let (g,m) := (growth p r v).run memo
       growths := growths.insert v g
       memo := m
     let some g := growths[v]?.join | continue

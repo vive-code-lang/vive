@@ -8,32 +8,30 @@ import ViveProofs.CoreSyntax.Policy.Check
 namespace ViveProofs.CoreSyntax.Policy
 open Vive.Core (CallRestrictions ProcInstance Result)
 open Vive.Core.Effects (Permit)
-open Vive.Core.Requirements (Application Use Fact Context reduce)
+open Vive.Core.Requirements (Use Fact Context reduce)
 open Header (bind_iff)
 
-def pending (ctx : Context) (name : String) (application : Application) :=
+def pending (ctx : Context) (name : String) (application : ProcInstance) :=
   ctx.isConcrete name = false ∧ application.types ≠ []
 
-def instanceOf (a : Application) : ProcInstance := ⟨a.name,a.types⟩
-
-def worker (w : CallRestrictions) (a : Application) :=
+def worker (w : CallRestrictions) (a : ProcInstance) :=
   w.callEffect a.name a.types = .safe ∧ w.external a.types = false
 
 def analysis (ctx : Context) (iso : CallRestrictions) : Vive.Core.Effects.Context :=
   ⟨ctx.program,ctx.procs,iso⟩
 
-def Discharged (ctx : Context) (a : Application) (perms : List Permit) :=
+def Discharged (ctx : Context) (a : ProcInstance) (perms : List Permit) :=
   (∃ w, ctx.workers = some w ∧ worker w a) ∧
-    ∃ iso, ctx.isolation.get = .ok iso ∧ Accepted (analysis ctx iso) (instanceOf a) perms
+    ∃ iso, ctx.isolation.get = .ok iso ∧ Accepted (analysis ctx iso) a perms
 
-def Reduction (ctx : Context) (name : String) (use : Use) (a : Application) (ps : List Permit) (out : List Fact) :=
+def Reduction (ctx : Context) (name : String) (use : Use) (a : ProcInstance) (ps : List Permit) (out : List Fact) :=
   (pending ctx name a ∧ out = [⟨name,use⟩]) ∨
     (¬pending ctx name a ∧ Discharged ctx a ps ∧ out = [])
 
-private theorem pending_iff {ctx : Context} {a : Application} :
+private theorem pending_iff {ctx : Context} {a : ProcInstance} :
     (!ctx.isConcrete proc && !a.types.isEmpty) ↔ pending ctx proc a := by simp [pending]
 
-private theorem worker_iff {r : CallRestrictions} {a : Application} :
+private theorem worker_iff {r : CallRestrictions} {a : ProcInstance} :
     (r.callEffect a.name a.types == .safe && !r.external a.types) ↔ worker r a := by
   simp [worker,safe_iff]
 

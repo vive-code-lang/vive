@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Fuel
 import Vive.C.Scalar.WordHelper
 import Vive.C.Scalar.WordProduct
 
@@ -38,19 +39,28 @@ def fields (value : Expr) : Tokens → Option (Expr × Tokens)
     fields (.load (.outer (.field (.deref obj) id))) rest
   | rest => some (value,rest)
 
+/-- These standard C macros construct integer literals, even though their
+    token sequences have the same shape as a call. -/
+def macroType? : String → Option CType
+  | "UINT32_C" => some .u32
+  | "UINT64_C" => some .u64
+  | "INT64_C" => some .i64
+  | _ => none
+
+private def macroLiteral (ty : CType) : Tokens → Option (Expr × Tokens)
+  | .number n :: .symbol ")" :: rest => fields (.literal ty n) rest
+  | _ => none
+
 def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
-  | .name "UINT32_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
-    fields (.literal .u32 n) rest
-  | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
-    fields (.literal .u64 n) rest
-  | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
-    fields (.literal .i64 n) rest
   | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
   | .name "UINT8_MAX" :: rest => some (.literal .int 255,rest)
   | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
   | .name "true" :: rest => some (.literal .int 1,rest)
   | .name "false" :: rest => some (.literal .int 0,rest)
   | .name id :: rest => do
+    if let some ty := macroType? id then
+      let .symbol "(" :: args := rest | none
+      return ← macroLiteral ty args
     guard (Lexer.identifier id && (scope.tables.lookup id).isNone)
     let value := Expr.load (lookup scope id)
     if scope.product == some id then
@@ -63,27 +73,33 @@ def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .unsigned n :: rest => fields (.literal .u64 n) rest
   | _ => none
 
-def infix? : String → Option (Nat × (Expr → Expr → Expr))
-  | "||" => some (2,.orElse)
-  | "&&" => some (3,.andAlso)
-  | "|" => some (4,.binary .bor)
-  | "^" => some (5,.binary .xor)
-  | "&" => some (6,.binary .band)
-  | "==" => some (7,.binary .eq) | "!=" => some (7,.binary .ne)
-  | "<" => some (8,.binary .lt) | "<=" => some (8,.binary .le)
-  | ">" => some (8,.binary .gt) | ">=" => some (8,.binary .ge)
-  | "<<" => some (9,.binary .shl) | ">>" => some (9,.binary .shr)
-  | "+" => some (10,.binary .add) | "-" => some (10,.binary .sub)
-  | "*" => some (11,.binary .mul) | "/" => some (11,.binary .div)
-  | "%" => some (11,.binary .rem)
+/-- C11 infix precedence is the same for the scalar and storage grammars.
+    Supply the constructors of each grammar, including its short-circuit forms. -/
+@[inline] def infixOperator? (binary : Binary → α) (andAlso orElse : α) :
+    String → Option (Nat × α)
+  | "||" => some (2,orElse)
+  | "&&" => some (3,andAlso)
+  | "|" => some (4,binary .bor)
+  | "^" => some (5,binary .xor)
+  | "&" => some (6,binary .band)
+  | "==" => some (7,binary .eq) | "!=" => some (7,binary .ne)
+  | "<" => some (8,binary .lt) | "<=" => some (8,binary .le)
+  | ">" => some (8,binary .gt) | ">=" => some (8,binary .ge)
+  | "<<" => some (9,binary .shl) | ">>" => some (9,binary .shr)
+  | "+" => some (10,binary .add) | "-" => some (10,binary .sub)
+  | "*" => some (11,binary .mul) | "/" => some (11,binary .div)
+  | "%" => some (11,binary .rem)
   | _ => none
 
-private def unary? : String → Option Unary
+abbrev infix? := infixOperator? Expr.binary Expr.andAlso Expr.orElse
+
+def unary? : String → Option Unary
   | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
   | _ => none
 
 def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : String) (ts : Tokens) :
     Option (Expr × Tokens) := do
+  if let some ty := macroType? id then return ← macroLiteral ty ts
   if id == "vv_select" || id == "vv_select32" then
     let (test,.symbol "," :: ts) ← expr ts | none
     let (yes,.symbol "," :: ts) ← expr ts | none
@@ -117,54 +133,59 @@ def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : S
   return (.wordExtreme (id == "vv_word_max") x y,rest)
 
 mutual
-  def head : Nat → Scope → Tokens → Option (Expr × Tokens)
-    | 0,_,_ => none
-    | _+1,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
+  def head : Fuel → Scope → Tokens → Option (Expr × Tokens)
+    | .done,_,_ => none
+    | .more _,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
       some (.literal .u64 8,rest)
-    | k+1,scope,.name id :: .symbol "(" :: ts =>
-      readCall (read k scope 1) scope id ts
-    | k+1,scope,.name id :: .symbol "[" :: ts => do
+    | .more next,scope,.name id :: .symbol "(" :: ts =>
+      readCall (read (next ()) scope 1) scope id ts
+    | .more next,scope,.name id :: .symbol "[" :: ts => do
       let table ← scope.tables.lookup id
-      let (index,.symbol "]" :: rest) ← read k scope 1 ts | none
+      let (index,.symbol "]" :: rest) ← read (next ()) scope 1 ts | none
       return (.index table index,rest)
-    | k+1,scope,.symbol "(" :: ts => do
+    | .more next,scope,.symbol "(" :: ts => do
       if let .name ty :: .symbol ")" :: rest := ts then
         if let some t := CType.parse? ty then
-          let (x,ts) ← head k scope rest
+          let (x,ts) ← head (next ()) scope rest
           return (.cast t x,ts)
-      let (x,.symbol ")" :: rest) ← read k scope 1 ts | none
+      let (x,.symbol ")" :: rest) ← read (next ()) scope 1 ts | none
       fields x rest
-    | k+1,scope,.symbol "*" :: ts => do
-      let (.load (.outer obj),ts) ← head k scope ts | none
+    | .more next,scope,.symbol "*" :: ts => do
+      let (.load (.outer obj),ts) ← head (next ()) scope ts | none
       return (.load (.outer (.deref obj)),ts)
-    | k+1,scope,.symbol name :: ts => do
+    | .more next,scope,.symbol name :: ts => do
       let op ← unary? name
-      let (x,ts) ← head k scope ts
+      let (x,ts) ← head (next ()) scope ts
       return (.unary op x,ts)
-    | _+1,scope,ts => primary scope ts
+    | .more _,scope,ts => primary scope ts
 
-  def read : Nat → Scope → Nat → Tokens → Option (Expr × Tokens)
-    | 0,_,_,_ => none
-    | k+1,scope,threshold,ts => do
-      let (x,rest) ← head k scope ts
-      suffix k scope threshold x rest
+  def read : Fuel → Scope → Nat → Tokens → Option (Expr × Tokens)
+    | .done,_,_,_ => none
+    | .more next,scope,threshold,ts => do
+      let (x,rest) ← head (next ()) scope ts
+      suffix (next ()) scope threshold x rest
 
-  def suffix : Nat → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
-    | 0,_,_,_,_ => none
-    | k+1,scope,threshold,x,ts => do
+  def suffix : Fuel → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
+    | .done,_,_,_,_ => none
+    | .more next,scope,threshold,x,ts => do
       let .symbol name :: tail := ts | return (x,ts)
       if name == "?" && threshold ≤ 1 then
-        let (yes,.symbol ":" :: rest) ← read k scope 1 tail | none
-        let (no,rest) ← read k scope 1 rest
+        let (yes,.symbol ":" :: rest) ← read (next ()) scope 1 tail | none
+        let (no,rest) ← read (next ()) scope 1 rest
         return (.cond x yes no,rest)
       let some (prec,f) := infix? name | return (x,ts)
       if prec < threshold then return (x,ts)
-      let (y,rest) ← read k scope (prec+1) tail
-      suffix k scope threshold (f x y) rest
+      let (y,rest) ← read (next ()) scope (prec+1) tail
+      suffix (next ()) scope threshold (f x y) rest
 end
 
+/-- Read one primary, prefix or parenthesized expression, stopping before
+    the next binary or conditional operator. -/
+def operand (scope : Scope) (tokens : Tokens) : Option (Expr × Tokens) :=
+  head (.tokens 2 1 tokens) scope tokens
+
 def expression (scope : Scope) (tokens : Tokens) : Option (Expr × Tokens) :=
-  read (2*tokens.length+1) scope 1 tokens
+  read (.tokens 2 1 tokens) scope 1 tokens
 
 def object (scope : Scope) (tokens : Tokens) : Option (Object × Tokens) := do
   let (.load p,rest) ← expression scope tokens | none

@@ -87,8 +87,9 @@ def projections (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array
   let bounds := plan.wordBounds.get
   let mut selections := #[]
   let mut masks := #[]
-  for (node,i) in plan.body.terms.toList.zipIdx do
+  for h : i in [:plan.body.terms.size] do
     unless used[i]! do continue
+    let node := plan.body.terms[i]
     match node with
     | .select t a b => selections := selections.push (i,t,a,b)
     | .binary .band a b =>

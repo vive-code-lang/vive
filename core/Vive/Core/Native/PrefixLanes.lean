@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Operands
+import Vive.Core.Native.LaneInputs
 import Vive.Core.Native.LaneSchedule
 import Vive.Core.Native.LaneAccess
 import Vive.C.Word
@@ -51,29 +51,35 @@ private def shuffle (n : Nat) (x : String) (indices : Nat → Nat) (other := x) 
   let lanes := String.intercalate "," ((List.range n).map (fun j => toString (indices j)))
   s!"__builtin_shufflevector({x},{other},{lanes})"
 
+private def extremum (test y : String) :=
+  "{ const V y = " ++ y ++ s!"; x = y ^ ((V)(x {test} y) & (x ^ y));" ++ " }"
+
 /-- Prefixes within a vector are independent of the carry from the preceding
     group. Saturating subtraction repeats the first lane where a shuffle
     would go past the boundary, which is valid for an idempotent operation. -/
-private def vector? (plan : Plan p) (arg : Arg → String) (place : Nat → String)
-    (scan : StoredPrefix) (largest : Bool) (input stored : Value) (used : Array Bool) (guards : List String) : Option (Array String) := do
+private def vector? (frame : LaneFrame p) (scan : StoredPrefix) (input stored : Value)
+    (used : Array Bool) (guards : List String) : Option (Array String) := do
+  let plan := frame.plan
+  let arg := frame.arg
   let (n,tiles) := grouping plan scan
   let rounds := Nat.log2 n
   guard (n == 2^rounds)
   let count := n * tiles
-  let cmp := if largest then ">" else "<"
-  let join := fun (y : String) => "        { const V y = " ++ y ++ s!"; x = y ^ ((V)(x {cmp} y) & (x ^ y));" ++ " }"
+  let cmp := if scan.op == .greatest then ">" else "<"
+  let join := fun y => "        " ++ extremum cmp y
   let last := fun x => shuffle n x (fun _ => n-1)
   let address := fun (s : Span) =>
     let offset := if s.descending then s!"((tile + 1) * {n} - 1)" else s!"(tile * {n})"
-    s!"{place s.view}.data + {s.indexExpr arg (some offset)}"
+    s.cAddress frame.base arg (some offset)
   let each := s!"for (unsigned tile = 0; tile < {tiles}; ++tile)"
   let mut load := #[]
   let mut suffix := #[]
   let seed ← scanWord arg (.input scan.slot)
   let key ← scanWord arg input
   let result ← scanWord arg stored
-  for (node,i) in plan.body.terms.toList.zipIdx do
+  for h : i in [:plan.body.terms.size] do
     unless used[i]! do continue
+    let node := plan.body.terms[i]
     if let .read span := node then
       load := load ++ #[s!"        V lv{i};",s!"        (memcpy)(&lv{i}, {address span}, sizeof(V));"]
       if span.descending then
@@ -101,9 +107,9 @@ private def vector? (plan : Plan p) (arg : Arg → String) (place : Nat → Stri
     "      } else " ++ each ++ " {", "        V x = keys[tile];"] ++ network ++ #[join "prev"] ++ suffix ++
     #[s!"        const V output = {result};",s!"        (memcpy)({dst}, &output, sizeof(V));",
       s!"        prev = {last "x"};",s!"        prior = {last "output"};", "      }"]
-  for i in plan.cursors do lines := lines.push s!"      {place i} += {count};"
+  lines := frame.advance lines (toString count)
   return lines ++ #[s!"      lane_count -= {count};","    } while (lane_count >= " ++ toString count ++ ");",
-    s!"    {place scan.slot} = prev[0];","  }"]
+    s!"    {frame.place scan.slot} = prev[0];","  }"]
 
 /-- The packed publication substitutes the prefix for its masked
     key. Products, sums and bitwise operations commute with narrowing. -/
@@ -132,16 +138,16 @@ private def lowResult? (body : Body) (site : Nat) (stored : Value) (cell key : S
     lines := lines.push s!"      const V lv{i} = {rhs};"
   return (lines,value stored)
 
-private def coefficient? (plan : Plan p) (mask : Value) (arg : Arg → String) : Option (Array String × String) := do
+private def coefficient? (frame : LaneFrame p) (mask : Value) : Option (Array String × String) := do
   let value : Value → String
-    | .literal n => arg (.lit n)
-    | .input i => s!"((uint64_t)({arg (.reg i)}))"
+    | .literal n => frame.arg (.lit n)
+    | .input i => s!"((uint64_t)({frame.arg (.reg i)}))"
     | .term i => s!"flip{i}"
-  let used := plan.body.liveTerms [mask]
+  let used := frame.plan.body.liveTerms [mask]
   let mut lines := #[]
   for i in [:used.size] do
     unless used[i]! do continue
-    let .binary op a b := plan.body.terms[i]! | none
+    let .binary op a b := frame.plan.body.terms[i]! | none
     lines := lines.push s!"  const uint64_t flip{i} = {C.binary op (value a) (value b)};"
   return (lines,value mask)
 
@@ -150,19 +156,19 @@ private def cellType (scan : StoredPrefix) := s!"uint{scan.src.layout.bytes * 8}
 /-- Each cell's bit for incoming zero and its sensitivity to the previous
     bit are enough to compose two adjacent intervals. When ordinal zero
     initializes a full cell, also evaluate its successor from that cell. -/
-private def predicate? (plan : Plan p) (scan : StoredPrefix) (rule : Value) (first : Bool)
-    (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
+private def predicate? (frame : LaneFrame p) (scan : StoredPrefix) (rule : Value)
+    (first : Bool) : Option (Array String) := do
   let cell := cellType scan
-  let used := plan.body.liveTerms [rule] false
+  let used := frame.plan.body.liveTerms [rule] false
   let step := fun (seed name indent : String) => do
     let value : Value → Option String
       | .term i => some s!"lv{i}"
-      | .literal n => some s!"(zero + ({cell}){arg (.lit n)})"
-      | .input i => some (if i == scan.slot then seed else s!"(zero + ({cell})({arg (.reg i)}))")
+      | .literal n => some s!"(zero + ({cell}){frame.arg (.lit n)})"
+      | .input i => some (if i == scan.slot then seed else s!"(zero + ({cell})({frame.arg (.reg i)}))")
     let mut lines := #[indent ++ "{"]
     for i in [:used.size] do
       unless used[i]! do continue
-      let t := plan.body.terms[i]!
+      let t := frame.plan.body.terms[i]!
       let x ← match t with
         | .read _ => some "x"
         | _ => scanExpr? value t scan.src.layout.maxValue
@@ -171,7 +177,7 @@ private def predicate? (plan : Plan p) (scan : StoredPrefix) (rule : Value) (fir
   let mut lines := #["      V g, p;"] ++ (← step "zero" "g" "      ") ++
     (← step "(zero + 1)" "p" "      ") ++ #["      p = -(p ^ g);"]
   if first then
-    lines := lines ++ #[s!"      if (!{place plan.counter}) " ++ "{","        V second;"] ++
+    lines := lines ++ #[s!"      if (!{frame.place frame.plan.counter}) " ++ "{","        V second;"] ++
       (← step "(zero + x[0])" "second" "        ") ++
       #["        g[0] = x[0];","        g[1] = second[1];","        p[0] = p[1] = 0;","      }"]
   return lines.push "      x = g;"
@@ -193,9 +199,11 @@ private def unit (op : Combine) : String :=
 
 /-- The network runs in the encoded key space. Convert to the original
     value before publishing and before returning the final carry. -/
-private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
-    (combine : Combine) (arg : Arg → String) (place : Nat → String) (source : String) :
-    Option Publication := do
+private def publication? (frame : LaneFrame p) (scan : StoredPrefix) (invert : Bool)
+    (combine : Combine) : Option Publication := do
+  let arg := frame.arg
+  let place := frame.place
+  let plan := frame.plan
   let cell := cellType scan
   let fits := fun (x : String) => s!"{x} <= UINT{scan.src.layout.bytes * 8}_MAX"
   let state := place scan.slot
@@ -208,7 +216,7 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
   match scan.output with
   | .extrema .. => none
   | .bitwise mask =>
-    let (prelude,mask) ← coefficient? plan mask arg
+    let (prelude,mask) ← coefficient? frame mask
     let guards := if scan.op == .band then [fits mask] else [fits mask,fits state]
     return {pub with
       prelude, guards
@@ -238,11 +246,11 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
       pub := {pub with input := pub.input ++ lines}
     | .predicate rule =>
       let valid := if first then s!"(!{place plan.counter} || {state} <= 1)" else s!"{state} <= 1"
-      let input ← predicate? plan scan rule first arg place
+      let input ← predicate? frame scan rule first
       pub := {pub with input,guards := [valid]}
     | .negated => pub := {pub with input := #["      x = -x;"]}
     | .biased bias =>
-      let (prelude,bias) ← coefficient? plan bias arg
+      let (prelude,bias) ← coefficient? frame bias
       pub := {pub with
         prelude
         guards := [fits state,fits bias]
@@ -254,7 +262,7 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
       let atZero := s!"    if (!{place plan.counter}) "
       let init := if let some prior := prior? then
         #[atZero ++ "{",s!"      {cell} first;",
-          s!"      (memcpy)(&first, {source}, sizeof(first));",
+          s!"      (memcpy)(&first, {scan.src.cAddress frame.base arg}, sizeof(first));",
           s!"      prev = zero + ({cell}){prior};","    }"]
         else #[atZero ++ s!"prev = {unit combine};"]
       pub := {pub with setup := pub.setup ++ init}
@@ -262,21 +270,23 @@ private def publication? (plan : Plan p) (scan : StoredPrefix) (invert : Bool)
     return {pub with suffix,output}
 
 private def merge (op : Combine) (y : String) : String :=
-  let cmp := fun (test : String) => "      { const V y = " ++ y ++ s!"; x = y ^ ((V)(x {test} y) & (x ^ y));" ++ " }"
+  let cmp := fun test => "      " ++ extremum test y
   op.apply (fun bin => s!"      x = {C.binary bin "x" y};") (cmp "<") (cmp ">")
 
 /-- Shuffle adjacent cells and join the previous tile's last prefix.
     Narrow AND uses complemented OR with zero padding. -/
-private def packed? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
-    (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
+private def packed? (frame : LaneFrame p) (scan : StoredPrefix) : Option (Array String) := do
+  let plan := frame.plan
+  let arg := frame.arg
+  let place := frame.place
   let (n,tiles) := grouping plan scan
   let single := singleCell scan
   let count := n * tiles
   let invert := scan.op == .band && scan.src.layout.bytes < 4
   let combine := if invert then Combine.bor else scan.op
-  let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
-  let pub ← publication? plan scan invert combine arg place (address scan.src)
-  let apart := (plan.withBatch n).cSeparationTests "lane_count" place arg e.admittedByteLoans
+  let address := fun (s : Span) => s.cAddress frame.base arg
+  let pub ← publication? frame scan invert combine
+  let apart := (plan.withBatch n).cSeparationTests "lane_count" place arg frame.admittedByteLoans
   let test := String.intercalate " && " ([s!"lane_count >= {count}"] ++ pub.guards ++ apart)
   let attr := if single then "" else s!" __attribute__((vector_size({n * scan.src.layout.bytes})))"
   let last := if single then "x" else shuffle n "x" (fun _ => n-1)
@@ -305,7 +315,7 @@ private def packed? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
   -- An even number of identical XOR steps restores the incoming carry.
   unless combine == .xor && n % 2 == 0 && (scan.output matches .modular (.constant _) ..) do
     tile := tile.push s!"      prev = {last};"
-  for i in plan.cursors do tile := tile.push s!"      {place i} += {n};"
+  tile := frame.advance tile (toString n)
   if tiles == 1 then lines := lines ++ tile
   else
     lines := lines.push (s!"      for (unsigned tile = 0; tile < {tiles}; ++tile) " ++ "{")
@@ -313,10 +323,12 @@ private def packed? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
   return lines ++ #[s!"      lane_count -= {count};","    } while (lane_count >= " ++ toString count ++ ");",
     s!"    {place scan.slot} = {carry};","  }"]
 
-private def extrema? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
-    (largest : Bool) (input result : Value) (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
+private def extrema? (frame : LaneFrame p) (scan : StoredPrefix) (input result : Value) : Option (Array String) := do
+  let plan := frame.plan
+  let arg := frame.arg
+  let place := frame.place
   let mut guards := []
-  if (plan.disjoint? e.admittedByteLoans scan.src.view scan.dst.view).isNone then
+  if (plan.disjoint? frame.admittedByteLoans scan.src.view scan.dst.view).isNone then
     let a := place scan.src.view
     let b := place scan.dst.view
     guards := [s!"!vv_byte_ranges_overlap({a}.data, {a}.len, {b}.data, {b}.len)"]
@@ -329,16 +341,15 @@ private def extrema? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
       for v in plan.body.terms[i]!.operands do
         if let .input j := v then inputs := j :: inputs
   for i in inputs.eraseDups do guards := s!"{arg (.reg i)} <= UINT32_MAX" :: guards
-  vector? plan arg place scan largest input result used guards
+  vector? frame scan input result used guards
 
-def render? (e : Emitter) (plan : Plan e.proc) (scan : StoredPrefix)
-    (arg : Arg → String) (place : Nat → String) : Option (Array String) := do
+def render? (frame : LaneFrame p) (scan : StoredPrefix) : Option (Array String) := do
   let condition := "#if !defined(VV_LANES_PORTABLE) && VV_HAS_BUILTIN(__builtin_shufflevector)"
   let endian := if scan.src.layout == .u8 then "" else
     " && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__"
   let body ← match scan.output with
-    | .extrema key result => extrema? e plan scan (scan.op == .greatest) key result arg place
-    | _ => packed? e plan scan arg place
+    | .extrema key result => extrema? frame scan key result
+    | _ => packed? frame scan
   return #[condition ++ endian] ++ body ++ #["#endif"]
 
 end Vive.Core.Native.PrefixLanes

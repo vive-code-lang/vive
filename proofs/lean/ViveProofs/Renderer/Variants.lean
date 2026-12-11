@@ -42,7 +42,8 @@ theorem emitted {e : Emitter} {gate : Option (GuardedAccess e.proc e.elisions.de
     (test : e.caseDecisions[pc]?.join = some take)
     (rendered : Instructions.emitOp e plans pc (.caseOf src tag fields borrowed) yes no body gate fp window = .ok stmt) :
     ∃ copies, stmt = branch copies take yes no := by
-  simp only [Instructions.emitOp,test] at rendered
+  unfold Instructions.emitOp at rendered
+  simp only [test] at rendered
   obtain ⟨_,_,next⟩ := Result.bind_ok rendered
   split at next <;> try contradiction
   split at next <;> try contradiction

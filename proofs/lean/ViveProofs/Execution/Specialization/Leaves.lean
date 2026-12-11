@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Dispatch
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Opcode
 import Vive.Core.KeyLower.SourceGraph
 
 /-! Storage, scalar and constructor syntax issues ordinary operations. -/

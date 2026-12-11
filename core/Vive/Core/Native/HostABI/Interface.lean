@@ -47,9 +47,6 @@ def hostHeaderStart (symbol : String) := s!"#ifndef VV_HOST_API_{symbol}\n#defin
 
 end HostABI
 
-def exportHeader (ieee : Bool) : String :=
-  "#include \"vive_core.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
-
 /-- Names used by the arithmetic support header and its generated libm calls. -/
 def fpRuntimeSymbol (name : String) : Bool :=
   name.startsWith "vv_ieee_" || IEEE.mathRuntimeSymbol name

@@ -1,6 +1,7 @@
+import Vive.Core.Reference.Primitive.Frame
 import Vive.Core.CallArity
 import Vive.Core.Reference.Provider.Scheduled
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Graph
 import Vive.Core.Reference.InstructionStep
 
 /-! Execution histories and frame sizes for the reference machine. -/

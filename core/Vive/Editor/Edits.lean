@@ -2,6 +2,7 @@
 import Vive.Editor.Project
 import Vive.Core.Declarations
 import Vive.Compiler.Coverage
+import Vive.Compiler.Inspect
 import Vive.Compiler.Opt.ProbeABI
 import Vive.Surface.Document
 
@@ -254,7 +255,7 @@ private def index (input : Program) : Except String Json := do
     let src := doc.map.source
     let chars := Surface.Authoring.Document.ofString src
     starts := starts.insert key chars.starts
-    let ranges := if Source.isSurface src || Surface.Frame.explicitModule src then frameRanges doc chars
+    let ranges := if Surface.Preamble.present src then frameRanges doc chars
                   else lineRanges doc chars
     for ((line,column),span) in ranges do spans := spans.insert (key,line,column) span
   let sites := input.declarations

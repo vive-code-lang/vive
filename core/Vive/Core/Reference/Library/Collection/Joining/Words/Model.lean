@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import Vive.Core.Reference.Library.Collection.Joining.Opening.Preflight
 
 /-! The general join copies the next row after its separator.

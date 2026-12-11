@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.RecordSyntax
-import Vive.Core.Syntax.Variants
+import Vive.Core.Syntax.Alternatives
 import Vive.Frontend.Header
 import Vive.Frontend.Inputs
 
@@ -153,8 +153,7 @@ def readArm (resolve : Resolve) (r : RecordSource) (tags : Std.HashSet String) (
   return (arm,slots)
 
 def readArms (resolve : Resolve) (r : RecordSource) (tokens : List String) : Result (List Arm) :=
-  let tokens := if tokens.head? == some "=" then tokens.drop 1 else tokens
-  gather (Syntax.Variants.alternatives tokens) {} []
+  gather (Syntax.Variants.declaredArms tokens) {} []
 where
   gather : List (List String) → Std.HashSet String → List Arm → Result (List Arm)
     | [], _, rev => pure rev.reverse

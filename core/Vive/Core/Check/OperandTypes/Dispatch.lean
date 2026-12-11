@@ -95,6 +95,19 @@ elab "tokenCases" : tactic => withMainContext do
 
 macro "opcodeCases " decl:ident : tactic => `(tactic| (unfold $decl; tokenCases))
 
+/-- Expose alternatives of the reader selected by the grammar. -/
+elab "readerCases" : tactic => withMainContext do
+  let reader := (← getMainTarget).appArg!.getAppFn.constName!
+  evalTactic (← `(tactic| opcodeCases $(mkIdent reader)))
+
+macro "sectionCases " decl:ident " using " rest:term : tactic => `(tactic| (
+  unfold $decl
+  split
+  all_goals first
+    | exact $rest
+    | (readerCases; case fallback => exact $rest)
+))
+
 syntax readRule := "(" ident " => " tacticSeq ")"
 
 /-- Inspect the next monadic action in the resolver. Use the given

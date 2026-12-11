@@ -54,21 +54,21 @@ def silentReturns (p : Checked) : Std.HashMap String Bool := Id.run do
   let results := SilentReturns.entries procs.size graph
   return Std.HashMap.ofList ((p.procs.zip results.toList).filterMap fun (q,b) => b.map (q.decl.name, ·))
 
-private def setBit (mask i : Nat) (on : Bool) :=
-  if on then mask ||| (1 <<< i) else if mask.testBit i then mask ^^^ (1 <<< i) else mask
+private def setBit (mask : BitMask) (i : Nat) (on : Bool) : BitMask :=
+  if on then mask ||| BitMask.bit i else mask.without (BitMask.bit i)
 
 /-- Entry formals can carry saves from callers. Private banks start empty.
     The failure of a restore establishes that its own bank is empty. -/
-private def restoreStates (q : CheckedProc) (initial : Nat) (possible : Nat → Bool) :=
+private def restoreStates (q : CheckedProc) (initial : BitMask) (possible : Nat → Bool) :=
   forward q.code.size initial (· ||| ·) fun pc mask =>
     match q.code[pc]! with
     | .step (.bank (.restore _ s)) yes no =>
-      (if mask.testBit s then [(yes,mask)] else []) ++ [(no,setBit mask s false)]
+      (if mask.contains s then [(yes,mask)] else []) ++ [(no,setBit mask s false)]
     | ins => Instr.edges ins mask fun op _ =>
       match op with
       | .bank (.save s _) => setBit mask s true
       | .bank .cleanup => 0
-      | .move a b => setBit (setBit mask a (mask.testBit b)) b (mask.testBit a)
+      | .move a b => setBit (setBit mask a (mask.contains b)) b (mask.contains a)
       | .call _ _ args _ => args.foldl (fun out a => setBit out a (possible a)) mask
       | _ => mask
 
@@ -84,7 +84,7 @@ def Calls.refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Bool)
   for pc in [:code.size] do
     match code[pc]! with
     | .step (.bank (.restore _ s)) _ no =>
-      if !possible s || (states[pc]?).join.any (fun mask => !mask.testBit s) then
+      if !possible s || (states[pc]?).join.any (fun mask => !mask.contains s) then
         code := code.set! pc (.jump no)
         changed := true
     | .step .joinStart .. =>

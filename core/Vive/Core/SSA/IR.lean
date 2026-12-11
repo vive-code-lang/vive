@@ -1,38 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SSA.Values
 import Vive.Core.IR.Declarations
 import Vive.Core.IR.Operands
 import Vive.Core.IR.ControlFlow
-import Std.Data.TreeMap.AdditionalOperations
 
 namespace Vive.Core.SSA
-
-/-- A static definition. A loop parameter and an instruction result acquire
-    a new dynamic instance on each visit to their block. -/
-inductive Value where
-  | input (slot : Nat)
-  | result (pc slot : Nat) (ok : Bool)
-  | param (pc slot : Nat)
-  | literal (n : UInt64)
-  | boolean (b : Bool)
-  | vacant
-  deriving BEq, DecidableEq, Hashable, Ord, Inhabited, Repr
-
-instance : LawfulBEq Value where
-  eq_of_beq := by intro a b h; cases a <;> cases b <;> simp_all! [BEq.beq, instBEqValue]
-  rfl := by intro a; cases a <;> simp! [BEq.beq, instBEqValue]
-
-def Value.home? : Value → Option Nat
-  | .input i | .result _ i _ | .param _ i => some i
-  | .literal _ | .boolean _ | .vacant => none
-
-inductive Exit where
-  | success | refusal | preflight
-  deriving BEq, Hashable, Ord, Repr, Inhabited
-
-inductive Edge where
-  | entry
-  | from (pc : Nat) (exit : Exit)
-  deriving BEq, Hashable, Ord, Repr, Inhabited
 
 /-- A failed window preflight and a refused callee carry different SSA values,
     even when their continuations share a block. -/
@@ -41,50 +13,6 @@ inductive Edge where
   match ins with
   | .step (.call _ _ _ (_ :: _)) _ no => ordinary ++ [(no, .preflight)]
   | _ => ordinary
-
-/-- Every parameter of a join shares the ordered predecessor list. Store
-    one common value and only the edges that carry a different definition. -/
-structure Parameter where
-  value : Value
-  edges : List Edge
-  arity : Nat
-  common : Value
-  overrides : Std.HashMap Edge Value
-  /-- First incoming occurrence of each distinct value, in edge order. -/
-  inputs : List Value
-  deriving Inhabited
-
-def Parameter.pack (value : Value) (edges : List Edge) (arity : Nat) (incoming : List (Edge × Value)) : Parameter := Id.run do
-  -- Two-way joins carry their two words directly. They need no dictionary
-  -- or incidence index, including when both edges carry the same definition.
-  if arity ≤ 2 then return ⟨value,edges,arity,.vacant,{},incoming.map Prod.snd⟩
-  let mut common := Value.vacant
-  let mut votes := 0
-  for (_,v) in incoming do
-    if votes == 0 then common := v
-    votes := if v == common then votes+1 else votes-1
-  let mut overrides := {}
-  let mut seen : Std.HashSet Value := {}
-  let mut inputs := []
-  for (edge,v) in incoming do
-    if v != common then overrides := overrides.insert edge v
-    unless seen.contains v do
-      seen := seen.insert v
-      inputs := v :: inputs
-  return ⟨value,edges,arity,common,overrides,inputs.reverse⟩
-
-def Parameter.onEdge (p : Parameter) (edge : Edge) :=
-  if p.arity ≤ 2 then (p.inputs[p.edges.idxOf edge]?).getD .vacant else p.overrides.getD edge p.common
-
-def Parameter.incoming (p : Parameter) :=
-  if p.arity ≤ 2 then p.edges.zip p.inputs else p.edges.map fun e => (e,p.onEdge e)
-
-def Parameter.rename (p : Parameter) (norm : Value → Value) : Parameter :=
-  let common := norm p.common
-  {p with common, inputs := p.inputs.map norm
-          overrides := (p.overrides.map fun _ v => norm v).filter (fun _ v => v != common)}
-
-instance : Repr Parameter where reprPrec p n := reprPrec (p.value,p.incoming) n
 
 /-- A place has stable identity under borrowing, moves and fault cleanup. -/
 structure Place where
@@ -160,6 +88,23 @@ def Site.lower (site : Site) : Core.Instr := match site.instruction with
   | .ret ok => .ret ok
   | .fault => .fault
 
+/-- A parameter is addressed by name during value analysis and by
+    destination block during parallel transfer. Both views share it. -/
+structure Parameter.Index where
+  byValue : Std.HashMap Value Parameter := {}
+  byBlock : Array (List Parameter) := #[]
+
+@[inline] def Parameter.Index.insert (index : Index) (p : Parameter) : Index :=
+  let ⟨names,blocks⟩ := index
+  let blocks := match p.value with
+    | .param pc _ => blocks.modify pc (p :: ·)
+    | _ => blocks
+  ⟨names.insert p.value p,blocks⟩
+
+def Parameter.Index.build (size : Nat) (params : Array Parameter) : Index :=
+  if params.isEmpty then {}
+  else params.foldl insert {byBlock := Array.replicate size []}
+
 structure Formal where
   input : Bool
   success : Bool
@@ -183,22 +128,13 @@ def signature (d : Proc) (typeAt : Ty → Ty := id) : Array Formal :=
 def signatures (procs : List Proc) : Signatures :=
   procs.foldl (fun calls d => calls.insert d.name (signature d)) {}
 
-/-- Only demanded scalar homes have entries at an instruction. -/
-abbrev Values := Array (Std.TreeMap Nat Value)
-
-@[inline] def Values.lookup (values : Values) (pc home : Nat) :=
-  values[pc]?.bind fun row => row[home]?
-
-@[inline] def Values.record (values : Values) (pc home : Nat) (v : Value) :=
-  values.modify pc (·.insert home v)
-
 /-- Checked operations, basic-block entries and the values carried by their edges. -/
 structure Body where
   sites : Array Site
   heads : Array Nat
   parameters : Array Parameter
   values : Values
-  parametersAt : Array (List Parameter)
+  joins : Thunk Parameter.Index
   calls : Signatures
   fixedInputs : Array Bool
 
@@ -211,35 +147,29 @@ structure Graph extends Body where
   frame_eq : frame = sites.map Site.lower
   flow : Thunk (Result ProcFlow)
   flow_eq : flow.get = ProcFlow.ofCode frame
+  joins_eq : joins.get = Parameter.Index.build sites.size parameters
 
 def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
-    (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph := Id.run do
-  let mut atBlock := Array.replicate sites.size []
-  for p in params do
-    if let .param pc _ := p.value then atBlock := atBlock.modify pc (p :: ·)
+    (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph :=
   let frame := sites.map Site.lower
-  return ⟨⟨sites,heads,params,values,atBlock,calls,fixedInputs⟩,frame,rfl,Thunk.mk fun _ => ProcFlow.ofCode frame,rfl⟩
+  let size := sites.size
+  { sites, heads, parameters := params, values, calls, fixedInputs
+    frame, frame_eq := rfl
+    flow := Thunk.mk fun _ => ProcFlow.ofCode frame, flow_eq := rfl
+    joins := Thunk.mk fun _ => Parameter.Index.build size params, joins_eq := rfl }
+
+/-- Block parameters in reverse construction order. -/
+def Graph.parametersAt (g : Graph) (pc : Nat) : List Parameter :=
+  g.joins.get.byBlock[pc]?.getD []
+
+def Graph.parameter? (g : Graph) (v : Value) : Option Parameter :=
+  g.joins.get.byValue[v]?
 
 def Graph.withCalls (g : Graph) (calls : Signatures) : Graph := {g with calls}
-
-def Graph.edgeArguments (g : Graph) (edge : Edge) : List (Value × Value) := Id.run do
-  let dst ← match edge with
-    | .entry => pure 0
-    | .from pc exit =>
-      let some ins := g.frame[pc]? | return []
-      let some target := (successors ins).find? (·.2 == exit) | return []
-      pure target.1
-  let params := g.parametersAt[dst]?.getD []
-  if let first :: _ := params then
-    if !first.edges.contains edge then return []
-  return params.map fun p => (p.value,p.onEdge edge)
 
 instance : Inhabited Graph := ⟨Graph.ofSites #[] #[] #[] #[] {}⟩
 instance : Repr Graph where
   reprPrec g _ := repr (g.sites,g.parameters)
-
-@[inline] def valueIn (fixed : Array Bool) (row : Std.TreeMap Nat Value) (home : Nat) : Option Value :=
-  if fixed[home]?.getD false then some (.input home) else row[home]?
 
 def Graph.valueAt? (g : Graph) (pc home : Nat) := g.values[pc]?.bind (valueIn g.fixedInputs · home)
 

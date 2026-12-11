@@ -6,12 +6,6 @@ import Vive.Core.Reference.WordEntry
 
 namespace Vive.Compiler
 
-def checkExecutable (p : Core.Checked) : Frontend.Result Unit := do
-  discard <| p.entry "main"
-  if Service.selected p then
-    discard <| Service.entry p
-  else Core.Reference.checkMain p
-
 /-- Identify the service route and the launch flags passed to its parser. -/
 def Service.flags? (p : Core.Checked) (args : List String) : Option (List String) :=
   let named := (Core.Reference.splitRunArgs args).toOption.bind fun (positions,_) => positions.head?

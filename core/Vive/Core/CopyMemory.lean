@@ -207,7 +207,7 @@ theorem Fields.outcome (f : Fields src dst layout pos n cap initial k ok final)
     (sv : Backed initial src) (dv : Backed initial dst) (sep : Separated src dst)
     (inSrc : pos+n ≤ src.length) (inDst : pos+cap ≤ dst.length) :
     ok = decide (n ≤ cap) ∧ final = copyField src dst initial pos (committed layout.bytes n cap) := by
-  have positive : 0 < layout.bytes := by cases layout <;> decide
+  have positive := layout.width.1
   obtain ⟨eq,count⟩ := f.steps.result positive
   exact ⟨count,eq ▸ f.snapshot sv dv sep inSrc inDst⟩
 

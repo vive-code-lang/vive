@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Segment
 import Vive.Compiler.Correspondence.Lexical.SmallStep.Dispatch
 import Vive.Compiler.Correspondence.Lexical.Knowledge
@@ -82,7 +83,7 @@ def check {β} (w : Worker) (knowledge : Knowledge w.proc) (pos : Position) (end
   let base := ((init.vacancies (pos.fresh w)).vacancies (w.vacancies pos.pc)).known knowledge pos.pc
   let stops := ends.filterMap (fun d => d.position.map (·.pc))
   let journal := fun (s : State) => Journal.mk (pos.layout.terms s.bank) []
-  let checked ← verifyAll (P := fun s => Delivers w f post minimum (journal s) (.here pos.pc s))
+  let checked ← Certification.all (P := fun s => Delivers w f post minimum (journal s) (.here pos.pc s))
     (fun s => search w reify stops w.proc.code.size minimum (journal s) (.here pos.pc s)) (pos.layout.states base)
   return ⟨by
     intro σ p policy oracle calls meaning roots probe ok

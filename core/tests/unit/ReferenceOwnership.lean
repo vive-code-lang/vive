@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Composition.Reader
 import Vive.Compiler.Load
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.FrameOccupancy.Execution
 
 open Vive.Core Reference
@@ -22,7 +23,7 @@ end"
 private def repeated : Bool := Id.run do
   let .ok graph := Vive.Compiler.fromSource source | return false
   let some q := graph.findProc? "compose" | return false
-  let input := Vive.Compiler.Inspect.declarations graph
+  let input := graph.declarations
   unless (FrameOccupancy.Composition.certify input graph "compose").isOk do return false
   let args : Slots := #[some (.owner 0 #[3]),some (.owner 1 #[4,5])]
   let m : Memory := {held := 3,owners := 2}
@@ -50,7 +51,7 @@ end"
 private def projected : Bool := Id.run do
   let .ok graph := Vive.Compiler.fromSource windows | return false
   let some q := graph.findProc? "pick" | return false
-  let input := Vive.Compiler.Inspect.declarations graph
+  let input := graph.declarations
   unless (FrameOccupancy.Composition.certify input graph "pick").isOk do return false
   let some (.step (.openSlice dst _ start count) y n) := (q.code[0]? : Option Instr) | return false
   let code := q.code.set! 0 (.step (.openSlice dst 1 start count) y n)
@@ -87,7 +88,7 @@ open FrameOccupancy.Composition in
     just the parent with another, identically typed input. -/
 private def anchored : Bool := Id.run do
   let .ok p := Vive.Compiler.fromSource wrapped | return false
-  let input := Vive.Compiler.Inspect.declarations p
+  let input := p.declarations
   let some q := p.findProc? "recover" | return false
   let .ok cert := certify input p "recover" | return false
   let point := fun x => some (Value.reference (.record [.word x]))

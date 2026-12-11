@@ -182,7 +182,10 @@ contains only `kind`, `fault(..p)?` uses that same default.
 `fault(..p detail: pc)?` overrides it. A range over a record still
 requires each selected field. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
-A physical invocation supplies its full frame.
+A physical invocation supplies its full frame. In a braced `proc`,
+`(val x y:word, low? high?:word)` passes two words by value and
+reserves two vacant words. Keep the comma between groups and put
+`?` on each vacant slot. [Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 ### Give record fields a default
 
@@ -449,19 +452,24 @@ it. Use `move row` to transfer an existing local.
 
 ### Return one value
 
-Write the result type after a parenthesized input list.
+Write `-> word` or `-> Point` to return one unnamed value.
 
 ```vive
 struct Point x y:word
-fn point(x y:word): Point = .(..)
+fn point x y:word -> Point = .(..)
 fn origin(): Point = point(0, 0)?
 ```
 
-With bare inputs, write `fn point x y:word -> :Point = .(..)`.
-Both forms leave the result unnamed. `-> Point` names a place called
-`Point`. Use `=>` for a result of the module’s default place type. A framed call supplies the destination
-by position after the inputs. Keep the name when callers use it to
-forward a result.
+A single builtin type, capitalized name or compound type such as
+`&Point@src` works after `->`. A declared place wins if it has the
+same name. Use `-> :T` to force a type, including a lowercase alias.
+With parenthesized inputs, `): T` also works. Use `=>` for the default
+place type. A framed call supplies an unnamed destination by position.
+
+Use `-> count:word` to name a result that callers can forward. Under
+`places: word`, `-> count` is enough. If an older procedure used
+`-> bytes` to name a word count, write `-> bytes:word` to keep its
+name and type.
 
 `vive signature` leaves the result unnamed. In its call examples
 it chooses a fresh destination, even when an input is named `result`.
@@ -488,7 +496,7 @@ private fn quarter x =>
   y = half(x)?
   half(y)?
 
-private fn first samples:view<u32> -> :u32
+private fn first samples:view<u32> -> u32
   samples[0]
 
 fn half_first samples:view<u32> =>
@@ -788,6 +796,14 @@ To share an existing reference, borrow it again. In the
 [task library](../core/std/tasks.vive), `peer := &view` gives a
 second worker a reference to the same destination arena. The first
 worker keeps `view`. Their caller waits for both workers to finish.
+
+A variant can share a type within a case. The
+[binary tree](../examples/benchmarks-game/binary-trees.vive) declares
+`private variant Node = Leaf | Branch left right:Box<Node>`.
+`Branch(move left, move right)` takes both boxes in that order.
+In a braced module, write `Branch(left right:Box<Node>)`. A comma
+ends a group, so `Shift(first last:word, word)` has two named fields
+and a third, anonymous word.
 
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),

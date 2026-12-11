@@ -4,7 +4,11 @@ import Vive.Core.Optimize.Loops.Lanes
 import Vive.Core.Optimize.Loops.Channels
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Affine.Point
-import Vive.Core.Optimize.Patterns
+import Vive.Core.Optimize.PrefixScan
+import Vive.Core.Optimize.RepeatedStores
+import Vive.Core.Optimize.ShiftRuns
+import Vive.Core.Optimize.ExchangeRuns
+import Vive.Core.Optimize.ByteMoveRuns
 import Vive.Core.Optimize.Versions.Plan
 import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.CountedAccess.Plan
@@ -14,15 +18,9 @@ import Vive.Core.Optimize.FiniteFma
 import Vive.Core.Optimize.RecordValidation
 import Vive.Core.Optimize.LinearByteFold.Recipe
 import Vive.Core.StripLoop
+import Vive.Core.Optimize.Loops.Policy
 
 namespace Vive.Core.Loops
-
-inductive Kind where
-  | ordered | span | lanes | affine | channels
-  | structured | short | counted | strip | version
-  | copy | repeatStore | move | countShifts | byteRun | record
-  | finiteFma | linearFold | counterCycle | predicate | equalFields
-  deriving BEq, Hashable, Repr, Inhabited
 
 inductive LapSchedule (p : CheckedProc) (stored : StoredWord.Plan p) where
   | structured (plan : StructuredLoop.Loop p)

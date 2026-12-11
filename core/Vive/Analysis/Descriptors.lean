@@ -1,3 +1,4 @@
+import Vive.System.History
 import Vive.Analysis.Bounds
 
 namespace Vive.Analysis.Descriptors

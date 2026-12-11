@@ -21,8 +21,8 @@ private def render (p : Checked) (r : Request) : Result String := do
 private def observation (p : Checked) (r : Request) : IO String := do
   if r.stage != "loops" || r.emit == "c" || r.emit == "reference" then return ← IO.ofExcept (render p r)
   let lines ← IO.mkRef #[]
-  let status ← LoopReport.runChecked p {root := r.root, instanceName := r.worker,json := r.json,trusted := r.trusted} r.options
-    (fun line => lines.modify (·.push line))
+  let request : LoopReport.Request := {root := r.root, instanceName := r.worker, json := r.json, trusted := r.trusted}
+  let status ← LoopReport.runChecked p request r.policy r.options (fun line => lines.modify (·.push line))
   unless status == 0 do throw (IO.userError "loop inspection failed")
   return String.intercalate "\n" (← lines.get).toList
 

@@ -1,4 +1,5 @@
 import Vive.Core.Native.Instructions.Calls
+import Vive.Core.Native.Instructions.Storage
 import Vive.Core.Native.Instructions.Words
 import Vive.Core.Native.Scan
 import Vive.Core.Native.Scalar
@@ -9,8 +10,6 @@ import Vive.Std.Native
 import Vive.Core.Native.LoopStorage
 import Vive.Core.Native.Target
 import Vive.Core.Native.GuardedAccess
-import Vive.Core.Optimize.RelativeIndices
-import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Optimize.Compaction.Close
 
 /-! Render individual checked instructions as C statements. -/
@@ -29,38 +28,6 @@ def Instructions.wordIndex (offset : Arg) (spelling : String) :=
 
 def Instructions.defaultIndex (n : Nat) :=
   wordIndex (.lit n.toUInt64) s!"UINT64_C({n})"
-
-/-- A typed snapshot lets the C optimizer transfer a small numeric product
-    in one lane. Its bytes all belong to initialized, unrestricted leaves.
-    The final typed assignment also establishes the type of fresh storage. -/
-private def snapshotWrite? (e : Emitter) (ty : Ty) (dst src : String) (exchange : Bool) : Option String := do
-  guard (ty matches .named ..)
-  let shape ← (ObjectShape.ofType e.graph.records ty).toOption
-  guard ([1,2,4,8].contains shape.layout.size && shape.bytePlain)
-  let t := e.layout.ctype ty
-  let save := if exchange then s!"{t} old = {dst}; " else ""
-  let restore := if exchange then s!" {src} = old;" else ""
-  return "{ " ++ save ++ s!"{t} item; (memcpy)(&item, &({src}), sizeof(item)); {dst} = item;" ++ restore ++ " }"
-
-private def restoreCell (e : Emitter) (fact : SlotRestore.Vacancy) (t : Ty) (cell : String) (elem : Nat) :
-    Result String := do
-  let src := e.place elem
-  if fact.resident elem 0 then return ""
-  if fact.origins.size > 1 then
-    let fields ← concreteFields e.graph t
-    let changed := fields.zipIdx.filter fun (_,j) => !fact.resident elem (j+1)
-    if changed.length < fields.length then
-      let writes := changed.map fun (f,j) =>
-        let path := "." ++ e.layout.field t j
-        e.layout.transfer f.ty (cell ++ path) (src ++ path)
-      return String.intercalate " " writes
-  return e.layout.transfer t cell src
-
-private def elemType (e : Emitter) (i : Nat) : Result Ty := do
-  match ← e.typeAt i with
-  | .destinations t | .ref (.destinations t)
-  | .cell t | .ref (.cell t) | .array _ t | .ref (.array _ t) | .arrayPrefix _ t | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
-  | _ => throw "expected native element storage"
 
 /-- Move the full value and, when present, its auxiliary bank. The old
     descriptor bytes need not be cleared after ownership has passed. -/
@@ -95,16 +62,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
     (fitsBinary32 := false) (fittedWindow := false) (arithmetic : Instructions.Arithmetic := .scalar)
     (writeView? : Option String := none) : Result Statement := do
-  let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := fun i => e.place i
   let a := fun x => e.arg x
   let edges : Edges := ⟨yes,no⟩
-  let knownCell := fun dense => e.knownCells.get[pc]?.join.bind (ElementCheck.Claim.decision dense)
-  let checkedCell := fun dense test stmt =>
-    match knownCell dense with
-    | some true => edges.success stmt
-    | some false => go no
-    | none => edges.guarded test stmt
   let address := fun idx => index e pc op idx body gate
   match op with
   | .boolEq x y => return edges.branch (s!"{r x} == {r y}")
@@ -114,7 +74,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     | .field dst src record member _ =>
       let ty ← e.typeAt dst
       let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
-      return edges.success (s!"{r dst} = {expr};")
+      return edges.assign (r dst) expr
     | .shareBytes dst src =>
       let extent := match (← e.typeAt src).referent with
         | .array count _ => LoanExtent.fixed count none
@@ -233,17 +193,12 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let zeros := (defaults.getD []).map fun (lo,hi) =>
       if hi == lo+1 then s!"{r i}.data[{defaultIndex lo}] = 0;"
       else s!"(memset)({r i}.data + {defaultIndex lo}, 0, {defaultIndex (hi-lo)} * sizeof(uint64_t));"
-    if e.banked then
-      let test := s!"vive_allocation_allowed({e.bank i}, {a n}) && {e.bank i}->next != UINT64_MAX && " ++ allocate
-      return edges.guarded test (String.intercalate " " (zeros ++ [s!"vv_issue_owner({e.bank i}, &{r i});"]))
-    if zeros.isEmpty then return edges.branch allocate
-    return edges.guarded allocate (String.intercalate " " zeros)
+    return e.allocateOwner edges i (a n) allocate zeros
   | .fromWords i words =>
     let initial := if words.isEmpty then "NULL" else
       "(const uint64_t[]){" ++ String.intercalate ", " (words.map e.arg) ++ "}"
     let allocate := s!"vv_owner_from(&{r i}, {initial}, {words.length})"
-    if e.banked then return edges.guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
-    return edges.branch allocate
+    return e.allocateOwner edges i (toString words.length) allocate
   | .store dst idx val =>
     let i := address idx
     let store := r dst
@@ -273,36 +228,21 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return edges.branch ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++
       a start ++ ", " ++ a count ++ ")")
   | .openSlice dst src start count =>
-    let store ← e.contents src
-    let elem := e.layout.ctype (← elemType e dst)
-    let source ← match ← e.typeAt src with
-      | .array n _ | .ref (.array n _) => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ toString n)
-      | .compact _ | .ref (.compact _) => pure ("vv_compact_slice_open(&" ++ r dst ++ ", &" ++ store)
-      | _ => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len")
-    return edges.branch (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))")
+    let s ← e.indexedStore src
+    let source := match s.ty.referent with
+      | .compact _ => s!"vv_compact_slice_open(&{r dst}, &{s.place}"
+      | _ => s!"vv_slice_open(&{r dst}, {s.place}.data, {storageLength s.ty s.place}"
+    return edges.branch s!"{source}, {a start}, {a count}, {s.elementSize})"
   | .equalViews dst left right =>
     if left == right then return edges.success (s!"{r dst} = 1;")
     if (← e.typeAt left).isByteView then
       let x := r left
       let y := r right
       return edges.success (s!"{r dst} = {x}.len == {y}.len && (!{x}.len || memcmp({x}.data, {y}.data, {x}.len) == 0);")
-    let elem := e.layout.ctype (← elemType e left)
-    return edges.success (s!"{r dst} = vv_slices_equal(&{r left}, &{r right}, sizeof({elem}));")
+    let size := (← e.indexedStore left).elementSize
+    return edges.assign (r dst) s!"vv_slices_equal(&{r left}, &{r right}, {size})"
   | .borrow dst src path => return edges.success (r dst ++ " = &" ++ placeExpression (r src) path (e.labels src) ++ ";")
-  | .borrowCell dst i idx =>
-    let store ← e.contents i
-    let type ← e.typeAt i
-    let test ← match type with
-      | .cell _ | .ref (.cell _) => pure (if idx matches .lit 0 then "true" else a idx ++ " == 0")
-      | .array n _ | .ref (.array n _) => pure (a idx ++ " < " ++ toString n)
-      | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
-      | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
-      | _ => throw "expected element storage"
-    let cell := e.layout.typedCell (← elemType e i) store (a idx) true
-    let dense := ElementCheck.denseStore type
-    let bind := e.storageNext pc op (a idx) ++ r dst ++ " = &" ++ cell ++ ";"
-    if Optimizer.Access.scalarSlice type && GuardedAccess.lends e.proc pc i idx gate then return edges.success bind
-    return checkedCell dense test bind
+  | .borrowCell dst i idx => e.borrowCell pc edges dst i idx gate
   | .compactOpen dst src start =>
     return edges.guarded (a start ++ " <= " ++ r src ++ ".len")
       (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++
@@ -314,26 +254,22 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let contiguous := c ++ ".kept == " ++ c ++ ".read || " ++ c ++ ".read == " ++ c ++ ".storage.len"
     return edges.guarded contiguous (r dst ++ " = " ++ c ++ ".storage; " ++ r dst ++ ".len -= " ++
       c ++ ".read - " ++ c ++ ".kept;")
-  | .compactNext i dst =>
-    let c := r i
-    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".read++")
-    let transfer := e.layout.transfer (← elemType e i) (r dst) cell
-    if e.cursors.admits pc i then return edges.success transfer
-    return edges.guarded (c ++ ".read < " ++ c ++ ".storage.len") transfer
-  | .compactNextBack i dst =>
-    let c := r i
-    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") ("--" ++ c ++ ".storage.len")
-    return edges.guarded (c ++ ".read < " ++ c ++ ".storage.len") (e.layout.transfer (← elemType e i) (r dst) cell)
+  | .compactNext i dst | .compactNextBack i dst =>
+    let s ← e.indexedStore i
+    let front := op matches .compactNext ..
+    let pos := if front then s.place ++ ".read++" else "--" ++ s.place ++ ".storage.len"
+    let transfer := s.transfer (r dst) (s.cell pos)
+    if front && e.cursors.admits pc i then return edges.success transfer
+    return edges.guarded s!"{s.place}.read < {s.place}.storage.len" transfer
   | .compactKeep i src =>
-    let c := r i
-    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept++")
-    let transfer := e.layout.transfer (← elemType e i) cell (r src)
+    let s ← e.indexedStore i
+    let transfer := s.transfer (s.cell (s.place ++ ".kept++")) (r src)
     if e.vacancies.admits pc i then return edges.success transfer
-    return edges.guarded (c ++ ".kept < " ++ c ++ ".read") transfer
+    return edges.guarded s!"{s.place}.kept < {s.place}.read" transfer
   | .compactLast dst i =>
-    let c := r i
-    let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept - 1")
-    return edges.guarded (c ++ ".kept != 0") (r dst ++ " = &" ++ cell ++ ";")
+    let s ← e.indexedStore i
+    let cell := s.cell (s.place ++ ".kept - 1")
+    return edges.guarded (s.place ++ ".kept != 0") s!"{r dst} = &{cell};"
   | .cellStorage dst src narrow =>
     if narrow then
       return edges.guarded (r src ++ ".len == 1 && " ++ r src ++ ".cap == 1")
@@ -341,7 +277,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return edges.success (r dst ++ " = (vv_buffer){" ++ r src ++ ".data, 1, 1};")
   | .cellNew i item =>
     let elem ← e.typeAt item
-    let alloc := e.layout.storeFunction elem "buffer_init" ++ "(&storage, 1" ++ e.layout.storeArgs elem ++ ")"
+    let alloc := e.layout.storeCall elem "buffer_init" "storage" "1"
     let value := if e.zeroConstructions.get.contains pc && (e.layout.hostBinding elem).isNone then
       "VV_ZERO(" ++ e.layout.ctype elem ++ ")"
     else r item
@@ -351,153 +287,62 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let elem ← e.typeAt item
     let get := e.layout.transfer elem (r item) (e.layout.typedCell elem (r i) "0")
     return edges.success (get ++ " " ++ e.layout.cellFree elem (r i ++ ".data"))
-  | .exchangeField i index field item =>
-    let elem ← elemType e i
-    let slot := e.layout.typedCell elem (r i) (a index)
-    let test := (← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a index ++ ")"
-    return edges.guarded test (← e.layout.exchange e.graph (← e.typeAt item) (slot ++ "." ++ e.layout.field elem field) (r item))
-  | .init i n | .sinit i n | .reserve i n =>
-    let ty ← e.typeAt i
-    let args := "(&" ++ r i ++ ", " ++ a n
-    if ty == .owner then
-      let gate := if e.banked then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
-      return edges.branch (gate ++ "vv_owner_grow" ++ args ++ ")")
-    if (ZeroConstruction.emptyStore? op).isSome then
-      return edges.success s!"{r i} = VV_ZERO({e.layout.ctype ty});"
-    let elem ← elemType e i
-    let operation := match op, ty with
-      | .init .., _ => "buffer_init"
-      | .sinit .., _ => if e.layout.runStores.contains elem then "slots_init_runs" else "slots_init"
-      | _, .slots _ => if e.layout.runStores.contains elem then "slots_reserve_runs" else "slots_reserve"
-      | _, _ => "buffer_reserve"
-    return edges.branch (e.layout.storeFunction elem operation ++ args ++ e.layout.storeArgs elem ++ ")")
+  | .exchangeField i idx field item =>
+    let s ← e.indexedStore i
+    let pos := a idx
+    let member := s.cell pos ++ "." ++ e.layout.field s.elem field
+    return edges.guarded (s.slotCall "has" [pos]) (← e.layout.exchange e.graph (← e.typeAt item) member (r item))
+  | .init i n | .sinit i n | .reserve i n => e.reserveStore edges op i n
   | .shrinkTo i floor =>
-    let elem ← elemType e i
-    let shrink := e.layout.storeFunction elem "buffer_shrink_to"
-    return edges.branch (shrink ++ "(&" ++ r i ++ ", " ++ a floor ++ e.layout.storeArgs elem ++ ")")
+    let s ← e.indexedStore i
+    return edges.branch (e.layout.storeCall s.elem "buffer_shrink_to" s.place (a floor))
   | .len dst i | .slen dst i =>
-    let store ← e.contents i
-    let length := match ← e.typeAt i with
-      | .array n _ | .ref (.array n _) => toString n
-      | .compact _ | .ref (.compact _) => "vv_compact_unread(&" ++ store ++ ")"
-      | _ => store ++ ".len"
-    return edges.success (r dst ++ " = " ++ length ++ ";")
-  | .sfind dst i start limit =>
-    return edges.success (r dst ++ " = " ++ (← slotFn i "find") ++ "(&" ++ (← e.contents i) ++ ", " ++ a start ++ ", " ++ a limit ++ ");")
-  | .smask dst i start =>
-    return edges.success (r dst ++ " = " ++ (← slotFn i "mask") ++ "(&" ++ (← e.contents i) ++ ", " ++ a start ++ ");")
-  | .capacity dst i | .scap dst i => return edges.success (r dst ++ " = " ++ (← e.contents i) ++ ".cap;")
-  | .put i elem =>
-    let t ← elemType e i
-    let place := e.layout.typedCell t (r i) (r i ++ ".len++")
-    let store := (snapshotWrite? e t place (r elem) false).getD (e.layout.transfer t place (r elem))
-    let check := edges.guarded (r i ++ ".len < " ++ r i ++ ".cap")
-    if t matches .named .. | .array .. then
-      if let some (.input src) := e.proc.graph.valueAt? pc elem then
-        if (e.zeroInputs.get[e.proc.decl.name]?).any (·.contains src) &&
-            (ObjectShape.byteLayoutOf e.graph.records t).toOption.any Prod.snd then
-          let init := s!"{place} = VV_ZERO({e.layout.ctype t});"
-          return Statement.target Target.speed (check init) (check store)
-    return check store
-  | .take i elem =>
-    let place := e.layout.typedCell (← elemType e i) (r i) ("--" ++ r i ++ ".len")
-    return edges.guarded (r i ++ ".len != 0") (e.layout.transfer (← elemType e i) (r elem) place)
-  | .exchange i idx elem =>
-    let t ← elemType e i
     let ty ← e.typeAt i
-    let storage := if ty matches .arrayPrefix .. then r i ++ ".f0" else r i
-    let cell := e.layout.typedCell t storage (a idx)
-    let length := match ty with | .array n _ => toString n | _ => r i ++ ".len"
-    let unchanged := if t matches .named .. then e.unchangedFields.get.getD pc {} else {}
-    let condition := a idx ++ " < " ++ length
-    if e.writtenPrefixes.get.contains pc then
-      return edges.guarded condition (e.layout.transfer t cell (r elem))
-    if unchanged.isEmpty then
-      if let some value := snapshotWrite? e t cell (r elem) true then return edges.guarded condition value
-    return edges.guarded condition (← e.layout.exchange e.graph t cell (r elem) unchanged)
-  | .swap i left right =>
-    let t ← elemType e i
-    let cell := e.layout.typedCell t (r i)
-    let x := cell (a left); let y := cell (a right)
-    let len := r i ++ ".len"
-    let absolute := s!"{a left} < {len} && {a right} < {len}"
-    let test := match RelativeIndices.span? e.proc e.valueInputs pc left right with
-      | none => absolute
-      | some (base,count) =>
-        let first := a base; let size := a count
-        s!"({first} <= {len} && {size} <= {len} - {first} && {a left} - {first} < {size} && {a right} - {first} < {size}) || ({absolute})"
-    return edges.guarded test (← e.layout.exchange e.graph t x y)
+    return edges.assign (r dst) (storageLength ty (e.storagePlace i ty))
+  | .capacity dst i | .scap dst i => return edges.assign (r dst) ((← e.contents i) ++ ".cap")
+  | .put i elem => e.bufferPut pc edges i elem
+  | .take i elem =>
+    let s ← e.indexedStore i
+    let place := s.cell ("--" ++ s.place ++ ".len")
+    return edges.guarded (s.place ++ ".len != 0") (s.transfer (r elem) place)
+  | .exchange i idx elem => e.exchangeCell pc edges i idx elem
+  | .swap i left right => e.swapCells pc edges i left right
   | .reverseRange i first count =>
-    let t ← elemType e i
-    let cell := e.layout.typedCell t (r i)
-    let exchange ← e.layout.exchange e.graph t (cell "lo + k") (cell "lo + n - 1 - k")
-    let length := r i ++ ".len"
+    let s ← e.indexedStore i
+    let exchange ← e.layout.exchange e.graph s.elem (s.cell "lo + k") (s.cell "lo + n - 1 - k")
+    let length := s.place ++ ".len"
     return edges.guarded (a first ++ " <= " ++ length ++ " && " ++ a count ++ " <= " ++ length ++ " - " ++ a first)
       ("{ size_t lo = " ++ a first ++ ", n = " ++ a count ++
        "; for (size_t k = 0; k < n / 2; ++k) { " ++ exchange ++ " } }")
   | .copyWithin i first stop dest =>
-    let elem := e.layout.ctype (← elemType e i)
-    return edges.branch (s!"vv_buffer_copy_within(&{r i}, {a first}, {a stop}, {a dest}, sizeof({elem}))")
+    return edges.branch ((← e.indexedStore i).bulk "copy_within" [a first,a stop,a dest])
   | .extendWithin i first stop =>
-    let elem := e.layout.ctype (← elemType e i)
-    return edges.branch (s!"vv_buffer_extend_within(&{r i}, {a first}, {a stop}, sizeof({elem}))")
+    return edges.branch ((← e.indexedStore i).bulk "extend_within" [a first,a stop])
   | .copyFromSlice i first stop src =>
-    let elem := e.layout.ctype (← elemType e i)
-    return edges.branch (s!"vv_buffer_copy_from_slice(&{r i}, {a first}, {a stop}, &{r src}, sizeof({elem}))")
+    return edges.branch ((← e.indexedStore i).bulk "copy_from_slice" [a first,a stop,"&" ++ r src])
   | .appendSlice i src =>
-    let elem := e.layout.ctype (← elemType e i)
-    return edges.branch (s!"vv_buffer_append_slice(&{r i}, &{r src}, sizeof({elem}))")
+    return edges.branch ((← e.indexedStore i).bulk "append_slice" ["&" ++ r src])
   | .releaseEmpty i =>
     let free ← match ← e.typeAt i with
       | .buf elem => pure (e.layout.storeFree elem false ("&" ++ r i))
       | .slots elem => pure (e.layout.storeFree elem true ("&" ++ r i))
       | _ => throw "expected native element storage"
     return edges.guarded (r i ++ ".len == 0") free
-  | .destination (.prepare dst n) =>
-    let elem ← elemType e dst
-    return edges.branch (e.layout.storeFunction elem "slots_init" ++ "(&" ++ r dst ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")")
-  | .destination (.claim ticket view index) =>
-    return edges.branch s!"vv_destination_claim({r view}, {a index}, &{r ticket})"
-  | .destination (.fill view ticket item) =>
-    let elem ← elemType e view
-    let dst := e.layout.typedCell elem (← e.contents view) (r ticket)
-    return edges.success (e.layout.transfer elem dst (r item))
-  | .destination (.cancel view ticket) =>
-    return edges.success s!"vv_destination_cancel({r view}, {r ticket});"
-  | .destination (.finish dst pool) =>
-    return edges.success s!"{r dst} = vv_destinations_finish({r pool});"
+  | .destination d => e.destination edges d
   | .shas i idx =>
-    if let some ok := knownCell false then return go (if ok then yes else no)
-    return edges.branch ((← slotFn i "has") ++ "(&" ++ (← e.contents i) ++ ", " ++ a idx ++ ")")
-  | .sput i idx elem =>
-    let t ← elemType e i
-    let cell := e.layout.typedCell t (r i) (a idx)
-    let write := e.layout.transfer t cell (r elem)
-    if e.layout.runStores.contains t then
-      return edges.guarded (s!"vv_slots_change_one(&{r i}, {a idx}, true)") write
-    let occupy := (← slotFn i "occupy") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");"
-    if let some v := e.restores.get[pc]?.join then
-      let retained ← restoreCell e v t cell elem
-      return edges.success (if retained.isEmpty then occupy else retained ++ " " ++ occupy)
-    return edges.guarded ((← slotFn i "vacant") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")") (write ++ " " ++ occupy)
-  | .stake i idx elem =>
-    let cell := e.layout.typedCell (← elemType e i) (r i) (a idx)
-    if e.layout.runStores.contains (← elemType e i) then
-      return edges.guarded (s!"vv_slots_change_one(&{r i}, {a idx}, false)") (e.layout.transfer (← elemType e i) (r elem) cell)
-    return checkedCell false ((← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a idx ++ ")")
-      (e.layout.transfer (← elemType e i) (r elem) cell ++ " " ++ (← slotFn i "vacate") ++ "(&" ++ r i ++ ", " ++ a idx ++ ");")
-  | .srotate table first cut stop => do
-    let elem := e.layout.ctype (← elemType e table)
-    return edges.branch ((← slotFn table "rotate") ++ s!"(&{r table}, {a first}, {a cut}, {a stop}, sizeof({elem}))")
-  | .smoveWithin table first stop dest => do
-    let elem := e.layout.ctype (← elemType e table)
-    return edges.branch ((← slotFn table "move_within") ++ s!"(&{r table}, {a first}, {a stop}, {a dest}, sizeof({elem}))")
-  | .smove src fromIdx dst toIdx =>
-    let t ← elemType e src
-    let cell := e.layout.typedCell t
-    let ok := (← slotFn src "has") ++ "(&" ++ r src ++ ", " ++ a fromIdx ++ ") && " ++ (← slotFn dst "vacant") ++ "(&" ++ r dst ++ ", " ++ a toIdx ++ ")"
-    return edges.guarded ok (e.layout.transfer t (cell (r dst) (a toIdx)) (cell (r src) (a fromIdx)) ++ " " ++
-      (← slotFn dst "occupy") ++ "(&" ++ r dst ++ ", " ++ a toIdx ++ "); " ++ (← slotFn src "vacate") ++ "(&" ++ r src ++ ", " ++ a fromIdx ++ ");")
+    if let some ok := e.knownCell pc false then return go (if ok then yes else no)
+    return edges.branch ((← e.indexedStore i).slotCall "has" [a idx])
+  | .sfind dst i start limit =>
+    return edges.assign (r dst) ((← e.indexedStore i).slotCall "find" [a start,a limit])
+  | .smask dst i start =>
+    return edges.assign (r dst) ((← e.indexedStore i).slotCall "mask" [a start])
+  | .sput i idx elem => e.slotPut pc edges i idx elem
+  | .stake i idx elem => e.slotTake pc edges i idx elem
+  | .srotate i first cut stop =>
+    return edges.branch ((← e.indexedStore i).bulk "rotate" [a first,a cut,a stop])
+  | .smoveWithin i first stop dest =>
+    return edges.branch ((← e.indexedStore i).bulk "move_within" [a first,a stop,a dest])
+  | .smove src x dst y => e.slotMove edges src x dst y
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
     let callee ← lookupProc e.graph name

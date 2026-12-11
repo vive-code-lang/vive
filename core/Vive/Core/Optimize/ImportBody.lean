@@ -4,8 +4,9 @@ import Vive.Core.SSA.Build
 import Vive.Core.Difference.Plan
 import Vive.Core.Check.Flow
 import Vive.Core.ValueInputs
-import Vive.Core.StoredWordPlan
+import Vive.Core.StoredWord.Transfer
 import Vive.Core.Optimize.Loops.Pricing
+import Vive.Core.Optimize.TableScans.Lookup
 
 namespace Vive.Core.Optimizer.ImportBody
 
@@ -230,16 +231,6 @@ private def Site.publish? (site : Site) (caller : CheckedProc) : Option Site := 
     | _ => true)
   return {site with args := site.args.set! formal dst, yes := clear}
 
-/-- Fold a pure in-place table read when the caller already knows its
-    input. Refusal preserves the slot, just as the checked lookup does. -/
-def constantRead? (p : CheckedProc) (table : WordTable) (pc : Nat)
-    (args : List Nat) (yes no : Nat) : Option Instr := do
-  let [dst] := args | none
-  let .literal index ← p.graph.valueAt? pc dst | none
-  return match table.words[index.toNat]? with
-    | some value => .step (.set dst (.lit value)) yes yes
-    | none => .jump no
-
 private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool)
     (table? : CheckedProc → Option WordTable) : Array Instr × List String × Array Site := Id.run do
   let uses := Thunk.mk fun _ => scalarUses caller
@@ -251,7 +242,7 @@ private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc
     let some q := p.procs[n]? | continue
     if external q then continue
     if let some table := table? q then
-      if let some read := constantRead? caller table pc args yes no then
+      if let some read := TableScans.constantRead? caller table pc args yes no then
         code := code.set! pc read
         imported := n :: imported
       continue

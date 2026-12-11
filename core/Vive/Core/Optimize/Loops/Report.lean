@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Optimize.Loops.Select
+import Vive.Core.Optimize.Loops.Lanes.Separation
+import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Affine.Projection
 import Vive.Core.ByteLayout
 import Vive.Core.SSA.Print
@@ -10,9 +12,6 @@ import Vive.JsonOutput
 namespace Vive.Core.Loops.Report
 
 open Vive.JsonOutput (encode object)
-
-def name [Repr α] (value : α) : String :=
-  ((reprStr value).splitOn ".").getLast!
 
 private def argName (slot : Nat → String) : Arg → String
   | .reg i => "%" ++ slot i

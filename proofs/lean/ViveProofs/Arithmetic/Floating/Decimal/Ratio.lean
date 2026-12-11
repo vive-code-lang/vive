@@ -15,7 +15,7 @@ including shifts beyond the range of machine integers.
 
 namespace ViveProofs.Arithmetic.Floating.Decimal
 
-open Vive.IEEE (Precision Raw zero infinity nearestEven pack ofDecimal)
+open Vive.IEEE (Precision Raw zero infinity nearestEven pack)
 
 variable {p : Precision} {n d : Nat}
 

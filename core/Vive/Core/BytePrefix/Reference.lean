@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import Vive.Core.BytePrefix
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Machine
@@ -114,7 +115,7 @@ private theorem SameArgs.restore (same : SameArgs count s t) (formals : args.len
     | nil => rfl
     | cons pair tail ih =>
       have equal : s[pair.2]! = t[pair.2]! := by
-        rw [slot_eq_join,slot_eq_join,same pair.2 (inRange _ (List.mem_cons_self))]
+        rw [CallInventory.value_eq_join,CallInventory.value_eq_join,same pair.2 (inRange _ (List.mem_cons_self))]
       simp only [List.foldl_cons,assign,equal]
       exact ih (fun x hx => inRange x (.tail _ hx)) _
   exact fold args.zipIdx (fun pair hp => Nat.lt_of_lt_of_le

@@ -79,7 +79,7 @@ def certify (u : Inventory) (key : Key) : Result (Certificate u key) :=
   | some w => do
     let t := proposal w.worker
     if h : Start w t then
-      let proof ← ScalarC.Workers.each (check u.schema w t) t
+      let proof ← Certification.all (check u.schema w t) t
       return ⟨w,selected,t,h,proof.down⟩
     else throw s!"{key.1}: unsupported versioned worker entry"
 

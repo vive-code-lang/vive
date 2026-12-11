@@ -12,13 +12,13 @@ import Vive.ControlFlow
 
 namespace Vive.Core
 
-private def bit (i : Nat) : Nat := 1 <<< i
+open BitMask (bit)
 
 /-- Remove descriptor changes for places whose value is preserved. Writes
     through handles and all other effects of a provider remain observable. -/
 private def CallSummary.preserving (s : CallSummary) (mask : Nat) : CallSummary :=
   if mask == 0 then s else
-    let keep := fun (e : Footprint) => {e with descriptors := e.descriptors ^^^ (e.descriptors &&& mask)}
+    let keep := fun (e : Footprint) => {e with descriptors := e.descriptors.without mask}
     {s with success := s.success.map keep, refusal := s.refusal.map keep, during := keep s.during}
 
 private def providerSummary (d : Proc) : CallSummary :=
@@ -35,20 +35,22 @@ private def payloadSources (p : CheckedProc) (slots : Array Slot) (inputs : Inpu
   let mut edges := Array.replicate slots.size []
   for ins in p.code do
     let .step op .. := ins | continue
-    let (sources,targets) := op.foldOperands (([],[]) : List Nat × List Nat) (fun (src,dst) role i =>
-      if slots[i]!.ty.isScalar then (src,dst) else
-        (if role matches .read | .take | .update | .address | .actual then i :: src else src,
-         if role matches .write | .update | .actual then i :: dst else dst)) fun acc _ => acc
-    -- Passing a descriptor by value or lending a window cannot replace
-    -- its backing. Payload writes belong to that actual alone.
-    let targets := match op with
+    let start : List Nat × List Nat := ([],[])
+    let (sources,targets) := match op with
       | .call name _ args windows =>
         let retained := inputs.getD name []
-        args.zipIdx.filterMap fun (actual : Nat × Nat) =>
-          let (j,pos) := actual
-          if slots[j]!.ty.isScalar || (slots[j]!.ty.isByteView &&
-              (retained.contains pos || windows.any (·.position == pos))) then none else some j
-      | _ => targets
+        args.zipIdx.foldl (init := start) fun (src,dst) (actual : Nat × Nat) =>
+          let (i,pos) := actual
+          let ty := slots[i]!.ty
+          if ty.isScalar then (src,dst) else
+            -- Lending a window or passing a descriptor by value preserves
+            -- its backing. Payload writes still belong to that actual.
+            let stays := ty.isByteView && (retained.contains pos || windows.any (·.position == pos))
+            (i :: src,if stays then dst else i :: dst)
+      | _ => op.foldOperands start (fun (src,dst) role i =>
+        if slots[i]!.ty.isScalar then (src,dst) else
+          (if role matches .read | .take | .update | .address then i :: src else src,
+           if role matches .write | .update then i :: dst else dst)) fun acc _ => acc
     if sources.isEmpty || targets.isEmpty then continue
     let mut from_ := sources
     if (sources matches _ :: _ :: _) && (targets matches _ :: _ :: _) then
@@ -62,12 +64,12 @@ private def payloadSources (p : CheckedProc) (slots : Array Slot) (inputs : Inpu
 /-- A summary needs the input origins of each observed set, never a set
     of all possible origins for every slot. Visit each edge at most once
     per observation, including cycles shared by multiple call arguments. -/
-private def payloadInputs (edges : Array (List Nat)) (slots : Array Slot) (arity seen : Nat) : Nat := Id.run do
+private def payloadInputs (edges : Array (List Nat)) (slots : Array Slot) (arity : Nat) (seen : BitMask) : BitMask := Id.run do
   if seen == 0 then return 0
   let mut marked := Array.replicate edges.size false
   let mut work := []
   for i in [:slots.size] do
-    if seen.testBit i then
+    if seen.contains i then
       marked := marked.set! i true
       work := i :: work
   let mut roots := 0
@@ -83,8 +85,10 @@ private def payloadInputs (edges : Array (List Nat)) (slots : Array Slot) (arity
         work := j :: work
   return roots
 
-private def exportFootprint (backing : Nat → Nat) (arity : Nat) (e : Footprint) : Footprint :=
-  {e with reads := backing e.reads, writes := backing e.writes, descriptors := e.descriptors &&& (bit arity - 1)}
+private def exportFootprint (backing : BitMask → BitMask) (arity : Nat) (e : Footprint) : Footprint :=
+  let reads := backing e.reads
+  let writes := if e.writes == e.reads then reads else backing e.writes
+  {e with reads, writes, descriptors := e.descriptors &&& BitMask.full arity}
 
 /-- A syntactic cycle can diverge. DFS colors avoid classifying a backwards
     edge in an acyclic source layout as divergence. -/
@@ -107,7 +111,7 @@ private def reachable (rows : Array EffectTransfer) : Array Nat × Bool := Id.ru
 /-- A reachable edge contributes to a return if its destination can reach
     that return. Propagating two exit bits visits a block at most twice and
     avoids repeatedly propagating growing memory footprints around a cycle. -/
-private def returning (p : CheckedProc) (rows : Array EffectTransfer) (live : Array Nat) : Array Nat := Id.run do
+private def returning (p : CheckedProc) (rows : Array EffectTransfer) (live : Array Nat) : Array BitMask := Id.run do
   let mut preds : Array (List Nat) := Array.replicate rows.size []
   let mut ends := Array.replicate rows.size 0
   let mut work := []
@@ -139,8 +143,8 @@ private def ambientSummary (op : AmbientOp) : CallSummary :=
 /-- Opening a product and rejoining its fields in place need not change
     the caller's value. Look through those transfers to each field's home. -/
 private def unchangedPartitions (slots : Array Slot) (inputs : InputPlan) (p : CheckedProc) (live : Array Nat)
-    (rows : Array EffectTransfer) (keptScalar : String → Nat → Bool) (candidates : Nat) : Nat := Id.run do
-  unless candidates != 0 && slots.any (fun s => s.placeHome.any fun h => candidates.testBit h.1) do return 0
+    (rows : Array EffectTransfer) (keptScalar : String → Nat → Bool) (candidates : BitMask) : BitMask := Id.run do
+  unless candidates != 0 && slots.any (fun s => s.placeHome.any fun h => candidates.contains h.1) do return 0
   -- Parents precede children. Only the root matters here, even for deep paths.
   let mut roots := Array.emptyWithCapacity slots.size
   for s in slots do
@@ -156,23 +160,23 @@ private def unchangedPartitions (slots : Array Slot) (inputs : InputPlan) (p : C
       if Check.partition (slots[·]!) dst fs then
         let i := root dst
         let s := slots[i]!
-        if candidates.testBit i && s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s then
+        if candidates.contains i && s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s then
           opened := opened ||| bit i
         continue
     | .call name _ args _ =>
       for (i,j) in args.zipIdx do
-        unless candidates.testBit (root i) do continue
+        unless candidates.contains (root i) do continue
         let writes := if slots[i]!.ty.isScalar then
           root i != i && !(inputs.getD name []).contains j && !keptScalar name j
-          else rows[pc]!.during.descriptors.testBit i
+          else rows[pc]!.during.descriptors.contains i
         if writes then
           changed := changed ||| bit (root i)
       continue
     | _ => pure ()
     changed := op.foldOperands changed (fun m role i =>
-      if (role matches .write | .update | .take | .clear) && candidates.testBit (root i)
+      if (role matches .write | .update | .take | .clear) && candidates.contains (root i)
         then m ||| bit (root i) else m) fun m _ => m
-  return opened ^^^ (opened &&& changed)
+  return BitMask.without opened changed
 
 private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (inputs : InputPlan) (access : String → Option ExactAccess) (ctx : EffectContext) : CallSummary := Id.run do
   if let some (.ambient op) := p.decl.nativeLeaf then return ambientSummary op
@@ -191,16 +195,7 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
     if s.live && (s.ty matches .array ..) then m ||| bit i else m) 0
   for pc in live do
     let row := rows[pc]!
-    match p.code[pc]! with
-    | .step (.borrowCell _ src (.reg _)) ..
-    | .step (.object (.read _ src (.reg _) _)) ..
-    | .step (.load _ src (.reg _)) .. =>
-      if slots[src]!.ty.referent matches .array .. then indexedSlots := indexedSlots ||| bit src
-    | .step (.call name _ args _) .. =>
-      if let some mask := (ctx.lookup name args.length).indexedReads? then
-        for (arg, i) in args.zipIdx do
-          if mask.testBit i then indexedSlots := indexedSlots ||| bit arg
-    | _ => pure ()
+    indexedSlots := indexedSlots ||| row.indexedReads
     -- Direct array writes replace inline values without changing the array's
     -- extent. Calls already distinguish these from writes to detached copies.
     let during := if arrays == 0 || (p.code[pc]! matches .step (.call ..) ..) then row.during
@@ -214,19 +209,26 @@ private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (
       mayFault := result.mayFault || row.mayFault
       mayDiverge := result.mayDiverge || row.mayDiverge}
     for (dst,e) in row.next do
-      if ends[dst]!.testBit 0 then yes := yes.join e
-      if ends[dst]!.testBit 1 then no := no.join e
+      if ends[dst]!.contains 0 then yes := yes.join e
+      if ends[dst]!.contains 1 then no := no.join e
   let arity := p.decl.args.length
   let edges := if result.during.reads == 0 && result.during.writes == 0 then #[] else payloadSources p slots inputs
   let backing := payloadInputs edges slots arity
-  let indexed := backing indexedSlots
-  let formal := exportFootprint backing arity
+  let during := exportFootprint backing arity result.during
+  -- Both exits often observe the same sets as the whole prefix. Reuse
+  -- their input origins even when the exits differ in other effects.
+  let origins := fun mask =>
+    if mask == result.during.reads then during.reads
+    else if mask == result.during.writes then during.writes
+    else backing mask
+  let indexed := origins indexedSlots
+  let formal := exportFootprint origins arity
   let contract := {result with
     earlySuccess? := EarlySuccess.ofProc? p
     indexedReads? := if indexed == 0 then none else some indexed
-    success := if ends[0]!.testBit 0 then some (formal yes) else none
-    refusal := if ends[0]!.testBit 1 then some (formal no) else none
-    during := formal result.during, exactAccess := access p.decl.name}
+    success := if ends[0]!.contains 0 then some (formal yes) else none
+    refusal := if ends[0]!.contains 1 then some (formal no) else none
+    during, exactAccess := access p.decl.name}
   return contract.preserving (unchangedPartitions slots inputs p live rows keptScalar contract.during.descriptors)
 
 /-- Returning paths and effects grow monotonically from the empty set. An
