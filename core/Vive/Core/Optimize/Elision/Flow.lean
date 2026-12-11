@@ -354,4 +354,16 @@ def verifyEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts
   let c ← verify p .opaque {} {} rows
   if h : external p head inside facts c.rows then some ⟨.inr ⟨c,h⟩⟩ else none
 
+/-- Every individual margin can use the same checked table of entry facts. -/
+theorem AtEntry.member (h : AtEntry p head inside facts) (mem : g ∈ facts) :
+    AtEntry p head inside [g] := by
+  simp only [AtEntry,external,Bool.and_eq_true,Bool.or_eq_true,List.all_eq_true,
+    List.mem_singleton,forall_eq] at h ⊢
+  rcases h with obvious | ⟨c,start,checked⟩
+  · exact .inl (obvious g mem)
+  · refine .inr ⟨c,start.imp_right (fun all => all g mem),?_⟩
+    intro pc here
+    exact (checked pc here).imp_right fun edges edge hit =>
+      (edges edge hit).imp_right fun all => all g mem
+
 end Vive.Core.Optimizer.Elision
