@@ -45,6 +45,12 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
+A worker’s lane candidates share the slot array built for its loop facts.
+The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
+the array lists exactly the slots from the checked declaration. The
+[proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+uses that equality when applying bounds from the loop header.
+
 For a lane candidate, [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean)
 follows one iteration from the checked header and records its
 [terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
