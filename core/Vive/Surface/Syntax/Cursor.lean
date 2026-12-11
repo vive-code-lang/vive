@@ -227,18 +227,18 @@ def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (inCount := false) 
   else none
 termination_by tokens.size - pos
 
-/-- The operand before a possible comparison may be a field of a place. -/
+/-- A dotted index can read a field of a lexical place. -/
 def Cursor.placeBefore (c : Cursor) : Nat → Bool
   | 0 => false
   | i+1 =>
     if i > 0 && c.tokens[i-1]!.text == "." then c.placeBefore (i-1) else
-    let name := c.tokens[i]!.text
-    name == "]" || c.shadows name
+    c.shadows c.tokens[i]!.text
 
 /-- Static columns and scalar bits can be indexed without a local place. -/
 def Cursor.indexesValue (c : Cursor) (stop : Nat) : Bool := Id.run do
   for i in [c.pos+2:stop] do
     if c.tokens[i]!.text != "[" then continue
+    if c.placeBefore i then return true
     let key := c.tokens[i-1]!
     if c.tokens[i-2]!.text == "." then
       let owner := c.tokens[i-3]!
@@ -258,12 +258,12 @@ def Parser.applicationName (root : Token) : Parse Token := do
   if !c.logicalFrame then return root
   if next != "<" then return if next == "(" then root.callee else root
   let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
-  let words := (c.tokens.extract c.pos pos).toList.map (·.text)
+  let args := (c.tokens.extract c.pos pos).toList
   -- In f(n < cells[0], n > (1)), the two comparisons span a
-  -- balanced angle pair. Indexed places remain value operands.
-  if words.contains "[" && words.contains "," &&
-      (c.placeBefore c.pos || words.any c.shadows || c.indexesValue pos) then return root
-  let words := (c.tokens.extract c.pos pos).toList.map (·.callee.text)
+  -- balanced angle pair. Only an indexed value competes with a type
+  -- dimension. An empty () cannot be a comparison's right operand.
+  if !c.tokens[pos+1]?.any (·.text == ")") && args.any (·.text == ",") && c.indexesValue pos then return root
+  let words := args.map (·.callee.text)
   set {c with pos}
   let name := root.callee
   return {name with text := name.text ++ String.join words}

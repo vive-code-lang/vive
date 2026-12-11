@@ -3,13 +3,17 @@ import Vive.Compiler.Correspondence
 import Vive.Compiler.Package.Load
 import Vive.Core.Typing
 import Vive.JsonOutput
+import Vive.Source.Module
 
 open Vive Core Compiler.Correspondence
 
-private def unit (source : String) : IO (Source.Files × Checked) := do
+private def admit (files : Source.Files) : IO (FileSource × Checked) := do
+  let src := FileSource.of files
+  return (src,← IO.ofExcept src.check)
+
+private def unit (source : String) : IO (FileSource × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
-  let files ← Source.load file [(file.toString,source)]
-  return (files,← IO.ofExcept (Compiler.fromFiles files))
+  admit (← Source.load file [(file.toString,source)])
 
 private def proved (rows : List (String × JsonOutput.Value)) (key : String) : IO Unit := do
   let some (.object row) := rows.lookup key | throw <| IO.userError s!"missing {key}"
@@ -51,7 +55,7 @@ private def testValues : IO Unit := do
   for (entry,original,edit) in [("add","a+b","a+%b"),("remainder","a%b","a/b"),
       ("effect","paint(lane,x) +% Word(lane[0])","Word(lane[0]) +% paint(lane,x)")] do
     let (_,changed) ← unit (expressions.replace original edit)
-    let .value source ← IO.ofExcept (fileSources files p entry) | throw (IO.userError entry)
+    let .value source ← IO.ofExcept ((files.catalog p).retained entry) | throw (IO.userError entry)
     if (Expression.certify source (← IO.ofExcept (changed.procedure entry))).isOk then
       throw (IO.userError s!"certified {edit} against {original}")
   packaged files "example"
@@ -75,7 +79,7 @@ pub proc write(n:word,b:owner) ok(=) err(=) {
 private def testFrames : IO Unit := do
   let (files,p) ← unit frames
   allClaims p (report files p)
-  let .framed s ← IO.ofExcept (fileSources files p "loan") | throw (IO.userError "missing loan")
+  let .framed s ← IO.ofExcept ((files.catalog p).retained "loan") | throw (IO.userError "missing loan")
   let (_,otherField) ← unit (frames.replace "&x.a" "&x.b")
   if (Frame.certify s p otherField [] (← IO.ofExcept (otherField.procedure "loan"))).isOk then
     throw (IO.userError "accepted a different field of the same type")
@@ -103,12 +107,11 @@ pub fn respond(src:bytes, size:word, edit dst:mutbytes) {
 
 private def testCalls : IO Unit := do
   for path in ["tests/integration/tooling/entry.vive","tests/integration/typed_modules/mixed.vive"] do
-    let files ← Source.load path
-    let p ← IO.ofExcept (Compiler.fromFiles files)
+    let (files,p) ← admit (← Source.load path)
     allClaims p (report files p)
   let (files,p) ← unit wire
   packaged files "wire"
-  let .framed s ← IO.ofExcept (fileSources files p "respond") | throw (IO.userError "missing respond")
+  let .framed s ← IO.ofExcept ((files.catalog p).retained "respond") | throw (IO.userError "missing respond")
   for (original,edit) in [("src[0,size]","src[1,size]"),("expected == crc","expected != crc")] do
     let (_,changed) ← unit (wire.replace original edit)
     if (Frame.certify s p changed [] (← IO.ofExcept (changed.procedure "respond"))).isOk then
@@ -126,11 +129,11 @@ pub fn run(edit b:mutbytes,n:word) { invoke fill(b,n)?; }"
   let (files,p) ← unit program
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
-  discard <| IO.ofExcept (Whole.certify (fileCatalog files p) selected)
+  discard <| IO.ofExcept (Whole.certify (files.catalog p) selected)
   for change in [program.replace "i + 1" "i +% 1",
       program.replace "b[i] = 7; b[i] = i + 1;" "b[i] = i + 1; b[i] = 7;"] do
     let (edited,_) ← unit change
-    if (Whole.certify (fileCatalog edited p) selected).isOk then
+    if (Whole.certify (edited.catalog p) selected).isOk then
       throw (IO.userError "accepted different effects in a called loop")
 
 /-- Challenge the independent order and truth checks with the same
@@ -144,7 +147,7 @@ pub fn run(edit n:word) -> answer:word {
 }"
   let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
   let q ← IO.ofExcept (graph.procedure "run")
-  let .framed source ← IO.ofExcept (fileSources files p "run") | throw <| IO.userError "missing source"
+  let .framed source ← IO.ofExcept ((files.catalog p).retained "run") | throw <| IO.userError "missing source"
   let t ← IO.ofExcept (Frame.translate source (Frame.simple p graph named) graph q)
   let [r] := t.script.reads | throw <| IO.userError "missing first operand"
   let test :: rest := t.script.predicates | throw <| IO.userError "missing predicate"
@@ -177,7 +180,7 @@ fn next(%Counter)
 "
   let (files,before) ← unit layout
   allClaims before (report files before)
-  let .framed original ← IO.ofExcept (fileSources files before "next") | throw (IO.userError "missing frame")
+  let .framed original ← IO.ofExcept ((files.catalog before).retained "next") | throw (IO.userError "missing frame")
   let (_,other) ← unit (layout.replace "Counter" "Index")
   if (Frame.contract original (← IO.ofExcept (other.procedure "next"))).isOk then
     throw (IO.userError "accepted a different frame brand")
@@ -189,11 +192,11 @@ pub fn run(x:word) -> out:word {
   let (files,p) ← unit body
   let (g,named) ← IO.ofExcept (p.prepareRoots "run")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p g named "run"
-  discard <| IO.ofExcept (Whole.certify (fileCatalog files p) selected)
+  discard <| IO.ofExcept (Whole.certify (files.catalog p) selected)
   packaged files "captures"
 
   let (edited,_) ← unit (body.replace "x + 1" "x +% 1")
-  if (Whole.certify (fileCatalog edited p) selected).isOk then
+  if (Whole.certify (edited.catalog p) selected).isOk then
     throw (IO.userError "accepted a changed captured computation")
 
 /-- The original offset remains available through either branch of the
@@ -246,12 +249,11 @@ fn decode(data:bytes) -> out:word = read(data)?
   let (graph,named) ← IO.ofExcept (p.prepareRoots "decode")
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "decode"
   let (edited,_) ← unit (src.replace "u16be" "u16le")
-  if (Whole.certify (fileCatalog edited p) selected).isOk then
+  if (Whole.certify (edited.catalog p) selected).isOk then
     throw (IO.userError "accepted a different byte order")
 
 private def testMappedWindows : IO Unit := do
-  let files ← Source.load "std/byte_copy.vive"
-  let p ← IO.ofExcept (Compiler.fromFiles files)
+  let (files,p) ← admit (← Source.load "std/byte_copy.vive")
   let (graph,named) ← IO.ofExcept (p.prepareRoots "byte_copy_range")
   let root ← IO.ofExcept (graph.procedure "byte_copy_range")
   proved ((report files p).claims graph named root {}) "sourceFramed"
@@ -286,11 +288,10 @@ private def testSlices : IO Unit := do
 private def testProvider : IO Unit := do
   let path := (← IO.currentDir) / "tests/integration/objects/generic.vive"
   let text ← IO.FS.readFile path
-  let files ← Source.load path
-  let input ← IO.ofExcept (Compiler.fromFiles files)
+  let (files,input) ← admit (← Source.load path)
   let (graph,named) ← IO.ofExcept (input.prepareRoots "visit_one")
   let sel ← IO.ofExcept <| Selection.validate (Selection.standalone input) input graph named "visit_one"
-  discard <| IO.ofExcept (Whole.certify (fileCatalog files input) sel)
+  discard <| IO.ofExcept (Whole.certify (files.catalog input) sel)
   let edited ← Source.load path [(path.toString,text.replace "visit_cell" "another_provider")]
   if (Whole.certify (fileCatalog edited input) sel).isOk then
     throw (IO.userError "accepted a changed foreign symbol")
@@ -332,7 +333,7 @@ end"
   let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
   for edit in [body.replace "next(x)" "x",body.replace "x +% 1" "x + 1"] do
     let (edited,_) ← unit edit
-    if (Whole.certify (fileCatalog edited p) selected).isOk then
+    if (Whole.certify (edited.catalog p) selected).isOk then
       throw (IO.userError "accepted a changed embedded body")
 
 /-- The first caller abbreviates an imported name in its own namespace.
@@ -377,8 +378,7 @@ private def testModes : IO Unit := do
   for pinned in [true,false] do
     let mode := if pinned then "[wrapping]" else ""
     let contents := "arithmetic checked\nfn plus " ++ mode ++ body
-    let files ← Source.load target [(target.toString,contents)]
-    let after ← IO.ofExcept (Compiler.fromFiles files)
+    let (files,after) ← admit (← Source.load target [(target.toString,contents)])
     allClaims after (report files after)
     if (Move.certify before after id "plus").isOk != pinned then
       throw (IO.userError "moving the helper must preserve its resolved word arithmetic")

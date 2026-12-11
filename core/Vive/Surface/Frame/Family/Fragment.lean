@@ -108,18 +108,6 @@ def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pendi
     else prepend u (indentation site) active u.family.body.size tail
   return (initializers u site).map (·,active) ++ rows
 
-def drain (path : String) (fs : FamilyPass.Prepared) (stack : List Pending) (rows : Array ExpandedRow) :
-    Except String (Array ExpandedRow) := do
-  match stack with
-  | [] => return rows
-  | (row,active)::tail =>
-    if calls row active then
-      let use ← resolve path fs row active
-      let pending ← inserted use row (active.enter row use) tail
-      drain path fs pending rows
-    else drain path fs tail (rows.push row)
-partial_fixpoint
-
 structure Batch where
   expanded : Bool
   rows : Array ExpandedRow
@@ -355,27 +343,6 @@ def entries (p : FamilyPass.Prepared) : Entries :=
     Direct.regions p rule mask {} (entriesIn p mask)
 
 def startAt (sites : Entries) (i : Nat) : Active := sites[i]?.getD {root := i}
-
-def activeAt (p : FamilyPass.Prepared) (i : Nat) := startAt (entries p) i
-
-def interested (p : FamilyPass.Prepared) := !(entries p).isEmpty || p.rows.any invokes
-
-def visit (path : String) (fs : FamilyPass.Prepared) (i : Nat) (masked : Bool) (row : ExpandedRow) (out : Batch) :
-    Except String Batch := do
-  if !masked && calls row (activeAt fs i) then return ⟨true,← drain path fs [(row,activeAt fs i)] out.rows⟩
-  else return {out with rows:=out.rows.push row}
-
-def walk (path : String) (fs : FamilyPass.Prepared) (src : Array ExpandedRow) (mask : Std.HashSet Nat)
-    (pos : Nat) (out : Batch) : Except String Batch := do
-  if live : pos < src.size then
-    let next ← visit path fs (pos+1) (mask.contains (pos+1)) src[pos] out
-    walk path fs src mask (pos+1) next
-  else return out
-termination_by src.size-pos
-
-def execute (path : String) (p : FamilyPass.Prepared) : Except String Batch :=
-  if interested p then walk path p p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
-  else pure ⟨p.expanded,p.rows⟩
 
 namespace Body
 

@@ -15,6 +15,12 @@ structure Reader (p : Parts) : Prop where
   body : Emits Body p.body
   stmt : Emits Action p.stmt
 
+theorem Reader.branch (r : Reader p) : Emits Body p.branch := by
+  rintro _ _ _ (⟨_,body⟩ | ⟨_,_,st,rfl⟩) _ ctx
+  · exact r.body body ctx
+  · obtain ⟨v,valid⟩ := r.stmt st ctx
+    exact ⟨v,Items.nil.push valid⟩
+
 private theorem updated (lhs : Term ts a) (rhs : Term ts b) (op : Option Token) :
     Term ts (Vive.Surface.Parser.updated op a b) := by
   cases op
@@ -42,7 +48,7 @@ private theorem update (r : Reader p) (h : Update p n s st t) (ctx : Input ts s)
   | outcome payload _ val _ tail =>
     obtain ⟨u,fields_⟩ := payloads payload ctx
     obtain ⟨v,value⟩ := r.term val u.step
-    obtain ⟨w,body⟩ := r.body tail v.step
+    obtain ⟨w,body⟩ := r.branch tail v.step
     exact ⟨w,.patternBind fields_ value body⟩
   | annotated _ ty _ rhs _ =>
     obtain ⟨v,value⟩ := r.term rhs (ctx.step.next ty.span.1).step

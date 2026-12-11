@@ -103,7 +103,7 @@ private def leafOperands (site : Site) (cmp : Comparison) (x y : String) : Compi
   let right ← placeType y
   if cmp.op matches .eq then
     if let some ty := left then
-      if (← get).shapes.hostType? ty == some .text then return ("str-eq",x,y)
+      if (← get).calls.hostType? ty == some .text then return ("str-eq",x,y)
       let shape := (← get).calls.comparableSequence?
       if let some left := shape ty then
         let some right := right.bind shape

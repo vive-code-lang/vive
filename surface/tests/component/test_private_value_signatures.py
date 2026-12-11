@@ -82,6 +82,20 @@ class PrivateValueSignatures(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'S_TYPE')
         self.assertNotIn('conversion', caught.exception.message)
 
+    def test_caller_selects_a_returned_tag_in_either_declaration_order(self):
+        prefix = '''module choose; import std.vector as v;
+            pub sum Choice { Fresh(v.Count), Empty }
+            Fresh(n:v.Count) -> Result[v.Vector,v.Refused] => v.init(n);
+        '''
+        caller = 'pub run(n:v.Count) -> Choice => relay(n);'
+        for expr in ['Fresh(n)', 'if n==0 then Empty() else Fresh(n)']:
+            helper = f'relay(n) => {expr};'
+            for decls in [(caller, helper), (helper, caller)]:
+                model = check(prefix + '\n'.join(decls))
+                actual = request('run', **model.fields, entry='run', inputs=[3])
+                self.assertEqual(actual['observation'],
+                                 {'status': 'ok', 'value': {'tag': 'Fresh', 'payload': [3]}})
+
     def test_identical_layouts_do_not_unify_at_call_sites(self):
         with self.assertRaises(Diagnostic) as caught:
             check('''module nominal; pub domain N=0..9;

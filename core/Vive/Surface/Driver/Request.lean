@@ -50,26 +50,22 @@ private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : 
   let result ← IO.ofExcept <| target.run types graph prod.entry inputs
   return executionJson r prod result
 
-private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
+private def unitExport (p : Program) (entry : String) (r : Json) (mapped : Bool) : IO Json := do
   let root := p.graph.modules[0]!
   if p.providerFiles.isEmpty then
     throw <| IO.userError s!"{root.label}:1:1: S_LIBRARY: typed-unit emission requires a checked Core library"
   let to := (← outputDir r).getD (← IO.currentDir)
-  let imports ← p.providerFiles.mapM fun file => do
+  let mut out : Export.Document := {mapped}
+  for file in p.providerFiles do
     let abs ← if ← file.pathExists then IO.FS.realPath file else pure file
-    return "import " ++ Source.PathLiteral.render (Program.relativeImport abs to)
-  let (body,rows) ← IO.ofExcept <| match p.operations with
-    | some ops => Operations.Unit.emit <$> ops.member entry
+    out := out.line ("import " ++ Source.PathLiteral.render (Program.relativeImport abs to))
+  let preamble := out.line ""
+  let doc ← IO.ofExcept <| match p.operations with
+    | some ops => (ops.member entry).map (·.emit preamble)
     | none => do
       let some catalog := p.provider | failAt root.label {line := 1,column := 1} "S_OPERATION" "typed-unit emission requires an admitted Core library"
-      Operations.emitDuty p.checked p.providers catalog root.label entry
-  let text := String.intercalate "\n" imports ++ "\n\n" ++ body
-  let offset := imports.length + 1
-  let mappings := rows.map fun row =>
-    match row.getObjValAs? Nat "core_line" with
-    | .ok n => row.setObjVal! "core_line" (toJson (n+offset))
-    | _ => row
-  return json [("core",text),("mappings",.arr mappings),("core_entry",entry)]
+      Operations.emitDuty p.checked p.providers catalog root.label entry preamble
+  return documentJson (Operations.unitName entry) doc
 
 private def exportGroup (p : Program) (api : Interface) (r : Json) : IO Json := do
   let allowProvider := (r.getObjValAs? Bool "allowProvider").toOption.getD false
@@ -107,8 +103,9 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
     let p ← Program.loadWith path opts
     let checked ← IO.monoNanosNow
     let out ← exported p (interface p opts) entry r (string? r "exportName")
-    let bytes := out.text.utf8ByteSize
+    let product := productJson out
     let emitted ← IO.monoNanosNow
+    let bytes := (← stringField product "core").utf8ByteSize
     coreBytes := coreBytes.push bytes
     parses := parses.push (parsed-start)
     checks := checks.push (checked-parsed)
@@ -121,10 +118,10 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
 
 private def providerReply [ToJson α] (file : FilePath) : Except String α → IO Json
   | .ok value => pure (toJson value)
-  | .error why => throw <| IO.userError (Provider.rejection file why).compress
+  | .error why => throw <| IO.userError (CoreRejection.declarations file why).compress
 
 private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptions)
-    (graph : ModuleGraph) (session? : Option Core.Declarations.Session) : IO Json := do
+    (graph : ModuleGraph) (session? : Option Core.Declarations.Session) (mapped : Bool) : IO Json := do
   let p ← Program.ofGraph graph opts session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
@@ -146,8 +143,8 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
     let result ← IO.ofExcept <| api.inspect ((r.getObjValAs? Bool "observations").toOption.getD false)
     return (result.mergeObj (Ownership.scopeInspection p)).mergeObj <| json [("providers",json (p.providers.toList.map fun (n,plan) => (n,plan.toJson))),
       ("owner_types",json (p.checked.types.ownerTypes.toList.map fun (n,ty) => (n,toJson ty)))]
-  | "emit-core-unit" => unitExport p (← callEntry r) r
-  | "emit-core-export" => return productJson (← exported p api (← callEntry r) r (string? r "exportName"))
+  | "emit-core-unit" => unitExport p (← callEntry r) r mapped
+  | "emit-core-export" => return productJson (← exported p api (← callEntry r) r (string? r "exportName")) mapped
   | "owned-product" => return ← IO.ofExcept <| Ownership.Product.report p r
   | "export-group" => exportGroup p api r
   | "measure" => measure path opts p (← callEntry r) r
@@ -166,14 +163,14 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
     let dir ← if op == "emit-core" then outputDir r else pure none
     let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (dir.getD (← IO.currentDir)))
     let prod ← IO.ofExcept <| Export.bindWords input words
-    if op == "emit-core" then return productJson prod
+    if op == "emit-core" then return productJson prod mapped
     let result ← if op == "run" then runCore prod types fn.result
       else buildCore prod (← stringField r "output") ((string? r "opt").getD "2")
     return executionJson r prod result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
 def handle (r : Json) (authoring : String → Json → IO Json)
-    (session? : Option Core.Declarations.Session := none) : IO Json := do
+    (session? : Option Core.Declarations.Session := none) (mapped := true) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
@@ -210,8 +207,8 @@ def handle (r : Json) (authoring : String → Json → IO Json)
   if let .modules graph := source then
     if op == "authoring-graph" && !graph.frames.contains graph.root then
       return Authoring.graphJson graph (← ModuleGraph.libraries)
-    if graph.frames.isEmpty then return ← handleValues path op r opts graph session?
+    if graph.frames.isEmpty then return ← handleValues path op r opts graph session? mapped
   if op == "signature" then return ← mixedSignatures path source r
-  FrameRequest.handle path source op r
+  FrameRequest.handle path source op r mapped
 
 end Vive.Surface.Driver

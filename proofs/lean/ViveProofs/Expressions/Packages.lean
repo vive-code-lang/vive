@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Clients
 import ViveProofs.Expressions.Packages.Execution
+import Vive.Compiler.Correspondence.Sources.Packages
 import Vive.Compiler.Package.Admission
 
 /-! A package exposes source parameters with a nominal entry contract.

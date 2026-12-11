@@ -17,7 +17,6 @@ private theorem inputs (r : Recipe) : BodyGrants.image (recipe r) = graph (BodyG
   unfold BodyGrants.image
   rw [sigs]
   simp [recipe,graph,List.map_map,Function.comp_def,open_body]
-  cases r.inlineBodies <;> rfl
 
 theorem native_input (r : Recipe) :
     (fromJson? (toJson r)).map (fun x => ByteLiterals.intern (BodyGrants.image x)) =

@@ -46,12 +46,8 @@ exercise(edit deq:d.Deque) -> Report {
 }
 
 pub run() -> Report {
-  match d.init(4) {
-    Err(_) => return InitRefused();
-    Ok(deq) => {
-      report := exercise(deq);
-      _ := d.release(deq);
-      return report;
-    }
-  }
+  Ok(deq) := d.init(4) else return InitRefused();
+  report := exercise(deq);
+  _ := d.release(deq);
+  return report;
 }
