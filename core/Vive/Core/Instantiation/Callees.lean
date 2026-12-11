@@ -1,4 +1,4 @@
-import Vive.Core.IR.ProcInstance
+import Vive.Core.Instantiation.Selection
 import Vive.Core.IR.Program
 import Vive.Core.Requirements.Predicate
 
@@ -28,15 +28,6 @@ def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) :=
 def CheckedProc.allReachable (p : CheckedProc) : Result Bool := p.bodyFlow.map (·.allReachable)
 
 def CheckedProc.callSites (p : CheckedProc) : Result (List (String × List Ty)) := p.bodyFlow.map (·.calls)
-
-/-- For a plain procedure the existing instance is already the concrete target. -/
-def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance := do
-  let some bindings := methods.lookup inst.name | return inst
-  if let some target := bindings.targets.lookup inst.types then return ⟨target, []⟩
-  if let some target := bindings.receiverTarget? inst.types then return ⟨target, inst.types.tail⟩
-  if bindings.hasDefault then return inst
-  if let some (target,types) := bindings.familyTarget? inst.types then return ⟨target,types⟩
-  throw s!"no implementation for '{inst.name}<{String.intercalate "," (inst.types.map Ty.spelling)}>'"
 
 /-- A nominal implementation can add bounds on the arguments forwarded by its receiver. -/
 def Checked.checkMethodBounds (p : Checked) (inst target : ProcInstance) : Result Unit := do
