@@ -28,11 +28,11 @@ def executionJson (r : Json) (product : Export.Product) (observation : Json) : J
 
 /-- Generated calls use a virtual root. Its imports resolve from the working
     directory, while disk dependencies retain their canonical identities. -/
-def checkProduct (p : Export.Product) : IO Core.Checked := do
+def checkProduct (p : Export.Product) (buffers : Std.HashMap String String) : IO Core.Checked := do
   let path : FilePath := "<generated>"
   let selector := fun (d : Source.Declaration) => d.words.head? == some "providers"
   let (groups,declarations) := if p.declarations.any selector then p.declarations.partition selector else (#[],p.declarations)
-  let providers ← ModuleGraph.providerPaths (groups.toList.flatMap fun d => d.words.tail.map FilePath.mk)
+  let providers ← ModuleGraph.providerPaths (groups.toList.flatMap fun d => d.words.tail.map FilePath.mk) buffers
   let root : Source.Module := {file := some path.toString,declarations}
   unless !providers.isEmpty || root.declarations.any (·.words.head? == some "import") do
     return ← IO.ofExcept (Compiler.check [root])
@@ -41,23 +41,21 @@ def checkProduct (p : Export.Product) : IO Core.Checked := do
   let declarations := root.declarations.map fun d => {d with header := {d.header with file := root.file}}
   let unit : Frame.Pending := {unit := {root with declarations}}
   let frames := Std.HashMap.ofList [(path.toString,unit)]
-  let overlay := Std.HashMap.ofList [(path.toString,"")]
+  let overlay := buffers.insert path.toString ""
   let snapshot ← Source.Snapshot.visit path {frames} overlay {} {providers}
   let files := {snapshot.toFiles with texts := snapshot.texts.reverse}
   IO.ofExcept do Compiler.fromFiles (← files.bindFrameImports)
 
-private def checkedProgram (p : Export.Product) : IO Core.Checked := do
-  let graph ← checkProduct p
+def checkExecutableProduct (p : Export.Product) (buffers : Std.HashMap String String) : IO Core.Checked := do
+  let graph ← checkProduct p buffers
   IO.ofExcept <| Compiler.checkExecutable graph
   return graph
 
-def runCore (p : Export.Product) (types : TypeEnv) (result : Ty) : IO Json := do
-  let graph ← checkedProgram p
-  IO.ofExcept do
-    Compiler.Service.runWith (← graph.reachable "main") {} fun _ ok x _ =>
-      let words := x.1.1.filterMap fun row =>
-        if let .word w := row.val then some w.toNat else none
-      observeScalar types result ok words
+def runCore (graph : Core.Checked) (types : TypeEnv) (result : Ty) : Except String Json := do
+  Compiler.Service.runWith (← graph.reachable "main") {} fun _ ok x _ =>
+    let words := x.1.1.filterMap fun row =>
+      if let .word w := row.val then some w.toNat else none
+    observeScalar types result ok words
 
 private def command (cmd : String) (args : Array String) : IO String := do
   let output ← IO.Process.output {cmd,args}
@@ -65,8 +63,7 @@ private def command (cmd : String) (args : Array String) : IO String := do
     throw <| IO.userError s!"tool failed ({output.exitCode}): {cmd}\n{output.stderr.trimRight}"
   return output.stdout
 
-def buildCore (p : Export.Product) (target : FilePath) (opt : String) : IO Json := do
-  let graph ← checkedProgram p
+def buildCore (graph : Core.Checked) (target : FilePath) (opt : String) : IO Json := do
   let unit ← IO.ofExcept <| Compiler.executable graph true
   let runtime := (← IO.appDir) / "../../../runtime"
   let flags : Array String := if opt != "s" then #[] else if Platform.isOSX then #["-Wl,-dead_strip"]

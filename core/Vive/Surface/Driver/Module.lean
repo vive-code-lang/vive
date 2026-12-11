@@ -20,6 +20,17 @@ def providerFiles (obj : Json) : Except String (List FilePath) := do
     | none => pure (string? obj "provider").toList
   return providers.map FilePath.mk
 
+/-- Resolve source overrides beside the entry. Physical imports and generated
+    calls use the same absolute names as the provider catalog. -/
+def providerBuffers (entry : FilePath) (files : Std.HashMap String String) :
+    IO (Std.HashMap String String) := do
+  let dir := entry.parent.getD "."
+  let mut buffers := {}
+  for (name,text) in files do
+    let path ← ModuleGraph.overlayPath (dir / name)
+    unless path == entry do buffers := buffers.insert path.toString text
+  return buffers
+
 /-- Decode the same source and provider overlays for admission and authoring. -/
 def moduleOptions (obj : Json) : Except String Program.LoadOptions := do
   return {
