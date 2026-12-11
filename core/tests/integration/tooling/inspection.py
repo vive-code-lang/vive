@@ -204,6 +204,10 @@ pub accumulate(n:Count) -> Count {
   if n > 3 { x = x - 1; }
   return x;
 }
+pub first(view src:bytes) -> word {
+  x := if word(src.len) == 0 then 7 else word(src[0]);
+  return x;
+}
 """)
     expect("step", 3, "n--;")
     expect("odd", 6, "pub odd(n:Count) -> Count { x := n;")
@@ -211,6 +215,9 @@ pub accumulate(n:Count) -> Count {
     expect("odd", 8, "x++;")
     expect("accumulate", 13, "for i in 0..n { x += i; }")
     expect("accumulate", 14, "if n > 3 { x--; }")
+    row, = query("coverage", path, "first")["exports"]
+    proof = row["proofs"]["sourceLexical"]
+    assert proof["status"] == "proved" and proof["direction"] == "equivalence", proof
 
 
 def check():
