@@ -62,12 +62,15 @@ inductive Admission where
   | file (checked : Core.Checked) (files : Source.Files)
   | project (linked : Project.Linked)
 
-structure Program where
+/-- Ordinary admission is enough to check a completed draft. -/
+structure Snapshot where
   admission : Admission
   requirements : Core.Requirements.Table
   modules : List Source.Module
-  docs : Std.HashMap String Document
   paths : Array String
+
+structure Program extends Snapshot where
+  docs : Std.HashMap String Document
   authored : Syntax
 
 def Program.checked (p : Program) : Core.Checked :=
@@ -80,13 +83,14 @@ def Program.project? (p : Program) : Option Project :=
   | .project linked => some linked.project
   | .file .. => none
 
-def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := []) : IO Program := do
+def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := []) : IO Snapshot := do
   let (files,_) ← Source.loadEntry file overlay none providers
   let modules ← IO.ofExcept files.modules
   let source ← IO.ofExcept (Frontend.declarations modules)
   let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
-  let texts := Std.HashMap.ofList files.sourceTexts
-  let docs := texts.map Document.parse
+  return ⟨.file checked files,requirements,modules,files.sourcePaths⟩
+
+private def Syntax.ofFile (files : Source.Files) (texts : Std.HashMap String String) : IO Syntax := do
   let mut x : Syntax := {}
   for (path,src) in files.texts do
     let graph ← if let some capture := files.surfaceCaptures[path]? then
@@ -99,18 +103,20 @@ def ofFile (file : String) (overlay : Source.Texts) (providers : List System.Fil
     for u in graph.modules do x := x.addModule u.path u.source u.parsed
     if let some f := frontend then
       for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
-  return ⟨.file checked files,requirements,modules,docs,files.sourcePaths,x⟩
+  return x
 
-def ofProject (project : Project) : IO Program := do
+def ofProject (project : Project) : IO Snapshot := do
   let linked ← IO.ofExcept project.link
-  let mut modules := #[]
-  let mut paths := #[]
+  let admitted := linked.images.filterMap (·.2.admitted)
+  let rows := linked.images.flatMap (·.2.unit.members)
+  let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))
+  return ⟨.project linked,requirements,admitted.flatMap (·.modules),(admitted.flatMap (·.paths)).toArray⟩
+
+private def Syntax.ofProject (linked : Project.Linked) : IO Syntax := do
   let mut x : Syntax := {}
   for (spec,img) in linked.images do
     let id := spec.request.identity
     let some a := img.admitted | continue
-    paths := paths ++ a.paths.toArray
-    modules := modules ++ a.modules.toArray
     let label := fun disk => id ++ "/" ++ disk
     if let some index := a.sources.index? then
       for u in index.units do
@@ -132,13 +138,26 @@ def ofProject (project : Project) : IO Program := do
           let target := Surface.Package.memberName id s.name d.name.text
           x := {x with interfaces := x.interfaces.push <| Json.mkObj [
             ("file",toJson doc.path),("target",toJson target),("range",toJson (chars.valueRange d))]}
-  let rows := linked.images.flatMap (·.2.unit.members)
-  let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))
-  return ⟨.project linked,requirements,modules.toList,linked.documents,paths,x⟩
+  return x
+
+def Snapshot.documentKey? (s : Snapshot) (path : String) : Option String :=
+  match s.admission with
+  | .file _ files => (files.sourceTexts.find? (·.1 == path)).map Prod.fst
+  | .project linked => linked.images.findSome? fun (_,img) =>
+    (img.docs.toList.find? (·.2.path == path)).map Prod.fst
+
+/-- Recover editable body ranges and value contracts from the admitted sources. -/
+def Snapshot.program (s : Snapshot) : IO Program := do
+  match s.admission with
+  | .file _ files =>
+    let texts := Std.HashMap.ofList files.sourceTexts
+    return ⟨s,texts.map Document.parse,← Syntax.ofFile files texts⟩
+  | .project linked => return ⟨s,linked.documents,← Syntax.ofProject linked⟩
 
 def load (r : Input) : IO Program := do
-  if r.packages.isEmpty then ofFile r.file r.texts
-  else ofProject (← Project.refresh {packages := r.packages} (.ofList r.texts) none)
+  let s ← if r.packages.isEmpty then ofFile r.file r.texts
+    else ofProject (← Project.refresh {packages := r.packages} (.ofList r.texts) none)
+  s.program
 
 def Program.declarations (input : Program) : Std.HashMap (String × Nat × String) Source.Declaration := Id.run do
   let mut sites := {}

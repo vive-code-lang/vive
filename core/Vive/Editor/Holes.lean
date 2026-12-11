@@ -140,10 +140,11 @@ private def checkDraft (doc : Document) (sources : Sources)
     let library? := sources.library?.filter fun _ => Surface.Preamble.present draft.source
     let providers ← Surface.ModuleGraph.providerPaths library?.toList texts
     Edits.ofFile doc.path texts.toList providers
-  let some (_,checked) := input.docs.toList.find? (·.2.path == doc.path)
+  let some key := input.documentKey? doc.path
     | throw (IO.userError "file is outside the selected program")
   if draft.remaining.isEmpty then return #[]
-  IO.ofExcept (report input checked draft.remaining cursor?)
+  let program ← input.program
+  IO.ofExcept (report program program.docs[key]! draft.remaining cursor?)
 
 def query (doc : Document) (sources : Sources)
     (fills : List (String × String)) : IO Json := do
