@@ -87,7 +87,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
   let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && ctx.arities.agrees p
   let window := Window.select p
   let storedWords := StoredWord.analyze p
-  let returned := Thunk.mk fun _ => if options.accesses then ReturnBounds.carry p effects.returned inputs else none
+  let returned := Thunk.mk fun _ => if options.accesses then ReturnBounds.forAccesses p effects.returned inputs else none
   let evidence : Elision.Evidence w := {
     graph, inputs, summary := effects, basic := worker.base, returned, window,
     groups := if arity then groups else [], stored := storedWords, extents := ctx.extents }
