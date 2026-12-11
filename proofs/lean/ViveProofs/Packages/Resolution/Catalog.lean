@@ -18,10 +18,7 @@ instance : LawfulBEq InterfaceImpl where
     change (params == ps && (associated == ts && target == n)) = true at h
     simpa [and_assoc] using h
 
-inductive Binding where
-  | tuple (types : List Ty) (target : String)
-  | receiver (type : Ty) (target : String)
-  | family (name : String) (target : InterfaceImpl)
+abbrev Binding := Vive.Core.Methods.Binding
 
 def Offered (row : ProcedureBindings) : Binding → Prop
   | .tuple ts target => (ts,target) ∈ row.targets

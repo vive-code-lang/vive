@@ -96,28 +96,40 @@ def checkInterface (b : MethodBinding) (m dest : Proc) (current : ProcedureBindi
   unless m.requiredReadOnly.all dest.requiredReadOnly.contains do
     throw s!"'{b.target}' requires stronger access than '{b.method}'"
 
-def installFamily (b : MethodBinding) (dest : Proc) (current : ProcedureBindings) : Result ProcedureBindings := do
+/-- A source binding installs one concrete tuple, open receiver or
+    generic family in the selected procedure's row. -/
+inductive Binding where
+  | tuple (types : List Ty) (target : String)
+  | receiver (type : Ty) (target : String)
+  | family (name : String) (target : InterfaceImpl)
+
+@[inline] def Binding.insert (row : ProcedureBindings) : Binding → ProcedureBindings
+  | .tuple ts t => {row with targets := (ts,t)::row.targets}
+  | .receiver ty t => {row with receivers := (ty,t)::row.receivers}
+  | .family key f => {row with families := (key,f)::row.families}
+
+def familyBinding (b : MethodBinding) (dest : Proc) : Result Binding := do
   let .named n args :: associated := b.types | throw "expected a nominal receiver constructor"
   unless args == b.params.map Ty.var do
     throw "a generic receiver must apply its constructor to the impl parameters in order"
   let impl : InterfaceImpl := ⟨b.params,associated,dest.name⟩
-  return {current with families := (n,impl) :: current.families}
+  return .family n impl
 
-def installSingle (b : MethodBinding) (dest : Proc) (receiver? : Option Ty)
-    (current : ProcedureBindings) : Result ProcedureBindings := do
+def singleBinding (b : MethodBinding) (dest : Proc) (receiver? : Option Ty)
+    (current : ProcedureBindings) : Result Binding := do
   if let some policy := receiver? then
     if (current.receivers.lookup policy).isSome then throw s!"duplicate receiver binding for '{b.method}<{policy.spelling},...>'"
-    return {current with receivers := (policy, dest.name) :: current.receivers}
+    return .receiver policy dest.name
   if (current.targets.lookup b.types).isSome then
     throw s!"duplicate binding for '{b.method}<{String.intercalate "," (b.types.map Ty.spelling)}>'"
-  return {current with targets := (b.types, dest.name) :: current.targets}
+  return .tuple b.types dest.name
 
-def install (b : MethodBinding) (m dest : Proc) (receiver? : Option Ty)
-    (current : ProcedureBindings) : Result ProcedureBindings := do
+def selectBinding (b : MethodBinding) (m dest : Proc) (receiver? : Option Ty)
+    (current : ProcedureBindings) : Result Binding := do
   if m.interfaceMember.isSome then
     checkInterface b m dest current
-    if !b.params.isEmpty then return ← installFamily b dest current
-  installSingle b dest receiver? current
+    if !b.params.isEmpty then return ← familyBinding b dest
+  singleBinding b dest receiver? current
 
 def bindImplementation (names : Thunk (RecordIndex records)) (scope : ProcedureScope) (table : Rows)
     (b : MethodBinding) (m : Proc) : Result ProcedureBindings := do
@@ -126,7 +138,8 @@ def bindImplementation (names : Thunk (RecordIndex records)) (scope : ProcedureS
   let dest ← scope.resolve b.origin b.target
   checkTarget names b m dest
   let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
-  install b m dest receiver? current
+  let entry ← selectBinding b m dest receiver? current
+  return Binding.insert current entry
 
 /-- Register a local method signature only when no import already supplies its row. -/
 @[inline] def localSignatures (decls : List Proc) (imported : Rows) : MethodTable :=

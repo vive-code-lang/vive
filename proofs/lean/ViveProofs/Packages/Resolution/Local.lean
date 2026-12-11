@@ -55,7 +55,9 @@ private theorem bind_local {p : Program} (found : scope.resolve b.origin b.metho
   obtain ⟨_,shape,rest⟩ := Result.bind_ok hit
   have open_ := (receiver_iff _ _).mp args
   have valid := fits shape
-  obtain ⟨access,item,entry,rfl⟩ := installed rest open_ valid.family
+  obtain ⟨item,selected,done⟩ := Result.bind_ok rest
+  cases Except.ok.inj done
+  obtain ⟨access,entry⟩ := installed selected open_ valid.family
   refine ⟨item,⟨m,dest,found,rfl,read,⟨recv,open_⟩,(owner_iff _ _ _).mp owns,valid,access,entry⟩,?_⟩
   intro asked
   rw [Binding.insertion]
