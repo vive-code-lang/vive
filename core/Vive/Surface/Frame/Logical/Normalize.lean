@@ -6,6 +6,9 @@ import Vive.Surface.Frame.TypePolicy
     the source positions that start or end the corresponding groups. -/
 namespace Vive.Surface.Frame.Logical
 
+def bodyMarkers := ["=", "=>"]
+def headerEnd := bodyMarkers ++ ["<eof>"]
+
 def nameIndex (tokens : Array Token) :=
   if tokens[0]?.any (fun t => ["private","policy","pub"].contains t.text) &&
       tokens[1]?.any (·.text == "fn") then 2 else 1

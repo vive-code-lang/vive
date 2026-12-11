@@ -169,7 +169,7 @@ def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val
     The first group is always required. A tuple expression after the
     equals sign is the ordinary inline body. -/
 def resultInitializer (s : Cursor) :=
-  (Direct.afterDefault? s.tokens s.pos).any (["<eof>","!","="].contains ·)
+  (Direct.afterDefault? s.tokens s.pos).any (("!" :: headerEnd).contains ·)
 
 @[inline] def integerDefault? : Parse (Option (Token × Int)) := do
   unless ← Surface.accept "=" do return none

@@ -13,6 +13,13 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_inline_arrow_after_typed_results(self):
+        source = """private fn next n:word -> word => n +% 1
+fn caller x:word -> a b c:word => x, next(x)?, x +% 2
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
+
     def test_edit_defaults(self):
         source = """places: word
 struct Counter count

@@ -735,6 +735,10 @@ An expression beginning with `=>` belongs to the function that
 computes it. To share the result type, write `signature Read(x): word`
 and `fn peek: Read = x` under `places: word`.
 
+After a result written in the header, use `=` or `=>` for an inline
+body. For example, `fn next n:word -> word => n +% 1` wraps at the
+largest word. A named signature such as `fn next: Step` uses `=`.
+
 An indented function with one anonymous result can end with a value
 at the same indentation as its first statement. A word expression
 such as `clz(x)` or `lane.add(a,b,8)` supplies that result directly.
