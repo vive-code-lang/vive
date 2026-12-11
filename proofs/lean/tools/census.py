@@ -198,11 +198,12 @@ def run(args, work):
         cohort.extend(inputs.prepare(source, prepared, compiler, selected, env))
     raw = work / 'raw'
     raw.mkdir()
+    labels = archive.path_labels(work)
 
     def survey(job_number):
         n, job = job_number
         row = dict(input=job, **query(source, prepared, exe, job, env))
-        line = json.dumps(row, separators=(',', ':')).replace(str(work), '$CENSUS')
+        line = labels(json.dumps(row, separators=(',', ':')))
         path = raw / f'{n}.json'
         path.write_text(line + '\n')
 
