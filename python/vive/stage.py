@@ -161,7 +161,7 @@ def main() -> None:
         if not proc or not symbol or proc in symbols:
             parser.error(f"expected a unique PROC=SYMBOL, got {pair!r}")
         symbols[proc] = symbol
-    if args.source.suffix == ".vive" and not symbols:
+    if not symbols and args.source.suffix == ".vive" and not args.source.is_dir():
         parser.error("a source file requires at least one PROC=SYMBOL")
     if symbols and (args.cache_key is not None or args.reuse_from or args.seed_from):
         parser.error("--cache-key, --reuse-from and --seed-from require a package")

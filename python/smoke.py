@@ -576,7 +576,7 @@ target_compile_features(consumer PRIVATE c_std_11 cxx_std_20)
 target_compile_options(consumer PRIVATE -fno-fast-math -ffp-contract=off)
 if(VIVE_MODULE)
   include("${VIVE_MODULE}")
-  vive_generate("../active" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
+  vive_generate("../active.vive" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
   vive_generate("../rows.vive" "${CMAKE_CURRENT_SOURCE_DIR}/rows" convert=vive_convert)
 endif()
 foreach(group packet map rows ieee objects data)
@@ -615,7 +615,7 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
         subprocess.run([directory / "consumer", *args], check=True)
 
     env = dict(os.environ, XDG_CACHE_HOME=str(work))
-    active = work / "active"
+    active = work / "active.vive"
     active.symlink_to(package)
     build = work / "build"
     configure(build, "-G", "Ninja", f"-DVIVE_MODULE={vive.cmake}", f"-DPython3_EXECUTABLE={sys.executable}")

@@ -743,7 +743,8 @@ scheduling compilation, so package edits can add or remove workers.
 Staging preserves timestamps for unchanged files.
 
 `vive_generate` resolves its input relative to the source directory and its
-output relative to the build directory. To select a single procedure, use
+output relative to the build directory. A directory selects its manifest
+even if its name ends in `.vive`. To select a single procedure, use
 `vive_generate(packet/reader.vive generated read=vive_read)` and include
 `vive_read.abi.h`. For a handwritten Ninja rule, add `--depfile packet.d`
 to `python -m vive.stage`. The depfile targets `OUTPUT/sources.cmake` and
