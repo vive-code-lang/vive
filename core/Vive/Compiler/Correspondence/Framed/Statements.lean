@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Compiler.Correspondence.Framed.Returns
 import Vive.Compiler.Correspondence.Framed.Owners
+import Vive.Surface.Frame.CallRole
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
