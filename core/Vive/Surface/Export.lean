@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.InputArity
 import Vive.Source.Targets
 import Vive.Surface.Export.Retained
 import Vive.Surface.Export.Symbols
@@ -189,7 +190,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   let error := fun code msg => failAt (site.file.getD "<source>") (Site.atPosition site.number site.column) code msg
   unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
-  unless incoming.length == args.size do error "S_INPUT" s!"entry needs {incoming.length} input values"
+  unless incoming.length == args.size do
+    error "S_INPUT" (inputArityError root.procedure.get!.name (incoming.map (·.name)) args.size)
   let frame ← Signature.parse ["in","result?:word","ok","=","result","err","="]
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]

@@ -81,7 +81,7 @@ def ProbeABI.prepare (p : Checked) (root : String) (inputs : List String) : Resu
   unless outputs.all (fun (s,_) => s.ty.intDomain?.isSome && d.isFreshSuccessResult s) do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
-  unless live.length == inputs.length do throw s!"{root} expects {live.length} inputs"
+  unless live.length == inputs.length do throw (inputArityError root (live.map (·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,text) => ProbeArgument.prepare s text
   return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.intDomain?.get!.rep)⟩
 
