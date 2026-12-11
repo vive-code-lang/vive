@@ -39,7 +39,7 @@ def validate (doc : Document) (files : Std.HashMap String String) (s : Server) :
     if let some idx := s.project.bind (·.index? doc) then return idx
     if Surface.Preamble.present doc.map.source then
       let graph ← Surface.ModuleGraph.load doc.path (some doc.map.source) files
-      if graph.frames.isEmpty then return ← surface doc graph s.provider
+      if graph.frames.isEmpty then return ← surface doc graph s.provider files
       return ← physical doc files (some graph)
     return ← physical doc files
   catch e => return {doc,error := some e.toString}

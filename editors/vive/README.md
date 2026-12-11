@@ -46,14 +46,14 @@ Choose the source context before starting a session. In VS Code, set `vive.langu
 | Source context | `vive.languageServer.arguments` |
 | --- | --- |
 | Standalone file and its imports | `[]` |
-| Standalone Surface file with a Core provider | `["--core-library", "/path/to/provider.vive"]` |
+| Standalone value module with an explicit Core provider | `["--core-library", "/path/to/provider.vive"]` |
 | Package with a `vive.toml` manifest | `["--project", "/path/to/project"]` |
 
 Append `"--feature", "NAME"` for each enabled package feature. A project session invokes the build's Python manifest resolver at startup. Reload after editing a manifest or replacing an archive. Source dependencies allow navigation into implementations. Object-only dependencies supply signatures.
 
 **Other LSP clients** can launch the built `core/.lake/build/bin/viveLsp` directly with the same arguments. From a checkout, `./vive lsp` launches it over standard input and output. For a mixed-language example, configure the client to launch `./vive lsp --project core/tests/integration/packages/mixed` from the repository root. In [client.vive](../../core/tests/integration/packages/mixed/client.vive), follow `packet.valid` to the Surface body in [policy.vive](../../core/tests/integration/packages/mixed/policy.vive), then follow `read` to the Core body in [reader.vive](../../core/tests/integration/packages/mixed/reader.vive).
 
-The server checks open buffers together. Renaming a declaration in an unsaved import updates its callers' diagnostics. Closing the buffer restores the disk version for the next check.
+The server checks open buffers together, including the selected Core provider and its imports. Renaming a declaration in an unsaved buffer updates its callers' diagnostics. Closing the buffer restores the disk version for the next check.
 
 | Editor action | What the server uses |
 | --- | --- |

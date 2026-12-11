@@ -11,6 +11,8 @@ open _root_.System
 /-- Standalone exports import the same provider roots that supplied the checked signatures. -/
 structure Program extends Frontend where
   providerFiles : List FilePath := []
+  /-- Paths watched by the editor, including transitive imports and their aliases. -/
+  providerPaths : Array String := #[]
   deriving Inhabited
 
 namespace Program
@@ -18,32 +20,41 @@ namespace Program
 structure LoadOptions extends Frontend.Options where
   providers : List FilePath := []
   providerInterface : Option Lean.Json := none
+  /-- Only editor checks read open buffers in place of provider files. -/
+  providerBuffers : Std.HashMap String String := {}
   source : Option String := none
   files : Std.HashMap String String := {}
 
 private def LoadOptions.providerFiles (options : LoadOptions) (graph : ModuleGraph) : IO (List FilePath) := do
   unless options.providers.isEmpty do
     let dir ← IO.currentDir
-    return ← options.providers.mapM fun file => do return dir / (← ModuleGraph.entryPath file)
+    return ← options.providers.mapM fun file => do return dir / (← ModuleGraph.entryPath file options.providerBuffers)
   if options.providerInterface.isSome then return []
   return (← ModuleGraph.libraries).providers graph
+
+private def LoadOptions.catalog (options : LoadOptions) (graph : ModuleGraph) (roots : List FilePath)
+    (session? : Option Core.Declarations.Session) : IO (Option Provider.Catalog × Array String) := do
+  match options.providerInterface, roots with
+  | some api,_ =>
+    let entry := graph.modules[0]!
+    let c ← IO.ofExcept ((Provider.Catalog.ofJson api).mapError fun msg =>
+      s!"{entry.label}:{entry.parsed.name.line}:{entry.parsed.name.column}: S_LIBRARY: {msg}")
+    return (some c,#[])
+  | _,file :: rest =>
+    let (c,files) ← Provider.Catalog.capture file rest session? options.providerBuffers.toList
+    return (some c,files.sourcePaths)
+  | _,[] => return (none,#[])
 
 /-- Admit a frozen module graph, including the exact topology restored by authoring tools. -/
 def ofGraph (graph : ModuleGraph) (options : LoadOptions := {})
     (session? : Option Core.Declarations.Session := none) : IO Program := do
   let providerFiles ← options.providerFiles graph
-  let provider ← match options.providerInterface, providerFiles with
-    | some api,_ =>
-      let entry := graph.modules[0]!
-      some <$> IO.ofExcept ((Provider.Catalog.ofJson api).mapError fun msg =>
-        s!"{entry.label}:{entry.parsed.name.line}:{entry.parsed.name.column}: S_LIBRARY: {msg}")
-    | _,file :: rest => some <$> Provider.Catalog.load file rest session?
-    | _,[] => pure none
+  let (provider,providerPaths) ← options.catalog graph providerFiles session?
   let frontend ← IO.ofExcept (Frontend.admit graph provider options.toOptions)
   unless ← graph.unchanged do
     let entry := graph.modules[0]!
     return ← IO.ofExcept (failAt entry.label entry.parsed.name.toSite "S_STALE" "module source changed during checking")
-  return {toFrontend := frontend, providerFiles}
+  return {toFrontend := frontend, providerFiles, providerPaths}
 
 def loadWith (path : FilePath) (options : LoadOptions := {}) (entryRead : Option String := none)
     (session? : Option Core.Declarations.Session := none) : IO Program := do

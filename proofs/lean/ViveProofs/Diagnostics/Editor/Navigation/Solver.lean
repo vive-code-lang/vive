@@ -47,9 +47,9 @@ open State (Observed)
     by the loader writes the selected lexical binder's location. -/
 theorem lexical_definition (seen : Observed input out x) (msg : x.message = .request rid method params)
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
-    (graph : Returned (load d tab) u g t) (idx : Returned (surface d g provider) t file.index v)
+    (graph : Returned (load d tab) u g t) (idx : Returned (surface d g provider tab) t file.index v)
     (tracked : (file.index.uses[picked.source.area.start]?).isSome) :
-    ∃ prog fn, Returned (provider.admit g) t prog v ∧ owned prog fn ∧
+    ∃ prog fn, Returned (provider.admit g tab) t prog v ∧ owned prog fn ∧
       ∃ b : Bound d fn picked.source.area.start sym, b.source ∧
         Returned (State.answer out rid (toJson (d.atToken b.token))) x.received () x.sent := by
   obtain ⟨prog,fn,admit_,owner,b,sent⟩ := scalar_definition seen msg who picked idx tracked

@@ -126,9 +126,10 @@ shows both Core names.
 
 The Surface request server and the language server both read file-backed
 providers and resolve their imports when checking a standalone value module.
-Each server can reuse its last checked declarations when the roots, file
-contents and import targets agree. Both recheck the client and its requested
-permissions.
+In the language server, open buffers take precedence over disk throughout
+the provider's import tree. Each server can reuse its last checked declarations
+when the roots, file contents and import targets agree. Both recheck the
+client and its requested permissions.
 
 In the request server, public queries share that result with source checks.
 A source-only request can defer checking provider bodies until a caller

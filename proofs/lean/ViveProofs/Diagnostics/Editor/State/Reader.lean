@@ -14,7 +14,7 @@ open Returned
 
 local instance : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Error IO.RealWorld))
 
-theorem surface (ok : Returned (Vive.Editor.surface d graph provider) u i v) : i.doc = d := by
+theorem surface (ok : Returned (Vive.Editor.surface d graph provider tab) u i v) : i.doc = d := by
   unfold Vive.Editor.surface at ok
   simp only [bind_pure,proceed] at ok
   rcases caught ok with ok | ⟨_,_,ok⟩

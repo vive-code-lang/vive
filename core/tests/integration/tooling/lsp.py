@@ -256,6 +256,32 @@ def session(work):
     print("LSP navigation, completion, UTF-16 edits, dependency refresh and Core diagnostics passed")
 
 
+def provider_session(work):
+    library, leaf, client = [work / (name + ".vive") for name in ("library", "leaf", "client")]
+    library.write_text("import leaf.vive\n")
+    leaf.write_text("fn read(n:word) -> out:word\n  return n\n")
+    source = "module client; domain N=0..0; read(n:N)->Result[N,N]; pub run(n:N)->Result[N,N]{return read(n);}"
+
+    def opened(file, text):
+        return message("textDocument/didOpen", dict(textDocument=dict(
+            uri=file.as_uri(), text=text, languageId="vive", version=1)))
+
+    calls = [message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+             opened(client, source), opened(leaf, leaf.read_text().replace("read", "renamed")),
+             message("textDocument/didChange", dict(textDocument=dict(uri=leaf.as_uri(), version=2),
+                 contentChanges=[dict(text=leaf.read_text().replace("return n", "return bad"))])),
+             message("textDocument/didClose", dict(textDocument=dict(uri=leaf.as_uri()))),
+             message("shutdown", id=2), message("exit")]
+    out = subprocess.run([SERVER, "--core-library", library], input=b"".join(calls), capture_output=True, check=True)
+    reports = [m["params"] for m in replies(BytesIO(out.stdout)) if m.get("method") == "textDocument/publishDiagnostics"]
+    missing, invalid = [(r["uri"], d) for r in reports for d in r["diagnostics"]]
+    assert missing[0] == client.as_uri() and missing[1]["code"] == "S_LIBRARY" and "read" in missing[1]["message"]
+    assert invalid[0] == leaf.as_uri() and invalid[1]["range"]["start"]["line"] == 1
+    for file in (client, leaf):
+        assert not next(r for r in reversed(reports) if r["uri"] == file.as_uri())["diagnostics"]
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive editor ") as tmp:
         session(Path(tmp).resolve())
+        provider_session(Path(tmp).resolve())

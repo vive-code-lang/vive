@@ -38,9 +38,9 @@ theorem written (seen : Observed input out x) (msg : x.message = .request rid me
     the source token of the binding in the solver's final origin map. -/
 theorem scalar_definition (seen : Observed input out x) (msg : x.message = .request rid method params)
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
-    (loaded : Returned (surface d g provider) u file.index v)
+    (loaded : Returned (surface d g provider tab) u file.index v)
     (tracked : (file.index.uses[picked.source.area.start]?).isSome) :
-    ∃ prog fn, Returned (provider.admit g) u prog v ∧ owned prog fn ∧
+    ∃ prog fn, Returned (provider.admit g tab) u prog v ∧ owned prog fn ∧
       ∃ b : Bound d fn picked.source.area.start sym,
         Returned (State.answer out rid (toJson (d.atToken b.token))) x.received () x.sent := by
   obtain ⟨prog,load,fn,root_,⟨b⟩⟩ := producer loaded (picked.typed tracked).1
