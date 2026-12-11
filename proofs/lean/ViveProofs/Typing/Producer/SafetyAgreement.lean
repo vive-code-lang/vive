@@ -65,7 +65,7 @@ private theorem identity (valid : ConcreteCalls p q) (visit : Visited q.code pc)
   cases op <;> try rfl
   rename_i name ts args ws
   obtain ⟨method,rfl⟩ := valid visit hit
-  simp [calls,MethodTable.target?,Vive.Analysis.Associations.ofList,method,no_name,actualTypes]
+  simp [calls,callTarget,Aliases.rename,Vive.Analysis.Associations.ofList,method,no_name,actualTypes]
 
 structure Frame (q r : CheckedProc) : Prop where
   decl : q.decl = r.decl

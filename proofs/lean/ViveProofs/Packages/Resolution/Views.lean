@@ -24,9 +24,7 @@ structure InstanceView (q r : CheckedProc) (bs : List (String × Ty)) : Prop whe
 private theorem selected_edges (m : MethodTable) (ys : Aliases) (bs) (ins : Instr) (sym) :
     Instr.successors (calls m ys bs ins sym) = Instr.successors ins := by
   unfold calls
-  split <;> try rfl
-  dsimp only
-  repeat' first | rfl | split
+  split <;> rfl
 
 private theorem unchanged (h : Noncall op) : calls m ys bs (.step op y z) sym = .step op y z := by
   cases op <;> try rfl

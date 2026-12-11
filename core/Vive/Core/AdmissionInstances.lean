@@ -3,7 +3,7 @@ import Vive.Analysis.Associations
 import Vive.Analysis.NameIndex
 import Vive.Identifier.Fresh
 import Vive.Core.SSA.Build
-import Vive.Core.Instantiation.Callees
+import Vive.Core.Instantiation.Selection
 import Vive.Core.TypeBindings
 
 /-! The source checker normally propagates a generic body's resource, worker
@@ -36,58 +36,26 @@ def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.ru
 def actualTypes (bindings : List (String × Ty)) (types : List Ty) :=
   if bindings.isEmpty then types else types.map (·.subst bindings)
 
+/-- An issued alias already carries the concrete types in its slots. -/
+def Aliases.rename (named : Aliases) (inst : ProcInstance) : ProcInstance :=
+  (named.lookup inst).elim inst fun name => ⟨name,[]⟩
+
+def callTarget (methods : MethodTable) (named : Aliases) (inst : ProcInstance) (symbolic : Bool) : ProcInstance :=
+  match methods.lookup inst.name with
+  | none => named.rename inst
+  | some b =>
+    let receiver := if symbolic then ProcedureBindings.fixedReceiver? else ProcedureBindings.receiverTarget?
+    match b.choose inst.types receiver with
+    | .exact target => ⟨target,[]⟩
+    | .forward target => named.rename target
+    | .original | .missing => named.rename inst
+
 def calls (methods : MethodTable) (named : Aliases) (bindings : List (String × Ty))
     (ins : Instr) (symbolic := false) : Instr := match ins with
   | .step (.call callee types args windows) yes no =>
-    let types := actualTypes bindings types
-    if let some target := methods.target? callee types then
-      .step (.call target [] args windows) yes no
-    else
-      let receiver := (methods.lookup callee).bind fun b =>
-        if symbolic then b.fixedReceiver? types else b.receiverTarget? types
-      let selected : ProcInstance := match receiver with
-        | some impl => ⟨impl, types.tail⟩
-        | none =>
-          match (methods.lookup callee).bind (·.familyTarget? types) with
-          | some (impl,arguments) => ⟨impl,arguments⟩
-          | none => ⟨callee,types⟩
-      match named.lookup selected with
-      | some name => .step (.call name [] args windows) yes no
-      | none => .step (.call selected.name selected.types args windows) yes no
+    let target := callTarget methods named ⟨callee,actualTypes bindings types⟩ symbolic
+    .step (.call target.name target.types args windows) yes no
   | ins => ins
-
-/-- The safety graph follows the same selected body as concrete instantiation
-    and preserves all argument places, borrow windows and both continuations. -/
-theorem exact_call (row : methods.lookup callee = some implementations)
-    (hit : implementations.targets.lookup (actualTypes bindings types) = some target) :
-    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ = .ok ⟨target, []⟩ ∧
-    calls methods named bindings (.step (.call callee types args windows) yes no) =
-      .step (.call target [] args windows) yes no := by
-  simp [MethodTable.select, calls, MethodTable.target?, row, hit, Option.orElse, pure] <;> rfl
-
-/-- A missing tuple keeps the original generic body for execution and points
-    admission at that very instance's local name. -/
-theorem default_call (row : methods.lookup callee = some implementations)
-    (defaultBody : implementations.hasDefault = true)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
-    (instanceName : named.lookup ⟨callee, actualTypes bindings types⟩ = some target) :
-    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ =
-        .ok ⟨callee, actualTypes bindings types⟩ ∧
-    calls methods named bindings (.step (.call callee types args windows) yes no) =
-      .step (.call target [] args windows) yes no := by
-  simp [MethodTable.select, calls, MethodTable.target?, ProcedureBindings.receiverTarget?, ProcedureBindings.familyTarget?, row,
-    miss, defaultBody, instanceName, pure] <;> rfl
-
-/-- A receiver implementation forwards the caller's remaining types to the same body in both graphs. -/
-theorem receiver_call (row : methods.lookup callee = some implementations)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
-    (hit : implementations.receiverTarget? (actualTypes bindings types) = some target)
-    (visit : named.lookup ⟨target, (actualTypes bindings types).tail⟩ = some selected) :
-    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ =
-      .ok ⟨target, (actualTypes bindings types).tail⟩ ∧
-    calls methods named bindings (.step (.call callee types args windows) yes no) =
-      .step (.call selected [] args windows) yes no := by
-  simp [MethodTable.select, calls, MethodTable.target?, row, miss, hit, visit, pure] <;> rfl
 
 structure Dispatch where
   methods : MethodTable
@@ -130,10 +98,8 @@ def instantiate (dispatch : Dispatch) (proc : CheckedProc)
   let concrete := fun (slot : Slot) => {slot with ty := slot.ty.subst bindings}
   let callback := d.callback.map fun (name,types) =>
     let actual := ProcInstance.ofCall name types bindings
-    let selected := (dispatch.methods.select actual).toOption.getD actual
-    match dispatch.names.lookup selected with
-    | some n => (n,[])
-    | none => (selected.name,selected.types)
+    let target := dispatch.names.rename ((dispatch.methods.select actual).toOption.getD actual)
+    (target.name,target.types)
   let decl := {d with
     name := symbol, callback, params := [], keyParams := [], orderParams := []
     args := d.args.map concrete, locals := d.locals.map concrete}
@@ -163,7 +129,7 @@ def prepare (p : Checked) (instances : List ProcInstance) (sources : List Proc) 
   let additional ← named.mapM (view dispatch bodies)
   let original := p.procs.map (bindCalls dispatch [])
   let (procs, origins) := additional.unzip
-  let concrete := instances.map fun inst => (dispatch.names.lookup inst).elim inst fun name => ⟨name, []⟩
+  let concrete := instances.map dispatch.names.rename
   return ({p with procs := original ++ procs}, concrete, sources ++ origins)
 
 end Vive.Core.AdmissionInstances

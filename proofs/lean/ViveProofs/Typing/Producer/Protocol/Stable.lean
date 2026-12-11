@@ -83,10 +83,9 @@ private theorem receiver : (show ProcedureBindings from {hasDefault := false}).r
 
 private theorem call (plain : Plain p n) : AdmissionInstances.calls p.methods (.ofList xs) []
     (.step (.call n ts args ws) y z) symbolic = label (namedAs xs) (.step (.call n ts args ws) y z) := by
-  rcases plain with none_ | empty_ <;>
-    simp [AdmissionInstances.calls,Vive.Analysis.Associations.ofList,AdmissionInstances.actualTypes,MethodTable.target?, *,ProcedureBindings.fixedReceiver?,
-      family,receiver,label,namedAs]
-  all_goals cases xs.lookup ⟨n,ts⟩ <;> rfl
+  rcases plain with none_ | empty_ <;> cases symbolic <;>
+    simp [AdmissionInstances.calls,AdmissionInstances.callTarget,AdmissionInstances.Aliases.rename,AdmissionInstances.actualTypes,
+      ProcedureBindings.choose,ProcedureBindings.fixedReceiver?,Vive.Analysis.Associations.ofList, *,family,receiver,label,namedAs]
 
 theorem Stable.bind (ok : Stable p q) (all : List ProcInstance) :
     Renamed (namedAs (nameInstances p all)) q (bindCalls (dispatchFor p (nameInstances p all)) [] q) := by

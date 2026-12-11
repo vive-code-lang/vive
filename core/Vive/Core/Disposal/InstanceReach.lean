@@ -178,7 +178,7 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
     List.any_eq_true.mpr ⟨(callee,implementations),registered,by simp [available]⟩
   obtain ⟨sources,instances,safe,visits,origins,image,enumerated,prepared,_⟩ := checked_prepared_path accepted enabled path
   have choice : raw.methods.select ⟨callee,actualTypes bindings types⟩ = .ok ⟨target,(actualTypes bindings types).tail⟩ := by
-    simp [MethodTable.select,row,miss,receiver,pure] <;> rfl
+    simp [MethodTable.select,ProcedureBindings.choose,row,miss,receiver,pure] <;> rfl
   obtain ⟨dispatch,bounds,called⟩ := reached_call_dispatch enumerated active path parentBody sites member choice
   obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := raw) called forwarded
   obtain ⟨_,rewrite⟩ := receiver_call (named := .ofList (nameInstances raw instances))

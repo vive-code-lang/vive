@@ -3,6 +3,43 @@ import Vive.Core.SSA.Build
 import Vive.Core.AdmissionInstances
 import Vive.Core.Disposal.Specialization
 
+namespace Vive.Core.AdmissionInstances
+
+/-- The safety graph follows the same selected body as concrete instantiation
+    and preserves all argument places, borrow windows and both continuations. -/
+theorem exact_call (row : methods.lookup callee = some implementations)
+    (hit : implementations.targets.lookup (actualTypes bindings types) = some target) :
+    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ = .ok ⟨target, []⟩ ∧
+    calls methods named bindings (.step (.call callee types args windows) yes no) =
+      .step (.call target [] args windows) yes no := by
+  simp [MethodTable.select,calls,callTarget,ProcedureBindings.choose,row,hit,pure,Except.pure]
+
+/-- A missing tuple keeps the original generic body for execution and points
+    admission at that very instance's local name. -/
+theorem default_call (row : methods.lookup callee = some implementations)
+    (defaultBody : implementations.hasDefault = true)
+    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
+    (instanceName : named.lookup ⟨callee, actualTypes bindings types⟩ = some target) :
+    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ =
+        .ok ⟨callee, actualTypes bindings types⟩ ∧
+    calls methods named bindings (.step (.call callee types args windows) yes no) =
+      .step (.call target [] args windows) yes no := by
+  simp [MethodTable.select,calls,callTarget,ProcedureBindings.choose,ProcedureBindings.receiverTarget?,
+    Aliases.rename,row,miss,defaultBody,instanceName,pure,Except.pure]
+
+/-- A receiver implementation forwards the caller's remaining types to the same body in both graphs. -/
+theorem receiver_call (row : methods.lookup callee = some implementations)
+    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
+    (hit : implementations.receiverTarget? (actualTypes bindings types) = some target)
+    (visit : named.lookup ⟨target, (actualTypes bindings types).tail⟩ = some selected) :
+    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ =
+      .ok ⟨target, (actualTypes bindings types).tail⟩ ∧
+    calls methods named bindings (.step (.call callee types args windows) yes no) =
+      .step (.call selected [] args windows) yes no := by
+  simp [MethodTable.select,calls,callTarget,ProcedureBindings.choose,Aliases.rename,row,miss,hit,visit,pure,Except.pure]
+
+end Vive.Core.AdmissionInstances
+
 namespace Vive.Core.Disposal
 open AdmissionInstances
 
