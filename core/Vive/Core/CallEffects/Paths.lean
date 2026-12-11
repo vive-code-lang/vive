@@ -46,7 +46,7 @@ private theorem collected {policy : CallPolicy} {p : Checked} (storage : policy.
     cases Except.ok.inj run
     exact ⟨seeding,calling⟩
   | cons q rest ih =>
-    rw [CallPolicy.collectBodies] at run
+    rw [CallPolicy.collectBodies_cons] at run
     obtain ⟨reason,violation,run⟩ := Result.bind_ok run
     obtain ⟨calls,sites,run⟩ := Result.bind_ok run
     have member := members (List.mem_cons_self (a := q) (l := rest))

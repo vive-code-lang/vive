@@ -27,7 +27,7 @@ private theorem local_seeds {p : Checked} (stored : CallPolicy.native policy p =
   induction qs generalizing roots edges with
   | nil => cases run; simp [Violation]
   | cons q rest ih =>
-    rw [CallPolicy.collectBodies] at run
+    rw [CallPolicy.collectBodies_cons] at run
     obtain ⟨issue,read,run⟩ := Result.bind_ok run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
     rw [ih run]

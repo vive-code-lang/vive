@@ -115,7 +115,7 @@ private theorem collected (hit : CallPolicy.collectBodies policy native qs direc
   induction qs generalizing direct edges with
   | nil => cases mem
   | cons x xs ih =>
-    rw [CallPolicy.collectBodies] at hit
+    rw [CallPolicy.collectBodies_cons] at hit
     obtain ⟨_,read,hit⟩ := Result.bind_ok hit
     obtain ⟨_,_,more⟩ := Result.bind_ok hit
     rcases List.mem_cons.mp mem with rfl | tail

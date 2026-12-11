@@ -47,7 +47,7 @@ private theorem collected (ran : CallPolicy.collectBodies policy native qs roots
   induction qs generalizing edges roots with
   | nil => cases ran; exact start
   | cons q rest ih =>
-    rw [CallPolicy.collectBodies] at ran
+    rw [CallPolicy.collectBodies_cons] at ran
     obtain ⟨_,_,ran⟩ := Result.bind_ok ran
     obtain ⟨_,read,ran⟩ := Result.bind_ok ran
     apply ih ran (fun _ h => members (List.mem_cons_of_mem _ h))
