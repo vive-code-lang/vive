@@ -11,7 +11,7 @@ Start with the state of the program and the files you need to change.
 | Read signatures, callers or callee bodies before planning an edit | [Signature and context queries](#selected-function-context) | A read-only view of the selected source |
 | Complete an unfinished expression or branch | [Typed holes](../editors/vive/README.md#typed-holes) | Local suggestions and a joint check of proposed fills in memory |
 
-Run the examples from the repository root after the [Surface build](README.md#start-here). The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the editor executable with the pinned Lean toolchain on demand. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
+Run the examples from the repository root after the [Surface build](README.md#start-here). The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the proof reader (`viveCoverage`) with the pinned Lean toolchain on demand. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
 
 ## Try shorter spellings in a package
 
@@ -119,19 +119,15 @@ Here `step` inherits wrapping arithmetic from its file. Moving it to `main.vive`
 d=$(mktemp -d)
 printf 'arithmetic wrapping\nfn step(val x:word) -> y:word = x + 1\n' > "$d/helper.vive"
 printf 'import helper.vive\nfn go(val x:word) -> y:word = step(x)?\n' > "$d/main.vive"
-./dev edit inspect "$d/main.vive" step > "$d/plan.json"
-python3 - "$d/plan.json" <<'PY'
-import json, sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-plan = json.loads(path.read_text())
-plan["edits"]["helper.vive::step"]["move_to"] = "main.vive"
-plan["checks"] = [{"entry": "go", "inputs": ["18446744073709551615"],
-                   "expect": {"status": "ok", "result": 0}}]
-path.write_text(json.dumps(plan))
-PY
-./dev edit preview "$d/main.vive" "$d/plan.json" > "$d/preview.json"
+./dev edit inspect "$d/main.vive" step > "$d/before.json"
+cat > "$d/plan.json" <<'PLAN'
+{
+  "edits": {"helper.vive::step": {"move_to": "main.vive"}},
+  "checks": [{"entry": "go", "inputs": ["18446744073709551615"],
+              "expect": {"status": "ok", "result": 0}}]
+}
+PLAN
+./dev edit preview "$d/main.vive" "$d/before.json" "$d/plan.json" > "$d/preview.json"
 python3 - "$d/preview.json" <<'REPORT'
 import json, sys
 with open(sys.argv[1]) as stream:
@@ -143,7 +139,7 @@ REPORT
 The summary prints `preview`, a move to `main.vive::step` and a passing Reference check with result 0. The full report, including proof coverage, is in `preview.json`. Preview reads and checks the files without writing them. Apply reruns the checks against the files on disk.
 
 ```sh
-./dev edit apply "$d/main.vive" "$d/plan.json" > "$d/applied.json"
+./dev edit apply "$d/main.vive" "$d/before.json" "$d/plan.json" > "$d/applied.json"
 cat "$d/main.vive"
 ```
 
@@ -154,8 +150,8 @@ The reply in `applied.json` has `status: applied`. The moved definition has an e
 1. Run `./dev edit inspect ROOT` to list loaded files and editable definitions. `ROOT` accepts a standalone `.vive` file, a package directory or a manifest. Repeat `--feature NAME` for selected package features on inspect, preview and apply.
 2. Run `./dev edit inspect ROOT SELECTOR …` to generate the `edits` object. A selector is `path::name` relative to the root directory. Inspection also accepts a unique unqualified name. Select a package interface and its implementation separately. For numeric instances, select the authored definition. Foreign bindings without bodies, generated instructions and archive contents have no editable source.
 3. Preserve each row's `expect`. It records the old header, body, resolved arithmetic, checked contract and direct callee contracts. A row containing only `expect` pins that definition. Include a callee this way if your change depends on its body. An unrelated private edit can coexist with the plan, and admission still checks any new callers.
-4. Add an operation to each row you want to change. Append optional `checks` to the plan as in the move example. Supply an independent expected observation for each input. Encode large integers as decimal strings to preserve precision across JSON clients.
-5. Run `./dev edit preview ROOT PLAN`, inspect the report, then run `./dev edit apply ROOT PLAN`. Both commands accept multiple plan files or `-` for standard input. Distinct edits for the same selector conflict.
+4. Write the operations in a second plan using the same selectors, or add them directly to the inspected rows. Include optional `checks` as in the move example. Supply an independent expected observation for each input. Encode large integers as decimal strings to preserve precision across JSON clients.
+5. Preview and apply with the same plan files. Use `-` for a plan on standard input. Across all plans, each selector needs one `expect` and can have one set of operations. Keep paired operations such as `header` and `body` in the same row. Different revisions or different sets of operations for one selector produce `E_CONFLICT`.
 
 | Operation | Replacement |
 | --- | --- |
@@ -238,7 +234,7 @@ fixture=surface/tests/editing/provider-snapshot/fixtures
 
 Look for `context_status: checked-signatures` and `revision_scope: surface-source-graph-and-core-provider-closure`. If Surface validation fails, inspection returns a diagnostic with `context_status: unavailable-surface-check-failed`. Use `--context` only for inspection with a provider. To apply, use the combined `revision` with `--expect` and `--body-file` as above, keeping the provider argument.
 
-The default provider query is interpreted. Select `--lake PATH` for a specific pinned Lake executable or `--core-query compiled` for repeated queries through the declaration executable. Both engines refresh the provider before reporting context or replacing the root body. Provider inspection reads declarations without executing provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
+The default provider query is interpreted. Select `--lake PATH` for a specific pinned Lake executable or `--core-query compiled` to run the declaration executable. Each command prepares its reader once. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
 
 For either single-body mode, `./surface/vive edit` returns JSON on stdout with exit 0 for successful inspection or application. Read `validation` on inspection. A source or edit refusal exits 2 with `status: rejected` on stderr. A Core refusal carries `S_CORE_REJECTED` and the dependency path. A refresh, transport or I/O failure exits 3 with `status: tool-error`. Existing scripts invoking [`surface/tools/edit.py`](tools/edit.py) directly receive exit 2 for both refusals and tool errors.
 
@@ -283,10 +279,10 @@ The single-body writer requires a regular entry file with one hard link and refu
 
 After an editor change, run the affected example from inspection through application. Check the resulting source and its behavior. Keep the fields, exit codes and recovery advice here aligned with the [provider-bound specification](spec/SPEC.md#provider-bound-editor) and the [integration cases](../core/tests/integration/tooling/edits.py).
 
-For the batch editor, run the [integration cases](../core/tests/integration/tooling/edits.py) after building `viveLsp`. They exercise stale revisions, coordinated caller updates, cross-file moves, package interfaces and rollback.
+For the batch editor, run the [integration cases](../core/tests/integration/tooling/edits.py) after building `viveCoverage`. They exercise stale revisions, coordinated caller updates, cross-file moves, package interfaces and rollback.
 
 ```sh
-./dev build viveLsp
+./dev build viveCoverage
 python3 core/tests/integration/tooling/edits.py
 ```
 

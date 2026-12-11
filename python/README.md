@@ -58,11 +58,11 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
 }
 ```
 
-Use `--entry` and a JSON array of `--inputs` to run a typed call.
+Use `--entry` and pass the values in declaration order after `--inputs`.
 
 ```sh
 vive check choice.vive
-vive run choice.vive --entry choose --inputs '[false,34,52]'
+vive run choice.vive --entry choose --inputs false 34 52
 ```
 
 The call returns `{"status":"ok","value":52}`. To compile an executable with
@@ -70,7 +70,7 @@ those inputs fixed, run the following commands. The executable reports `52`
 in `rows[0].word`.
 
 ```sh
-vive build choice.vive --entry choose --inputs '[false,34,52]' --output choice
+vive build choice.vive --entry choose --inputs false 34 52 -o choice
 ./choice
 ```
 
@@ -84,7 +84,10 @@ forms. Run `vive --help` for commands available in the wheel.
 ## Look up a call
 
 Query a bundled module by its import path. A file at that path in your
-working directory takes precedence.
+working directory takes precedence. When a framed file imports a library,
+Vive first looks beside that source file. `build`, `emit-core` and
+`emit-core-export` keep the same library selection when the output
+directory changes. Keep the selected sources available to compile emitted Core.
 
 ```sh
 vive signature std/byte_translate.vive --entry byte_lookup_rows

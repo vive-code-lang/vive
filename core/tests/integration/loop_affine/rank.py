@@ -163,14 +163,10 @@ def checked_buffer(data):
 
 
 def check_native(work, rows, binary, core, cc):
-    sources = []
     names = sorted({c.name for c in rows})
-    for name in names:
-        path = work / f"{name}.c"
-        with path.open("w") as f:
-            subprocess.run([binary / "nativeC", "export", SOURCE, name, f"vive_{name}"],
-                           stdout=f, check=True)
-        sources.append(path)
+    pairs = [arg for name in names for arg in (name, f"vive_{name}")]
+    subprocess.run([binary / "nativeC", "export-many", SOURCE, work, *pairs], check=True)
+    sources = [work / f"vive_{name}.c" for name in names]
     library = work / "rank.so"
     subprocess.run([cc, "-O2", "-std=c11", "-shared", "-fPIC", "-pthread", "-I", core / "runtime",
                     *sources, core / "runtime/runtime.c", "-o", library], check=True)
@@ -250,7 +246,7 @@ int main(void) {
         ("triangle_strict", " = aff_column;", 28), ("triangle_inclusive", " = aff_column;", 36),
     ]:
         listing = subprocess.check_output(
-            [llvm_tool("llvm-cov"), "show", binary, f"-instr-profile={profile}", work / f"{name}.c"],
+            [llvm_tool("llvm-cov"), "show", binary, f"-instr-profile={profile}", work / f"vive_{name}.c"],
             text=True)
         (work / f"{name}.coverage").write_text(listing)
         # Counts on the coordinate assignment measure visits to scheduled points.

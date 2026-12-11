@@ -256,7 +256,7 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 ./dev opt probe "$out/short.vir"
 ```
 
-`--save-case` captures the admitted program and inputs before execution, then adds the first difference on failure. It records the expectation, disabled passes and active loop profile, as does `opt repro`. Supply `-- INPUTS...` to try new inputs or `--expect null` to clear a saved expectation. `VIVE_LOOP_PROFILE` overrides a saved profile. Replay uses the current runtime and `CC`.
+`--save-case` captures the admitted program and inputs before execution, then adds the first difference on failure. It records the expectation, disabled passes and active loop profile, as does `opt repro`. Both `./dev probe` and `./dev opt probe` reuse the saved inputs and expectation by default. Supply `-- INPUTS...` to try new inputs. To compare just the two executors on the reduced case, run `./dev probe "$out/short.vir" --expect null`. This clears the expectation for this run. `VIVE_LOOP_PROFILE` overrides a saved profile. Replay uses the current runtime and `CC`.
 
 ### Interpret the timing fields
 
@@ -282,4 +282,4 @@ Use `--surface` to lower a Surface entry and map a source line back to checked C
 
 The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path. Use `--core-library FILE` to supply a provider or `--calls shared` to investigate helper boundaries. With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the Surface probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
-For regression checks, run `./dev check optimizer` for the optimizer tools or `./dev check bounds` for byte bounds. `./dev check surface --test surface.tests.component.test_shifts` selects a named unittest in the invoking Python environment. Broad Surface discovery restores archived research fixtures and uses the authoring suite's pinned environment. See the [test guide](../../surface/TESTING.md) and `./dev check --help`.
+For regression checks, run `./dev check optimizer` for the optimizer tools or `./dev check bounds` for byte bounds. Use `./dev check surface --test component.test_shifts` to run the shift tests. See the [test guide](../../surface/TESTING.md) and `./dev check --help` for other selections.

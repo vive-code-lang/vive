@@ -74,27 +74,32 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         check_packed(CORE, out)
-        objects = []
-        for source, procedure, name in (("byte_order", "byte_compare", "order"), ("byte_search", "byte_find", "find"),
-                                        ("byte_search", "byte_rfind", "rfind"),
-                                        ("byte_search", "byte_trim_start", "prefix")):
-            path = CORE / "std" / (source + ".vive")
-            for backend, suffix, extra in ((CORE / "tools/rust_host.py", ".rs", ()), ("nativeC", ".c", ("vive_" + name,))):
-                with (out / (name + suffix)).open("w") as file:
-                    subprocess.run([BIN / backend, "export", path, procedure, *extra], check=True, stdout=file)
-            obj = out / (name + ".o")
-            subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-I", CORE / "runtime",
-                            "-c", out / (name + ".c"), "-o", obj], check=True)
-            objects.extend(["-C", f"link-arg={obj}"])
+        roots = {
+            "byte_order": [("byte_compare", "order")],
+            "byte_search": [("byte_find", "find"), ("byte_rfind", "rfind"), ("byte_trim_start", "prefix")],
+        }
+        rust = CORE / "tools/rust_host.py"
+        bindings, objects = [], []
+        for module, entries in roots.items():
+            source = CORE / "std" / f"{module}.vive"
+            pairs = [arg for proc, name in entries for arg in (proc, "vive_" + name)]
+            subprocess.run([BIN / "nativeC", "export-many", source, out, *pairs], check=True)
+            for proc, name in entries:
+                bindings.extend([source, proc, out / f"{name}.rs"])
+                obj = out / f"vive_{name}.o"
+                subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-I", CORE / "runtime",
+                                "-c", obj.with_suffix(".c"), "-o", obj], check=True)
+                objects.extend(["-C", f"link-arg={obj}"])
+        subprocess.run([rust, "export-many", "--lib-dir", out, *bindings], check=True)
         guard_test = out / "order_bounds"
         arch = ["-mcpu=native"] if platform.machine() in ("arm64", "aarch64") else []
         subprocess.run([os.environ.get("CC", "cc"), "-O3", *arch, "-I", CORE / "runtime",
-                        out / "order.c", Path(__file__).with_name("order_bounds.c"), "-o", guard_test],
+                        out / "vive_order.c", Path(__file__).with_name("order_bounds.c"), "-o", guard_test],
                        check=True)
         subprocess.run([guard_test], check=True)
         driver = out / "driver.rs"
         driver.write_text(DRIVER)
-        subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-O", driver,
+        subprocess.run([rust, "rustc", "-L", out, "--edition=2021", "-Awarnings", "-O", driver,
                         *objects, "-o", out / "driver"], check=True)
         subprocess.run([out / "driver"], check=True)
 

@@ -20,7 +20,7 @@ PROOFS = [
 
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
-    'core-formal': (['Vive', 'viveLsp', 'vive', 'viveCoverage', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
+    'core-formal': (['Vive', 'vive', 'viveCoverage', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
         (ROOT / 'scripts/check_lean.py', '--with-core'),
         *PROOFS, CORE / 'std/tests/sync/Arena.lean', 'tooling/programs.py', 'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean',
         'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'integers/Rendered.lean', 'foreign_callback/Ownership.lean',

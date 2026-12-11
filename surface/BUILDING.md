@@ -117,7 +117,7 @@ cc -std=c11 -I"$out/lib" "$out/client.c" -L"$out/lib" -lvive \
 
 The client prints `55` and `210` on separate lines. Read payload fields only when `ok` is true. For a function returning a Surface `Result`, a successful call can carry the tagged `Err` alternative. A trap sets `ok` to false.
 
-The output directory must be new, with an existing parent. It contains `libvive.so`, the C header, `api.json`, `manifest.json` and license notices. A single entry defaults to the C symbol `vive_entry`. With `--export-name`, use an ASCII C identifier beginning with `vive_`.
+The output directory must be new, with an existing parent. It contains `libvive.so`, the C header, `api.json` and license notices. Wait for `manifest.json` before reading the bundle. The builder publishes it last, after rechecking the source and any provider. A single entry defaults to the C symbol `vive_entry`. With `--export-name`, use an ASCII C identifier beginning with `vive_`.
 
 To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. For either form, `nativeC export-many` checks the entire generated Core module before emitting the selected entries.
 
@@ -127,7 +127,9 @@ out=$(mktemp -d)
   --entries increase flip choose at -o "$out/lib"
 ```
 
-Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md), [provider](tests/build/library-provider/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
+If a function calls a Core provider, pass `--core-library FILE`. The running Surface compiler checks and reloads the provider by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode. Try the [single-entry](tests/build/library-provider/README.md) or [grouped](tests/build/library-provider-group/README.md) C caller.
+
+Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
 
 ## Export runtime inputs
 

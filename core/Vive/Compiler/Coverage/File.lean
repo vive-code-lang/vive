@@ -1,36 +1,31 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage
-import Vive.Compiler.Coverage.Command
 
 namespace Vive.Compiler.Coverage
 open Core
 
-private def FileInput.resolve (input : FileInput) (name : String) : Result String := do
-  let ⟨p,root,evidence⟩ := input
-  let owned := ownedByFile root
-  if evidence matches .standalone _ then
-    let q ← p.procedure name
-    unless owned q || publicEntry evidence (some root) q do
-      throw s!"procedure '{name}' is outside the public interface of '{root}'"
-  if evidence matches .client _ then
-    let candidates := p.procs.filter fun q => owned q && (q.decl.name == name || q.decl.sourceName == name)
-    let [entry] := candidates | throw s!"unknown or ambiguous Surface entry '{name}'"
-    return entry.decl.name
-  return name
+private def FileInput.owned (input : FileInput) : CheckedProc → Bool :=
+  match input.evidence with
+  | .package .. => ownedByPackage input.root
+  | _ => ownedByFile input.root
 
-def FileInput.query (input : FileInput) (args : List String) : Result JsonOutput.Value := do
-  let ⟨p,root,evidence⟩ := input
-  if args == ["--typing"] then return declaredTyping p
-  let owned := ownedByFile root
-  if args == ["--entries"] then return ← inventory p owned evidence
-  let some name := args.head? | report p none (some root) evidence
-  let key ← input.resolve name
-  if args == [name,"--waits"] then return ← waits p key
-  report p (some key) (some root) evidence
+private def FileInput.resolve (input : FileInput) (name : String) : Result String := do
+  if input.evidence matches .standalone _ then
+    let q ← input.program.procedure name
+    unless input.owned q || publicEntry input.evidence (some input.root) q do
+      throw s!"procedure '{name}' is outside the public interface of '{input.root}'"
+    return name
+  let candidates := input.program.procs.filter fun q =>
+    input.owned q && (q.decl.name == name || q.decl.sourceName == name)
+  let [entry] := candidates | do
+    let kind := if input.evidence matches .package .. then "root package member" else "Surface entry"
+    throw s!"unknown or ambiguous {kind} '{name}'"
+  return entry.decl.name
 
 /-- Compare only the public C export produced with these pass settings. -/
-private def FileInput.external (input : FileInput) (name : String) (passes : List String)
-    (options : Optimizer.Options) : Result JsonOutput.Value := do
+private def FileInput.external (input : FileInput) (name : String) (passes : List String) :
+    Result JsonOutput.Value := do
+  let options ← passes.foldlM Optimizer.Options.disable {}
   let key ← input.resolve name
   let p := input.program
   let (graph,named) ← p.prepareRoots key
@@ -47,34 +42,21 @@ private def FileInput.external (input : FileInput) (name : String) (passes : Lis
   return JsonOutput.object [("symbol",.string units.request.symbol),("without",JsonOutput.encode passes),
     ("exports",JsonOutput.encode [row])]
 
-private structure Options where
-  without : Array String := #[]
-  query : List String := []
-  library : Option System.FilePath := none
-  metadata : Option System.FilePath := none
+/-- Scopes shared by file and project queries. -/
+inductive Query where
+  | exports
+  | entries
+  | typing
+  | procedure (name : String)
+  | waits (name : String)
+  | external (name : String) (without : List String)
 
-private def parse (opts : Options) : List String → Option Options
-  | [] =>
-    if opts.query.length ≤ 1 || opts.query matches [_, "--waits"] then some opts else none
-  | "--core-library" :: file :: rest =>
-    if opts.library.isSome then none else parse {opts with library := some file} rest
-  | "--host-types" :: file :: rest =>
-    if opts.metadata.isSome then none else parse {opts with metadata := some file} rest
-  | "--without" :: pass :: rest => parse {opts with without := opts.without.push pass} rest
-  | ["--core-library"] | ["--host-types"] | ["--without"] => none
-  | key :: rest => parse {opts with query := opts.query ++ [key]} rest
-
-def file (path : System.FilePath) (args : List String) : IO UInt32 := do
-  let some opts := parse {} args | IO.eprintln usage; return 2
-  let grants ← opts.metadata.mapM IO.FS.readFile
-  let input ← loadFile path opts.library grants
-  if !opts.without.isEmpty then
-    let [name] := opts.query | IO.eprintln usage; return 2
-    if name.startsWith "--" then IO.eprintln usage; return 2
-    let passes := opts.without.toList
-    let options ← readExportOptions (passes.flatMap fun p => ["--without",p])
-    IO.println (← IO.ofExcept (input.external name passes options.optimizer)).compress
-  else IO.println (← IO.ofExcept (input.query opts.query)).compress
-  return 0
+def FileInput.query (input : FileInput) : Query → Result JsonOutput.Value
+  | .exports => report input.program none (some input.root) input.evidence
+  | .entries => inventory input.program input.owned input.evidence
+  | .typing => pure (declaredTyping input.program)
+  | .procedure name => do report input.program (some (← input.resolve name)) none input.evidence
+  | .waits name => do waits input.program (← input.resolve name)
+  | .external name passes => input.external name passes
 
 end Vive.Compiler.Coverage

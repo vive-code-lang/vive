@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations
 import Vive.Surface.Program
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Operations.TypedUnit
@@ -140,6 +141,11 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
   let path ← stringField r "path"
+  if op == "provider-snapshot" || op == "provider-sources" then
+    let file := FilePath.mk path
+    match ← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") with
+    | .ok envelope => return toJson envelope
+    | .error why => throw <| IO.userError (Provider.rejection file why).compress
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
@@ -216,8 +222,8 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
       return productJson (← bind dir)
     IO.FS.withTempDir fun dir => do
       let prod ← bind (← IO.FS.realPath dir)
-      let result ← if op == "run" then runCoreIn dir prod.text p.checked.types fn.result
-        else buildCoreIn dir prod.text (← stringField r "output") ((string? r "opt").getD "2")
+      let result ← if op == "run" then runCoreIn dir prod p.checked.types fn.result
+        else buildCoreIn dir prod (← stringField r "output") ((string? r "opt").getD "2")
       return (productJson prod).setObjVal! "observation" result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 

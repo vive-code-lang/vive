@@ -13,7 +13,7 @@ from surface.tools import edit
 from surface.tools.json_wire import encode
 
 
-BINARY = edit.ROOT / 'core/.lake/build/bin/viveLsp'
+BINARY = edit.ROOT / 'core/.lake/build/bin/viveCoverage'
 
 
 class Rejected(edit.EditError):
@@ -170,20 +170,17 @@ def propose(program, edits):
     patches = defaultdict(list)
     targets, moves = {}, {}
     conflicts = []
-    for key, change in edits.items():
+    for key, (expected, change) in edits.items():
         file, _, name = key.partition('::')
         if file not in program.texts or not name:
             raise Rejected('E_ENTRY', f'select a loaded file and declaration: {key}')
         old = program.revision(key) if key in program.spans else None
-        if type(change) is not dict or 'expect' not in change or not isinstance(change['expect'], (dict, type(None))):
-            raise Rejected('E_ARGUMENT', f'{key} needs an expected revision')
-        if change['expect'] != old:
-            expected = change['expect']
+        if expected != old:
             fields = ['presence'] if expected is None or old is None else [
                 k for k in sorted(old.keys() | expected.keys()) if old.get(k) != expected.get(k)]
             conflicts.append(dict(entry=key, changed=fields, current=old))
             continue
-        actions = change.keys() - {'expect'}
+        actions = change.keys()
         if not actions:
             continue
         if old is None:
@@ -293,15 +290,29 @@ def impact(before, after, targets, moves):
 
 
 def combine(plans):
-    edits, checks = {}, []
+    """Pair each inspected revision with at most one distinct set of operations."""
+    revisions, changes, checks = {}, {}, []
     for plan in plans:
         if type(plan) is not dict or type(plan.get('edits')) is not dict or plan.keys() - {'edits', 'checks'}:
             raise Rejected('E_ARGUMENT', 'expected edits by selector and optional Reference checks')
-        for key, change in plan['edits'].items():
-            if key in edits and change != edits[key]:
+        for key, row in plan['edits'].items():
+            if type(row) is not dict:
+                raise Rejected('E_ARGUMENT', f'expected an edit object for {key}')
+            operations = row.copy()
+            if 'expect' in operations:
+                expected = operations.pop('expect')
+                if revisions.setdefault(key, expected) != expected:
+                    raise Rejected('E_CONFLICT', f'conflicting revisions for {key}')
+            current = changes.setdefault(key, {})
+            if current and operations and current != operations:
                 raise Rejected('E_CONFLICT', f'conflicting edits for {key}')
-            edits[key] = change
+            current.update(operations)
         checks.extend(plan.get('checks', ()))
+    edits = {}
+    for key, operations in changes.items():
+        if key not in revisions or not isinstance(revisions[key], (dict, type(None))):
+            raise Rejected('E_ARGUMENT', f'{key} needs an expected revision')
+        edits[key] = (revisions[key], operations)
     return edits, encode(checks)
 
 
