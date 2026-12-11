@@ -4254,9 +4254,9 @@ wide frame. Later changes update just the relevant group. The
 [occupancy proof](../Vive/Core/Check/Flow/Presence.lean)
 relates both operations to the state of each slot. When
 a mask needs more than 64 bits, the [image writer](../Vive/Compiler/Package/Image.lean)
-stores just the words that changed since the preceding instruction. [The decoder restores every
-mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
-full masks remain readable. To share a checked body with an older
+encodes the changes in one pass over the mask array. An empty row
+reuses the previous mask. [The decoder restores every mask](../Vive/Compiler/Package/MaskDeltas.lean).
+Existing archives with full masks remain readable. To share a checked body with an older
 compiler that cannot read `xor64`, pack it with that compiler. Native
 objects, headers and the calling convention are unaffected.
 
