@@ -63,7 +63,7 @@ instance : DecidableEq Form := fun a b =>
 namespace Form
 
 /-- With the same terms, a smaller or equal offset gives at least as strong a bound. -/
-@[inline] def subsumes (f g : Form) : Bool :=
+def subsumes (f g : Form) : Bool :=
   letI := Terms.decEq f.terms g.terms
   decide (f.offset ≤ g.offset ∧ f.terms = g.terms)
 
