@@ -168,8 +168,10 @@ Inside a package, `import low as m` followed by `import high as m`
 could silently redirect `m.read()?` to another module. A file and
 a package module could also share an alias. These conflicts now
 produce `S_IMPORT`. This includes implicit qualifiers. For example,
-`import disk` conflicts with `import high as disk`. Remove an unused
-import or choose distinct qualifiers and update each call.
+both `import disk` and `import "disk"` conflict with
+`import tools as disk`. To keep `disk.value(1)?` bound to the file,
+use `import tools` and call the other procedure as `tools.value(1)?`.
+Drop unused imports. If you rename a qualifier, update its calls.
 
 ```vive
 import low as a
@@ -183,6 +185,8 @@ With `import alpha.vive` and `import beta.vive`, draft 490 could
 pick the last module offering `value` and even bypass a private
 local procedure. A local name now wins. If no local name matches
 and both modules provide the procedure, the short call is ambiguous.
+This also applies when one import is a typed module and the other
+is a plain file.
 
 Use `import alpha as a` and call `a.value(x)?` to select that
 module. For a type shared by two imports, use `a.Cell` or define
@@ -728,9 +732,11 @@ A procedure of the same name takes precedence over a fragment.
 | Choose a returned value | `{ if a < b { return a; } return b; }` | `=> if a < b then a else b;` |
 | Declare a nominal domain | `domain Word = 0..18446744073709551615;` | `domain Word = word;` |
 
-A public record of built-in widths can serve both value and place
-functions. For example, declare `pub record Count { value:word; }`
-once and import it in both callers.
+A public record with built-in integer or Boolean fields and no
+layout or permission annotations works in value and place functions.
+For example, declare `pub record Count { value:word; }` once. After
+`import types as t;`, both callers can write `c := t.Count(n);`.
+In a value function use `c.value`. In a place function use `unpack(c, out);`.
 
 In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
 You can use `sum` as a function, local or field name.
