@@ -373,6 +373,13 @@ has that range and `Small` is narrower, widen before shifting.
 `Small(Word(x) <<% k)` checks the narrowed result. Keep `<<` or `>>`
 to reject counts outside 0–63.
 
+Retest generic masked shifts even if a draft 490 archive loads. A saved
+promise that accepts narrow intervals can make repacking fail with
+`.numeric now needs`. Run `./vive package contract DIR` and check
+which types callers use. If you accept the new requirement, add
+`"fixedWidth":true` to that function’s `numeric` object in the
+saved promise and repack.
+
 Narrow built-ins also check the count against the operand width.
 For `b:u8`, `b >> 8` traps. `word(b) >> 8` yields zero. A declared
 integer interval uses a 64-bit carrier.
@@ -675,7 +682,7 @@ Keep the spelling on the left when it expresses your intent.
 
 | Task | Existing form | Alternative |
 | --- | --- | --- |
-| Select two code bits | `Role::Busy.mask \| Role::Ready.mask` | `maskof(Role Busy Ready)` |
+| Bind a static code mask | `static let bits = Role::Busy.mask \| Role::Ready.mask` | `static bits := maskof(Role Busy Ready)` |
 | Declare a fresh local | `let count:u32 = 3` | `count:u32 := 3` |
 | Scope a fresh owner | `using row:T = acquire()?` | `using row:T := acquire()?` |
 | Group case fields | `Shift first:word last:word` | `Shift first last:word` |
