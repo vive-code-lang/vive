@@ -36,7 +36,8 @@ theorem action_wait {a : Activation} (wait : blocks g (action cfg a)) :
       split at wait <;> first | assumption | contradiction
     exact ⟨_,_,_,_,site,read,waited⟩
 
-private theorem active {a : Activation} (rows : a.held.1.1 = []) (wait : blocks w.protocols (action cfg a)) :
+/-- A resolved protocol wait leaves the active frame and its world untouched. -/
+theorem blocked_active {a : Activation} (rows : a.held.1.1 = []) (wait : blocks w.protocols (action cfg a)) :
     Scheduler.active p cfg policy a w = .ok (.active a,w) := by
   obtain ⟨_,_,_,cmd,site,read,waited⟩ := action_wait wait
   simp only [Scheduler.active,hit site]
@@ -66,13 +67,13 @@ private theorem blocked_visit (advance : Activation → σ → Result (Task × �
     of the frame tree, memory, physical banks or protocol state. -/
 theorem blocked_step (ready : Ready plan id w.protocols d q t) (wait : blocked cfg w.protocols t tick) :
     Scheduler.step p cfg policy tick w t = .ok (t,w) :=
-  blocked_visit _ (fun _ h b => active h b) ready wait
+  blocked_visit _ (fun _ h b => blocked_active h b) ready wait
 
 theorem blocked_hosted (ready : Ready plan id w.protocols d q t) (wait : blocked cfg w.protocols t tick) :
     Hosted.step driver p cfg policy tick (w,host) t admit = .ok (t,w,host) := by
   apply blocked_visit _ _ ready wait
   intro a rows blocked_
-  have step := active (p := p) (policy := policy) rows blocked_
+  have step := blocked_active (p := p) (policy := policy) rows blocked_
   obtain ⟨_,_,_,_,site,_⟩ := action_wait blocked_
   simp only [Hosted.select,site,Bool.false_and,Bool.false_eq_true,↓reduceIte]
   unfold Hosted.advance Hosted.observe
