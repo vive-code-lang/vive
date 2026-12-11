@@ -33,8 +33,17 @@ def source (condition : String → Option Bool) (header name : String) (returnTy
   let text := header.extract first.slice.startPos last.slice.stopPos
   preprocessing condition [] [] (text.splitOn "\n")
 
-def consume (text : String) (tokens : Tokens) : Option Tokens := do
-  tokens.dropPrefix? (← Lexer.tokenize text)
+-- Keep thunk creation and forcing separate so Lean lifts the thunk,
+-- leaving the lexer call out of the module initializer.
+@[noinline] private def fragment (text : String) : Thunk (Option Tokens) :=
+  Thunk.mk fun _ => Lexer.tokenize text
+
+private def matchFragment (expected : Thunk (Option Tokens)) (tokens : Tokens) : Option Tokens := do
+  tokens.dropPrefix? (← expected.get)
+
+/-- Tokenize a literal grammar fragment once, when its reader first runs. -/
+@[inline] def consume (text : String) (tokens : Tokens) : Option Tokens :=
+  matchFragment (fragment text) tokens
 
 def complete (text : String) (tokens : Tokens) : Option Unit := do
   let tail ← consume text tokens
