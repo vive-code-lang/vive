@@ -8,21 +8,32 @@ import Vive.Surface.Driver.FrameSignature
 namespace Vive.Surface.Authoring
 open Lean Driver.FrameRequest
 
+private abbrev Ranges := Std.HashMap (Nat × Nat) Definition
+
 private structure FrameDocument where
   text : Document
-  ranges : Std.HashMap (Nat × Nat) Definition
+  ranges : Ranges
+  values : Thunk (Except String Ranges) := Thunk.pure (.ok {})
+
+private def FrameDocument.range? (doc : FrameDocument) (site : Nat × Nat) : Except String (Option Definition) := do
+  if let some r := doc.ranges[site]? then return some r
+  return (← doc.values.get)[site]?
 
 private def frameDocument (path src : String) : Except String FrameDocument := do
   let doc := Document.ofString src
   let mut rows := Array.replicate doc.starts.size #[]
   for t in ← lexFrame path src 1 do
     unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
-  unless Preamble.present src do return ⟨doc,doc.lineRanges rows⟩
-  let mut ranges := doc.frameRanges rows
-  let (parsed,_) ← readGraphUnit path src path
-  for d in parsed.declarations do
-    if d.bodySpan.isSome then ranges := ranges.insert d.name.toSite.key (doc.valueRange d)
-  return ⟨doc,ranges⟩
+  unless Preamble.present src do return {text := doc,ranges := doc.lineRanges rows}
+  -- A frame-only caller can import lowered value functions. Their
+  -- original headers and bodies come from the value parser.
+  let values := Thunk.mk fun _ => do
+    let (parsed,_) ← readGraphUnit path src path
+    let mut ranges : Ranges := {}
+    for d in parsed.declarations do
+      if d.bodySpan.isSome then ranges := ranges.insert d.name.toSite.key (doc.valueRange d)
+    return ranges
+  return ⟨doc,doc.frameRanges rows,values⟩
 
 private structure FrameSources where
   types : Frame.TypeNames
@@ -51,7 +62,7 @@ private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (
   unless selected do return row.setObjVal! "body" (toJson ("omitted; use --expand " ++ name))
   if let some text := s.documents[sig.file]? then
     let doc ← text.get
-    if let some span := doc.ranges[(sig.line,sig.column)]? then
+    if let some span ← doc.range? (sig.line,sig.column) then
       return row.mergeObj <| Json.mkObj [
         ("header",toJson (doc.text.extractCharacters span.start span.body)),
         ("body",toJson (doc.text.extractCharacters span.body span.stop))]
