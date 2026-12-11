@@ -28,6 +28,8 @@ theorem Produces.returns (run_ : Produces p pol f m (Post.exact ok fields after)
   obtain ⟨n,_,_,_,ran,rfl,rfl,rfl⟩ := run_
   exact ⟨n,ran⟩
 
+variable {p : Checked} {pol : RunPolicy} {m : Memory}
+
 /-- Any completed run, regardless of fuel, observes the proved outcome. -/
 theorem Produces.observed (h : Produces p pol f m P)
     (actual : Machine.exec p pol fuel f [] m = .ok (stop,t)) :

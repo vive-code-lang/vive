@@ -10,6 +10,9 @@ open Vive.Core Reference Library
 
 open ViveProofs.Objects (Window)
 
+section
+variable {s : Bank} {P : Post}
+
 theorem At.load (w : Window) (site : q.code[pc]? = some (.step (.object (.read dst src idx w.shape)) yes no))
     (view_ : readByteView (packed n s) src = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
     (update : ∀ value, (packed n s).set! dst (some value) = packed n (s.set dst (some value)))
@@ -31,6 +34,8 @@ theorem At.store (w : Window) (site : q.code[pc]? = some (.step (.object (.write
     (source : liveAt (packed n s) src = .ok value) (bound : i < w.n) (fits : w.n < UInt64.size)
     (external : w.view.external) (next : At p pol q n yes (w.set m i value) s P) : At p pol q n pc m s P := by
   exact advance site ((w.write view_ index source (Nat.lt_trans bound fits)).trans (if_pos ⟨bound,external⟩)) next
+
+end
 
 section
 
