@@ -104,6 +104,11 @@ def loop_plan(path, *args):
     return compiled(path, 'loopPlans', *args, replays=(INTEGRATION / 'loop_plans/Replay.lean',))
 
 
+def program_test(reader, *args):
+    return compiled(f'tooling/{reader}.lean', 'surfacePrograms', *args,
+                    replays=(INTEGRATION / 'tooling/ProgramTests.lean',))
+
+
 def lane_clients():
     base = INTEGRATION / 'typed_lanes'
     tools = ('nativeC', REFERENCE_CASES)
@@ -123,10 +128,8 @@ LINKED_CALLS = [
 ]
 CORRESPONDENCE = [
     unit('CoreTyping'), unit('ReferenceOwnership'),
-    compiled('tooling/Correspondence.lean', 'surfacePrograms', 'correspondence'),
-    compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
-    compiled('tooling/Linking.lean', 'surfacePrograms', 'linking'),
-    compiled('tooling/NativeTransfers.lean', 'surfacePrograms', 'transfers'),
+    program_test('SurfacePrograms'), program_test('Correspondence', 'correspondence'),
+    program_test('Linking', 'linking'), program_test('NativeTransfers', 'transfers'),
 ]
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'

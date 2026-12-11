@@ -95,16 +95,9 @@ srcDir = "tests/integration"
 root = "integers.Rendered"
 moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
-[[lean_lib]]
-name = "ProgramTests"
-srcDir = "tests/integration"
-roots = ["tooling.SurfacePrograms", "tooling.Correspondence", "tooling.Linking", "tooling.NativeTransfers"]
-moreLeancArgs = ["-O0"]
-
 [[lean_exe]]
 name = "surfacePrograms"
-srcDir = "tests/integration"
-root = "tooling.ProgramTests"
+root = "tests.integration.tooling.ProgramTests"
 moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 # The nativeC build already supplies the Reference reader's imported objects.
