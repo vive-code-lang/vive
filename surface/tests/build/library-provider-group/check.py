@@ -22,7 +22,7 @@ from surface.tools.provider_snapshot import decode
 DRIVER = '''import hashlib,json,pathlib,subprocess,sys
 sys.path.insert(0,sys.argv[1])
 from surface.tools.cli import main
-from surface.tools import native_library_group,provider_snapshot
+from surface.tools import native_library,provider_snapshot
 config=json.loads(pathlib.Path(sys.argv[2]).read_text())
 def record(row):
     with open(config['log'],'a') as stream:stream.write(json.dumps(row)+'\\n')
@@ -42,14 +42,14 @@ def command(args,*,timeout=60):
         target.write_bytes(before.replace(old,new))
         record(dict(event='mutated',mode=mode,target=str(target),before=hashlib.sha256(before).hexdigest(),during=hashlib.sha256(target.read_bytes()).hexdigest(),argv=args))
     try:
-        result=subprocess.run(args,cwd=native_library_group.CORE,capture_output=True,text=True,timeout=timeout)
-        record(dict(argv=args,cwd=str(native_library_group.CORE),exit=result.returncode,stdout=result.stdout,stderr=result.stderr))
+        result=subprocess.run(args,cwd=native_library.CORE,capture_output=True,text=True,timeout=timeout)
+        record(dict(argv=args,cwd=str(native_library.CORE),exit=result.returncode,stdout=result.stdout,stderr=result.stderr))
         if result.returncode:raise RuntimeError(f'tool failed ({result.returncode}): {args[0]}\\n{result.stderr[-3000:]}')
         return result.stdout
     finally:
         if mutate and mode.endswith('ABA'):
             target.write_bytes(before);record(dict(event='restored',sha256=hashlib.sha256(target.read_bytes()).hexdigest()))
-native_library_group.command=command
+native_library.command=command
 sys.exit(main(sys.argv[3:]))
 '''
 

@@ -21,7 +21,7 @@ from package_downloads import package_downloads
 from build_mascot_motion import build_motion
 from build_yuzu_studio import render_yuzu_studio
 from build_readme_preview import render_readme
-from specs import render as render_spec
+from specs import Edition
 from build_theme import THEME, build as build_theme
 from documentation import documentation_sources, local_links, maintained_guides, read_page, source_target
 
@@ -401,11 +401,12 @@ def build():
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(shell(title, content, prefix, relative.with_suffix('').as_posix(), kind,
                                     page.toc, archive=source.is_relative_to(DOCS)))
-    for layer in ('surface', 'core'):
+    edition = Edition()
+    for layer in edition.markdown:
         source = ROOT / layer / 'spec'
         destination = SITE / layer / 'spec'
         shutil.copytree(source, destination)
-        content = render_spec(layer, atlas=spec_resources(source / 'SPEC.md') | document_urls)
+        content = edition.render(layer, atlas=spec_resources(source / 'SPEC.md') | document_urls)
         (destination / 'SPEC.html').write_text(content)
         main = re.search(r'<main\b[^>]*>(.*?)</main>', content, flags=re.S)[1]
         index.insert(0, search_entry(f'Vive {layer.title()} language specification', f'{layer}/spec/SPEC.html',

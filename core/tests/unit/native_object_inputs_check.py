@@ -27,10 +27,11 @@ class LinkInputs(unittest.TestCase):
         return path
 
     def read(self, text):
-        trace = self.work / 'link.trace'
-        trace.write_text(text)
-        return native_objects._trace_dependencies(trace, cwd=self.work,
-                                                  temporary=self.staging)
+        binary = self.staging / 'link'
+        binary.with_suffix('.trace').write_text(text)
+        binary.with_suffix('.ld').write_text('client:\n')
+        with patch.object(native_objects.sys, 'platform', 'linux'):
+            return native_objects._link_dependencies(binary, self.work)
 
     def test_gnu_trace_tracks_selected_archive_and_startup_paths_with_spaces(self):
         archive = self.file('actual library/libscore.a', b'!<arch>\n')

@@ -178,14 +178,6 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
   let shorten ← IO.ofExcept (params.getObjValAs? (Option Bool) "shorten")
   return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []) (shorten.getD false))
 
-/-- Keep text after the replaced block outside any trailing line comment. -/
-def Document.replacement (doc : Document) (range : Lean.Lsp.Range) (text : String) (openLine : Bool) : String :=
-  if openLine then
-    let stop := doc.map.positions[range.end.line + 1]?.getD doc.map.source.endPos
-    let rest := doc.map.source.extract (Document.offset doc.map range.end) stop
-    if rest.trim.isEmpty then text else text ++ "\n"
-  else text
-
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
 def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
