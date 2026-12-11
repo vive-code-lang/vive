@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ExitMasks
 import Vive.Core.IR.Display
 import Vive.Core.IR.Lanes.Syntax
 import Vive.Core.IR.Program
@@ -89,9 +90,7 @@ private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat
       -- Named returns already carry the live formals in order. An allocated
       -- frame has only the exit mask and addresses.
       let results := match site.returns with
-        | [] =>
-          let live := decl.exitNames ok
-          decl.args.filterMap fun (s : Slot) => if live.contains s.name then some ("@" ++ s.name) else none
+        | [] => (decl.exitSlots ok).map fun i => "@" ++ slot i
         | uses => uses.map fun (u : Use) => slot u.home ++ " = " ++ name u.value
       "return " ++ (if ok then "ok" else "err") ++ " (" ++ String.intercalate ", " results ++ ")"
     | .fault => "fault"

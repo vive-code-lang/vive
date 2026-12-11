@@ -50,7 +50,7 @@ private def residualPrice (p : CheckedProc) : Nat := Id.run do
   let seedsResult (pc d i : Nat) :=
     (args[d]?.any fun arg => !arg.live && arg.ty.isScalar) &&
     p.graph.heads[pc]! == 0 && (p.graph.valueAt? pc i matches some (.input _))
-  let errors := Thunk.mk fun _ => p.decl.yes.foldl Std.HashSet.erase (p.decl.exitNames false)
+  let errors := Thunk.mk fun _ => p.decl.yes.foldl Std.HashSet.erase (Std.HashSet.ofList p.decl.no)
   let refusalOnly (d : Nat) :=
     args[d]?.any fun arg => !arg.live && arg.ty.isScalar && errors.get.contains arg.name
   let mut folded : Std.HashSet Nat := {}
