@@ -3467,7 +3467,10 @@ zero-extend. The checked integer conversion <code>T(x)</code> requires the value
 fit. Transparent type aliases select the same representation. Declared
 callables, value receivers and record fields named <code>bits</code> retain ordinary lookup.
 <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Native bit transfers</a></p>
-<p>In <code>word(read_id(..)?)</code>, a fixed-width result is evaluated in its own
+<p>Logical <code>fn</code> and physical <code>proc</code> expressions accept both <code>word(x)</code> and
+<code>Word(x)</code> for an unsigned 64-bit conversion. A visible procedure with
+the exact spelling takes precedence, including a lexical function.
+In <code>word(read_id(..)?)</code>, a fixed-width result is evaluated in its own
 type. After success, the checked cast publishes the unsigned word if the
 value fits. Refusal of the call or cast leaves the outer destination
 unchanged. A call returning a word directly keeps its declared publication

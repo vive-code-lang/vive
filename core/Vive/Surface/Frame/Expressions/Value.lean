@@ -236,17 +236,16 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     emit t.toSite (t.text :: r :: args.toList)
     return r
   if let some ty ← numericConstructor? t.text then
-    let #[arg] := args | problem t "numeric conversion expects one argument"
-    return ← scalarResult t.toSite ty dest expected fun dst => do
-      if ty == "f32" || ty == "f64" then
-        if (decimalAtom? arg).isSome then discard <| eval.value arg (some dst)
-        else discard <| toFloat t.toSite ty (← eval.word arg) (some dst)
-      else if arg matches .literal .. | .unary { text := "-", .. } (.literal ..) then
-        discard <| eval.value arg (some dst)
-      else if (← eval.typedPredicate? arg (some dst) none).isNone then
-        castInto t.toSite dst (← eval.word arg)
-  if wordConstructor t.text (← get).logical.isSome then
-    let #[a] := args | problem t "Word expects one operand"
+    let #[a] := args | problem t "numeric conversion expects one argument"
+    if ty != "word" then
+      return ← scalarResult t.toSite ty dest expected fun dst => do
+        if ty == "f32" || ty == "f64" then
+          if (decimalAtom? a).isSome then discard <| eval.value a (some dst)
+          else discard <| toFloat t.toSite ty (← eval.word a) (some dst)
+        else if a matches .literal .. | .unary { text := "-", .. } (.literal ..) then
+          discard <| eval.value a (some dst)
+        else if (← eval.typedPredicate? a (some dst) none).isNone then
+          castInto t.toSite dst (← eval.word a)
     if integerAtom a then return ← eval.word a dest (some "word")
     let call ← expressionCall? a
     let fixed ← if call.isNone then isFixedInteger (← bindingType a) else pure false

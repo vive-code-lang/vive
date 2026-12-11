@@ -3831,6 +3831,9 @@ fit. Transparent type aliases select the same representation. Declared
 callables, value receivers and record fields named `bits` retain ordinary lookup.
 [Native bit transfers](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
+Logical `fn` and physical `proc` expressions accept both `word(x)` and
+`Word(x)` for an unsigned 64-bit conversion. A visible procedure with
+the exact spelling takes precedence, including a lexical function.
 In `word(read_id(..)?)`, a fixed-width result is evaluated in its own
 type. After success, the checked cast publishes the unsigned word if the
 value fits. Refusal of the call or cast leaves the outer destination

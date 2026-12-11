@@ -496,7 +496,7 @@ private def aliasesPlace : Expr → Bool
   | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
   | .field .. => true
   | .propagate _ a => aliasesPlace a
-  | .call n _ => ["word", "Word"].contains n.text
+  | .call n _ => Surface.Frame.wordConstructor n.text
   | _ => false
 
 def Context.isScalar (c : Context) (ty : String) : Bool :=
