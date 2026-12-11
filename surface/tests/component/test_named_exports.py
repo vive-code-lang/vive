@@ -116,6 +116,32 @@ class NamedExports(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "provider's 'main'"):
                 request('emit-core', entry='go', inputs=[8], source=source, **scope)
 
+    def test_peer_access_stays_with_the_original_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory) / 'source files'
+            base.mkdir()
+            (base / 'owner.vive').write_text('private adjust open in peer.vive x:word -> y:word = x +% 1\n')
+            peer = base / 'peer.vive'
+            peer.write_text('imports owner\nfn bridge(n:word) -> result:word = adjust(n)?\n')
+            unit = request('emit-core-export', path=peer, entry='bridge', exportName='visit', outputDir=directory)
+            target = Path(directory) / 'unit.vive'
+            run = request('run', path=target, source=unit['core'], entry='visit', inputs=[8])
+            self.assertEqual(run['observation']['result'], 9)
+            with self.assertRaisesRegex(Diagnostic, "adjust.*private"):
+                request('check', path=target, source=unit['core'].replace('tail bridge', 'tail adjust'))
+
+    def test_export_keeps_interface_bindings_and_private_captures(self):
+        examples = ROOT / 'core/tests/integration/callable'
+        with tempfile.TemporaryDirectory() as directory:
+            for file, entry, alias, expected in [('generic', 'exercise', 'exercise', 12),
+                                                 ('private', 'capture', 'collect', 42)]:
+                with self.subTest(file=file):
+                    unit = request('emit-core-export', path=examples / (file + '.vive'),
+                                   entry=entry, exportName=alias, outputDir=directory)
+                    run = request('run', path=Path(directory) / 'unit.vive', source=unit['core'],
+                                  entry=alias, inputs=[12])
+                    self.assertEqual(run['observation']['result'], expected)
+
     def test_option_rejects_other_commands_before_source_or_tool_work(self):
         for command in ('check', 'api', 'core-api', 'emit-core', 'run', 'build'):
             for flag, value, hint in (('--export-name', 'chosen', 'only by emit-core-export'),

@@ -33,6 +33,8 @@ structure Physical where
   root : Source.Module
   locals : Std.HashMap String (List Core.Slot)
   imported : Std.HashSet String
+  /-- Plain procedure text cannot carry the root's lexical authority or binding metadata. -/
+  retainSource : Bool
 
 def Physical.occupied (m : Physical) (name : String) : Bool :=
   m.locals.contains name || m.imported.contains name
@@ -61,13 +63,24 @@ def capture (path : FilePath) (source : FileInput) (r : Json) : IO (Source.Files
 
 /-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
-private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Physical := Id.run do
+private def physicalModule (root : Source.Module) (program : Core.Program) : Physical := Id.run do
   let origin := root.file.getD ""
   let mut args : Std.HashMap String (List Core.Slot) := {}
   let mut imported : Std.HashSet String := {}
-  for p in procs do
-    if p.origin == origin then args := args.insert p.name p.args
+  let mut retainSource := program.records.any (·.peer == some origin)
+  let mut members := false
+  for p in program.procs do
+    if p.origin == origin then
+      args := args.insert p.name p.args
+      if p.interfaceMember.isSome then members := true
+      if p.isPrivate && p.args.any (Identifier.privateName ·.name) then retainSource := true
     else if !p.isPrivate then imported := imported.insert p.name
+    else if p.peer? == some origin then retainSource := true
+  -- A plain method omits the interface identity required by generic
+  -- implementations and indirect calls through a dynamic receiver.
+  if members then
+    retainSource := retainSource || program.bindings.any (fun b => b.origin == origin && !b.params.isEmpty) ||
+      program.records.any (fun r => r.origin == origin && !r.vtable.isEmpty)
   let declarations := root.declarations.map fun d => Id.run do
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
@@ -78,7 +91,7 @@ private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Phy
       | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
       | field => field
     return d.writeFrame {p.frame with entry}
-  return ⟨{root with declarations},args,imported⟩
+  return ⟨{root with declarations},args,imported,retainSource⟩
 
 /-- File capture has already succeeded. Preserve token diagnostics from
     lowering and classify pure Core refusals before crossing into IO. -/
@@ -94,7 +107,7 @@ def load (path : FilePath) (source : FileInput) (r : Json) : IO Input := do
   let checked ← admitted files (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
   return ⟨Frame.moduleName path.toString source.text,root,files,values?,checked,
-    Thunk.mk (fun _ => physicalModule root program.procs)⟩
+    Thunk.mk (fun _ => physicalModule root program)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
     associate the checked text with a different destination. -/

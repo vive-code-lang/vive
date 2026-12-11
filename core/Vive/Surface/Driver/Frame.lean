@@ -47,9 +47,13 @@ private def Input.valueEntry? (i : Input) (name : String) : Except String (Optio
   unless p.linked.publicNames.contains name do return none
   return some (p.checked.types, ← (interface {toFrontend := p} {}).hostEntry name)
 
+private def Physical.publishes (m : Physical) (name : String) :=
+  m.root.declarations.any fun d =>
+    !d.isPrivate && d.procedure.any (fun p => Source.Targets.name p.name == name)
+
 /-- Reserve the bare linker name. Header bounds belong on the new
     declaration, while the tail target takes only the type parameters. -/
-private def Physical.forward (m : Physical) (target : Source.Declaration) (alias : String) :
+private def Physical.forward (m : Physical) (target : Source.Declaration) (alias : String) (qualifier := "") :
     Except String Source.Declaration := do
   let proc := target.procedure.get!
   let original ← Core.declaredProc proc.name
@@ -57,13 +61,25 @@ private def Physical.forward (m : Physical) (target : Source.Declaration) (alias
   let symbol := name ++ proc.name.drop original.name.length
   unless alias == name || alias == symbol do
     throw s!"--export-name must keep the type parameters of {proc.name}. Use {name}."
-  if m.occupied name then
+  -- Importing a named module moves its own public symbols into its namespace.
+  let reexport := !qualifier.isEmpty && symbol == proc.name
+  let qualified := !qualifier.isEmpty && name.startsWith qualifier && m.publishes (name.drop qualifier.length)
+  if qualified || (!reexport && m.occupied name) then
     failAt (m.root.file.getD "<source>") (Site.atPosition target.header.number target.header.column)
       "S_DUPLICATE" s!"export name {name} is already in the module or its public imports"
   return {
     header := {target.header with content := ["proc", symbol] ++ target.frameWords}
-    body := #[{target.header with content := ["tail",Frame.Interface.applied original.name original.params]}]
+    body := #[{target.header with content := ["tail",Frame.Interface.applied (qualifier ++ original.name) original.params]}]
     procedure := some {proc with name := symbol} }
+
+private def Input.dependency (i : Input) (site : Source.Line) (out : Option FilePath) : Source.Declaration :=
+  let file := i.root.file.get!
+  let path := out.elim file (Program.relativeImport (FilePath.mk file))
+  {header := {site with content := ["import",path]}}
+
+private def Input.qualifier (i : Input) :=
+  let owner := i.files.frames[i.root.file.get!]?.bind (·.sourceModule)
+  owner.elim "" Source.FileNames.modulePrefix
 
 /-- Re-admission needs both the selected file and any explicit qualifier
     that gave its public procedures their module identity. -/
@@ -116,25 +132,32 @@ private def renameMain (declarations : Array Source.Declaration) (inner : String
     let name := rename p.name
     return if name == p.name then d else d.renameProcedure name
 
-/-- Aliases use an ordinary tail call with the exact source frame. For a
-    relocated output, imports continue to resolve to the same physical files. -/
+/-- Copy portable frames and rebase their imports. Keep the original
+    module as a dependency when admission relies on its defining context. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
     (bound : Option (Except String (Array Json)) := none) : Except String Export.Product := do
   let physical := i.physical.get
   let root ← entryDecl physical.root name
-  let declarations := relocated i out
+  let linked := physical.retainSource
+  let qualifier := if linked then i.qualifier else ""
+  let declarations := if linked then #[i.dependency root.header (some out)] else relocated i out
   if let some values := bound then
     let values ← entryInput root values
     let args ← match ← i.valueEntry? name with
       | some (types,fn) => boundWords types fn values
       | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (inputText a)
-    let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
-    let target := if name == "main" then inner else name
-    let ds ← if physical.locals.contains "main" then renameMain declarations inner else pure declarations
+    let exposesMain := linked && qualifier.isEmpty && physical.publishes "main"
+    if exposesMain && name == "main" && args.isEmpty then
+      discard <| Compiler.checkExecutable i.checked
+      return Export.render "main" declarations
+    let imports := if exposesMain then physical.imported.insert "main" else physical.imported
+    let inner ← Export.boundName imports physical.occupied "_frame_main"
+    let target := if !linked && name == "main" then inner else qualifier ++ name
+    let ds ← if !linked && physical.locals.contains "main" then renameMain declarations inner else pure declarations
     return ← render i "main" (ds.push (← Export.wordMain target root args))
   let alias := alias.getD name
-  if alias == name then return ← render i name declarations
-  let worker ← physical.forward root alias
+  if alias == name && qualifier.isEmpty then return ← render i name declarations
+  let worker ← physical.forward root alias qualifier
   render i worker.procedure.get!.name (declarations.push worker)
 
 private def graph (i : Input) : IO Json := do
@@ -173,8 +196,7 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
       let p ← IO.ofExcept <| if let some target := alias then do
         let physical := i.physical.get
         let d ← entryDecl physical.root n
-        let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
-        let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
+        let dep := i.dependency d.header ((field? r "outputDir").map fun _ => out)
         let worker ← physical.forward d target
         pure (Export.render worker.procedure.get!.name #[dep,worker])
       else product i out n none
