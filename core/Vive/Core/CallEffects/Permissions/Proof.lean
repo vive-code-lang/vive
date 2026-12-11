@@ -102,12 +102,12 @@ private theorem propagate_native {native other : Std.HashSet String}
   cases Except.ok.inj run
   simp only [walk,selected,profile,bind,Except.bind,pure,Except.pure]
 
-theorem Checked.callPolicies_eq (p : Checked) (insts : List ProcInstance) :
-    p.callPolicies insts = (do
+theorem Checked.withCallPolicies_eq (p : Checked) (insts : List ProcInstance)
+    (finish : CallRestrictions → CallRestrictions → Thunk (Result CallRestrictions) → Result α) :
+    p.withCallPolicies insts finish = (do
       let faults ← p.callRestrictions insts .noFault
       let workers ← p.callRestrictions insts .concurrent
-      let isolation ← p.callRestrictions insts .isolated
-      return ⟨faults,workers,isolation⟩) := by
+      finish faults workers (Thunk.mk fun _ => p.callRestrictions insts .isolated)) := by
   obtain ⟨native,stored⟩ := CallPolicy.Storage.total p.records
   let methods := CallPolicy.Methods.collect p.methods
   let scanned := CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ methods.2
@@ -125,7 +125,7 @@ theorem Checked.callPolicies_eq (p : Checked) (insts : List ProcInstance) :
     rw [collected]
     unfold scanned
     cases CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ methods.2 <;> rfl
-  unfold Checked.callPolicies
+  unfold Checked.withCallPolicies
   rw [derive,derive,derive,stored]
   unfold scanned methods
   simp only [providers,CallPolicies.get,bind,Except.bind,pure,Except.pure]
@@ -156,6 +156,15 @@ theorem Checked.callPolicies_eq (p : Checked) (insts : List ProcInstance) :
         · rw [same,workers]
           simp
         · simp [same]
+
+theorem Checked.callPolicies_eq (p : Checked) (insts : List ProcInstance) :
+    p.callPolicies insts = (do
+      let faults ← p.callRestrictions insts .noFault
+      let workers ← p.callRestrictions insts .concurrent
+      let isolation ← p.callRestrictions insts .isolated
+      return ⟨faults,workers,isolation⟩) := by
+  rw [Checked.callPolicies, Checked.withCallPolicies_eq]
+  rfl
 
 theorem Checked.callPolicies_ok {p : Checked} (run : p.callPolicies insts = .ok all) :
     p.callRestrictions insts .noFault = .ok all.faults ∧
