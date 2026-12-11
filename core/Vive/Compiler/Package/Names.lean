@@ -216,11 +216,12 @@ theorem link_unique (linked : link units = .ok graph) : (graph.procs.map (·.dec
 theorem mergeMethods_unique (done : mergeMethods units = .ok table) : table.Unique := by
   obtain ⟨state,loop,last⟩ := Result.bind_ok done
   cases Except.ok.inj last
-  refine ProcedureScope.scan_prefix (prior := []) (state := []) (fun _ table => MethodTable.Unique table) ?_ .nil loop
+  refine ProcedureScope.scan_prefix (prior := []) (state := Methods.Rows.of [])
+    (fun _ s => MethodTable.Unique s.table) ?_ .nil loop
   intro prior u before out inv step
   obtain ⟨_,inner,step⟩ := Result.bind_ok step
   cases step
-  refine ⟨_,rfl,ProcedureScope.scan_prefix (prior := []) (fun _ table => MethodTable.Unique table) ?_ inv inner⟩
+  refine ⟨_,rfl,ProcedureScope.scan_prefix (prior := []) (fun _ s => MethodTable.Unique s.table) ?_ inv inner⟩
   intro prev row current next unique hit
   obtain ⟨k,bindings⟩ := row
   dsimp only at hit

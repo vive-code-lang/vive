@@ -37,7 +37,7 @@ theorem occupied_at (pc i : Nat) : (reopen q sigs).occupiedAt pc i = q.occupiedA
 private theorem mapping : Rebase.Mapping id q (reopen q sigs) := by
   have same : renameCall id = @id Instr := by funext ins; unfold renameCall; split <;> rfl
   refine ⟨?_,?_⟩
-  · simp [declaration,workerDecl]
+  · cases h : q.callSites.toOption <;> simp [declaration,workerDecl,h,List.any_eq_true]
   · simpa only [same,Array.map_id] using allocation q sigs
 
 theorem sites : (reopen q sigs).callSites = q.callSites := by
