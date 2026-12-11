@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.BankLifetime.Typed
+import Vive.Core.Reference.BankLifetime.Rules
+import Vive.Core.Reference.Interleaving.Instructions
+import Vive.Core.Parallel.Site
 import Vive.Core.IR.ControlFlow
 
 namespace Vive.Core.Reference.BankLifetime
@@ -22,10 +24,6 @@ def vacancies (q : CheckedProc) := (List.range q.decl.args.length).filter fun i 
   q.decl.args[i]?.any (fun a => !a.live && a.ty == Ty.owner) && q.code.any (mayIssue i)
 
 def requested (p : Checked) (name : String) := ((p.findProc? name).map vacancies).getD []
-
-theorem requested_eq (at_ : Machine.findProc p name = .ok q) : requested p name = vacancies q := by
-  unfold requested
-  rw [Interleaving.Hosted.found at_]; rfl
 
 def positionsOf (ids req : List Nat) := req.filterMap (ids[·]?)
 
@@ -66,12 +64,6 @@ def Fits (p : Checked) (q : CheckedProc) (name : String) (ids : List Nat) :=
   (∀ i ∈ ids, i < q.decl.slots.length) ∧
     (p.findProc? name).map (fun callee => callee.decl.args.length) = some ids.length
 instance (p q name ids) : Decidable (Fits p q name ids) := by unfold Fits; infer_instance
-
-theorem Fits.arity (h : Fits p q name ids) (selected : Machine.findProc p name = .ok callee) :
-    ids.length = callee.decl.args.length := by
-  have width := h.2
-  rw [Interleaving.Hosted.found selected] at width
-  exact Option.some.inj width.symm
 
 def Grants (ids req wait : List Nat) :=
   ∀ i ∈ positionsOf ids req, i ∈ wait ∧ ids.Nodup
@@ -127,6 +119,9 @@ abbrev Body (p : Checked) (q : CheckedProc) := Consistent p q (forecast p q)
 def Covers (p : Checked) := ∀ q ∈ p.procs, Body p q
 instance (p) : Decidable (Covers p) := by unfold Covers; infer_instance
 
+def Supports (p : Checked) (q : CheckedProc) := q.decl.args.length ≤ 2^63 ∧ Covers p
+instance (p q) : Decidable (Supports p q) := by unfold Supports; infer_instance
+
 theorem Covers.body (ok : Covers p) (found : p.findProc? name = some q) : Body p q :=
   ok q (List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ found))
 
@@ -158,25 +153,9 @@ theorem Body.bounds (ok : Body p q) (site : q.code[pc]? = some ins) : Interleavi
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp site
   exact (ok.2.2.2 ⟨pc,inside⟩).1
 
-theorem Body.within (ok : Body p q) (site : q.code[pc]? = some (.step op y n)) : Linked.Edges q y n := by
-  simpa [Linked.Edges,Interleaving.Schedule.bounds] using ok.bounds site
-
 theorem Body.call (ok : Body p q) (site : q.code[pc]? = some (.step (.call name ts ids ws) y n)) :
     Fits p q name ids ∧ Transfer p q ids ∧ Grants ids (requested p name) (pending p q pc) :=
   of_decide_eq_true (ok.operation site)
-
-theorem Body.workers (ok : Body p q) (site : q.code[pc]? = some (.step .joinStart y n))
-    (found : Parallel.site q pc = .ok fork) :
-    Worker p q pc fork ∧ Fits p q fork.left.name fork.left.slots ∧ Fits p q fork.right.name fork.right.slots ∧
-      ∀ l r, fork.continuation l r < q.code.size := by
-  have chosen := ok.operation site
-  simp only [permitted,permits,found,Except.toOption,Option.any_some,decide_eq_true_eq] at chosen
-  obtain ⟨_,_,⟨_,l⟩,⟨_,a,b⟩⟩ := ParallelReturn.site_calls _ _ _ found
-  refine ⟨chosen,(ok.call l).1,(ok.call a).1,?_⟩
-  intro lt rt
-  cases lt
-  · exact (ok.within b).within rt
-  · exact (ok.within a).within rt
 
 end Birth
 

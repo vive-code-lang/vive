@@ -5,19 +5,6 @@ import Vive.Core.Reference.BankLifetime.Storage
 namespace Vive.Core.Reference.BankLifetime
 open FrameOccupancy.Composition (source_slot)
 
-/-- These primitive forms retain each surviving top-level owner in its
-    slot. Operations that extract an owner from a product need additional
-    origin evidence. -/
-private def sameSlot : Op → Bool
-  | .scalar _ (.copy ..) | .scalar _ (.project ..) => false
-  | .set .. | .countZeros .. | .bin .. | .divmod .. | .cmp .. | .boolEq .. | .select .. | .lookup ..
-  | .load .. | .store .. | .openSpan .. | .clear .. | .endLoans .. | .scalar ..
-  | .borrow .. | .len .. | .capacity .. | .equalViews .. | .openWindow .. | .lendOctets ..
-  | .byteLoad .. | .byteStore .. | .slen .. | .scap .. | .shas .. | .openSlice .. => true
-  | _ => false
-
-def ordinary (op : Op) := sameSlot op || structural op
-
 private theorem scalar (raw : scalarResult ss op = .ok (some v)) (allowed : sameSlot (.scalar i op)) :
     Grows old (some v) := by
   cases op <;> try contradiction

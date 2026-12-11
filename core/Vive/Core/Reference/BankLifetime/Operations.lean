@@ -9,10 +9,6 @@ open Interleaving (hit)
 
 variable {a b : Activation} {op : IR.Bank}
 
-def bank (d : Proc) (width : Nat) : IR.Bank → Bool
-  | .cleanup => decide (Cleans d width)
-  | _ => true
-
 theorem bank_effect (law : bank a.frame.proc.decl a.banks.size op)
     (ran : Scheduler.runBank cfg a w op y n = .ok (.active b,z)) :
     b.banks.size = a.banks.size ∧ Fixed a.frame.slots a.banks b.frame.slots b.banks := by
@@ -42,14 +38,6 @@ private theorem step_protocol (site : a.frame.proc.code[a.frame.pc]? = some (.st
   | advance observed =>
     refine .next (branch _) rfl rfl rfl rfl rfl ?_
     cases observed <;> first | exact .same _ _ | exact (Retains.set (by simp [Grows])).evolution
-
-/-- Local instructions whose direct array-owner provenance is determined
-    from the operation and slot destinations. -/
-def direct (d : Proc) (width : Nat) : Op → Bool
-  | .alloc .. | .fromWords .. | .drop .. | .reserve .. | .protocol .. | .choice => true
-  | .move i j => i < width && j < width
-  | .bank op => bank d width op
-  | act => ordinary act
 
 theorem step_direct (ok : direct a.frame.proc.decl a.banks.size act)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step act y n))
