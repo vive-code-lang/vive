@@ -31,10 +31,23 @@ private def forward (site duty : Use) (bindings : List (String × Ty)) : Use :=
   {site with goal := duty.goal.subst bindings
              selectedBody := duty.selectedBody.map (·.subst bindings)}
 
+private noncomputable def remaining (v : RequirementView) (path : List String) :=
+  v.procedures.keys.filter (!path.contains ·)
+
+private theorem forward_lt (v : RequirementView) (fresh : ¬path.contains name)
+    (hit : v.procedures[name]? = some impl) :
+    (remaining v (name :: path)).length < (remaining v path).length := by
+  have sub : remaining v (name :: path) = (remaining v path).filter (· != name) := by
+    simp only [remaining,List.filter_filter,List.contains_cons,Bool.not_or,bne]
+  rw [sub,List.length_filter_lt_length_iff_exists]
+  refine ⟨name,?_,by simp⟩
+  simpa [remaining,Std.HashMap.mem_keys,Std.HashMap.mem_iff_contains,
+        Std.HashMap.contains_eq_isSome_getElem?,hit] using fresh
+
 /-- Visit each receiver application once per public declaration. Seeing the same
     implementation again with different arguments can require further concrete
     specialization. Its public caller is the name the client can actually check. -/
-private partial def RequirementView.expand (v : RequirementView) (root : ProcInstance)
+private def RequirementView.expand (v : RequirementView) (root : ProcInstance)
     (path : List String) (u : Use) : StateM (Std.HashSet ProcInstance) (List Use) := do
   let deferred := fun app => [{u with selectedBody := some app}]
   if u.selectedBody.isSome then return [u]
@@ -53,15 +66,19 @@ private partial def RequirementView.expand (v : RequirementView) (root : ProcIns
       | .exact _ => return []
       | .forward inst =>
         if (← get).contains inst then return []
-        if path.contains inst.name then return deferred root
-        let some impl := v.procedures[inst.name]? | return deferred app
-        modify (·.insert inst)
-        let bindings := impl.params.zip inst.types
-        let duties := (v.rows[inst.name]?.getD []).reverse
-        return (← duties.mapM fun duty => v.expand root (inst.name :: path) (forward u duty bindings)).flatten
+        if _fresh : path.contains inst.name then return deferred root
+        else match _found : v.procedures[inst.name]? with
+          | none => return deferred app
+          | some impl =>
+            modify (·.insert inst)
+            let bindings := impl.params.zip inst.types
+            let duties := (v.rows[inst.name]?.getD []).reverse
+            return (← duties.mapM fun duty => v.expand root (inst.name :: path) (forward u duty bindings)).flatten
       | .missing => if (choices.receiverTarget? types).isSome then return deferred app
       | .original => pure ()
     return [u]
+termination_by (remaining v path).length
+decreasing_by exact forward_lt v _fresh _found
 
 private def RequirementView.publish (v : RequirementView) (root : ProcInstance) (u : Use) : Use :=
   let accessible := match u.selectedBody with
