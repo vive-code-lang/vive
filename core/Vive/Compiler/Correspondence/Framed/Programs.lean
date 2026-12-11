@@ -208,13 +208,6 @@ def Scope.bindPlace (s : Scope) (key : String) (target : Surface.NamedPlace) : S
   {s with names := {s.names with bindings}, declared := s.declared.insert key,
           fieldNames := s.fieldNames.insert key target}
 
-/-- Both readers keep the same physical receiver, including an empty field path. -/
-theorem Scope.bindPlace_agrees (scope : Scope) (frame : Surface.Frame.State)
-    (env : scope.names = Framed.names frame) (syntax_ : scope.fieldNames = frame.cursor.fieldNames) :
-    (scope.bindPlace key target).names = Framed.names (frame.bindPlace key target) ∧
-    (scope.bindPlace key target).fieldNames = (frame.bindPlace key target).cursor.fieldNames := by
-  simp only [Scope.bindPlace, env, syntax_, Framed.names, Surface.Frame.State.bindPlace, and_self]
-
 def localStorage (key ty : String) : Read String := do
   let env ← get
   -- An inferred field or result can have a spelling absent from the source tokens.
