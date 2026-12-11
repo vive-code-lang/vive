@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
-import Vive.Surface.Frame.Family.Cells
+import Vive.Surface.Frame.Family.Range
 import Vive.Surface.Frame.Origins
 
 /-! A static loop binds names or tuples from literals and visible declarations. -/
@@ -132,19 +132,29 @@ def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Ar
 def rangeRows (lo hi : Nat) :=
   Array.ofFn fun (i : Fin (hi-lo)) => #[toString (lo+i.val)]
 
-/-- A following row can start with a splice after a named selection. -/
-def explicitRange (first next : Token) := next.text == ".." && first.line == next.line
-
-def rangeBound (scope : Option Scope) (part : String) : Parse Nat := do
+def numericBound (scope : Option Scope) (part : String) : Parse Nat := do
   let value ← take
   let text := (scope.map fun s => if Identifier.valid value.text then s.collection value.text else value.text).getD value.text
   let bound := {value with text}
   unless text.front.isDigit do syntaxError bound s!"expected a literal static range {part}"
   number bound
 
+def rangeWidth (scope : Option Scope) (s : Cursor) :=
+  if scope.isSome then (Range.extra? s.tokens s.pos).getD 0 + 1 else 1
+
+def rangeBound (scope : Option Scope) (part : String) : Parse Nat := do
+  if let some env := scope then
+    let s ← get
+    if let some extra := Range.extra? s.tokens s.pos then
+      let n ← liftM (Range.value env.codes s (extra+1))
+      set {s with pos := s.pos + (extra+1)}
+      return n
+  numericBound scope part
+
 def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   let first ← peek
-  unless first.text == ".." || explicitRange first (← peekAt 1) do return ← table scope tuple arity
+  let width := rangeWidth scope (← get)
+  unless first.text == ".." || explicitRange first (← peekAt width) do return ← table scope tuple arity
   let lo ← if first.text == ".." then pure 0 else rangeBound scope "start"
   let dots ← take
   unless arity == 1 do syntaxError dots "a static range binds one name"

@@ -1791,7 +1791,12 @@ change to <code>cursor</code> between two uses changes which row the second sele
 <p>A static range such as <code>static for i in 1..4</code> binds one name to
 the decimal integers 1, 2 and 3 in order. As in an ordinary count loop,
 the lower bound defaults to zero and the upper bound is exclusive.
-Both bounds must be nonnegative integer literals after substitution.
+Either bound can be an integer, a static binding, a property such as
+<code>Color.len</code>, or a parenthesized static word expression such as
+<code>(width / 2)</code>. The bounds read the enclosing scope in source order.
+Computed bounds follow the word arithmetic and conditional evaluation
+rules of a static initializer. For example, <code>static for i in 1..Color.len</code>
+skips ordinal zero, regardless of the family's assigned integers.
 A start at or above the limit produces no rows. In
 <code>static for pos, i in 1..4</code>, the row position <code>pos</code> still starts at zero.
 The same selection works in declaration loops and <code>static expand</code>.</p>
@@ -1979,7 +1984,7 @@ reads the low four bits. This also holds inside an expanded fragment.
 <p>A static declaration template can bind the precision in <code>private ambient scale_{p} p.native_expr x0*x1</code> from <code>static for p in [f32,f64]</code>. Expansion supplies a concrete precision and a distinct procedure name for each instance, for example when the procedure is named <code>scale_{p}</code>. A template provider effect can also include the parameter in its name. <a href="grammar.ebnf">Template grammar</a></p>
 <p><code>static for shift in [4,2,1]</code> instantiates a scoped body for each listed literal or named place. A statement such as <code>drop key, pair, needle</code> releases its places in the written order.</p>
 <p>A static family can use a qualified operation name, such as <code>buffer.put</code>, wherever a row supplies a symbol. The substituted operation resolves normally in its defining scope. A named declaration family, such as <code>family AnnexB(codec)</code>, has an indented body of declarations. <code>instantiate AnnexB(hevc)</code> emits those declarations in the instantiating module using the same symbol and <code>{parameter}</code> substitutions as a static row. Imports expose the families of the named file and those it re-exports. The instantiating module owns the generated procedures, records and host leaves. A change to an imported family invalidates its consumers through the ordinary module dependency.</p>
-<p>A named family can contain declaration-level <code>static for</code> loops. At instantiation, each loop reads its collection from the visible imports and earlier declarations at the use site. A parameter can supply a collection name or a literal list of rows. In a scoped declaration loop, an identifier used as a range limit (<code>..count</code>) must resolve to an enclosing integer literal binding. Row values resolve in the enclosing scope before the loop's binders shadow those names. The enclosing bindings resume after the loop. Generated declarations retain their defining file and row, including across imports.</p>
+<p>A named family can contain declaration-level <code>static for</code> loops. At instantiation, each loop reads its collection from the visible imports and earlier declarations at the use site. A parameter can supply a collection name or a literal list of rows. Range bounds and row values resolve in the enclosing scope before the loop's binders shadow those names. The enclosing bindings resume after the loop. Generated declarations retain their defining file and row, including across imports.</p>
 <p>A module-level <code>static for</code> can contain <code>instantiate</code> and nested <code>static for</code> declarations at the indentation of its first member. Each inner row can use a bare outer parameter as a value. Its own parameters shadow outer names within that copy. The compiler substitutes the active bindings in the application, then expands the chosen family's own template. The family uses its defining arithmetic mode. Every declaration loop restores its incoming arithmetic mode after the last row. Each loop may take an explicit list or select an earlier or imported table or code family visible to the outermost loop. In a nested declaration or code projection, a bare name after <code>in</code> uses its binding in the enclosing row, if present. The compiler resolves that name once and checks the selected collection's arity before binding the inner row. A selector bound by the enclosing row takes precedence over a global collection of the same name. <a href="../../core/design/packages.md#share-a-private-helper-across-modules">Nested declaration example</a></p>
 <p>Family and fragment names and their parameters are ordinary identifiers. A parameterless declaration family <code>family Probe()</code> is instantiated with <code>instantiate Probe()</code>. In a template, <code>expand Write_{op}({group}::{member})</code> substitutes the fragment name and qualified argument before expansion. In a procedure’s static loop, a fragment argument can carry an interpolated name or a qualified code with interpolation on either side of <code>::</code>. Its adjacent pieces retain their spelling until the loop substitutes its bindings. <a href="../../proofs/lean/ViveProofs/Parser/Family/Grammar/Declared.lean">Header and application derivations</a></p>
 <p>An unmarked text argument of <code>instantiate</code> or <code>expand</code> can contain
@@ -2457,7 +2462,8 @@ template-argument = &quot;..&quot; | family-constant | fragment-input | &quot;[&
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when &quot;[&quot; ends its opening physical line.
    With one bare binder, every unparenthesized cell is a separate row. *)
-family-bound = INT | IDENT | family-name ;
+family-bound = INT | IDENT | family-name | ( code-name | family-name | BYTE-STRING ), &quot;.&quot;, IDENT
+             | &quot;(&quot;, logical-value, &quot;)&quot; ;
 family-range = [ family-bound ], &quot;..&quot;, family-bound ;
 family-rows = family-range | &quot;[&quot;, [ family-lines ], &quot;]&quot;
             | &quot;[&quot;, NEWLINE, [ family-lines, [ &quot;,&quot; ], NEWLINE ], &quot;]&quot; ;

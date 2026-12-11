@@ -70,7 +70,7 @@ theorem operand (s : Scanned path line n ts) (h : Environment env)
   rw [Array.toList_extract,List.extract_eq_drop_take] at part
   exact boundToken h (rejoined (scanned_iff.mpr s) x (List.mem_of_mem_drop (List.mem_of_mem_take part)))
 
-private theorem supplied {nm : String} (s : Staged.Supply src env nm codes) (h : Available src) : Books codes := by
+private theorem supplied {nm : String} (s : Staged.Supply src env nm computed codes) (h : Available src) : Books codes := by
   unfold Staged.Supply at s
   split at s
   · exact h _ s

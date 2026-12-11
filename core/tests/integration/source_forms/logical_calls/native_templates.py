@@ -76,6 +76,26 @@ fn caller -> count limit total:word
 """, [])
         assert observe(fn) == (2, 255, 65537)
 
+    def test_computed_static_bounds(self):
+        fn = self.export("""codes Level = A B C
+static for i in 1..Level.len
+  fn param_{i} -> out:word = i
+static codes Items =
+  static for i in ..(Level.len + 1)
+    Item{i}=i
+fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller -> count pairValue total:word
+  static n := 4
+  acc := 0
+  static for n in ..(if n > 0 then n - 1 else 1 / 0)
+    acc +%= n
+  static for k in Level.len..(2 + n)
+    acc +%= k
+  result := pair(static for k in (Level.len - 1)..n => k)?
+  return Items::Item3, result, param_2()? +% acc
+""", [])
+        assert observe(fn) == (3, 23, 17)
+
     def test_imported_static_length(self):
         (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
         fn = self.export("""import labels.vive

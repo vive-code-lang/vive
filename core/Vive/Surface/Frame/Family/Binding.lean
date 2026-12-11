@@ -45,8 +45,7 @@ private structure Scope where
 private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
   | some "[" => Template.bracketEnd ts start 0
-  | some ".." => start + 2
-  | _ => if ts[start+1]?.any (Family.explicitRange ts[start]!) then start + 3 else start + 1
+  | _ => (Family.Range.dots? ts start).elim (start+1) fun dots => Family.Range.next ts (dots+1)
 
 /-- A bare loop binder hides the old bare name. A braced binder hides
     interpolation while leaving the bare name visible. -/

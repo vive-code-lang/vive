@@ -21,7 +21,10 @@ def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSe
   | "if" => expression (i+2)
   | "let" => expression (FamilyDirective.bindingHead ts i).1
   | "else" => {}
-  | _ => codes.observe ts[first-1]!.text {}
+  | _ =>
+    let selector := ts.extract (i+2) first
+    if selector.any (·.text == "..") then CodeScope.queries codes [] (selectOperands selector) {}
+    else codes.observe ts[first-1]!.text {}
 
 namespace Elements
 
