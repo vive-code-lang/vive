@@ -58,7 +58,7 @@ private def memoryOrHostInputs (target : String) (formals : Array Formal) : Exce
 private def edge (callee : String) (formals : Array Formal) (success : Bool) (arity : Nat)
     (constant : Option Nat) : Except String EdgePlan := do
   let outputs := formals.zipIdx.filterMap fun (f,i) =>
-    if !f.entry && (if success then f.ok else f.err) then some i else none
+    if outputOn f success then some i else none
   if outputs.size == arity then return {outputs}
   if arity == 1 && outputs.isEmpty && constant.isSome then return {singleton := constant}
   throw s!"{callee}: {if success then "success" else "refusal"} needs {arity} output words, found {outputs.size}"

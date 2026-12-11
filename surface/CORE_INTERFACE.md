@@ -123,8 +123,17 @@ including when one of its fields needs a missing record.
 An owner can have a different Surface name when exactly one Core input
 has the required type. If several inputs share that type, use the names
 listed by the diagnostic. An edit or a view must retain the corresponding
-Core input on both exits. If an exit returns a different carrier, compare
-the reported Core type with the type the resource's finalizer consumes.
+Core input on both exits.
+
+For a split `Ok`/`Err` result, list the fresh slots and taken inputs
+live on each exit. Read the constructor fields in order. Each scalar
+uses the next word and each owner uses the next owner in Core declaration
+order. The same taken slot can therefore return on refusal. Compare a
+mismatched carrier with the type the resource's finalizer consumes.
+When a scalar is a singleton, it can stand alone or accompany one owner
+without a word slot. A successful call with no resource input that
+returns just one owner may also leave one unused status word.
+[Proof of the slot mapping](../proofs/lean/ViveProofs/Surface/ProviderOutputs.lean)
 
 A stored variant can declare its constructors in a different order.
 Match their names and keep the payload fields in order. A misspelled

@@ -164,8 +164,7 @@ private def emitCall (eval : Expr → Emit Value) (s : Site) (args : Array Expr)
     writeWords s logical (#[toString ordinal] ++ words)
     for (f,i) in plan.formals.zipIdx do
       if f.ty != .word then continue
-      let live := if success then f.ok else f.err
-      if live then emit s ["drop",homes[i]!]
+      if Provider.liveOn f success then emit s ["drop",homes[i]!]
       if !f.entry then continue
       emit s ["set",homes[i]!,"0"]
     guardFields s arms[ordinal]!.2 (logical.extract 1 logical.size)

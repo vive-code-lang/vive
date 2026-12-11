@@ -7,6 +7,12 @@ abbrev Formal := Core.Declarations.Formal
 
 def hasLoan (f : Formal) := f.loanFrom.isSome || f.loanFromAny?.isSome || f.pairedFrom?.isSome
 
+@[inline] def liveOn (f : Formal) (success : Bool) := if success then f.ok else f.err
+
+/-- A physical input belongs in the payload only if Source transferred it. -/
+@[inline] def outputOn (f : Formal) (success : Bool) (taken : Bool := false) :=
+  liveOn f success && (!f.entry || taken)
+
 abbrev Alternatives := Array (String × Array Core.Ty)
 
 /-- Payload positions are in constructor order. Owners may come from
