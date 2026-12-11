@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.StaticWord
 import Vive.Surface.Frame.Substitution
 
@@ -12,16 +13,18 @@ def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.S
 
 namespace FamilyDirective
 
-def bound (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
-  tokens.mapIdx fun i t =>
-    if i < start then t
-    else { t with text := if t.text.contains '{' then Substitution.text t.text env else env.getD t.text t.text }
+def bindToken (env : Substitution.Bindings) (t : Token) :=
+  { t with text := if t.text.contains '{' then Substitution.text t.text env else env.getD t.text t.text }
+
+/-- A condition or initializer occupies the rest of the physical row. -/
+def operands (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
+  (tokens.extract start (tokens.size-1)).map (bindToken env)
 
 /-- Retain a collection name for the shared header reader. Values in
     a local literal or range still use the current row's bindings. -/
 def selectionTokens (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
   if Identifier.valid tokens[start]!.text && !tokens[start+1]?.any (Family.explicitRange tokens[start]!) then tokens
-  else bound env tokens start
+  else tokens.mapIdx fun i t => if i < start then t else bindToken env t
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
     (name : String) : Except String Family.Scope := do
@@ -47,18 +50,16 @@ def whenEnabled (enabled : Bool) : Family := ⟨#[],if enabled then #[#[]] else 
 def read (path line : String) (number : Nat) (env : Substitution.Bindings)
     (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Action := do
   let tokens := rowTemplate (← lexFrame path line number)
-  let c : Cursor := {path,tokens,pos := 2}
   match operation tokens 0 with
   | "let" =>
-    let (_,c) ← StaticWord.binder path tokens 0
-    let (key,n,_) ← StaticWord.read books path (bound env tokens c.pos) 0
-    return .binding key n
+    let (key,c) ← StaticWord.binder path tokens 0
+    let value ← StaticWord.initializer books path (operands env tokens c.pos) tokens[0]!.toSite
+    return .binding key value
   | "if" =>
-    let condition := (bound env tokens 2).extract 2 (tokens.size-1)
-    let n ← StaticWord.named books path condition tokens[0]!.toSite
+    let n ← StaticWord.named books path (operands env tokens 2) tokens[0]!.toSite
     return .rows (whenEnabled (n != 0)) (some (n != 0))
   | "else" =>
-    let _ ← Pass.finish (expect "<eof>") c
+    let _ ← Pass.finish (expect "<eof>") {path,tokens,pos := 2}
     let enabled ← StaticWord.otherwise path tokens[0]!.toSite previous
     return .rows (whenEnabled enabled) none
   | "for" => return .rows (← loop books path tokens env) none
