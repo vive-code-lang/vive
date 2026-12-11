@@ -135,38 +135,30 @@ private def route (pcs : Std.HashMap String (List Nat)) (call : String × Nat) :
 def directCalls (workers : List Worker) : Std.HashMap String (List Nat) :=
   workers.foldl (fun pcs w => w.callers.foldl route pcs) {}
 
-private theorem route_member {calls : List (String × Nat)}
-    (hit : pc ∈ (calls.foldl route pcs).getD name []) : pc ∈ pcs.getD name [] ∨ (name,pc) ∈ calls := by
+private theorem route_eq (calls : List (String × Nat)) (pcs : Std.HashMap String (List Nat)) (name : String) :
+    (calls.foldl route pcs).getD name [] =
+      ((calls.filter (·.1 == name)).map Prod.snd).reverse ++ pcs.getD name [] := by
   induction calls generalizing pcs with
-  | nil => exact .inl hit
-  | cons head tail ih =>
-    rcases ih hit with here|later
-    · obtain ⟨n,k⟩ := head
-      simp only [route,Std.HashMap.getD_insert] at here
-      by_cases same : n = name
-      · subst n
-        simp only [beq_self_eq_true,if_true,List.mem_cons] at here
-        rcases here with rfl|member
-        · exact .inr List.mem_cons_self
-        · exact .inl member
-      · exact .inl (by simpa [same] using here)
-    · exact .inr (List.mem_cons_of_mem _ later)
+  | nil => simp
+  | cons call rest ih =>
+    rw [List.foldl_cons,ih]
+    by_cases same : call.1 = name <;> simp [route,Std.HashMap.getD_insert,same,List.append_assoc]
+
+/-- Each caller receives its routed sites in reverse visitation order, including duplicates. -/
+theorem directCalls_eq (workers : List Worker) (name : String) :
+    (directCalls workers).getD name [] =
+      (((workers.flatMap (·.callers)).filter (·.1 == name)).map Prod.snd).reverse := by
+  have flat : directCalls workers = (workers.flatMap (·.callers)).foldl route {} := by
+    simp only [directCalls,List.flatMap_def,List.foldl_flatten,List.foldl_map]
+  rw [flat,route_eq]
+  simp
 
 theorem direct_member (hit : pc ∈ (directCalls workers).getD name []) :
     ∃ w ∈ workers, (name,pc) ∈ w.callers := by
-  suffices h : ∀ (ws : List Worker) (pcs : Std.HashMap String (List Nat)),
-      pc ∈ (ws.foldl (fun pcs w => w.callers.foldl route pcs) pcs).getD name [] →
-        pc ∈ pcs.getD name [] ∨ ∃ w ∈ ws, (name,pc) ∈ w.callers by
-    simpa using h workers {} hit
-  intro ws
-  induction ws with
-  | nil => exact fun _ member => .inl member
-  | cons w tail ih =>
-    intro pcs member
-    rcases ih _ member with first | ⟨other,later,issued_⟩
-    · rcases route_member first with previous|here
-      · exact .inl previous
-      · exact .inr ⟨w,List.mem_cons_self,here⟩
-    · exact .inr ⟨other,List.mem_cons_of_mem _ later,issued_⟩
+  rw [directCalls_eq,List.mem_reverse,List.mem_map] at hit
+  obtain ⟨⟨n,k⟩,picked,rfl⟩ := hit
+  obtain ⟨member,same⟩ := List.mem_filter.mp picked
+  cases eq_of_beq same
+  exact List.mem_flatMap.mp member
 
 end Vive.Core.CallBounds
