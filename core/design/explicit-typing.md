@@ -157,8 +157,11 @@ reconstruction succeeds, `Reconstruction.agrees_iff` says the original
 graph passes exactly when its live bits and duplicate-free unwind obligations
 agree at every inferred site. `certified_masks` gives that agreement directly
 for the ordinary reader. `Masks.admitted_order` also establishes equality
-of the unwind list in the order emitted by `Check.flow`. The agreement covers
-both arbitrary-precision masks and the compiler's indexed words for wide frames.
+of the unwind list in the order emitted by `Check.flow`. Reconstruction
+packs the inferred states with the [frame encoder](../Vive/Core/Check/Flow/Masks.lean)
+used by admission. Its [bit law](../Vive/Core/Check/Flow/Presence.lean) covers
+both live slots and partitioned owners due for cleanup. Frames wider than
+64 slots use indexed words. Agreement also covers arbitrary-precision input masks.
 
 [Frame admission](../Vive/Core/Check/Flow.lean) processes a transient
 frame while its predecessor is still current. If a refusal loops back, it
