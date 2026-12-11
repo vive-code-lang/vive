@@ -85,7 +85,7 @@ private def execute (graph : ModuleGraph) : IO Json := do
     let prod ← IO.ofExcept do
       let input ← p.exportInput "run" (some dir)
       Export.bindWords input #[]
-    Driver.runCoreIn dir prod.text p.checked.types fn.result
+    Driver.runCoreIn dir prod p.checked.types fn.result
 
 private def revalidate (names : Resolve.Names) (scope : Resolve.Scope) (site : Token) (dep : Dependency)
     (old : Option Receipt) : Bool × Receipt :=
