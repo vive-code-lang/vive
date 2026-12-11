@@ -51,8 +51,16 @@ structure Arc where
 @[inline] def Arc.ofOp (slots : Nat) (op : Op) (ok : Bool) (inputs : Frames) : Arc :=
   ⟨writes inputs op ok,result? slots op⟩
 
-def arcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
+@[inline] def arcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
   ins.mapEdges ⟨some [],none⟩ fun ok op => .ofOp slots op ok inputs
+
+/-- Both exits use the same assignment. If they also have the same
+    target and write set, one transition supplies both obligations. -/
+def distinctArcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
+  let out := arcs slots ins inputs
+  match out with
+  | [a,b] => if a.1 == b.1 && a.2.changes == b.2.changes then [a] else out
+  | _ => out
 
 def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation := do
   let changed ← e.changes
@@ -84,7 +92,7 @@ def Guards.destination (given : Guards) : Instr → Option Nat
 /-- Exclude a comparison edge only in a copy whose fixed words are
     checked for preservation on every internal transition. -/
 def guardedArcs (slots : Nat) (ins : Instr) (fixed : Guards) (inputs : Frames) :=
-  let all := arcs slots ins inputs
+  let all := distinctArcs slots ins inputs
   if fixed.isEmpty then all else
   match fixed.destination ins with
   | none => all

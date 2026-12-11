@@ -1489,8 +1489,10 @@ and the entry facts that justify each merged window. Predecessor lists
 and equations use the original instruction numbers even when the loop
 body is noncontiguous. On each internal edge admitted by the guards,
 the table supplies a predecessor equation for every fact required at
-the next instruction. The planner checks the margins for all fields in
-one search. If any margin remains unproved, it tests each field’s endpoints.
+the next instruction. Success and refusal share one recurrence check
+when their target, write set and assignment are identical.
+The planner checks the margins for all fields in one search. If any
+margin remains unproved, it tests each field’s endpoints.
 The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
 and [arithmetic and field guards](../Vive/Core/Optimize/Loops/Ordered/Guards.lean)
 without importing the searches that select them.
