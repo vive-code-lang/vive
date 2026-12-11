@@ -56,7 +56,7 @@ private theorem pop_checked (which : popped op = some i) :
   split at which <;> try contradiction
   all_goals
     cases Option.some.inj which
-    simp only [Check.transfer,bind_assoc,Result.ensures_bind,Result.ensures_pure]
+    simp only [Check.transfer,Check.requireExclusive,bind_assoc,Result.ensures_bind,Result.ensures_pure]
     intros
     repeat' first
       | exact True.intro

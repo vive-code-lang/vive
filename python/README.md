@@ -100,6 +100,15 @@ The second lists `ViewFold` under `templates`. It shows the required
 arguments for `instantiate ViewFold name Item State combine` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
 
+Use the dotted name for a [value module](../surface/std/README.md).
+`vive signature std.search --entry lower` shows a `Words` input,
+a `Value` key and an `Index` result. The Core query
+`vive signature std/search.vive --entry lower_bound` shows a `span`
+and its physical exits. Both queries first look for `std/search.vive`
+in the working directory. Use the same spelling with `check`, `run`
+and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
+returns `{"status":"ok","result":1}` with the bundled library.
+
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`
 archive. Use the qualified name of a public procedure or the plain name
@@ -669,13 +678,16 @@ python3 -m pip wheel --no-deps ./python -w "$scratch/wheels"
 python3 -m venv "$scratch/test"
 "$scratch/test/bin/python" -m pip install --no-index --find-links="$scratch/wheels" vive-compiler
 CC=clang "$scratch/test/bin/python" -I python/smoke.py
+CC=clang CXX=clang++ "$scratch/test/bin/python" -I scripts/check_agent_guide.py --installed
 ```
 
 The [smoke test](smoke.py) builds a package twice, calls it with borrowed
 bytes and checks an installed library import. It rebuilds a C++ client
 after a Surface edit and moves its staged sources for an offline build.
+The [guide runner](../scripts/check_agent_guide.py) exercises the programs in
+[Writing Vive](../docs/agent-guide.md) with the installed compiler and runtime.
 [Wheel CI](../.github/workflows/wheels.yml)
-runs the test outside the checkout on each native host before uploading the
+runs the smoke test outside the checkout on each native host before uploading the
 artifact. The three platform wheels share a Git version and include the
 Vive and Lean license notices.
 

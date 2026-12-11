@@ -23,8 +23,8 @@ private theorem unmarked {s : String} (valid : Grammar.Lexical.Name s h) : '<' �
 
 private theorem claimed {d : Vive.Source.Declaration} (val : d.procedure = some p) (plain : Grammar.Lexical.Name p.name) :
     placeName? d = some p.name := by
-  have one : p.name.splitOn "<" = [p.name] := (ViveProofs.Text.splitOn_one _ '<').mpr ⟨rfl,unmarked plain⟩
-  simp [placeName?,val,Vive.Source.Targets.name,one,List.head!]
+  have bare : Vive.Source.Targets.name p.name = p.name := CoreSyntax.Types.takeAtom (unmarked plain)
+  simp [placeName?,val,bare]
 
 def Apart (values : Array Decl) (pending : Frame.Pending) :=
   ∀ d ∈ pending.unit.declarations, ∀ p, d.procedure = some p → Grammar.Lexical.Name p.name →

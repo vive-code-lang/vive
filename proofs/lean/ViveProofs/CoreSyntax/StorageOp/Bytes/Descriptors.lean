@@ -5,11 +5,11 @@ import ViveProofs.CoreSyntax.StorageOp.Bytes.Series
     and access requirements and the original word arguments. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Bytes
 open Vive.Core
-open Check (resolveOrdinaryOp)
+open Check (resolveByteOp)
 open Header (bind_iff)
 open SystemOp (typed_iff word_iff)
 
-theorem window_iff : resolveOrdinaryOp p s ("bytes.window"::dst::src::start::count::args) = .ok op ↔
+theorem window_iff : resolveByteOp s ("bytes.window"::dst::src::start::count::args) = .ok op ↔
     Window s dst src start count args op := by
   constructor
   · intro h
@@ -26,7 +26,7 @@ theorem window_iff : resolveOrdinaryOp p s ("bytes.window"::dst::src::start::cou
     obtain ⟨pos,access_⟩ := (permission_iff d v).mpr permit
     exact ⟨pos,access_,(arguments_iff ..).mpr a⟩
 
-theorem span_iff : resolveOrdinaryOp p s ["span.open",dst,src,start,count] = .ok op ↔ Span s dst src start count op := by
+theorem span_iff : resolveByteOp s ["span.open",dst,src,start,count] = .ok op ↔ Span s dst src start count op := by
   constructor
   · intro h
     obtain ⟨i,d,rest⟩ := bind_iff.mp h

@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import ViveProofs.Renderer.Views.ABI.Caller
 import ViveProofs.Renderer.Views.ABI.Signature
-import ViveProofs.Renderer.Views.Artifact
+import ViveProofs.Renderer.Views.Storage
 
 /-! Read the logical entry from caller operands. The mutable and
     immutable parameters retain their allocation, offset and byte

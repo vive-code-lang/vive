@@ -1,31 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.ModuleGraph.Capture
+import Vive.Surface.ModuleGraph.Data
 import Vive.Surface.Declarations
 import Vive.Analysis.ResultOrder
 
-namespace Vive.Surface
+namespace Vive.Surface.ModuleGraph
 open _root_.System
-
-/-- A document has a physical origin for linking and a root-relative label for diagnostics. -/
-structure UnitSource where
-  path : String
-  label : String
-  source : String
-  parsed : ParsedModule
-  deriving Inhabited
-
-structure ModuleGraph where
-  root : String
-  modules : Array UnitSource
-  logicalFiles : Array (String × String)
-  /-- Physical files actually read, independent of any proposed text overlay. -/
-  disk : Std.HashMap String String := {}
-  requested : Option FilePath := none
-  /-- Rich units retain their unlowered bodies until lexical names are bound. -/
-  frames : Std.HashMap String Frame.Pending := {}
-  deriving Inhabited
-
-namespace ModuleGraph
 
 namespace Traversal
 
@@ -158,5 +137,9 @@ def captured (c : ModuleCapture) (documents : Std.HashMap String String) : Reade
 
 end Traversal
 
-end ModuleGraph
-end Vive.Surface
+open scoped Traversal in
+/-- Replay the same graph and admission rules using the canonical inputs captured on the host. -/
+def restore (c : ModuleCapture) (documents : Std.HashMap String String) : Except String ModuleGraph :=
+  Traversal.collect (Traversal.captured c documents) c.entry
+
+end Vive.Surface.ModuleGraph

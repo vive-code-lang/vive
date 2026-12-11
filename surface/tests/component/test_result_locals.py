@@ -43,11 +43,14 @@ class ResultLocalContracts(unittest.TestCase):
             with self.subTest(body=body):
                 self.rejected('pub f()->Result[N,E] {' + body + '}', code)
 
-    def test_parameters_and_inference_cannot_smuggle_results(self):
-        self.rejected('f(r)->N{r=g(0);return 0;} pub h()->N{return f(0);}', 'S_TYPE')
-        # Public copyable inputs are now explicit contracts, not a coercion.
+    def test_replacement_supplies_the_context_for_an_outcome_argument(self):
+        caller = 'f(r)->N{r=g(0);return 0;} pub h()->N{return f(%s);}'
+        check(PREFIX + HELPER + (caller % 'Ok(0)'))
+        self.rejected(caller % '0', 'S_RESULT')
+        self.rejected(caller % 'N(0)', 'S_TYPE')
+
+    def test_result_calls_preserve_parameter_and_return_contracts(self):
         check(PREFIX + 'pub f(r:Result[N,E])->N{return 0;}')
-        # Former unsupported case: a closed helper result now fixes the input.
         check(PREFIX + HELPER + 'f(r)->N{return 0;} pub h()->N{r:=g(0);return f(r);}')
         self.rejected('pub f()->N { r:=g(0); return r; }', 'S_TYPE')
         check(PREFIX + 'pub f()->Result[N,E] { r:=f();return r; }')

@@ -79,9 +79,6 @@ def ref (scope : OperandScope) (name : String) (ty : Ty) := scope.loan name (.re
 
 end Check.OperandScope
 
-/-- Resolve one complete list of instruction tokens in its lexical scope. -/
-abbrev Check.OpReader := Program → OperandScope → List String → Result Op
-
 def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
   let slot := d.slot i
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
@@ -91,22 +88,5 @@ def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
 def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) (read : Ordinals d := .direct d) : Result Unit :=
   let slot := read.val i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
-
-def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
-  if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
-  else checkCallType d i formal
-
-/-- The concrete invocation checker grants only the formal's permission, and
-    an owning or exclusive whole-view formal cannot share a repeated actual. -/
-theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
-    (ok : checkCallArg d indices i formal = .ok ()) :
-    (formal.requiresUniqueActual && indices.count i > 1) = false ∧
-    formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, Ordinals.direct, slotAt_eq] at ok
-  split at ok
-  · cases ok
-  · split at ok
-    · simp_all [slotAt_eq]
-    · cases ok
 
 end Vive.Core

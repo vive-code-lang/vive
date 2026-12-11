@@ -11,14 +11,13 @@ namespace Vive.Surface.Package
 /-- A file-local procedure has a fourth component for its source path. -/
 def unitSymbol (m : Interface) (path name : String) := physicalName [m.package,m.name,path,name]
 
-def builtinType? (label : String) (mode : ParamMode) : Option Ty :=
-  match label,mode with
-  | "Bool",_ => some (.named "Bool")
-  | "Word",_ => some (.named "Word")
-  | "Bytes",.view => some (.view .bytes)
-  | "Bytes",.edit => some (.view .mutableBytes)
-  | "Words",.view => some (.view .words)
-  | _,_ => none
+def builtinType? (label : String) (mode : ParamMode) : Option Ty := do
+  let binding ← Intrinsic.lookup? label
+  match binding.type label,mode with
+  | .view .bytes,.edit => some (.view .mutableBytes)
+  | .view kind,.view => some (.view kind)
+  | .view _,_ => none
+  | ty,_ => some ty
 
 def Scope.named (s : Scope) (m : Interface) (mode : ParamMode) (name : String) : Result Ty := do
   if let some ty := (s.builtin? m name).bind (fun (_,label) => builtinType? label mode) then return ty
@@ -92,13 +91,12 @@ def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
     (mode := ParamMode.value) : Result TypeRef := do
   if parameters.isEmpty then return ← ctx.scope.resolveRef ctx.owner ref mode
   let named := fun t : Token => do
-    if parameters.any (·.text == t.text) then return t
-    let ty ← ctx.scope.resolveRef ctx.owner (.named t)
+    -- Canonicalizing bool to Bool here would capture it under [Bool].
+    if parameters.any (·.text == t.text) || ctx.owner.builtin t.text then return t
+    let ty ← ctx.scope.named ctx.owner mode t.text
     return {t with text := ty.spelling}
   match ref with
-  | .named t =>
-    if parameters.any (·.text == t.text) then return ref
-    ctx.scope.resolveRef ctx.owner ref mode
+  | .named t => return .named (← named t)
   | .result ok err => return .result (← named ok) (← named err)
   | _ => ctx.scope.resolveRef ctx.owner ref mode
 
@@ -111,6 +109,7 @@ def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
       if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then
         let ty ← ctx.scopedRef parameters (.result {t with text := ok} {t with text := err})
         return {t with text := ty.spelling}
+    if ctx.owner.builtin t.text then return t
     return ← ctx.scopedName parameters t
   field := fun root _ => do
     if let .name n := root then
@@ -131,9 +130,12 @@ def resolvedBody (ctx : Names) (parameters : Array Token) : FunctionBody → Res
     pure <| .forwarding (← ctx.resolve n) args
   | other => pure other
 
-def resolvedFn (ctx : Names) (f : FunctionDecl) : Result FunctionDecl := do
-  let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (ctx.scopedRef f.typeParameters · p.mode)}
-  let result ← f.result.mapM (ctx.scopedRef f.typeParameters ·)
+/-- A required scheme has a self-contained header. Keep its exact names
+    so resolving an intrinsic spelling cannot capture the lexical binder. -/
+def resolvedFn (ctx : Names) (f : FunctionDecl) (required := false) : Result FunctionDecl := do
+  let params ← if required then pure f.params else f.params.mapM fun p => do
+    return {p with type := ← p.type.mapM (ctx.scopedRef f.typeParameters · p.mode)}
+  let result ← if required then pure f.result else f.result.mapM (ctx.scopedRef f.typeParameters ·)
   let body ← resolvedBody ctx f.typeParameters f.body
   return {f with params,result,body}
 
@@ -197,8 +199,9 @@ def linkFunction (ctx : Names) (d : Decl) (f : FunctionDecl) : Result Decl := do
   let n ← ctx.resolve d.name
   let f := if (f.body matches .signature) && !m.members.contains d.name.text then
     {f with body := .provider d.name #[]} else f
-  let declaredPublic := m.schemes.contains d.name.text || (m.members[d.name.text]?.map (·.public)).getD false
-  return {d with name := n,isPublic := declaredPublic,value := .function (← resolvedFn ctx f)}
+  let required := m.schemes.contains d.name.text
+  let declaredPublic := required || (m.members[d.name.text]?.map (·.public)).getD false
+  return {d with name := n,isPublic := declaredPublic,value := .function (← resolvedFn ctx f required)}
 
 def linkDeclaration (ctx : Names) (d : Decl) : Result Decl := do
   let m := ctx.owner

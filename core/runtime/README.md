@@ -8,14 +8,14 @@ A generated C or C++ declaration that uses host state includes [vive_abi.h](vive
 
 With C++20, define `VIVE_CPP_SPANS` before including a generated header to use [`get_if` for fresh results](vive_results.h). [Plain range adapters](vive_spans.h) borrow a contiguous view for the duration of the call. Retained loans, bound calls, wrapped owners and callbacks use [vive_borrowed.h](vive_borrowed.h). Include that header directly when you need its adapters independently of an exported signature.
 
-The [worker preamble](../Vive/Core/Native/Callable.lean) selects view, dense or sparse storage helpers from the reachable types of each worker or inline package body. These headers all include the word and host declarations. [vive_core.h](vive_core.h) lists all worker helpers in dependency order. Lean proof clients use the [runtime header reader](../Vive/C/RuntimeHeader.lean) to expand those includes in source order before checking layouts, conditional macros and function bodies.
+The [worker preamble](../Vive/Core/Native/Callable.lean) depends on the reachable types of each worker or inline package body. A scalar worker imports word operations and range checks for result pointers. Views, buffers and sparse slots add their own helpers. [vive_core.h](vive_core.h) lists all worker helpers in dependency order. Lean proof clients use the [runtime header reader](../Vive/C/RuntimeHeader.lean) to expand those includes in source order before checking layouts, conditional macros and function bodies.
 
 ## Find the implementation
 
 | Operation | Where to look |
 | --- | --- |
 | Collection operations | The [standard library](../std/README.md) implements the algorithms, including [structural keys](../std/structural_keys.vive). [Packed-byte map elaboration](../Vive/Core/ByteMap.lean) produces checked instructions. |
-| Layout, transfers and disposal | The [native emitter](../Vive/Core/Native/Emitter.lean) generates typed assignments and calls into the [host range, view and copy helpers](vive_views.h). `CLayout.emitDrop` generates traversal for structural disposal. |
+| Layout, transfers and disposal | The [native emitter](../Vive/Core/Native/Emitter.lean) generates typed assignments and calls into the [host range checks](vive_ranges.h) and [view and copy helpers](vive_views.h). `CLayout.emitDrop` generates traversal for structural disposal. |
 | Word operations | [Arithmetic, bit counts and lane masks](vive_words.h). |
 | Owning storage | [Word owners, dense buffers and compaction cursors](vive_buffers.h) and [sparse slot membership and relocation](vive_slots.h). |
 | Heap allocation | [Allocation result](allocation.h) preserves the observable success or refusal. [Allocator fixture](../tests/integration/allocators/README.md) exercises a host allocator. |

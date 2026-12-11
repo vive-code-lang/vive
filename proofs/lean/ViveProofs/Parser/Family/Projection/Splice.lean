@@ -111,7 +111,7 @@ def Part (codes : Codes) (raw token : String) :=
   else match CodeLabel.joined? raw codes with
     | none => token = raw
     | some key => match key.read with
-      | .column name => Indexed codes key name token
+      | .column name => Indexed codes key name.table token
       | _ => token = raw
 
 theorem part {token : String} (h : Vive.Surface.Frame.CodeColumns.projectedPiece codes raw = .ok token) :

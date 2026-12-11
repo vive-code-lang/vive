@@ -56,13 +56,41 @@ structure LinkedCall extends LinkedWorker where
   withoutRefusal : Bool
   deriving Repr, Inhabited
 
+/-- Ordinary field loans and the five intrinsic operations use the same
+    two-word region declaration. Decode it once, before checking the frame. -/
+inductive RegionOp where
+  | lend (address extent : String)
+  | initialize | construct | location | layout | edit
+  deriving Repr, Inhabited
+
+def RegionOp.ofFields : String → String → RegionOp
+  | "initialize", "-" => .initialize
+  | "construct", "-" => .construct
+  | "location", "-" => .location
+  | "layout", "-" => .layout
+  | "edit", "-" => .edit
+  | address, extent => .lend address extent
+
+def RegionOp.fields : RegionOp → String × String
+  | .lend address extent => (address, extent)
+  | .initialize => ("initialize", "-")
+  | .construct => ("construct", "-")
+  | .location => ("location", "-")
+  | .layout => ("layout", "-")
+  | .edit => ("edit", "-")
+
+@[simp] theorem RegionOp.fields_ofFields (address extent : String) :
+    (ofFields address extent).fields = (address, extent) := by
+  unfold ofFields
+  split <;> simp_all [fields]
+
 inductive NativeLeaf where
   | linked (worker : LinkedCall)
   | external (symbol : String)
   | indirect (member : String)
   | assembly (variants : List Assembly.Variant)
   | ambient (op : AmbientOp)
-  | region (address extent : String)
+  | region : RegionOp → NativeLeaf
   deriving Repr, Inhabited
 
 def NativeLeaf.clobbersFP : NativeLeaf → Bool

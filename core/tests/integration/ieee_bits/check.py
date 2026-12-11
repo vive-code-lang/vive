@@ -28,6 +28,16 @@ def static_scope(work):
     for name in ('static', 'f32', 'sqrt', 'fma'):
         src.write_text(f'fn {name}(x:word) -> n:word = x + 1\nfn shadow() -> n:word = {name}(2)?\n')
         assert json.loads(subprocess.check_output([native, 'reference', src, 'shadow']))['result'] == 3
+    src.write_text('fn sqrt(x:word) -> n:word = x + 1\nfn use() -> v:f64 = static(sqrt(2))\n')
+    p = subprocess.run([native, 'export', src, 'use', 'vive_use'], capture_output=True)
+    assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
+    src.write_text("""arithmetic checked ambient
+fn constant() -> bits:word
+  let x:f32 = static(fma(1.0001220703125, 0.9998779296875, -sqrt(1)))
+  return x.bits
+""")
+    # The product alone rounds to 1. Only a fused step retains -2^-26.
+    assert json.loads(subprocess.check_output([native, 'reference', src, 'constant']))['result'] == 0xb2800000
 
 
 def literals(work):
@@ -65,12 +75,12 @@ fn convert raw:word -> wide direct twice literal:word
 
 private fn replace(edit x:f32) -> value:f32
   x = 4
-  return 7
+  return 49
 
 fn composed(a b c:f32) -> fused separate root:word
   sum := a * b + c
   let x:f32 = 3
-  return fma(a, b, c).bits, sum.bits, sqrt(fma(x, replace(edit x)?, x)).bits
+  return fma(a, b, c).bits, sum.bits, sqrt(fma(x, sqrt(replace(edit x)?), x)).bits
 
 private fn identity<T>(item:T) -> value:T
   return item

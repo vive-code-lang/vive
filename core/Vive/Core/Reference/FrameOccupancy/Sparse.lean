@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Storage
 import Vive.Core.Reference.FrameOccupancy.Storage
 import Vive.Core.IndexedBuffer
 
@@ -30,23 +31,6 @@ theorem replaceField {i : Nat} (fields : Shaped rs (.product ts) (.record vs))
     by_cases same : i = j
     · subst j; simpa [eq] using item
     · simpa [same] using old j (by simpa [← width] using within)
-
-def sparse (rs : List Record) (a : Facts) : Op → Option Edges
-  | .smove src _ dst _ => do
-    let .data (.indexed _) := a[src]! | none
-    if a[src]! = a[dst]! then return ⟨a,some a⟩
-    none
-  | .exchangeField table _ field item => do
-    let .data (.indexed t) := a[table]! | none
-    let .product members := layout rs t | none
-    let ty ← members[field]?
-    if a[item]!.fits (layout rs ty) then
-      return ⟨a.set! item (Fact.store (layout rs ty)),some a⟩
-    none
-  | .smoveWithin table .. | .srotate table .. => do
-    let .data (.indexed _) := a[table]! | none
-    return ⟨a,some a⟩
-  | _ => none
 
 theorem sparse_sound (seen : Matches rs args a s)
     (ran : runOp policy s mem op = .ok out) (known : sparse rs a op = some edges) :

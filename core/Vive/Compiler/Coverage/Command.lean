@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Checks
 import Vive.Compiler.Coverage.FileScope
+import Vive.Compiler.CommandSource
 
 namespace Vive.Compiler.Coverage
 
@@ -11,7 +12,7 @@ def isProject (path : System.FilePath) : IO Bool := do
   return (← path.isDir) || path.extension == some "toml" || path.extension == some "vpkg"
 
 private def checkFile (path : System.FilePath) (check : CheckQuery) : IO UInt32 := do
-  let files ← Source.load path
+  let files := (← CommandSource.capture path).files
   let p ← IO.ofExcept (Compiler.fromFiles files)
   let resolve := fileMember p (some files) files.texts.head!.1
   IO.println (← IO.ofExcept (check.run p resolve)).compress

@@ -1,0 +1,548 @@
+"""Declaration families, statement fragments and code tables."""
+import ctypes as c
+import unittest
+
+from caller import BYTE, CORE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
+
+
+class Families(Caller):
+    def test_named_literal_rows(self):
+        rows = self.work / 'rows.vive'
+        rows.write_text("""static table Measures
+  expand left 1, (expand, right, 3)
+  /* ignore
+static table Hidden
+  */
+  expand left 1
+""")
+        (self.work / 'metric.vive').write_text("""imports rows
+fragment Member prefix
+  static for suffix in [
+    ..body
+  ]
+    {prefix}_{suffix}
+fragment AddMeasures score collection
+  static for _ value scale in collection
+    score +%= value *% scale
+family Metric name collection
+  private name left right:word -> score:word
+    score = 0
+    expand AddMeasures score collection
+""")
+        source = """imports metric
+places: word
+static codes Sample lookup sample_id
+  static for i, _ _ _ in Measures
+    expand Member slot_{i}
+      low,
+      at_{i}
+end
+instantiate Metric measure Measures
+fn caller val n -> forward reverse last
+  chosen = sample_id("slot_2_at_2")?
+  forward = measure(n 3)?
+  left right = 3 n
+  reverse = 0
+  static expand _ item weight in Measures
+    reverse +%= item *% weight
+  return forward reverse chosen
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 5) == (19, 21, 5)
+        self.check_framed()
+
+        operators = """defaults word wrapping
+static table Steps
+  +% 1, (*%, 2), ^ 3
+fragment Apply table score
+  static for combine factor in table
+    score combine= factor +% 1
+
+fn caller val n -> first second hits
+  first = n
+  expand Apply Steps first
+  expand Apply [(+%,3)] first
+  second hits = 0 0
+  static for op in [+, *]
+    second += 10 op 2 * 3
+  static for test in [< <= ==]
+    hits += n test 4
+  return first second hits
+"""
+        fn = self.export(operators, [WORD])
+        assert observe(fn, 4) == (26, 76, 2)
+        assert observe(fn, 5) == (21, 76, 0)
+        self.check_framed()
+
+        (self.work / 'other.vive').write_text('static table Measures\n  right right 4\n')
+        cases = [
+            (source.replace('imports metric', 'imports metric other'), "ambiguous collection 'Measures'"),
+            ('codes Measures = a b\n' + source, "ambiguous collection 'Measures'"),
+            (source.replace('_ item weight in', 'item weight in'), "has 3 columns, found 2 binders"),
+            ('static table Broken\n  left 1, right\n' + source, 'expected 2 columns in static table row, found 1'),
+            (operators.replace('combine factor in', 'combine in'), 'has 2 columns, found 1 binders'),
+            (operators.replace('+% 1,', '+%1,'), 'expected a standalone infix operator'),
+            (operators.replace('+% 1,', '1+%,'), 'expected a standalone infix operator'),
+            (operators.replace('score combine=', 'score, combine='), 'expected a place or label name'),
+        ]
+        for text, error in cases:
+            file = self.work / 'caller.vive'
+            file.write_text(text)
+            self.assert_rejected([NATIVE, 'export', file, 'caller', 'vive_caller'], error)
+
+    def test_fragment_inputs(self):
+        (self.work / "pair.vive").write_text("""fragment Pair(T, score, saved:T, left:expr, word:word)
+  ..body
+  score = saved * 100 + left * 10 + word + left
+""")
+        source = """import pair.vive
+places: word
+private fn step edit n -> value
+  n += 1
+  guard n != 3
+  return n
+
+fn caller val n -> state result good
+  on fail goto failed
+  expand Pair(word, sum, u8(n), step(edit n)?, step(edit n)?)
+    n += 1
+  return n, sum, 1
+  failed:
+  return n, 0, 0
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 3) == (6, 349, 1)
+        assert observe(fn, 1) == (3, 0, 0)
+        assert observe(fn, 2) == (3, 0, 0)
+        assert observe(fn, 256) == (256, 0, 0)
+        self.check_framed()
+
+    def test_fragment_owners(self):
+        source = """places: word
+type Words = ref<owner>
+private fn parcel(x) -> item:owner
+  owner.from item x 3 ?
+private fn total(src:Words) =>
+  n = 0
+  for value in src
+    n +%= value
+  return n
+fragment Consume(item:expr, dst)
+  using item
+  dst = total(&item)?
+fragment Forward(dst, block:expr)
+  expand Consume(move block, dst)
+fn caller(x) -> left right good
+  pkg := parcel(x)?
+  expand Forward(a, move pkg)
+  expand Consume parcel(x + 1)? b
+  return a, b, 1
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 70) == (73, 74, 1)
+        self.check_framed()
+
+        escaped = """places: word
+struct Box value:word
+fragment Lend(item:expr)
+  return &item
+private fn box(value) -> b:Box = .(value)
+fn caller(source:&Box) -> ref:&Box@source
+  expand Lend(box(source.value)?)
+"""
+        for text, diagnostic in [
+            (source.replace("move pkg", "pkg"), "does not permit copying"),
+            (source.replace("  expand Consume parcel", "  drop pkg\n  expand Consume parcel"), "not definitely live"),
+            (escaped, "must derive from 'source'"),
+        ]:
+            file = self.source
+            file.write_text(text)
+            self.assert_rejected([VIVE, "check", file], diagnostic)
+
+    def test_fragment_bodies(self):
+        (self.work / "mutate.vive").write_text("""fragment Update(xs, index, item) local x
+  x := index
+  slots.take xs x item ?
+  ..body
+  slots.put xs x item ?
+fragment EditPair(xs, low, high) local {key}
+  expand Seed [1 {key}]
+  expand Update(xs, 0, low)
+    expand Update(xs, {key}, high)
+      ..body
+fragment CopyRaw(dst) local {held}
+  locals {held}:word
+  set {held} 1
+  set dst {held}
+fragment Seed(pairs) local value, {slot}
+  static expand (value, {slot}) in pairs
+    {slot} := value
+""")
+        source = """import mutate.vive
+places: word
+fn caller(index) -> first second used
+  let xs:slots<word>
+  slots.init xs 2 ?
+  on fail drop(xs)
+  x, y = 10, 20
+  slots.put xs 0 x ?
+  slots.put xs 1 y ?
+  EditPair xs x y
+    x += index
+    y += x
+  n = xs.len
+  slots.take xs 0 x ?
+  slots.take xs 1 y ?
+  drop(xs)
+  return x, y, n
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 7) == (17, 37, 2)
+        assert not fn(2**64 - 1, *(c.byref(WORD()) for _ in range(3)))
+        for text, diagnostic in [
+            (source.replace("x += index", "x += )"), "caller.vive:11:10:"),
+            (source.replace("x += index\n    y += x", "/* empty */"), "expected an indented fragment body"),
+            ("import mutate.vive\nproc get in out?:word ok = out err =\n"
+         "  expand CopyRaw(out)\n  return ok\nend\n", "mutate.vive:12:1: S_SYNTAX: use a fragment"),
+            ("fragment Copy() local {held}\n  {held} := 3;\n  return {held};\n"
+         "proc get in out?:word ok = out err =\nsurface {\n  expand Copy()\n}\nend\n",
+             "caller.vive:2:1: S_SYNTAX: use a fragment"),
+            ("fragment Twice()\n  ..body\n  ..body\n", "only one ..body"),
+        ]:
+            file = self.source
+            file.write_text(text)
+            self.assert_rejected([VIVE, "check", file], diagnostic)
+
+    def test_column_predicates(self):
+        source = (HERE / "column_predicates.vive").read_text()
+        fn = self.export(source, [OUT, c.c_size_t, WORD, WORD, WORD, WORD])
+        self.check_framed()
+        data = (WORD * 1)(9)
+        assert observe(fn, data, 1, 3, 0, 9, 0) == (1, 1, 0)
+        assert observe(fn, data, 1, 3, 0, 0, 1) == (0, 1, 1)
+        assert observe(fn, data, 1, 3, 9, 9, 1) == (0, 0, 0)
+        assert observe(fn, data, 1, 0, 9, 9, 1) == (1, 1, 0)
+
+    def test_column_methods(self):
+        source = (HERE / "column_methods.vive").read_text()
+        fn = self.export(source, [WORD, WORD, WORD])
+        self.check_framed()
+        largest = 2**64 - 1
+        assert observe(fn, 4, 5, 4) == (7, 5, 6)
+        assert observe(fn, 4, 3, 4) == (2, 5, 4)
+        assert observe(fn, 0, largest, 1) == (7, 1, largest)
+        assert observe(fn, 4, largest, 5) == (99, 5, largest)
+        invalid = self.work / "bad.vive"
+        invalid.write_text("fn bad(x:word, y:word) -> :word\n  all [x y] == x + 1\n")
+        self.assert_rejected([VIVE, "check", invalid],
+                             ":2:18: S_SYNTAX: parenthesize a complete predicate list")
+
+    def test_fragment_locals(self):
+        fn = self.export("""defaults word wrapping
+struct Edge width delta
+codes Offset = delta=2
+fragment Add dst term copy=term
+  dst += copy
+fragment Relay dst term
+  expand Add dst term
+fragment Visit input:word count dst=sum local .. {width}
+  static for size axis in [2 width]
+    static limit := size
+    row := Edge(input.bits[..count], Offset::delta)
+    {width} = row.axis
+    if {width} then delta = row.delta
+    else delta = 0
+    for i in ..limit
+      term = {width} + delta + i
+      expand Relay ..
+      ..body
+fn caller start -> total last kept
+  i limit delta term = start 10 20 30
+  sum = 0
+  static for bits in [8]
+    expand Visit i bits
+      i += limit
+  return sum, i, delta + term
+""", [WORD])
+        assert observe(fn, 0) == (1, 20, 50)
+        assert observe(fn, 3) == (11, 23, 50)
+        assert observe(fn, 259) == (11, 279, 50)
+        self.check_framed()
+
+    def test_repeated_fragments(self):
+        fn = self.export("""defaults word wrapping
+fragment Sum dst item:expr local {tmp}
+  {tmp} := item + 1
+  dst += {tmp}
+fragment Pair dst seed local count
+  count := seed
+  static expand i in [1 1]
+    expand Sum count i
+  dst += count
+fn caller start -> total left right
+  total count tmp = start 8 9
+  static expand n in [1 1 2]
+    Pair total n
+  return total, count, tmp
+""", [WORD])
+        assert observe(fn, 7) == (23, 8, 9)
+        self.check_framed()
+
+    def test_fragment_defaults(self):
+        (self.work / "catalog_rows.vive").write_bytes((CORE / "std/catalog_rows.vive").read_bytes())
+        fn = self.export("""import catalog_rows.vive
+defaults word wrapping
+
+fragment Keep dst term copy=term
+  dst = copy
+
+fragment Snapshot dst current saved:expr again=saved later=(again + 1)
+  current += 1
+  expand Keep dst (saved + again + later)
+
+fn caller input -> choices matches snapshot
+  key = input
+  choices matches = ..0
+  expand Cases [1 0, 2 0, 4 1, 8 2, 16 1] (weight, tag) key tag
+    choices += weight
+    if weight == 2 then key = 1
+    if weight == 4 then key = 2
+  expand Cases [0 0 1] value input
+    matches += 1
+  current = input
+  expand Snapshot snapshot current current
+""", [WORD])
+        for n, expected in enumerate([(15, 2, 1), (12, 1, 4), (8, 0, 7), (0, 0, 10)]):
+            assert observe(fn, n) == expected
+        self.check_framed()
+
+    def test_family_defaults(self):
+        fn = self.export("""family Sample operation
+  places: word
+  signature: tag:u8
+  fn operation n => n - 1
+defaults ..Sample checked wrapping
+family Following
+  fn later n => n - 1
+private fn current n => n - 1
+
+arithmetic checked
+instantiate Following
+fn caller n tag -> inner outer inherited
+  inner = word(tag)
+  if try checked n hit
+    inner = hit
+  outer = current(n)?
+  inherited = later(n)?
+""", [WORD, c.c_uint8])
+        maximum = (1 << 64) - 1
+        assert observe(fn, 0, 13) == (13, maximum, maximum)
+        assert observe(fn, 2, 13) == (1, 1, 1)
+        self.check_framed()
+
+    def test_declared_family_defaults(self):
+        (self.work / "lexical.vive").write_text("""codes Method = wrapping=13
+family Profile tag=0 T=word
+  defaults T wrapping
+  fn fallback => tag
+  arithmetic checked
+defaults ..Profile Method::wrapping
+family Following
+  fn captured n => n - 1
+""")
+        fn = self.export("""imports lexical
+places: word
+family Profile T
+  defaults T checked
+instantiate Following
+private fn direct n => n - 1
+defaults ..Profile word wrapping
+fn caller n -> ordinary inherited override
+  ordinary = fallback()?
+  if try direct n hit
+    ordinary = hit
+  inherited = captured(n)?
+  override = n - 1
+""", [WORD])
+        maximum = (1 << 64) - 1
+        assert observe(fn, 0) == (13, maximum, maximum)
+        assert observe(fn, 3) == (2, 2, 2)
+        self.check_framed()
+
+    def test_ambient_mode(self):
+        for prefix in ("arithmetic checked ambient\nfn caller", "defaults f64 wrapping ambient\nfn caller",
+                       "fn caller [wrapping ambient]"):
+            self.source.write_text(f"{prefix} x y:f64 -> :f64 = x + y\n")
+            self.check_framed()
+
+    def test_inline_codes(self):
+        (self.work / "lane.vive").write_text("""codes Lane = Left Right lookup
+fn move_lane(x:word) -> y:word = x + Lane::Right
+""")
+        source = """codes Phase = Idle Wait=7 Resume
+import lane.vive
+struct Page words:array<word,Lane.len>
+fn caller(x:word) -> a b c:word = Phase::Resume, Lane::Left, move_lane(x)?
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 3) == (8, 0, 4)
+        self.check_framed()
+
+    def test_code_masks(self):
+        source = """places: word
+codes Signal
+  Idle Retry=6 Fatal=63
+end
+fn caller(active) -> errors enabled all
+  errors = maskof(Signal, Retry, Fatal)
+  enabled = active & maskof(Signal, Idle, Retry)
+  all = maskof(Signal)
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 255) == (2**63 + 64, 65, 2**63 + 65)
+        file = self.source
+        file.write_text(source.replace("Fatal=63", "Fatal=64"))
+        self.assert_rejected([VIVE, "check", file], "Signal::Fatal")
+
+    def test_member_columns(self):
+        (self.work / "meter.vive").write_text("""codes Mode columns cost:word ratio:f32 label:bytes
+  Idle 0x8000000000000007 1.5 "rest"
+  Busy 11 0.25 "run"
+codes Fee = Basic=19 Full=23
+codes DevicePrice columns cost:word<Fee>
+  Idle Basic
+  Hold Full
+codes Status = Missing
+""")
+        header = """import meter.vive
+places: word
+types Device: Price
+codes: * Mode Price Status
+struct Current cost:word
+"""
+        source = header + """fn caller input -> a b c
+  Idle := Current(input)
+  let Mode_cost:array<word,1> = ..0
+  guard Mode_cost[0] == 0
+  rate := Busy.ratio
+  text := ::Busy.label
+  extra = 0
+  static for item in [Busy]
+    extra += Mode::item.cost
+  return Mode::Idle.cost + Price::Idle.cost + Idle.cost, rate.bits, text.len + ::Hold.cost + extra
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 4) == (2**63 + 30, 0x3e800000, 37)
+        self.check_framed()
+        file = self.source
+        # Missing has the same ordinal as both Idle members.
+        for expr in ("Idle.cost", "::Idle.cost", "Missing.cost", "Status::Missing.cost", "Mode::Missing.cost"):
+            file.write_text(header + "fn caller => " + expr + "\n")
+            self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], f"{file}:6:")
+
+    def test_indexed_columns(self):
+        # The two byte columns share the flattened name DeviceBook_code_text.
+        fn = self.export(r"""codes DeviceBook columns code_text:bytes u8:u8
+  Red "A\0" 12
+  Blue "X" 21
+codes DeviceBook_code columns text:bytes
+  Red "abc"
+  Blue ""
+types Device: Book
+codes: Book::*
+places: word
+private fn step(edit n) -> index
+  index = n
+  n +%= 1
+fn caller(i) -> first second last
+  n := i
+  DeviceBook := "ab"
+  fixed := Red.code_text
+  guard fixed.len == 2
+  left := Book.code_text[step(edit n)?]
+  right := DeviceBook_code.text[i]
+  return left.len, right.len, n + DeviceBook.u8[i]
+""", [WORD])
+        assert observe(fn, 0) == (2, 3, 98)
+        assert observe(fn, 1) == (1, 0, 100)
+        assert not fn(2, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
+    def test_member_masks(self):
+        source = """places: word
+codes Signal
+  Read=2 mask=63
+end
+codes Attr
+  columns mask:u32
+  Red 19
+end
+codes: Attr, Signal
+struct Row mask:word
+fn caller(input) -> ordinal selected both
+  row := Row(input)
+  bits = ::mask.mask | Attr::Red.mask
+  static for item in [Read]
+    bits |= Signal::item.mask
+  return Signal::mask, bits, Attr.mask[::Red] ^ row.mask
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 14) == (63, 2**63 + 5, 19 ^ 14)
+        self.check_framed()
+        file = self.source
+        file.write_text(source.replace("mask=63", "mask=64"))
+        self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"],
+                             "'Signal::mask' does not fit a word mask")
+
+    def test_static_index_arithmetic(self):
+        fn = self.export("""static for i, offset in 1..4
+  fn add_{i}(x:word) -> y:word = x +% offset
+codes Cycle = First Second Third
+places: word
+fn caller(x) -> sum last input
+  codes: Cycle
+  total = 0
+  static expand f in [add_]
+    static expand i in ..3
+      value = f{(i - 1 + Cycle.len) % Cycle.len}(x)?
+      total +%= value
+  static expand i in 4..2
+    total = {(1 / 0)}
+  return total, value, x
+""", [WORD])
+        for x in (0, 5, 2**64-1):
+            assert observe(fn, x) == ((3*x+6) % 2**64, (x+2) % 2**64, x)
+        bad = self.work / "negative.vive"
+        bad.write_text("fn negative() -> n:word = {(0 - 1)}\n")
+        self.assert_rejected([VIVE, "check", bad], "unsigned word")
+
+    def test_imported_read_fragment(self):
+        (self.work / "walk.vive").write_text("""fragment Next(position)
+  position +%= 1
+fragment Read(cell, position, one, two)
+  one = cell
+  expand Next(position)
+  two = cell
+  expand Next(position)
+""")
+        fn = self.export("""import walk.vive
+places: word
+fn caller(src:bytes) -> first second cursor
+  first, second, cursor = 91, 92, 0
+  on fail goto done
+  expand Read(src[cursor], cursor, first, second)
+  done:
+""", [BYTE, c.c_size_t])
+        data = (c.c_uint8 * 2)(3, 7)
+        assert [observe(fn, data, size) for size in range(3)] == [
+            (91, 92, 0), (3, 92, 1), (3, 7, 2)]
+        (self.work / "cycle.vive").write_text("""fragment Cycle()
+  expand Cycle()
+fn cycle()
+  expand Cycle()
+""")
+        self.assert_rejected([VIVE, "check", self.work / "cycle.vive"], "recursive statement fragment")
+
+
+if __name__ == "__main__":
+    unittest.main()

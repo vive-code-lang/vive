@@ -15,11 +15,18 @@ namespace Vive.Core.Check
   unless inline slot.canForget do throw s!"different ownership states for '{slot.name}' at join"
   return .maybeScalar
 
+-- Borrow the declaration and its type once per differing slot.
+@[noinline] private def scalar (slot : @& Slot) := inline slot.ty.isScalar
+
 /-- Once a scalar has lost certainty at a join, further arrivals cannot
     restore it. Equal states, including shared loans, also need no merge. -/
-@[inline] def absorbsArrival (slots : Array Slot) (i : Nat) (a b : SlotState) :=
-  withPtrEq a b (fun _ => ((a matches .maybeScalar) && inline slots[i]!.ty.isScalar) ||
+@[macro_inline] def absorbsArrival (slot : Slot) (a b : SlotState) :=
+  withPtrEq a b (fun _ => ((a matches .maybeScalar) && scalar slot) ||
     decide (a = b)) (by intro eq; simp [eq])
+
+/-- A definite scalar losing agreement becomes uncertain. -/
+@[macro_inline] def definiteScalar (slot : Slot) (value : SlotState) :=
+  (value matches .live | .vacant) && scalar slot
 
 /-- Specialize the readers after checking the frame widths once.
     Both paths visit the same slot indices in ascending order. -/
@@ -29,12 +36,15 @@ namespace Vive.Core.Check
     let j : Fin slots.size := ⟨i, has⟩
     let previous := old j
     let next := incoming j
-    if !absorbsArrival slots i previous next then
+    if absorbsArrival slots[i] previous next then
+      scan slots old incoming (i+1) changed result
+    else if definiteScalar slots[i] previous then
+      scan slots old incoming (i+1) true (result.set! i .maybeScalar)
+    else
       let joined ← joinDifferent slots i previous next
       if previous != joined then
         scan slots old incoming (i+1) true (result.set! i joined)
       else scan slots old incoming (i+1) changed result
-    else scan slots old incoming (i+1) changed result
   else .ok (if changed then some result else none)
 termination_by slots.size - i
 
@@ -42,7 +52,7 @@ termination_by slots.size - i
 @[specialize] def joinLive.firstPending (slots : Array Slot)
     (old incoming : Fin slots.size → SlotState) (i : Nat) : Nat :=
   if h : i < slots.size then
-    if absorbsArrival slots i (old ⟨i,h⟩) (incoming ⟨i,h⟩) then
+    if absorbsArrival slots[i] (old ⟨i,h⟩) (incoming ⟨i,h⟩) then
       firstPending slots old incoming (i + 1)
     else i
   else slots.size
@@ -51,7 +61,7 @@ termination_by slots.size - i
 private theorem firstPending_self (slots : Array Slot) (read : Fin slots.size → SlotState)
     (i : Nat) : joinLive.firstPending slots read read i = slots.size := by
   by_cases h : i < slots.size
-  · have same (v : SlotState) : absorbsArrival slots i v v :=
+  · have same (v : SlotState) : absorbsArrival slots[i] v v :=
       Bool.or_eq_true_iff.mpr (.inr (decide_eq_true rfl))
     rw [joinLive.firstPending, dif_pos h, if_pos (same _), firstPending_self]
   · rw [joinLive.firstPending, dif_neg h]

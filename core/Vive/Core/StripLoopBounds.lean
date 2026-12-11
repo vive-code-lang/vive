@@ -1,38 +1,9 @@
+import Vive.Analysis.EraseDups
 import Vive.Core.StripLoop
 import Vive.Core.Reference.Operations
 
 namespace Vive.Core.StripLoop
 open Reference
-
-private theorem mem_dedup {v : Nat} (xs seen : List Nat) :
-    v ∈ List.eraseDups.loop xs seen ↔ v ∈ xs ∨ v ∈ seen := by
-  induction xs generalizing seen with
-  | nil => simp [List.eraseDups.loop]
-  | cons x xs ih =>
-    simp only [List.eraseDups.loop]
-    cases found : seen.elem x with
-    | false =>
-      simp only [ih,List.mem_cons]
-      constructor
-      · rintro (tail|same|old)
-        exact Or.inl (Or.inr tail)
-        exact Or.inl (Or.inl same)
-        exact Or.inr old
-      · rintro ((same|tail)|old)
-        exact Or.inr (Or.inl same)
-        exact Or.inl tail
-        exact Or.inr (Or.inr old)
-    | true =>
-      have member : x ∈ seen := by simpa using found
-      simp only [ih,List.mem_cons]
-      constructor
-      · rintro (tail|old)
-        exact Or.inl (Or.inr tail)
-        exact Or.inr old
-      · rintro ((rfl|tail)|old)
-        exact Or.inr member
-        exact Or.inl tail
-        exact Or.inr old
 
 theorem Loop.readAt (loop : Loop p) (read : Statement.read dst view layout ∈ loop.body) :
     view ∈ loop.views ∧ layout.bytes = loop.stride.toNat ∧
@@ -40,8 +11,8 @@ theorem Loop.readAt (loop : Loop p) (read : Statement.read dst view layout ∈ l
   obtain ⟨pc,_,next,atPC⟩ := loop.steps.member read
   obtain ⟨no,edge⟩ := atPC.edge
   refine ⟨?_,atPC.readFits.2,pc,next,no,edge⟩
-  rw [loop.guardedViews,List.eraseDups,mem_dedup]
-  exact Or.inl (List.mem_filterMap.mpr ⟨_,read,rfl⟩)
+  rw [loop.guardedViews,mem_eraseDups]
+  exact List.mem_filterMap.mpr ⟨_,read,rfl⟩
 
 private def operations (p : CheckedProc) (pcs : List Nat) := pcs.mapM fun pc =>
   match p.code[pc]? with

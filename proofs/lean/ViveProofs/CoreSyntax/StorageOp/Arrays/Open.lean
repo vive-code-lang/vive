@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Arrays.Views
 import ViveProofs.CoreSyntax.StorageOp.Guards
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Arrays
 
 /-! The offset counts units of the parent. The count always refers
     to typed elements, even when the child is a byte window. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Arrays
 open Vive.Core
-open Check (resolveOrdinaryOp)
 open SystemOp (word_iff)
 open Header (bind_iff)
 

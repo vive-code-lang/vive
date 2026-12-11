@@ -21,16 +21,6 @@ def Ty.sharedView? : Ty → Option Ty
 def Ty.reborrowsAs (actual formal : Ty) : Bool :=
   actual.sharedView?.any (· == formal)
 
-theorem Ty.sharedView_cases (h : Ty.sharedView? actual = some formal) :
-    (∃ fmt, actual = Ty.bytesOf true fmt ∧ formal = Ty.bytesOf false fmt) ∨
-    ∃ t, actual = .view true t ∧ formal = .view false t := by
-  unfold Ty.sharedView? at h
-  split at h
-  · exact .inl ⟨none, rfl, (Option.some.inj h).symm⟩
-  · exact .inl ⟨some _, rfl, (Option.some.inj h).symm⟩
-  · exact .inr ⟨_, rfl, (Option.some.inj h).symm⟩
-  · cases h
-
 /-- A shared formal may borrow a matching exclusive view. -/
 def Ty.acceptsCallArg (formal actual : Ty) : Bool :=
   actual == formal || actual.reborrowsAs formal
@@ -81,21 +71,6 @@ abbrev Slot.sharedWindow (s : Slot) (args : List Slot) (localRef : String → Bo
 def Slot.localWindow (s : Slot) (args locals : List Slot) : Bool :=
   s.sharedWindow args fun n => locals.any fun a => a.name == n && (a.ty matches .ref _)
 
-theorem Ty.acceptsCallArg_iff (formal actual : Ty) :
-    formal.acceptsCallArg actual = true ↔ actual = formal ∨ actual.sharedView? = some formal := by
-  unfold Ty.acceptsCallArg Ty.reborrowsAs
-  cases actual.sharedView? <;> simp
-
-theorem Ty.byteView_actual (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg dst t) : t.isByteView := by
-  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | shared
-  · exact parent
-  rcases Ty.sharedView_cases shared with ⟨fmt,rfl,_⟩ | ⟨_,_,rfl⟩
-  · cases fmt <;> rfl
-  · contradiction
-
-theorem Ty.byteWindow_parent (ok : Ty.acceptsByteWindow dst t) : t.isByteView :=
-  (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
-
 /-- A product can retain an allocation through its fields. Inline C objects
     and scoped positions can lend temporary storage that ends with the frame. -/
 def Ty.isWindowOwner (ty : Ty) (records : List Record) : Bool :=
@@ -110,9 +85,6 @@ def Proc.regionLender (d : Proc) (records : List Record) (view owner : Slot) : B
   view.ty.isWindow && view.exactRoot? == some owner.name && decide (owner.methodMode = .edit) &&
     (if d.isRegion then view.ty.isExclusiveView && (owner.ty matches .named ..)
      else owner.ty.isWindowOwner records)
-
-theorem Proc.regionLender_window {d : Proc} (h : d.regionLender records view owner) : view.ty.isWindow :=
-  (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).1).1
 
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool

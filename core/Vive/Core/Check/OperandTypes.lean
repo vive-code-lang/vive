@@ -152,12 +152,8 @@ theorem Matched.checkedLoan (m : Matched d g) : Ensures (fun i => Typed g i t) (
 theorem Matched.checkedRef (m : Matched d g) : Ensures (fun i => Typed g i (.ref t)) (d.ref n t) := by
   unfold Ensures; exact fun _ h => m.ref h
 
-macro "resolvedTerm" h:ident : tactic => `(tactic|
-  first
-  | apply through (Matched.checkedWord $h); intro _ _
-  | apply through (Matched.checkedTyped $h); rintro _ ⟨_,_⟩
-  | apply through (Matched.checkedLoan $h); rintro _ ⟨_,_⟩
-  | apply through (Matched.checkedRef $h); rintro _ ⟨_,_⟩
-  | apply through (Matched.checkedIndex $h); rintro _ ⟨_,_⟩)
+theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
+  simp only [Check.refElem,m.ty]
+  split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
 
 end Vive.Core.Check.OperandScope

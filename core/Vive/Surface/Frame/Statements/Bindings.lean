@@ -54,6 +54,7 @@ private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := 
   initialValue n ty e
 
 def localPlaces : Compile Unit := do
+  let compact := Logical.Layout.insertedBefore (← peek) (← peekAt 1)
   expect "let"
   if (← get).logical.isSome && (← accept "..") then
     let target ← name
@@ -68,11 +69,17 @@ def localPlaces : Compile Unit := do
     if (← get).logical.isSome then
       while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
     let ty ← localType
-    if names.size == 1 && (← accept "=") then initializedPlace names[0]! ty
+    if ← accept "=" then
+      let first := names[0]!
+      initializedPlace first ty
+      for n in names[1:] do
+        let expected := ty <|> (← get).placeTypes.lookup n.text
+        initialValue n (← expected.elim (bindingType (.name first)) pure) (.name first)
     else
       let context := (← get).placeTypes
       for n in names do discard <| declare n ((ty <|> context.lookup n.text).getD "")
     if !(← accept ",") then break
+    if compact then problem (← peek) "a typed binding takes one initializer. Use 'a b := x, y' for separate values"
   expect ";"
 
 /-- A returned scalar is copied; a move explicitly consumes its origin. Stage
@@ -233,7 +240,7 @@ def tupleAssign : Compile Unit := do
       emit n.toSite ["dup",dst,tmp]
       emit n.toSite ["clear",tmp]
 
-/-- A chained assignment evaluates its word once. The rightmost place receives
+/-- A chained assignment evaluates its value once. The rightmost place receives
     it first after successful evaluation. The refusal continuation sees no chained writes. -/
 def assignLocals (first : Token) : Compile Unit := do
   let declaration ← accept ":="
@@ -253,22 +260,20 @@ def assignLocals (first : Token) : Compile Unit := do
     initialValue first (← bindingType e) e
     expect ";"
     return
-  targets := targets.reverse
-  let mut destinations := #[]
-  for n in targets do
-    let dst ← if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
-      else writablePlace n
-    if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
-    destinations := destinations.push dst
-  if targets.size == 1 then expressionTo destinations[0]! e
+  if targets.size == 1 then expressionTo (← assignmentPlace first e) e
   else
-    let simple := match e with | .name _ | .literal .. | .boolean .. => true | _ => false
-    let value ← if simple then expressionValue e else do
-      let staged ← freshWord
+    targets := targets.reverse
+    let existing ← targets.findSomeM? fun n => nameType n.text
+    let ty ← existing.elim (bindingType e) pure
+    let destinations ← targets.mapM fun n => bindLocal n ty
+    let simple := e matches .name _ | .literal .. | .boolean ..
+    let value ← if ty == "word" && simple then expressionValue e else do
+      let staged ← freshSlot ty
       expressionTo staged e
       pure staged
     for (n,dst) in targets.zip destinations do
-      emit n.toSite ["set",dst,value]
+      emit n.toSite [if ty == "word" then "set" else "dup",dst,value]
+    if ty != "word" then emit e.site ["clear",value]
   expect ";"
 
 def assignOpened? : Compile Bool := do

@@ -74,6 +74,27 @@ def toolchain_edits(work):
         linked = compile_package(4, "--cflag=-I.", "-o", cwd / "relative.so", cwd=cwd)
         assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 45 + offset)
 
+    # Supply the header through a compiler response and compile C while linking.
+    manifest = work / "vive.toml"
+    manifest.write_text(manifest.read_text().partition("headers=")[0])
+    nested.write_text(f'-DBASE=2 -include "{work / "level.h"}"')
+    linker.write_text(f'"{extra}" -DEXTRA=20')
+    # Keep the install name fixed while giving the loader distinct paths.
+    name = Path(compile_package()["output"]).name
+    provider = work / "extra.h"
+    provider.write_text("#define BONUS 1\n")
+    edits = [
+        (extra, '#include "extra.h"\nunsigned extra(void) { return EXTRA + BONUS; }\n', 26, False),
+        (provider, "#define BONUS 2\n", 27, False),
+        (work / "0/offset.h", "#define OFFSET 4\n", 31, True),
+    ]
+    for path, text, score, recompile in edits:
+        path.write_text(text)
+        linked = compile_package(0, "-o", work / str(score) / name)
+        assert linked["linked"] and bool(linked["objects"]) == recompile
+        assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, score)
+    assert compile_package()["cache_hit"]
+
 
 def image_ownership(work):
     """Editing a shared table recompiles its provider, even with a local copy."""
@@ -311,6 +332,25 @@ def concurrent_generations(work):
             raise AssertionError("published a plan for a stale body revision")
 
 
+def shared_graphs(work):
+    """Feature variants share a dependency slot despite using different source trees."""
+    for n in (3, 7):
+        project = work / str(n)
+        dep = project / "dep"
+        dep.mkdir(parents=True)
+        (dep / "vive.toml").write_text('[package]\nname="base"\nversion="1"\n')
+        (dep / "lib.vive").write_text(f"fn delta() -> :word = {n}\n")
+        (project / "vive.toml").write_text('[package]\nname="app"\nversion="1"\n'
+                                          '[features.other]\n[dependencies]\nbase="dep"\n')
+        (project / "lib.vive").write_text("fn read() -> :word = delta()?\n")
+    # Returning to the unchanged first tree must restore its dependency.
+    for n in (3, 7, 3):
+        flags = ["--feature", "other"] if n == 7 else []
+        result = subprocess.check_output([driver, "package", "run", work/str(n), "--entry", "read",
+                                          "--cache", work/"cache", "--cache-key", "shared", *flags])
+        assert json.loads(result)["result"] == n
+
+
 def checkouts(work):
     # Same public symbols, different implementation, one shared cache.
     other = work / "other"
@@ -480,5 +520,6 @@ if __name__ == "__main__":
     run(spelling_edits)
     run(toolchain_edits)
     run(concurrent_generations)
+    run(shared_graphs)
     # checkouts starts from the final source and manifest written by loop.
     run(shared, loop, checkouts, report_sites, shared_targets)

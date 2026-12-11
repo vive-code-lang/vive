@@ -65,9 +65,10 @@ def finalizers (names : Std.HashSet String) (m : Interface) (file : InputFile) :
 def complete (m : Interface) (units : Array InputFile) : Result Interface := do
   let names := finalizerNames m
   let m ← if names.isEmpty then pure m else units.foldlM (finalizers names) m
-  for (name,_) in m.schemes do
+  for (name,scheme) in m.schemes do
     if m.members.contains name || m.types.contains name || m.core.contains name || m.forwards.contains name then
       throw s!"{m.name}: duplicate shared scheme declaration {name}"
+    m.bindScheme scheme.unit.declarations[0]!
   return m
 
 end Vive.Surface.Package.Manifest
