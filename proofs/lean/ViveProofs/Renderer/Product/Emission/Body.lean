@@ -33,7 +33,7 @@ private theorem body (left : Primary xs x localScope) (right : Primary ys y loca
   have tab : staticTable start = some ({},start) := rfl
   have skip_ : declarations {} [] start = some ({},[],start) := rfl
   have stop : action localScope follow = none := IntegerSource.two_names _ _ _
-  have consumed : actions localScope more.length more = (rows,follow) := code.consume (by simp [more]) stop
+  have consumed : actions localScope (.length more) more = (rows,follow) := code.consume (by simp [more]) stop
   have finish : jump follow = some (label yes,.symbol "}" :: tail) := target _ _
   have parse : fragment (.symbol "{" :: start) = some (block x y rows yes,tail) := by
     change constants {} [] start = _ at decl

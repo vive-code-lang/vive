@@ -86,7 +86,7 @@ def finish (w : WordWidth) (left : Bool) (ts : Tokens) : Option (Finish × Place
 
 def body (w : WordWidth) (left : Bool) (ts : Tokens) : Option (Body × Tokens) := do
   let (setup,ts) ← prelude ts
-  let (rows,ts) := Scalar.Parser.actions (scope 5) 4 ts
+  let (rows,ts) := Scalar.Parser.actions (scope 5) (.count 4) ts
   let (end_,dest,ts) ← finish w left ts
   let (label_,.symbol "}" :: .symbol "}" :: rest) ← jump ts | none
   return (⟨setup,rows,end_,dest,label_⟩,rest)

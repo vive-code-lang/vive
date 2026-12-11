@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Fuel
 import Vive.C.Scalar.WordHelper
 import Vive.C.Scalar.WordProduct
 
@@ -122,54 +123,59 @@ def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : S
   return (.wordExtreme (id == "vv_word_max") x y,rest)
 
 mutual
-  def head : Nat → Scope → Tokens → Option (Expr × Tokens)
-    | 0,_,_ => none
-    | _+1,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
+  def head : Fuel → Scope → Tokens → Option (Expr × Tokens)
+    | .done,_,_ => none
+    | .more _,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
       some (.literal .u64 8,rest)
-    | k+1,scope,.name id :: .symbol "(" :: ts =>
-      readCall (read k scope 1) scope id ts
-    | k+1,scope,.name id :: .symbol "[" :: ts => do
+    | .more next,scope,.name id :: .symbol "(" :: ts =>
+      readCall (read (next ()) scope 1) scope id ts
+    | .more next,scope,.name id :: .symbol "[" :: ts => do
       let table ← scope.tables.lookup id
-      let (index,.symbol "]" :: rest) ← read k scope 1 ts | none
+      let (index,.symbol "]" :: rest) ← read (next ()) scope 1 ts | none
       return (.index table index,rest)
-    | k+1,scope,.symbol "(" :: ts => do
+    | .more next,scope,.symbol "(" :: ts => do
       if let .name ty :: .symbol ")" :: rest := ts then
         if let some t := CType.parse? ty then
-          let (x,ts) ← head k scope rest
+          let (x,ts) ← head (next ()) scope rest
           return (.cast t x,ts)
-      let (x,.symbol ")" :: rest) ← read k scope 1 ts | none
+      let (x,.symbol ")" :: rest) ← read (next ()) scope 1 ts | none
       fields x rest
-    | k+1,scope,.symbol "*" :: ts => do
-      let (.load (.outer obj),ts) ← head k scope ts | none
+    | .more next,scope,.symbol "*" :: ts => do
+      let (.load (.outer obj),ts) ← head (next ()) scope ts | none
       return (.load (.outer (.deref obj)),ts)
-    | k+1,scope,.symbol name :: ts => do
+    | .more next,scope,.symbol name :: ts => do
       let op ← unary? name
-      let (x,ts) ← head k scope ts
+      let (x,ts) ← head (next ()) scope ts
       return (.unary op x,ts)
-    | _+1,scope,ts => primary scope ts
+    | .more _,scope,ts => primary scope ts
 
-  def read : Nat → Scope → Nat → Tokens → Option (Expr × Tokens)
-    | 0,_,_,_ => none
-    | k+1,scope,threshold,ts => do
-      let (x,rest) ← head k scope ts
-      suffix k scope threshold x rest
+  def read : Fuel → Scope → Nat → Tokens → Option (Expr × Tokens)
+    | .done,_,_,_ => none
+    | .more next,scope,threshold,ts => do
+      let (x,rest) ← head (next ()) scope ts
+      suffix (next ()) scope threshold x rest
 
-  def suffix : Nat → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
-    | 0,_,_,_,_ => none
-    | k+1,scope,threshold,x,ts => do
+  def suffix : Fuel → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
+    | .done,_,_,_,_ => none
+    | .more next,scope,threshold,x,ts => do
       let .symbol name :: tail := ts | return (x,ts)
       if name == "?" && threshold ≤ 1 then
-        let (yes,.symbol ":" :: rest) ← read k scope 1 tail | none
-        let (no,rest) ← read k scope 1 rest
+        let (yes,.symbol ":" :: rest) ← read (next ()) scope 1 tail | none
+        let (no,rest) ← read (next ()) scope 1 rest
         return (.cond x yes no,rest)
       let some (prec,f) := infix? name | return (x,ts)
       if prec < threshold then return (x,ts)
-      let (y,rest) ← read k scope (prec+1) tail
-      suffix k scope threshold (f x y) rest
+      let (y,rest) ← read (next ()) scope (prec+1) tail
+      suffix (next ()) scope threshold (f x y) rest
 end
 
+/-- Read one primary, prefix or parenthesized expression, stopping before
+    the next binary or conditional operator. -/
+def operand (scope : Scope) (tokens : Tokens) : Option (Expr × Tokens) :=
+  head (.tokens 2 1 tokens) scope tokens
+
 def expression (scope : Scope) (tokens : Tokens) : Option (Expr × Tokens) :=
-  read (2*tokens.length+1) scope 1 tokens
+  read (.tokens 2 1 tokens) scope 1 tokens
 
 def object (scope : Scope) (tokens : Tokens) : Option (Object × Tokens) := do
   let (.load p,rest) ← expression scope tokens | none

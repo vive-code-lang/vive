@@ -13,17 +13,17 @@ open Operands (Primary Simple NoPostfix Standalone Closed)
 open Vive.C.Scalar.WordHelper (Kind)
 open Vive.C.Scalar.WordProduct (full high)
 
-private abbrev term (n : Nat) (scope : Scope) := Vive.C.Scalar.Parser.read n scope 1
+private abbrev term (n : Nat) (scope : Scope) := Vive.C.Scalar.Parser.read (.count n) scope 1
 
 private structure Call (id_ : String) (suffix_ : Tokens) (f : Expr → Expr → Expr) : Prop where
   notType : CType.parse? id_ = none
   parses : ∀ {scope n left right tail x y}, term n scope left = some (x,.symbol "," :: right) →
     term n scope right = some (y,.symbol ")" :: suffix_ ++ tail) →
-    head (n+1) scope (.name id_ :: .symbol "(" :: left) = some (f x y,tail)
+    head (.count (n+1)) scope (.name id_ :: .symbol "(" :: left) = some (f x y,tail)
 
 private theorem ordinary (id_ : String) (h : id_ ≠ "sizeof") :
-    head (n+1) scope (.name id_ :: .symbol "(" :: tail) = readCall (term n scope) scope id_ tail := by
-  rw [head] <;> simp [h]
+    head (.count (n+1)) scope (.name id_ :: .symbol "(" :: tail) = readCall (term n scope) scope id_ tail := by
+  rw [Vive.C.Fuel.count,head] <;> simp [h]
 
 private theorem helper (ok : Kind.parse? name_ = some fn) : Call name_ [] fn.call := by
   obtain ⟨size,sel,sel32,prod,builtin,count,ty⟩ := named ok
