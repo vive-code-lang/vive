@@ -555,6 +555,11 @@ negated inputs. When ordinal zero takes the first input directly, the
 seed for that sum is twice the first input. Other starting ordinals
 retain the incoming carry.
 
+[The modular carry proof](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
+uses the width of the decoded integer cell. It covers every integer layout.
+[The planner](../Vive/Core/Optimize/Loops/Lanes/Scan.lean) looks for this
+schedule on contiguous `u8`, `u16le`, `u32le` and `u64le` streams.
+
 A common XOR bias on the operands of a comparison orders the keys.
 For example, flipping the sign bit puts signed integers in unsigned
 order. The minimum or maximum scan compares these biased keys, then
