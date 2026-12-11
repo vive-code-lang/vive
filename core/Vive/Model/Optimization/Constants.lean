@@ -90,13 +90,8 @@ private theorem entryHolds (n : Nat) : Holds (Array.replicate n none) x := by
   simp only [Array.getElem?_replicate] at word
   split at word <;> contradiction
 
-private theorem meetHolds (incoming : Holds b x) : Holds (meet a b) x := by
-  intro i v value
-  obtain ⟨u,w,_,atW,both⟩ := Array.getElem?_zipWith_eq_some.mp (Option.join_eq_some.mp value)
-  split at both
-  · rename_i same
-    exact incoming i v (Option.join_eq_some.mpr (by rwa [← beq_iff_eq.mp same, both] at atW))
-  · contradiction
+private theorem meetHolds (incoming : Holds b x) : Holds (meet a b) x :=
+  fun i v value => incoming i v (FrameJoin.agree_right value)
 
 /-- A callee may overwrite every word in its prefix. The saved suffix retains
 its indices when the callee returns. -/
