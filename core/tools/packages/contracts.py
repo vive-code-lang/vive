@@ -107,12 +107,19 @@ def contract_index(image, *, published=None):
 
 
 def public_contracts(index, providers):
-    """Project the package API without exposing private dispatch symbols."""
+    """Read imported declarations only when projecting method bindings."""
+    visible = {key: value for key, value in index.items() if not key.startswith("impl/")}
+    if methods := index["bindings"]:
+        visible["bindings"] = public_bindings(methods, providers)
+    return visible
+
+
+def public_bindings(methods, providers):
+    """Keep public methods and their constraints without exposing private targets."""
     declarations = {key: value[0] for provider in providers for key, value in provider.items()
                     if key.startswith(("proc/", "impl/"))}
-    visible = {key: value for key, value in index.items() if not key.startswith("impl/")}
     bindings = []
-    for name, row in index["bindings"]:
+    for name, row in methods:
         method = declarations.get("proc/" + name)
         if method is None:
             continue
@@ -134,7 +141,7 @@ def public_contracts(index, providers):
         if receivers:
             entry["methodReceiverBindings"] = receivers
         bindings.append([name, entry])
-    return dict(visible, bindings=bindings)
+    return bindings
 
 
 def archive_revisions(image, revision, compiler, path):
