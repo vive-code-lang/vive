@@ -10,6 +10,7 @@ import Vive.Compiler.Opt.Inspect
 import Vive.Core.Declarations.Encoding
 import Vive.JsonInput
 import Vive.Compiler.Package.Signature
+import Vive.JsonOutput
 
 namespace Vive.Compiler.Package
 open Lean Core

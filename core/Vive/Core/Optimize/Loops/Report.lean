@@ -6,7 +6,7 @@ import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Affine.Projection
 import Vive.Core.ByteLayout
 import Vive.Core.SSA.Print
-import Vive.JsonOutput
+import Vive.JsonOutput.Value
 
 /-! Read-only projections of the region facts and alternatives consumed by a backend. -/
 namespace Vive.Core.Loops.Report

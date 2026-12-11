@@ -2,6 +2,7 @@
 import Vive.Compiler.Coverage.Command
 import Vive.Compiler.Coverage.File
 import Vive.Editor.Edits
+import Vive.JsonOutput
 
 open Vive Vive.Compiler
 

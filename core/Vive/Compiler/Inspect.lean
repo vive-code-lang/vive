@@ -5,6 +5,7 @@ import Vive.Compiler.CommandSource
 import Vive.Compiler.Entries
 import Vive.Core.DebugInfo
 import Vive.Surface.Authoring.Definition
+import Vive.JsonOutput
 
 /-! Check candidate lines in independent copies of the captured import closure. -/
 namespace Vive.Compiler.Inspect

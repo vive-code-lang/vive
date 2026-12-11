@@ -46,6 +46,14 @@ class PackageSignatures(unittest.TestCase):
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
 
+    def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.invoke(Path(temporary), 'signature', ROOT / 'examples/durable-kv/index',
+                                 '--entry', 'index.erase')
+            row, = report['signatures']
+            self.assertEqual([p['type'] for p in row['parameters']], ['Index', 'bytes', 'wire.Utf8Key@packet'])
+            self.assertIn('data:Index', row['frame']['ok'])
+
     def test_physical_lanes_share_a_namespace_with_parameters_and_split_outputs(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

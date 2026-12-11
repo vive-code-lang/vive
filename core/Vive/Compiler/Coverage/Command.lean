@@ -2,6 +2,7 @@
 import Vive.Compiler.Coverage.Checks
 import Vive.Compiler.Coverage.FileScope
 import Vive.Compiler.CommandSource
+import Vive.JsonOutput
 
 namespace Vive.Compiler.Coverage
 
