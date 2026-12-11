@@ -25,10 +25,12 @@ private def walk (p : CheckedProc) (loop : Loops.Region) (start stop : Nat)
     Option (Array Nat) := do
   let mut pc := start
   let mut sites := #[]
-  let mut seen : Std.HashSet Nat := {}
+  -- With fixed inputs, revisiting a site means repeating the same path.
+  -- At most one visit per member can lead to a successful projection.
+  let mut remaining := loop.size
   while pc != stop do
-    guard (loop.contains pc && !seen.contains pc)
-    seen := seen.insert pc
+    guard (remaining != 0 && loop.contains pc)
+    remaining := remaining - 1
     match p.code[pc]! with
     | .jump dst => pc := dst
     | .step op yes no =>
@@ -59,10 +61,6 @@ private def counterTrip (region : Loops.Region) (f : Facts p) : Option Trip := d
 
 private def bodyStart (r : Loops.Region) (t : Trip) := if t.postTest then r.header else t.body
 private def bodyStop (r : Loops.Region) (t : Trip) := if t.postTest then t.test else r.header
-
-private def capOf : Arg → Option Nat
-  | .lit n => some n.toNat
-  | .reg _ => none
 
 private def tighten (old : Option Nat) (n : Nat) := some ((old.map (min n)).getD n)
 
@@ -374,15 +372,21 @@ private structure Loop where
   trip : Trip
   effects : Thunk RegionEffects
   writes : Thunk (List Nat)
-
-private def leaf (p : CheckedProc) (l : Loop) (known : List (Nat × UInt64) := [])
-    (stable : Nat → Bool := fun _ => false) : Option (Array Nat) := do
-  guard l.region.children.isEmpty
-  walk p l.region (bodyStart l.region l.trip) (bodyStop l.region l.trip) known stable
+  ordinary : Thunk (Option Stage)
 
 private def limitCap (known : List (Nat × UInt64)) : Arg → Option Nat
   | .lit n => some n.toNat
   | .reg i => (known.lookup i).map UInt64.toNat
+
+private def dimension (t : Trip) (known : List (Nat × UInt64)) : Dimension :=
+  ⟨t.counter,t.limit,limitCap known t.limit,none⟩
+
+/-- The unconditional point of a leaf supplies both the strip and either
+    side of a sibling pair. A specialized path needs its own projection. -/
+private def leafStage? (frame : Projector p) (r : Loops.Region) (t : Trip)
+    (known : List (Nat × UInt64) := []) (stable : Nat → Bool := fun _ => false) : Option Stage := do
+  let sites ← walk p r (bodyStart r t) (bodyStop r t) known stable
+  (project frame r none t.counter #[] sites #[dimension t known] known).toOption
 
 /-- Descend through source loops without permuting their inner coordinates.
     Counted inner loops can carry a private reduction. Their bound must fit
@@ -403,10 +407,11 @@ private partial def pointProgram (frame : Projector p)
   if dimensions.any (·.home == child.trip.counter) then throw "nested axes share a counter"
   if let .reg home := child.trip.limit then
     unless stable home do throw "inner reduction has a changing bound"
-  let some maximum := limitCap known child.trip.limit | throw "inner reduction has no bounded footprint"
+  let inner := dimension child.trip known
+  let some maximum := inner.maximum | throw "inner reduction has no bounded footprint"
   unless maximum > 0 do throw "inner reduction may have no first iteration"
   let axis := dimensions.size
-  let dims := dimensions.push ⟨child.trip.counter,child.trip.limit,some maximum,none⟩
+  let dims := dimensions.push inner
   let (body,dims) ← pointProgram frame loops child known stable anchor dims
   return (before.toList.map Action.site ++ [.repeatAxis axis body] ++ after.toList.map Action.site,dims)
 
@@ -422,14 +427,13 @@ private def columnBox (bound : Index) (row : Dimension) : Option (Arg × Option 
   guard (t.scale == 1 && bound.offset ≤ 1)
   return (row.limit,none)
 
-private def strip? (frame : Projector p) (l : Loop) : Option (Plan p) := do
-  let sites ← leaf p l
-  let dims := #[⟨l.trip.counter,l.trip.limit,capOf l.trip.limit,none⟩]
-  let stage ← (project frame l.region none l.trip.counter #[] sites dims).toOption
+private def strip? (p : CheckedProc) (l : Loop) : Option (Plan p) := do
+  let maximum := limitCap [] l.trip.limit
+  guard (maximum != some 1)
+  let stage ← l.ordinary.get
   let r : Region := ⟨l.region.header,l.trip.exit,l.region.members,.lit 1,l.trip.limit,
-    ⟨some 1,capOf l.trip.limit⟩,#[stage],[],[]⟩
+    ⟨some 1,maximum⟩,#[stage],[],[]⟩
   guard (stage.accesses.size ≥ 2 || stage.accesses.any (·.write))
-  guard (capOf l.trip.limit != some 1)
   guard (stage.accesses.all fun a => l.effects.get.stableExtent a.view)
   (Plan.certify p r .strip (r.tileWidth .strip)).toOption
 
@@ -445,8 +449,8 @@ private def projectNest (frame : Projector p) (loops : Std.HashMap Nat Loop) (ou
   unless scalarPrefix p before && resetCounter frame before inner.trip.counter == some true do
     throw "row setup has effects or does not initialize the column"
   unless incrementOnly p after outer.trip.counter do throw "row completion observes a carried result"
-  let rowDim : Dimension := ⟨outer.trip.counter,outer.trip.limit,limitCap known outer.trip.limit,none⟩
-  let mut colDim : Dimension := ⟨inner.trip.counter,inner.trip.limit,limitCap known inner.trip.limit,none⟩
+  let rowDim := dimension outer.trip known
+  let mut colDim := dimension inner.trip known
   let mut columns := inner.trip.limit
   if let .reg home := inner.trip.limit then
     if !stable home then
@@ -543,11 +547,13 @@ private def nextSibling? (frame : Projector p) (loops : Std.HashMap Nat Loop)
   none
 
 private def outerStage (frame : Projector p) (loops : Std.HashMap Nat Loop)
-    (l : Loop) (known : List (Nat × UInt64)) (stable : Nat → Bool) : Option Stage := do
-  let first : Dimension := ⟨l.trip.counter,l.trip.limit,limitCap known l.trip.limit,none⟩
-  let (body,dims) ← (pointProgram frame loops l known stable l.region.header #[first]).toOption
-  (project frame l.region none l.trip.counter #[] (Action.sites body) dims known
-    (if dims.size > 1 then body else [])).toOption
+    (l : Loop) (known : List (Nat × UInt64)) (stable : Nat → Bool) : Option Stage :=
+  if l.region.children.isEmpty then
+    if known.isEmpty then l.ordinary.get else leafStage? frame l.region l.trip known stable
+  else do
+    let first := dimension l.trip known
+    let (body,dims) ← (pointProgram frame loops l known stable l.region.header #[first]).toOption
+    (project frame l.region none l.trip.counter #[] (Action.sites body) dims known body).toOption
 
 /-- Fuse the outer iterations of adjacent stages. Each stage executes its
     complete ordered point program, including any inner reductions. Thus
@@ -590,7 +596,9 @@ private def tripIndex (frame : Projector p) (info : Info p) (facts : Array (Fact
   for r in info.regions, f in facts do
     if let some t := counterTrip r f then
       let writes := deferredIndex fun _ => frame.written r.members
-      loops := loops.insert r.header ⟨r,t,f.effects,writes⟩
+      let ordinary := if r.children.isEmpty then deferredIndex fun _ => leafStage? frame r t
+        else Thunk.pure none
+      loops := loops.insert r.header ⟨r,t,f.effects,writes,ordinary⟩
   return loops
 
 def Projector.assess (frame : Projector p) (info : Info p) (facts : Array (Facts p))
@@ -641,7 +649,7 @@ def Projector.select (frame : Projector p) (info : Info p) (facts : Array (Facts
     if let #[child] := region.children then
       if let some inner := loops[child]? then
         if let some plan ← nested? frame loops l inner (constantsAt region) then result := result.push plan
-    if let some plan := strip? frame l then result := result.push plan
+    if let some plan := strip? p l then result := result.push plan
     if let some (b,bridge) := nextSibling? frame loops l then
       if let some (_,some plan) ← sibling? frame loops l b bridge (constantsAt region) then
         result := result.push plan
