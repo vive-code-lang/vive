@@ -1,135 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.PackedLanes.Expressions
 import Vive.Core.Native.LaneSchedule
-import Vive.Core.Optimize.Loops.Lanes.Prefix
-import Vive.Core.Native.LaneAccess
-import Vive.Core.Native.SignedLanes.Widths
 import Vive.Core.Native.Scalar
-import Vive.C.Word
-import Vive.Core.Native.LaneInputs
 import Vive.Core.CByteIO
 
 namespace Vive.Core.Native.PackedLanes
 
 open Loops.Lanes
-
-private def ctype (r : WordRep) := if r == .word then "vv_ieee_lane_words" else "vv_ieee_lane_u32"
-
-private def convert (x ty : String) := s!"__builtin_convertvector({x}, {ty})"
-
-private def literal (repr : WordRep) (x : String) :=
-  let scalar := if repr == .word then "uint64_t" else "uint32_t"
-  s!"(({ctype repr})({scalar})({x}))"
-
-private def operand (plan : Plan p) (arg : Arg → String) (v : Value) : String :=
-  match v with
-  | .literal n => literal (plan.laneRep v) (arg (.lit n))
-  | .input i =>
-    let base := literal (plan.laneRep v) (arg (.reg i))
-    if plan.cursors.contains i then
-      let ty := ctype (plan.laneRep v)
-      s!"({base} + {convert "vv_ieee_lane_offsets" ty})"
-    else base
-  | .term i => s!"lv{i}"
-
-private def inWidth (plan : Plan p) (arg : Arg → String) (r : WordRep) (v : Value) : String :=
-  let original := plan.laneRep v
-  let x := operand plan arg v
-  if ctype r == ctype original then x
-  else if original == .signed32 then convert s!"((vv_ieee_lane_i32){x})" (ctype r)
-  else convert x (ctype r)
-
-private def compare (plan : Plan p) (arg : Arg → String) (test : Test) (r : WordRep) : String := Id.run do
-  if let some cut := test.prefix? plan.counter plan.cursors then
-    let bound := s!"vv_ieee_lane_prefix({arg (.reg plan.counter)}, {arg cut.bound}, {cut.inclusive})"
-    let offsets := convert "vv_ieee_lane_offsets" "vv_ieee_lane_u32"
-    let pred := s!"({offsets} < (vv_ieee_lane_u32){bound})"
-    return convert (if cut.inside then pred else "!" ++ pred) (ctype r)
-  let narrow := plan.ranges.get.compare32 test
-  let width := if narrow then WordRep.unsigned32 else .word
-  let pred := "(" ++ C.compare test.cmp (inWidth plan arg width test.left) (inWidth plan arg width test.right) ++ ")"
-  return convert (if test.takeTrue then pred else "!" ++ pred) (ctype r)
-
-private def floatType (p : IEEE.Precision) :=
-  if p == .binary32 then "vv_ieee_lane_floats" else "vv_ieee_lane_doubles"
-
-private def bitWidth (p : IEEE.Precision) : WordRep :=
-  if p == .binary32 then .unsigned32 else .word
-
-private def bits (p : IEEE.Precision) (value : String) := s!"(({ctype (bitWidth p)})({value}))"
-
-private def floatingWord (plan : Plan p) (arg : Arg → String) (w : WordRep) (v : Value) :=
-  let x := inWidth plan arg w v
-  if LaneInputs.needsMix plan v then s!"({x} ^ {literal w "packed_env"})" else x
-
-private def scalar (plan : Plan p) (exactWords : Bool) (arg : Arg → String) (op : ScalarOp Value Value) : Option String :=
-  let word := floatingWord plan arg
-  let f := fun p v => s!"(({floatType p})({word (bitWidth p) v}))"
-  match op with
-  | .ofWord .binary64 a => do
-    let cap := plan.wordCap a
-    let some repr := SignedLanes.binary64Input? (if exactWords then min cap binary64WordLimit else cap) | do
-      guard plan.body.ambient
-      let result := bits .binary64 (convert (word .word a) (floatType .binary64))
-      -- Synthesized unsigned conversions may produce -0 when rounding down.
-      return s!"({result} & UINT64_C(0x7fffffffffffffff))"
-    let v := word repr a
-    let value := match repr with
-      | .signed32 => s!"((vv_ieee_lane_i32){v})"
-      | .unsigned32 => v
-      | .word => s!"((vv_ieee_lane_i64){v})"
-    return bits .binary64 (convert value (floatType .binary64))
-  | .ofWord .binary32 a =>
-    if plan.laneRep a == .unsigned32 then
-      some (bits .binary32 (convert (word .unsigned32 a) "vv_ieee_lane_floats"))
-    else some s!"vv_ieee_lane_word_bits32({word .word a})"
-  | .neg .binary32 a => some s!"({inWidth plan arg .unsigned32 a} ^ UINT32_C(0x80000000))"
-  | .convert p q a => some (bits q (convert (f p a) (floatType q)))
-  | .sqrt p a =>
-    let root := if p == .binary32 then "vv_ieee_lane_sqrt" else "vv_ieee_lane_sqrt64"
-    some (bits p s!"{root}({f p a})")
-  | .binary p op a b =>
-    let symbol := match op with | .add => "+" | .sub => "-" | .mul => "*" | .div => "/"
-    some (bits p s!"({f p a} {symbol} {f p b})")
-  | .fma p a b c => some (bits p s!"__builtin_elementwise_fma({f p a}, {f p b}, {f p c})")
-  | _ => none
-
-private def supportsBinary (r : WordRep) (op : Bin) (b : Value) : Bool :=
-  match op with
-  | .add | .sub | .mul | .band | .bor | .xor | .shl | .shr => true
-  | .ashr .u32 => (b matches .literal _) && r == .signed32
-  | _ => false
-
-private def needsWordLiteral (plan : Plan p) (used : Array Bool) : Bool := Id.run do
-  for i in [:plan.body.terms.size] do
-    if let .binary op _ b := plan.body.terms[i]! then
-      if used[i]! && !supportsBinary (plan.laneRep (.term i)) op b then return true
-  return false
-
-private def binary (plan : Plan p) (arg : Arg → String) (r : WordRep) (op : Bin) (a b : Value) : Option String := do
-  guard (supportsBinary r op b)
-  -- Toggling the remaining sign bit, then subtracting its weight,
-  -- extends the logically shifted field within its unsigned carrier.
-  if op matches .ashr .u32 then
-    let .literal n := b | none
-    let raw := inWidth plan arg .unsigned32 a
-    let shift := n.toNat % 32
-    if shift == 0 then return raw
-    let sign := s!"UINT32_C({2^(31-shift)})"
-    return s!"((({raw} >> {shift}) ^ {sign}) - {sign})"
-  let atWidth := inWidth plan arg
-  let leftShift := op matches .shl
-  let rightShift := op matches .shr
-  if r != .word && (leftShift || rightShift) then
-    -- The low 32 bits of a full-width logical right shift can depend on high bits.
-    if rightShift && plan.laneRep a != .unsigned32 then
-      return convert ("(" ++ C.binary op (atWidth .word a) (atWidth .word b) ++ ")") (ctype r)
-    let sym := if leftShift then "<<" else ">>"
-    let count := atWidth .unsigned32 b
-    let shifted := s!"({atWidth .unsigned32 a} {sym} ({count} & 31))"
-    let small : Bool := match b with | .literal n => n.toNat % 64 < 32 | _ => plan.wordCap b ≤ 31
-    if small then return shifted
-    return s!"(({count} & 63) < 32 ? {shifted} : (vv_ieee_lane_u32)0)"
-  return "(" ++ C.binary op (atWidth r a) (atWidth r b) ++ ")"
 
 private def cellType? : Nat → Option String
   | 1 => some "vv_ieee_lane_bytes"
@@ -162,27 +39,6 @@ private def byteOrder (s : Span) (name size : String) : Array String :=
   let cell := name ++ "[i]"
   #[s!"      for (unsigned i = 0; i < {size}; ++i) {cell} = {orderedWord s.layout cell};"]
 
-private def expression (plan : Plan p) (exactWords : Bool) (place : Nat → String) (arg : Arg → String)
-    (r : WordRep) : Term → Option String
-  | .imageRead .. | .read _ | .gather .. | .zeros .. | .trunc .. | .fromInt32 .. => none
-  | .extent v => some (literal r (place v ++ ".len"))
-  | .scalar op => scalar plan exactWords arg op
-  | .select t yes no => Id.run do
-    if let some taken := plan.decideTest? t then
-      return some (inWidth plan arg r (if taken then yes else no))
-    -- A narrowed result may depend on comparing wider Core words.
-    if r == .word || plan.ranges.get.compare32 t then
-      if let some value := t.cExtremum? yes no (ctype r) (inWidth plan arg r) then return some value
-    return some s!"({compare plan arg t r} ? {inWidth plan arg r yes} : {inWidth plan arg r no})"
-  | .magnitude x =>
-    if plan.wordCap x < 2^63 then some (inWidth plan arg r x)
-    else
-      let width := if plan.signed32 x then WordRep.unsigned32 else .word
-      let a := inWidth plan arg width x
-      let neg := s!"((({ctype width})0) - {a})"
-      some (convert s!"({a} <= {neg} ? {a} : {neg})" (ctype r))
-  | .binary op a b => binary plan arg r op a b
-
 private def exponentMask := (IEEE.infinity .binary32 false).toNat
 
 /-- Reuse exponent fields needed by the lane calculation. Their maximum is
@@ -205,18 +61,18 @@ private def nonfinite (width : WordRep) (n : String) :=
 
 /-- Packed hardware math can differ from scalar libm at NaNs and domain or
     range boundaries. Inspect raw bits, preserving signalling-NaN behavior. -/
-private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : ScalarOp Value Value → List String
+private def replayTest (frame : LaneFrame p) (n : String) : ScalarOp Value Value → Array String
   | .fma p a b c =>
     let word := fun (v : Nat) => s!"UINT{p.width}_C({v})"
     let mask := word (2^(p.width-1)-1)
-    let mag := fun x => s!"({inWidth plan arg (bitWidth p) x} & {mask})"
+    let mag := fun x => s!"({inWidth frame (bitWidth p) x} & {mask})"
     -- Keep results in the first and last normal binades on the libm path.
     let edge := s!"(({n} & {mask}) - {word (2*p.unit)} >= {word ((p.special-3)*p.unit)})"
     let exactZero := s!"((({mag a} == 0) | ({mag b} == 0)) & ({mag c} == 0))"
     let test := convert s!"({edge} & !{exactZero})" "vv_ieee_lane_u32"
-    ["#if !defined(__NO_MATH_ERRNO__)",
+    #["#if !defined(__NO_MATH_ERRNO__)",
      s!"      if (math_errhandling & MATH_ERRNO) replay |= {test};", "#endif"]
-  | _ => []
+  | _ => #[]
 
 /-- Casts and basic arithmetic can affect floating status but do not call
     libm. Keep errno for sqrt, FMA and unclassified scalar operations. -/
@@ -237,14 +93,13 @@ private inductive LastCheck where
 def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := false)
     (lanes := PackedTranspose.recordLanes) (checkedFirst := false) : Option (String × Array String) := do
   let plan := frame.plan
-  let arg := frame.arg
-  let place := frame.place
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let size := extent lanes
   let fields := plan.body.fields
   let outputs ← fields.mapM fun (dst,_) => streamType? dst
-  let ⟨initial, source, floating⟩ := LaneInputs.bind frame "packed_env" share
-  let address := fun (s : Span) => s.cAddress source arg
+  let inputs := LaneInputs.bind frame "packed_env" share
+  let floating := {frame with arg := inputs.word}
+  let address := fun (s : Span) => s.cAddress inputs.source frame.arg
   let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
   let used := plan.usedTerms false
   let foldsWord := needsWordLiteral plan used
@@ -262,7 +117,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   let records := Thunk.mk fun _ => (plan.body.recordReads used).filterMap fun stream reads => do
     guard (reads.complete stream)
     return (reads.first, PackedTranspose.firstBlock stream.fields lanes reads.little reads.big)
-  let mut body := initial
+  let mut body := inputs.lines
   if !shared.isEmpty then body := body.push "      vv_ieee_lane_u32 exponent = 0;"
   let mut fma := false
   let mut shuffle := false
@@ -272,19 +127,19 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
     unless used[i]! do continue
     if let some preflight := early? then
       if i == preflight.first && !preflight.tests.isEmpty then
-        for test in preflight.tests do body := body.push (s!"      replay |= {compare plan arg test .unsigned32};")
+        for test in preflight.tests do body := body.push (s!"      replay |= {compare frame test .unsigned32};")
         lastCheck := .beforeFP body.size
     let node := plan.body.terms[i]
-    let arg := if node.changesFPStatus then floating else arg
+    let args := if node.changesFPStatus then floating else frame
     let n := s!"lv{i}"
     let width := plan.laneRep (.term i)
     if let .fromInt32 p signed a := node then
       if plan.checkConversion node then
-        let x := inWidth plan arg .word a
+        let x := inWidth args .word a
         let offset := if signed then signed32Offset x else x
         body := body.push s!"      replay |= {convert s!"({offset} > UINT32_MAX)" "vv_ieee_lane_u32"};"
         lastCheck := .predicate
-      let raw := floatingWord plan arg .unsigned32 a
+      let raw := floatingWord args .unsigned32 a
       let x := if signed then s!"((vv_ieee_lane_i32){raw})" else raw
       let result := bits p (convert x (floatType p))
       -- A synthesized unsigned vector conversion can produce -0 under
@@ -293,7 +148,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
       body := body.push s!"      const {ctype width} {n} = {value};"
       continue
     if let .trunc p kind a := node then
-      let x := floatingWord plan arg (bitWidth p) a
+      let x := floatingWord args (bitWidth p) a
       let ty := match facts.kind p kind a with
         | .i32 => "vv_ieee_lane_i32"
         | .u32 => "vv_ieee_lane_u32"
@@ -312,15 +167,16 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
       continue
     if let .zeros side x := node then
       let narrow := plan.wordCap x < UInt32.size
-      let value := inWidth plan arg (if narrow then .unsigned32 else .word) x
+      let value := inWidth args (if narrow then .unsigned32 else .word) x
       let count := C.countZeros side narrow s!"({value})[j]"
       body := body ++ #[s!"      {ctype width} {n};",
         s!"      for (unsigned j = 0; j < {size}; ++j) {n}[j] = {count};"]
       continue
     if let .gather view layout index := node then
-      let offset := s!"({inWidth plan arg .word index})[j]"
-      body := body ++ #[s!"      {ctype width} {n};", s!"      for (unsigned j = 0; j < {size}; ++j) " ++ "{"] ++
-        (readElement layout s!"{source view} + {offset}").toArray ++ #[s!"        {n}[j] = value;", "      }"]
+      let offset := s!"({inWidth args .word index})[j]"
+      body := body ++ #[s!"      {ctype width} {n};", s!"      for (unsigned j = 0; j < {size}; ++j) " ++ "{"]
+      body := body.appendList (readElement layout s!"{inputs.source view} + {offset}")
+      body := (body.push s!"        {n}[j] = value;").push "      }"
       continue
     if let .read src := node then
       let ty ← cellType? src.layout.bytes
@@ -339,7 +195,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
       body := body ++ byteOrder src raw size
       body := body.push s!"      const {ctype width} {n} = {convert raw (ctype width)};"
       continue
-    let rhs ← expression plan (early?.any (·.exactWords)) place arg width node <|> do
+    let rhs ← expression? args (early?.any (·.exactWords)) width node <|> do
       -- A fitted zero bound includes the final lane used for writeback.
       guard (node matches .binary ..)
       guard (StoredWord.argBound fitted.get (.reg i) == 0)
@@ -349,7 +205,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
       saveErrno := saveErrno || maySetErrno op
       fma := fma || (op matches .fma ..)
       if let some finite := checks then
-        let mut tests := (replayTest plan arg n op).toArray
+        let mut tests := replayTest args n op
         -- Each frontier covers one precision. Check conversions at the boundary.
         if (op matches .convert ..) || (if width == .word then wideChecks.get[i]! else finite[i]!) then
           let test := if shared.contains i then
@@ -387,7 +243,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   for (dst,result) in fields, outType in outputs do
     if fields.size > 1 then lines := lines.push "      {"
     let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
-    lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
+    lines := lines.push s!"      {outType} output = {convert (inWidth frame width result) outType};"
     lines := lines ++ byteOrder dst "output" size
     -- Keep replay results packed until commit. Direct maps can issue the
     -- low and high halves in order without extracting individual lanes.
@@ -399,7 +255,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
         "      (memcpy)(dest, cells, half);",
         "      (memcpy)(dest + half, cells + half, sizeof output - half);"]
     if fields.size > 1 then lines := lines.push "      }"
-  for (i,v) in frame.writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[{size} - 1];"
+  for (i,v) in frame.writes do lines := lines.push s!"      {frame.place i} = ({inWidth frame .word v})[{size} - 1];"
   if mayReplay then lines := lines.push "      }"
   let target := if !shuffle then target else
     s!"{target} && VV_IEEE_LANES == {PackedTranspose.recordLanes} && VV_HAS_BUILTIN(__builtin_shufflevector)"
