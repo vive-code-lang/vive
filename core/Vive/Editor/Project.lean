@@ -339,7 +339,8 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
   if let some ctx := context spec.request img a doc.path then idx := qualified idx ctx names
   for dep in all do
     if let some source := dep.admitted then
-      idx := idx.frameTypes dep.docs source.modules dep.unit.records (label spec.request disk)
+      idx := idx.frameTypes dep.docs source.modules dep.unit.records file
+    else idx := idx.archiveTypes dep.unit.records file
   idx := (privateHeaders idx img).methodUses a.modules file
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body

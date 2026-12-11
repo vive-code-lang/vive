@@ -23,12 +23,15 @@ def main(project):
     def ask(id, request, file, line, column, **options):
         return message("textDocument/" + request, {"textDocument": doc(file), "position": at(line, column), **options}, id)
 
+    def session(stream, *args):
+        proc = subprocess.run([SERVER, *args], input=b"".join(stream), capture_output=True, check=True)
+        responses = list(replies(BytesIO(proc.stdout)))
+        assert not any(m.get("params", {}).get("diagnostics") for m in responses), responses
+        return {m["id"]: m["result"] for m in responses if "id" in m}
+
     def both_modes(stream):
-        for args in [[SERVER], [SERVER, "--project", project]]:
-            proc = subprocess.run(args, input=b"".join(stream), capture_output=True, check=True)
-            responses = list(replies(BytesIO(proc.stdout)))
-            assert not any(m.get("params", {}).get("diagnostics") for m in responses), responses
-            yield {m["id"]: m["result"] for m in responses if "id" in m}
+        yield session(stream)
+        yield session(stream, "--project", project)
 
     reader = (project / "reader.vive").read_text()
     stream = [
@@ -444,6 +447,26 @@ fn observe(x:word) -> y:word = x.read()?
         assert values[7]["contents"]["value"] == "body: q.Row", values[7]
         assert [(v["label"], v["detail"]) for v in values[8]] == [("box.body", "body: q.Row")], values[8]
         assert values[9] == values[5], values[9]
+
+    # Packing the transitive provider removes its links while preserving
+    # hover and completion for the fields the caller can still read.
+    leaf = project / "leaf"
+    leaf.mkdir()
+    (project / "leaf.vive").rename(leaf / "leaf.vive")
+    unit = '[[module]]\nname="leaf"\nsurface=["leaf.vive"]\n'
+    (leaf / "vive.toml").write_text('[package]\nname="leaf"\nversion="1"\n' + unit)
+    subprocess.run([HERE.parents[3] / "vive", "package", "pack", leaf, "--cache", leaf / "cache",
+                    "-o", project / "leaf.vpkg"], check=True, stdout=subprocess.DEVNULL)
+    manifest.write_text(manifest.read_text().replace(unit, '[dependencies]\nleaf="leaf.vpkg"\n'))
+    values = session([
+        message("initialize", {"capabilities": {}}, 1), open_file("main"),
+        ask(2, "hover", "main", 5, nested.rindex("x")),
+        ask(3, "completion", "main", 5, nested.rindex("x")),
+        ask(4, "definition", "main", 5, nested.rindex("x")),
+        message("shutdown", id=5), message("exit"),
+    ], "--project", project)
+    assert values[2]["contents"]["value"] == "x: word" and values[4] is None, values
+    assert [v["label"] for v in values[3]] == ["box.body.item.x"], values[3]
 
     # Lowering replaces the child inputs with one owner and two bounds each.
     manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')

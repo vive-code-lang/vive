@@ -202,6 +202,24 @@ private def Index.declaredFields (i : Index) (doc : Document) (name : String) (m
       if (i.visible? field.range.start key).isSome then bs.push ⟨field,field.range⟩ else bs) i.locals
   {i with fields := i.fields.insert name members,locals}
 
+/-- Field visibility belongs to the checked record. The provider supplies
+    source locations only when it ships the declaration. -/
+private def Index.recordFields (idx : Index) (r : Core.Record) (origin : String)
+    (symbol : String → String → Option Symbol) : Symbols := Id.run do
+  let mut fields := {}
+  for f in r.fields do
+    unless r.canReadFieldAt ⟨origin,some origin⟩ f.name do continue
+    let detail := f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling
+    let some s := symbol f.name detail | continue
+    fields := fields.insert f.name (s.withPlace f.ty)
+  return fields
+
+def Index.archiveTypes (idx : Index) (types : List Core.Record) (origin : String) : Index :=
+  let symbol := fun name detail => some {name,kind := .field,presentation := .pure {detail} : Symbol}
+  let fields := types.foldl (init := idx.fields) fun tab r =>
+    tab.insertIfNew r.name (idx.recordFields r origin symbol)
+  {idx with fields,properties := ⟨types ++ idx.properties.records,origin⟩}
+
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
@@ -240,12 +258,8 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         idx := {idx with globals := presentType idx.globals visible s}
       let some r := records[name]? | continue
       let tokens := fieldTokens doc t
-      let mut fields := {}
-      for f in r.fields do
-        unless r.canReadFieldAt ⟨origin,some origin⟩ f.name do continue
-        let some t := tokens[f.name]? | continue
-        let sym := doc.symbol t .field (f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling)
-        fields := fields.insert f.name (sym.withPlace f.ty)
+      let fields := idx.recordFields r origin fun key detail =>
+        (tokens[key]?).map fun t => doc.symbol t .field detail
       idx := idx.declaredFields doc name fields
   -- Display one spelling in signatures while indexing every visible import.
   let globals := idx.calls.nominals.bindings.fold (init := idx.globals) fun globals alias key =>

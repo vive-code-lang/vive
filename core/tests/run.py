@@ -183,7 +183,7 @@ SUITES = {
         python('tooling/holes.py', 'viveLsp', 'vive', 'nativeC'),
         python('tooling/debug.py', 'nativeC', 'surfaceCompiler'),
         python('tooling/package_debug.py', 'packageCore'),
-        python('tooling/lsp.py', 'viveLsp'), python('tooling/project_lsp.py', 'viveLsp'),
+        python('tooling/lsp.py', 'viveLsp'), python('tooling/project_lsp.py', 'viveLsp', 'packageCore'),
     ],
     'core-word-unit': [unit('WordSSA')],
     'core-byte-unit': [unit('Difference')],
