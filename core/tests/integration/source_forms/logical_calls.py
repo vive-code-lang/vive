@@ -3418,6 +3418,33 @@ fn caller(val x) -> a b c
     assert observe(fn, 0) == (0, 0, 0)
 
 
+def check_grouped_initializer(work):
+    fn = export(work, """private fn bump(edit n:word) -> value:u8
+  n +%= 1
+  return u8(n)?
+
+fn caller(val n:word) -> a b c:word
+  left right:u8 := bump(edit n)?
+  left -%= 1
+  on fail return word(left), word(right), n
+  left = right = bump(edit n)?
+  return word(left), word(right), n
+""", [WORD])
+    assert observe(fn, 3) == (5, 5, 5)
+    assert observe(fn, 254) == (254, 255, 256)
+
+    path = work / "invalid.vive"
+    for text, diagnostic in [
+        ("resource Key serial:word\nfn caller()\n  let one two:Key = Key(1)\n  drop one,two\n",
+         "does not permit copying"),
+        ("places: word\nfn caller(x)\n  left right:word := x, unused\n", "one initializer"),
+    ]:
+        path.write_text(text)
+        bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", path, "caller", "vive_caller"],
+                             capture_output=True, text=True)
+        assert bad.returncode and diagnostic in bad.stderr, bad.stderr
+
+
 def check_scalar_order(work):
     fn = export(work, """places: word
 fn tick(edit n) -> old
@@ -5215,7 +5242,7 @@ def main():
         check_indexed_places, check_mutable_child_place, check_computed_places, check_indexed_header,
         check_indexed_octets, check_byte_positions, check_nested_cursor, check_captured_window, check_slot_header,
         check_default_inputs, check_named_call_inputs, check_forwarded_defaults, check_default_results, check_repeated_result, check_widened_frame, check_computed_frame, check_forwarded_results, check_vacant_tuple_paths, check_result_index, check_resident_windows, check_indexed_edit, check_projected_capture,
-        check_initializer_scope, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
+        check_initializer_scope, check_grouped_initializer, check_scalar_order, check_interval_membership, check_signed_intervals, check_integer_complement,
         check_word_conditions, check_type_policy, check_fragment_locals, check_repeated_fragments, check_fragment_defaults, check_family_defaults, check_declared_family_defaults, check_ambient_mode, check_prefix_count,
         check_paired_traversal, check_filtered_traversal, check_record_comparisons,
         check_place_traversal, check_traversal, check_return_order, check_partial_tuple, check_returned_windows, check_partial_window, check_window_expressions,

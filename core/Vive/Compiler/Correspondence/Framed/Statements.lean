@@ -216,10 +216,14 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
       effect n.toSite "clear" [src]
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
-  let slots ← names.reverse.mapM (fun n => ensure n.text "word")
+  let names := names.reverse
+  let existing ← names.findSomeM? fun n => nameType n.text
+  let ty ← existing.elim (valueType v) pure
+  let slots ← names.mapM fun n => ensure n.text ty
   let simple := v matches .name _ | .literal .. | .boolean ..
-  let rhs ← if simple then word v else do valueInto v (← temporary)
-  for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
+  let rhs ← if ty == "word" && simple then word v else do valueInto v (← temporary ty)
+  for (n, dst) in names.zip slots do effect n.toSite (if ty == "word" then "set" else "dup") [dst, rhs]
+  if ty != "word" then effect v.site "clear" [rhs]
 
 private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
   let e ← resultOperand e
