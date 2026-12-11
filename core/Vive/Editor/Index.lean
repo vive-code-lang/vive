@@ -87,7 +87,12 @@ def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
 def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
     (names : SymbolLookup) : SymbolLookup := fun key => do
   let s ← names key
-  if key == word && (s.kind == .variable || s.kind == .module) && i.doc.isCallee t then
+  if key != word then return s
+  -- At a declaration, its authored site wins over a file-wide qualifier.
+  if s.kind == .module then
+    if let some decl := i.globals[key]? then
+      if decl.location.any (fun loc => loc.uri == i.doc.uri && contains loc.range p) then return decl
+  if (s.kind == .variable || s.kind == .module) && i.doc.isCallee t then
     return (i.callee? p key).getD s
   return s
 
