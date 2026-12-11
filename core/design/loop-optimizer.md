@@ -1154,12 +1154,12 @@ Look up an offer's `kind` in the [recipe definitions](../Vive/Core/Optimize/Loop
 
 | Report names | Why the alternatives differ |
 | --- | --- |
-| `structured`, `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and fitted accesses also require a unit advance and stable limit. |
+| `structured`, `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and [fitted accesses](../Vive/Core/Optimize/CountedAccess/Plan.lean) also require a unit advance and stable limit. |
 | `ordered`, `span` | An [ordered copy](../Vive/Core/Optimize/Loops/Ordered.lean) can move invariant work or replace a whole transfer. A shared body uses an entry flag at the original accesses. |
 | `predicate`, `byteRun`, `equalFields` | [Scan a prefix](../Vive/Core/Optimize/ByteScan.lean) while preserving the rejection edge and cursor position. Paired-field equality also reads a second view. |
 | `copy`, `move`, `repeatStore` | Preserve a bounded copy's partial prefix, prove the direction of an overlapping move, or prove a repeated value fits its layout. |
 | `lanes`, `channels`, `finiteFma` | Group independent operations, carry state between samples of each channel, or use a guarded FMA worker. |
-| `version`, `strip`, `affine` | Clone under stronger bounds, fit an inclusive strided read, or reorder a nest after checking its dependencies. |
+| `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
 A [carried exchange](../Vive/Core/Optimize/ExchangeRuns.lean) moves one value through

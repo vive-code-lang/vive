@@ -5,9 +5,9 @@ import Vive.Core.Optimize.Loops.Channels
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Affine.Point
 import Vive.Core.Optimize.Patterns
-import Vive.Core.Optimize.Versions
+import Vive.Core.Optimize.Versions.Plan
 import Vive.Core.Optimize.CounterCycles
-import Vive.Core.Optimize.CountedAccess
+import Vive.Core.Optimize.CountedAccess.Plan
 import Vive.Core.Optimize.BoundedCopy
 import Vive.Core.Optimize.StructuredLoop.Plan
 import Vive.Core.Optimize.FiniteFma
