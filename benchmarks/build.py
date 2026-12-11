@@ -280,6 +280,15 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
         command([cc, *flags, "-std=c11", "-I", runtime, "-c", runtime / "runtime.c", "-o", obj], log=setup_commands)
         runtime_objects[arm] = obj
     keys = list(dict.fromkeys(c.kernel for c in cases))
+    standards = {key: meta["kernels"][key].get("cpp_standard", "c++17") for key in keys}
+    driver_flags = ["-O3", arch, "-I", prepared / "driver"]
+    drivers = {}
+    for standard in dict.fromkeys(standards.values()):
+        option = "-std=" + standard
+        obj = out / f"driver-{standard}.o"
+        command([cxx, option, *driver_flags, "-c", prepared / "driver/driver.cpp",
+                 "-o", obj], log=setup_commands)
+        drivers[standard] = option, obj
     arms = [*meta["compilers"], "cpp", "rust"]
     def build_kernel(key):
         inputs, folder = prepared / "kernels" / key, out / key
@@ -287,8 +296,8 @@ def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
         folder.mkdir(parents=True, exist_ok=True)
         log = []
         driver = folder / "driver"
-        standard = "-std=" + spec.get("cpp_standard", "c++17")
-        command([cxx, standard, "-O3", arch, "-I", prepared / "driver", prepared / "driver/driver.cpp",
+        standard, main = drivers[standards[key]]
+        command([cxx, standard, *driver_flags, main,
                  inputs / "workload.cpp", *([] if darwin else ["-ldl"]), "-o", driver], log=log)
         support = []
         for filename in spec["support"]:
