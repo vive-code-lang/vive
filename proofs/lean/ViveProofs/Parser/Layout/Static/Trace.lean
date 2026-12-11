@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Layout.Static.Rules
+
+/-! Origin and column correspondence for tokens in a bound static row. -/
+namespace ViveProofs.Parser.Layout.Static
+open Vive.Surface
+
+structure Located (authored generated : Token) : Prop where
+  line : generated.line = authored.line
+  ordinal : generated.ordinal = authored.ordinal
+  column : generated.column ≤ authored.column
+  constructor : generated.constructorName = authored.constructorName ∨ generated.constructorName = none
+
+theorem Located.refl : Located t t := ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩
+
+theorem Located.trans (a : Located u v) (b : Located v w) : Located u w := by
+  refine ⟨b.line.trans a.line,b.ordinal.trans a.ordinal,Nat.le_trans b.column a.column,?_⟩
+  rcases b.constructor with copied | fresh
+  · rw [copied]; exact a.constructor
+  · exact .inr fresh
+
+def Origin (source : List Token) (t : Token) := ∃ s ∈ source, Located s t
+def Traced (source emitted : List Token) := ∀ t ∈ emitted, Origin source t
+
+theorem Traced.refl : Traced xs xs := fun t h => ⟨t,h,.refl⟩
+
+theorem Traced.trans (first : Traced xs ys) (last : Traced ys zs) : Traced xs zs := by
+  intro t mem
+  obtain ⟨mid,hit,orig⟩ := last t mem
+  obtain ⟨raw,in_,located⟩ := first mid hit
+  exact ⟨raw,in_,located.trans orig⟩
+
+theorem Traced.append (a : Traced ts xs) (b : Traced ts ys) : Traced ts (xs++ys) := by
+  intro t mem
+  rcases List.mem_append.mp mem with h | h
+  · exact a t h
+  · exact b t h
+
+theorem Traced.cons (h : Origin ts t) (tail : Traced ts xs) : Traced ts (t :: xs) :=
+  List.forall_mem_cons.mpr ⟨h,tail⟩
+
+theorem Traced.finish {ts out : Array Token} (nonempty : 0 < ts.size) (prior : Traced ts.toList out.toList) :
+    Traced ts.toList (out.push ts.back!).toList ∧ (out.push ts.back!).back? = ts.back? := by
+  have last : ts.size-1 < ts.size := by omega
+  have mem : ts[ts.size-1] ∈ ts.toList := Array.mem_toList_iff.mpr (Array.getElem_mem last)
+  have keep : Origin ts.toList ts[ts.size-1] := ⟨_,mem,.refl⟩
+  simp only [Array.push_toList,Array.back?_push,Array.back!,getElem!_pos ts (ts.size-1) last]
+  exact ⟨prior.append (by simpa [Traced] using keep),by simp [Array.back?,last]⟩
+
+def Pattern.origins (p : Pattern) := p.anchor :: p.source.toList
+
+theorem Pattern.Binds.traced (h : Pattern.Binds p row made) : Traced p.origins made.toList := by
+  intro t mem
+  obtain ⟨i,j,_,pos,last,_,_,rfl⟩ := Template.Instantiated.origin h mem
+  have live : i < p.source.size := Nat.lt_of_lt_of_le pos last
+  have raw : p.source[i]! ∈ p.source.toList := by
+    rw [getElem!_pos p.source i live,Array.mem_toList_iff]
+    exact Array.getElem_mem live
+  refine ⟨_,List.mem_cons_of_mem _ raw,?_⟩
+  unfold Template.copy
+  dsimp only
+  repeat' first | split | exact ⟨rfl,rfl,Nat.sub_le _ _,.inl rfl⟩ | exact ⟨rfl,rfl,Nat.sub_le _ _,.inr rfl⟩
+
+end ViveProofs.Parser.Layout.Static

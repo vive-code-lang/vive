@@ -32,6 +32,17 @@ def add (ys : Terms) (factor : Int) : Terms → Terms
   | (.size _,k) => k < 0
   | _ => false
 
+/-- A term can observe the word or extent of its frame slot. -/
+def Untouched (writes : List Nat) (xs : Terms) : Prop :=
+  ∀ term ∈ xs, term.1.slot ∉ writes
+
+instance : Decidable (Untouched writes xs) :=
+  if empty : writes.isEmpty then isTrue (by simp [Untouched,List.isEmpty_iff.mp empty])
+  else
+    letI (term : Variable × Int) : Decidable (term.1.slot ∉ writes) :=
+      decidable_of_iff (!writes.contains term.1.slot) (by simp [List.contains_iff_mem])
+    Certification.decideAll xs
+
 end Terms
 
 structure Form where
@@ -76,20 +87,14 @@ def lower : Terms → Option Int
   | [] => some 0
   | (x,k) :: xs => do return (← lowerTerm x k) + (← lower xs)
 
-/-- Every variable can be zero. A negative constant always needs evidence
-    beyond the individual word and extent ranges. -/
-def obvious (f : Form) := f.offset ≥ 0 && (lower f.terms).any fun n => f.offset + n ≥ 0
+/-- A negative size coefficient has no finite lower bound. A negative
+    word coefficient requires an offset of at least the largest word.
+    Smaller offsets need only the signs of the coefficients. -/
+def obvious (f : Form) :=
+  f.offset ≥ 0 && (f.terms.all (fun t => 0 ≤ t.2) ||
+    (f.offset ≥ 2^64-1 && (lower f.terms).any fun n => f.offset + n ≥ 0))
 
-/-- Every slot observed by the inequality survives the transition. -/
-def Untouched (f : Form) (writes : List Nat) : Prop :=
-  ∀ term ∈ f.terms, term.1.slot ∉ writes
-
-instance : Decidable (Untouched f writes) :=
-  if empty : writes.isEmpty then isTrue (by simp [Untouched,List.isEmpty_iff.mp empty])
-  else
-    letI (term : Variable × Int) : Decidable (term.1.slot ∉ writes) :=
-      decidable_of_iff (!writes.contains term.1.slot) (by simp [List.contains_iff_mem])
-    Certification.decideAll f.terms
+abbrev Untouched (f : Form) (writes : List Nat) := Terms.Untouched writes f.terms
 
 end Form
 end Vive.Core.Optimizer.Elision

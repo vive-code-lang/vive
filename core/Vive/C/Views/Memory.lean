@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Byte pointers identify an element in a live array object, or null.
     The public preflight observes their integer addresses. A dereference

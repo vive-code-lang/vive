@@ -9,6 +9,7 @@ structure Subscript where
   kind : String
   element : String
   fields : List String
+  content : Surface.Frame.ElementKind
 
 structure Selected where
   path : PlacePath
@@ -31,7 +32,8 @@ private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Fol
     let some (kind, elem) := shapes.indexed? base.ty | return none
     let names := fields.reverse.map Token.text
     let some ty ← liftM (shapes.residentField? elem names (← read).calls.byteProperty) | return none
-    return some ⟨{base with path := .index p site idx fields,steps := base.steps.push ⟨kind,elem,names⟩,ty},by
+    let content := (← read).calls.elementKind kind elem
+    return some ⟨{base with path := .index p site idx fields,steps := base.steps.push ⟨kind,elem,names,content⟩,ty},by
       unfold Selected.Follows at *
       simp [selectors,names,known.1]⟩
 

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Edit
-import Vive.Core.IndexedBuffer.Operations
+import Vive.Core.IndexedBuffer
 
 /-! A forward scan of sparse storage tracks the empty prefix. The
     count guarantees the scan finds a resident whenever work remains. -/

@@ -34,7 +34,6 @@ def common (env : TypeEnv) := {Layout.valueTypes env with signatures := env.sign
 theorem prepared_common (ok : Provider.prepare c units env excluded = .ok (out,plans)) : common out = common env := by
   unfold Provider.prepare at ok
   obtain ⟨decls,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨⟨e,p⟩,read,ok⟩ := bind_ok ok
   obtain ⟨rs,ps,rfl⟩ := residents read
   repeat' first | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | (dsimp only at ok; split at ok)

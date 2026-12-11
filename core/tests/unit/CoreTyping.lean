@@ -181,6 +181,17 @@ end"
   | .error reason => (reason.splitOn "'second' has a live read span or reference. Finish using 'b'").length > 1
   | .ok _ => false
 
+-- A propagated refusal checks the source procedure's exit at the failing label.
+private def childRefusal := "proc guarded in part:mutslice<word> held:owner ok part held err part
+test: eq 0 1 ?
+  return ok
+end"
+
+#guard match Vive.Compiler.fromSource childRefusal with
+  | .error reason =>
+    (reason.splitOn "'held' must be vacant when '?' returns err from procedure 'guarded' (guarded/test:").length > 1
+  | .ok _ => false
+
 -- Reified field slots can have different names for one address.
 -- A loan through either name protects the same storage.
 private def sharedField (source : String) : Result Checked := do

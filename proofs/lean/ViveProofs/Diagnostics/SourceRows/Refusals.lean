@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Bodies
 import ViveProofs.Diagnostics.SourceRows.Origin
 
 /-! A refusal suffix redirects control to an ordinary refusal exit. -/

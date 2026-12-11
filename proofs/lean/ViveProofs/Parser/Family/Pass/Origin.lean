@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Document
-import ViveProofs.Parser.Family.Lookup.Checked
 import ViveProofs.Parser.Family.Output.Source
 
 /-! Project a retained event to its branch-specific source proof.
@@ -14,7 +13,6 @@ open Vive.Core.Result (bind_ok)
 
 namespace Pass
 open Collection (Origin site)
-open Codes.Lookup (Certificate)
 open Output (NamedRow SelectedRow Located)
 
 theorem Document.elected {files : Vive.Source.Files}
@@ -92,13 +90,6 @@ theorem Document.lookup (h : Document path text deps p lines es last codes) (at_
     Lookup.Expansion (Lookup.block path lines e.first) rs ∧ e.rows = rs.map (original (e.first+1)) := by
   obtain ⟨_,_,_,step⟩ := h.event at_
   exact step.generated pick
-
-theorem Document.worker (h : Document path text deps p lines es last codes) (at_ : e ∈ es) (pick : e.cause = .lookup rs)
-    (cert : Certificate files root) (same : Lookup.block path lines e.first = cert.source.doc) :
-    ∃ keys, Lookup.Built cert rs keys := by
-  obtain ⟨exp,_⟩ := h.lookup at_ pick
-  rw [same] at exp
-  exact (Lookup.built_iff cert).mp exp
 
 end Pass
 

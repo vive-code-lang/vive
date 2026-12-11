@@ -452,7 +452,7 @@ theorem Plan.changed_input (plan : Plan p)
 open Reference in
 /-- Under the ordinary call-retention contract, every omitted comparison
     still succeeds at any ordinal of the fitted prefix. -/
-theorem Plan.fitInputs_omitted (plan : Plan p) (stored : StoredWord.Plan p)
+theorem Plan.fitInputs_omitted (plan : Plan p) (table : SlotTable p) (stored : StoredWord.Plan p)
     (held : InputPlan.Held graph inputs grant)
     (trace : Provider.History graph policy grant p start plan.header slots)
     (typed : ∀ i v, (p.decl.slots[i]?).any (·.ty == .word) → liveAt slots i = .ok v → ∃ w, v = .word w)
@@ -462,11 +462,12 @@ theorem Plan.fitInputs_omitted (plan : Plan p) (stored : StoredWord.Plan p)
     (active : input.ordinal < stop.toNat - first.toNat)
     (member : test ∈ plan.body.tests) (physical : liveSpans input plan.body.fittedSpans)
     (computed : plan.body.values? input = some values) (got : test.eval? input values = some answer)
-    (omitted : test ∉ (plan.fitInputs stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p)).pendingTests) :
+    (omitted : test ∉ (plan.fitInputs table stored (Thunk.mk fun _ => StoredWord.retainedBounds inputs.writes p)).pendingTests) :
     answer = true := by
   by_cases present : test ∈ plan.pendingTests
   · unfold Plan.fitInputs at omitted
     dsimp only [Id.run,pure,bind,Id.instMonad] at omitted
+    rw [table.property] at omitted
     split at omitted <;> try contradiction
     split at omitted <;> try contradiction
     split at omitted <;> try contradiction

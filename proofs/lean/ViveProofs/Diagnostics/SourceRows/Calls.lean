@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallTyping.Arguments
-import Vive.Core.Check.Elaboration.Target
 import Vive.Core.Check.Elaboration.CallStages
 import ViveProofs.Diagnostics.SourceRows.Actual
 import ViveProofs.Diagnostics.SourceRows.Builder

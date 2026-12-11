@@ -186,7 +186,8 @@ mutual
       -- range for guarding overflow, and feed the shift its original count.
       if let .binary mask base (.literal _ 63) := b then
         if let some shift := IntegerOp.shift? op.text then
-          if mask.text == "&" && !shift.wraps && !signed (ty.bind c.types.domain) &&
+          if mask.text == "&" && !shift.wraps &&
+              (ty.bind c.types.integerRep?).any (fun rep => !rep.signed && rep.width == .u64) &&
               ((← typeOf? b).bind c.types.domain).any fitsMaskedCount then
             let count ← typed mask.toSite (← Observe.hold left (value base)) .word
             let reduced := if let some n := count.literal then constant (n % 64) else {count with upper := min 63 count.upper}

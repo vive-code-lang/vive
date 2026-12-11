@@ -45,6 +45,26 @@ class PackageSignatures(unittest.TestCase):
             shutil.rmtree(source)
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
+            missing = self.invoke(folder, 'run', archive, '--entry', 'packet.valid',
+                                  '--inputs', 'hex:01', '0', expected=1)
+            self.assertIn("--body 'packet.valid'", missing)
+
+    def test_private_body_selector_survives_a_mixed_package(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / 'vive.toml').write_text('[package]\nname="mix"\nversion="1"\nsources=["lib.vive"]\n'
+                '[[module]]\nname="tags"\nsurface=["tags.vive"]\n[exports]\na="vive_a"\nb="vive_b"\n')
+            (folder / 'tags.vive').write_text('module tags; pub domain Tag=word;')
+            (folder / 'lib.vive').write_text('private fn bump(n:word): word = n + 1\n'
+                'fn a(n:word): word = bump(n)?\nfn b(n:word): word = bump(n)?\n')
+            worker, = self.invoke(folder, 'calls', folder, '--entry', 'a')['nodes']['a']['calls']
+            archive = folder / 'mix.vpkg'
+            pack = ('pack', folder, '-o', archive, '--body', 'a')
+            run = ('run', archive, '--entry', 'a', '--inputs', '5')
+            self.invoke(folder, *pack)
+            self.assertIn(worker, self.invoke(folder, *run, expected=1))
+            self.invoke(folder, *pack, '--body', worker)
+            self.assertEqual(self.invoke(folder, *run)['result'], 6)
 
     def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -356,6 +376,8 @@ class PackageSignatures(unittest.TestCase):
                 'pub id(x:other.N)->other.N {return x;} pub pick = other.id();')
             self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg',
                         '--body', 'source.id', '--body', 'relay.pick')
+            # Both modules export id. An incomplete request must leave the first archive usable.
+            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg', '--body', 'id', expected=1)
             for member, local, original, dep in (
                 ('id', 'source', 'owner.source', 'path="../owner"'),
                 ('pick', 'owner.source', 'source', 'artifact="../owner.vpkg"'),

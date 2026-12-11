@@ -35,26 +35,12 @@ def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := 
     let y := IndexedBuffer.materialize (← readSlice slots b)
     return x.isEqv y equalInteger
 
-private def matchesOctet (cells : Array Value) (atByte : Nat) (needle : UInt8) : Bool :=
-  match cells[atByte]? with
-  | some (.octet b) => b == needle
-  | _ => false
-
 def octetSearchIndex (cells : Array Value) (first stop : Nat) (needle : UInt8) (reverse : Bool) :
     Option Nat :=
-  let forward := List.range (stop - first)
-  (if reverse then forward.reverse else forward).find? (fun i => matchesOctet cells (first+i) needle)
-
-/-- Every result is inside the borrowed interval and selects the requested value. -/
-theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse = some i) :
-    i < stop - first ∧ cells[first+i]? = some (.octet needle) := by
-  unfold octetSearchIndex at hit
-  have member := List.mem_of_find?_eq_some hit
-  have matched := List.find?_some hit
-  constructor
-  · cases reverse <;> simpa using member
-  · simp only [matchesOctet] at matched
-    split at matched <;> simp_all
+  let matchAt (i : Nat) := match cells[first+i]? with
+    | some (.octet b) => b == needle
+    | _ => false
+  IndexedBuffer.findIndex? matchAt reverse 0 (stop - first)
 
 def pushOctet (xs : ByteArray) (cell : Value) : Result ByteArray := do
   let .octet x := cell | throw "reference: expected octet"

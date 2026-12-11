@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ScalarC.Workers
+import Vive.Core.Native.ScalarC.Layout
 import ViveProofs.Renderer.Slots
 
 /-! Physical storage for scalar C workers. The parameter and local

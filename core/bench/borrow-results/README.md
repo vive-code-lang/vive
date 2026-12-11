@@ -22,4 +22,4 @@ cd core
 
 Find the `inspect` label in the client. `vector_get` lends the first reference on success. `lookup_inverted` returns the second reference to the same element on its refusal exit. The `both` path reads both before releasing them. For a client with multiple possible backing inputs, follow the [origin checks](../borrow-origins/README.md).
 
-The [original differential harness](check.py) also checks diagnostic text. At `6110b25923` its `drop_view` case expects rejection after the returned item’s last use. The checker accepts that case under the [last-use rule](../../spec/SPEC.md#vc-005), so the harness exits at that assertion. The client above exercises the successful projection and forwarding independently.
+From a built `core/` checkout, run `python3 bench/borrow-results/check.py --sanitize` for the [differential checks](check.py). Two cases try to drop the backing view before the last read of the returned item. The [last-use rule](../../spec/SPEC.md#vc-005) rejects this sequence whether the caller received the item on success or refusal. The harness checks native allocation and release histories and samples Reference results.

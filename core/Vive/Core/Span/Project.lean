@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive.Core.Span
 
 /-- Form a subspan without copying. The bounds are relative to the source,

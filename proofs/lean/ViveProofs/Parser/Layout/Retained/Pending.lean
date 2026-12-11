@@ -51,12 +51,10 @@ theorem Registered.source (h : Registered unit file proc s) :
     change s.body = _ at body
     exact ⟨owner.declaration,installed.present,by rw [body]; exact installed.lookup,by simp [enclosing]⟩
 
-theorem registered (ok : frameSource schemas env (FrameEntries.of unit) file target types resolve = .ok (some (.framed s))) :
+theorem registered (ok : (frameSource schemas env (FrameEntries.of unit) file types resolve).read target = .ok (some (.framed s))) :
     Registered unit file target.name s := by
   unfold frameSource at ok
-  obtain ⟨name,raw,parent,⟨item,mem,hit⟩,made,related⟩ := choose_origin ok
-  obtain ⟨⟨sig,snapshot⟩,rfl,hit⟩ := bind_ok hit
-  cases hit
+  obtain ⟨sig,raw,parent,mem,made,related⟩ := choose_origin ok
   simp only [FrameEntries.of,Array.toList_filterMap,List.mem_filterMap] at mem
   obtain ⟨decl,present,entry⟩ := mem
   obtain ⟨p,proc_,entry⟩ := Option.bind_eq_some.mp entry

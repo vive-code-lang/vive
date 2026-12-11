@@ -8,12 +8,6 @@ open Vive.Core Check Result
 
 open Diagnostics.Dispatch (Plan applyPlan)
 
-theorem Ground.excludes (ready : Ground w ws) (cmd : name ∈ heads) (other : name ≠ "value.cmp") :
-    ws.headD "" ≠ name := by
-  intro h
-  obtain ⟨_,_,_,_,rfl,_⟩ := ready (h.symm ▸ cmd)
-  exact other h.symm
-
 private theorem absent {ws : List String} (ground_ : Ground w ws) : Vive.Source.Dispatch.parse? ws = .ok none := by
   have a : ws.headD "" ≠ "dispatch" := ground_.excludes (by simp [heads]) (by decide)
   have b : ws.headD "" ≠ "taildispatch" := ground_.excludes (by simp [heads]) (by decide)

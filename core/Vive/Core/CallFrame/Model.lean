@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
+import Vive.ControlFlow.Reachable
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.Reachable.Fold
 
@@ -67,9 +68,14 @@ def intact (code : Array Instr) (ok : Bool) (at_ : Nat × Bool) : Bool :=
   | some _ => true
   | none => false
 
+/-- A visited state pairs the instruction with whether it still holds the input. -/
+@[inline] def pointIndex (pt : Nat × Bool) : Nat :=
+  2 * pt.1 + pt.2.toNat
+
 def checks (lookup : Bodies) (plan : Plan) (key : Claim) : Bool :=
   (lookup key.1).any fun code =>
-    allFromRoots [(0,true)] (edges code plan key.2.1) (intact code key.2.2)
+    ControlFlow.allIndexed (2 * code.size) pointIndex [(0,true)]
+      (fun pt => advance code plan key.2.1 pt.1 pt.2) (intact code key.2.2)
 
 def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup plan)
 
@@ -101,12 +107,11 @@ abbrev Parents := Std.HashMap Formal (List Formal)
 def exits (k : Formal) : List Claim := [(k.1,k.2,true),(k.1,k.2,false)]
 def formal (k : Claim) : Formal := (k.1,k.2.1)
 
-def parents (lookup : Bodies) (work : List Formal) : Parents := Id.run do
-  let mut back := {}
-  for key in work do
-    for child in children lookup key do
-      back := back.alter child fun old => some (key :: old.getD [])
-  return back
+@[inline] def addParents (back : Parents) (parent : Formal) (targets : List Formal) :=
+  targets.foldl (fun back child => back.alter child fun old => some (parent :: old.getD [])) back
+
+def parents (lookup : Bodies) (work : List Formal) : Parents :=
+  work.foldl (fun back key => addParents back key (children lookup key)) {}
 
 /-- The scheduling index affects which claim we check next. It has no
     authority to add or invalidate a claim. -/
@@ -165,12 +170,23 @@ theorem settled (ok : closed lookup (drain lookup back plan todo queued)) :
 def discovery (lookup : Bodies) (needs : List Formal) :=
   reachableFromRoots needs fun k => .ok (children lookup k)
 
+/-- Expand each formal once. Its forwarding occurrences provide both the next
+    formals to visit and the reverse edges for later rechecks. -/
+def discoveryIndex (lookup : Bodies) (needs : List Formal) : List Formal × Parents :=
+  match foldFromRoots needs (row lookup) (fun r => .ok r.2) record ([],{}) with
+  | .ok out => (out.value.1.reverse,out.value.2)
+  | .error _ => ([],{})
+where
+  @[inline] row (lookup : Bodies) (key : Formal) := (key,children lookup key)
+  @[inline] record (acc : List Formal × Parents) (r : Formal × List Formal) :=
+    (r.1 :: acc.1,addParents acc.2 r.1 r.2)
+
 def inferFrom (lookup : Bodies) (needs : List Formal) : Plan :=
   if needs.isEmpty then {} else
-  let work := (discovery lookup needs).toOption.getD []
+  let (work,back) := discoveryIndex lookup needs
   let claims := work.flatMap exits
   let plan := Std.HashSet.ofList claims
-  drain lookup (parents lookup work) plan claims plan
+  drain lookup back plan claims plan
 
 def infer (p : Checked) : Plan :=
   inferFrom (bodies p) (p.procs.flatMap fun q => demands q.code)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallTargets
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Closure
 import Vive.Compiler.Correspondence.Lexical.Execution
@@ -24,15 +25,15 @@ def Verifier.targets (fn : Surface.CheckedFunction) (resolve : String → Option
 
 private def discover (dependencies : String → List String) : Nat → List String → Std.HashSet String → List String
   | k+1,n::rest,seen =>
-    let more := (dependencies n).filter (!seen.contains ·)
-    n :: discover dependencies k (more ++ rest) (more.foldl Std.HashSet.insert seen)
+    -- Charge the worker count once per name, even for repeated calls in one body.
+    let (more, queued) := (dependencies n).foldl (fun (fresh, visited) child =>
+      if visited.contains child then (fresh, visited)
+      else (child :: fresh, visited.insert child)) ([], seen)
+    n :: discover dependencies k (more.reverse ++ rest) queued
   | _,_,_ => []
 
 private def targetsOf (graph : Checked) (name : String) :=
-  (graph.findProc? name).toList.flatMap fun q => q.code.toList.filterMap fun i =>
-    match i with
-    | .step (.call n ..) .. => some n
-    | _ => none
+  (graph.findProc? name).elim [] CheckedProc.callTargets
 
 private def required {program : String → Option α} (verify : Verifier program)
     (graph : Checked) (symbol : String → String) (key : String) : List String := Id.run do

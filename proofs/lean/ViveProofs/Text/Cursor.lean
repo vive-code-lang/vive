@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Relate a byte cursor in the original string to the unconsumed
     sequence of Unicode scalars. Character boundaries are preserved when

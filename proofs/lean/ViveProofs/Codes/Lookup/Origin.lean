@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Lookup.Document
 import ViveProofs.Codes.Lookup.Labels
-import Vive.Compiler.Load
+import Vive.Core.IR.Program
+import Vive.Source.Module.Files
 import ViveProofs.Parser.Layout.Retained.Scope
 
 namespace ViveProofs.Codes.Lookup

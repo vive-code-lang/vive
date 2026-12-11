@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Exact integer square root and nearest rounding. -/
 namespace Vive.IEEE.IntegerSqrt

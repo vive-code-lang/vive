@@ -29,15 +29,10 @@ The test supplies one initial authority per reactor and scripts completions thro
 
 From a built Core checkout, run `python3 bench/resource/owned-read/check.py`. Use `--out DIR` to keep the inputs, raw reference and native observations, generated C, test binaries, counterexamples and Lean output. GCC and Clang need their sanitizer runtimes and Clang LTO uses GNU gold. The runner accepts `VIVE_CORE`, `VIVE_GCC`, `VIVE_CLANG` and `VIVE_CLANG_SAN` for an alternate built Core, compilers and a Clang with a complete sanitizer runtime.
 
-From `core/`, replay the caller proofs and all 72 receipt calls with the project's Lean toolchain.
+The full run also checks the caller proofs and runs all 72 receipt calls. To replay just these with the project's Lean toolchain, run the following command from `core/`. With `--out DIR`, `proof.log` lists each theorem's axioms and `receipts.tsv` records the provider variants and their terminal slots.
 
 ```sh
-proofdir=$(mktemp -d)
-fixture="$PWD/bench/resource/owned-read"
-export LEAN_PATH="$proofdir:$PWD/.lake/build/lib/lean"
-lean -o "$proofdir/Source.olean" "$fixture/Source.lean"
-lean -o "$proofdir/ReceiptCallers.olean" "$fixture/ReceiptCallers.lean"
-lean --run "$fixture/ReceiptWitness.lean"
+python3 bench/resource/owned-read/check.py --proof-only
 ```
 
 On public D42's semantic compiler, the replay produced 200 interpreter observations and 80 native calls per profile across GCC 13 and Clang 18 at optimizing LTO and ASan/UBSan settings. All eleven paired static controls admitted the valid variant and refused the illegal one at its intended site. Both native compilers and the reference interpreter detected all five policy counterexamples. The machine observed 220 intermediate checkpoints, including ten post-shutdown drain checkpoints. A separate diagnostic replay used the same generated C and inserted observers of the live branch outputs. Each of four profiles observed the same 220 original pointer, payload and identity checkpoints and retained all 80 final outputs and allocation traces. These are functional results.

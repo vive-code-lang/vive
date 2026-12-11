@@ -18,25 +18,9 @@ private theorem arg_eq (c : Context g h code) (called : Mentions code name) :
   have eq := congrArg (Option.map Proc.args) (c.calls name called).1
   simpa only [Option.map_map,Function.comp_def] using eq
 
-private theorem call_eq (c : Context g h code) (called : Mentions code name) :
-    usedBy g (.call name ts args ws) = usedBy h (.call name ts args ws) := by
-  have eq := (c.calls name called).1
-  simp only [usedBy]
-  cases a : g.callee name <;> cases b : h.callee name <;> simp only [a,b,Option.map] at eq <;> first | contradiction | rfl | skip
-  rename_i x y
-  have params := congrArg Proc.params (Option.some.inj eq)
-  change x.params = y.params at params
-  have keys := congrArg Proc.keyParams (Option.some.inj eq)
-  change x.keyParams = y.keyParams at keys
-  have orders := congrArg Proc.orderParams (Option.some.inj eq)
-  change x.orderParams = y.orderParams at orders
-  simp [params,keys,orders]
-
 theorem uses (c : Context g h code) (at_ : ProcFlow.Visited code pc) (hit : code[pc]? = some (.step op y z)) :
     usedBy g op = usedBy h op := by
-  unfold usedBy
-  split <;> first | rfl | (solve | simp only [Env.ty,Env.slot,c.slots]) | skip
-  exact call_eq (args:=[]) (ws:=[]) c ⟨_,pc,_,_,_,_,at_,hit⟩
+  rw [←focused_uses,c.focus at_ hit,focused_uses]
 
 private theorem capture (c : Context g h code) : captureDuty g = captureDuty h := by
   have args := congrArg Proc.args c.caller

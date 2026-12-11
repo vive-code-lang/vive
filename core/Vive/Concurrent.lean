@@ -1,5 +1,3 @@
-import Std
-
 /-!
 Local programs are finite lists of resource operations. A task is checked once against its
 initial inventory. The scheduler can interleave any two instructions with cancellation,
