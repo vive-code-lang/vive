@@ -69,9 +69,12 @@ def lower : Terms → Option Int
   | [] => some 0
   | (x,k) :: xs => do return (← lowerTerm x k) + (← lower xs)
 
-/-- Every variable can be zero. A negative constant always needs evidence
-    beyond the individual word and extent ranges. -/
-def obvious (f : Form) := f.offset ≥ 0 && (lower f.terms).any fun n => f.offset + n ≥ 0
+/-- A negative size coefficient has no finite lower bound. A negative
+    word coefficient requires an offset of at least the largest word.
+    Smaller offsets need only the signs of the coefficients. -/
+def obvious (f : Form) :=
+  f.offset ≥ 0 && (f.terms.all (fun t => 0 ≤ t.2) ||
+    (f.offset ≥ 2^64-1 && (lower f.terms).any fun n => f.offset + n ≥ 0))
 
 def untouched (f : Form) (writes : List Nat) := f.terms.all fun (x,_) => !writes.contains x.slot
 

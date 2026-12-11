@@ -132,23 +132,39 @@ private theorem lower_ok (range : Ranges s) (known : lower xs = some n) : n ≤ 
     obtain ⟨_,a,_,b,rfl⟩ := known
     exact Int.add_le_add (lowerTerm_ok range a) (ih b)
 
-/-- Rejecting a negative offset before computing the lower bound gives
-    exactly the same answers as evaluating the bound. -/
+private theorem lower_sign (xs : Terms) :
+    if xs.all (fun t => 0 ≤ t.2) then lower xs = some 0
+    else ∀ n, lower xs = some n → n ≤ -(2^64-1) := by
+  induction xs with
+  | nil => simp [lower]
+  | cons pair tail ih =>
+    obtain ⟨x,k⟩ := pair
+    by_cases sign : 0 ≤ k
+    · simp only [List.all_cons,sign,decide_true,Bool.true_and]
+      simpa [sign,lower,lowerTerm] using ih
+    simp only [List.all_cons,sign,decide_false,Bool.false_and,Bool.false_eq_true,↓reduceIte]
+    intro n hit
+    simp only [lower,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at hit
+    obtain ⟨a,ha,b,hb,rfl⟩ := hit
+    have nonpos : b ≤ 0 := by
+      split at ih
+      · rw [ih] at hb; cases hb; exact Int.le_refl _
+      · have := ih b hb; omega
+    cases x <;> simp [lowerTerm,sign] at ha
+    omega
+
+/-- Testing coefficient signs preserves the full lower-bound decision. -/
 theorem obvious_iff {f : Form} :
     f.obvious ↔ ∃ n, lower f.terms = some n ∧ 0 ≤ f.offset + n := by
-  cases hit : lower f.terms with
-  | none => simp [obvious,hit]
-  | some n =>
-    let zero : Values := fun _ => 0
-    have bounded : Ranges zero := ⟨by simp [zero],by simp [zero]⟩
-    have evalZero (xs : Terms) : Terms.eval zero xs = 0 := by
-      induction xs with
-      | nil => rfl
-      | cons x xs ih => cases x; simp [Terms.eval,zero,ih]
-    have nonpos := lower_ok bounded hit
-    rw [evalZero] at nonpos
-    simp [obvious,hit]
-    omega
+  have bound := lower_sign f.terms
+  split at bound <;> rename_i good
+  · simp [obvious,good,bound]
+  · cases hit : lower f.terms with
+    | none => simp [obvious,good,hit]
+    | some n =>
+      have := bound n hit
+      simp [obvious,good,hit]
+      omega
 
 theorem obvious_sound {f : Form} (range : Ranges s) (yes : f.obvious = true) : 0 ≤ f.eval s := by
   obtain ⟨n,hit,inside⟩ := obvious_iff.mp yes
