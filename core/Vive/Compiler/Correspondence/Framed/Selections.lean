@@ -20,6 +20,7 @@ abbrev Selected.Follows (s : Selected) (p : PlacePath) := s.steps.toList.map Sub
 
 private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Follows s p})
   | .root key fields => do
+    if key.isColumn then return none
     let place := ".".intercalate (key.text :: fields.reverse.map Token.text)
     let root ← name place
     let some ty ← typeOf root | return none

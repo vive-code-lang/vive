@@ -57,8 +57,7 @@ theorem AtHeader.exits (source : AtHeader snapshot file codes resolve line h own
 def Selected (file proc : String) (direct : Bool) (owner worker : Frame.Source) :=
   if direct then worker = owner else Helper file proc owner worker
 
-theorem candidate_read (ok : candidate schemas environment file proc captured resolve
-    (all captured.text) (Vive.Source.Comments.hidden captured.text) direct (line,h) = .ok (some authored)) :
+theorem candidate_read (ok : candidate (LogicalSource.prepare schemas environment file captured) proc resolve direct (line,h) = .ok (some authored)) :
     ∃ owner worker, AtHeader captured file (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes captured.names.types h) resolve line h owner ∧
       Selected file proc.name direct owner worker ∧ authored = .framed worker := by
   unfold candidate at ok
@@ -72,7 +71,8 @@ theorem candidate_read (ok : candidate schemas environment file proc captured re
     simp only [Bool.or_eq_true,beq_iff_eq,not_or] at ordinary
     obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok
-    · rename_i row indexed
+    · rename_i row before matched
+      obtain ⟨indexed,rfl⟩ := scanned_row_iff.mp matched
       split at ok
       · cases ok
       obtain ⟨_,_,ok⟩ := bind_ok ok
@@ -159,7 +159,7 @@ theorem Captured.tokens (h : Captured snapshot file proc codes resolve s) :
   rw [body,shapes]
   exact ⟨line,header,exits,found,h.source,stored,names.1,names.2.1,names.2.2.1⟩
 
-theorem lookup (ok : LogicalSource.find schemas environment file proc snapshot resolve = .ok (some authored)) :
+theorem lookup (ok : LogicalSource.find (LogicalSource.prepare schemas environment file snapshot) proc resolve = .ok (some authored)) :
     ∃ s, authored = .framed s ∧ Captured snapshot file proc.name (Vive.Surface.Frame.Logical.CodeScope.forHeader environment.codes snapshot.names.types) resolve s := by
   unfold LogicalSource.find at ok
   dsimp only at ok

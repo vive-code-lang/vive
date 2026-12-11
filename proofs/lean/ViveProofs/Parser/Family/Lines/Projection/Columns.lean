@@ -75,30 +75,42 @@ private theorem assigned (h : Assign raw col) (s : Single raw) : Single col.1 :=
   · rename_i eq
     dsimp only
     split
-    · exact (pieces kind eq).1
+    · exact (single_storage _).mpr (pieces kind eq).1
     · exact kind
-  · exact kind
+  · exact (single_storage _).mpr kind
+
+private theorem schema_row (head : Raw d.body) (ok : Schema d fields) (names : Each Assign fields labels) :
+    Written ("columns" :: labels.map Prod.fst) := by
+  obtain ⟨_,r,idx,words,_⟩ := ok
+  have cols := head _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? idx))
+  rw [words] at cols
+  have labels_ : ∀ f ∈ labels, Single f.1 :=
+    handed names (List.forall_mem_cons.mp cols).2 (fun _ _ => assigned)
+  simpa [Written] using And.intro (by decide : Single "columns") labels_
 
 theorem qualify_rows (in_ : Raw d.body) (read : qualify d locate = .ok out) : Raw out.body := by
   have head := fill in_
-  have tail : Items (filled d) := fun _ m => head _ (List.mem_of_mem_drop m)
   by_cases present : ∃ fields, Schema (filled d) fields ∧ fields.any (·.contains '<')
   · obtain ⟨fields,ok,yes⟩ := present
     obtain ⟨labels,rows,names,data,rfl⟩ := (ViveProofs.CodeColumns.Scope.qualify_iff ok yes).mp read
-    obtain ⟨_,r,idx,words,_⟩ := ok
-    have cols := head _ (Array.mem_toList_iff.mpr (Array.mem_of_getElem? idx))
-    rw [words] at cols
-    have labels_ : ∀ f ∈ labels, Single f.1 :=
-      handed names (List.forall_mem_cons.mp cols).2 (fun _ _ => assigned)
+    have tail : Items (filled d) := fun _ m => head _ (List.mem_of_mem_drop m)
     unfold Raw
     rw [List.toList_toArray]
-    refine List.forall_mem_cons.mpr ⟨?_,handed data tail (fun _ _ => qualified_row names)⟩
-    change Written ("columns" :: labels.map Prod.fst)
-    simpa [Written] using And.intro (by decide : Single "columns") labels_
-  · have eq := ViveProofs.CodeColumns.Scope.unchanged (d:=d) (locate:=locate)
-      (fun f h => Bool.eq_false_iff.mpr (fun yes => present ⟨f,h,yes⟩))
-    rw [eq] at read
-    cases read; exact head
+    exact List.forall_mem_cons.mpr ⟨schema_row head ok names,handed data tail (fun _ _ => qualified_row names)⟩
+  have plain {fields} (ok : Schema (filled d) fields) : fields.any (·.contains '<') = false :=
+    Bool.eq_false_iff.mpr (fun yes => present ⟨fields,ok,yes⟩)
+  by_cases full : ∃ fields, Schema (filled d) fields ∧ fields.any (·.endsWith ":word")
+  · obtain ⟨fields,ok,yes⟩ := full
+    obtain ⟨labels,names,rfl⟩ := (ViveProofs.CodeColumns.Scope.alias_iff ok (plain ok) yes).mp read
+    intro row mem
+    simp only [Array.set!_eq_setIfInBounds,Array.toList_setIfInBounds] at mem
+    rcases List.mem_or_eq_of_mem_set mem with old | rfl
+    · exact head _ old
+    · exact schema_row head ok names
+  have eq := ViveProofs.CodeColumns.Scope.unchanged (d:=d) (locate:=locate)
+    (fun f h => ⟨plain h,Bool.eq_false_iff.mpr (fun yes => full ⟨f,h,yes⟩)⟩)
+  rw [eq] at read
+  cases read; exact head
 
 theorem qualify_items (in_ : Raw d.body) (read : qualify d locate = .ok out) : Items out :=
   fun _ m => qualify_rows in_ read _ (List.mem_of_mem_drop m)

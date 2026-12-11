@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLayout
 import Vive.Surface.Annotation.Calls
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Annotation
 open Elaboration
@@ -16,7 +17,8 @@ def Unary (env : TypeEnv) (op : String) (literal : Bool) (ty : Ty) : Prop :=
 instance : Decidable (Unary env op lit t) := by unfold Unary; infer_instance
 
 def Binary (env : TypeEnv) (op : String) (lhs rhs out : Ty) : Prop :=
-  (op ∈ ["<<",">>"] ∧ lhs = out ∧ Numeric env lhs ∧ (Numeric env rhs ∨ rhs = .rawWord)) ∨
+  (lhs = out ∧ (Numeric env rhs ∨ rhs = .rawWord) ∧
+    ((op ∈ ["<<",">>"] ∧ Numeric env lhs) ∨ (op ∈ ["<<%",">>%"] ∧ Word env lhs))) ∨
   (lhs = rhs ∧
     ((op ∈ ["&&","||"] ∧ lhs = boolean ∧ out = boolean) ∨
      (op ∈ ["==","!="] ∧ (env.isScalar lhs ∨ lhs = .text) ∧ out = boolean) ∨
@@ -44,6 +46,17 @@ def indexed? : Ty → Option Ty
   | .hostSlice ty => some ty
   | _ => none
 
+/-- A selector either retains its exact field type or carries a checked
+    conversion from an untyped word to the recorded numeric type. -/
+def Projection (c : Context) (e : Expr) (source : Option Ty) : Prop :=
+  (Plain c e ∧ source = some (c.type e)) ∨
+  (c.label e = some (some (.convert (c.type e))) ∧ source = some .rawWord ∧ Numeric c.env (c.type e))
+
+instance : Decidable (Projection c e source) := by unfold Projection; infer_instance
+
+private theorem Projection.seen (h : Projection c e source) : (c.label e).isSome := by
+  rcases h with ⟨seen, _⟩ | ⟨seen, _⟩ <;> rw [seen] <;> rfl
+
 abbrev Position (c : Context) (e : Expr) := Numeric c.env (c.type e) ∨ c.type e = .rawWord
 
 def staticLaneWidth (args : Array Expr) : Bool :=
@@ -66,10 +79,10 @@ def Binds (c : Context) (ns : Array Token) (fields : Array Ty) : Prop :=
 instance : Decidable (Binds c ns fields) := by unfold Binds; infer_instance
 
 def Context.arm (c : Context) (ty : Ty) (tag : Token) :=
-  ((c.env.alternatives ty).find? (·.1 == tag.text)).map (·.2)
+  ((c.env.matchCases ty).find? (·.1 == tag.text)).map (·.2)
 
 def Context.Exhaustive (c : Context) (ty : Ty) (tags : Array String) :=
-  c.env.isOutcome ty ∧ tags.toList.Perm ((c.env.alternatives ty).map (·.1)).toList
+  !(c.env.matchCases ty).isEmpty ∧ tags.toList.Perm ((c.env.matchCases ty).map (·.1)).toList
 
 instance : Decidable (Context.Exhaustive c t ts) := by unfold Context.Exhaustive; infer_instance
 
@@ -102,11 +115,11 @@ inductive Typed (c : Context) : Locals → Expr → Prop where
       (width : target = .lanes → staticLaneWidth args)
       (actuals : ∀ a ∈ args.toList, Typed c vars a) :
       Typed c vars (.call n args)
-  | field (seen : Plain c (.field e t)) (root : Typed c vars e)
-      (present : field? c.env (c.type e) t.text = some (c.type (.field e t))) :
+  | field (root : Typed c vars e)
+      (present : Projection c (.field e t) (field? c.env (c.type e) t.text)) :
       Typed c vars (.field e t)
-  | index (seen : Plain c (.index e s pos)) (root : Typed c vars e) (idx : Typed c vars pos)
-      (view : indexed? (c.type e) = some (c.type (.index e s pos))) (num : Position c pos) :
+  | index (root : Typed c vars e) (idx : Typed c vars pos)
+      (view : Projection c (.index e s pos) (indexed? (c.type e))) (num : Position c pos) :
       Typed c vars (.index e s pos)
   | window (seen : Plain c (.window e s lo hi)) (root : Typed c vars e)
       (left : Typed c vars lo) (right : Typed c vars hi)
@@ -172,18 +185,16 @@ def derive (c : Context) (vars : Locals) (expr : Expr) : Check (Typed c vars exp
     | _ => throw ⟨e.site,"missing call annotation"⟩
   | .field a t =>
     let e := Expr.field a t
-    let seen ← ordinary c e
     let arg ← derive c vars a
-    let ok ← require e.site s!"cannot derive the type of field {t.text}" (field? c.env (c.type a) t.text = some (c.type e))
-    return ⟨.field seen.down arg.down ok.down⟩
+    let ok ← require e.site s!"cannot derive the type of field {t.text}" (Projection c e (field? c.env (c.type a) t.text))
+    return ⟨.field arg.down ok.down⟩
   | .index a tok pos =>
     let e := Expr.index a tok pos
-    let seen ← ordinary c e
     let root ← derive c vars a
     let idx ← derive c vars pos
     let ok ← require e.site "invalid index or element type"
-      (indexed? (c.type a) = some (c.type e) ∧ Position c pos)
-    return ⟨.index seen.down root.down idx.down ok.down.1 ok.down.2⟩
+      (Projection c e (indexed? (c.type a)) ∧ Position c pos)
+    return ⟨.index root.down idx.down ok.down.1 ok.down.2⟩
   | .window a site lo hi =>
     let e := Expr.window a site lo hi
     let seen ← ordinary c e
@@ -231,7 +242,9 @@ decreasing_by
 theorem Typed.recorded (h : Typed c vars e) :
     ∃ entry, c.fn.exprs[e.site.key]? = some entry ∧ entry.type = c.type e := by
   have seen : (c.label e).isSome := by
-    cases h <;> simp_all only [Plain, Option.isSome_some]
+    cases h <;> first
+      | exact Projection.seen (by assumption)
+      | simp_all only [Plain, Option.isSome_some]
   cases eq : c.fn.exprs[e.site.key]? with
   | none => simp [Context.label,eq] at seen
   | some entry => exact ⟨entry,rfl,by simp [Context.type,eq]⟩

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Tree
 
 /-! A positive comparison of two framed operands retains an
     equality proof, including token sites and all call arguments. -/

@@ -1,18 +1,18 @@
 module std.words;
-pub domain Index=0..18446744073709551615;
-pub domain Value=0..18446744073709551615;
+pub domain Index = word;
+pub domain Value = word;
 pub sum Match { Missing, Found(Index) }
 
 pub total(view input:Words)->Value {
   result:=Value(0);
-  for i in 0..Index(input.len) {result=result+Value(input[i]);}
+  for i in 0..Index(input.len) {result += Value(input[i]);}
   return result;
 }
 
 pub count(view input:Words,key:Value)->Index {
   result:=Index(0);
   for i in 0..Index(input.len) {
-    if Value(input[i])==key {result=result+1;}
+    if Value(input[i])==key {result += 1;}
   }
   return result;
 }

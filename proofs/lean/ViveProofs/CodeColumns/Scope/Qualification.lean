@@ -110,17 +110,40 @@ private theorem actual (h : Schema (filled d) fields) (named : fields.any (·.co
   dsimp only
   rw [(schema_iff _).mpr h]
   dsimp only
-  rw [if_pos named]
+  simp only [named, Bool.true_or, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind]
   rw [←tail]
   simp only [Array.forIn_toList,List.unzip_eq_map]
   rfl
 
-theorem unchanged (h : ∀ fields, Schema (filled d) fields → fields.any (·.contains '<') = false) : qualify d locate = .ok (filled d) := by
+theorem unchanged (h : ∀ fields, Schema (filled d) fields →
+    fields.any (·.contains '<') = false ∧ fields.any (·.endsWith ":word") = false) :
+    qualify d locate = .ok (filled d) := by
   unfold qualify
   dsimp only
   cases s : schema? (filled d) with
   | none => rfl
   | some fields => simp [h _ ((schema_iff _).mp s)]; rfl
+
+/-- A full-width alias without a family annotation changes only the schema.
+    Every data row keeps the same location and cells. -/
+theorem alias_iff (h : Schema (filled d) fields) (plain : fields.any (·.contains '<') = false)
+    (full : fields.any (·.endsWith ":word")) :
+    qualify d locate = .ok out ↔ ∃ names, Each Assign fields names ∧
+      out = {(filled d) with
+        body := (filled d).body.set! 0 (line (filled d).body[0]! ("columns" :: names.map Prod.fst))} := by
+  unfold qualify
+  dsimp only
+  rw [(schema_iff _).mpr h]
+  dsimp only
+  simp only [plain, full, Bool.false_or, Bool.not_false, ↓reduceIte, pure_bind, List.unzip_eq_map]
+  constructor
+  · intro ok
+    obtain ⟨names,head_,done_⟩ := bind_ok ok
+    exact ⟨names,(map_iff (fun _ _ => field_iff)).mp head_,(Except.ok.inj done_).symm⟩
+  · rintro ⟨names,head_,rfl⟩
+    change (fields.mapM (field (locate (filled d).body[0]!)) >>= _) = _
+    rw [(map_iff (fun _ _ => field_iff)).mpr head_]
+    rfl
 
 /-- The exact output declaration, including every original row’s
     location, follows from matching each column to its original index. -/

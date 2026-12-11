@@ -8,12 +8,13 @@ import ViveProofs.Parser.Headers.Insertion
 namespace ViveProofs.Parser.Headers.Direct
 open Vive.Surface (Token)
 open Vive.Surface.Frame.Logical (argumentStart signaturePlaces)
+open Vive.Surface.Frame.Logical.Direct (initial)
 
 def Completed (ts : Array Token) (i : Nat) (rest : List Token) : Prop :=
-  ∃ xs j, Grouping ts i {inputs := false} xs j ∧ rest = xs ++ ts.toList.drop j
+  ∃ xs j, Grouping ts i (initial ts i) xs j ∧ rest = xs ++ ts.toList.drop j
 
 private theorem completion (ts : Array Token) (i : Nat) : ∃ rest, Completed ts i rest := by
-  obtain ⟨xs,j,h⟩ := grouping ts i {inputs := false}
+  obtain ⟨xs,j,h⟩ := grouping ts i (initial ts i)
   exact ⟨_,xs,j,h,rfl⟩
 
 private theorem Completed.result (h : Completed ts i rest) (acc : Array Token) :

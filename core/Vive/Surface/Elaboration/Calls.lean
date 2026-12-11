@@ -44,12 +44,13 @@ theorem tag_iff (s : Scope) (expected : Option Ty) (t : Token) (ty : Ty) (i : Na
       cases (s.env.alternatives actual).findIdx? (·.1 == t.tagName) <;> simp
     · cases (s.env.alternatives actual).findIdx? (·.1 == t.tagName) <;> simp [eq]
 
-def Scope.numeric (s : Scope) (t : Ty) := (s.env.domain t).isSome || s.binder? == some t
+def Scope.numeric (s : Scope) (t : Token) :=
+  s.env.converts t || s.binder? == some (s.env.asType t.text)
 
 @[inline] def Scope.declared (s : Scope) (t : Token) : Target :=
   let ty := s.env.asType t.text
   if s.env.isRecord ty then .record ty
-  else if s.numeric ty then .conversion ty
+  else if s.numeric t then .conversion ty
   else match s.templates[t.text]? with
     | some d => .template d
     | none => match s.signatures[t.text]? with
@@ -60,11 +61,11 @@ def Scope.numeric (s : Scope) (t : Ty) := (s.env.domain t).isSome || s.binder? =
     in that priority. A declared type never resolves as a callable. -/
 def Named (s : Scope) (t : Token) (target : Target) : Prop :=
   let ty := s.env.asType t.text
-  let ordinary := s.env.isRecord ty = false ∧ s.numeric ty = false
+  let ordinary := s.env.isRecord ty = false ∧ s.numeric t = false
   match target with
   | .alternative .. => False
   | .record r => s.env.isRecord ty ∧ ty = r
-  | .conversion d => s.env.isRecord ty = false ∧ s.numeric ty ∧ ty = d
+  | .conversion d => s.env.isRecord ty = false ∧ s.numeric t ∧ ty = d
   | .template d => ordinary ∧ s.templates[t.text]? = some d
   | .procedure f => ordinary ∧ s.templates[t.text]? = none ∧ s.signatures[t.text]? = some f
   | .unknown => ordinary ∧ s.templates[t.text]? = none ∧ s.signatures[t.text]? = none
@@ -72,7 +73,7 @@ def Named (s : Scope) (t : Token) (target : Target) : Prop :=
 private theorem declared_iff (s : Scope) (t : Token) (target : Target) :
     s.declared t = target ↔ Named s t target := by
   cases rec_ : s.env.isRecord (s.env.asType t.text)
-  · cases num : s.numeric (s.env.asType t.text)
+  · cases num : s.numeric t
     · cases tem : s.templates[t.text]? <;> cases sig : s.signatures[t.text]? <;>
         cases target <;> simp [Named,Scope.declared,rec_,num,tem,sig]
     · cases target <;> simp [Named,Scope.declared,rec_,num]

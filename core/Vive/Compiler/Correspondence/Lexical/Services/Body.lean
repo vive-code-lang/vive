@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Lexical.Services.Calls
 
 /-! Interpret acyclic labelled provider statements as lexical operations.

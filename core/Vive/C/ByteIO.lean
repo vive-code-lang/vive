@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.FieldSlice
+import Vive.Core.ByteLayout
+import Vive.Core.FieldSlice.Packing
 
 /-! Unsigned byte-lane and typed-copy programs of the C target.
     Each implementation consumes ordinary memory at the given address. -/

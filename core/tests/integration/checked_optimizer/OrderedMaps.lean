@@ -2,6 +2,7 @@ import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Optimize.Access
 import Vive.Core.Optimize.Constants
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.Ordered
 
 open Vive.Core

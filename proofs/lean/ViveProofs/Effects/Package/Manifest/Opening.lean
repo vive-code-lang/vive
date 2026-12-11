@@ -17,7 +17,7 @@ structure Opened (o : Observation IO) (dir : FilePath) (pkg : String) (specs : L
   identity : r.identity = pkg
   root : o.Returns (IO.FS.realPath dir) r.root
   file : r.read = readFile overlay r.root pkg
-  physical : o.Returns (physicalFiles r.read specs choices templates dep) r.physical
+  physical : o.Returns (physicalFiles pkg r.read specs choices templates dep) r.physical
 
 theorem opened (run : Observation IO) (done_ : run.Returns (inputFiles dir pkg ordinary specs external choices overlay templates) out) :
     ∃ r dep, Opened run dir pkg specs choices overlay r templates dep ∧ dependencies external = .ok dep ∧

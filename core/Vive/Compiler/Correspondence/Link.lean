@@ -8,8 +8,6 @@ import Vive.Core.Reference.Provider.Call
 namespace Vive.Compiler.Correspondence.Link
 open Core Reference Reference.Machine
 
-abbrev Renaming := String → String
-
 def instruction (rename : Renaming) : Instr → Instr
   | .step (.call n ts args windows) yes no => .step (.call (rename n) ts args windows) yes no
   | other => other
@@ -24,14 +22,6 @@ theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
   have same := congrArg (fun src : Array (Option ByteSource) => args ++ src.map init) h.2.2.2.2
   simp only [Array.map_map] at same
   exact same
-
-def cABI (d : Proc) := (d.foreignMode,d.cCall?,d.firstOwnerEdit?,d.callbackPrefix)
-
-/-- Native identities include the linked worker's positional restrictions,
-    effects and outcome contract. A callback keeps its concrete arguments. -/
-abbrev SameBoundary (rename : Renaming) (a b : Proc) : Prop :=
-  cABI a = cABI b ∧ (a.providerEffect = b.providerEffect ∧ a.deadlockFree = b.deadlockFree) ∧
-  b.callback = a.callback.map (fun (n,ts) => (rename n,ts))
 
 /-- The ordinary runner identifies a missing native leaf by its
     procedure name. Supplying the native instead identifies it by

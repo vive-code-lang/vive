@@ -20,11 +20,10 @@ theorem Visible.nominal (v : Visible s owner d) : ¬Standard owner d.name.text :
   simp [Standard,v.ordinary,has]
 
 theorem Visible.own (v : Visible s owner d) : ¬Intrinsic s owner d.name.text dec label := by
-  have one : d.name.text.splitOn "." = [d.name.text] := (Text.splitOn_one _ '.').mpr ⟨rfl,v.plain⟩
   intro val
   cases val with
   | local_ h => exact v.nominal h
-  | located _ _ path _ _ => simp [qualified,one] at path
+  | located _ _ path _ _ => simp [qualified,Text.unqualified v.plain] at path
 
 theorem Visible.spelled (v : Visible s owner d) (coh : Coherent s) (local_ : Known s m) :
     ¬Intrinsic s m (spelling s m owner d) dec label := by

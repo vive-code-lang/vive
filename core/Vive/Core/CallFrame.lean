@@ -11,20 +11,6 @@ private theorem distinct (lookup : Bodies) (needs : List Formal) :
   · simp [Except.toOption]
   exact (Analysis.Reachable.reachableFromRoots_exact h).1
 
-def inferFrom (lookup : Bodies) (needs : List Formal) : Plan :=
-  if needs.isEmpty then {} else
-  let work := (discovery lookup needs).toOption.getD []
-  let claims := work.flatMap exits
-  let plan := Std.HashSet.ofList claims
-  drain lookup (parents lookup work) plan claims plan
-
-def infer (p : Checked) : Plan :=
-  inferFrom (bodies p) (p.procs.flatMap fun q => demands q.code)
-
-/-- Admission cache keys include only outcomes used at these call sites. -/
-def projected (plan : Plan) (needs : List Formal) : List Claim :=
-  needs.flatMap fun (name,i) => [(name,i,true),(name,i,false)].filter plan.contains
-
 theorem inferredFrom_closed (lookup : Bodies) (needs : List Formal) :
     closed lookup (inferFrom lookup needs) = true := by
   have empty : closed lookup {} = true := by

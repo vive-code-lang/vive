@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
+import Vive.Source.Syntax
 import Vive.Source.Targets
 import Vive.Source.LayoutQuery
 
@@ -106,7 +107,7 @@ def expandNotation (ty : String) : String := Id.run do
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
   guard (["type","record","variant","resource","host"].contains kind)
-  return (name.splitOn "<").head!
+  return Source.Targets.name name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
   if s.prefixes.isEmpty then {s with bindings := s.bindings.erase name}
@@ -152,7 +153,7 @@ def annotation (env : TypeNames) (ty : String) :=
 
 def call (env : TypeNames) (target : String) : String :=
   if (env.isEmpty && !hasNotation target) || !target.contains '<' then target else
-  let name := (target.splitOn "<").head!
+  let name := Source.Targets.name target
   name ++ env.annotation (target.drop name.length)
 
 /-- Substitute a slot's type annotation. A protocol marker carries its

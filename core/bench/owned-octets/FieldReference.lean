@@ -1,3 +1,4 @@
+import Vive.Core.Reference.Primitive
 import Vive.Compiler.Load
 import Vive.Core.Run
 

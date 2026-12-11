@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CodeColumns
+import Vive.Surface.Frame.CodeColumns.Cells
 import ViveProofs.Codes.Header
 import ViveProofs.Grammar.ByteCells
 import ViveProofs.Text.Hex
@@ -70,7 +70,7 @@ theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
       have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
       rw [read] at pass; contradiction
   | ok bytes =>
-    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.encoded,Except.ok.injEq]
+    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.appended,String.empty_append,Except.ok.injEq]
     constructor
     · intro eq
       exact ⟨_,Grammar.ByteCells.decode_iff.mp read,eq.symm⟩

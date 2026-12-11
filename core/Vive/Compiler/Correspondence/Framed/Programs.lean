@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Frame.Contract
+import Vive.Core.KeyLower.Symbols
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
@@ -58,15 +60,6 @@ structure Program where
 
 def Program.lines (p : Program) (file : String) : Array Source.Line :=
   p.commands.map fun (site, c) => ⟨site.line, c.instruction, some file, site.column⟩
-
-/-- Core resolves the primitive operands, indexed fields, call grants
-    and frame layouts of the interpreted actions in the ordinary way. -/
-def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) : Result Frame.Script := do
-  let s := {s with signature := p.origin.signature s.signature}
-  let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
-  let script ← Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
-    p.calculations {} p.reads p.predicates counts
-  return {script with loans := ← outstanding script p.calls}
 
 /-- Names occurring in the enclosing block or its live and vacant
     formals. Quoted names are compared by their decoded spelling. -/
@@ -402,14 +395,10 @@ def scopedBody (body : Read Unit) : Read Unit := nested do
 
 def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
   if ctx.localCalls.contains spelling then return spelling
-  let named := ctx.calls.nominals.call spelling
-  if let some target := ctx.calls.localTarget? named then return target
-  if let some member := ctx.calls.memberTarget? named then return member
-  if let some l := ctx.source.body.logical then
-    let stem := (named.splitOn "<").head!
-    if !(stem.startsWith l.qualifier) && ctx.calls.lexical (l.qualifier ++ stem) then
-      return l.qualifier ++ named
-  return ((ctx.calls.prefixTarget ctx.source.environment.shapes ctx.source.signature named).toOption.map Prod.fst).getD named
+  let qualifier := (ctx.source.body.logical.map (·.qualifier)).getD ""
+  let .ok target := ctx.calls.resolveTarget ctx.source.environment.shapes ctx.source.signature qualifier spelling
+    | return ctx.calls.nominals.call spelling
+  return target.name
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.IR.ValueType
 
 /-! Public scalar-result calls on a collection retain up to two word
     arguments, followed by a result tag and scalar payload. -/

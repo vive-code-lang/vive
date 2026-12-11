@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from surface.tests.native import Diagnostic, load
+from surface.tests.native import Diagnostic, export, load
 
 HERE = Path(__file__).resolve().parents[1] / 'libraries/word-spans/values'
 
@@ -42,9 +42,15 @@ class WordValues(unittest.TestCase):
         self.assertEqual(checked.functions['small']['access'], {'input': 'view'})
         self.assertEqual(checked.observation['domains']['Word'], [0, str(2**64 - 1)])
 
-    def test_raw_projection_and_unknown_member_refuse(self):
-        self.refuses(self.source('input[index]'), 'S_UNSUPPORTED')
-        self.refuses(self.source('input.len'), 'S_VIEW')
+    def test_word_read_uses_the_immediate_argument_domain(self):
+        for operand in ('input[index]', 'input.len'):
+            source = self.source(f'bounded({operand})')
+            source += ' bounded(value:Value)->Value { return value; }'
+            direct = self.checked(source)
+            explicit = self.checked(source.replace(f'bounded({operand})', f'bounded(Value({operand}))'))
+            self.assertEqual(export(direct, 'run')[0], export(explicit, 'run')[0])
+        self.refuses(self.source('input[index] + 1'), 'S_UNSUPPORTED')
+        self.refuses(self.source('input.len + 1'), 'S_VIEW')
         self.refuses(self.source('Value(input.length)'), 'S_TYPE')
         self.refuses(self.source('Value(input[index][0])'), 'S_UNSUPPORTED')
 

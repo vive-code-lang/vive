@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Lean
 import ViveProofs.Concurrency.Fairness
 import Vive.Core.Reference.Interleaving.Waiting.Network.Completion
@@ -95,6 +96,6 @@ private def check (p : Checked) (c : External.Plan p "main") : Option (PLift (Cl
 run_cmd
   let p ← Vive.Compiler.load "../../core/design/protocol-obligations/fifo-progress/nested-stream.vive"
   let (graph,_) ← IO.ofExcept (p.prepareRoots "main")
-  let c ← IO.ofExcept (External.certify (Vive.Compiler.Inspect.declarations graph) graph "main")
+  let c ← IO.ofExcept (External.certify graph.declarations graph "main")
   unless (check graph c).isSome do
     throwError "expected a depth-two marker to receive its first turn at tick 7"

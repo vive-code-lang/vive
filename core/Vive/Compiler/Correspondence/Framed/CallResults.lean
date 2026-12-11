@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CallInputs
+import Vive.Surface.Frame.CallRole
 
 /-! Calls have one ordered physical frame and two publication plans.
     On refusal an unbound fresh result is disposed. A bound result is
@@ -84,12 +85,12 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
     outs.any (fun ds => ds.all (· matches .forwarded _)) &&
     Surface.Frame.freshScalarTuple callee.successResults results (st.program.locals.size - start) (fun f => ctx.isScalar (storage f).ty)
   let reuse := if st.singleVisit then Surface.Frame.Callables.freshResults results declared st.newlyDeclared
-    else fun _ => freshTuple
+    else ⟨fun _ => freshTuple⟩
   let fresh ← vacants.mapM fun f => do
     let place := storage f
     let env ← get
     let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
-      (reuse n && env.types[n]?.any (calls.inlineResult place.ty))
+      (reuse.get n && env.types[n]?.any (calls.inlineResult place.ty))
     let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) fun n => do
       if freshTuple then beginResult site n place.ty
       pure n
@@ -361,7 +362,7 @@ def residentOperand (x : Input) : Read Bool := return (← x.resident?).isSome
 def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destination))
     (expected : Option String := none) : Read (List String) := do
   let actuals := if c.fieldNames.isEmpty && c.receiver.isNone then given
-    else ((c.arguments given).toOption.map Prod.snd).getD given
+    else ((c.arguments given).toOption.map BoundInputs.actuals).getD given
   let selected ← actuals.anyM residentOperand
   let values ← if selected then c.resident given dest expected else c.bind given dest expected
   let [src] := values | return values

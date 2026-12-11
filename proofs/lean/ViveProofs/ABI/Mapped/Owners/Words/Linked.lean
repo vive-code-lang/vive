@@ -95,8 +95,8 @@ structure File (files : Vive.Source.Files) (name : String) (req : Request) where
 
 def verifyFiles (files : Vive.Source.Files) (name : String) (req : Request := {symbol := "vive_entry"}) :
     Result (File files name req) := do
-  let ⟨p,compiled⟩ ← ABI.Inputs.get (Vive.Compiler.fromFiles files)
-  let ⟨(g,names),chosen⟩ ← ABI.Inputs.get (p.prepareRoots name)
+  let ⟨p,compiled⟩ ← Result.attach (Vive.Compiler.fromFiles files)
+  let ⟨(g,names),chosen⟩ ← Result.attach (p.prepareRoots name)
   let q ← g.procedure name
   let n := q.decl.args.countP (·.live)
   let k := q.decl.args.length - n

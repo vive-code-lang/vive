@@ -1,30 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.Products
 import Vive.Compiler.Coverage.Profiles
 import Vive.Compiler.Coverage.Tuple
 import Vive.Compiler.Coverage.WordServices
 import Vive.Compiler.Coverage.RenderedAggregates
 import Vive.Compiler.Coverage.ObjectExports
 import Vive.Compiler.Coverage.FloatingPublic
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Typing
 import Vive.Core.Native.ScalarC.Export
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
-
-def publicRequest : Rendered.Request := {symbol := "vive_entry"}
-
-/-- Share the export and its candidate lowering under one optimizer selection. -/
-structure Products where
-  lowering : Thunk (Result Native.Lowering)
-  external : Thunk (Result C.Export)
-  request : Rendered.Request := publicRequest
-
-def products (input graph : Checked) (root : String) (options : Optimizer.Options := {}) : Products :=
-  let request := {publicRequest with options.optimizer := options}
-  { lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (boundary := .host) (options := options)
-    external := Thunk.mk fun _ => request.emit input root
-    request }
 
 private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (method : Option Variant) : Value :=
   let fused := mode.width > 1
@@ -55,7 +43,7 @@ private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artif
 /-- Query concrete public definitions with numerical parameters and
     a status, one result or several word results. The reader reports the first gap in
     the chosen worker or the actual exported definition. -/
-def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
+def renderedExport (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units := products input graph q.decl.name) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone)

@@ -72,12 +72,16 @@ inductive Operator : String → (Expression → Expression → Expression) → P
 theorem operator_iff : binary? s = some op ↔ Operator s op := by
   constructor
   · intro h
-    unfold binary? Comparison.ofSymbol? at h
+    unfold binary? Comparison.ofSymbol? Binary.ofSymbol? at h
     split at h
     · rename_i cmp name
       cases h
       split at name <;> cases name <;> exact .compare _ rfl
-    · split at h <;> cases h <;> first | exact .both | exact .either | exact .binary _ rfl
+    · split at h
+      · rename_i bin name
+        cases h
+        split at name <;> cases name <;> exact .binary _ rfl
+      · split at h <;> cases h <;> first | exact .both | exact .either
   · intro h
     cases h with
     | compare cmp name => subst s; cases cmp <;> rfl

@@ -19,18 +19,27 @@ def Named (env : TypeEnv) (a : Ty) := env.asType a.spelling = a
 
 theorem named_domain (h : (env.domain a).isSome) : Named env a := by
   cases a <;> simp [TypeEnv.domain] at h
-  exact (show ScalarName _ _ from .inr h).type
+  rename_i n
+  unfold Named TypeEnv.asType
+  simp only [Ty.spelling]
+  cases cell : env.domains[n]? with
+  | some d =>
+    have declared : env.declared n := by simp [TypeEnv.declared,Std.HashMap.contains_eq_isSome_getElem?,cell]
+    simp [Vive.Surface.Intrinsic.lookup?,declared]
+  | none =>
+    cases hit : Vive.Surface.Intrinsic.lookup? n env.declared with
+    | none => simp [cell,hit] at h
+    | some b => cases b <;> simp [cell,hit,Vive.Surface.Intrinsic.Binding.type] at *
 
 private theorem specialize_ref {arg : Ty} (named : Named env arg) (allow : Allowed rule b ref)
-    (scalar : ∀ n, rule n → ScalarName env n) (update : Optional (Reference b arg) ref out) :
-    out.map env.resolve = some ((slot b ref).getD arg) := by
+    (update : Optional (Reference b arg) ref out) :
+    out.map env.resolve = some ((slot env b ref).getD arg) := by
   rw [← (optional_iff ..).mp update]
   obtain ⟨n, rfl, valid⟩ := allow
   by_cases eq : n.text = b
   · simp [slot, Elaboration.Templates.typeRef, Elaboration.Templates.substitute, eq, TypeEnv.resolve]
     exact named
-  · have type_ := (scalar n.text (valid.resolve_left eq)).type
-    simp [slot, Elaboration.Templates.typeRef, Elaboration.Templates.substitute, eq, TypeEnv.resolve, type_]
+  · simp [slot, Elaboration.Templates.typeRef, Elaboration.Templates.substitute, eq, TypeEnv.resolve]
 
 def inputTypes (t : NumericTemplate) (arg : Ty) := t.parameterTypes.map (·.getD arg)
 def outputType (t : NumericTemplate) (arg : Ty) := t.resultType.getD arg
@@ -42,8 +51,8 @@ def ClosedTypes (env : TypeEnv) (t : NumericTemplate) (arg : Ty) (fn : FunctionD
 
 private theorem positions (named : Named env arg) (h : Valid env pub d fn b)
     (params : Paired (Retyped b.text arg) fn.params ps) (result : Optional (Reference b.text arg) fn.result ret) :
-    ClosedTypes env (plan path d fn b) arg {fn with params := ps, result := ret} := by
-  have output := specialize_ref named h.2.1 (fun _ h => Or.inl h.1) result
+    ClosedTypes env (plan env path d fn b) arg {fn with params := ps, result := ret} := by
+  have output := specialize_ref named h.2.1 result
   refine ⟨by simpa only [plan, Array.size_map] using params.1.symm, ?_, ?_, output⟩
   · intro q mem
     obtain ⟨p, m, eq⟩ := params.mem_right mem
@@ -58,7 +67,7 @@ private theorem positions (named : Named env arg) (h : Valid env pub d fn b)
   have val := (params.2 _ left right).2.2.2
   have accept := (h.2.2 _ (Array.getElem_mem left)).2
   simp only [Array.getElem_map]
-  exact specialize_ref named accept (fun _ h => h.1) val
+  exact specialize_ref named accept val
 
 def Specialized (env : TypeEnv) (t : NumericTemplate) (arg : Ty) (name : String) (out : Decl) :=
   Instance t arg name out ∧ ∃ fn, out.value = .function fn ∧ ClosedTypes env t arg fn
@@ -67,7 +76,7 @@ theorem Authored.close (h : Authored units env pub key t) (arg : Named env a) (n
     ∃ d, instantiate t a name = .ok d ∧ Specialized env t a name d := by
   obtain ⟨u, _, src, _, _, fn, b, value, good, rfl⟩ := h
   obtain ⟨body, form⟩ := good.1.2.2
-  let tmpl := plan u.1 src fn b
+  let tmpl := plan env u.1 src fn b
   obtain ⟨d, emit⟩ := (instantiate_possible tmpl a name).mpr ⟨fn, body, value, form⟩
   have spec := (instantiate_iff ..).mp emit
   refine ⟨d, emit, spec, ?_⟩

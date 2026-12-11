@@ -399,8 +399,8 @@ static for F in [f32, f64]
 
   # Decode the integer part of a finite nonnegative IEEE magnitude known to fit.
   private fn integral_magnitude_{F} mag -> whole
-    static let unit = 1 << F.fraction_bits
-    static let integral = F.exponent_bias + F.fraction_bits
+    static unit := 1 << F.fraction_bits
+    static integral := F.exponent_bias + F.fraction_bits
     exponent = mag >> F.fraction_bits
     if exponent < F.exponent_bias return 0
     significand = (mag & (unit - 1)) | unit
@@ -410,7 +410,7 @@ static for F in [f32, f64]
   # Round in the original precision. The remaining significand is an exact
   # integer, so reconstruct it directly without a second floating conversion.
   private fn software_rint_{F} value:F bits invalid -> result
-    static let mask = F.msb_mask - 1
+    static mask := F.msb_mask - 1
     sign = bits >> (F.bit_width - 1)
     mag = bits & mask
     limit = (F.exponent_bias + 63) << F.fraction_bits

@@ -25,6 +25,12 @@ theorem rows_iff : (templateRows source).1 = rows ↔ Input source rows := by
 
 theorem hidden_rows : (templateRows source).2.contains i ↔ Masked source i := hidden_iff _
 
+def Protected (source : String) (i : Nat) :=
+  Masked source i ∨ (Vive.Source.Catalog.literalRows (templateRows source).1 id (templateRows source).2).contains i
+
+theorem template_mask : (Vive.Source.Comments.templateMask (templateRows source)).contains i ↔ Protected source i := by
+  simp only [Vive.Source.Comments.templateMask,Std.HashSet.contains_insertMany_list,Bool.or_eq_true,hidden_rows,Protected]
+
 private def widths (start : Nat) : List Bool → List Nat
   | [] => [start]
   | true :: xs => start :: widths 0 xs

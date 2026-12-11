@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Lanes
 import Vive.Surface.Ownership.Signatures
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Elaboration.PrivateInputs
 
@@ -204,7 +206,7 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
       let l ← probe a; discard <| probe b (some l); attach (← allocate (some (.named "Bool"))) expected
     else
       let l ← probe a expected
-      if ["<<",">>"].contains t.text then discard <| probe b else discard <| probe b (some l)
+      if (IntegerOp.shift? t.text).isSome then discard <| probe b else discard <| probe b (some l)
       return l
   -- The fallible launch binds the worker result to the observation.
   -- Await reads that same cell, including a Result-valued payload.
@@ -218,8 +220,9 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
   | .propagate _ a => project (← probe a) successType expected
   | .index a _ b => discard <| probe a; discard <| probe b; allocate
   | .window a _ lo hi => discard <| probe lo; discard <| probe hi; probe a
-  | .matchValue _ value arms =>
-    let input ← probe value
+  | .matchValue keyword value arms =>
+    let target ← (conditionType? keyword).mapM fun ty => allocate (some ty)
+    let input ← probe value target
     let ty ← observe input
     let result ← attach (← allocate) expected
     let visible := (← get).locals
