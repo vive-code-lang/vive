@@ -9,6 +9,18 @@ type WideScore = range<-40,100,i32>
 fn update(x delta:Score) -> result:WideScore = x + delta
 ```
 
+For a Boolean procedure argument, pass `true` or `false`. The external
+result is 1 or 0. Equal flags give a successful false result.
+
+<!-- vive:run -->
+```sh
+./vive run core/tests/integration/integers/kernels.vive flags_differ true true
+```
+
+```json
+{"status":"ok","result":0}
+```
+
 ## Observe a refused update
 
 From the repository root, use the [Core toolchain](../../../README.md#try-it) to build the tools with `./dev build vive nativeC`. Then run the same entry twice.
