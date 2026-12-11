@@ -39,7 +39,9 @@ valid(view text:Bytes) -> Bool => utf8.valid(text);
 pub fn count(n:word) -> total:word { total = n +% valid("é")?; }
 ```
 
-The same pattern works with owning collections. If a factory imports `std.vector as v` and returns `Result[v.Vector,v.Refused]`, the value caller can match the result directly or store it for a later match. On success, it owns the vector and must release it or transfer it to another owner.
+A factory that imports `std.vector as v` can forward `v.init(n)` as `Result[v.Vector,v.Refused]`. The caller can match the result immediately or store it for a later match. On success, the caller owns the vector.
+
+When `std.vector` comes from a package dependency, only the provider can construct that exact result. To return your own `Ok(vec)` or `Err(0)`, declare `pub domain Error = 0..0;` and give the factory the result type `Result[v.Vector,Error]`.
 
 ## Choose a module and provider
 
@@ -98,7 +100,7 @@ Windows are half-open. `input[first..last]` starts at `first` and ends just befo
 
 Receive the owner with `match` or a binding such as `Ok(vec) := v.init(4) else return InitRefused();`. A `view` lets a procedure read the collection, an `edit` lets it make changes, and a `take` transfers ownership. Check what each arm owns. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
 
-Each branch must transfer or release every collection it owns. The [vector client](../../examples/stdlib/vector.vive) releases one vector with `_ := v.release(vec);`. If a second `init` refuses, you still own the first vector. Release it before returning. To release two vectors, use `right_done := v.release(right);` and `left_done := v.release(left);`. In a braced value function, `_ :=` binds a local, so using it twice in the same scope gives `S_DUPLICATE`.
+Each branch must transfer or release every collection it owns. The [vector client](../../examples/stdlib/vector.vive) releases one vector with `_ := v.release(vec);`. Suppose you acquire `left` and then try to acquire `right`. If the second `init` refuses, release `left` before returning. To release both vectors, work in reverse order with `right_done := v.release(right);` then `left_done := v.release(left);`. In a braced value function, `_ :=` binds a local, so using it twice in the same scope gives `S_DUPLICATE`.
 
 ### Owned word vectors
 
