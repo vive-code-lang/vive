@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Difference.Certificate
+import Vive.Core.Difference.Compression
 import Vive.Core.Optimize.IndexedAccess
 import Vive.Core.SSA.Dependencies
 
@@ -40,16 +40,6 @@ private def slice (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Ar
   let (tracked,complete) := dependencies.slice extents roots words (Analysis.factLimit - extents.size)
   return some ⟨⟨tracked,extents,p.graph.values⟩,complete⟩
 
-private def States.ofArray (table : Array (Option Facts)) : States := Id.run do
-  let mut changes := #[]
-  let mut previous := none
-  for h : pc in [:table.size] do
-    let value := table[pc]
-    unless value == previous do
-      changes := changes.push (pc,value)
-      previous := value
-  return ⟨table.size,changes⟩
-
 private structure DemandSlice where
   basis : Slice
   widths : List Nat
@@ -62,9 +52,8 @@ private def solve (p : CheckedProc) (batch : DemandSlice) : Plan p := Id.run do
   let merge := fun pc dst => if dst ≤ pc then widen widths else meet
   let (visits,solution) := Analysis.iterateInSourceOrder p.code.size {} merge transfer
   let some table := solution | return {projectedEdges := edges, visits}
-  let states := States.ofArray table
-  if closed : Analysis.closedBy Facts.coveredBy {} transfer states.expand then
-    return {certificates := [⟨basis,states,closed⟩],projectedEdges := edges,visits}
+  if closed : Analysis.closedBy Facts.coveredBy {} transfer table then
+    return {certificates := [Certificate.compact basis table closed],projectedEdges := edges,visits}
   return {projectedEdges := edges, visits}
 
 /-- Keep every width and use of an endpoint pair together. -/
@@ -212,10 +201,9 @@ private def localFacts (p : CheckedProc) (uses : Array Demand) : Plan p := Id.ru
         let out := edge.apply (states[pc]!.getD {})
         let kept := out.gaps.filter fun g => relevant.contains (home g.low) || relevant.contains (home g.high)
         states := states.set! dst (some {gaps := kept})
-  let compact := States.ofArray states
   let edges := graph.foldl (fun n row => n+row.length) 0
-  if closed : Analysis.closedBy Facts.coveredBy {} (propagate graph) compact.expand then
-    return {certificates := [⟨basis,compact,closed⟩],projectedEdges := edges, visits := graph.size}
+  if closed : Analysis.closedBy Facts.coveredBy {} (propagate graph) states then
+    return {certificates := [Certificate.compact basis states closed],projectedEdges := edges, visits := graph.size}
   return {}
 
 /-- Small batches already fit the endpoint budget. Dependencies added
