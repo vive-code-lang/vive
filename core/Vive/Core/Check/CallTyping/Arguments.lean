@@ -8,21 +8,51 @@ namespace Vive.Core
 
 open Check
 
+/-- The concrete invocation checker grants only the formal's permission, and
+    an owning or exclusive whole-view formal cannot share a repeated actual. -/
+theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
+    (ok : checkCallArg d indices i formal = .ok ()) :
+    (formal.requiresUniqueActual && indices.count i > 1) = false ∧
+    formal.acceptsCallArg d.slots[i]!.ty = true := by
+  simp only [checkCallArg, checkCallType, Ordinals.direct, slotAt_eq] at ok
+  split at ok
+  · cases ok
+  · split at ok
+    · simp_all [slotAt_eq]
+    · cases ok
+
 private theorem multiplicities_count (indices : List Nat) (i : Nat) :
     (multiplicities indices).getD i 0 = indices.count i := by
-  induction indices with
-  | nil => simp [multiplicities]
-  | cons a rest ih =>
-    change ((multiplicities rest).insert a ((multiplicities rest).getD a 0 + 1)).getD i 0 = _
-    by_cases same : a = i
-    · subst a; simp [Std.HashMap.getD_insert, ih]
-    · simp [Std.HashMap.getD_insert, same, ih]
+  rw [multiplicities,List.foldl_eq_foldr_reverse,← List.count_reverse]
+  generalize indices.reverse = xs
+  induction xs with
+  | nil => simp
+  | cons j xs ih =>
+    rw [List.foldr_cons]
+    by_cases same : j = i
+    · subst j
+      simp [← Std.HashMap.getD_eq_getD_getElem?,ih]
+    · simp [Std.HashMap.getD_alter,same,ih]
+
+/-- The indexed checker returns the first refusal in declaration order. -/
+theorem checkCallArgs_eq (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
+    (read : Ordinals d) :
+    checkCallArgs d indices args read = args.forM fun (i,t) => checkCallArg d indices i t read := by
+  induction args with
+  | nil => rfl
+  | cons arg rest ih =>
+    obtain ⟨i,t⟩ := arg
+    rw [checkCallArgs]
+    split
+    · simp only [multiplicities_count,checkCallArg]
+    · rw [ih]
+      rfl
 
 /-- Every argument in a checked call satisfied the actual slot check. -/
 theorem checkCallArgs_member {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
     (ok : checkCallArgs d indices args = .ok ()) :
     ∀ a ∈ args, checkCallArg d indices a.1 a.2 = .ok () := by
-  simp only [checkCallArgs,multiplicities_count] at ok
+  rw [checkCallArgs_eq] at ok
   change (args.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
   induction args with
   | nil => simp

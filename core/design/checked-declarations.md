@@ -99,7 +99,11 @@ It adds entries as it creates literals, loans and discarded outputs.
 Type inference and permission checks then read the current slot array
 by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
 show that these reads give the same types and call decisions as a
-direct lookup in the declaration. The
+direct lookup in the declaration. For a whole-slot call the checker counts
+an actual directly when only one formal needs a unique slot. It builds a
+count table only when several formals need uniqueness. `checkCallArgs_eq`
+proves that either path returns the same first error as individual checks in
+declaration order. The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
 exclusive views a shared formal may borrow. For projected arguments, the
 [window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a

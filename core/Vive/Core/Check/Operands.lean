@@ -89,21 +89,4 @@ def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) (read : Ordinals d :=
   let slot := read.val i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
 
-def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
-  if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
-  else checkCallType d i formal
-
-/-- The concrete invocation checker grants only the formal's permission, and
-    an owning or exclusive whole-view formal cannot share a repeated actual. -/
-theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
-    (ok : checkCallArg d indices i formal = .ok ()) :
-    (formal.requiresUniqueActual && indices.count i > 1) = false ∧
-    formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, Ordinals.direct, slotAt_eq] at ok
-  split at ok
-  · cases ok
-  · split at ok
-    · simp_all [slotAt_eq]
-    · cases ok
-
 end Vive.Core
