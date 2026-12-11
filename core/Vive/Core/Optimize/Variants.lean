@@ -13,9 +13,9 @@ def count? (records : List Record) (ty : Ty) : Option Nat := do
 def alternatives? (records : List Record) (p : CheckedProc) (i : Nat) :=
   count? records (Check.slotAt p.decl i).ty.referent
 
-def arm (tag : Nat) := 1 <<< tag
-def allTags (n : Nat) := arm n - 1
-def remove (tags tag : Nat) := tags ^^^ (tags &&& arm tag)
+def arm (tag : Nat) := BitMask.bit tag
+def allTags (n : Nat) := BitMask.full n
+def remove (tags : BitMask) (tag : Nat) := tags.without (arm tag)
 
 inductive Action where
   | write (tag : Nat)

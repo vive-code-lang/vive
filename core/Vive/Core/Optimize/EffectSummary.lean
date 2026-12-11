@@ -17,7 +17,7 @@ open BitMask (bit)
     through handles and all other effects of a provider remain observable. -/
 private def CallSummary.preserving (s : CallSummary) (mask : Nat) : CallSummary :=
   if mask == 0 then s else
-    let keep := fun (e : Footprint) => {e with descriptors := e.descriptors ^^^ (e.descriptors &&& mask)}
+    let keep := fun (e : Footprint) => {e with descriptors := e.descriptors.without mask}
     {s with success := s.success.map keep, refusal := s.refusal.map keep, during := keep s.during}
 
 private def providerSummary (d : Proc) : CallSummary :=
@@ -83,7 +83,7 @@ private def payloadInputs (edges : Array (List Nat)) (slots : Array Slot) (arity
   return roots
 
 private def exportFootprint (backing : Nat → Nat) (arity : Nat) (e : Footprint) : Footprint :=
-  {e with reads := backing e.reads, writes := backing e.writes, descriptors := e.descriptors &&& (bit arity - 1)}
+  {e with reads := backing e.reads, writes := backing e.writes, descriptors := e.descriptors &&& BitMask.full arity}
 
 /-- A syntactic cycle can diverge. DFS colors avoid classifying a backwards
     edge in an acyclic source layout as divergence. -/
@@ -171,7 +171,7 @@ private def unchangedPartitions (slots : Array Slot) (inputs : InputPlan) (p : C
     changed := op.foldOperands changed (fun m role i =>
       if (role matches .write | .update | .take | .clear) && candidates.contains (root i)
         then m ||| bit (root i) else m) fun m _ => m
-  return opened ^^^ (opened &&& changed)
+  return BitMask.without opened changed
 
 private def summarize (keptScalar : String → Nat → Bool) (p : CheckedProc) (inputs : InputPlan) (access : String → Option ExactAccess) (ctx : EffectContext) : CallSummary := Id.run do
   if let some (.ambient op) := p.decl.nativeLeaf then return ambientSummary op
