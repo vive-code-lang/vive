@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame
+import Vive.Core.CallSlots
 import Vive.Core.Effects.Identity
 import Vive.Core.Effects.Progress.Network
 import Vive.Core.Parallel.Site
@@ -9,6 +10,7 @@ import Vive.Core.Parallel.Site
     procedure summary for an available body. -/
 namespace Vive.Core.Effects.Control
 open Progress (Action Network)
+open CallSlots (gather restore)
 
 /-- Only identity is relevant to a wait. A product can carry independently
     known handles in several fields. All other values are opaque. -/
@@ -34,10 +36,6 @@ abbrev Slots := Array Name
 
 def erase (slots : Slots) (indices : List Nat) : Slots :=
   indices.foldl (fun s i => s.set! i .opaque) slots
-
-def gather (slots : Slots) (args : List Nat) : Slots := args.toArray.map (fun i => slots[i]!)
-def restore (slots : Slots) (args : List Nat) (out : Slots) : Slots :=
-  args.zipIdx.foldl (fun s (i,j) => s.set! i out[j]!) slots
 
 def keep (slots : Slots) (op : Op) (ok : Bool) : Slots :=
   slots.mapIdx fun i name => if CallFrame.keeps {} i ok op then name else .opaque
