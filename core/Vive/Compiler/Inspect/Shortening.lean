@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
 
-/-! Spelling candidates in the token columns of one logical body line.
+/-! Spelling candidates in the token columns of one function body line.
     The inspector re-admits each proposal before returning a suggestion. -/
 namespace Vive.Compiler.Inspect
 
@@ -115,12 +115,15 @@ private def bareRead? (row : String) (ts : Array Surface.Token) : Option RangeEd
 /-- Prefer an inferred type only when the new checked body is unchanged.
     Keeping the annotation can preserve a widening or a context for literals. -/
 private def localEdits (row : String) (ts : Array Surface.Token) : List RangeEdit := Id.run do
-  let some kw := ts[0]? | return []
-  unless kw.text == "let" do return []
+  let some first := ts[0]? | return []
+  if ts[1]?.any (·.text == ":") then
+    let some bind := ts.findIdx? (·.text == ":=") | return []
+    return [⟨first.endColumn - 1, ts[bind-1]!.endColumn - 1, ""⟩]
+  unless first.text == "let" do return []
   let some name := ts[1]? | return []
   let some eq := ts.find? (·.text == "=") | return []
   let lhs := ((row.drop (name.column - 1)).take (eq.column - name.column)).trimRight
-  let compact : RangeEdit := ⟨kw.column - 1, eq.column, lhs ++ " :="⟩
+  let compact : RangeEdit := ⟨first.column - 1, eq.column, lhs ++ " :="⟩
   if ts[2]?.any (·.text == ":") then
     return [{compact with text := name.text ++ " :="},compact]
   return [compact]
