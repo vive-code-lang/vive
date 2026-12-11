@@ -871,6 +871,12 @@ In typed storage, an ordinary synchronous `call` can pass a double-quoted argume
 
 For example, `call ascii_prefix text 0 "<window" 1 matched ?` supplies the seven bytes of the pattern without adding a parameter to the enclosing procedure. The callee may pass the view to further synchronous reads. A `mutbytes` formal rejects the literal. The existing backing rules also apply when a callee validates its input locally. A literal cannot stand in for the incoming descriptor of a position rooted in another view. [Checked byte-input example](../bench/byte-inputs/aliases.vive)
 
+For a read-only window, attach `[offset,count]` to the closing quote.
+In `call write_read dst "[é\0"[offset,2] result ?`, the first bracket
+is a data byte. At offset 2 the callee sees the bytes `0xA9, 0`. At
+offset 3 the window exceeds the literal and the call refuses before
+the callee can write to `dst`.
+
 ### Immutable package data
 
 `locals table:bytes=palette` binds a live immutable view to the
@@ -1634,7 +1640,8 @@ storage-target = GENERIC-NAME | NAME, ".", storage-target
 storage-index = NAME | WORD-LITERAL ;
 storage-window = NAME, "[", storage-index, ",", storage-index, "]" ;
 storage-projection = NAME, ".", NAME, { ".", NAME } ;
-storage-operand = storage-projection | storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
+storage-operand = storage-projection | storage-index | storage-window | frame-ref | CUT-CAPABILITY
+                | QUOTED-BYTES, [ "[", storage-index, ",", storage-index, "]" ] ;
 storage-argument = storage-operand | storage-index, "=>", NAME ;
 storage-cut = "-" | storage-argument, { storage-argument } ;
 storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),

@@ -2351,6 +2351,7 @@ For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
 To measure a literal or take its suffix, count decoded bytes.
 `"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
+Pass that range directly to a reader with `read("é.\0"[2..])?`.
 
 You can also compare typed integer windows. For example,
 use one function for different element widths.

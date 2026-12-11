@@ -4531,7 +4531,10 @@ ordinary fit and refusal rules for <code>row[..n]</code>. Reading its length or
 indexing a byte checks the window first.</p>
 <p>A quoted byte literal has the same read-only properties and window bounds
 as a <code>bytes</code> place. Its <code>.len</code> counts decoded bytes and its <code>.stride</code> is 1.
-For example, <code>"é.\0".len</code> is 4 and <code>"é.\0"[2..]</code> selects the last two bytes.</p>
+For example, <code>"é.\0".len</code> is 4 and <code>"é.\0"[2..]</code> selects the last two bytes.
+A direct call can pass such a window to a <code>bytes</code> parameter. If the
+evaluated offset and count exceed the literal’s extent, the call takes
+its refusal edge without entering the callee.</p>
 <p>A conditional can provide the shared receiver of a window. In
 <code>(if use then data[start..] else rows[i])[..n]</code>, only the selected
 arm runs. It must succeed before <code>n</code> is evaluated. Both arms supply
