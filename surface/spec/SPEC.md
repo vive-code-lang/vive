@@ -140,7 +140,7 @@ proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
 }
 ```
 
-Here `val x:word` passes a word by value. `low? high?:word` declares two vacant words. Within a group, the type and any leading `val` apply to each name. A vacancy marker applies only to the name it follows. A group such as `read x y:word` requires checked readonly access to both inputs. Separate groups with commas. Each exit lists the live places its caller will observe. The `=` includes the live entry places. For input zero, this procedure takes the failure continuation with `low` initialized to 7 and `high` still vacant.
+Here `val x:word` passes a word by value. `low? high?:word` declares two vacant words. Within a group, the type and any leading `val` apply to each name. A vacancy marker applies only to the name it follows. Use `read x y:word` to require checked readonly access to both inputs. Use `edit state:State` to bind a retained input for updates to the caller’s place, including across a native export. Separate groups with commas. Each exit lists the live places its caller will observe. The `=` includes the live entry places. For input zero, this procedure takes the failure continuation with `low` initialized to 7 and `high` still vacant.
 
 On either exit, assignments evaluate their right-hand sides in the declared destination types before writing any destinations. For example, with live bytes `a` and `b`, `return ok(a = b, b = u8(n)?);` keeps both values if the conversion refuses. Write `move source` or `move(source)` to consume a named place during evaluation. For example, `return ok(first = move second, second = move first);` swaps two owners without copying either one. A procedure that has already initialized its outputs can finish with `return ok;` or `return err;`. Core checks the resulting places against that exit even when a branch or call has changed their state. [VC-003](#vc-003)
 
@@ -405,7 +405,8 @@ refusal. Self-writes and mutation followed by restoration require `edit` under
 the existing conservative certificate. Unknown or unproved effects do not gain
 readonly permission. A `val` input retains its independent local-copy rule.
 A physical `proc` requests the same check with `read` in a typed input group.
-Unmarked physical places keep their existing write-back rules.
+An explicit `edit` binds a retained input for in-place updates. Unmarked
+physical places keep their existing write-back rules.
 
 Each source slot records its access mode. Core numbers readonly requests
 after expanding the frame. Requests MUST NOT count as evidence. Concrete
@@ -2987,7 +2988,7 @@ frame-declaration = braced-declaration | [ "private" | "policy" ], ( frame-proce
 frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
 frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
                   "ok", frame-arguments, "err", frame-arguments, frame-block ;
-frame-formal = [ "val" | "read" ], ( frame-word | frame-slot, { frame-slot }, ":", frame-word ) ;
+frame-formal = [ "val" | "read" | "edit" ], ( frame-word | frame-slot, { frame-slot }, ":", frame-word ) ;
 frame-slot = CORE-NAME, [ "?" ] ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
