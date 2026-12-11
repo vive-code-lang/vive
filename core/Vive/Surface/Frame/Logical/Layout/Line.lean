@@ -54,6 +54,14 @@ def arrow (line : Array Token) : Option Nat :=
   else if word line 1 "|" || word line 1 "(" then line.findIdx? (·.text == "=>")
   else none
 
+def usingName (ts : Array Token) (i : Nat) :=
+  if word ts (i+1) "on" && word ts (i+2) "fail" then i+3 else i+1
+
+def usingBlock (line : Array Token) :=
+  let i := usingName line 0
+  (line.size == i+1 && !word line i ":") ||
+    word line (i+1) ":=" || word line (i+1) "=" || word line (i+1) ":"
+
 def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
   let first := line[0]!.text
   let assigned := word line 1 "=" || word line 1 ":=" || word line 2 "="
@@ -61,9 +69,7 @@ def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
     arm == some (line.size-1) ||
     (indented && first == "edit" && line.any (·.text == "as")) ||
     (indented && first == "let" && line.any (·.text == "fn")) ||
-    (indented && first == "using" && (line.size == 2 && !word line 1 ":" || word line 2 ":=" ||
-      word line 1 "on" && word line 2 "fail" &&
-        (line.size == 4 && !word line 3 ":" || word line 4 ":=" || word line 4 "=" || word line 4 ":"))) ||
+    (indented && first == "using" && usingBlock line) ||
     (first == "on" && line.size == 2 && line.back!.text == "fail")
 
 def recovery (line : Array Token) (opens : Bool) :=

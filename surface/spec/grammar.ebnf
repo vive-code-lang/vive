@@ -464,8 +464,8 @@ logical-place-call = [ call-policy ], logical-operation, logical-operand, { logi
 direct-fragment-call = IDENT, (fragment-start | "[", [ family-lines ], "]", [ "," ], (fragment-start | frame-value-argument)), { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
 fragment-start = family-constant | "&", family-symbol | argument-range ;
 logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
-logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( ":=" | ":", frame-word, "=" ), logical-value ]
-              | "using", "on", "fail", CORE-NAME, "=", logical-value ;
+logical-binding = CORE-NAME, ":", plain-frame-word, ":=", logical-value ;
+logical-using = "using", [ "on", "fail" ], CORE-NAME, [ [ ":", plain-frame-word ], ( ":=" | "=" ), logical-value ] ;
 logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-using ;
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 (* Each initialized local binds one destination. *)
@@ -479,7 +479,7 @@ logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { 
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | ( frame-assignment | destination-names, "=", logical-results ), [ "or", "return", [ logical-results ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
-                 | ( CORE-NAME | opened-place ), ":=", logical-values
+                 | logical-binding | ( CORE-NAME | opened-place ), ":=", logical-values
                  | CORE-NAME, ",", CORE-NAME, { ",", CORE-NAME }, ":=", logical-results
                  | destination-names, ":=", logical-results
                  | logical-places | logical-update | logical-unit-update | logical-call-update | member-writes
@@ -631,7 +631,7 @@ lexical-binding = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn" ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
 lexical-expression = lexical-binding, ( braced-signature, "=", logical-body-results
                      | [ procedure-inputs ], "=>", logical-value ) ;
-logical-statement = braced-assignment | conditional-rule, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
+logical-statement = braced-assignment | conditional-rule, ";" | logical-binding, ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"
                   | ( "break" | "continue" ), ";"

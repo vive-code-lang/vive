@@ -3346,8 +3346,10 @@ private fn tick(edit x) -> v
 fn caller(val x) -> a b c
   outer, inner = 0, 0
   if x
-    let x:word = tick(edit x)?
+    x:word := tick(edit x)?
     if x
+      goto next
+      next:
       x := x + 2
       inner = x
     outer = x

@@ -574,6 +574,11 @@ A tuple such as `rank time =` assigns both places from the same row.
 
 ### Bind and return several results
 
+For a single local, use `x := expression` to infer its type or
+`x:T := expression` to supply it. For example, `weight:f64 := 16`
+initializes a floating-point local. `let weight:f64 = 16` does the
+same thing. Put a jump label on its own line before a fresh binding.
+
 Use `:=` to introduce several locals with different types in one scope.
 A single call can supply all the results. Initializers can still use the
 surrounding names. For example, `x := step(x)?` inside a nested block
@@ -2234,9 +2239,11 @@ To hold a host allocation in a collection, put a private token next to
 the data it protects. A [C disposer](../core/design/packages.md#retain-a-host-owner)
 releases the token when Vive drops the item.
 
-For a local that stays in the block, write `using pin := claim(page)?`.
-If an operation has already initialized the place, write `using pin`.
-Indent a body beneath either form to release the pin at the end of
+For a local that stays in the block, write `using pin := claim(page)?`
+or `using pin:PagePin := claim(page)?` to specify its type. To fill
+an existing vacant place, use `using pin = claim(page)?`. If an
+operation has already initialized the place, write `using pin`.
+Indent a body beneath any of these forms to release the pin at the end of
 that body. Keep every operation that needs the pin inside the scope.
 Vive releases it on the way out, including on early return and loop
 exit. On refusal, an earlier handler sees the owners it held when
@@ -2846,7 +2853,7 @@ the result becomes 0. Arrays and records use the types of their fields,
 so a generic function can make this choice at compile time. Padding is
 allowed. Raw byte loans still need the separate `bytePlain` permission.
 
-For a typed float, write `let weight:f64 = 16` or multiply a floating value by a whole decimal literal as in `weight * 2`. To infer a floating local from its initializer, write `weight := 16.0`.
+For a typed float, write `weight:f64 := 16`. A whole decimal literal also works in a floating operation such as `weight * 2`. To infer a floating local from its initializer, write `weight := 16.0`.
 
 Use `f32(x)` or `f64(x)` to convert a word, fixed-width integer, integer range
 or float. The source type determines signedness. A conversion to the same
