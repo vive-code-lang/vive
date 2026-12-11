@@ -31,4 +31,9 @@ abbrev SameFrame (a b : Proc) : Prop :=
   a.requiredReadOnly = b.requiredReadOnly ∧ a.capabilities = b.capabilities ∧
   a.locals.toArray.map Slot.byteSource = b.locals.toArray.map Slot.byteSource
 
+/-- Callee identity of a checked frame instruction. -/
+def target : Instr → Option String
+  | .step (.call n ..) .. => some n
+  | _ => none
+
 end Vive.Compiler.Correspondence.Link
