@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as temp:
                       '  branch yes no\nyes:\n  return ok\nno:\n  return err\nend\n')
     api.write_text('type Box coin box\ntype Item coin item\nmethod Box coin coin box\n')
     collisions = [(here/'owners.vive', here/'owners.api', symbol)
-                  for symbol in ('vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue')]
+                  for symbol in ('vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue', 'main')]
     collisions.append((branch, api, 'vive_init_private_at'))
     word = ctypes.c_uint64
     refused = Path(temp)/'refused'

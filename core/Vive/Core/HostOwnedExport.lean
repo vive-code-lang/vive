@@ -336,11 +336,10 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
     let l ← Lowering.prepare root.program root.method.proc layout.namePrefix false (hostLayout := some layout)
     let code ← l.owningUnit (symbol stem) (wrapper l root args stem)
     return ((stem ++ ".c", code), l.frames.runtime)
-  let runtime ← if units.any (·.2) then do
-    if let some (_, host) := layout.hosts.find? (fun (_, b) => HostABI.frameRuntimeSymbol b.dropSymbol) then
-      throw s!"host destructor '{host.dropSymbol}' is reserved by the native runtime"
-    pure [("frame-runtime.c", "#include \"runtime.c\"\n")]
-  else pure []
+  let frameRuntime := units.any (·.2)
+  if let some (_, host) := layout.hosts.find? (fun (_, b) => HostABI.runtimeSymbol b.dropSymbol frameRuntime) then
+    throw s!"host destructor '{host.dropSymbol}' is reserved by the native runtime"
+  let runtime := if frameRuntime then [("frame-runtime.c", "#include \"runtime.c\"\n")] else []
   let byteGeometry := if plans.any (fun (_,args,_) => args.any (·.caller == .sharedBytes)) then
     "  printf(\"@bytes %zu %zu\\n\", sizeof(vv_bytes), _Alignof(vv_bytes));\n" else ""
   let dropBodies := nativeOwners.map fun owner =>

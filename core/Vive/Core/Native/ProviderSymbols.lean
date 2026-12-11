@@ -98,7 +98,7 @@ def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider
     throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
   if rule.entries.contains symbol then
     throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-  if rule.frameRuntime && shape != .header && HostABI.frameRuntimeSymbol symbol then
+  if shape != .header && HostABI.runtimeSymbol symbol rule.frameRuntime then
     throw s!"foreign C symbol '{symbol}' is reserved by the native runtime"
   if fpRuntimeSymbol symbol && rule.ieee.get then
     throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"

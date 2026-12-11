@@ -47,7 +47,7 @@ apply to the selected method and its callees. [Admission](../../Vive/Core/HostOw
 Export the following C functions from the provider. Replace
 `TYPE_SPECIFIC_DROP` with the drop symbol from the metadata row for each type.
 The exporter reports a conflict if the symbol collides with a generated raw
-method, typed method or control disposer. If any method needs the
+method, typed method, control disposer or C entry point `main`. If any method needs the
 [frame runtime](../../runtime/runtime.h), its declarations also reserve
 their names across the owning bundle.
 

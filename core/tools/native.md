@@ -45,6 +45,7 @@ Link the provider’s implementation alongside `runtime/runtime.c`.
 ## Calling a Core procedure from C or Rust
 
 Choose an ASCII C name beginning with `vive_`, such as `vive_ordering`.
+A raw provider cannot use the C program entry name `main`.
 If the generated unit includes the [frame runtime](../runtime/runtime.h),
 its declarations reserve names such as `vive_init` and `vive_pair_first`.
 Choose another export name or rename a conflicting C provider and its binding.
