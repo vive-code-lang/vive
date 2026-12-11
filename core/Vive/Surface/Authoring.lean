@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Surface.Authoring.Graph
 import Vive.Surface.Authoring.Sites
 import Vive.Surface.Ownership.Reports
@@ -10,7 +11,7 @@ namespace Vive.Surface.Authoring
 open Lean
 
 private def sources (p : Program) (names : Thunk Resolve.Names) : Sources :=
-  let documents := Std.HashMap.ofList <| p.graph.modules.toList.map fun u =>
+  let documents := Analysis.toMapArray p.graph.modules fun u =>
     (u.label,Thunk.mk fun _ => Document.ofString u.source)
   let origin? : String → Option Origin := fun name => do
     let names := names.get

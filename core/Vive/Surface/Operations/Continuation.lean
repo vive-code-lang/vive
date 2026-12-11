@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Surface.Operations.Plan
 import Vive.Surface.Operations.Diagnostics
 
@@ -80,7 +81,7 @@ private def actuals (t : Token) (s : Signature) (args : Array (Token × Token)) 
   let c ← read
   for (formal,_) in args do
     unless s.roles.any (·.name == formal.text) do problem t "BIND" s!"unknown explicit callee formal {formal.text}"
-  let provided := Std.HashMap.ofList (args.toList.map fun (f,a) => (f.text,a.text))
+  let provided := Analysis.toMapArray args fun (f,a) => (f.text,a.text)
   let mut names := #[]
   for f in s.roles do
     let anchor := f.anchor.map fun _ => c.initial.root

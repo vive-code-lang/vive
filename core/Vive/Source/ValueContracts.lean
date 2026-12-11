@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Source.FileNames
 import Vive.Source.Module.FrameImports
 import Vive.Surface.Declarations
@@ -12,7 +13,7 @@ open Vive.Surface (ModuleGraph)
     qualified by the caller, while calls still target the provider's own body. -/
 def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String := Id.run do
   let names := Surface.Resolve.Names.collect graph
-  let direct := Std.HashMap.ofList (graph.modules[0]!.parsed.imports.toList.map fun i => (i.path.text,i.alias.text))
+  let direct := Analysis.toMapArray graph.modules[0]!.parsed.imports fun i => (i.path.text,i.alias.text)
   let mut targets := {}
   let mut modules := #[]
   for unit in graph.modules do
