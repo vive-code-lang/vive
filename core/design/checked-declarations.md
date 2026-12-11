@@ -859,9 +859,11 @@ a pairing. See the [store and reload examples](../tests/integration/checked_opti
 
 [Borrow projections](../Vive/Compiler/Optimization/Borrows.lean) use
 the original place and field path while both the loan and its base
-retain their values. A nested projection can then read the fields
-directly from that base. Removing a borrow requires a readable path
-in the source frame, and ending a reference releases no owner.
+retain their values. When a local copy or projected field is borrowed,
+the checker can prove a borrow of the original place yields the same
+Reference value. See [`adjacent` and `delegated`](../tests/integration/checked_optimizer/snapshots.vive).
+Removing a borrow requires a readable path in the source frame, and
+ending a reference releases no owner.
 
 The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the
 values of window bounds before either graph moves its arguments. A proposed
