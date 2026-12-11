@@ -28,7 +28,7 @@ private theorem independent (made : Vive.Compiler.Service.entry p.declineAssembl
   have stock : Scheduler.execute p.declineAssembly q (args q) (grants q) cfg (policy cfg) fuel (memory p.declineAssembly) = .ok out :=
     Schedule.executed_iff.mpr ⟨_,_,_,_,first,rfl⟩
   refine ⟨value,?_,?_,?_⟩
-  · simp only [Vive.Compiler.Service.run,made,stock,bind,Except.bind]
+  · simp only [Vive.Compiler.Service.run,Vive.Compiler.Service.runWith,made,stock,bind,Except.bind]
     rfl
   · intro _ _ _ _ _ other
     obtain ⟨lower,upper⟩ := conn.result first other
