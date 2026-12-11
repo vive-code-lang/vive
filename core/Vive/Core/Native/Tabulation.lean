@@ -2,8 +2,8 @@
 import Vive.Core.Native.Integer
 import Vive.Core.Native.Literals
 import Vive.Core.TableCheck
+import Vive.Core.TableDomain.Storage
 import Vive.Core.TableReader
-import Vive.Core.TableDomain
 
 namespace Vive.Core.Native
 
