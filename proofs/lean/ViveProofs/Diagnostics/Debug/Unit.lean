@@ -3,7 +3,7 @@ import ViveProofs.Diagnostics.Debug.Emission
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Diagnostics.Debug.Optimization
 import ViveProofs.Exports.Emission
-import Vive.Core.Requirements.Closure
+import Vive.Core.Result.Lists
 
 /-! VC-018. Locate the actual emitted variant text in the worker
     definitions returned to the translation-unit writer. -/
@@ -30,7 +30,7 @@ theorem envelope {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ plan.
   obtain ⟨_,_,made⟩ := Result.bind_ok made
   cases Except.ok.inj made
   obtain ⟨sig,used⟩ := prototype (inlineRoot := root) member
-  obtain ⟨text,part,run⟩ := Requirements.mapM_member emitted (List.mem_append_left _ used)
+  obtain ⟨text,part,run⟩ := Result.mapM_keeps emitted (List.mem_append_left _ used)
   obtain ⟨sites,placed,run⟩ := Result.bind_ok run
   obtain ⟨body,code,run⟩ := Result.bind_ok run
   refine ⟨_,sig,sites,body,text,used,placed,?_,code,?_,?_⟩

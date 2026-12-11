@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Layout.Representation.Nesting
 import ViveProofs.Surface.Layout.Representation.Sizes
+import ViveProofs.Surface.Layout.Representation.Frontend
 
 /-! Every type has positive physical width in the ordinary source
     frontend, including deeply nested records and alternatives. -/

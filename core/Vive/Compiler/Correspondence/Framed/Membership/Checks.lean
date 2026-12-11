@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Membership.Patterns
 import Vive.Compiler.Correspondence.Framed.Captured
 
@@ -33,14 +34,14 @@ structure Reading (site : Site) (script : Frame.Script) where
   miss : Capture.lookup script site.no = .ok no
 
 def Site.read (site : Site) (script : Frame.Script) : Result (Reading site script) := do
-  let style ← Capture.checked (site.style.resolve script)
+  let style ← Result.attach (site.style.resolve script)
   match parse : written site.token style.val with
   | none => throw "membership syntax"
   | some pat =>
-    let x ← Capture.checked (Capture.operand script site.subject)
-    let at_ ← Capture.checked (Capture.lookup script site.first)
-    let yes ← Capture.checked (Capture.lookup script site.yes)
-    let no ← Capture.checked (Capture.lookup script site.no)
+    let x ← Result.attach (Capture.operand script site.subject)
+    let at_ ← Result.attach (Capture.lookup script site.first)
+    let yes ← Result.attach (Capture.lookup script site.yes)
+    let no ← Result.attach (Capture.lookup script site.no)
     return ⟨x.val,style.val,pat,at_.val,yes.val,no.val,parse,x.property,style.property,at_.property,yes.property,no.property⟩
 
 def Reading.answer (r : Reading site script) (s : Slots) := do

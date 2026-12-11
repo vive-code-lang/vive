@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.EraseDups
 import Vive.Core.Optimize.Loops.Lanes.Pitched
 import Vive.Core.Optimize.Loops.Lanes.SpanProof
 import Vive.Core.FieldSlice
@@ -254,23 +255,6 @@ theorem Span.clip_fits (s : Span) (f : Preflight) (count : Nat) :
             (Nat.le_trans (Nat.div_mul_le_self ..) (by omega))
         omega
 
-private theorem retained {s : Span} (xs seen : List Span)
-    (inList : s ∈ xs ∨ s ∈ seen) : s ∈ List.eraseDups.loop xs seen := by
-  induction xs generalizing seen with
-  | nil => simpa [List.eraseDups.loop] using inList
-  | cons x xs ih =>
-    simp only [List.eraseDups.loop]
-    cases present : seen.elem x with
-    | false => apply ih; simpa [or_left_comm,or_assoc] using inList
-    | true =>
-      have found : x ∈ seen := by simpa using present
-      apply ih
-      simp only [List.mem_cons] at inList
-      rcases inList with (rfl|later)|early
-      · right; exact found
-      · left; exact later
-      · right; exact early
-
 def Plan.clipped (plan : Plan p) (f : Preflight) (requested : Nat) :=
   plan.spans.foldl (fun n s => s.clip f n) requested
 
@@ -289,7 +273,7 @@ private theorem all_clipped (spans : List Span) (f : Preflight) (requested : Nat
 
 private theorem Plan.required (plan : Plan p) (member : s ∈ plan.body.requiredSpans)
     (active : k < plan.clipped f n) : s.Fit f k :=
-  (all_clipped plan.spans f n).2 s (retained _ _ (.inl member)) k active
+  (all_clipped plan.spans f n).2 s ((mem_eraseDups ..).mpr member) k active
 
 /-- Every emitted read term, including one expanded from a helper, belongs
     to the preflight for this plan. Dead terms may be skipped. -/
@@ -383,7 +367,7 @@ theorem PairedMap.read_bound (m : PairedMap plan sharedView) (issued : .read s �
     s.origin f + stop * s.scale ≤ s.length f := by
   have required : s ∈ plan.body.requiredSpans := by
     simp [Body.requiredSpans,Array.mem_toList_iff.mpr (plan.body.covered s issued)]
-  have member : s ∈ plan.spans := retained _ _ (.inl required)
+  have member : s ∈ plan.spans := (mem_eraseDups ..).mpr required
   obtain ⟨dense,cursor,offset,_⟩ := m.dense s member
   have fit := bounds s.paired (List.mem_map.mpr ⟨s,member,rfl⟩)
   obtain ⟨stream,off,_,_⟩ := s.paired_shape

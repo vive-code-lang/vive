@@ -24,7 +24,7 @@ theorem Received.display (h : Received s m f logical owner entry) : Signatures.o
   unfold Signatures.ordinary Transfer.display callableInfo
   simp only [Id.run,pure,bind,Interface.origin,h.module_,h.package,h.copied.name,h.copied.params,h.copied.result,
     spelling,effects,Array.toList_map,List.map_map,Function.comp_def,copy,decoded,token_text]
-  simp [spelling,Function.comp_def,textToken,Site.token]
+  simp [Driver.SignatureParameter.declared,token_text,spelling,Function.comp_def,textToken,Site.token]
 
 theorem position_info {i : Nat} (src : f.params[i]? = some p) (ty : p.type = some t) :
     (display m (published env m n f)).parameters[i]? =

@@ -47,7 +47,7 @@ structure Writer where
 /-- Only examine directives at this declaration margin. Use the original
     physical rows for header columns and multiline tables. -/
 def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Substitution.Bindings)
-    (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyAssembly.Directive)) :=
+    (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) :=
   if FamilyDirective.starts head "static" then
     let row : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
     let origin := fun n => some ({number:=body.first+n} : RowOrigin)
@@ -63,8 +63,7 @@ mutual
       (b : StaticBlock) (parent : Substitution.Bindings) (out : Buffer) : Except String Buffer :=
     let lines := relativeRows b.body
     b.family.rows.foldlM (init := out) fun s row =>
-      let values := row.map fun v => parent.getD v v
-      let env := parent.insertMany (Substitution.columns b.family.names values)
+      let env := parent.insertMany (Substitution.columns b.family.names row)
       selectionRows w b.body lines env 0 s none
   partial_fixpoint
 

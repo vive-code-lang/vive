@@ -2,6 +2,7 @@
 import Vive.Core.Native.ObjectC.Managed.Pair
 import Vive.C.Objects.Managed.Export
 import Vive.Compiler.Rendered.Objects
+import Vive.Compiler.Rendered.Emitted
 
 namespace Vive.Compiler.Rendered.ObjectStorage
 open Core

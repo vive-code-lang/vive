@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Surface.Declarations.Functions
 import Vive.Surface.Frame.Module
+import Vive.Surface.Frame.Statements
 
 namespace Vive.Surface
 
@@ -30,7 +32,7 @@ def framedFunction (path : String) : Parse (Token × DeclValue) := do
 def importDecl : Parse ImportDecl := do
   expect "import"
   let path ← reference
-  let alias ← if ← accept "as" then identifier else pure {path with text := (path.text.splitOn ".").getLast!}
+  let alias ← if ← accept "as" then identifier else pure {path with text := Identifier.short path.text}
   expect ";"
   return ⟨path,alias⟩
 
@@ -65,10 +67,10 @@ def itemBody (path : String) (role : ModuleRole) (pub : Bool) (start : Nat) : Pa
     let (n,v) ← framedFunction path
     return (n,v,none)
   if head.text == "implements" && role == .implementation then return ← implementation
+  if startsSum head.text next then return ← nominal parseSum
   match head.text with
   | "domain" => nominal parseDomain
   | "record" => nominal parseRecord
-  | "sum" => nominal parseSum
   | "resource" => nominal parseResource
   | _ =>
     if head.text == "core" && next == "{" then

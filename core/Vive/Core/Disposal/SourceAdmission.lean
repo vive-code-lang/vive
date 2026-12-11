@@ -88,7 +88,7 @@ theorem checked_source_disposal {program : Program} {checked : Checked}
 theorem checked_exact_method_target {program : Program} {checked : Checked}
     (accepted : check program = .ok checked) (specialized : checked.methods.any (·.2.hasDefault) = true)
     (row : checked.methods.lookup callee = some implementations)
-    (hit : implementations.targets.lookup (AdmissionInstances.actualTypes bindings types) = some target)
+    (hit : implementations.targets.lookup (TypeBindings.substTuple types bindings) = some target)
     (found : checked.findProc? target = some proc) :
     ∃ safe visits body, SafetyImage checked safe visits ∧
       checked.selectMethod (ProcInstance.ofCall callee types bindings) = .ok ⟨target,[]⟩ ∧

@@ -1,0 +1,34 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.IEEE
+import Vive.IEEE.Decimal
+import Vive.Surface.Frame.Expressions.Binding
+
+/-! Round each step of a closed expression at the destination precision. -/
+namespace Vive.Surface.Frame.Expressions
+
+private def constantBits (p : IEEE.Precision) (e : Expr) : Compile (IEEE.Raw p) := do
+  match e with
+  | .name t | .literal t _ =>
+    if t.isBase10 then return IEEE.ofDecimal p t.text
+  | .unary t x =>
+    if t.text == "-" then return IEEE.negate p (← constantBits p x)
+  | .binary t x y =>
+    if let some op := IEEE.Binary.ofSymbol? t.text then
+      return op.apply p (← constantBits p x) (← constantBits p y)
+  | .call t ⟨args⟩ =>
+    match ← floatIntrinsic? (← callTarget t.text), args with
+    | some .sqrt, [x] => return IEEE.sqrt p (← constantBits p x)
+    | some .fma, [x,y,z] => return IEEE.fma p (← constantBits p x) (← constantBits p y) (← constantBits p z)
+    | _,_ => pure ()
+  | _ => pure ()
+  problem (e.site.token "") "static expects decimal literals, +, -, *, /, sqrt(x) or fma(a, b, c)"
+
+def floatConstant (t : Token) (e : Expr) (dest : Option String) : Compile String := do
+  let out ← match dest with | some x => pure x | none => freshSlot "f64"
+  let some p := (← placeType out).bind (← get).shapes.floatPrecision?
+    | problem t "decimal literal requires f32 or f64"
+  let bits ← constantBits p e
+  emit t.toSite ["fp.from_bits",out,toString bits.toNat]
+  return out
+
+end Vive.Surface.Frame.Expressions

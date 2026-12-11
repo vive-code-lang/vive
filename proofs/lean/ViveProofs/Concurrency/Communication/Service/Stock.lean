@@ -17,6 +17,7 @@ open Waiting.Network (Budget Completion entry_inputs)
 open Waiting (Recurrent)
 open FrameOccupancy.Composition (Inputs)
 open Runnable (grants)
+open Vive.Compiler.Service.Worker (fuel)
 
 export Vive.Compiler.Service.Launch (args memory text encode)
 
@@ -52,13 +53,12 @@ structure Agreement (p : Checked) (q : CheckedProc) (cfg : RunOptions) (report :
   fair : ∀ turn, Recurrent turn → ∃ n, publishes p.declineAssembly q cfg ((List.range n).map turn) report
 
 theorem agreement (entry : Vive.Compiler.Service.entry p.declineAssembly = .ok (q,g))
-    (completion : Completion p.declineAssembly q bound) (enough : bound ≤ 100000)
+    (completion : Completion p.declineAssembly q bound) (enough : bound ≤ fuel)
     (eq : Unique (input p.declineAssembly q) cfg val) : ∃ report, Agreement p q cfg report := by
   obtain ⟨rfl,typed⟩ := entry_inputs entry
-  obtain ⟨out,ran,tag,slots,ok,_⟩ := completion.stock cfg (policy cfg) _ (memory p.declineAssembly) 100000 typed enough
+  obtain ⟨out,ran,tag,slots,ok,_⟩ := completion.stock cfg (policy cfg) (args q) (memory p.declineAssembly) fuel typed enough
   let answer := text q out tag slots
   have pub : Vive.Compiler.Service.run p cfg = .ok answer := by
-    dsimp only [policy,memory] at ran
     simp only [Vive.Compiler.Service.run,entry,ran,ok,bind,Except.bind]
     rfl
   have value : val = .ok answer := by

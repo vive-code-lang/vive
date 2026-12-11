@@ -23,20 +23,13 @@ def Selection (p : Checked) (q : CheckedProc) (pc : Nat) (initial : ProcInstance
 theorem Selection.decl (picked : Selection p q pc a t b) : t.decl = q.decl := by
   rcases picked with ⟨rfl,_⟩ | ⟨_,_,rfl,_⟩ <;> rfl
 
-private theorem intended : ∃ (a : ProcInstance),
-    calls methods names [] (.step (.call n ts args windows) y z) symbolic =
-      .step (.call a.name a.types args windows) y z := by
-  unfold calls
-  dsimp only
-  split
-  · exact ⟨⟨_,_⟩,rfl⟩
-  · split <;> exact ⟨⟨_,_⟩,rfl⟩
-
 theorem rebound (d : Dispatch) (site : Limited q pc ln app ps) :
     ∃ a, Picks q pc d a ∧ Limited (bindCalls d [] q) pc ln a ps := by
   obtain ⟨hit,perms,args,ws,y,z,loc⟩ := site
-  obtain ⟨a,chosen⟩ := intended (methods := d.methods) (names := d.names) (symbolic := !q.decl.params.isEmpty)
-    (n := app.name) (ts := app.types) (args := args) (windows := ws) (y := y) (z := z)
+  let a := Vive.Core.AdmissionInstances.callTarget d.methods d.names app (!q.decl.params.isEmpty)
+  have chosen : calls d.methods d.names [] (.step (.call app.name app.types args ws) y z)
+      (!q.decl.params.isEmpty) = .step (.call a.name a.types args ws) y z := by
+    simp [calls,ProcInstance.ofCall_empty,a]
   obtain ⟨r,_,index⟩ := Vive.Core.AdmissionInstances.bindCalls_reads d [] q loc
   rw [chosen,Vive.Core.ReadMap.instruction,r.call] at index
   exact ⟨a,⟨_,_,_,_,_,loc,chosen⟩,hit,perms,_,_,_,_,index⟩

@@ -34,6 +34,19 @@ private theorem afterWord (src : Suffix text i (xs++extra)) (eq : xs = pre++tail
     Suffix text (i+width pre) (tail++extra) := by
   rw [eq,List.append_assoc] at src; exact src.advance
 
+private theorem sameStart {key : String} (src : Suffix text i (raw++extra)) (word : raw = key.toList ++ rest) :
+    key.isEmpty || (window text i raw).front == key.front := by
+  cases key with
+  | mk chars =>
+    cases chars with
+    | nil => exact Bool.or_eq_true_iff.mpr (.inl rfl)
+    | cons c cs =>
+      change raw = c :: (cs ++ rest) at word
+      subst raw
+      rw [src.front_window]
+      have front : (String.mk (c::cs)).front = c := (Suffix.start (String.mk (c::cs))).char
+      simp [front]
+
 theorem after_iff (src : Suffix text i (raw++extra)) :
     after? (window text i raw) key = some next_ ↔
       ∃ used tail, Word key raw used tail ∧ next_ = window text (i+width used) tail := by
@@ -41,7 +54,7 @@ theorem after_iff (src : Suffix text i (raw++extra)) :
   unfold after?
   simp only [bind,Option.bind_eq_some]
   constructor
-  · rintro ⟨right,hit,read⟩
+  · rintro ⟨_,_,right,hit,read⟩
     obtain ⟨rest,eq,rfl⟩ := (src.dropPrefix_window key).mp hit
     have field := afterWord src eq
     simp only [gap field,field.trimLeft_window] at read
@@ -53,7 +66,8 @@ theorem after_iff (src : Suffix text i (raw++extra)) :
     next => cases read
   · rintro ⟨used,tail,⟨rest,eq,ok,rfl,rfl⟩,rfl⟩
     have field := afterWord src eq
-    refine ⟨_,(src.dropPrefix_window key).mpr ⟨rest,eq,rfl⟩,?_⟩
+    refine ⟨(),?_,_,(src.dropPrefix_window key).mpr ⟨rest,eq,rfl⟩,?_⟩
+    · simp [guard,sameStart src eq]
     simp only [(gap field).mpr ok,↓reduceIte,field.trimLeft_window,Text.width_append,Nat.add_assoc]
 
 end ViveProofs.CoreSyntax.Headers.Prefix

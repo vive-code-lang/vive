@@ -13,6 +13,7 @@ import sys
 import tempfile
 import tomllib
 
+from scripts.lean_tools import lake_for
 from .catalog import MODULE, ROOT, case_rows
 from .inputs import provenance
 from .toolchain_sources import issuer_lock
@@ -31,21 +32,6 @@ def command(args, *, cwd=None, env=None, log=None):
 
 def revision(root):
     return command(["git", "-C", root, "rev-parse", "HEAD"]).strip()
-
-
-def lake_for(core, requested):
-    requested = requested or os.environ.get("VIVE_BENCH_LAKE") or shutil.which("lake")
-    if requested:
-        return requested
-    version = (core / "lean-toolchain").read_text().strip().split(":v")[-1]
-    common = Path(command(["git", "-C", core, "rev-parse", "--path-format=absolute", "--git-common-dir"]).strip())
-    target = platform.system().lower()
-    if platform.machine().lower() in {"aarch64", "arm64"}:
-        target += "_aarch64"
-    cached = common.parent / ".research-cache/toolchains" / f"lean-{version}-{target}/bin/lake"
-    if cached.is_file():
-        return str(cached)
-    raise ValueError(f"Install Lean {version} with elan or pass --lake /path/to/lake")
 
 
 def compiler_module_prerequisites(core):

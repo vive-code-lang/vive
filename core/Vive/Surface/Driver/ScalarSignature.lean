@@ -1,29 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Program
-import Vive.Surface.Driver.SignatureJson
+import Vive.Surface.Driver.ValueParameter
 
 namespace Vive.Surface.Driver
-
-private def modeName : ParamMode → String
-  | .value => "val"
-  | .view => "read"
-  | .edit => "edit"
-  | .take => "take"
 
 /-- Ground signatures include the inferred contracts of private helpers. Numeric
     schemes have a checked lexical header and acquire ground types at each call. -/
 private def scalarContract (p : Program) (name : String) (fn : FunctionDecl) :
-    List (String × String × String) × String :=
+    List SignatureParameter × String :=
   if fn.typeParameters.isEmpty then
     let sig := p.checked.types.signatures.get! name
     let loans := p.checked.types.residentInputs.getD name #[]
     let params := sig.params.mapIdx fun i (n,t) =>
       let origin := (loans.find? (·.residentInput == i)).map (fun r => "@" ++ sig.params[r.parentInput]!.1)
-      (n,t.spelling ++ origin.getD "",modeName sig.modes[i]!)
+      SignatureParameter.value n (t.spelling ++ origin.getD "") sig.modes[i]!
     (params.toList,sig.result.spelling)
   else
-    let params := fn.params.map fun param => (param.name.text,param.type.get!.spelling,modeName param.mode)
-    (params.toList,fn.result.get!.spelling)
+    (fn.params.toList.map SignatureParameter.declared,fn.result.get!.spelling)
 
 /-- Enumerate callable source spellings in the entry's lexical scope. The linked
     declarations retain their original visibility even after private lowering.
@@ -41,13 +34,15 @@ def scalarSignatureInfos (p : Program) (only : Option String := none) : Array Si
     if prefixes.isEmpty then continue
     for d in unit.declarations do
       let .function fn := d.value | continue
+      -- A frame projected for a value caller still has its own logical signature.
+      if !p.graph.frames.isEmpty && fn.body matches .framed .. then continue
       let origin := p.linked.origins.get! d.name.text
       unless isLocal || origin.public do continue
       for qualifier in prefixes do
         let name := qualifier ++ origin.name
         if only.any (· != name) then continue
         let (parameters,result) := scalarContract p d.name.text fn
-        let args := String.intercalate ", " (parameters.map (·.1))
+        let args := String.intercalate ", " (parameters.map (·.name))
         infos := infos.push {
           name
           kind := if p.providers.contains d.name.text then "provider" else "function"

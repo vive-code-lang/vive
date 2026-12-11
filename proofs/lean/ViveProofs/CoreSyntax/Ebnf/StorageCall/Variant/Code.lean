@@ -1,15 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Read
 
 /-! Each authored arm contributes one case instruction. Its
     first continuation selects the written label; a miss tries
     the following internal arm, stopping at the final arm. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
-open Vive.Core (Proc Record Line Result)
-open Vive.Source (splitClause)
-open Header (Split splitClause_iff)
-open Physical.Nominal (Sections sections_iff)
-open Types (Each each_iff)
+open Vive.Core (Proc Line)
 namespace Variant
 
 def labelName (value : String) (base i : Nat) := s!"case of {value} ({base},{i})"

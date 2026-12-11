@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Tree
 import Vive.Surface.Types.Basic
 
 namespace Vive.Surface.Host
@@ -29,7 +29,7 @@ structure Path where
 def resolveWith (lookupField : String → String → Except String Ty) (locals : String → Option Ty) (expr : Expr) : Except String (Option Path) := do
   let rec walk : Expr → Except String (Option Path)
     | .name t => do
-      let some ty := locals t.text | return none
+      let some ty := if t.isColumn then none else locals t.text | return none
       match ty with
       | .host _ | .hostSlice _ => return some ⟨t,ty,#[],ty⟩
       | _ => return none
@@ -49,5 +49,15 @@ def resolveWith (lookupField : String → String → Except String Ty) (locals :
       return some {p with type := elem, steps := p.steps.push (.index site i elem)}
     | _ => return none
   walk expr
+
+abbrev Schemas := Std.HashMap String (Array (String × Ty))
+
+def resolve (env : Schemas) (locals : String → Option Ty) (expr : Expr) : Except String (Option Path) :=
+  resolveWith lookupField locals expr
+where
+  lookupField record member := do
+    let some fields := env[record]? | throw s!"missing checked host schema for {record}"
+    let some (_,ty) := fields.find? (fun f => f.1 == member) | throw s!"unknown host field {record}.{member}"
+    return ty
 
 end Vive.Surface.Host

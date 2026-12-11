@@ -47,7 +47,7 @@ theorem declared (allow : Allowed (Header.typed n t v b)) : TypeWord t := by
   · exact allow _ rfl
 
 theorem Syntax.item (s : Syntax g) (read : Header.EntryItem w v f) (slot : Allowed f) :
-    Written g (ref "entry-item") (passing v ++ [w]) := by
+    Written g (ref "entry-item") (passing (v == .value) ++ [w]) := by
   refine .ref s.rules.entryItem ?_
   cases read with
   | bare n => exact (s.formal_word _ (.inl n)).left

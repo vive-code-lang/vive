@@ -75,6 +75,7 @@ private theorem initial_literal (value : s.logicalFrame = false) (h : ReadExpr 1
   unfold Initial at head
   split at head
   all_goals try solve | contradiction | obtain ⟨_,_,rfl⟩ := head; cases lit
+  next => obtain ⟨_,_,_,_,_,_,_,_,_,_,rfl⟩ := head; cases lit
   next => obtain ⟨_,_,_,_,_,rfl⟩ := head; cases lit
   next => obtain ⟨_,_,_,rfl⟩ := head; cases lit
   next kw => obtain ⟨rfl,rfl⟩ := head; exact .boolean (.inl kw) stop

@@ -1,6 +1,6 @@
 # Returning ownership from two workers
 
-In the System graph, `fork` waits for both children and branches on `left_ok && right_ok`. Its checker considers all four ordinary outcome pairs. The three pairs that return `false` must each deliver a frame that fits the same error continuation. This study asks when the caller needs more information to recover the right owners. [System checker](../../../Vive/Language.lean) · [Native implementation](../../../runtime/runtime.c)
+In the System graph, `fork` waits for both children and branches on `left_ok && right_ok`. Its checker considers all four ordinary outcome pairs. The three pairs that return `false` must each deliver a frame that fits the same error continuation. This study asks when the caller needs more information to recover the right owners. [System checker](../../../Vive/Language/Check.lean) · [Native implementation](../../../runtime/runtime.c)
 
 When writing typed storage source, use `parallel` for separate continuations for both successes, left success, right success, both refusals and failure to launch. That contract defines which owners arrive at each label. The four-way adapter below explores dispatch after a System join. [Typed worker contract](../../../spec/SPEC.md#joined-workers-in-typed-storage) · [Source example](../../../spec/examples/storage-parallel.vive)
 

@@ -2,7 +2,7 @@
 import Vive.Core.Native.CallOperands
 import Vive.Core.Native.Mask
 import Vive.Core.Check.Refusals
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Faults
 import Vive.Core.Parallel.Site
 import Vive.Core.Native.Target
 

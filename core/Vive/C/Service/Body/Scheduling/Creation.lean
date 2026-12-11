@@ -69,6 +69,34 @@ theorem visit_same_start (task : Task) (no : task.mayStart = false) :
     simp only [visit,not_pending both.1,not_pending both.2,Bool.false_eq_true,if_false,
       left both.1,right both.2]
 
+theorem Task.no_site (task : Task) (no : task.mayStart = false) :
+    (task.locate path).bind Task.creation? = none := by
+  induction task generalizing path with
+  | joined scope l r left right =>
+    cases path with
+    | nil => rfl
+    | cons side tail =>
+      have both := Bool.or_eq_false_iff.mp no
+      cases side <;> first | exact left both.1 | exact right both.2
+  | active | part =>
+    cases path <;> first | rfl | (simpa [Task.mayStart,Task.locate] using no)
+  | queued | done | exit | blocked => cases path <;> rfl
+
+/-- Keep both creation outcomes only when a worker can read the choice. -/
+def Task.representativeStart (t : Task) (b : Bool) := if t.mayStart then b else true
+
+def Task.checkStarts (t : Task) (test : Bool → Bool) :=
+  test true && (!t.mayStart || test false)
+
+theorem Task.checked_start (ok : Task.checkStarts t test) (b : Bool) : test (Task.representativeStart t b) = true := by
+  cases ready : t.mayStart <;> cases b <;> simp_all [checkStarts,representativeStart]
+
+theorem visit_start (task : Task) :
+    visit defs i (task.representativeStart b) w task = visit defs i b w task := by
+  cases ready : task.mayStart
+  · exact visit_same_start _ ready
+  · simp only [Task.representativeStart,ready,if_true]
+
 def Starts.indices (how : Starts) (t : Task) :=
   match how with
   | .fixed _ => t.selectors
@@ -88,15 +116,12 @@ theorem selection (how : Starts) (s : State) (i : Nat) :
     let j := (Starts.either.select i).1
     let b := (Starts.either.select i).2
     obtain ⟨k,mem,seen⟩ := representative (defs := defs) (started := b) (w := s.2) s.1 j
-    cases opens : s.1.mayStart
-    · refine ⟨packed (k,true),?_,?_⟩
-      · simp only [Starts.indices,opens,Bool.false_eq_true,if_false]
+    refine ⟨packed (k,s.1.representativeStart b),?_,?_⟩
+    · cases opens : s.1.mayStart
+      · simp only [Starts.indices,Task.representativeStart,opens,Bool.false_eq_true,if_false]
         exact List.mem_map.mpr ⟨k,mem,rfl⟩
-      · simp only [look,unpack]
-        exact (visit_same_start _ opens).trans seen
-    · refine ⟨packed (k,b),?_,?_⟩
-      · simp only [Starts.indices,opens,if_true]
+      · simp only [Starts.indices,Task.representativeStart,opens,if_true]
         exact List.mem_flatMap.mpr ⟨k,mem,by cases b <;> simp⟩
-      · simpa only [look,unpack] using seen
+    · simpa only [look,unpack,visit_start] using seen
 
 end Vive.C.Service.Body.Scheduling

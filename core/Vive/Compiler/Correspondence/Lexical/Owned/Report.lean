@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Typing
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Verifier
 import Vive.Compiler.Correspondence.Marked.Report
 
@@ -57,7 +59,7 @@ private def hostInputs (p : Checked) :=
   p.procs.any fun q => q.decl.args.any fun a => a.ty matches .host _
 
 def fallback (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
-    (types : ProofReport.TypeProof graph q.decl.name) (original : String) : Value :=
+    (types : Typing.CheckResult graph q.decl.name) (original : String) : Value :=
   match certifyProgram catalog graph named q.decl.name types with
   | .ok cert => proved (Exact.upgrade cert).isOk
   | .error why =>

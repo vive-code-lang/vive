@@ -53,9 +53,10 @@ its inactive raw word is observed separately. Callback counts are not loads.
 The first isolated runtime copy flattened a provider with a relative Core import.
 That transport failed before behavior/builds; its report and producer remain
 retained. Mirroring the frozen relative source layout fixed only the harness;
-provider bytes, schema and manual answers were unchanged. The original loop
-control uses reserved local `sum`; its old-parser refusal remains tested. The
-separately informed [total spelling](loop-total.vive) changes only that local.
+provider bytes, schema and manual answers were unchanged. The original parser
+rejected the local `sum`. The [historical correction](loop-total.vive)
+renamed it `total`. The current test checks the [original loop](loop.vive)
+through both emitters.
 Root's record-`len` fixture separately gained its missing module header without
 changing expected member behavior. See [the explicit reviews](DIAGNOSTICS.md).
 

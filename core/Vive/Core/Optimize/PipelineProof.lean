@@ -63,6 +63,16 @@ private theorem run_data (ran : run graph root fresh policy options ctx = .ok re
 private theorem original_proc (ctx : Planning.Context graph inputs) (w : Planning.Worker graph inputs) :
     (ctx.plan w).proc = w.proc := rfl
 
+theorem runWorker?_eq (graph : Checked) (root name : String) (policy : Loops.PolicyFile)
+    (options : Options) (ctx : EffectContext) :
+    runWorker? graph root name policy options ctx =
+      (run graph root true policy options ctx).map (fun p => p.procedures.find? (·.proc.decl.name == name)) := by
+  unfold runWorker? run
+  cases throughCalls graph root true options ctx with
+  | error e => rfl
+  | ok stage =>
+    simp only [bind,Except.bind,pure,Except.pure,Except.map,List.find?_map,Function.comp_def,original_proc]
+
 /-- Every worker plan retains the source procedure at its position
     in the transformed graph. Named lookup selects the same body. -/
 theorem run_procedures (ran : run graph root fresh policy options ctx = .ok result) :
@@ -70,7 +80,7 @@ theorem run_procedures (ran : run graph root fresh policy options ctx = .ok resu
   obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
   cases done
   dsimp only
-  simp only [Planning.workers,List.map_map,Function.comp_def,original_proc]
+  simp only [Planning.prepare,Planning.workers,List.map_map,Function.comp_def,original_proc]
   exact CallBounds.plan_procedures _
 
 theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)

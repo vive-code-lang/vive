@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Schedule
+import Vive.Core.Optimize.Loops.Pricing
 import Vive.Core.Optimize.Loops.Affine.Transpose
 
 /-! Estimate scalar, grouped and recovery costs for each loop candidate. -/

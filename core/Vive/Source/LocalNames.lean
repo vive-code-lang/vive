@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows
 import Vive.Source.Comments
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 import Vive.Surface.Frame.TypeNames
 
 /-! File-local spellings for nominal types and procedures. Both groups
@@ -90,6 +90,7 @@ def nameCodes (published : String → String) (header : Line) : Line :=
   | _ => header
 
 private structure Inventory where
+  stem : String := ""
   directives : Array Rows.Row := #[]
   nominal : Array String := #[]
   members : Array (String × String) := #[]
@@ -98,39 +99,24 @@ private structure Inventory where
 private def Inventory.owned (i : Inventory) : OwnedTypes :=
   ⟨i.start, Std.HashMap.ofList i.members.toList⟩
 
-/-- The provider index and the local selections use the same declaration heads. -/
-private def inventory (src : String) (hidden : Std.HashSet Nat) : Inventory := Id.run do
-  let mut cursor : Rows.Cursor := {}
-  let mut stem := ""
-  let mut found : Inventory := {}
-  let mut inCodes := false
-  let mut inBody := false
-  while cursor.byte < src.utf8ByteSize do
-    let row := cursor.row src
-    cursor := row.after
-    if hidden.contains row.number then continue
-    if inCodes then
-      inCodes := !codeEnd row.slice
-      continue
-    let inside := procedureRow inBody row.slice
-    if inside || inBody then
-      inBody := inside
-      continue
-    unless Rows.topLevel row.slice do continue
-    inCodes := codeGroup row.slice
-    if starts row.slice then
-      found := {found with directives := found.directives.push row}
-      if let some key := typeNamespace? row.slice then
-        stem := key
-        found := {found with start := row.number}
-    else if let some name := nominal? row then
-      let target := if stem.isEmpty then name else stem ++ name
-      found := {found with nominal := found.nominal.push target}
-      if !stem.isEmpty then found := {found with members := found.members.push (name,target)}
-    else if !stem.isEmpty && (RowHead.begins row.slice ["codes"] || staticCodes row.slice) then
-      let name := (lineTokens row.slice)[if staticCodes row.slice then 2 else 1]!
-      found := {found with members := found.members.push (name,stem ++ name)}
+private def Inventory.add (found : Inventory) (row : Rows.Row) : Inventory := Id.run do
+  if starts row.slice then
+    let found := {found with directives := found.directives.push row}
+    if let some stem := typeNamespace? row.slice then return {found with stem, start := row.number}
+    return found
+  if let some name := nominal? row then
+    let target := found.stem ++ name
+    let found := {found with nominal := found.nominal.push target}
+    if found.stem.isEmpty then return found
+    return {found with members := found.members.push (name,target)}
+  if !found.stem.isEmpty && (RowHead.begins row.slice ["codes"] || staticCodes row.slice) then
+    let name := (lineTokens row.slice)[if staticCodes row.slice then 2 else 1]!
+    return {found with members := found.members.push (name,found.stem ++ name)}
   return found
+
+/-- The provider index and the local selections use the same declaration heads. -/
+private def inventory (src : String) (hidden : Std.HashSet Nat) :=
+  Rows.foldHeaders src hidden Inventory.add {}
 
 def declared (src : String) (hidden : Std.HashSet Nat) := (inventory src hidden).nominal
 

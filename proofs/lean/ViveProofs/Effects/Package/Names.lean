@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Resolve
 import ViveProofs.Text.UTF8
+import ViveProofs.Text.Hex
 
 /-! The physical package key is a sequence of UTF-8 strings. A byte
     contributes two hexadecimal digits, and each component starts
@@ -8,39 +9,36 @@ import ViveProofs.Text.UTF8
 namespace ViveProofs.Effects.Package
 open Vive.Surface.Package (physicalName memberName unitSymbol Interface)
 
-private def digit (n : Nat) := Char.ofNat "0123456789abcdef".toUTF8[n]!.toNat
-private def high (b : UInt8) := digit (b.toNat / 16)
-private def low (b : UInt8) := digit (b.toNat % 16)
-private def hex (b : UInt8) := [high b,low b]
-private def put (s : String) (b : UInt8) := (s.push (high b)).push (low b)
-private def add (s text : String) := text.toUTF8.data.foldl put (s.push '_')
-
-def component (s : String) := s.toUTF8.data.toList.flatMap hex
-
-private theorem writes (bs : List UInt8) (s : String) : (bs.foldl put s).toList = s.toList ++ bs.flatMap hex := by
-  induction bs generalizing s with
-  | nil => simp
-  | cons b bs ih =>
-    rw [List.foldl_cons,ih]
-    simp [put,hex,String.push]
-
-private theorem add_eq (s text : String) : (add s text).toList = s.toList ++ '_' :: component text := by
-  rw [add,←Array.foldl_toList,writes]
-  simp [String.push,component]
+def component (s : String) := s.toUTF8.data.toList.flatMap Text.Hex.digits
 
 def segments (parts : List String) : List Char := parts.flatMap (fun p => '_' :: component p)
 
+private theorem fold_bytes (bs : ByteArray) (f : String → UInt8 → String) (s : String) :
+    bs.foldl f s = bs.data.foldl f s := by
+  have loop (n i : Nat) (a : String) :
+      ByteArray.foldlM.loop (m := Id) f bs bs.size (Nat.le_refl _) n i a =
+      Array.foldlM.loop (m := Id) f bs.data bs.size (Nat.le_refl _) n i a := by
+    induction n generalizing i a with
+    | zero => simp [ByteArray.foldlM.loop,Array.foldlM.loop]
+    | succ n ih =>
+      rw [ByteArray.foldlM.loop,Array.foldlM.loop]
+      split
+      · exact ih _ _
+      · rfl
+  simp only [ByteArray.foldl,Array.foldl,ByteArray.foldlM,Array.foldlM,Nat.le_refl,↓reduceDIte,Nat.sub_zero]
+  exact loop _ _ s
+
 private theorem materialized (parts : List String) (seed : String) :
-    (parts.foldl add seed).toList = seed.toList ++ segments parts := by
+    (parts.foldl (fun out part => part.toUTF8.foldl Vive.Core.ByteLiterals.appendHexByte (out.push '_')) seed).toList =
+      seed.toList ++ segments parts := by
   induction parts generalizing seed with
   | nil => simp [segments]
-  | cons x xs ih => rw [List.foldl_cons,ih,add_eq]; simp [segments]
+  | cons x xs ih =>
+    rw [List.foldl_cons,ih,fold_bytes,Text.Hex.appended]
+    simp [segments,component,Text.Hex.encode,String.push]
 
-theorem physical_parts (parts : List String) : (physicalName parts).toList = "mixed".toList ++ segments parts := by
-  have eq : physicalName parts = parts.foldl add "mixed" := by
-    simp [physicalName,add,put,high,low,digit,Id.run]
-    rfl
-  rw [eq,materialized]
+theorem physical_parts (parts : List String) : (physicalName parts).toList = "mixed".toList ++ segments parts :=
+  materialized parts "mixed"
 
 theorem member_parts (pkg mod name : String) :
     (memberName pkg mod name).toList = "mixed_".toList ++ (component pkg ++ '_' :: (component mod ++ '_' :: component name)) := by
@@ -58,49 +56,28 @@ private theorem flat_length {α β : Type} (xs : List α) (f : α → List β) (
 theorem member_length (pkg mod name : String) : name.length < (memberName pkg mod name).length := by
   have wide : name.toList.length ≤ name.toUTF8.data.toList.length :=
     flat_length name.toList String.utf8EncodeChar (by simp [String.length_utf8EncodeChar,Char.utf8Size_pos])
-  have enc : name.toUTF8.data.toList.length ≤ (component name).length := flat_length _ hex (by simp [hex])
+  have enc : name.toUTF8.data.toList.length ≤ (component name).length := flat_length _ Text.Hex.digits (by simp [Text.Hex.digits])
   change name.toList.length < (memberName pkg mod name).toList.length
   rw [member_parts]
   simp only [List.length_append,List.length_cons]
   omega
 
-private theorem alphabet : ∀ i : Fin 16, digit i ∈ "0123456789abcdef".toList := by decide
-private theorem digits_inj : ∀ i j : Fin 16, digit i = digit j → i = j := by decide
-
-private theorem high_bound (b : UInt8) : b.toNat / 16 < 16 := by
-  have h : b.toNat < 256 := b.toNat_lt_size
-  omega
+private theorem alphabet : ∀ i : Fin 16, i.val.digitChar ∈ "0123456789abcdef".toList := by decide
 
 theorem encoded_digit {s : String} (h : c ∈ component s) : c ∈ "0123456789abcdef".toList := by
   obtain ⟨b,_,key⟩ := List.mem_flatMap.mp h
-  simp only [hex,List.mem_cons,List.not_mem_nil,or_false] at key
+  simp only [Text.Hex.digits,List.mem_cons,List.not_mem_nil,or_false] at key
+  have bound := b.toNat_lt
   rcases key with rfl|rfl
-  · exact alphabet ⟨_,high_bound b⟩
+  · exact alphabet ⟨b.toNat / 16,by omega⟩
   · exact alphabet ⟨b.toNat % 16,by omega⟩
 
 theorem separator (s : String) : '_' ∉ component s := fun h =>
   (by decide : '_' ∉ "0123456789abcdef".toList) (encoded_digit h)
 
-private theorem byte (a b : UInt8) (h : high a = high b) (l : low a = low b) : a = b := by
-  have upper := digits_inj ⟨_,high_bound a⟩ ⟨_,high_bound b⟩ h
-  have lower := digits_inj ⟨a.toNat % 16,by omega⟩ ⟨b.toNat % 16,by omega⟩ l
-  have high_eq : a.toNat / 16 = b.toNat / 16 := congrArg Fin.val upper
-  have low_eq : a.toNat % 16 = b.toNat % 16 := congrArg Fin.val lower
-  apply UInt8.toNat_inj.mp
-  omega
-
-private theorem bytes {xs ys : List UInt8} (eq : xs.flatMap hex = ys.flatMap hex) : xs = ys := by
-  induction xs generalizing ys with
-  | nil => cases ys <;> first | rfl | cases eq
-  | cons a xs ih =>
-    cases ys with
-    | nil => cases eq
-    | cons b ys =>
-      simp only [List.flatMap_cons,hex,List.cons_append,List.nil_append,List.cons.injEq] at eq
-      rw [byte _ _ eq.1 eq.2.1,ih eq.2.2]
-
 theorem component_inj (h : component x = component y) : x = y := by
-  have eq : x.toUTF8 = y.toUTF8 := congrArg ByteArray.mk (Array.toList_inj.mp (bytes h))
+  have bytes : x.toUTF8.data.toList = y.toUTF8.data.toList := Text.Hex.injective (congrArg String.mk h)
+  have eq : x.toUTF8 = y.toUTF8 := congrArg ByteArray.mk (Array.toList_inj.mp bytes)
   simpa using congrArg String.fromUTF8? eq
 
 theorem segment_char (mem : c ∈ segments parts) : c = '_' ∨ c ∈ "0123456789abcdef".toList := by

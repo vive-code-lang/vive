@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.CommandSource
 import Vive.Compiler.Native
 import Vive.Compiler.Options
 
@@ -50,7 +51,7 @@ structure ExportGroup where
 def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : List String) (withInterface := false)
     (binding : Option Core.Native.BorrowedABI.Request := none) : IO ExportGroup := do
   let options ← readExportOptions flags
-  let input ← Source.load path (choices := options.modules)
+  let ⟨root,input⟩ ← CommandSource.capture path options.modules
   let graph ← IO.ofExcept (fromFiles input)
   let entries ← IO.ofExcept (selection.resolve input.texts.head!.1 graph)
   let symbols := entries.map Prod.snd
@@ -62,7 +63,7 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   if let some file ← IO.getEnv "VIVE_LOOP_PROFILE" then
     sources := sources.push (← absoluteInputPath file)
   let authored := input.surfaceModules.map fun _ m => m.authoredNames
-  return ⟨entries, emit, ← absoluteInputPath path, sources, true, authored⟩
+  return ⟨entries, emit, ← absoluteInputPath root.toString, sources, true, authored⟩
 
 /-- Retain just the interface after a translation unit reaches its provisional file. -/
 structure ExportNames where

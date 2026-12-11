@@ -9,11 +9,6 @@ import Vive.Surface.SyntaxJson
 namespace Vive.Surface.Driver
 open Lean
 
-def typeJson : Ty → Json
-  | .result ok err => json [("Result",.arr #[typeJson ok,typeJson err])]
-  | .host n => json [("host",n)]
-  | ty => toJson ty.spelling
-
 /-- Tooling provenance for a checked closed instance, not a public generic API. -/
 def templateInstanceJson (origin : TemplateOrigin) : Json :=
   json [("declaration",toJson origin.declaration),("binder",toJson origin.binder),
@@ -201,8 +196,10 @@ def Interface.describeApi (i : Interface) (functions : Array (String × CheckedF
   let (definitions,nativeRecords) := i.definitions functions
   let fields : Object := [("functions",json definitions.toList),("profile",toJson (profile fs i.internalBytes)),("module",i.moduleName)]
   let fields := if schemes.isEmpty then fields else
-    ("schemes",json <| schemes.toList.map fun (name,scheme) => (name,SyntaxJson.numericScheme scheme.decl)) :: fields
-  let fields := ("domains",json (env.domains.toList.filterMap fun (n,d) => if used.contains n then some (n,domainJson d) else none)) :: fields
+    ("schemes",json <| schemes.toList.map fun (name,scheme) =>
+      (name,SyntaxJson.numericScheme scheme.decl (Ty.spelling ∘ env.resolve))) :: fields
+  let fields := ("domains",json (used.toList.filterMap fun n =>
+    (env.domain (.named n)).map fun d => (n,domainJson d))) :: fields
   let records := env.records.toList.filterMap fun (n,r) => if used.contains n then some (n,recordJson r) else none
   let fields := if records.isEmpty then fields else ("records",json records) :: fields
   let recordWords := nativeRecords.toList.map fun n => (n,Json.arr <| (Layout.recordFields env (.named n)).map fun f =>

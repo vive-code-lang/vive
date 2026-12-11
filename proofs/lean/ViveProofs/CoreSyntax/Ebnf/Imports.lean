@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.ByteLayout
-import ViveProofs.CoreSyntax.Ebnf.FrameClause
+import ViveProofs.CoreSyntax.Ebnf.FrameSequence
 import ViveProofs.CoreSyntax.Import.Targets
 import ViveProofs.CoreSyntax.Import.Discover
 
-/-! C0 imports, including the sibling groups admitted by the ordinary
+/-! C0 imports, including the file groups admitted by the ordinary
     import-line grammar and the lexical rules for the target word. -/
 namespace ViveProofs.CoreSyntax.Ebnf
 open Grammar (Rule Rules)
@@ -28,7 +28,8 @@ def filename := token "PATH" ⋅ Rule.optional qualifier
 def parameter := literal "proc" ⋅ token "NAME"
 def qualified := token "MODULE" ⋅ literal "as" ⋅ token "NAME"
 def target := Rule.alt (ref "library") (.alt filename (.alt parameter qualified))
-def grouped := literal "imports" ⋅ token "NAME" ⋅ .many (token "NAME")
+def file := Rule.alt (token "NAME") (token "PATH")
+def grouped := literal "imports" ⋅ file ⋅ .many file
 def public_ := literal "pub" ⋅ Rule.alt (literal "import" ⋅ token "PATH") grouped
 def command := Rule.alt (literal "import" ⋅ target) (.alt grouped public_) ⋅ token "NL"
 
@@ -72,20 +73,27 @@ theorem target_iff (r : Ruleset g) : Accepts g target ws ↔ Import.Line ("impor
       · exact .inr (.inl ⟨[_],_,rfl,⟨_,rfl,path⟩,.inr ⟨_,rfl,alias⟩⟩)
       · exact .inr (.inr (.inr ⟨[_],_,rfl,⟨_,rfl,dotted⟩,_,rfl,alias⟩))
 
-private theorem stems : Accepts g grouped ws ↔ ∃ names, ws = "imports" :: names ∧ Import.Stems names := by
-  simp only [grouped,keyword,name_first,FrameRules.name_list]
+private theorem file_iff : Accepts g file ws ↔ ∃ w, ws = [w] ∧ (Header.Name w ∨ Import.Path w) := by
+  simp only [file,choice,name_iff,path_iff,and_or_left,exists_or]
+
+private theorem files_iff : Accepts g grouped ws ↔ ∃ names, ws = "imports" :: names ∧ Import.GroupNames names := by
+  have repeated (xs) : Accepts g (.many file) xs ↔ ∀ x ∈ xs, Header.Name x ∨ Import.Path x := by
+    rw [series (emit := fun x => [x]) (P := fun x => Header.Name x ∨ Import.Path x)
+      (fun ts => file_iff.trans (by simp only [and_comm]))]
+    simp
+  simp only [grouped,keyword,sequence (a := file),file_iff,repeated]
   constructor
-  · rintro ⟨_,rfl,_,_,rfl,a,rest⟩
-    exact ⟨_,rfl,by simp,List.forall_mem_cons.mpr ⟨a,rest⟩⟩
+  · rintro ⟨_,rfl,_,_,rfl,⟨a,rfl,head⟩,rest⟩
+    exact ⟨_,rfl,by simp,List.forall_mem_cons.mpr ⟨head,rest⟩⟩
   · rintro ⟨ns,rfl,valid⟩
     cases ns with
     | nil => exact (valid.1 rfl).elim
     | cons a rest =>
       obtain ⟨head,tail⟩ := List.forall_mem_cons.mp valid.2
-      exact ⟨_,rfl,_,_,rfl,head,tail⟩
+      exact ⟨_,rfl,[a],rest,rfl,⟨a,rfl,head⟩,tail⟩
 
 private theorem group_iff : (Accepts g grouped ws ∨ Accepts g public_ ws) ↔ ∃ line ds, Import.Group line ws ds := by
-  simp only [choice,stems,public_,keyword,path_iff]
+  simp only [choice,files_iff,public_,keyword,path_iff]
   constructor
   · rintro (⟨_,rfl,h⟩ | ⟨_,rfl,⟨_,rfl,_,rfl,h⟩ | ⟨_,rfl,h⟩⟩)
     · exact ⟨0,_,.plain h⟩

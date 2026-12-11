@@ -1,3 +1,4 @@
+import Vive.Compiler.CommandSource
 import Vive.Compiler.LoopReport
 import Vive.Compiler.Options
 import Vive.Compiler.Reference
@@ -13,10 +14,11 @@ def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) 
 private def render (p : Checked) (r : Request) : Result String := do
   if r.emit == "c" || r.stage == "c" then return ← cSource p r
   if r.emit == "reference" then
-    if let .ok abi := ProbeABI.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
+    if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
     return ← Compiler.reference p (r.root :: r.inputs)
   let r := if r.emit == "bounds" then {r with stage := "bounds"} else r
-  display (← report p r) r
+  let result ← inspect p r
+  return if r.json then (toJson result).pretty else result.text r.site.isSome r.options.differenceBounds
 
 private def observation (p : Checked) (r : Request) : IO String := do
   if r.stage != "loops" || r.emit == "c" || r.emit == "reference" then return ← IO.ofExcept (render p r)
@@ -41,7 +43,7 @@ private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
     (x.kind != "native-exit" || x.actual == y.actual) &&
     (x.kind != "status" || x.expected == y.expected)
 
-private def accept (r : Request) (expected : Option (String × String)) (s : Snapshot) : IO (Option Snapshot) := do
+private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot) : IO (Option Snapshot) := do
   let .ok p := s.admit | return none
   if let some oracle := r.oracle then
     return ← IO.FS.withTempDir fun dir => do
@@ -51,17 +53,14 @@ private def accept (r : Request) (expected : Option (String × String)) (s : Sna
       if result.exitCode > 1 then throw (IO.userError s!"oracle failed ({result.exitCode}): {result.stderr}")
       return if result.exitCode == 0 then some s else none
   if r.predicate == "mismatch" then
-    unless (ProbeABI.prepare p r.root r.inputs >>= fun abi => abi.reference p r.root).isOk do return none
+    unless (HostCall.prepare p r.root r.inputs >>= fun abi => abi.reference p r.root).isOk do return none
     let (_, some failure) ← probe p r | return none
     if let some previous := s.probe?.bind (·.failure) then
       unless previous.sameSymptom failure do return none
     return some (s.withProbe r.toProbeInput (some failure))
-  let .ok j := report p {r with stage := "bounds"} | return none
-  let .ok rows := j.getObjValAs? (List Json) "accesses" | return none
-  let keep := rows.any fun row => (row.getObjValAs? Bool "proved").toOption == some (r.predicate == "proved") &&
-    expected.all fun (producer,required) =>
-      (row.getObjValAs? String "producer").toOption == some producer &&
-      (row.getObjValAs? String "required").toOption == some required
+  let .ok rows := boundDecisions p r | return none
+  let keep := rows.any fun row => row.proved == (r.predicate == "proved") &&
+    expected.all fun want => row.producer == want.producer && row.required == want.required
   return if keep then some s else none
 
 private def readRequest (root : String) (saved : Option Snapshot) (flags : List String) : IO Request := do
@@ -97,7 +96,7 @@ def run (args : List String) : IO UInt32 := do
     let r ← if let some s := saved then IO.ofExcept (s.resolveWorker r) else pure r
     let start ← IO.monoNanosNow
     let input ← if let some s := saved then pure (ProgramInput.snapshot s)
-      else ProgramInput.files <$> Source.load path (choices := native.modules)
+      else pure <| ProgramInput.files (← CommandSource.capture path native.modules).files
     if ["repro","refresh","edit","reduce"].contains mode then
       let some out := r.output | throw (IO.userError "supply --out FILE.vir")
       let s ← IO.ofExcept (input.capture r)
@@ -107,13 +106,9 @@ def run (args : List String) : IO UInt32 := do
       else if mode == "reduce" then do
         unless r.site.isSome || r.oracle.isSome || r.predicate == "mismatch" do throw (IO.userError "select a bounds symptom with --at or supply --oracle")
         let (r,expected) ← if r.oracle.isSome || r.predicate == "mismatch" then pure (r,none) else do
-          let result ← IO.ofExcept (report (← IO.ofExcept s.admit) {r with stage := "bounds"})
-          let [site] ← IO.ofExcept (result.getObjValAs? (List Json) "accesses")
+          let [site] ← IO.ofExcept (boundDecisions (← IO.ofExcept s.admit) r)
             | throw (IO.userError "select one access for reduction")
-          let location ← IO.ofExcept (site.getObjValAs? String "location")
-          let producer ← IO.ofExcept (site.getObjValAs? String "producer")
-          let required ← IO.ofExcept (site.getObjValAs? String "required")
-          pure ({r with site := some location},some (producer,required))
+          pure ({r with site := some site.location},some site)
         minimize s (accept r expected)
       else pure s
       discard <| IO.ofExcept ((← IO.ofExcept s.admit).reachable root)

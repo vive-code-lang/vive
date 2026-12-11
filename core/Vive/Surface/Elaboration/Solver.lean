@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Pass
 import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Elaboration.Unification
 
@@ -16,20 +17,6 @@ structure Signature where
   params : Array (Token × Var × ParamMode)
   /-- One monomorphic identity shared by the body and all callers. -/
   result : Var
-  deriving Inhabited
-
-/-- A validated private numeric header. Its binder never enters ground Ty or
-    ordinary monomorphic signatures; each call requests its own closed instance. -/
-structure NumericTemplate where
-  path : String := ""
-  decl : Decl := default
-  binder : Token := default
-  arity : Nat := 0
-  /-- None names this call's binder; some is an already validated closed scalar. -/
-  parameterTypes : Array (Option Ty) := #[]
-  /-- None shares the numeric binder; some is the validated fixed Bool result.
-      Lexical binder identity takes precedence over the spelling Bool. -/
-  resultType : Option Ty := none
   deriving Inhabited
 
 /-- Retarget only after this occurrence's numeric cell is known. Site alone is
@@ -144,27 +131,27 @@ def lookup (t : Token) : Solve Local := do
 
 def bind (t : Token) (v : Var) (index := false) (parameter := false) : Solve Unit := do
   track t.toSite
-  let q ← get
-  if q.scope.contains t.text then atSite t.toSite "S_DUPLICATE" "duplicate local binding"
-  set {q with locals := q.locals.insert t.text ⟨t,v,index,parameter,false⟩, scope := q.scope.insert t.text,
-              bindings := q.bindings.insert t.toSite.key v, origins := q.origins.insert t.toSite.key t}
+  if (← get).scope.contains t.text then atSite t.toSite "S_DUPLICATE" "duplicate local binding"
+  modify fun q =>
+    {q with locals := q.locals.insert t.text ⟨t,v,index,parameter,false⟩, scope := q.scope.insert t.text,
+            bindings := q.bindings.insert t.toSite.key v, origins := q.origins.insert t.toSite.key t}
 
 def nested (action : Solve α) : Solve α := do
-  let q ← get
+  let {scope,locals,..} ← get
   modify fun st => {st with scope := {}}
   let result ← action
-  modify fun st => {st with scope := q.scope, locals := q.locals}
+  modify fun st => {st with scope, locals}
   return result
 
 /-- Only a successful launch introduces a lexical obligation. Its payload
     has an ordinary inference variable, but the observation has no value ABI. -/
 def bindObservation (t : Token) : Solve Var := do
   let v ← fresh
-  let q ← get
-  if q.scope.contains t.text then atSite t.toSite "S_DUPLICATE" "duplicate observation"
-  set {q with locals := q.locals.insert t.text {token := t, var := v, observation := true}
-              scope := q.scope.insert t.text, pending := q.pending.insert t.text
-              origins := q.origins.insert t.toSite.key t}
+  if (← get).scope.contains t.text then atSite t.toSite "S_DUPLICATE" "duplicate observation"
+  modify fun q =>
+    {q with locals := q.locals.insert t.text {token := t, var := v, observation := true},
+            scope := q.scope.insert t.text, pending := q.pending.insert t.text,
+            origins := q.origins.insert t.toSite.key t}
   return v
 
 def awaitObservation (t : Token) : Solve Var := do
@@ -174,7 +161,7 @@ def awaitObservation (t : Token) : Solve Var := do
     atSite t.toSite "S_SCOPE" s!"'{t.text}' is not a live observation of this scope"
   if q.inside != q.taskDepth then
     atSite t.toSite "S_SCOPE" "a loop cannot consume an observation created outside it"
-  set {q with pending := q.pending.erase t.text, origins := q.origins.insert t.toSite.key l.token}
+  modify fun st => {st with pending := st.pending.erase t.text, origins := st.origins.insert t.toSite.key l.token}
   return l.var
 
 def settled (site : Site) : Solve Unit := do

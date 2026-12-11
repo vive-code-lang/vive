@@ -12,7 +12,7 @@ def OrdinaryNote (env : TypeEnv) (ann : Option Token) :=
 
 def Declared (env : TypeEnv) (binder : Option Ty) (note : Token) :=
   binder = some (env.annotation note.text) ∨
-    ∃ n, env.annotation note.text = .named n ∧ (n = "Bool" ∨ env.declared n)
+    ∃ n, env.annotation note.text = .named n ∧ (env.declared n ∨ env.isScalar (.named n))
 
 def Accepts (env : TypeEnv) (binder : Option Ty) (ann : Option Token) (t : Ty) :=
   ∀ n, ann = some n → Declared env binder n ∧ t = env.annotation n.text
@@ -27,11 +27,11 @@ theorem annotation {n : Token} (ordinary : Ordinary q.env (q.env.annotation n.te
   by_cases generic : q.binder? = some (.named name)
   · refine .inl ⟨.inl (by rw [ty]; exact generic),?_⟩
     simp [generic]; rfl
-  by_cases known : name = "Bool" ∨ q.env.declared name
+  by_cases known : q.env.declared name ∨ q.env.isScalar (.named name)
   · refine .inl ⟨.inr ⟨name,ty,known⟩,?_⟩
-    simp [generic,known]; rfl
+    simp [TypeEnv.known,generic,known]; rfl
   · refine .inr ⟨by simp [Declared,ty,generic,known],?_⟩
-    simp [generic,known]
+    simp [TypeEnv.known,generic,known]
     exact ⟨_,rfl⟩
 
 abbrev read (ann : Option Token) (e : Expr) := expected? ann >>= fun hint => Elaboration.expression e hint

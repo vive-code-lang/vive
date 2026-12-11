@@ -11,21 +11,14 @@ open Vive.Core (WordTable WordWidth)
 open Vive.Frontend (declarations locatedLine)
 open Header (Name)
 
-private theorem exactArgs (t : Tag words as_) (u : Tag words bs) : as_ = bs := by
-  rcases t with rfl | rfl <;> rcases u with h | h <;> simp_all
-
-private theorem unique (a : spelling w = spelling wd) : w = wd := by
-  cases w <;> cases wd <;> simp_all [spelling]
-
 private theorem typed (src : Typed path d p) (known : HeaderForm d.header.words n w) :
     Declared n path (locatedLine path d.header).location d.isPrivate w (body path d).toList p := by
   obtain ⟨_,_,form,h⟩ := src
-  have ⟨e,l⟩ := List.cons.inj (exactArgs form.1 known.1)
-  have eq := unique (List.cons.inj l).1
+  obtain ⟨e,eq⟩ := form.unique known
   rwa [e,eq] at h
 
 theorem title_form (valid : Name n) : HeaderForm (title d n w).words n w := by
-  refine ⟨?_,valid⟩
+  refine ⟨spelling w,?_,.inl rfl,valid⟩
   change Tag (start d.isPrivate n w) _
   cases d.isPrivate
   · exact .inl rfl
@@ -55,7 +48,7 @@ theorem published (h : Has d name wd idx iw) (plain : d.procedure = none)
   let path := unit.file.getD ""
   let a := primary d name wd
   have header : HeaderForm a.header.words name wd := title_form h.2.1
-  obtain ⟨p,m,found⟩ := linked accepted mem (retained _ (first h finish)) plain ⟨_,header.1⟩
+  obtain ⟨p,m,found⟩ := linked accepted mem (retained _ (first h finish)) plain header.head
   obtain ⟨data,read,e⟩ := typed found header
   have data_ : Contents ⟨wd,data⟩ (body path d).toList := read
   obtain ⟨xs,payload,content⟩ := payload_iff.mp data_
@@ -64,7 +57,7 @@ theorem published (h : Has d name wd idx iw) (plain : d.procedure = none)
     have same := Except.ok.inj (finish.symm.trans (finished h payload.1))
     simp [same,install,b]
   have iq : HeaderForm b.header.words idx iw := title_form h.2.2
-  obtain ⟨q,m',qtyped⟩ := linked accepted mem (retained _ last) rfl ⟨_,iq.1⟩
+  obtain ⟨q,m',qtyped⟩ := linked accepted mem (retained _ last) rfl iq.head
   obtain ⟨words,check_,k⟩ := typed qtyped iq
   have sizes : Contents ⟨iw,words⟩ ((rows d xs).map (locatedLine path)) := by
     simpa [body,index,b] using check_

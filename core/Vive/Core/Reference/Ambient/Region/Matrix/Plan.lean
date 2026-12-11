@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Ambient.Region.Reader
-import Vive.Core.CopyBytes.Access
+import Vive.Core.CopyBytes.Writes
 
 /-!
 # A rowwise reduction in Core

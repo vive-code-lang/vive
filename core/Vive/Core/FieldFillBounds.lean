@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.RepeatedStoreBounds
+import Vive.Core.Reference.ByteRegion
 import Vive.Core.Optimize.Loops.Ordered.Body
 
 /-! Fixed-size chunks of a repeated field may overlap at field boundaries. -/

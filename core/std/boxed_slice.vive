@@ -1,5 +1,4 @@
-import slice.vive
-import vector_transfer.vive
+imports slice vector_transfer
 
 # A fixed-length owning slice. Conversion back to a vector moves its buffer
 # directly, with capacity equal to the slice length.

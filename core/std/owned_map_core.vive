@@ -4,14 +4,10 @@ imports map_projections
 types HashMap: *
 types Hm: *
 places: word
-places map:HashMap<K,V>
-places drain:HashMapDrain<K,V>
-places scan:HashMapFilter<K,V>
-places visit:HashMapFilterVisit<K,V>
+places map:HashMap<K,V> drain:HashMapDrain<K,V>
+places scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V>
 places iter:HashMapProjection<K,V,M>@map
-places key stored:K
-places query:ref<K>
-places value:V
+places key stored:K query:ref<K> value:V
 
 fn map_is_empty<K,V> map:&HashMap<K,V> -> empty = map.cells.len == 0
 
@@ -74,7 +70,7 @@ fn map_scan_next<K,V> ..ReadMap edit next -> key:&K, value:&V
 private record MapKeyValues
 private record MapOnlyKeys
 private record MapOnlyValues
-private record HashMapProjection<K,V,M> anchored HashMap<K,V> next_group:word ready:word left:word
+private record HashMapProjection<K,V,M> anchored HashMap<K,V> next_group ready left:word
 
 type HashMapIter<K,V> = Projection<K,V,MapKeyValues>
 
@@ -212,7 +208,7 @@ fn drain_discard<K,V> take drain
 
 # A filter owns the table until close. A visit owns its hole and resident key
 # while the caller exclusively holds the value, including any replacement.
-resource HashMapFilter<K,V> cells:slots<Bucket<K,V>> mask:word pos:word left:word
+resource HashMapFilter<K,V> cells:slots<Bucket<K,V>> mask pos left:word
 resource HashMapFilterVisit<K,V> scan:Filter<K,V> hash:word key:K
 
 fn filter<K,V> take map -> scan ! map
@@ -326,7 +322,7 @@ fn close<K,V,M> take iter:IterMut<K,V,M> -> map ! iter
 
 # One private ticket per selected position keeps its original key, hash and
 # bucket until the caller returns the values. Empty query positions stay empty.
-private record HmDisjointKey<K> bucket:word hash:word key:K
+private record HmDisjointKey<K> bucket hash:word key:K
 resource MapDisjoint<K,V> map:HashMap<K,V> keys:slots<DisjointKey<K>> count:word
 
 namespace

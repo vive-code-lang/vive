@@ -59,7 +59,8 @@ def registerReceiver (local_ : Token) (name : String) (e : Receiver) (caps : Lis
     let tmp ← temporary x.ty
     effect local_.toSite "dup" [tmp, x.actual]
     return tmp
-  let header := ["private", "mobile", "record", e.receiver] ++ caps.map fun x => x.name ++ ":" ++ x.ty
+  let stored := Surface.Frame.Closure.receiverFields caps
+  let header := ["private", "mobile", "record", e.receiver] ++ stored.map fun x => x.name ++ ":" ++ x.ty
   let key := e.call.memberKey e.constructor
   let ctx ← read
   let env := ctx.source.environment
@@ -68,7 +69,7 @@ def registerReceiver (local_ : Token) (name : String) (e : Receiver) (caps : Lis
   let dst ← introduce local_.text e.receiver
   effect local_.toSite "pack" (dst :: fields)
   let worker := Surface.Frame.Interface.applied (e.constructor ++ "_call") e.params
-  let plan := {adapter e local_.toSite name caps with scopePath := path}
+  let plan := {adapter e local_.toSite name stored with scopePath := path}
   modify fun s => {s with workers := s.workers.push (worker, plan), helperCount := s.helperCount + 3}
   return {ctx with source := {ctx.source with environment := env}, calls := {ctx.calls with associated}}
 

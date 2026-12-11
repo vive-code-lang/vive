@@ -20,7 +20,7 @@ For example, a new package build option belongs beside the command in the packag
 - **Start with the reader’s task.** In a tutorial, take one program from source to an observable result and explain a choice the reader can change. In a procedure, give the working directory, prerequisites, commands and expected result in execution order. Identify commands that open a server, write files or need a separate toolchain. Show how to stop a long-running example.
 - **Use the names readers see.** Use the same terms as the source, API and diagnostics. Define an unfamiliar term through the example that needs it. Name the component that does the work. A heading such as “Build a shared library” helps someone find the command again.
 - **Make the contract concrete.** In a reference, state what inputs are accepted, what the operation does and what the caller receives. For a borrowed or owned value, name who can use it after success and after refusal. For a compiler explanation, trace a small input through the relevant stages and link the implementation or independent test.
-- **Name the scope where it matters.** Specify the driver, source form and target. For instance, `./surface/vive run` takes a Surface module, while `./vive run` on a standalone file selects the numeric control. Use present tense for behavior a reader can exercise. Identify proposed work, finite test results and modeled guarantees precisely. A timing needs a workload, a baseline, units and a link to the run.
+- **Name the scope where it matters.** Specify the driver, source form and target. For instance, `./vive check FILE` checks a lowered program through Core. `./vive surface check FILE` reports the source profile and whether it included Core admission. Use present tense for behavior a reader can exercise. Identify proposed work, finite test results and modeled guarantees precisely. A timing needs a workload, a baseline, units and a link to the run.
 - **Give each fact one home.** Keep a full procedure beside the tool or module it describes. Link it from the nearest guide, using a relative path and a label that names the task. Add a route from the documentation map when introducing a new subject. Prefer a link to a checked-in source example for longer programs. Keep commonly linked headings and stable rule IDs addressable when reorganizing a page.
 - **Replace superseded advice.** Rewrite the affected paragraph so it describes the current checkout. Keep a plan focused on open decisions and a checkpoint focused on what the next contributor should do. Link a dated record or an exact Git revision for the history. Preserve original inputs, outputs, failures and attribution in the record. Cite a restored file by its published release or pinned Git URL from the [artifact catalog](artifacts/catalog.json) so the link works in a clean checkout. Edit the source of generated pages and regenerate through the owning tool.
 
@@ -97,6 +97,11 @@ python3 scripts/check_agent_guide.py
 ```text
 Vive agent guide examples passed.
 ```
+
+To test a [wheel](../python/README.md) in an isolated Python environment, run
+`python -I scripts/check_agent_guide.py --installed` with that environment's
+interpreter. This checks the guide calls through the wheel's Reference and
+package commands and compiles both the C and C++20 callers with its runtime.
 
 To inspect the files, pass `--extract` and a new directory. Pass `--native`
 to compare native C with Reference and run the C++20 caller. The latter

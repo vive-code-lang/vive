@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Dependents
-import Vive.Core.Instantiation.Callees
+import Vive.Core.IR.BodyFlow
+import Vive.Core.Instantiation.Selection
 import Vive.Core.TypeBindings
 
 /-! Byte windows can be disjoint while sharing one auxiliary bank. -/
@@ -73,9 +74,10 @@ def needsSelection (p : Checked) (caller : Proc) (types : List Ty) : Bool :=
 def conditional (methods : MethodTable) (key : Formal) : Bool := Id.run do
   let (inst,_) := key
   let some choices := methods.lookup inst.name | return false
-  if (choices.targets.lookup inst.types).isSome then return false
-  return choices.mayOverride inst.types || (!choices.hasDefault &&
-    (choices.receiverTarget? inst.types).isNone && (choices.familyTarget? inst.types).isNone)
+  return match choices.choose inst.types ProcedureBindings.receiverTarget? with
+    | .exact _ => false
+    | .missing => true
+    | .forward _ | .original => choices.mayOverride inst.types
 
 /-- Select the implementation after substituting the caller's types. -/
 def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (List Formal)
