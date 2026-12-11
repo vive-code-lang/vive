@@ -56,6 +56,11 @@ def reject(path, source, error):
     assert result.returncode == 1 and error in result.stderr, (error, result.stderr)
 
 
+def method_api(path, header):
+    path.write_text(f"method find<T>{header}\n")
+    return json.loads(subprocess.check_output([CORE / ".lake/build/bin/surfaceCompiler", "api", path]))
+
+
 def main():
     with TemporaryDirectory() as directory:
         path = Path(directory) / "dimensions.vive"
@@ -85,6 +90,9 @@ end
 """)
             actual = subprocess.check_output([VIVE, "run", path, "main", "42"], text=True)
             assert json.loads(actual) == {"status": "ok", "result": 42}, actual
+        lookup = method_api(path, "(key item?:T) ok = item err =")
+        assert lookup == method_api(path, " in key:T item?:T ok = item err =")
+        assert lookup["fingerprint"] != method_api(path, "(key item?:T) ok = item err = item")["fingerprint"]
         path.write_text(REPEATED_INPUT)
         actual = subprocess.check_output([VIVE, "run", path, "keep", "42"], text=True)
         assert json.loads(actual) == {"status": "ok", "result": 42}, actual
