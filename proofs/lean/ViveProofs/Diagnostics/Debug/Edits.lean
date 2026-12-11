@@ -116,7 +116,11 @@ theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : SourcePC q.co
         | rw [Result.ensures_pure]; exact prior
         | rw [Result.ensures_pure]; exact prior.trans .step
         | split)
-    exact (installed q _ _ kept).trans (pruned done)
+    split at done
+    · obtain ⟨_,pruning,done⟩ := Result.bind_ok done
+      cases Except.ok.inj done
+      exact (kept.trans (prunedCode pruning)).trans (.allocated ..)
+    · exact pruned done
   · exact pruned ran
 
 private theorem cellInstall (code : Array Instr) (plans : List FixedScalars.Plan) :

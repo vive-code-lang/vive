@@ -49,8 +49,11 @@ theorem Preserves.accesses (ran : simplifyAccesses q inputs eff = .ok out) : Pre
   dsimp only at ran
   split at ran <;> simp only [pure_bind,bind_pure] at ran
   · obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    apply Preserves.trans _ (.pruned ran)
-    split <;> first | exact .self | exact .built _ _ _
+    split at ran
+    · obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+      cases Except.ok.inj ran
+      exact .built _ _ _
+    · exact .pruned ran
   · exact .pruned ran
 
 theorem Preserves.cells (q : CheckedProc) (inputs : InputPlan) :
