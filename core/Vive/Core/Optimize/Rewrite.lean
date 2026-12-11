@@ -3,6 +3,7 @@ import Vive.Core.Optimize.PredicateBranches
 import Vive.Core.Optimize.Options
 import Vive.Core.Optimize.ContextCalls
 import Vive.Core.Optimize.Calls
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Borrows
 import Vive.Core.Optimize.FixedScalars
 
