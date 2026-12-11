@@ -239,6 +239,20 @@ end
     invoke(lib, "pack", "--no-summaries", "-o", str(artifact))
     assert invoke(artifact, "contract", "--entry", "compute") == baseline
 
+    # An open policy for T cannot impose a requirement on U instead.
+    source = """method pick<T> in out?:word ok out err -
+proc choose<T,U> in out?:word ok out err -
+  call pick<T> out ?
+  return ok
+end
+"""
+    (lib / "lib.vive").write_text(source)
+    binding = {"method": "pick", "types": [{"var": {"name": "T"}}]}
+    spec.write_text(json.dumps({"choose": {"requires": [{"binding": binding}]}}))
+    invoke(app)
+    (lib / "lib.vive").write_text(source.replace("call pick<T>", "call pick<U>"))
+    invoke(app, error="choose.requires now needs")
+
     # Both versions are well-typed. Only the original parent is promised.
     borrowed = """proc keep in a:ref<word> b:ref<word> out?:ref<word>@a ok = out err =
   borrow.place out a
@@ -250,6 +264,14 @@ end
     invoke(app)
     (lib / "lib.vive").write_text(borrowed.replace("@a", "@b").replace("out a", "out b"))
     invoke(app, error="keep.frame changed")
+
+    # The caller grants edit access even when the body leaves the word unchanged.
+    source = "fn observe(edit n:word) -> out:word = n\n"
+    (lib / "lib.vive").write_text(source)
+    spec.write_text(json.dumps(invoke(lib, "contract")))
+    invoke(app)
+    (lib / "lib.vive").write_text(source.replace("edit n", "n"))
+    invoke(app, error="observe.frame changed")
 
 
 if __name__ == "__main__":

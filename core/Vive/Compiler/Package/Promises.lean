@@ -35,7 +35,10 @@ def unique (items : List Json) : Json :=
   .arr ((Std.TreeMap.ofList (items.map fun x => (x.compress,x))).toList.map Prod.snd).toArray
 
 def requirement (u : Core.Requirements.Use) : Json :=
-  let pred := toJson u.goal
+  let pred := match u.goal with
+    | .binding call =>
+        Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
+    | goal => toJson goal
   u.selectedBody.elim pred (fun app => Json.mkObj [("goal",pred),("when",toJson app)])
 
 def needs (m : Member) : List Json :=
@@ -77,7 +80,9 @@ def headerShapes (u : Compiler.Package.Unit) : Std.HashMap String Json := Id.run
     for header in module.declarations do
       let some proc := header.procedure | continue
       let some layout := proc.frame.logical | continue
-      shapes := shapes.insert (Source.Targets.name proc.name) (toJson layout)
+      let edits := (proc.frame.formals.filter (·.mode == .edit)).map (·.name)
+      let shape := (toJson layout).setObjVal! "edits" (toJson edits)
+      shapes := shapes.insert (Source.Targets.name proc.name) shape
   return shapes
 
 structure Catalog where
