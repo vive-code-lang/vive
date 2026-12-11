@@ -65,6 +65,11 @@ class Modules(unittest.TestCase):
             self.assertFalse(graph.unchanged())
             self.assertEqual(request('run', **call)['observation']['value'], 2)
 
+    def test_named_library_query_respects_an_unsaved_project_module(self):
+        files = {'std/search.vive': 'module std.search; pub ready()->Bool {return true;}'}
+        response = request('run', path='std.search', files=files, entry='ready')
+        self.assertTrue(response['observation']['value'])
+
     def test_bundled_owners_share_a_checked_provider_closure(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'client.vive'
