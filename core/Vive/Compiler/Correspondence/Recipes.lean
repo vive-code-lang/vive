@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.KeyLower.Symbols
 import Vive.Compiler.Correspondence.Selection
 
 /-! An unlowered key operation denotes a call to the Vive structural key
     library, specialized at the type of the operand in the admitted frame.
-    Recheck that library in isolation, without any candidate worker. -/
+    The interpretation supplies the independently checked library. -/
 namespace Vive.Compiler.Correspondence.Selection
 open Core
 
@@ -11,21 +12,6 @@ deriving instance DecidableEq for Keys.Kind
 local instance : BEq Keys.Kind := instBEqOfDecidableEq
 
 abbrev Requests := List (Keys.Kind × Ty)
-
-def recipes (records : List Record) (entry : String) (rs : Requests) : Result Checked := do
-  if rs.isEmpty then return {records, procs := []}
-  let defs ← Keys.generate records rs (KeyLower.keySymbol entry) (KeyLower.helperSymbol entry)
-  Core.check {records,procs := defs}
-
-theorem recipes_checked (h : recipes records entry rs = .ok lib) (hit : lib.findProc? n = some q) :
-    ∃ defs, Keys.generate records rs (KeyLower.keySymbol entry) (KeyLower.helperSymbol entry) = .ok defs ∧
-      Core.check {records,procs := defs} = .ok lib := by
-  unfold recipes at h
-  split at h
-  · cases Except.ok.inj h
-    rw [Checked.findProc?_eq] at hit
-    cases hit
-  · exact Result.bind_ok h
 
 structure Recipe where
   entry : String

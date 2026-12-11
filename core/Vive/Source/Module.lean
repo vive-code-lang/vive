@@ -343,9 +343,6 @@ def Files.sourcePaths (files : Files) : Array String := Id.run do
       if logical != path then paths := paths.push logical
   return paths
 
-/-- Build-selected implementations retain their own canonical origin and import directory. -/
-abbrev Implementations := Std.HashMap String String
-
 structure Snapshot extends Files where
   seen : Std.HashSet String := {}
 
@@ -409,15 +406,12 @@ def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String Strin
     let some text := String.fromUTF8? data | throw (IO.userError "source must be UTF-8")
     pure text
 
-def siblingFile (name : String) : Bool :=
-  name.endsWith ".vive" && (System.FilePath.mk name).fileName == some name
-
 /-- A captured brace module has already visited its import graph. A
     physical or framed unit supplies its ordinary import declarations. -/
 def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : String)
     (supplied : Std.HashMap String String) : IO (Snapshot × Array FileImport) := do
   let mut input := base
-  if !input.frames.contains path.toString && (isSurface source || Surface.Frame.explicitModule source) then
+  if !input.frames.contains path.toString && Surface.Preamble.present source then
     let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
     let mut docs := input.lexicalTexts
     for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source

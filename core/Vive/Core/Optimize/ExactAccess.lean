@@ -1,39 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.Optimize.CallSummary
 
 namespace Vive.Core
-
-inductive AccessPayload where
-  | read (result : Nat)
-  | write (value : Arg)
-  deriving BEq, Repr, Inhabited
-
-/-- A body equivalent on both exits to a single checked access. Byte fields
-    retain their layout. A word owner is indexed in whole cells. -/
-structure ExactAccess where
-  view : Nat
-  index : Arg
-  layout : Option ByteLayout
-  payload : AccessPayload
-  deriving BEq, Repr, Inhabited
-
-def ExactAccess.apply (a : ExactAccess) (slots : List Nat) : Option Op := do
-  let word : Arg → Option Arg
-    | .lit n => some (.lit n)
-    | .reg i => (slots[i]?).map (fun j => .reg j)
-  let view ← slots[a.view]?
-  let index ← word a.index
-  match a.payload with
-  | .read result =>
-    let dst ← slots[result]?
-    return match a.layout with
-      | some fmt => .byteLoad dst view index fmt
-      | none => .load dst view index
-  | .write value =>
-    let src ← word value
-    return match a.layout with
-      | some fmt => .byteStore view index src fmt
-      | none => .store view index src
 
 private def formalWord? : SSA.Word → Option Arg
   | .literal n | .use (.literal n) => some (.lit n)

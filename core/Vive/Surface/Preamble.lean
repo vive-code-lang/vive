@@ -49,4 +49,9 @@ def value (text : String) :=
   | none => true
   | some pos => (keyword text pos "module").isSome
 
+/-- The editor and file loader share the braced module dispatch, including
+    incomplete value preambles that need the Surface parser's diagnostic. -/
+def present (text : String) : Bool :=
+  value text || (name? text).isSome
+
 end Vive.Surface.Preamble

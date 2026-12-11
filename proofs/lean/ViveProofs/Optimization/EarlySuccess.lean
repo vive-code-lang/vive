@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.EarlySuccess
 
 namespace ViveProofs.Optimization
 open Vive.Core
