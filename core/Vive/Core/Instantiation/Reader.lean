@@ -32,12 +32,18 @@ abbrev Checked.instanceReader (p : Checked) : InstanceReader :=
   let index := p.proceduresByName
   let find := fun name => index[name]?
   { find? := find
-    procedure := fun name => (find name).elim (.error s!"unknown procedure '{name}'") .ok
+    procedure := fun name =>
+      match find name with
+      | none => .error s!"unknown procedure '{name}'"
+      | some q => .ok q
     instancesFrom := fun roots => ProcInstance.reachableFromRoots roots (p.indexedCallees index) }
 
 @[csimp] private theorem instanceReader_eq : Checked.instanceReader = indexedReader := by
   funext p
   simp only [Checked.instanceReader,indexedReader,Checked.proceduresByName_eq]
-  rfl
+  congr 1
+  funext name
+  unfold Checked.procedure
+  cases p.findProc? name <;> rfl
 
 end Vive.Core
