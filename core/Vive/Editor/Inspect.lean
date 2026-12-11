@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Project.Linked
-import Vive.Compiler.Coverage.Input
+import Vive.Compiler.Coverage.Provider
 import Vive.Compiler.Entries
 import Vive.Compiler.Inspect
 import Vive.Core.Declarations
@@ -14,15 +14,15 @@ open Compiler.Inspect
 private def inspectClient (files : Source.Files) (client : Surface.ModuleGraph)
     (entry selector : String) (trials : List String) (shorten : Bool) : Core.Result JsonOutput.Value := do
   let provider ← Compiler.Coverage.ProviderSource.admit files
-  let input ← provider.bind client
-  let name ← Compiler.Entries.inFile input.program input.root entry
+  let input ← provider.link client
+  let name ← Compiler.Entries.inFile input.program client.modules[0]!.path entry
   let sources := client.modules.toList.map fun u => (u.path,u.source)
   let site ← point sources input.program name selector
   let docs := Std.HashMap.ofList sources
   let admit : String → Core.Result Core.Checked := fun line => do
     let (path,text) ← site.replaceLine line
     let changed ← Surface.ModuleGraph.restore client.capture (docs.insert path text)
-    return (← provider.bind changed).program
+    return (← provider.link changed).program
   let site := if shorten then Id.run (site.shorten input.program admit) else site
   return site.report (trials.map fun line => site.trial line (admit line))
 
