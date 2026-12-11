@@ -6,8 +6,7 @@ namespace Vive.Editor.Holes
 open Core
 open Compiler.Inspect (Effects)
 open Lean (Json toJson)
-
-private def short (name : String) := (name.splitOn ".").getLast!
+open Identifier (short)
 
 private def headSite (d : Source.Declaration) :=
   (d.header.file.getD "",d.header.number,d.header.column)

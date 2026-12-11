@@ -3,6 +3,8 @@ import Lean.Data.Lsp.TextSync
 import Lean.Data.Lsp.Utf16
 import Init.System.Uri
 import Vive.Source.Rows
+import Vive.Source.LineLexer
+import Vive.Source.Targets
 import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Lexer
 
@@ -164,11 +166,17 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
         | _ => pure ()
   failure
 
-/-- Ask the same call reader used for signature help whether this
-    token precedes an argument list, possibly through type arguments. -/
+/-- Calls with parentheses use the signature-help reader. On a physical
+    instruction, the compiler selects the target by its operand position. -/
 def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
-  let some paren := (d.row t.line).find? (fun k => k.column > t.column && k.text == "(") | return false
-  return (d.openCall (d.stop paren)).any fun c => c.callee.line == t.line && c.callee.column == t.column
+  if let some paren := (d.row t.line).find? (fun k => k.column > t.column && k.text == "(") then
+    if (d.openCall (d.stop paren)).any (fun c => c.callee.line == t.line && c.callee.column == t.column) then return true
+  let stop := d.map.ofPosition ⟨t.line,t.column-1+t.text.length⟩
+  -- The qualifier in 'call m.f' is only the start of a target operand.
+  if d.map.source.get stop == '.' then return false
+  let words := Source.lineTokens ⟨d.map.source,d.map.positions[t.line-1]!,stop⟩
+  let (_,body) := Source.statement words
+  return body.getLast? == some t.text && (Source.Targets.indices body).contains (body.length-1)
 
 /-- Keep text after the replaced block outside any trailing line comment. -/
 def Document.replacement (doc : Document) (range : Range) (text : String) (openLine : Bool) : String :=

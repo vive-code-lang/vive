@@ -42,7 +42,7 @@ private theorem Body.unbraced (body : Body {} ts rows) (yes : Nat) (tail : Token
       contradiction
   rw [List.append_assoc,Vive.C.Scalar.Parser.fragment]
   · unfold rest at keep
-    rw [keep]
+    rw [Vive.C.Fuel.length, Vive.C.Fuel.tokens, Nat.one_mul, Nat.add_zero, keep]
     simp [target]
   · exact open_
 
