@@ -234,7 +234,7 @@ def check_std_import(work):
     values = work / "values.vive"
     values.write_text("module values; import std.order as o; import std.bytes as b; "
                       "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
-    assert signature(values, "greatest")["success"][0]["type"] == "std.bytes.Count"
+    assert signature(values, "greatest")["success"][0]["type"] == "b.Count"
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", values], cwd=work, check=True)
 
     draft.write_text("""import std/byte_translate.vive
