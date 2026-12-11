@@ -295,6 +295,10 @@ position so the two procedures can name their arguments differently.
 [Linked frame comparisons](../Vive/Compiler/Correspondence/Link/Frame.lean)
 use the same lookup over the arguments followed by the locals, preserving
 the declared order of each loan’s roots.
+For `val` inputs and staged results,
+[`Check.scopeNames`](../Vive/Core/Check/Declared/BindingNames.lean)
+establishes that every loan still names its original slot. With many
+loans, only names involved in a private rename need a position search.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.
