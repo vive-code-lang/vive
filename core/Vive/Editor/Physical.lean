@@ -2,7 +2,6 @@
 import Vive.Editor.Surface
 import Vive.Surface.Driver.AuthoredFrames
 import Vive.Source.Comments
-import Vive.Surface.Driver.FrameSignature
 import Vive.Compiler.Load
 import Vive.Core.DebugInfo
 
@@ -120,6 +119,13 @@ def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String
         if let some (point,sym) := idx.methodUse? line then methodSites := methodSites.insert point sym
   return {idx with methodSites}
 
+/-- A package may already have this definition under its declared name.
+    Present its types in the caller's scope without changing the link. -/
+private def presentType (symbols : Symbols) (name : String) (s : Symbol) : Symbols :=
+  match symbols[name]? with
+  | none => symbols.insert name s
+  | some old => if old.location == s.location then symbols.insert name {old with presentation := s.presentation} else symbols
+
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
@@ -133,20 +139,21 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let name := Source.Targets.name n
       let visible := idx.typeNames.getD name name
       let sourceName := Identifier.short visible
-      let layout := if kind == "type" && visible == sourceName && idx.calls.nominals.getD visible visible == name
+      let inScope := idx.calls.nominals.getD visible visible == name
+      let layout := if kind == "type" && visible == sourceName && inScope
         then idx.calls.byteSelection? .bytes visible else none
       if let some (.member f) := layout then
         let some ts := aliasSite? doc d.header | continue
         let s := doc.symbolAt visible ts .struct (String.intercalate " " d.header.words)
-        unless idx.globals.contains visible do idx := idx.add visible s
-        idx := idx.addLayout visible {s with kind := .field, detail := packedDetail visible f, typeName := "bytes"}
+        if inScope then idx := {idx with globals := presentType idx.globals visible s}
+        idx := idx.addLayout visible {s with kind := .field, presentation := .pure {detail := packedDetail visible f}, typeName := "bytes"}
         continue
       let some t := doc.findName sourceName d.header.number d.header.column | continue
       if let "type" :: _ :: "packed" :: cells := words then
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
         let label := String.intercalate " " ("packed" :: visible :: cells)
         let s := {doc.symbol t .struct label with typeName := id.val}
-        unless idx.globals.contains visible do idx := idx.add visible s
+        if inScope then idx := {idx with globals := presentType idx.globals visible s}
         let members := packetSymbols doc t entries
         let locals := if doc.path != index.doc.path then idx.locals else
           members.fold (fun bs _ field => bs.push ⟨field,field.range⟩) idx.locals
@@ -154,9 +161,10 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         if let some (.layout (some (.packet selected))) := layout then
           if selected == id then idx := idx.addLayout visible s
         continue
-      unless idx.globals.contains visible do
-        let s := doc.symbol t .struct (String.intercalate " " d.header.words)
-        idx := idx.add visible s
+      if inScope then
+        let shown := Surface.Frame.TypeNames.declaration idx.typeNames d
+        let s := doc.symbol t .struct (String.intercalate " " shown.header.words)
+        idx := {idx with globals := presentType idx.globals visible s}
       let some r := records[name]? | continue
       let tokens := fieldTokens doc t
       let mut fields := {}
@@ -168,9 +176,10 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       idx := {idx with fields := idx.fields.insert name fields}
   -- Display one spelling in signatures while indexing every visible import.
   let globals := idx.calls.nominals.bindings.fold (init := idx.globals) fun globals alias key =>
-    if globals.contains alias then globals else
-      match idx.globals[idx.typeNames.getD key key]? with
-      | some symbol => globals.insert alias symbol
+    let preferred := idx.typeNames.getD key key
+    if preferred == alias then globals else
+      match idx.globals[preferred]? with
+      | some symbol => presentType globals alias symbol
       | none => globals
   return {idx with globals}
 
@@ -194,24 +203,26 @@ def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.
   return (call.frame.member.map (·.name)).getD target
 
 def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
-    (sig : Surface.Driver.SignatureInfo) : Symbol :=
-  {doc.symbolAt name ts .function "" with target := sig.name}.signature sig
+    (target : String) (sig : Thunk Surface.Driver.SignatureInfo) : Symbol :=
+  {doc.symbolAt name ts .function "" with target}.signature sig
 
 def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : Source.FileNames)
     (members : List (String × Surface.Frame.Callable)) : Index := Id.run do
+  let calls := idx.calls
+  let types := idx.typeNames
   let mut idx := idx
   for (target,c) in members do
     let some doc := docs[c.origin.file.getD "<source>"]? | continue
-    let sig := Surface.Driver.frameSignatureInfo idx.calls target c idx.typeNames
     -- Keep imported spellings for lookup and the provider's member for
     -- reference identity. Generated members can share an authored name.
     let key := match Identifier.qualified target with
       | some (alias,member) => if names.imports.contains alias then member else target
       | none => target
     let name := doc.frameName key c
-    let point := (Surface.Site.atPosition sig.line sig.column).token ""
-    let ts := (doc.findProcedure name sig.line sig.column).getD (point,point)
-    idx := idx.add target {doc.frameSymbol name ts sig with target := key}
+    let loc := c.origin
+    let point := (Surface.Site.atPosition loc.number loc.column).token ""
+    let ts := (doc.findProcedure name loc.number loc.column).getD (point,point)
+    idx := idx.add target (doc.frameSymbol name ts key (Surface.Driver.frameSignatureInfo calls target c types))
   return idx
 
 /-- Retain only changes of procedure namespace. A bare directive closes the
@@ -330,7 +341,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let idx : Index := {doc,locals,files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
   let calls ← IO.ofExcept (input.callScope doc.path)
   let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
-  let idx := {idx with calls, typeNames := (Surface.Driver.sourceTypeNames calls).bindings}.headers docs names authored.entries
+  let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}.headers docs names authored.entries
   let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}

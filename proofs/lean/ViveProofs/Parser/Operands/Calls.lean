@@ -166,6 +166,7 @@ theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t :=
 /-- A mode token is separate from the operand only before an identifier.
     In particular, a bare place can still be named `edit`, `move` or `take`. -/
 def Marked (rule : Relation String) (s : Cursor) (x : Option Token × Frame.CallOperand) (t : Cursor) :=
+  if s.separatedMode s.pos then Call rule ReadExpr (advance (advance s)) x.2 t ∧ some (token s) = x.1 else
   let marked := (token s).text ∈ ["edit","move","take"] ∧
     (Grammar.Lexical.Name (token s 1).text false ∨ Frame.privateName (token s 1).text)
   (marked ∧ Call rule ReadExpr (advance s) x.2 t ∧ some (token s) = x.1) ∨
@@ -174,8 +175,9 @@ def Marked (rule : Relation String) (s : Cursor) (x : Option Token × Frame.Call
 theorem marked_using (root : ReadsRoot read rule) :
     Reads (Frame.parseMarkedOperand read) s x t ↔ Marked rule s x t := by
   cases x
-  simp [Frame.parseMarkedOperand,Frame.placeName,Marked,reads_ite,Grammar.Lexical.name_iff,call_using root,
-    and_assoc,exists_and_left]
+  by_cases gap : s.separatedMode s.pos <;>
+    simp [Frame.parseMarkedOperand,Frame.placeName,Marked,gap,reads_ite,reads_discard,Grammar.Lexical.name_iff,
+      call_using root,and_assoc,exists_and_left]
 
 abbrev MarkedCall := Marked (Operand ["[",",",")"])
 

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.InputArity
+import Vive.Core.IR.Declarations
+import Vive.Std.GrantSyntax
 import Vive.Source.Signature
 import Vive.Source.Targets
 import Vive.Surface.Export.Document
@@ -173,8 +175,20 @@ def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option S
   let c ← g.callable input mode symbol
   return render c.entry c.declarations (c.reason.report mode g.source input.entry) input.sourceFiles
 
+/-- A value produces one word on success. A physical worker can also
+    return it on refusal and can hold different grants on each exit. -/
+private def mainSignature (out : String) (physical? : Option Core.Proc) : List String :=
+  let c := (physical?.map (·.capabilities)).getD {}
+  let exit := fun (ok : Bool) =>
+    let live := physical?.elim ok fun p => (if ok then p.yes else p.no).contains out
+    let fields := if live then ["result"] else []
+    if c.used then fields ++ Std.GrantSyntax.grantWords (if ok then c.yes else c.no)
+    else "=" :: fields
+  Signature.words ("result?:word" :: Std.GrantSyntax.grantWords c.entry) (exit true) (exit false)
+
 /-- Build the scalar executable entry for an already-checked callable frame. -/
-def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Except String Declaration := do
+def wordMain (target : String) (root : Declaration) (args : Array UInt64)
+    (physical? : Option Core.Proc := none) : Except String Declaration := do
   let site := root.header
   let formals := root.procedure.get!.frame.formals
   let incoming := formals.filter (·.live)
@@ -186,7 +200,7 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
     error "S_UNSUPPORTED" "standalone execution requires a concrete entry. Call the generic procedure from a scalar wrapper."
   unless incoming.length == args.size do
     error "S_INPUT" (inputArityError root.procedure.get!.name (incoming.map (·.name)) args.size)
-  let signature := Signature.words ["result?:word"] ["=","result"] ["="]
+  let signature := mainSignature outgoing.head!.name physical?
   let frame ← Signature.parse signature
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]

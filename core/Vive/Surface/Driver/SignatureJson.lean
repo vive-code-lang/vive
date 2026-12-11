@@ -42,8 +42,13 @@ structure SignatureInfo where
   parameters : List SignatureParameter := []
   success : List (String × String) := []
   failure : List (String × String) := []
-  calls : List (String × String)
-  frame : Option FrameSummary := none
+  /-- Logical editor queries need neither lowered slots nor call examples. -/
+  callTemplates : Thunk (List (String × String))
+  physical? : Option (Thunk FrameSummary) := none
+
+def SignatureInfo.calls (s : SignatureInfo) := s.callTemplates.get
+
+def SignatureInfo.frame (s : SignatureInfo) := s.physical?.map (·.get)
 
 private def places (xs : List (String × String)) : Json :=
   toJson (xs.map fun (name,ty) => Json.mkObj [("name",name),("type",ty)])

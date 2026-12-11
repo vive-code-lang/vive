@@ -31,6 +31,8 @@ def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let added := (p.outputs ++ errorOnly).filter fun q => !known.contains q.name
   ⟨known,p.declared,p.declared.filter (·.mode != "out"),p.outputs,errors,added,p.failure.map Prod.fst⟩
 
+def Parameter.label (p : Parameter) := if p.inputPath.isEmpty then p.name else ".".intercalate p.inputPath
+
 namespace Schema
 
 def taken (s : Schema) := s.inputs.filter (·.mode == "take")
@@ -55,9 +57,7 @@ def distinctNames (site : Token) (kind : String) (names : List String) : Parse U
   | .error why => Surface.syntaxError site why
 
 private def label (s : Schema) (name : String) : String :=
-  match s.known[name]? with
-  | some p => if p.inputPath.isEmpty then name else ".".intercalate p.inputPath
-  | none => name
+  (s.known[name]?).elim name Parameter.label
 
 def validate (s : Schema) (site : Token) : Parse Unit := do
   let roots := Std.HashSet.ofList (s.inputs.filterMap (·.inputPath.head?))

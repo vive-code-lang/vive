@@ -25,8 +25,8 @@ private theorem value_at (m : Memory) (v : ByteView) (layout : ByteLayout)
   exact reverse_value part small
 
 /-- Reference views holding the decoded literals recover the endpoints
-    and the exact spelling within the payload. -/
-theorem SpellingWindow.reference {pool : Vive.Surface.Frame.BytePool} (window : SpellingWindow pool i name)
+    and the exact cell within the payload. -/
+theorem ByteWindow.reference {pool : Vive.Surface.Frame.BytePool} (window : ByteWindow pool i bytes)
     (m : Memory) (ends text : ByteView)
     (offsets : ByteLiterals.decode pool.offsets = .ok (contents m ends).toArray)
     (payload : ByteLiterals.decode pool.payload = .ok (contents m text).toArray) :
@@ -34,7 +34,7 @@ theorem SpellingWindow.reference {pool : Vive.Surface.Frame.BytePool} (window : 
     let lo := (ends.wordAt m (i*w) pool.layout).toNat
     let hi := (ends.wordAt m ((i+1)*w) pool.layout).toNat
     (i+2)*w ≤ ends.length ∧ lo ≤ hi ∧ hi ≤ text.length ∧
-      segment m text lo (hi-lo) = name.toUTF8.data.toList := by
+      segment m text lo (hi-lo) = bytes := by
   obtain ⟨_,_,oe,pe,le_,fits,ordered,last,match_⟩ := window
   rw [offsets] at oe
   rw [payload] at pe
