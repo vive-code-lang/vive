@@ -29,8 +29,7 @@ theorem indexed (hit : (Inputs.of fs).live[name]? = some (f,i)) : Live fs i f �
     simp only [Std.HashMap.getElem?_insert,beq_iff_eq] at at_
     split at at_
     · cases Option.some.inj at_
-      obtain ⟨_,bound,eq⟩ := Array.mem_zipIdx (Array.mem_toList.mp seen)
-      exact ⟨⟨by simp [eq,show i < fs.size by simpa using bound],entry⟩,by assumption⟩
+      exact ⟨⟨Array.mk_mem_zipIdx_iff_getElem?.mp (Array.mem_toList.mp seen),entry⟩,by assumption⟩
     · exact old at_
   · exact old at_
 
@@ -47,8 +46,7 @@ theorem lookup (names : Unique fs) (h : Live fs i f) : (Inputs.of fs).live[f.nam
   have shown : f.name ∈ (Inputs.of fs).live := by
     change f.name ∈ fs.zipIdx.foldl add {}
     rw [←Array.foldl_toList,contains]
-    have pair : (fs.zipIdx)[i]? = some (f,i) := by simp [Array.getElem?_zipIdx,h.1]
-    exact .inr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? pair),h.2,rfl⟩
+    exact .inr ⟨_,Array.mem_toList.mpr (Array.mk_mem_zipIdx_iff_getElem?.mpr h.1),h.2,rfl⟩
   rw [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?] at shown
   obtain ⟨⟨g,j⟩,found⟩ := Option.isSome_iff_exists.mp shown
   obtain ⟨more,eq⟩ := indexed found
@@ -84,13 +82,8 @@ private def compatible (fs : Array Formal) (ty : Vive.Core.Ty) :=
 
 private theorem selected (r : Formal × Nat) : r ∈ compatible fs ty ↔ eligible fs ty r := by
   obtain ⟨f,i⟩ := r
-  simp only [compatible,Array.mem_filter,Bool.and_eq_true,beq_iff_eq,eligible,Live,and_assoc]
-  constructor
-  · rintro ⟨at_,rest⟩
-    obtain ⟨_,bound,eq⟩ := Array.mem_zipIdx at_
-    exact ⟨by simp [eq,show i < fs.size by simpa using bound],rest⟩
-  · rintro ⟨at_,rest⟩
-    exact ⟨Array.mem_of_getElem? (i := i) (by simp [Array.getElem?_zipIdx,at_]),rest⟩
+  simp only [compatible,Array.mem_filter,Array.mk_mem_zipIdx_iff_getElem?,Bool.and_eq_true,
+    beq_iff_eq,eligible,Live,and_assoc]
 
 private theorem positions (fs : List Formal) (i : Nat) : (fs.zipIdx i).Nodup := by
   induction fs generalizing i with

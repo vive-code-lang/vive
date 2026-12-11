@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Matching
 import Vive.Core.Reference.ByteOrigin.Descent
 import Vive.Core.Reference.Interleaving.Instructions
 import Vive.Core.Check.CallAccess
@@ -27,7 +28,7 @@ def roots (r : Row) (i : Nat) := r[i]?.getD []
 def combine (row : Row) (ids : List Nat) := ids.flatMap (roots row)
 def select (row : Row) (ids : List Nat) (j : Nat) := (ids[j]?.map (roots row)).getD []
 
-def tracks (p : Checked) (q : CheckedProc) (i : Nat) := !detached p.records (layout p.records (Check.slotAt q.decl i).ty)
+def tracks (p : Checked) (s : Slot) := !detached p.records (layout p.records s.ty)
 
 def inputs (q : CheckedProc) (i : Nat) : Roots :=
   if i < q.decl.args.length then [.arg i]
@@ -47,7 +48,7 @@ def depends (s : Slot) (names : List String) := names.contains s.name ||
   s.origins.any fun origin => origin.roots.any names.contains
 
 def relatives (q : CheckedProc) (names : List String) :=
-  (List.range q.decl.args.length).filter (fun j => depends q.decl.args[j]! names)
+  Analysis.Indexed.matching q.decl.args (fun s => depends s names)
 
 def allArgs (q : CheckedProc) : Roots := .literal :: (List.range q.decl.args.length).map Label.arg
 

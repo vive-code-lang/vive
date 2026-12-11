@@ -22,7 +22,7 @@ private theorem point_count (n : Nat) : (points n).length = 2*n := by
 private theorem arity_max (code : Array Instr) (plan : Plan) (i : Nat) (x : Nat × Bool) :
     degree (edges code plan i) x ≤ 2 := by
   change (advance code plan i x.1 x.2).length ≤ 2
-  unfold advance
+  unfold advance outcomes
   repeat' first | split | simp
 
 private theorem support (code : Array Instr) (plan : Plan) (i : Nat) :

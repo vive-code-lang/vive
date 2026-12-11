@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Iteration.Reader
 import Vive.Compiler.Correspondence.WindowCalls
+import Vive.Compiler.Correspondence.Iteration.History
 
 /-! Observe delivery at a designated worker invocation. The same
     range automaton verifies that each continuing lap has exactly one

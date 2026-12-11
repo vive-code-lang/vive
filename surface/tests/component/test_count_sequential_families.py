@@ -14,7 +14,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_unchanged_scalar_match as current_provider
+from surface.tests.fixtures.core import CoreTestCase
 from surface.tests.structured_support import count_nodes, resource_finalizer
 
 
@@ -58,10 +58,7 @@ def expected_run_api(*, three=False):
     return {**value, 'fingerprint': hashlib.sha256(wire).hexdigest()}
 
 
-class CountSequentialFamilies(unittest.TestCase):
-    provider = current_provider.UnchangedScalarMatch.provider
-    core_admits = current_provider.UnchangedScalarMatch.core_admits
-
+class CountSequentialFamilies(CoreTestCase):
     @classmethod
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())

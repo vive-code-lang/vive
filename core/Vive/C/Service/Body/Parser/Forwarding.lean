@@ -59,9 +59,10 @@ def locals : Fuel → Tokens → Vars × List (Nat × Array UInt8) × Tokens
       (v::vs,data,rest)
 
 private def matchesHeader (w : Function) (h : Head) : Bool :=
-  h.banked && w.banked && h.signed == w.signed && h.params == w.proc.params
+  h.banked && h.signed == w.signed && h.params == w.proc.params
 
 def forwarding (w : Function) (ts : Tokens) : Option Function := do
+  guard w.banked
   let (h,.symbol "{" :: ts) ← header ts | none
   let symbol ← if h.reserved then reservedName? h.name else some h.name
   guard (matchesHeader w h && symbol ++ "_body" == w.symbol)

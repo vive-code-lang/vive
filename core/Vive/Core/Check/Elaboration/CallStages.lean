@@ -40,6 +40,23 @@ theorem Frames.actual_eq (f : Frames visible d) (b : Builder) :
     rw [←OperandScope.fromNames_eq b.positions slots]
     rfl
 
+/-- Project a quoted operand in the actual checker to the ordered
+    descriptor model used by the source and native byte proofs. -/
+theorem Builder.byte_binding (b : Builder) (d : Proc) (line : Line) (token : String)
+    (quoted : token.front = '"') :
+    (b.literal d line token).map (fun (next, name) => (name, next.byteLiterals.data)) =
+      (ByteLiterals.decode token).map (fun bytes => ByteLiterals.bind b.byteLiterals.data bytes line.location) := by
+  simp only [Builder.literal, quoted, beq_self_eq_true, if_true]
+  cases ByteLiterals.decode token with
+  | error => rfl
+  | ok bytes =>
+    simp only [bind,Except.bind,pure,Except.pure,Except.map]
+    have same := b.byteLiterals.bind_eq bytes line.location
+    generalize b.byteLiterals.bind bytes line.location = pair at same ⊢
+    obtain ⟨name, next⟩ := pair
+    by_cases reuse : (next.data.size == b.byteLiterals.data.size) = true <;>
+      simp only [reuse,↓reduceIte] <;> exact congrArg Except.ok same
+
 /-- Literal and argument storage can grow the frame without changing
     earlier instructions, their bindings or the product-opening plan. -/
 structure Retained (b c : Builder) : Prop where

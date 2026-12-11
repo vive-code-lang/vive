@@ -1,11 +1,10 @@
 """Opaque resource views reuse genuine checked deque carriers and exact Source types."""
 from copy import deepcopy
 from pathlib import Path
-import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT/'core/std/owned_deque.vive'
@@ -37,21 +36,8 @@ RUN = '''pub run(cap:Count,value:Item)->Result[Count,Done] {
 '''
 
 
-class NominalResourceViews(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-nominal-view-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class NominalResourceViews(ProviderTestCase):
+    provider_path = CORE
 
     def checked(self, source, library=None):
         return load(self.directory/'probe.vive', library or self.library, source=source)

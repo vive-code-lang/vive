@@ -4,6 +4,7 @@ import Vive.Core.Parallel.Site
 import Vive.Core.Typing.Objects
 import Vive.Core.IR.ControlFlow
 import Vive.BitMask.Indices
+import Vive.Analysis.Indexed.Matching
 
 namespace Vive.Core.Reference.OctetLifetime
 open Interleaving
@@ -45,7 +46,7 @@ def atSite (ids : Array (List Nat)) (i : Nat) := ids[i]?.getD []
 def active (q : CheckedProc) := atSite (table q)
 
 def watched (q : CheckedProc) (live : List Nat) :=
-  (List.range q.decl.args.length).filter (Schedule.descriptor q) ++ live ++ live.map (source q)
+  Analysis.Indexed.matching q.decl.args Schedule.incoming ++ live ++ live.map (source q)
 
 def fixed (p : Checked) (q : CheckedProc) (i y n : Nat) : Op → Bool
   | .lendOctets dst .. | .returnOctets _ dst _ => dst != i
@@ -102,7 +103,7 @@ def instruction (p : Checked) (q : CheckedProc) (ids : Array (List Nat)) (pc : N
     dispatch p q ids pc op && permitted yes && (yes == no || permitted no)
 
 def publishes (q : CheckedProc) :=
-  q.decl.nativeLeaf.isNone || q.decl.args.all (fun s => !(s.live && (s.ty.isMemoryView || s.ty.isTypedView)) ||
+  q.decl.nativeLeaf.isNone || q.decl.args.all (fun s => !Schedule.incoming s ||
     (q.decl.liveOnExit true s && q.decl.liveOnExit false s))
 
 def scope (p : Checked) (q : CheckedProc) (ids : Array (List Nat)) : Prop :=

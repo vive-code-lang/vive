@@ -122,6 +122,22 @@ pub same(view lhs:Bytes, view rhs:Bytes) -> Bool => utf8.valid(lhs) && b.equal(l
 pub fn present(x:word) -> n:word { n = same("é","é")? +% x; }
 """)
     run_native_and_reference(work, app, 'present', [(4, 5)])
+    subprocess.run([CORE.parent / 'surface/vive', 'emit-core-exports', app,
+                    '--entry', 'present', '--output-dir', work / 'joint'], check=True)
+    shared = work / 'joint_client.vive'
+    imports = ['import std.utf8', 'import joint/0-present']
+    for order in (imports, imports[::-1]):
+        shared.write_text('\n'.join(order) + '\n')
+        result = subprocess.check_output([BIN / 'vive', 'run', shared, 'present', '4'])
+        assert json.loads(result) == {'status':'ok','result':5}
+    (work / 'mixed.vive').write_text(app.read_text())
+    wrapper = work / 'wrapper.vive'
+    wrapper.write_text('module wrapper; import mixed;\n'
+                       'pub equal(view a:Bytes, view b:Bytes) -> Bool => mixed.same(a,b);\n')
+    subprocess.run([CORE.parent / 'surface/vive', 'emit-core-exports', wrapper,
+                    '--entry', 'equal', '--output-dir', work / 'wrapped'], check=True)
+    shared.write_text('import std.utf8\nimport wrapped/0-equal\n')
+    subprocess.run([BIN / 'vive', 'check', shared], check=True)
     capture = work / 'mixed.vir'
     subprocess.run([BIN / 'vive', 'opt', 'repro', app, 'present', '--out', capture], check=True)
     app.unlink()
@@ -221,6 +237,9 @@ def selected_providers(work):
                     '--export-name', 'selected', '--output', moved,
                     '--core-library', provider], check=True)
     run_native_and_reference(work, moved, 'selected', [(4, 4)])
+    elsewhere = subprocess.check_output([BIN / 'vive', 'run', moved, 'selected', '4'],
+                                        env=dict(os.environ, VIVE_LIBRARY_ROOT=str(work)))
+    assert json.loads(elsewhere) == {'status':'ok','result':4}
     capture = work / 'selected.vir'
     subprocess.run([BIN / 'vive', 'opt', 'repro', moved, 'selected', '--out', capture], check=True)
     provider.unlink()

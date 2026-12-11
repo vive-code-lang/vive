@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Host
+import Vive.Core.Reference.Host.Input
 
 /-!
 # Binding host arguments (VC-001, VC-013)
@@ -112,50 +112,34 @@ private theorem encoded {d : IntDomain} {n : UInt64} :
     (intWord (d.rep.decode n) == n && d.contains (d.rep.decode n)) = true ↔ Encodable d n := by
   simp [Encodable, IntDomain.contains]
 
+private theorem atom_bound {x : HostInput} (ran : x.bindAtom ty rs = .ok (v,result)) :
+    ∃ added, Binding records ty x rs.size v added ∧ result = rs ++ added := by
+  cases ty <;> try contradiction
+  case' packedBytes edit _ => cases edit
+  case' host kind => cases kind <;> try contradiction
+  all_goals cases x <;> try contradiction
+  case fp.fp p q bits =>
+    dsimp only [HostInput.bindAtom] at ran
+    split at ran <;> try contradiction
+    rename_i same
+    cases eq_of_beq same
+    cases ran
+    exact ⟨#[], .fp, by simp⟩
+  case integer.word d n | octet.word n =>
+    dsimp only [HostInput.bindAtom] at ran
+    split at ran <;> try contradiction
+    rename_i ok
+    cases ran
+    refine ⟨#[], ?_, by simp⟩
+    first
+    | exact .integer (encoded.mp ok)
+    | simpa [integerValue] using (Binding.octet (rs := records) (start := rs.size) (encoded.mp ok))
+  all_goals cases ran; exact ⟨_, by constructor, by simp⟩
+
 private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array ByteArray) :
     Exactly p ty x rs := by
   induction ty, x, rs using bindHostInput.induct p <;> intro v result
-  case case1 | case6 | case11 =>
-    simp only [bindHostInput, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq]
-    constructor
-    · rintro ⟨rfl, rfl⟩
-      exact ⟨#[], by constructor, by simp⟩
-    · rintro ⟨_, bound, rfl⟩
-      cases bound
-      simp
-  case case7 | case8 | case9 | case10 | case12 =>
-    simp only [bindHostInput, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq]
-    constructor
-    · rintro ⟨rfl, rfl⟩
-      exact ⟨_, by constructor, by simp⟩
-    · rintro ⟨_, bound, rfl⟩
-      cases bound
-      simp
-  case case2 rs d n ty value ok | case4 rs n ty value ok =>
-    dsimp [value, ty, Ty.intDomain?] at ok
-    simp only [bindHostInput, Ty.intDomain?, Option.get!_some] at *
-    rw [if_pos ok]
-    constructor
-    · intro eq
-      cases eq
-      refine ⟨#[], ?_, by simp⟩
-      first
-      | exact .integer (encoded.mp ok)
-      | simpa [integerValue] using (Binding.octet (rs := p.records) (start := rs.size) (encoded.mp ok))
-    · rintro ⟨_, bound, rfl⟩
-      cases bound
-      simp [integerValue, pure, Except.pure, bind, Except.bind]
-  case case3 rs d n ty value bad | case5 rs n ty value bad =>
-    dsimp [value, ty, Ty.intDomain?] at bad
-    simp only [bindHostInput, Ty.intDomain?, Option.get!_some] at *
-    rw [if_neg bad]
-    constructor
-    · intro eq; cases eq
-    · rintro ⟨_, bound, _⟩
-      cases bound
-      rename_i check _
-      exact (bad (encoded.mpr check)).elim
-  case case13 rs n actual fields r hit valid ih =>
+  case case1 rs n actual fields r hit valid ih =>
     obtain ⟨same, arity⟩ := Bool.and_eq_true_iff.mp valid
     cases eq_of_beq same
     let field := Prod.map Field.ty (@id HostInput)
@@ -181,7 +165,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
         have got := (loop ⟨rs ++ added, values.reverse⟩).mpr ⟨values, added, items, by simp [push, reversed]⟩
         rw [got]
         simp [bind, Except.bind, pure, Except.pure]
-  case case16 ty rs items e hit ih =>
+  case case4 ty rs items e hit ih =>
     let field := fun x : HostInput => (e, x)
     have loop := fun s => collect_iff p field Array.push items ⟨rs, #[]⟩ s
       (fun x h mem => ih x h ⟨mem, #[]⟩)
@@ -202,7 +186,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
         have got := (loop ⟨rs ++ added, values.toArray⟩).mpr ⟨values, added, items, by simp [pushed]⟩
         rw [got]
         simp [bind, Except.bind, pure, Except.pure]
-  case case14 rs n actual values r hit bad ih =>
+  case case2 rs n actual values r hit bad ih =>
     simp only [bindHostInput, hit, bad, ↓reduceIte]
     constructor
     · intro eq; cases eq
@@ -211,7 +195,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
       | record found size items =>
         cases Option.some.inj (found.symm.trans hit)
         simp [size] at bad
-  case case15 rs n actual values absent =>
+  case case3 rs n actual values absent =>
     have none_ : p.records.find? (·.name == n) = none := Option.eq_none_iff_forall_not_mem.mpr absent
     simp only [bindHostInput, none_]
     constructor
@@ -219,7 +203,7 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
     · rintro ⟨_, bound, _⟩
       cases bound with
       | record found _ _ => exact (absent _ found).elim
-  case case17 ty rs items absent =>
+  case case5 ty rs items absent =>
     have none_ : ty.hostElement? = none := Option.eq_none_iff_forall_not_mem.mpr absent
     simp only [bindHostInput, none_]
     constructor
@@ -227,28 +211,17 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
     · rintro ⟨_, bound, _⟩
       cases bound with
       | slice found _ => exact (absent _ found).elim
-  case case18 rs a b bits same =>
-    cases eq_of_beq same
-    simp only [bindHostInput, beq_self_eq_true, ↓reduceIte, pure_bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq]
-    constructor
-    · rintro ⟨rfl, rfl⟩
-      exact ⟨#[], .fp, by simp⟩
-    · rintro ⟨_, bound, rfl⟩
-      cases bound
-      simp [bind, Except.bind]
-  case case19 rs a b bits diff =>
-    rw [bindHostInput.eq_13, if_neg diff]
-    constructor
-    · intro eq; cases eq
-    · rintro ⟨_, bound, _⟩
-      cases bound
-      exact (diff (beq_self_eq_true _)).elim
-  case case20 =>
-    rw [bindHostInput.eq_14] <;> try assumption
-    constructor
-    · intro eq; cases eq
-    · rintro ⟨_, bound, _⟩
-      cases bound <;> exfalso <;> solve_by_elim
+  case case6 ty x rs notSlice notRecord =>
+    rw [bindHostInput] <;> try assumption
+    refine ⟨atom_bound, ?_⟩
+    rintro ⟨_, bound, rfl⟩
+    cases bound
+    case slice => exact (notSlice _ rfl).elim
+    case record => exact (notRecord _ _ _ rfl rfl).elim
+    all_goals dsimp only [HostInput.bindAtom]
+    case integer valid | octet valid =>
+      simp [encoded.mpr valid, integerValue, pure, Except.pure, bind, Except.bind]
+    all_goals simp [pure, Except.pure, bind, Except.bind]
 
 /-- The reference binder succeeds exactly for the values and appended
 regions described by the host contract. All pre-existing regions survive. -/

@@ -232,7 +232,7 @@ instance : Decidable (Separates g f op) := by
   else infer_instance
 
 def cleanSlot (g : Env) (i : Nat) :=
-  !ValueInputs.retained g.caller i && (g.ty i == .word || g.ty i == .owner)
+  ValueInputs.clears (ValueInputs.retained g.caller i) (g.ty i)
 
 /-- An instruction that creates a loan retains its immediate source. -/
 def loanSource (op : Op) (ty : Ty := .word) : Option Roots := match op with

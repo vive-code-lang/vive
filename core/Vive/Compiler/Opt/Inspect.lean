@@ -26,9 +26,7 @@ private def accessReports (w : Procedure) (trace : Optimizer.Inspection w.proc)
   let sites := accessSites p pcs
   if sites.isEmpty then return []
   let slot := SSA.slotName p.decl.slots.toArray
-  let mut preds := Array.replicate p.code.size []
-  for h : i in [:p.code.size] do
-    for dst in p.code[i].successors do preds := preds.modify dst (i :: ·)
+  let paths := AccessGraph.prepare p trace.frames (pcs.isSome && !sites.tail.isEmpty)
   let details := if pcs.isNone then {} else
     gapDetails p slot trace.differences (sites.map Prod.snd).toArray (fun pc => !(w.bounds[pc]! matches .simplified))
   return sites.map fun (a,q) =>
@@ -36,13 +34,13 @@ private def accessReports (w : Procedure) (trace : Optimizer.Inspection w.proc)
     let proof := w.bounds[pc]!
     let detail := details.getD pc {}
     let history := if pcs.isSome && proof matches .simplified then
-      accessEvidence p slot trace.frames trace.accesses preds pc a else detail.history.eraseDups
+      paths.evidence slot trace.accesses pc a else detail.history.eraseDups
     { toBoundDecision := decision w slot q
       source := String.intercalate " " p.decl.body[pc]!.words
       guarded := w.inBounds pc .guarded, full := w.inBounds pc .full
       availableProof := proof.producer, evidence := history, certifiedGroups := detail.groups
       facts := detail.facts.eraseDups
-      predecessors := preds[pc]!.eraseDups }
+      predecessors := paths.predecessors[pc]!.eraseDups }
 
 private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
   let p := w.proc

@@ -26,11 +26,11 @@ class Check:
     targets: tuple[str, ...]
     command: tuple[str | Path, ...] = ()
     cwd: Path = ROOT
-    replay: Path | None = None
+    replays: tuple[Path, ...] = ()
 
     @property
     def files(self):
-        return (self.path, self.replay) if self.replay else (self.path,)
+        return (self.path, *self.replays)
 
 
 def unit(name):
@@ -52,9 +52,10 @@ def compiled(path, target, *args):
     return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target, *args), CORE)
 
 
-def python(path, *targets, args=(), replay=None):
+def python(path, *targets, args=(), replay=()):
     path = INTEGRATION / path
-    return Check(path, targets, (sys.executable, path, *args), replay=replay)
+    replays = (replay,) if isinstance(replay, Path) else replay
+    return Check(path, targets, (sys.executable, path, *args), replays=replays)
 
 
 def package_clients(script, pattern):
@@ -99,6 +100,15 @@ def logical_clients():
         yield python(script, *targets, replay=replay)
 
 
+def lane_clients():
+    base = INTEGRATION / 'typed_lanes'
+    tools = ('nativeC', REFERENCE_CASES)
+    for name in ('words', 'sobel'):
+        yield python(base / f'{name}.py', *tools, replay=base / 'check.py')
+    for path in sorted(base.glob('map_*.py')):
+        yield python(path, *tools, replay=(base / 'check.py', base / 'maps.py'))
+
+
 NETWORK = CORE / 'bench/concurrency/network-effects'
 NETWORK_CHECK = python(NETWORK / 'replay.py', 'vive', 'viveCoverage',
                        imports(NETWORK / 'Cases.lean'), args=('--proof-only',))
@@ -115,6 +125,7 @@ CORRESPONDENCE = [
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
+ELISION = compiled('checked_optimizer/Elision.lean', 'optimizerElision')
 DECISIONS = compiled('checked_optimizer/Decisions.lean', 'optimizerDecisions',
                      'tests/integration/checked_optimizer/accesses.vive')
 
@@ -130,7 +141,7 @@ SUITES = {
         lean(CORE / 'std/tests/sync/Arena.lean'),
         python('tooling/programs.py', 'viveCoverage'),
         compiled('integers/Rendered.lean', 'renderedIntegers'), lean('foreign_callback/Ownership.lean'),
-        lean('checked_optimizer/Elision.lean'), NETWORK_CHECK,
+        ELISION, NETWORK_CHECK,
     ],
     'core-packages': [
         *package_clients('check.py', 'native_*.py'),
@@ -165,7 +176,7 @@ SUITES = {
     'core-byte-integration': [
         DECISIONS, python('fixed_byte_reads.py', 'nativeC', REFERENCE_CASES),
         python('named_byte_fields.py', 'nativeC', 'declarations', imports('named_byte_fields.lean')),
-        lean('checked_optimizer/Elision.lean'),
+        ELISION,
     ],
     'core-optimizer': [
         DECISIONS,
@@ -223,8 +234,7 @@ SUITES = {
         python('loop_plans/motion.py', 'nativeC', imports('loop_plans/MotionRows.lean')),
         python('ordered_loops.py', 'nativeC', REFERENCE_CASES),
         python('loop_profile.py', 'vive', 'nativeC'),
-        *(python(f'typed_lanes/{name}.py', 'nativeC', REFERENCE_CASES,
-                 replay=INTEGRATION / 'typed_lanes/check.py') for name in ('words', 'sobel', 'maps')),
+        *lane_clients(),
         python('bfloat16/check.py', 'nativeC'),
         python('ieee_bits/literals.py', 'nativeC', 'vive', 'packageCore', replay=IEEE),
         *(python(f'ieee_bits/{client}.py', 'nativeC', replay=IEEE)

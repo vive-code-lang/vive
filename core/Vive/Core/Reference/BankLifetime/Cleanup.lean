@@ -6,26 +6,23 @@ namespace Vive.Core.Reference.BankLifetime
 open Scheduler (Activation physical_at)
 open System (Row)
 
-private abbrev Rows := MProd (Array Row) (MProd Memory Slots)
+open Scheduler (Sweep restoreRow)
+open Interleaving.Hosted (step_rows step_size)
 
 private theorem sweep (d : Proc) (rs : Array Row) (xs : List (Slot × Nat))
-    {update : Slot × Nat → Rows → Result (ForInStep Rows)} (same : before.fst.size = rs.size)
-    (ran : forIn xs before update = .ok after)
-    (one : ∀ pair s tick, update pair s = .ok tick →
-      ∃ t, tick = .yield t ∧ t.fst = if ValueInputs.retained d pair.2
-        then s.fst.set! pair.2 (rs[pair.2]?.getD (Row.empty 0)) else s.fst) :
-    after.fst.size = rs.size ∧
-      ∀ i : Nat, after.fst[i]? = if kept d xs i then rs[i]? else before.fst[i]? := by
+    (before : Sweep (Array Row)) (same : before.rows.size = rs.size) :
+    let after := (xs.map (ValueInputs.bankSlot d)).foldl (Sweep.step (restoreRow rs)) before
+    after.rows.size = rs.size ∧
+      ∀ i : Nat, after.rows[i]? = if kept d xs i then rs[i]? else before.rows[i]? := by
   induction xs generalizing before with
-  | nil => cases ran; exact ⟨same,by simp [kept]⟩
+  | nil => exact ⟨same, by simp [kept]⟩
   | cons pair xs ih =>
-    rw [List.forIn_cons] at ran
-    obtain ⟨_,wrote,rest⟩ := Result.bind_ok ran
-    obtain ⟨mid,rfl,change⟩ := one _ _ _ wrote
-    obtain ⟨size,last⟩ := ih (by rw [change]; split <;> simp [Array.set!_eq_setIfInBounds,same]) rest
-    refine ⟨size,?_⟩
+    simp only [List.map_cons, List.foldl_cons]
+    obtain ⟨size, last⟩ := ih _ ((step_size rs before (ValueInputs.bankSlot d pair)).trans same)
+    refine ⟨size, ?_⟩
     intro i
-    rw [last,change]
+    rw [last, step_rows]
+    simp only [ValueInputs.bankSlot, restoreRow, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
     by_cases eq : pair.2 = i
     · cases ret : ValueInputs.retained d i <;> simp [kept,eq,ret,Array.set!_eq_setIfInBounds]
       rw [Array.getElem?_setIfInBounds,if_pos rfl,same]
@@ -43,23 +40,11 @@ private theorem banks {a b : Activation} (ran : Scheduler.runBank cfg a w .clean
       b.banks[i]? = if kept a.frame.proc.decl a.frame.proc.decl.slots.zipIdx i then a.banks[i]? else
         (row? a i).map Row.kill := by
   simp only [Scheduler.runBank,IR.BankOp.model,System.exec,Option.pure_def,if_true] at ran
-  obtain ⟨endState,loop,done⟩ := Result.bind_ok ran
-  cases done
-  obtain ⟨size,old⟩ := sweep a.frame.proc.decl a.banks _ (by simp) loop (by
-    intro item s t change
-    simp only [pure_bind] at change
-    split at change
-    · rename_i keep
-      simp only [keep,if_true]
-      cases change
-      refine ⟨_,rfl,?_⟩
-      simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]; rfl
-    rename_i remove
-    simp only [remove,if_false]
-    split at change
-    · cases value : s.snd.snd[item.2]! <;> simp only [value] at change <;> cases change <;> exact ⟨_,rfl,rfl⟩
-    · cases change; exact ⟨_,rfl,rfl⟩)
-  exact ⟨size,fun i => by simpa [row?] using old i⟩
+  cases ran
+  let d := a.frame.proc.decl
+  let rows := ((Scheduler.physical a.frame.slots a.banks).map Row.kill).toArray
+  obtain ⟨size, old⟩ := sweep d a.banks d.slots.zipIdx ⟨rows, w.memory, a.frame.slots⟩ (by simp [rows])
+  exact ⟨size, fun i => by simpa [Scheduler.sweep, ValueInputs.foldBanks, ValueInputs.bankLayout, row?, d, rows] using old i⟩
 
 theorem cleanedSlots {a b : Activation} (all : Cleans a.frame.proc.decl a.banks.size)
     (ran : Scheduler.runBank cfg a w .cleanup y n = .ok (.active b,z)) :

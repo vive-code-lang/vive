@@ -128,6 +128,16 @@ class NamedExports(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "provider's 'main'"):
                 request('emit-core', entry='go', inputs=[8], source=source, **scope)
 
+    def test_group_retains_each_entry_of_a_named_interface_module(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = ROOT / 'core/tests/integration/callable/generic.vive'
+            generic, concrete = request('export-group', path=path, outputDir=directory,
+                                        entries=['round_trip<T>', 'exercise'])['entries']
+            target = Path(directory) / 'unit.vive'
+            request('check', path=target, source=generic['core'])
+            run = request('run', path=target, source=concrete['core'], entry='exercise', inputs=[12])
+            self.assertEqual(run['observation']['result'], 12)
+
     def test_peer_access_stays_with_the_original_file(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory) / 'source files'
@@ -153,6 +163,17 @@ class NamedExports(unittest.TestCase):
                     run = request('run', path=Path(directory) / 'unit.vive', source=unit['core'],
                                   entry=alias, inputs=[12])
                     self.assertEqual(run['observation']['result'], expected)
+
+    def test_fixed_inputs_use_the_resolved_word_layout(self):
+        source = ('proc difference in left:word r right:word ok left r:word right err left right\n'
+                  '  sub r right left\n  return ok\nend\n')
+        unit = request('emit-core', path='math.vive', source=source, entry='difference', inputs=[3, 15])
+        run = request('run', path='bound.vive', source=unit['core'], entry='main', inputs=[])
+        self.assertEqual(run['observation']['result'], 12)
+        branded = ('frame Token x:word y:word\n  state args x\n  state done y\nend\n'
+                   'proc f in %Token.args ok %Token.done err %Token.args\n  move x y\n  return ok\nend\n')
+        with self.assertRaisesRegex(Diagnostic, 'S_UNSUPPORTED'):
+            request('emit-core', path='state.vive', source=branded, entry='f', inputs=[3])
 
     def test_generated_callers_keep_protocol_grants_and_refusal_results(self):
         with tempfile.TemporaryDirectory() as directory:

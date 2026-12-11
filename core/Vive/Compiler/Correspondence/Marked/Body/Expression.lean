@@ -104,7 +104,7 @@ def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
       return .atom (.length (← word parent))
     if let some (Surface.Ty.host name) := ty then
       let some fields := c.types.hosts[name]? | missing s!"missing host record '{name}'"
-      let some pos := fields.findIdx? (·.1 == t.text) | missing s!"missing host field '{t.text}'"
+      let some pos := fields.ordered.findIdx? (·.1 == t.text) | missing s!"missing host field '{t.text}'"
       return .atom (.field (.deref (← word parent)) pos)
     member c.types t parent
   | .index parent site pos =>

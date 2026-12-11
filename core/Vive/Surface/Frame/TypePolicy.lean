@@ -14,7 +14,7 @@ def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.d
 namespace Logical
 
 def typeWord (stop : List String) : Parse String :=
-  TypeNames.expandNotation <$> parseWord stop
+  TypeNames.expandNotation <$> typeOperand (parseWord stop)
 
 def arithmeticPolicy : Parse Source.ArithmeticMode := do
   let token ← Surface.take

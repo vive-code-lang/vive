@@ -48,24 +48,10 @@ private theorem install {s : System.State} {i : Nat} (idx : s[i]? = some old) : 
   have bound := (List.getElem?_eq_some_iff.mp idx).1
   simp [bound,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
 
-private abbrev Rows := MProd (Array System.Row) (MProd Memory Slots)
-
-private theorem cleanup : (Scheduler.runBank cfg a w .cleanup y n).isOk := by
-  simp only [Scheduler.runBank,IR.BankOp.model,System.exec,Option.pure_def,if_true]
-  generalize eq : (forIn (_ : List (Slot × Nat)) _ _ : Result Rows) = done
-  have ok : ∃ out, done = .ok out := by
-    rw [←eq]
-    apply traverseList
-    intro _ _ s
-    simp only [pure_bind]
-    repeat' first | exact ⟨_,rfl⟩ | split
-  obtain ⟨_,rfl⟩ := ok
-  rfl
-
 theorem runsBank (seen : Matches rs args row a.frame.slots) (size : Aligned a) (valid : BankOperands row op) :
     (Scheduler.runBank cfg a w op y n).isOk := by
   cases op with
-  | cleanup => exact cleanup
+  | cleanup => rfl
   | save bank arg =>
     have bound := physical_bound seen size valid.1
     obtain ⟨_,read⟩ := word seen size valid.2

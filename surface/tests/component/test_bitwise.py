@@ -60,6 +60,20 @@ class Bitwise(unittest.TestCase):
         result = request('run', **shadow.fields, entry='flip', inputs=[1])
         self.assertEqual(result['observation'], {'status': 'trap'})
 
+    def test_reassigned_byte_checks_overflow_after_bitwise_update(self):
+        program = check("""module updates;
+            pub step(x:u8)->u8 {
+                n := 0;
+                n = x;
+                n |= 1;
+                n += 1;
+                return n;
+            }
+        """)
+        for x, expected in [(252, {'status': 'ok', 'value': 254}), (254, {'status': 'trap'})]:
+            result = request('run', **program.fields, entry='step', inputs=[x])
+            self.assertEqual(result['observation'], expected)
+
     def test_precedence_association_and_longest_logical_tokens(self):
         def expression(text):
             source='module syntax; domain N=0..17; pub f(a:N,b:N,c:N)->Bool{return '+text+';}'

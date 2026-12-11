@@ -64,7 +64,7 @@ def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before af
   match before with
   | .ret _ | .jump _ | .step .choice .. | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.move ..) .. => before = after
   | .step (.reserve d _) .. => before = after ∧ (a.decl.slots[d]!.ty == Ty.owner) ∧ (b.decl.slots[d]!.ty == Ty.owner)
-  | .step (.bank .cleanup) .. => before = after ∧ Scheduling.bankLayout a.decl = Scheduling.bankLayout b.decl
+  | .step (.bank .cleanup) .. => before = after ∧ ValueInputs.bankLayout a.decl = ValueInputs.bankLayout b.decl
   | .step (.bank (.save k x)) y _ => k < a.decl.slots.length ∧ ((env.fixed = false ∧ Pair a (aliases b pc) k x y after) ∨ Kept (aliases b pc) k x y after)
   | .step (.bank (.restore d k)) _ n =>
     d < a.decl.slots.length ∧ k < a.decl.slots.length ∧ ((k ∉ full ∧ after = .jump n) ∨ before = after)

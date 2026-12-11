@@ -21,6 +21,10 @@ USAGE = """Usage: vive COMMAND ...
   core-api FILE [--within] [--select NAME]...
   context FILE --entry NAME [--expand NAME] [--dependencies] [--format structured|source|auto]
   edit inspect | edit apply          Read or replace one checked function body
+  holes FILE [--project DIR] [--fill NAME EXPRESSION]...
+                                     Inspect typed holes or check proposed fills
+  lsp [--core-library FILE | --project DIR [--feature NAME]...]
+                                     Start the language server over stdio
   emit-core FILE | emit-core-export FILE | emit-core-unit FILE
   emit-core-exports FILE --entry NAME [--entry NAME]... --output-dir DIR
   build-lib FILE -o DIR [--entry NAME | --entries NAME...]
@@ -53,6 +57,10 @@ def dispatch(args: list[str]) -> tuple[str, list[str]]:
     if command != "package" and command not in HOST_COMMANDS and args[1:] in (["--help"], ["-h"]):
         return "help", []
     if explicit is None:
+        if command == "lsp":
+            return "lsp", args[1:]
+        if command == "holes":
+            return "lsp", ["--holes", *args[1:]]
         if command == "package":
             return "package", args[1:]
         if command in ("test", "lock", "deps"):

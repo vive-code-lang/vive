@@ -48,8 +48,8 @@ private theorem budget {width d : Nat} (size : width < UInt64.size) (same : d + 
   · intro next
     rw [depth_halve next] at same
     have ok : d+2+depth (width/2) = depth w.n := by omega
-    refine At.compute (g.body.site 18) 10 (half size) rfl ?_
-    refine At.compute (g.body.site 19) 11 (add d 2) rfl (At.jump (g.body.site 20) ?_)
+    refine At.bin (g.body.site 18) (half size) rfl ?_
+    refine At.bin (g.body.site 19) (add d 2) rfl (At.jump (g.body.site 20) ?_)
     exact At.rebase (budget (by omega) ok) rfl
   · intro small
     rw [depth_small (by omega),Nat.add_zero] at same
@@ -66,8 +66,8 @@ decreasing_by omega
 
 include a ready in
 private theorem start (b : Bank) : PC g pol 15 m (args w xs b) (result w xs m) := by
-  refine At.write (g.body.site 15) 10 w.n.toUInt64 rfl ?_
-  refine At.write (g.body.site 16) 11 0 rfl ?_
+  refine At.set (g.body.site 15) w.n.toUInt64 rfl ?_
+  refine At.set (g.body.site 16) 0 rfl ?_
   exact At.rebase (budget g a ready w.sized (Nat.zero_add _)) rfl
 
 include a ready in
@@ -76,7 +76,7 @@ include a ready in
 theorem run (b : Bank) : PC g pol 12 m (prepared w xs b) (result w xs m) := by
   obtain ⟨_,st,ys,ran,live,deny,probe⟩ :=
     Insertion.pass (lo := 0) g.engine a (Nat.zero_le _) (Nat.le_refl _) (by decide) ready true
-  refine At.write (g.body.site 12) 9 0 rfl ?_
+  refine At.set (g.body.site 12) 0 rfl ?_
   refine At.call g.engine.insertion (g.body.site 13) (fun s => (s.set 0 (w.root ys)).set 6 st.signal)
     ran rfl (by exact Nat.le_refl 8) (restore_pair (by simp) (by simp) rfl) ?_
   cases st with

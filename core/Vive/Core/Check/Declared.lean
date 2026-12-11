@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declarations
-import Vive.Core.Check.Names
-import Vive.Core.Typing.Operands
+import Vive.Core.Check.Nominals
 
 /-! Facts established before elaboration of any local body. -/
 
@@ -9,17 +8,8 @@ namespace Vive.Core.Check
 
 open Result
 
-theorem forM_ok {xs : List α} {validate : α → Result Unit}
-    (done : xs.forM validate = .ok ()) (hit : x ∈ xs) : validate x = .ok () := by
-  induction xs with
-  | nil => contradiction
-  | cons y ys ih =>
-    change forM (y :: ys) validate = _ at done
-    rw [List.forM_cons] at done
-    obtain ⟨_,first,rest⟩ := bind_ok done
-    rcases List.mem_cons.mp hit with rfl | member
-    · exact first
-    exact ih rest member
+theorem declaration_lookup (done : checkDeclarations p locals concrete = .ok rs) : SameLookup p.records rs :=
+  (records_checked done).lookup
 
 theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) (hit : d ∈ locals.getD p.procs) :
     checkLocal p concrete d = .ok () := by
@@ -114,18 +104,6 @@ theorem method_parameter (done : checkDecl p d concrete = .ok ()) (leaf : d.nati
   split at done <;> try contradiction
   rename_i h
   exact Bool.eq_false_iff.mpr (fun e => h (Bool.or_eq_true_iff.mpr (.inl e)))
-
-private theorem host_record (hit : (do
-    let r ← requireRecord n (findDecl? rs Record.name n)
-    unless r.isHostView do throw err : Result Unit) = .ok ()) :
-    Typing.Found (findDecl? rs Record.name n) (·.isHostView = true) := by
-  obtain ⟨r,h,view⟩ := bind_ok hit
-  refine ⟨r,requireRecord_iff.mp h,?_⟩
-  split at view <;> first | assumption | contradiction
-
-theorem host_type (hit : checkHostKind (findDecl? rs Record.name) kind = .ok ()) : Typing.SlotType rs params (.host kind) := by
-  unfold checkHostKind at hit
-  split at hit <;> first | trivial | exact host_record hit
 
 theorem slot_type (hit : checkSlotType p params ty = .ok ()) : Typing.SlotType p.records params ty := by
   cases ty

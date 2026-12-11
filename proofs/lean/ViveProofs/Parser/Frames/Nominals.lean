@@ -12,17 +12,17 @@ namespace ViveProofs.Parser.Frames.Nominals
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame hiding Declaration
 open Vive.Source (Declaration)
-open Operands (Operand operand_iff)
+open Operands (Operand operand_iff TypeOperand typeOperand_iff)
 open Declarations (Series manyWhile_iff)
 
 def PayloadGroup (s : Cursor) (fields : List String) (t : Cursor) :=
   ∃ names u, TokenPrefix Nominal.adjacentNames s names u ∧
-    ∃ word, Operand [",",")"] u word t ∧ (names = [] ∨ word.contains ':') ∧
+    ∃ word, TypeOperand [",",")"] u word t ∧ (names = [] ∨ word.contains ':') ∧
       Vive.Source.sharedTypes (names.map (·.text) ++ [word]) = fields
 
 theorem payloadGroup_iff : Reads Nominal.payloadGroup s fields t ↔ PayloadGroup s fields t := by
   unfold PayloadGroup
-  simp [Nominal.payloadGroup,reads_ite,takePrefix_iff,operand_iff,and_assoc,exists_and_left]
+  simp [Nominal.payloadGroup,reads_ite,takePrefix_iff,typeOperand_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨names,_,leading,word,_,read,typed,eq,rfl⟩
     exact ⟨names.toList,_,leading,word,read,by simpa using typed,eq⟩
@@ -125,13 +125,13 @@ theorem directPath (symbols : Vive.Surface.ValueNames) (base : Vive.Surface.Expr
 
 def Member (s : Cursor) (words : List String) (t : Cursor) :=
   ∃ flags u, TokenPrefix fieldPrefix s flags u ∧ ∃ selectors q, PrefixChoice u selectors q ∧
-    ∃ field v, Operand [";","}"] q field v ∧ field.contains ':' ∧
+    ∃ field v, TypeOperand [";","}"] q field v ∧ field.contains ':' ∧
     (Vive.Source.RecordMembers.expand [] [] (Vive.Source.RecordMembers.selections (flags.map (·.text) ++ selectors ++ [field])).1).isSome ∧
     (token v).text = ";" ∧ advance v = t ∧ flags.map (·.text) ++ selectors ++ [field] = words
 
 theorem member_iff : Reads Nominal.member s words t ↔ Member s words t := by
   unfold Member fieldPrefix
-  simp [Nominal.member,reads_ite,takePrefix_iff,selectedPrefix_iff,operand_iff,and_assoc,exists_and_left]
+  simp [Nominal.member,reads_ite,takePrefix_iff,selectedPrefix_iff,typeOperand_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨fs,_,flags,rest⟩
     exact ⟨fs.toList,_,flags,rest⟩
@@ -170,11 +170,11 @@ theorem Members.span (h : Members kind s words t) : Span s t := by
   exact (Span.advance.trans (items.span (fun m => m.span))).trans .advance
 
 def Alias (name : String) (s : Cursor) (words : List String) (t : Cursor) :=
-  (token s).text = "=" ∧ ∃ ty u, Operand [";"] (advance s) ty u ∧ (token u).text = ";" ∧
+  (token s).text = "=" ∧ ∃ ty u, TypeOperand [";"] (advance s) ty u ∧ (token u).text = ";" ∧
     advance u = t ∧ ["type",name,"=",ty] = words
 
 theorem alias_iff : Reads (Nominal.alias name) s words t ↔ Alias name s words t := by
-  simp [Nominal.alias,operand_iff,Alias,and_assoc,exists_and_left]
+  simp [Nominal.alias,typeOperand_iff,Alias,and_assoc,exists_and_left]
 
 theorem Alias.span (h : Alias name s words t) : Span s t := by
   obtain ⟨_,_,_,ty,_,rfl,_⟩ := h

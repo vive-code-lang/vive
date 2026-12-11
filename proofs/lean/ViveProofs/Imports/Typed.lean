@@ -6,9 +6,24 @@ import ViveProofs.Imports.Closure
     module only declares values, if a descendant supplies a frame. -/
 namespace ViveProofs.Imports.Typed
 open Vive.Surface (ModuleGraph UnitSource ImportDecl)
-open Vive.Source.FrameImports (parents valueData keep)
+open Vive.Source.FrameImports (parents lexicalData valueData keep)
 open Vive.Source.Reachable (visit)
 open Std (HashMap HashSet)
+
+open Vive.Surface (ParsedModule)
+open Vive.Surface.Frame (primitiveFields? primitiveRecords declaredTypes)
+
+/-- A projected place header keeps its authored order, field types
+    and source location. No extra permissions are generated. -/
+theorem product_iff (m : ParsedModule) (file : Option String) (h : Vive.Source.Declaration) :
+    h ∈ primitiveRecords file m ↔ ∃ d ∈ m.declarations, ∃ fields,
+      primitiveFields? (declaredTypes m) d = some fields ∧
+      h = {header := ⟨d.name.line, "record" :: d.name.text ::
+        fields.toList.map (fun (n,ty) => n.text ++ ":" ++ ty.spelling),file,d.name.column⟩} := by
+  unfold primitiveRecords
+  rw [Array.mem_filterMap]
+  refine exists_congr fun d => and_congr_right fun _ => ?_
+  cases shape : primitiveFields? (declaredTypes m) d <;> simp [shape,eq_comm]
 
 private theorem folded (xs : Array α) (step : σ → α → σ) (test : σ → Prop) (add : α → Prop)
     (each : ∀ s x, test (step s x) ↔ test s ∨ add x) (seed : σ) :
@@ -64,13 +79,14 @@ theorem physical_iff : (visit (parents g) {} g.frames.keys).contains n ↔ Suppl
       exact ⟨root,mem,path.edge ((parents_iff ..).mpr ⟨u,source,edge⟩)⟩
 
 def DataOnly (u : UnitSource) :=
-  ∀ d ∈ u.parsed.declarations, (d.value matches .domain .. | .record .. | .sum ..) = true
+  (∀ d ∈ u.parsed.declarations, (d.value matches .domain .. | .record .. | .sum ..) = true) ∧
+  ¬Vive.Surface.Frame.hasPublicProduct u.parsed
 
 theorem data_iff (g : ModuleGraph) (n : String) :
     (valueData g).contains n ↔ (∃ u ∈ g.modules, u.parsed.name.text = n ∧ DataOnly u) ∧ ¬SuppliesFrame g n := by
   let table := visit (parents g) {} g.frames.keys
   let add := fun (seen : HashSet String) (u : UnitSource) =>
-    if !g.frames.contains u.parsed.name.text && u.parsed.declarations.all (·.value matches .domain .. | .record .. | .sum ..) &&
+    if !g.frames.contains u.parsed.name.text && lexicalData u.parsed &&
         !table.contains u.parsed.name.text then seen.insert u.parsed.name.text else seen
   have each seen u : (add seen u).contains n ↔ seen.contains n ∨
       u.parsed.name.text = n ∧ DataOnly u ∧ ¬SuppliesFrame g n := by
@@ -81,8 +97,9 @@ theorem data_iff (g : ModuleGraph) (n : String) :
       · simp [table,physical_iff.mpr needs,needs]
       · have local_ : ¬g.frames.contains n := fun hit => needs (.direct (HashMap.mem_iff_contains.mpr hit))
         have physical : ¬table.contains n := mt physical_iff.mp needs
-        have all_ : u.parsed.declarations.all (·.value matches .domain .. | .record .. | .sum ..) ↔ DataOnly u :=
-          Array.all_eq_true'
+        have all_ : lexicalData u.parsed ↔ DataOnly u := by
+          simp only [lexicalData,DataOnly,Bool.and_eq_true,Bool.not_eq_true',←Bool.not_eq_true,Array.all_eq_true']
+          rfl
         by_cases data : DataOnly u
         · simp [local_,physical,all_.mpr data,data,needs]
         · simp [local_,physical,mt all_.mp data,data,needs]
@@ -102,11 +119,13 @@ theorem pending_kept (source : g.frames[g.root]? = some pending)
     (here : d ∈ pending.unit.declarations) (work : SuppliesFrame g name)
     (row : d.words = ["import",name,"as",alias]) :
     d ∈ (Vive.Source.frameRoot g).unit.declarations := by
+  have projected : d ∈ (Vive.Surface.Frame.visibleProducts pending g.modules[0]!.parsed).unit.declarations :=
+    Array.mem_append.mpr (.inl here)
   simp only [Vive.Source.frameRoot,HashMap.getD_eq_getD_getElem?,source,Option.getD_some]
   split
-  · exact here
+  · exact projected
   split
-  · exact here
-  exact Array.mem_filter.mpr ⟨here,retained work row⟩
+  · exact projected
+  exact Array.mem_filter.mpr ⟨projected,retained work row⟩
 
 end ViveProofs.Imports.Typed

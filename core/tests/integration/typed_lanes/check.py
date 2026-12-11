@@ -6,4 +6,4 @@ from runner import run
 
 
 if __name__ == "__main__":
-    run(words.fixture, sobel.fixture, maps.fixture)
+    run(words.fixture, sobel.fixture, *maps.fixtures)

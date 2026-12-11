@@ -87,6 +87,15 @@ For two destinations named `view` and `x`, write `view, x := pair()?`.
 For two ordinary locals with the same initial value, write
 `let view x:T = value`.
 
+### Separate a destination named `edit` or `move`
+
+After `let saved:word`, the call `invoke pair n edit saved ?`
+can read `edit saved` as one argument if `edit` is a fresh name.
+To pass two destinations, use `invoke pair(n, edit, saved)?`
+or declare both names first. The same rule applies to `move`.
+To pass two owners, repeat the mode, as in
+`if try choose move first move second key`.
+
 ### Keep nominal types when adopting built-in names
 
 Braced value modules accept `word`, `bool`, the signed and unsigned
@@ -158,8 +167,9 @@ words. Draft 490 could join `a b` into one name `ab`. For one input spell
 Inside a package, `import low as m` followed by `import high as m`
 could silently redirect `m.read()?` to another module. A file and
 a package module could also share an alias. These conflicts now
-produce `S_IMPORT`. Remove an unused import or rename the two aliases
-and call the intended module.
+produce `S_IMPORT`. This includes implicit qualifiers. For example,
+`import disk` conflicts with `import high as disk`. Remove an unused
+import or choose distinct qualifiers and update each call.
 
 ```vive
 import low as a
@@ -177,9 +187,11 @@ and both modules provide the procedure, the short call is ambiguous.
 Use `import alpha as a` and call `a.value(x)?` to select that
 module. For a type shared by two imports, use `a.Cell` or define
 `private type Cell = a.Cell`. A qualifier stays in the file
-that declares it. In a package, a typed import and a plain file
-can also expose the same short name. Qualify the typed call. Use
-the same qualifier for constructors such as `a.Cell(x)`.
+that declares it. In a package, a public procedure in **another
+file of your own module** takes precedence over an open file import.
+If both define `value`, check what `value(x)?` calls. To keep the
+imported procedure, add `import disk as d` in the calling file and
+write `d.value(x)?`. Use the same qualifier for `d.Cell(x)`.
 
 An import alias must be one identifier. After `import util.steps as steps`,
 call `steps.next(x)?`. Replace numeric or dotted aliases at each use.
@@ -279,6 +291,14 @@ VIVE
 ```json
 {"status":"ok","result":[0,65536]}
 ```
+
+### Type a helper called with a shadowing local
+
+In `private fn relay(n:word)`, a nested `let n:u8 = 7` or a loop index named `n`
+hides the input. With `valid(n)?` inside that block, draft 490 could
+infer `word` for the private helper from the hidden input. If the
+checker reports `S_INFERENCE`, declare `private fn valid(value:word)`
+to keep that width. After the block, `n` refers to the input again.
 
 ### Keep declarations outside code lists
 
@@ -380,6 +400,9 @@ Keep the source and the rest of the command. Package commands stay the same.
 | `core/.lake/build/bin/vive run FILE f 10` | `./vive run FILE f 10` |
 | `core/.lake/build/bin/vive coverage FILE f` | `./dev coverage FILE f` to build and run the proof tools |
 
+With the installed compiler, use `vive lsp` or `vive holes FILE`.
+In a built checkout use `./vive lsp` or `./vive holes FILE`.
+
 Standalone `--inputs` accepts an ordered list like `--inputs 2 true` or the
 original JSON array `--inputs '[2,true]'`. Use `-o` or `--output` for a build.
 
@@ -415,6 +438,8 @@ and the [numeric control](numeric-control.md) for build options.
 
 `./vive run FILE NAME` accepts `hex:0123` for a byte view and `span:10,20`
 for a read-only word span. Pass live inputs in declaration order.
+You can use `main` as the name of a procedure with borrowed inputs
+or a floating result. A closed service `main` still reports `rows`.
 For Boolean inputs use `true` or `false`. Boolean procedure results
 are 1 or 0, just as in C. One result keeps its scalar format. Zero or several results form an
 array. On refusal `result` is null. Earlier byte edits are still visible
@@ -467,9 +492,12 @@ in the same order or select them once in the common caller.
 In `emit-core-exports` and `build-lib`, `--core-library std/utf8`
 looks for `std/utf8.vive` in the current directory first, then the
 installed Core file. Use `./std/utf8.vive` to require the local copy.
-Generated Core refers to providers relative to its output directory.
-A bundle also refers to the original module. Keep those files available
-when compiling the exports.
+If generated Core still imports Surface modules, each module can infer
+its providers from the same SDK. To use a different SDK, select the
+providers explicitly when emitting Core. Keep the imported sources
+and selected providers available at the emitted relative paths.
+With `-o out/entry.vive`, imports are relative to `out`. If you
+redirect stdout, the base is the current working directory.
 
 For a project with a public value function, use
 `./vive surface run PROJECT --entry module.name --inputs VALUE...`
@@ -610,6 +638,7 @@ Keep the spelling on the left when it expresses your intent.
 | Read a code column | `Op_cost[i]` | `Op.cost[i]` unless a local shadows `Op` |
 | Build a fixed array | `let v:u8[2] = .(3 7)` | `v:u8[2] := [3 7]` |
 | Infer a fixed word array | `let v:word[3] = .(3 5 7)` | `v := [3 5 7]` |
+| Read a literal window | `text := "é.\0"` then `return text[first..].len` | `return "é.\0"[first..].len` |
 | Borrow byte views | `rows:bytes[] := ["OK", payload]` | `rows := ["OK", payload]` for `payload:bytes` |
 | Bind a variant’s declared fields | `Shift(first, last) => ...` | `Shift(..) => ...` |
 | Construct a variant | `let a:Action = Keep()` | `a := Action.Keep()` |
@@ -641,6 +670,10 @@ Use `fma(a, b, c)` when you want the product and sum rounded once.
 Keep `a * b + c` when separate roundings matter. In a floating context
 `static(7 / 2)` gives 3.5. In `f32(7 / 2)` the integer division gives 3
 before the conversion.
+
+Keep digits together in an array count. Write `u8[12]` for twelve
+bytes or `u8[1+2]` for three. In a value expression, `[1 2]` constructs
+two elements.
 
 For `-> kind:word, width flags:word=0`, `return 7 32` gives
 `7,32,0`. You can still omit the whole defaulted group. A bare `return`
@@ -694,6 +727,10 @@ A procedure of the same name takes precedence over a fragment.
 | Return a value | `pub twice(x:N) -> N { return x+x; }` | `pub twice(x:N) -> N => x+x;` |
 | Choose a returned value | `{ if a < b { return a; } return b; }` | `=> if a < b then a else b;` |
 | Declare a nominal domain | `domain Word = 0..18446744073709551615;` | `domain Word = word;` |
+
+A public record of built-in widths can serve both value and place
+functions. For example, declare `pub record Count { value:word; }`
+once and import it in both callers.
 
 In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
 You can use `sum` as a function, local or field name.

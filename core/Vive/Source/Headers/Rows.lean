@@ -18,6 +18,19 @@ def codeBody (text : String) (c : Cursor) (d : Declaration) (layout := false) : 
 termination_by text.utf8ByteSize - c.byte
 decreasing_by exact c.progress _h
 
+/-- An assignment can span words on either side of the equals sign.
+    Join the spellings before assigning one member per row. -/
+def assignmentWord (left : String) : List String → List String
+  | right :: tail =>
+    if left.endsWith "=" || right.startsWith "=" then (left ++ right) :: tail
+    else left :: right :: tail
+  | [] => [left]
+
+def memberRow (row : Line) : Line :=
+  if row.words.any (fun word => word.startsWith "=" || word.endsWith "=") then
+    {row with content := .text (row.words.foldr assignmentWord [])}
+  else row
+
 /-- Each untyped member gets its own row, so `columns` can name a
     member without declaring a schema. Columns retain the header site. -/
 def catalogRows (header : Line) (schema : List String) (body : Array Line) : Array Line :=
@@ -27,11 +40,11 @@ def catalogRows (header : Line) (schema : List String) (body : Array Line) : Arr
 
 def catalogDeclaration (form : Catalog) (header : Line) (read : Bool → Array Line) : Declaration :=
   match form with
-  | .block => {header,body:=read false}
+  | .block => {header,body:=(read false).map memberRow}
   | .row opts first rest =>
-    {header := {header with content := .text opts},body := #[{header with content := .text (first :: rest)}]}
+    {header := {header with content := .text opts},body := #[memberRow {header with content := .text (first :: rest)}]}
   | .layout opts fields =>
-    {header := {header with content := .text opts},body := catalogRows header fields (read true)}
+    {header := {header with content := .text opts},body := catalogRows header fields ((read true).map memberRow)}
 
 /-- All catalog forms share column and member admission. -/
 def codeDeclaration (source : String) (after : Cursor) (header : Line) : Except String (Cursor × Declaration) := do

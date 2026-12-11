@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/collections/retained-forwarders'
@@ -24,10 +24,7 @@ def edited_tree(source, target, edits):
     return target / 'entry.vive'
 
 
-class RetainedPairForwarders(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class RetainedPairForwarders(CoreTestCase):
     def test_all_three_treatments_keep_selected_API_and_checked_Core(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

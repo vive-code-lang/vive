@@ -157,7 +157,7 @@ def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) (frames? : Opt
   let m := if let some frames := frames? then valueBodies m frames else m
   let frames := (frames?.map (·.members)).getD {}
   let byName := checkedIndex m.functions
-  let schemes := Std.HashMap.ofList (m.numericSchemes.toList.map fun scheme => (scheme.decl.name.text,scheme))
+  let schemes := numericIndex m.numericSchemes
   let lookup := fun name => do
     if let some f := frames[name]? then return Member.frame f
     if let some scheme := schemes[name]? then return Member.scheme scheme

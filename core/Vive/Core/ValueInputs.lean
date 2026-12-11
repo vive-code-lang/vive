@@ -1,3 +1,4 @@
+import Vive.Core.ValueInputs.Cleanup
 import Vive.Analysis.NameIndex
 import Vive.Analysis.Membership
 import Vive.Core.StagedResults
@@ -127,31 +128,6 @@ def bodyScope (d : Proc) : Proc := Id.run do
     locals
     yes := d.yes.map formal
     no := d.no.map formal }
-
-/-- The caller's retained word sits outside the body-visible copies. -/
-def retained (d : Proc) (i : Nat) := d.args[i]?.any fun s =>
-  (s.binding matches some (.value _)) || d.valueInputs.contains s.name
-
-abbrev clearedSlot? (held : Bool) (ty : Ty) (i : Nat) : Option Nat :=
-  if !held && (ty == .word || ty == .owner) then some i else none
-
-/-- A bank cleanup clears words and owners outside the retained inputs. -/
-def clearing (d : Proc) (entry : Slot × Nat) := clearedSlot? (retained d entry.2) entry.1.ty entry.2
-
-def cleanup (d : Proc) := d.slots.zipIdx.filterMap (clearing d)
-
--- Index the declaration once when clearing an entire frame.
-private def indexedCleanup (d : Proc) :=
-  let args := d.args.toArray
-  let names := membership d.valueInputs
-  d.slots.zipIdx.filterMap fun entry =>
-    let held := args[entry.2]?.any fun s => (s.binding matches some (.value _)) || names.get s.name
-    clearedSlot? held entry.1.ty entry.2
-
-@[csimp] private theorem cleanup_eq : cleanup = indexedCleanup := by
-  funext d
-  unfold cleanup indexedCleanup clearing
-  simp only [retained,List.getElem?_toArray,membership]
 
 /-- Omitted operands bind a prefix of source formals. Child-to-child
     forwarding binds that prefix before expansion. In a lowered child

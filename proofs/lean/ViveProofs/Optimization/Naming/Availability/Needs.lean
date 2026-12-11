@@ -31,10 +31,10 @@ theorem packed (ok : Check.transfer c pc (SlotState.hasLoan f) f (.pack dst fiel
     split at do_ <;> try simp only [pure_bind] at do_
     all_goals
       obtain ⟨_,tested,_⟩ := Result.bind_ok do_
-      first | exact fun i h => required (eachM tested i h) | skip
+      first | exact fun i h => required (Result.forM_ok_iff.mp tested i h) | skip
     obtain ⟨_,_,more⟩ := Result.bind_ok do_
     obtain ⟨_,tested,_⟩ := Result.bind_ok more
-    exact fun i h => required (eachM tested i h)
+    exact fun i h => required (Result.forM_ok_iff.mp tested i h)
   simp only [Needs,Traversal.packing,List.forall_mem_append,List.forall_mem_map,List.forall_mem_cons,Requested]
   simpa using all
 

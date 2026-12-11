@@ -150,17 +150,17 @@ abbrev Extension := List Formal → Frame → Option (Scalar.TokenReader Block)
 def fromTokens (l : Layout) (ts : Tokens) (extend : Extension) : Option Code := do
   let .name "static" :: .name "inline" :: .name retTy :: _ := ts | none
   let exceptional := retTy == "int"
-  let entries := fun vs body => do
-    let frame ← allocate l 0 vs
-    let plain := block l exceptional vs frame
-    let read := match extend vs frame with
-      | none => plain
-      | some extra => fun t => extra t <|> plain t
-    (Scalar.Parser.labelledBlocks read body).map ([],·)
-  let w ← Scalar.Parser.readTokens (declarations exceptional) entries ts
-  let vars ← allocate l 0 w.vars
-  let extent := (vars.map (·.2.shape.width)).sum
-  return ⟨w,←modes l w.params,extent,exceptional⟩
+  let decls := declarations exceptional
+  let start ← Scalar.Parser.beginning (fun _ rest => some ((),rest)) decls ts
+  let vs := start.args ++ start.locals
+  let frame ← allocate l 0 vs
+  let plain := block l exceptional vs frame
+  let read := match extend vs frame with
+    | none => plain
+    | some extra => fun t => extra t <|> plain t
+  let entries := Scalar.Parser.labelled (fun _ => read)
+  let (w,_) ← Scalar.Parser.readBody decls.name entries ts start
+  return ⟨w,←modes l w.params,frame.extent,exceptional⟩
 
 def parse (l : Layout) (text : String) : Option Code := do
   fromTokens l (←Scalar.Lexer.functionTokens text) (fun _ _ => none)

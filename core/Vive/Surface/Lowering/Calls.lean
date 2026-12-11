@@ -80,18 +80,20 @@ def publish (site : Site) (v : Value) : Emit Unit := do
   emit site ["return","ok"]
 
 /-- An immutable alias reuses the physical operand and its arithmetic facts.
-    Copies to or from mutable homes carry no reusable definition. -/
+    A mutable binding retains only the upper bound of its carrier. -/
 def bindResult (name : Token) (v : Value) : Emit Unit := do
-  let mutableBinding := (← read).assigned.contains name.text
+  let ctx ← read
+  let mutableBinding := ctx.assigned.contains name.text
   let mutableHomes := (← get).mutableHomes
   let homeOf := fun operand => do
     if !mutableBinding && !mutableHomes.contains operand then return operand
     let home ← slot
     moveTo name.toSite home operand
     return home
-  let ty := (← read).fn.bind fun f => f.bindings[name.toSite.key]?
+  let ty := ctx.fn.bind fun f => f.bindings[name.toSite.key]?
   let home ← homeOf v.operand
   let tail ← v.tail.mapM homeOf
-  bind name {name := home, tail, kind := v.kind, type := ty, upper := if mutableBinding then limit else v.upper}
+  let upper := if mutableBinding then (wordMask (ty.bind ctx.types.integerRep?)).toNat else v.upper
+  bind name {name := home, tail, kind := v.kind, type := ty, upper}
 
 end Vive.Surface.Lowering

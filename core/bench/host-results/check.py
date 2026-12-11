@@ -20,8 +20,21 @@ def main():
     native, vive = args.bin_dir / "nativeC", args.bin_dir / "vive"
     fixture = HERE / "results.vive"
     subprocess.run(["lake", "env", "lean", "--run", HERE / "Reference.lean"], cwd=CORE, check=True)
+
+    def run(*args, source=fixture):
+        return json.loads(subprocess.check_output([vive, "run", source, *args]))
+
     with TemporaryDirectory() as tempdir:
         temp = Path(tempdir)
+        entry = temp / "entry.vive"
+        entry.write_text("fn main(input:bytes) -> count first:word\n  return input.len, input[0]\n")
+        assert run("main", "hex:ff", source=entry) == {"status": "ok", "result": [1, 255]}
+        assert run("main", "hex:", source=entry) == {"status": "err", "result": None}
+        entry.write_text("fn main(): f64 = 1.0\n")
+        assert run(source=entry) == {"status": "ok", "result": 0x3ff0000000000000}
+        entry.write_text("fn main() -> a b:word = 1,2\n")
+        assert [row["word"] for row in run(source=entry)["rows"]] == [1, 2]
+
         units = []
         for name in ("frame_shape", "three", "one", "copy_pair"):
             unit = temp / f"{name}.c"
@@ -66,9 +79,6 @@ def main():
                         "-o", temp / "pointer.o"], check=True)
         missing = subprocess.run([native, "export", fixture, "missing", "vive_missing"], text=True, capture_output=True)
         assert missing.returncode and "'right' must be live on success" in missing.stderr, missing
-
-    def run(*args):
-        return json.loads(subprocess.check_output([vive, "run", fixture, *args]))
 
     assert run("three", "7") == {"status": "ok", "result": [7, 8, 9]}
     assert run("copy_pair", "hex:0123", "hex:0000") == {

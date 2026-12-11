@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Requirements
-import Vive.Core.Check.Nominals
+import Vive.Core.Check.Declared
 import Vive.Core.Check.Contract
 
 /-! The optional forget permission attached to a local slot comes

@@ -186,28 +186,43 @@ private def mainSignature (out : String) (physical? : Option Core.Proc) : List S
     else "=" :: fields
   Signature.words ("result?:word" :: Std.GrantSyntax.grantWords c.entry) (exit true) (exit false)
 
+/-- A scalar boundary has one vacant word anywhere among the live inputs. -/
+private structure WordLayout where
+  inputs : List String
+  result : String
+  position : Nat
+
+@[specialize] private def wordLayout? (slots : List α) (name : α → String) (live word : α → Bool) :
+    Option WordLayout := do
+  guard (slots.all word)
+  let (before,rest) := slots.span live
+  let result :: after := rest | none
+  guard (after.all live)
+  return ⟨(before ++ after).map name,name result,before.length⟩
+
 /-- Build the scalar executable entry for an already-checked callable frame. -/
 def wordMain (target : String) (root : Declaration) (args : Array UInt64)
     (physical? : Option Core.Proc := none) : Except String Declaration := do
   let site := root.header
-  let formals := root.procedure.get!.frame.formals
-  let incoming := formals.filter (·.live)
-  let outgoing := formals.filter (!·.live)
-  let error := fun code msg => failAt (site.file.getD "<source>") (Site.atPosition site.number site.column) code msg
-  unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
+  let proc := root.procedure.get!
+  let error {α : Type} (code msg : String) : Except String α :=
+    failAt (site.file.getD "<source>") (Site.atPosition site.number site.column) code msg
+  let layout? := match physical? with
+    | some p => wordLayout? p.args (·.name) (·.live) (fun s => s.ty == Core.Ty.word && s.brand.isNone)
+    | none => wordLayout? proc.frame.formals (·.name) (·.live) (·.type == some "word")
+  let some layout := layout? |
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
   unless Targets.name target == target do
     error "S_UNSUPPORTED" "standalone execution requires a concrete entry. Call the generic procedure from a scalar wrapper."
-  unless incoming.length == args.size do
-    error "S_INPUT" (inputArityError root.procedure.get!.name (incoming.map (·.name)) args.size)
-  let signature := mainSignature outgoing.head!.name physical?
+  unless layout.inputs.length == args.size do
+    error "S_INPUT" (inputArityError proc.name layout.inputs args.size)
+  let signature := mainSignature layout.result physical?
   let frame ← Signature.parse signature
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]
   if !names.isEmpty then body := body.push {site with content := "locals" :: names.toList.map (· ++ ":word")}
   for (n,v) in names.zip args do body := body.push {site with content := ["set",n,toString v]}
-  let actuals := (incoming.zip names.toList).foldl (init := ({} : Std.HashMap String String)) fun a (f,n) => a.insert f.name n
-  let call := formals.map fun f => actuals.getD f.name "result"
+  let call := names.toList.insertIdx layout.position "result"
   body := body.push {site with content := ["call",target] ++ call ++ ["else","refused"]}
   body := body.push {site with content := ["return","ok"]}
   body := body.push {site with content := ["refused:","return","err"]}

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.TreeMap.Basic
+import Vive.Surface.Host.Fields
 import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax.Declarations
 
@@ -98,7 +99,7 @@ structure TypeEnv where
   residentProducers : Std.HashMap String String := {}
   residentInputs : Std.HashMap String (Array ResidentInput) := {}
   contextualPositions : Bool := true
-  hosts : Std.HashMap String (Array (String × Ty)) := {}
+  hosts : Host.FieldIndex := {}
   procedures : Std.HashSet String := {}
   signatures : Std.HashMap String FunctionType := {}
   deriving Inhabited
@@ -126,10 +127,11 @@ def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
 def TypeEnv.integerRep? (e : TypeEnv) (ty : Ty) : Option Core.IntRep :=
   (e.domain ty).map NumericDomain.rep
 
-/-- Signed values are sign-extended in their physical word. -/
-def TypeEnv.complementMask (e : TypeEnv) (ty : Ty) : UInt64 := Id.run do
-  let some rep := e.integerRep? ty | return -1
-  return if rep.signed then -1 else rep.upper.toNat.toUInt64
+/-- Bits that can be set in a transported word. Signed integers are
+    sign-extended. A declared interval keeps its 64-bit carrier. -/
+def wordMask : Option Core.IntRep → UInt64
+  | some rep => if rep.signed then -1 else rep.upper.toNat.toUInt64
+  | none => -1
 
 /-- A resolved type keeps its meaning across module boundaries. In a
     local body a helper wins even while its signature awaits inference. -/

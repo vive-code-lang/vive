@@ -39,8 +39,17 @@ structure Files where
   frameImports : Std.HashMap String FrameInterface := {}
   publicCalls : Surface.Frame.Callables := {}
 
+/-- Qualify projected records when reading a value module's physical
+    declarations. The captured lexical module keeps its original names. -/
+def Files.valueUnit (files : Files) (path : String) (unit : Module) : Module := Id.run do
+  let some names := files.names[path]? | return unit
+  if names.types.isEmpty then return unit
+  let declarations := unit.declarations.map fun d =>
+    if d.words.head? == some "record" then names.types.declaration d else d
+  return {unit with declarations}
+
 def Files.declaredModule? (files : Files) (path : String) : Option Module :=
-  files.frames[path]?.map (·.unit) <|> files.surfaceModules[path]?.map (·.unit)
+  files.frames[path]?.map (·.unit) <|> files.surfaceModules[path]?.map (files.valueUnit path ·.unit)
 
 /-- Include lexical dependencies once without treating them as independently linked Core modules. -/
 def Files.sourceTexts (files : Files) : Texts := Id.run do

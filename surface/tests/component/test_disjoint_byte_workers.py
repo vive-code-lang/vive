@@ -1,18 +1,15 @@
 """One typed mutable root lends complementary windows only until the task join."""
 from pathlib import Path
 import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/concurrency/disjoint-byte-workers'
 
 
-class DisjointByteWorkers(unittest.TestCase):
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class DisjointByteWorkers(CoreTestCase):
     def setUp(self):
         self.source = (PACKET/'source.vive').read_text()
 

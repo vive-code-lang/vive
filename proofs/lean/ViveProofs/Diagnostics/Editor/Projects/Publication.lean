@@ -59,7 +59,10 @@ theorem published (known : Saved old) (ok : Returned (Project.check spec deps ol
   unfold Project.check at ok
   cases ar : spec.archive <;> rw [ar] at ok
   · simp only [proceed] at ok
-    obtain ⟨a,mid,run,ok⟩ := then_.mp ok
+    obtain ⟨loaded,step,readFiles,ok⟩ := then_.mp ok
+    obtain ⟨a,mid,checked,ok⟩ := then_.mp ok
+    have run : Returned (admit spec deps old texts) u a mid :=
+      then_.mpr ⟨loaded,step,readFiles,checked⟩
     obtain ⟨docs,stop,read,ok⟩ := then_.mp ok
     cases (given.mp ok).1
     exact .source ⟨deps,old,texts,u,mid,stop,ar,known,run,read,rfl,rfl,rfl⟩

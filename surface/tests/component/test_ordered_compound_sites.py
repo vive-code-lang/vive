@@ -6,16 +6,13 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/ordered-compound-sites'
 
 
-class OrderedCompoundSites(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class OrderedCompoundSites(CoreTestCase):
     def test_three_exact_actors_keep_API_and_Core_in_both_modes(self):
         cases = json.loads((PACKET / 'CASES.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:

@@ -8,8 +8,8 @@ variable [Measure]
 abbrev Map := Nat → Roots
 abbrev Table := Array Row
 
-def selected (p : Checked) (q : CheckedProc) := (List.range q.decl.slots.length).filter (tracks p q)
-def formal (p : Checked) (q : CheckedProc) := (List.range q.decl.args.length).filter (tracks p q)
+def selected (p : Checked) (q : CheckedProc) := Analysis.Indexed.matching q.decl.slots (tracks p)
+def formal (p : Checked) (q : CheckedProc) := Analysis.Indexed.matching q.decl.args (tracks p)
 def here (t : Table) (pc : Nat) := t[pc]?.getD #[]
 
 private def mergeRoots (old add : Roots) := add.foldl (fun out x => if x ∈ out then out else x::out) old

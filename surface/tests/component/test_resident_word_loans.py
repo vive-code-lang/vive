@@ -1,32 +1,19 @@
 """Fresh resident word loans have lexical Source authority and ordered Core cleanup."""
 from copy import deepcopy
 from pathlib import Path
-import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/resident-word-loans'
 CORE = ROOT/'core/std/vector_transfer.vive'
 
 
-class ResidentWordLoans(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-resident-word-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
+class ResidentWordLoans(ProviderTestCase):
+    provider_path = CORE
 
     def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
         self.source = (PACKET/'candidate.vive').read_text()
         self.control = (PACKET/'control.vive').read_text()
 

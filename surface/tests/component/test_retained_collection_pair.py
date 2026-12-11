@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/collections/retained-pair'
@@ -19,10 +19,7 @@ def edited(base, edits):
     return base
 
 
-class RetainedCollectionPair(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class RetainedCollectionPair(CoreTestCase):
     def admit_core(self, checked, directory, label):
         for mode in ('inline', 'shared'):
             core, mapping = export(checked, 'run', calls=mode)

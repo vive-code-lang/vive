@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 LIBRARY = ROOT/'surface/std/vector.vive'
@@ -14,10 +14,7 @@ PACKET = ROOT/'surface/tests/stdlib/vector-mutations'
 CORE = ROOT/'core/std/vector_transfer.vive'
 
 
-class StandardVectorMutations(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class StandardVectorMutations(CoreTestCase):
     def test_actual_Core_modes_and_word_exit_masks(self):
         for name in ('insert', 'remove', 'swap_remove'):
             run = subprocess.run([ROOT/'surface/vive', 'signature', CORE,

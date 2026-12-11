@@ -8,16 +8,13 @@ import unittest
 
 from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/pure-aggregate-helpers'
 
 
-class PureAggregateHelpers(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class PureAggregateHelpers(CoreTestCase):
     def test_all_selected_aggregate_helper_APIs_and_Core_remain_exact(self):
         apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:

@@ -140,17 +140,16 @@ private def check (frame : Frame root all f) (pc : Nat) : Result (PLift (Landing
     else .error s!"{f.key.1}:{pc}: missing reachable refusal"
   | _,_ => .error s!"{f.key.1}:{pc}: unrecognized or missing block"
 
-private def livePositions (q : CheckedProc) (bits : Array Bool) :=
-  (List.range q.code.size).filter (fun pc => bits[pc]?.getD false)
+private def livePositions (bits : Array Bool) :=
+  Analysis.Indexed.filterMapArray bits fun pc live => if live then some pc else none
 
-def positions (q : CheckedProc) := livePositions q (q.reachableMask.toOption.getD #[])
+def positions (q : CheckedProc) := livePositions (q.reachableMask.toOption.getD #[])
 
-private theorem included (ran : q.reachableMask = .ok bits) (visited : ProcFlow.Visited q.code pc) :
-    pc ∈ livePositions q bits := by
-  obtain ⟨size,live⟩ := CheckedProc.reachableMask_exact ran
-  have at_ := (live pc).mpr visited
-  have bound : pc < q.code.size := by rw [←size]; exact (Array.getElem?_eq_some_iff.mp at_).1
-  simp [livePositions,at_,bound]
+private theorem included {q : CheckedProc} (ran : q.reachableMask = .ok bits) (visited : ProcFlow.Visited q.code pc) :
+    pc ∈ livePositions bits := by
+  refine List.mem_filterMap.mpr ⟨(true,pc),?_,rfl⟩
+  apply List.mem_zipIdx_iff_getElem?.mpr
+  simpa using ((CheckedProc.reachableMask_exact ran).2 pc).mpr visited
 
 def Complete (root : String) (all : List (Member p u)) (f : Member p u) := ∀ pc, ProcFlow.Visited f.proc.code pc → Landing root all f pc
 
@@ -162,7 +161,7 @@ private def certifyBody (ctx : ViewC.Group.AccessContext p root) (all : List (Me
     let plan := ctx.plan (ScalarC.Workers.bounds f.proc)
     let analysis : Machine.Analysis f.proc := {bounds := plan.stored, gaps := plan.gaps}
     let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,analysis,plan⟩
-    let cases_ ← Certification.all (check frame) (livePositions f.proc bits)
+    let cases_ ← Certification.all (check frame) (livePositions bits)
     return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
 
 def represented (rs : List Record) := RecordForms rs ∧ Reference.Typed.WordTags rs

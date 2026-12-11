@@ -2,11 +2,11 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.native import Diagnostic, export, load
 
 ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/resources/unchanged-scalar-match'
@@ -17,17 +17,7 @@ LIST_ADOPTION=json.loads((ROOT/'surface/tests/resources/ordinary-duty-matches/AD
 SCOPED_ADOPTION=json.loads((ROOT/'surface/tests/resources/scoped-duty-matches/ADOPTION.json').read_text())
 
 
-class UnchangedScalarMatch(unittest.TestCase):
-    def core_admits(self,path):
-        run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',path],capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'actual Core exit {run.returncode}\n{run.stdout}{run.stderr}')
-
-    def provider(self,path,directory):
-        self.core_admits(path)
-        run=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',path],capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'provider actual exit {run.returncode}\n{run.stdout}{run.stderr}')
-        return Provider.for_source(path,json.loads(run.stdout)['interface'],output_directory=directory)
-
+class UnchangedScalarMatch(CoreTestCase):
     def checked_Core(self,checked,directory,label):
         for mode in ('inline','shared'):
             core,mapping=export(checked,'run',calls=mode);self.assertTrue(mapping)

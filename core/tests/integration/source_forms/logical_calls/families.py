@@ -407,13 +407,26 @@ fn caller n -> ordinary inherited override
         (self.work / "lane.vive").write_text("""codes Lane = Left Right lookup
 fn move_lane(x:word) -> y:word = x + Lane::Right
 """)
-        source = """codes Phase = Idle Wait=7 Resume
+        source = """codes Phase = Idle Wait = 7 Resume
 import lane.vive
 struct Page words:array<word,Lane.len>
 fn caller(x:word) -> a b c:word = Phase::Resume, Lane::Left, move_lane(x)?
 """
         fn = self.export(source, [WORD])
         assert observe(fn, 3) == (8, 0, 4)
+        self.check_framed()
+
+    def test_grouped_code_assignments(self):
+        source = """codes Phase lookup parse_phase by tag columns tag:bytes cost:u8
+  (Idle= 0 Wait =1) (..) 7
+  Resume "=" 9
+fn caller() -> idle wait cost:word
+  first := parse_phase("Idle")?
+  second := parse_phase("Wait")?
+  last := parse_phase("=")?
+  return first, second, Phase.cost[last]
+"""
+        assert observe(self.export(source, [])) == (0, 1, 9)
         self.check_framed()
 
     def test_code_masks(self):
