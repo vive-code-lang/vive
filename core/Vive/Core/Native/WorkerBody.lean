@@ -466,7 +466,7 @@ private def Emitter.zeroRepeat? (e : Emitter) : Option String := do
   return "  if (" ++ zero ++ ") return vv_buffer_zeroed(&" ++ e.place 0 ++ ", " ++
     e.place 1 ++ e.layout.storeArgs elem ++ ");"
 
-def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
+def WorkerPlan.emitWorker (w : WorkerPlan) (read : TableReader)
     (prototype : String) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (region : Option Region.Emission) : Result String := do
   let e := w.toEmitter
@@ -595,7 +595,7 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
     [e.sourceHelper (C.function prototype [.text s!"  return {target}_reserved({actuals});"])]
   body ++ "\n\n" ++ String.intercalate "\n\n" (activation :: ordinary)
 
-def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
+def WorkerPlan.emit (w : WorkerPlan) (read : TableReader)
     (prototype : String) (sites : List Parallel.Site) (direct : String → Bool := fun _ => false) :
     Result String := do
   let e := w.toEmitter

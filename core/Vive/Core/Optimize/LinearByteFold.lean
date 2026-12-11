@@ -1,13 +1,12 @@
 import Vive.Core.Optimize.LinearByteFold.Algebra
 import Vive.Core.Optimize.LinearByteFold.Transition
+import Vive.Core.TableReader
 
 namespace Vive.Core.LinearByteFold
 
-abbrev ReadTable := String → TableSpec → Result (Array UInt64)
-
 /-- The initializer and all folds in this specialization use the same result.
     The prepared batch remains responsible for sharing across specializations. -/
-def reader (p : Checked) (materialize : ReadTable) : ReadTable :=
+def reader (p : Checked) (materialize : TableReader) : TableReader :=
   let entries := p.procs.foldl (init := ({} : Std.HashMap String (Thunk (Result (Array UInt64))))) fun m proc =>
     match proc.decl.tabulate with
     | some spec => if spec.count == 256 then
@@ -54,7 +53,7 @@ theorem Analysis.forWords_eq (a : Analysis) (words : Array UInt64) :
 
 abbrev PreparedKernels := TableSpec → Option Analysis
 
-private def Source.kernel? (p : Checked) (read : ReadTable) (prepared : PreparedKernels) : Source → Option Kernel
+private def Source.kernel? (p : Checked) (read : TableReader) (prepared : PreparedKernels) : Source → Option Kernel
   | .literal table => Kernel.ofWords? table.words
   | .call name => do
     let proc ← p.findProc? name
@@ -71,7 +70,7 @@ private def Source.kernel? (p : Checked) (read : ReadTable) (prepared : Prepared
       let .ret true ← proc.code[yes]? | none
       Kernel.ofWords? table.words
 
-def planAt? (p : Checked) (effects : EffectPlan) (read : ReadTable) (prepared : PreparedKernels)
+def planAt? (p : Checked) (effects : EffectPlan) (read : TableReader) (prepared : PreparedKernels)
     (proc : CheckedProc) (info : Loops.Info proc) (region : Loops.Region) (live : Thunk (Array Nat)) (derive : Bool) : Option Plan := do
   let (loop,cap) ← match find? proc region.header with
     | some loop => pure (loop,0xffffffffffffffff)

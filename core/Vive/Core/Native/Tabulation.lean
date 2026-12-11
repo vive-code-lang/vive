@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Integer
 import Vive.Core.Native.Literals
-import Vive.Core.Tabulate
+import Vive.Core.TableCheck
+import Vive.Core.TableReader
 import Vive.Core.TableDomain
 
 namespace Vive.Core.Native

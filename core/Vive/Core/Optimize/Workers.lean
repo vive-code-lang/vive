@@ -85,7 +85,7 @@ def WorkerPlan.uses (w : WorkerPlan) (kind : Loops.Kind) (head : Option Nat := n
 
 /-- Frame-sensitive selection is performed once before prototypes, helper
     declarations, diagnostics and worker bodies consume the same choices. -/
-private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (read : LinearByteFold.ReadTable)
+private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (read : TableReader)
     (prepared : LinearByteFold.PreparedKernels) : WorkerPlan := Id.run do
   let folds := Loops.Worker.folds graph effects e.proc e.loops.info read prepared (e.inBounds · .ordinary) e.deriveFolds
   let candidates := e.loops.candidates
@@ -102,7 +102,7 @@ private def Frame.select (e : Frame) (graph : Checked) (effects : EffectPlan) (r
   let finiteRow := e.finiteRow.filter fun r => bodies.any (·.uses .finiteFma r.head)
   return {toFrame := {e with finiteRow}, bodies := bodies.reverse}
 
-def select (graph : Checked) (effects : EffectPlan) (frames : List Frame) (read : LinearByteFold.ReadTable)
+def select (graph : Checked) (effects : EffectPlan) (frames : List Frame) (read : TableReader)
     (prepared : LinearByteFold.PreparedKernels) : List WorkerPlan :=
   let workers := frames.map fun frame => frame.select graph effects read prepared
   let finite := workers.filterMap fun w => w.finiteRow.map (·.name)
