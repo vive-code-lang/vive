@@ -19,12 +19,6 @@ theorem Reference.alloc_frame (raw : runOp policy s mem (.alloc d size) = .ok ou
     · exact Or.inl ⟨rfl,rfl⟩
     · exact Or.inr ⟨rfl,_,rfl⟩
 
-private theorem fold_size {f : Slots → α → Slots} (fixed : ∀ s a, (f s a).size = s.size)
-    (xs : List α) (s : Slots) : (xs.foldl f s).size = s.size := by
-  induction xs generalizing s with
-  | nil => rfl
-  | cons a rest ih => exact (ih _).trans (fixed s a)
-
 private theorem new_owner_frame (raw : newOwner policy s mem d n init = .ok out) :
     out.slots = s ∨ ∃ value, out.slots = s.set! d value := by
   unfold newOwner at raw
@@ -93,19 +87,20 @@ theorem Reference.reserved (raw : runOp policy s mem (.reserve d arg) = .ok out)
       · cases done
         simp [bound,Array.set!_eq_setIfInBounds,IndexedBuffer.extend] <;> omega
 
-private theorem new_owner_size (raw : newOwner policy s mem d n init = .ok out) : out.slots.size = s.size := by
+private theorem new_owner_size :
+    Result.Ensures (fun out : Effect => out.slots.size = s.size) (newOwner policy s mem d n init) := by
+  unfold Result.Ensures
+  intro out raw
   rcases new_owner_frame raw with same | ⟨v, same⟩ <;> simp [same, Array.set!_eq_setIfInBounds]
-
-private theorem clear_size (xs : List Nat) (s : Slots) :
-    (xs.foldl (fun s i => s.set! i none) s).size = s.size :=
-  fold_size (fun s a => by simp [Array.set!_eq_setIfInBounds]) xs s
-
-private theorem fields_size (xs : List (Nat × Value)) (s : Slots) :
-    (xs.foldl (fun (s : Slots) (i,v) => s.set! i v) s).size = s.size :=
-  fold_size (fun s a => by cases a; simp [Array.set!_eq_setIfInBounds]) xs s
 
 private theorem size_set (s : Slots) (d : Nat) (v : Option Value) : (s.set! d v).size = s.size := by
   simp [Array.set!_eq_setIfInBounds]
+
+private theorem writes_size (slots : Slots) (xs : List α) (dst : α → Nat) (value : α → Option Value) :
+    (xs.foldl (fun s x => s.set! (dst x) (value x)) slots).size = slots.size := by
+  induction xs generalizing slots with
+  | nil => rfl
+  | cons x rest ih => simp only [List.foldl_cons, ih, size_set]
 
 /-- Object access cannot change a neighboring register, on either edge. -/
 theorem Reference.object_frame {op : ObjectOp Nat Arg}
@@ -148,7 +143,6 @@ theorem Reference.host_frame {h : HostView.Op} (raw : runOp policy s mem (.host 
       subst out <;> simp [dest]
     exact Or.inr ⟨_, rfl⟩
 
-set_option maxHeartbeats 1000000 in
 theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.size = s.size := by
   suffices fit : Result.Ensures (fun out : Effect => out.slots.size = s.size) (runOp policy s mem op) by
     unfold Result.Ensures at fit
@@ -156,31 +150,20 @@ theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.s
   cases op
   case' destination access => cases access <;> simp only [runOp, destinationOp]
   case' object access => cases access <;> simp only [runOp, objectOp]
-  case alloc d size =>
-    simp only [runOp,Result.ensures_bind]
-    intro n _
-    unfold Result.Ensures
-    intro out actual
-    exact new_owner_size (policy := policy) (mem := mem) (d := d) (n := n.toNat)
-      (init := fun _ => pure (Array.replicate n.toNat 0)) actual
-  case fromWords d items =>
-    unfold Result.Ensures
-    intro out actual
-    exact new_owner_size (policy := policy) (mem := mem) (d := d) (n := items.length)
-      (init := fun _ => items.toArray.mapM (readArg s)) actual
+  case alloc | fromWords =>
+    simp only [runOp, Result.ensures_bind, new_owner_size, implies_true]
   case host h =>
     unfold Result.Ensures
     intro result ran
     rcases (Reference.host_frame ran).2 with unchanged | ⟨d,v,_,changed⟩
     · simp [unchanged]
     · simp [changed, size_set]
-  all_goals try simp only [runOp,Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
+  all_goals try simp only [runOp, Result.ensures_bind, Result.ensures_pure, Result.ensures_throw]
   all_goals
-    iterate 7
-      all_goals try intros
-      all_goals try simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,size_set,clear_size,fields_size]
-      all_goals try split
-  all_goals try solve | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,size_set,clear_size,fields_size]
-  all_goals exact fold_size (fun s a => by cases a; simp [Array.set!_eq_setIfInBounds]) _ _
+    repeat' first
+      | intro _; intros
+      | simp only [Result.ensures_bind, Result.ensures_pure, Result.ensures_throw,
+          size_set, writes_size]
+      | split
 
 end Vive.Core
