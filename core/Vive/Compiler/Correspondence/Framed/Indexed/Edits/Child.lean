@@ -94,13 +94,12 @@ def Valid (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignmen
     ∀ pc, Reached p q site pc → Approach p q site (fun j => Nonempty (Dispatch w p q a window (site+1) refuse j)) pc
 
 def check (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignment)
-    (table : Thunk (Result (Sites p q))) : Result (PLift (w.kind = "mutslice" → Valid w p q a)) := do
+    (sites : Sites p q) : Result (PLift (w.kind = "mutslice" → Valid w p q a)) := do
   if other : w.kind ≠ "mutslice" then return ⟨fun eq => (other eq).elim⟩
   match child : p.script.childBounds? q.decl w.receiver,
       yes : Capture.lookup p.script w.committed, no : Capture.lookup p.script w.refused with
   | some window,.ok (site+1),.ok refuse =>
     if held : (item a site).Available p q ∧ ∀ i ∈ a.indices, i.value.Valid p q site then
-      let sites ← table.get
       let all ← sites.each site _ (approach p q sites site _ (dispatch w sites a window (site+1) refuse) q.code.size)
       return ⟨fun _ => ⟨window,site,refuse,child,yes,no,held.1,held.2,all.down⟩⟩
     else throw "child assignment operands changed before dispatch"

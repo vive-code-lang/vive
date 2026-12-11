@@ -18,11 +18,13 @@ def states (graph : Checked) (q : CheckedProc) : Rows :=
 
 structure Sites (p : Frame.Order.Program) (q : CheckedProc) where
   pcs : Frame.Order.Positions p q
-  states : Rows
-  flow : states = Indexed.states p.graph q
+  rows : Thunk Rows
+  flow : rows.get = Indexed.states p.graph q
 
-def sites (p : Frame.Order.Program) (q : CheckedProc) : Result (Sites p q) := do
-  return ⟨←Frame.Order.positions p q, states p.graph q,rfl⟩
+abbrev Sites.states (sites : Sites p q) := sites.rows.get
+
+def Sites.ofPositions (pcs : Frame.Order.Positions p q) : Sites p q :=
+  ⟨pcs,deferredIndex (fun _ => Indexed.states p.graph q),rfl⟩
 
 def Sites.homes (sites : Sites p q) := sites.pcs.homes.val
 

@@ -49,11 +49,10 @@ def Certified (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (arg : Ass
   Composite w → ∃ a, CheckedPlan w p q arg a
 
 def check (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (arg : Assignment)
-    (sites : Thunk (Result (Sites p q))) : Result (PLift (Certified w p q arg)) := do
+    (sites : Sites p q) : Result (PLift (Certified w p q arg)) := do
   if h : ¬Composite w then return ⟨fun ok => (h ok).elim⟩
   let plan ← resolve w p q arg
-  let positions ← sites.get
-  let route ← positions.each arg.rhs.ready _ (approach p q positions arg.rhs.ready _ (starting positions plan.val) q.code.size)
+  let route ← sites.each arg.rhs.ready _ (approach p q sites arg.rhs.ready _ (starting sites plan.val) q.code.size)
   return ⟨fun _ => ⟨plan.val,plan.property,route.down⟩⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested

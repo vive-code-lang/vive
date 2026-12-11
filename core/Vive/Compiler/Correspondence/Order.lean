@@ -116,37 +116,35 @@ private theorem group_iff (rows : List (Nat × Nat)) (key pc : Nat) :
   simp
   exact ⟨fun ⟨a,b,hit,e,f⟩ => f ▸ e ▸ hit,fun hit => ⟨key,pc,hit,rfl,rfl⟩⟩
 
+def Valid (s : Program) (q : CheckedProc) :=
+  ∀ i pc, Reached s q i pc → ∃ next, Relation s q i pc next ∧ ∀ x ∈ next, Reached s q x.1 x.2
+
+private theorem valid (scan : traverse s q (Homes.reader q) = .ok all) : Valid s q := by
+  intro i pc h
+  change reachableFromRoots [(0,0)] (edges s q) = .ok all at scan
+  obtain ⟨_,exactly,closed⟩ := reachableFromRoots_exact scan
+  obtain ⟨ns,found,_⟩ := closed _ ((exactly _).mpr h)
+  have forward : ∀ x ∈ ns, Reached s q x.1 x.2 := fun x mem => .step h found mem
+  change (verify s q i pc (Homes.reader q)).map Subtype.val = .ok ns at found
+  cases hit : verify s q i pc (Homes.reader q) <;> simp [hit,Except.map] at found
+  rename_i v
+  exact ⟨ns,found ▸ v.property,forward⟩
+
+/-- Retain the evidence from a successful alignment while checking the
+    individual source constructs. Only indexed consumers need the buckets. -/
 structure Positions (s : Program) (q : CheckedProc) where
+  valid : Valid s q
   homes : Homes.Reader q
   lookup : Nat → List Nat
   reached : ∀ i pc, pc ∈ lookup i ↔ Reached s q i pc
 
-/-- Retain the facts that aligned these physical positions with the
-    lexical instructions, including inserted transfers. -/
-def positions (s : Program) (q : CheckedProc) : Result (Positions s q) :=
+def certify (s : Program) (q : CheckedProc) : Result (Positions s q) :=
   let homes := Homes.reader q
   match scan : traverse s q homes with
   | .error e => .error e
   | .ok all =>
-    let byKey := group all
-    .ok ⟨homes,fun i => byKey[i]?.getD [],fun i pc =>
+    let byKey := deferredIndex fun _ => group all
+    .ok ⟨valid scan,homes,fun i => byKey.get[i]?.getD [],fun i pc =>
       (group_iff all i pc).trans ((reachableFromRoots_exact scan).2.1 (i,pc))⟩
-
-def Valid (s : Program) (q : CheckedProc) :=
-  ∀ i pc, Reached s q i pc → ∃ next, Relation s q i pc next ∧ ∀ x ∈ next, Reached s q x.1 x.2
-
-def certify (s : Program) (q : CheckedProc) : Result (PLift (Valid s q)) :=
-  match scan : traverse s q (Homes.reader q) with
-  | .error e => .error e
-  | .ok all => .ok ⟨by
-    intro i pc h
-    change reachableFromRoots [(0,0)] (edges s q) = .ok all at scan
-    obtain ⟨_,exactly,closed⟩ := reachableFromRoots_exact scan
-    obtain ⟨ns,found,_⟩ := closed _ ((exactly _).mpr h)
-    have forward : ∀ x ∈ ns, Reached s q x.1 x.2 := fun x mem => .step h found mem
-    change (verify s q i pc (Homes.reader q)).map Subtype.val = .ok ns at found
-    cases hit : verify s q i pc (Homes.reader q) <;> simp [hit,Except.map] at found
-    rename_i v
-    exact ⟨ns,found ▸ v.property,forward⟩⟩
 
 end Vive.Compiler.Correspondence.Frame.Order

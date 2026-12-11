@@ -94,9 +94,8 @@ private def check (p : Frame.Order.Program) (q : CheckedProc) (x : Query) (table
   let all ← table.each l.val.pc _ one
   return ⟨l.val,l.property,all.down⟩
 
-def all (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
+def all (table : Sites p q) :
     (qs : List Query) → Result (PLift (∀ site ∈ qs, site.Valid p q)) :=
-  Certification.all fun x => do
-    (check p q x (← table.get)).mapError fun e => s!"{x.input}: {e}"
+  Certification.all fun x => (check p q x table).mapError fun e => s!"{x.input}: {e}"
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Cells

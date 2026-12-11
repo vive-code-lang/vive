@@ -35,7 +35,7 @@ abbrev Expansion.source (t : Expansion commands ctx graph q) : Order.Program :=
 
 def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
     (commands : Result Script) (bindings : Bindings ctx.linked graph := {}) :
-    Result (Expansion commands ctx graph q) := do
+    Result ((body : Expansion commands ctx graph q) × Order.Positions body.source q) := do
   match commands with
   | .error e => throw e
   | .ok script =>
@@ -52,8 +52,8 @@ def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc
         let words ← certifyUses source.read q.decl.slots.length script.calculations
         let held ← ReadUse.certify source q.decl.slots.length
         let tests ← Predicate.certify source
-        return ⟨script,rfl,schedule,proc,by rwa [bindings.unique] at h,
-          order.down,words.down,held.down,tests.down,valid.1,valid.2.1,valid.2.2⟩
+        return ⟨⟨script,rfl,schedule,proc,by rwa [bindings.unique] at h,
+          order.valid,words.down,held.down,tests.down,valid.1,valid.2.1,valid.2.2⟩,order⟩
       else throw "expected a concrete framed definition"
 
 structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
@@ -63,7 +63,7 @@ structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (
 def translate (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
     (bindings : Bindings ctx.linked graph := {}) : Result (Translation s ctx graph q) := do
   let frame ← contract s q
-  let body ← certifyCommands ctx graph q (readScript s ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
+  let ⟨body,_⟩ ← certifyCommands ctx graph q (readScript s ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
   return ⟨by rwa [bindings.unique] at body,frame⟩
 
 def simple (input graph : Checked) (named : Selection.Names) : Selection.Context :=
