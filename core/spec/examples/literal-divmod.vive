@@ -5,7 +5,7 @@ end
 map translate u8 u16le widths
 
 proc main in out?:word ok out err -
-  locals index:word quotient:word remainder:word
+  locals index quotient remainder:word
   set index 2
   call widths index else refused
   divmod quotient remainder index 10 else refused

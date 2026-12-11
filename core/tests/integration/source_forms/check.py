@@ -16,10 +16,15 @@ ready:
 missing:
   return err
 end
+private fn scale(edit x, y)
+  x *%= y
+
 proc area in packed:word out?:word ok = out err =
-  locals w:word h:word
+  locals w h:word
   call dimensions packed w h else missing
-  mul out w h
+  call scale w h -> ready missing
+ready:
+  set out w
   return ok
 missing:
   return err
@@ -48,6 +53,7 @@ def main():
             assert json.loads(actual) == expected, actual
         reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
         reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected ;, found =")
+        reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "explicitly typed physical caller place")
         reject(path, DIMS.replace("w?:word", "w??:word"), "invalid name 'w?'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")

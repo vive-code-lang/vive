@@ -269,7 +269,8 @@ private theorem selected_field (types : ColumnTypes) (key : Single k)
 
 private theorem selected_group (types : ColumnTypes) (src : Fields fields) :
     Written (types.group fields) := by
-  unfold ColumnTypes.group
+  unfold ColumnTypes.group Vive.Source.groupTypes
+  dsimp only
   generalize hstep : (fun (entry : String × Option String) (suffix,rest) =>
     let next := if entry.1.contains ':' then entry.1.dropWhile (· != ':') else suffix
     (next,types.field entry suffix :: rest)) = step
