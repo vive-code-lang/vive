@@ -52,9 +52,10 @@ theorem Cases.operands {xs : List String} {goal base : Prop} {next : String → 
   · exact fun apply_ => ⟨fun eq => by subst xs; exact apply_,fun _ _ eq => by subst xs; exact apply_⟩
   · rintro ⟨a,b⟩; cases xs <;> first | exact a rfl | exact b _ _ rfl
 
-macro "form_cases " spec:ident " via " cases:ident " on " ws:ident " as " h:ident : tactic =>
+macro "form_cases " spec:ident " via " cases:ident " in " group:ident " on " ws:ident " as " h:ident : tactic =>
   `(tactic|
-    (rcases ($ws:ident) with _ | ⟨k,t⟩
+    (have domain : [$group] ⊆ sections := by simp [sections,moreOps]
+     rcases ($ws:ident) with _ | ⟨k,t⟩
      · exact False.elim
      opcode_cases $spec via $cases on k
      all_goals repeat' first
@@ -64,6 +65,6 @@ macro "form_cases " spec:ident " via " cases:ident " on " ws:ident " as " h:iden
           case' left => intro eq; subst_vars
           case' right => intro v vs eq; subst_vars)
      all_goals intro $h:ident
-     all_goals apply form_of_operands))
+     all_goals apply form_of_operands domain))
 
 end ViveProofs.CoreSyntax.StorageOp

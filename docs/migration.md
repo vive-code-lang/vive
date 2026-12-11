@@ -4,6 +4,10 @@ Check the affected headers and expressions before rebuilding. A program can
 still compile after an output changes name or a shift changes direction.
 For earlier releases, review the [edition changes](spec/CHANGES.md).
 
+[Source changes](#source-changes-to-check) ·
+[Commands and dependencies](#update-commands-and-dependencies) ·
+[Optional syntax](#optional-shorter-forms)
+
 ## Source changes to check
 
 ### Preserve named procedure results
@@ -48,16 +52,19 @@ failure [('writer', 'LEBitWriter')]
 ### Check shared types after `!`
 
 With `places: word`, `! tag code:u8` used to give a fresh `tag` type
-`word`. Both fresh places now have type `u8`. To preserve the old
-types, write `! tag:word, code:u8` or `! tag, code:u8`.
+`word`. Both fresh places now have type `u8`. For `tag = 255` and
+`code = 2`, `tag +% code` changes from 257 to 1. To preserve the
+old types, write `! tag:word, code:u8` or `! tag, code:u8`.
 A place already declared by name keeps its type. In
 `-> count:word ! count tag code:u8`, `count` is a word on both exits.
+Use `! count tag, code:u8` to keep `tag` a word too.
 
 ### Keep nominal types when adopting built-in names
 
 Braced value modules accept `word`, `bool`, the signed and unsigned
 integer widths, `view src:bytes`, `edit dst:bytes` and `view data:words`.
-`Word`, `Bool`, `Bytes` and `Words` also work.
+`Word`, `Bool`, `Bytes` and `Words` also work. The intrinsic
+`word` and `u64` have equal bounds but are distinct types.
 
 Keep existing public domains. Even `domain Word = word;` declares a
 distinct type. A declared type shadows its exact spelling. With
@@ -92,11 +99,35 @@ fields. `Shift(first last:word, word)` has three fields.
 words. Draft 490 could join `a b` into one name `ab`. For one input spell
 `ab:word`. Separate groups with commas in braced modules.
 
+### Give conflicting imports distinct names
+
+Inside a package, `import low as m` followed by `import high as m`
+could silently redirect `m.read()?` to another module. A file and
+a package module could also share an alias. These conflicts now
+produce `S_IMPORT`. Remove an unused import or rename the two aliases
+and call the intended module.
+
+```vive
+import low as a
+import high as b
+fn get(): word = b.read()?
+```
+
+### Check qualified column reads
+
+`Shape::Red.count` reads the `count` column declared by `codes Shape`.
+Draft 490 could read a local array called `Shape_count` instead. If you
+intend to index that local array, write `Shape_count[Shape::Red]`.
+
 ### Keep declarations outside code lists
 
 Inside a code list, the row `codes Width` names two members. Draft 490
 could also treat it as a second family. If you used `Width.len`, check
 which family you meant and declare it outside the list.
+
+An indented `import Peer as Alias` under `codes Tags =` likewise names
+four members. If you relied on it to load `Peer.vive`, add a separate
+`import Peer.vive` at the left margin.
 
 ### Review masked shifts in value functions
 
@@ -130,7 +161,7 @@ VIVE
 {"status":"ok","value":32}
 ```
 
-## Keep the same driver and result format
+## Update commands and dependencies
 
 From a checkout, run `./dev build`. The root `./vive` now handles standalone
 Surface and Core files as well as packages. **If you used the Python arithmetic
@@ -200,9 +231,28 @@ installed version, remove an unmodified local copy and its redundant
 `--core-library` flag. An explicit provider replaces the entire inferred
 selection. Keep customized modules and providers together.
 
-If you store API fingerprints for physical methods, refresh them after
-reviewing the reported method frames. They now contribute to the
-fingerprint even when source and layout are unchanged.
+For a value entry use `./vive signature std.search --entry lower`.
+For the physical provider use `./vive signature std/search.vive --entry lower_bound`.
+Their types, access modes and callable names differ.
+
+### Review stored method fingerprints
+
+Run `./vive api FILE` before refreshing a stored fingerprint. The
+entry slots and both exits of public physical methods now contribute
+to the fingerprint even when the source and layout are unchanged.
+
+### Rebuild compiled package dependencies
+
+A draft 490 `.vpkg` with physical slots lacks the per-slot modes required
+by the package reader. Repack it from source with the new compiler,
+for example `./vive package pack codec -o codec.vpkg`. Keep your original
+`--body NAME` options for procedures a consumer runs under Reference.
+Rebuild dependencies before their consumers. This change needs no source
+edits and preserves the external C ABI. See [package builds](../core/design/packages.md).
+
+If you have only the old archive, obtain a rebuilt `.vpkg` from its
+publisher or keep using the compiler that matches the archive. Generating
+a new consumer alone cannot restore the missing slot descriptions.
 
 ### Ship the runtime headers together
 
@@ -226,6 +276,7 @@ The following forms preserve the meaning of the examples on the left.
 | Declare a full-width code column | `cost:u64` | `cost:word` |
 | Read a code column | `Op_cost[i]` | `Op.cost[i]` unless a local shadows `Op` |
 | Build a fixed array | `let v:u8[2] = .(3 7)` | `v:u8[2] := [3 7]` |
+| Bind a variant’s declared fields | `Shift(first, last) => ...` | `Shift(..) => ...` |
 | Update a value field | `row.total = row.total - (a + b);` | `row.total -= a + b;` |
 | Group value parameters | `f(x:N, y:N)` | `f(x y:N)`. Calls still use commas. |
 | Return a value | `pub twice(x:N) -> N { return x+x; }` | `pub twice(x:N) -> N => x+x;` |
@@ -276,6 +327,11 @@ VIVE
 ```json
 {"status":"ok","result":[38,48],"value":[38,48]}
 ```
+
+A full frame call still supplies every place in order. You can name
+the trailing arguments. Given `fn read(x:word) -> value:word ! code:word`,
+use `if try read(x, value: n, code: why)` to bind `n` on success and
+`why` on refusal.
 
 In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
 You can use `sum` as a function, local or field name.

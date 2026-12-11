@@ -283,6 +283,53 @@ fn caller [wrapping] (row:Block, start stop) -> n steps sum
         assert observe(fn, data, 8, 0, 2) == (3, 2, 0)
         self.check_framed()
 
+    def test_mutable_child_place(self):
+        fn = self.export("""places: word
+mobile record Row count:word values:buffer<word>
+type Window = mutslice<Row>
+
+private append(edit values:buffer<word>, prior:&word) =>
+  let n:word
+  ref.word n prior
+  buffer.reserve values 1 ?
+  buffer.put values n ?
+  values[0]
+
+private observe(edit count:word, edit row:&Row)
+  count += row.count
+
+private visit(edit left right:Window, n index:word) =>
+  place row = right[index]
+  row.count += n
+  let shared:slice<Row>
+  slice.view shared right ?
+  let read:word = 0
+  if try observe read &shared[index]
+    drop shared
+  else
+    drop shared
+    fail
+  guard read == row.count
+  if n & 1 then return append(edit row.values, &row.count)?
+  if try append row.values &row.count result then return result
+  fail
+
+fn caller(n index:word) -> first last appended:word
+  using rows:buffer<Row> = ..0
+  buffer.reserve rows 2 ?
+  for i in ..2
+    using on fail row := Row(i ..0)
+    buffer.put rows row ?
+  let count:word
+  if try split.call(visit, rows, 1, n, index, count)
+    return rows[0].count, rows[1].count, count
+  fail
+""", [WORD, WORD])
+        for n in (11, 22):
+            assert observe(fn, n, 0) == (0, n + 1, n + 1)
+        assert not fn(11, 1, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Repeat.Syntax
 import Vive.Compiler.Correspondence.Framed.Indexed.Approach
 import Vive.Core.Reference.Library.BufferRepeat.Zeroed
@@ -8,7 +9,6 @@ import Vive.Core.Reference.Library.BufferRepeat.Zeroed
     selected worker with a verified initialization contract. -/
 namespace Vive.Compiler.Correspondence.Framed.Repeat
 open Core Reference FrameOccupancy.Composition
-open Library.BufferRepeat (Target)
 
 structure Places where
   first : Nat
@@ -35,26 +35,27 @@ private def places (w : Plan) (s : Frame.Script) (q : CheckedProc) : Result {x /
 
 def Places.args (a : Places) := [a.dest,a.count,a.seed]
 
-abbrev Usable (g : Checked) (q : CheckedProc) (pc : Nat) (x : Places) (rows : Rows) :=
+abbrev Usable (g : Checked) (q : CheckedProc) (pc : Nat) (x : Places) (wordCopy : Bool) (rows : Rows) :=
   (state rows pc).size = q.decl.slots.length →
     let facts := factsAt g.records q.decl rows pc
-    facts[x.count]!.fits .word ∧ facts[x.seed]!.present = some true
+    facts[x.count]!.fits .word ∧ facts[x.seed]!.present = some true ∧
+      (wordCopy = true → facts[x.seed]!.fits .word)
 
 structure Call (g : Checked) where
-  worker : Target g
+  worker : Library.Worker g Library.BufferRepeat.Selected
   yes : Nat
   no : Nat
 
 structure Selected (q : CheckedProc) (pc : Nat) (x : Places) (call : Call g) : Prop where
   instruction : q.code[pc]? = some (.step (.call call.worker.name [] x.args []) call.yes call.no)
-  usable : Usable g q pc x (Indexed.states g q)
+  usable : Usable g q pc x call.worker.cert.val (Indexed.states g q)
 
 private def selected (q : CheckedProc) (x : Places) (sites : Indexed.Sites p q) (pc : Nat) :
     Result (PLift (∃ call : Call p.graph, Selected q pc x call)) := do
   let some (.step _ y n) := q.code[pc]? | throw "missing call for buffer.repeat"
   let some worker ← pure (Library.Worker.find? p.graph q pc Library.BufferRepeat.worker?) | throw "different buffer.repeat worker"
   if call : q.code[pc]? = some (.step (.call worker.name [] x.args []) y n) then
-    if ok : Usable p.graph q pc x sites.states then
+    if ok : Usable p.graph q pc x worker.cert.val sites.states then
       return ⟨⟨worker,y,n⟩,call,sites.flow ▸ ok⟩
     else throw "unavailable buffer.repeat operands"
   else throw "different buffer.repeat arguments"
@@ -69,11 +70,8 @@ def check (w : Plan) (p : Frame.Order.Program) (q : CheckedProc) (sites : Indexe
   return ⟨x,h,ok.down⟩
 
 def all (p : Frame.Order.Program) (q : CheckedProc) (sites : Thunk (Result (Indexed.Sites p q))) :
-    (ws : List Plan) → Result (PLift (∀ w ∈ ws, Valid w p q))
-  | [] => .ok ⟨by simp⟩
-  | w::ws => do
-    let one ← check w p q (← sites.get)
-    let tail_ ← all p q sites ws
-    return ⟨List.forall_mem_cons.mpr ⟨one.down,tail_.down⟩⟩
+    (ws : List Plan) → Result (PLift (∀ w ∈ ws, Valid w p q)) :=
+  Certification.all fun w => do
+    check w p q (← sites.get)
 
 end Vive.Compiler.Correspondence.Framed.Repeat

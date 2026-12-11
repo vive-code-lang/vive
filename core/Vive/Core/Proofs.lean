@@ -1,3 +1,4 @@
+import Vive.Core.IR.Lanes
 import Vive.ControlFlow.LoopEntry
 import Vive.Core.Instantiation.ReachProof
 import Vive.IEEE.SqrtBounds

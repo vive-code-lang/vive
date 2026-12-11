@@ -1,6 +1,7 @@
 """Source and type observations used by the structured Surface fixtures."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from weakref import finalize
 
 from surface.tests.native import load, parse, request
 
@@ -18,7 +19,7 @@ def project(files, library=None, profile='readonly-bytes'):
         directory.cleanup()
         raise
     # Further queries on the returned program read this same file graph.
-    program.fixture_directory = directory
+    finalize(program, directory.cleanup)
     return program
 
 

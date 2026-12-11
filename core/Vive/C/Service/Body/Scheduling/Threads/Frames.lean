@@ -56,8 +56,11 @@ structure Entry where
   child : Stage
   deriving DecidableEq
 
+def Saved.ofScope (task : Task) (p : Path) (scope : Scope) : Saved :=
+  ⟨scope.parent,scope.site,scope.right,Threads.owner task p⟩
+
 def holding (s : State) (p : Path) (scope : Scope) : Lease :=
-  rent s.2 ⟨scope.parent,scope.site,scope.right,owner s.1 p⟩
+  rent s.2 (Saved.ofScope s.1 p scope)
 
 def atPath (s : State) (p : Path) : Option Entry :=
   match s.1.locate p with

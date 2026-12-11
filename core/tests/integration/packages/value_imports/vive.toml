@@ -1,0 +1,13 @@
+[package]
+name = "text"
+version = "1"
+
+[dependencies]
+std = { modules = ["std.order", "std.utf8"] }
+
+[[module]]
+name = "text"
+surface = ["lib.vive"]
+
+[exports]
+"text.length" = "vive_length"

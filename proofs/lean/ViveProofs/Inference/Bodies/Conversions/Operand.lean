@@ -9,7 +9,7 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 
 def annotate (op : Token) (a : Expr) (t : Ty) (v : Var) : Solve Var := do
   require (.numeric a.site v)
-  note op.toSite (← fresh (some t)) (some (.convert t))
+  note op.toSite (← fresh (some t)) (some .convert)
 
 def annotated (a : Expr) (t : Ty) (path : String) : Rule Ty Ty :=
   fun input out ds => out = t ∧ ds = [numericUse path a input]
@@ -17,7 +17,7 @@ def annotated (a : Expr) (t : Ty) (path : String) : Rule Ty Ty :=
 theorem annotation (ready : Ready q) (n : v < q.store.size) (ok : Ordinary q.env t) :
     Defines variableRead q (fun σ => σ v) (annotated a t q.path) (annotate op a t v q) := by
   have h := requirement_defines (kind := .numeric) (site := a.site) (ctx := fun σ => σ v) ready n id (fun _ => rfl)
-  let next := fun _ : Unit => fresh (some t) >>= fun i => note op.toSite i (some (.convert t))
+  let next := fun _ : Unit => fresh (some t) >>= fun i => note op.toSite i (some .convert)
   have r := Defines.bind (next := next) (right := variableRead) (after := Rule.anchor (some t))
     (variableRead.captures n) h (fun _ z _ entry => by
       have allowed : Ordinary z.env t := entry.state.same.env.symm ▸ ok
@@ -30,7 +30,7 @@ def converted (op : Token) (a : Expr) (ty : Ty) (v : Var) : Solve Var := do
   if source.any (· matches .view _) then atSite a.site "S_VIEW" "an incoming view is available only as a view call argument"
   if source.isNone then modify (offer op.toSite v ty)
   unless source == some .rawWord do require (.numeric a.site v)
-  return ← note op.toSite (← fresh (some ty)) (some (.convert ty))
+  return ← note op.toSite (← fresh (some ty)) (some .convert)
 
 theorem converted_run (ready : Ready q) : converted op a ty v q =
     (propose op.toSite v ty >>= fun _ => annotate op a ty v) q := by

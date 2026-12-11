@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.WordProduct
 import Vive.C.Views.Worker.Variables
 
 /-! The paired multiplication in a mixed worker is a scoped

@@ -8,32 +8,8 @@ import Vive.Core.Reference.Library.Execution
     Reference successor on every reached input. -/
 namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
-open C.Views (Vars Block Worker)
-variable {vars : Vars} {b : Block} {q : CheckedProc} {w : Worker}
-
-def atom : Op → Bool
-  | .endLoans .. | .borrow .. | .scalar .. | .equalViews .. => true
-  | .move .. | .drop .. | .clear .. | .cmp .. | .set .. | .bin .. | .divmod .. | .lookup .. | .select .. | .countZeros .. | .len .. | .byteLoad .. | .byteStore .. => true
-  | _ => false
-
-theorem byteAtom (rule : ViewC.byteWith bnd fits vars cond_ t op) : atom op := by
-  unfold ViewC.byteWith at rule
-  split at rule <;> first | rfl | contradiction
-
-theorem packedAtom (rule : ViewC.packedWith bounds size vars y n t op) : atom op := by
-  have h := rule.2.2.2
-  unfold ViewC.field at h
-  split at h <;> first | rfl | contradiction
-
-theorem atomic (rule : ViewC.operation vars y n op b) : atom op := by
-  unfold ViewC.operation at rule
-  split at rule <;> try {split at rule <;> first | rfl | contradiction}
-  · have rule := rule.2
-    unfold ViewC.assignments at rule
-    split at rule <;> first | rfl | contradiction
-  · exact byteAtom rule.2.2
-  · exact packedAtom rule
-  · contradiction
+open C.Views (Worker)
+variable {q : CheckedProc} {w : Worker}
 
 private theorem atomAt {pc : Nat} (fit : ViewC.Fits q w) (site : q.code[pc]? = some (.step op y n)) : atom op := by
   obtain ⟨_,_,rule⟩ := fit.site site

@@ -12,7 +12,7 @@ open Vive.Source (Line)
 namespace Projection
 open Vive.Surface (Token)
 open Vive.Surface.Frame (rowTemplate)
-open Vive.Surface.Frame.FamilyDirective (bindToken selectionTokens)
+open Vive.Surface.Frame.FamilyDirective (bindToken operands selectionTokens)
 open Vive.Surface.Frame.Substitution (text)
 open Diagnostics.Substitution (text_eq parts parts_source parts_symbol)
 open Parser.Layout.Template (letters preserved)
@@ -59,6 +59,14 @@ theorem boundToken {t : Token} (h : Environment env) (clean : Single t.text) :
     cases hit : env[t.text]? with
     | none => exact clean
     | some v => exact h _ _ hit
+
+theorem operand (s : Scanned path line n ts) (h : Environment env)
+    (mem : t ∈ operands env (rowTemplate ts) start) : Single t.text := by
+  unfold operands at mem
+  obtain ⟨x,hx,rfl⟩ := Array.mem_map.mp mem
+  have part := Array.mem_toList_iff.mpr hx
+  rw [Array.toList_extract,List.extract_eq_drop_take] at part
+  exact boundToken h (rejoined (scanned_iff.mpr s) x (List.mem_of_mem_drop (List.mem_of_mem_take part)))
 
 private theorem supplied {nm : String} (s : Staged.Supply src env nm codes) (h : Available src) : Books codes := by
   unfold Staged.Supply at s

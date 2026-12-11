@@ -1,4 +1,5 @@
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
+import Vive.Core.Reference.Primitive.Eval
 
 /-! Step and execute checked procedure frames, including calls, returns, and fault unwinding. -/
 namespace Vive.Core

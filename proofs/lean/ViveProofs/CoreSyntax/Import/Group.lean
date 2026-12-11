@@ -31,10 +31,16 @@ private theorem groupNames_iff : (FileImport.group? n vis names).map Array.toLis
   · rename_i h
     simp [←valid,h]
 
+def WrittenGroup (line : Nat) (raw : List String) (deps : List FileImport) :=
+  Decoded raw (fun words => Group line words deps)
+
 theorem group_iff (r : Row) : (fileGroup? r).map Array.toList = some deps ↔
-    Group r.number (lineTokens r.slice) deps := by
-  unfold fileGroup?
-  generalize lineTokens r.slice = ws
+    WrittenGroup r.number (lineTokens r.slice) deps := by
+  unfold fileGroup? WrittenGroup Decoded
+  cases Vive.Source.PathLiteral.read (lineTokens r.slice)
+  case error => simp [Except.toOption]
+  rename_i ws
+  simp only [Except.toOption,bind,Option.bind,Except.ok.injEq,exists_eq_left']
   constructor
   · intro h
     split at h

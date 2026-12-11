@@ -6,6 +6,20 @@ from caller import BYTE, CORE, Caller, HERE, NATIVE, OUT, VIVE, WORD, observe
 
 
 class Families(Caller):
+    def test_layout_queries(self):
+        fn = self.export("""struct Cell key:word mark:u8
+
+fn block_size<T>() -> n:word
+  size = sizeof<T>()
+  if size > alignof<T>() return size
+  return 0
+
+fn caller() -> compound scalar nested:word
+  return block_size<Cell>()?, block_size<u16>()?, block_size<array<u32,2>>()?
+""", [])
+        assert observe(fn) == (16, 0, 8)
+        self.check_framed()
+
     def test_named_literal_rows(self):
         rows = self.work / 'rows.vive'
         rows.write_text("""static table Measures
@@ -404,6 +418,20 @@ fn caller(active) -> errors enabled all
         file.write_text(source.replace("Fatal=63", "Fatal=64"))
         self.assert_rejected([VIVE, "check", file], "Signal::Fatal")
 
+    def test_scalar_member_cells(self):
+        source = """codes Mask columns high:word low:u8=u8.max
+  Narrow u16.max
+  Wide word.max
+places: word
+fn caller row -> high low size
+  return Mask.high[row], Mask.low[row], Mask.len
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 0) == (65535, 255, 2)
+        assert observe(fn, 1) == (2**64 - 1, 255, 2)
+        self.source.write_text(source.replace("u8.max", "i8.min"))
+        self.assert_rejected([VIVE, "check", self.source], "negative in an unsigned column")
+
     def test_member_columns(self):
         (self.work / "meter.vive").write_text("""codes Mode columns cost:word ratio:f32 label:bytes
   Idle 0x8000000000000007 1.5 "rest"
@@ -442,7 +470,7 @@ struct Current cost:word
 
     def test_indexed_columns(self):
         # The two byte columns share the flattened name DeviceBook_code_text.
-        fn = self.export(r"""codes DeviceBook columns code_text:bytes u8:u8
+        fn = self.export(r"""codes DeviceBook columns code_text:bytes u8:u8 bits:u8=4
   Red "A\0" 12
   Blue "X" 21
 codes DeviceBook_code columns text:bytes
@@ -451,21 +479,36 @@ codes DeviceBook_code columns text:bytes
 types Device: Book
 codes: Book::*
 places: word
+private fn byte_length(data:bytes): word = data.len
 private fn step(edit n) -> index
   index = n
   n +%= 1
 fn caller(i) -> first second last
   n := i
   DeviceBook := "ab"
-  fixed := Red.code_text
-  guard fixed.len == 2
-  left := Book.code_text[step(edit n)?]
-  right := DeviceBook_code.text[i]
-  return left.len, right.len, n + DeviceBook.u8[i]
+  guard Red.code_text.u16le[..][0] == 65
+  guard byte_length(nameof(Book, Red)[1..])? == 2
+  guard Book.bits[i] == 4
+  left := byte_length(Book.code_text[step(edit n)?][..])?
+  return left, DeviceBook_code.text[i].len, n + DeviceBook.u8[i]
 """, [WORD])
         assert observe(fn, 0) == (2, 3, 98)
         assert observe(fn, 1) == (1, 0, 100)
         assert not fn(2, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
+    def test_spelling_ranges(self):
+        fn = self.export("""codes Role = Write=10 Read=7 Idle=4
+codes Edge = Low High=0xffffffffffffffff
+fn caller(i edge:word) -> first size last:word
+  name := nameof(Role, i)
+  boundary := nameof(Edge, edge)
+  return name[0], name.len, boundary[0]
+""", [WORD, WORD])
+        assert observe(fn, 10, 2**64 - 1) == (ord("W"), 5, ord("H"))
+        assert observe(fn, 4, 0) == (ord("I"), 4, ord("L"))
+        for i, edge in [(3, 0), (5, 0), (4, 1)]:
+            assert not fn(i, edge, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
 
     def test_member_masks(self):

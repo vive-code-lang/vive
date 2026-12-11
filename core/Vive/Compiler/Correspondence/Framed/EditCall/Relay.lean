@@ -20,9 +20,15 @@ def path? : Expr → Option Path
   | .unary op e => if op.text == "edit" then selected? e else none
   | _ => none
 
+/-- A shared field or window can travel with its edited sibling.
+    Only the edited paths determine which resident is exchanged. -/
 def operand? (args : List Expr) (arg : Expr) : Option Path :=
-  if (arg matches .window ..) && args.any (Surface.Frame.editsWindow arg) then selected? arg
-  else path? arg
+  match arg with
+  | .unary op field =>
+    if op.text == "&" && args.any (Surface.Frame.editsResident field true) then selected? field
+    else path? arg
+  | .window .. => if args.any (Surface.Frame.editsResident arg false) then selected? arg else none
+  | _ => none
 
 theorem path_written (hit : path? e = some p) :
     ∃ op, op.text = "edit" ∧ e = .unary op p.written := by

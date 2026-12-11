@@ -5,6 +5,7 @@ import Vive.Compiler.LoopReport.Profiles
 import Vive.Core.Foreign.Origins
 import Vive.Core.Native.Callable
 import Vive.Core.Tabulate
+import Vive.JsonOutput
 
 /-! Prepare an export and resolve the requested source instance before reporting its workers. -/
 namespace Vive.Compiler.LoopReport
@@ -33,12 +34,14 @@ def parse (r : Request) : List String → Option Request
 private structure Instance where
   worker : Native.WorkerPlan
   source : Option ProcInstance
+  linked : Option ProcInstance
 
 private def Instance.symbol (i : Instance) := i.worker.proc.decl.name
 private def Instance.display (i : Instance) := (i.source.map ProcInstance.spelling).getD i.symbol
 
 private def Instance.matchesName (i : Instance) (n : String) :=
-  n == i.symbol || i.source.any fun s => n == s.name || n == s.spelling
+  let named := fun (s : ProcInstance) => n == s.name || n == s.spelling
+  n == i.symbol || i.source.any named || i.linked.any named
 
 private def Instance.json (i : Instance) :=
   object [("symbol",encode i.symbol), ("source",encode (i.source.map (·.name))),
@@ -56,11 +59,13 @@ private def instances (program : Checked) (r : Request) (policy : PolicyFile) (o
   let originals := program.proceduresByName
   return plan.workers.map fun w =>
     let name := (w.callContext.map (·.source)).getD w.proc.decl.name
-    ⟨w, origins[name]? <|> originals[name]?.map fun _ => ⟨name,[]⟩⟩
+    let linked := origins[name]? <|> originals[name]?.map fun _ => ⟨name,[]⟩
+    let source := linked.map fun i => {i with name := w.proc.decl.sourceName}
+    ⟨w,source,linked⟩
 
 private def envelope (r : Request) (status : String) (fields : List (String × JsonOutput.Value)) :=
   object ([("root",encode r.root), ("requestedInstance",encode r.instanceName),
-           ("target",encode "c"), ("goal",encode (Report.name r.goal)),
+           ("target",encode "c"), ("goal",encode r.goal.name),
            ("status",encode status)] ++ fields)
 
 private def failure (r : Request) (status diagnostic : String) (details : List (String × JsonOutput.Value) := []) : IO UInt32 := do
@@ -86,7 +91,7 @@ def runChecked (program : Checked) (r : Request) (policy : PolicyFile) (options 
         (workerViews i.worker r.goal).map (·.json (i.source.map ProcInstance.spelling))
       write (envelope r "ok" (("profiles",encode profiles) :: details)).compress
     else
-      write s!"C export {r.root}, {Report.name r.goal}"
+      write s!"C export {r.root}, {r.goal.name}"
       for i in rows do
         for v in workerViews i.worker r.goal do v.write i.display write
     return 0

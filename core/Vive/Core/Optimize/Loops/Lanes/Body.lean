@@ -3,7 +3,7 @@ import Vive.Core.Optimize.Loops.Lanes.Traversal
 import Vive.Core.Optimize.Loops.Lanes.Scan
 import Vive.Core.Optimize.Loops.Lanes.Frontier
 import Vive.Core.Optimize.Loops.Lanes.Widths
-import Vive.Core.Optimize.Loops.Backing
+import Vive.Core.Optimize.Loops.Backing.Descriptor
 import Vive.Core.StoredWordPlan
 import Vive.Core.DeferredIndex
 

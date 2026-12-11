@@ -153,6 +153,11 @@ def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSaf
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
+/-- Width of the frame without allocating a combined slot list. -/
+@[inline] def Proc.slotCount (p : Proc) := p.args.length + p.locals.length
+
+theorem Proc.slots_length (p : Proc) : p.slots.length = p.slotCount := List.length_append
+
 /-- Share the slot array across a pass without building it for a worker
     that has no applicable instructions. Inlining reconstructs the array
     at each lookup in the native compiler. -/
@@ -173,8 +178,17 @@ def Proc.requiredReadOnlyFor (p : Proc) (args : List Slot) : List Nat :=
         | _ => some args.length
 
 /-- Source identifiers cannot contain the separator in a concrete private implementation name. -/
+abbrev floatInstanceSymbol (name : String) (precision : IEEE.Precision) : String :=
+  name ++ "@" ++ precision.spelling
+
 def Proc.floatInstanceName (d : Proc) (precision : IEEE.Precision) : String :=
-  d.name ++ "@" ++ precision.spelling
+  floatInstanceSymbol d.name precision
+
+/-- Keep any private linkage suffix preceding the precision. -/
+def floatInstance? (symbol : String) : Option (String × IEEE.Precision) :=
+  floatFamilyDomain.findSome? fun precision =>
+    let suffix := floatInstanceSymbol "" precision
+    if symbol.endsWith suffix then some (symbol.dropRight suffix.length,precision) else none
 
 def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
   (if ok then d.yes else d.no).contains s.name

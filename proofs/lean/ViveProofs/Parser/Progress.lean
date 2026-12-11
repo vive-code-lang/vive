@@ -75,7 +75,7 @@ theorem consumes_typeRef : Consumes typeRef := by
 theorem consumes_primary (tok mode word) : Consumes (Vive.Surface.Parser.primary tok mode word) := by
   rw [Vive.Surface.Parser.primary.eq_def]
   simp only [Vive.Surface.Parser.brackets]
-  simp only [Vive.Surface.Parser.arguments,Vive.Surface.Parser.matchArms,Vive.Surface.Parser.braces]
+  simp only [Vive.Surface.Parser.arguments, Vive.Surface.Parser.commaList,Vive.Surface.Parser.matchArms,Vive.Surface.Parser.braces]
   split <;> consuming
 
 theorem consumes_expression (m) : Consumes (expression m) := by

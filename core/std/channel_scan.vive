@@ -20,7 +20,7 @@ fn channel_scan<P> src:bytes row:mutbytes val count channels
   point:
   above = row[i]
   sample = src[i]
-  invoke channel_step<P> left above corner sample ?
+  channel_step<P> .. ?
   row[i] = sample
   left, corner = sample, above
   drop sample, above

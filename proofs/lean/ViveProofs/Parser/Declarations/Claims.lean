@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Declarations.Items
+import Vive.Surface.Syntax.Lists
 import ViveProofs.Parser.Cursor
 
 /-! Claiming declaration names in source order. A grouped projection
@@ -7,11 +7,14 @@ claims each of its members in the same namespace as ordinary declarations.
 The caller can carry an initial set of reserved and previously seen names. -/
 namespace ViveProofs.Parser.Declarations
 
-open Vive.Surface (Cursor Token Decl Parse)
-open Vive.Surface.Parser (entries claimNames claimBy duplicate)
+open Vive.Surface (Cursor Token Parse)
+open Vive.Surface.Parser (claimBy duplicate)
 open Std (HashSet)
 
-def namesOf (d : Decl) := (entries d.name d.value).toList.map (·.text)
+def keys (xs : List (Token × α)) : List String := xs.map (·.1.text)
+
+def ChecksKeys (p : HashSet String → Parse (Token × α)) (r : Cursor → (Token × α) → Cursor → Prop) :=
+  ∀ ns s x t, Reads (p ns) s x t ↔ r s x t ∧ ns.contains x.1.text = false
 
 inductive Claims : HashSet String → List String → HashSet String → Prop
   | nil : Claims seen [] seen
@@ -96,9 +99,6 @@ theorem claimBy_iff : Reads (claimBy seen names key message) s used t ↔
   unfold claimBy
   rw [← Array.foldlM_toList]
   exact claim_list
-
-theorem claimNames_iff : Reads (claimNames seen names) s used t ↔
-    Claims seen (names.toList.map (·.text)) used ∧ s = t := claimBy_iff
 
 theorem empty_claims : (∃ used, Claims ∅ xs used) ↔ xs.Nodup := by
   constructor

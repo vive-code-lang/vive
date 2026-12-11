@@ -46,11 +46,11 @@ theorem binder_iff : binder path ts i = .ok (key,u) ↔ BindingPrefix path ts i 
   by_cases long : ts[i+1]!.text = "let" <;> simp only [beq_iff_eq,long,↓reduceIte] <;> exact marked_iff
 
 def Binding (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (i : Nat) (key text : String) (stop : Nat) :=
-  ∃ t n, BindingPrefix path ts i key t ∧ Line ts ts[i]!.line t.pos stop ∧
-    BindingValue books path (ts.extract t.pos stop) ts[i]!.toSite n text
+  ∃ t, BindingPrefix path ts i key t ∧ Line ts ts[i]!.line t.pos stop ∧
+    Initializer books path (ts.extract t.pos stop) ts[i]!.toSite text
 
 theorem Binding.progress (h : Binding books path ts i key text stop) : i < stop := by
-  obtain ⟨_,_,⟨t,name,_,rfl⟩,run,_⟩ := h
+  obtain ⟨_,⟨t,name,_,rfl⟩,run,_⟩ := h
   have pos : (if ts[i+1]!.text = "let" then i+2 else i+1) < t.pos := name.span.2
   have last : t.pos+1 ≤ stop := run.forward
   split at pos <;> omega
@@ -59,10 +59,10 @@ theorem binding_iff : Frame.StaticWord.read books path ts i = .ok (key,text,stop
   unfold Frame.StaticWord.read Binding
   simp only [bind_result,Prod.exists,binder_iff,initializer_iff,←lineEnd_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]
   constructor
-  · rintro ⟨_,t,name,_,⟨n,value⟩,rfl,rfl,rfl⟩
-    exact ⟨t,n,name,rfl,value⟩
-  · rintro ⟨t,n,name,rfl,value⟩
-    exact ⟨key,t,name,text,⟨n,value⟩,rfl,rfl,rfl⟩
+  · rintro ⟨_,t,name,_,value,rfl,rfl,rfl⟩
+    exact ⟨t,name,rfl,value⟩
+  · rintro ⟨t,name,rfl,value⟩
+    exact ⟨key,t,name,text,value,rfl,rfl,rfl⟩
 
 theorem otherwise_iff : Frame.StaticWord.otherwise path site prior = .ok b ↔ prior = some (!b) := by
   cases prior with

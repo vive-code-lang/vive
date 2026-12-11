@@ -4,7 +4,7 @@ The [`twice` procedure](provider.vive) asks C to create a `Window`, puts the val
 
 `advance` lends C a writable `Window` and a word. A direct `extern c noescape` provider can edit a C object that stays live on success and refusal. Both exits preserve the provider’s edits. The provider must leave each value valid and release its pointers before returning. A `mutbytes` input keeps its pointer and byte count.
 
-`revise` lends a selected range of windows with `publish(edit rows[first,size], accept)?`. C gets a pointer and a count of windows. An empty view gives a null pointer and count zero. An invalid range refuses before C runs. On an ordinary refusal, the caller sees the edited windows and keeps its previous output count.
+`revise` lends a selected range with `publish(edit rows[first,size], accept)?`. The caller supplies the default `step:i16=1`. C receives the pointer, window count, `accept` and `step`, followed by the result pointer. An empty view gives a null pointer and count zero. An invalid range refuses before C runs. On an ordinary refusal, the caller sees the edited windows and keeps its previous output count.
 
 A mutable view requires a C element type whose scalar fields admit every bit pattern. Lend the storage exclusively for the call. Edit only member bytes, preserving padding. In C or C++, use typed access only to live objects of the corresponding type. For storage backed by raw bytes, use byte offsets and `memcpy` of the fields or forward the view to a checked Vive worker.
 

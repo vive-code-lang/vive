@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Problem
 
 /-! A body retains each pending restriction until its batch is solved.
     Every new specialization request carries a numeric restriction on

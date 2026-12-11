@@ -8,6 +8,9 @@ namespace Vive.Core.Loops
 inductive Goal where | speed | size
   deriving BEq, Repr, Inhabited
 
+def Goal.name : Goal → String
+  | .speed => "speed" | .size => "size"
+
 def Goal.parse? : String → Option Goal
   | "speed" => some .speed
   | "size" => some .size
@@ -20,15 +23,21 @@ inductive Kind where
   | finiteFma | linearFold | counterCycle | predicate | equalFields
   deriving BEq, Hashable, Repr, Inhabited
 
-/-- Unqualified names used in reports and saved histories. -/
-def Report.name [Repr α] (value : α) : String :=
-  ((reprStr value).splitOn ".").getLast!
+/-- Public spellings shared by the report and the profile reader. -/
+def Kind.name : Kind → String
+  | .ordered => "ordered" | .span => "span" | .lanes => "lanes"
+  | .affine => "affine" | .channels => "channels" | .structured => "structured"
+  | .short => "short" | .counted => "counted" | .strip => "strip" | .version => "version"
+  | .copy => "copy" | .repeatStore => "repeatStore" | .move => "move"
+  | .countShifts => "countShifts" | .byteRun => "byteRun" | .record => "record"
+  | .finiteFma => "finiteFma" | .linearFold => "linearFold" | .counterCycle => "counterCycle"
+  | .predicate => "predicate" | .equalFields => "equalFields"
 
 private def kindsByName : Std.HashMap String Kind :=
   let supported : List Kind := [.ordered,.span,.lanes,.affine,.channels,.structured,.short,.counted,.strip,
     .version,.copy,.repeatStore,.move,.countShifts,.byteRun,.record,.finiteFma,.linearFold,.counterCycle,
     .predicate,.equalFields]
-  Std.HashMap.ofList (supported.map fun k => (Report.name k,k))
+  Std.HashMap.ofList (supported.map fun k => (k.name,k))
 
 def Kind.parse? (name : String) : Option Kind := kindsByName[name]?
 

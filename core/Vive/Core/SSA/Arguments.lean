@@ -3,13 +3,35 @@ import Vive.Core.SSA.IR
 
 namespace Vive.Core.SSA
 
+private abbrev successor? (ins : Core.Instr) (exit : Exit) :=
+  ((successors ins).find? (·.2 == exit)).map Prod.fst
+
+/-- Select one eligible exit without constructing the full successor list. -/
+private def target? (ins : Core.Instr) (exit : Exit) : Option Nat :=
+  match ins with
+  | .jump pc => if exit == .success then some pc else none
+  | .step op yes no => match exit with
+    | .success => some yes
+    | .refusal => if op.canTakeFailure then some no else none
+    | .preflight => preflight? ins
+  | _ => none
+
+@[csimp] private theorem successor_eq : successor? = target? := by
+  funext ins exit
+  cases ins with
+  | step op yes no =>
+    unfold successor? successors target?
+    cases exit <;> simp only [Core.Instr.edges] <;>
+      cases preflight? (.step op yes no) <;> cases op.canTakeFailure <;> rfl
+  | jump _ | ret _ | fault => cases exit <;> rfl
+
 private def Graph.edgeParameters (g : Graph) (edge : Edge) : List Parameter := Id.run do
   let dst ← match edge with
     | .entry => pure 0
     | .from pc exit =>
       let some ins := g.frame[pc]? | return []
-      let some target := (successors ins).find? (·.2 == exit) | return []
-      pure target.1
+      let some target := successor? ins exit | return []
+      pure target
   let params := g.parametersAt dst
   if let first :: _ := params then
     if !first.edges.contains edge then return []
@@ -49,6 +71,36 @@ def assignArguments (before : Environment) (moves : List (Value × Value)) : Env
 
 @[inline] def Graph.enter (g : Graph) (edge : Edge) (before : Environment) :=
   assignArguments before (g.edgeArguments edge)
+
+/-- Skip already coalesced destinations and read the remaining sources
+    under their retained SSA names, always in the predecessor's snapshot. -/
+def Graph.enterWith (g : Graph) (edge : Edge) (before : Environment)
+    (coalesced : Value → Bool) (resolve : Value → Value) :=
+  assignArguments before ((g.edgeArguments edge).filterMap fun (dst,src) =>
+    if coalesced dst then none else some (dst,resolve src))
+
+@[inline] private def enterParameters (g : Graph) (edge : Edge) (before : Environment)
+    (coalesced : Value → Bool) (resolve : Value → Value) :=
+  (g.edgeParameters edge).foldr (fun p out =>
+    if coalesced p.value then out else assign out p.value (before.read (resolve (p.onEdge edge)))) before
+
+@[csimp] private theorem enterWith_eq : Graph.enterWith = enterParameters := by
+  funext g edge before coalesced resolve
+  unfold Graph.enterWith enterParameters Graph.edgeArguments assignArguments
+  rw [List.foldr_filterMap,List.foldr_map]
+  congr 1
+  funext p out
+  dsimp only
+  cases coalesced p.value <;> rfl
+
+@[inline] private def enterAll (g : Graph) (edge : Edge) (before : Environment) :=
+  enterParameters g edge before (fun _ => false) id
+
+@[csimp] private theorem enter_eq : Graph.enter = enterAll := by
+  funext g edge before
+  unfold Graph.enter enterAll enterParameters Graph.edgeArguments assignArguments
+  rw [List.foldr_map]
+  rfl
 
 /-- Looking up any destination after a parallel transfer gives the value
     of its source *before* the transfer, including cyclic loop arguments. -/

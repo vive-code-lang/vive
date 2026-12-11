@@ -131,7 +131,7 @@ theorem Ready.extended (h : Ready rs d) (more : Extended d q) : Ready rs q := by
   exact h.1.2.append free
 
 theorem ready_expand (done : Admission.expandInput true d = .ok r) (h : Ready rs d) : Ready rs r := by
-  simp only [Admission.expandInput,↓reduceIte,h.2,Bool.false_eq_true] at done
+  simp only [Admission.expandInput,Admission.initialFrame,↓reduceIte,h.2,Bool.false_eq_true] at done
   split at done
   · rename_i spec _
     cases done

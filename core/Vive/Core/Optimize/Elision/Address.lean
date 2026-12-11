@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Optimize.Inputs
 import Vive.Core.CallFrame.Model
 
@@ -32,7 +33,7 @@ def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : Checked
     let missing := p.code.toList.flatMap fun
       | .step (.call name _ args _) .. =>
         let changed := Std.HashSet.ofList (inputs.writes name args)
-        args.zipIdx.filterMap fun (i,j) => if changed.contains i then some (name,j) else none
+        Analysis.Indexed.filterMap args fun pos slot => if changed.contains slot then some (name,pos) else none
       | _ => []
     CallFrame.inferFrom (addressBodies lookup) missing⟩
 
@@ -59,6 +60,9 @@ def writes (inputs : Frames) (op : Op) (ok : Bool) : Option (List Nat) :=
   | .call name _ args ws => some (inputs.callWrites name args ws ok)
   | .store .. | .choice => some []
   | .bank (.copy d ..) => some [d]
+  -- Keep a local loan as a boundary for indexed access optimization.
+  -- Carrying bounds across it can duplicate a lookup loop to guard a span.
+  | .borrow _ _ ⟨false,_⟩ => none
   | _ => ScalarInputs.written ok op
 
 end Vive.Core.Optimizer.Elision

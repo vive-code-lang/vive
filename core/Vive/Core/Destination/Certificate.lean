@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Destination.Worker
 
 namespace Vive.Core.Destination.Worker
@@ -35,26 +36,19 @@ def Profile.checkAt (p : Profile) (child : Option Profile) (gives : Bool) (pc : 
 
 /-- This extra proof profile recognizes a control-flow graph. It imposes
     no source-language restriction. Occupancy comes from the real checker. -/
-def Profile.accepts (p : Profile) (child : Option Profile) (gives : Bool) :=
-  !p.held 0 && (List.range p.proc.code.size).all fun pc =>
-    (p.proc.code[pc]?).any (p.checkAt child gives pc)
+abbrev Profile.Accepts (p : Profile) (child : Option Profile) (gives : Bool) : Prop :=
+  p.held 0 = false ∧ Certification.Every p.proc.code (fun pc ins => p.checkAt child gives pc ins)
 
 variable {p : Profile} {pc : Nat}
 
-theorem Profile.atPC (checked : p.accepts child gives = true)
-    (atPC : p.proc.code[pc]? = some instr) : p.checkAt child gives pc instr = true := by
-  have inside := (Array.getElem?_eq_some_iff.mp atPC).1
-  have found := List.all_eq_true.mp (Bool.and_eq_true_iff.mp checked).2 pc (List.mem_range.mpr inside)
-  simpa [atPC] using found
-
-theorem Profile.returned (checked : p.accepts child gives = true)
+theorem Profile.returned (checked : p.Accepts child gives)
     (ret : p.proc.code[pc]? = some (.ret ok)) : p.held pc = (gives && ok) :=
-  beq_iff_eq.mp (Profile.atPC checked ret)
+  beq_iff_eq.mp (checked.2 ret)
 
-theorem Profile.act (checked : p.accepts child gives = true)
+theorem Profile.act (checked : p.Accepts child gives)
     (ins : p.proc.code[pc]? = some (.step (.destination op) yes no)) (ok : Bool) :
     p.regs.action (p.held pc) (p.held (if ok then yes else no)) ok op = true := by
-  obtain ⟨yes,no⟩ := Bool.and_eq_true_iff.mp (Profile.atPC checked ins)
+  obtain ⟨yes,no⟩ := Bool.and_eq_true_iff.mp (checked.2 ins)
   cases ok <;> assumption
 
 theorem Profile.keeps (checked : p.plain pc op yes no = true) (ok : Bool) :
@@ -64,14 +58,14 @@ theorem Profile.keeps (checked : p.plain pc op yes no = true) (ok : Bool) :
 
 /-- With a designated helper, the call either preserves both registers
     or transfers both and agrees on occupancy at entry and return. -/
-theorem Profile.call (checked : p.accepts (some child) gives = true)
+theorem Profile.call (checked : p.Accepts (some child) gives)
     (ins : p.proc.code[pc]? = some (.step (.call name ts args []) yes no)) :
     p.plain pc (.call name ts args []) yes no = true ∨
     p.handoff child pc name args yes no = true := by
-  simpa [Profile.checkAt] using Profile.atPC checked ins
+  simpa [Profile.checkAt] using checked.2 ins
 
 theorem Profile.transfers {child : Profile} {ret : Nat} (handoff : p.handoff child pc name args yes no = true)
-    (issuer : child.accepts sub true = true)
+    (issuer : child.Accepts sub true)
     (atReturn : child.proc.code[ret]? = some (.ret ok)) :
     child.proc.decl.name = name ∧ p.regs.binds child.regs args = true ∧
     child.held 0 = p.held pc ∧ p.held (if ok then yes else no) = child.held ret := by
@@ -87,23 +81,23 @@ private def registers? : Instr → Option Registers
   | .step (.destination (.cancel v t)) _ _ => some ⟨v,t⟩
   | _ => none
 
-def localTicket (q : CheckedProc) (r : Registers) : Bool :=
-  decide (q.decl.args.length ≤ r.ticket ∧ r.ticket < q.decl.slots.length) &&
+abbrev LocalTicket (q : CheckedProc) (r : Registers) : Prop :=
+  q.decl.args.length ≤ r.ticket ∧ r.ticket < q.decl.slots.length ∧
     q.decl.locals.all (·.byteSource.isNone)
 
 /-- The evidence fields apply to the unmodified checked graphs. -/
 structure Certificate (worker issuer : CheckedProc) where
   dst : Registers
   src : Registers
-  localOK : localTicket worker dst = true
-  workerOK : (Profile.mk worker dst).accepts (some ⟨issuer,src⟩) false = true
-  issuerOK : (Profile.mk issuer src).accepts none true = true
+  localOK : LocalTicket worker dst
+  workerOK : (Profile.mk worker dst).Accepts (some ⟨issuer,src⟩) false
+  issuerOK : (Profile.mk issuer src).Accepts none true
 
 def certify? (worker issuer : CheckedProc) : Option (Certificate worker issuer) := do
   let dst ← worker.code.findSome? registers?
   let src ← issuer.code.findSome? registers?
-  if h : localTicket worker dst = true ∧ (Profile.mk worker dst).accepts (some ⟨issuer,src⟩) false = true ∧
-      (Profile.mk issuer src).accepts none true = true then
+  if h : LocalTicket worker dst ∧ (Profile.mk worker dst).Accepts (some ⟨issuer,src⟩) false ∧
+      (Profile.mk issuer src).Accepts none true then
     return ⟨dst,src,h.1,h.2.1,h.2.2⟩
   else none
 
@@ -112,11 +106,9 @@ theorem Certificate.entry {id : Nat} (cert : Certificate worker issuer) (args : 
     (arity : args.size = worker.decl.args.length)
     (view : args[cert.dst.view]? = some (some (.reference (.opaque "destinations" id)))) :
     Valid id ⟨Machine.frame worker args,cert.dst⟩ := by
-  obtain ⟨inside,empty⟩ := Bool.and_eq_true_iff.mp cert.localOK
-  have ⟨lower,upper⟩ := of_decide_eq_true inside
+  obtain ⟨lower,upper,empty⟩ := cert.localOK
   have locals : VacantLocals worker worker.decl.locals.length := ⟨rfl,empty⟩
-  have free : worker.occupiedAt 0 cert.dst.ticket = false := by
-    simpa using (Bool.and_eq_true_iff.mp cert.workerOK).1
+  have free : worker.occupiedAt 0 cert.dst.ticket = false := cert.workerOK.1
   constructor
   · simp only [Machine.frame,entry_vacant_locals locals, Array.getElem?_append_left
       (Array.getElem?_eq_some_iff.mp view).1,view]

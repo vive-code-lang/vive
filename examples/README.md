@@ -38,6 +38,24 @@ The function borrows its `Words` input with `view` access and returns `stdlib_se
 
 Other clients demonstrate [byte edits](stdlib/bytes.vive), [vectors](stdlib/vector.vive), [deque iteration](stdlib/deque.vive), [hash maps](stdlib/hashmap.vive) and [hash sets](stdlib/hashset.vive). Find the matching module and Core provider in the [Surface library guide](../surface/std/README.md#choose-a-module-and-provider).
 
+### Build the six clients together
+
+The [package manifest](stdlib/vive.toml) selects the same dotted module names
+and gives each `run` function its own C symbol. You can use the six standalone
+files unchanged.
+
+<!-- vive:run -->
+```sh
+work=$(mktemp -d)
+./vive package run examples/stdlib --cache "$work/cache" --entry stdlib_search.run --inputs span:1,4,4,6 4
+./vive build examples/stdlib --cache "$work/cache" --kind shared -o "$work/clients.so" --header "$work/clients.h"
+```
+
+The package run returns `[0,1,3]`, the tag for `Bounds` followed by its two
+indices. The generated header declares `vive_search` and the other five
+exports. See [standard value modules in packages](../core/design/packages.md#select-standard-value-modules)
+for a smaller example.
+
 ## Reproduce a numeric experiment
 
 `./vive numeric` selects the Python numeric prototype. On Linux with Clang, the [domain example](domains/kernel.vive) sums the squares of the integers from 0 through 9 and reports `"result": 285`.

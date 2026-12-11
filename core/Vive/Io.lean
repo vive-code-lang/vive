@@ -1,4 +1,4 @@
-import Vive.Memory
+import Vive.Memory.Events
 
 /-!
 A single-shot asynchronous read owns a stable allocation from staging through receipt of its

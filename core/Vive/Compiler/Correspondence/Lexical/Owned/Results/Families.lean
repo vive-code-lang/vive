@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Owned.Results.Root
 
 /-!
@@ -31,17 +32,10 @@ private theorem absent {p : Exact.Program} (h : p.definition key = none) : At p 
   rintro _ _ _ _ ⟨_,hit,_⟩
   simp [Exact.Program.plan,Exact.Program.scripts,h] at hit
 
-private def probes (p : Exact.Program) (rules : Rules) :
-    (names : List String) → Result (PLift (∀ n ∈ names, Ready p rules n))
-  | [] => .ok ⟨by simp⟩
-  | n :: ns => do
-    let proof ← (inspect p rules n).mapError (n ++ ": " ++ ·)
-    let rest ← probes p rules ns
-    return ⟨List.forall_mem_cons.mpr ⟨proof.down,rest.down⟩⟩
-
 def checkFamily (p : Exact.Program) (names : List String) (rules provider : Rules) :
     Result (PLift (Valid p (register p names rules provider))) := do
-  let proved ← probes p (register p names rules provider) names
+  let claims := register p names rules provider
+  let proved ← Certification.all (xs := names) fun n => (inspect p claims n).mapError (n ++ ": " ++ ·)
   return ⟨by
     intro key
     by_cases h : key ∈ names

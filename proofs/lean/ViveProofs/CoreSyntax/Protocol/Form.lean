@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Protocol.Resolve
+import ViveProofs.CoreSyntax.Protocol.Qualified
 import ViveProofs.CoreSyntax.Header.Names
 
 /-! The source forms of standard operations before indexed name

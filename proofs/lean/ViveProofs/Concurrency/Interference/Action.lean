@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Concurrency.Confluence.Leaves
+import ViveProofs.Concurrency.Confluence.Instructions
 import ViveProofs.Concurrency.Interference.Diamond
 import Vive.Core.Reference.Interleaving.Bridge.Allocation
 
@@ -30,7 +30,8 @@ def direct : Instr → Bool
 theorem agrees {a : Thread} (pc : a.frame.proc.code[a.frame.pc]? = some i) (plain : direct i) :
     advance p cfg policy a m = (Machine.advance p policy a.frame a.stack m).map
       (fun v => (Confluence.body v,Confluence.memory v)) := by
-  simp only [advance,pc]
+  unfold advance
+  rw [pc]
   cases i <;> try rfl
   case step op _ _ => cases op <;> first | contradiction | rfl
 
@@ -43,12 +44,12 @@ theorem ordinary {a : Thread} (pc : a.frame.proc.code[a.frame.pc]? = some ins) (
 
 theorem normal {a : Activation} (pc : a.frame.proc.code[a.frame.pc]? = some ins) (fit : basic a.frame.proc.decl ins) :
     Scheduler.active p cfg policy a w = Scheduler.advanceFrame p cfg policy a w ∧ Scheduler.allocation? a.frame.proc.decl ins = none := by
-  constructor
-  · simp only [Scheduler.active,Interleaving.hit pc]
-    cases ins <;> try rfl
-    case step op _ _ => cases op <;> first | contradiction | rfl
-  · unfold basic at fit
-    split at fit <;> first | contradiction | exact Option.isNone_iff_eq_none.mp fit
+  unfold Scheduler.active
+  dsimp only
+  rw [Interleaving.hit pc]
+  cases ins <;> try exact ⟨rfl,rfl⟩
+  case step op _ _ =>
+    cases op <;> first | contradiction | exact ⟨rfl,Option.isNone_iff_eq_none.mp fit⟩
 
 theorem active (ok : supports (thread a)) (ran : Scheduler.active p cfg policy a w = .ok (u,z)) :
     advance p cfg policy (thread a) w.memory = .ok (job u,z.memory) := by
@@ -77,7 +78,9 @@ theorem activePermitted {a : Activation} (pc : a.frame.proc.code[a.frame.pc]? = 
   rcases Bool.or_eq_true_iff.mp ok with simple | alloc
   · exact active (by simpa only [supports,thread,pc,Option.any_some] using simple) ran
   · have use_ : direct ins ∧ Scheduler.active p cfg policy a w = Scheduler.advanceFrame p cfg policy a w := by
-      simp only [Scheduler.active,Interleaving.hit pc]
+      unfold Scheduler.active
+      dsimp only
+      rw [Interleaving.hit pc]
       cases ins <;> try contradiction
       rename_i op _ _
       cases op <;> first | contradiction | exact ⟨rfl,rfl⟩
@@ -85,5 +88,40 @@ theorem activePermitted {a : Activation} (pc : a.frame.proc.code[a.frame.pc]? = 
     obtain ⟨_,moved,body,mem⟩ := Confluence.permitted permit ran
     rw [agrees (a := thread a) pc use_.1]
     simp only [thread,moved,Except.map,body,mem]
+
+theorem feasible {q : Proc} (simple : Confluence.basic i) : basic q i := by
+  cases i <;> try rfl
+  case step op _ _ => cases op <;> first | contradiction | rfl
+
+theorem supported {d : Proc} (simple : Confluence.instruction i) : allowed d i := by
+  cases i <;> try rfl
+  case step op _ _ => cases op <;> first | contradiction | rfl
+
+/-- On any other byte store an eligible instruction takes the same
+    control path and replays the write recorded by its frame. -/
+theorem replay {a : Thread} (simple : a.eligible) (ran : advance p cfg policy a m = .ok (u,z)) (other : Memory) :
+    advance p cfg policy a other = .ok (u,Confluence.apply other a.write) := by
+  cases pc : a.frame.proc.code[a.frame.pc]? <;> simp only [Thread.eligible,pc,Option.any] at simple
+  · contradiction
+  rcases Confluence.alternatives simple with simple | ⟨y,n,rfl⟩ | ⟨y,n,rfl⟩
+  · have ok : a.frame.proc.code[a.frame.pc]?.any Confluence.basic := by rw [pc]; exact simple
+    rw [ordinary pc (feasible simple)] at ran ⊢
+    cases before : Machine.advance p policy a.frame a.stack m <;> simp only [before,Except.map] at ran
+    · contradiction
+    cases ran
+    exact Confluence.replayed ok before other
+  · simp only [advance,pc] at ran ⊢
+    cases ran
+    simp only [Thread.write,pc,bind,Option.bind]
+    rfl
+  · simp only [advance,pc] at ran ⊢
+    cases before : Confluence.fork p policy a n <;> simp only [before,Except.map] at ran
+    · contradiction
+    cases ran
+    simp only [Thread.write,pc,bind,Option.bind]
+    rfl
+
+theorem vary {a : Thread} (simple : a.eligible) (ran : advance p cfg policy a m = .ok (u,z)) :
+    z = Confluence.apply m a.write := congrArg Prod.snd (Except.ok.inj (ran.symm.trans (replay simple ran m)))
 
 end ViveProofs.Concurrency.Interference

@@ -53,7 +53,7 @@ number = "vive_sample"
     standard.mkdir()
     revision = (sdk / "revision").read_text().strip()
     (standard / "vive.toml").write_text('[package]\nname = "standard"\nversion = "1"\nsources = []\n'
-                                       f'[dependencies]\nstd = {{ modules = ["ascii"], revision = "{revision}" }}\n')
+                                       f'[dependencies]\nstd = {{ modules = ["ascii", "std.utf8", "utf8"], revision = "{revision}" }}\n')
 
     def run(action, *args, project=client):
         command = [sys.executable, "-I", sdk / "tools/packages/build.py", action, project, *args]
@@ -201,6 +201,12 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
     cli = [sys.executable, "-I", "-m", "vive"]
     call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
     assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
+    request = dict(operation="run", path=str(source), entry="choose", observationOnly=True)
+    lines = [json.dumps(dict(request, inputs=args)) for args in ([], [True, 34, 52])]
+    replies = subprocess.check_output([*cli, "serve"], input="\n".join(lines) + "\n", text=True)
+    bad, good = map(json.loads, replies.splitlines())
+    assert bad["error"]["diagnostic"]["code"] == "S_INPUT"
+    assert good["result"] == {"observation": {"status": "ok", "value": 34}}
     program = work / "choice"
     subprocess.run([*cli, "build", *call, "-o", program], check=True)
     assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52

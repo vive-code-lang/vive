@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Invocation
 import Vive.C.Views.Worker.Variables
 
 /-! Parse mixed worker arguments, including temporary descriptor

@@ -80,6 +80,10 @@ def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
     return .different a b
   | term => return .numeric term
 
+private def scalarExpression (vars : Vars) (ty : CType) (ts : Tokens) : Option (Expr × Tokens) := do
+  let (e,ts) ← Scalar.Parser.expression {} ts
+  return (← ordinary vars ty e,ts)
+
 def expression (vars : Vars) (ty : CType) : Tokens → Option (Expr × Tokens)
   | .symbol "(" :: .name "vv_slice" :: .symbol ")" :: .symbol "{" :: ts => span vars false ts
   | .symbol "(" :: .name "vv_bytes" :: .symbol ")" :: .symbol "{" :: .symbol "(" ::
@@ -89,9 +93,7 @@ def expression (vars : Vars) (ty : CType) : Tokens → Option (Expr × Tokens)
   | .symbol "&" :: ts => do
     let (src,fields,ts) ← field vars ts
     return (.field src (.address fields),ts)
-  | ts => do
-    let (e,ts) ← Scalar.Parser.expression {} ts
-    return (← ordinary vars ty e,ts)
+  | ts => scalarExpression vars ty ts
 
 def assign (vars : Vars) (ts : Tokens) : Option (Nat × Expr × String × Tokens) := do
   let (p,.symbol "=" :: ts) ← place ts | none

@@ -50,7 +50,7 @@ private theorem Indexed.scope (h : Indexed i) :
   split at hit
   · change (env.codes.direct[k]? <|> (do
       let (file,v) ← i.origins[k]?
-      guard (paths.get.contains file)
+      guard (paths.contains file)
       return v)) = some g at hit
     rcases choice hit with pick | read
     · exact local_ pick
