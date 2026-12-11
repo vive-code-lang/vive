@@ -2,7 +2,7 @@
 import Vive.Analysis.NameIndex
 import Vive.Core.Check.CallAccess
 import Vive.Surface.Frame.OperandHints
-import Vive.Surface.Frame.Scalar
+import Vive.Surface.Frame.Range
 
 /-! Infer argument and result types from declared places and the call context. -/
 namespace Vive.Surface.Frame

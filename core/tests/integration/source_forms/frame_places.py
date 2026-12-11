@@ -105,6 +105,11 @@ private fn score ..left:Point ..right:Point -> total ! code
 private fn adjusted ..left:Point ..right:Point =>
   if left.x == 2 return score(..left, ..right, right.x: 7)?
   return score(.., right.x: 3)?
+private fn handled ..a:Point ..b:Point =>
+  if try score(..a, ..b, right.x: 7, total: n, code: why)
+    return n
+  return why
+fn routed seed => handled(seed, 2, 3, 4)?
 fn labels seed -> out
   if !try score(seed, left.view: 2, right.x: 3, right.view: 4, total: n, code: reason)
     return reason
@@ -113,6 +118,8 @@ fn labels seed -> out
     path.write_text(source)
     run_cases(path, 'labels', work, [(0, 9), (1, 2468), (2, 4508)])
     check_framed(path, 'labels')
+    run_cases(path, 'routed', work, [(0, 9), (1, 1274), (2, 2274)])
+    check_framed(path, 'routed')
     for text, diagnostic in [
         (source.replace('adjusted(left.x:', 'adjusted(x:'), b"missing required input 'left.x'"),
         (source.replace('score(seed, left.view:', 'score(.., left.view:'), b"no visible place 'left.x'"),
