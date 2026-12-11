@@ -8,6 +8,8 @@ import Vive.Core.Reference.Provider.Execution
 import Vive.Core.Reference.ParallelReturn
 import Vive.Analysis.Reachable
 import Vive.Core.VacantSuffixProof
+import Vive.Core.Check.Flow
+import Vive.Core.Reference.FrameOccupancy.Entry
 
 /-! Reference values and physical slot facts across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
