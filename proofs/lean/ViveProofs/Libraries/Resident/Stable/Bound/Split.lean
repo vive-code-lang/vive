@@ -38,8 +38,8 @@ theorem split (range : SearchAt w data lo hi pivot up l r) (index_ : Within l r 
     PC p pol q 10 m ((state w data lo hi pivot up l r s).set 12 (reg k)) (result w data lo hi pivot up m) := by
   have hit := Nat.lt_of_lt_of_le index_.2 (Nat.le_trans range.high size)
   obtain ⟨_,ans,ran,reply⟩ := comparison pol m data valid k pivot hit inside
-  refine At.call g.cmp (g.body.site 10) (·.set 9 (ans.map Value.word)) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (g.body.site 10) (·.set 9 (ans.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases ans with
   | none =>
     exact At.finish (g.body.site 22) (args w data lo hi pivot up none) rfl ⟨none,rfl,rfl,rfl,reply⟩

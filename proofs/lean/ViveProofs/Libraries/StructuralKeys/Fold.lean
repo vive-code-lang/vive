@@ -124,7 +124,7 @@ theorem Cursor.cons (t : Target p) (sites : Sites q t.name loan i pc cleanup ref
   have new := send bound room x mid i
   rw [←changed bound x state mid] at new
   refine At.call t sites.2.1 (·.put 1 mid) ran (send bound room x state i)
-    (by exact Nat.le_refl 2) (restore_set (by simp) new) ?_
+    (restore_set new) ?_
   change At p pol q (n+2) cleanup m ((borrowed x state i loan).put 1 mid) P
   rw [changed bound]
   refine At.clear sites.2.2 loan ?_ ?_

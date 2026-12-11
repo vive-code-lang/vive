@@ -138,8 +138,8 @@ theorem Engine.Accepts.compare {e : Engine p} (accepts : e.Accepts w)
     (pass : ∀ r, Three w.order (w.read xs i) (w.read xs j) r → At p pol q n yes m (s.put d r) P)
     (fail : w.mayRefuse → At p pol q n no m (s.set d none) P) : At p pol q n pc m s P := by
   obtain ⟨fuel,r,ran,result⟩ := e.child.compares accepts pol m xs valid i j left right
-  apply At.call e.compareAt site (fun s => s.set d (r.map Value.word)) ran passed (by exact Nat.le_refl 7)
-    (restore_set (by simp) (received r))
+  apply At.call e.compareAt site (fun s => s.set d (r.map Value.word)) ran passed
+    (restore_set (received r))
   cases r with
   | none => exact fail result
   | some r => exact pass r result
@@ -152,8 +152,8 @@ theorem Engine.exchange (e : Engine p)
     (pass : ∀ ys, w.Valid ys → w.read ys = swap (w.read xs) i j →
       At p pol q n yes m (s.set 0 (w.root ys)) P) : At p pol q n pc m s P := by
   obtain ⟨fuel,ys,ran,result,same⟩ := Exchange.worker e.swap_ pol m xs valid i j left right
-  exact At.call e.swapAt site (fun s => s.set 0 (w.root ys)) ran passed (by exact Nat.le_refl 5)
-    (restore_set (by simp) (received ys)) (pass ys result same)
+  exact At.call e.swapAt site (fun s => s.set 0 (w.root ys)) ran passed
+    (restore_set (received ys)) (pass ys result same)
 
 theorem beginWorker (body : Body q code locals) (run_ : At p pol q n 0 m s P)
     (init : args.toList ++ List.replicate locals none = (List.range n).map s) :

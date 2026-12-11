@@ -87,7 +87,7 @@ private theorem descend (s : Tape) (ready : g.Ready s (g.rest l h)) (room : g.sp
   refine At.bin (w.body.site 4) reduced rfl ?_
   refine Resident.choose (w.body.site 5) (x:=g.r) (v:=0) (i:=0) (j:=t.count-1) rfl rfl rfl rfl ?_
   refine At.call w.helper (w.body.site 6) (fun u => (u.set 1 out.path.slot).set 2 (reg out.used)) push rfl
-    (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   exact At.rebase (toChild out next nz allow_ (fun k h e => after k h (changed.trans e))) rfl
 
 theorem header (info : Links t z) (empty : t.count = 0 → l = h) (toChild : Transfer p pol q g root t z m P) :

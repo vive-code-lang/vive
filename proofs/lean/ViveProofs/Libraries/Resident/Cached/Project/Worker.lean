@@ -36,7 +36,7 @@ private theorem read (xs : Storage) (m : Memory) (low : xs.size ≤ w.n) (s : Ba
     let x := w.read w.initial xs.size
     obtain ⟨_,v,t,ran,post⟩ := proj _ inside m
     refine borrow (g.body.site 3) valid inside rfl rfl ?_
-    refine At.call g.method_ (g.body.site 4) (·.set 8 v) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.call g.method_ (g.body.site 4) (·.set 8 v) ran rfl (restore_set rfl) ?_
     cases v with
     | none =>
       rw [g.returns (refusal ran)]

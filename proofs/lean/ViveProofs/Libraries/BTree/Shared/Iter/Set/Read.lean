@@ -68,7 +68,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     refine At.advance (g.body.site 3) (ok:=!b) (t:=Records.scatter ((init.put 7 (dir b)).set 6 (ref v.object)) 1 [4] [Iter.image v x s])
       (after:=m) (by cases b <;> rfl) ?_
     refine At.call (g.pick b) site (fun t => (t.set 4 (some u)).set 5 (pair v x b)) run_ rfl
-      (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     by_cases live : x.live
     · simp only [useful,Range.pair,binding,item,member,Interval.pick,live,decide_true,↓reduceIte,Option.map_some]
       let val := v.key (x.rank b)

@@ -61,7 +61,7 @@ theorem worker (g : Layout p q) (size : n < UInt64.size) :
     refine Produces.start g.body (n:=3) (s:=u) ?_ rfl
     refine selectMax (g.body.site 0) size (show 4 < UInt64.size by decide) rfl rfl ?_
     refine At.call g.target (g.body.site 1) (·.set 0 (Allocation.value m k ok)) run_ rfl
-      (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+      (restore_set rfl) ?_
     cases ok
     · exact At.finish (g.body.site 3) (args n none) rfl ⟨rfl,rfl,rfl⟩
     · exact At.finish (g.body.site 2) (args n (Allocation.value m k true)) rfl ⟨rfl,rfl,rfl⟩

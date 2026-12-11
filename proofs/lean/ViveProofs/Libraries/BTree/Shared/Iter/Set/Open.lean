@@ -72,7 +72,7 @@ theorem worker (g : Layout p q) (v : Arena) (x : Interval) (s : Paths) :
   refine Produces.start g.body (n:=5) (s:=(Bank.empty.set 0 (loan v)).set 1 (some (wrap val))) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
   refine Records.unpack (g.body.site 1) [val] rfl ?_
-  refine At.call g.target (g.body.site 2) (·.set 2 (reg x.length)) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 2) (·.set 2 (reg x.length)) run_ rfl (restore_set rfl) ?_
   refine Records.pack (g.body.site 3) [val] rfl ?_
   refine At.clear (g.body.site 5) 4 rfl ?_
   exact At.finish (g.body.site 4) (args v x s (reg x.length)) rfl ⟨rfl,rfl,rfl⟩

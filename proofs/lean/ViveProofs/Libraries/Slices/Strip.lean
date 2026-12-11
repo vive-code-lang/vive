@@ -47,8 +47,8 @@ theorem run (g : Worker rs p q ty) (valid : v.Valid g.edge.key) (ok : pat.Valid 
     let b := g.body
     apply Produces.returns
     refine Produces.start b (s := s) (n := 8) ?_ rfl
-    refine At.call g.test (b.site 0) (·.put 4 (StructuralKeys.bit yes)) ran rfl (by exact Nat.le_refl 4)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.test (b.site 0) (·.put 4 (StructuralKeys.bit yes)) ran rfl
+      (restore_set rfl) ?_
     cases yes with
     | false =>
       refine At.test (b.site 1) false rfl ?_

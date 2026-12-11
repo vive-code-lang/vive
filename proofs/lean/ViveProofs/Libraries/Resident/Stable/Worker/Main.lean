@@ -17,7 +17,7 @@ private theorem second (cut_ : cut < w.n) (first : RunEnd.Span w 0 w.n cut back)
     PC p pol q 9 m (one w cut back s) (result w pol m) := by
   obtain ⟨_,v,ran,post⟩ := RunEnd.worker (pol := pol) (m := m) g.scan valid (Nat.le_refl _) cmp.scan (.inl cut_)
   refine At.call g.run (g.body.site 9) (fun s => (s.set 6 (v.bind fun p => reg p.1)).set 8
-    (v.bind fun p => word (RunEnd.bit p.2))) ran rfl (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+    (v.bind fun p => word (RunEnd.bit p.2))) ran rfl (restore_pair rfl) ?_
   cases v with
   | none => exact At.rebase (decline g valid post) rfl
   | some pair =>
@@ -34,7 +34,7 @@ private theorem choice (first : RunEnd.Span w 0 w.n cut back) (s : Bank) :
 private theorem first (s : Bank) : PC p pol q 3 m (entry w s) (result w pol m) := by
   obtain ⟨_,v,ran,post⟩ := RunEnd.worker (pol := pol) (m := m) g.scan valid (Nat.le_refl _) cmp.scan (.inr rfl)
   refine At.call g.run (g.body.site 3) (fun s => (s.set 5 (v.bind fun p => reg p.1)).set 7
-    (v.bind fun p => word (RunEnd.bit p.2))) ran rfl (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+    (v.bind fun p => word (RunEnd.bit p.2))) ran rfl (restore_pair rfl) ?_
   cases v with
   | none => exact At.rebase (decline g valid post) rfl
   | some pair => exact At.rebase (choice g valid cmp post) rfl

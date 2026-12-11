@@ -52,7 +52,7 @@ theorem worker {v : Rows} (g : Layout p q v.plan) (a : i < v.n) (b : j < v.n) (i
     refine Keys.take (g.body.site 4) one.1 rfl ?_
     refine Keys.take (g.body.site 5) two.1 rfl ?_
     refine At.set (g.body.site 6) 1 rfl ?_
-    refine At.call g.cmp (g.body.site 7) (·.put 3 rank) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.call g.cmp (g.body.site 7) (·.put 3 rank) ran rfl (restore_set rfl) ?_
     let end_ := ((((s.put 3 rank).set 4 (ref (v.values i))).set 5 (ref (v.values j))).set 8 (reg i)).set 9 (reg j)
     refine At.advance (g.body.site 13) (ok := true) (t := end_) (after := m) rfl ?_
     refine dropRef (g.body.site 8) (v.values j) rfl ?_

@@ -38,7 +38,7 @@ theorem probeL (t : Trees) (g : Layout p q t.a.projection) (w : Bool) (valid : G
     · exact g.body.site 5
   refine At.set put_ (number w) rfl ?_
   refine At.call g.probe call_ (fun z => ((z.set 4 (Side.own t.a j u)).set 7 (reg (count_ t.a j))).set 3 (Algebra.output t out)) ran rfl
-    (by exact Nat.le_refl 6) (Resident.restore_three (by simp) (by simp) (by simp) (by cases hit <;> rfl)) ?_
+    (Resident.restore_three (by cases hit <;> rfl)) ?_
   have next := finish (pol:=pol) (m:=m) (c:=src) g dst out (leftGood valid ok) ⟨same,.refl _⟩ spec
   rw [show out.isSome = hit.isSome by simp [out]] at next
   exact At.rebase next rfl
@@ -59,7 +59,7 @@ theorem probeR (t : Trees) (g : Layout p q t.a.projection) (valid : Good t (rhs 
   have good : Good t dst := ⟨valid.ca,Arm.good ok,valid.left,fun _ => rfl,True.intro⟩
   refine At.set (g.body.site 7) 1 rfl ?_
   refine At.call g.probe (g.body.site 8) (fun z => ((z.set 5 (Side.own t.b j u)).set 8 (reg (count_ t.b j))).set 3 (Algebra.output t out)) ran rfl
-    (by exact Nat.le_refl 6) (Resident.restore_three (by simp) (by simp) (by simp) (by cases hit <;> rfl)) ?_
+    (Resident.restore_three (by cases hit <;> rfl)) ?_
   have next := finish (pol:=pol) (m:=m) (c:=src) g dst out good ⟨.refl _,same⟩ (rightClaim spec)
   rw [show out.isSome = hit.isSome by simp [out]] at next
   exact At.rebase next rfl

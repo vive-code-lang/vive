@@ -59,8 +59,8 @@ theorem lift {x : Inputs} {u : Option Value} (get : Target p) (w : Body q (code 
   apply Produces.returns
   refine Produces.start w (n:=x.arity+4) (s:=x.bank obj) ?_ (by cases x <;> rfl)
   refine At.borrow (w.site 0) obj (by cases x <;> rfl) ?_
-  refine At.call get (w.site 1) (·.set item u) run_ (by cases x <;> rfl) (by cases x <;> exact Nat.le_refl _)
-    (restore_set (by cases x <;> simp [item,Inputs.arity]) (by cases x <;> rfl)) ?_
+  refine At.call get (w.site 1) (·.set item u) run_ (by cases x <;> rfl)
+    (restore_set (by cases x <;> rfl) (by cases x <;> simp [item,Inputs.arity])) ?_
   cases u with
   | none =>
     refine At.clear (w.site 5) parent (by cases x <;> rfl) ?_

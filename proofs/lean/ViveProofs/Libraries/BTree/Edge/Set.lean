@@ -38,8 +38,8 @@ theorem worker (g : Layout p q last) (v : Arena) (valid : Valid v) :
   refine Produces.start g.body (n:=4) (s:=s) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
   refine At.set (g.body.site 1) (flag last) rfl ?_
-  refine At.call g.target_ (g.body.site 2) (·.set 1 (key v last)) choose rfl (by exact Nat.le_refl 3)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.target_ (g.body.site 2) (·.set 1 (key v last)) choose rfl
+    (restore_set rfl) ?_
   let done := (s.put 3 (flag last)).set 1 (key v last)
   cases (rank v last).isSome with
   | true =>

@@ -70,7 +70,7 @@ theorem recover {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : V
     refine At.set (g.body.site 3) 0 rfl ?_
     refine At.borrow (g.body.site 4) x.needle rfl ?_
     refine At.call g.find (g.body.site 5) (fun s => ((s.set 14 (reg a)).set 15 (reg i)).put 16 hit) ran rfl
-      (by exact Nat.le_refl 7) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+      (Resident.restore_three rfl) ?_
     cases res with
     | absent no gap =>
       let out := Position.vacant a i

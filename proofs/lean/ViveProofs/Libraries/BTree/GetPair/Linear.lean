@@ -39,7 +39,7 @@ private theorem loop (i : Nat) (low : i < t.count) (range : x.linear t i) (s : B
     obtain ⟨_,r,ran,tag⟩ := Probe.worker (v:=v) (pol:=pol) (m:=m) g.pick x.ready (t.points low) (s 8)
     refine At.bin (g.body.site 19) (add (a+1) i) rfl ?_
     refine At.call g.probe (g.body.site 20) (fun s => (s.set 2 (ref (v.pair (t.rank i)))).put 8 r) ran rfl
-      (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     exact At.rebase (test g down more range tag (loop (i+1) (by omega))) rfl
   · intro no
     exact At.rebase (down _ (Nat.le_of_lt low) (x.endLinear range low (by omega))) rfl
@@ -75,7 +75,7 @@ theorem last (s : Bank) : PC p pol q m x 9 (node x t 0 s) := by
   obtain ⟨_,r,ran,tag⟩ := Probe.worker (v:=v) (pol:=pol) (m:=m) g.pick x.ready pos (s 8)
   refine At.bin (g.body.site 9) (add a t.count) rfl ?_
   refine At.call g.probe (g.body.site 10) (fun s => (s.set 2 (ref (v.pair j))).put 8 r) ran rfl
-    (by exact Nat.le_refl 6) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   exact At.rebase (choose g down ne part tag) rfl
 
 end GetPair

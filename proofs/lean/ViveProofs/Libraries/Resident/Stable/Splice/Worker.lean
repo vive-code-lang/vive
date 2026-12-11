@@ -18,8 +18,8 @@ private theorem middle (s : Bank) : PC p pol t 7 m (state w xs lo mid hi s) (res
   have top := h.size
   obtain ⟨_,v,ran,post⟩ := cmp.direct pol m xs h.valid (mid-1) mid (by omega) (by omega)
   refine At.bin (g.body.site 7) (word_sub (show 1 ≤ mid by omega)) rfl ?_
-  refine At.call g.cmp (g.body.site 8) (·.set 8 (v.map Value.word)) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (g.body.site 8) (·.set 8 (v.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases v with
   | none => exact reject g h.valid post rfl
   | some code =>

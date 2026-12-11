@@ -41,7 +41,7 @@ theorem worker (g : Layout p q) (v : Arena) (h : i < v.n) (val : Value) :
   refine Produces.start g.body (n:=5) (s:=(Bank.empty.set 0 (some (occupied v i))).set 1 (some val)) ?_ rfl
   refine Records.unpack (g.body.site 0) [Replace.pending v i,.word (v.slot i).toUInt64,v.key i] rfl ?_
   refine At.call g.restore (g.body.site 1) (fun z => ((z.set 2 (some dst.object)).set 4 none).set 1 none) ran rfl
-    (by exact Nat.le_refl 4) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+    (Resident.restore_three rfl) ?_
   exact At.finish (g.body.site 2) (result dst) rfl ⟨rfl,rfl,rfl⟩
 
 end Occupied

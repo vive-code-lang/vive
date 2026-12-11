@@ -49,7 +49,7 @@ theorem worker (g : Layout p q) (ok : Consuming v s x) :
   apply Produces.returns
   refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some (wrap val))) ?_ rfl
   refine Records.unpack (g.body.site 0) [val] rfl ?_
-  refine At.call g.target (g.body.site 1) (·.set 1 (Empty.finish v s x)) ran rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 1) (·.set 1 (Empty.finish v s x)) ran rfl (restore_set rfl) ?_
   by_cases live : x.live
   · simp only [Empty.finish,live,decide_true,↓reduceIte,Bool.not_true]
     refine Records.pack (g.body.site 3) [val] rfl ?_
@@ -77,7 +77,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) (ok : Consuming v s x) :
   apply Produces.returns
   refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some (wrap val))) ?_ rfl
   refine Records.unpack (g.body.site 0) [val] rfl ?_
-  refine At.call g.target (g.body.site 1) (·.set 1 none) ran rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 1) (·.set 1 none) ran rfl (restore_set rfl) ?_
   exact At.finish (g.body.site 2) #[none] rfl ⟨rfl,rfl,rfl⟩
 
 end Dispose

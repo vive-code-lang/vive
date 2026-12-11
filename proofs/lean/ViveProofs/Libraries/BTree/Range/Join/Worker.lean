@@ -47,7 +47,7 @@ private theorem compare (u : Bank) : PC p pol q m v x s 3 (bank v x s u) := by
   refine At.borrow (w.body.site 8) (v.key x.lo) rfl ?_
   refine At.borrow (w.body.site 9) (v.key (x.hi-1)) rfl ?_
   refine At.set (w.body.site 10) 1 rfl ?_
-  refine At.call w.cmp (w.body.site 11) (·.put 10 code) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call w.cmp (w.body.site 11) (·.put 10 code) run_ rfl (restore_set rfl) ?_
   let after_ := (((((((bank v x s u).set 11 (ref v.entries)).set 6 (ref (v.pair x.lo))).set 7 (ref (v.pair (x.hi-1)))).set 8 none).set 9 none).put 10 code).set 12 (reg (v.slot (x.hi-1)))
   refine At.advance (w.body.site 27) (t:=after_) (after:=m) (ok:=true) rfl ?_
   refine Resident.dropRef (w.body.site 12) (v.pair (x.hi-1)) rfl ?_

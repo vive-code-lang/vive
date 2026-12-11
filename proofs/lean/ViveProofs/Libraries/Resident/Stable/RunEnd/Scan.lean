@@ -20,8 +20,8 @@ private theorem compare {back : Bool} (before : lo < k) (inside : k+1 < hi)
   obtain ⟨_,r,ran,rank⟩ := cmp pol m w.initial valid k (k+1) (by omega) (by omega)
   have dec : (k+1).toUInt64 - 1 = k.toUInt64 := by simp
   refine At.bin sites.prev dec rfl ?_
-  refine At.call g.cmp sites.call (·.set 6 (r.map Value.word)) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp sites.call (·.set 6 (r.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases r with
   | none => exact deny g rank rfl
   | some r =>

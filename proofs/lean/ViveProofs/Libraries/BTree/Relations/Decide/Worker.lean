@@ -57,8 +57,8 @@ theorem worker :
     refine Produces.start g.body (n:=9) (s:=base t w Bank.empty) ?_ rfl
     refine At.borrow (g.body.site 0) t.a.object rfl ?_
     refine At.borrow (g.body.site 1) t.b.object rfl ?_
-    refine At.call g.count (g.body.site 2) (·.set 6 (reg t.a.n)) sizeA rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-    refine At.call g.count (g.body.site 3) (·.set 7 (reg t.b.n)) sizeB rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+    refine At.call g.count (g.body.site 2) (·.set 6 (reg t.a.n)) sizeA rfl (restore_set rfl) ?_
+    refine At.call g.count (g.body.site 3) (·.set 7 (reg t.b.n)) sizeB rfl (restore_set rfl) ?_
     exact At.rebase (sizes t w g) rfl
   obtain ⟨n,_,_,mem,ran,b,rfl,rfl,h⟩ := proof
   exact ⟨n,b,mem,ran,h⟩

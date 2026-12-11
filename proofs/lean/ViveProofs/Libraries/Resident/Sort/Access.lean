@@ -15,9 +15,8 @@ theorem resumeData {w : Window} (target : Target p) (site : q.code[pc]? = some (
     (next : ∀ ok ys, rule ok ys →
       At p pol q n (if ok then yes else no) m (s.set 0 (w.root ys)) P) : At p pol q n pc m s P := by
   obtain ⟨_,ok,_,_,ran,ys,rfl,rfl,done⟩ := worker
-  refine At.call target site (·.set 0 (w.root ys)) ran passed ?_ (restore_set (by simp) (received ys)) ?_
-  · simp [←received]
-  · exact next ok ys done
+  exact At.call target site (·.set 0 (w.root ys)) ran passed
+    (restore_set (received ys)) (next ok ys done)
 
 namespace Region
 

@@ -36,7 +36,7 @@ theorem lift (v : Arena) (get : Target p) (w : Body q (code get.name) 3)
   refine At.borrow (w.site 0) v.object rfl ?_
   refine Records.unpack (w.site 1) [s] rfl ?_
   refine At.call get (w.site 2) (fun b => (b.set 3 (some t)).set 4 (binding v.toStore rank)) run_ rfl
-    (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   cases rank with
   | none =>
     refine Records.pack (w.site 6) [t] rfl ?_

@@ -93,8 +93,8 @@ theorem worker (g : Layout p q) (h : Prepared v 0 s i) (k : Bool) :
   refine At.advance (g.body.site 2) (ok:=!k) (t:=next_ v k (path v i s) none) (after:=m) (by cases k <;> rfl) ?_
   cases k
   · obtain ⟨_,run_⟩ := Cursor.Peek.worker (pol:=pol) (m:=m) g.peekJob v 0 s h.bound
-    refine At.call g.peek (g.body.site 3) (fun _ => next_ v false (path v i s) (visit v 0 i)) run_ rfl (by exact Nat.le_refl 3) ?_ ?_
-    · exact restore_set (j:=5) (v:=val) (by simp) rfl
+    refine At.call g.peek (g.body.site 3) (fun _ => next_ v false (path v i s) (visit v 0 i)) run_ rfl ?_ ?_
+    · exact restore_set (j:=5) (v:=val) rfl
     have done_ := finish (m:=m) (pol:=pol) g v i s s false h (.refl _) (fun _ => rfl)
     simp only [successor,Bool.false_eq_true,↓reduceIte] at done_
     by_cases hit : (visit v 0 i).isSome
@@ -104,8 +104,8 @@ theorem worker (g : Layout p q) (h : Prepared v 0 s i) (k : Bool) :
       exact done_
   · obtain ⟨_,d,run_,ok,same,_⟩ := Cursor.Next.worker (m:=m) (pol:=pol) g.stepJob v 0 i s h
     let cur := path v (after v 0 i) d
-    refine At.call g.step (g.body.site 5) (fun _ => next_ v true cur (visit v 0 i)) run_ rfl (by exact Nat.le_refl 3) ?_ ?_
-    · exact restore_pair (i:=4) (j:=5) (first:=some cur) (second:=val) (by simp) (by simp) rfl
+    refine At.call g.step (g.body.site 5) (fun _ => next_ v true cur (visit v 0 i)) run_ rfl ?_ ?_
+    · exact restore_pair (i:=4) (j:=5) (first:=some cur) (second:=val) rfl
     exact finish g v i s d true ok same (by simp)
 
 theorem peek (g : Layout p q) (h : Prepared v 0 s i) :

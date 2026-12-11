@@ -42,7 +42,7 @@ theorem worker (g : Layout p q b) (fit : Fits v z) (ok : Consuming v s x) :
     refine Produces.start g.body (n:=5) (s:=Bank.empty.set 0 (some (wrap src))) ?_ rfl
     refine Records.unpack (g.body.site 0) [src] rfl ?_
     refine At.call g.target (g.body.site 1) (fun u => (u.set 4 (some end_)).set 2 (Step.output v x b)) ran rfl
-      (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     by_cases live : x.live
     · simp only [Step.output,field,Interval.pick,live,decide_true,↓reduceIte,Option.map_some]
       refine Records.unpack (g.body.site 2) [v.key i,v.value i] rfl ?_

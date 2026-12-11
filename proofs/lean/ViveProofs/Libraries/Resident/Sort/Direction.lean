@@ -40,8 +40,8 @@ private theorem compare (site : g.direction.proc.code[pc]? = some (.step (.call 
     (pass : ∀ r, Three v.order (v.read xs i) (v.read xs j) r → PC g pol yes m (s.put 6 r) P)
     (fail : v.mayRefuse → PC g pol 28 m (s.set 6 none) P) : PC g pol pc m s P := by
   obtain ⟨_,r,ran,post⟩ := g.engine.child.view_.compares a pol m xs valid i j left right
-  apply At.call g.engine.child.shared site (fun s => s.set 6 (r.map Value.word)) ran passed (by exact Nat.le_refl 5)
-    (restore_set (by simp) (received r))
+  apply At.call g.engine.child.shared site (fun s => s.set 6 (r.map Value.word)) ran passed
+    (restore_set (received r))
   cases r with
   | none => exact fail post
   | some r => exact pass r post

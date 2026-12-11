@@ -60,13 +60,18 @@ theorem At.lt (site : q.code[pc]? = some (.step (.cmp .lt x y) yes no))
   apply branch site (i < j) _ pass fail
   simp [runOp,left,right,bind,pure,Except.bind,Except.pure,Library.cmp_lt bound lim]
 
+/-- The returned fields cover every argument and restore the caller's frame. -/
+structure Restoration (before : Slots) (args : List Nat) (fields after : Slots) : Prop where
+  covered : args.length ≤ fields.size
+  resumed : restoreArgs (moveArgs before args) args fields = after
+
 theorem At.call (target : Target p) (site : q.code[pc]? = some (.step (.call target.name [] args []) yes no))
     (edit : Bank → Bank) (ran : Returns p pol cost (Machine.frame target.proc values) m ok fields after)
-    (passed : (args.map fun i => (packed n s)[i]!).toArray = values) (covered : args.length ≤ fields.size)
-    (resumed : restoreArgs (moveArgs (packed n s) args) args fields = packed n (edit s))
+    (passed : (args.map fun i => (packed n s)[i]!).toArray = values)
+    (reply : Restoration (packed n s) args fields (packed n (edit s)))
     (rest : At p pol q n (if ok then yes else no) after (edit s) P) : At p pol q n pc m s P := by
   obtain ⟨fuel,good,out,final_,next,post⟩ := rest
-  exact ⟨_,good,out,final_,target.call site passed ran covered resumed next,post⟩
+  exact ⟨_,good,out,final_,target.call site passed ran reply.covered reply.resumed next,post⟩
 
 theorem At.rebase {patch : Bank → Bank} (next : ∀ t, At p pol q n pc m (patch t) P)
     (saved : packed n (patch s) = packed n s) : At p pol q n pc m s P := by
@@ -164,7 +169,8 @@ theorem packed_set (s : Bank) (i : Nat) (v) : (packed n s).set! i v = packed n (
 theorem restore_bank {s t : Bank} {args : List Nat}
     (returned : (args.map fun i => (packed n t)[i]!).toArray = fields)
     (other : ∀ i, i ∉ args → s i = t i) :
-    restoreArgs (moveArgs (packed n s) args) args fields = packed n t := by
+    Restoration (packed n s) args fields (packed n t) := by
+  refine ⟨by simp [←returned],?_⟩
   rw [←returned,Range.restore_moved]
   apply Range.restore_gathered (by simp)
   intro i inside away
@@ -172,23 +178,26 @@ theorem restore_bank {s t : Bank} {args : List Nat}
   rw [packed_get _ bound,packed_get _ bound,other i away]
 
 theorem restore_keep {args : List Nat} (passed : (args.map fun i => (packed n s)[i]!).toArray = fields) :
-    restoreArgs (moveArgs (packed n s) args) args fields = packed n s :=
+    Restoration (packed n s) args fields (packed n s) :=
   restore_bank passed fun _ _ => rfl
 
-theorem restore_set {args : List Nat} (member : j ∈ args)
-    (received : (args.map fun i => (packed n (s.set j v))[i]!).toArray = fields) :
-    restoreArgs (moveArgs (packed n s) args) args fields = packed n (s.set j v) :=
-  restore_bank received fun i absent => by
-    have diff : j ≠ i := fun eq => absent (eq ▸ member)
-    simp [Bank.set,diff]
+theorem Bank.set_away {args : List Nat} (member : i ∈ args) (absent : j ∉ args) :
+    s.set i v j = s j :=
+  if_neg (fun (same : i = j) => absent (same ▸ member))
 
-theorem restore_pair {s : Bank} {args : List Nat} (a : i ∈ args) (b : j ∈ args)
-    (received : (args.map fun k => (packed n ((s.set i first).set j second))[k]!).toArray = fields) :
-    restoreArgs (moveArgs (packed n s) args) args fields = packed n ((s.set i first).set j second) :=
+theorem restore_set {args : List Nat}
+    (received : (args.map fun i => (packed n (s.set j v))[i]!).toArray = fields)
+    (member : j ∈ args := by simp) :
+    Restoration (packed n s) args fields (packed n (s.set j v)) :=
+  restore_bank received fun i absent => by
+    simp only [Bank.set_away member absent]
+
+theorem restore_pair {s : Bank} {args : List Nat}
+    (received : (args.map fun k => (packed n ((s.set i first).set j second))[k]!).toArray = fields)
+    (a : i ∈ args := by simp) (b : j ∈ args := by simp) :
+    Restoration (packed n s) args fields (packed n ((s.set i first).set j second)) :=
   restore_bank received fun k absent => by
-    have left : i ≠ k := fun eq => absent (eq ▸ a)
-    have right : j ≠ k := fun eq => absent (eq ▸ b)
-    simp [Bank.set,left,right]
+    simp only [Bank.set_away a absent,Bank.set_away b absent]
 
 theorem At.drop (site : q.code[pc]? = some (.step (.drop i) yes no)) (r : UInt64)
     (value : liveAt (packed n s) i = .ok (.word r))

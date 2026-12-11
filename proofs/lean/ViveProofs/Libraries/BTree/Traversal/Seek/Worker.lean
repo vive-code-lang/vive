@@ -32,7 +32,7 @@ private theorem publish : End p pol q mem x orig k (answer x k pol (needed v z) 
   refine At.advance (w.body.site 35) (ok:=true) (t:=mid) (after:=mem) rfl ?_
   refine At.set (w.body.site 36) 0 rfl ?_
   refine At.call w.run_.side (w.body.site 37) (fun b => (b.set 4 (some out.value)).set 5 (reg (handleAt v x.reverse k)))
-    done rfl (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+    done rfl (restore_pair rfl) ?_
   refine Resident.dropRef (w.body.site 38) v.table rfl ?_
   exact At.finish (w.body.site 39) (args x k out) rfl ⟨some out,rfl,rfl,.available allow_ (pos.same.trans eq) advanced⟩
 
@@ -69,9 +69,9 @@ theorem worker : ∃ fuel out mem, Returns p pol fuel (Machine.frame q (args x k
       simp [s,public_,Bank.set,Bank.put,Bank.empty,show 0≠i by omega,show 1≠i by omega,show 2≠i by omega,show 3≠i by omega]
     refine Produces.start w.body (n:=18) (s:=s) ?_ header
     refine At.call w.alloc.nodes (w.body.site 0) (fun u => (u.set 6 (ref v.table)).set 9 (reg v.root)) read rfl
-      (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine At.call w.alloc.path (w.body.site 1) (·.set 11 (path.bind Indices.slot)) get rfl
-      (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+      (restore_set rfl) ?_
     cases path with
     | none =>
       refine Resident.dropRef (w.body.site 41) v.table rfl ?_

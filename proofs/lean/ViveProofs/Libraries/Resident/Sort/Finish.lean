@@ -78,7 +78,7 @@ theorem run (b : Bank) : PC g pol 12 m (prepared w xs b) (result w xs m) := by
     Insertion.pass (lo := 0) g.engine a (Nat.zero_le _) (Nat.le_refl _) (by decide) ready true
   refine At.set (g.body.site 12) 0 rfl ?_
   refine At.call g.engine.insertion (g.body.site 13) (fun s => (s.set 0 (w.root ys)).set 6 st.signal)
-    ran rfl (by exact Nat.le_refl 8) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   cases st with
   | refused => exact refused g rfl live probe.edits (deny rfl)
   | complete =>

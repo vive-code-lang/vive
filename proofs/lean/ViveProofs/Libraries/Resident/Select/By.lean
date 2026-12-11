@@ -29,8 +29,8 @@ private theorem interior (low : k < w.n) (s : Bank) :
     simp only [runOp,bind,Except.bind,a,n]
     unfold credit test
     cases IR.Cmp.lt.eval (count+count) count <;> rfl
-  refine At.call g.range.search (g.body.site 18) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 8)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.range.search (g.body.site 18) (·.set 0 (w.root ys)) ran rfl
+    (restore_set rfl) ?_
   have result := Result.inside low live permit selection
   cases ok with
   | false => exact At.finish (g.body.site 21) (args w ys k) rfl ⟨ys,rfl,rfl,result⟩

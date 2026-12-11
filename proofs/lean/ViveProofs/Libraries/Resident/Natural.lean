@@ -25,7 +25,7 @@ theorem keys (t : Target p) (body : Body q (keysCode t.name) 1)
   apply Produces.returns
   refine Produces.start body (n := 4) (s := s) ?_ rfl
   refine At.set (body.site 0) 1 rfl ?_
-  refine At.call t (body.site 1) (·.put 3 r) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call t (body.site 1) (·.put 3 r) ran rfl (restore_set rfl) ?_
   refine At.advance (body.site 2) (t := s.set 2 (some (orderTag r))) (ok := true) (after := m) rfl ?_
   exact At.finish (body.site 3) (comparison x y (some r)) rfl ⟨rfl,rfl,rfl⟩
 
@@ -35,7 +35,7 @@ private theorem forward (t : Target p) (body : Body q (orderCode t.name) 0) (pol
   let s := ((Bank.empty.set 0 (ref policy)).set 1 (ref x)).set 2 (ref y)
   apply Produces.returns
   refine Produces.start body (n := 4) (s := s) ?_ rfl
-  refine At.call t (body.site 0) (·.set 3 (some (orderTag r))) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call t (body.site 0) (·.set 3 (some (orderTag r))) ran rfl (restore_set rfl) ?_
   exact At.finish (body.site 1) (callback policy x y (some r)) rfl ⟨rfl,rfl,rfl⟩
 
 structure CheckedOrder (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) where

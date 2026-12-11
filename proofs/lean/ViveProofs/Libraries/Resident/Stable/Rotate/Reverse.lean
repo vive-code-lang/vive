@@ -65,8 +65,8 @@ private theorem loop (data : Storage) (valid : w.Valid data) (lo hi : Nat) (le :
     · intro wide
       obtain ⟨ys,ran,live,order⟩ := Exchange.six (m := m) (pol := pol) g.exchange valid
         (show lo < w.n by omega) (show hi-1 < w.n by omega)
-      refine At.call g.swap_ (g.body.site 7) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 5)
-        (restore_set (by simp) rfl) ?_
+      refine At.call g.swap_ (g.body.site 7) (·.set 0 (w.root ys)) ran rfl
+        (restore_set rfl) ?_
       refine At.bin (g.body.site 8) (inc lo) rfl (At.jump (g.body.site 9) ?_)
       refine At.weaken (At.rebase (loop ys live (lo+1) (hi-1) (by omega) (by omega)) rfl) ?_
       intro _ _ _ post

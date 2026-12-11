@@ -21,7 +21,7 @@ theorem count (g : Count.Layout p q) (v : Arena) :
   apply Produces.returns
   refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref (wrap v.object))) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
-  refine At.call g.target (g.body.site 1) (·.set 1 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 1) (·.set 1 (reg v.n)) len rfl (restore_set rfl) ?_
   refine At.clear (g.body.site 3) 2 rfl ?_
   exact At.finish (g.body.site 2) #[ref (wrap v.object),reg v.n] rfl ⟨rfl,rfl,rfl⟩
 
@@ -64,7 +64,7 @@ theorem worker {set : Bool} (g : Layout p q set) (v : Arena) :
   let val : UInt64 := if v.n = 0 then 1 else 0
   apply Produces.returns
   refine Produces.start g.body (n:=3) (s:=a) ?_ rfl
-  refine At.call g.target (g.body.site 0) (·.set 2 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 0) (·.set 2 (reg v.n)) len rfl (restore_set rfl) ?_
   refine At.write (g.body.site 1) 1 val ?_ ?_
   · have slot : readArg (packed 3 b) (.reg 2) = .ok v.n.toUInt64 := rfl
     have eq : v.n.toUInt64 = 0 ↔ v.n = 0 := by

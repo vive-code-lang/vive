@@ -29,7 +29,7 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection w) :
     apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (ref t.a.set)).set 1 (ref t.b.set)) ?_ rfl
     refine At.set (g.body.site 0) (number w) rfl ?_
-    refine At.call g.target (g.body.site 1) (·.set 2 (wordOf ans)) run_ rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    refine At.call g.target (g.body.site 1) (·.set 2 (wordOf ans)) run_ rfl (restore_set rfl) ?_
     cases ans with
     | none => exact At.finish (g.body.site 3) (args t none) rfl ⟨rfl,rfl,rfl⟩
     | some b => exact At.finish (g.body.site 2) (args t (some b)) rfl ⟨rfl,rfl,rfl⟩
@@ -57,7 +57,7 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) :
   have proof : ∃ n, Returns p pol n (Machine.frame q (args t none)) m ans.isSome (args t ans) mem := by
     apply Produces.returns
     refine Produces.start g.body (n:=3) (s:=(Bank.empty.set 0 (ref t.a.set)).set 1 (ref t.b.set)) ?_ rfl
-    refine At.call g.target (g.body.site 0) (·.set 2 (wordOf ans)) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.call g.target (g.body.site 0) (·.set 2 (wordOf ans)) run_ rfl (restore_set rfl) ?_
     cases ans with
     | none => exact At.finish (g.body.site 2) (args t none) rfl ⟨rfl,rfl,rfl⟩
     | some b => exact At.finish (g.body.site 1) (args t (some b)) rfl ⟨rfl,rfl,rfl⟩

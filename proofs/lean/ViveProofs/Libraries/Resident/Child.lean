@@ -69,8 +69,8 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs)
   refine At.set (body.site 0) i.toUInt64 rfl ?_
   refine At.set (body.site 1) j.toUInt64 rfl ?_
   refine openSlice (body.site 2) valid rfl rfl rfl ?_
-  refine At.call g.shared (body.site 3) (·.set 6 (r.map Value.word)) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.shared (body.site 3) (·.set 6 (r.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases r with
   | none =>
     refine dropSlice (body.site 6) w xs rfl ?_

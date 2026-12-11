@@ -55,7 +55,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
   refine At.set (g.body.site 3) 0 rfl ?_
   refine At.borrow (g.body.site 4) x.needle rfl ?_
   refine At.call g.find (g.body.site 5) (fun s => ((s.set 12 (reg a)).set 13 (reg i)).put 14 hit) ran rfl
-    (by exact Nat.le_refl 7) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+    (Resident.restore_three rfl) ?_
   cases b
   · refine At.clear (g.body.site 12) 3 rfl ?_
     refine At.set (g.body.site 8) 0 rfl ?_
@@ -94,7 +94,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
   apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (some (.record [v.object]))).set 1 (some x.needle)) ?_ rfl
   refine Records.unpack (g.body.site 0) [v.object] rfl ?_
-  refine At.call g.contains (g.body.site 1) (·.set 2 ans) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call g.contains (g.body.site 1) (·.set 2 ans) run_ rfl (restore_set rfl) ?_
   refine Records.pack (g.body.site 2) [v.object] rfl ?_
   exact At.finish (g.body.site 3) (args x ans) rfl ⟨rfl,rfl,rfl⟩
 

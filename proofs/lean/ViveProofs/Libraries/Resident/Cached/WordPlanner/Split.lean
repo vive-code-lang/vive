@@ -19,13 +19,13 @@ private theorem choose (r : Split v) (s : Bank) : PC p pol q v m 6 m (split r s)
   refine testEq (g.body.site 6) rfl rfl (Nat.lt_of_le_of_lt len v.limit) v.limit ?_ ?_
   · intro eq
     obtain ⟨_,t,_,ran,post⟩ := Merge.worker (pol:=pol) (m:=m) g.calls.whole (r.data eq)
-    refine At.call g.calls.merge (g.body.site 7) (·.set 3 (t.bind Indices.slot)) ran rfl (by exact Nat.le_refl 6)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.calls.merge (g.body.site 7) (·.set 3 (t.bind Indices.slot)) ran rfl
+      (restore_set rfl) ?_
     exact At.rebase (endMixed g (g.body.site 8) t (.paired r eq post)) rfl
   · intro no
     obtain ⟨_,t,_,ran,post⟩ := Radix.Worker.worker (pol:=pol) (m:=m) g.calls.many r.key (by omega)
-    refine At.call g.calls.radix (g.body.site 9) (·.set 3 (t.bind Indices.slot)) ran rfl (by exact Nat.le_refl 2)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.calls.radix (g.body.site 9) (·.set 3 (t.bind Indices.slot)) ran rfl
+      (restore_set rfl) ?_
     exact At.rebase (endMixed g (g.body.site 10) t (.radix r (by omega) post)) rfl
 
 def entry (v : Rows) (dir : Class) := (state v dir none Bank.empty).set 9 (reg 0)
@@ -38,7 +38,7 @@ private theorem scanSecond (dir : Matches v .mixed) (fst : Stable.NaturalRun.Spa
   obtain ⟨_,j,c,ran,snd⟩ := Runs.worker (pol:=pol) (m:=m) (v:=v) g.calls.left g.word (middle dir fst).2
   let r : Split v := ⟨g.word,dir,k,j,b,c,fst,snd⟩
   refine At.call g.calls.first (g.body.site 5) (fun s => (s.set 7 (reg j)).set 8 (reg (Runs.flag c))) ran rfl
-    (by exact Nat.le_refl 5) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   exact At.rebase (choose g r) rfl
 
 theorem scan (dir : Matches v .mixed) : PC p pol q v m 3 m (entry v .mixed) := by
@@ -46,7 +46,7 @@ theorem scan (dir : Matches v .mixed) : PC p pol q v m 3 m (entry v .mixed) := b
   obtain ⟨_,k,b,ran,first⟩ := Runs.worker (pol:=pol) (m:=m) (v:=v) g.calls.left g.word small
   refine At.write (g.body.site 3) 4 v.n.toUInt64 rfl ?_
   refine At.call g.calls.first (g.body.site 4) (fun s => (s.set 5 (reg k)).set 6 (reg (Runs.flag b))) ran rfl
-    (by exact Nat.le_refl 5) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   exact scanSecond g dir first
 
 end ViveProofs.Libraries.Resident.Cached.WordPlanner

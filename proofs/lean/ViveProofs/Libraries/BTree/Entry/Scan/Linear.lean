@@ -23,8 +23,8 @@ theorem search (i : Nat) (le : i ≤ t.count-1) (nz : 0<t.count) (range : linear
     let hit := (v.slot (t.rank i)).toUInt64
     refine At.bin (g.body.site 15) (inc a) rfl ?_
     refine At.bin (g.body.site 16) (add (a+1) i) rfl ?_
-    refine At.call g.pick (g.body.site 17) (fun z => (z.put 5 hit).put 8 r) ran rfl (by exact Nat.le_refl 6)
-      (restore_pair (by simp) (by simp) rfl) ?_
+    refine At.call g.pick (g.body.site 17) (fun z => (z.put 5 hit).put 8 r) ran rfl
+      (restore_pair rfl) ?_
     refine At.eq (g.body.site 18) r rfl ?_ ?_
     · intro eq
       refine At.bin (g.body.site 19) (inc i) rfl (At.jump (g.body.site 20) ?_)
