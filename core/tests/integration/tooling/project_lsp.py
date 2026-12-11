@@ -373,7 +373,7 @@ fn observe(x:word) -> y:word = x.read()?
     # File imports can offer the same spelling. Only the open import
     # supplies the short name, even in a raw procedure with no fn body.
     (project / "west.vive").write_text("module west;\npub fn value(x:word) -> word = x;\n"
-                                       "pub record Cell<T> { value:T; }\n")
+                                       "pub record Cell<T> { value:T; other:T; }\n")
     (project / "point.vive").write_text("module point; pub struct Item { n:word; }\n")
     (project / "east.vive").write_text("module east; import point as p;\n"
                                        "pub record Cell { item:p.Item; }\npub fn value(y:word) -> word = y;\n")
@@ -393,7 +393,7 @@ fn observe(x:word) -> y:word = x.read()?
         assert values[6]["contents"]["value"] == "d.value(y: word) -> word", values[6]
 
     # The same dotted spelling can name both the callee and its argument.
-    call = "fn pick(d:&d.Cell<word>) -> word = d.value(d.value)?"
+    call = "fn pick(d:&d.Cell<word>) -> word = d.value(d.value +% d.other)?"
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("west"),
         open_file("caller", "import west as d\n" + call + "\n"),
@@ -401,9 +401,10 @@ fn observe(x:word) -> y:word = x.read()?
         ask(3, "definition", "caller", 1, call.rindex("d.value")),
         ask(4, "hover", "caller", 1, call.rindex("value")),
         ask(5, "references", "west", 2, 21, context={"includeDeclaration": False}),
-        message("shutdown", id=6), message("exit"),
+        ask(6, "references", "west", 2, 30, context={"includeDeclaration": False}),
+        message("shutdown", id=7), message("exit"),
     ]):
-        for i, start in [(2, call.index("d.value")), (5, call.rindex("d.value"))]:
+        for i, start in [(2, call.index("d.value")), (5, call.rindex("d.value")), (6, call.index("d.other"))]:
             assert [(r["uri"], r["range"]["start"]) for r in values[i]] == [(doc("caller")["uri"], at(1, start))]
         assert values[3]["range"]["start"] == at(1, 8) and values[3]["uri"] == doc("caller")["uri"]
         assert values[4]["contents"]["value"] == "value: word", values[4]

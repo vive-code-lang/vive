@@ -198,7 +198,8 @@ private def presentType (symbols : Symbols) (name : String) (s : Symbol) : Symbo
 
 private def Index.declaredFields (i : Index) (doc : Document) (name : String) (members : Symbols) :=
   let locals := if doc.path != i.doc.path then i.locals else
-    members.fold (fun bs _ field => bs.push ⟨field,field.range⟩) i.locals
+    members.fold (fun bs key field =>
+      if (i.visible? field.range.start key).isSome then bs.push ⟨field,field.range⟩ else bs) i.locals
   {i with fields := i.fields.insert name members,locals}
 
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)

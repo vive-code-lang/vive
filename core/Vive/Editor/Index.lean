@@ -188,10 +188,18 @@ private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr �
     i.calls.storageType? (← result.type)
   | _ => none
 
+/-- A field declaration is visible at its own token. Look it up by
+    name without adding every field to ordinary lexical searches. -/
+private def Index.fieldSite? (i : Index) (doc : Document) (name : String) (p : Position) : Option Symbol :=
+  i.fields.fold (fun found _ fields => found <|> (fields[name]?).filter fun s =>
+    s.range.start == p && s.location.any (·.uri == doc.uri)) none
+
 /-- A dotted suffix following a cut or call has an empty leading component.
     Supply its receiver only for this lookup, preserving lexical bindings. -/
 def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name : String) (start : Position) : SymbolLookup := Id.run do
-  unless name.startsWith "." do return names
+  unless name.startsWith "." do
+    return fun key => names key <|>
+      if key == name && !name.contains '.' then i.fieldSite? doc key start else none
   let some e := doc.receiver? start | return names
   let declared := i.declared? names
   let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)

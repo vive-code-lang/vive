@@ -22,7 +22,7 @@ theorem retained {key name : String} (i : Index) (names : SymbolLookup) (found :
   unfold Index.memberScope
   simp only [Id.run]
   repeat' first | assumption | split
-  simp [found]
+  all_goals simp [found]
 
 def Chosen (i : Index) (p : Pos) (t : Token) (name : String) (loc : Range) (sym : Symbol) (hit : Range) :=
   (i.uses[loc.start]? = some sym ∧ loc = hit) ∨
