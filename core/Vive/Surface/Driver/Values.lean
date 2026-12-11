@@ -10,7 +10,7 @@ open Lean
 private partial def appendInput (types : TypeEnv) (fn : CheckedFunction) (name : String)
     (ty : Ty) (value : Json) (inputs : Array String) : Except String (Array String) := do
   let site := fn.decl.name.toSite
-  let reject := fun why => failAt fn.path site "S_INPUT" (name ++ " " ++ why)
+  let reject := fun why => inputError fn.path site (name ++ " " ++ why)
   if ty matches .view _ then
     let .str text := value | reject "expects a view input"
     return inputs.push text
@@ -30,7 +30,7 @@ private partial def appendInput (types : TypeEnv) (fn : CheckedFunction) (name :
       reject s!"has no alternative '{tag}' in {ty.spelling}"
     let some (.arr payload) := field? value "payload" | reject "expects a payload array"
     unless object.size == 2 do reject "contains an unknown field"
-    unless payload.size == arm.fields.size do reject s!"expects {arm.fields.size} payload values for {tag}"
+    unless payload.size == arm.fields.size do reject s!"expects {tag} with a payload of length {arm.fields.size}"
     let mut result := inputs.push (toString arm.ordinal)
     for field in arm.fields, v in payload do
       result ← appendInput types fn s!"{name}.{tag}[{field.name}]" field.type v result
@@ -39,8 +39,7 @@ private partial def appendInput (types : TypeEnv) (fn : CheckedFunction) (name :
   return inputs.push (toString word)
 
 def bindInputs (types : TypeEnv) (fn : CheckedFunction) (args : Array Json) : Except String (List String) := do
-  unless args.size == fn.params.size do
-    failAt fn.path fn.decl.name.toSite "S_INPUT" s!"entry needs {fn.params.size} input values"
+  unless args.size == fn.params.size do wrongInputCount fn args.size
   let mut inputs := #[]
   for (name,ty) in fn.params, v in args do
     inputs ← appendInput types fn name ty v inputs

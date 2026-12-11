@@ -161,8 +161,10 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
-    discard <| IO.ofExcept <| entryDecl i entry
-    let abi ← IO.ofExcept <| Compiler.Opt.ProbeABI.prepare i.checked entry (args.toList.map inputText)
+    let decl ← IO.ofExcept <| entryDecl i entry
+    let site := Site.atPosition decl.header.number decl.header.column
+    let abi ← IO.ofExcept <| inputResult (decl.header.file.getD path) site
+      (Compiler.Opt.ProbeABI.prepare i.checked entry (args.toList.map inputText))
     let result ← IO.ofExcept <| abi.reference i.checked entry
     return json [("observation",result.setObjVal! "value" ((field? result "result").getD .null))]
   | "emit-core-export" | "emit-core-unit" =>
