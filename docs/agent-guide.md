@@ -6,7 +6,7 @@ Start CPU code with an indented `fn`. Design and test **both** exits. Match the 
 
 ## 1. Choose a source form and run it
 
-From the checkout root run `./dev build` with Python 3.11+, Clang and elan’s `lake`. **`./vive check` takes a file or project directory.** The `vive-compiler` wheel provides `vive` without Lean. `opt` needs a checkout.
+From the checkout root run `./dev build` with Python 3.11+, Clang and elan’s `lake`. **`./vive check` takes a file or project directory.** The `vive-compiler` wheel provides `vive` without Lean. Full proof reports need a checkout.
 
 | Task | Source |
 | --- | --- |

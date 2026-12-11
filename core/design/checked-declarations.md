@@ -257,6 +257,8 @@ whether the selected edits preserve the checked program.
 
 Use `./dev coverage` to build and run the selected reader. The ordinary Core
 compiler handles `FILE --typing` and `FILE PROCEDURE --waits` on its own.
+The [installed compiler](../../python/README.md#compare-native-and-reference-results)
+supports both queries with `vive coverage`.
 Projects, explicit providers, host metadata and full reports use `viveCoverage`.
 If you call `core/.lake/build/bin/vive coverage` directly for those queries,
 build both tools with `./dev build vive viveCoverage` after changing the compiler.

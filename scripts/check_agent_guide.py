@@ -285,8 +285,8 @@ def count_tokens(text, baseline=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guide", type=Path, default=GUIDE, help="another revision of the guide")
+    parser.add_argument("--installed", action="store_true", help="use this Python’s installed wheel and run the C++20 caller")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--installed", action="store_true", help="use this Python’s installed wheel and run the C++20 caller")
     mode.add_argument("--native", action="store_true", help="also compare native C results and run the C++20 caller")
     mode.add_argument("--tokens", action="store_true", help="count tokens instead of running examples")
     mode.add_argument("--compare-tokens", type=Path, metavar="BASE", help="show how section sizes changed from BASE")
