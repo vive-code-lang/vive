@@ -110,6 +110,13 @@ The [transfer proof](../Vive/Core/Check/OperandTypes/Planned.lean)
 shows that every generated pack or unpack uses exactly the fields
 of a product in the plan.
 
+A dotted name can already denote a declared slot. To distinguish it
+from fields opened during preparation, the resolver keeps the original
+name index. If private inputs or staged results rename slots, it builds
+a separate index on the first projected path.
+[`Frames.ofBody_eq`](../Vive/Core/Check/Elaboration/Builder.lean) shows
+that these lookups agree with reading the declarations directly.
+
 When a call expands a field group, each argument still names one slot.
 The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.

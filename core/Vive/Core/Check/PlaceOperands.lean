@@ -8,7 +8,34 @@ import Vive.Core.TypeBindings
 
 /-! Resolve projected operands to existing fields, reads or loans.
     The resulting partition plan is applied after instruction resolution. -/
-namespace Vive.Core.Check.PlaceOperands
+namespace Vive.Core.Check
+
+/-- Projected paths are bound in the declaration, before private inputs
+    are renamed or new field slots are allocated. -/
+abbrev DeclaredSlots (d : Proc) :=
+  { read : String → Option Slot // read = FieldProjection.declaredSlot? d }
+
+namespace DeclaredSlots
+
+abbrev direct (d : Proc) : DeclaredSlots d := ⟨_,rfl⟩
+
+def ofScope (scope : OperandScope) (same : scope = .ofProc d) : DeclaredSlots d :=
+  ⟨scope.find?, by subst scope; funext n; rw [OperandScope.find?_eq,FieldProjection.declaredSlot?_eq]⟩
+
+/-- Capture the thunk once for the frame. Inlining the read here would
+    let the compiler rebuild the table for each name. -/
+@[noinline] private def read (memo : Thunk (DeclaredSlots d)) (name : String) :=
+  memo.get.val name
+
+def delayed (d : Proc) : DeclaredSlots d :=
+  let memo := Thunk.mk fun _ => ofScope (.ofProc d) rfl
+  ⟨read memo, memo.get.property⟩
+
+theorem eq_direct (names : DeclaredSlots d) : names = direct d := Subtype.ext names.property
+
+end DeclaredSlots
+
+namespace PlaceOperands
 
 theorem fieldAfter {slots : Array Slot} (named : slots[root]!.ty = .named n args) :
     ∀ i ∈ List.range' slots.size count, root < i := by
@@ -68,9 +95,9 @@ def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
 
 /-- A specialized frame already binds opened fields, including their
     partition operations. Only an unbound path needs elaboration. -/
-private def unboundPath? (d : Proc) (token : String) : Option (String × List String) := do
+private def unboundPath? (declared : DeclaredSlots d) (token : String) : Option (String × List String) := do
   let path ← FieldProjection.path? token
-  guard (!(FieldProjection.declaredSlot? d token).isSome)
+  guard (!(declared.val token).isSome)
   return path
 
 /-- A read-only sequence operand keeps its original storage as the lender. -/
@@ -112,8 +139,9 @@ private def canOpen (records : List Record) (origin : LayoutSite) (ty : Ty) (fie
     return (← (r.fieldsAt args).find? (·.name == f)).ty).isSome
 
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
-    (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
-  let some (name,fields) := unboundPath? d token | return (b,token)
+    (token : String) (formal : Option Slot) (byValue : Bool)
+    (declared : DeclaredSlots d := .direct d) : Result (Builder × String) := do
+  let some (name,fields) := unboundPath? declared token | return (b,token)
   let some root := b.position? name | return (b,token)
   let ty := b.slots[root]!.ty
   unless FieldProjection.acceptsReceiver ty do return (b,token)
@@ -130,28 +158,30 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   return b.project site token name fields t false
 
 def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
-    (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
+    (token : String) (formal : Option Slot) (byValue : Bool)
+    (declared : DeclaredSlots d := .direct d) : Result (Builder × String) := do
   if formal.any (fun s => s.live && (s.ty matches .ref _)) then
     if let some i := b.position? token then
       let ty := b.slots[i]!.ty
       if !(ty matches .ref _) then return b.borrow site token ty
-  fieldActual records d site b token formal byValue
+  fieldActual records d site b token formal byValue declared
 
-def relevant (d : Proc) (line : Line) : Bool := match line.words with
-  | "read.place" :: dst :: _ | "borrow.place" :: dst :: _ => (unboundPath? d dst).isSome
+def relevant (d : Proc) (line : Line) (declared : DeclaredSlots d := .direct d) : Bool := match line.words with
+  | "read.place" :: dst :: _ | "borrow.place" :: dst :: _ => (unboundPath? declared dst).isSome
   | "end loans" :: _ => false
-  | _ :: args => args.any fun a => (unboundPath? d a).any fun (root,_) =>
-      FieldProjection.recordReceiver d root
+  | _ :: args => args.any fun a => (unboundPath? declared a).any fun (root,_) =>
+      (declared.val root).any (FieldProjection.acceptsReceiver ·.ty)
   | [] => false
 
 def resolveArg (records : List Record) (d : Proc) (line : Line) (cmd : String)
-    (state : Builder × List String) (item : String × Nat) : Result (Builder × List String) := do
+    (declared : DeclaredSlots d := .direct d) (state : Builder × List String) (item : String × Nat) : Result (Builder × List String) := do
   let snapshot := (cmd == "set" || cmd == "dup") && item.2 == 1
-  let (b,n) ← actual records d line state.1 item.1 none snapshot
+  let (b,n) ← actual records d line state.1 item.1 none snapshot declared
   return (b,n :: state.2)
 
-def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder) : Result (Builder × Line) := do
-  unless relevant d line do return (b,line)
+def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
+    (declared : DeclaredSlots d := .direct d) : Result (Builder × Line) := do
+  unless relevant d line declared do return (b,line)
   if let [op,dst,arg] := line.words then
     if ["ref.local","set","dup"].contains op && !FieldProjection.candidate dst then
       if let some (root,fields) := FieldProjection.path? arg then
@@ -161,10 +191,10 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
   -- The source already names its root and fields separately. Open only
   -- the destination, whose dotted name becomes the new field slot.
   if cmd == "read.place" || cmd == "borrow.place" then
-    let some (root,fields) := unboundPath? d args.head! | return (b,line)
+    let some (root,fields) := unboundPath? declared args.head! | return (b,line)
     let (state,_) ← b.place records d (← b.index root) fields
     return (state,line)
-  let (b,names) ← args.zipIdx.foldlM (resolveArg records d line cmd) (b,[])
+  let (b,names) ← args.zipIdx.foldlM (resolveArg records d line cmd declared) (b,[])
   return (b,{line with content := cmd :: names.reverse})
 
 /-- A typed range on resident elements first borrows the same whole
@@ -185,8 +215,9 @@ def Builder.lend (b : Builder) (line : Line) (src : String) (ty : Ty) (elements 
 def windowParent (dst : Ty) : Ty :=
   if dst.isByteView then .view dst.isExclusiveView .octet else dst
 
-def operation (records : List Record) (d : Proc) (site : Line) (initial : Builder) : Result (Builder × Line) := do
-  let (b,line) ← resolvePlaces records d site initial
+def operation (records : List Record) (d : Proc) (site : Line) (initial : Builder)
+    (declared : DeclaredSlots d := .direct d) : Result (Builder × Line) := do
+  let (b,line) ← resolvePlaces records d site initial declared
   let "view.open" :: dst :: root :: args := line.words | return (b,line)
   let src ← b.index root
   if b.slots[src]!.ty.isWindow then return (b,line)
@@ -214,4 +245,5 @@ def finish (d : Proc) (b : Builder) (lines : Array Line) : Expansion := Id.run d
   let added := (b.slots.extract d.slots.length b.slots.size).toList
   return ⟨{d with locals := d.locals ++ added, body := normalized}, added⟩
 
-end Vive.Core.Check.PlaceOperands
+end PlaceOperands
+end Vive.Core.Check
