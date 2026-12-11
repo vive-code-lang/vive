@@ -1,4 +1,4 @@
-import Std
+import Std.Data.HashSet.Lemmas
 import Vive.Core.IR.LoanOrigin
 
 namespace Vive.Core

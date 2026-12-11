@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Number
 import ViveProofs.Parser.Family.Table
 
 /-! A static range selects one scalar row per integer in a half-open interval. -/
@@ -30,12 +31,9 @@ def SelectRows (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) 
     (rows : Array (Array String)) (t : Cursor) :=
   Counted arity s rows t scope ∨ ((token s).text ≠ ".." ∧ ¬ExplicitRange s) ∧ Table scope tuple arity s rows t
 
-private theorem readNumber : Reads (number x) s n t ↔ Grammar.Lexical.Integer x.text n ∧ s = t :=
-  finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
-
 private theorem rangeBound_iff :
     Reads (Frame.Family.rangeBound scope part) s n t ↔ RangeBound scope s n ∧ advance s = t := by
-  simp [Frame.Family.rangeBound,RangeBound,reads_ite,readNumber,and_assoc,exists_and_left]
+  simp [Frame.Family.rangeBound,RangeBound,reads_ite,integer_read,and_assoc,exists_and_left]
 
 private theorem explicit_iff : Frame.Family.explicitRange (token s) (token s 1) ↔ ExplicitRange s := by
   simp [Frame.Family.explicitRange,ExplicitRange]

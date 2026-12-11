@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 import Lean.Data.Json.FromToJson
 
 namespace Vive.Compiler.Package.MaskDeltas

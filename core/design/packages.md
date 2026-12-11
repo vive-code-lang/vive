@@ -329,6 +329,15 @@ to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../sur
 and uses the public declaration to decode results and split exits. To run
 a packed copy, include the reachable bodies with `pack --body '*'`.
 Both `run` forms accept the same qualified names in the archive.
+If a checked body is missing, Reference names the procedure, its
+origin and the `--body` selection to use in the declaring package.
+For a private worker, use the full ID from the diagnostic or from
+`package calls`, including any source filename.
+
+The [command proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Pipeline.lean)
+covers both forms. Given the same request and byte payloads, reading certified
+images of the admitted package and its dependencies preserves the reply,
+including a logical call’s diagnostics. File reads and writes remain external.
 
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
@@ -363,6 +372,13 @@ In a value body, a local record or view can share an import alias.
 After `import lib as p;`, `p := p.Pair(n,2);` constructs a local pair.
 In `p.next(p.a)`, the argument reads the pair’s field and the call
 selects `next` from `lib`.
+
+In a `[[module]].surface` file, a signature or local annotation can
+name a public type from a registered module. For example, `x:digits.N` and
+`copy:digits.N := x;` in the body name the same type. An import alias
+takes precedence over a registry name. If a local annotation cannot be
+resolved, `S_TYPE` points to that annotation. Add `import digits;` to make
+calls such as `digits.next(copy)` available.
 
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
@@ -3956,6 +3972,11 @@ shows that every source field pair uses the object form.
 | Required checked definitions | Instantiate generics and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. For Reference execution or import into a caller, select a concrete body by name, such as `--body wire_read` or `--body packet.valid`. Repeat the option for its callees, or use `--body '*'` for all available bodies. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
+
+If `pack` cannot include an explicitly named body, it fails without
+replacing the archive. Use `./vive package signature ROOT` to list
+public names. A dependency archive must already include any body you
+want to republish.
 
 A host entry can use a summary to skip a call that would do nothing.
 For example, a disposer might return immediately when its handle is zero.

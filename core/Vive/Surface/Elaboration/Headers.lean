@@ -67,7 +67,7 @@ def Work.checkedResult (w : Work) (env : TypeEnv) (path : String) : Except Strin
   let some res := fn.result | do
     if let some f := env.signatures[w.decl.name.text]? then return some f.result
     unless !w.decl.isPublic && fn.typeParameters.isEmpty && (fn.body matches .statements _) &&
-        fn.params.all (·.mode == .value) && fn.effects.isNone do
+        fn.params.all ParamDecl.permitsInferredReturn && fn.effects.isNone do
       failAt path w.decl.name.toSite "S_SIGNATURE" "an explicit return contract is required"
     return none
   let result := env.resolve res
@@ -110,19 +110,20 @@ def Work.checkContract (w : Work) (f : Signature) : Solve Ty := do
   let result ← known w.decl.name.toSite f.result "unresolved private result contract; add an annotation"
   let inputs <- get
   if Ownership.Signatures.privateViewInference w.decl w.function then
-    for p in w.function.params, (_,v,_) in f.params do
+    for p in w.function.params, input in f.params do
       if p.type.isNone && p.mode == .view then
-        let ty <- known p.name.toSite v "unresolved private resource view; add an annotation"
+        let ty ← known p.name.toSite input.2.1 "unresolved private resource view; add an annotation"
         unless Ownership.Signatures.inferredViewResource inputs.env ty do
           atSite p.name.toSite "S_RESOURCE" "inferred view inputs require an ordinary finalized resource"
   if w.function.result.isNone && !(← get).env.signatures.contains w.decl.name.text then
     unless Ownership.Signatures.inferredValue (← get).env result do
       atSite w.decl.name.toSite "S_UNSUPPORTED" "an inferred result must be a copyable value"
     liftM <| w.checkResultName (← get).env w.path result
-    for (name,v,_) in f.params do
-      let ty ← known name.toSite v "unresolved private parameter contract; add an annotation"
-      unless Ownership.Signatures.inferredValue (← get).env ty do
-        atSite name.toSite "S_UNSUPPORTED" "an inferred result requires copyable value inputs"
+    for p in w.function.params, input in f.params do
+      if p.mode == .value then
+        let ty ← known p.name.toSite input.2.1 "unresolved private parameter contract; add an annotation"
+        unless Ownership.Signatures.inferredValue (← get).env ty do
+          atSite p.name.toSite "S_UNSUPPORTED" "an inferred result requires copyable value inputs"
   return result
 
 /-- A group of fully declared functions shares signatures, but its local inference

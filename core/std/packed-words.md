@@ -121,7 +121,7 @@ A packed value uses the ordinary word calling convention. The lane operations ar
 
 The interpreter and constant folder share the [lane model](../Vive/Core/IR/Lanes/Model.lean). The [packed call reader](../Vive/Core/IR/Lanes/Syntax.lean) checks operand count and width. The [reader proofs](../Vive/Core/IR/Lanes.lean) identify the opcode for each spelling and the width for each accepted literal. The [C emitter](../Vive/C/Lanes.lean) uses vector operations on little-endian Clang targets and unsigned shifts and arithmetic on other targets. Clang chooses the machine instructions. Both paths use ordinary word alignment. Defining `VV_LANES_PORTABLE` selects the scalar C implementation.
 
-From the repository root, run `python3 core/tests/integration/typed_lanes/check.py` with the Core tools built and Lake available. It checks the [word fixture](../tests/integration/typed_lanes/words.vive) at all three widths, including short destinations, against independent integer calculations, the interpreter and both C paths.
+From the repository root, run `./dev check loops --test core/tests/integration/typed_lanes/words.py` to build the tools and run the [word checks](../tests/integration/typed_lanes/words.py). The client runs the [word fixture](../tests/integration/typed_lanes/words.vive) in Reference and both C paths. It checks all three widths, including short destinations, against independent integer calculations.
 
 ### Check the C helper in Lean
 

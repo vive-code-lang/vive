@@ -4,19 +4,6 @@ import Vive.Surface.Host.Path
 
 namespace Vive.Surface.Frame
 
-/-- Resolve the same nominal paths as the provider frontend using the frame
-    declaration interface. Admission checks the concrete slots in Core. -/
-private def RecordShapes.hostElement? (shapes : RecordShapes) (ty : String) : Option Ty :=
-  if ty == "str" then some .text else Ty.host <$> shapes.hostName? ty
-
-def RecordShapes.hostType? (shapes : RecordShapes) (ty : String) : Option Ty := do
-  if ty == "word" then return .rawWord
-  if ty == "bool" then return .named "Bool"
-  if ty.startsWith "slice" then
-    if let .ok ("slice",[elem]) := Core.typeApplication ty then
-      return .hostSlice (← shapes.hostElement? elem)
-  shapes.hostElement? ty
-
 def hostPath? (e : Expr) : Compile (Option Host.Path) := do
   let st ← get
   let lookup := fun n => st.types[(st.binding? n).getD n]?.bind st.shapes.hostType?
@@ -41,12 +28,14 @@ partial def hostType? (e : Expr) : Compile (Option String) := do
 
 def readHost (index : Expr → Compile String) (path : Host.Path) (dest : Option String) : Compile String := do
   let mut source ← resolve path.root.text
-  for (step,i) in path.steps.toList.zipIdx do
+  let target := (← dest.mapM placeType).join.bind (← get).shapes.hostType?
+  for h : i in [:path.steps.size] do
+    let step := path.steps[i]
     let ty := match step with
       | .field _ _ _ ty | .index _ _ ty => ty
       | .length _ => Ty.rawWord
     let storage := (Host.storage ty).get!
-    let out ← if i+1 == path.steps.size && (← dest.mapM placeType).join == some storage then pure dest.get!
+    let out ← if i+1 == path.steps.size && target == some ty then pure dest.get!
       else freshSlot storage
     match step with
     | .field site record member _ => emit site ["field",out,source,record ++ "." ++ member]
