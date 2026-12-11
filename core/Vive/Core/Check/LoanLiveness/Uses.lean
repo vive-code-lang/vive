@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.BitMask
-import Vive.Core.IR.Declarations
+import Vive.Analysis.NameIndex
+import Vive.Core.IR.ExitMasks
 import Vive.Core.IR.Operands
 
 /-! A read, write or loan binding at one instruction, before lifetime insertion. -/
@@ -29,44 +30,55 @@ private def Edge.define (e : Edge) (i : Nat) (live : Bool) : Edge :=
 
 abbrev maskOf := BitMask.ofList
 
+/-- Candidate parent links introduced by a primitive. A declared origin
+    takes precedence over the link inferred from the instruction. -/
+private def parentLinks (slots : Array Slot) : Op → List (Nat × Nat)
+  | .host (.shareBytes dst src) | .lendOctets dst src
+  | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..)
+  | .borrow dst src _ | .borrowCell dst src _
+  | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
+  | .compactLast dst src | .move src dst => [(dst,src)]
+  | .host (.table dst home rows) => (home :: rows).map (dst, ·)
+  | .host (.get dst src _) => if slots[dst]!.ty == Ty.bytes then [(dst,src)] else []
+  | .caseOf src _ fields _ | .unpack src fields => fields.map (·,src)
+  | _ => []
+
+private def primitiveUses (slots : Array Slot) (op : Op) : Uses :=
+  let read := fun (u : Uses) i => {u with read := u.read ||| bit i}
+  let info := op.foldOperands ({} : Uses) (fun u role i => match role with
+    | .read | .address | .actual => read u i
+    | .update => {(read u i) with yes := u.yes.define i true}
+    | .write => {u with yes := u.yes.define i true}
+    | .take => {(read u i) with yes := u.yes.define i false}
+    | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
+  let parents := (parentLinks slots op).filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.origins.isNone
+  {info with parents}
+
 def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : Instr → Uses
-  | .ret ok => {read := d.args.zipIdx.foldl (fun bits (s,i) =>
-      if d.liveOnExit ok s then bits ||| bit i else bits) 0}
-  | .step (.call name _ args windows) .. => Id.run do
+  | .ret ok => d.withExitMask ok d.args.length fun kept =>
+    {read := d.args.zipIdx.foldl (fun bits (s,i) =>
+      if kept s.name then bits ||| bit i else bits) 0}
+  | .step (.call name _ args windows) .. =>
     let callee := callees.get! name
-    let mut info : Uses := {}
-    let actual := fun n => (callee.args.findIdx? (·.name == n)).bind (args[·]?)
-    for (formal,i) in callee.args.zip args do
-      if formal.live then info := {info with read := info.read ||| bit i}
-      let returned := fun ok => callee.liveOnExit ok formal
-      info := {info with yes := info.yes.define i (returned true), no :=
-        if windows.isEmpty then info.no.define i (returned false) else
-          {info.no with live := info.no.live ||| (if returned false then bit i else 0)}}
-      if slots[i]!.origins.isNone then
-        for n in formal.roots do
-          if let some parent := actual n then info := {info with parents := (i,parent) :: info.parents}
-    return info
+    let bindings := callee.args.zip args
+    let width := args.length
+    callee.withExitMasks width fun yes no =>
+    Analysis.NameIndex.withFirst width (·.1.name) bindings fun bound => Id.run do
+      let mut info : Uses := {}
+      for (formal,i) in bindings do
+        if formal.live then info := {info with read := info.read ||| bit i}
+        info := {info with yes := info.yes.define i (yes formal.name), no :=
+          if windows.isEmpty then info.no.define i (no formal.name) else
+            {info.no with live := info.no.live ||| (if no formal.name then bit i else 0)}}
+        if slots[i]!.origins.isNone then
+          for n in formal.roots do
+            if let some parent := (bound n).map Prod.snd then
+              info := {info with parents := (i,parent) :: info.parents}
+      return info
   | .step (.endLoans loans) .. =>
     let read := maskOf loans
     {read, yes := {written := read}}
-  | .step op .. =>
-    let read := fun (u : Uses) i => {u with read := u.read ||| bit i}
-    let info := op.foldOperands ({} : Uses) (fun u role i => match role with
-      | .read | .address | .actual => read u i
-      | .update => {(read u i) with yes := u.yes.define i true}
-      | .write => {u with yes := u.yes.define i true}
-      | .take => {(read u i) with yes := u.yes.define i false}
-      | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
-    let parents := match op with
-      | .host (.shareBytes dst src) | .lendOctets dst src | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..)
-      | .borrow dst src _ | .borrowCell dst src _
-      | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
-      | .compactLast dst src | .move src dst => [(dst,src)]
-      | .host (.table dst home rows) => (home :: rows).map (dst, ·)
-      | .host (.get dst src _) => if slots[dst]!.ty == Ty.bytes then [(dst,src)] else []
-      | .caseOf src _ fields _ | .unpack src fields => fields.map (·,src)
-      | _ => []
-    {info with parents := parents.filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.origins.isNone}
+  | .step op .. => primitiveUses slots op
   | _ => {}
 
 end Vive.Core.Check.LoanLiveness
