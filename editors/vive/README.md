@@ -58,7 +58,7 @@ The server checks open buffers together. Renaming a declaration in an unsaved im
 | Editor action | What the server uses |
 | --- | --- |
 | Definition and hover | Visible imported members, signatures and places. Surface variable uses resolve to their binding even under shadowing. Frame uses resolve to checked slot declarations. |
-| Completion and signature help | Logical calls show input modes and highlight the formal selected by a grouped argument or named override. `invoke` shows the physical frame, including destinations. During an incomplete edit the server can draw on the last successful check. |
+| Completion and signature help | Logical calls show input modes and defaults and highlight the formal selected by a grouped argument or named override. `invoke` shows the physical frame, including destinations. During an incomplete edit the server can draw on the last successful check. |
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
 
