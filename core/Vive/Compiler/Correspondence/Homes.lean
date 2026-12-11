@@ -145,7 +145,7 @@ private theorem movedHolds (valid : Holds facts s)
       have ne : j ≠ dst := by simpa using right
       simpa only [meaning,relocateArg,movedAt raw bound ne] using eq
 
-private def update (size : Nat) (op : Op) (facts : Facts) :=
+def update (size : Nat) (op : Op) (facts : Facts) :=
   match op with
   | .move src dst => if dst < size then moved src dst facts else keep op facts
   | _ => record size op (keep op facts)
@@ -177,7 +177,7 @@ theorem recorded (ok : Holds saved out.slots) (raw : runOp policy s m op = .ok o
     cases step
     exact copied valid.1 valid.2 src
 
-private theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok out) :
+theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok out) :
     Holds (update s.size op facts) out.slots := by
   have preserved := kept ready (fun _ survives => sameSlot raw survives)
   unfold update
@@ -306,12 +306,12 @@ theorem knowledge (arity : start.size = q.decl.slots.length)
     rw [hit]
     exact valid
 
-private def register (facts : Facts) (i : Nat) :=
+def register (facts : Facts) (i : Nat) :=
   match original facts (.reg i) with
   | .reg j => j
   | .lit _ => i
 
-private theorem original_register (held : Holds facts s) :
+theorem original_register (held : Holds facts s) :
     liveAt s (register facts i) = liveAt s i := by
   unfold register
   split
@@ -334,12 +334,15 @@ theorem original_reads (held : Holds facts s) (a : Arg) :
 def sameWord (facts : Facts) (a b : Arg) :=
   a == b || original facts a == original facts b
 
-theorem same_read (h : sameWord facts a b = true) (holds : Holds facts s) :
-    readArg s a = readArg s b := by
+theorem same_value (h : sameWord facts a b) (holds : Holds facts s) :
+    meaning s a = meaning s b := by
   rcases Bool.or_eq_true_iff.mp h with eq|agrees
   · rw [eq_of_beq eq]
-  · exact (equal_reads ((original_value holds).symm.trans
-      ((congrArg (meaning s) (eq_of_beq agrees)).trans (original_value holds)))).1
+  · exact (original_value holds).symm.trans
+      ((congrArg (meaning s) (eq_of_beq agrees)).trans (original_value holds))
+
+theorem same_read (h : sameWord facts a b) (holds : Holds facts s) :
+    readArg s a = readArg s b := (equal_reads (same_value h holds)).1
 
 private def normalized (facts : Facts) (op : Op) :=
   mapScalars (register facts) (mapReads (original facts) op)
