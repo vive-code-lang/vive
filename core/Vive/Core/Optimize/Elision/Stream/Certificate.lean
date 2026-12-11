@@ -99,10 +99,8 @@ abbrev Table := Std.TreeMap Nat (List Equation)
 abbrev PCs := Std.HashSet Nat
 
 /-- Check both physical outcomes without computing their effects. -/
-@[inline] def allTargets (accept : Nat → Bool) : Instr → Bool
-  | .jump dst => accept dst
-  | .step _ yes no => accept yes && accept no
-  | .ret _ | .fault => true
+@[inline] def allTargets (accept : Nat → Bool) (ins : Instr) : Bool :=
+  allEdges ins accept fun d _ _ => accept d
 
 /-- A flag lives in the scalar worker. Any jump into its body from
     outside must first refresh it at the header, even on a refusal. -/
