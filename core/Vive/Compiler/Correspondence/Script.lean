@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.PlaceOperands
+import Vive.Core.Check.PlaceOperands.Plan
+import Vive.Core.SourceScope
 import Vive.Source.Syntax
 import Vive.Surface.Frame.Observations
 

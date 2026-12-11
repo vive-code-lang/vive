@@ -101,6 +101,15 @@ This keeps a wide signature from searching both name lists per slot.
 The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
+When [field resolution](../Vive/Core/Check/PlaceOperands.lean) opens a
+product, the [plan](../Vive/Core/Check/PlaceOperands/Plan.lean) records
+its parent and child slots. [Lowering](../Vive/Core/Check/PlaceOperands/Lower.lean)
+packs nested children before their parents for a whole-value operation.
+Each exit that keeps the product live unpacks parents before children.
+The [transfer proof](../Vive/Core/Check/OperandTypes/Planned.lean)
+shows that every generated pack or unpack uses exactly the fields
+of a product in the plan.
+
 When a call expands a field group, each argument still names one slot.
 The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.

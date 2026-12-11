@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.PlaceOperands
+import Vive.Core.Check.PlaceOperands.Plan
 
 /-! Every synthesized operation transfers exactly the fields of an
     opened partition from the plan. -/

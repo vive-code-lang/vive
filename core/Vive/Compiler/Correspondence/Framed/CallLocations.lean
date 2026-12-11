@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Framed.CallSyntax
+import Vive.Core.Check.Operands
+import Vive.Core.ValueInputs
 
 /-! Match the markers of the source reading to typed lexical
     positions, including the lifetime of an issued reference. -/

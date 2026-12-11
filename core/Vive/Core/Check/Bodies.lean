@@ -6,7 +6,7 @@ import Vive.Core.Check.Continuation
 import Vive.Core.Check.Dispatch
 import Vive.Core.Check.Flow
 import Vive.Core.Check.LoanLiveness
-import Vive.Core.Check.PlaceOperands
+import Vive.Core.Check.PlaceOperands.Lower
 import Vive.Core.Check.MatchCalls
 import Vive.Core.Check.Resolve
 import Vive.Core.Check.Elaboration

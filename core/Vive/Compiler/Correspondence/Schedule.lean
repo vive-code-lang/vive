@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Origins
 import Vive.Core.Check.LoanLiveness
+import Vive.Core.Check.PlaceOperands.Lower
 import Vive.Core.Check.Refusals
 
 /-! Select the concrete callees and instruction sequence of a resolved
