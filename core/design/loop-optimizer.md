@@ -216,8 +216,8 @@ A packed three-byte field never requires a fourth byte.
 For ordinary loads and stores, the solver starts at each final access.
 It constructs predecessor rules as needed. Suppose `src[j]` succeeded.
 That tells us the view contains at least one byte. It gives no upper
-bound on an independent index `i`. The search tries a small input, its
-neighbor and a large input for `i`. The neighboring trial helps when
+bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
+use a small value for `i`, its neighbor and a large value. The neighbor helps when
 wrapping sends the largest input back to a small index. The solver
 propagates all three values through binary operations with one varying
 input and stores their results once per instruction. For `(base +% i) *% 2`
