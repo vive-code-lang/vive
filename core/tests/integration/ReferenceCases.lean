@@ -34,7 +34,10 @@ private def checkFrames (program : Checked) (records : String) : IO Unit := do
     let (entry,next) ← prepare program entries name
     entries := next
     let reads := if src == "_" then #[] else (src.splitOn "/").toArray.map bytes
-    let inputs := (reads.toList.map HostInput.bytes) ++ [.mutbytes (bytes dst)] ++
+    -- A scalar reader can observe its last byte view without writing it.
+    let slot := (entry.proc.decl.args.filter (·.live))[reads.size]!
+    let view := if slot.ty.isExclusiveView then HostInput.mutbytes else HostInput.bytes
+    let inputs := (reads.toList.map HostInput.bytes) ++ [view (bytes dst)] ++
       (if words == "_" then [] else (words.splitOn ",").map fun n => .word n.toNat!.toUInt64)
     let (report,regions) ← IO.ofExcept (entry.runObserved inputs 200000)
     let outcome := (if report.ok then "1" else "0") :: report.outputs.map (toString ·.2)

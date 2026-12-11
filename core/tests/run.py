@@ -92,7 +92,6 @@ REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
 OBJECT_VIEWS = INTEGRATION / 'object_views/check.py'
-FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
 
 # Unit checks run during the build. Each client declares its executables and
@@ -140,7 +139,7 @@ SUITES = {
     'core-byte-unit': [unit('Difference')],
     'core-loop-unit': [unit(p.stem) for p in sorted(UNITS.glob('Loop*.lean'))],
     'core-byte-integration': [
-        python('fixed_byte_reads.py', 'nativeC', FIXED_READS, *DECISIONS.targets),
+        DECISIONS, python('fixed_byte_reads.py', 'nativeC', REFERENCE_CASES),
         python('named_byte_fields.py', 'nativeC', 'declarations', imports('named_byte_fields.lean')),
         lean('checked_optimizer/Elision.lean'),
     ],
@@ -193,11 +192,11 @@ SUITES = {
         lean('loop_affine/Plans.lean', 'tests/integration/loop_affine/kernels.vive'),
         python('loop_affine/check.py', 'nativeC'),
         python('loop_affine/rank.py', 'vive', 'nativeC', REFERENCE_CASES),
-        python('loop_qualification/refusing_nest.py', 'nativeC', FIXED_READS),
+        python('loop_qualification/refusing_nest.py', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/linear_fold.py', 'nativeC'),
         python('loop_qualification/packed_word.py', 'nativeC'),
         python('ambient_region/check.py', 'nativeC'),
-        python('loop_qualification/overlap.py', 'nativeC', FIXED_READS),
+        python('loop_qualification/overlap.py', 'nativeC', REFERENCE_CASES),
         python('loop_plans/motion.py', 'nativeC', imports('loop_plans/MotionRows.lean')),
         python('ordered_loops.py', 'nativeC', REFERENCE_CASES),
         python('loop_profile.py', 'vive', 'nativeC'),
