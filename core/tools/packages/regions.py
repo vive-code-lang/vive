@@ -2,19 +2,19 @@
 from graphlib import TopologicalSorter, CycleError
 import json
 
-from compiler import execute, write
+from compiler import write
 from manifest import closure, encode, exported_member
 import distribution
 
 
 class Regions:
-    def __init__(self, packages, images, bodies, structure, store, work, compiler, compiler_id, stats):
-        self.store, self.work = store, work
+    def __init__(self, project, session):
+        self.store, self.work = session.store, session.work
         self.declarations, self.versions = {}, {}
         self.owner_tables = {}
         # Resolution orders dependencies before importers. Each producer sees
         # only its own declarations and dependencies, including method choices.
-        for pkg in packages:
+        for pkg in project.packages:
             if not pkg.data:
                 continue
             if overlap := pkg.data.keys() & self.declarations.keys():
@@ -24,10 +24,10 @@ class Regions:
                 self.archive(pkg)
             else:
                 scope = [*closure(pkg), pkg]
-                base = [compiler_id, {p.key: structure[p.key] for p in scope}]
-                self.generate(scope, images, bodies, base, compiler, stats)
+                base = [session.identity, {p.key: project.structure[p.key] for p in scope}]
+                self.generate(scope, project.images, project.body_versions, base, session.compiler, session.stats)
             for name in pkg.data:
-                self.versions[name] = store.expected("data", name)
+                self.versions[name] = self.store.expected("data", name)
 
     def publish(self, name, key, payload, declarations=None):
         size = self.declarations[name]["size"]
@@ -159,17 +159,16 @@ class Regions:
                 lines.append(f"extern const size_t {name}[{count}][3];")
         return "\n".join([*lines, '#ifdef __cplusplus', '}', '#endif', '']).encode()
 
-    def objects(self, cc, flags, config, stats):
+    def objects(self, tools, stats):
         for i, (name, revision) in enumerate(self.versions.items()):
-            key = encode([name, config])
+            key = encode([name, tools.config])
             obj = self.work / f"data{i}.o"
             if self.store.json("data-version", key) == revision:
                 obj.write_bytes(self.store.get("data-object", key))
             else:
                 source = obj.with_suffix(".c")
                 source.write_text(self.store.get("data-c", name))
-                with source.open("rb") as stream:
-                    execute([cc, *flags, "-c", "-x", "c", "-", "-o", obj], stdin=stream)
+                tools.compile(obj)
                 self.store.save("data-object", key, obj.read_bytes())
                 self.store.save("data-version", key, encode(revision))
                 stats["objects"].append(name)
