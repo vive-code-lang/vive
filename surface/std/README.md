@@ -1,6 +1,8 @@
 # Surface standard modules
 
-Use these value modules for calculations on numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. The checkout and wheel include these modules. A standalone value import such as `import std.order as o;` uses the bundled module unless the project supplies `std/order.vive` under the entry file’s directory. For a package, the `std = { modules = [...] }` dependency selects the installed library in `core/std`. That library includes generic collections, typed text, tasks and OS operations. [Package imports](../../core/design/packages.md) · [Typed library index](../../core/std/README.md)
+The checkout and wheel include value modules for numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. In a standalone file, `import std.order as o;` uses the bundled module unless the project supplies `std/order.vive` under the entry file’s directory.
+
+In a [package Surface unit](../../core/design/packages.md#select-standard-value-modules), keep the import and add `std = { modules = ["std.order"] }` under `[dependencies]` in `vive.toml`. The dotted name selects the value module and any required provider. For the [Core library](../../core/std/README.md), select a name such as `"utf8"` or `"native/crc32"` and call its public procedures directly.
 
 ## Import a value module
 
@@ -17,7 +19,16 @@ After [building the compiler](../README.md#start-here), run the client from the 
 {"value":8,"status":"ok"}
 ```
 
-To try a different module, change the import in your client. If you keep a local copy, it must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+Run `vive signature std.order --entry max` to see the generic signature, or query the client with `--entry o.max` for its local spelling. To try a different module, change the import in your client. A local copy must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+
+A standalone line-based procedure can import the same value modules by name. This procedure returns the sum of the words in `src`.
+
+```vive
+import std.words
+fn sum(src:span) -> result:word = words.total(src)?
+```
+
+The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search.vive` to call Core procedures directly.
 
 ## Choose a module and provider
 

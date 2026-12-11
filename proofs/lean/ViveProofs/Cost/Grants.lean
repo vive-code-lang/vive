@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Capabilities.Principal
 import ViveProofs.Cost.Worklist
+import Vive.Core.Result.Lists
 
 /-! Exact grant checking processes a PC once and compares each
     arriving grant. A first visit can send up to five successors at
@@ -22,16 +23,6 @@ def degree : Instr → Nat
 theorem degree_le (i : Instr) : degree i ≤ 5 := by
   unfold degree
   split <;> first | omega | split <;> omega
-
-private theorem mapped {f : α → Result β} {xs : List α} (ok : xs.mapM f = .ok ys) : ys.length = xs.length := by
-  induction xs generalizing ys with
-  | nil => cases Except.ok.inj ok; rfl
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ok
-    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    obtain ⟨_,next,ok⟩ := Result.bind_ok ok
-    cases Except.ok.inj ok
-    simpa using ih next
 
 theorem degree_bound (done : expand p faulty q pc g ins = .ok edges) : edges.length ≤ degree ins := by
   unfold expand at done
@@ -66,7 +57,7 @@ theorem degree_bound (done : expand p faulty q pc g ins = .ok edges) : edges.len
     obtain ⟨_,_,done⟩ := Result.bind_ok done
     obtain ⟨_,_,done⟩ := Result.bind_ok done
     obtain ⟨ys,all,done⟩ := Result.bind_ok done
-    have len : ys.length = 4 := mapped all
+    have len : ys.length = 4 := Result.mapM_length all
     cases Except.ok.inj done
     simp only [degree,List.length_append,len]
     split <;> simp

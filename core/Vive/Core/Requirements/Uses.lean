@@ -27,17 +27,12 @@ def Use.reported (u : Use) : Sum Predicate ProcInstance :=
 def Use.insertReported (row : List Use) (u : Use) : List Use :=
   if row.any (·.reported == u.reported) then row else u :: row
 
-def Use.rename (u : Use) (name : String → String) : Use := {u with
-  goal := match u.goal with
-    | .binding n ts => .binding (name n) ts
-    | .isolated a => .isolated {a with name := name a.name}
-    | .restricted a policy => .restricted {a with name := name a.name} policy
-    | .sharedBank a i => .sharedBank {a with name := name a.name} i
-    | .workerSafe a => .workerSafe {a with name := name a.name}
-    | .disposeOnFault a t => .disposeOnFault {a with name := name a.name} t
-    | other => other
-  origin := match u.origin with | .call n => .call (name n) | other => other
-  selectedBody := u.selectedBody.map fun app => {app with name := name app.name}}
+def Use.rename (u : Use) (name : String → String) : Use :=
+  let rename := fun app : ProcInstance => {app with name := name app.name}
+  { u with
+    goal := u.goal.map id rename
+    origin := match u.origin with | .call n => .call (name n) | other => other
+    selectedBody := u.selectedBody.map rename }
 
 structure Call where
   caller : String

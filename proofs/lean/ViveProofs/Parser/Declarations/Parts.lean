@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Items
 import ViveProofs.Parser.Declarations.Definitions
+import ViveProofs.Text.Qualified
 
 /-! Component readers for imports, resources, projection groups and
 package implementations. Optional names retain their located tokens.
@@ -15,7 +16,7 @@ local infixr:60 " ⋅ " => Rule.seq
 
 inductive Label (mark : String) (s : Cursor) : Option Token → Cursor → Prop
   | absent (no : (token s).text ≠ mark) : Label mark s none s
-  | given (kw : (token s).text = mark) (name : Name (advance s) n t) : Label mark s (some n) t
+  | given (kw : (token s).text = mark) (name : LocatedName (advance s) n t) : Label mark s (some n) t
 
 inductive Import (s : Cursor) : ImportDecl → Cursor → Prop
   | named (kw : (token s).text = "import") (name : Path (advance s) path u)
@@ -27,17 +28,17 @@ inductive Resource (s : Cursor) : DeclValue → Cursor → Prop
 
 inductive Projection (s : Cursor) : DeclValue → Cursor → Prop
   | group (kw : (token s).text = "core") (op : (token (advance s)).text = "{")
-      (members : Separated Name (advance (advance s)) names.toList u) (cl : (token u).text = "}")
+      (members : Separated LocatedName (advance (advance s)) names.toList u) (cl : (token u).text = "}")
       (arrow : (token (advance u)).text = "->") (ty : TypeForm (advance (advance u)) a v)
       (semi : (token v).text = ";") : Projection s (.projection names a) (advance v)
 
 inductive Implementation (forms : BodyRules) (s : Cursor) : (Token × DeclValue × Option Token) → Cursor → Prop
-  | defined (kw : (token s).text = "implements") (name : Name (advance s) n u)
-      (params : Parens Name u ns.toList v) (body : forms.block v stmts t) :
+  | defined (kw : (token s).text = "implements") (name : LocatedName (advance s) n u)
+      (params : Parens LocatedName u ns.toList v) (body : forms.block v stmts t) :
       Implementation forms s (n,.implements ns stmts,some (token v)) t
 
 theorem import_iff : Reads importDecl s imp t ↔ Import s imp t := by
-  simp [importDecl,reference_iff,name_iff,-reads_identifier,and_assoc,exists_and_left]
+  simp [importDecl,Text.short_eq,reference_iff,locatedName_iff,-reads_identifier,and_assoc,exists_and_left]
   constructor
   · rintro ⟨kw,p,u,path,(⟨no,semi,rfl,rfl⟩ | ⟨as_,n,v,name,semi,rfl,rfl⟩)⟩
     · exact .named kw path (.absent no) semi
@@ -49,7 +50,7 @@ theorem import_iff : Reads importDecl s imp t ↔ Import s imp t := by
     | given as_ name => exact .inr ⟨as_,_,_,name,semi,rfl,rfl⟩
 
 theorem resource_iff : Reads (parseResource n) s val t ↔ Resource s val t := by
-  simp [parseResource,name_iff,-reads_identifier,and_assoc,exists_and_left]
+  simp [parseResource,locatedName_iff,-reads_identifier,and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,semi,rfl,rfl⟩ | ⟨kw,name,u,id,semi,rfl,rfl⟩)
     · exact .named (.absent no) semi
@@ -68,7 +69,7 @@ theorem projection_iff : Reads parseProjection s val t ↔ Projection s val t :=
     exact ⟨kw,op,_,_,members,cl,arrow,_,_,ty,semi,rfl,rfl⟩
 
 theorem implementation_iff : Reads implementation s item t ↔ Implementation parserBodies s item t := by
-  simp [implementation,name_iff,-reads_identifier,namesInParens_iff,and_assoc,exists_and_left]
+  simp [implementation,locatedName_iff,-reads_identifier,namesInParens_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨kw,n,u,name,ns,v,ps,stmts,body,rfl⟩
     exact .defined kw name ps body

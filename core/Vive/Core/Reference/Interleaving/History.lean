@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Scheduler.FrameStep
 import Vive.Core.Reference.Interleaving.Transfers
 import Vive.Core.Reference.Interleaving.Descriptors
 
@@ -10,11 +11,6 @@ open Scheduler (Activation World Task)
 private def ordinary : Instr → Bool
   | .step (.bank ..) .. | .step (.protocol ..) .. | .step .choice .. | .step .joinStart .. |
     .step (.alloc ..) .. | .step (.reserve ..) .. | .step (.fromWords ..) .. => false
-  | _ => true
-
-def bounds (size : Nat) : Instr → Bool
-  | .jump to => to < size
-  | .step _ yes no => yes < size && no < size
   | _ => true
 
 def supported (q : CheckedProc) (pc : Nat) :=
@@ -73,25 +69,17 @@ private theorem ordinary_step {a : Activation}
   dsimp only at ran
   rw [hit ins] at ran
   split at ran <;> try contradiction
-  unfold Scheduler.advanceFrame at ran
-  dsimp only at ran
-  rw [hit ins] at ran
-  have noAllocation : Scheduler.allocation? a.frame.proc.decl op = none := by
-    unfold Scheduler.allocation?
-    split <;> first | contradiction | rfl
-  simp only [noAllocation] at ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  obtain ⟨next,step,observe⟩ := Result.bind_ok ran
-  have valid := advance_valid before step
-  cases next with
-  | stop stop mem =>
-    cases observe
-    cases stop with
+  cases v
+  cases Scheduler.frame_step ran with
+  | denied get =>
+    rw [hit ins] at get
+    unfold Scheduler.allocation? at get
+    split at get <;> contradiction
+  | @stop result _ step =>
+    cases result with
     | fault => exact .fault
-    | returned => exact .stop valid
-  | next f stack mem =>
-    simp only [bind,Except.bind,pure,Except.pure] at observe
-    repeat' first | cases observe; exact .active valid | split at observe <;> try contradiction
+    | returned => exact .stop (advance_valid before step)
+  | next step => exact .active (advance_valid before step)
 
 private theorem gate_step {a : Activation}
     (before : Current p policy q (entrySlots q args) a.frame a.stack)

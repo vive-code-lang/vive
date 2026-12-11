@@ -162,11 +162,8 @@ private def initializer (header : Source.Line) (field : String) : Except String 
 
 def emptyMarker (s : String) := s == "zero" || s.startsWith "zero("
 
-private def emptyLiteral? (val : String) : Option Int := do
-  if let [ty,key] := val.splitOn "." then
-    let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty.trim (← NumericMember.named? key.trim) | none
-    return n
-  integerLiteral? val
+private def emptyLiteral? (val : String) : Option Int :=
+  integerLiteral? val <|> integerMember? val
 
 /-- Preserve the ordinary constructor's field defaults. Named literals here
     belong only to the empty value issued by the private type. -/

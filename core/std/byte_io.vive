@@ -1,7 +1,6 @@
 pub imports byte_words
 places: word
-places src:bytes
-places dst:mutbytes
+places src:bytes dst:mutbytes
 
 # A zero order selects little endian and a nonzero order selects big endian.
 static for width in [16 32]

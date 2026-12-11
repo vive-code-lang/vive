@@ -43,13 +43,13 @@ fn open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<L,Out,I
 fn send<Tag,Element,Tail,Out,In> take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In> take message, wait:word -> next:DialogPeer<Tail,Out,In> ! peer message
   let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>
   with move peer as tx rx
-    invoke session_send .. advanced ?
+    session_send .. advanced ?
     pack next advanced rx
 
 fn receive<Tag,Element,Tail,Out,In> take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>> wait:word -> next:DialogPeer<Tail,Out,In>, message ! peer
   let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
   with move peer as tx rx
-    invoke session_receive .. advanced message ?
+    session_receive .. advanced message ?
     pack next tx advanced
 
 # Closing the outbound end wakes its peer. The remaining inbound duty can only drain or close.

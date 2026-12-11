@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex
 import Vive.Core.Check.CallAccess
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Numeric
@@ -91,21 +92,22 @@ def decimalAtom? : Expr → Option Token
     if t.isBase10 then some t else none
   | _ => none
 
-/-- A bare integer literal can use a domain fixed by another
-    operand or the destination. An expression keeps its own domain. -/
-def integerAtom : Expr → Bool
-  | .literal .. | .unary { text := "-", .. } (.literal ..) => true
-  | _ => false
-
+/-- A sibling or result can supply a concrete precision for an abstract
+    formal. The value reader applies it only to contextual expressions. -/
 def RecordShapes.inputType (shapes : RecordShapes) (e : Expr) (f : Source.Formal) (hint : Option String) : String :=
-  let contextual := integerAtom e || (e matches .call {text := "if word", ..} _)
-  ((if contextual then hint.filter shapes.fixedInteger else none) <|> f.type).getD "word"
+  let declared := f.type.getD "word"
+  let target := hint.getD declared
+  if target == declared || (shapes.floatPrecision? target).isSome then target
+  else if (integerAtom e || (e matches .call {text := "if word", ..} _)) && shapes.fixedInteger target then target
+  else declared
 
-def Callable.needsContext (c : Callable) (f : Source.Formal) : Expr → Bool
+def Callable.needsContext (c : Callable) (shapes : RecordShapes) (f : Source.Formal) : Expr → Bool
   | .call .. | .unary {text := "..", ..} (.literal _ 0) => true
-  | .propagate _ e => c.needsContext f e
-  | e => integerAtom e || (computedInput e && c.mode f == .take) ||
-    ((decimalAtom? e).isSome && (c.inputHint f).all (fun ty => ty == "f32" || ty == "f64"))
+  | .propagate _ e => c.needsContext shapes f e
+  | e =>
+    let numeric := (decimalAtom? e).isSome || (e matches .binary .. | .unary {text := "-", ..} _)
+    integerAtom e || (computedInput e && c.mode f == .take) ||
+      (numeric && (c.inputHint f).all fun ty => (shapes.floatPrecision? ty).isSome)
 
 namespace Callables
 
@@ -122,7 +124,7 @@ def nestedHints (s : Callables) (c : Callable) (args : List Expr)
     (shapes : RecordShapes) (lookup : String → Option String)
     (results : List (Option String)) : Std.HashMap String String := Id.run do
   let inputs := c.inputs.zip args
-  unless inputs.any (fun (f,e) => c.needsContext f e && (c.inputHint f).isNone) do return {}
+  unless inputs.any (fun (f,e) => (c.inputHint f).isNone && c.needsContext shapes f e) do return {}
   let mut known := #[]
   for (f,e) in inputs do
     if let some ty := shapes.placeEvidence lookup e then known := known.push (f,ty)
@@ -132,7 +134,7 @@ def nestedHints (s : Callables) (c : Callable) (args : List Expr)
   let .ok instance_ := s.inferStorage c known | return {}
   let mut hints := {}
   for (f,e) in instance_.inputs.zip args do
-    if instance_.needsContext f e then
+    if instance_.needsContext shapes f e then
       if let some ty := instance_.inputHint f then hints := hints.insert f.name ty
   return hints
 
@@ -160,10 +162,10 @@ def inlineResult (s : Callables) (ty dst : String) : Bool :=
 /-- Repeated destinations need ordered publication. Index vacancies once
     for a tuple, as its bindings may be introduced on either side of the
     argument evaluation. -/
-def freshResults (targets before after : List String) : String → Bool :=
-  if !Vive.allDistinct targets then fun _ => false
-  else if targets.length ≤ 1 then fun n => before.contains n || after.contains n
-  else (Std.HashSet.ofList (before ++ after)).contains
+def freshResults (targets before after : List String) : Analysis.NameIndex Bool :=
+  if targets matches [] | [_] then ⟨fun n => before.contains n || after.contains n⟩
+  else if Vive.allDistinct targets then ⟨(Std.HashSet.ofList (before ++ after)).contains⟩
+  else ⟨fun _ => false⟩
 
 structure ResultPlace where
   ty : String

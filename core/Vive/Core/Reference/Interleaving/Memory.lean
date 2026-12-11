@@ -109,25 +109,23 @@ theorem store_external (raw : runOp policy s m (.byteStore dst cursor value layo
   obtain ⟨v,view,next⟩ := Result.bind_ok raw
   obtain ⟨_,index,next⟩ := Result.bind_ok next
   obtain ⟨_,read,_⟩ := Result.bind_ok next
-  by_cases external : v.external
-  · exact ⟨v,view,external⟩
-  rw [RepeatedStores.refused_immutable view index read external] at raw
-  cases raw; contradiction
+  rw [RepeatedStores.checked_store view index read] at raw
+  cases raw
+  exact ⟨v,view,(of_decide_eq_true success).2.2⟩
 
 theorem observed_store (raw : runOp policy s m (.byteStore dst cursor value layout) = .ok out) :
     ∃ v, readByteView s dst = .ok v ∧ Confined (covers v) m out.mem := by
   obtain ⟨v,view,next⟩ := Result.bind_ok raw
-  obtain ⟨addr,index,next⟩ := Result.bind_ok next
-  obtain ⟨word,read,done⟩ := Result.bind_ok next
-  refine ⟨v,view,?_⟩
-  dsimp only at done
-  split at done
-  · cases done; exact .refl
-  rename_i valid
-  have bounds : (addr.toNat + layout.bytes ≤ v.length ∧ word ≤ layout.maxValue) ∧ v.external := by simpa using valid
-  rw [RepeatedStores.run_store_field view index read bounds.1.1 bounds.1.2 bounds.2] at raw
+  obtain ⟨_,index,next⟩ := Result.bind_ok next
+  obtain ⟨_,read,_⟩ := Result.bind_ok next
+  rw [RepeatedStores.checked_store view index read] at raw
   cases raw
-  exact fits _ bounds.1.1
+  refine ⟨v,view,?_⟩
+  dsimp only
+  split
+  · rename_i ok
+    exact fits _ (of_decide_eq_true ok).1
+  · exact .refl
 
 /-- The interpreter either commits a complete, in-bounds field or refuses
     with the entire input memory intact. -/
@@ -135,16 +133,8 @@ theorem store (view : readByteView s dst = .ok v) (fit : valid m v)
     (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word) :
     ∃ ok n, runOp policy s m (.byteStore dst cursor value layout) = .ok ⟨ok,s,n⟩ ∧
       Confined (covers v) m n := by
-  by_cases external : v.external
-  rotate_left
-  · exact ⟨false,m,RepeatedStores.refused_immutable view index read external,.refl⟩
-  by_cases range : addr.toNat + layout.bytes ≤ v.length ∧ word ≤ layout.maxValue
-  · exact ⟨true,_,RepeatedStores.run_store_field view index read range.1 range.2 external,field _ fit range.1⟩
-  · have bad : (decide (addr.toNat + layout.bytes > v.length) || decide (word > layout.maxValue)) = true := by
-      by_cases room : addr.toNat + layout.bytes ≤ v.length
-      · have exceeds := UInt64.not_le.mp (fun small => range ⟨room,small⟩)
-        simp [exceeds]
-      · simp [Nat.lt_of_not_ge room]
-    exact ⟨false,m,by simp only [runOp,view,index,read,bind,Except.bind,pure,Except.pure,bad,Bool.true_or,ite_true],.refl⟩
+  by_cases good : addr.toNat + layout.bytes ≤ v.length ∧ word ≤ layout.maxValue ∧ v.external
+  · exact ⟨true,_,RepeatedStores.run_store_field view index read good.1 good.2.1 good.2.2,field _ fit good.1⟩
+  · exact ⟨false,m,RepeatedStores.refused_field view index read good,.refl⟩
 
 end Vive.Core.Reference.Interleaving

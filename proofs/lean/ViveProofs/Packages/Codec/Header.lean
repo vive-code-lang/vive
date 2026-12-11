@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Codec.Source
 import ViveProofs.Packages.Codec.Worker
 import ViveProofs.Packages.Codec.Normalize
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -8,6 +9,8 @@ namespace ViveProofs.Packages.Codec
 open Lean (fromJson? toJson Json)
 open Vive.Source
 
+variant_codec SlotMode
+payload_codec SlotMode
 record_codec Formal
 variant_codec Field
 record_codec Exit

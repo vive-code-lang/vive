@@ -13,6 +13,7 @@ def carriers (env : TypeEnv) (ty : Ty) : Array String :=
 /-- A type can occur in many fields and signatures. Sort each linear root
     once by spelling to keep generated names independent of hash table order. -/
 private def carrierRoots (env : TypeEnv) : List (String × Ty) := Id.run do
+  unless env.hasOwners do return []
   let mut roots : Std.HashSet Ty := {}
   for (name,fields) in env.records do
     roots := roots.insert (.named name)
@@ -55,6 +56,7 @@ private def schema (env : TypeEnv) (xs : Array Ty) : List String :=
 /-- Private constructed nominals belong to the Surface unit. Provider-owned raw
     resources and stored variants keep their checked Core identity. -/
 def declarations (env : TypeEnv) : Array Source.Declaration := Id.run do
+  unless env.hasOwners do return #[]
   let mut declarations := #[]
   let mut visited : Std.HashSet String := {}
   let mut work := (env.records.toList.map fun (n,_) => Ty.named n) ++

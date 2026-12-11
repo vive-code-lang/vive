@@ -10,22 +10,15 @@ open ViveProofs.Effects.Generation (Relates)
 
 open ViveProofs.Parser
 
-private theorem binder : Add (Items Present) Binder := by
-  intro _ _ _ _ h _ ctx prev
-  cases h with
-  | done => exact ⟨ctx,prev⟩
-  | more _ name => exact ⟨ctx.step.step,prev.push (ctx.step.named name)⟩
-
 abbrev Names (ts : Array Token) (xs : Array Token) := Held ts xs.toList
 
 theorem payloads : Emits Names Payloads := by
   intro _ _ _ h _ ctx
   cases h with
   | absent => exact ⟨ctx,by simp [Names,Held]⟩
-  | names _ _ first rest _ =>
-    have ok := Items.nil.push (ctx.step.named first)
-    obtain ⟨next,names⟩ := loop_ binder rest ctx.step.step ok
-    exact ⟨next.step,fun _ m => names _ (Array.mem_toList.mp m)⟩
+  | names _ _ items _ =>
+    obtain ⟨next,valid⟩ := locatedName.separated items ctx.step
+    exact ⟨next.step,valid⟩
 
 private theorem item (f : Emits p r) : Add (Items p) (Item r) := by
   intro _ _ _ _ h _ ctx prev

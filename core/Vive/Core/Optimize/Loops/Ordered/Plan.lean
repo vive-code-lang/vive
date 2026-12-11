@@ -90,7 +90,7 @@ def Approved.supported (c : Approved p r) (local_ : Thunk CallFrame.Plan) :=
   c.requires.all fun k => local_.get.contains k
 
 structure Shared (p : CheckedProc) (r : Region) extends Approved p r where
-  single : Optimizer.Elision.Stream.singleEntry p r.header (members r)
+  single : Optimizer.Elision.Stream.SingleEntry p r.header (members r)
   covered : spans.toList.all (fun s => (members r).contains s.pc)
 
 instance : CoeOut (Shared p r) (Approved p r) := ⟨Shared.toApproved⟩

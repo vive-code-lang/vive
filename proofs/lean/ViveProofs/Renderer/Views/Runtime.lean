@@ -2,6 +2,7 @@
 import ViveProofs.Renderer.Views.Runtime.Ranges
 import ViveProofs.Renderer.Views.Runtime.Overlap
 import Vive.Core.Native.ViewC.Public
+import Vive.Core.ByteRanges.Guards
 
 /-! Link the public wrapper's guards to the active runtime header.
     The reader checks the descriptor layouts, the cached range and the

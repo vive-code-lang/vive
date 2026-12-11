@@ -2,17 +2,18 @@
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Surface.Frame.CodeColumns.Source
+import Vive.Compiler.HostCall
 import Vive.Source.Targets
 
 namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
 
 def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
-  let files ← capture path text r
+  let (files,_) ← capture path (.raw text) r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
   let m ← IO.ofExcept (files.moduleAt origin source)
-  let name ← IO.ofExcept (Frame.moduleName path.toString text)
+  let name := Frame.moduleName path.toString text
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
 
@@ -33,6 +34,9 @@ private def api (i : Input) (name : Option String) : Except String Json := do
 
 private def inputText (val : Json) : String := val.getStr?.toOption.getD val.compress
 
+private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
+  inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
+
 private def forward (target : Source.Declaration) (alias : String) : Source.Declaration :=
   let proc := target.procedure.get!
   { header := {target.header with content := ["proc", alias] ++ target.frameWords}
@@ -51,17 +55,44 @@ private def relocated (i : Input) (out : FilePath) : Array Source.Declaration :=
     ds := ds.set! index {d with header}
   return ds
 
+/-- Loading source columns rounds decimal cells, decodes bytes and creates
+    lookup tables. Keep the compiled declarations for in-memory admission
+    and print the source cells for the file reader. -/
+private def render (i : Input) (entry : String) (ds : Array Source.Declaration) : Except String Export.Product := do
+  let hasColumns := fun d => (Frame.CodeColumns.schema? d).isSome
+  unless ds.any hasColumns do return Export.render entry ds
+  let path := i.files.texts.head!.1
+  let scope ← match i.files.declaredModule? path with
+    | some m => Source.FrameInterface.ofModule m
+    | none => pure i.files.preparedFrames[path]!.localScope
+  let mut generated : Std.HashSet String := {}
+  let mut written := #[]
+  for d in ds do
+    if hasColumns d then
+      let family := d.words[1]!
+      let some attrs := (scope.codes.group? family).bind (·.attributes)
+        | d.header.problem s!"missing source columns for '{family}'"
+      written := written.push {d with body := attrs.declaration.body}
+      for (name,_) in ← Frame.CodeColumns.tables d do generated := generated.insert name
+    else
+      if let "table" :: name :: _ := d.words then
+        if generated.contains name then continue
+      written := written.push d
+  return {Export.render entry written with declarations := ds}
+
 /-- Aliases use an ordinary tail call with the exact source frame. For a
     relocated output, imports continue to resolve to the same physical files. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
-    (bound : Option (Array UInt64) := none) : Except String Export.Product := do
+    (bound : Option (Except String (Array Json)) := none) : Except String Export.Product := do
   let i := {i with root := i.physical.get}
   let root ← entryDecl i name
   let alias := alias.getD name
   if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
     failAt (i.root.file.getD "<source>") (Site.atPosition root.header.number 1) "S_DUPLICATE" s!"export name {alias} is already in the module"
   let declarations := relocated i out
-  if let some args := bound then
+  if let some values := bound then
+    let values ← entryInput root values
+    let args ← entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (inputText a)
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
     let mut inner := "_frame_main"
     while i.root.declarations.any (·.procedure.any (·.name == inner)) do inner := inner ++ "_"
@@ -77,9 +108,9 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
         if d.procedure.any (·.name == "main") then
           d := d.renameProcedure inner
       ds := ds.push d
-    return Export.render "main" (ds.push (← Export.wordMain target root args))
+    return ← render i "main" (ds.push (← Export.wordMain target root args))
   let ds := if alias == name then declarations else declarations.push (forward root alias)
-  return Export.render alias ds
+  render i alias ds
 
 private def graph (i : Input) : IO Json := do
   let sources := i.sources
@@ -94,10 +125,9 @@ private def graph (i : Input) : IO Json := do
 private def directory (r : Json) : IO FilePath := do
   ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")
 
-def handle (path : String) (text : String) (op : String) (r : Json) : IO Json := do
-  let i ← load path text r
+def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Json := do
+  let i ← load path source r
   let entry := (string? r "entry").getD "main"
-  let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
   match op with
   | "authoring-graph" => graph i
   | "export-group" =>
@@ -121,17 +151,16 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
     let decl ← IO.ofExcept <| entryDecl i entry
-    let site := Site.atPosition decl.header.number decl.header.column
-    let abi ← IO.ofExcept <| inputResult (decl.header.file.getD path) site
-      (Compiler.Opt.ProbeABI.prepare i.checked entry (args.toList.map inputText))
+    let args ← IO.ofExcept <| entryInput decl (requestInputs r)
+    let abi ← IO.ofExcept <| entryInput decl
+      (Compiler.HostCall.prepare i.checked entry (args.toList.map inputText))
     let result ← IO.ofExcept <| abi.reference i.checked entry
     return json [("observation",result.setObjVal! "value" ((field? result "result").getD .null))]
   | "emit-core-export" | "emit-core-unit" =>
     return productJson (← IO.ofExcept <| product i (← directory r) entry (string? r "exportName"))
   | "emit-core" | "build" =>
-    let words ← IO.ofExcept <| args.mapM fun a => Core.Reference.parseWordInput (inputText a)
     let dir ← if op == "emit-core" then directory r else IO.currentDir
-    let p ← IO.ofExcept <| product i dir entry none (some words)
+    let p ← IO.ofExcept <| product i dir entry none (some (requestInputs r))
     if op == "emit-core" then return productJson p
     let out ← buildCore p (← stringField r "output") ((string? r "opt").getD "2")
     return executionJson r p out

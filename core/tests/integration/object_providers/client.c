@@ -39,9 +39,9 @@ bool adjust_window(vv_obj_Window *p, uint64_t *tick, uint64_t accept, uint64_t *
 
 static vv_obj_Window windows[3];
 
-bool publish_windows(vv_obj_Window *items, size_t count, uint64_t accept, uint64_t *out) {
+bool publish_windows(vv_obj_Window *items, size_t count, uint64_t accept, int16_t step, uint64_t *out) {
     assert(count ? (count == 2 && items == &windows[1]) : items == NULL);
-    for (size_t i = 0; i < count; ++i) ++items[i].field_bias;
+    for (size_t i = 0; i < count; ++i) items[i].field_bias += step;
     *out = count;
     return accept != 0;
 }

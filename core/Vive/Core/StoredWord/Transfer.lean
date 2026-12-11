@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.StoredWord.Frame
+import Vive.Core.StoredWord.Frame.Model
 import Vive.Core.StoredWord.Scalar
 import Vive.Core.IR.Comparison
 import Vive.Core.WrittenSlots
@@ -8,7 +8,7 @@ import Vive.Core.WrittenSlots
     changed slots and the result learned on the chosen edge. -/
 namespace Vive.Core.StoredWord
 
-def entry (p : CheckedProc) : Frame := .unknown p.decl.slots.length
+def entry (p : CheckedProc) : Frame := .unknown p.decl.slotCount
 
 def Frame.upper (row : Frame) : Arg → Nat
   | .lit k => k.toNat
@@ -50,10 +50,11 @@ def forget (facts : Frame) : List Nat → Frame
   | i :: rest => forget (facts.put i 0) rest
 
 def transfer (facts : Frame) (op : Op) (ok : Bool) : Frame :=
+  let bound := learned facts op ok
   let kept := match Range.writtenSlots ok op with
-    | some slots => forget facts slots
+    | some slots => forget facts (if let some (dst,_) := bound then slots.erase dst else slots)
     | none => .unknown facts.size
-  match learned facts op ok with
+  match bound with
   | some (dst,cap) => kept.put dst (encode cap)
   | none => kept
 

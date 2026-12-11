@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
+import Vive.Core.Destination.Registers
 import Vive.Core.Dependents
 import Vive.Core.Reference.FrameOccupancy.Arena.OperandRules
 
@@ -19,9 +21,6 @@ def Route (issuers : List String) (d e : Proc) (xs : List Nat) (ws : List CallWi
   ∀ j ∈ arguments e, Destination.Worker.boundTo xs xs[j]! j ∧ role d xs[j]! = role e j
 
 instance : Decidable (Route issuers d e xs ws) := by unfold Route; infer_instance
-
-def Kind (d : Proc) (i : Nat) (r : Role) := i ∈ registers d ∧ role d i = some r
-instance : Decidable (Kind d i k) := by unfold Kind; infer_instance
 
 def Present (row : Facts) (i : Nat) := row[i]!.present = some true
 def Empty (row : Facts) (d : Proc) (except : Option Nat) :=

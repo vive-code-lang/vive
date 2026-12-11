@@ -34,7 +34,7 @@ signature bits_signature src edit pos, width -> value
 fn bits_read: bits_signature
   on fail goto failed
   guard width <= 64
-  room = 0xffffffffffffffff -% width
+  room = word.max -% width
   guard pos <= room
   cur, acc, left = pos, 0, width
   if left != 0
@@ -113,7 +113,7 @@ fn unary_continue src edit pos, maximum edit zeros -> ready
   n = src.len
   at = pos >> 3
   guard at < n else short
-  guard pos < 0xffffffffffffffff
+  guard pos < word.max
 
   # last is the final bit where a one can be consumed without wrapping.
   room = maximum -% zeros
@@ -166,7 +166,7 @@ fn unary_bounded src edit pos, maximum -> value
   return zeros
 
 fn unary src edit pos -> value
-  maximum = 0xffffffffffffffff
+  maximum = word.max
   unary_bounded .. else failed
   return
   failed:

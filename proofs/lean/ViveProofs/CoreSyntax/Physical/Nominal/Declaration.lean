@@ -142,7 +142,7 @@ theorem checkedMembers (products : RecordSource.ProductIndex records)
   obtain ⟨_,names,ok⟩ := ok
   rw [bind_iff] at ok
   obtain ⟨_,known,_⟩ := ok
-  refine ⟨children,?_,Resolved.distinct_iff.mp names,?_⟩
+  refine ⟨children,?_,Vive.Identifier.distinct_iff.mp names,?_⟩
   · clear names
     induction all generalizing children with
     | nil => cases walk; exact ⟨[],.nil,rfl⟩

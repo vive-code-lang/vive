@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Surface
+import Vive.Surface.Driver.AuthoredFrames
+import Vive.Source.Comments
 import Vive.Surface.Driver.FrameSignature
 import Vive.Compiler.Load
 import Vive.Core.DebugInfo
@@ -26,7 +28,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
       return t
     let some t := named <|> first[s.name]? | continue
     let sym := doc.symbol t .variable (s.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
-    idx := idx.bind {sym with typeName := recordName s.ty} bounds
+    idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do
     if let some t := first[n]? then idx := idx.bind (doc.symbol t .typeParameter n) bounds
   for (label,_) in p.labels do
@@ -82,7 +84,7 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
 
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
-  let mut idx := index
+  let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
   let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
   for unit in units do
     for d in unit.declarations do
@@ -92,7 +94,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let some doc := docs[d.header.file.getD ""]? | continue
       let name := Source.Targets.name n
       let visible := idx.typeNames.getD name name
-      let sourceName := (visible.splitOn ".").getLast!
+      let sourceName := Identifier.short visible
       let layout := if kind == "type" && visible == sourceName && idx.calls.nominals.getD visible visible == name
         then idx.calls.byteSelection? .bytes visible else none
       if let some (.member f) := layout then
@@ -124,7 +126,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         unless r.canReadFieldAt ⟨origin,some origin⟩ f.name do continue
         let some t := tokens[f.name]? | continue
         let sym := doc.symbol t .field (f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling)
-        fields := fields.insert f.name {sym with typeName := recordName f.ty}
+        fields := fields.insert f.name (sym.withPlace f.ty)
       idx := {idx with fields := idx.fields.insert name fields}
   return idx
 
@@ -151,28 +153,33 @@ def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
     (sig : Surface.Driver.SignatureInfo) : Symbol :=
   {doc.symbolAt name ts .function "" with target := sig.name}.signature sig
 
-def Index.headers (idx : Index) (docs : Std.HashMap String Document) : Index := Id.run do
+def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : Source.FileNames)
+    (members : List (String × Surface.Frame.Callable)) : Index := Id.run do
   let mut idx := idx
-  for (target,c) in idx.calls.toList do
+  for (target,c) in members do
     let some doc := docs[c.origin.file.getD "<source>"]? | continue
-    let sig := Surface.Driver.frameSignatureInfo idx.calls target c
-    let name := doc.frameName target c
+    let sig := Surface.Driver.frameSignatureInfo idx.calls target c idx.typeNames
+    -- Keep imported spellings for lookup and the provider's member for
+    -- reference identity. Generated members can share an authored name.
+    let key := match Identifier.qualified target with
+      | some (alias,member) => if names.imports.contains alias then member else target
+      | none => target
+    let name := doc.frameName key c
     let point := (Surface.Site.atPosition sig.line sig.column).token ""
     let ts := (doc.findProcedure name sig.line sig.column).getD (point,point)
-    idx := idx.add target (doc.frameSymbol name ts sig)
+    idx := idx.add target {doc.frameSymbol name ts sig with target := key}
   return idx
 
 /-- Retain only changes of procedure namespace. A bare directive closes the
     preceding one, while a type namespace leaves procedure names alone. -/
 private def Document.namespaces (doc : Document) : Array (Nat × String) :=
-  doc.rows.filterMap fun row => do
-    let t ← row[0]?
-    guard (t.text == "namespace")
-    let cursor : Source.Rows.Cursor := ⟨doc.map.positions[t.line-1]!.byteIdx,t.line-1⟩
-    let slice := (cursor.row doc.map.source).slice
-    guard (Source.Bodies.isNamespace slice)
-    let qualifier ← (Source.Bodies.namespacePrefix doc.path t.line slice).toOption
-    return (t.line,qualifier)
+  let source := doc.map.source
+  let collect (changes : Array (Nat × String)) (row : Source.Rows.Row) :=
+    if !Source.Bodies.isNamespace row.slice then changes else
+    match Source.Bodies.namespacePrefix doc.path row.number row.slice with
+    | .ok qualifier => changes.push (row.number,qualifier)
+    | .error _ => changes
+  Source.Rows.foldHeaders source (Source.Comments.hidden source) collect #[]
 
 /-- Index a family's possible short spellings. The caller's compiler
     scope decides which of them an ordinary body can use. -/
@@ -185,7 +192,7 @@ private def Index.family (idx : Index) (qualifier : String) : Array (String × S
 
 private def Index.callBindings (idx : Index) : Array Binding := Id.run do
   let mut aliases := #[]
-  let file : Range := ⟨⟨0,0⟩,⟨idx.doc.rows.size,0⟩⟩
+  let file := idx.doc.fileScope
   let calls := idx.calls
   -- A wildcard supplies an unambiguous name absent from the current scope.
   for group in calls.localTargets.prefixes do
@@ -225,6 +232,49 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
       idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots
   return idx
 
+/-- A frame-only implementation has no retained value declarations.
+    Read its name and imports from the document's located tokens. -/
+def Document.frameHeader? (doc : Document) : Option (Surface.Token × Array Surface.ImportDecl) :=
+  let read : Surface.Parse (Surface.Token × Array Surface.ImportDecl) := do
+    discard (Surface.accept "frame")
+    Surface.expect "module"
+    let name ← Surface.reference
+    Surface.expect ";"
+    let (imports,_) ← Surface.Parser.readImports none true
+    return (name,imports)
+  let eof := doc.map.toPosition doc.map.source.endPos
+  let tokens := doc.rows.flatten.push ((Surface.Site.atPosition eof.line (eof.column+1)).token "<eof>")
+  (read.finish {path := doc.path,tokens}).toOption.map Prod.fst
+
+def Document.coreImports (doc : Document) (imports : Array Source.FileImport) : Array Surface.ImportDecl :=
+  imports.filterMap fun entry => do
+    let alias ← entry.alias
+    let path ← doc.findName entry.name entry.line 1
+    let qualifier ← doc.findName alias entry.line (path.column+path.text.length)
+    return ⟨path,qualifier⟩
+
+def Index.importSites (idx : Index) (entries : Array Surface.ImportDecl) : Array Binding :=
+  entries.foldl (init := idx.locals) fun bindings entry =>
+    match idx.locals.findRev? (fun b => b.symbol.kind == .module && b.symbol.name == entry.alias.text) with
+    | some b => bindings.push ⟨{b.symbol with name := entry.path.text},idx.doc.span (entry.path,entry.path)⟩
+    | none => bindings
+
+/-- Flat Core and frame-only modules delegate their named imports to
+    the file loader. Follow its resolved paths when binding qualifiers. -/
+private def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document)
+    (braced : Bool) : Array Binding := Id.run do
+  let edges := input.importsAt doc.path doc.map.source
+  let mut idx : Index := {doc}
+  let header := if braced then doc.frameHeader? else none
+  if let some (name,_) := header then idx := idx.bind (doc.moduleSymbol name) (doc.span (name,name))
+  for (entry,path) in edges do
+    let some alias := entry.alias | continue
+    let some other := docs[path]? | continue
+    let some (name,_) := other.frameHeader? | continue
+    idx := idx.qualifier alias (some (other.moduleSymbol name))
+  let imports := (header.map Prod.snd).getD (doc.coreImports (edges.map Prod.fst))
+  return idx.importSites imports
+
 def physical (doc : Document) (files : Std.HashMap String String)
     (graph : Option Surface.ModuleGraph := none) : IO Index := do
   let (frames,values) ← if let some graph := graph then do
@@ -234,9 +284,12 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let input ← Source.loadRoots [doc.path] files.toList (frames := frames)
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
-  let idx : Index := {doc, files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
+  let names := input.names.getD doc.path {}
+  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then fileModules doc input docs graph.isSome else #[]
+  let idx : Index := {doc,locals,files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
   let calls ← IO.ofExcept (input.callScope doc.path)
-  let idx := {idx with calls}.headers docs
+  let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
+  let idx := {idx with calls, typeNames := (Surface.Driver.sourceTypeNames calls).bindings}.headers docs names authored.entries
   let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}

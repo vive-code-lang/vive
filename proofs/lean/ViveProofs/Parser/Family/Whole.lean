@@ -45,15 +45,12 @@ theorem Header.ends (h : Header scope s f t)
     (plain : scope.isSome → s.hasPlace "<eof>" = false := by simp) : ClosedAt t := by
   obtain ⟨_,_,_,v,_,head,_,tb,_⟩ := h
   rcases tb with count | ⟨_,lit | ⟨_,rfl,_,named,rfl,_⟩⟩
-  · obtain ⟨_,_,n,digit,high,_,rfl⟩ := count
+  · obtain ⟨_,_,_,_,_,high,rfl,_⟩ := count
     refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
     intro bad
-    rw [bad] at digit
     have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
-    have same : limitText scope "<eof>" = "<eof>" := by cases scope <;> simp [limitText,invalid]
-    rw [same] at digit
     have no : "<eof>".front.isDigit = false := by decide +kernel
-    rw [no] at digit; contradiction
+    cases scope <;> simp [RangeBound,bad,invalid,no] at high
   · refine ⟨"]",?_,by decide⟩
     have values := lit.2
     split at values

@@ -25,14 +25,14 @@ def certifyAcquire (s : Supplied.Snapshot) (root : String) (q : Acquire.Operatio
 theorem AcquireCertificate.acquires (c : AcquireCertificate s root q) (r : Request) :
     let proc := c.entry.proc
     let graph := c.entry.graph
-    let after := Acquire.resumed q proc r
+    let after := Acquire.resumed q proc c.worker.refusal r
     let start := Machine.frame proc (r.args true q.arity)
     let bound := c.worker.enterCost
     (∃ unused < bound, ∀ fuel, Machine.exec graph r.policy (bound+fuel) start [] r.mem =
       Machine.exec graph r.policy (unused+fuel) after [] r.mem) ∧
     after.slots[Acquire.roleSlot q]? = some (q.result r) ∧ after.slots[0]? = some (some r.deq.view) ∧
     ((q.role r).isSome ↔ q.valid r) ∧ (∀ w, q.role r = some w → w = q.window r ∧ w.Valid r.deq) := by
-  obtain ⟨role_,view⟩ := Acquire.carries q c.entry.proc r
+  obtain ⟨role_,view⟩ := Acquire.carries q c.entry.proc c.worker.refusal r
   exact ⟨c.worker.entered r,role_,view,Acquire.accepted q r,fun _ h => Acquire.Operation.inside h⟩
 
 /-- The scoped caller reports exactly the granted window’s length or

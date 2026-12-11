@@ -23,8 +23,7 @@ end
 
 places: word
 
-places src:bytes
-places dst:mutbytes
+places src:bytes dst:mutbytes
 
 # Process an input block directly from its byte view. All four chaining
 # words are reduced to 32 bits; the rotate combines disjoint bit ranges.
@@ -83,7 +82,7 @@ namespace md5
 private fn zero edit dst edit at, stop
   while at < stop
     bytes.store dst at 0 ?
-    at += 1
+    at++
 
 # Leaves pos at the next input byte. Only partial blocks enter the state
 # buffer; complete unbuffered blocks are consumed in the original view.
@@ -91,9 +90,9 @@ private fn copy edit dst edit at, src edit pos count
   while count
     bytes.load byte src pos ?
     bytes.store dst at byte ?
-    pos += 1
-    at += 1
-    count -= 1
+    pos++
+    at++
+    count--
 
 # Streaming operations accept a 64-byte pending block and the four chaining
 # words. This lets callers keep their existing opaque state representation.

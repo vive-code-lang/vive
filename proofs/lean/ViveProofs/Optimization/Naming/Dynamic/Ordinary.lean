@@ -22,10 +22,12 @@ private theorem cons (rest : All ws) (fresh : Plain d) : All ((i,d)::ws) := by
   · cases eq; exact fresh
   exact rest _ _ old
 
-private theorem Good.write (g : Good e) (fresh : Plain d) : Good (e.write side i d) := by
-  cases side
-  · exact ⟨g.1,cons g.2 fresh⟩
-  exact ⟨cons g.1 fresh,g.2⟩
+private theorem Good.argument (g : Good e) : Good (e.argument pc i f kept) := by
+  unfold SiteEffects.argument
+  split
+  · split <;> exact g
+  refine ⟨cons g.1 ?_,cons g.2 ?_⟩
+  all_goals simp only [Bool.false_eq_true,↓reduceIte]; split <;> trivial
 
 private theorem walk (xs : List α) (z : SiteEffects) (f : α → SiteEffects → Id (ForInStep SiteEffects))
     (good : Good z) (step : ∀ a s, Good s → ∃ u, f a s = .yield u ∧ Good u) : Good (forIn xs z f) := by
@@ -57,14 +59,7 @@ private theorem ordinary (pc : Nat) (ins : Vive.Core.Instr) : Good (footprint de
     · apply walk
       · exact empty (rs:=[])
       rintro ⟨i,j⟩ e ok
-      dsimp only
-      split <;> split <;> refine ⟨_,rfl,?_⟩ <;> try exact ok
-      all_goals
-        apply walk
-        · exact ok
-        intro ok_ g kept
-        refine ⟨_,rfl,kept.write ?_⟩
-        repeat' first | trivial | split
+      exact ⟨_,rfl,ok.argument⟩
     intro w e ok
     refine ⟨_,rfl,?_⟩
     apply walk

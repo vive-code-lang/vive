@@ -18,7 +18,7 @@ def borrowed (g : Env) (dst : Nat) (src : Roots) :=
 
 theorem issuance (p : Parents c g) (ok : borrowState c s dst src field others = .ok v) :
     v = borrowed g dst (.choices src others field) := by
-  simp only [borrowState,←p.slots] at ok
+  simp only [borrowState] at ok
   cases eq : (c.slot dst).origins <;> simp only [eq] at ok
   · rw [borrowed,p.none_ _ eq]
     exact (Except.ok.inj ok).symm

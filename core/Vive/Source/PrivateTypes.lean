@@ -3,7 +3,7 @@ import Vive.Source.TypeGroups
 import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Problem
 import Vive.Core.IR.Word
 
 /-! A bounded private header overlay, not body, mode, result or generic inference.
@@ -11,6 +11,10 @@ import Vive.Core.IR.Word
 namespace Vive.Source.PrivateTypes
 
 open Surface
+
+private def unmarked : List String → List String
+  | "private" :: rest | "policy" :: rest | "pub" :: rest => rest
+  | words => words
 
 private structure Parameter where
   token : Token
@@ -127,7 +131,7 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
     unless header do continue
     let words := Source.tokens text
     if words.isEmpty then continue
-    let raw := if ["private","policy"].contains words.head! then words.drop 1 else words
+    let raw := unmarked words
     let short := Bodies.shortHead text.toSubstring
     if short || ["fn","proc"].contains (raw.head!) then
       if let some name := raw[if short then 0 else 1]? then
@@ -162,7 +166,7 @@ private def seed (path text : String) (line : Nat) (frame : Signature)
     if out.contains f.name then
       let tokens ← lexFrame path text line
       let site := (tokens.find? (·.text == f.name)).getD tokens[0]!
-      failAt path site.toSite "S_DUPLICATE" "duplicate explicit caller place"
+      failAt path site.toSite "S_DUPLICATE" s!"duplicate explicit caller place '{f.name}'"
     out := out.insert f.name (physical ty)
   return out
 
@@ -264,19 +268,19 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
   let mut out := #[]
   for (text,line) in spans do
     let row := text.toSubstring
-    if let some form := family then
-      let layout := form.schema?.isSome
-      if !codeBoundary layout row then continue
+    match Catalog.position family row with
+    | .member => continue
+    | .terminator =>
       family := none
-      -- Consume an explicit end. A dedent starts the next declaration.
-      if !layout then continue
-    if let some form := catalogAt? row then
-      if !form.isInline then family := some form
-      helper := none
       continue
+    | .outside =>
+      family := catalogAt? row
+      if family.isSome then
+        helper := none
+        continue
     let words := Source.tokens text
     if words.isEmpty then continue
-    let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
+    let raw := unmarked words
     let fileGroup := fileGroupDirective row
     if top text && (fileGroup || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line

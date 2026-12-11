@@ -183,7 +183,7 @@ theorem Region.problem_for (r : Region) (kind : Kind) (changed : (kind == .strip
 
 /-- Discharge one system at a time. The conjunction is proof-erased, so
     constructing a schedule never retains all pairwise conflict systems. -/
-private def certifyProblems (r : Region) (kind : Kind) :
+private def certifyProblems (solve : Solver) (r : Region) (kind : Kind) :
     Except Refusal (PLift (∀ q ∈ r.problems kind, Empty q)) := do
   if strip : kind == .strip then return ⟨by simp [Region.problems,strip]⟩
   else
@@ -193,7 +193,7 @@ private def certifyProblems (r : Region) (kind : Kind) :
       (a.view == b.view && (a.write || b.write)) = true → Empty (conflictSystem kind r.caps a b)) fun a =>
       Certification.all (xs := right.toList) fun b => do
         if h : a.view == b.view && (a.write || b.write) then
-          let proof ← proveEmpty (conflictSystem kind r.caps a b) 10
+          let proof ← solve (conflictSystem kind r.caps a b) 10
           return ⟨fun _ => proof.down⟩
         else return ⟨fun hit => False.elim (h hit)⟩
     return ⟨by
@@ -243,7 +243,10 @@ def bodyBudget (sites : Nat) : Except Refusal Unit := do
 def accessBudget (accesses : Nat) : Except Refusal Unit := do
   if accesses > 128 then throw (.budget "projected access" accesses 128)
 
-def Plan.certify (p : CheckedProc) (r : Region) (kind : Kind) (blockSize : Nat) : Except Refusal (Plan p) := do
+/-- Check the shape before asking the solver to prove each conflict
+    impossible. A plan keeps only the proof and the checked schedule. -/
+def Plan.certifyWith (solve : Solver) (p : CheckedProc) (r : Region) (kind : Kind)
+    (blockSize : Nat) : Except Refusal (Plan p) := do
   bodyBudget r.members.size
   let operands := r.stages.foldl (fun n stage => n + stage.accesses.size) 0
   accessBudget operands
@@ -262,7 +265,7 @@ def Plan.certify (p : CheckedProc) (r : Region) (kind : Kind) (blockSize : Nat) 
     a.address.row < UInt64.size && a.address.column < UInt64.size &&
     a.address.offset + a.width < UInt64.size) do throw .geometry
   if h : 0 < blockSize then
-    let proof ← certifyProblems r kind
+    let proof ← certifyProblems solve r kind
     return ⟨r,kind,blockSize,h,proof.down⟩
   throw .geometry
 

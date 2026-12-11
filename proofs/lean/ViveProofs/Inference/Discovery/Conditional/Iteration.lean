@@ -25,8 +25,6 @@ theorem run_cons (h : work.todo = i :: rest) :
 
 namespace Conditional
 
-open Watching (start)
-
 def selected (ds : Array Decl) (rules : Rules) (i : Nat) := (ds[i]?.map rules).getD []
 
 theorem Satisfies.selected (holds : Satisfies m ds rules) (i : Nat) : Holds m (selected ds rules i) := by
@@ -41,8 +39,8 @@ structure Scans (lang : Language) (n : Nat) (decls : Array Decl) (rules : Rules)
 
 theorem Scans.turn (spec : Scans lang n ds rules) (ctx : Data) (same : language ctx = lang)
     (size : n ≤ width ctx) (bound : bounded ctx) (clean : ctx.deferred = {}) (todo : work.todo = i :: rest) :
-    Step n (start ctx work i rest todo) (PrivateInputs.advance ds ctx work i rest todo) (selected ds rules i) := by
-  let q := start ctx work i rest todo
+    Step n (startScan ctx work i rest todo) (PrivateInputs.advance ds ctx work i rest todo) (selected ds rules i) := by
+  let q := startScan ctx work i rest todo
   let z := (visit ds i q).2
   have step : Step n q z (selected ds rules i) := by
     by_cases b : i < ds.size
@@ -56,7 +54,7 @@ theorem Scans.turn (spec : Scans lang n ds rules) (ctx : Data) (same : language 
 
 theorem Accounted.turn {ctx : Data} (h : Accounted ds rules ctx.forest work) (todo : work.todo = i :: rest)
     (scope : ∀ d ∈ ds, Scoped n (rules d)) (ready : Watching.Ready n ctx.forest work)
-    (step : Step n (start ctx work i rest todo) z (selected ds rules i))
+    (step : Step n (startScan ctx work i rest todo) z (selected ds rules i))
     (current : Done z.forest z.pending.queue i (selected ds rules i)) :
     Accounted ds rules z.forest z.pending.queue := by
   intro j b

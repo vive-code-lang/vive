@@ -80,9 +80,10 @@ private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache
   let checked := Pair.mk labels effects creation threads fifo txn
   return (checked,⟨key,checked⟩::cache)
 
-def check (c : Product p trusted opts) (target : Profile) (cache : Cache c := []) :
+private def check (c : Product p trusted opts) (input : Selection.Reader c.unit) (target : Profile) (cache : Cache c) :
     Result (Evidence c target × Cache c) := do
-  let (orders,cache) ← cached c (select c.unit target) cache
+  let (pair,cache) ← cached c (input.read target) cache
+  let orders : Selected c (select c.unit target) := input.same target ▸ pair
   match found : C.Service.Parser.wrapperAt orders.order.image.text target with
   | .error msg => throw msg
   | .ok wrapper =>
@@ -96,16 +97,16 @@ def check (c : Product p trusted opts) (target : Profile) (cache : Cache c := []
 
 abbrev Family (c : Product p trusted opts) := (profile : Profile) → Evidence c profile
 
-private def each (c : Product p trusted opts) (seen : Cache c) :
+private def each (c : Product p trusted opts) (input : Selection.Reader c.unit) (seen : Cache c) :
     (xs : List Profile) → Result (∀ profile ∈ xs, Evidence c profile)
   | [] => .ok (fun _ mem => False.elim (List.not_mem_nil mem))
   | x::xs => do
-    let (here,seen) ← (check c x seen).mapError (x.name ++ ": " ++ ·)
-    let rest ← each c seen xs
+    let (here,seen) ← (check c input x seen).mapError (x.name ++ ": " ++ ·)
+    let rest ← each c input seen xs
     return fun k h => if eq : x = k then eq ▸ here else rest k ((List.mem_cons.mp h).resolve_left (Ne.symm eq))
 
 def certify (c : Product p trusted opts) : Result (Family c) := do
-  let all ← each c [] Profile.all
+  let all ← each c (Selection.prepare c.unit) [] Profile.all
   return fun k => all k k.listed
 
 theorem Evidence.invocation {target : Profile} (ev : Evidence c target) (kind : Granularity)

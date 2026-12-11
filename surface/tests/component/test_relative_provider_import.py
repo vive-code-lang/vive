@@ -1,4 +1,4 @@
-"""Import spelling regression; supplied existing provider facts, no Core query."""
+"""Resolve authored paths and refresh checked provider imports."""
 import json
 from pathlib import Path
 import subprocess
@@ -6,10 +6,31 @@ import tempfile
 import unittest
 
 from surface.tests.component.test_provider_export_groups import FIXTURE, library
-from surface.tools.native_frontend import BINARY
+from surface.tools.native_frontend import BINARY, Diagnostic, request
 
 
 class RelativeProviderImport(unittest.TestCase):
+    def test_same_server_rechecks_redirects_between_loaded_imports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            provider = root / 'provider.vive'
+            provider.write_text('import left.vive as left\nimport right.vive as right\n'
+                                'import selected.vive as selected\n'
+                                'proc mix in val n:word answer?:word ok n answer err n\n'
+                                '  call selected.pick n answer ?\n  return ok\nend\n')
+            left, right, selected = (root / f'{name}.vive' for name in ('left', 'right', 'selected'))
+            left.write_text('module left; pub fn pick(val n:word)->answer:word { answer = n; }')
+            right.write_text('module right; pub fn pick(val n:word)->answer:bool { answer = true; }')
+            selected.symlink_to(left)
+            fields = dict(path=FIXTURE / 'source.vive', provider=provider)
+            before = request('check', **fields)
+            selected.unlink()
+            selected.symlink_to(right)
+            with self.assertRaisesRegex(Diagnostic, 'expected bool, found word'):
+                request('check', **fields)
+            right.write_text('module right; pub fn pick(val n:word)->answer:word { answer = 7; }')
+            self.assertEqual(request('check', **fields), before)
+
     def test_relative_absolute_and_symlink_provider_imports(self):
         projection = library()
         with tempfile.TemporaryDirectory(prefix='vive-relative-provider-') as temporary:

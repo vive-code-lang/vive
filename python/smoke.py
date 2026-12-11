@@ -53,7 +53,7 @@ number = "vive_sample"
     standard.mkdir()
     revision = (sdk / "revision").read_text().strip()
     (standard / "vive.toml").write_text('[package]\nname = "standard"\nversion = "1"\nsources = []\n'
-                                       f'[dependencies]\nstd = {{ modules = ["ascii"], revision = "{revision}" }}\n')
+                                       f'[dependencies]\nstd = {{ modules = ["ascii", "std.utf8", "utf8"], revision = "{revision}" }}\n')
 
     def run(action, *args, project=client):
         command = [sys.executable, "-I", sdk / "tools/packages/build.py", action, project, *args]
@@ -180,7 +180,7 @@ def exercise(work):
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
     check_standalone(work)
-    check_std_import(work)
+    check_std_import(work / "example project")
     channel_layouts(work)
     check_replacements(work)
     retype_export(work)
@@ -201,12 +201,19 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
     cli = [sys.executable, "-I", "-m", "vive"]
     call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
     assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
+    request = dict(operation="run", path=str(source), entry="choose", observationOnly=True)
+    lines = [json.dumps(dict(request, inputs=args)) for args in ([], [True, 34, 52])]
+    replies = subprocess.check_output([*cli, "serve"], input="\n".join(lines) + "\n", text=True)
+    bad, good = map(json.loads, replies.splitlines())
+    assert bad["error"]["diagnostic"]["code"] == "S_INPUT"
+    assert good["result"] == {"observation": {"status": "ok", "value": 34}}
     program = work / "choice"
     subprocess.run([*cli, "build", *call, "-o", program], check=True)
     assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
 
 
 def check_std_import(work):
+    work.mkdir()
     draft = work / "translate.vive"
     draft.write_text("import std/byte_translate.vive\nfn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
 
@@ -217,6 +224,8 @@ def check_std_import(work):
 
     fold = signature("std/fold.vive", "ViewFold", "templates")
     assert fold["calls"][0]["form"] == "instantiate"
+    assert signature("std.search", "lower")["parameters"][0]["type"] == "Words"
+    assert signature("std/search.vive", "lower_bound")["parameters"][0]["type"] == "span"
     info = signature(draft, "byte_lookup_rows")
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
@@ -251,6 +260,8 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     def run():
         cli = [sys.executable, "-I", "-m", "vive"]
         reference = json.loads(subprocess.check_output([*cli, "run", path]))
+        direct = [*cli, "run", "std/bit_unpack.vive", "bits_expand_msb8", "128"]
+        assert json.loads(subprocess.check_output(direct, cwd=work)) == reference
         binary = work / "bitmap"
         subprocess.run([*cli, "build", path, "-o", binary], check=True)
         assert json.loads(subprocess.check_output([binary]))["rows"][0]["word"] == reference["result"]

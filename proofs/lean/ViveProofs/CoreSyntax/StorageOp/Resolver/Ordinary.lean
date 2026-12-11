@@ -9,23 +9,26 @@ namespace ViveProofs.CoreSyntax.StorageOp.Resolver
 open Vive.Core
 open Check (OperandScope resolveOp resolveOrdinaryOp)
 
-private def Claims (k : String) := Generated.Tag k ∨ ActiveCommand k
+private theorem coverage : ∀ s ∈ sections, s.group ∈ [.integer,.lane,.float] ∨ s = slotOps ∨
+    ∃ c ∈ catalog, s = c.rule := by
+  simp [sections,moreOps,catalog,SectionId.rule,integerOps,laneOps,floatOps,slotOps]
 
-private instance : Decidable (Claims k) := by unfold Claims; infer_instance
-
-private theorem avoids (h : ¬Claims k) (yes : Claims n) : k ≠ n := fun e => h (e.symm ▸ yes)
-
-private theorem tail (h : ¬Claims k) (read : resolveOrdinaryOp p s (k::args) = .ok op) :
-    Deferred.Meaning p.records s (k::args) op := by
-  unfold resolveOrdinaryOp at read
-  split at read
-  all_goals try solve | rw [Storage.resolve_iff] at read; exact .inr (.inr read)
-  all_goals conv at read => lhs; expose_reader
-  all_goals dsimp only at read
-  all_goals repeat' rw [dif_neg (avoids h (by decide))] at read
-  all_goals simp only [Key.resolve_iff,WordOp.resolve_iff,Storage.resolve_iff,malformed_iff] at read
-  all_goals unfold Deferred.Meaning
-  all_goals first | exact .inl read | exact .inr (.inl read) | exact .inr (.inr read)
+private theorem registered (hit : Vive.Source.StorageOp.group? k = some g) :
+    g ∈ [.integer,.lane,.float] ∨ Deferred k ∨ ActiveCommand k := by
+  obtain ⟨s,hs,rfl,verb⟩ := Vive.Source.StorageOp.group_mem hit
+  rcases coverage s hs with number | rfl | ⟨c,hc,rfl⟩
+  · exact .inl number
+  · have slots : ∀ f ∈ slotOps.families, ∀ name ∈ f.verbs, Container name := by decide
+    obtain ⟨f,hf,hk⟩ := verb
+    exact .inr (.inl (.inl (slots f hf k hk)))
+  by_cases shared : Deferred k
+  · exact .inr (.inl shared)
+  obtain ⟨int,lane,fp,lib,bank⟩ := catalogName hit
+  have direct : Direct k := by
+    unfold Direct
+    simp only [ne_eq,←int,←lane,←fp]
+    cases c <;> exact ⟨by decide,by decide,by decide,lib,bank⟩
+  exact .inr (.inr ⟨c,hc,verb,direct,shared⟩)
 
 def Physical (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :=
   Inline rs s ws op ∨ Deferred.Meaning rs s ws op
@@ -61,13 +64,19 @@ theorem ordinary_iff : resolveOrdinaryOp p s ws = .ok op ↔ Ordinary p.records 
   · intro h
     rcases ws with _|⟨key,args⟩
     · cases h
-    by_cases builtin : Claims key
-    · rcases builtin with g|⟨c,_,v⟩
-      · rw [←g.facts.1.ordinary] at h
-        exact .inr ((Generated.checked_iff g).mp h)
-      · rw [←v.ordinary] at h
-        exact .inl (.inl ⟨c,(c.checked v).mp h⟩)
-    · exact .inl (.inr (tail builtin h))
+    cases hit : Vive.Source.StorageOp.group? key with
+    | none =>
+      simp only [resolveOrdinaryOp,List.headD_cons,hit] at h
+      exact .inr (Generated.resolve_iff.mp h)
+    | some g =>
+      rcases registered hit with number | shared | ⟨c,_,active⟩
+      · simp only [List.mem_cons,List.not_mem_nil,or_false] at number
+        rcases number with rfl | rfl | rfl <;>
+          simp only [resolveOrdinaryOp,List.headD_cons,hit,malformed_iff] at h
+      · rw [←shared.direct.ordinary] at h
+        exact .inl (.inr ((Deferred.checked_iff shared).mp h))
+      · rw [←active.ordinary] at h
+        exact .inl (.inl ⟨c,(c.checked active).mp h⟩)
   · intro ok
     obtain ⟨k,_,rfl,t⟩ := ok.direct
     rw [←t.ordinary]

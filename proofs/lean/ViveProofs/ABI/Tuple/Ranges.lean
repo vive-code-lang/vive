@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Rendered.Adapter
+import Vive.Core.ByteRanges.Overlap
 
 /-! A pointer wrapper checks each result's extent and every later
 partner before the call. The single-result ABI expects its caller

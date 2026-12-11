@@ -99,34 +99,55 @@ abbrev Table := Std.TreeMap Nat (List Equation)
 abbrev PCs := Std.HashSet Nat
 
 /-- Check both physical outcomes without computing their effects. -/
-@[inline] def allTargets (accept : Nat → Bool) : Instr → Bool
-  | .jump dst => accept dst
-  | .step _ yes no => accept yes && accept no
-  | .ret _ | .fault => true
+@[inline] def allTargets (accept : Nat → Bool) (ins : Instr) : Bool :=
+  allEdges ins accept fun d _ _ => accept d
 
 /-- A flag lives in the scalar worker. Any jump into its body from
     outside must first refresh it at the header, even on a refusal. -/
-def singleEntry (p : CheckedProc) (head : Nat) (members : PCs) :=
+abbrev SingleEntry (p : CheckedProc) (head : Nat) (members : PCs) : Prop :=
   let enters := fun pc => !members.contains pc || pc == head
-  enters 0 && p.code.toList.zipIdx.all fun (ins,pc) =>
-    members.contains pc || allTargets enters ins
+  enters 0 ∧ Certification.Every p.code fun pc ins =>
+    members.contains pc = false → allTargets enters ins
 
-def closed (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards)
-    (table : Table) (views : List Nat) (narrow : Bool) (inputs : Frames) :=
+/-- A requested equation must exist and occur in the row at its site. -/
+def Recorded (row : List Equation) (requested : Option Equation) : Prop :=
+  ∃ eq ∈ requested, eq ∈ row
+
+@[inline] instance : Decidable (Recorded row requested) :=
+  decidable_of_iff (requested.any row.contains) (by cases requested <;> simp [Recorded,List.contains_iff_mem])
+
+/-- A transition preserves the protected slots and supplies a predecessor
+    equation for every fact required at its target. -/
+def Arc.Carries (e : Arc) (back : Bool) (kept : Std.HashSet Nat) (source target : List Equation) : Prop :=
+  (∃ ds ∈ e.changes, ∀ i ∈ ds, i ∉ kept) ∧
+  ∀ eq ∈ target, Recorded source (eq.before? e back)
+
+instance {e : Arc} : Decidable (e.Carries back kept source target) := by
+  unfold Arc.Carries
+  infer_instance
+
+def Transfers (slots : Nat) (code : Array Instr) (head : Nat) (members : PCs)
+    (fixed : Guards) (kept : Std.HashSet Nat) (table : Table) (inputs : Frames) : Prop :=
+  ∀ pc ∈ members.toList, ∃ ins ∈ code[pc]?,
+    ∀ edge ∈ guardedArcs slots ins fixed inputs, members.contains edge.1 →
+      edge.2.Carries (edge.1 == head) kept (table.getD pc []) (table.getD edge.1 [])
+
+attribute [local instance high] instDecidableForall in
+@[inline] instance : Decidable (Transfers slots code head members fixed kept table inputs) := by
+  unfold Transfers
+  infer_instance
+
+abbrev Closed (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards)
+    (table : Table) (views : List Nat) (narrow : Bool) (inputs : Frames) : Prop :=
   let fixed := if narrow then given else []
   let kept := Std.HashSet.ofList (fixed.map (·.1) ++ views)
-  let slots := p.decl.slots.length
-  (table.getD head []).all (·.enters given) &&
-    members.toList.all fun pc => (p.code[pc]?).any fun ins =>
-      (guardedArcs slots ins fixed inputs).all fun (dst,e) => !members.contains dst ||
-        (e.changes.any (fun ds => ds.all (!kept.contains ·)) &&
-          (table.getD dst []).all fun eq =>
-            (eq.before? e (dst == head)).any ((table.getD pc []).contains ·))
+  (∀ g ∈ table.getD head [], g.enters given) ∧
+    Transfers p.decl.slots.length p.code head members fixed kept table inputs
 
 structure Trace (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat) (inputs : Frames) where
   rows : Table
   narrow : Bool
-  checked : closed p head members given rows views narrow inputs
+  checked : Closed p head members given rows views narrow inputs
 
 structure Test (p : CheckedProc) (t : Trip) where
   cmp : Cmp
@@ -148,20 +169,19 @@ def Test.limit (test : Test p t) := equation (.arg test.right) (.arg t.limit) 0
 
 /-- The active comparison authorizes the body. For post-tested loops
     check every actual internal edge to the header. -/
-def controls (p : CheckedProc) (t : Trip) (h : Nat) (members : PCs) : Bool :=
-  !members.contains t.exit && t.body != t.exit &&
-  if t.postTest then
-    members.toList.all fun pc => pc == t.test ||
-      (p.code[pc]?).any (allTargets (· != h))
-  else t.test == h && t.body != h
+abbrev Controls (p : CheckedProc) (t : Trip) (h : Nat) (members : PCs) : Prop :=
+  members.contains t.exit = false ∧ t.body ≠ t.exit ∧
+    if t.postTest then
+      ∀ pc ∈ members.toList, pc = t.test ∨ ∃ ins ∈ p.code[pc]?, allTargets (· != h) ins
+    else t.test = h ∧ t.body ≠ h
 
 def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
   let a ← Access.streamAt p s.pc
   guard (a.owner == s.view && a.width == s.width)
   return atField s a
 
-def records (p : CheckedProc) (rows : Table) (s : Span) :=
-  (fieldAt p s).any (fun g => (rows.getD s.pc []).contains g)
+abbrev Indexed (p : CheckedProc) (rows : Table) (spans : List Span) : Prop :=
+  ∀ s ∈ spans, Recorded (rows.getD s.pc []) (fieldAt p s)
 
 def Fitted.input? (q : Fitted) (a b : Arg) : Option Arg :=
   match a, b with
@@ -191,17 +211,19 @@ def Fitted.at? (q : Fitted) (p : CheckedProc) (pc : Nat) (spans : Array Span) : 
 
 abbrev Arithmetic := List (Nat × Fitted)
 
-def Fitted.recorded (p : CheckedProc) (test : Nat) (spans : Array Span) (rows : Table) (item : Nat × Fitted) :=
-  item.1 != test && (item.2.at? p item.1 spans).any fun es => es.all ((rows.getD item.1 []).contains ·)
+abbrev RecordedFactors (p : CheckedProc) (test : Nat) (spans : Array Span) (rows : Table)
+    (fitted : Arithmetic) : Prop :=
+  ∀ item ∈ fitted, item.1 ≠ test ∧
+    ∃ es ∈ item.2.at? p item.1 spans, ∀ eq ∈ es, eq ∈ rows.getD item.1 []
 
 structure Schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards) (spans : List Span)
     (inputs : Frames) (fitted : Arithmetic := []) where
   test : Test p t
-  control : controls p t head members
+  control : Controls p t head members
   trace : Trace p head members given (spans.map (·.view)) inputs
   tested : test.counter ∈ trace.rows.getD t.test [] ∧ test.limit ∈ trace.rows.getD t.test []
-  indexed : spans.all (records p trace.rows)
-  factors : fitted.all (Fitted.recorded p t.test spans.toArray trace.rows)
+  indexed : Indexed p trace.rows spans
+  factors : RecordedFactors p t.test spans.toArray trace.rows fitted
 
 /-- A translated address can use the loop counter's external zero.
     It is checked separately from the recurrence on internal edges. -/

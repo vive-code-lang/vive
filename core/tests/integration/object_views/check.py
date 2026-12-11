@@ -178,23 +178,24 @@ fn duplicate(edit data:array<u8,5>)
             proof = json.loads(subprocess.check_output([VIVE, 'coverage', probe, 'duplicate']))
             assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
 
-    probe.write_text("""record Cursor at:word derive copy forget
+    for index in ('next(edit c.at)?', 'sqrt(f32(next(edit c.at)?)).bits'):
+        probe.write_text(f"""record Cursor at:word derive copy forget
 record Reader rows:slots<cell<word>> cursor:Cursor
 private fn next(edit n:word) -> i:word
   n += 1
   return 0
 fn read_one(edit r:Reader) -> value:word
   place c = r.cursor
-  return r.rows[c.at][next(edit c.at)?]
+  return r.rows[c.at][{index}]
 """)
-    proof = json.loads(subprocess.check_output([VIVE, 'coverage', probe, 'read_one']))
-    assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
+        proof = json.loads(subprocess.check_output([VIVE, 'coverage', probe, 'read_one']))
+        assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
 
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        names = ('label_mask', 'same_samples', 'has_marker', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
+        names = ('label_mask', 'same_samples', 'has_marker', 'is_suffix', 'replace', 'increment', 'advance_row', 'latest', 'read_pair', 'length', 'field_edit', 'update_batch',
                  'visit_sample', 'history_read', 'nested_edit', 'accumulate', 'copy_history', 'order_rows', 'middle_key', 'order_ties', 'mirror', 'snapshot', 'copy_frames',
                  'edit_pairs', 'copy_pairs', 'fill_pairs', 'fill_window', 'copy_values', 'copy_digits', 'copy_span',
                  'broadcast', 'shift_packet', 'field_windows', 'field_snapshot', 'mark_split', 'packet_edit', 'adjacent', 'byte_windows', 'mark_regions', 'mark_payload', 'spread_rows',
@@ -225,6 +226,9 @@ def main():
         marker = byte_probe(dll, 'has_marker', word)
         for data, expected in ((b'X\0y', 1), (b'Xz', 0), (b'X', None)):
             marker(data, (), expected, data)
+        suffix = byte_probe(dll, 'is_suffix', word)
+        for data, expected in ((b'.\0', 1), (b'!\0', 0), (b'', 1), (b'abcde', None)):
+            suffix(data, (), expected, data)
         label = byte_probe(dll, 'label_mask', word)
         for data, expected in ((b'A\0B', 19), (b'A\0C', 8), (b'', 20), (b'A', 16)):
             label(data, (), expected, data)

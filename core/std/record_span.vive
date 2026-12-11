@@ -4,10 +4,8 @@ private record RecordSpanMut anchored mutbytes base count width:word
 
 places: word
 
-places compare:RecordCompare@data
-places order:RecordOrder@data
-places span:RecordSpanMut@data
-places data:mutbytes
+places compare:RecordCompare@data order:RecordOrder@data
+places span:RecordSpanMut@data data:mutbytes
 
 arithmetic wrapping
 
@@ -41,9 +39,9 @@ private fn swap_bytes data edit a b left
     y = data[b]
     data[a] = y
     data[b] = x
-    left -= 1
-    a += 1
-    b += 1
+    left--
+    a++
+    b++
     goto tail
 
 private fn exchange edit data val base width i j
@@ -84,10 +82,10 @@ private fn reverse edit data val base width count
   lo, hi = 0, count
   next:
   guard lo < hi else done
-  hi -= 1
+  hi--
   guard lo < hi else done
   exchange(.., lo, hi)?
-  lo += 1
+  lo++
   goto next
   done:
 

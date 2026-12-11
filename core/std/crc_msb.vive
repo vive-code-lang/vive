@@ -11,5 +11,5 @@ fn remainder(edit state, top mask polynomial)
     state = state << 1 & mask
     if carry != 0
       state ^= polynomial
-    count -= 1
+    count--
   until !count

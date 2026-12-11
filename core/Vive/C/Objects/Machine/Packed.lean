@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.State
-import Vive.C.Views.Worker.Blocks
+import Vive.C.Views.Packed.Memory
 
 namespace Vive.C.Objects.Machine
 def ptr (v : View) : Views.Descriptor := ⟨some ⟨v.region,v.start.toNat⟩,v.length⟩

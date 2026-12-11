@@ -1,8 +1,10 @@
-import Vive.Core.WindowTransfer
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.WindowFacts
 import Vive.Core.Range.Search
 import Vive.Analysis.Flow.Graph
 import Vive.Analysis.Flow.Solver
 
+/-! Select a shrinking window and certify accesses to its span. -/
 namespace Vive.Core.Window
 
 def Config.write (p : Config) (d : Nat) (e : Expr) : Action :=
@@ -14,22 +16,10 @@ def Expr.bin : Bin → Arg → Arg → Expr
   | .shr,a,.lit w => if w = 1 then .half a else .unknown
   | _,_,_ => .unknown
 
-theorem Expr.bin_sound (fn : Bin) (a b : Arg) :
-    (Expr.bin fn a b).means x (fn.eval (x.arg a) (x.arg b)) := by
-  cases fn <;> try trivial <;> try rfl
-  cases b with
-  | reg => trivial
-  | lit w => by_cases h : w = 1 <;> simp [Expr.bin, h, Expr.means, State.arg, IR.Bin.eval]
-
-def compare : Cmp → Arg → Arg → Bool → Action
-  | .lt,.lit _,a,true | .le,a,.lit _,false => .positive a
-  | _,_,_,_ => .keep
-
-theorem compare_sound (fn : Cmp) (a b : Arg) :
-    (compare fn a b (fn.eval (x.arg a) (x.arg b))).permits x x := by
-  generalize h : fn.eval (x.arg a) (x.arg b) = ok
-  cases fn <;> cases a <;> cases b <;> cases ok <;>
-    simp_all [compare, Action.permits, State.arg, IR.Cmp.eval, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] <;> omega
+def compare (fn : Cmp) (a b : Arg) (ok : Bool) : Action :=
+  match (fn.edge ok).strictOperands? a b with
+  | some (.lit _, hi) => .positive hi
+  | _ => .keep
 
 def Config.action (p : Config) (op : Op) (ok : Bool) : Action :=
   match op with
@@ -41,11 +31,10 @@ def Config.action (p : Config) (op : Op) (ok : Bool) : Action :=
   | .cmp fn a b => compare fn a b ok
   | _ => .reset
 
-def Config.edges (p : Config) (ins : Instr) := ins.mapEdges .keep (fun ok op => p.action op ok)
+def Config.edges (p : Config) (ins : Instr) :=
+  Analysis.FlowGraph.coalesce <| ins.mapEdges .keep (fun ok op => p.action op ok)
 
 def Config.graph (p : Config) (proc : CheckedProc) := proc.code.map p.edges
-
-abbrev Step (g : Analysis.FlowGraph Action) := g.Step Action.permits
 
 private def solve (p : Config) (g : Analysis.FlowGraph Action) :=
   Analysis.forward g.size (empty p.slots) join (g.transfer fun dst a f =>
@@ -78,7 +67,10 @@ private def addBase (half : Nat) : Instr → Option (Nat × Nat)
   | _ => none
 
 private def guardCount (size : Nat) : Instr → Bool
-  | .step (.cmp .lt (.lit _) (.reg i)) .. | .step (.cmp .le (.reg i) (.lit _)) .. => size == i
+  | .step (.cmp fn a b) .. =>
+    match fn.strictCandidate? a b with
+    | some (.lit _, .reg i) => size == i
+    | _ => false
   | _ => false
 
 private def candidate (proc : CheckedProc) (supportedCode : proc.code.all supported = true) (half size : Nat) : Option (Plan proc) := do
@@ -90,10 +82,10 @@ private def candidate (proc : CheckedProc) (supportedCode : proc.code.all suppor
       guard (i == probe && (proc.decl.slots[s]?).any (·.ty == .span))
       return s
     let header ← code.findIdx? (guardCount size)
-    let p : Config := ⟨span,base,size,probe,header,proc.decl.slots.length⟩
+    let p : Config := ⟨span,base,size,probe,header,proc.decl.slotCount⟩
     match hit : solve p (p.graph proc) with
     | some table =>
-      let plan : Plan proc := ⟨p,supportedCode,rfl,table,hit⟩
+      let plan : Plan proc := ⟨p,supportedCode,proc.decl.slots_length.symm,table,hit⟩
       guard (Range.Search.anySite code fun pc stmt => match stmt with
         | .step (.load _ s idx) .. => plan.admits pc s idx | _ => false)
       return plan

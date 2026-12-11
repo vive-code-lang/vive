@@ -33,10 +33,9 @@ def actual (s callee : String) (pc : Nat) := s!"field '{s}' for '{callee}' (inst
 
 def isActual (name : String) := name.startsWith "field '"
 
+def acceptsReceiver (ty : Ty) := ty matches .named .. | .ref (.named ..)
+
 def recordReceiver (p : Proc) (name : String) : Bool :=
-  (p.slots.find? (·.name == name)).any fun slot =>
-    match slot.ty with
-    | .named .. | .ref (.named ..) => true
-    | _ => false
+  (p.slots.find? (·.name == name)).any fun slot => acceptsReceiver slot.ty
 
 end Vive.Core.FieldProjection

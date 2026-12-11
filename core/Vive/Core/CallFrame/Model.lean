@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.Reachable.Fold
 
@@ -27,7 +28,7 @@ where
 /-- Check every occurrence of an actual, including forwarded captures. An
     unrelated window cannot replace the descriptor of a plain formal. -/
 def keeps (plan : Plan) (i : Nat) (ok : Bool) : Op → Bool
-  | .call name _ args windows => args.zipIdx.all fun (a,j) =>
+  | .call name _ args windows => Analysis.Indexed.all args fun j a =>
       a != i || (plan.contains (name,j,ok) && !windows.any (·.position == j))
   -- Taking a shared address creates a descriptor without replacing its root.
   | .borrow dst .. => i != dst
@@ -79,7 +80,7 @@ def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
   code.toList.flatMap fun instr =>
     match instr with
     | .step (.call name _ args _) .. =>
-      args.zipIdx.filterMap fun (a,j) => if wanted a then some (name,j) else none
+      Analysis.Indexed.filterMap args fun j a => if wanted a then some (name,j) else none
     | _ => []
 
 def track (slots : Std.HashSet Nat) : Instr → Std.HashSet Nat

@@ -6,7 +6,7 @@ The compiler first looks for a count halved by a word shift, an addition using t
 
 The [bounds search](../../../Vive/Core/Range/Search.lean) considers helpers with up to 96 instructions and 32 slots. It recognizes scalar instructions and span opens, moves and drops. Calls and other operations leave the helper's original checks in place. The checked Core and Surface semantics and the exported ABI stay the same.
 
-In Lean, `Plan.reference_load` identifies the actual cell read, slot update and successful continuation of the original Core interpreter at an admitted load. It covers every reachable prefix in the procedure, including repeated visits to the same instruction. The theorem assumes that the index and span operands can be read in the frame. Native tests also exercise compiled pointer access, output on refusal, and allocation cleanup. [Analysis and code selection](../../../Vive/Core/WindowBounds.lean) · [Reference proof](../../../Vive/Core/WindowReference.lean)
+In Lean, `Plan.reference_load` identifies the actual cell read, slot update and successful continuation of the original Core interpreter at an admitted load. It covers every reachable prefix in the procedure, including repeated visits to the same instruction. The theorem assumes that the index and span operands can be read in the frame. Native tests also exercise compiled pointer access, output on refusal, and allocation cleanup. [Window roles](../../../Vive/Core/WindowFacts.lean) · [Selection](../../../Vive/Core/WindowBounds.lean) · [Transfer proofs](../../../Vive/Core/WindowTransfer.lean) · [Reference proof](../../../Vive/Core/WindowReference.lean)
 
 From `core/`:
 

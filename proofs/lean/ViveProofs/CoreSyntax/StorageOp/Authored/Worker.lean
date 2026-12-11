@@ -8,6 +8,13 @@ import ViveProofs.CoreSyntax.Linked.Visibility
 namespace ViveProofs.CoreSyntax.StorageOp.Authored
 open Vive.Core
 
+theorem original (h : Schemas.Groups.Generated n) : Original n := by
+  rcases h with name | ⟨k,_,rfl⟩
+  · exact .inl name
+  · right; reserved_word "(private"
+
+theorem hidden (h : Schemas.Groups.Generated n) : Visible n := (original h).visible
+
 theorem declaredBody (w : Linked.Worker v m d p) : Locals p ∧ Labels p := by
   obtain ⟨_,h,sig,read⟩ := w.typed
   have empty : h.locals = [] := congrArg Proc.locals sig.result

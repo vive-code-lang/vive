@@ -76,7 +76,7 @@ theorem satisfies_iff {q : CheckedProc} (read : q.violation? policy native = .ok
     cases read
     simp
   | none =>
-    simp only [sig,pure_bind] at read
+    simp only [sig,pure_bind,CheckedProc.firstReachable?_eq] at read
     simp only [true_and]
     obtain ⟨rows,sites,done⟩ := Result.bind_ok read
     cases done
@@ -155,7 +155,7 @@ theorem issue_at {q : CheckedProc} (read : q.violation? policy native = .ok (som
     cases read
     exact .header sig (declaration_pc sig)
   | none =>
-    simp only [sig,pure_bind] at read
+    simp only [sig,pure_bind,CheckedProc.firstReachable?_eq] at read
     obtain ⟨rows,sites,done⟩ := Result.bind_ok read
     cases rows with
     | nil => cases done
