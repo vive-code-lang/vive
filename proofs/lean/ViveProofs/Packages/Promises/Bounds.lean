@@ -77,7 +77,7 @@ private theorem predicate (p : Requirements.Predicate) : Promises.item (toJson p
 private theorem use (u : Requirements.Use) : Promises.item (Promises.requirement u) = .document (Promises.requirement u).compress := by
   unfold Promises.requirement
   cases u.selectedBody
-  · exact predicate _
+  · cases u.goal <;> rfl
   · rfl
 
 def Obligations (m : Member) (j : Json) :=
