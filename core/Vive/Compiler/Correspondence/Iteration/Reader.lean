@@ -15,7 +15,7 @@ private def literal (s : Script) (name : String) : Result Literal := do
 /-- Locate a loop in the typed command schedule, before symbol relocation
     or SSA. The original binder token remains in the script. -/
 def resolve (s : Script) (loop : Surface.Frame.CountLoop) : Result Range := do
-  let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)
+  let operands := s.operands.get.val
   let label := fun n => (s.labels.val.lookup n).elim (throw s!"unknown loop label '{n}'") pure
   let item : Option Item ← loop.item.mapM fun
     | .index dst => do return Surface.Frame.RangeItem.index (← operands.index dst)

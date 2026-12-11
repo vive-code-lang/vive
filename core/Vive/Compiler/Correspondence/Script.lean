@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Associations
+import Vive.Core.Check.Operands
 import Vive.Core.Check.PlaceOperands.Plan
 import Vive.Core.DeferredIndex
 import Vive.Core.SourceScope
+import Vive.Core.ValueInputs
 import Vive.Source.Syntax
 import Vive.Surface.Frame.Observations
 
@@ -93,6 +95,11 @@ structure Script where
   children : List String := []
   /-- First matching label, shared by edge, loop and lexical marker checks. -/
   labels : {index // index = Analysis.Associations.ofList frame.labels} := ⟨_,rfl⟩
+  /-- Staged arguments have distinct body and publication layouts. -/
+  operands : Thunk {s // s = Check.OperandScope.ofProc (ValueInputs.bodyScope frame)} :=
+    deferredIndex fun _ => ⟨_,rfl⟩
+  publicSlots : Thunk {s // s = Check.OperandScope.ofProc frame} :=
+    deferredIndex fun _ => ⟨_,rfl⟩
 
 def Script.childBounds? (s : Script) (d : Proc) (name : String) : Option ChildWindow := do
   d.childWindows[← s.children.idxOf? name]?

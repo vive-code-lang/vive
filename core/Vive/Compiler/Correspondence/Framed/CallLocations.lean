@@ -2,7 +2,6 @@
 import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Framed.CallSyntax
 import Vive.Core.Check.Operands
-import Vive.Core.ValueInputs
 
 /-! Match the markers of the source reading to typed lexical
     positions, including the lifetime of an issued reference. -/
@@ -15,12 +14,10 @@ def lookup (s : Frame.Script) (key : String) : Result Nat :=
   | some pc => .ok pc
   | none => .error s!"missing result marker '{key}'"
 
-def readOperand (scope : Check.OperandScope) (n : String) : Result Arg := do
+def operand (s : Frame.Script) (n : String) : Result Arg := do
+  let scope := s.operands.get.val
   if n.toNat?.isSome then return ← scope.word n
   return .reg (← scope.index n)
-
-def operand (s : Frame.Script) (n : String) : Result Arg :=
-  readOperand (Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)) n
 
 end Capture
 

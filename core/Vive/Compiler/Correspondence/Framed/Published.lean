@@ -51,7 +51,7 @@ def Verified (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) : 
   ∃ last, r.returnPC p.script = .ok last ∧ p.read last = some (.ret ok) ∧ r.Ordered p.script ∧
     ∀ x ∈ r.values, Capture.Checked p q ok last x
 
-def verify (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) (checks : Capture.Checks p q) :
+def verify (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) (checks : Frame.Lifetime.Checks p q) :
     Result (PLift (r.Verified p q)) := do
   match h : r.returnPC p.script with
   | .error reason => throw reason
