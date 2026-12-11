@@ -71,7 +71,9 @@ def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s 
         some ⟨d,f.ty,.field i f.select,h.2 ▸ .field h.1 mapping⟩
       else none
     | none => none
-  | op => do
+  | op => numeric op
+where
+  numeric (op : Op) : Option (Assignment w pc s r op) := do
     if let some entry := mask? w pc s r op then return entry
     let ⟨dst,f,original⟩ ← ScalarC.Workers.writes op
     if reads : ∀ x ∈ f.args, hasWord r x then

@@ -213,14 +213,16 @@ def check (m : WordDemand.Mask) (vars : Places) (i : Instr) (b : Block) : Option
     let ⟨y,j⟩ ← ((wide m vars).arg d).attach
     if eq : branch cmp x y yes no = b then return ⟨eq ▸ Rule.test h j⟩
     none
-  | .step op yes _ => do
+  | .step op yes no => write op yes no
+  | _ => none
+where
+  write (op : Op) (yes no : Nat) : Option (PLift (Rule m vars (.step op yes no) b)) := do
     let ⟨dst,f,same⟩ ← ScalarC.Workers.writes op
     let e ← assigned b
     let ⟨out,hit⟩ ← (vars dst).attach
     if eq : out.ty = ScalarC.Low.ty m dst ∧ ExprMatches m vars dst f e ∧ assignment out e yes = b then
       return ⟨same ▸ eq.2.2 ▸ Rule.write hit eq.1 eq.2.1⟩
     none
-  | _ => none
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) :=
   let vars := locations q w

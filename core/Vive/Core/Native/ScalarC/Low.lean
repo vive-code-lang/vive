@@ -68,7 +68,10 @@ private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worke
       let edge ← Workers.checkBranch (Thunk.pure plan) pc (homes mask w) pcs cmp x y yes no b
       return ⟨.compare h.1 h.2 edge.down⟩
     none
-  | .step op yes _ => do
+  | .step op yes no => write op yes no
+  | _ => none
+where
+  write (op : Op) (yes no : Nat) : Option (PLift (Rule q pc mask w pcs (.step op yes no) b)) := do
     let ⟨dst,f,same⟩ ← Workers.writes op
     let rhs ← Workers.assigned b
     match out : binding w dst with
@@ -78,7 +81,6 @@ private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worke
         let e ← expression plan pc mask w dst f rhs
         return ⟨same ▸ h.2.2.2 ▸ Rule.write h.1 e.down out h.2.1 h.2.2.1⟩
       none
-  | _ => none
 
 abbrev Point (q : CheckedProc) (mask : Mask) (w : Worker) (pcs : List Nat) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc mask w pcs i b
