@@ -63,6 +63,7 @@ domain N = 0..10;
 
 twice(n) => n+n;
 pub run(n:N) -> N => twice(n);
+pub quotient(n d:N) -> N => if d == 0 then n else n/d;
 ```
 
 <!-- vive:run -->
@@ -76,6 +77,11 @@ pub run(n:N) -> N => twice(n);
 
 Input 6 traps because 12 exceeds the upper bound of `N`. Write an effect
 annotation before `=>`. Use `= target;` only to bind a provider.
+
+In `quotient`, `d == 0` selects the first arm, so the division cannot
+trap on zero. Both arms must meet the result contract. Put parentheses
+around a conditional used as an operand, as in
+`n + (if d == 0 then 1 else 1/d)`.
 
 A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 

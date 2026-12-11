@@ -2832,6 +2832,9 @@ indented-variant = [ &quot;private&quot; | &quot;sealed&quot; ], &quot;variant&q
 <h3 id="expression-grouping-and-evaluation">Expression grouping and evaluation</h3>
 <p><a id="s-expr-001"></a>
 <strong>S-EXPR-001 - Precedence.</strong> From tightest to loosest: postfix calls/member/index/<code>?</code>; prefix <code>!</code>, <code>-</code>, <code>~</code>, <code>await</code>; <code>* / %</code>; <code>+ -</code>; <code>&lt;&lt; &gt;&gt;</code>; <code>&amp;</code>; <code>^</code>; <code>|</code>; <code>..</code>; <code>&lt; &lt;= &gt; &gt;=</code>; <code>== !=</code>; <code>&amp;&amp;</code>; <code>||</code>. Arithmetic, numeric bitwise and shift operators associate left. Operators within either comparison precedence level do not chain: <code>a &lt; b &lt; c</code> and <code>a == b == c</code> require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.</p>
+<p>In <code>if test then a else b</code>, each arm is a full expression. Use
+<code>(if test then a else b) + c</code> to add <code>c</code> to the selected value.
+<a href="#vc-002">Conditional evaluation</a></p>
 <p>A range <code>a..b</code> is half-open: it visits <code>a</code> through <code>b - 1</code>, or no elements if <code>b &lt;= a</code>. Iteration MUST NOT wrap its index. A pair or larger tuple uses commas; <code>()</code> is unit and <code>(x)</code> is grouping. Array literals are homogeneous and require an inferred or explicit element contract. An uncontextualized empty array is an error.</p>
 </section><section class="chapter"><h2 id="values-domains-and-representation">Values, domains and representation</h2>
 <p>Choose the numeric contract at the boundary where the program receives or
@@ -3557,6 +3560,13 @@ effects and ownership obligations as the explicit return. A public function
 still declares <code>-&gt; Type</code>. A private helper may <a href="#s-infer-004">infer its scalar result</a>.
 An effect annotation precedes either body. The marker <code>=</code> keeps its meaning
 for <a href="#s-library-001">Core provider bindings</a>. <a href="examples/concise.vive">Example</a> · <a href="../../proofs/lean/ViveProofs/Parser/DefinitionBody.lean">Body grammar and source positions</a></p>
+<p>In a value function, <code>if test then a else b</code> evaluates the <code>Bool</code> test
+once. Only the selected arm runs. The checker requires the same type
+for both arms and checks both arms for effects and ownership. In return
+position each arm returns directly. Inside another expression the result
+must be copyable. An enclosing type or a typed arm can determine its
+type. For example, in <code>n + (if flag then 1 else 2)</code> both literals have
+the type of <code>n</code>.</p>
 <h4 id="binding-a-value-and-updating-a-place">Binding a value and updating a place</h4>
 <p>In a value function, <code>name := expression;</code> evaluates the initializer
 before introducing the name. Add <code>: Type</code> to supply a missing type
