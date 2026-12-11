@@ -43,6 +43,8 @@ def partitioned_bounds(tmp):
     assert any('v39' in step['source'] for step in details['evidence'])
     separate = json.loads(opt('inspect', source, 'read_many', *site, '--without', 'accesses', '--json'))
     assert separate['accesses'][0]['certifiedGroups'][0]['gap'] >= 4
+    grouped = json.loads(opt('inspect', source, 'read_many', '--at', 'bytes.load', '--without', 'accesses', '--json'))
+    assert grouped['accesses'][len(views) - 1] == separate['accesses'][0]
     small = tmp/'views.vir'
     opt('reduce', source, 'read_many', *site, '--keep', 'proved', '--out', small)
     assert len(json.loads(small.read_text())['frames'][0]['blocks']) < len(views)

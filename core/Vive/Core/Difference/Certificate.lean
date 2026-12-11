@@ -147,13 +147,53 @@ structure Answers (p : CheckedProc) where
   certified : ∀ pc hi lo k, facts[(pc,hi,lo)]? = some k →
     ∃ c : Certificate p, c.width? pc hi lo = some k := by simp
 
+def Answers.remember (s : Answers p) (c : Certificate p) (u : Demand) : Answers p :=
+  match bound : c.width? u.pc u.high u.low with
+  | none => s
+  | some k =>
+    if (s.facts[(u.pc,u.high,u.low)]?).any (k ≤ ·) then s else
+    ⟨s.facts.insert (u.pc,u.high,u.low) k, by
+      intro pc high low width found
+      rw [Std.HashMap.getElem?_insert] at found
+      split at found
+      · rename_i same
+        have eq := beq_iff_eq.mp same
+        simp only [Prod.mk.injEq] at eq
+        obtain ⟨rfl,rfl,rfl⟩ := eq
+        cases found
+        exact ⟨c,bound⟩
+      · exact s.certified _ _ _ _ found⟩
+
+/-- Retain only the projection and how to solve it, so a finished
+    certificate can be released before the next group is visited. -/
+structure ReplayGroup (p : CheckedProc) where
+  basis : Slice
+  solve : Unit → List (Certificate p)
+
 structure Replay (p : CheckedProc) where
-  certificates : Value → Value → List (Certificate p)
-  query : Array Demand → Answers p → Answers p
+  groups : Thunk (Array (ReplayGroup p))
   /-- All widths at or above this threshold need no further replay. -/
   known : Std.HashMap (Nat × Value × Value) Nat := {}
   /-- No replayed slice can supply a positive width to these extents. -/
   noExtentBound : Std.HashSet Nat := {}
+
+def Replay.certificates (r : Replay p) (hi lo : Value) :=
+  r.groups.get.toList.reverse.flatMap fun g =>
+    if g.basis.tracks hi && g.basis.tracks lo then g.solve () else []
+
+/-- Share a solve across all the relevant sites, for both stored answers
+    and diagnostic walks. -/
+@[specialize] def Replay.fold (r : Replay p) (uses : Array Demand) (initial : α)
+    (add : α → Array Demand → Certificate p → α) : α := Id.run do
+  let mut result := initial
+  for g in r.groups.get do
+    let relevant := uses.filter (fun u => g.basis.tracks u.high && g.basis.tracks u.low)
+    unless relevant.isEmpty do
+      for c in g.solve () do result := add result relevant c
+  return result
+
+def Replay.query (r : Replay p) (uses : Array Demand) (answers : Answers p) :=
+  r.fold uses answers fun a relevant c => relevant.foldl (fun acc u => acc.remember c u) a
 
 structure Plan (p : CheckedProc) where
   certificates : List (Certificate p) := []
