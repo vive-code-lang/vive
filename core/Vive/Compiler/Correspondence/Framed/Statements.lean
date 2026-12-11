@@ -300,8 +300,8 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
   let some sig := c.calls.find? (Source.Targets.name target) | do
     let first :: dot :: _ := words | return none
     unless dot.val.text == "." do return none
-    let opening :: next :: _ := words.drop (2 * (op.target.splitOn ".").length - 1) | return none
-    unless Surface.Frame.Logical.Calls.writtenArguments opening.val next.val do return none
+    let i := 2 * ((Source.Targets.name op.target).splitOn ".").length - 1
+    unless Surface.Frame.writtenReceiverArguments words.tokens.toArray i do return none
     unless (← callee? (first.val.toSite.token op.target)).isSome do return none
     return some (← liftM (words.read ctx Surface.Frame.valueExpression))
   match Surface.Frame.argumentRole (words.cursor ctx) sig false with

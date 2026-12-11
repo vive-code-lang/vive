@@ -785,6 +785,25 @@ impl Adjust for Counter<word>
         for client in (app, indexed):
             invoke(client, cache=cache, error="ambiguous method 'step'")
 
+    # Explicit types specialize the selected method. Publishing an interface
+    # must still displace a free procedure in an unchanged cached caller.
+    for client in (app, indexed):
+        path = client / "lib.vive"
+        path.write_text(path.read_text().replace(".step()", ".step<Count>()")
+                        .replace(".read_count()", ".score<Count,word>()"))
+    methods = source + impl + "fn score<A,B>(c:&A) -> :word = 31\n"
+    (lib / "lib.vive").write_text(methods)
+    check(31)
+    (lib / "lib.vive").write_text(methods + """interface Reader
+  type Output
+  fn score(self:&Self) -> :Output
+impl<T> Reader for Counter<T>
+  type Output = T
+  score = read_count
+""")
+    check(9)
+    check(9, "cold-explicit")
+
     (app / "lib.vive").write_text("""fn init(x:word) -> n:word = x
 private fn grow_to(edit data:buffer<u8>, size:word)
   buffer.reserve data size ?

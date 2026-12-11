@@ -212,6 +212,11 @@ private def builtinValue (shapes : RecordShapes) (calls : Callables) (target : S
   (Id.run (shapes.numericConstructor? (pure ∘ calls.contains) target)).isSome ||
   (shapes.bitConstructor? calls target).isSome
 
+/-- A method can supply type arguments before its written operand list. -/
+def writtenReceiverArguments (ts : Array Token) (i : Nat) : Bool :=
+  let pos := if ts[i]?.any (·.text == "<") then (Parser.angleEnd ts (i+1) 1).getD i else i
+  pos+1 < ts.size && Logical.Calls.writtenArguments ts[pos]! ts[pos+1]!
+
 /-- Classify a statement by the resolved signature. A complete physical
     call keeps all of its operands. A final expression can fill one
     anonymous result through the same evaluation as a written return. -/
@@ -228,7 +233,7 @@ private def builtinValue (shapes : RecordShapes) (calls : Callables) (target : S
   unless i+1 < ts.size && ["(","<"].contains ts[i]!.text do return none
   let terminal := last?.any (Logical.Terminal.valueRow ts cursor.pos)
   if let some c ← lookup target then return some (argumentRole cursor c (terminal && hasOneResult c))
-  if i > cursor.pos+1 && Logical.Calls.writtenArguments ts[i]! ts[i+1]! then
+  if i > cursor.pos+1 && writtenReceiverArguments ts i then
     if let some c ← receiver {head with text := target} then
       return some (if terminal && hasOneResult c then .result else .expression)
   if terminal && builtinValue shapes calls target then return some .result

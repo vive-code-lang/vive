@@ -125,8 +125,7 @@ def indexProviders (s : Callables) : Callables :=
 
 /-- Compare the providers of this spelling through the same aliases as
     an ordinary call. The first live input must match the actual receiver. -/
-private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : String) : Except String (Option String) := do
-  let stem := Source.Targets.name method
+private def providerTarget? (s : Callables) (receiver : Core.Ty) (stem : String) : Except String (Option String) := do
   let mut found := none
   for entry in s.providerNames stem receiver do
     let name := entry.name
@@ -142,7 +141,7 @@ private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : Strin
         throw s!"ambiguous method '{stem}' on {receiver.spelling} from '{prior}' and '{name}'. Use its full name"
       if prior <= name then continue
     found := some (key,name)
-  return found.map fun (_,name) => name ++ method.drop stem.length
+  return found.map Prod.snd
 
 /-- Try type-specific methods before the free procedure in the caller's scope. -/
 def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
@@ -153,11 +152,13 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let written ← liftM (receiverHeads spelling)
   let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
   if let some target ← select written then return some target
+  let stem := Source.Targets.name method
+  let applied := fun n => if stem == method then n else s.nominals.call (n ++ method.drop stem.length)
   let scope := s.typeScope
   let storage := scope.resolve s.parameters spelling
   if let .ok type := storage then
-    observe type.referent method
-    if let some target ← liftM (s.boundMember? ty method type.referent) then return some target
+    observe type.referent stem
+    if let some target ← liftM (s.boundMember? ty stem type.referent) then return some (applied target)
   if s.aliasScope.isSome && written.any (fun n => (scope.alias? n).isSome) then
     let expanded ← liftM storage
     let heads ← liftM (receiverHeads expanded.spelling)
@@ -166,7 +167,7 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   unless allowFree do return none
   if let some target ← findCall method then return some target
   let .ok receiver := storage | return none
-  liftM (s.providerTarget? receiver.referent method)
+  return (← liftM (s.providerTarget? receiver.referent stem)).map applied
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
