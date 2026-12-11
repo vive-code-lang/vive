@@ -35,12 +35,17 @@ def captureOwner (path : NamedPlace) (resolve : String → String) (storage : Li
     {path with root,fields}
   | [] => path
 
-def starts : Compile Bool := do
-  let mut i := 2
-  if (← peekAt i).text == ":" then
-    while !(["=",";","<eof>"].contains (← peekAt i).text) do i := i+1
-  let c := (← get).cursor
-  return Logical.Layout.Line.functionBinding c.tokens (c.pos+i)
+/-- Use the typed declaration's located operator when the author supplied one. -/
+def starts (c : Cursor) (typed : Option Nat) : Bool := Id.run do
+  let ts := c.tokens
+  let next := c.pos+1
+  if let some eq := typed then return Logical.Layout.Line.functionBody ts (eq+1)
+  if Logical.Layout.Line.word ts next ":=" then return Logical.Layout.Line.functionBody ts (next+1)
+  unless Logical.Layout.Line.word ts c.pos "let" do return false
+  let eq := if Logical.Layout.Line.word ts (next+1) ":" then
+    Logical.Calls.through ts.size (fun i => !["=",";"].contains ts[i]!.text) (next+2)
+    else next+1
+  return Logical.Layout.Line.functionBinding ts eq
 
 structure Selection where
   store : String
@@ -70,7 +75,9 @@ private def parameters (stops : List String) : Parse (Array Token) := do
 
 def binding : Parse Binding := do
   let site ← Surface.peek
-  if ← Surface.accept "edit" then
+  let compact := [":",":="].contains (← Surface.peekAt 1).text
+  if site.text == "edit" && !compact then
+    discard Surface.take
     let store ← parseWord ["["]
     Surface.expect "["
     let index ← valueExpression
@@ -89,10 +96,11 @@ def binding : Parse Binding := do
     let t := site.toSite.token
     let params := inputs ++ #[t ")"] ++ Logical.Direct.finish (outputs.push (t "<eof>")) 0 #[]
     return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?,forwards⟩⟩
-  Surface.expect "let"
+  unless compact do Surface.expect "let"
   let t ← parseName
-  let spec ← if ← Surface.accept ":" then some <$> parseWord ["="] else pure none
-  Surface.expect "="
+  let op := if compact then ":=" else "="
+  let spec ← if ← Surface.accept ":" then some <$> parseWord [op] else pure none
+  Surface.expect op
   let moveAll ← Surface.accept "move"
   let fn ← Surface.peek
   Surface.expect "fn"

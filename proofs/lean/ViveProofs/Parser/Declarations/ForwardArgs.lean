@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.BodyRules
 import ViveProofs.Parser.Declarations.Literal
-import ViveProofs.Parser.Declarations.Members
+import ViveProofs.Parser.Declarations.Claims
 import ViveProofs.Parser.Declarations.Names
 
 /-! A forwarding argument binds a formal to one scalar literal. Commas
@@ -35,11 +35,11 @@ theorem readBinding_iff : ChecksKeys readBinding (Binding ScalarRead) := by
   · rintro ⟨⟨name,colon,sign,read,scalar⟩,unused⟩
     exact ⟨name,unused,colon,sign,_,_,read,scalar,rfl,rfl⟩
 
-theorem Binding.span (b : Binding atom s a t) (move : Advancing atom) : Span s t := by
+theorem Binding.span (b : Binding atom s a t) (move : Framed atom) : Span s t := by
   obtain ⟨_,_,_,val⟩ := b
   exact (Span.advance.trans .advance).trans (move val)
 
-theorem Bindings.span (args : Bindings atom s xs t) (move : Advancing atom) : Span s t :=
+theorem Bindings.span (args : Bindings atom s xs t) (move : Framed atom) : Span s t :=
   args.1.span (fun b => b.span move)
 
 theorem Literal.span (v : Literal s e t) : Span s t := by
@@ -47,9 +47,9 @@ theorem Literal.span (v : Literal s e t) : Span s t := by
   | number | boolean => exact .advance
   | wrapped _ _ _ _ ih => exact (Span.advance.trans ih).trans .advance
 
-theorem scalar_span : Advancing ScalarRead := fun h => readExpr_framed 1 h.1
+theorem scalar_span : Framed ScalarRead := fun h => readExpr_framed 1 h.1
 
-private theorem Bindings.map (args : Bindings atom s xs t) (move : Advancing atom) (mode : s.logicalFrame = false)
+private theorem Bindings.map (args : Bindings atom s xs t) (move : Framed atom) (mode : s.logicalFrame = false)
     (f : ∀ u e v, u.logicalFrame = false → atom u e v → other u e v) : Bindings other s xs t := by
   refine ⟨args.1.mapWithin (fun b => b.span move) ?_,args.2⟩
   rintro u _ v before ⟨name,colon,sign,val⟩

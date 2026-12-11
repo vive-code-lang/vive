@@ -50,7 +50,7 @@ def indexed? : Ty → Option Ty
     conversion from an untyped word to the recorded numeric type. -/
 def Projection (c : Context) (e : Expr) (source : Option Ty) : Prop :=
   (Plain c e ∧ source = some (c.type e)) ∨
-  (c.label e = some (some (.convert (c.type e))) ∧ source = some .rawWord ∧ Numeric c.env (c.type e))
+  (c.label e = some (some .convert) ∧ source = some .rawWord ∧ Numeric c.env (c.type e))
 
 instance : Decidable (Projection c e source) := by unfold Projection; infer_instance
 

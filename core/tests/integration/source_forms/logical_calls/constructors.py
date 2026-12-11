@@ -101,6 +101,37 @@ fn caller(high low:word) -> a b c:word
         bad.write_text(source.replace("box := make(..)?", "box := .(.(..), 7)"))
         self.assert_rejected([VIVE, "check", bad], "needs an expected record type")
 
+    def test_inferred_record(self):
+        source = """struct Pair<T> left right:T
+type Row<U> = Pair<U>
+struct Wrap<T> pair:Pair<T>
+private fn next(edit seen:word, digit stop:word) -> value:u16
+  seen = seen * 10 + digit
+  guard digit != stop
+  return u16(digit)
+fn caller(stop:word) -> seen a b:word
+  seen = 0
+  miss:Row<u16> := Pair(55 66)
+  on fail return seen, miss.left, miss.right
+  row := Row(next(edit seen, 1, stop)?, next(edit seen, 2, stop)?)
+  wrap := Wrap(pair: row)
+  chosen := Pair(7, ..wrap.pair)
+  return seen, word(chosen.left), word(chosen.right)
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 0) == (12, 7, 2)
+        assert observe(fn, 1) == (1, 55, 66)
+        assert observe(fn, 2) == (12, 55, 66)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        for old, new, reason in [
+            ("Pair(7,", "Pair(stop,", "matches both 'word' and 'u16'"),
+            ("Wrap<T>", "Wrap<T,K>", "cannot infer 'K'"),
+        ]:
+            bad.write_text(source.replace(old, new))
+            self.assert_rejected([VIVE, "check", bad], reason)
+
     def test_static_elements(self):
         fn = self.export("""places: word
 private fn step edit seen, index stop -> x
@@ -150,6 +181,26 @@ fn caller(first second) -> seen left right
         for initializer in ("[7]", "[7 9 0]", ".(7 ..)", "[static for i in ..3 => i]"):
             bad.write_text(source.replace("[7 9]", initializer))
             self.assert_rejected([VIVE, "check", bad], "requires 2 positional elements")
+
+    def test_inferred_array(self):
+        source = """fn caller(i:word) -> x y n:word
+  value := u16(42)
+  row := [4 value]
+  matrix := [row, [7 19]]
+  ids := [5 8]
+  on fail return ..0
+  return word(matrix[0][i]), word(matrix[1][i]), ids[i]
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 0) == (4, 7, 5)
+        assert observe(fn, 1) == (42, 19, 8)
+        assert observe(fn, 2) == (0, 0, 0)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        for values, reason in [("[i value]", "declare an array type"), ("[]", "at least one element")]:
+            bad.write_text(source.replace("[4 value]", values))
+            self.assert_rejected([VIVE, "check", bad], reason)
 
     def test_owned_array(self):
         (self.work / "bins.vive").write_text("""places: word

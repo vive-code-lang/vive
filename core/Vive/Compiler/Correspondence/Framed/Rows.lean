@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Token
+import Vive.Surface.Frame.Operands.Words
 
 /-! The control reader works on retained framed tokens. It splits off
     complete statement phrases and nested blocks before interpreting a
@@ -53,14 +53,14 @@ private structure Scan where
 
 private def Scan.tokens (s : Scan) := opened s.parents ++ s.current.tokens
 
-private def ordinary (s : Current) (word : Part) : Current :=
+private def ordinary (s : Current) (word : Part) (typed : Bool) : Current :=
   match s.words with
   | [name] =>
-    if h : word.val.text = ":" then {rows := .label name ⟨word.val, h⟩ :: s.rows}
+    if h : word.val.text = ":" ∧ typed = false then {rows := .label name ⟨word.val, h.1⟩ :: s.rows}
     else {s with words := word :: s.words}
   | _ => {s with words := word :: s.words}
 
-private def Scan.push (s : Scan) (t : Token) : Option Scan :=
+private def Scan.push (s : Scan) (t : Token) (typed : Bool) : Option Scan :=
   let c := s.current
   if h : t.text = "{" then some {parents := (c, ⟨t, h⟩) :: s.parents}
   else if h' : t.text = "}" then
@@ -71,15 +71,15 @@ private def Scan.push (s : Scan) (t : Token) : Option Scan :=
     | _, _ => none
   else if last : t.text = ";" then
     some {s with current := {rows := .statement c.words.reverse ⟨t, last⟩ :: c.rows}}
-  else some {s with current := ordinary c ⟨t, h, h', last⟩}
+  else some {s with current := ordinary c ⟨t, h, h', last⟩ typed}
 
 private theorem ordinary_tokens (s : Current) (word : Part) :
-    (ordinary s word).tokens = s.tokens ++ [word.val] := by
+    (ordinary s word typed).tokens = s.tokens ++ [word.val] := by
   unfold ordinary
   split <;> first | split | skip
   all_goals simp_all [Current.tokens, Phrase.tokens, spell_append, spell, Row.tokens, List.append_assoc]
 
-private theorem Scan.consumes {s : Scan} (h : s.push token = some t) : t.tokens = s.tokens ++ [token] := by
+private theorem Scan.consumes {s : Scan} (h : s.push token typed = some t) : t.tokens = s.tokens ++ [token] := by
   simp only [Scan.push] at h
   split at h
   · cases h
@@ -94,10 +94,15 @@ private theorem Scan.consumes {s : Scan} (h : s.push token = some t) : t.tokens 
   · cases h
     simp [Scan.tokens, ordinary_tokens, List.append_assoc]
 
-private def scan (xs : List Token) (s : Scan) : Option Scan := xs.foldlM Scan.push s
+private def scan (input : Array Token) (i : Nat) : List Token → Scan → Option Scan
+  | [], s => some s
+  | x :: xs, s => do
+    let typed := x.text == ":" && (s.current.words matches [_]) &&
+      (Surface.Frame.Logical.typedInitializer? input (i-1)).isSome
+    scan input (i+1) xs (← s.push x typed)
 
-private theorem scanned {s : Scan} (h : scan xs s = some t) : t.tokens = s.tokens ++ xs := by
-  induction xs generalizing s with
+private theorem scanned {s : Scan} (h : scan input i xs s = some t) : t.tokens = s.tokens ++ xs := by
+  induction xs generalizing s i with
   | nil => cases h; simp
   | cons x xs ih =>
     obtain ⟨u, first, rest⟩ := Option.bind_eq_some.mp h
@@ -105,7 +110,7 @@ private theorem scanned {s : Scan} (h : scan xs s = some t) : t.tokens = s.token
 
 /-- A framed body is one block followed by the end marker. -/
 def block (tokens : Array Token) : Option (List Row) := do
-  let s ← scan tokens.toList {}
+  let s ← scan tokens 0 tokens.toList {}
   match s.parents, s.current.rows, s.current.words with
   | [], [.block [] _ body _], [eof] => if eof.val.text == "<eof>" then some body else none
   | _, _, _ => none

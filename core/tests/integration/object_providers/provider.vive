@@ -35,7 +35,7 @@ fn advance(edit p:Window, accept:word) -> out:word
   invoke adjust p tick accept sample ?
   return tick + sample
 
-extern c noescape publish(edit rows:mutview<Window>, accept:word) -> count:word = publish_windows
+extern c noescape publish(edit rows:mutview<Window> accept:word step:i16=1) -> count:word = publish_windows
 
 fn revise(edit rows:mutview<Window>, first size accept:word) -> count:word
   return publish(edit rows[first,size], accept)?

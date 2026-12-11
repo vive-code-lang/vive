@@ -41,13 +41,16 @@ private def query (obj : Json) : Except String ContextQuery := do
     dependencies := enabled obj "dependencies", structured := enabled obj "context",
     fullSource := enabled obj "full_source"}
 
-private def selectContext (p : Program) (obj : Json) (q : ContextQuery) : Except String Json := do
+private def selectContext (p : Program) (obj : Json) (q : ContextQuery)
+    (frames? : Option CheckedFrames := none) : Except String Json := do
   let names := Thunk.mk fun _ => Resolve.Names.collect p.graph
   let q := q.resolve (valueSelector p names)
+  let q := if let some frames := frames? then q.resolve frames.selector else q
   let selected := p.checked.functions.filter (·.decl.name.text == q.entry)
   let internalBytes := Driver.string? obj "profile" == some "control"
   let sourceProfile := Ownership.checkedSourceProfile p (if internalBytes then "control" else "readonly-bytes")
-  let profile := (p.operations.map (·.profile)).getD (Driver.profile selected internalBytes)
+  let profile := if frames?.any (·.members.contains q.entry) then "frame"
+                 else (p.operations.map (·.profile)).getD (Driver.profile selected internalBytes)
   let mut answer := Json.mkObj [("profile",toJson profile),("source_profile",toJson sourceProfile)]
   if let some authority := Ownership.scopeAuthority p then answer := answer.setObjVal! "authority" authority
   unless q.structured || q.fullSource do return answer
@@ -58,7 +61,7 @@ private def selectContext (p : Program) (obj : Json) (q : ContextQuery) : Except
     answer := answer.setObjVal! "description" desc
     fullFacts := facts
   else
-    let (description,hostRoots) ← describe docs p.checked q
+    let (description,hostRoots) ← describe docs p.checked q frames?
     let hs ← Driver.hostSchemasFor p.provider hostRoots
     answer := answer.setObjVal! "description" (if hs.isEmpty then description else description.setObjVal! "hosts" (.arr hs))
     if q.fullSource then
@@ -76,24 +79,31 @@ private def reply (selected : Except String Json) : IO Json := do
     if err.startsWith "E_ENTRY: " then return Json.mkObj [("selection_error",toJson (err.drop 9))]
     throw <| IO.userError err
 
-/-- The file list and the selected bodies must describe the same admission.
-    For mixed modules, check physical declarations before projecting value bodies. -/
+private def frameContext (input : Driver.FrameRequest.Input) (files : CapturedSources)
+    (obj : Json) (q : ContextQuery) : Except String Json := do
+  let frames ← checkedFrames input files q.structured
+  if let some p := input.values? then
+    return ← selectContext {toFrontend := p} obj q (some frames)
+  let (desc,_) ← describe {moduleName := input.name} {types := {}, functions := #[]}
+    (q.resolve frames.selector) (some frames)
+  return Json.mkObj [("profile","frame"),("description",desc)]
+
+/-- The selected bodies and file list come from the same admission, including
+    a value-only entry file that imports a place procedure. -/
 private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions)
     (session? : Option Core.Declarations.Session) : IO Json := do
   let text ← Driver.stringField obj "source"
   let q ← IO.ofExcept (query obj)
-  let (answer,files) ← if Source.isPhysicalSource text then do
-    let input ← Driver.FrameRequest.load path text obj
+  let source ← Driver.FileInput.read path options (some text)
+  let select := do
+    if let .modules graph := source then
+      if graph.frames.isEmpty then
+        let prog ← Program.ofGraph graph options session?
+        return (selectContext prog obj q,CapturedSources.ofGraph prog.graph)
+    let input ← Driver.FrameRequest.load path source obj
     let files := input.sources
-    let scope ← IO.ofExcept <| input.files.callScope input.root.file.get!
-    if frameEntry input scope q.entry then
-      pure (frameContext input scope files q,files)
-    else
-      let graph ← IO.ofExcept <| ModuleGraph.restore files.capture files.texts
-      pure (selectContext (← Program.ofGraph graph options session?) obj q,files)
-  else do
-    let prog ← Program.loadWith path options (session? := session?)
-    pure (selectContext prog obj q, CapturedSources.ofGraph prog.graph)
+    return (frameContext input files obj q,files)
+  let (answer,files) ← select
   let value ← reply answer
   let lib ← ModuleGraph.libraries
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports

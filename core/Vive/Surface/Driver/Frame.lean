@@ -10,10 +10,10 @@ namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
 
 def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
-  let (files,_) ← capture path text r
+  let (files,_) ← capture path (.raw text) r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
   let m ← IO.ofExcept (files.moduleAt origin source)
-  let name ← IO.ofExcept (Frame.moduleName path.toString text)
+  let name := Frame.moduleName path.toString text
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
 
@@ -83,7 +83,7 @@ private def render (i : Input) (entry : String) (ds : Array Source.Declaration) 
 /-- Aliases use an ordinary tail call with the exact source frame. For a
     relocated output, imports continue to resolve to the same physical files. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
-    (bound : Option (Array Json) := none) : Except String Export.Product := do
+    (bound : Option (Except String (Array Json)) := none) : Except String Export.Product := do
   let i := {i with root := i.physical.get}
   let root ← entryDecl i name
   let alias := alias.getD name
@@ -91,6 +91,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     failAt (i.root.file.getD "<source>") (Site.atPosition root.header.number 1) "S_DUPLICATE" s!"export name {alias} is already in the module"
   let declarations := relocated i out
   if let some values := bound then
+    let values ← entryInput root values
     let args ← entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (inputText a)
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
     let mut inner := "_frame_main"
@@ -124,10 +125,9 @@ private def graph (i : Input) : IO Json := do
 private def directory (r : Json) : IO FilePath := do
   ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")
 
-def handle (path : String) (text : String) (op : String) (r : Json) : IO Json := do
-  let i ← load path text r
+def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Json := do
+  let i ← load path source r
   let entry := (string? r "entry").getD "main"
-  let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
   match op with
   | "authoring-graph" => graph i
   | "export-group" =>
@@ -151,6 +151,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
     let decl ← IO.ofExcept <| entryDecl i entry
+    let args ← IO.ofExcept <| entryInput decl (requestInputs r)
     let abi ← IO.ofExcept <| entryInput decl
       (Compiler.HostCall.prepare i.checked entry (args.toList.map inputText))
     let result ← IO.ofExcept <| abi.reference i.checked entry
@@ -159,7 +160,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
     return productJson (← IO.ofExcept <| product i (← directory r) entry (string? r "exportName"))
   | "emit-core" | "build" =>
     let dir ← if op == "emit-core" then directory r else IO.currentDir
-    let p ← IO.ofExcept <| product i dir entry none (some args)
+    let p ← IO.ofExcept <| product i dir entry none (some (requestInputs r))
     if op == "emit-core" then return productJson p
     let out ← buildCore p (← stringField r "output") ((string? r "opt").getD "2")
     return executionJson r p out

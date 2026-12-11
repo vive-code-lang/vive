@@ -13,15 +13,8 @@ private def literalBytes (site : Site) (bytes : String) (size : Nat) (dest : Opt
 def literalName (site : Site) (name : String) (dest : Option String) : Compile String :=
   literalBytes site ("\"" ++ name ++ "\"") name.utf8ByteSize dest
 
-/-- Return the byte offset of the entry in the sorted word table. A
-    contiguous vocabulary needs just one subtraction and a bounds test. -/
-private def position (s : Site) (keys : Array Nat) (tag : String) : Compile String := do
-  let pos ← freshWord
-  if keys.back! - keys[0]! + 1 == keys.size then
-    emit s ["sub",pos,tag,toString keys[0]!]
-    emit s ["lt",pos,toString keys.size,"?"]
-    emit s ["mul",pos,pos,"8"]
-    return pos
+/-- Find a sparse tag at the same byte offset as its spelling entry. -/
+private def search (s : Site) (pool : BytePool) (keys tag pos : String) : Compile Unit := do
   let lo ← freshWord
   let hi ← freshWord
   let mid ← freshWord
@@ -31,14 +24,14 @@ private def position (s : Site) (keys : Array Nat) (tag : String) : Compile Stri
   let left ← freshLabel
   let test ← freshLabel
   emit s ["set",lo,"0"]
-  emit s ["set",hi,toString keys.size]
+  emit s ["set",hi,toString pool.size]
   emit s [head ++ ":"]
   emit s ["lt",lo,hi,"?"]
   emit s ["sub",mid,hi,lo]
   emit s ["shr",mid,mid,"1"]
   emit s ["add",mid,lo,mid]
-  emit s ["mul",pos,mid,"8"]
-  emit s ["bytes.read",key,packedWords keys,pos,"u64le","?"]
+  emit s ["mul",pos,mid,toString pool.layout.bytes]
+  emit s ["bytes.read",key,keys,pos,pool.layout.spelling,"?"]
   emit s ["eq",tag,key,"->",found,test]
   emit s [test ++ ":"]
   emit s ["lt",key,tag,"else",left]
@@ -48,7 +41,6 @@ private def position (s : Site) (keys : Array Nat) (tag : String) : Compile Stri
   emit s ["set",hi,mid]
   emit s ["jump",head]
   emit s [found ++ ":"]
-  return pos
 
 private def borrow (s : Site) (dst pos : String) (pool : BytePool) : Compile String := do
   let start ← freshWord
@@ -117,8 +109,18 @@ def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Com
   let s := site.toSite
   if let some name := g.spelling? tag then return ← literalName s name dest
   let dst ← if let some d := dest then pure d else freshSlot "bytes"
-  let (keys,pool) := g.spellings
-  let pos ← position s keys tag
+  let (index,pool) := g.spellings
+  let pos ← freshWord
+  match index with
+  | .range first step =>
+    emit s ["sub",pos,tag,toString first]
+    if step != 1 then
+      let rest ← freshWord
+      emit s ["divmod",pos,rest,pos,toString step,"?"]
+      emit s ["eq",rest,"0","?"]
+    emit s ["lt",pos,toString pool.size,"?"]
+    emit s ["mul",pos,pos,toString pool.layout.bytes]
+  | .sorted keys => search s pool keys tag pos
   borrow s dst pos pool
 
 end Vive.Surface.Frame

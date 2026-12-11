@@ -37,16 +37,17 @@ def Evaluator.withPackedView (eval : Evaluator) (base : Expr) (editing : Bool)
     let place := {n with text := ".".intercalate (n.text :: fields)}
     if editing then writablePlace place else resolve place.text
   let some ty ← declaredByteType? src | problem name "unknown packed field source"
-  unless root?.isSome || (ty matches .array _ .octet) || (base matches .window ..) && ty == .bytes do
+  let held := (base matches .window ..) || (← readsByteColumn indexedTable? src)
+  unless root?.isSome || (ty matches .array _ .octet) || held && ty == .bytes do
     problem name "packed fields require an array of u8"
   unless Callables.byteStorage ty do
     problem name "packed fields require a contiguous sequence of u8"
   if editing && ty.isLoan && !ty.isExclusiveView then
     problem name s!"'{root?.getD name.text}' is shared. A packed write needs editable storage."
   let (carrier,op) := Callables.packedCarrier (if projection.isSome || root?.isNone then .bytes else ty) editing
-  if !(base matches .window ..) && Callables.directPacked ty then
+  if !held && Callables.directPacked ty then
     if let some root := root? then return ← access root op
-  let range := if base matches .window .. then base else wholeOctets src site ty
+  let range := if held then base else wholeOctets src site ty
   let window ← freshSlot carrier
   discard <| eval.value (if editing then .unary (site.token "edit") range else range) (some window)
   access window op
@@ -102,7 +103,7 @@ private def bindCuts (bind_ : Expr → Compile Expr) : Expr → Compile Expr
   | e => pure e
 
 private def Evaluator.cutSource (eval : Evaluator) (parent : Expr) (edit : Bool) (target : Option String := none) : Compile Expr := do
-  if (← heldDescriptor? parent).isSome then return .name (parent.site.token (← eval.value parent))
+  if (← heldDescriptor? parent).isSome then return .name (parent.site.token (← eval.valuePlace parent))
   unless clipped parent do return parent
   let edit := edit || (target.bind (← get).calls.storageType?).any Core.Ty.isExclusiveView
   let bind_ := fun (p : Expr) => do
@@ -119,6 +120,7 @@ def Evaluator.readByteView (eval : Evaluator) (e base : Expr) (ty : Core.Ty)
     | .window parent site first n => pure (.window (← eval.cutSource parent ty.isExclusiveView) site first n)
     | _ => pure base
   let dst ← dest.elim (freshSlot ty.spelling) pure
+  if ← readsByteColumn indexedTable? base then return ← eval.value base (some dst)
   -- The written range keeps its parent's units. Its destination
   -- can carry the selected layout without a second reborrow.
   let mut input := base
