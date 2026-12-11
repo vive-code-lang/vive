@@ -1450,6 +1450,11 @@ A reference parameter receives the original loan.
 An ordinary scalar input `n:i16` can lend `&n` to `read`.
 Creating the shared reference preserves the value of `n`.
 The address of that scalar input cannot escape as a borrowed result.
+
+The same conversion rules apply when a logical call produces one fresh
+integer reference on success and leaves its slot vacant on refusal.
+For a call returning `&i16`, `r := get(&box)?` binds the reference.
+`x:i32 := get(&box)?` copies and widens the integer.
 [Native and source checks](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 If `key` is already a shared `ref<T>`, `&key` reborrows the same

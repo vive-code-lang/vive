@@ -261,7 +261,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       pure x
     else eval.word a
     if target == some x then return x
-    if convert || (← integerType? x).isSome then
+    if convert || (← placeType x).any (s.shapes.convertsToWord s.calls.storageType?) then
       let dst ← resultPlace target
       castInto t.toSite dst x
       return dst

@@ -64,7 +64,9 @@ private def Destination.locate (d : Destination) (ty : String) : Compile String 
     modify fun s => {s with newlyDeclared := slot :: s.newlyDeclared}
     return slot
   | .place n => pure n
-  | .word n => do if ← isFixedInteger ty then freshSlot ty else pure n
+  | .word n => do
+    let s ← get
+    if s.shapes.convertsToWord s.calls.storageType? ty then freshSlot ty else pure n
   | .bind token true => declare token ty
   | .forwarded token | .bind token false => bindLocal token ty
 
@@ -328,10 +330,11 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
     return dst
   if let #[result] := published then
     let dst := destinations[0]?
-    if let some (ty,conversion) ← callee.resultConversion? (← get).shapes placeType result dst expected then
+    let s ← get
+    if let some (ty,conversion) ← callee.resultConversion? s.shapes s.calls.storageType? placeType result dst expected then
       let out ← dst.elim (freshSlot ty) pure
       match conversion with
-      | .integer domain => integerInto t.toSite (some domain) out result
+      | .integer r => readInteger t.toSite out result r
       | .boolWord => emit t.toSite ["bool-word",out,result]
       | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {actual}"
       return #[out]
@@ -395,8 +398,9 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     else
       let place := storage f
       let st ← get
-      let dst := bound[f.name]?.filter fun n => place.direct ||
-        (reuse.get n && st.types[n]?.any (calls.inlineResult place.ty))
+      let dst := bound[f.name]?.filter fun n =>
+        let target := st.types[n]?
+        place.directTo callee st.shapes target || (reuse.get n && target.any (calls.inlineResult place.ty))
       let tmp ← match dst with
         | some n => do
           if freshTuple then beginResult t.toSite n place.ty

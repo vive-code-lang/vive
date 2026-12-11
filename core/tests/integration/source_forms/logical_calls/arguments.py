@@ -593,6 +593,25 @@ fn caller(n:word) -> a b c:word
         assert observe(fn, 7) == (14, 8, 7)
         self.check_framed()
 
+    def test_read_returned_integer_reference(self):
+        fn = self.export("""record Box<T> value:T
+private fn get<T>(box:&Box<T>) -> out:&T@box = &box.value
+private fn wide(n:i16): i32
+  using box := Box<i16>(n)
+  return get(&box)?
+fn caller(n:i16) -> a b c:word
+  widened := wide(n)?
+  using box := Box<i16>(n)
+  x:i16 := get(&box)?
+  box.value += 1
+  on fail return widened.bits x.bits 0
+  y := word(get(&box)?)?
+  return widened.bits x.bits y
+""", [c.c_int16])
+        assert observe(fn, 17) == (17, 17, 18)
+        assert observe(fn, -300) == (WORD(-300).value, WORD(-300).value, 0)
+        self.check_framed()
+
     def test_borrowed_role(self):
         fn = self.export("""places: word
 struct Meter value:word

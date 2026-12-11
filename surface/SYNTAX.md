@@ -3474,6 +3474,11 @@ For example, `fn copy(n:i16): i16 = read(&n)?` keeps `n` read-only.
 An integer local, result or read-only argument can also receive a wider
 value. For example, `fn widen(src:&i16): i32 = src` preserves the sign.
 To narrow a value, write `fn narrow(src:&u16): u8 = u8(src)?`.
+
+Suppose `get(&box)?` returns an `&i16` on success. Write
+`r := get(&box)?` to keep the loan or `x:i32 := get(&box)?` to copy
+and widen the integer. In a procedure returning `i32`, you can write
+`return get(&box)?` directly.
 [Integer reference example](../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 An assignment can follow several record fields. For example, with `edit b:Box`,

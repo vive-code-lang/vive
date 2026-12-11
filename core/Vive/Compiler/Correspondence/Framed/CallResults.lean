@@ -32,7 +32,9 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
     modify fun env => {env with newlyDeclared := slot :: env.newlyDeclared}
     return slot
   | .place n => pure n
-  | .word n => do if ← fixed ty then Framed.temporary ty else pure n
+  | .word n => do
+    let ctx ← read
+    if ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? ty then Framed.temporary ty else pure n
   | .binding key true => introduce key ty
   | .forwarded key | .binding key false => ensure key ty
 
@@ -89,8 +91,10 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
   let fresh ← vacants.mapM fun f => do
     let place := storage f
     let env ← get
-    let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
-      (reuse.get n && env.types[n]?.any (calls.inlineResult place.ty))
+    let dst := (destinations.bind (·.lookup f.name)).filter fun n =>
+      let target := env.types[n]?
+      physical || place.directTo callee ctx.source.environment.shapes target ||
+        (reuse.get n && target.any (calls.inlineResult place.ty))
     let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) fun n => do
       if freshTuple then beginResult site n place.ty
       pure n
@@ -186,8 +190,10 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
   -- optional conversion comes after the call's last checkpoint.
   let mut direct := cs.destinations
   if let (some [(_,dst)], [src]) := (direct,saved) then
-    let shapes := (← read).source.environment.shapes
-    if (← cs.signature.resultConversion? shapes typeOf src (some dst) none).isSome then
+    let ctx ← read
+    let conversion ← cs.signature.resultConversion?
+      ctx.source.environment.shapes ctx.calls.storageType? typeOf src (some dst) none
+    if conversion.isSome then
       direct := none
   let results ← match direct,saved with
     | some destinations,_ => do
@@ -327,11 +333,12 @@ def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destinat
     | some [.place n] => pure (some n)
     | some [.binding key _] => pure (some ((← get).scope.names.place key))
     | _ => return values
-  let shapes := (← read).source.environment.shapes
-  let some (target,conversion) ← c.signature.resultConversion? shapes typeOf src dst expected | return values
+  let ctx ← read
+  let some (target,conversion) ← c.signature.resultConversion?
+      ctx.source.environment.shapes ctx.calls.storageType? typeOf src dst expected | return values
   let out ← result dst target
   match conversion with
-  | .integer domain => integerInto c.target.toSite (some domain) out src
+  | .integer r => readInteger c.target.toSite out src r
   | .boolWord => effect c.target.toSite "bool-word" [out, src]
   | .requiresCast _ => throw "call result requires a checked conversion"
   return [out]

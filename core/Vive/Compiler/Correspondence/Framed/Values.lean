@@ -253,7 +253,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let dest ← if convert then pure (some (← result dst)) else pure dst
     let x ← called.elim arg.word pure
     if dest == some x then return x
-    if convert || (← fixedDestination? (some x)).isSome then
+    if convert || (← typeOf x).any (ctx.source.environment.shapes.convertsToWord ctx.calls.storageType?) then
       let d ← result dest
       castInto token.toSite d x
       return d

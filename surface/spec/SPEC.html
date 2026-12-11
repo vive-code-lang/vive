@@ -1211,7 +1211,11 @@ An explicit conversion such as <code>u8(src)?</code> checks the copied value.
 A reference parameter receives the original loan.
 An ordinary scalar input <code>n:i16</code> can lend <code>&amp;n</code> to <code>read</code>.
 Creating the shared reference preserves the value of <code>n</code>.
-The address of that scalar input cannot escape as a borrowed result.
+The address of that scalar input cannot escape as a borrowed result.</p>
+<p>The same conversion rules apply when a logical call produces one fresh
+integer reference on success and leaves its slot vacant on refusal.
+For a call returning <code>&amp;i16</code>, <code>r := get(&amp;box)?</code> binds the reference.
+<code>x:i32 := get(&amp;box)?</code> copies and widens the integer.
 <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Native and source checks</a></p>
 <p>If <code>key</code> is already a shared <code>ref&lt;T&gt;</code>, <code>&amp;key</code> reborrows the same
 <code>T</code>. The new reference retains <code>key</code> as its immediate parent.
