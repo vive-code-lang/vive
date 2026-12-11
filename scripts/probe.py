@@ -120,11 +120,12 @@ def surface_probe(root, binary, args, env):
             report['callSelection'] = mapped['call_selection']
         if args.line is not None:
             lines = core.read_text().splitlines()
+            # Value exports use a short name or omit it. Frames use the full path.
+            origins = {None, mapped['source'], str(source)}
             report['mappedInstructions'] = [
                 dict(row, instruction=lines[row['core_line']-1].strip())
-                for row in mapped['mappings'] if row['line'] == args.line
-                and (not row.get('source') or Path(row['source']).resolve() == source
-                     or row['source'] == source.name)]
+                for row in mapped['mappings']
+                if row['line'] == args.line and row.get('source') in origins]
         command = core_command(binary, args, core, mapped['core_entry'], snapshot, c_file)
         # A mismatch exits with an error and includes both observations on stdout.
         result = run('core-probe', command, check=False)

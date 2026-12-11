@@ -296,6 +296,13 @@ def surface_import_snapshot(tmp):
     assert Path(mapped['assembly']).stat().st_size
     assert mapped['match'] and mapped['native']['result'] == 6
     assert any(row['instruction'].startswith('call apply ') for row in mapped['mappedInstructions'])
+    # Both value modules use line 1. The caller's link shares the import's name.
+    links = tmp/'links'
+    links.mkdir()
+    (links/alias.name).symlink_to(imported)
+    mapped = dev_probe(alias.name, 'apply', '3', '--line', '1', '--calls', 'shared',
+                       '--out-dir', tmp, cwd=links)
+    assert {row['source'] for row in mapped['mappedInstructions']} == {imported.name}
     snapshot = tmp / 'surface.vir'
     opt('repro', source, 'enter', '--out', snapshot)
     original = opt('inspect', source, 'enter', '--through', 'input')
