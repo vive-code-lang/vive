@@ -135,36 +135,43 @@ theorem BorrowPath.protects_root (path : BorrowPath slots root child) :
     exact Array.any_eq_true'.mpr ⟨_, Array.mem_of_getElem? edge, by simp [SlotState.retains]⟩
   | extend _ _ ih => exact ih
 
-/-- Follow at most one edge per live slot. A result borrowed from a caller
-    must be derived from the input named in the procedure declaration. -/
-def BorrowPath.reaches (slots : Array SlotState) (root source : Nat) : Nat → Bool
-  | 0 => root == source
-  | fuel + 1 =>
-    if root = source then true
-    else match slots[source]? with
-      | some (.borrowed parent _) => reaches slots root parent fuel
+/-- Follow only exact projections, stopping when a slot already meets the goal.
+    A bound of one step per slot suffices for a simple path. -/
+@[specialize] private def follows (via done : Nat → Bool) (slots : Array SlotState)
+    (source fuel : Nat) : Bool :=
+  done source || match fuel with
+    | 0 => false
+    | n+1 => match slots[source]? with
+      | some (.borrowed parent _) => via source && follows via done slots parent n
       | _ => false
+
+private theorem follows_sound {goal : Nat → Prop} (hit : follows via done slots source fuel)
+    (root : ∀ i, done i → goal i)
+    (projection : ∀ i p field, via i → slots[i]? = some (.borrowed p field) → goal p → goal i) :
+    goal source := by
+  induction fuel generalizing source with
+  | zero => exact root _ (by simpa [follows] using hit)
+  | succ fuel ih =>
+    rw [follows, Bool.or_eq_true] at hit
+    rcases hit with hit | hit
+    · exact root _ hit
+    split at hit
+    · rename_i p field edge
+      obtain ⟨step,reached⟩ := Bool.and_eq_true_iff.mp hit
+      exact projection _ _ _ step edge (ih reached)
+    · contradiction
+
+def BorrowPath.reaches (slots : Array SlotState) (root source : Nat) : Nat → Bool :=
+  follows (fun _ => true) (root == ·) slots source
 
 theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : Nat}
     (h : reaches slots root source fuel = true) : root = source ∨ BorrowPath slots root source := by
-  induction fuel generalizing source with
-  | zero => exact Or.inl (by simpa [reaches] using h)
-  | succ fuel ih =>
-    by_cases same : root = source
-    · exact Or.inl same
-    · cases edge : slots[source]? with
-      | none => simp [reaches, same, edge] at h
-      | some state =>
-        cases state with
-        | vacant | live | maybeScalar
-  | unresolved | child _ _ | partitioned _ _ => simp [reaches, same, edge] at h
-        | loan origin => cases origin with
-          | alternatives _ _ _ | product _ _ => simp [reaches, same, edge] at h
-          | exact parent field =>
-            have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
-            rcases prev with rfl | path
-            · exact Or.inr (.direct edge)
-            · exact Or.inr (path.extend edge)
+  refine follows_sound (goal := fun i => root = i ∨ BorrowPath slots root i) h ?_ ?_
+  · exact fun _ same => .inl (eq_of_beq same)
+  · intro i p field _ edge prev
+    rcases prev with rfl | path
+    · exact .inr (.direct edge)
+    · exact .inr (path.extend edge)
 
 /-- Every possible immediate parent of a shared result stays protected while
     the result is live. A projection of that result also retains the result. -/
@@ -323,7 +330,9 @@ private theorem listed (h : i ∈ parentsOf frame j) : j ∈ (indexUsers frame).
 def check (via : Nat → Bool) (frame : Array SlotState) (roots : List Nat) (source : Nat) := Id.run do
   if roots.contains source then return true
   let known := Std.HashSet.ofList roots
-  if enabled via frame known source then return true
+  -- Follow exact links until every parent of the current slot is named.
+  -- More complex alternatives still use the general worklist.
+  if follows via (enabled via frame known) frame source frame.size then return true
   let users := indexUsers frame
   return walk via frame source users (roots.flatMap fun i => users.getD i []) known
 
@@ -337,7 +346,10 @@ theorem check_iff : check via frame roots source = true ↔ CoveredBy via frame 
   split
   · next hit => exact ⟨fun _ => .named (by simpa using hit),fun _ => rfl⟩
   split
-  · next hit => exact ⟨fun _ => enabled_sound valid hit,fun _ => rfl⟩
+  · next hit =>
+      have covered := follows_sound (goal := CoveredBy via frame roots) hit
+        (fun _ => enabled_sound valid) (fun _ _ _ => .projection)
+      exact ⟨fun _ => covered,fun _ => rfl⟩
   apply walk_exact valid (fun i => (base i).mpr) _ (fun _ _ h => .inr (listed h))
   intro i ready
   obtain ⟨nonempty,all⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ready).1

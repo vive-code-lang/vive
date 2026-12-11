@@ -150,16 +150,25 @@ def joins(area, shape, n, rounds, compiler):
                 check=[measure(action) for _ in range(rounds)])
 
 
-def loans(area, width, rounds, compiler):
+def loans(area, width, rounds, compiler, shape):
     area.mkdir(parents=True, exist_ok=True)
     words = [f'x{i}:word' for i in range(width - 1)]
-    lender = 'view:ref<Box>'
-    read = '  ref.field held view item\n  ref.word x held\n  xor total total x\n  drop held\n'
-    body = '  locals x:word\n  set total 0\n' + read * width + '  ref.field held view item\n  return ok\nend\n'
+    records = 'record Box item:word\n'
+    if shape == 'nested':
+        records += 'record Shelf box:Box\nrecord Store shelf:Shelf\n'
+        lender, source = 'view:ref<Store>', 'box'
+        setup = ('  locals x:word shelf:ref<Shelf> box:ref<Box>\n'
+                 '  ref.field shelf view shelf\n  ref.field box shelf box\n')
+    else:
+        lender, source = 'view:ref<Box>', 'view'
+        setup = '  locals x:word\n'
+    projection = f'  ref.field held {source} item\n'
+    read = projection + '  ref.word x held\n  xor total total x\n  drop held\n'
+    body = setup + '  set total 0\n' + read * width + projection + '  return ok\nend\n'
     files = {}
     for position, args in [('first', [lender, *words]), ('last', [*words, lender])]:
         path = area / f'loan-{position}.vive'
-        path.write_text('record Box item:word\n'
+        path.write_text(records +
                         f"proc fold in {' '.join(args)} held?:ref<word>@view total?:word ok = held total err =\n"
                         + body)
         check(compiler, path, 1)
@@ -168,7 +177,7 @@ def loans(area, width, rounds, compiler):
     for i in range(rounds):
         for position in reversed(files) if i % 2 else files:
             times[position].append(measure(lambda: check(compiler, files[position], 1)))
-    return dict(inputs=width, projections=width + 1, check=times)
+    return dict(shape=shape, inputs=width, projections=width + 1, check=times)
 
 
 def main():
@@ -183,7 +192,8 @@ def main():
     cases.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
     cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch', 'guards'],
                        help='check a procedure with many branch joins')
-    cases.add_argument('--loans', action='store_true', help='compare lender lookup at either end of a wide signature')
+    cases.add_argument('--loans', choices=['direct', 'nested'], nargs='?', const='direct',
+                       help='compare lender lookup at either end of a wide signature')
     a = p.parse_args()
     compiler = a.compiler.resolve()
     native = compiler.with_name('nativeC')
@@ -195,7 +205,7 @@ def main():
     a.sizes = a.sizes or [16, 32, 64, 128, 256, 512, 1024]
     if a.records or a.loans:
         if a.loans:
-            rows = [loans(a.work/str(n), n, a.rounds, compiler) for n in a.sizes]
+            rows = [loans(a.work/str(n), n, a.rounds, compiler, a.loans) for n in a.sizes]
         else:
             rows = [records(a.work/str(n), n, a.rounds, compiler, native) for n in a.sizes]
         a.output.write_text(json.dumps(dict(host=platform.platform(), rows=rows), indent=2)+'\n')

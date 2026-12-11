@@ -56,6 +56,9 @@ reads and drops that loan repeatedly, then returns a final loan. The two
 files differ only in whether the lender is the first or last input.
 The [checker](../../../../core/Vive/Core/Check/LoanNames.lean) shares a
 name index when resolving declared origins during transfers and returns.
+With `--loans nested`, two intermediate references lead from the lender
+to the record containing the field. The [loan search](../../../../core/Vive/Core/Loans.lean)
+can follow those exact projections without indexing every slot.
 
 ```sh
 work=$(mktemp -d)
@@ -63,7 +66,7 @@ python3 benchmarks/studies/core/surface_lift/scaling.py --loans \
   --sizes 64 256 1024 --work "$work" --output "$work/loans.json"
 ```
 
-Each row reports the input and projection counts. `check.first` and
+Each row reports the input count and the number of projections into `held`. `check.first` and
 `check.last` are elapsed milliseconds for fresh `vive check` processes.
 After one warmup of each file, the runner alternates their order.
 
