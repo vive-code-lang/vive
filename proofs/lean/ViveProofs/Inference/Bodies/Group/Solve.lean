@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration
 import ViveProofs.Inference.Bodies.Group.Joint
 
 /-! The ordinary phase of module inference closes the constraints

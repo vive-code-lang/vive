@@ -45,9 +45,12 @@ exercises both cases.
 
 ## Where the constraints come from
 
-An omitted private input has one type for all callers. Discovery follows
-the result and argument types through calls. A newly known type wakes the
-bodies waiting on it. The ordinary body checker diagnoses conflicts.
+[Header registration](../../core/Vive/Surface/Elaboration/Headers.lean)
+gives each omitted private position one type variable shared by all callers.
+Discovery follows arguments and results through calls. A newly known type
+wakes the bodies waiting on it. The [body checker](../../core/Vive/Surface/Elaboration/Bodies.lean)
+diagnoses conflicts. [Package schemes](../../core/Vive/Surface/Elaboration/Scheme.lean)
+use that checker with a symbolic numeric parameter.
 
 Lean checks that the [discovery worklist](../../core/Vive/Surface/Elaboration/PrivateInputs.lean)
 terminates. Each scan either removes an unresolved class or decreases the

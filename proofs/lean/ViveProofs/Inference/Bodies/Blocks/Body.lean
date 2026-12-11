@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Bodies.Blocks.Sequence
-import Vive.Surface.Elaboration
+import Vive.Surface.Elaboration.Bodies
 
 /-! An ordinary function must transfer control at the end of
     its body. The source rule excludes a fall-through path. -/
