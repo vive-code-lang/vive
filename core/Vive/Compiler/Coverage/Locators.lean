@@ -37,16 +37,20 @@ private def introductions (via : String) : JsonOutput.Value :=
     [matching,continuous,"If a previously observed locator no longer names its token in any resident slot, it fails throughout every later successful prefix"]
     (setup ++ [entryLayout])
 
-private def acceptedLocators (graph : Checked) (d : Proc) (via birth : Option String)
-    (beforeSave := false) : JsonOutput.Value :=
-  let startsEmpty := decide (ClosedInputs graph.records d)
+private def birth? : Workers graph root → Option String
+  | .ordinary c => if decide (Birth.Supports graph c.proc) then some "ordinary" else none
+  | .unwind c => if decide (Birth.Supports graph c.proc) then some "unwind" else none
+
+private def acceptedLocators (checks : EntryChecks graph root) (q : CheckedProc) (via : Option String) : JsonOutput.Value :=
+  let startsEmpty := decide (ClosedInputs graph.records q.decl)
+  let supplement := if startsEmpty then none else checks.tree.bind fun checked => checked.toOption.bind birth?
+  let beforeSave := !startsEmpty && supplement.isNone && via.isNone && decide (Unsaved.BeforeSave q)
   let providers := graph.procs.any (·.decl.nativeLeaf.isSome)
   let proof := match via with
     | none => ["Linked.Certificate.prefix","Linked.Tracked.observations"] ++
         (if startsEmpty then ["Linked.Tracked.continuous","Linked.Session.through","Linked.Covered.outputIdentity"] else [])
     | some base => ["Linked.Typed." ++ base,"Linked.Typed.Recorded.schedule","Linked.Typed.Recorded.observations"] ++
         (if startsEmpty then ["Linked.Typed.Recorded.continuous"] else [])
-  let supplement := if startsEmpty then none else birth
   let rest := if beforeSave then ["Unsaved.restore","Unsaved.BeforeSave.prefix","Unsaved.State.through"] else ["imported","Table.Flow.continuous"]
   let proofs := ["Table.Flow.retired"] ++ proof ++
     (if startsEmpty then ["ClosedInputs.ready"] else (supplement.map introduced).getD rest) ++
@@ -66,20 +70,19 @@ private def acceptedLocators (graph : Checked) (d : Proc) (via birth : Option St
   (if providers then conditional else proved) (namedProofs proofs) facts assumptions
 
 private def locatorReport (graph : Checked) (root : String) (checks : EntryChecks graph root) : JsonOutput.Value :=
-  let birth := match checks.tree with
-    | some (.ok (.ordinary c)) => if decide (Birth.Supports graph c.proc) then some "ordinary" else none
-    | some (.ok (.unwind c)) => if decide (Birth.Supports graph c.proc) then some "unwind" else none
-    | _ => none
   match Linked.certify graph root with
-  | .ok c => acceptedLocators graph c.root.decl none birth (decide (Unsaved.BeforeSave c.root))
+  | .ok c => acceptedLocators checks c.root none
   | .error original =>
     match checks.tree with
     | some (.ok w) =>
       match Linked.certify graph root (Linked.Typed.rule graph) with
-      | .error e => (birth.map introductions).getD (unsupported graph e.procedure e.pc e.reason)
+      | .error e =>
+        match birth? w with
+        | some via => introductions via
+        | none => unsupported graph e.procedure e.pc e.reason
       | .ok c =>
         let via := match w with | .ordinary _ => "ordinary" | .unwind _ => "unwind"
-        acceptedLocators graph c.root.decl (some via) birth
+        acceptedLocators checks c.root (some via)
     | _ => unsupported graph original.procedure original.pc original.reason
 
 def retainedLocators (graph : Checked) (root : String) (checks : EntryChecks graph root := {}) :=
