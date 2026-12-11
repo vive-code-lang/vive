@@ -59,13 +59,13 @@ abbrev BlockLaw (plan : Conversions.Heads) (q z : Data) (w v : World) (c : Confi
   property q z w v c i (fun c w => Conversions.Scripts.Block plan.target c w xs flag)
 
 def Step (plan : Conversions.Heads) (st : Stmt) :=
-  ∀ {old : PrivateInputs.Agenda} {q : Snapshot old} {w v c i σ ks ds flag}, Entry plan q σ w c i →
+  ∀ {old : PrivateInputs.Agenda → Prop} {q : Snapshot old} {w v c i σ ks ds flag}, Entry plan q σ w c i →
     Conversions.Scripts.Step plan.target c w st flag v ks ds →
     let z := (Discovery.next i st q).2
     Trace plan q z σ v (StepLaw plan q z w v c i st flag)
 
 def Block (plan : Conversions.Heads) (xs : Array Stmt) :=
-  ∀ {old : PrivateInputs.Agenda} {q : Snapshot old} {w v c i σ ks ds flag}, Entry plan q σ w c i →
+  ∀ {old : PrivateInputs.Agenda → Prop} {q : Snapshot old} {w v c i σ ks ds flag}, Entry plan q σ w c i →
     Conversions.Scripts.Block plan.target c w xs.toList flag v ks ds →
     let z := (PrivateInputs.scan xs i q).2
     Trace plan q z σ v (BlockLaw plan q z w v c i xs.toList flag)
