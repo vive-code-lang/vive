@@ -24,6 +24,9 @@ structure Profiles (s : Domain) (f : RunOptions → α) (prior : List (Sample α
 abbrev Build (s : Domain) (f : RunOptions → α) := ∀ prior, Profiles s f prior
 abbrev Fixed (s : Domain) (f : RunOptions → α) (value : α) := ∀ cfg, s.has cfg → f cfg = value
 
+abbrev Continue (domain : Domain) (input : RunOptions → α) (goal : RunOptions → β) :=
+  ∀ s x, Refines s domain → Fixed s input x → Build s goal
+
 variable {s : Domain} {f : RunOptions → α}
 
 def Profiles.single (s : Domain) (answer : α) (ok : Fixed s f answer) : Build s f := fun prior =>
@@ -66,6 +69,9 @@ private def combine (unset : s.fixedAt k = false) (yes : Profiles (s.pick k true
 
 abbrev Ready (s : Domain) (tests : List Test) := ∀ k ∈ tests, s.uniform k
 
+theorem Domain.ready (known : tests.all s.fixedAt) : Ready s tests :=
+  fun k hit => Domain.resolved (List.all_eq_true.mp known k hit)
+
 private def partition (s : Domain) (tests : List Test)
     (done : ∀ t, Refines t s → Ready t tests → Build t f) : Build s f :=
   match tests with
@@ -83,7 +89,7 @@ the path taken on successive iterations of a deterministic loop. -/
 @[macro_inline] def resolve (s : Domain) (tests : List Test)
     (done : ∀ t, Refines t s → Ready t tests → Build t f) : Build s f :=
   if known : tests.all s.fixedAt then
-    done s (fun _ x => x) (fun k mem => Domain.resolved (List.all_eq_true.mp known k mem))
+    done s (fun _ x => x) (Domain.ready known)
   else partition s tests done
 
 end Vive.Compiler.Service.Launch

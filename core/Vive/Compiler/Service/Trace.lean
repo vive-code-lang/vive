@@ -24,9 +24,6 @@ private theorem move (pick : Nat → Nat) (same : restrict (selected w.memory (p
   unfold playWith
   rw [List.range'_succ,List.map_cons,Schedule.run,step_same same]
 
-abbrev Continue (domain : Domain) (input : RunOptions → α) (goal : RunOptions → β) :=
-  ∀ s x, Refines s domain → Fixed s input x → Build s goal
-
 /-- The resolved wait must apply to every launch in this domain. -/
 private def parked (s : Domain) (w : World) (a : Scheduler.Activation) : Bool :=
   Waiting.blocks w.protocols (Authority.action s.value a) &&
@@ -40,9 +37,7 @@ private theorem parked_run (blocked : Waiting.allBlocked (parked s w) t) (member
     apply Waiting.allBlocked_visit _ blocked
     intro a h
     simp only [parked,Bool.and_eq_true] at h
-    have known : Ready s (question a w.memory).tests :=
-      fun k hit => Domain.resolved (List.all_eq_true.mp h.2 k hit)
-    rw [active (Query.answer known member)]
+    rw [active (Query.answer (Domain.ready h.2) member)]
     exact Waiting.blocked_active (by simpa using h.1.2) h.1.1
   induction ticks with
   | nil => rfl
