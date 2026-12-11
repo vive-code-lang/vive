@@ -8,10 +8,6 @@ namespace Vive.Core
 
 open KeyLower (keyOperand? concreteInstances sourceGraph?)
 
-def ProcInstance.spelling (i : ProcInstance) : String :=
-  if i.types.isEmpty then i.name else
-    i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
-
 /-- Keep the workers reached after deriving key operations. Restore the
     lexical visibility of their source declarations. -/
 def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (checked : Checked)

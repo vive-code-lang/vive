@@ -359,26 +359,24 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
     let source := fun symbol =>
       let origin := (contexts[symbol]?.map (·.source)).getD symbol
       origins[origin]? <|> originals[origin]?.map fun _ => (⟨origin,[]⟩ : ProcInstance)
-    let spelled := fun (i : ProcInstance) => if i.types.isEmpty then i.name else
-      i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
     let sourceRows := instances.map fun n => object [("symbol",encode n),
       ("source",encode ((source n).map (·.name))),
       ("typeArguments",encode ((source n).map (fun i => i.types.map Ty.spelling)))]
     let details := [("preparedInstances",encode instances), ("sourceInstances",encode sourceRows)]
     let rows := all.filter fun v =>
       let symbol := v.worker.proc.decl.name
-      r.instanceName.all fun wanted => wanted == symbol || (source symbol).any (fun i => wanted == i.name || wanted == spelled i)
+      r.instanceName.all fun wanted => wanted == symbol || (source symbol).any (fun i => wanted == i.name || wanted == i.spelling)
     if let some n := r.instanceName then
       if rows.isEmpty then
-        let names := instances.map fun symbol => ((source symbol).map spelled).getD symbol
+        let names := instances.map fun symbol => ((source symbol).map ProcInstance.spelling).getD symbol
         return ← failure r "missing-instance" s!"'{n}' is absent from export root '{r.root}'. Prepared instances: {String.intercalate ", " names}" details
     if r.json then
-      let profiles := rows.map fun v => profileJSON v ((source v.worker.proc.decl.name).map spelled)
+      let profiles := rows.map fun v => profileJSON v ((source v.worker.proc.decl.name).map ProcInstance.spelling)
       write (envelope r "ok" (("profiles",encode profiles) :: details)).compress
     else
       write s!"C export {r.root}, {Report.name r.goal}"
       for v in rows do
-        let origin := ((source v.worker.proc.decl.name).map spelled).getD v.worker.proc.decl.name
+        let origin := ((source v.worker.proc.decl.name).map ProcInstance.spelling).getD v.worker.proc.decl.name
         write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe v)}"
         if let some reason := v.arithmetic.report? then
           let status := if v.arithmetic.plan?.isSome then "eligible" else "declined"
