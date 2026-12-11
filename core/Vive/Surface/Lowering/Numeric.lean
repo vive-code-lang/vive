@@ -39,6 +39,14 @@ def guardResult (site : Site) (ty : Ty) (v : Value) : Emit Value := do
   if high < v.upper then emit site ["le",v.operand,toString high,"else",← refusal]
   return {v with lower := max low v.lower, upper := min high v.upper}
 
+/-- Changing signedness requires a representable mathematical value before
+    the target's nominal range can be checked. -/
+def convertWord (site : Site) (source target : Ty) (v : Value) : Emit Value := do
+  let env := (← read).types
+  if v.upper ≥ signBit && signed (env.domain source) != signed (env.domain target) then
+    emit site ["le",v.operand,toString (signBit-1),"else",← refusal]
+  guardResult site target v
+
 def biased (s : Site) (v : String) : Emit String := do
   let r ← slot
   emit s ["xor",r,v,sign]

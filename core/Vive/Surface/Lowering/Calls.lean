@@ -43,7 +43,7 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
     jump site (← refusal)
     mark site yes
     close
-  if dest.isNone && (kind == .word || kind == .boolean || kind == .composite) then
+  if dest.isNone && kind.isWordValue then
     let values ← outputs.mapM fun output => do
       let home ← slot
       moveTo site home output
