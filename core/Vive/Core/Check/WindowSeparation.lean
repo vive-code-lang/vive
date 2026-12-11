@@ -179,7 +179,8 @@ def firstConflict (xs : List WindowActual) : Option (WindowActual × WindowActua
   for a in xs.reverse do
     let suffix := homes.getD a.slot {}
     if suffix.conflicts a keys then first := some (a,tail)
-    homes := homes.insert a.slot (suffix.insert a keys)
+    -- Release the old group inside the update so its boundary tables can be reused.
+    homes := homes.alter a.slot fun old => some ((old.getD {}).insert a keys)
     tail := a :: tail
   return first.bind fun (a,rest) => (rest.find? fun b => !a.compatible b).map (a,·)
 
