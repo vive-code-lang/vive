@@ -127,23 +127,17 @@ cat > "$d/plan.json" <<'PLAN'
               "expect": {"status": "ok", "result": 0}}]
 }
 PLAN
-./dev edit preview "$d/main.vive" "$d/before.json" "$d/plan.json" > "$d/preview.json"
-python3 - "$d/preview.json" <<'REPORT'
-import json, sys
-with open(sys.argv[1]) as stream:
-    report = json.load(stream)
-print(report["status"], report["moved"], report["tests"]["reference"])
-REPORT
+./dev edit preview "$d/main.vive" "$d/before.json" "$d/plan.json" --no-coverage
 ```
 
-The summary prints `preview`, a move to `main.vive::step` and a passing Reference check with result 0. The full report, including proof coverage, is in `preview.json`. Preview reads and checks the files without writing them. Apply reruns the checks against the files on disk.
+The preview reports a move to `main.vive::step` and a passing Reference check with result 0. It leaves the files unchanged. Apply reruns the checks against the files on disk. Omit `--no-coverage` to include the full proof reports.
 
 ```sh
 ./dev edit apply "$d/main.vive" "$d/before.json" "$d/plan.json" > "$d/applied.json"
 cat "$d/main.vive"
 ```
 
-The reply in `applied.json` has `status: applied`. The moved definition has an explicit `[wrapping]` on its header. Review the [call and contract report](#read-the-result) when a move could change how other names resolve.
+The reply in `applied.json` has `status: applied` and proof coverage for both procedures. The moved definition has an explicit `[wrapping]` on its header. Review the [call and contract report](#read-the-result) when a move could change how other names resolve.
 
 ### Construct a plan
 
@@ -161,6 +155,8 @@ The reply in `applied.json` has `status: applied`. The moved definition has an e
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
 | `delete: true` | Remove the definition. The proposed program must still supply configured package targets. |
 
+To test the current program, preview a plan with an empty `edits` object and your `checks`. Include the saved inspection as a second file if the tests depend on specific revisions. When no files change, the editor runs the checks on the current admitted program.
+
 The plan addresses declarations in loaded files. Make import or manifest changes through ordinary source editing before inspecting the resulting program.
 
 ### Read the result
@@ -171,7 +167,7 @@ The plan addresses declarations in loaded files. Make import or manifest changes
 | `moved`, `arithmetic` | Destination selectors and resolved arithmetic modes |
 | `changed_contracts` | Before and after values for changed fields such as slot occupancy, loan origins, ordered exits, effects and permissions |
 | `changed_calls`, `affected_callers` | Changed call targets and transitive callers found across both graphs, including possible dispatch targets |
-| `proofs` | The `./dev coverage` reports for edited bodies and affected public procedures. Read the selected graph, assumptions and unsupported sites. Proof coverage is reported independently of admission. |
+| `proofs` | The `./dev coverage` reports for edited bodies and affected public procedures. Read the selected graph, assumptions and unsupported sites. With `--no-coverage` on preview or apply, this field is `null`. The editor still admits the program and runs every Reference check. |
 | `tests.reference` | Expected and actual observations through the public probe ABI. A mismatch or unsupported input rejects the plan. An empty list means the plan supplied no behavioral checks. |
 | `tests.native` | Affected manifest tests. Run them separately using the [package test workflow](../core/design/packages.md). |
 
