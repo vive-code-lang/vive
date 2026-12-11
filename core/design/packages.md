@@ -303,6 +303,10 @@ checked package headers and skips native planning and compilation.
 
 Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/mixed_check.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
 
+If either implementation can run workers in parallel, put `!{spawn}` after
+the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
+reads that effect from the worker ABI, even when the body is reused.
+
 By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.
 
 ```text
@@ -2290,7 +2294,7 @@ The choice is made at compile time. Include the desired headers before
 the first use.
 
 ```cpp
-#include "vive_core.h"
+#include "vive_abi.h"
 #include "package.h"
 
 template<auto Request>
@@ -3807,16 +3811,16 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
-An archive carries its dependencies' declarations and native workers,
+An [archive](../Vive/Compiler/Package/Image.lean) carries its dependencies' declarations and native workers,
 including a worker first called by a later client. For example, two
 libraries can import the same type alias. An application can use the
 alias and call a method provided by either library, even if neither
 library calls it internally. Application builds link only the workers
 they reach.
 
-If another archive or
-source module in the same build supplies one of them, the declarations must
-agree, including where they were defined. For example, an older archive
+When the compiler [merges imports](../Vive/Compiler/Package/Imports.lean),
+declarations shared by archives and source modules must agree, including
+where they were defined. For example, an older archive
 may define `Deque` in `owned_deque.vive`, while the installed library
 defines it in `deque_storage.vive`. Optional summaries supplied for the same
 worker must also agree. If a new compiler infers a fact the old archive lacks,
@@ -3849,7 +3853,7 @@ show the logical interface.
 
 A host entry can use a summary to skip a call that would do nothing.
 For example, a disposer might return immediately when its handle is zero.
-The [compiler](../Vive/Core/Optimize/EffectSummary.lean) looks for an entry
+The [compiler](../Vive/Core/Optimize/EarlySuccess.lean) looks for an entry
 comparison of word inputs or literals with a direct success exit. Only
 assignments to scratch words may precede it. A status-only entry checks
 the host arguments first. On that exit it can return without changing
@@ -3969,7 +3973,7 @@ build the driver can validate the output with a file stat and report `cache_hit`
 | Report fields | What caused work |
 | --- | --- |
 | `seed_status` and `seed_seconds` | With either option, `copied` means the target started from a snapshot, `read` means the trial opened a snapshot, `local` means the target used its own cache, and `missing` means no committed seed was available. The time covers opening the cache and any copy and is included in `check_seconds`. |
-| `checked` and `reused` | Admission compares the resolved procedure, nominal origins and callee frame facts. New declarations or changed lookups can affect callers. Unaffected occupancy and unwind results survive an edit. [Scoped import tests](../tests/integration/packages/scoped_imports.py) |
+| `checked` and `reused` | [Admission](../Vive/Compiler/Package/Admission.lean) compares the resolved procedure, nominal origins and callee frame facts with the [saved inputs](../Vive/Compiler/Package/Memo.lean). New declarations or changed lookups can affect callers. Unaffected occupancy and unwind results survive an edit. [Scoped import tests](../tests/integration/packages/scoped_imports.py) |
 | `planned` and `imported_bodies` | Planning groups workers into native units. A private helper can share an object with its callers when they all belong to that object. In host-only builds, a sole C caller can own the worker and its private helpers in one object. Shared state handles, saved banks and archive references retain separate workers. Header-inline exports keep their own placement rules. A caller in another object or an additional export can require a separate symbol. The planner records the decisions described below. |
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. Concurrent builds publish through SQLite snapshots and retry if a consumed entry changes. |
@@ -4090,8 +4094,11 @@ reuse its key workers without loading unrelated exports to recover
 their names. A host that needs no shared disposer or saved stack can
 keep a single-callee body even when an edit adds work after the call.
 The staging report counts the workers visited across plans
-in `plan_workers`. Lean sends the driver an ordered list of native recipes
-and a shared table of record and worker definitions. Two workers with the
+in `plan_workers`. After [placing the workers](../Vive/Compiler/Package/Placement.lean),
+Lean builds an ordered list of [native recipes](../Vive/Compiler/Package/Recipes.lean).
+The [link plan](../Vive/Compiler/Package/Plan.lean) records the inputs to each
+object. The [plan writer](../Vive/Compiler/Package/PlanFile.lean) sends the recipes
+and a shared table of record and worker definitions to the driver. Two workers with the
 same symbol can have different bodies. They share a table entry only if
 their encodings agree. The [index proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Intern.lean)
 covers lookup and order. The [publication proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Plan.lean)

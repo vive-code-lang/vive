@@ -1,4 +1,5 @@
 import Vive.Channel
+import Vive.Protocol
 
 /-! A finite network of single-producer, single-consumer FIFO channels. Each
     task has a straight-line send/receive script and each FIFO has one slot.

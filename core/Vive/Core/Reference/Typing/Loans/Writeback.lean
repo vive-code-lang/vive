@@ -2,7 +2,7 @@
 import Vive.Core.Reference.ReturnInventory
 import Vive.Core.Reference.Typing.Loans.Calls
 import Vive.Core.Typing.Delta.Calls
-import Vive.Core.RangeReference
+import Vive.Core.Range.Restoration
 
 /-! The same final actual position supplies a capture to the
     caller's logical frame and a value to its physical slot.

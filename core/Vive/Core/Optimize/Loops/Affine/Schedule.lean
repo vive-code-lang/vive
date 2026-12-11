@@ -145,6 +145,24 @@ structure Region where
   constants : List (Nat × UInt64) := []
   deriving Inhabited
 
+structure FusionAssessment where
+  nextHeader : Nat
+  projection : Region
+  legal : Bool
+  reason : String
+
+/-- Opt-in scheduling diagnostics can also establish legality for a nest
+    whose current traversal is already contiguous. Ordinary compilation
+    skips the dependence solve when the cost decision keeps source order. -/
+structure Assessment where
+  header : Nat
+  projection : Option Region := none
+  legalInterchange : Bool := false
+  legalTile : Bool := false
+  preferred : Option Kind := none
+  reason : String := ""
+  fusion : Option FusionAssessment := none
+
 def Region.dimensions (r : Region) := r.stages[0]!.dimensions
 
 def Region.problems (r : Region) (kind : Kind) : List System :=

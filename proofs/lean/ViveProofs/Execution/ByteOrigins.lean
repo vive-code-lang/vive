@@ -2,6 +2,7 @@
 import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.ByteOrigin
 import Vive.Compiler.ProofReport
+import Vive.Core.Reference.Scheduler
 
 namespace ViveProofs.Execution
 open Vive Vive.Core Vive.Core.Reference Interleaving

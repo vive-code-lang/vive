@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
 import Vive.Source.Targets
 import Vive.Surface.Export.Retained
 import Vive.Surface.Export.Symbols
@@ -180,7 +181,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
   unless incoming.length == args.size do error "S_INPUT" s!"entry needs {incoming.length} input values"
-  let frame ← Signature.parse ["in","result?:word","ok","=","result","err","="]
+  let signature := Signature.words ["result?:word"] ["=","result"] ["="]
+  let frame ← Signature.parse signature
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]
   if !names.isEmpty then body := body.push {site with content := "locals" :: names.toList.map (· ++ ":word")}
@@ -191,7 +193,7 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   body := body.push {site with content := ["return","ok"]}
   body := body.push {site with content := ["refused:","return","err"]}
   return {
-    header := {site with content := ["proc","main","in","result?:word","ok","=","result","err","="]}
+    header := {site with content := ["proc","main"] ++ signature}
     body
     procedure := some ⟨"main",frame,false⟩ }
 

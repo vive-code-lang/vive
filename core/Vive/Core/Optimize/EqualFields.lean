@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.PatternSteps
 import Vive.Core.Optimize.LiveOut
 
 namespace Vive.Core.EqualFields
@@ -80,17 +81,13 @@ structure Reads (p : CheckedProc) (pc : Nat) where
   indexStable : a ≠ index
   rightStable : a ≠ right
 
-private def reads? (p : CheckedProc) (pc : Nat) : Option (Reads p pc) :=
-  match first : p.code[pc]? with
-  | some (.step (.byteLoad a left (.reg index) .u8) next firstNo) =>
-    match second : p.code[next]? with
-    | some (.step (.byteLoad b right (.reg j) .u8) compare secondNo) =>
-      if h : j = index ∧ a ≠ index ∧ a ≠ right then
-        some ⟨left,right,index,a,b,next,compare,firstNo,secondNo,first,
-          by simpa only [h.1] using second,h.2.1,h.2.2⟩
-      else none
-    | _ => none
-  | _ => none
+private def reads? (p : CheckedProc) (pc : Nat) : Option (Reads p pc) := do
+  let ⟨.step (.byteLoad a left (.reg index) .u8) next firstNo, first⟩ ← p.instruction? pc | none
+  let ⟨.step (.byteLoad b right (.reg j) .u8) compare secondNo, second⟩ ← p.instruction? next | none
+  if h : j = index ∧ a ≠ index ∧ a ≠ right then
+    return ⟨left,right,index,a,b,next,compare,firstNo,secondNo,first,
+      by simpa only [h.1] using second,h.2.1,h.2.2⟩
+  none
 
 def Reads.written (r : Reads p pc) := [r.index,r.a,r.b]
 
@@ -127,22 +124,16 @@ theorem Latch.keepsLimit (l : Latch p pc r) (written : k ∈ r.written)
   simp [stable,List.any_eq_true] at h
   exact h.2 cap limit k written same
 
-private def found? (value : Option α) : Option {a // value = some a} :=
-  match value with
-  | some a => some ⟨a,rfl⟩
-  | none => none
-
 private def latch? (p : CheckedProc) (pc : Nat) (r : Reads p pc) : Option (Latch p pc r) := do
   let ⟨inc,edge⟩ ← test? p r.compare r.a r.b
-  let ⟨.step (.bin .add dst (.reg i) (.lit w)) back failure,bump⟩ ← found? p.code[inc]? | none
-  let ⟨.jump head,jump⟩ ← found? p.code[back]? | none
+  let ⟨.step (.bin .add dst (.reg i) (.lit 1)) back failure,bump⟩ ← p.instruction? inc | none
+  let ⟨.jump head,jump⟩ ← p.instruction? back | none
   let ⟨bound,header⟩ ← header? p head pc r.index
-  if shape : dst = r.index ∧ i = r.index ∧ w = 1 then
+  if shape : dst = r.index ∧ i = r.index then
     if saved : stable r bound then
       return ⟨inc,back,head,failure,bound,edge,
-        by simpa only [shape.1,shape.2.1,shape.2.2] using bump,jump,header,saved⟩
-    else none
-  else none
+        by simpa only [shape.1,shape.2] using bump,jump,header,saved⟩
+  none
 
 structure Loop (p : CheckedProc) (pc : Nat) where
   reads : Reads p pc

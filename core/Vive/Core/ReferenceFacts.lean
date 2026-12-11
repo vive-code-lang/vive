@@ -3,7 +3,7 @@ import Vive.Core.Reference.Operands
 namespace Vive.Core.Reference
 
 theorem CallInventory.value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
-  rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
+  rw [getElem!_def]
   cases s[i]? <;> rfl
 
 theorem readArg_reg_congr (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s (.reg i) := by

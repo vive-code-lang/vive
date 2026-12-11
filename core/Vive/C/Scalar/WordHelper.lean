@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Lexer
 import Vive.C.Scalar.SignedShift
 
 /-! Word helpers declared in the worker's translation unit. -/

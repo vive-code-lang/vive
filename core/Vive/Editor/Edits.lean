@@ -255,7 +255,7 @@ private def index (input : Program) : Except String Json := do
     let src := doc.map.source
     let chars := Surface.Authoring.Document.ofString src
     starts := starts.insert key chars.starts
-    let ranges := if Source.isSurface src || Surface.Frame.explicitModule src then frameRanges doc chars
+    let ranges := if Surface.Preamble.present src then frameRanges doc chars
                   else lineRanges doc chars
     for ((line,column),span) in ranges do spans := spans.insert (key,line,column) span
   let sites := input.declarations
@@ -301,7 +301,7 @@ private def index (input : Program) : Except String Json := do
                      ("files",Json.mkObj docs),("paths",toJson input.paths)]
 
 private def observe (input : Program) (name : String) (args : List String) : Except String Json := do
-  let abi ← Compiler.Opt.ProbeABI.prepare input.checked {root := name, inputs := args}
+  let abi ← Compiler.Opt.ProbeABI.prepare input.checked name args
   let words := abi.arguments.toArray.map fun a => match a.input with
     | .word n => some n | _ => none
   let bounds := input.authored.bounds.getD name []

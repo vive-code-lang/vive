@@ -1,15 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Slot
 import Vive.Core.IR.ReadMap
 
 /-! The original and selected locations of a read have the same
     declared type and address a slot in the same storage frame. -/
 namespace Vive.Core.ReadMap
 
-def typeAt (slots : Array Slot) (i : Nat) := slots[i]?.map (·.ty)
-
 def Preserves (slots : Array Slot) (rename : Nat → Nat) :=
-  ∀ i, typeAt slots (rename i) = typeAt slots i
+  ∀ i, Slot.typeAt? slots (rename i) = Slot.typeAt? slots i
 
 structure Typed (slots : Array Slot) (r : ReadMap) : Prop where
   places : Preserves slots r.slot
@@ -20,7 +18,7 @@ theorem Typed.identity (slots : Array Slot) : Typed slots ⟨id,id⟩ :=
 
 theorem Preserves.width (typed : Preserves slots rename) (i) : rename i < slots.size ↔ i < slots.size := by
   have both := congrArg Option.isSome (typed i)
-  by_cases old : i < slots.size <;> by_cases new_ : rename i < slots.size <;> simp_all [typeAt] <;> omega
+  by_cases old : i < slots.size <;> by_cases new_ : rename i < slots.size <;> simp_all [Slot.typeAt?] <;> omega
 
 theorem Typed.operand (typed : Typed slots r) (role) : Preserves slots (r.operand role) := by
   cases role <;> first | exact typed.places | exact fun _ => rfl

@@ -11,20 +11,12 @@ def select (lanes bit row lane : Nat) :=
   let half := if row &&& bit == 0 then 0 else lanes / 2
   group + half + (if lane &&& bit == 0 then 0 else lanes)
 
-private abbrev Selection := Nat → Nat → Nat → Nat
+abbrev Selection := Nat → Nat → Nat → Nat
 
 /-- A butterfly stage pairs registers whose indices differ in one bit. -/
-private def pair (bit row : Nat) :=
+def pair (bit row : Nat) :=
   let first := row - (row &&& bit)
   (first, first + bit)
-
-private def origin (lanes : Nat) (pick : Selection) : Nat → Nat → Nat → Nat × Nat
-  | 0, row, lane => (row,lane)
-  | stage+1, row, lane =>
-    let bit := 2^stage
-    let pos := pick bit row lane
-    let (x,y) := pair bit row
-    origin lanes pick stage (if pos < lanes then x else y) (pos % lanes)
 
 private def shuffles (rows lanes : Nat) (pick : Selection)
     (reg : Nat → Nat → String) (ty : String) : Array String := Id.run do
@@ -37,13 +29,6 @@ private def shuffles (rows lanes : Nat) (pick : Selection)
       lines := lines.push s!"{ty} {reg (stage+1) row} = __builtin_shufflevector({reg stage x}, {reg stage y}, {String.intercalate ", " mask});"
   return lines
 
-/-- The source position in each emitted pack, for all used square tiles. -/
-theorem ordered_columns : [1,2,3].all (fun depth =>
-    let n := 2^depth
-    (List.range n).all (fun j => (List.range n).all
-      (fun i => origin n (select n) depth (column depth j) i == (i,j)))) = true := by
-  decide
-
 /-- Zip groups of 1, 2, 4, … lanes across pairs of rows. Each stage moves one
     axis bit into the lane index. The final registers are in bit-reversed column order. -/
 def zip (lanes : Nat) (reg : Nat → Nat → String) : Array String :=
@@ -54,10 +39,10 @@ def tileLanes := 4
 
 /-- Keep neighboring fields together through the first shuffle when
     a whole square would exceed the logical group. -/
-private def defaultBlock (cols : Nat) :=
+def defaultBlock (cols : Nat) :=
   if cols * cols > recordLanes then cols / 2 else 1
 
-private def smallerBlocks (cols lanes : Nat) : List Nat :=
+def smallerBlocks (cols lanes : Nat) : List Nat :=
   if cols > lanes then [] else
   (List.range (defaultBlock cols)).filter fun k => k != 0 && k &&& (k - 1) == 0
 
@@ -74,7 +59,7 @@ def firstBlock (cols lanes little big : Nat) : Nat :=
 /-- Once each half of a record fills a pack, the two halves are
     independent squares. Transpose each by exchanging one bit of
     the row with the matching bit of the lane. -/
-private def splitBlock (cols lanes block bit row lane : Nat) :=
+def splitBlock (cols lanes block bit row lane : Nat) :=
   let packs := cols / lanes
   if packs > 1 && bit >= packs then
     let side := lane &&& (bit / packs)
@@ -87,15 +72,6 @@ private def splitBlock (cols lanes block bit row lane : Nat) :=
 /-- The first split moves the chosen column bit to bit zero of the register. -/
 def fieldRegister (block field : Nat) :=
   field - field % (2 * block) + field % block * 2 + field / block % 2
-
-/-- A deinterleaved vector contains one column of the source records in order. -/
-theorem ordered_fields : [recordLanes,tileLanes].all (fun lanes => [1,2,3].all (fun depth =>
-    let cols := 2^depth
-    (defaultBlock cols :: smallerBlocks cols lanes).all fun block =>
-      (List.range cols).all (fun f => (List.range lanes).all fun i =>
-        let (r,j) := origin lanes (splitBlock cols lanes block) depth (fieldRegister block f) i
-        r*lanes+j == i*cols+f))) = true := by
-  decide
 
 /-- Each stage moves one column bit out of the lane index. -/
 def unzipFields (cols lanes block : Nat) (reg : Nat → Nat → String) (ty : String) : Array String :=

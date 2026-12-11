@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend.Layouts.Groups
 import Vive.Frontend.Layouts.Constraints
-import Vive.Source.Module
 
 namespace Vive.Frontend.Layouts
 

@@ -1,32 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
-import Vive.Core.Optimize.Loops.Storage.Carry
+import Vive.Core.Optimize.Loops.Storage.Plan
 import Vive.Core.Optimize.Loops.Storage.Producers
-import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.EffectPlan
 
 namespace Vive.Core.Loops.Storage
-
-structure Sites extends Probe where
-  linkedIndex : Bool
-  readAhead : Bool
-  /-- Whole-graph mutation analysis is advisory. Only loop inspection
-      requests it. Sparse cells retain their capacity and occupancy test. -/
-  publications : Thunk Issuance
-
-def Sites.cellReason (s : Sites) : String :=
-  if !s.linkedIndex then "the borrow does not follow a proved nonzero link" else
-    s.publications.get.reason?.getD "the recognized publications lack a proof of link preservation"
-
-structure Plan (p : CheckedProc) where
-  sites : Array Sites := #[]
-  checked : ∀ s ∈ sites, Cursor.checked p s.toProbe s.linkedIndex := by simp
-  carries : ∀ s ∈ sites, s.readAhead = Cursor.carries p s.toProbe := by simp
-
-instance : Inhabited (Plan p) := ⟨{}⟩
-
-/-- The flag applies only to the directory's metadata read. -/
-def Plan.guardAt? (plan : Plan p) (pc : Nat) : Option Sites :=
-  plan.sites.find? (·.metadata == pc)
 
 abbrev Prepared := Std.HashMap String Issuance
 

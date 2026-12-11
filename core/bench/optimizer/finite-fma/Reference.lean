@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.IEEE.ArithmeticProofs
 import Vive.Core.Optimize.FmaGroups
 import Vive.Core.Optimize.FiniteFma
 import Vive.Core.ReadWindowBounds
