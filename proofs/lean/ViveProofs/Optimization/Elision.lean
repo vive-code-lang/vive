@@ -57,15 +57,17 @@ private theorem reduce (r : Rule) (rule : r ∈ Rule.instruction n op ok)
 
 private theorem instruction (edge : (dst,e) ∈ edges len inputs inst) (rule : r ∈ e.rules) :
     ∃ op ok, r ∈ Rule.instruction len op ok := by
-  unfold edges at edge; split at edge
-  · obtain ⟨_,rfl⟩ := Prod.mk.inj (List.mem_singleton.mp edge)
+  cases inst with
+  | ret _ | fault => contradiction
+  | jump _ =>
+    obtain ⟨_,rfl⟩ := Prod.mk.inj (List.mem_singleton.mp edge)
     simp at rule
-  · rcases List.mem_cons.mp edge with h|h
+  | step op _ _ =>
+    rcases List.mem_cons.mp edge with h|h
     · obtain ⟨_,rfl⟩ := Prod.mk.inj h
-      exact ⟨_,true,rule⟩
+      exact ⟨op,true,rule⟩
     · obtain ⟨_,rfl⟩ := Prod.mk.inj (List.mem_singleton.mp h)
-      exact ⟨_,false,rule⟩
-  · contradiction
+      exact ⟨op,false,rule⟩
 
 /-- Syntactic reachability within the scope of a checked table. -/
 inductive Reached (p : CheckedProc) (inputs : Frames) (scope : Scope) : Nat → Prop where
