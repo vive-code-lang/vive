@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.States
-import Vive.Core.Native.BoundsProof
+import Vive.Core.Optimize.ElisionProof
 
 /-! An omitted octet guard is justified at every visit, including
     in a recursive helper. The suspended frames supply a path from
