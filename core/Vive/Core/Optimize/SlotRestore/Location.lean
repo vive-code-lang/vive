@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrameProof
-import Vive.Core.Optimize.SlotRestore
+import Vive.Core.Optimize.SlotRestore.Holder
 import Vive.Core.Result.Lists
 
 /-! Follow a logical store location through packing, unpacking and calls.
@@ -27,16 +27,8 @@ private def scatter (s : Slots) (fs : List Nat) (vs : List Value) :=
   (fs.zip vs).foldl (fun frame (i,v) => frame.set! i (some v)) s
 
 private theorem scatter_away (away : k ∉ fs) : (scatter s fs vs)[k]? = s[k]? := by
-  induction fs generalizing s vs with
-  | nil => rfl
-  | cons i fields ih =>
-    cases vs with
-    | nil => rfl
-    | cons v vals =>
-      simp only [List.mem_cons,not_or] at away
-      change (scatter (s.set! i (some v)) fields vals)[k]? = _
-      rw [ih away.2]
-      simp [Array.set!_eq_setIfInBounds, Ne.symm away.1]
+  exact Range.assigned_other s (fs.zip vs) some
+    fun _ pair same => away (same ▸ (List.of_mem_zip pair).1)
 
 private theorem scatter_read (field : fs[j]? = some k) (val : vs[j]? = some v)
     (last : k ∉ fs.drop (j+1)) (read : liveAt (scatter s fs vs) k = .ok x) : x = v := by
@@ -129,5 +121,13 @@ theorem following (loc : h.after? op ok = some g) (before : Located h s y)
   · split at loc
     · exact move loc before
     · contradiction
+
+theorem indexed_after (loc : h.indexedAfter? idx op ok = some g) (before : Located h s v)
+    (keep : Unchanged op ok s t) (move : Relocation op s t) :
+    Located g t v ∧ readArg t idx = readArg s idx := by
+  unfold Holder.indexedAfter? at loc
+  split at loc
+  · exact ⟨following loc before keep move, unchangedWord (by assumption) keep⟩
+  · contradiction
 
 end Vive.Core.SlotRestore
