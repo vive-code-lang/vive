@@ -11,15 +11,19 @@ inductive ParamStep where
   | element (ty : Ty)
   | fields (members : List Field)
 
-def ParamStep.children (step : Ty → Option ParamStep) (t : Ty) : Except String (List Ty) :=
-  match step t with
+abbrev ParamStep.expand : Option ParamStep → Except String (List Ty)
   | none => .error ""
   | some (.done _) => .ok []
   | some (.element e) => .ok [e]
   | some (.fields fs) => .ok (fs.map Field.ty)
 
-def ParamStep.parameters (step : Ty → Option ParamStep) (t : Ty) : List String :=
-  match step t with | some (.done ps) => ps | _ => []
+abbrev ParamStep.names : Option ParamStep → List String
+  | some (.done ps) => ps
+  | _ => []
+
+def ParamStep.children (step : Ty → Option ParamStep) (t : Ty) := ParamStep.expand (step t)
+
+def ParamStep.parameters (step : Ty → Option ParamStep) (t : Ty) := ParamStep.names (step t)
 
 /-- Visit each reachable nominal specialization once, in field order.
     A recursive edge contributes no additional leaf or requirement. -/
@@ -27,8 +31,7 @@ def ParamStep.parameters (step : Ty → Option ParamStep) (t : Ty) : List String
   match step t with
   | none => none
   | some (.done ps) => some ps
-  | _ => (Analysis.Reachable.reachableFromRoots [t] (ParamStep.children step)).toOption.map
-      fun nodes => (nodes.flatMap (ParamStep.parameters step)).eraseDups
+  | _ => (Analysis.Reachable.collectFromRoots [t] step ParamStep.expand ParamStep.names).toOption.map List.eraseDups
 
 /-- Transferring a value gives one worker custody. Sharing gives several
     workers read access to the same reachable representation. -/
