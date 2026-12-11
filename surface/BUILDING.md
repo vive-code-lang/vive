@@ -30,7 +30,7 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 
 Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same value format on a public package function. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
 
-`run FILE NAME VALUE...` runs a Core procedure. Pass decimal integers, `hex:0123` for bytes or `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
+`run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
 For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
 

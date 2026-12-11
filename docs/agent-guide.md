@@ -36,7 +36,7 @@ fn test_score()
 
 `places: word` defaults types to word. `=>` takes the final expression as one anonymous result. `?` propagates refusal. The last test detects unexpected success.
 
-`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order. Use `hex:010203` for bytes, `span:10,20` for words. Zero or several results form an array. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
+`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Boolean procedure results are 1 or 0. Zero or several results form an array. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
 
 ### Smallest useful project
 

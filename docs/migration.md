@@ -160,8 +160,9 @@ and the [numeric control](numeric-control.md) for build options.
 ### Pass views and read multiple results
 
 `./vive run FILE NAME` accepts `hex:0123` for a byte view and `span:10,20`
-for a read-only word span. Pass live inputs in declaration order. One
-integer result keeps its scalar format. Zero or several results form an
+for a read-only word span. Pass live inputs in declaration order.
+For Boolean inputs use `true` or `false`. Boolean procedure results
+are 1 or 0, just as in C. One result keeps its scalar format. Zero or several results form an
 array. On refusal `result` is null. Earlier byte edits are still visible
 in `mutableBytes`. See [worked calls](../core/bench/host-results/README.md#compare-success-refusal-and-fault).
 

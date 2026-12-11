@@ -20,6 +20,7 @@ private def region (index : Nat) (ty : String) (values : List String) (writable 
 private def argument (i : Nat) (a : Argument) : ArgumentC :=
   match a.value with
   | .word rep n => {parameters := [(rep.ctype,s!"({rep.ctype})UINT64_C({n})")]}
+  | .boolean b => {parameters := [("bool",toString b)]}
   | .bytes data writable => region i "uint8_t" (data.data.toList.map (toString ·.toNat)) writable
   | .span data => region i "uint64_t" (data.toList.map fun n => s!"UINT64_C({n})") false
 
