@@ -130,7 +130,7 @@ private def presentType (symbols : Symbols) (name : String) (s : Symbol) : Symbo
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
-  let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
+  let records := Core.Record.byName types
   for unit in units do
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words

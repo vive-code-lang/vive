@@ -89,7 +89,7 @@ def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Res
 
 def checkTables (p : Checked) : Result Unit := do
   let procs := Thunk.mk fun _ => p.proceduresByName
-  let records := Thunk.mk fun _ => Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let records := Thunk.mk fun _ => Record.byName p.records
   for proc in p.procs do
     if let some spec := proc.decl.tabulate then
       let loc := if spec.location.isEmpty then proc.decl.location else spec.location

@@ -10,6 +10,7 @@ import Vive.Core.Aliases
 import Vive.Core.ByteFields
 import Vive.Core.ByteMap
 import Vive.Core.Foreign.Parameters
+import Vive.Core.IR.StoredTypes
 import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
 import Vive.Core.SourceScope
@@ -157,7 +158,7 @@ def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) := 
 /-- Check a default against the resolved type, including aliases, before
     publishing a source header. The checked record carries only its layout. -/
 def checkFieldDefaults (modules : List Vive.Source.Module) (records : List Record) : Result Unit := do
-  let byName := Thunk.mk fun _ => Std.HashMap.ofList (records.map fun r => (r.name,r))
+  let byName := Thunk.mk fun _ => Record.byName records
   for m in modules do
     for d in m.declarations do
       let some defaults := d.fieldDefaults? | continue
