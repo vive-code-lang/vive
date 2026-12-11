@@ -419,7 +419,7 @@ fn observe(x:word) -> y:word = x.read()?
     caller = "pub fn sum(c:Row, d:q.Row) -> word = add(c,d)? +% source.last(d.item,d.item)?;"
     nested = "pub fn read(box:&q.Wrap<q.Row>) -> word = box.body.item.x;"
     files = {
-        "leaf": "pub struct Row { x:word; }",
+        "leaf": "pub struct Row { x:word; }\npub fn x(n:word) -> word = n;",
         "box": "import leaf as l;\npub record Row { item:l.Row; }\npub fn last(a b:l.Row) -> word = b.x;\n"
                "pub record Wrap<T> { body:T; }",
         "main": f"import box as source; import box as q;\npub record Row {{ x:word; }}\n{local}\n{caller}\n{nested}",
@@ -469,6 +469,20 @@ fn observe(x:word) -> y:word = x.read()?
     ], "--project", project)
     assert values[2]["contents"]["value"] == "x: word" and values[4] is None, values
     assert [v["label"] for v in values[3]] == ["box.body.item.x"], values[3]
+
+    # A packed qualifier has a name but no source site, even when the
+    # caller also uses that name for a parameter.
+    call = "pub fn read(l:&l.Row) -> word = l.x(l.x)?;"
+    values = session([
+        message("initialize", {"capabilities": {}}, 1),
+        open_file("main", "module main; import leaf as l;\n" + call + "\n"),
+        ask(2, "definition", "main", 1, call.index("l.x")),
+        ask(3, "hover", "main", 1, call.rindex("x")),
+        ask(4, "hover", "main", 1, call.index("l.x")),
+        message("shutdown", id=5), message("exit"),
+    ], "--project", project)
+    assert values[2] is None and values[4]["contents"]["value"] == "module leaf", values
+    assert values[3]["contents"]["value"] == "x: word", values
 
     # Lowering replaces the child inputs with one owner and two bounds each.
     manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')

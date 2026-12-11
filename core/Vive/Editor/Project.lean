@@ -262,7 +262,12 @@ def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatal
   let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: ctx.owner.imports.toList
   for (alias,key) in aliases do
     let .ok m := ctx.scope.module? key | continue
-    idx := idx.qualifier alias ((catalog.origins[m.origin]?).map (·.symbol))
+    -- An archive can name a qualifier without supplying a definition site.
+    let header := (catalog.origins[m.origin]?).map (·.symbol)
+    let module_ := header.getD {
+      name := m.name, target := m.origin, kind := .module
+      presentation := .pure {detail := "module " ++ m.name}}
+    idx := idx.qualifier alias (some module_)
     let names := m.order.toList ++ m.schemes.keys ++ m.core.keys ++ m.types.keys ++ m.nominals.keys
     for n in names do
       let target := if alias.isEmpty then n else alias ++ "." ++ n
