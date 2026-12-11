@@ -181,13 +181,9 @@ theorem analyze_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut}
   | none => simp [solved, Array.getElem?_replicate] at selected
   | some table =>
     have initial : Holds [] startState := fun _ h => by cases h
-    obtain ⟨facts, atBlock, valid⟩ := facts_on_visit solved initial
-      (fun eq old => beq_iff_eq.mp eq ▸ (fun f hf => old f
-        (List.contains_iff_mem.mp (List.mem_filter.mp hf).2)))
-      (fun {pc fs x dst y} valid ⟨e, mem, taken⟩ =>
-        ⟨((effect e).apply fs).take factLimit, List.mem_map.mpr ⟨(dst,e), mem, rfl⟩,
-          fun f hf => effect_sound e valid taken f (List.mem_of_mem_take hf)⟩) trace
-    change (table[pc]?).join = some facts at atBlock
+    obtain ⟨facts, atBlock, valid⟩ := FlowGraph.onVisit solved initial
+      (fun old f hf => old f (List.contains_iff_mem.mp (List.mem_filter.mp hf).2))
+      (fun valid taken f h => effect_sound _ valid taken f (List.mem_of_mem_take h)) trace
     simp only [solved, Array.getElem?_mapIdx, List.getElem?_toArray, atPC, atBlock] at selected
     have picked : select facts (·.typed ctx.1.1) s i = some a := Option.some.inj selected
     obtain ⟨cell, found, rfl⟩ := Option.map_eq_some'.mp picked
