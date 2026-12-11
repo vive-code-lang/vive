@@ -82,7 +82,7 @@ class _Queries:
             raise RuntimeError('Core declaration query returned malformed JSON') from error
 
 
-def read_projection(source, *, within=False, lake=None, engine='interpreted',
+def read_projection(source, *additional, within=False, lake=None, engine='interpreted',
                     projection='interface', batch=None):
     """Run Core's declaration command after refreshing the selected engine."""
     if engine not in ('interpreted', 'compiled'):
@@ -109,6 +109,7 @@ def read_projection(source, *, within=False, lake=None, engine='interpreted',
     elif projection != 'interface':
         arguments.append('--' + projection)
     arguments.append(source)
+    arguments.extend(Path(root).resolve(strict=True) for root in additional)
     if batch is not None:
         return batch.read(executable, dependency, arguments, source)
     with query_batch() as queries:

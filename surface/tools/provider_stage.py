@@ -17,7 +17,7 @@ class StagedProvider:
         return self.staged.require_current(lake=lake, engine=engine)
 
 
-def stage_provider(provider_path, directory, *, lake=None, engine='interpreted', batch=None):
+def stage_provider(provider_path, directory, *, additional=(), lake=None, engine='interpreted', batch=None):
     """Copy captured bytes, then admit only the exact relocated Core closure.
 
     Core remains the import resolver. Absolute imports load outside this private
@@ -25,10 +25,11 @@ def stage_provider(provider_path, directory, *, lake=None, engine='interpreted',
     fail loading because symlinks are never cloned. No interface equality or
     execution/profile authority follows from successful materialization.
     """
-    requested = Path(provider_path).absolute()
-    if requested.resolve(strict=True) != Path(os.path.abspath(requested)):
-        raise ValueError('provider staging requires a nonsymlink entry path')
-    original = provider_snapshot.capture(requested, lake=lake, engine=engine, batch=batch)
+    requested = [Path(path).absolute() for path in (provider_path, *additional)]
+    for path in requested:
+        if path.resolve(strict=True) != Path(os.path.abspath(path)):
+            raise ValueError('provider staging requires a nonsymlink entry path')
+    original = provider_snapshot.capture(*requested, lake=lake, engine=engine, batch=batch)
     paths = [Path(name) for name, _ in original.sources]
     common = Path(os.path.commonpath([str(path.parent) for path in paths]))
     directory = Path(directory).absolute()
@@ -41,10 +42,10 @@ def stage_provider(provider_path, directory, *, lake=None, engine='interpreted',
         with target.open('xb') as stream:
             stream.write(text.encode('utf-8'))
         target.chmod(0o600)
-    expected_entry = mapping[original.entry]
-    staged = provider_snapshot.capture(expected_entry, lake=lake, engine=engine, batch=batch)
+    relocated = [mapping[root] for root in original.roots]
+    staged = provider_snapshot.capture(*relocated, lake=lake, engine=engine, batch=batch)
     expected = tuple((str(mapping[name]), text) for name, text in original.sources)
-    if (staged.entry != str(expected_entry) or staged.sources != expected or
+    if (staged.roots != tuple(map(str, relocated)) or staged.sources != expected or
             any(not Path(name).is_relative_to(directory) for name, _ in staged.sources)):
         raise ValueError('provider staging requires the exact relocated source closure')
     return StagedProvider(original, staged, mapping)

@@ -66,6 +66,19 @@ class ProviderSnapshots(unittest.TestCase):
         with self.assertRaises(EditError):
             value.check_bytes()
 
+    def test_multiple_roots_preserve_private_scopes_and_track_each_requested_path(self):
+        providers = Path(__file__).resolve().parents[1] / 'build/library-provider/provider'
+        alias = self.path.parent / 'alias.vive'
+        alias.symlink_to(providers / 'right.vive')
+        value = snapshot.capture(providers / 'left.vive', alias, engine='surface')
+        self.assertEqual([p['name'] for p in value.interface['procedures']], ['left', 'right'])
+        self.path.write_bytes(alias.read_bytes())
+        alias.unlink()
+        alias.symlink_to(self.path)
+        with self.assertRaises(EditError) as error:
+            value.require_current(mode='sources', engine='surface')
+        self.assertEqual(error.exception.code, 'E_STALE')
+
     def test_current_check_recaptures_closure_not_only_old_file_bytes(self):
         before = self.decode()
         other = self.path.parent/'unused.vive'; other.write_text('private dependency')
@@ -126,7 +139,7 @@ class ProviderSnapshots(unittest.TestCase):
 
     def test_final_recheck_compares_exact_closure_beside_revision(self):
         before = self.decode()
-        for change in (dict(entry=str(self.path.parent/'other.vive')),
+        for change in (dict(roots=(str(self.path.parent/'other.vive'),)),
                        dict(sources=before.sources+((str(self.path.parent/'extra.vive'), 'extra'),))):
             inconsistent = replace(before, **change)  # Same supplied revision, changed closure.
             for mode, transport in (('checked', 'capture'), ('sources', 'capture_sources')):

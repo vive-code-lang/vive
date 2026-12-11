@@ -97,7 +97,7 @@ class CustodyDependencyControls(unittest.TestCase):
         root = SimpleNamespace(path=ENTRY, text=SOURCE)
         interface = deepcopy(INTERFACE if interface is None else interface)
         snapshot = SnapshotObservation(PROVIDER, PROVIDER_ENTRY, tuple(sources), canonical(interface))
-        closure = SourceClosure(Path(PROVIDER), PROVIDER_ENTRY, tuple(sources), 'source-revision-unused-here')
+        closure = SourceClosure((Path(PROVIDER),), (PROVIDER_ENTRY,), tuple(sources), 'source-revision-unused-here')
         # No capture/memfd/ELF is simulated; query must never be used by factory.
         session = SealedQuery(-1, (0, 0, 0), 'unselected-test-artifact', 'unselected-test-record')
         provider = CustodyProvider(closure, snapshot, session, ENTRY.parent, (33554432, 65536, 120))

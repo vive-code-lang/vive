@@ -64,7 +64,7 @@ class ProviderStageTests(unittest.TestCase):
             'extra': lambda s: replace(s, sources=s.sources + ((str(self.destination / 'extra.vive'), 'extra'),)),
             'outside': lambda s: replace(s, sources=(*s.sources[:-1], (str(self.source / 'right/piece.vive'), self.texts[-1][1]))),
             'changed': lambda s: replace(s, sources=((s.sources[0][0], 'changed'), *s.sources[1:])),
-            'entry': lambda s: replace(s, entry=str(self.destination / 'left/piece.vive')),
+            'entry': lambda s: replace(s, roots=(str(self.destination / 'left/piece.vive'),)),
         }
         for name, change in mutations.items():
             with self.subTest(mutation=name):
