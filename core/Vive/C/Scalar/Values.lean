@@ -15,6 +15,8 @@ at division, shift, or arithmetic records undefined behavior.
 
 namespace Vive.C.Scalar
 
+attribute [local csimp] Core.shiftPowers_eq
+
 namespace CType
 
 def pattern (t : CType) (n : Int) := (n % 2 ^ t.bits).toNat

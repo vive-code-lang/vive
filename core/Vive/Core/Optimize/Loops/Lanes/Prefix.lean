@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Comparison
 import Vive.Core.Optimize.Loops.Lanes.Terms
 
 namespace Vive.Core.Loops.Lanes
@@ -12,12 +13,13 @@ structure PrefixTest where
   deriving Inhabited
 
 def PrefixTest.ofComparison (cmp : Cmp) (counterFirst takeTrue : Bool) (bound : Arg) : Option PrefixTest :=
-  match cmp, counterFirst with
-  | .lt, true => some ⟨bound,false,takeTrue⟩
-  | .le, true => some ⟨bound,true,takeTrue⟩
-  | .lt, false => some ⟨bound,true,!takeTrue⟩
-  | .le, false => some ⟨bound,false,!takeTrue⟩
-  | .eq, _ => none
+  let edge := cmp.edge takeTrue
+  match (if counterFirst then edge else edge.flip) with
+  | .less => some ⟨bound,false,true⟩
+  | .atMost => some ⟨bound,true,true⟩
+  | .greater => some ⟨bound,true,false⟩
+  | .atLeast => some ⟨bound,false,false⟩
+  | .equal | .different => none
 
 def Test.prefix? (test : Test) (counter : Nat) (cursors : Array Nat) : Option PrefixTest := do
   let uniform : Value → Option Arg := fun

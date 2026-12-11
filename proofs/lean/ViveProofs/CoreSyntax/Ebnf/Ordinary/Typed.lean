@@ -58,10 +58,10 @@ private theorem Pending.share (h : Pending g xs) (pre : Accepts g prefixName ns)
   obtain ⟨names,final,rest,rfl,first,item,more⟩ := h
   exact ⟨ns ++ names,final,rest,by simp,.more pre first,item,more⟩
 
-private def Follows (g : Rules) (pending : Option Bool) (xs : List String) :=
+private def Follows (g : Rules) (pending : Option Vive.Source.SlotMode) (xs : List String) :=
   if pending.isSome then Pending g xs else Groups g xs
 
-private theorem Pending.follows (s : Syntax g) (p : Pending g xs) (mode : Option Bool) : Follows g mode xs := by
+private theorem Pending.follows (s : Syntax g) (p : Pending g xs) (mode : Option Vive.Source.SlotMode) : Follows g mode xs := by
   cases mode
   · exact p.finish s false
   · exact p

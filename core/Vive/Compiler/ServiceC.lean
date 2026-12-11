@@ -1,15 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Entry
+import Vive.Compiler.Service.Prepared
 import Vive.Core.Native
 
 namespace Vive.Compiler.Service
-
-/-- The public entry and grants used by the wrapper, and the exact
-workers selected for rendering. -/
-structure Prepared where
-  root : Core.CheckedProc
-  grants : Runtime.Service.Grants
-  lowering : Core.Native.Lowering
 
 def prepare (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result Prepared := do
   let (root,grants) ← entry graph

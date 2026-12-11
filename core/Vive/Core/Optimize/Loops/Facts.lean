@@ -45,7 +45,6 @@ private def Definitions.accesses (d : Definitions p) (r : Region) : Array Nat :=
     return lo
   return ((d.accessSites.extract (lower r.first) (lower r.stop)).map Prod.snd).qsort (· < ·)
 
-/-- Values with one definition outside the given natural loop. -/
 private structure Paths where
   members : Std.HashSet Nat := {}
   edges : Std.HashSet (SSA.Edge × Nat) := {}

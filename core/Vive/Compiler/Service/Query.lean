@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Launch
 import Vive.Compiler.Service.Profiles
 import Vive.Core.Reference.Policy.Frame
 
@@ -31,9 +32,6 @@ def restrict (q : Query) (c : RunOptions) : RunOptions :=
   | .transaction => {cancel := c.cancel, deliver := c.deliver, ack := c.ack}
 
 private instance : Inhabited Vive.System.Row := ⟨Vive.System.Row.empty 0⟩
-
-def policy (cfg : RunOptions) (admit := true) : RunPolicy :=
-  {maxElements := if cfg.allocation then ({} : RunPolicy).maxElements else 0,admitParallel := admit}
 
 def protocol : Operation → Query
   | .channel _ | .sendWord .. | .recvWord .. => .channel

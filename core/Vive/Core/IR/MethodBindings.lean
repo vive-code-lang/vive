@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.IR.TypeTuple
 
 namespace Vive.Core
 
@@ -14,19 +14,6 @@ structure MethodBinding where
   origin : String
   location : String
   deriving Repr, Inhabited
-
-/-- Substitute an ordered type tuple under one shared assignment. -/
-def TypeBindings.substTuple (types : List Ty) (bs : List (String × Ty)) :=
-  types.map (·.subst bs)
-
-@[inline] private def TypeBindings.specializeTuple (types : List Ty) (bs : List (String × Ty)) :=
-  match bs with
-  | [] => types
-  | _ => substTuple types bs
-
-@[csimp] private theorem TypeBindings.substTuple_eq : TypeBindings.substTuple = TypeBindings.specializeTuple := by
-  funext types bs
-  cases bs <;> simp [substTuple, specializeTuple, Ty.subst_empty]
 
 /-- An interface implementation for every application of a receiver
     constructor. Its arguments determine the associated types and worker. -/

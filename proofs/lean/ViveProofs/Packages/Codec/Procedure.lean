@@ -10,6 +10,19 @@ open scoped Vive.Compiler.Package.WordCodec
 variant_codec CastEvaluation
 variant_codec ExpressionPolicy
 variant_codec AmbientOp
+
+instance : Roundtrip RegionOp where
+  restored op := by
+    cases op
+    case lend a b =>
+      let row := Lean.Json.mkObj [("address",toJson a),("extent",toJson b)]
+      have fields : fromJson? row = .ok (RegionOp.ofFields a b) := rfl
+      have pair : fromJson? (toJson (a,b)) = .ok (RegionOp.lend a b) := rfl
+      change fromJson? (if !(RegionOp.ofFields a b matches .lend ..) then toJson (a,b) else row) = _
+      cases h : RegionOp.ofFields a b <;> simp [pair,fields,h]
+      simpa [h,RegionOp.fields] using RegionOp.fields_ofFields a b
+    all_goals rfl
+
 variant_codec NativeLeaf
 payload_codec NativeLeaf
 variant_codec Foreign.CType

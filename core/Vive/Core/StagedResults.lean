@@ -1,5 +1,5 @@
 import Vive.Core.IR.Declarations
-import Vive.Analysis.NameIndex
+import Vive.Analysis.Membership
 
 /-! A staged scalar result is private to the body until a successful return. -/
 namespace Vive.Core.StagedResults
@@ -12,8 +12,8 @@ private abbrev freshScalars (d : Proc) :=
 
 private def indexedScalars (d : Proc) :=
   let width := d.args.length
-  Analysis.NameIndex.withMembers width d.yes fun yes =>
-  Analysis.NameIndex.withMembers width d.no fun no =>
+  Analysis.withMembers width d.yes fun yes =>
+  Analysis.withMembers width d.no fun no =>
   d.args.filter fun s => s.ty.isScalar && (!s.live && yes s.name && !no s.name)
 
 @[csimp] private theorem freshScalars_eq : freshScalars = indexedScalars := rfl

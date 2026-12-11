@@ -1,5 +1,6 @@
 import Vive.Core.FieldProjection
 import Vive.Core.Check.BankEffects
+import Vive.Core.DeferredIndex
 import Vive.Core.SourceScope
 import Vive.Core.ScalarInputs.Uses
 import Vive.Core.ScalarInputs.WordActual

@@ -27,7 +27,7 @@ theorem acquired (ok : Package.Plan.acquire env args ty symbol site role = .ok o
 open Vive.Surface.Package.Plan (allocate reusable Lane outputLane reserveOutput)
 
 private theorem extended (h : Extended s r) (name carrier) : Extended s (allocate r name carrier).1 := by
-  let f : Vive.Source.Formal := ⟨name,some carrier,false,false,none⟩
+  let f : Vive.Source.Formal := ⟨name,some carrier,false,.place,none⟩
   have more := h.then_ (added r.slots f false)
   change Added s (r.slots.add f).1 (r.outputs.push (r.slots.add f).2).toList
   simpa using more

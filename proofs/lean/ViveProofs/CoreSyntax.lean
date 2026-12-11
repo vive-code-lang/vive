@@ -15,6 +15,7 @@ import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
+import ViveProofs.CoreSyntax.Policy.Inheritance
 import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Payload
 import ViveProofs.CoreSyntax.Policy.Binding.Compiler
@@ -174,8 +175,8 @@ for a named-frame use. Each member keeps its type, nominal identity,
 ordinal and selected live bit. Group exits list exactly their live
 fields. `Groups.unspellable` excludes internal private bindings from
 the physical lexer, and `Expansion.requirement` follows each original
-read-only requirement to the same formal when expanded names are
-unique. `Linked.declarations_visible` traces any source-spellable
+read-only requirement to the same formal at its expanded position.
+`Linked.declarations_visible` traces any source-spellable
 branded parameter in a foreign ordinary worker to its exposed word
 field in the original frame. The final signature supplies uniqueness
 and resolves its word type in the worker’s own scope.
@@ -313,6 +314,8 @@ labels from the declared fields of source products.
 reference operations. `ReferenceOp.read_iff` distinguishes copying
 a declared place from measuring a built-in descriptor. `apart`
 proves these readings disjoint for the same receiver and path.
+`ReferenceOp.measure_iff` identifies the exact length or capacity
+instruction selected for each descriptor type.
 
 `StorageOp.Data.checked_iff` specifies every direct data command.
 `Data.fields_iff` and `Data.variant_iff` identify the declaration,
