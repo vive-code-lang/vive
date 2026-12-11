@@ -1,10 +1,12 @@
-"""Compare complete .vive files at two Git revisions without changing the checkout."""
+"""Compare .vive files at two Git revisions without changing the checkout."""
 import argparse
 import io
 import json
 import subprocess
 
 import tiktoken
+
+from source_text import omit_comments, omit_payloads
 
 
 def git(*args, **kwargs):
@@ -60,6 +62,9 @@ def main():
     parser.add_argument("after", help="candidate commit")
     parser.add_argument("paths", nargs="*", help="files or directories relative to the repository root")
     parser.add_argument("--exclude", action="append", default=[], help="directory to omit (repeatable)")
+    parser.add_argument("--omit-comments", action="store_true", help="exclude Vive comments")
+    parser.add_argument("--omit-tables", nargs="+", default=[], metavar="NAME",
+                        help="exclude payloads of the named literal tables")
     args = parser.parse_args()
     revisions = [git("rev-parse", rev + "^{commit}").decode().strip()
                  for rev in (args.before, args.after)]
@@ -68,6 +73,17 @@ def main():
     sources = read_sources(set(before.values()) | set(after.values()))
     report = {"before": revisions[0], "after": revisions[1],
               "paths": args.paths, "excluded": args.exclude, "tiktoken": tiktoken.__version__}
+    if args.omit_comments:
+        sources = {blob: omit_comments(text) for blob, text in sources.items()}
+        report["omit_comments"] = True
+    if args.omit_tables:
+        names = set(args.omit_tables)
+        omitted = {}
+        for blob, text in sources.items():
+            sources[blob], omitted[blob] = omit_payloads(text, names)
+        report["omitted_tables"] = {"names": args.omit_tables,
+                                    "before": sum(omitted[blob] for blob in before.values()),
+                                    "after": sum(omitted[blob] for blob in after.values())}
     for encoding in ("cl100k_base", "o200k_base"):
         report[encoding] = compare(before, after, sources, encoding)
     print(json.dumps(report, indent=2))
