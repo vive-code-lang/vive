@@ -11,7 +11,7 @@ namespace ViveProofs.Parser.Declarations
 open Vive.Surface (Token Cursor)
 open Grammar (Rules Rule)
 open Grammar.Delimiters (balanced effect step walk ends mark last)
-open Grammar.Lexer (depthAt boundary keywordAt Fallback PhysicalProc)
+open Grammar.Lexer (depthAt boundary keywordAt PhysicalProc)
 
 def stops (g : Rules) (name : String) := ends g g.length (.ref name) true
 
@@ -89,7 +89,7 @@ private theorem positions (v : Visibility s pub u) (inside : s.pos < s.tokens.si
     exact step_live marked inside (by simp [yes])
 
 theorem Ready.proc (h : Ready s) (marked : Terminated s.tokens) (v : Visibility s pub u)
-    (proc : IsFrame u) : Fallback s.tokens false := by
+    (proc : IsFrame u) : Grammar.Lexer.Fallback s.tokens false := by
   obtain ⟨idx,live⟩ := positions v h.inside marked
   obtain ⟨kw,next⟩ := proc
   have forward := v.span.forward
