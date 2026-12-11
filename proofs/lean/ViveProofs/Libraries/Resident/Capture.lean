@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Resident.Window
+import ViveProofs.Surface.Frontend
 
 namespace ViveProofs.Libraries.Resident
 
-open Vive.Core Reference Library IndexedSort
+open Vive.Core
 
 /-- Recognition of a specific named source operation. The witness
     describes a single concrete implementation in the selected graph. -/
