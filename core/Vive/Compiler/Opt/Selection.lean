@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.NameIndex
 import Vive.Compiler.SiteSelector
 import Vive.Core.KeyLower
 
@@ -22,22 +21,13 @@ structure Root where
   concrete : Thunk (Result NamedGraph) :=
     Thunk.mk fun _ => program.reachableNamed name
 
-/-- Resolve a concrete symbol to its linked declaration and type arguments.
-    Generated key helpers need not have a declaration in the input. -/
-def Root.origins (entry : Root) (names : List (ProcInstance × String)) :
-    Analysis.NameIndex (Option ProcInstance) :=
-  let linked := Analysis.Associations.indexBy Prod.snd Prod.fst names
-  let originals := entry.program.proceduresByName
-  ⟨fun n => linked[n]? <|> originals[n]?.map fun _ => ⟨n,[]⟩⟩
-
 def matchesInstance (name : String) (i : ProcInstance) :=
   i.name == name || i.spelling == name
 
 /-- Imported declarations can have both a module-local spelling and
     a distinct linked name, even when no generic worker was generated. -/
-private def Root.authored (entry : Root) (graph : Checked) (names : List (ProcInstance × String))
-    (name : String) : List (ProcInstance × String) :=
-  let origin := entry.origins names
+private def authored (graph : Checked) (names : InstanceNames.Rows) (name : String) : InstanceNames.Rows :=
+  let origin := InstanceNames.reader names
   graph.procs.filterMap fun q => do
     let i ← origin.get q.decl.name
     let source := {i with name := q.decl.sourceName}
@@ -50,7 +40,7 @@ def Root.select (entry : Root) (worker : Option String := none) : Result Selecti
   let name := worker.getD root
   let resolved ← if (graph.findProc? name).isSome then pure name else
     let linked := names.filter fun (i,_) => matchesInstance name i
-    match (if linked.isEmpty then entry.authored graph names name else linked) with
+    match (if linked.isEmpty then authored graph names name else linked) with
     | [(_,symbol)] => pure symbol
     | [] => pure name
     | hits =>

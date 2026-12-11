@@ -20,19 +20,13 @@ def Assignment.ofDecl (records : List Record) (providers : Std.HashMap String (L
 
 structure WorkerOrigins where
   records : List Record
-  links : Option (Std.HashMap String ProcInstance)
+  identify : String → Option ProcInstance
   originals : Std.HashMap String CheckedProc
   providers : Std.HashMap String (List String)
 
-def WorkerOrigins.build (p : Checked) (named : List (ProcInstance × String))
+def WorkerOrigins.build (p : Checked) (named : InstanceNames.Rows)
     (providers : Std.HashMap String (List String)) : WorkerOrigins :=
-  let links := if named.isEmpty then none else some (Std.HashMap.ofList (named.map fun (i,n) => (n,i)))
-  ⟨p.records,links,p.proceduresByName,providers⟩
-
-def WorkerOrigins.identify (o : WorkerOrigins) (n : String) : Option ProcInstance :=
-  match o.links with
-  | none => some ⟨n,[]⟩
-  | some links => links[n]?
+  ⟨p.records,(InstanceNames.reader named).get,p.proceduresByName,providers⟩
 
 def WorkerOrigins.resolve (o : WorkerOrigins) (q : CheckedProc) : Option Assignment := do
   let inst ← o.identify q.decl.name
