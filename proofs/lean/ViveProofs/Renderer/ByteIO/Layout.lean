@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CopyBytes.Fields
+import Vive.Core.FieldSlice
 import ViveProofs.Renderer.ByteIO.Model
 
 /-! Packed elements in the reference machine and the two C
@@ -34,6 +34,19 @@ theorem assembled (l : ByteLayout) (v : ByteView) (m : Memory) (i : Nat) :
     assemble (lanes l) (fetch v m i) = v.wordAt m i l := by
   rw [CopyBytes.wordAt_eq, assemble, lanes, List.foldl_map]
   rfl
+
+theorem region (view : Reference.ByteView) (mem : Reference.Memory) (i : Nat) (l : ByteLayout) :
+    decode l.bigEndian
+      (List.ofFn fun k : Fin l.bytes => mem.regions[view.region]![view.start + i + k.val]!) =
+        (view.wordAt mem i l).toNat := by
+  rw [←FieldSlice.pack_wordAt]
+  unfold decode FieldSlice.regionOctets
+  congr 1
+  cases h : l.bigEndian
+  · rfl
+  apply List.ext_getElem (by simp)
+  intro j _ _
+  simp [order,List.getElem_reverse]
 
 theorem read_eq (l : ByteLayout) (host : Host) (v : ByteView) (m : Memory) (i : Nat) :
     (layout l).read host (fetch v m i) = v.wordAt m i l := by

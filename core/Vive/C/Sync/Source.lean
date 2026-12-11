@@ -21,7 +21,7 @@ def declarations (read : Tokens → Option α) : List String → Option α
     of the same structure type without a displacement. -/
 def pointer (text alias : String) : Option String := do
   let head := "static " ++ alias ++ " *"
-  let ts ← chunk (· == "}") ((text.splitOn "\n").dropWhile (!·.startsWith head))
+  let ts ← Scalar.Lexer.tokenize (← Scalar.Header.functionText text head)
   let .name fn :: .symbol "(" :: .name "uint64_t" :: .name k :: rest ← Scalar.Header.consume head ts | none
   guard (Scalar.Lexer.identifier fn && Scalar.Lexer.identifier k && fn != k && k != alias)
   Scalar.Header.complete (") { return (" ++ alias ++ " *)(uintptr_t)" ++ k ++ "; }") rest

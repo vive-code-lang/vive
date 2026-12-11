@@ -82,9 +82,9 @@ private theorem Appends.opened {children : List Slot} {n : String} {args : List 
     Appends records origin (frame slots) (frame (slots ++ children.toArray)) plan
       (plan.append ⟨root,List.range' slots.size (r.fieldsAt args).length⟩ fresh) := by
   refine ⟨base.pref,base.keeps,fun compatible valid p mem => ?_⟩
-  obtain prior | now := List.mem_append.mp mem
+  obtain prior | now := Array.mem_push.mp mem
   · exact valid _ prior
-  cases List.mem_singleton.mp now
+  cases now
   simp only [frame,Array.toList_append,List.map_append,List.toList_toArray] at compatible
   have item : (frame slots)[root]?.map Cell.ty = some (.named n args) := by
     simpa [frame,List.getElem?_map,Function.comp_def] using parent
@@ -126,16 +126,10 @@ theorem expose {b out : PlaceOperands.Builder} (ok : b.expose rs d root = .ok (o
   exact ⟨by simpa using bound,project parent found opened (List.mem_zipIdx_iff_getElem?.mp field_)⟩
 
 theorem place {b out : PlaceOperands.Builder} (ok : b.place rs d root fields = .ok (out,i)) :
-    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  induction fields generalizing b root with
-  | nil => cases Except.ok.inj ok; exact .refl _
-  | cons n fs ih =>
-    rw [PlaceOperands.Builder.place,List.foldlM_cons] at ok
-    obtain ⟨⟨next,k⟩,done,rest⟩ := bind_ok ok
-    obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done
-    obtain ⟨⟨worker,idx⟩,added,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    exact (expose added).trans (ih rest)
+    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan :=
+  PlaceOperands.Builder.place_preserves ok
+    (fun next => Appends rs d.layoutSite (frame b.slots) (frame next.slots) b.plan next.plan)
+    (.refl _) (fun prior hit => prior.trans (expose hit))
 
 theorem actual (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (out,k)) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by

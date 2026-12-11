@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.FrameInterface
+import Vive.Source.FrameSource
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
-import Vive.Source.Bodies.Dispatch
 import Vive.Source.Headers.Dimensions
 import Vive.Source.NumericTables
 import Vive.Surface.Frame.CallScope.Methods
@@ -15,18 +14,6 @@ import Vive.Surface.Frame.VariantCodes
 /-! Bind a module's declarations in source order before elaborating
     bodies. The lexical scope changes at each header. The body pass
     uses two caches keyed by the original header line number. -/
-namespace Vive.Source
-
-/-- Lexical names available before a file's first header. -/
-structure HeaderBindings where
-  types : Surface.Frame.TypeNames := {}
-  inputs? : Option InputTemplates := none
-  deriving Inhabited
-
-instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
-
-end Vive.Source
-
 namespace Vive.Source.Headers
 open Bodies (logicalHead isPlaceDeclaration isNamespace namespacePrefix)
 open Surface hiding Cursor

@@ -1,5 +1,5 @@
 import Vive.Core.SourceScope
-import Vive.Core.Aliases
+import Vive.Core.TypeSyntax
 import Vive.Core.ExclusiveSlices.Resident
 import Vive.Core.ExclusiveSlices.ChildFrame
 import Vive.Core.BufferRepeat
@@ -39,23 +39,38 @@ private def names (stem : String) : Names :=
   ⟨stem++"root",stem++"first",stem++"count",stem++"cut",stem++"size",stem++"right",
    stem++"refused",stem++"exchange",stem++"swap"⟩
 
-private partial def freshPrefix (procs : List Proc) (n := 0) : String :=
-  let stem := s!"vive_exclusive_{n}_"
-  let occurs := fun (w : String) => w.utf8ByteSize ≥ stem.utf8ByteSize && (w.splitOn stem).length > 1
-  let used := procs.any fun d =>
-    occurs d.name || d.slots.any (fun s => occurs s.name) || d.labels.any (fun label => occurs label.1) ||
-      d.body.any (fun ln => ln.words.any occurs)
-  if used then freshPrefix procs (n+1) else stem
+/-- Reserve every generated namespace embedded in a source spelling.
+    Source and imported helpers can occupy several consecutive prefixes. -/
+private def freshPrefix (procs : List Proc) : String := Id.run do
+  let base := "vive_exclusive_"
+  let reserve := fun (used : Std.HashSet String) (word : String) =>
+    if word.utf8ByteSize < base.utf8ByteSize + 2 then used else reserveName base word used
+  let mut used := {}
+  for d in procs do
+    used := reserve used d.name
+    for slot in d.slots do used := reserve used slot.name
+    for (label,_) in d.labels do used := reserve used label
+    for row in d.body do
+      for word in row.words do used := reserve used word
+  -- The first gap among distinct spellings is at most the size of the set.
+  for i in [:used.size] do
+    let name := toString i
+    if !used.contains name then return base ++ name ++ "_"
+  return base ++ toString used.size ++ "_"
+where
+  reserveName (base word : String) (used : Std.HashSet String) : Std.HashSet String :=
+    (word.splitOn base).tail.foldl (init := used) fun seen suffix =>
+      let stop := suffix.posOf '_'
+      if stop == suffix.endPos then seen else seen.insert (suffix.extract 0 stop)
 
-/-- Adapter discovery checks instructions in declaration order. All failures
-    belong to the source operation requesting the adapter. -/
-@[inline] def discover (ps : List Proc) (initial : α) (request : Proc → α → Line → Result α) : Result α := do
-  let mut state := initial
-  for d in ps do
-    let visit := request d
-    for line in d.body do
-      state ← Check.atSource line.location (visit state line)
-  return state
+/-- Collect the operands and sites that request an adapter. Resolve
+    only those requests, in source order within each declaration. -/
+@[inline] def discover (ps : List Proc) (initial : α) (select : Proc → Line → Option β)
+    (request : Proc → α → β → Result α) : Result α :=
+  ps.foldlM (init := initial) fun state d =>
+    let pick := select d
+    let selected := d.body.filterMap fun line => (pick line).map (line.location,·)
+    selected.foldlM (init := state) fun seen (loc,key) => Check.atSource loc (request d seen key)
 
 abbrev Editors := EditTargets × List (Proc × Option ResidentCall)
 
@@ -74,9 +89,14 @@ def editName (stem spelling : String) (callee : Proc) (kind : EditOwner) : Strin
   let key := if callee.isPrivate then [callee.origin, spelling] else [spelling]
   stem ++ "edit_" ++ store ++ "_" ++ Vive.Identifier.sequence key
 
-@[inline] def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
-    (d : Proc) (seen : Editors) (line : Line) : Result Editors := do
-  let .text ("edit.call" :: target :: parent :: _) := line.content | return seen
+@[inline] def editOperands? (line : Line) : Option (String × String) :=
+  match line.content with
+  | .text ("edit.call" :: target :: parent :: _) => some (target,parent)
+  | _ => none
+
+def editRequest (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
+    (d : Proc) (seen : Editors) (key : String × String) : Result Editors := do
+  let (target,parent) := key
   let (sourceName, _) ← nameArg target
   let callee ← scope.resolveCall d.layoutSite sourceName
   let kind := editOwner records d parent
@@ -89,7 +109,7 @@ def editName (stem spelling : String) (callee : Proc) (kind : EditOwner) : Strin
 /-- Build one adapter per selected resident edit and owner representation. -/
 def editTargets (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String)
     (procs : List Proc) : Result Editors :=
-  discover procs ({},[]) (editRequest records scope n stem)
+  discover procs ({},[]) (fun _ => editOperands?) (editRequest records scope n stem)
 
 /-- The pair adapters requested for each lowered worker. -/
 structure PairTargets where
@@ -99,18 +119,23 @@ structure PairTargets where
 def PairTargets.includePublic (pairs : PairTargets) (names : List String) : PairTargets :=
   ⟨pairs.nestedSplits.insertMany names, pairs.ranges.insertMany names⟩
 
-@[inline] def pairRequest (scope : ProcedureScope) (d : Proc) (cs : List Slot)
-    (targets : PairTargets) (line : Line) : Result PairTargets := do
-  let .text (command :: target :: parent :: _) := line.content | return targets
-  let nested := command == "split.call" && cs.any (·.name == parent)
-  unless nested || command == "ranges.call" do return targets
+@[inline] def pairOperands? (children : List Slot) (line : Line) : Option (PairKind × String) := do
+  let .text (command :: target :: parent :: _) := line.content | none
+  let nested := command == "split.call" && children.any (·.name == parent)
+  unless nested || command == "ranges.call" do none
+  return (if nested then .split else .ranges, target)
+
+def pairRequest (scope : ProcedureScope) (d : Proc) (targets : PairTargets) (key : PairKind × String) :
+    Result PairTargets := do
+  let (mode,target) := key
   let (name,_) ← nameArg target
   let callee ← scope.resolveCall d.layoutSite name
-  if nested then return {targets with nestedSplits := targets.nestedSplits.insert callee.name}
-  return {targets with ranges := targets.ranges.insert callee.name}
+  match mode with
+  | .split => return {targets with nestedSplits := targets.nestedSplits.insert callee.name}
+  | .ranges => return {targets with ranges := targets.ranges.insert callee.name}
 
 def pairTargets (scope : ProcedureScope) (procs : List Proc) : Result PairTargets :=
-  discover procs {} fun d => pairRequest scope d (children d)
+  discover procs {} (fun d => pairOperands? (children d)) (pairRequest scope)
 
 def boundTargets (scope : ProcedureScope) (b : MethodBinding) : Result (List String) := do
   let generic ← scope.resolve b.origin b.method "procedure"

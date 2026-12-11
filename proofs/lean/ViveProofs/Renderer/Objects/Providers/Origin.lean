@@ -66,7 +66,7 @@ def Origin (g : Checked) (l : Layout) (r : Row) :=
     (r = (allocator.allocate,.allocate) ∨ r = (allocator.release,.release))) ∨
   ∃ symbol arity, (symbol,arity) ∈ l.disposers ∧ Provider.disposer symbol arity = r
 
-theorem origins (ok : checkForeignSymbols l sym = .ok ps) : row ∈ ps ↔ Origin l.graph l.layout row := by
+theorem origins (ok : checkForeignSymbols l sym runtime = .ok ps) : row ∈ ps ↔ Origin l.graph l.layout row := by
   obtain ⟨calls,read,c⟩ := checked ok
   rw [c.members,List.mem_append,filtered read,Layout.storageProviders,Packages.mem_eraseDups,List.mem_append,List.mem_flatMap,List.mem_map]
   simp only [Origin,direct_iff,Prod.exists,List.mem_cons,List.not_mem_nil,or_false]

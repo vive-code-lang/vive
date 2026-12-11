@@ -54,7 +54,7 @@ def group (src : String × ParsedModule) : Group :=
 def groups (us : Array (String × ParsedModule)) := us.toList.map group
 
 def declare (e : TypeEnv) : Value → TypeEnv
-  | .domain n lo hi => {e with domains := e.domains.insert n ⟨lo,hi⟩}
+  | .domain n lo hi => {e with domains := e.domains.insert n (.interval lo hi)}
   | .resource n ty => {e with resources := e.resources.insert n ty}
   | .record n _ => {e with records := e.records.insert n #[]}
   | .sum n _ => {e with sums := e.sums.insert n #[]}

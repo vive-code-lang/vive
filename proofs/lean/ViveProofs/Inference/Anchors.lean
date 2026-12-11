@@ -93,7 +93,7 @@ theorem return_addition_iff (plus : op.text = "+") (ready : Ready q) (fresh : Fr
   · rintro ⟨ds, ⟨⟨_, _, h, _⟩, _⟩, permitted⟩
     rw [(literal_addition plus).mp h] at permitted
     simp only [List.forall_mem_singleton] at permitted
-    exact permitted ⟨0,0⟩
+    exact permitted (.interval 0 0)
   intro numeric
   obtain ⟨σ, model⟩ := (represents_model ready.valid).satisfiable
   refine ⟨[⟨q.path, op.toSite, .numeric, q.result⟩],

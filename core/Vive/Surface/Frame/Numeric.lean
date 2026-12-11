@@ -89,6 +89,11 @@ def IntegerRead.implicit (r : IntegerRead) : Bool :=
 def RecordShapes.convertsToWord (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
   shapes.fixedInteger ty || ((resolve ty).bind integerReferent?).isSome
 
+/-- A destination for an explicit word conversion must admit the
+    unsigned word domain. Otherwise using it could erase the sign check. -/
+def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
+  shapes.fixedInteger ty && (shapes.integerFit (some "word") (some ty) matches .checked)
+
 /-- For a comparison against an in-domain literal, a total word promotion
     lets the test branch directly. Preserve contextual typing elsewhere. -/
 def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
@@ -98,8 +103,7 @@ def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
   let ty ← typeFor e
   return ty != "word" && (shapes.integerDomain? ty).any (fun d => d.lo ≥ 0 && d.contains n)
 
-def wordConstructor (name : String) (logical := true) :=
-  name == "Word" || (name == "word" && logical)
+def wordConstructor (name : String) := name == "Word" || name == "word"
 
 def RecordShapes.floatPrecision? (shapes : RecordShapes) (ty : String) : Option IEEE.Precision :=
   match shapes.scalar? ty with
@@ -111,9 +115,9 @@ def RecordShapes.floatName? (shapes : RecordShapes) (ty : String) : Option Strin
 
 /-- In call position, a declared procedure takes priority over a numeric type. -/
 def RecordShapes.numericConstructor? {m} [Monad m] (shapes : RecordShapes)
-    (bound : String → m Bool) (name : String) (words := false) : m (Option String) := do
-  let ty := if shapes.fixedInteger name || (words && wordConstructor name) then some name
-    else shapes.floatName? name
+    (bound : String → m Bool) (name : String) : m (Option String) := do
+  let ty := if shapes.fixedInteger name then some name
+    else shapes.floatName? name <|> if wordConstructor name then some "word" else none
   if ty.isSome && (← bound name) then return none
   return ty
 
@@ -146,6 +150,14 @@ def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Opti
     compute in the domain of one of their operands. -/
 def commonArithmetic (op : String) :=
   ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^"].contains op
+
+/-- Only a source literal itself receives the precision of a float context.
+    Arithmetic on integer operands stays in its original domain. -/
+def decimalAtom? : Expr → Option Token
+  | .name t | .literal t _
+  | .unary { text := "-", .. } (.name t) | .unary { text := "-", .. } (.literal t _) =>
+    if t.isBase10 then some t else none
+  | _ => none
 
 /-- A bare integer literal takes its domain from the other operand or the
     destination. Only a negative value needs a signed default. -/

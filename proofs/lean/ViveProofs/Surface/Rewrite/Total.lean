@@ -12,6 +12,7 @@ open Vive.Surface
 structure Total (r : NameRewrite) : Prop where
   call : ∀ t, Possible (r.call t)
   annotation : ∀ t, Possible (r.annotation t)
+  selector : ∀ x t, Possible (r.selector x t)
 
 private theorem Total.optional (h : Total r) (t : Option Token) : Possible (t.mapM r.annotation) := by
   cases t with
@@ -33,6 +34,7 @@ private theorem total (h : Total r) :
     | assumption
     | exact possible_pure _
     | exact h.call _
+    | exact h.selector _ _
     | exact h.optional _
     | exact possible_mapM (by assumption)
     | refine possible_bind ?_ (fun _ => ?_)

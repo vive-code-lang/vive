@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.Core.Typing.Permissions
 import Vive.Core.Typing.Nominals.Terms
 import Vive.Core.TypeGrowth
@@ -85,15 +86,11 @@ private def argsAt (rs : List Record) (name : String) (args : List Ty) :=
   (((findDecl? rs Record.name name).map Record.params).getD []).zip args
 
 private def parameters (rs : List Record) : Std.HashMap String (List String) :=
-  rs.foldr (fun r m => m.insert r.name r.params) {}
+  Analysis.Associations.indexBy Record.name Record.params rs
 
 private theorem indexed (rs : List Record) (name : String) :
     (parameters rs)[name]? = (findDecl? rs Record.name name).map Record.params := by
-  simp only [parameters,findDecl?,List.findM?_id]
-  induction rs with
-  | nil => simp
-  | cons r rest ih =>
-    by_cases same : r.name = name <;> simp [Std.HashMap.getElem?_insert,same,ih]
+  simp [parameters,Analysis.Associations.lookup_indexBy,findDecl?_eq]
 
 private def links (names : Std.HashMap String (List String)) (caller : String) : Ty → List Edge
   | .named n args => ((names[n]?.getD []).zip args).flatMap fun (param,t) =>

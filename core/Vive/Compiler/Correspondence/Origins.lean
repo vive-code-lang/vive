@@ -19,13 +19,6 @@ abbrev MemberSource (units : List Package.Unit) (n : String) (raw : Package.Body
   ∃ u ∈ units, ∃ m ∈ u.members, m.signature.name = n ∧
     ((m.body = some raw ∧ SameContract m.signature raw.decl) ∨ (m.body = none ∧ raw = importLeaf m))
 
-theorem external_member (h : (packages units).external n = some m) :
-    ∃ u ∈ units, m ∈ u.members ∧ m.signature.name = n ∧ m.body = none := by
-  obtain ⟨u,owner,found⟩ := List.exists_of_findSome?_eq_some h
-  have contract := List.find?_some found
-  simp only [Bool.and_eq_true,beq_iff_eq,Option.isNone_iff_eq_none] at contract
-  exact ⟨u,owner,List.mem_of_find?_eq_some found,contract⟩
-
 theorem read_member (h : (packages units).read n = some raw) : MemberSource units n raw := by
   unfold Inputs.read at h
   cases original : (packages units).definition n with

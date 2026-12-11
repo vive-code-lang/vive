@@ -12,7 +12,7 @@ open Lean (Json toJson)
 
 def Program.evidence (input : Program) : Compiler.Coverage.Evidence :=
   match input.admission with
-  | .file _ files => .standalone (some files)
+  | .file _ files => .standalone (some (.of files))
   | .project linked => linked.evidence
 
 private def reports (input : Program) (names : List String) : Json :=

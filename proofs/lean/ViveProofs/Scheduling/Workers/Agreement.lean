@@ -68,7 +68,7 @@ private theorem mapped {name : String} (xs : List CheckedFunction) (l r : Index)
     · exact before
 
 private theorem lookup {name : String} : (index (taskModule m))[name]? = (index m)[name]?.map taskView := by
-  unfold index taskModule
+  unfold index taskModule checkedIndex
   simp only [←Array.foldl_toList,Array.toList_map]
   exact mapped _ _ _ (by simp)
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.InputArity
+import Vive.Core.Decimal
 import Lean.Data.Json
 import Vive.Surface.Types
 import Vive.Surface.Operations.Diagnostics
@@ -32,10 +33,14 @@ def integerJson (number : Int) : Json :=
 /-- Accept the same unquoted inputs as package calls, or one JSON array. -/
 def inputArray (args : List String) : Except String (Array Json) := do
   let values : List Json ← args.mapIdxM fun i arg => do
-    if let some n := arg.toInt? then return integerJson n
-    if arg.startsWith "hex:" || arg.startsWith "span:" then return .str arg
-    (Json.parse arg).mapError fun reason =>
-      s!"--inputs argument {i+1} must be a decimal integer, true, false, hex:bytes, span:words or JSON ({reason})"
+    if let some n := Core.decimalInt? arg then return integerJson n
+    if arg.startsWith "hex:" || arg.startsWith "span:" || arg.startsWith "bits:" then return .str arg
+    let value ← (Json.parse arg).mapError fun reason =>
+      s!"--inputs argument {i+1} must be a number, true, false, hex:bytes, span:words, bits:word or JSON ({reason})"
+    -- JsonNumber's integer mantissa loses the sign of a decimal zero.
+    if let .num n := value then
+      if n.mantissa == 0 && arg.startsWith "-" then return .str arg
+    return value
   match values with
   | [.arr xs] => return xs
   | _ => return values.toArray
@@ -103,16 +108,11 @@ def observeWord (types : TypeEnv) (result : Ty) (word : Nat) : Except String Jso
   let signed := (types.domain result).any (·.lower < 0)
   return integerJson (if signed && 2^63 ≤ word then (word : Int) - 2^64 else word)
 
-def observed (types : TypeEnv) (result : Ty) (raw : Json) : Except String Json := do
-  match ← raw.getObjValAs? String "status" with
-  | "err" => return json [("status","trap")]
-  | "ok" =>
-    let rows ← (← raw.getObjVal? "rows").getArr?
-    let values : Array Nat := rows.filterMap fun row => (row.getObjValAs? Nat "word").toOption
-    let #[word] := values | throw "unexpected Core result shape"
-    let value ← observeWord types result word
-    return json [("status","ok"),("value",value)]
-  | _ => throw "unexpected Core result status"
+def observeScalar (types : TypeEnv) (result : Ty) (ok : Bool) (words : List Nat) : Except String Json := do
+  unless ok do return json [("status","trap")]
+  let [word] := words | throw "unexpected Core result shape"
+  let value ← observeWord types result word
+  return json [("status","ok"),("value",value)]
 
 /-- Lower-level diagnostics retain the source location in their text across Core admission.
     The CLI presents the structured Surface record on the JSON wire. -/

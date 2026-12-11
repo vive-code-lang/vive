@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Worker.Body
+import Vive.C.Scalar.State
 
 /-! Objects referenced by scalar expressions and statements. The
     runtime choice of a conditional can require the types of both

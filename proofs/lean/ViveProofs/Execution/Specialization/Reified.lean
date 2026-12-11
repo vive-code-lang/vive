@@ -34,7 +34,7 @@ private theorem order (h : w left) : Commands w ([.text ["value.cmp",dst,left,ri
 
 private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Ordered w d bindings_ ins) :
     Ensures (Commands w) (reifyInstruction plan d bindings_ locals line ins rest) := by
-  unfold reifyInstruction
+  unfold reifyInstruction primitiveWords
   dsimp only []
   split
   all_goals try solve | apply (ensures_pure _).mpr; exact fixed rfl

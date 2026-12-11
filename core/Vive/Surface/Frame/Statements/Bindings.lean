@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Delimited
 import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.Expressions.Lower
@@ -28,14 +29,7 @@ def nameFields : Compile Unit := do
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
-  let dst ← localStorage n ((← get).initialType ty e)
-  expressionTo dst e
-  nameLocal n dst false
-
-private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : Compile Unit := do
-  let s ← get
-  let annotation := ty <|> s.placeTypes.lookup n.text
-  if let some (ty,items) := ByteTable.initializer? s.calls annotation input then
+  if let some items := ByteTable.initializer? (← get).calls ty e then
     let rows ← items.mapM byteTableRow
     let home ← freshWord
     emit n.toSite ["set",home,toString rows.length]
@@ -43,6 +37,13 @@ private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : C
     emit n.toSite (["slice.table",dst,home] ++ rows)
     nameLocal n dst false
     return
+  let dst ← localStorage n ((← get).initialType ty e)
+  expressionTo dst e
+  nameLocal n dst false
+
+private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : Compile Unit := do
+  let s ← get
+  let annotation := ty <|> s.placeTypes.lookup n.text
   let e ← prepareSelection input
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
     if ← bindCall? #[n] e true then return
@@ -82,18 +83,19 @@ def returns (site : Site) : Compile Unit := do
   let arm ← take
   unless arm.text == "ok" || arm.text == "err" do problem arm "expected return ok or return err"
   let sig := (← get).signature
-  let exit_ := if arm.text == "ok" then sig.ok else sig.err
-  let explicitNames := exit_.fields.filterMap fun s =>
-    if s.startsWith "@" || s.startsWith "%" then none else some ((s.splitOn ":").head!)
-  let available := (sig.exitFields exit_).map fun s => (s.splitOn ":").head!
   let mut writes : Array (String × String × Bool) := #[]
   if (← accept "(") && !(← accept ")") then
+    let exit_ := if arm.text == "ok" then sig.ok else sig.err
+    let nameOf := fun token => (Source.splitFields token ':').head!
+    let explicitNames := exit_.fields.filterMap fun token =>
+      if Source.hasMarker token '@' || Source.hasMarker token '%' then none else some (nameOf token)
+    let available := (exit_.tokens sig.entry).map nameOf
     repeat
       let t ← peek
       let dst ← if (← peekAt 1).text == "=" then do
         let n ← name
         expect "="
-        unless available.contains n.text || available.any (·.startsWith "%") do
+        unless available.contains n.text || available.any (Source.hasMarker · '%') do
           problem n s!"{n.text} is not present on the {arm.text} exit"
         pure n.text
       else match explicitNames[writes.size]? with

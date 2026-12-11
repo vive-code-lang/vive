@@ -18,9 +18,13 @@ def Constraint.checkType (c : Constraint) (env : TypeEnv) (binder? : Option Ty)
     if symbolic || env.isScalar ty then .ok needs
     else .error ("S_TYPE", s!"expected a scalar value, found {ty}")
   | .wrapping .. =>
+    if symbolic then .ok needs.wrapping
+    else if (env.domain ty).any NumericDomain.allowsWrapping then .ok needs
+    else .error ("S_TYPE", "wrapping arithmetic requires a built-in integer or a full unsigned domain")
+  | .fullWord .. =>
     if symbolic then .ok needs.fullWord
     else if (env.domain ty).any (fun d => d.lower == 0 && d.upper == Int.ofNat (UInt64.size-1)) then .ok needs
-    else .error ("S_TYPE", "wrapping arithmetic requires an unsigned full-word domain")
+    else .error ("S_TYPE", "packed lane operands require a full unsigned domain")
   | .signed .. =>
     if symbolic then .ok needs.signed
     else if (env.domain ty).any (·.lower < 0) then .ok needs
@@ -63,7 +67,7 @@ def apply (s : Store) (hint : Conversion) : Except String Store :=
   let (path,site,v,ty) := hint
   match s.solve (.exact v ty) with
   | .ok store => .ok store
-  | .error _ => failAt path site "S_INFERENCE" "ambiguous conversion operand contract; add an annotation"
+  | .error _ => failAt path site "S_INFERENCE" "conflicting operand domains; annotate the value or convert an operand"
 
 def solve (s : Store) (ds : Array Conversion) : Except String Store :=
   let (store,hints) := ds.foldl collect (s,[])

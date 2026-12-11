@@ -63,7 +63,7 @@ theorem annotation_iff : annotation name raw = .ok (ty,origins) ↔ Annotation r
     cases parsed with
     | plain spelling =>
       have src : raw.splitOn "@" = [_] := (splitOn_iff raw '@').mpr spelling
-      rw [annotation, src]; rfl
+      simp [annotation, src, pure, Except.pure]
     | @choices _ _ roots names spelling single ordered valid =>
       have src : raw.splitOn "@" = [_,roots] := (splitOn_iff raw '@').mpr spelling
       have one : roots.splitOn "&" = [names] := (splitOn_iff roots '&').mpr single

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.ObjectWorkers
+import Vive.Compiler.Coverage.Products
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -42,8 +43,14 @@ private def exportReport (e : Rendered.ObjectExports.Artifact p l root symbol ac
     ("geometry",encode w.geometry.length),("ranges",encode w.tests.length)]
   counted body (if mode != .plain then ("profiles",encode (2 : Nat)) :: entries else entries)
 
+private def profileReport (g : Checked) (l : Native.Lowering) (name : String) (product : C.Export) : Result Value := do
+  let t ← Rendered.ObjectProfiles.prepare g l name product.unit
+  ObjectProfile.compare fun read mode => do
+    let both ← t.entry product "vive_entry" read
+    return exportReport both.base mode
+
 /-- Public C wrappers for a graph using typed objects. -/
-def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Export)) (req : Rendered.Request) : Option Value := do
+def objectExport? (g : Checked) (q : CheckedProc) (units : Products) : Option Value := do
   let objects := Native.ObjectC.applicable g
   guard (objects || g.procs.any fun f => f.code.any fun ins => match ins with
     | .step (.equalViews ..) .. => true
@@ -52,26 +59,23 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
   let name := q.decl.name
   let missing (why : String) := if objects && q.decl.args.any (fun i => i.ty.isByteView || (i.ty matches .view ..))
     then some (unsupported g name none why) else none
-  let .ok callable := req.prepare g name | missing "missing public lowering"
-  let raw := product.get
+  let .ok lowering := units.publicLowering.get | missing "missing public lowering"
+  let raw := units.external.get
   if closedStorage g q then
     if let .ok cert := Rendered.ObjectStorage.readArtifact g name "vive_entry" [] raw then
       return storageReport cert.adapter.worker true
-  if indexedStorage g q then
-    if let .ok product := raw then
+  if let .ok product := raw then
+    if indexedStorage g q then
       if let .ok cert := Rendered.ObjectStorage.Indexed.entry? g name product.unit "vive_entry" then
         return indexReport cert.worker true
-  if raw.toOption.any (C.Preprocessor.Projection.sensitive ·.unit) then
-    match Rendered.ObjectProfiles.readArtifact g callable.lowering name "vive_entry" raw with
-    | .ok both => return exportReport both.base .motion
-    | .error why =>
-      match Rendered.ObjectCopies.readArtifact g callable.lowering name "vive_entry" raw with
-      | .ok both => return exportReport both.base .copy
-      | .error _ => missing why
-  else if hasSlice q && (Rendered.ObjectArguments.readArtifact g callable.lowering name "vive_entry" raw).isOk then
+    if C.Preprocessor.Projection.sensitive product.unit then
+      match profileReport g lowering name product with
+      | .ok report => return report
+      | .error why => return ← missing why
+  if hasSlice q && (Rendered.ObjectArguments.readArtifact g lowering name "vive_entry" raw).isOk then
     return incomingReport true
   else if (Rendered.BufferFactories.readArtifact g name "vive_entry" raw).isSome then return factoryReport true
-  else match Rendered.ObjectExports.readArtifact g callable.lowering name "vive_entry" raw with
+  else match Rendered.ObjectExports.readArtifact g lowering name "vive_entry" raw with
   | .error why => missing why
   | .ok e => return exportReport e .plain
 

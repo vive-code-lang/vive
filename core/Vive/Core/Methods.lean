@@ -84,7 +84,7 @@ def checkTarget (p : Program) (b : MethodBinding) (m dest : Proc) : Result Unit 
   unless sameFrame m bindings dest do
     throw (frameMismatch m bindings dest)
 
-def checkInterface (b : MethodBinding) (m dest : Proc) (current : ProcedureBindings) : Result Unit := do
+def checkInterface (b : MethodBinding) (current : ProcedureBindings) : Result Unit := do
   let family := !b.params.isEmpty
   if b.openArity != 0 then throw "an interface implementation must fix its associated types"
   let constructor := receiverName? b.types
@@ -92,8 +92,6 @@ def checkInterface (b : MethodBinding) (m dest : Proc) (current : ProcedureBindi
   if provided.isSome || current.targets.any (fun x =>
       if family then receiverName? x.1 == constructor else x.1.head? == b.types.head?) then
     throw s!"duplicate implementation of '{b.method}' for '{b.types.head!.spelling}'"
-  unless m.requiredReadOnly.all dest.requiredReadOnly.contains do
-    throw s!"'{b.target}' requires stronger access than '{b.method}'"
 
 def installFamily (b : MethodBinding) (dest : Proc) (current : ProcedureBindings) : Result ProcedureBindings := do
   let .named n args :: associated := b.types | throw "expected a nominal receiver constructor"
@@ -111,10 +109,16 @@ def installSingle (b : MethodBinding) (dest : Proc) (receiver? : Option Ty)
     throw s!"duplicate binding for '{b.method}<{String.intercalate "," (b.types.map Ty.spelling)}>'"
   return {current with targets := (b.types, dest.name) :: current.targets}
 
+def checkAccess (b : MethodBinding) (m dest : Proc) : Result Unit :=
+  if (m.isMethod || m.interfaceMember.isSome) && !m.requiredReadOnly.all dest.requiredReadOnly.contains then
+    .error s!"'{b.target}' requires stronger access than '{b.method}'"
+  else .ok ()
+
 def install (b : MethodBinding) (m dest : Proc) (receiver? : Option Ty)
     (current : ProcedureBindings) : Result ProcedureBindings := do
+  checkAccess b m dest
   if m.interfaceMember.isSome then
-    checkInterface b m dest current
+    checkInterface b current
     if !b.params.isEmpty then return ← installFamily b dest current
   installSingle b dest receiver? current
 

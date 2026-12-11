@@ -1,3 +1,4 @@
+import Vive.Core.Native.Instructions.Aggregates
 import Vive.Core.Native.Instructions.Calls
 import Vive.Core.Native.Instructions.Storage
 import Vive.Core.Native.Instructions.Words
@@ -143,49 +144,14 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .drop i =>
     let type ← e.typeAt i
     return edges.success (e.disposeValue type (r i))
-  | .inject dst tag fields | .caseOf dst tag fields _ =>
-    let ty ← e.typeAt dst
-    let .named name args := ty.referent | throw "expected variant"
-    let some variant := e.graph.records.find? (·.name == name) | throw s!"unknown variant '{name}'"
-    let injecting := op matches .inject ..
-    let place := (← e.contents dst)
-    let borrowed := op matches .caseOf _ _ _ true
-    let copies ← (fields.zip (variant.caseFields args tag)).mapM fun (i,(f,j)) => do
-      let member := place ++ "." ++ e.layout.field ty j
-      if borrowed then return r i ++ " = &" ++ member ++ ";"
-      return if injecting then e.layout.transfer f.ty member (r i) else e.layout.transfer f.ty (r i) member
-    let body := String.intercalate " " copies
-    let active := e.layout.tag ty.referent place
-    return if injecting then edges.success (e.layout.setTag ty.referent tag place ++ body)
-      else match e.caseDecisions[pc]?.join with
-        | some true => edges.success body
-        | some false => go no
-        | none => edges.guarded (active ++ " == " ++ toString tag) body
+  | .inject dst tag fields => e.variantStep edges dst tag fields .inject
+  | .caseOf src tag fields borrowed => e.variantStep edges src tag fields (.caseOf borrowed e.caseDecisions[pc]?.join)
   | .openWindow ⟨dst,src,start,count,series⟩ =>
     let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count series fittedWindow
     let assign := r dst ++ " = " ++ child ++ ";"
     return if fittedWindow then edges.success assign else edges.guarded ("!(" ++ outside ++ ")") assign
-  | .pack dst fields =>
-    if e.recordFields.contains dst then return go yes
-    let init? := Object.zero? e pc dst yes
-    if let some init := init? then
-      if dst >= e.argumentCount then return init
-    let ty ← e.typeAt dst
-    let assigns ← fields.zipIdx.mapM fun (i,f) => do
-      let member := if ty matches .array .. then s!".data[{f}]" else "." ++ e.layout.field ty f
-      let fieldTy ← e.typeAt i
-      let value := if Object.zeroField e pc i then s!"VV_ZERO({e.layout.ctype fieldTy})" else r i
-      return e.layout.transfer fieldTy (r dst ++ member) value
-    let stores := edges.success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
-    -- An unoptimized compound literal can require another record on the stack.
-    return init?.elim stores (fun init => Statement.target Target.speed init stores)
-  | .unpack src fields =>
-    if e.recordFields.contains src then return go yes
-    let ty ← e.typeAt src
-    let assigns ← fields.zipIdx.mapM fun (i,f) => do
-      let member := if ty matches .array .. then s!".data[{f}]" else "." ++ e.layout.field ty f
-      return e.layout.transfer (← e.typeAt i) (r i) (r src ++ member)
-    return edges.success (String.intercalate " " assigns)
+  | .pack dst fields => e.packProduct pc edges dst fields
+  | .unpack src fields => e.unpackProduct edges src fields
   | .alloc i n =>
     let defaults := e.freshOwners[pc]?
     let allocation := if defaults.isSome then "vv_owner_overwrite" else "vv_owner_new"

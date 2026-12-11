@@ -1,5 +1,6 @@
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.FrameBoundary
+import Vive.Core.Loans.Homes
 import Vive.Core.Result.Lists
 
 /-! What successful return checking requires of formal arguments and ordinary locals. -/
@@ -36,7 +37,8 @@ private theorem visit {items : List α} {start stop : Nat} {body : α → Nat �
 
 private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok records = .ok ()) :
     (∀ (j : Nat) (arg : Slot), d.args[j]? = some arg →
-      s[j]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok j arg records = .ok ()) ∧
+      let want := d.liveOnExit ok arg
+      s[j]!.present = some want ∧ checkReturnOrigin d s j arg want records = .ok ()) ∧
     (∀ (j : Nat) (slot : Slot), d.locals[j]? = some slot → slot.canForget = false → slot.byteSource.isSome = false →
       s[d.args.length + j]!.present = some false) := by
   unfold checkReturn at accepted
@@ -44,7 +46,8 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
   rw [returnPlan_formals,List.forIn_map] at args
   obtain ⟨finish, locals, _⟩ := Result.bind_ok rest
   have ⟨nArgs, formals⟩ := visit (duty := fun arg i =>
-      s[i]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok i arg records = .ok ()) (ran := args) (by
+      let want := d.liveOnExit ok arg
+      s[i]!.present = some want ∧ checkReturnOrigin d s i arg want records = .ok ()) (ran := args) (by
     intro arg i next ran
     obtain ⟨_, required, ran⟩ := Result.bind_ok ran
     obtain ⟨_, origin, ran⟩ := Result.bind_ok ran

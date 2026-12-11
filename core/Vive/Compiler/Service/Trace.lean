@@ -24,21 +24,35 @@ private theorem move (pick : Nat → Nat) (same : (selected w.memory (pick i) t)
   unfold playWith
   rw [List.range'_succ,List.map_cons,Schedule.run,step_same same]
 
-/-- The resolved wait must apply to every launch in this domain. -/
-private def parked (s : Domain) (w : World) (a : Scheduler.Activation) : Bool :=
-  Waiting.blocks w.protocols (Authority.action s.value a) &&
-    a.held.1.1.isEmpty && (question a w.memory).tests.all s.fixedAt
+private theorem spins {a : Scheduler.Activation} (site : a.frame.proc.code[a.frame.pc]? = some (.jump a.frame.pc)) :
+    Scheduler.active p cfg policy_ a w = .ok (.active a,w) := by
+  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site]
+  rfl
 
-/-- Every remaining tick selects a wait. This includes arbitrary selectors
-    and both admission policies. No worker, bank or protocol state changes. -/
-private theorem parked_run (blocked : Waiting.allBlocked (parked s w) t) (member : s.has cfg)
+/-- A self-jump does not read launch options. A blocked protocol must
+    preserve the state for every configuration represented here. -/
+private def unchanged (s : Domain) (w : World) (a : Scheduler.Activation) : Bool :=
+  match a.frame.proc.code[a.frame.pc]? with
+  | some (.jump pc) => pc == a.frame.pc
+  | some (.step (.protocol _) ..) =>
+    Waiting.blocks w.protocols (Authority.action s.value a) &&
+      a.held.1.1.isEmpty && (question a w.memory).tests.all s.fixedAt
+  | _ => false
+
+private theorem stationary (still : Waiting.allSelectable (unchanged s w) t) (member : s.has cfg)
     (ticks : List Nat) : Schedule.run p cfg (policy cfg admitted) t w ticks = .ok (t,w) := by
   have idle (tick : Nat) : Scheduler.step p cfg (policy cfg admitted) tick w t = .ok (t,w) := by
-    apply Waiting.allBlocked_visit _ blocked
+    apply Waiting.allSelectable_visit _ still
     intro a h
-    simp only [parked,Bool.and_eq_true] at h
-    rw [active (Query.answer (Domain.ready h.2) member)]
-    exact Waiting.blocked_active (by simpa using h.1.2) h.1.1
+    unfold unchanged at h
+    split at h
+    · rename_i pc site
+      rw [eq_of_beq h] at site
+      exact spins site
+    · simp only [Bool.and_eq_true] at h
+      rw [active (Query.answer (Domain.ready h.2) member)]
+      exact Waiting.blocked_active (by simpa using h.1.2) h.1.1
+    · contradiction
   induction ticks with
   | nil => rfl
   | cons tick rest ih => rw [Schedule.run,idle]; exact ih
@@ -55,9 +69,9 @@ private def loop {g : RunOptions → Result Stock} {goal : RunOptions → α} (a
       let query := selected w.memory (pick i) node
       resolve s query.tests fun next smaller known =>
         have refined : Refines next domain := fun cfg ok => sub cfg (smaller cfg ok)
-        if blocked : (query matches .channel | .publication) && Waiting.allBlocked (parked next w) node then
+        if steady : (query matches .fixed | .channel | .publication) && Waiting.allSelectable (unchanged next w) node then
           finish next (.ok (node,w)) refined (fun cfg ok =>
-            (valid cfg (smaller cfg ok)).trans (parked_run (Bool.and_eq_true_iff.mp blocked).2 ok _))
+            (valid cfg (smaller cfg ok)).trans (stationary (Bool.and_eq_true_iff.mp steady).2 ok _))
         else match ran : Scheduler.step p next.value (policy next.value admitted) (pick i) w node with
         | .error why =>
           finish next (.error why) refined (fun cfg ok => by

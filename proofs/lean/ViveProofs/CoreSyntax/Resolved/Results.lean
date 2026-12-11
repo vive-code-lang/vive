@@ -16,7 +16,7 @@ def ResultToken (token name : String) (kind : Option String) : Prop :=
   Text.Delimited ':' token.toList (name :: kind.toList)
 
 theorem exitSlot_iff : exitSlot token = .ok (name,kind) ↔ ResultToken token name kind := by
-  unfold exitSlot ResultToken
+  unfold exitSlot ResultToken Vive.Source.splitFields
   rw [← Text.splitOn_iff]
   change _ ↔ token.splitOn ":" = _
   generalize token.splitOn ":" = parts

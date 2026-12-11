@@ -43,7 +43,7 @@ def EdgeTransfer.renameWord (t : EdgeTransfer) (i : Nat) (v : Value) : Option Va
   let dst := key t.after i
   if v == src then some dst else if v == dst || v == .result i then none else some v
 
-def EdgeTransfer.rename (t : EdgeTransfer) : Value → Option Value
+@[inline] def EdgeTransfer.rename (t : EdgeTransfer) : Value → Option Value
   | v@(.word i) | v@(.version i _) | v@(.result i) => t.renameWord i v
   | v => some v
 

@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Catalog
 import ViveProofs.Parser.Family.Lines.Projection.Constants
+import ViveProofs.Parser.Family.Lookup.Document
 import ViveProofs.Text.Pattern
 
 /-! The source attributes available to a tuple loop contain
     whole cells. Qualification can prefix a member with its
     named family while preserving the lexical line boundary. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Vive.Source (Line)
 namespace Projection

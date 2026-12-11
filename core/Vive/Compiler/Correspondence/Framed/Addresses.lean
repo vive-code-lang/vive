@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Invocations
+import Vive.Core.Reference.SlotTransfer
 
 /-! Edit and move operands identify storage in the caller's frame.
     Their value is the one in that place at the moment of invocation.
@@ -169,28 +170,7 @@ theorem Valid.loan {plan : InvocationPlan} {place : String × List String} (vali
   | ok loan => exact loan.down
   | error _ => simp [h,Except.isOk,Except.toBool] at check
 
-abbrev Last (args : List Nat) (slot pos : Nat) := args[pos]? = some slot ∧ slot ∉ args.drop (pos+1)
-
-theorem Last.exists_of_mem {args : List Nat} (used : slot ∈ args) : ∃ j, Last args slot j := by
-  induction args with
-  | nil => contradiction
-  | cons x xs ih =>
-    by_cases tail_ : slot ∈ xs
-    · obtain ⟨j,hit,last⟩ := ih tail_
-      exact ⟨j+1,by simpa using hit,by simpa using last⟩
-    · have eq : slot = x := (List.mem_cons.mp used).resolve_right tail_
-      exact ⟨0,by simp [eq],by simpa using tail_⟩
-
-theorem Last.max {i : Nat} (last : Last args slot j) (use_ : args[i]? = some slot) : i ≤ j := by
-  by_cases h : i ≤ j
-  · exact h
-  have at_ : (args.drop (j+1))[i-(j+1)]? = some slot := by
-    rw [List.getElem?_drop,show j+1+(i-(j+1)) = i by omega]
-    exact use_
-  exact (last.2 (List.mem_of_getElem? at_)).elim
-
-theorem Last.unique (a : Last args slot i) (b : Last args slot j) : i = j :=
-  Nat.le_antisymm (b.max a.1) (a.max b.1)
+open Analysis.ListCounts (Last)
 
 def Restored (inv : Invocation) (worker caller : Slots) (slot : Nat) :=
   ∃ k, Last inv.args slot k ∧ caller[slot]? = some worker[k]!
@@ -224,6 +204,6 @@ theorem At.exchange {inv : Invocation} {current actual returned : Slots} {name :
   · rw [entrySlots,Array.getElem?_append_left inside,start,List.getElem?_toArray,List.getElem?_map,hit]
     simp [bound,getElem!_pos current slot bound]
   · obtain ⟨k,last⟩ := Last.exists_of_mem (List.mem_of_getElem? hit)
-    exact ⟨_,last,inv.restored last.1 bound last.2 returned⟩
+    exact ⟨_,last,SlotTransfer.restored_at last bound⟩
 
 end Vive.Compiler.Correspondence.Framed.Address

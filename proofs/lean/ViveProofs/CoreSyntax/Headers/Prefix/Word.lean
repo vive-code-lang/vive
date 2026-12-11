@@ -47,14 +47,29 @@ private theorem sameStart {key : String} (src : Suffix text i (raw++extra)) (wor
       have front : (String.mk (c::cs)).front = c := (Suffix.start (String.mk (c::cs))).char
       simp [front]
 
+/-- Testing the initial character preserves the exact suffix of any
+    physical source window, including an empty keyword. -/
+theorem dropPrefix_eq (src : Suffix text i (raw++extra)) :
+    Vive.Source.RowHead.dropPrefix? (window text i raw) key = (window text i raw).dropPrefix? key.toSubstring := by
+  unfold Vive.Source.RowHead.dropPrefix?
+  split
+  · rfl
+  next mismatch =>
+    cases hit : (window text i raw).dropPrefix? key.toSubstring with
+    | none => rfl
+    | some tail =>
+      obtain ⟨_,eq,_⟩ := (src.dropPrefix_window key).mp hit
+      exact (mismatch (sameStart src eq)).elim
+
 theorem after_iff (src : Suffix text i (raw++extra)) :
     after? (window text i raw) key = some next_ ↔
       ∃ used tail, Word key raw used tail ∧ next_ = window text (i+width used) tail := by
   classical
   unfold after?
+  rw [dropPrefix_eq src]
   simp only [bind,Option.bind_eq_some]
   constructor
-  · rintro ⟨_,_,right,hit,read⟩
+  · rintro ⟨right,hit,read⟩
     obtain ⟨rest,eq,rfl⟩ := (src.dropPrefix_window key).mp hit
     have field := afterWord src eq
     simp only [gap field,field.trimLeft_window] at read
@@ -66,8 +81,7 @@ theorem after_iff (src : Suffix text i (raw++extra)) :
     next => cases read
   · rintro ⟨used,tail,⟨rest,eq,ok,rfl,rfl⟩,rfl⟩
     have field := afterWord src eq
-    refine ⟨(),?_,_,(src.dropPrefix_window key).mpr ⟨rest,eq,rfl⟩,?_⟩
-    · simp [guard,sameStart src eq]
+    refine ⟨_,(src.dropPrefix_window key).mpr ⟨rest,eq,rfl⟩,?_⟩
     simp only [(gap field).mpr ok,↓reduceIte,field.trimLeft_window,Text.width_append,Nat.add_assoc]
 
 end ViveProofs.CoreSyntax.Headers.Prefix

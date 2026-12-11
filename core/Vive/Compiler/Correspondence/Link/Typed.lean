@@ -17,7 +17,7 @@ private theorem atRole (d : Proc) (i : Nat) (h : d.args[i]? = some slot) :
     ((places d)[i]?).map (fun s => (s.ty,s.entry,s.success,s.refusal)) = some (role d slot) := by
   have bound : i < d.args.length := (List.getElem?_eq_some_iff.mp h).1
   have sel : d.slots[i]? = some slot := (List.getElem?_append_left bound).trans h
-  simp [places,sel,role]
+  simp [places_slots,sel,role]
 
 private theorem roleAt (eq : SameFrame a b) {i : Nat} (hit : a.args[i]? = some x) :
     ∃ y, b.args[i]? = some y ∧ x.ty = y.ty ∧ x.live = y.live ∧

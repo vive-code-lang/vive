@@ -22,7 +22,7 @@ def Checked.needsLogicalInstances (p : Checked) : Bool :=
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
     caller must have implementations for its reachable concrete instances. Logical
     scalar obligations also visit ordinary generic instances without methods. -/
-def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstances) : Result (List ProcInstance) := do
+@[inline] def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstances) : Result (List ProcInstance) := do
   if p.methods.isEmpty && !visitOrdinary then return []
   let roots := p.procs.filterMap fun q =>
     if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
@@ -41,7 +41,8 @@ private def growthError (p : Checked) (e : TypeGrowth.Edge) : String := Id.run d
   let source := {e with src := (caller.decl.sourceName,e.src.2), dst := (callee.decl.sourceName,e.dst.2)}
   return s!"{caller.callLocation pc}: {TypeGrowth.why source}"
 
-def finiteNativeInstantiations (p : Checked) : Result Unit := do
+/-- Inlining lets admission share the procedure index with `methodInstances`. -/
+@[inline] def finiteNativeInstantiations (p : Checked) : Result Unit := do
   TypeGrowth.check (← p.nativeEdges) (growthError p)
 
 end Vive.Core

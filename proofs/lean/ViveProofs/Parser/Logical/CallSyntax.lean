@@ -40,6 +40,22 @@ private theorem lexicalName (h : Vive.Identifier.valid (token s).text) :
   .lexical ((Grammar.Lexical.core_name_iff _).mpr (.inl
     (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp h))))
 
+private theorem labelLinks (h : Steps LabelField root s text t) :
+    AngleSyntax g (many field) s t := by
+  induction h with
+  | done stop =>
+    unfold LabelField at stop
+    split at stop
+    · simp at stop
+    · rw [← stop.2]; exact .none
+  | more first _ ih =>
+    unfold LabelField at first
+    split at first
+    · next dot =>
+      obtain ⟨name,rfl,_⟩ := first
+      exact ((AngleSyntax.literal dot).seq (lexicalName name)).more ih
+    · simp at first
+
 private theorem actual (read : Children g body child) (forms : Supplies g shapes) :
     Produces g body (CallActual true child 1) arg := by
   intro s x t scope h
@@ -52,7 +68,7 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
     obtain ⟨span,val⟩ := read.full forms (scope.next step) value
     obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
     have name : AngleSyntax g core s (advance s) := lexicalName key
-    have path := (name.seq (links scope.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
+    have path := (name.seq (labelLinks fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
     exact ⟨step.trans span,((path.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots

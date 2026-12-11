@@ -35,8 +35,10 @@ private def check (rows cols : Nat) (priorColumn postTest : Bool) : IO Unit := d
   let p ← IO.ofExcept (graph.entry "permute")
   let info := Loops.discover p
   let effects := EffectPlan.build graph (InputPlan.analyze graph)
-  let facts := info.regions.map (Loops.Definitions.build p effects info).facts
-  let plans := Loops.Affine.select graph p info facts effects
+  let defs := Loops.Definitions.build p effects info
+  let facts := info.regions.map defs.facts
+  let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
+  let plans := projection.select info facts
   let reordered := plans.any fun plan => plan.kind == .interchange || plan.kind == .tile
   unless reordered == (rows > 0 && cols > 0 && !priorColumn) do
     throw (IO.userError s!"incorrect reorder eligibility: rows={rows} cols={cols} prior={priorColumn}")

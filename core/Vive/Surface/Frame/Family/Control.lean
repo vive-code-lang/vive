@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Header
-import Vive.Surface.Frame.Family.StaticWord
-import Vive.Surface.Frame.Substitution
+import Vive.Surface.Frame.Family.Binding
 
 /-! Evaluate static directives shared by declaration templates, generated
     tables and assembly fragments in their enclosing row environment. -/
@@ -13,22 +11,23 @@ def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.S
 
 namespace FamilyDirective
 
-def bindToken (env : Substitution.Bindings) (t : Token) :=
-  { t with text := if t.text.contains '{' then Substitution.text t.text env else env.getD t.text t.text }
+def bindToken (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (t : Token) :=
+  {t with text := bindAt env ts i t.text}
 
 /-- A condition or initializer occupies the rest of the physical row. -/
 def operands (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
-  (tokens.extract start (tokens.size-1)).map (bindToken env)
+  let fields := tokens.extract start (tokens.size-1)
+  fields.mapIdx (bindToken env fields)
 
 /-- Retain a collection name for the shared header reader. Values in
     a local literal or range still use the current row's bindings. -/
 def selectionTokens (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
-  if Identifier.valid tokens[start]!.text && !tokens[start+1]?.any (Family.explicitRange tokens[start]!) then tokens
-  else tokens.mapIdx fun i t => if i < start then t else bindToken env t
+  if Identifier.valid tokens[start]!.text && (Family.Range.dots? tokens start).isNone then tokens
+  else tokens.mapIdx fun i t => if i < start then t else bindToken env tokens i t
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
-    (name : String) : Except String Family.Scope := do
-  let codes ← if Identifier.valid name && (env.getD name name).front != '[' then books.get else pure {}
+    (name : String) (computed : Bool) : Except String Family.Scope := do
+  let codes ← if computed || Identifier.valid name && (env.getD name name).front != '[' then books.get else pure {}
   return Family.Scope.inRows codes env
 
 /-- Bind the selector in the enclosing scope. The selected row then
@@ -37,7 +36,7 @@ def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array 
     (env : Substitution.Bindings) : Except String Family := do
   let (b,c) ← Pass.finish (Family.loopHead true false) {path,tokens}
   let ts := selectionTokens env tokens c.pos
-  let scope ← selectionScope books env ts[c.pos]!.text
+  let scope ← selectionScope books env ts[c.pos]!.text (Family.Range.computed ts c.pos)
   let (rows,_) ← Pass.finish (Family.selection (some scope) b.tuple b.fields.size <* expect "<eof>") {c with tokens := ts}
   return b.family rows
 

@@ -83,6 +83,7 @@ structure SyntaxContext where
   fieldNames : Surface.NamedPlaces := {}
   exits? : Option Frame.LogicalExits := none
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
+  isTable : Token → Option String → Bool := fun _ _ => false
   callable? : String → Option Frame.Callable := fun _ => none
   buffers : Frame.Callables.BufferWindows := {}
 
@@ -90,7 +91,7 @@ def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical,
-   fieldNames := ctx.fieldNames,scalarEndpoint? := ctx.scalarEndpoint?}
+   fieldNames := ctx.fieldNames, scalarEndpoint? := ctx.scalarEndpoint?, isTable := ctx.isTable}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
   let (value, rest) ← Pass.finish reader (words.cursor ctx)
@@ -150,6 +151,11 @@ private def locals (logical compact : Bool) : Parse Statement := do
   if logical && (← accept "..") then return .fieldLocals (← named)
   let group := do
     let g ← Frame.localGroup compact
+    -- Later initializers see earlier groups, including private names
+    -- and new bindings that shadow previously opened fields.
+    if (← peek).text == "," then
+      for n in g.first :: g.rest do
+        modify fun c => {c with placeNames := c.placeNames.insert n.text, fieldNames := c.fieldNames.erase n.text}
     let shared := g.initial?.map fun _ => Expr.name g.first
     return Local.mk g.first g.ty? g.initial? :: g.rest.map (fun n => Local.mk n g.ty? shared)
   if compact then return .locals (← group)
@@ -223,9 +229,7 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
     | .error e rest => .error e rest
 
 private def operation (ctx : SyntaxContext) : Parse Operation := do
-  let site ← peek
-  let policy ← Frame.CallPrefix.parse
-  let target ← Frame.parseWord ["("]
+  let ⟨site,policy,target⟩ ← Frame.CallHead.read
   let (args, selections?) ← callArguments ctx site target
   return ⟨policy, target, args, selections?⟩
 

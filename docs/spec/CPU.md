@@ -51,3 +51,22 @@ If a newly accepted declaration makes a call ambiguous, inspect the diagnostic, 
 5. Run the [affected Core and reader checks](README.md#normal-commands) and exercise your application on the destination host. For a storage service, test journal recovery and concurrent commits across the upgrade. The [durable key-value study](../../benchmarks/studies/durable_kv/README.md) shows how to check those outcomes independently of timing.
 
 A target run qualifies its recorded cases and toolchain. For a formal claim, identify the particular theorem, modeled operations and assumptions. Native code generation, foreign providers and the OS each have their own trust boundary. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
+
+### Replay selected CPU clients
+
+Use IDs from the [CPU conformance table](../../core/spec/SPEC.md#cpu-conformance)
+or the report to rerun a failing client with its build prerequisites.
+For example, run the native debug and returned-index clients together.
+
+```sh
+python3 scripts/specs.py --client native-debug return-bounds
+```
+
+The command shows each exit code and prints the output of failed clients.
+It leaves your report untouched. Run `--cpu-conformance` again for the
+complete release report.
+
+Both commands use the compiled [Reference reader](../../core/tests/integration/ReferenceCases.lean)
+when a selected client requires it. To compare another build of the reader,
+set `VIVE_TEST_REFERENCE_CASES` to its absolute path. For a release run, leave
+the variable unset so the clients use the reader built from your checkout.
