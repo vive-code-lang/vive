@@ -226,7 +226,10 @@ a storable element type and a C object layout for that element.
 [`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
 the recursive type check with `Typing.Formed` for a supplied record lookup
 and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
-tracks the backing place separately.
+tracks the backing place separately. The [lender lookup](../Vive/Core/Check/LenderNames.lean)
+selects the first matching argument in declaration order. Loan checks
+read that argument's type and lifetime. Method comparisons use its
+position so the two procedures can name their arguments differently.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.
