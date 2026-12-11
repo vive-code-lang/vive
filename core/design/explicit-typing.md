@@ -257,6 +257,10 @@ When merging read loans or opening a record in place, the checker keeps
 each immediate parent once in slot order. [`orderedParents_eq`](../Vive/Core/Check/ParentOrder.lean)
 proves that ordering just those parents agrees with scanning the whole frame.
 
+The slot checker uses the record index to resolve a position's
+[view roots](../Vive/Core/ScopedRecords.lean) and check whether an
+edited record can lend a window. [`Check.declared_checks`](../Vive/Core/Check/SlotDeclarations.lean)
+recovers the position, loan and initial local checks in source order.
 The [lender lookup](../Vive/Core/Check/LenderNames.lean)
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its

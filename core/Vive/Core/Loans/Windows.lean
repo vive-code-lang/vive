@@ -14,7 +14,7 @@ structure WindowHomes where
 namespace WindowHomes
 
 def ofSlots (slot : Nat → Slot) (records : List Record) : WindowHomes :=
-  ⟨fun i => (slot i).ty, fun i => (slot i).placeHome, fun ty => ty.isWindowOwner records⟩
+  ⟨fun i => (slot i).ty, fun i => (slot i).placeHome, fun ty => ty.isWindowOwner (findDecl? records Record.name)⟩
 
 def beneath (h : WindowHomes) (root i : Nat) : Bool :=
   match h.home i with

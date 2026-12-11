@@ -52,7 +52,7 @@ def RootsMatch (g : Env) (s : Slot) : Prop :=
   | none => s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
       (((s.name ∈ g.caller.yes ∨ s.name ∈ g.caller.no) ∧
         ∀ n ∈ s.roots, Found (g.caller.args.find? (·.name == n)) fun parent =>
-          lends s.ty parent.ty ∨ g.caller.regionLender g.records s parent) ∨
+          lends s.ty parent.ty ∨ g.caller.regionLender g.record s parent) ∨
        s.localWindow g.caller.args g.caller.locals)
 
 instance : Decidable (RootsMatch g s) := by unfold RootsMatch; split <;> infer_instance

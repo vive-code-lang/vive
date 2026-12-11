@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.LenderNames
 import Vive.Core.IR.ExitMasks
+import Vive.Core.IR.RecordIndex
 import Vive.Core.Result.Lists
 import Vive.Core.ScopedRecords
 import Vive.Core.Check.CallAccess
@@ -58,10 +59,10 @@ theorem Check.mutable_positions_exclusive {d : Proc} {earlier after : List Slot}
       List.any_eq_true.mpr ⟨a, member, by simp [same, h]⟩
     simp [addMutablePosition, clash] at admitted
 
-def Check.checkPositions (p : Program) (d : Proc) (slots : List Slot) : Result Unit := do
+def Check.checkPositions (find : String → Option Record) (d : Proc) (slots : List Slot) : Result Unit := do
   let mut mutableArgs : List Slot := []
   for s in slots do
-    match s.ty.scopedRoots? p.records with
+    match ScopedRecords.roots? find s.ty with
     | some (.pair left right) =>
       let some (first,second) := s.productRoots? | throw s!"paired position '{s.name}' must name both exact views"
       checkView d s first left
@@ -76,19 +77,19 @@ def Check.checkPositions (p : Program) (d : Proc) (slots : List Slot) : Result U
 
 /-- Only borrowed slots consult these masks. A wide scalar signature can
     therefore avoid building unused lookup tables for its two exits. -/
-def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit :=
+def Check.checkFormalLoans (find : String → Option Record) (d : Proc) : Result Unit :=
   let width := d.args.countP (·.ty.isBorrowed)
   d.withExitMasks width fun yes no =>
   d.withLenders width fun lender => do
     for a in d.args do
       if let some origins := a.origins then
-        if (a.ty.scopedRoots? p.records).isSome then continue
+        if (ScopedRecords.roots? find a.ty).isSome then continue
         unless !a.live && a.ty.isLoanResult && (yes a.name || no a.name) do
           throw s!"borrow source on '{a.name}' requires a vacant borrowed result"
         for origin in origins.roots do
           let some parent := lender origin | throw s!"unknown borrow source '{origin}'"
           let sourceOK := a.ty.acceptsLoanOrigin parent.ty
-          let region := d.regionLender p.records a parent &&
+          let region := d.regionLender find a parent &&
             (!d.isMethod && d.nativeLeaf.all (· matches .linked _ | .region ..))
           unless parent.live && (sourceOK || region) && yes origin && no origin do
             throw (if a.ty.isWindow then s!"borrow source '{origin}' must be a compatible incoming view or edited allocation owner on both exits"
@@ -110,10 +111,10 @@ private theorem indexed_window (s : Slot) (args locals : List Slot) :
   simp [referenceNames,Thunk.get,Std.HashSet.contains_ofList,List.any_eq_true,and_assoc,and_comm,and_left_comm]
   rfl
 
-def Check.checkInitialLocals (p : Program) (d : Proc) (slots : List Slot) : Result Unit := do
+def Check.checkInitialLocals (find : String → Option Record) (d : Proc) (slots : List Slot) : Result Unit := do
   let names := referenceNames d.locals
   for s in slots do
-    if s.origins.isSome && (s.ty.scopedRoots? p.records).isNone &&
+    if s.origins.isSome && (ScopedRecords.roots? find s.ty).isNone &&
         !s.sharedWindow d.args (fun n => names.get.contains n) then
       throw "a local borrow source requires a scoped record, bytes with shared lenders, or a slice with shared input lenders"
     if s.byteSource.isSome then
@@ -126,10 +127,11 @@ def Check.checkInitialLocals (p : Program) (d : Proc) (slots : List Slot) : Resu
     if s.live then throw s!"local '{s.name}' must start vacant"
 
 /-- Check the declared views, returned loans and initial state of procedure slots. -/
-def Check.checkSlotDeclarations (p : Program) (d : Proc) : Result Unit := do
-  checkPositions p d d.slots
-  checkFormalLoans p d
-  checkInitialLocals p d d.locals
+@[inline] def Check.checkSlotDeclarations (p : Program) (d : Proc)
+    (index : RecordIndex p.records := .direct _) : Result Unit := do
+  checkPositions index.val d d.slots
+  checkFormalLoans index.val d
+  checkInitialLocals index.val d d.locals
 
 /-- A local with storage at entry is initialized from an immutable
     byte source. Scoped records, shared byte windows and slices can declare lenders. -/
@@ -139,8 +141,8 @@ structure Check.InitialLocal (rs : List Record) (d : Proc) (s : Slot) : Prop whe
   admitted : s.byteSource.all (·.admitted d.args)
   bytes : s.byteSource.isSome → s.ty = .bytes
 
-theorem Check.initial_checked (done : Check.checkInitialLocals p d slots = .ok ()) :
-    ∀ s ∈ slots, Check.InitialLocal p.records d s := by
+theorem Check.initial_checked (done : Check.checkInitialLocals (findDecl? rs Record.name) d slots = .ok ()) :
+    ∀ s ∈ slots, Check.InitialLocal rs d s := by
   unfold Check.checkInitialLocals at done
   obtain ⟨_,loop,_⟩ := Result.bind_ok done
   refine Result.each loop ?_
@@ -149,7 +151,7 @@ theorem Check.initial_checked (done : Check.checkInitialLocals p d slots = .ok (
   split at step
   · contradiction
   rename_i source
-  have origin : s.ty.scopedRoots? p.records = none → s.origins = none ∨ s.localWindow d.args d.locals := by
+  have origin : s.ty.scopedRoots? rs = none → s.origins = none ∨ s.localWindow d.args d.locals := by
     intro plain
     by_cases ok : s.localWindow d.args d.locals
     · exact .inr ok
@@ -169,9 +171,13 @@ theorem Check.initial_checked (done : Check.checkInitialLocals p d slots = .ok (
     have empty : s.byteSource = none := by simpa using missing
     exact ⟨⟨_,(Except.ok.inj step).symm⟩,origin,by simp [empty,vacant],by simp [empty],by simp [empty]⟩
 
-theorem Check.declared_checks (done : Check.checkSlotDeclarations p d = .ok ()) :
-    checkPositions p d d.slots = .ok () ∧ checkFormalLoans p d = .ok () ∧
-      checkInitialLocals p d d.locals = .ok () := by
+theorem Check.declared_checks {p : Program} {index : RecordIndex p.records}
+    (done : Check.checkSlotDeclarations p d index = .ok ()) :
+    let find := findDecl? p.records Record.name
+    checkPositions find d d.slots = .ok () ∧ checkFormalLoans find d = .ok () ∧
+      checkInitialLocals find d d.locals = .ok () := by
+  unfold checkSlotDeclarations at done
+  rw [index.lookup_eq] at done
   obtain ⟨_,positions,done⟩ := Result.bind_ok done
   obtain ⟨_,formals,locals⟩ := Result.bind_ok done
   exact ⟨positions,formals,locals⟩

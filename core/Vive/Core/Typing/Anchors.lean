@@ -49,12 +49,11 @@ theorem Anchors.single (flags : ∀ r ∈ rs, Anchors r) (hit : Ty.scopeRoot? t 
     · rfl
     have no := (flags r mem).paired (by simp [opt])
     cases r.anchor <;> simp_all
-  have clear : r.pairRoots? rs args = none := by simp [Record.pairRoots?,Record.pairIndices?,pair]
-  unfold Ty.scopedRoots?
+  unfold Ty.scopedRoots? ScopedRecords.roots?
   dsimp only
   change (findDecl? rs Record.name n).bind _ = some (ScopedRoots.single root)
   rw [found]; dsimp only [Option.bind]
-  rw [clear]
+  rw [ScopedRecords.unpaired pair]
   dsimp only
   rw [read]; rfl
 
@@ -63,13 +62,12 @@ theorem Formed.noLoan (ty : Formed lookup ps b t) : t.isLoan = false := by cases
 theorem nominal_unscoped (hit : findDecl? rs Record.name n = some r) (no : r.isScoped = false) :
     (Ty.named n args).scopedRoots? rs = none := by
   have none_ : r.anchor = none ∧ r.pairedFields = none := by simpa [Record.isScoped] using no
-  have pair : r.pairRoots? rs args = none := by simp [Record.pairRoots?,Record.pairIndices?,none_.2]
-  unfold Ty.scopedRoots?
+  unfold Ty.scopedRoots? ScopedRecords.roots?
   dsimp only
   change (findDecl? rs Record.name n).bind _ = none
   rw [hit]
   dsimp only [Option.bind]
-  rw [pair]
+  rw [ScopedRecords.unpaired none_.2]
   change (r.anchor.bind _).bind _ = none
   rw [none_.1]; rfl
 

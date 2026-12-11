@@ -104,8 +104,8 @@ theorem prefix_local (ok : checkDecl p d mode = .ok ()) (mem : s ∈ d.slots)
 theorem roots_eq {g h : Env} (look : SameLookup g.records h.records) (decl : g.caller = h.caller) :
     RootsMatch g s = RootsMatch h s := by
   unfold RootsMatch
-  rw [look.roots]
-  simp only [Proc.regionLender,look.windowOwner]
+  have names : g.record = h.record := look
+  rw [look.roots,names]
   cases g; cases h; cases decl; rfl
 
 private theorem growth (ok : checkIssued p d xs = .ok ()) :

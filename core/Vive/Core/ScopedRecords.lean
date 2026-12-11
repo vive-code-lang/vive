@@ -5,21 +5,21 @@ import Vive.Core.Loans.State
 
 namespace Vive.Core
 
-private def findRecord? (records : List Record) (name : String) : Option Record :=
-  findDecl? records Record.name name
-
 private def Record.singleRoot? (r : Record) (args : List Ty) : Option Ty := do
   return (← r.anchor).subst (r.params.zip args)
 
 /-- A scoped record owns its data, but the exact shared view must stay live.
     Specialization resolves its root type. The anchor occupies no C field. -/
-def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
+@[specialize] def ScopedRecords.root? (find : String → Option Record) (ty : Ty) : Option Ty :=
   match ty with
   | .destination e => some (.destinations e)
   | .named name args => do
-    let r ← findRecord? records name
+    let r ← find name
     r.singleRoot? args
   | _ => none
+
+abbrev Ty.scopeRoot? (ty : Ty) (records : List Record) :=
+  ScopedRecords.root? (findDecl? records Record.name) ty
 
 /-- Byte layouts affect the anchor type but grant the same permissions
     as the underlying byte descriptor. -/
@@ -60,13 +60,19 @@ def Record.fieldOrigin? (r : Record) (field : Nat) : LoanOrigin α p → Option 
 
 /-- Each member retains its own exact view. A slice root names the descriptor
     slot itself, as it does for a single position. -/
-def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Option (Ty × Ty) := do
+@[specialize] def ScopedRecords.pair? (find : String → Option Record) (r : Record) (args : List Ty) : Option (Ty × Ty) := do
   let (left, right) ← r.pairIndices?
   let fields := r.fieldsAt args
-  let a ← fields[left]!.ty.scopeRoot? records
-  let b ← fields[right]!.ty.scopeRoot? records
+  let a ← ScopedRecords.root? find fields[left]!.ty
+  let b ← ScopedRecords.root? find fields[right]!.ty
   guard (a.byteCarrier != .mutbytes && b.byteCarrier != .mutbytes)
   return (a, b)
+
+theorem ScopedRecords.unpaired {r : Record} (plain : r.pairedFields = none) : pair? find r args = none := by
+  simp [pair?, Record.pairIndices?, plain]
+
+abbrev Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) :=
+  ScopedRecords.pair? (findDecl? records Record.name) r args
 
 /-- Check the authority for every outstanding loan of an exclusive descriptor.
     Calls account for the positions handed to the callee. A position provider
@@ -94,19 +100,22 @@ inductive ScopedRoots where
   | pair (left right : Ty)
 
 /-- Resolve the exact view roots of a scoped record in their declared order. -/
-def Ty.scopedRoots? (ty : Ty) (records : List Record) : Option ScopedRoots := do
+@[specialize] def ScopedRecords.roots? (find : String → Option Record) (ty : Ty) : Option ScopedRoots := do
   if let .destination e := ty then return .single (.destinations e)
   let .named name args := ty | none
-  let r ← findRecord? records name
-  if let some (left, right) := r.pairRoots? records args then
+  let r ← find name
+  if let some (left, right) := ScopedRecords.pair? find r args then
     return .pair left right
   return .single (← r.singleRoot? args)
+
+abbrev Ty.scopedRoots? (ty : Ty) (records : List Record) :=
+  ScopedRecords.roots? (findDecl? records Record.name) ty
 
 /-- Resolve a wrapper's fixed field in the type parameters of its declaration. -/
 def Record.rootProjection? (r : Record) (records : List Record) : Option (Nat × Field) := do
   let field ← r.anchorField
   let .named name args ← r.anchor | none
-  let root ← findRecord? records name
+  let root ← findDecl? records Record.name name
   guard (root.canReadFieldAt r.layoutSite field)
   let fields := root.fieldsAt args
   let index ← fields.findIdx? (·.name == field)

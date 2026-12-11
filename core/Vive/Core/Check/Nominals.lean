@@ -41,7 +41,7 @@ private theorem scoped_single (hit : Ty.scopedRoots? ty rs = some (.single root)
     ty.scopeRoot? rs = some root := by
   cases ty <;> try contradiction
   case destination t => cases Option.some.inj hit; rfl
-  simp [Ty.scopedRoots?,Ty.scopeRoot?,Option.bind_eq_some] at hit ⊢
+  simp [Ty.scopedRoots?,ScopedRecords.roots?,Ty.scopeRoot?,ScopedRecords.root?,Option.bind_eq_some] at hit ⊢
   obtain ⟨r,h,ok⟩ := hit
   split at ok
   · cases Option.some.inj ok
@@ -128,30 +128,22 @@ theorem CheckedRecords.nominal (scope : CheckedRecords p rs) (h : r ∈ p.record
 
 def SameLookup (rs ts : List Record) := findDecl? rs Record.name = findDecl? ts Record.name
 
-theorem SameLookup.windowOwner (same : SameLookup rs ts) (ty : Ty) : ty.isWindowOwner rs = ty.isWindowOwner ts := by
-  unfold SameLookup at same
-  cases ty <;> simp only [Ty.isWindowOwner, same]
-
 theorem SameLookup.slot (same : SameLookup rs ts) : Typing.SlotType rs ps t = Typing.SlotType ts ps t := by
   unfold SameLookup at same
   unfold Typing.SlotType
   rw [same]
 
 theorem SameLookup.root (same : SameLookup rs ts) (ty : Ty) : ty.scopeRoot? rs = ty.scopeRoot? ts := by
-  cases ty <;> try rfl
-  rename_i n args
-  change (findDecl? rs Record.name n).bind _ = (findDecl? ts Record.name n).bind _
+  unfold Ty.scopeRoot?
   rw [same]
 
 theorem SameLookup.pair (same : SameLookup rs ts) (r : Record) :
     r.pairRoots? rs args = r.pairRoots? ts args := by
-  simp only [Record.pairRoots?,same.root]
+  unfold Record.pairRoots?
+  rw [same]
 
 theorem SameLookup.roots (same : SameLookup rs ts) (ty : Ty) : ty.scopedRoots? rs = ty.scopedRoots? ts := by
-  cases ty <;> try rfl
-  rename_i n args
-  simp only [Ty.scopedRoots?,same.pair]
-  change (findDecl? rs Record.name n).bind _ = (findDecl? ts Record.name n).bind _
+  unfold Ty.scopedRoots?
   rw [same]
 
 theorem SameLookup.field (same : SameLookup rs ts) :
