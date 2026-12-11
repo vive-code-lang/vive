@@ -14,4 +14,14 @@ From the checkout root, run `./dev check packages` for the full suite. Use the [
 
 To rerun one client, pass its filename to `--match`. For example, `./dev check packages --match native_tables.py` exercises edits to table values and bounds, then calls the compiled workers. The runner reports each client’s exit code.
 
-The same filter selects [scoped imports](scoped_imports.py), [edit plans](edit_plans.py), [returned indices](returned_indices.py), [mixed-language clients](mixed_check.py), [independent histories](mixed_oracle.py), [task projections](../../../../surface/tests/package-interop/task-projection/check.py) or [effect proofs](Effects.lean). See the [package guide](../../../design/packages.md) to trace a source edit through admission and linking.
+Use `./dev check packages --match edit_plans.py` to run all [incremental build checks](edit_plans.py). Select one of the following files to narrow the run. Edits that depend on an earlier build share the same checkout and cache.
+
+| Change | Client |
+| --- | --- |
+| Grouped calls, imported loops and helper placement | [plan_calls.py](plan_calls.py) |
+| Linked choices, services and borrowed queries | [plan_choices.py](plan_choices.py) |
+| Toolchain inputs, checkout reuse and source locations | [plan_rebuilds.py](plan_rebuilds.py) |
+| Record layouts, storage transfers and windows | [plan_storage.py](plan_storage.py) |
+| Scalar expressions, return values and refusal | [plan_values.py](plan_values.py) |
+
+The same filter selects [scoped imports](scoped_imports.py), [returned indices](returned_indices.py), [mixed-language clients](mixed_check.py), [independent histories](mixed_oracle.py), [task projections](../../../../surface/tests/package-interop/task-projection/check.py) or [effect proofs](Effects.lean). See the [package guide](../../../design/packages.md) to trace a source edit through admission and linking.

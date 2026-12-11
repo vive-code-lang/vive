@@ -52,6 +52,11 @@ def python(path, *targets, args=(), replay=None):
     return Check(path, targets, (sys.executable, path, *args), replay=replay)
 
 
+def package_clients(script, pattern):
+    replay = INTEGRATION / 'packages' / script
+    return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
+
+
 NETWORK = CORE / 'bench/concurrency/network-effects'
 NETWORK_CHECK = python(NETWORK / 'replay.py', 'vive', 'viveCoverage',
                        imports(NETWORK / 'Cases.lean'), args=('--proof-only',))
@@ -80,11 +85,10 @@ SUITES = {
         lean('checked_optimizer/Elision.lean'), NETWORK_CHECK,
     ],
     'core-packages': [
-        *(python(p, 'packageCore', replay=INTEGRATION / 'packages/check.py')
-          for p in sorted((INTEGRATION / 'packages').glob('native_*.py'))),
+        *package_clients('check.py', 'native_*.py'),
+        *package_clients('edit_plans.py', 'plan_*.py'),
         python('packages/scoped_imports.py', 'packageCore'),
         python('packages/returned_indices.py', 'packageCore'),
-        python('packages/edit_plans.py', 'packageCore'),
         python('packages/mixed_check.py', 'packageCore', 'nativeC', 'surfaceCompiler', 'vive'),
         python('packages/mixed_oracle.py', 'packageCore'),
         python(ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packageCore'),
@@ -197,6 +201,20 @@ def run_client(check):
     return check.path.relative_to(ROOT), time.monotonic() - start, proc
 
 
+def run_clients(checks):
+    start = time.monotonic()
+    code = 0
+    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
+        jobs = [pool.submit(run_client, check) for check in checks if check.command]
+        for job in as_completed(jobs):
+            path, seconds, proc = job.result()
+            print(f'{path} exited {proc.returncode} in {seconds:.2f}s\n{proc.stdout}', flush=True)
+            code = code or proc.returncode
+    noun = 'client' if len(jobs) == 1 else 'clients'
+    print(f'{len(jobs)} {noun} in {time.monotonic() - start:.2f}s')
+    return code
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('names', nargs='+', choices=SUITES)
@@ -212,20 +230,11 @@ def main():
     code = subprocess.call(['lake', 'build', *targets], cwd=CORE)
     if code:
         return code
-    built = time.monotonic()
-    print(f'Build and Lean unit checks in {built - start:.2f}s', flush=True)
+    print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
     # Resolve the host compiler before lake env prepends its own toolchain.
     cc = os.environ.get('CC', 'cc')
     os.environ['CC'] = shutil.which(cc) or cc
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-        jobs = [pool.submit(run_client, check) for check in checks if check.command]
-        for job in as_completed(jobs):
-            path, seconds, proc = job.result()
-            print(f'{path} exited {proc.returncode} in {seconds:.2f}s\n{proc.stdout}', flush=True)
-            code = code or proc.returncode
-    noun = 'client' if len(jobs) == 1 else 'clients'
-    print(f'{len(jobs)} {noun} in {time.monotonic() - built:.2f}s')
-    return code
+    return run_clients(checks)
 
 
 if __name__ == '__main__':

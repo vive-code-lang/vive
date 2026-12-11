@@ -1354,7 +1354,7 @@ refuses, so the planner follows both outcomes and keeps the check.
 The same native rule accepts `divmod q r n d ?` when both destination
 slots are fresh. The planner charges one division and, if the divisor
 may be zero, one branch. A caller can use the quotient, the remainder
-or both directly. [Placement and refusal examples](../tests/integration/packages/edit_plans.py)
+or both directly. [Placement and refusal examples](../tests/integration/packages/plan_values.py)
 The estimate allows for a call and return. An indirect call passes
 each word or record input through an addressable slot. Count one store
 for each, and an address, store and read per additional result.
@@ -1435,7 +1435,7 @@ A short predicate such as `fn empty data:bytes -> :word = data.len == 0`
 can be imported into a caller even when the length is unknown.
 Reading the length of a byte view, typed view or slice counts as one scalar
 operation. Reading its contents falls outside this rule. The
-[package test](../tests/integration/packages/edit_plans.py) edits
+[package test](../tests/integration/packages/plan_values.py) edits
 a length predicate to read an element and back again.
 
 Importing a body makes it available to the C compiler and causes the
@@ -3994,7 +3994,7 @@ insertion replaces the call and takes its two original exits. The planner
 considers [small scalar helpers](#compile-a-host-export-with-its-callees)
 after the budgeted choices. An edit that moves an input copy across
 a branch can change a whole group's placement, even if the body stays
-the same size. [Native edit tests](../tests/integration/packages/edit_plans.py)
+the same size. [Native edit tests](../tests/integration/packages/plan_calls.py)
 
 An adapter can pass its own scalar copy to a worker that consumes it on
 success. When the adapter immediately returns on both exits and is that
