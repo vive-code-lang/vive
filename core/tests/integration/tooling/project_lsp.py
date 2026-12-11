@@ -222,7 +222,7 @@ pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(
     manifest.write_text('[package]\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')
     names = """fn value(x:word) -> y:word = x
 namespace alpha
-fn value(x:word) -> y:word = x
+fn value(value:word) -> y:word = value
 fn one(value:word) -> y:word = value(value)?
 namespace
 fn two(x:word) -> y:word = alpha_value(x)?
@@ -266,7 +266,7 @@ fn last(x:word) -> y:word = pick2(one(x)?)?
         assert [r["range"]["start"] for r in values[7]] == [at(10, first)], values[7]
         assert values[8] == values[6], values[8]
         assert values[9]["range"]["start"] == at(3, 3), values[9]
-        assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("x"))]
+        assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("value"))]
         assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
 
     # A retained shared reference can pass through a range. A loan of
