@@ -46,7 +46,7 @@ theorem Body.decline (c : Certificate p q root) (pair : Body p q c.names a b) :
     obtain ⟨r,right⟩ := CheckedProc.assembly_declined (pair.assembly ▸ h)
     constructor
     · simp only [Header,l,r,left]
-      exact ⟨pair.header.1,trivial,pair.header.2.2.1,pair.header.2.2.2.1,by simp [Link.target]⟩
+      exact ⟨pair.header.1,trivial,pair.header.2.2.1,pair.header.2.2.2.1,by simp [Link.Closed,Link.target]⟩
     · intro _ i j reach
       have done := returns (p := p.declineAssembly) (q := q.declineAssembly) left right
       exact ⟨[],by rw [terminal done reach]; exact done⟩
