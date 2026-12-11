@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.PatternSteps
 import Vive.Core.Optimize.WordUpdate
 
 /-! Batch the straight-line prefix of a byte-copy loop with two exit tests.
@@ -28,30 +29,21 @@ structure Loop (p : CheckedProc) (head : Nat) where
     p.code[postTest]? = some (.step (.cmp .lt (.reg written) writeStop) head writeExit)
 
 def find? (p : CheckedProc) (head : Nat) : Option (Loop p head) := do
-  match header : p.code[head]? with
-  | some (.step (.cmp .lt (.reg read) readStop) load readExit) =>
-    match readAt : p.code[load]? with
-    | some (.step (.byteLoad byte src (.reg i) .u8) store loadNo) =>
-      match writeAt : p.code[store]? with
-      | some (.step (.byteStore dst (.reg written) (.reg value) .u8) first storeNo) =>
-        let a ← WordUpdate.read? p first
-        let b ← WordUpdate.read? p a.yes
-        match testAt : p.code[b.yes]? with
-        | some (.step (.cmp .lt (.reg j) writeStop) back writeExit) =>
-          if shape : i = read ∧ value = byte ∧ j = written ∧ back = head ∧ a.delta = 1 ∧ b.delta = 1 ∧
-              ((a.slot = read ∧ b.slot = written) ∨ (a.slot = written ∧ b.slot = read)) then
-            if live : [read,written,byte].Nodup ∧
-                ∀ k ∈ [read,written,byte], readStop ≠ .reg k ∧ writeStop ≠ .reg k then
-              return ⟨src,dst,read,written,byte,readStop,writeStop,readExit,writeExit,b.yes,live.1,live.2,by
-                obtain ⟨rfl,rfl,rfl,rfl,firstOne,secondOne,order⟩ := shape
-                exact ⟨load,store,first,a.yes,loadNo,storeNo,a.no,b.no,a.slot,b.slot,
-                  header,readAt,writeAt,firstOne ▸ a.atPC,secondOne ▸ b.atPC,order,testAt⟩⟩
-            else none
-          else none
-        | _ => none
-      | _ => none
-    | _ => none
-  | _ => none
+  let ⟨.step (.cmp .lt (.reg read) readStop) load readExit, header⟩ ← p.instruction? head | none
+  let ⟨.step (.byteLoad byte src (.reg i) .u8) store loadNo, readAt⟩ ← p.instruction? load | none
+  let ⟨.step (.byteStore dst (.reg written) (.reg value) .u8) first storeNo, writeAt⟩ ← p.instruction? store | none
+  let a ← WordUpdate.read? p first
+  let b ← WordUpdate.read? p a.yes
+  let ⟨.step (.cmp .lt (.reg j) writeStop) back writeExit, testAt⟩ ← p.instruction? b.yes | none
+  if shape : i = read ∧ value = byte ∧ j = written ∧ back = head ∧ a.delta = 1 ∧ b.delta = 1 ∧
+      ((a.slot = read ∧ b.slot = written) ∨ (a.slot = written ∧ b.slot = read)) then
+    if live : [read,written,byte].Nodup ∧
+        ∀ k ∈ [read,written,byte], readStop ≠ .reg k ∧ writeStop ≠ .reg k then
+      return ⟨src,dst,read,written,byte,readStop,writeStop,readExit,writeExit,b.yes,live.1,live.2,by
+        obtain ⟨rfl,rfl,rfl,rfl,firstOne,secondOne,order⟩ := shape
+        exact ⟨load,store,first,a.yes,loadNo,storeNo,a.no,b.no,a.slot,b.slot,
+          header,readAt,writeAt,firstOne ▸ a.atPC,secondOne ▸ b.atPC,order,testAt⟩⟩
+  none
 
 structure Site (p : CheckedProc) where
   head : Nat

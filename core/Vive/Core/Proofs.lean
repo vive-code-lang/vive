@@ -28,6 +28,8 @@ import Vive.Core.Optimize.LoadRuns
 import Vive.Core.FixedGroups.PreflightBounds
 import Vive.Core.CountedAccessBounds
 import Vive.Core.FieldSlice
+import Vive.Core.Optimize.ShiftRunsProof
+import Vive.Core.Optimize.ExchangeRunsProof
 import Vive.Core.EqualFieldBounds
 import Vive.Core.TableScanBounds
 import Vive.Core.CounterCycleBounds
