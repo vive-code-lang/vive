@@ -25,7 +25,7 @@ Use Python 3.11+, the [Core toolchain](../core/lean-toolchain) and a C compiler.
 ./dev probe --surface surface/spec/examples/sum.vive sum_to 10 --expect '{"status":"ok","result":55}'
 ```
 
-The [probe](../scripts/surface_probe.py) prints a JSON report. Both `reference` and `native` should contain `{"status":"ok","result":55}`. The command fails if either disagrees with the expected result. It prints the location of a new directory with the intermediate files. Open them in execution order to locate the first divergence.
+The [probe](../scripts/probe.py) prints a JSON report. Both `reference` and `native` should contain `{"status":"ok","result":55}`. The command fails if either disagrees with the expected result. It prints the location of a new directory with the intermediate files. Open them in execution order to locate the first divergence.
 
 | Stage | Inspect | Question |
 | --- | --- | --- |
