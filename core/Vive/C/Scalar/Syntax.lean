@@ -2,7 +2,7 @@
 import Vive.C.Scalar.Operators
 import Vive.Core.IR.WordEquality
 
-/-! Typed scalar C expressions, automatic objects and transfers.
+/-! Typed scalar C expressions, transfers and labeled workers.
     A fragment carries its local declaration types and ends at a label. -/
 namespace Vive.C.Scalar
 
@@ -90,5 +90,24 @@ structure Invocation (A : Type := Actual) where
   deriving DecidableEq, Repr
 
 def Invocation.exit (site : Invocation A) (ok : Bool) := if ok then site.yes else site.no
+
+inductive Block where
+  | call (site : Invocation)
+  | transfer (fragment : Fragment)
+  | ret (ok : Bool)
+  deriving DecidableEq, Repr
+
+/-- A parsed worker whose labels carry blocks in the selected statement grammar. -/
+structure Worker (B : Type := Block) (V : Type := Variable) where
+  name : String
+  params : List V
+  locals : List V
+  entry : String
+  blocks : List (String × B)
+  helpers : List WordHelper.Key := []
+  deriving DecidableEq, Repr
+
+def Worker.vars (w : Worker B V) := w.params ++ w.locals
+def Worker.fetch (w : Worker B V) (label : String) := w.blocks.lookup label
 
 end Vive.C.Scalar

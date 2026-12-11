@@ -44,4 +44,14 @@ structure Exit where
 
 abbrev Continuation := State → Option Exit
 
+/-- Each live automatic object in a call gets a distinct cell. -/
+def Worker.address (w : Worker B) : Address := (w.vars.map Variable.place).idxOf
+def Worker.storage (w : Worker B) (xs : List Int) : Store :=
+  fun i => (w.vars[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
+
+inductive Status where
+  | running (state : Exit)
+  | returned (ok : Bool) (store : Store)
+  | undefined
+
 end Vive.C.Scalar

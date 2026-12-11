@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Invocation
-import Vive.C.Scalar.Worker.Body
 
 /-! The outer scalar cells that an instruction can modify. A temporary
     lives in the compound statement and disappears after its transfer. -/
