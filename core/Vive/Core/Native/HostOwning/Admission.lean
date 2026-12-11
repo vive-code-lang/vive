@@ -157,7 +157,9 @@ private def signature (owners : Owners) (reader : RootReader) (proc : String) : 
   unless !d.isPrivate && d.params.isEmpty do throw "owning entry must be public and concrete"
   let args ← d.withExitMasks d.args.length fun ok err =>
     d.args.mapIdxM fun i s => admitSlot lowered owners d.name s i (ok s.name) (err s.name)
-  return ⟨lowered,args⟩
+  -- Selection resolved every call. Unbound source methods outside the closure
+  -- must not count as faulty workers when preparing the owning unit.
+  return ⟨{lowered with methods := []},args⟩
 
 private def Signature.bind (sig : Signature) (owner : Owner) (method : Method) : Result Root := do
   let args := sig.args

@@ -14,7 +14,9 @@ with tempfile.TemporaryDirectory() as temp:
     out = Path(temp)/'bundle'
     metadata = Path(temp)/'metadata'
     metadata.write_text('')
-    subprocess.run([compiler, here/'names.vive', here/'names.api', metadata, out], check=True)
+    source = Path(temp)/'main.vive'
+    source.write_text(f"import {os.path.relpath(here/'names.vive', temp)}\nmethod unused<T>(x:T) ok = err =\n")
+    subprocess.run([compiler, source, here/'names.api', metadata, out], check=True)
     manifest = json.loads((out/'manifest.json').read_text())
     library = Path(temp)/'methods.so'
     units = sorted(p for p in out.glob('*.c') if p.name != 'geometry.c')
