@@ -42,7 +42,7 @@ theorem amount (h : Cells q vs addr store s) (hit : (homes vs).arg x = some e)
     · exact ⟨_,eval_cast_eq (load h v got) (word_range _)⟩
     · exact ⟨_,load h v got⟩
 
-theorem widen (h : Cells q vs addr store s) (hit : (wide q vs).arg x = some e)
+theorem widen (h : Cells q vs addr store s) (hit : (wide (mask q vs) vs).arg x = some e)
     (got : readArg (project (mask q vs) s) x = .ok n) : WordVal (lookup addr store) e n := by
   cases x with
   | lit => cases Option.some.inj hit; cases got; exact eval_literal (word_range _)
@@ -57,7 +57,7 @@ theorem widen (h : Cells q vs addr store s) (hit : (wide q vs).arg x = some e)
       simp [Vive.C.Scalar.converted,word_cast]
     simpa [ScalarC.Low.ty,low] using val
 
-theorem compute (h : Cells q vs addr store s) (expr : ExprMatches q vs dst f e)
+theorem compute (h : Cells q vs addr store s) (expr : ExprMatches (mask q vs) vs dst f e)
     (got : Words.value (project (mask q vs) s) f = .ok n) :
     ∃ ty x, Eval (lookup addr store) e ty x ∧ (ScalarC.Low.ty (mask q vs) dst).convert x = (stored (mask q vs) dst n).toNat := by
   have raw : Words.Narrow.Operands (homes vs) (lookup addr store) (project (mask q vs) s) f := fun _ _ {_ _} => h.amount
@@ -71,7 +71,7 @@ theorem compute (h : Cells q vs addr store s) (expr : ExprMatches q vs dst f e)
 
 theorem write (h : Cells q vs addr store s) (apart : Separate (homes vs) addr dst)
     (hit : vs dst = some v) (ty : v.ty = ScalarC.Low.ty (mask q vs) dst)
-    (expr : ExprMatches q vs dst f e) (got : Words.value (project (mask q vs) s) f = .ok n)
+    (expr : ExprMatches (mask q vs) vs dst f e) (got : Words.value (project (mask q vs) s) f = .ok n)
     (same : stored (mask q vs) dst n = stored (mask q vs) dst logical)
     (site : w.fetch label = some (FloatingC.Flow.assignment v e next)) :
     ∃ after, w.step host addr ⟨label,store⟩ = .running ⟨Vive.C.label next,after⟩ ∧
@@ -86,7 +86,7 @@ theorem write (h : Cells q vs addr store s) (apart : Separate (homes vs) addr ds
   simp [State.enter,at_,conv]
 
 theorem branch (h : Cells q vs addr store s)
-    (lhs : (wide q vs).arg x = some a) (rhs : (wide q vs).arg y = some b)
+    (lhs : (wide (mask q vs) vs).arg x = some a) (rhs : (wide (mask q vs) vs).arg y = some b)
     (left : readArg (project (mask q vs) s) x = .ok u) (right : readArg (project (mask q vs) s) y = .ok v)
     (site : w.fetch label = some (FloatingC.Flow.branch cmp a b yes no)) :
     w.step host addr ⟨label,store⟩ = .running ⟨Vive.C.label (if cmp.eval u v then yes else no),store⟩ := by
