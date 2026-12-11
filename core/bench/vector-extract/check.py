@@ -3,13 +3,15 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import re
 import subprocess as sp
 import sys
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 MASK = 2**64 - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import observed_export
 
 
 def fold(h, x):
@@ -111,12 +113,7 @@ def run(out, issuer):
     bins = issuer / '.lake/build/bin'
     source = HERE / 'range.vive'
     (out / 'checked.stdout').write_bytes(sp.check_output([bins / 'vive', 'check', source]))
-    unit = sp.check_output([bins / 'nativeC', 'export', source, 'extract_range', 'vive_extract'], text=True)
-    name = sp.check_output(['lean', '--run', HERE.parent / 'slice-match/query-only/Worker.lean',
-                            source, 'extract_range', 'mark'], text=True).strip()
-    pattern = rf'(static inline (?:bool|int) {name}\(vv_owner \*restrict a0,[^\n]+\) \{{)'
-    observed, count = re.subn(pattern, r'\1\n  record_visit(a0);', unit)
-    assert count == 1, (name, [s for s in unit.splitlines() if name + '(' in s][:3])
+    unit, observed = observed_export(issuer, source, "extract_range", "vive_extract", "mark", "record_visit")
     for arm, text in [('pristine', unit), ('observed', observed)]:
         dest = out / arm
         dest.mkdir()

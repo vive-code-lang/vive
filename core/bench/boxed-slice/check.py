@@ -14,7 +14,7 @@ SOURCE=HERE/'trace.vive'
 MASK=(1<<64)-1
 
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import borrowed_export
+from core.bench.host_oracle import observed_export
 
 
 def model(case, denied):
@@ -87,7 +87,7 @@ def main(out,issuer):
     resolved={name:dict(path=str((bins/name).resolve()),device=(bins/name).stat().st_dev,inode=(bins/name).stat().st_ino) for name in ('vive','nativeC')}
     (out/'issuer.json').write_text(json.dumps(dict(head=head,tools=resolved),indent=2)+'\n')
     (out/'checked.stdout').write_bytes(sp.check_output([bins/'vive','check',SOURCE]))
-    original, unit = borrowed_export(issuer, SOURCE, 'boxed_round_trip', 'vive_boxed', 'scan',
+    original, unit = observed_export(issuer, SOURCE, 'boxed_round_trip', 'vive_boxed', 'scan',
                                      'observe_slice', args='a1, a0->data, a0->len')
     (out/'pristine.c').write_text(original)
     duty = re.search(r'typedef struct \{\n  vv_owner f0;\n\} (vv_type_\d+);', unit)

@@ -13,7 +13,7 @@ BIN=CORE/'.lake/build/bin'
 MASK=2**64-1
 
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import borrowed_export
+from core.bench.host_oracle import observed_export
 from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
@@ -38,7 +38,7 @@ def check(tmp,sanitize,resolver):
     bad=negative(tmp)
     stock=tmp/'stock'
     sp.run([os.getenv('RUSTC','rustc'),'--edition=2021','-O',HERE/'stock.rs','-o',stock],check=True)
-    original, observed = borrowed_export(CORE, HERE / 'probe.vive', 'iter_trace', 'vive_iter',
+    original, observed = observed_export(CORE, HERE / 'probe.vive', 'iter_trace', 'vive_iter',
                                          'read_borrow', 'observe_returned', resolver=resolver)
     flags=['-fsanitize=address,undefined','-fno-sanitize-recover=all'] if sanitize else []
     for label,code in [('normal',original),('observed',observed)]:

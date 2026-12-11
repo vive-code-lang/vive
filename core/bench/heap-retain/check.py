@@ -14,7 +14,7 @@ BIN = CORE / ".lake/build/bin"
 MASK = 2**64 - 1
 
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import borrowed_export
+from core.bench.host_oracle import observed_export
 from core.tests.integration.reference_cases import Call, check_calls, native_rows
 
 
@@ -47,7 +47,7 @@ def expected(initial, visits, mode):
 def check(tmp, sanitize):
     source = HERE / "probe.vive"
     sp.run([BIN/"vive", "check", source], check=True)
-    unit, observed = borrowed_export(CORE, source, "retain_trace", "vive_retain", "decide", "predicate_site")
+    unit, observed = observed_export(CORE, source, "retain_trace", "vive_retain", "decide", "predicate_site")
     flags = ["-fsanitize=address,undefined","-fno-sanitize-recover=all"] if sanitize else []
     for name, code in (("pristine",unit),("observed",observed)):
         (tmp/"unit.c").write_text(code)

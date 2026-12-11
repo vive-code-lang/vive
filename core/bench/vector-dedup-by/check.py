@@ -3,14 +3,13 @@ from itertools import product
 from pathlib import Path
 import json
 import os
-import re
 import subprocess as sp
 import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent))
-from host_oracle import run_lean
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import observed_export
 from vector_replay import replay, schedule
 
 CORE = HERE.parents[1]
@@ -112,11 +111,7 @@ def run(out,issuer):
     bins=issuer/'.lake/build/bin'
     source=HERE/'trace.vive'
     (out/'checked.stdout').write_bytes(sp.check_output([bins/'vive','check',source]))
-    code=sp.check_output([bins/'nativeC','export',source,'dedup_trace','vive_dedup'],text=True)
-    worker=run_lean(issuer, HERE.parent / 'slice-match/query-only/Worker.lean', source, 'dedup_trace', 'touch')
-    observed,count=re.subn(rf'(static inline (?:bool|int) {worker}\(vv_owner \*restrict a0,[^\n]+\) \{{)',
-                           r'\1\n  record_touch(a0);',code)
-    assert count==1,worker
+    code, observed = observed_export(issuer, source, "dedup_trace", "vive_dedup", "touch", "record_touch")
     for role,unit in [('pristine',code),('observed',observed)]:
         d=out/role;d.mkdir();(d/'unit.c').write_text(unit)
         flags=['-DPRISTINE'] if role=='pristine' else []

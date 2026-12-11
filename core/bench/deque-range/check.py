@@ -15,7 +15,7 @@ SOURCE = HERE / "probe.vive"
 MASK = (1 << 64) - 1
 
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import borrowed_export
+from core.bench.host_oracle import observed_export
 from core.tests.integration.reference_cases import Call, check_calls, native_rows
 
 
@@ -79,7 +79,7 @@ def check(tmp, sanitize):
     negative(tmp)
     stock = tmp / "stock"
     sp.run([os.getenv("RUSTC", "rustc"), "--edition=2021", "-O", HERE / "stock.rs", "-o", stock], check=True)
-    exported, observed = borrowed_export(CORE, SOURCE, "range_trace", "vive_range",
+    exported, observed = observed_export(CORE, SOURCE, "range_trace", "vive_range",
                                          "read_range_item", "observe_returned")
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
     for name, code in [("normal", exported), ("observed", observed)]:
