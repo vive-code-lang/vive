@@ -200,6 +200,8 @@ For an existing call proof, omit the separate field count. Given `h : Restoratio
 
 [`Resident.Policy`](ViveProofs/Libraries/Resident/Policy.lean) specifies comparison callbacks. [`Resident.Natural`](ViveProofs/Libraries/Resident/Natural.lean) proves a checked structural comparator satisfies that policy.
 
+For structural comparison and equality, import [`StructuralKeys.Reader.Relations`](ViveProofs/Libraries/StructuralKeys/Reader/Relations.lean) and use `relate`. If you need `inspect` or `Witness`, import [`StructuralKeys.Reader`](ViveProofs/Libraries/StructuralKeys/Reader.lean) directly. It also checks folding and hashing.
+
 To replay a few modules through the kernel, name them from the checkout root.
 
 ```sh

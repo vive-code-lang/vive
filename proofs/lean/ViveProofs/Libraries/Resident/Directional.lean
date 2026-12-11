@@ -2,6 +2,7 @@
 import ViveProofs.Libraries.Resident.Select.Contract
 import ViveProofs.Libraries.Resident.Sort.Contract
 import ViveProofs.Libraries.IndexedSort.Workers.Direction
+import ViveProofs.Libraries.StructuralKeys.Reader
 
 namespace ViveProofs.Libraries.Resident
 
