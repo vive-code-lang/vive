@@ -33,42 +33,40 @@ private theorem spread_eq (x : UInt64) : (through x).toNat = spread x.toNat 6 :=
 
 abbrev bit (v : UInt64) (i : Nat) := v.toNat.testBit i
 
-private theorem far (x : UInt64) (i : Nat) (h : 64 ≤ i) : bit x i = false :=
-  Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le x.toNat_lt (Nat.pow_le_pow_right (by decide) h))
-
-theorem through_at (x : UInt64) (i : Nat) : bit (through x) i ↔ 2^i ≤ x.toNat := by
+/-- An observed bit needs every lower bit that can carry into it. -/
+theorem through_iff : bit (through x) i ↔ ∃ j, bit x j ∧ i ≤ j := by
   unfold bit
   rw [spread_eq,spread_at]
   constructor
-  · rintro ⟨j,_,h⟩
+  · rintro ⟨j,_,hit⟩
+    exact ⟨i+j,hit,by omega⟩
+  · rintro ⟨j,hit,le⟩
+    have small : j < 64 := BitVec.lt_of_getLsbD (x := x.toBitVec) hit
+    exact ⟨j-i,by omega,by rwa [show i+(j-i) = j by omega]⟩
+
+theorem through_at (x : UInt64) (i : Nat) : bit (through x) i ↔ 2^i ≤ x.toNat := by
+  rw [through_iff]
+  constructor
+  · rintro ⟨j,hit,le⟩
     apply Classical.byContradiction
     intro smaller
-    have bound : x.toNat < 2^i := by omega
-    have f := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le bound (Nat.pow_le_pow_right (by decide) (Nat.le_add_right i j)))
-    rw [f] at h
-    contradiction
+    have bound := Nat.lt_of_lt_of_le (Nat.lt_of_not_ge smaller) (Nat.pow_le_pow_right (by decide) le)
+    have clear : bit x j = false := Nat.testBit_lt_two_pow bound
+    simp [clear] at hit
   · intro large
     apply Classical.byContradiction
-    intro none_
+    intro missing
     have clear : x.toNat >>> i = 0 := by
       apply Nat.eq_of_testBit_eq
       intro j
       rw [Nat.testBit_shiftRight,Nat.zero_testBit]
-      by_cases limit : j < 2^6
-      · exact Bool.eq_false_iff.mpr (fun h => none_ ⟨j,limit,h⟩)
-      · exact far x _ (by omega)
+      exact Bool.eq_false_iff.mpr (fun hit => missing ⟨i+j,hit,by omega⟩)
     rw [Nat.shiftRight_eq_div_pow] at clear
     have := Nat.lt_of_div_eq_zero (Nat.pow_pos (by decide)) clear
     omega
 
 theorem through_covers (le : x ≤ y) (v : bit x i) : bit (through y) i := by
-  apply (through_at ..).mpr
-  rw [UInt64.le_iff_toNat_le] at le
-  apply Classical.byContradiction
-  intro h
-  have := Nat.testBit_lt_two_pow (show x.toNat < 2^i by omega)
-  unfold bit at v
-  rw [this] at v
-  contradiction
+  have low := (through_at x i).mp (through_iff.mpr ⟨i,v,Nat.le_refl _⟩)
+  exact (through_at y i).mpr (Nat.le_trans low (UInt64.le_iff_toNat_le.mp le))
 
 end Vive.Core.SSA.WordFacts

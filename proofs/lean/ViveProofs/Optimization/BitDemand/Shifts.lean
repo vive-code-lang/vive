@@ -5,7 +5,7 @@ import ViveProofs.Optimization.BitDemand.Bits
 namespace ViveProofs.Optimization.BitDemand
 open Vive.Core
 
-open SSA.WordFacts (Known)
+open SSA.WordFacts (Known Matches exact_of_eq)
 open Vive.Core.BitDemand (shifts)
 
 private theorem count (a : UInt64) : a &&& 63 = a % 64 := by
@@ -56,7 +56,7 @@ private theorem formula (k : Known) :
       List.forIn_yield_eq_foldl,Id.run,bind,pure]
     rfl
 
-private theorem range (facts : KnownAt k n) :
+private theorem range (facts : Matches k n) :
     (n % 64).toNat ∈ List.range' (span k).1 ((span k).2+1-(span k).1) := by
   have lo := UInt64.le_iff_toNat_le.mp facts.lower
   have hi := UInt64.le_iff_toNat_le.mp facts.upper
@@ -83,20 +83,20 @@ private theorem merged (xs : List Nat) (seed : UInt64)
       · subst x; left; simp [merge,wanted]
       · exact .inr ⟨x,tail,wanted⟩
 
-private theorem observed (facts : KnownAt k n) (hit : bit (reverseMask f m (n % 64)) i) : bit (shifts f m k) i := by
+private theorem observed (facts : Matches k n) (hit : bit (reverseMask f m (n % 64)) i) : bit (shifts f m k) i := by
   rw [formula]
   split
   · rename_i one
-    rwa [←facts.exact one]
+    rwa [←exact_of_eq facts one]
   · exact merged _ 0 (.inr ⟨_,range facts,by simpa only [UInt64.ofNat_toNat]⟩)
 
-theorem Agrees.shiftLeft (facts : KnownAt k n) (h : Agrees (shifts .shl need k) a b) (amt : Agrees 63 n p) :
+theorem Agrees.shiftLeft (facts : Matches k n) (h : Agrees (shifts .shl need k) a b) (amt : Agrees 63 n p) :
     Agrees need (IR.Bin.shl.eval a n) (IR.Bin.shl.eval b p) := by
   change Agrees need (a <<< (n%64)) (b <<< (p%64))
   rw [←amt.counts]
   exact Agrees.left (agrees fun _ bit_ => h.at (observed facts bit_))
 
-theorem Agrees.shiftRight (facts : KnownAt k n) (h : Agrees (shifts .shr need k) a b) (amt : Agrees 63 n p) :
+theorem Agrees.shiftRight (facts : Matches k n) (h : Agrees (shifts .shr need k) a b) (amt : Agrees 63 n p) :
     Agrees need (IR.Bin.shr.eval a n) (IR.Bin.shr.eval b p) := by
   change Agrees need (a >>> (n%64)) (b >>> (p%64))
   rw [←amt.counts]
