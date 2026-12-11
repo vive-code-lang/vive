@@ -140,6 +140,8 @@ Match their names and keep the payload fields in order. A misspelled
 constructor shows the unexpected and missing names. A payload mismatch
 shows the instantiated Core types and the types bound by Surface.
 For example, a Surface domain backed by a word appears as `word`.
+The stored variant is the only output. Every taken input must be vacant
+on both exits, even if an arm carries that same resource.
 
 If two providers return the same owning sum as a stored Core variant,
 both must use the same variant. The diagnostic at the second prototype

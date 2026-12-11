@@ -313,9 +313,12 @@ private def rememberLocals (path : String) (tokens : Array Token) (h : Header) (
     Except String Shadows := do
   let head := tokens[0]!
   let explicit := head.text == "let" && !tokens[1]?.any (fun t => t.text == "(" || t.text == "..")
-  unless explicit || tokens.any (·.text == ":=") do return hidden
+  let index := head.text == "for" && tokens[2]?.any (·.text == "in")
+  unless index || explicit || tokens.any (·.text == ":=") do return hidden
   let remember := fun (seen : Shadows) (t : Token) =>
-    if h.positions.contains t.text || h.groups.widths.contains t.text then (head.column,t.text) :: seen else seen
+    let margin := if index then head.column + 1 else head.column
+    if h.positions.contains t.text || h.groups.widths.contains t.text then (margin,t.text) :: seen else seen
+  if index then return remember hidden tokens[1]!
   if tokens[1]?.any (·.text == ":=") then return remember hidden head
   let c : Cursor := {path,tokens,logicalFrame := true}
   unless explicit do

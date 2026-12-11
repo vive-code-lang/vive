@@ -430,9 +430,10 @@ body, optionally followed by <code>?</code>. Write <code>within(x limits.high)?<
 <code>within x limits.high ?</code>. A direct call can supply the whole returned
 value, as in <code>return next(x)?</code>, or the entire outcome test before an
 indented body, as in <code>if !try within x limits.high</code>.
-Each actual MUST be a direct formal place. A local declaration in a
-nested private block can hide a formal. The local cannot supply that
-formal's type, and leaving the block restores the formal.
+Each actual MUST be a direct formal place. A local declaration or a
+loop index such as <code>n</code> in <code>for n in 0..2</code> can hide a private formal.
+The local cannot supply that formal's type. Leaving the block restores
+the formal.
 In <code>valid(valid)?</code> only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any <code>edit</code>, <code>move</code> or
 <code>&amp;</code> mode on an argument. Private inference does not
@@ -3767,8 +3768,11 @@ the destination on refusal, including a zero divisor, an unrepresentable
 result or an invalid shift count. Signed quotient truncates toward zero.
 Signed right shift extends the sign bit. Comparisons respect the operands'
 signedness. Wrapping arithmetic, masked shifts and bitwise operations
-require the full integer domain. In logical word expressions, <code>&lt;&lt;%</code> and
-<code>&gt;&gt;%</code> reduce the count modulo 64. Ordinary shifts check the count.</p>
+require the full integer domain. Logical procedures accept a count of
+any integer type. With data of width <code>w</code>, <code>&lt;&lt;</code> and <code>&gt;&gt;</code> require
+<code>0 ≤ count &lt; w</code>, and <code>&lt;&lt;%</code> and <code>&gt;&gt;%</code> use the count modulo <code>w</code>.
+For word data <code>w = 64</code>. For example, if <code>x:i8</code> is −128 and <code>k:word</code>
+is 9, <code>x &gt;&gt;% k</code> is −64 and <code>x &gt;&gt; k</code> refuses.</p>
 <p>Prefix <code>~x</code> evaluates <code>x</code> once and flips every bit of its integer type
 before any conversion to the destination. For a <code>u8</code> equal to 1,
 <code>word(~x)</code> is 254. For a signed integer, <code>~x</code> is <code>-1 - x</code>.

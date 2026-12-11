@@ -495,9 +495,10 @@ body, optionally followed by `?`. Write `within(x limits.high)?` or
 `within x limits.high ?`. A direct call can supply the whole returned
 value, as in `return next(x)?`, or the entire outcome test before an
 indented body, as in `if !try within x limits.high`.
-Each actual MUST be a direct formal place. A local declaration in a
-nested private block can hide a formal. The local cannot supply that
-formal's type, and leaving the block restores the formal.
+Each actual MUST be a direct formal place. A local declaration or a
+loop index such as `n` in `for n in 0..2` can hide a private formal.
+The local cannot supply that formal's type. Leaving the block restores
+the formal.
 In `valid(valid)?` only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any `edit`, `move` or
 `&` mode on an argument. Private inference does not
@@ -4159,8 +4160,11 @@ the destination on refusal, including a zero divisor, an unrepresentable
 result or an invalid shift count. Signed quotient truncates toward zero.
 Signed right shift extends the sign bit. Comparisons respect the operands'
 signedness. Wrapping arithmetic, masked shifts and bitwise operations
-require the full integer domain. In logical word expressions, `<<%` and
-`>>%` reduce the count modulo 64. Ordinary shifts check the count.
+require the full integer domain. Logical procedures accept a count of
+any integer type. With data of width `w`, `<<` and `>>` require
+`0 ≤ count < w`, and `<<%` and `>>%` use the count modulo `w`.
+For word data `w = 64`. For example, if `x:i8` is −128 and `k:word`
+is 9, `x >>% k` is −64 and `x >> k` refuses.
 
 Prefix `~x` evaluates `x` once and flips every bit of its integer type
 before any conversion to the destination. For a `u8` equal to 1,
