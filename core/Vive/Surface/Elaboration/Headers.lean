@@ -56,8 +56,12 @@ def Work.addParameter (w : Work) (env : TypeEnv) (nativeProvider : Bool)
   liftM <| w.checkParameter env (← get).path nativeProvider p ty
   return (params.push (p.name, ← fresh ty, p.mode), seen.insert p.name.text)
 
+def Work.checkResultName (w : Work) (env : TypeEnv) (path : String) (result : Ty) : Except String Unit := do
+  if (env.alternatives result).any (·.1 == w.decl.name.text) then
+    failAt path w.decl.name.toSite "S_DUPLICATE" s!"{w.decl.name.text} also names an alternative of {result}; rename the helper"
+
 /-- An inherited result supplies an exact type for an omitted annotation.
-    A private scalar helper can instead start with a fresh result slot. -/
+    A private value helper can instead start with a fresh result slot. -/
 def Work.checkedResult (w : Work) (env : TypeEnv) (path : String) : Except String (Option Ty) := do
   let fn := w.function
   let some res := fn.result | do
@@ -68,8 +72,7 @@ def Work.checkedResult (w : Work) (env : TypeEnv) (path : String) : Except Strin
     return none
   let result := env.resolve res
   if result matches .view _ | .host _ then failAt path w.decl.name.toSite "S_TYPE" "a borrowed descriptor cannot be returned"
-  if (env.alternatives result).any (·.1 == w.decl.name.text) then
-    failAt path w.decl.name.toSite "S_DUPLICATE" s!"{w.decl.name.text} also names an alternative of {result}; rename the helper"
+  w.checkResultName env path result
   return some result
 
 def formals (w : Work) : Solve Signature := do
@@ -102,7 +105,7 @@ def registerSignatures (work : Array Work) : Solve Unit := do
   for (n, f) in env.signatures do registerImport n f
 
 /-- Before body checking, resolve the return slot and any omitted
-    views or parameters of a helper with an inferred scalar result. -/
+    views or parameters of a helper with an inferred result. -/
 def Work.checkContract (w : Work) (f : Signature) : Solve Ty := do
   let result ← known w.decl.name.toSite f.result "unresolved private result contract; add an annotation"
   let inputs <- get
@@ -113,12 +116,13 @@ def Work.checkContract (w : Work) (f : Signature) : Solve Ty := do
         unless Ownership.Signatures.inferredViewResource inputs.env ty do
           atSite p.name.toSite "S_RESOURCE" "inferred view inputs require an ordinary finalized resource"
   if w.function.result.isNone && !(← get).env.signatures.contains w.decl.name.text then
-    unless (← get).env.isScalar result do
-      atSite w.decl.name.toSite "S_UNSUPPORTED" "inferred private results require a scalar contract"
+    unless Ownership.Signatures.inferredValue (← get).env result do
+      atSite w.decl.name.toSite "S_UNSUPPORTED" "an inferred result must be a copyable value"
+    liftM <| w.checkResultName (← get).env w.path result
     for (name,v,_) in f.params do
       let ty ← known name.toSite v "unresolved private parameter contract; add an annotation"
-      unless (← get).env.isScalar ty do
-        atSite name.toSite "S_UNSUPPORTED" "inferred private results require scalar value parameters"
+      unless Ownership.Signatures.inferredValue (← get).env ty do
+        atSite name.toSite "S_UNSUPPORTED" "an inferred result requires copyable value inputs"
   return result
 
 /-- A group of fully declared functions shares signatures, but its local inference

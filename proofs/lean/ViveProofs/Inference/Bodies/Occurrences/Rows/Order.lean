@@ -11,7 +11,6 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 
 open Headers (Schema)
 open Finalization (Chart visible plan Profile Monomorphic)
-open Checking (Scalars)
 open Group (EqualMembers)
 
 theorem agree {a b : CheckedModule} {ws vs : Array Work}
@@ -25,7 +24,7 @@ theorem agree {a b : CheckedModule} {ws vs : Array Work}
   · exact Rules.permutes (s := ordinary s ws) (t := ordinary s vs) eq (chosen_same members) l.reports r.reports
 
 theorem permutes (first : Finalization.Profile src env r) (other : Monomorphic units)
-    (scalar : Scalars env) (views : ViewInputs (workList src) r) (perm : (workList src).toList.Perm (workList units).toList)
+    (views : ViewInputs (workList src) r) (perm : (workList src).toList.Perm (workList units).toList)
     (ok : checkPrepared src env ext pub = .ok out) :
     ∃ m, checkPrepared units env ext pub = .ok m ∧ SameReports out m := by
   have eq : EqualMembers (workList src) (workList units) := fun _ => Array.mem_toList.symm.trans (perm.mem_iff.trans Array.mem_toList)
@@ -33,8 +32,8 @@ theorem permutes (first : Finalization.Profile src env r) (other : Monomorphic u
   have form_ : Finalization.Profile units env r := ⟨other,same_ ▸ (Replacements.permuted first.2.plain perm).1⟩
   have view_ : ViewInputs (workList units) r := fun b w hit => views b w ((eq w).mpr hit)
   have left := verified first ok
-  have keys := accepted_same first.2.plain scalar views perm left.accepted
-  obtain ⟨m,ready⟩ := (prepare_iff (pub := pub) form_ scalar view_).mpr keys
+  have keys := accepted_same first.2.plain views perm left.accepted
+  obtain ⟨m,ready⟩ := (prepare_iff (pub := pub) form_ view_).mpr keys
   have right := verified form_ ready
   rw [same_] at left
   exact ⟨m,ready,agree left right perm⟩
