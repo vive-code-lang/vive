@@ -19,8 +19,8 @@ private def inputHome (v : Value) (i : Nat) : Bool :=
 private def uniqueHome (row : Row) (v : Value) (i : Nat) :=
   v != .vacant && inputHome v i && row.toList.all fun pair => pair.2 != v || i == pair.1
 
-private theorem unique (h : uniqueHome row ((valueIn fixed row j).getD .vacant) i) : i = j := by
-  unfold valueIn at h
+private theorem unique (h : uniqueHome row (keyAt fixed row j) i) : i = j := by
+  unfold keyAt valueIn at h
   split at h
   · simp only [Option.getD_some,uniqueHome,Bool.and_eq_true,inputHome,beq_iff_eq] at h
     exact h.1.2
@@ -77,7 +77,7 @@ private theorem moved (h : dst i = i ∨ permit (dst i)) : dst i = move permit d
 private def project (site : Site) (s : IR.Role → Nat → Binding) (fixed : Array Bool) (row : Row) (live : Naming)
     (a b : Nat → Bool) : ReadMap :=
   ⟨move a (fun i => site.lowerBinding .read (s .read i)),
-    move b (fun i => if live i ((valueIn fixed row i).getD .vacant) then site.homeOf ((valueIn fixed row i).getD .vacant) else i)⟩
+    move b (fun i => if live i (keyAt fixed row i) then site.homeOf (keyAt fixed row i) else i)⟩
 
 private theorem mapped_slot {s : IR.Role → Nat → Binding} (home : ∀ role i, (s role i).home = i)
     (ok : slot site a role (s role i) = some j) : j = (project site s fixed row live a b).operand role i := by
@@ -96,12 +96,12 @@ private theorem mapped_word {s : IR.Role → Nat → Binding} (ok : word site ro
   cases x with
   | lit v => rfl
   | reg i =>
-    cases h : live i ((valueIn fixed row i).getD .vacant)
+    cases h : live i (keyAt fixed row i)
     · simp [bindWord,Site.lowerWord,project,ReadMap.argument,move,h]
     simp only [bindWord,h,if_true,word] at ok
     split at ok <;> try contradiction
     rename_i valid
-    let dst := fun j => site.homeOf ((valueIn fixed row j).getD .vacant)
+    let dst := fun j => site.homeOf (keyAt fixed row j)
     have ready : dst i = i ∨ b (dst i) := (Bool.or_eq_true_iff.mp valid).imp_left unique
     simpa [bindWord,Site.lowerWord,project,ReadMap.argument,move,h,dst] using congrArg (fun k => (.reg k : Arg)) (moved ready)
 

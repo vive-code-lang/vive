@@ -2,7 +2,7 @@
 import Vive.Editor.Index
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frame.Logical.Inputs
-import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Driver.ScalarSignature
 
 namespace Vive.Editor
@@ -109,11 +109,12 @@ private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
 
 def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
   let site ← i.openCall p
-  let mut s ← i.globals[site.name]? <|> previous.bind (·.globals[site.name]?)
+  let mut s ← i.visible? p site.name <|> previous.bind (·.visible? p site.name)
   guard (s.kind == .function)
   let mut active := site.argument
   let calls := if i.error.isSome then (previous.getD i).calls else i.calls
-  if let some c := calls.find? site.name then
+  let key := if s.name == site.name then s.target else site.name
+  if let some c := calls.find? key then
     if site.explicit then
       let frame := Surface.Frame.TypeNames.signature i.typeNames c.frame
       let info := Surface.Driver.frameSignatureInfo calls site.name {c with frame}
@@ -227,7 +228,7 @@ def Index.frameValues (idx : Index) (frontend : Surface.Frontend) : Index := Id.
 def surface (d : Document) (graph : Surface.ModuleGraph)
     (provider : Option _root_.System.FilePath) : IO Index := do
   let idx := surfaceHeader d graph
-  try return idx.scalarMembers (← Surface.Program.ofGraph graph {provider})
+  try return idx.scalarMembers (← Surface.Program.ofGraph graph {providers := provider.toList})
   catch e => return {idx with error := some e.toString}
 
 end Vive.Editor

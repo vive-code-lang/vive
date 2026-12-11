@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Decisions.Choices
-import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
+import Vive.Certification.Traversal
 import Vive.Core.Reference.Interleaving.Execute
 
 /-! Symbolic search of the actual scheduler. The depth determines
@@ -67,7 +67,7 @@ def search (graph : Checked) (cfg : RunOptions) (accept : Witness post) (n : Nat
     match n with
     | 0 => throw "worker path exceeds the supplied depth"
     | fuel+1 =>
-      let more ← Ownership.Arena.each (P := fun k => Valid h (Rest graph cfg fuel post k))
+      let more ← Vive.Certification.all (P := fun k => Valid h (Rest graph cfg fuel post k))
         (fun k => branch h k.query fun sample hist same =>
           match ran : k.take sample with
           | .error why => .error why

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ReferenceHistory
+import Vive.Core.CallArity
+import Std.Data.HashMap.Lemmas
 
 namespace Vive.Core.Reference
 
@@ -45,13 +46,9 @@ private def collect (sizes : Arities) : Instr → Arities
   | .step (.call name _ args _) .. => recordArity sizes name args.length
   | _ => sizes
 
-private def accepts (q : CheckedProc) : Instr → Bool
-  | .step (.call name _ args _) .. => name != q.decl.name || args.length == q.decl.args.length
-  | _ => true
-
 private theorem agrees_collect (sizes : Arities) (ins : Instr) :
-    agrees (collect sizes ins) q = (agrees sizes q && accepts q ins) := by
-  unfold collect accepts
+    agrees (collect sizes ins) q = (agrees sizes q && acceptsArity q ins) := by
+  unfold collect acceptsArity
   split <;> simp [agrees_record]
 
 private theorem agrees_fold {α : Type} (xs : List α) (step : Arities → α → Arities) (ok : α → Bool)
@@ -65,9 +62,9 @@ private def scanArity (sizes : Arities) (proc : CheckedProc) :=
   proc.code.foldl collect sizes
 
 private theorem agrees_scan (sizes : Arities) (proc : CheckedProc) :
-    agrees (scanArity sizes proc) q = (agrees sizes q && proc.code.all (accepts q)) := by
+    agrees (scanArity sizes proc) q = (agrees sizes q && proc.code.all (acceptsArity q)) := by
   unfold scanArity
-  simpa using agrees_fold proc.code.toList collect (accepts q) agrees_collect sizes
+  simpa using agrees_fold proc.code.toList collect (acceptsArity q) agrees_collect sizes
 
 /-- Share the check across workers, and scan only when some worker needs it. -/
 abbrev ArityIndex := Thunk Arities
@@ -81,8 +78,7 @@ def ArityIndex.agrees (index : ArityIndex) (q : CheckedProc) : Bool :=
 @[simp] theorem incomingArities_eq (graph : Checked) (q : CheckedProc) :
     (incomingArities graph).agrees q = incomingArity graph q := by
   change agrees (graph.procs.foldl scanArity {}) q = _
-  rw [agrees_fold graph.procs scanArity (fun p => p.code.all (accepts q)) agrees_scan]
-  simp [agrees,incomingArity,accepts]
-  congr 1
+  rw [agrees_fold graph.procs scanArity (fun p => p.code.all (acceptsArity q)) agrees_scan]
+  simp [agrees,incomingArity]
 
 end Vive.Core.Reference

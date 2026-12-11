@@ -16,7 +16,8 @@ def Unary (env : TypeEnv) (op : String) (literal : Bool) (ty : Ty) : Prop :=
 instance : Decidable (Unary env op lit t) := by unfold Unary; infer_instance
 
 def Binary (env : TypeEnv) (op : String) (lhs rhs out : Ty) : Prop :=
-  (op ∈ ["<<",">>"] ∧ lhs = out ∧ Numeric env lhs ∧ (Numeric env rhs ∨ rhs = .rawWord)) ∨
+  (lhs = out ∧ (Numeric env rhs ∨ rhs = .rawWord) ∧
+    ((op ∈ ["<<",">>"] ∧ Numeric env lhs) ∨ (op ∈ ["<<%",">>%"] ∧ Word env lhs))) ∨
   (lhs = rhs ∧
     ((op ∈ ["&&","||"] ∧ lhs = boolean ∧ out = boolean) ∨
      (op ∈ ["==","!="] ∧ (env.isScalar lhs ∨ lhs = .text) ∧ out = boolean) ∨

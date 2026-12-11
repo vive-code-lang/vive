@@ -44,7 +44,7 @@ fn append edit dst:mutbytes edit writer, width value
 
 # Emit the final one to four octets with zero high padding. Refusal preserves
 # the writer and leaves every byte untouched so a caller can retry.
-fn finish edit dst:mutbytes take writer -> bytes ! writer
+fn finish edit dst:mutbytes take writer -> bytes:word ! writer
   with move writer as ..
     guard held <= 31
     size = dst.len

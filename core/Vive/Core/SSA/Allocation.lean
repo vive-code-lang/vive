@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
+import Vive.Core.SSA.Selection
 
 /-! Allocation preserves operand types, permissions and child coordinates.
     The read and coordinate proofs use the correspondence between
@@ -124,28 +125,17 @@ private theorem assign_keys (ins : Core.Instr) :
     Representatives (keyAt fixed row) (assign layout fixed returns row info live snapshot ins).homes :=
   fun _ _ member => (reads_from ins _ _ member).1
 
-private theorem Builder.SiteEffects.selects (info : SiteEffects) (site : Site) :
-    Selects (keyAt fixed row) site.homes
-      (fun i => site.lowerBinding .read (info.bindHome fixed row live (selectSlot (scopedReads layout) layout site.homes op) .read i)) := by
-  intro i
+private theorem Builder.SiteEffects.slot_choice (info : SiteEffects) (site : Site) (i : Nat) :
+    HomeChoice layout site.homes (fun j => !guarded || explicitRead op j) (keyAt fixed row i) i
+      (site.lowerBinding .read (info.bindHome fixed row live (selectSlot guarded layout site.homes op) .read i)) := by
   cases live
-  · exact .inl rfl
+  · exact .identity
   simp only [SiteEffects.bindHome,SiteEffects.bindSlot,Builder.SiteEffects.withSlot,if_true]
-  split <;> try exact .inl rfl
+  split <;> try exact .identity
   simp only [Binding.atHome]
   split
-  · exact .inr (lookup_home (nameable_of_slot (by assumption)))
-  exact .inl rfl
-
-private theorem Builder.SiteEffects.approved (info : SiteEffects) (site : Site) (i : Nat) :
-    let j := site.lowerBinding .read (info.bindHome fixed row live (selectSlot true layout site.homes op) .read i)
-    j = i ∨ explicitRead op j := by
-  cases live
-  · exact .inl rfl
-  simp only [SiteEffects.bindHome,SiteEffects.bindSlot,Builder.SiteEffects.withSlot,if_true]
-  split <;> try exact .inl rfl
-  simp only [Binding.atHome]
-  split <;> first | exact .inl rfl | exact approved_slot (by assumption)
+  · exact selected_home (by assumption)
+  · exact .identity
 
 private theorem assign_reads :
     ∃ r : ReadMap, Selection layout (keyAt fixed row) (assign layout fixed returns row info reachable snapshot ins).homes r ∧
@@ -162,13 +152,13 @@ private theorem assign_reads :
     funext role i
     cases role <;> first | rfl | exact Builder.SiteEffects.originalHome
   have words : site.lowerWord ∘ word = r.argument := word_lower _
-  refine ⟨r,⟨⟨?_,words_type site⟩,assign_keys _,info.selects site,selects_word site⟩,?_,?_⟩
-  · intro i
-    exact (binding_type site _).trans (congrArg (ReadMap.typeAt layout) Builder.SiteEffects.original)
+  have slot (i) : HomeChoice layout site.homes (fun j => !scopedReads layout || explicitRead op j)
+      (keyAt fixed row i) i (r.slot i) := info.slot_choice site i
+  have arg (i) : HomeChoice layout site.homes (fun _ => true) (keyAt fixed row i) i (r.word i) := word_choice site i
+  refine ⟨r,⟨⟨fun i => (slot i).typed,fun i => (arg i).typed⟩,assign_keys _,
+    fun i => (slot i).selected,fun i => (arg i).selected⟩,?_,?_⟩
   · intro yes i
-    change _ = _ ∨ explicitRead op _
-    simp only [r,binding,yes]
-    exact info.approved site i
+    simpa only [yes,Bool.not_true,Bool.false_or] using (slot i).permitted
   change IR.Instruction.step ((op.mapOperands binding word).mapOperands site.lowerBinding site.lowerWord) y n = _
   rw [Operation.mapOperands_comp,slots,words]
   rfl
@@ -219,7 +209,7 @@ private theorem assign_child (info : SiteEffects) (fixed : Array Bool) (row : St
   let site := assign layout fixed returns row info seen true (.step op y n)
   let named := namedWords fixed row site.homes seen true op
   let available := selectWords named layout site.homes
-  let home := fun i => site.homeOf ((valueIn fixed row i).getD .vacant)
+  let home := fun i => site.homeOf (keyAt fixed row i)
   have identity_ (i : Nat) (keep : named → home i = i) :
       site.lowerWord (bindWord fixed row available (.reg i)) = .reg i := by
     simp only [bindWord,available,selectWords]
@@ -292,25 +282,25 @@ theorem build_metadata (d : Proc) (body : Array Line)
   simp only [build,preserved,literals]
   rfl
 
-private theorem assign_congr {l r : Array Slot} (types : ReadMap.typeAt l = ReadMap.typeAt r) :
+private theorem assign_congr {l r : Array Slot} (types : Slot.typeAt? l = Slot.typeAt? r) :
     @assign l = @assign r := by
-  have allowed : nameable l = nameable r := by
-    funext homes i key
-    simp only [nameable,types]
+  have allowed : selectHome l = selectHome r := by
+    funext homes permit i key
+    simp only [selectHome,types]
   have words (active) : selectWords active l = selectWords active r := by
     funext homes i key
     simp only [selectWords,allowed]
   have choose (flag) : selectSlot flag l = selectSlot flag r := by
     funext homes op i key
-    simp only [selectSlot,types]
+    simp only [selectSlot,allowed]
   funext fixed rets row info reachable locked ins flag
   simp only [assign,choose,words]
 
-private theorem preserve_congr {l r : Array Slot} (types : ReadMap.typeAt l = ReadMap.typeAt r) :
+private theorem preserve_congr {l r : Array Slot} (types : Slot.typeAt? l = Slot.typeAt? r) :
     preserveHome children body l = preserveHome children body r := by
   have host (i : Nat) : l[i]?.any (fun s => s.ty.hostElement?.isSome) = r[i]?.any (fun s => s.ty.hostElement?.isSome) := by
     have same := congrFun types i
-    unfold ReadMap.typeAt at same
+    unfold Slot.typeAt? at same
     cases a : l[i]? <;> cases b : r[i]? <;> simp_all
   funext pc op
   unfold preserveHome
@@ -319,7 +309,7 @@ private theorem preserve_congr {l r : Array Slot} (types : ReadMap.typeAt l = Re
 /-- The graph depends on a slot's type and initial occupancy, and on the
     declaration's return, cleanup and coordinate-preservation policy. -/
 theorem build_layout {d e : Proc}
-    (types : ReadMap.typeAt d.slots.toArray = ReadMap.typeAt e.slots.toArray)
+    (types : Slot.typeAt? d.slots.toArray = Slot.typeAt? e.slots.toArray)
     (scope : scopedReads d.slots.toArray = scopedReads e.slots.toArray)
     (entry : d.slots.toArray.map (·.live) = e.slots.toArray.map (·.live))
     (returns : Builder.returned d = Builder.returned e) (release : Builder.cleanup d = Builder.cleanup e)

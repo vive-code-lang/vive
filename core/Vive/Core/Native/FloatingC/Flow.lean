@@ -239,7 +239,7 @@ def read (q : CheckedProc) (w : Worker) (pcs : List Nat) : Option (PLift (Plan q
     let m := mask q (locations q w)
     let bounds := StoredWord.analyze q true
     if valid : (List.range q.code.size).all (fun pc => WordDemand.valid m bounds pc q.code[pc]!) then
-      let checks ← (ScalarC.Workers.each (inspect q w pcs) pcs).toOption
+      let checks ← (Certification.all (inspect q w pcs) pcs).toOption
       return ⟨h.1,h.2,valid,checks.down⟩
   none
 

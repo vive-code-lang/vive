@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.WorkersProof
 import Vive.Core.Native.Bounds
+import Vive.Core.Native.GuardedAccess
 import Vive.Core.Native.WorkerSelection
 import Vive.Core.Optimize.ElisionProof
 import Vive.Core.Reference.Provider.Memory
@@ -186,6 +187,7 @@ theorem linked_arity (ok : linked l) (member : q ∈ l.graph.procs) : incomingAr
   apply Array.all_eq_true.mpr
   intro pc bound
   have hit := Array.all_eq_true.mp (linked_at ok here).2.2 pc bound
+  unfold acceptsArity
   split <;> try rfl
   rename_i name _ args _ _ _ site
   by_cases same : name = q.decl.name

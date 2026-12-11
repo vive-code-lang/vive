@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.Input
 import Vive.Compiler.Coverage.Host
 import Vive.Compiler.Coverage.Releases
 import Vive.Compiler.Correspondence
@@ -22,11 +23,9 @@ namespace Vive.Compiler.Coverage
 open Core
 open JsonOutput (Value encode object)
 
-def usage := "vive coverage FILE [PROCEDURE [--waits | --without PASS ...] | --typing | --entries] [--core-library PROVIDER] [--host-types METADATA]"
-
 open ProofReport
 
-def typingReport (graph : Checked) (root : String) (proof : TypeProof graph root) : Value :=
+def typingReport (graph : Checked) (root : String) (proof : Typing.CheckResult graph root) : Value :=
   match proof with
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved
@@ -133,11 +132,6 @@ private def direct (graph : Checked) (name : String) : Result Checked := do
     return calls
   return {graph with procs := ← names.mapM graph.procedure}
 
-inductive Evidence where
-  | standalone (files : Option Source.Files)
-  | client (catalog : Correspondence.Catalog)
-  | package (units : List Package.Unit) (sources : List Package.Admitted)
-
 def waits (p : Checked) (name : String) : Result Value := do
   let (graph,_) ← p.prepareRoots name
   return interaction graph name
@@ -210,7 +204,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
     (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
-    resourceReports graph name units ++
+    resourceReports name units ++
     (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
     links ++ protocolReports graph name ++
     waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
@@ -242,31 +236,12 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       ("nativeTrust",← nativeTrust graph)]
   return object [("exports",encode exports)]
 
-private def exported (evidence : Evidence) (origin? : Option String) : String → Bool :=
-  match evidence, origin? with
-  | .standalone (some files), some root => (files.exportedFiles [root]).contains
-  | _, _ => fun path => origin?.all (· == path)
-
-def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=
-  let visible := exported evidence origin?
-  fun q => !q.decl.isPrivate && visible q.decl.origin
-
 def report (p : Checked) (name? : Option String) (origin? : Option String := none)
     (evidence : Evidence := .standalone none) : Result Value := do
   let roots ← match name? with
     | some name => pure [← p.procedure name]
     | none => pure (p.procs.filter (publicEntry evidence origin?))
   entries p roots evidence
-
-def ownedByFile (path : String) (q : CheckedProc) : Bool :=
-  q.decl.origin == path
-
-def ownedByPackage (identity : String) (q : CheckedProc) : Bool :=
-  (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
-
-/-- The local runtime bodies in declaration order, including private helpers. -/
-def inventoryEntries (p : Checked) (owned : CheckedProc → Bool) : List CheckedProc :=
-  p.procs.filter fun q => owned q && Typing.body q && q.decl.params.isEmpty
 
 def inventory (p : Checked) (owned : CheckedProc → Bool) (evidence : Evidence) :=
   entries p (inventoryEntries p owned) evidence true

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.Calls.Boundary
+import Vive.Core.CallEffects.Closure
 import Vive.Core.CallEffects.Policy
 
 /-! Actual calls made under the compiler's transitive effect policy.

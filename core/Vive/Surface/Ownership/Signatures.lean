@@ -74,14 +74,13 @@ def imported (env : TypeEnv) (headers : Array (String × String × Array ParamDe
 /-- Value inference cannot introduce a move or borrow. Destructive inputs
     always transfer the complete nominal place, whichever arm is active. -/
 def resolved (m : CheckedModule) : Except String CheckedModule := do
-  let model := Model.infer m.types
   let mut inputs := m.types.residentInputs
   for f in m.functions do
     let .function decl := f.decl.value | continue
     if m.types.hasResident f.result && !m.types.residentProducers.contains f.decl.name.text then
       failAt f.path f.decl.name.toSite "S_RESOURCE" "only a checked producer can return a resident"
     for p in decl.params, (_,t) in f.params do
-      unless model.linear t do continue
+      unless m.types.isLinear t do continue
       if p.type.isNone && p.mode != .view then
         failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit type and access mode"
       if !m.types.isResource t && p.mode != .take then

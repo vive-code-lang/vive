@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.WordOps
-import Vive.Surface.Frame.CodeNames
+import Vive.Surface.Frame.CodeNames.Data
 
 /-! Read the actions for a spelling or an indexed byte column. The literal
     data come from the lexical vocabulary. Each bounds test, read, branch and

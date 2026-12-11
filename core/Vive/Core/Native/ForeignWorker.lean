@@ -1,4 +1,7 @@
+import Vive.C.Statement.Render
+import Vive.IEEE.Formula.Render
 import Vive.Core.Native.Operands
+import Vive.Core.Foreign
 import Vive.Core.Foreign.Recovery
 import Vive.Core.Native.Integer
 import Vive.Core.Foreign.SlotEffects
@@ -14,7 +17,7 @@ private def pointerType (base : String) (ro : Bool) :=
   (if ro then "const " else "") ++ base ++ " *"
 
 private def nativeValueType : Ty → String
-  | .fp p => (IEEE.InputKind.fp p).cType
+  | .fp p => p.cType
   | t => objectName t
 
 /-- Pair the native type with its operand so named and addressed calls
@@ -50,7 +53,7 @@ private def functionType (fn : Foreign.CType) (mode : Foreign.CResult)
 private def storeValue (ty : Ty) (dst temp expr : String) : List String :=
   match ty with
   | .fp p =>
-    [s!"  {(IEEE.InputKind.fp p).cType} {temp} = {expr};", s!"  memcpy(&{dst}, &{temp}, sizeof({dst}));"]
+    [s!"  {p.cType} {temp} = {expr};", s!"  memcpy(&{dst}, &{temp}, sizeof({dst}));"]
   | _ => [s!"  {dst} = {expr};"]
 
 /-- Evaluate the provider once and normalize its result before ordinary exit publication. -/
@@ -339,15 +342,17 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let (call,results) : List String × List String := match e.proc.decl.cCall? with
     | none => (["  bool " ++ status ++ " = " ++ invoke callee (args.flatMap actual) ++ ";"],[])
     | some abi => Id.run do
-      let parameters := (abi.arguments? (args.filter (·.1.live))).get!
+      let .ok frame := abi.frame (args.filter (·.1.live)) outputs | unreachable!
       let mut setup := #[]
       let mut operands : Array (String × String) := #[]
-      let mut pointers : Array String := #[]
+      -- Refusal may leave fresh pointers uninitialized. Copy them only on success.
+      let store := fun ((s,i) : Slot × Nat) expr => storeValue s.ty (out i) (out i ++ "_value") expr
+      let mut writes : Array (List String) := #[]
       let mut endType := ""
       let mut endPtr := ""
-      for parameter in parameters do
-        if let .cell ty seed member := parameter then
-          let place := stem ++ "ptr" ++ toString pointers.size
+      for parameter in frame.arguments do
+        if let .cell ty seed dst member := parameter then
+          let place := stem ++ "ptr" ++ toString writes.size
           let base := objectType ty (fun _ => unreachable!)
           let ptr := ty matches .pointer ..
           let mut init := ""
@@ -360,8 +365,8 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
           let result := match member with
             | some field => "(uintptr_t)" ++ place ++ "." ++ field
             | none => (if ptr then "(uintptr_t)" else "") ++ place
-          pointers := pointers.push result
-        let .input hint (s,i) := parameter | continue
+          writes := writes.push (store dst result)
+        let some (hint,(s,i)) := parameter.input? | continue
         if hint matches .address _ then continue
         let view := actual (s,i)
         let (value,line) := input s i view.head!
@@ -371,7 +376,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
         if abi.result == .endAt s.name then
           endType := ty
           endPtr := s!"({view[1]!} ? {view[0]!} + {view[1]!} : {view[0]!})"
-        if let .lenptr base := hint then
+        if let .length base _ dst := parameter then
           let count := arg i ++ "_size"
           -- Use a native object of the declared type. The provider cannot
           -- resize the borrowed descriptor or alias a differently typed word.
@@ -379,14 +384,10 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
           setup := setup ++ #["#ifdef __cplusplus", "  static_assert" ++ check, "#else",
             "  _Static_assert" ++ check, "#endif", s!"  {base} {count} = {view[1]!};"]
           operands := operands.push (pointerType base false, "&" ++ count)
-          pointers := pointers.push count
+          writes := writes.push (store dst count)
         else if s.ty.isWindow && !(hint matches .data ..) then
           operands := operands.push ("size_t",view[1]!)
-      let (returns, slots) := outputs.splitAt (outputs.length - pointers.size)
-      let dst := returns.head?.map fun (s,i) => (s.ty,out i)
-      -- A refusing provider may leave fresh pointers uninitialized.
-      let writes := (slots.zip pointers.toList).flatMap fun ((s,i),n) =>
-        storeValue s.ty (out i) (out i ++ "_value") n
+      let dst := frame.result.map fun (s,i) => (s.ty,out i)
       let mut target := callee
       if let some fn := abi.function? then
         let signature := functionType fn abi.result (dst.map Prod.fst) endType (operands.map Prod.fst)
@@ -418,7 +419,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
             "#else", "  const int " ++ flag ++ " = 0;", "#endif"]
           pure flag
         | none => pure (invoke target (operands.toList.map Prod.snd))
-      return (setup.toList ++ nativeReturn abi.result expr status endPtr dst read.isSome, writes)
+      return (setup.toList ++ nativeReturn abi.result expr status endPtr dst read.isSome, writes.toList.flatten)
   -- Admit every handle before publishing any result. Its resident layout
   -- belongs to the package, and nested edits may have disabled it.
   let handles := outputs.filterMap fun (s,i) =>

@@ -2,7 +2,7 @@
 import Vive.Core.IR.Program
 import Vive.Core.Optimize.ArithmeticRegion.Leaves
 import Vive.Core.Optimize.Loops.Iteration
-import Vive.IEEE
+import Vive.IEEE.Bits
 
 namespace Vive.Core.Optimizer.ArithmeticRegion
 

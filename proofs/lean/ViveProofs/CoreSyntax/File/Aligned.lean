@@ -59,10 +59,7 @@ private theorem stop (h : CursorAt text c) (body) :
     · exact h
   · exact h
 termination_by text.utf8ByteSize-c.byte
-decreasing_by
-  have := Vive.Source.Rows.lineEnd_ge text c.byte
-  simp only [Cursor.row,Row.after]
-  omega
+decreasing_by exact c.progress ‹_›
 
 theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (at_ : CursorAt text r.after)
     (h : Event text ctx r s t skip) : CursorAt text (r.after.advance skip) := by

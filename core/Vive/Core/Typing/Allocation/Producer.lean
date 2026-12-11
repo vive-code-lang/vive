@@ -14,7 +14,7 @@ private theorem build_before (d : Proc) (code : Array Instr) (calls : SSA.Signat
   have home (s : Slot) : (unpool s).placeHome = s.placeHome := by unfold unpool; split <;> rfl
   refine SSA.build_layout ?_ ?_ ?_ rfl ?_ rfl rfl rfl
   · funext i
-    have t (d : Proc) : ReadMap.typeAt d.slots.toArray i = (d.slots.map (·.ty))[i]? := by simp [ReadMap.typeAt]
+    have t (d : Proc) : Slot.typeAt? d.slots.toArray i = (d.slots.map (·.ty))[i]? := by simp [Slot.typeAt?]
     rw [t,t]
     simp only [beforePromising,Proc.slots,List.map_append,List.map_map,Function.comp_def,ty]
   · simp [SSA.scopedReads,beforePromising,Proc.slots,Function.comp_def,ty,home]

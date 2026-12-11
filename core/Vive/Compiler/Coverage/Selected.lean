@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
+import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.Optimization.Selected
 
 /-! Identify the two engines behind an optimizer comparison and each
@@ -22,11 +23,6 @@ private def denials (report : Value) (key : String) (r : Core.Result Unit) : Val
   match r with
   | .ok () => report
   | .error reason => withField report key (encode reason)
-
-private def status (links : List (String × Value)) (key : String) :=
-  match links.lookup key with
-  | some (.object fields) => (fields.lookup "status").getD Value.null
-  | _ => Value.null
 
 def selectedExecution (p q : Checked) (name : String) (old : Optimization.Selected.Ordinary p q name)
     (links : List (String × Value) := []) (choices : List Optimization.Worker := []) : Value :=
@@ -57,7 +53,8 @@ def selectedExecution (p q : Checked) (name : String) (old : Optimization.Select
          s!"Each scheduled execution uses its declared entry grants and {cfg}. Scheduler.callable uses the default options",
          "Instruction counts and fault location text are abstracted"]
       withField (withField cert "comparison" (encode method)) "scheduleOptions" (encode options)
-  let body := withField body "inputClaims" (JsonOutput.object [("selectedLink",status links "selectedLink"),(earlier,status links earlier)])
+  let status := fun key => (verdict? key links).getD .null
+  let body := withField body "inputClaims" (JsonOutput.object [("selectedLink",status "selectedLink"),(earlier,status earlier)])
   let body := withField (withField body "sourceEngine" (encode (engine p))) "targetEngine" (encode (engine q))
   let body := withField (withField body "directSourceCallable" (encode (directGate p).isOk)) "directTargetCallable" (encode direct.isOk)
   let body := withField body "samePreflight" (encode same.isSome)

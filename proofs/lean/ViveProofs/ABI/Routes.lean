@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Driver.Request
+import Vive.Surface.Driver.Module
 import ViveProofs.ABI.Inputs
 
 /-!
@@ -32,8 +32,8 @@ structure Origin (p : Surface.Program) (r : Request) where
   exported : p.exportInput fn.decl.name.text r.outputDir = .ok unit
 
 def origin (p : Surface.Program) (r : Request) : Except String (Origin p r) := do
-  let ⟨fn, member⟩ ← Inputs.get ((Driver.interface p r.options).hostEntry r.name)
-  let ⟨unit, built⟩ ← Inputs.get (p.exportInput fn.decl.name.text r.outputDir)
+  let ⟨fn, member⟩ ← Vive.Core.Result.attach ((Driver.interface p r.options).hostEntry r.name)
+  let ⟨unit, built⟩ ← Vive.Core.Result.attach (p.exportInput fn.decl.name.text r.outputDir)
   return ⟨fn,member,unit,built⟩
 
 structure Route {p : Surface.Program} {r : Request} (src : Origin p r) (mode : CallPlan.Mode) where
@@ -44,8 +44,8 @@ structure Route {p : Surface.Program} {r : Request} (src : Origin p r) (mode : C
   result : Inputs.Prepared p.checked.types src.fn core (r.host product.entry)
 
 def certify (src : Origin p r) (mode : CallPlan.Mode) : Except String (Route src mode) := do
-  let ⟨product, emitted⟩ ← Inputs.get (Export.produce src.unit mode r.coreName)
-  let ⟨core, admitted⟩ ← Inputs.get (Compiler.fromSource product.text)
+  let ⟨product, emitted⟩ ← Vive.Core.Result.attach (Export.produce src.unit mode r.coreName)
+  let ⟨core, admitted⟩ ← Vive.Core.Result.attach (Compiler.fromSource product.text)
   return ⟨product,emitted,core,admitted,
     ← Inputs.prepare p.checked.types src.fn core (r.host product.entry)⟩
 

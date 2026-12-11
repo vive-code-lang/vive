@@ -3,8 +3,6 @@ import Vive.Surface.Frame.Origins
 
 namespace Vive.Surface.Frame.Substitution
 
-abbrev Bindings := Std.HashMap String String
-
 /-- A discarded column still occupies its position in the selected row. -/
 def columns (names values : Array String) : List (String × String) :=
   (names.toList.zip values.toList).filter (·.1 != "_")

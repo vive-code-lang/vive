@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Layout
+import Vive.Core.Reference.Views
 
 /-! Extracting a homogeneous scalar slice preserves its exact ordered
     contents, including an empty interval and a nonzero starting index. -/

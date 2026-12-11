@@ -79,7 +79,7 @@ def main():
         for name, body in cases:
             file=out/(name+'.vive');file.write_text('pub fn kernel(n:i64)->i64 {'+body+'}')
             def no_core(): resource.setrlimit(resource.RLIMIT_CORE,(0,0))
-            result=subprocess.run([str(ROOT/'vive'),'run',str(file),'--input','1','--profile',profile],capture_output=True,text=True,timeout=10,preexec_fn=no_core)
+            result=subprocess.run([str(ROOT/'vive'),'numeric','run',str(file),'--input','1','--profile',profile],capture_output=True,text=True,timeout=10,preexec_fn=no_core)
             assert result.returncode < 0, (profile,name,result.returncode,result.stderr)
             successful.append(profile+':'+name)
             artifact=out/(name+'-'+profile+'.wasm')
@@ -88,11 +88,11 @@ def main():
             subprocess.run(['node','-e',js,str(artifact)],check=True,capture_output=True,timeout=10)
             successful.append('wasm-'+profile+':'+name)
         file=out/'short-circuit.vive';file.write_text('pub fn kernel(n:i64)->i64 {if false && n/0==0 {return 9;}return 7;}')
-        result=subprocess.check_output([str(ROOT/'vive'),'run',str(file),'--profile',profile],text=True)
+        result=subprocess.check_output([str(ROOT/'vive'),'numeric','run',str(file),'--profile',profile],text=True)
         assert json.loads(result)['result']==7
         successful.append(profile+':short-circuit')
         ordered=out/'left-to-right.vive';ordered.write_text('fn fail()->i64{return 1/0;} fn spin()->i64{while true {} return 0;} pub fn kernel(n:i64)->i64{return fail()+spin();}')
-        result=subprocess.run([str(ROOT/'vive'),'run',str(ordered),'--profile',profile],capture_output=True,text=True,timeout=5,preexec_fn=no_core)
+        result=subprocess.run([str(ROOT/'vive'),'numeric','run',str(ordered),'--profile',profile],capture_output=True,text=True,timeout=5,preexec_fn=no_core)
         assert result.returncode<0, ('evaluation order',profile,result.returncode)
         successful.append(profile+':left-to-right')
     report=dict(inventory=100,dossiers=100,pros=47,cons=44,requirements=24,matrix=91,

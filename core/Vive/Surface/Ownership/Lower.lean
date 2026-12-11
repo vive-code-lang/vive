@@ -15,11 +15,12 @@ private def operand (n : String) (ty : Ty) : Emit Value := do
 private def guardPayload (s : Site) (ty : Ty) (vals : Array String) : Emit Unit := do
   if (coreType? (← read).types ty).isNone then Aggregate.guardValue guardScalar s ty vals
 
-private def removeDuty (place : String) : Emit Unit := do
-  let b ← get
-  if let (home,parent) :: rest := b.ownerParent then
-    if home == place then
-      set {b with ownerFailure := parent, ownerParent := rest, ownerScopes := b.ownerScopes.filter (·.1 != place)}
+/-- The checker transfers a prefix of the live owners in stack order,
+    independently of the order of the call's formals. -/
+private def transferDuties (takes : String → Bool) : Emit Unit :=
+  modify fun b => {b with owners := b.owners.dropWhile fun d => takes d.home}
+
+private def removeDuty (place : String) : Emit Unit := transferDuties (· == place)
 
 /-- A retained input or an enclosing resident already holds the exact view.
     Borrow from an owned place only when this call opens the first loan. -/
@@ -158,23 +159,25 @@ private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Uni
         mark s label
         dispose fields
 
-private def track (s : Site) (ty : Ty) (home : String) : Emit Unit := do
-  let c ← read
-  if let .named n := ty then if c.types.resources[n]? == some none then return
-  let parent := (← get).ownerFailure
+private def track (s : Site) (ty : Ty) (home : String) (policy : Option FailurePolicy := none) : Emit Unit := do
+  if (← read).types.isPending ty then return
   let outer ← ownerRefusal
   let cleanup ← fresh; let ready ← fresh
   jump s ready; mark s cleanup
   clean s ty home outer
   mark s ready
-  modify fun b => {b with ownerFailure := some cleanup, ownerParent := (home,parent)::b.ownerParent}
+  let owner := {home, trap := cleanup, onError := policy.map (ty,·)}
+  modify fun b => {b with owners := owner :: b.owners}
+
+private def bindOwner (n : Token) (ty : Ty) (home : String) (policy : Option FailurePolicy := none) : Emit Unit := do
+  bind n {name := home, kind := .place, type := some ty}
+  track n.toSite ty home policy
 
 private def bindField (n : Token) (ty : Ty) (vs : Array String) : Emit Unit := do
   let env := (← read).types
   if n.text == "_" then guardPayload n.toSite ty vs; return
   if (coreType? env ty).isSome then
-    bind n {name := vs[0]!, kind := .place, type := some ty}
-    track n.toSite ty vs[0]!
+    bindOwner n ty vs[0]!
   else
     guardPayload n.toSite ty vs
     let v := Value.ofOperands vs (kindOf env ty)
@@ -233,15 +236,10 @@ private def physicalEdge (p : Provider.CallPlan) (homes : Array String) (which :
       offset := offset+width
   return values
 
-private def removeDuties (moved : Array String) : Emit Unit := do
-  for (home,_) in (← get).ownerParent do
-    unless moved.contains home do break
-    removeDuty home
-
 private def transferArgs (sym : String) (values : Array Value) : Emit Unit := do
   if let some sig := (← read).types.signatures[sym]? then
     let moved := (sig.modes.zip values).filterMap fun (mode,v) => if mode == .take then some v.operand else none
-    removeDuties moved
+    transferDuties (moved.contains ·)
 
 /-- Provider outputs the caller materializes on one edge: fresh scalar word
     outputs and the checked copied-word snapshot. Each is released only after
@@ -365,7 +363,7 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
       fields := fields ++ (← payload a.site f.2 v)
       if (coreType? c.types f.2).isSome then owners := owners.push v.operand
     emit n.toSite (["pack",dst] ++ fields.toList)
-    removeDuties owners
+    transferDuties (owners.contains ·)
   | some (.alternative _ ordinal) =>
     let (tag,fields) := (c.types.alternatives ty)[ordinal]!
     let mut outputs := #[]
@@ -375,7 +373,7 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
       outputs := outputs ++ (← payload arg.site field v)
       if (coreType? c.types field).isSome then owners := owners.push v.operand
     inject n.toSite tag outputs dst
-    removeDuties owners
+    transferDuties (owners.contains ·)
   | _ => return none
   return some (← operand dst ty)
 
@@ -529,14 +527,13 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
   let .result _ errorTy := returnTy | problem s "S_RESULT" "missing error contract"
   let carry ← payload s errorTy error
   closeResidents s
-  for (place,ty,replace) in b.ownerScopes.reverse do
-    removeDuty place
-    let .named n := ty | problem s "S_SCOPE" "scope terminal requires a named resource"
-    let some (some finish) := c.types.resources[n]? | problem s "S_SCOPE" "scoped owner requires a terminal"
+  for owner in b.owners do
+    let some (ty,policy) := owner.onError | continue
+    let some finish := c.types.finalizer? ty | problem s "S_SCOPE" "scoped owner requires a terminal"
     let some sig := c.types.signatures[finish]? | problem s "S_SCOPE" "missing typed scoped terminal"
     let v ← withReader (fun context => {context with residentExits := []}) <|
-      sourceCall s finish #[{operand := place,kind := .place}] sig.result
-    if replace then
+      sourceCall s finish #[{operand := owner.home,kind := .place}] sig.result
+    if policy == .replace then
       let keep ← fresh; let replace_ ← fresh
       emit s ["eq",v.operand,"0","->",keep,replace_]
       mark s replace_; Aggregate.assignWords s carry v.tail; jump s keep; mark s keep
@@ -557,7 +554,7 @@ def propagate? (eval : Expr → Emit Value) (publish : Site → Value → Emit U
   let some ty@(.result good bad) ← typeOf? e | return none
   let s := tok.toSite
   if (coreType? c.types ty).isNone then
-    if (← get).ownerScopes.isEmpty && c.residentExits.isEmpty &&
+    if !(← get).toCleanup.hasScopes && c.residentExits.isEmpty &&
         (coreType? c.types c.fn.get!.result).isNone then return none
     let failed := fun (site : Site) (result : Value) =>
       returnError publish site (Value.ofOperands (result.tail.extract 0 (c.types.width bad)))
@@ -596,15 +593,14 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
     let (_,wins,yes) := arms[0]!
     mark e.site yes
     let owner := wins[0]!.2
-    bindField n good owner
-    modify fun b => {b with ownerScopes := b.ownerScopes.push (owner[0]!,good,policy.text == "replace")}
+    bindOwner n good owner[0]! (FailurePolicy.ofString? policy.text)
     return some true
   | .bind n _ e =>
     let some ty ← typeOf? e | return none
     if (coreType? c.types ty).isSome then
       let source ← eval e
       if let .name _ := e then removeDuty source.operand
-      bindField n ty #[source.operand]
+      bindOwner n ty source.operand
       return some true
   | .unpack t names e =>
     let some ty ← typeOf? e | return none
@@ -620,7 +616,7 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
       return some true
   | .transfer t => closeResidents t.toSite true
   | .ret s (some e) =>
-    if !(← get).ownerScopes.isEmpty then
+    if (← get).toCleanup.hasScopes then
       if let .call tag #[arg] := e then
         if tag.tagName == "Err" then
           returnError publish s (← eval arg)

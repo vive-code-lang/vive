@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Native
+import Vive.Core.Native.WorkerControls
+import Vive.Compiler.Package.Plan
 
 /-! Transport complete, ordered native recipes with shared record and worker definitions. -/
 namespace Vive.Compiler.Package

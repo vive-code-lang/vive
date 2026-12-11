@@ -25,8 +25,7 @@ def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.ru
   let mut named := []
   for inst in instances do
     unless inst.types.isEmpty do
-      let base := s!"{inst.name}<{String.intercalate "," (inst.types.map Ty.spelling)}>"
-      let name := freshName used base
+      let name := freshName used inst.spelling
       used := used.insert name
       named := (inst, name) :: named
   return named.reverse

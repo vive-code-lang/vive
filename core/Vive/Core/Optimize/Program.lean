@@ -6,7 +6,7 @@ import Vive.Core.Optimize.Compaction.Vacancy
 import Vive.Core.Optimize.ElementCheck
 import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.Initialization.Observed
-import Vive.Core.Optimize.Loops.Plan
+import Vive.Core.Optimize.Loops.Schedule
 import Vive.Core.BytePrefix
 import Vive.Core.CursorBounds
 import Vive.Core.WordNarrow.Shift

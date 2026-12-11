@@ -58,7 +58,7 @@ For the `cleanup` instruction, SSA and the Reference provider share a [list of w
 
 The view example partitions *access* to one allocation. [`relay.vive`](examples/relay.vive) partitions *ownership* between workers. The sender gets the transmit grant and a word. The receiver gets the receive grant and a buffer. After both workers return, the parent loads the word from the returned buffer and releases it. In [`double-release.vive`](examples/double-release.vive), the child releases the allocation itself. The parent’s attempted release is rejected because its slot is vacant on the return edge.
 
-A library can also give a resource a protocol state. In [`service.vive`](examples/service.vive) the receiver must settle its transaction on both exits. A lost acknowledgement leaves the outcome uncertain. The receiver reconciles it before issuing a receipt. The guarantee depends on an authoritative reconciliation operation. See the [resource rules](std/resource.md), [synchronization guide](std/sync.md) and [settlement model](Vive/ProtocolLibrary.lean).
+A library can also give a resource a protocol state. In [`service.vive`](examples/service.vive) the receiver must settle its transaction on both exits. A lost acknowledgement leaves the outcome uncertain. The receiver reconciles it before issuing a receipt. The guarantee depends on an authoritative reconciliation operation. See the [resource rules](std/resource.md), [synchronization guide](std/sync.md) and [settlement model](Vive/Protocol/Transaction.lean). The [task protocol proof](Vive/ProtocolLibrary.lean) accounts for the owner while its call is pending and reattaches the receipt on return.
 
 ## Implementation boundary
 
@@ -82,7 +82,9 @@ The query’s exit code tells you whether it ran. Each proof has its own verdict
 
 Given an accepted program, a represented entry, a valid initial world and primitives satisfying their library laws, every finite prefix of the [modeled scheduler](Vive/Model/Scheduler.lean) retains a typing for running tasks, suspended callers and returned children. A completed return satisfies its declared exit. A blocked peer can keep an obligation live indefinitely. [Progress checks](std/sync.md#check-for-deadlock) address the separate question of whether work can advance.
 
-The [common theorem](Vive/Language.lean) composes with [library laws](Vive/Link.lean). For instance, [allocation history](Vive/StandardHistory.lean) accounts for each issued buffer by its live holder or release receipt. The [view model](Vive/ViewOrder.lean) justifies disjoint accesses. The [publication model](Vive/AtomicLibrary.lean) ties a read to an acquire that observes the matching release. The [host resource theorem](Vive/HostCompilerProof.lean) concerns the acquisitions, transfers and releases in its checked host plan. Each theorem has its own representation and premises.
+The [grant checker](Vive/Core/Check/Capabilities.lean) maps each protocol instruction to an operation on the [standard context](Vive/Std/Rules.lean). Its [protocol rules](Vive/Protocol/Rules.lean) say which permissions each reachable exit retains. The [standard model](Vive/Std/Model.lean) proves that the [linked runtime](Vive/Std/Runtime.lean) obeys these same rules. Import `Vive.Model.Encoding` to check permissions, `Vive.Std.Runtime` to execute a step and `Vive.Std.Model` to use the library laws.
+
+The [common theorem](Vive/Language.lean) composes with [library laws](Vive/Link.lean). For instance, [allocation history](Vive/StandardHistory.lean) accounts for each issued buffer by its live holder or release receipt. The [view checker](Vive/Memory/Check.lean) admits compatible loans. The [view model](Vive/ViewOrder.lean) and [native lowering proof](Vive/NativeViews/Proof.lean) relate the emitted access sequence to the final store of each legal interleaving. The [publication model](Vive/AtomicLibrary.lean) ties a read to an acquire that observes the matching release. The [host resource theorem](Vive/HostCompilerProof.lean) concerns the acquisitions, transfers and releases in its checked host plan. Each theorem has its own representation and premises.
 
 ## Source algorithms and native support
 
@@ -90,7 +92,9 @@ Start an algorithm in the [checked library](std/README.md). For example, [compac
 
 ## Implications for generated code
 
-The [native module](Vive/Core/Native/Module.lean) selects procedures reachable from the export root. Each [worker](Vive/Core/Native/WorkerBody.lean) uses a plan for its concrete instance. A callable wrapper validates host arguments and publishes the declared outputs. A [borrowed binding](Vive/Core/Native/BorrowedABI.lean) must preserve the caller’s original backing storage. For executable builds, host exports and target-specific instructions, see the [native manual](tools/native.md).
+The reference interpreter and native backend share the [entry checks](Vive/Compiler/Entry.lean) for a standalone word result or a service with [host grants](Vive/Runtime/Grants.lean). The [native module](Vive/Core/Native/Module.lean) selects procedures reachable from the export root. The [worker planner](Vive/Core/Native/WorkerSelection.lean) selects the bodies for each concrete instance. A callable wrapper validates host arguments and publishes the declared outputs. A [borrowed binding](Vive/Core/Native/BorrowedABI.lean) must preserve the caller’s original backing storage. For executable builds, host exports and target-specific instructions, see the [native manual](tools/native.md).
+
+The [worker renderer](Vive/Core/Native/WorkerBody.lean) assembles declarations, bodies and cleanup labels. The [block renderer](Vive/Core/Native/WorkerBlocks.lean) routes loop entry through the selected guard and sends internal jumps to the matching loop body. Ordinary and specialized blocks use the same [instruction renderer](Vive/Core/Native/Instructions.lean). A checked step names [success and refusal edges](Vive/Core/Native/Edges.lean). [Word operations](Vive/Core/Native/Instructions/Words.lean) can fold a comparison or combine adjacent instructions. [Indexed storage](Vive/Core/Native/Instructions/Storage.lean) resolves the element type and backing place used by reads, transfers and occupancy updates. [Calls](Vive/Core/Native/Instructions/Calls.lean) also handle fault cleanup and parallel joins. The [C statement renderer](Vive/C/Statement/Render.lean) resolves jump targets after the worker has all its blocks.
 
 An expression such as `Envelope(7, Loaded(move data))` can construct
 the payload directly in the returned envelope. The [emitter](Vive/Core/Native/Emitter.lean)
@@ -100,7 +104,14 @@ other use. The checked slots keep their separate ownership histories.
 
 ### Optimizer facts and compile cost
 
-A successful four-byte read establishes that a two-byte read at the same offset fits the same descriptor. A subsequent call may write the index or replace that descriptor. The [effect analysis](Vive/Core/Optimize/Effects.lean) decides whether the fact survives on each call exit. The [difference planner](Vive/Core/Difference/Plan.lean) answers questions of the form `offset + width ≤ length` at the instruction that needs the answer. When it exhausts its analysis budget, the access keeps its check. The [optimizer guide](tools/optimizer.md) shows how to inspect decisions. The [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md) measures the cost of producing plans separately from native execution.
+A successful four-byte read establishes that a two-byte read at the same offset fits the same descriptor. A subsequent call may write the index or replace that descriptor. The [address analysis](Vive/Core/Optimize/Elision/Flow.lean) tracks whether that fact survives each call exit. [Load forwarding](Vive/Core/Optimize/Access.lean) also tracks writes to the payload and the slot holding the saved value. The [difference planner](Vive/Core/Difference/Plan.lean) answers questions of the form `offset + width ≤ length` at the instruction that needs the answer. When it exhausts its analysis budget, the access keeps its check. The [optimizer guide](tools/optimizer.md) shows how to inspect decisions. The [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md) measures the cost of producing plans separately from native execution.
+
+In the [histogram example](bench/optimizer/call-effects/histogram.vive),
+`walk` saves `links[cursor]` before `bump` updates `bins`. The helper
+receives only scalars and exclusive owners, so the optimizer discards
+saved cells that depend on any of those arguments. The link table, cursor
+and saved word stay with the caller, so `walk` reuses the word. A possible
+write through an alias or an external effect discards all saved cells.
 
 ### Loop planning and lowering
 
