@@ -14,22 +14,24 @@ private structure Dominance where
 private def dominance (edges : Array (List Nat)) (layout : Layout edges) (preds : Array (List Nat)) : Dominance := Id.run do
   let n := edges.size
   let idom := immediateDominators edges preds 0
-  let mut children := Array.replicate n ([] : List Nat)
-  for b in layout.order do
-    if b != 0 then children := children.modify idom[b]! (b :: ·)
+  -- A dominator precedes its descendants in reverse postorder.
+  -- Count subtrees from the leaves, then reserve a contiguous span
+  -- for each child from the next free position in its parent.
+  let descendants := layout.order.foldr (init := Array.replicate n 0) fun b counts =>
+    if b == 0 then counts else
+    let width := counts[b]! + 1
+    counts.modify idom[b]! (· + width)
   let mut first := Array.replicate n 0
-  let mut stop := Array.replicate n 0
-  let mut next := 0
-  let mut stack := [(0, false)]
-  while true do
-    let (b, leaving) :: rest := stack | break
-    if leaving then
-      stop := stop.set! b next
-      stack := rest
-    else
-      first := first.set! b next
-      next := next + 1
-      stack := children[b]!.foldl (fun s c => (c, false) :: s) ((b, true) :: rest)
+  -- Before visiting a block, its cell counts descendants. Afterwards
+  -- the cell is the next free position in the block's interval.
+  let mut stop := descendants.set! 0 1
+  for b in layout.order do
+    if b == 0 then continue
+    let parent := idom[b]!
+    let lo := stop[parent]!
+    let endAt := lo + 1 + stop[b]!
+    first := first.set! b lo
+    stop := (stop.set! parent endAt).set! b (lo+1)
   return ⟨first,stop⟩
 
 structure NaturalLoop where
@@ -104,18 +106,23 @@ private def sortedSlice (order : Array Nat) (lo hi : Nat) : Array Nat := Id.run 
     stops at the dominating header, merging all latches at that header. -/
 def LoopForest.discover (edges : Array (List Nat)) : LoopForest := Id.run do
   let some layout := reversePostorder? edges | return {}
-  let backward := fun a b => layout.position b ≤ layout.position a
-  unless layout.order.any (fun a => edges[a]!.any (backward a)) do return {}
+  -- A dominance backedge points backward in reverse postorder.
+  -- The remaining backward edges may belong to irreducible cycles.
+  let mut backward := #[]
+  for a in layout.order do
+    let rank := layout.position a
+    for b in edges[a]! do
+      if layout.position b ≤ rank then backward := backward.push (a,b)
+  if backward.isEmpty then return {}
   let mut preds := Array.replicate edges.size ([] : List Nat)
   for a in layout.order do
     for b in edges[a]! do preds := preds.modify b (a :: ·)
   let dom := dominance edges layout preds
   let mut latches := Array.replicate edges.size ([] : List Nat)
   let mut residual := false
-  for a in layout.order do
-    for b in edges[a]! do
-      if dom.dominates b a then latches := latches.modify b (a :: ·)
-      else if backward a b then residual := true
+  for (a,b) in backward do
+    if dom.dominates b a then latches := latches.modify b (a :: ·)
+    else residual := true
   let n := edges.size
   let mut links := Array.range n
   let mut owner := Array.replicate n n

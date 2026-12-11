@@ -46,6 +46,11 @@ establish that an index fits a view on one exit. The
 [return bounds certificate](../Vive/Core/Optimize/ReturnBounds/Certificate.lean)
 tracks that relation through later instructions in the caller.
 
+[Natural loop discovery](../Vive/ControlFlow/Loops.lean) scans edges
+that point backward in reverse postorder. A target that dominates the
+source is a loop header. Subtree sizes give each dominator a contiguous
+interval, so one containment test decides whether an edge is a backedge.
+
 Each natural loop and its children occupy a contiguous interval of
 instruction ranks, even if the source places a body before its header.
 All regions of the worker share one array mapping instructions to ranks.
