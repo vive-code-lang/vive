@@ -2,6 +2,7 @@
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.ByteMap
 import Vive.Core.Check.WorkingSlots
+import Vive.Core.Check.Derivations
 import Vive.Core.StorageProvider
 import Vive.Core.Foreign
 import Vive.Core.Foreign.Storage
@@ -212,7 +213,9 @@ def Check.checkDisposalWorker (p : Program) (r : Record) (concreteImage : Bool) 
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
-  let mut objects := ObjectShape.Admissions.start records
+  let index := RecordIndex.prepare records
+  let mut objects := ObjectShape.Admissions.start index
+  let mut derived : Derivations := {}
   for r in records do
     checkDisposer r
     checkDisposalWorker p r concreteImage
@@ -230,8 +233,8 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
         throw s!"'{r.name}': repr C requires a public ordinary product"
       objects ← objects.require (.named r.name (r.params.map Ty.var))
     for use in r.derives do
-      unless ((Ty.named r.name (r.params.map Ty.var)).useParams records use).isSome do
-        throw s!"'{r.name}' cannot derive {repr use} from its fields"
+      derived ← (derived.add index.get use (.named r.name (r.params.map Ty.var))).mapError
+        fun _ => s!"'{r.name}' cannot derive {repr use} from its fields"
   let declarations := localBodies.getD p.procs
   if let some instances := ObjectShape.instances? records then
     let roots := records.flatMap (fun r => r.fields.map (·.ty)) ++

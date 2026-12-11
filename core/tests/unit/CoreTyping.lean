@@ -567,3 +567,10 @@ private def privatePositions : Result Bool := do
     !(Admission.prepareBindings {procs := [proc]} true {} none {}).isOk
 
 #guard privatePositions.toOption == some true
+
+/-- A copy permission for one specialization cannot justify another. -/
+private def boxes := "record Box<T> item:T derive copy
+record Numbers item:Box<word> derive copy"
+
+#guard (Vive.Compiler.fromSource boxes).isOk
+#guard !(Vive.Compiler.fromSource (boxes ++ "\nrecord Owners item:Box<owner> derive copy")).isOk

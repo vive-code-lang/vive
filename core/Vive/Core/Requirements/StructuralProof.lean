@@ -4,13 +4,47 @@ import Vive.Core.Requirements.Structural
 
 namespace Vive.Core
 
-open Analysis.Reachable in
+open Analysis.Reachable
 theorem ParamStep.collected (step : Ty → Option ParamStep) (t : Ty) :
     (collectFromRoots [t] step expand names).toOption.map List.eraseDups =
       (reachableFromRoots [t] (children step)).toOption.map
         fun nodes => (nodes.flatMap (parameters step)).eraseDups := by
   rw [collectFromRoots_toOption, Option.map_map]
   rfl
+
+theorem Ty.collectParams_iff {step : Ty → Option ParamStep} {t : Ty} :
+    (t.collectParams step).isSome ↔ ∃ xs, reachableFromRoots [t] (ParamStep.children step) = .ok xs := by
+  unfold Ty.collectParams
+  rw [ParamStep.collected]
+  cases h : step t with
+  | none =>
+    constructor
+    · intro no; contradiction
+    rintro ⟨xs,got⟩
+    obtain ⟨_,bound,closed⟩ := reachableFromRoots_exact got
+    obtain ⟨_,allowed,_⟩ := closed _ ((bound _).mpr (.root List.mem_cons_self))
+    simp [ParamStep.children,h] at allowed
+  | some move =>
+    cases move with
+    | done =>
+      constructor
+      · intro _
+        apply admits_iff_finite_solution.mpr
+        refine ⟨[t],fun _ h => h,?_⟩
+        intro x mem
+        cases List.mem_singleton.mp mem
+        exact ⟨[],by simp [ParamStep.children,h],by simp⟩
+      · intro _; rfl
+    | fields _ | element _ =>
+      cases reachableFromRoots [t] (ParamStep.children step) <;> simp [Except.toOption]
+
+theorem Ty.collectParams_step {step : Ty → Option ParamStep} {t : Ty} (ok : (t.collectParams step).isSome) :
+    ∃ cs, ParamStep.children step t = .ok cs ∧ ∀ u ∈ cs, (u.collectParams step).isSome := by
+  obtain ⟨xs,got⟩ := Ty.collectParams_iff.mp ok
+  obtain ⟨_,covered,closed⟩ := reachableFromRoots_exact got
+  obtain ⟨cs,defined,all⟩ := closed _ ((covered _).mpr (.root List.mem_cons_self))
+  refine ⟨cs,defined,fun u h => Ty.collectParams_iff.mpr ?_⟩
+  exact admits_iff_finite_solution.mpr ⟨xs,by simp [all u h],closed⟩
 
 private theorem keep_name {n : String} (xs seen : List String) (present : n ∈ xs ∨ n ∈ seen) :
     n ∈ List.eraseDups.loop xs seen := by

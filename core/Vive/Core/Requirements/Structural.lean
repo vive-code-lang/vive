@@ -40,14 +40,14 @@ inductive ThreadAccess where
   | transfer | share
   deriving BEq
 
-def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option ParamStep
+def ThreadAccess.stepWith (access : ThreadAccess) (lookup : String → Option Record) : Ty → Option ParamStep
   | .boolean | .word | .octet | .integer _ | .fp _ => some (.done [])
   | .destinations t | .destination t => if access == .transfer then some (.element t) else none
   | .owner => if access == .transfer then some (.done []) else none
   | .var name => some (.done [name])
   | .array _ t | .cell t | .buf t | .slots t => some (.element t)
   | .named name args => do
-    let r ← findDecl? rs Record.name name
+    let r ← lookup name
     let explicit := match access with
       | .transfer => r.mobile
       | .share => r.derives.contains .share
@@ -57,23 +57,30 @@ def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option
     return .fields (r.fieldsAt args)
   | _ => none
 
-/-- Traverse the payloads a nominal declaration permits the caller to use.
-    Surface headers and resolved Core records share the parameter obligations. -/
-@[macro_inline] def Ty.useFields (t : Ty) (fields : String → List Ty → Option (List Field)) : Option (List String) :=
-  t.collectParams fun
-    | .boolean | .word | .octet | .integer _ | .fp _ | .host _ => some (.done [])
-    | .var n => some (.done [n])
-    | .array _ e => some (.element e)
-    | .named name args => ParamStep.fields <$> fields name args
-    | _ => none
+@[inline] def ThreadAccess.step (access : ThreadAccess) (rs : List Record) :=
+  access.stepWith (findDecl? rs Record.name)
 
-@[macro_inline] def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
-  if use == .share then t.collectParams (ThreadAccess.share.step records) else
-  t.useFields fun name args => do
-    let r ← findDecl? records Record.name name
+/-- The payloads that a nominal declaration permits the caller to use. -/
+@[macro_inline] def ParamStep.value (fields : String → List Ty → Option (List Field)) : Ty → Option ParamStep
+  | .boolean | .word | .octet | .integer _ | .fp _ | .host _ => some (.done [])
+  | .var n => some (.done [n])
+  | .array _ e => some (.element e)
+  | .named name args => ParamStep.fields <$> fields name args
+  | _ => none
+
+@[macro_inline] def Ty.useFields (t : Ty) (fields : String → List Ty → Option (List Field)) :=
+  t.collectParams (ParamStep.value fields)
+
+@[macro_inline] def ValueUse.step (use : ValueUse) (lookup : String → Option Record) : Ty → Option ParamStep :=
+  if use == .share then ThreadAccess.share.stepWith lookup else
+  ParamStep.value fun name args => do
+    let r ← lookup name
     guard (r.derives.contains use && !r.isResource && !r.isHostOwned &&
       r.anchor.isNone && r.pairedFields.isNone)
     return r.fieldsAt args
+
+@[macro_inline] def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) :=
+  t.collectParams (use.step (findDecl? records Record.name))
 
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/

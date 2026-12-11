@@ -196,6 +196,13 @@ requires both a [storable element type](../Vive/Core/Typing/Type.lean) and
 a C object layout for that element. [Loan checking](../Vive/Core/Loans.lean)
 tracks the backing place separately.
 
+When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
+remembers the field types it has already checked for each permission.
+`Box<word>` and `Box<owner>` are distinct specializations.
+[`Derivations.add_correct`](../Vive/Core/Check/DerivationsProof.lean)
+equates each decision with a fresh structural check and shows why the
+updated set is safe to reuse in the same record scope.
+
 The typing reader starts at the resolved graph, assuming its layouts, primitive semantics,
 host and imported contracts, and concrete body selection. Open type
 parameters retain their structural requirements. An overridable method's

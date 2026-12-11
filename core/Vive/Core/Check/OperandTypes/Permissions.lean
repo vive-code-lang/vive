@@ -50,7 +50,7 @@ private theorem transfer_use (source : Requirements.Valid rs k t) (lookup : Same
   have same (n : String) : rs.find? (·.name == n) = ts.find? (·.name == n) := by
     simpa only [findDecl?_eq] using congrFun lookup n
   cases u <;> try exact found
-  cases k <;> simp only [Typing.Duty.children,ThreadAccess.step,findDecl?_eq,same] at found ⊢ <;> exact found
+  cases k <;> simp only [Typing.Duty.children,ThreadAccess.step,ThreadAccess.stepWith,findDecl?_eq,same] at found ⊢ <;> exact found
 
 private theorem allowed (lookup : SameLookup rs ts) (k : Typing.Duty) (kind : k ≠ .object) :
     Ensures (fun _ => Requirements.Valid ts k t) (k.property.check rs t) := by
