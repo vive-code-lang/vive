@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Frame
+import Vive.Core.IR.PositionViews
 import Vive.Core.Typing.Permissions
 import Vive.Core.Typing.Aliases
 import Vive.Core.CallEffects.Faults
@@ -48,7 +49,37 @@ def RootsMatch (g : Env) (s : Slot) : Prop :=
           s.ty.acceptsLoanOrigin parent.ty ∨ g.caller.regionLender g.record s parent) ∨
        s.localWindow g.caller.args g.caller.locals)
 
-instance : Decidable (RootsMatch g s) := by unfold RootsMatch; split <;> infer_instance
+private theorem formal_iff (d : Proc) (n : String) :
+    (PositionViews.direct d).formal n ↔ n ∈ d.args.map (·.name) := by
+  simp [PositionViews.direct,List.any_eq_true]
+
+private theorem retained_iff (d : Proc) (n : String) :
+    (PositionViews.direct d).retained n ↔
+      ∃ t ∈ d.args, t.name = n ∧ t.live ∧ n ∈ d.yes ∧ n ∈ d.no := by
+  simp [PositionViews.direct,PositionViews.retained,List.any_eq_true,← and_assoc]
+
+-- Formals precede locals, so the first matching slot of a formal name
+-- is its first argument even before duplicate names have been rejected.
+private def lender (views : PositionViews) (n : String) :=
+  if views.formal n then views.slot n else none
+
+private theorem lender_eq (d : Proc) (n : String) :
+    d.args.find? (·.name == n) = lender (PositionViews.direct d) n := by
+  simp only [lender,PositionViews.direct,Proc.slots,List.find?_append]
+  simp only [List.any_eq_true,← List.find?_isSome]
+  cases d.args.find? (·.name == n) <;> rfl
+
+private def decideRoots (g : Env) (views : PositionViews) (exact_ : views = PositionViews.direct g.caller)
+    (s : Slot) : Decidable (RootsMatch g s) := by
+  have slot (n) : g.caller.slots.find? (·.name == n) = views.slot n := by rw [exact_]; rfl
+  have arg (n) : g.caller.args.find? (·.name == n) = lender views n := by rw [exact_,lender_eq]
+  letI := decideMembers (keys := g.caller.yes) ⟨views.yes,by rw [exact_]; rfl⟩
+  letI := decideMembers (keys := g.caller.no) ⟨views.no,by rw [exact_]; rfl⟩
+  unfold RootsMatch anchor
+  simp only [slot,arg]
+  split <;> infer_instance
+
+instance : Decidable (RootsMatch g s) := decideRoots g (.direct g.caller) rfl s
 
 def Signature (g : Env) : Prop :=
   let d := g.caller
@@ -71,12 +102,14 @@ instance : Decidable (Signature g) := by
   unfold Signature
   dsimp only
   generalize g.caller.args.length = arity
-  let args := indexedMembers arity (g.caller.args.map (·.name))
-  let yes := indexedMembers arity g.caller.yes
-  let no := indexedMembers arity g.caller.no
-  letI := decideMembers args
-  letI := decideMembers yes
-  letI := decideMembers no
+  let views := PositionViews.prepare g.caller g.caller.slotCount
+  letI := decideMembers (keys := g.caller.yes) ⟨views.yes,rfl⟩
+  letI := decideMembers (keys := g.caller.no) ⟨views.no,rfl⟩
+  letI : DecidablePred (· ∈ g.caller.args.map (fun s : Slot => s.name)) := fun name =>
+    decidable_of_iff (views.formal name) (formal_iff g.caller name)
+  letI : DecidablePred (fun n => ∃ t ∈ g.caller.args, t.name = n ∧ t.live ∧ n ∈ g.caller.yes ∧ n ∈ g.caller.no) :=
+    fun n => decidable_of_iff (views.retained n) (retained_iff g.caller n)
+  letI : DecidablePred (RootsMatch g) := decideRoots g views rfl
   repeat' first | refine @decideIndexed _ g.slots _ ?_ | refine @instDecidableAnd _ _ inferInstance ?_
   intro pair
   dsimp only
