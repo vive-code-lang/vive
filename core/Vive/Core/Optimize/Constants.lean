@@ -7,7 +7,6 @@ import Vive.Core.SSA.Arguments
 import Vive.Core.SSA.Retained
 import Vive.Core.SSA.WordFacts
 import Vive.Core.Optimize.CallIndex
-import Vive.Core.Instantiation.Callees
 
 namespace Vive.Core.Optimizer.WordPropagation
 
@@ -290,16 +289,5 @@ namespace Vive.Core.Optimizer
 
 def constants (q : CheckedProc) (inputs : InputPlan) (stable? : Option (Nat → Bool) := none) : CheckedProc :=
   (WordPropagation.analyze q inputs (stable? := stable?)).elim q (·.materialize inputs)
-
-def prune (p : CheckedProc) : Result CheckedProc := do
-  if p.code.isEmpty then return p
-  let mask ← p.reachableMask
-  let mut code := p.code
-  let mut changed := false
-  for h : pc in [:p.code.size] do
-    if !mask[pc]! && !(p.code[pc] matches .ret false) then
-      changed := true
-      code := code.set! pc (.ret false)
-  return if changed then p.withCode code else p
 
 end Vive.Core.Optimizer
