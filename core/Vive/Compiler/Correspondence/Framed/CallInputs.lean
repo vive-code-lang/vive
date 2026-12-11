@@ -21,6 +21,13 @@ structure Callee where
   inputGroups : Source.InputGroups := {}
   lookup : Token → Option Expr := fun _ => none
 
+def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
+  let lookup := fun n => scope.shapes.placeType? scope.types (scope.names.place n)
+  ⟨ctx.calls,Input.term,scope.shapes.placeEvidence lookup,(·.typeHint true)⟩
+
+def operandHints (ctx : Context) (s : Environment) :=
+  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
+
 def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
 
 def Environment.hasInput (s : Environment) (name : String) :=
@@ -406,8 +413,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let fields := c.signature.inputs
     let hints ← if !c.signature.typeParams.isEmpty then do
       let types ← results
-      pure <| (← read).calls.nestedHints c.signature (args.map Input.term) scope.shapes
-        (fun n => scope.shapes.placeType? scope.types (scope.names.place n)) types
+      (scope.operandHints (← read)).nestedHints c.signature args types
     else pure {}
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term

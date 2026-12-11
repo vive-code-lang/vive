@@ -494,6 +494,11 @@ Write `let mask:u32 = if enabled then u32.max else 0` to choose between
 two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
+With `fn first<T>(a b:T) -> value:T = a`, write
+`item := first(9, u16(n))?`. The second argument supplies the type
+of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
+The compiler reads the types first and evaluates arguments in order.
+
 If `sample` is an `i16`, `pick := if enabled then sample else -1`
 infers `i16`. With a floating arm, a decimal literal takes that arm's
 precision. Only the selected arm runs. Integer arms with nonnegative

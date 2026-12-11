@@ -621,8 +621,13 @@ types. A concrete type argument supplies missing type information.
 An enclosing generic call can specialize the input type of a nested
 call, constructor, integer literal or integer conditional expression.
 It uses the declared types of sibling places, including later arguments,
-and known success destinations. An integer literal must fit the receiving
-domain, even in the unselected arm of a conditional. Only the selected
+and known success destinations. If a bare numeric literal still needs
+a type, the ordinary type of a computed argument can determine the
+shared type parameter. With `fn first<T>(a b:T) -> value:T = a`,
+`item := first(9, u16(n))?` infers `u16`, and
+`first(1.5, f32(2))?` infers `f32`. The same rule applies to
+named inputs and transparent aliases. An integer literal must fit the
+receiving domain, even in the unselected arm of a conditional. Only the selected
 arm evaluates. Reading a type does not evaluate an index, acquire a loan
 or transfer a value. Inputs still evaluate in source order. The checker
 verifies the complete call with the actual types and modes.

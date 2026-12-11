@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth.Variables
-import Vive.Surface.Frame.CallScope.Storage
-import Vive.Surface.Frame.Numeric
+import Vive.Surface.Frame.OperandHints
 
 /-! Resolve constructor and destination types for lowering and source correspondence. -/
 namespace Vive.Surface.Frame
@@ -72,22 +71,10 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (calls : Callab
   let bindings ← formal.receiverBindings? target
   c.shape.parameters.mapM fun p => (bindings.lookup p).map Core.Ty.spelling
 
-/-- A place has a declared type before evaluation. Other operands can
-    supply their ordinary expression type if no place fixes the context. -/
-structure FieldHints (m : Type → Type) (α : Type) where
-  calls : Callables
-  term : α → Expr
-  declared : Expr → Option String
-  ordinary : α → m String
-
-private def FieldHints.literal (h : FieldHints m α) (value : α) : Bool :=
-  let e := h.term value
-  integerAtom e || (decimalAtom? e).isSome
-
 /-- Every position in a fixed array has the same type. A known place
     supplies that type to literals and nested constructors. -/
-def FieldHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (h : FieldHints m α) (values : List α) : m String := do
+def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (h : OperandHints m α) (values : List α) : m String := do
   let known := values.filterMap (h.declared ∘ h.term)
   let types ← if known.isEmpty then do
     let peers := values.filter fun v => !h.literal v
@@ -110,7 +97,7 @@ def FieldHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except Strin
     Fields still missing type arguments use their ordinary expression types.
     Read no operands and leave a literal's type to a sibling when possible. -/
 private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (c : NamedConstructor) (h : FieldHints m α) (fields : List (String × String))
+    (c : NamedConstructor) (h : OperandHints m α) (fields : List (String × String))
     (values : List α) : m (List Core.Ty) := do
   let calls := h.calls
   let scope ← liftM <| calls.aliasScope.elim (pure {}) (·.get)
@@ -146,7 +133,7 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
 /-- Expand by declared field name before specializing the field types.
     Neither specialization nor inference evaluates a field or its index. -/
 @[inline] def NamedConstructor.prepare {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
-    (c : NamedConstructor) (ty : String) (hints : FieldHints m α)
+    (c : NamedConstructor) (ty : String) (hints : OperandHints m α)
     (expand : List (String × String) → List (String × Int) → m (List α)) :
     m (String × List (α × String)) := do
   let fields ← liftM <| c.shape.fields c.name c.tag

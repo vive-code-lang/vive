@@ -54,13 +54,8 @@ private def payload (arg : Input) (ty : String) (checked : Bool) : Read String :
   discard <| arg.payload out checked
   retainField arg.term.site ty out
 
-private def fieldHints (ctx : Context) (s : Environment) : Surface.Frame.FieldHints Read Input :=
-  let shapes := ctx.source.environment.shapes
-  let lookup := fun n => shapes.placeType? s.types (s.scope.names.place n)
-  ⟨ctx.calls,Input.term,shapes.placeEvidence lookup,(·.typeHint true)⟩
-
 def arrayType (args : List Input) : Read String := do
-  (fieldHints (← read) (← get)).arrayType args
+  (operandHints (← read) (← get)).arrayType args
 
 def recordItems (site : Site) (args : List Input) (ty : String) (record : Surface.Frame.NamedConstructor) :
     Read (String × List (Input × String)) := do
@@ -74,7 +69,7 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
       let field ← liftM <| Input.inferred s.scope.fieldNames (sourceFields ctx s) args gap.term.site target (visibleInput s)
       liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "") true) Input.spelling)
     else pure args
-  record.prepare ty (fieldHints ctx s) expand
+  record.prepare ty (operandHints ctx s) expand
 
 def construct (site : Site) (key : String) (args : List Input)
     (expected dst : Option String) (checked := false) : Read String := do

@@ -51,7 +51,7 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
     emit s (["pack",out] ++ operands)
   return out
 
-private def fieldHints (ctx : State) (hint : Expr → Compile String) : FieldHints Compile Expr :=
+def operandHints (ctx : State) (hint : Expr → Compile String) : OperandHints Compile Expr :=
   let lookup := fun n => ctx.shapes.placeType? ctx.types (ctx.path n)
   ⟨ctx.calls,id,ctx.shapes.placeEvidence lookup,hint⟩
 
@@ -60,7 +60,7 @@ private def fieldLift (t : Token) : MonadLiftT (Except String) Compile :=
 
 def arrayType (hint : Expr → Compile String) (t : Token) (args : Array Expr) : Compile String := do
   letI := fieldLift t
-  (fieldHints (← get) hint).arrayType args.toList
+  (operandHints (← get) hint).arrayType args.toList
 
 def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr) (ty : String) (record : NamedConstructor) :
     Compile (String × List (Expr × String)) := do
@@ -73,7 +73,7 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
     if args.any rangeArgument then expandArguments t args fields (·.1) (target := target)
     else pure args
   letI := fieldLift t
-  record.prepare ty (fieldHints ctx hint) expand
+  record.prepare ty (operandHints ctx hint) expand
 
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/

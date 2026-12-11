@@ -137,8 +137,8 @@ def namedSequence (path : List String) : Read (Option SequencePlace) := do
 def Input.readAs (x : Input) (dst : Option String) (expected : Option String := none) : Read String := do
   let x ← x.prepared
   if dst.isNone && (Surface.Frame.decimalAtom? x.term).isSome then
-    if let some ty := expected then
-      if ty == "f32" || ty == "f64" then return ← x.eval (some (← temporary ty))
+    if let some ty := expected.bind (← read).source.environment.shapes.floatName? then
+      return ← x.eval (some (← temporary ty))
   if dst.isNone && Surface.Frame.predicateSyntax x.term then
     if let some ty := expected then
       if ((← read).source.environment.shapes.predicateForm? ty).isSome then
