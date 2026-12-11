@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Incoming
 import Vive.Core.Optimize.Constants
@@ -58,7 +59,7 @@ private structure Body extends Names where
 
 private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : WordCalls) : Option Body := do
   let live ← p.graph.flow.get.toOption.map (·.live)
-  let prefixes := Thunk.mk fun _ => Incoming.observed p (retained.getD p.decl.name [])
+  let prefixes := deferredIndex fun _ => Incoming.observed p (retained.getD p.decl.name [])
   let mut calls := #[]
   for h : pc in [:p.graph.sites.size] do
     unless live[pc]! do continue
@@ -73,7 +74,7 @@ private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : W
     fixed by the caller. Share the ordinary executable-edge analysis across
     all such joins in this procedure and defer it until a query needs it. -/
 private def Body.specialize (body : Body) (p : CheckedProc) (retained : InputPlan) (words : Words) : Body :=
-  let analysis := Thunk.mk fun _ => do
+  let analysis := deferredIndex fun _ => do
     guard (!words.isEmpty)
     let mut entry : SSA.Environment := {}
     for h : i in [:words.size] do
