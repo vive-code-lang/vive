@@ -372,8 +372,14 @@ def Returns (g : Env) (f : Frame) (ok : Bool) : Prop :=
     else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
 
 instance : Decidable (Returns g f ok) := by
-  unfold Returns
+  unfold Returns Proc.liveOnExit
   generalize g.caller.args.length = arity
-  exact decideIndexed g.slots _
+  generalize (if ok then g.caller.yes else g.caller.no) = mask
+  let live := indexedMembers arity mask
+  rw [← live.property]
+  refine @decideIndexed _ g.slots _ ?_
+  intro pair
+  dsimp only
+  split <;> infer_instance
 
 end Vive.Core.Typing
