@@ -1,8 +1,7 @@
 """Check linked calls, recursion and the shared interface for each implementation."""
 import ctypes
 
-from check import run
-from mixed_check import command
+from check import invoke, run
 
 
 def renamed_edit(tmp):
@@ -35,7 +34,7 @@ miss:
   return err
 end
 ''')
-    command('build', p, tmp/'cache', '-o', tmp/'cursor.so', error="edit input 'pos'")
+    invoke(p, tmp/'cache', 'build', '-o', tmp/'cursor.so', error="edit input 'pos'")
 
 
 def package_recursion(tmp):
@@ -58,10 +57,10 @@ surface=["count.vive"]
     (project / 'count.vive').write_text(
         'module count; implements countdown(n) { if n == 0 { return 0; } return step(n - 1) + 2; }')
     cache = tmp / 'count-cache'
-    assert command('run', project, cache, '--entry', 'count.countdown', '--inputs', '13') == {
+    assert invoke(project, cache, 'run', '--entry', 'count.countdown', '--inputs', '13') == {
         'status': 'ok', 'result': 26}
     library = tmp / 'counts.so'
-    command('build', project, cache, '-o', library)
+    invoke(project, cache, 'build', '-o', library)
     fn = ctypes.CDLL(str(library)).vive_count
     word = ctypes.c_uint64
     fn.argtypes = [word, ctypes.POINTER(word)]
@@ -83,9 +82,9 @@ def package_spawn_permission(tmp):
         'implements run in x y?\n  parallel idle | idle -> done done done done done\n'
         'done:\n  set y x\n  return ok\nend\n')
     cache = tmp / 'parallel-cache'
-    command('check', project, cache)
+    invoke(project, cache, 'check')
     interface.write_text(interface.read_text().replace(' !{spawn}', ''))
-    command('check', project, cache, error='requires a spawn effect')
+    invoke(project, cache, 'check', error='requires a spawn effect')
 
 
 def package_framed_peer(tmp):
@@ -99,7 +98,7 @@ def package_framed_peer(tmp):
         '  set result x\n  return ok\nend\n'
         'proc inc in val x:word result?:word ok = result err =\n'
         '  surface {\n    return identity(x) + 1;\n  }\nend\n')
-    assert command('run',project,tmp/'physical-cache','--entry','math.inc','--inputs','41') == {
+    assert invoke(project, tmp/'physical-cache', 'run', '--entry', 'math.inc', '--inputs', '41') == {
         'status':'ok','result':42}
 
 
@@ -158,7 +157,7 @@ implements score in x out?
   out = 10 *% a +% b
 """)
     def score():
-        return command('run', project, tmp/'neighbors-cache', '--entry', 'user.score', '--inputs', '3')
+        return invoke(project, tmp/'neighbors-cache', 'run', '--entry', 'user.score', '--inputs', '3')
 
     assert score() == {'status': 'ok', 'result': 34}
     original = provider.read_text()

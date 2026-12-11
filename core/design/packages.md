@@ -311,6 +311,8 @@ core = ["reader.vive", "client.vive"]
 ```
 
 Run the same procedure with a full word and a short buffer, then inspect the policy.
+For files, projects and archives, `signature` prints one compact JSON object.
+Pipe it through `python3 -m json.tool` to indent the report.
 
 ```sh
 packet=core/tests/integration/packages/mixed
@@ -326,7 +328,9 @@ The first call returns `{"status":"ok","result":1}`. The reader found the little
 
 Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
 to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
-and uses the public declaration to decode results and split exits. To run
+and uses the public declaration to decode results and split exits. Select
+`packet.accept` to call a framed procedure with the same inputs. Its
+response repeats the physical `result` in `value` as in a file. To run
 a packed copy, include the reachable bodies with `pack --body '*'`.
 Both `run` forms accept the same qualified names in the archive.
 If a checked body is missing, Reference names the procedure, its
@@ -844,6 +848,12 @@ For example, one callback can collect all the original spellings.
 sparse ordinal. A callback can expand the list several times with
 different row projections. Reserve `VIVE_CODE_TABLES` for the callback.
 A row macro with that name disables the catalog.
+
+The [catalog client](../tests/integration/packages/catalog-client.c)
+compares the projected names, ordinals and floating-point values with
+the results of compiled Vive calls. From the checkout root, run
+`./dev check packages --match interop_codes.py` to build and run it
+as both C and C++.
 
 ### Use source names in C++
 
@@ -3915,7 +3925,9 @@ Place the archive beside the client directory and change the dependency to `wire
 Each saved source slot carries a `mode` of `place`, `read` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the
-diagnostic includes the decoder error. Older archives that lack slot modes
+diagnostic includes the decoder error. For a damaged ZIP archive the
+driver also names the affected file. Replace a truncated download with
+a complete copy. Older archives that lack slot modes
 need a new build. Use the consumer’s compiler to repack the library at
 the path its clients reference, then refresh the client lock and build.
 
@@ -4139,7 +4151,7 @@ Builders whose inputs are unchanged can commit their edits independently.
 | `optimized` and `objects` | The former lists recipes rendered to C. The latter lists generated units compiled to objects. A changed recipe can render identical C and reuse its object. |
 | `linked` | Object, provider or link inputs changed. Compiler identity, target, flags and runtime inputs also participate in cache selection. |
 
-The driver starts the `seconds` and `check_seconds` timers just before it resolves the manifest. To include Python startup and imports in a comparison, time the whole command. Queries such as `check`, `interface` and `run --entry` skip loading the native build planner.
+The driver starts the `seconds` and `check_seconds` timers just before it resolves the manifest. To include Python startup and imports in a comparison, time the whole command. Queries such as `check`, `interface` and `run --entry` skip loading the native build planner. They load the archive reader for `.vpkg` inputs and create a thread pool only when independent packages need to be checked. Both setup costs fall inside the timers.
 
 Release builds can import a loop helper when it and its hot callees
 fit within the caller's original instruction count. Local word
@@ -4203,7 +4215,7 @@ matching interfaces, even if the set is empty. Adding one can
 select a different procedure. Adding two with the same method
 can make the call ambiguous. In either case Vive rechecks the
 caller. Aliases use the underlying type, including type arguments.
-[Example and edit test](../tests/integration/packages/scoped_imports.py)
+[Example and edit test](../tests/integration/packages/import_methods.py)
 
 The disk cache stores each procedure's checked frame and inputs together.
 A rebuild reads the frames in declaration order and writes only changed rows.

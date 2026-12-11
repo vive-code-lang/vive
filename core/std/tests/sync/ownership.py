@@ -1,0 +1,147 @@
+"""Check captures, auxiliary banks and linear destination tickets."""
+import os
+
+from check import HERE, check_source, replay
+
+
+def admission(work):
+    path = work / "client.vive"
+    source = (HERE / "closures.vive").read_text()
+    check_source(path, source.replace("second(b)", "first(b)"), "disjoint")
+    # The workers run concurrently even though the flow graph checks one first.
+    for arms in ("read(a) | write(p)", "write(p) | read(a)"):
+        check_source(path, f"""record Point x:word
+private fn read(p:ref<Point>)
+  x = p.x
+private fn write(edit p:Point)
+  p.x = 1
+fn update(edit p:Point)
+  a = &p
+  parallel {arms} ?
+""", "live read")
+    imports = "import " + os.path.relpath(HERE / "tasks.vive", work.resolve()) + "\n"
+    # A local provider is legal outside a worker. Only the specialization
+    # that actually dispatches to it should lose permission to launch.
+    body = """
+record Local value:word
+extern c affinity() = vv_affinity
+private fn local_only(take job:Local, edit token:Cancellation) -> n:word ! e:word
+  affinity() either
+  drop(job)
+  return 0
+impl Task for Local
+  type Value = word
+  type Error = word
+  run = local_only
+"""
+    check_source(path, imports + body)
+    for program, reason in [
+        (body.replace("extern c affinity", "extern c threadsafe affinity")
+             .replace("impl Task", "impl IndependentTask").replace(", edit token:Cancellation", "") + """
+fn batch(edit token:Cancellation, edit jobs:buffer<Local>) -> out:slots<TaskResult<word,word>>
+  invoke task_group<Local,word,word> token jobs 4 out ?
+""", "isolat"),
+        ("""
+record Ctx n:word
+private fn helper(edit value:word)
+  atomic_new 0 atom ?
+  atomic_load atom next either
+  value = next
+  atomic_release atom either
+private fn nested(edit context:Ctx, edit value:word)
+  helper(edit value)?
+impl SharedEdit for Ctx
+  type Value = word
+  apply = nested
+fn update(edit s:Shared<word>, edit context:Ctx)
+  shared_with(edit s, edit context)?
+""", "isolat"),
+        (body + """
+fn launch(edit token:Cancellation, take l:Local, take r:Local) -> a:TaskResult<word,word>, b:TaskResult<word,word> ! l, r
+  invoke task_pair(token,l,r,a,b)?
+""", "threadsafe"),
+        ("""
+fn keep(edit held:SharedGuard<word>)
+  return
+fn dispatch(edit first:SharedGuard<word>, edit second:SharedGuard<word>)
+  parallel keep(first) | keep(second) ?
+""", "not mobile"),
+    ]:
+        check_source(path, imports + program, reason)
+
+
+def shared_banks(work):
+    # Adjacent windows have distinct storage ranges but still carry the
+    # same bank address through the dispatcher into both pthreads.
+    path = work / "banks.vive"
+    for ty, actuals, operation, policy in [
+        ("mutbytes", "x[0,1] x[1,1]", "save view 7", "Shared"),
+        ("mutbytes", "x[0,1] x[1,1]", "save view 7", "Private"),
+        ("bytes", "x x", "restore scratch view ?", "Shared"),
+        ("bytes", "x x", "cleanup", "Shared"),
+    ]:
+        check_source(path, f"""record Shared
+record Private
+method worker<T> in view:{ty} ok = err =
+private proc local in view:{ty} ok = err =
+  locals scratch:word
+  save scratch 7
+  return ok
+end
+private proc shared in view:{ty} ok = err =
+  locals scratch:word
+  {operation}
+  return ok
+end
+bind worker<Shared> shared
+bind worker<Private> local
+private proc dispatch<T> in a:{ty} b:{ty} ok = err =
+  parallel worker<T> a | worker<T> b -> done done done done done
+done:
+  return ok
+end
+proc forward<T> in x:{ty} ok = err =
+  call.isolated dispatch<T> {actuals} ?
+  return ok
+end
+proc root in x:{ty} ok = err =
+  save x 19
+  call forward<{policy}> x ?
+  return ok
+end
+""", None if policy == "Private" else "shares its auxiliary bank")
+
+
+def destinations(work):
+    source = HERE / "destinations.vive"
+    path = work / "ticket.vive"
+    # No workers or nominal resources. A linear ticket alone requires settlement.
+    take = "fn bad(a b:ref<destinations<word>>, take dst:destination<word>@a)\n"
+    helper = "fn close(a:ref<destinations<word>>, take t:destination<word>@a)\n  slots.cancel a t\n"
+    for code, reason in [
+        (source.read_text().replace("slots.fill@out", "slots.cancel@out"), "outside the permitted resources"),
+        (take + "  slots.cancel b dst", "different arena view"),
+        (helper + take + "  invoke close(b,dst) either", "different view"),
+        (take + "  slots.cancel a dst\n  item = 1\n  slots.fill a dst item", "not definitely live"),
+        (take + "  let other:destination<word>@a\n  dup other dst", "copying"),
+        (take + "  drop(dst)", "no implicit disposer"),
+        (take + "  return", "must be vacant"),
+        ("""fn early(take pool:destinations<word>) -> cells:slots<word> ! pool
+  let view:ref<destinations<word>>, dst:destination<word>@view
+  view = &pool
+  slots.claim dst view 0 ?
+  slots.finish cells pool
+  slots.cancel view dst""", "live read span or reference"),
+    ]:
+        check_source(path, code + "\n", reason)
+
+
+def ownership(work):
+    destinations(work)
+    admission(work)
+    shared_banks(work)
+    print("Worker captures, bank sharing and destination settlement checks passed")
+
+
+if __name__ == "__main__":
+    replay(ownership)

@@ -1,12 +1,12 @@
 """Admit independent packages and index the interfaces their consumers actually used."""
-from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from functools import cached_property
 import json
 import os
 from pathlib import Path
 import time
 
-from . import contracts, dependencies, distribution
+from . import contracts, dependencies
 from .cache import file_stamps, files_current, stamp
 from .compiler import write
 from .images import Images, SavedFrames
@@ -181,7 +181,9 @@ class CheckedPackages:
     def publish(self, package, row):
         self.images.files.update(row["files"])
         if package.binary:
-            distribution.install(self.installed, package)
+            from .distribution import install
+
+            install(self.installed, package)
         self.structure[package.key] = row["structure_version" if self.located else "layout_version"]
         self.body_versions.update((name, [package.key, v]) for name, v in row["versions"].items())
 
@@ -218,7 +220,9 @@ class PackageReader:
         files = file_stamps([pkg.path])
         if old.get("files") == files and old.get("index_stamp") == index_stamp:
             return old
-        _, image = distribution.read(pkg.path)
+        from .distribution import read
+
+        _, image = read(pkg.path)
         revision = old.get("revision", 0) + 1
         state = contracts.archive_revisions(image, revision, self.compiler, self.path("edits"))
         state.update(files=files, index_stamp=index_stamp)
@@ -341,6 +345,12 @@ class PackageReader:
         return image, state, report
 
 
+def reader_pool():
+    from concurrent.futures import ThreadPoolExecutor
+
+    return ThreadPoolExecutor()
+
+
 def admit(packages, compiler, compiler_id, store, work, stats, *, located=False, wheel=None):
     images = Images(store, work)
     index_stamp = wheel or [stamp(path) for path in INDEX_SOURCES]
@@ -372,7 +382,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
         pkg = pair[1]
         depth[pkg.key] = max((depth[d.key] + 1 for d in pkg.dependencies), default=0)
         levels.setdefault(depth[pkg.key], []).append(pair)
-    with ThreadPoolExecutor() as pool:
+    parallel = len(levels) < len(packages)
+    with (reader_pool() if parallel else nullcontext()) as pool:
         for batch in levels.values():
             results = map(admit_one, batch) if len(batch) == 1 else pool.map(admit_one, batch)
             for (idx, package), (state, report) in zip(batch, list(results)):

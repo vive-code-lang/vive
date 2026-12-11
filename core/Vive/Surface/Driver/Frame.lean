@@ -34,8 +34,6 @@ private def api (i : Input) (name : Option String) : Except String Json := do
     ("functions",.arr (ds.map fun d => json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]))]
   return contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 
-private def inputText (val : Json) : String := val.getStr?.toOption.getD val.compress
-
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
   inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
 
@@ -108,7 +106,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     let values ← entryInput root values
     let args ← match ← i.valueEntry? name with
       | some (types,fn) => boundWords types fn values
-      | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (inputText a)
+      | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (frameInputText a)
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
     let mut inner := "_frame_main"
     while i.root.declarations.any (·.procedure.any (·.name == inner)) do inner := inner ++ "_"
@@ -150,9 +148,8 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
   if let some (types,fn) ← i.valueEntry? entry then
     let target := ValueEntry.ofFunction fn
     return ← target.run types i.checked entry (← target.bind types args)
-  let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map inputText))
-  let result ← abi.reference i.checked entry
-  return result.setObjVal! "value" ((field? result "result").getD .null)
+  let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map frameInputText))
+  return frameObservation (← abi.reference i.checked entry)
 
 def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped : Bool) : IO Json := do
   let i ← load path source r
