@@ -135,7 +135,7 @@ theorem ArgumentRow.span (h : ArgumentRow s v t) : Span s t ∧ s.pos < t.pos :=
 
 def Argument (bare : Bool) (s : Cursor) (v : String) (t : Cursor) :=
   match composed? s.tokens s.pos with
-  | some (j,w) => w = v ∧ {s with pos := j} = t
+  | some (j,w) => ∃ fs, Fields {s with pos := j} fs t ∧ spelling w fs = v
   | none => Grouped "[" "]" ArgumentRow s v t bare
 
 abbrev Actuals (packed : Bool) := RowCells (Argument packed) packed
@@ -146,16 +146,17 @@ theorem argument_iff : Reads (argument packed) s v t ↔ Argument packed s v t :
   | none => exact grouped_iff argumentRow_iff
   | some part =>
     rcases part with ⟨j,w⟩
-    change (EStateM.Result.ok w {s with pos := j} : EStateM.Result String Cursor String) = .ok v t ↔ _
-    simp
+    change Reads (referenceFields w) {s with pos := j} v t ↔ _
+    exact referenceFields_iff
 
 theorem Argument.progress (x : Argument packed s v t) : Span s t ∧ s.pos < t.pos := by
   unfold Argument at x
   split at x
-  · rename_i part
-    obtain ⟨_,rfl⟩ := x
+  · rename_i j w part
+    obtain ⟨_,fields,_⟩ := x
     have forward := (composed part).progress
-    exact ⟨⟨rfl,Nat.le_of_lt forward⟩,forward⟩
+    have moved : Span s {s with pos := j} := ⟨rfl,Nat.le_of_lt forward⟩
+    exact ⟨moved.trans fields.span,Nat.lt_of_lt_of_le forward fields.span.2⟩
   · exact Grouped.span x ArgumentRow.span
 
 theorem Actuals.span (h : Actuals packed flag s xs t) : Span s t := by

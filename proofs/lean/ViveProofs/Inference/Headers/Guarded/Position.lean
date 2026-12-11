@@ -52,7 +52,7 @@ theorem Scope.lookup (h : Scope q vs ns) (m : Realizes q σ ρ) :
 theorem Scope.insert (h : Scope q vs ns) (slot : reference q a = some i) (key : String) :
     Scope q (vs.insert key i) (bind ns key a) := by
   intro k
-  rw [Std.HashMap.getElem?_insert]
+  rw [Std.TreeMap.getElem?_insert]
   by_cases eq : key = k
   · simpa [bind,eq] using Location.here slot
   · simpa [bind,eq] using h k
@@ -64,7 +64,7 @@ theorem Scope.within (h : Scope q vs ns) (ρ : Family) : NamesWithin (Guarded.lo
   rw [here] at slot
   cases hit : vs[k]? with
   | none => rw [hit] at slot; cases slot
-  | some _ => simp [Std.HashMap.mem_keys,Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]
+  | some _ => simp [Std.TreeMap.mem_keys,Std.TreeMap.mem_iff_isSome_getElem?,hit]
 
 theorem output_slot (sig : q.signatures[k]? = some f) :
     reference q (output k (layout q.store f)) = some f.result := by

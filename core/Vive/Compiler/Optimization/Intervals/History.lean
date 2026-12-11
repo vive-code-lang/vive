@@ -12,17 +12,18 @@ open Flow (survives Valid)
 open SSA.WordFacts (Known Matches)
 variable {s t : Slots} {fs : Row} {plan : Thunk CallFrame.Plan} {q : CheckedProc}
 
+/-- Share the write set of the edge across all retained facts. -/
+private def overlay (old new : Row) (keep : Nat → Bool) :=
+  new.filter (·.2 != {}) ++ old.filter fun p => (new.lookup p.1).isNone && keep p.1
+
 def update (plan : Thunk CallFrame.Plan) (fs : Row) (op : Op) (ok : Bool) :=
-  let new := learn fs op ok
-  new.filter (·.2 != {}) ++ fs.filter fun p => survives plan op ok p.1 && !new.any (·.1 == p.1)
+  overlay fs (learn fs op ok) (survives plan op ok)
 
 private theorem updated (h : Holds fs s) (new : Holds (learn fs op ok) t)
     (keep : ∀ i, survives plan op ok i → t[i]? = s[i]?) : Holds (update plan fs op ok) t := by
-  unfold update
-  refine Holds.append ?_ ?_
-  · exact fun x h_ => new x (List.mem_filter.mp h_).1
-  · exact preserved (keep := fun i => survives plan op ok i && !(learn fs op ok).any (·.1 == i))
-      h (fun _ hi => keep _ (Bool.and_eq_true_iff.mp hi).1)
+  unfold update overlay
+  refine Holds.append (new.filter (fun _ _ => rfl)) (h.filter ?_)
+  exact fun _ retained => keep _ (Bool.and_eq_true_iff.mp retained).2
 
 def predict (fs : Row) : Op → Option Bool
   | .cmp c a b => choose fs c a b
@@ -32,13 +33,14 @@ def predict (fs : Row) : Op → Option Bool
 
 private theorem possible (h : Holds fs s) (raw : runOp policy s m op = .ok out) (hit : predict fs op = some b) :
     out.ok = b := by
-  unfold predict at hit
-  split at hit <;> try contradiction
-  · obtain ⟨x,l,next⟩ := Result.bind_ok raw
+  cases op <;> try contradiction
+  case cmp =>
+    obtain ⟨x,l,next⟩ := Result.bind_ok raw
     obtain ⟨y,r,done⟩ := Result.bind_ok next
     cases done
     exact h.choose hit l r
-  · obtain ⟨_,_,next⟩ := Result.bind_ok raw
+  case divmod =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok raw
     obtain ⟨y,r,done⟩ := Result.bind_ok next
     have positive := h.choose (u := 0) hit rfl r
     split at done <;> cases done <;> simp_all [IR.Cmp.eval,UInt64.pos_iff_ne_zero]
@@ -90,8 +92,7 @@ private def broaden (old new : Known) : Known :=
   {combined with low,high}
 
 def merge (pc dst : Nat) (old new : Row) : Row :=
-  if pc < dst then join old new else
-  old.filterMap fun p => (new.find? (·.1 == p.1)).map fun q => (p.1,broaden p.2 q.2)
+  if pc < dst then join old new else common broaden old new
 
 /-- Validate the widened solution against the original transfer. -/
 def propagate (size : Nat) (initial : Row) (transfer : Nat → Row → List (Nat × Row)) : Option Table :=
@@ -125,7 +126,7 @@ def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (params : Corresponden
   solve plan q (seed params)
 
 theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
-    (arity : start.size = q.decl.slots.length) (initial : Correspondence.Frame.Homes.Holds params start) :
+    (initial : Correspondence.Frame.Homes.Holds params start) :
     Holds (Flow.row (infer plan q params) pc) slots := by
   obtain ⟨row,found,h⟩ := reached path (started initial)
   have lookup : Flow.row (infer plan q params) pc = (atPC (solve plan q (seed params)) pc).getD [] := by

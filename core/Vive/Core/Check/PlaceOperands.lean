@@ -143,7 +143,11 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   let ty := b.slots[root]!.ty
   unless FieldProjection.acceptsReceiver ty do return (b,token)
   let wantsRef := formal.any (fun s => s.ty matches .ref _)
-  if !byValue && !wantsRef && canOpen records d.layoutSite ty fields then
+  let usePlace := !byValue && !wantsRef
+  -- An opened product binds all its children. A later operand can
+  -- reuse one of those slots without walking the layout again.
+  if usePlace && (b.position? token).isSome then return (b,token)
+  if usePlace && canOpen records d.layoutSite ty fields then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields

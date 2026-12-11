@@ -1,34 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Carried.Signature
 import Vive.C.Sync.Lock.Parser
 import Vive.Core.DeferredIndex
-import Vive.Core.Reference.Library.SharedCell.Operation
 
 /-! Parse each method as a sequence of whole-object transfers. A payload’s C type fixes both the allocation size and the pointer cast at every inline element access. The opaque payload, buffer descriptor, and individual handle words are separate cells. Field projections are permitted only on the concrete enclosing handle or guard record. -/
 namespace Vive.C.Sync.Carried
 
-open Callback.Workers (Shape Mode Layout Part Program Block)
-open Core.Reference.Library.SharedCell (Operation operation?)
-
-inductive Role
-  | create | call (op : Operation)
-  deriving DecidableEq, Repr
-
-def role (sym : String) := if sym == "shared_new" then some Role.create else (operation? sym).map Role.call
-
-def Role.payload : Role → Option Nat
-  | .create => some 0
-  | .call (.lock _) => some 2
-  | .call .unlock | .call .close => some 1
-  | _ => none
-
-def Role.symbol : Role → String
-  | .create => "vv_shared_new"
-  | .call op => op.symbol
-
-structure TypeInfo where
-  name : String
-  size : UInt64
-  deriving DecidableEq, Hashable, Repr
+open Callback.Workers (Layout Part Program Block)
 
 /-- The method signature and each payload layout must read the same C
     definitions in source order. Keep the text for foreign adapters. -/
@@ -60,9 +38,6 @@ def UnitReader.payload (u : UnitReader) (sym : String) (r : Role) : Option TypeI
 
 def payload (u : TranslationUnit) (sym : String) (r : Role) :=
   (UnitReader.prepare u).payload sym r
-
-def desc := Shape.whole "vv_buffer"
-def TypeInfo.shape (ty : TypeInfo) := if ty.name == "uint64_t" then Shape.word else .whole ty.name
 
 private def guardName (part : String) : Option String := do
   let (pre,last::_) := (part.splitOn "\n").span (!·.startsWith "}") | none
@@ -108,21 +83,5 @@ theorem definition (found : Callback.Workers.find (program u ty) sym = some w) :
     ∃ text ∈ u.definitions, parse u ty text = some w := by
   rw [program_eq] at found
   exact List.mem_filterMap.mp (List.mem_of_find?_eq_some found)
-
-def isHandle : Mode → Bool | ⟨.record _ 1,true⟩ => true | _ => false
-def isGuard : Mode → Bool
-  | ⟨.aggregate _ [.word,.whole "vv_buffer"],true⟩ => true
-  | _ => false
-
-def params (ty : TypeInfo) (r : Role) (ms : List Mode) :=
-  let item := Mode.mk ty.shape true
-  match r,ms with
-  | .create,[v,k,h] => v == item && isHandle k && isHandle h
-  | .call (.lock _),[h,g,v] => isHandle h && isGuard g && v == item
-  | .call .unlock,[g,v,h] => isGuard g && v == item && isHandle h
-  | .call .close,[h,v] => isHandle h && v == item
-  | .call .retain,[a,b] => isHandle a && isHandle b
-  | .call .release,[a] => isHandle a
-  | _,_ => false
 
 end Vive.C.Sync.Carried

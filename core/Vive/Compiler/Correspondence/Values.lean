@@ -52,7 +52,7 @@ def translate (c : Expression.Source) (ctx : Selection.Context) (graph : Checked
   | .error why => throw why
   | .ok body =>
     let contract ← Frame.contract body.frame q
-    let checked ← Frame.certifyCommands ctx graph q (body.commands ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
+    let ⟨checked,_⟩ ← Frame.certifyCommands ctx graph q (body.commands ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
     return ⟨typing,body,h,contract,by rwa [bindings.unique] at checked⟩
 
 structure Certificate (c : Expression.Source) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)

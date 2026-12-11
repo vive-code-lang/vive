@@ -7,6 +7,14 @@ import Vive.Compiler.HostCall
 namespace Vive.Surface.Driver
 open Lean
 
+def frameInputText : Json → String
+  | .str text => text
+  | v => v.compress
+
+/-- Preserve the physical exit and byte edits when projecting a Surface frame. -/
+def frameObservation (result : Json) : Json :=
+  result.setObjVal! "value" ((field? result "result").getD .null)
+
 /-- Value exports transport scalars as words. Borrowed arguments keep their
     source names for diagnostics and use the ordinary Core view reader. -/
 inductive InputLane where

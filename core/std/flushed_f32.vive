@@ -2,7 +2,7 @@
 imports ambient_f32 ieee_bits
 places: word
 
-private operand bits -> :f32
+private operand bits -> f32
   guard bits <= u32.max
   return f32.from_bits(f32_bits_flush(bits))?
 
@@ -17,6 +17,6 @@ fn f32_bits_mul_then_add_flush prior left right =>
   return f32_bits_canonical(f32_bits_flush(sum.bits))
 
 # Subnormal inputs become signed zeros. The addition rounds in the caller's mode.
-fn f32_add_flushed_inputs left right:f32 -> :f32
+fn f32_add_flushed_inputs left right:f32 -> f32
   a b := operand(each [left.bits right.bits])?
   return ambient_f32_add(a b)?

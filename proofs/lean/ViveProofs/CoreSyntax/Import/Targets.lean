@@ -72,6 +72,11 @@ theorem bare_iff : (Line ["import",n] ∧ (Path n → Relative n)) ↔
     · exact ⟨.lib l,fun h => (library l h).elim⟩
     · exact ⟨.file p.1,fun _ => p⟩
 
+/-- The name accepted by both binders is precisely the qualifier in the
+    physical import grammar. -/
+theorem qualifier_iff : Vive.Source.qualifierError? a = none ↔ Name a := by
+  simp [Vive.Source.qualifierError?,Name,Grammar.Lexical.name_iff]
+
 def Target (d : FileImport) :=
   match d.alias with
   | none => Path d.name

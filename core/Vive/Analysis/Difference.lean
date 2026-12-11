@@ -8,6 +8,8 @@ inductive Value where
   | zero | word (slot : Nat) | version (home stamp : Nat) | result (home : Nat) | extent (slot : Nat)
   deriving DecidableEq, Hashable, Inhabited, Repr
 
+abbrev Values := Value → Nat
+
 def Value.untouched (writes : Option (List Value)) (v : Value) :=
   v == .zero || writes.any (!·.contains v)
 
@@ -130,6 +132,22 @@ def Action.operands : Action → List Value
   | .establish a b _ => [a,b]
   | .copy d s | .retreat d s _ | .advance d s _ | .compare d s _ => [d,s]
   | .subtract d a b => [d,a,b]
+
+/-- Relationships between incoming and outgoing coordinates guaranteed by
+    each abstract operation. -/
+def Action.Permits (s t : Values) : Action → Prop
+  | .keep => True
+  | .establish a b k => t a + k ≤ t b
+  | .copy d src => t d ≤ s src ∧ t src = s src
+  | .subtract d a b => s a ≤ s b → t d+t a ≤ t b
+  | .advance d src n => t d ≤ s src+n
+  | .compare a b rel => rel.holds (t a) (t b)
+  | .retreat d src n => n ≤ s src → t d + n ≤ s src ∧
+      (d ≠ src → t src = s src)
+
+instance (a : Action) (s t : Values) : Decidable (a.Permits s t) := by
+  cases a <;> unfold Action.Permits <;> try infer_instance
+  next _ _ rel => cases rel <;> unfold Core.IR.WordRelation.holds <;> infer_instance
 
 structure Transfer where
   writes : Option (List Value)

@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
+import Vive.Surface.Frame.CodeNames.Mask
 import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Paths
 import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.Logical.CodeScope
+import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.Rows
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Scalar
@@ -69,6 +71,45 @@ def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except Str
     let some included := includes op.text xs | failAt path op.toSite "S_SYNTAX" "expected a constant word expression"
     return if included then 1 else 0
 
+/-- Evaluate the value of a conditional member without evaluating the
+    lexical member name as an expression. -/
+def callOperand (op : Token) (e : Expr) : Expr :=
+  if op.text == "maskof" then (namedArgument? e).elim e Prod.snd else e
+
+theorem operand_size (op : Token) (e : Expr) : sizeOf (callOperand op e) ≤ sizeOf e := by
+  unfold callOperand
+  split
+  · unfold namedArgument?
+    split
+    · split <;> simp <;> omega
+    · simp
+  · exact Nat.le_refl _
+
+def memberMask (path family : String) (op : Token) (group : CodeGroup)
+    (item : Expr) (value : Unit → Except String Int) : Except String Nat := do
+  let some (key,test) := CodeMask.member? item | failAt path op.toSite "S_SYNTAX" "expected a member name in maskof"
+  let bit ← Logical.CodeScope.atPath path ((group.value family key.text true).mapError (key.toSite,·))
+  if test.isSome then
+    if (← value ()) == 0 then return 0
+  return bit
+
+def applyMask (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
+    (arg : Fin args.size → Except String Int) : Except String Int := do
+  let some book := args[0]?.bind Expr.bareName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
+  let codes ← Logical.CodeScope.atPath path (books.get.mapError (book.toSite,·))
+  let some group := codes.group? book.text | failAt path book.toSite "S_SYNTAX" (codes.unknownFamily book.text)
+  let bits ← if args.size == 1 then
+    Logical.CodeScope.atPath path ((CodeMask.whole group book.text).mapError (book.toSite,·))
+  else
+    (List.finRange args.size).tail.foldlM (fun mask i => do
+      return mask ||| (← memberMask path book.text op group args[i.val] (fun _ => arg i))) 0
+  return .ofNat bits
+
+def applyCall (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
+    (arg : Fin args.size → Except String Int) : Except String Int :=
+  if op.text == "maskof" then applyMask books path op args arg
+  else applyWord path op args.size arg
+
 def eval (books : DeclarationFamily.BookSource) (path : String) : Expr → Except String Int
   | .literal t n => checked path t.toSite n
   | .boolean _ b => pure (if b then 1 else 0)
@@ -86,7 +127,7 @@ def eval (books : DeclarationFamily.BookSource) (path : String) : Expr → Excep
     let .ok n := IntegerConstant.evaluate path op x y false
       | failAt path op.toSite "S_SYNTAX" s!"invalid static word operation: {x} {op.text} {y}"
     checked path op.toSite n
-  | .call op args => applyWord path op args.size (fun i => eval books path args[i.val])
+  | .call op args => applyCall books path op args (fun i => eval books path (callOperand op args[i.val]))
   | e => match property books e with
     | .ok n => checked path e.site n
     | .error msg => failAt path e.site "S_SYNTAX" msg
@@ -94,13 +135,18 @@ termination_by e => sizeOf e
 decreasing_by
   all_goals first
     | decreasing_tactic
-    | (have small := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt); simp at small ⊢; omega)
+    | exact Nat.lt_of_le_of_lt (operand_size ..) (Nat.lt_of_lt_of_le
+        (Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt)) (by simp))
+
+/-- Only a mask call can contain positional columns in a static word. -/
+def arguments (ts : Array Token) :=
+  if ts.any (·.text == "maskof") then Logical.markedInputs ts else ts
 
 /-- Read the same expression grammar used for a logical procedure. -/
 def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
-    {path,tokens := tokens.push (eof.token "<eof>"), logicalFrame := true}
+    {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
   eval books path e
 
 def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do

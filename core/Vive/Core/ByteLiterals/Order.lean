@@ -67,6 +67,37 @@ theorem collect_index {pool : Pool} (h : x ∈ pool) : (collect pool xs).idxOf x
     · rfl
     · rw [Array.push_eq_append_singleton, Array.idxOf_append, if_pos h]
 
+private def Indexed (r : Regions) :=
+  ∀ x, r.first[x]? = if x ∈ r.data then some (r.data.idxOf x) else none
+
+private theorem inserted (good : Indexed r) (bytes : Payload) :
+    Indexed ⟨register r.data bytes, r.first.insertIfNew bytes r.data.size⟩ := by
+  intro x
+  have seen : bytes ∈ r.first ↔ bytes ∈ r.data := by
+    rw [Std.HashMap.mem_iff_contains, Std.HashMap.contains_eq_isSome_getElem?, good bytes]
+    split <;> simp_all
+  simp only [Std.HashMap.getElem?_insertIfNew, beq_iff_eq, seen, good x, mem_register]
+  by_cases same : bytes = x
+  · subst bytes
+    rw [register_index]
+    by_cases h : x ∈ r.data <;> simp [h, Array.idxOf_eq_size]
+  by_cases h : x ∈ r.data
+  · have stable : (register r.data bytes).idxOf x = r.data.idxOf x := collect_index (xs := [bytes]) h
+    simp [h, stable, same]
+  simp [h, same, Ne.symm same]
+
+private def Produces (result : α × Regions) (x : α) (pool : Pool) :=
+  ∃ out, result = (x, out) ∧ out.data = pool ∧ Indexed out
+
+private theorem assign (r : Regions) (bytes : Payload) (good : Indexed r) :
+    Produces (r.register bytes) (r.data.idxOf bytes) (register r.data bytes) := by
+  refine ⟨_, ?_, rfl, inserted good bytes⟩
+  have both : r.first.getThenInsertIfNew? bytes r.data.size =
+      (r.first[bytes]?, r.first.insertIfNew bytes r.data.size) :=
+    Prod.ext Std.HashMap.getThenInsertIfNew?_fst Std.HashMap.getThenInsertIfNew?_snd
+  simp only [Regions.register, both, good bytes]
+  by_cases h : bytes ∈ r.data <;> simp [register, h, Array.idxOf_eq_size]
+
 /-- A region assigned to an item is stable under later registrations. -/
 private def Stable (values : α → List Payload) (reindex : Pool → α → α) :=
   ∀ (x : α) (pool : Pool) (more : List Payload),
@@ -76,23 +107,22 @@ private def Stable (values : α → List Payload) (reindex : Pool → α → α)
     the loop computes the final pool in source order. The resulting
     descriptors match indexing all the items in that final pool. -/
 private theorem batch {values : α → List Payload} {reindex : Pool → α → α}
-    (stable : Stable values reindex) (step : α → StateM Pool α)
-    (run : ∀ x pool, let next := collect pool (values x)
-      (step x).run pool = (reindex next x, next)) (items : List α) (pool : Pool) :
-    (items.mapM step).run pool =
-      let final := collect pool (items.flatMap values)
-      (items.map (reindex final), final) := by
-  induction items generalizing pool with
-  | nil => rfl
+    (stable : Stable values reindex) (step : α → StateM Regions α)
+    (run : ∀ x r, Indexed r → let next := collect r.data (values x)
+      Produces ((step x).run r) (reindex next x) next)
+    (items : List α) (good : Indexed r) :
+    let final := collect r.data (items.flatMap values)
+    Produces ((items.mapM step).run r) (items.map (reindex final)) final := by
+  induction items generalizing r with
+  | nil => exact ⟨r, rfl, rfl, good⟩
   | cons x xs ih =>
-    let next := collect pool (values x)
-    let final := collect next (xs.flatMap values)
-    have same : reindex final x = reindex next x :=
-      stable x next _ (fun _ h => mem_collect.mpr (.inr h))
-    simp only [List.mapM_cons, StateT.run_bind, StateT.run_pure, run, ih,
-      List.flatMap_cons, collect_append, List.map_cons]
-    rw [same]
-    rfl
+    obtain ⟨next, one, bound, mapped⟩ := run x r good
+    obtain ⟨last, later, final, ok⟩ := ih mapped
+    rw [bound] at later final
+    have same := stable x (collect r.data (values x)) (xs.flatMap values) (fun _ h => mem_collect.mpr (.inr h))
+    simp only [List.flatMap_cons, collect_append, List.map_cons, same]
+    refine ⟨last, ?_, final, ok⟩
+    simp [List.mapM_cons, StateT.run_bind, StateT.run_pure, one, later]
 
 def values (s : Slot) : List Payload := (s.byteLiteral.map (·.data)).toList
 
@@ -151,30 +181,30 @@ private theorem procs_empty (h : contents p = []) : p.procs.map (relocate pool) 
     _ = p.procs.map id := List.map_inj_left.mpr fun q m => relocate_empty (List.flatMap_eq_nil_iff.mp h q m)
     _ = _ := List.map_id _
 
-private theorem assign (pool : Pool) (bytes : Payload) :
-    ByteLiterals.Pool.register pool bytes = (pool.idxOf bytes, register pool bytes) := by
-  unfold ByteLiterals.Pool.register register
-  by_cases hit : bytes ∈ pool
-  · simp [hit, Nat.ne_of_lt (Array.idxOf_lt_length hit)]
-  · simp [hit, Array.idxOf_eq_size hit]
+private theorem slot_run (s : Slot) (r : Regions) (good : Indexed r) :
+    let next := collect r.data (values s)
+    Produces ((ByteLiterals.internSlot s).run r) (reindex next s) next := by
+  cases lit : s.byteLiteral with
+  | none =>
+    simp only [StateT.run, internSlot, values, reindex, lit, Option.map_none, Option.toList_none, collect_nil]
+    exact ⟨r, rfl, rfl, good⟩
+  | some b =>
+    obtain ⟨out, one, data, ok⟩ := assign r b.data good
+    refine ⟨out, ?_, ?_, ok⟩
+    · simp [StateT.run, internSlot, values, reindex, lit, one, register_index]
+    · simpa [values, lit] using data
 
-private theorem slot_run (s : Slot) (pool : Pool) :
-    (ByteLiterals.internSlot s).run pool =
-      let next := collect pool (values s)
-      (reindex next s, next) := by
-  cases lit : s.byteLiteral <;>
-    simp [StateT.run, ByteLiterals.internSlot, values, reindex, lit, assign, register_index]
-
-private theorem proc_run (q : CheckedProc) (pool : Pool) :
-    (ByteLiterals.internProc q).run pool =
-      let next := collect pool (literals q)
-      (relocate next q, next) := by
+private theorem proc_run (q : CheckedProc) (r : Regions) (good : Indexed r) :
+    let next := collect r.data (literals q)
+    Produces ((ByteLiterals.internProc q).run r) (relocate next q) next := by
   unfold ByteLiterals.internProc
   split
-  · simp [batch stable_slot _ slot_run, literals, relocate]
+  · obtain ⟨out, slots, data, ok⟩ := batch stable_slot _ slot_run q.decl.locals good
+    exact ⟨out, by simp [slots, literals, relocate], data, ok⟩
   · rename_i no
     have absent := (missing q).mp (Bool.eq_false_iff.mpr no)
-    simp [absent, relocate_empty absent]
+    simp only [absent, collect_nil, relocate_empty absent]
+    exact ⟨r, rfl, rfl, good⟩
 
 /-- The single-pass production interner is equivalent to first collecting
     all payloads, then assigning their indices in the final pool. -/
@@ -184,7 +214,9 @@ theorem intern_eq (p : Checked) :
   by_cases none : contents p = []
   · simp [(empty p).mpr none, none, procs_empty none]
   · have any := Bool.ne_false_iff.mp (mt (empty p).mp none)
-    simp only [if_neg none, any, if_true, batch stable_proc _ proc_run]
+    have initial : Indexed {} := by simp [Indexed]
+    obtain ⟨out, workers, data, _⟩ := batch stable_proc _ proc_run p.procs initial
+    simp only [if_neg none, any, if_true, workers, data]
     rfl
 
 @[simp] theorem reindex_literal (s : Slot) :

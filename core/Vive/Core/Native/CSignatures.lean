@@ -322,7 +322,9 @@ def foreignTypeCheck (symbol : String) (provider : Provider) : String :=
 def HostABI.cLinkage (decls : String) : String :=
   "#ifdef __cplusplus\nextern \"C\" {\n#endif\n" ++ decls ++ "\n#ifdef __cplusplus\n}\n#endif\n"
 
-def HostABI.resultIncludes := "#ifndef VV_HOST_TYPES\n#define VV_HOST_TYPES\n" ++
+def HostABI.resultGuard := "VV_HOST_TYPES"
+
+def HostABI.resultIncludes := s!"#ifndef {HostABI.resultGuard}\n#define {HostABI.resultGuard}\n" ++
   "#ifndef __cplusplus\n#include <assert.h>\n#include <stdalign.h>\n#include <stdbool.h>\n#endif\n" ++
   "#include <stddef.h>\n#include <stdint.h>\n#endif\n"
 

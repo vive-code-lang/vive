@@ -1,5 +1,4 @@
 """Run the native project checks against the checkout package driver."""
-from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
@@ -10,15 +9,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 
 
-def invoke(manifest, cache, action="build", *options, success=True):
+def invoke(manifest, cache, action="build", *options, error=None):
     proc = subprocess.run([ROOT/"vive", "package", action, manifest, "--cache", cache, *options],
                           capture_output=True, text=True)
-    if success:
-        if proc.returncode:
-            raise RuntimeError(proc.stderr)
-        return json.loads(proc.stdout) if action != "lock" else proc.stdout
-    assert proc.returncode and proc.stderr
-    return proc.stderr
+    if error is not None:
+        assert proc.returncode == 1 and error in proc.stderr, (error, proc)
+        return proc.stderr
+    if proc.returncode:
+        raise RuntimeError(proc.stderr)
+    return json.loads(proc.stdout) if action != "lock" else proc.stdout
 
 
 def run(*cases):
@@ -26,14 +25,6 @@ def run(*cases):
         work = Path(directory)
         for case in cases:
             case(work)
-
-
-def run_groups(*groups):
-    """Run independent checkouts concurrently, keeping each group's edits in order."""
-    with ThreadPoolExecutor() as pool:
-        jobs = [pool.submit(run, *group) for group in groups]
-        for job in jobs:
-            job.result()
 
 
 def replay(script):

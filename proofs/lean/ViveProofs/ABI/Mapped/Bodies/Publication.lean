@@ -26,7 +26,7 @@ theorem entry (form : Form w ctx) (represented : Represents u.schema ctx.proc w 
   · intro i t input
     have lt : i < xs.length := by rw [represented.1]; exact form.2.2.1 _ input
     have room : i < (arguments xs w.count).size := by simp [arguments]; omega
-    rw [entrySlots,Array.getElem?_append_left room]
+    rw [entrySlots_arg room]
     simpa [arguments,List.getElem?_append,lt] using represented.2 input
 
 theorem field {cells : Cells} {s : Slots} (held : Holds schema space mem row cells s) (at_ : (i,.word) ∈ row) :

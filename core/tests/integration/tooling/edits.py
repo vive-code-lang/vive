@@ -72,12 +72,13 @@ def logical_bodies(directory):
     plan['edits']['defaults.vive::step']['body'] = '= x + bump + 1;'
     plan['checks'] = [case('go', [3], 5)]
     batch.apply(root, plan)
-    root.write_text('places: word\nfn count tag -> len, flags=5 = tag\n'
-                    'fn go x =>\n  n, flags = count(x)?\n  return n + flags\n')
-    plan = batch.inspect(root, ['count'])
-    plan['edits']['defaults.vive::count']['body'] = '= tag + 1'
-    plan['checks'] = [case('go', [3], 9)]
-    batch.apply(root, plan)
+    for default, marker, result in [('5', '=', 9), ('u8.max', '=>', 259)]:
+        root.write_text(f'places: word\nfn count tag -> len, flags={default} {marker} tag\n'
+                        'fn go x =>\n  n, flags = count(x)?\n  return n + flags\n')
+        plan = batch.inspect(root, ['count'])
+        plan['edits']['defaults.vive::count']['body'] = '= tag + 1'
+        plan['checks'] = [case('go', [3], result)]
+        batch.apply(root, plan)
 
 
 def templates():

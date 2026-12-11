@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inputs.Extract
+import ViveProofs.Lists
 
 /-! The returned mask gives the greatest justified positions for
     unique declaration names. The general equation also accounts
@@ -34,33 +35,15 @@ theorem group_lookup (s : Summaries) : (groups s p).lookup n = (s.lookup n).map 
     obtain ⟨k,rs⟩ := e
     cases eq : n == k <;> simp [groups,List.lookup,eq] at *; exact ih
 
-private theorem row (hit : s.lookup n = some rs) : (n,rs) ∈ (s : Summaries) := by
-  induction s with
-  | nil => cases hit
-  | cons r rest ih =>
-    obtain ⟨k,rows⟩ := r
-    by_cases eq : n = k
-    · simp [eq,List.lookup] at hit
-      simp [eq,hit]
-    · exact List.mem_cons_of_mem _ (ih (by simpa [List.lookup,show (n == k) = false by simpa using eq] using hit))
-
-theorem Unique.lookup (unique : Unique s) (r : (n,rs) ∈ s) : s.lookup n = some rs := by
-  induction s with
-  | nil => cases r
-  | cons h rest ih =>
-    obtain ⟨k,rules⟩ := h
-    obtain ⟨fresh,other⟩ := List.nodup_cons.mp unique
-    rcases List.mem_cons.mp r with eq|m
-    · cases eq; simp [List.lookup]
-    · have neq : n ≠ k := fun a => fresh (List.mem_map.mpr ⟨_,m,a⟩)
-      simpa [List.lookup,show (n == k) = false by simpa using neq] using ih other m
+theorem Unique.lookup (unique : Unique s) (r : (n,rs) ∈ s) : s.lookup n = some rs :=
+  (Lists.lookup_iff unique).mpr r
 
 theorem source (hit : has (groups s p) k) : Provides s p k := by
   rw [has,group_lookup] at hit
   cases u : s.lookup k.1 <;> rw [u] at hit
   · cases hit
   obtain ⟨vs,r,all⟩ := slot_iff.mp hit
-  exact ⟨vs,⟨_,row u,r⟩,all⟩
+  exact ⟨vs,⟨_,Lists.lookup_mem u,r⟩,all⟩
 
 theorem produced (h : Unique s) : has (groups s p) k ↔ Provides s p k := by
   refine ⟨source,?_⟩

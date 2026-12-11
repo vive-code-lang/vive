@@ -9,12 +9,6 @@ open Interleaving.Runnable (boot)
 open Scheduler (World Activation Task)
 open FrameOccupancy.Composition (Inputs)
 
-/-- Type evidence allows a storage extraction into a slot whose
-    declared layout rules out a direct array owner. -/
-def rule (p : Checked) : Classifier := fun q op => defaultRule q op || onlyValues p q op
-
-abbrev Plan (p : Checked) (name : String) := Certificate p name (rule p)
-
 def shaped (p : Checked) (a : Activation) := Stored p a.frame.proc a.frame.slots
 
 theorem visit (h : Visits src p names policy f args t) : Each (shaped p) t := by

@@ -76,7 +76,7 @@ fn stack_site cause callback =>
   row.retain(previous.function)?
   return py_detach(row.finish()?)?
 
-private fn acquire kind source -> :PyBytesView
+private fn acquire kind source -> PyBytesView
   if kind == 0 return py_view_utf8(source)?
   if kind == 1 return py_view_bytes(source)?
   if kind == 2 return py_copy_bytearray(source)?

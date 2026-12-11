@@ -273,23 +273,12 @@ private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (
 private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
     (site : Site) (expr : Expr) (ty : Ty) (arms : Array (Token × Array Token × Array Stmt)) : Emit Bool := do
   let cases ← openMatch eval site expr ty
-  let base ← get
-  let done_ ← fresh
-  let mut falls := false
-  let mut next := base.toCleanup
-  for (tag,names,stmts) in arms do
+  joinArms site arms fun tag names stmts => do
     let some arm := cases.find? (·.tag == tag.text)
       | problem tag.toSite "S_MATCH" s!"unknown owning alternative '{tag.text}'"
     mark tag.toSite arm.label
-    modify fun b => {b with toCleanup := base.toCleanup, bounds := base.bounds}
-    let alive ← withScope do
-      bindFields tag.toSite names arm.fields arm.release
-      block stmts
-    if alive then
-      falls := true; next := (← get).toCleanup; jump tag.toSite done_
-  if falls then mark site done_
-  modify fun b => {b with toCleanup := next, bounds := base.bounds.afterWrite}
-  return falls
+    bindFields tag.toSite names arm.fields arm.release
+    block stmts
 
 /-- Check ignored payloads on the failing edges. Only the selected
     alternative can own values, which stay live in the enclosing scope. -/
@@ -339,7 +328,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
   let (homes,opened) ← callFrame expr.site p (values.flatMap (·.operands)) yes no
   let adapter := homes[loan.reference]!
   let resident := homes[loan.output]!
-  let base <- get
+  let {toCleanup, bounds, ..} ← get
   let done_ <- fresh
   let some (_,names,body) := arms.find? (fun (tag,_,_) => tag.text == "Ok")
     | problem site "S_MATCH" "resident match lacks success"
@@ -357,7 +346,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
     if exitContext.releaseAdapter then emit site ["drop",adapter]
     jump site done_
   let success := (← get).toCleanup
-  modify fun b => {b with toCleanup := base.toCleanup,bounds := base.bounds.afterWrite}
+  modify fun b => {b with toCleanup, bounds := bounds.afterWrite}
   mark site no
   if exitContext.releaseAdapter then emit site ["drop",adapter]
   let some (_,errors,body) := arms.find? (fun (tag,_,_) => tag.text == "Err")
@@ -368,7 +357,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
     block body
   let falls := alive || refusedFalls
   if falls then mark site done_
-  modify fun b => {b with toCleanup := if alive then success else b.toCleanup, bounds := base.bounds.afterWrite}
+  modify fun b => {b with toCleanup := if alive then success else b.toCleanup, bounds := bounds.afterWrite}
   return falls
 
 /-- Close loans in reverse acquisition order. A loop transfer closes only
@@ -384,12 +373,12 @@ private def closeResidents (s : Site) (transfer := false) : Emit Unit := do
     The carried error is updated only by a failing replacement terminal. -/
 private def returnError (publish : Site → Value → Emit Unit) (s : Site) (error : Value) : Emit Unit := do
   let c ← read
-  let b ← get
+  let prior := (← get).toCleanup
   let returnTy := c.fn.get!.result
   let .result _ errorTy := returnTy | problem s "S_RESULT" "missing error contract"
   let carry ← payload s errorTy error
   closeResidents s
-  for owner in b.owners do
+  for owner in prior.owners do
     let some (ty,policy) := owner.onError | continue
     let some finish := c.types.finalizer? ty | problem s "S_SCOPE" "scoped owner requires a terminal"
     let some sig := c.types.signatures[finish]? | problem s "S_SCOPE" "missing typed scoped terminal"
@@ -406,7 +395,7 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
   else
     let words := #["1"] ++ carry ++ Array.replicate (c.types.width returnTy - 1 - carry.size) "0"
     publish s (Value.ofOperands words)
-  modify fun st => {st with toCleanup := b.toCleanup}
+  modify fun st => {st with toCleanup := prior}
 
 /-- Consume an owning Result. On refusal, returnError validates and
     copies the error before running the remaining marked finalizers. -/

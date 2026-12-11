@@ -191,20 +191,26 @@ structure Inputs where
   fields : List (String × NamedPlace)
   projections : Std.HashMap String String
 
+def captureTypes (types : Std.HashMap String String) (captures : Array Capture) :=
+  captures.foldl (fun ts c => ts.insert c.name c.ty) types
+
 /-- Construct the places a child can name. A hidden place can satisfy
     a captured operand, while forwarding uses only visible names.
     Each reader subsequently determines which places the body uses. -/
 def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
     (storage : List String) (fresh : Nat → m String) : m Inputs := do
-  let mut captures : Array Capture := #[]
-  let mut names : Std.HashMap String String := {}
+  let size := s.visible.length
+  let mut captures : Array Capture := .mkEmpty size
+  let mut names : Std.HashMap String String := .emptyWithCapacity size
+  let mut visible : Std.HashSet String := .emptyWithCapacity size
   for name in s.visible do
     if shadow name || s.fields.contains name then continue
     let actual := s.binding name
     let some ty := s.types[actual]? | continue
     names := names.insert actual name
+    visible := visible.insert name
     captures := captures.push ⟨name,actual,if ty.isEmpty then "word" else ty,.read⟩
-  let mut visible := Std.HashSet.ofList (captures.toList.map (·.name))
+  let mut outer := visible
   let root := storage.headD ""
   let members := (s.types[root]?).elim [] (fun ty => siblings s.shapes root ty (storage.drop 1))
   let projected := s.projected.toList ++ members.map fun name => (name,name)
@@ -215,6 +221,7 @@ def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
     unless names.contains actual do
       let name ← fresh captures.size
       names := names.insert actual name
+      outer := outer.insert name
       captures := captures.push ⟨name,actual,(s.shapes.placeType? s.types actual).get!,.read⟩
   let mut calls := {}
   for (f,call) in s.calls do
@@ -222,7 +229,6 @@ def Enclosing.inputs {m} [Monad m] (s : Enclosing) (shadow : String → Bool)
     calls := calls.insert f {call with actuals}
     if privateName f then visible := visible.insert f
   let fields := fields.map fun (key,path) => (key,path.capture names.get!)
-  let mut outer := Std.HashSet.ofList (captures.toList.map (·.name))
   let mut projections := {}
   for (member,actual) in projected do
     let root :: fields := member.splitOn "." | continue

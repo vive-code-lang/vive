@@ -52,9 +52,10 @@ theorem optional (i : Index) (fs : Option Frontend) (hit : lookup p sym (fs.elim
 def Mixed (d : Document) (graph : Option Vive.Surface.ModuleGraph) (p : Pos) (sym : Symbol) :=
   ∃ g f, graph = some g ∧ Capture.FromGraph g f ∧ targets (program f) d p sym
 
-theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files graph) u idx v)
+theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files graph library?) u idx v)
     (hit : lookup p sym idx) : Mixed doc graph p sym := by
   unfold Vive.Editor.physical at run
+  obtain ⟨providers,_,_,run⟩ := then_.mp run
   obtain ⟨⟨data,fs⟩,_,loaded,run⟩ := then_.mp run
   simp only [proceed] at run
   obtain ⟨infos,_,_,run⟩ := then_.mp run

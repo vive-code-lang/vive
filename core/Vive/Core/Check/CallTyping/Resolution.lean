@@ -109,7 +109,7 @@ theorem resolved (ok : resolveCall p ms (.ofProc d) req ts xs = .ok op) (positio
   have route := choose dest
   have common : us.length = f.params.length ∧ ∀ t ∈ us, Typing.Formed (findDecl? p.records Record.name) d.params false t := by
     cases route with
-    | direct => exact ⟨(eq_of_beq count).symm,fun _ mem => (validTy_iff p).mp (forM_ok types mem)⟩
+    | direct => exact ⟨(eq_of_beq count).symm,fun _ mem => (validType_iff ..).mp (forM_ok types mem)⟩
     | concrete _ _ closed => simp [closed]
   have checked : Access d f us xs ∧ op = .call f.name us (indices xs) (projections xs) := by
     unfold Access indices projections

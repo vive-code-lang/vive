@@ -155,7 +155,7 @@ private def structFields (line : Line) (codes : Frame.Codes) (words : List Strin
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
     (codes : Frame.Codes := {}) : Except String Declaration := do
   let start := ({number := first - 1} : Cursor).row text
-  let header : Line := ⟨first,lineTokens start.slice,file,1⟩
+  let header : Line := ⟨first,nominalTokens start.slice,file,1⟩
   let (_,_,head) := recordModifiers header.words
   let complete (line : Line) (words : List String) := do
     if head.head? == some "struct" then
@@ -166,7 +166,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
     if let some n := Surface.Lexer.noteRows? r.slice then
       return (state,r.after.extent (Bodies.afterNote r n))
-    let words := lineTokens r.slice
+    let words := nominalTokens r.slice
     let word :: _ := words | return (state,{})
     let line : Line := ⟨r.number,words,file,1⟩
     unless state.2.isEmpty do line.problem "derive must end the product"

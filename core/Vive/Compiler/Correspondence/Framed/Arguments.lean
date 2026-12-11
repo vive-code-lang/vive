@@ -148,7 +148,7 @@ theorem Valid.protection {plan : InvocationPlan} (v : plan.Valid src p q) (call 
 theorem Valid.address {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
     Address.Valid plan inv p q := (v.protection call).1
 
-def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
+def certify (plan : InvocationPlan) (src : Frame.Source) (sites : Indexed.Sites p q) :
     Result (PLift (plan.Valid src p q)) := do
   match got : plan.call p.script with
   | .error reason => throw reason
@@ -157,7 +157,7 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progra
       if h : plan.InSequence p i then
         let claims ← Invocation.all p q i plan.signature plan.arguments.inputs
         let outputs ← CallOutputs.check plan p q i
-        let addr ← Address.check plan i p q
+        let addr ← Address.check plan i sites
         return ⟨i,got,named,outputs.down,addr.down,h,claims.down⟩
       else throw "argument evaluation can skip or repeat a lexical position"
     else
@@ -215,9 +215,9 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     rw [same] at arrived
     exact ⟨marker,past,pre,cv.initialized size h,arrived,plain⟩
 
-def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
+def all (src : Frame.Source) (sites : Indexed.Sites p q) :
     (xs : List InvocationPlan) → Result (PLift (∀ x ∈ xs, x.Valid src p q)) :=
-  Certification.all fun x => (x.certify src p q).mapError (fun e => s!"{x.target.text}: {e}")
+  Certification.all fun x => (x.certify src sites).mapError (fun e => s!"{x.target.text}: {e}")
 
 end InvocationPlan
 end Vive.Compiler.Correspondence.Framed

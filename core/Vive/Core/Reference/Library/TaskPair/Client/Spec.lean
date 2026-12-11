@@ -59,9 +59,10 @@ structure Methods (p : Checked) where
 def Methods.values (f : Methods p) (extra : UInt64) : Values :=
   ⟨f.pair.linked.right.poll.hit,f.pair.linked.right.poll.miss,extra⟩
 
-def methods? (p : Checked) (q : CheckedProc) : Option (Methods p) := do
-  let calls := Dialogue.callees p q
-  let find := fun name => (calls.find? (·.1 == name)).map Prod.snd
+abbrev Caller (p : Checked) (q : CheckedProc) := Dialogue.Caller p q (Cooperative.certify? p)
+
+def methods? (caller : Caller p q) : Option (Methods p) := do
+  let find := caller.calls.named?
   let fresh ← find "cancel_new"
   let tasks ← find "task_pair"
   let close ← find "cancel_release"
@@ -70,7 +71,7 @@ def methods? (p : Checked) (q : CheckedProc) : Option (Methods p) := do
   let release ← atomic? p close .release
   if ordinary : call.proc.decl.nativeLeaf.isNone then
     return ⟨fresh,create,←select? p create.name serial,tasks,call,by simpa using ordinary,
-      ←Cooperative.certify? p call.proc,close,release,←select? p release.name serial⟩
+      ←caller.resolve call,close,release,←select? p release.name serial⟩
   none
 
 end Vive.Core.Reference.Library.TaskPair.Client

@@ -10,13 +10,6 @@ open Runtime (Installed Profiles driver)
 open Scheduled (Note)
 variable {p : Core.Checked} {q : Core.CheckedProc} {lib : Installed text}
 
-inductive Polls (t k add : UInt64) : List Note → Prop
-  | again (tail : Polls t k add xs) : Polls t k add (loaded t 0 :: xs)
-  | stop (signalled : w ≠ 0) : Polls t k add [loaded t w,added k add old,dropped k]
-
-inductive Work (t k inc add : UInt64) : List Note → Prop
-  | entry (tail : Polls t k add xs) : Work t k inc add (cloned k :: added k inc old :: xs)
-
 structure Worker (p : Core.Checked) (q : Core.CheckedProc) where
   inc : UInt64
   add : UInt64

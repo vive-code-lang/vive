@@ -42,26 +42,33 @@ private def sampleAt? (graph : SSA.Graph) (free results : Array (Option Sample))
   results[site]?.join
 
 private structure Samples where
-  word? : Nat → Nat → Option Sample := fun _ _ => none
-  /-- First indexed use of each input in breadth-first order, with the
-      owner and a trial extent covering the preceding accesses. -/
-  first : Array (Option (Nat × Nat × Nat)) := #[]
+  free : Array (Option Sample)
+  results : Array (Option Sample)
+  /-- First indexed use of each input in breadth-first order and a
+      trial extent for its owner that covers the preceding accesses. -/
+  first : Array (Option (Nat × Nat))
 
-private def samples (p : CheckedProc) (order : Array Nat) : Samples := Id.run do
-  let fixed := p.graph.fixedInputs
+private structure Inputs where
+  free : Array (Option Sample)
+  sizes : Array (Option Nat)
+
+/-- Restrict independent inputs and trial extents using comparisons
+    and the definitions they depend on. -/
+private def independentInputs? (graph : SSA.Graph) : Option Inputs := Id.run do
+  let fixed := graph.fixedInputs
   let mut sizes := fixed.map fun v => if v then some 0 else none
   let mut free := fixed.mapIdx fun i f => if f then some (Sample.mk i 0 0xffffffffffffffff 1) else none
   let mut caps := #[]
   let mut pairs := #[]
   let mut uses := Array.replicate fixed.size 0
-  let mut depends := Array.replicate p.code.size false
-  for h : pc in [:p.code.size] do
-    if let .step (.bin _ _ (.reg i) (.reg j)) .. := p.code[pc] then
+  let mut depends := Array.replicate graph.frame.size false
+  for h : pc in [:graph.frame.size] do
+    if let .step (.bin _ _ (.reg i) (.reg j)) .. := graph.frame[pc] then
       if i != j && fixed[i]?.getD false && fixed[j]?.getD false then
         uses := (uses.modify i (·+1)).modify j (·+1)
         pairs := pairs.push (i,j)
-    let .step (.cmp cmp a b) y n := p.code[pc] | continue
-    let otherExits (ok : Bool) := p.code[if ok then n else y]! matches .ret _
+    let .step (.cmp cmp a b) y n := graph.frame[pc] | continue
+    let otherExits (ok : Bool) := graph.frame[if ok then n else y]! matches .ret _
     if let (.reg i,.reg j) := (a,b) then
       if cmp != .eq && otherExits true && fixed[i]?.getD false && fixed[j]?.getD false then
         caps := caps.push (cmp,i,j)
@@ -70,8 +77,8 @@ private def samples (p : CheckedProc) (order : Array Nat) : Samples := Id.run do
       let .reg i := operand | continue
       -- Retain the full search on unknown or coupled operands.
       unless fixed[i]?.getD false do
-        let some (.result site _ true) := p.graph.valueAt? pc i | return {}
-        match p.code[site]! with
+        let some (.result site _ true) := graph.valueAt? pc i | return none
+        match graph.frame[site]! with
         | .step (.len _ s) .. =>
           let limit := match a,b with
             | .lit k,_ | _,.lit k => some (k.toNat+1)
@@ -89,21 +96,21 @@ private def samples (p : CheckedProc) (order : Array Nat) : Samples := Id.run do
   for i in [:depends.size] do
     let site := depends.size - (i+1)
     if !depends[site]! then continue
-    for (v,_) in p.graph.sites[site]!.homes do
+    for (v,_) in graph.sites[site]!.homes do
       match v with
       | .input i =>
         free := free.setIfInBounds i none
         sizes := sizes.setIfInBounds i none
       | .result prev .. =>
-        if prev ≥ site then return {}
+        if prev ≥ site then return none
         depends := depends.set! prev true
-      | .param .. => return {}
+      | .param .. => return none
       | _ => pure ()
   -- Freeze a common upper bound without imposing an order on its users.
   for (cmp,i,j) in caps do
-    let some x := free[i]?.join | return {}
-    let some y := free[j]?.join | return {}
-    unless cmp.eval x.left y.right do return {}
+    let some x := free[i]?.join | return none
+    let some y := free[j]?.join | return none
+    unless cmp.eval x.left y.right do return none
     let high := if cmp == .lt then y.right - 1 else y.right
     free := free.set! i (some {x with right := min x.right high})
     free := free.set! j (some {y with left := y.right})
@@ -115,51 +122,62 @@ private def samples (p : CheckedProc) (order : Array Nat) : Samples := Id.run do
   -- to the same value or reverses their order.
   free := free.map (·.map fun s =>
     {s with nearby := if s.left < s.right then s.left + 1 else s.left})
-  let mut results := Array.replicate p.code.size none
+  return some ⟨free,sizes⟩
+
+/-- Propagate the restricted inputs in breadth-first order. -/
+private def propagate (graph : SSA.Graph) (order : Array Nat) (inputs : Inputs) : Samples := Id.run do
+  let free := inputs.free
+  let mut sizes := inputs.sizes
+  let mut results := Array.replicate graph.frame.size none
   -- Each earlier access fits when its index takes the first trial value.
   -- On the first use of an independent input we may also test the second.
-  let mut first := Array.replicate fixed.size none
+  let mut first := Array.replicate free.size none
   for pc in order do
-    let read := sampleAt? p.graph free results pc
-    if let .step (.bin fn d a b) .. := p.code[pc]! then
+    let read := sampleAt? graph free results pc
+    if let .step (.bin fn d a b) .. := graph.frame[pc]! then
       if let some s := Sample.binary? read fn d a b then
         results := results.set! pc (some s)
       continue
-    let some a := Access.atInstr p.code[pc]! | continue
+    let some a := Access.atInstr graph.frame[pc]! | continue
     let some extent := sizes[a.owner]?.join | continue
     let index ← match a.index with
       | .lit n => pure n
       | .reg i =>
         let some s := read i | sizes := sizes.setIfInBounds a.owner none; continue
-        if first[s.input]!.isNone then first := first.set! s.input (some (pc, a.owner, extent))
+        if first[s.input]!.isNone then first := first.set! s.input (some (pc,extent))
         pure s.left
     sizes := sizes.set! a.owner (some (max extent (index.toNat + a.width)))
-  return ⟨sampleAt? p.graph free results, first⟩
+  return ⟨free,results,first⟩
 
 private def Sample.low (s : Sample) (k : Int) :=
   let v := if s.right ≤ s.left then s.nearby else s.right
   min (k*s.left.toNat) (k*v.toNat)
 
-/-- Compute a single set of input trials on the first word demand. -/
+/-- Keep the SSA graph outside the cached samples. A word lookup uses
+    the same definitions as the propagation pass. -/
 structure Trials where
   private mk ::
-  private values : Thunk Samples
+  private graph : SSA.Graph
+  private values : Thunk (Option Samples)
 
 def Trials.prepare (p : CheckedProc) (order : Array Nat) : Trials :=
-  ⟨Thunk.mk fun _ => samples p order⟩
+  let graph := p.graph
+  ⟨graph,Thunk.mk fun _ => (independentInputs? graph).map (propagate graph order)⟩
 
-def Trials.refutes (cache : Trials) (pc : Nat) (g : Form) : Bool := Id.run do
-  let (.word i,k) :: rest := g.terms | return false
-  let trials := cache.values.get
-  let some x := trials.word? pc i | return false
-  match rest with
-  | [] => return g.offset + x.low k < 0
-  | [(.word j,m)] =>
-    let some y := trials.word? pc j | return false
-    return x.input != y.input && g.offset + x.low k + y.low m < 0
-  | [(.size j,1)] =>
-    let some (site,owner,size) := trials.first[x.input]?.join | return false
-    return pc == site && j == owner && g.offset + x.low k + size < 0
-  | _ => return false
+@[inline] private def Trials.test (cache : Trials) (pc i : Nat)
+    (check : Samples → Sample → Bool) : Bool :=
+  cache.values.get.any fun t => (sampleAt? cache.graph t.free t.results pc i).any (check t)
+
+def Trials.refutes (cache : Trials) (pc : Nat) (g : Form) : Bool :=
+  match g.terms with
+  | [(.word i,k)] => cache.test pc i fun _ x => g.offset + x.low k < 0
+  | [(.word i,k),(.word j,m)] => cache.test pc i fun t x =>
+    (sampleAt? cache.graph t.free t.results pc j).any fun y =>
+      x.input != y.input && g.offset + x.low k + y.low m < 0
+  | [(.word i,k),(.size j,1)] =>
+    (cache.graph.frame[pc]?.bind Access.atInstr).any (·.owner == j) &&
+      cache.test pc i fun t x => t.first[x.input]?.join.any fun (site,size) =>
+        pc == site && g.offset + x.low k + size < 0
+  | _ => false
 
 end Vive.Core.Optimizer.Elision

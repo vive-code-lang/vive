@@ -218,24 +218,11 @@ def statement? (eval : Expr → Emit Value) (stmts : Array Stmt → Emit Bool) (
     let labels ← variants.mapM fun _ => fresh
     let result := (← eval arg).operands
     dispatch token.toSite result[0]! labels
-    let done_ ← fresh
-    let before := (← get).bounds
-    let initial := (← get).toCleanup
-    let mut joined := initial
-    let mut falls := false
-    for (tag,names,body) in branches do
+    let falls ← joinArms token.toSite branches fun tag names body => do
       let some arm := variants.find? (·.tag == tag.text) | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
       mark tag.toSite labels[arm.ordinal]!
-      modify fun b => {b with bounds := before,toCleanup := initial}
-      let alive ← withScope do
-        bindFields names arm.fields result
-        stmts body
-      if alive then
-        joined := (← get).toCleanup
-        jump tag.toSite done_
-        falls := true
-    if falls then mark token.toSite done_
-    modify fun b => {b with bounds := before.afterWrite,toCleanup := joined}
+      bindFields names arm.fields result
+      stmts body
     return some falls
   | _ => return none
 

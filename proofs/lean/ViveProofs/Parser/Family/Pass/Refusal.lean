@@ -96,11 +96,11 @@ open CoreSyntax.Comments (Input Protected rows_iff template_mask)
 def Refusal (path text : String) (deps : TemplateScope) (msg : String)
     (codes : Vive.Surface.Frame.Codes := {}) :=
   Scope.prepare path text deps = .error msg ∨
-    ∃ fs lines, Scope.Layers path text deps fs ∧ Input text lines ∧ Failed path lines (Protected text) fs {books := {codes}} msg
+    ∃ fs lines, Scope.Layers path text deps fs ∧ Input text lines ∧ Failed path lines (Protected text) fs {books := {groups := codes}} msg
 
 theorem refused_iff : prepare path text deps codes = .error msg ↔ Refusal path text deps msg codes := by
   have mask : Collection.Mask (templateMask (templateRows text)) (Protected text) := fun _ => template_mask
-  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text).1 (templateMask (templateRows text)) fs {books := {codes}} >>= _) =
+  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text).1 (templateMask (templateRows text)) fs {books := {groups := codes}} >>= _) =
     .error msg ↔ _
   simp [bind_failed,Refusal,Scope.layers_iff,failed_iff mask,←rows_iff,pure,Except.pure]
 

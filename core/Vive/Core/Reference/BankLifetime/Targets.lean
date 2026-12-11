@@ -7,13 +7,6 @@ open FrameOccupancy.Composition (layout Layout Shaped)
 open Interleaving.Hosted (Stored)
 variable {ss us : Slots} {ids : List Nat} {i j : Nat}
 
-/-- Values extracted from storage can become direct owners only at
-    these destinations. A typed result rules that out for other layouts. -/
-def destinations : Op → Option (List Nat)
-  | .unpack _ fields | .caseOf _ _ fields _ => some fields
-  | .scalar d _ | .take _ d | .stake _ _ d | .exchangeField _ _ _ d | .compactNext _ d | .compactNextBack _ d => some [d]
-  | _ => none
-
 private def ExceptAt (ids : List Nat) (ss us : Slots) := ∀ i ∉ ids, Grows ss[i]! us[i]!
 
 private theorem ExceptAt.refl : ExceptAt ids ss ss := fun _ _ => .same _
@@ -73,13 +66,6 @@ theorem results (places : destinations op = some ids) (raw : runOp policy ss m o
       | exact output_two rfl
       | intro _
       | split
-
-def nonOwning (p : Checked) (q : CheckedProc) (i : Nat) :=
-  let result := layout p.records (Check.slotAt q.decl i).ty
-  result != .owner && result != .value
-
-def onlyValues (p : Checked) (q : CheckedProc) (op : Op) :=
-  (destinations op).any (List.all · (nonOwning p q))
 
 theorem stored_nonOwning (shape : Stored p q ss) (kind : nonOwning p q i)
     (slot : ss[i]! = some (.owner token xs)) : False := by

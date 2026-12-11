@@ -7,10 +7,10 @@ namespace Vive.Core
 
 open Analysis.Reachable
 theorem ParamStep.collected (step : Ty → Option ParamStep) (t : Ty) :
-    (collectFromRoots [t] step expand names).toOption.map List.eraseDups =
+    collect step t =
       (reachableFromRoots [t] (children step)).toOption.map
         fun nodes => (nodes.flatMap (parameters step)).eraseDups := by
-  rw [collectFromRoots_toOption, Option.map_map]
+  rw [collect,collectFromRoots_toOption,Option.map_map]
   rfl
 
 theorem Ty.collectParams_iff {step : Ty → Option ParamStep} {t : Ty} :

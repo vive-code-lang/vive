@@ -174,8 +174,8 @@ fn public_leaf n -> out
 """)
     cache = work/"provider-cache"
     invoke(provider,cache,"pack","--no-summaries","-o",work/"provider.vpkg")
-    reason = invoke(app,cache,"build",success=False)
-    assert "requires host grant" in reason and "provider@1/lib.vive" in reason, reason
+    reason = invoke(app, cache, "build", error="requires host grant")
+    assert "provider@1/lib.vive" in reason, reason
     # Export the packed provider directly and through the archived caller.
     with (app/"vive.toml").open("a") as manifest:
         manifest.write('read_pair="vive_read_pair"\n[native]\ntrust=["provider@1/lib.vive"]\n')
@@ -208,8 +208,8 @@ _Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
     invoke(app, cache, "check")
     (provider / "lib.vive").write_text(original)
     invoke(provider, cache, "pack", "--no-summaries", "-o", work / "provider.vpkg")
-    reason = invoke(app, cache, "check", success=False)
-    assert "isolated call" in reason and "public_leaf" in reason, reason
+    reason = invoke(app, cache, "check", error="isolated call")
+    assert "public_leaf" in reason, reason
 
 
 def held_callback(work):
@@ -240,10 +240,10 @@ def held_callback(work):
         assert observed(41, ctypes.byref(value)) and value.value == 48
         if mode == "source":
             library.write_text(callbacks.replace("set word 7\n  return ok", "fault"))
-            assert "has no implicit disposer" in invoke(client, cache, "check", success=False)
+            invoke(client, cache, "check", error="has no implicit disposer")
             library.write_text(callbacks)
         buyer.write_text(source.replace("selected:Fast loan:ref<Fast>", "selected:Risk loan:ref<Risk>"))
-        assert "has no implicit disposer" in invoke(client, cache, "check", success=False)
+        invoke(client, cache, "check", error="has no implicit disposer")
 
 
 if __name__ == "__main__":

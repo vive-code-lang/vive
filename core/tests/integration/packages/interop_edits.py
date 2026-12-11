@@ -1,8 +1,7 @@
 """Replay proposed body edits against the checked package."""
 import json
 
-from check import run
-from mixed_check import command
+from check import invoke, run
 
 
 def replacements(directory):
@@ -75,13 +74,13 @@ static for name scalar in [tiny u8, big word]
     proposed.extend([span('β', 'γ'), span('flag != 0', '('), span('fn narrow()', 'fn narrow(')])
     changes = directory / 'changes.json'
     changes.write_text(json.dumps(proposed))
-    report = command('inspect', root, directory / 'cache', '--edits', changes)
+    report = invoke(root, directory / 'cache', 'inspect', '--edits', changes)
     # The second expansion binds an unannotated item as word, changing its frame.
     assert report['trials'] == [False, True, False, True, True, True, False, False, False, True, False,
                                 None, False, False], report
     assert report['selected'] == [1, 4, 5, 9] and report['joint'], report
 
-    explained = command('inspect', root, directory / 'cache', '--edits', changes, '--explain')
+    explained = invoke(root, directory / 'cache', 'inspect', '--edits', changes, '--explain')
     reasons = explained.pop('reasons')
     assert explained == report
     assert set(reasons) == {str(i) for i, same in enumerate(report['trials']) if not same}
@@ -102,19 +101,19 @@ static for name scalar in [tiny u8, big word]
         span(visible, visible.replace('saved', 'prior')),
         span('bounds(base:word) -> width:word', 'bounds(base:word) -> length:word'),
     ]))
-    args = ('inspect', root, directory / 'cache', '--edits', changes)
-    assert command(*args)['selected'] == []
-    report = command(*args, '--allow-local-renaming')
+    args = (root, directory / 'cache', 'inspect', '--edits', changes)
+    assert invoke(*args)['selected'] == []
+    report = invoke(*args, '--allow-local-renaming')
     assert report['trials'] == [True, False, False] and report['joint'], report
 
     # Expanding v to mask shifts both proposed spans by three characters.
     changes.write_text(json.dumps([span(' != (0)', ' != 0'), span(' != (0)', ' == 0')]))
-    report = command(*args, '--explain')
+    report = invoke(*args, '--explain')
     assert report['trials'] == [True, False] and report['joint'], report
 
     # Either edit keeps the increment wide. Together they refuse at 255.
     changes.write_text(json.dumps([span('let amount:word =', 'amount :='), span('word(x)', 'x')]))
-    report = command(*args, '--explain')
+    report = invoke(*args, '--explain')
     assert report['trials'] == [True, True] and report['selected'] == [0, 1], report
     assert not report['joint'] and report['reason'] and not report['reasons'], report
 

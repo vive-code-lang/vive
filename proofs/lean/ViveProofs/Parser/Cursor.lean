@@ -61,14 +61,25 @@ theorem accept_bind (f : Bool → Parse α) :
   rw [reads_bind]
   simp
 
-/-- Contextual place names and declared procedures can shadow keywords. -/
-def Named (s : Cursor) (n : String) : Prop := validName n ∨ s.hasPlace n
+/-- Logical fields and fresh places use the physical identifier alphabet.
+    A declared name may also carry a private expansion marker. -/
+def Named (s : Cursor) (n : String) : Prop :=
+  (if s.logicalFrame then Vive.Identifier.valid n else validName n) ∨ s.hasPlace n
+
+theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
+  simp [Cursor.acceptsName,Named]
+
+@[simp] theorem named_eof : Named s "<eof>" ↔ s.hasPlace "<eof>" := by
+  have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
+  simp [Named,validName,invalid]
 
 @[simp] theorem reads_identifier : Reads identifier s n t ↔
     token s = n ∧ Named s n.text ∧ advance s = t := by
   unfold identifier
   simp only [reads_bind, reads_take, reads_get, and_assoc, exists_and_left, exists_eq_left']
-  by_cases eq : token s = n <;> split <;> simp_all [Named, advance, Cursor.hasPlace]
+  have same : (advance s).acceptsName (token s).text = s.acceptsName (token s).text := rfl
+  rw [same, ← acceptsName_iff]
+  by_cases eq : token s = n <;> split <;> simp_all
 
 /-- The fields a read-only view of the input fixes. The mutable fields
     collect positions, calls, statement heads and uses of opened members. -/
@@ -94,6 +105,7 @@ theorem logical (h : Span s t) : t.logicalFrame = s.logicalFrame := by
   have e := congrArg Cursor.logicalFrame h.same
   exact e
 theorem names (h : Span s t) : t.hasPlace n = s.hasPlace n := congrArg (·.hasPlace n) h.same
+theorem named (h : Span s t) : Named t n ↔ Named s n := by simp [Named,h.names,h.logical]
 end Span
 
 end ViveProofs.Parser

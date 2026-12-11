@@ -19,11 +19,6 @@ def immediate (p : Core.Checked) (q : Core.CheckedProc) (pt : Point) (i : Nat) :
   let .word (.lit n) ← t.slots[(←args[i]?)]? | none
   return n
 
-inductive Signals (k id trigger target : UInt64) : List Note → Prop
-  | done : Signals k id trigger target [compared id trigger target trigger,sent k]
-  | again (miss : w ≠ trigger) (more : Signals k id trigger target xs) :
-    Signals k id trigger target (compared id trigger target w :: xs)
-
 structure Signaler (p : Core.Checked) (q : Core.CheckedProc) where
   trigger : UInt64
   target : UInt64

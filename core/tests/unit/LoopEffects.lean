@@ -1,6 +1,7 @@
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Backing
+import Vive.Core.Optimize.Loops.Effects
 import Vive.Core.Optimize.Elision.Stream
 
 open Vive.Core Vive.Core.Loops
@@ -64,11 +65,15 @@ private def storageAndControl : Bool := Id.run do
   let fallible := proc "filter" [scalar] #[.step (.cmp .lt (.reg 0) (.lit 42)) 1 2, .ret true, .ret false]
   let reordered := proc "reordered" [scalar] #[.jump 2, .ret true, .jump 1]
   let recursion := proc "recursion" [] #[.step (.call "recursion" [] [] []) 1 2, .ret true, .ret false]
-  let plan := EffectPlan.build {records := [], procs := [growing,fallible,reordered,recursion]} {}
+  -- A call can diverge without changing any payload or descriptor.
+  let caller := proc "caller" [] #[.step (.call "recursion" [] [] []) 1 2, .jump 0, .ret false]
+    (callees := [recursion.decl])
+  let plan := EffectPlan.build {records := [], procs := [growing,fallible,reordered,recursion,caller]} {}
+  let #[loop] := (RegionEffects.analyze plan caller.slotTable (discover caller)).get | return false
   let failed := plan.onEdge growing 0 .refusal
   return failed.allocation && failed.descriptors == 0 && !plan.stableExtent growing #[0] 0 &&
     (plan.summary "filter").pure && !(plan.summary "filter").total &&
-    (plan.summary "reordered").total && (plan.summary "recursion").mayDiverge
+    (plan.summary "reordered").total && loop.footprint == {} && loop.barrier == some (0,.divergence)
 
 #guard storageAndControl
 

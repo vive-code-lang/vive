@@ -2,42 +2,27 @@
 #include <assert.h>
 #include <errno.h>
 #ifdef REFUSE_LAUNCH
-#undef pthread_create
 #include <stdatomic.h>
 #endif
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdint.h>
 
-bool vive_store(uint64_t depth, uint64_t n, uint64_t *count);
-bool vive_outcomes(uint64_t left, uint64_t right, uint64_t *result);
-bool vive_cancel(uint64_t *result);
-bool vive_compute(uint64_t seed, uint64_t *result);
-bool vive_settle(uint64_t seed, uint64_t *result);
-bool vive_sum_byte(uint64_t input, uint64_t *result);
-bool vive_grouped(uint64_t, uint64_t, uint64_t *);
-bool vive_pair(uint64_t success, uint64_t *result);
-bool vive_sum_point(uint64_t x, uint64_t y, uint64_t *result);
-bool vive_after_error(uint64_t n, uint64_t *result);
-
-bool vive_reserve(uint64_t, uint64_t *);
-bool vive_contest(uint64_t *);
-bool vive_scatter(uint64_t *);
-
-bool vive_fork(uint64_t, uint64_t *, uint64_t *);
-bool may_wait(uint64_t *result) { *result = 7; return true; }
-
 #ifdef REFUSE_LAUNCH
 static _Atomic bool start_one;
-int refuse_launch(pthread_t *thread, const pthread_attr_t *attr,
-                  void *(*start)(void *), void *args) {
+static int refuse_launch(pthread_t *thread, const pthread_attr_t *attr,
+                         void *(*start)(void *), void *args) {
     if (atomic_exchange(&start_one, false))
         return pthread_create(thread, attr, start, args);
     return EAGAIN;
 }
+#define pthread_create refuse_launch
 #endif
 
-bool vive_flight(uint64_t keep, uint64_t *result);
+#include "workers.h"
+#undef pthread_create
+
+bool may_wait(uint64_t *result) { *result = 7; return true; }
 
 int main(int argc, char **argv) {
     uint64_t n, right;

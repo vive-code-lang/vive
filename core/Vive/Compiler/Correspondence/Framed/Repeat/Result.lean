@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Repeat.Check
 import Vive.Compiler.Correspondence.Framed.Indexed.Progress
 import Vive.Core.Reference.Library.Span
-import Vive.Core.ScalarForwarding
+import Vive.Core.Range.Restoration
 
 /-! The single expression replaces exactly its destination by the
     full buffer on acceptance. A refusal restores the caller's
@@ -25,7 +25,7 @@ private theorem restore (s : Slots) (inside : d < s.size) (apart : d ≠ i ∧ d
       (by rwa [moveArgs_size]) (by simp [apart.1,apart.2])
     simpa [Array.set!_eq_setIfInBounds,inside] using put
   · rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne diff]
-    apply ScalarInputs.restoreArgs_preserves_slot
+    apply Range.restore_preserves_slot
     intro l pair
     simp [List.zipIdx_cons,Ne.symm diff] at pair
     rcases pair with ⟨rfl,rfl⟩|⟨rfl,rfl⟩ <;> simp

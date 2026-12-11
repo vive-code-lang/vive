@@ -10,7 +10,7 @@ open Scalar.Foreign (Copies)
 open Scalar (Tokens)
 
 private def member (f : Storage.Field) (i : Nat) : Option Part := do
-  guard (f.name == Mapped.Body.memberName i)
+  guard (f.name == memberName i)
   match f.ty with
   | .named "uint64_t" => some .word
   | .named "vv_buffer" => some .buffer

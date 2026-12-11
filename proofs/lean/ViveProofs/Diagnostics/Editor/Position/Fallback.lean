@@ -50,7 +50,7 @@ private theorem fill (rows : List (String × Nat)) (seen : ∀ p ∈ rows, (text
 
 private theorem rows (bad : lexFrame path text 1 = .error why) :
     (Document.parse path text).rows = Id.run (forIn (text.splitOn "\n").zipIdx (initial (Document.parse path text)) (row path)) := by
-  simp only [Document.parse,bad,initial,Id.run,bind,pure,Id.instMonad]
+  simp only [Document.parse,Document.ofMap,mapSource,bad,initial,Id.run,bind,pure,Id.instMonad]
   rfl
 
 theorem fragment (bad : lexFrame path text 1 = .error why) (n : Nat) :

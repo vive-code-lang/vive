@@ -67,7 +67,8 @@ def learn (fs : Row) (op : Op) (ok : Bool) : Row :=
   | _ => []
 
 private theorem wrote {i : Nat} (v : UInt64) (h : readArg (s.set! i (some (.word x))) (.reg i) = .ok v) : v = x := by
-  by_cases hi : i < s.size <;> simp_all [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,bind,Except.bind,pure,Except.pure]
+  have inside : i < s.size := by simpa using readArg_reg_inside h
+  exact Except.ok.inj (h.symm.trans (readArg_set_word_self inside x))
 
 private theorem learned_div (raw : runOp policy s m (.divmod q r a b) = .ok out) (h : Holds fs s) :
     Holds (learn fs (.divmod q r a b) out.ok) out.slots := by
@@ -82,17 +83,15 @@ private theorem learned_div (raw : runOp policy s m (.divmod q r a b) = .ok out)
   have rem : Holds [(r,divKnown false (bound fs a) (bound fs b))] next :=
     one (SSA.WordFacts.divmod (h.read l) (h.read k) pos false) wrote
   cases last_
-  simp only [learn,Bool.not_true,Bool.false_eq_true,if_false]
+  dsimp only [learn]
   apply Holds.append _ rem
   split
   · exact empty _
   rename_i sep
-  have other : r ≠ q := by simpa [ne_comm] using sep
   refine one (SSA.WordFacts.divmod (h.read l) (h.read k) pos true) ?_
   intro v val
   apply wrote (s := s) (i := q) v
-  change readArg ((s.set! q (some (.word (x/y)))).set! r (some (.word (x%y)))) (.reg q) = _ at val
-  simpa [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne other] using val
+  rwa [readArg_set_word_other (.reg q) (by simpa using sep)] at val
 
 theorem learned (h : Holds fs s) (raw : runOp policy s m op = .ok out) : Holds (learn fs op out.ok) out.slots := by
   cases op <;> try exact empty _
@@ -100,7 +99,7 @@ theorem learned (h : Holds fs s) (raw : runOp policy s m op = .ok out) : Holds (
   case scalar d op =>
     cases op <;> try exact empty _
     case integer f a b =>
-      simp only [learn]
+      dsimp only [learn]
       split
       · rename_i converted
         intro p in_ z hit

@@ -22,9 +22,30 @@ def Trail.cons (p : T) (b : Bool) (t : Trail T A) := {t with tests := (p,b)::t.t
 def trace (f : T → Bool) : Diagram T A → Trail T A
   | .leaf a => ⟨a,[]⟩
   | .branch p l r => if f p then (l.trace f).cons p true else (r.trace f).cons p false
+
+-- Build each trail at its leaf. Visiting the right subtree first lets the left
+-- prepend its trails without appending or remapping intermediate lists.
 def leaves : Diagram T A → List (Trail T A)
   | .leaf a => [⟨a,[]⟩]
-  | .branch p l r => l.leaves.map (Trail.cons p true) ++ r.leaves.map (Trail.cons p false)
+  | d@(.branch ..) => visit d [] []
+where
+  visit : Diagram T A → List (T × Bool) → List (Trail T A) → List (Trail T A)
+    | .leaf a, path, rest => ⟨a,path.reverse⟩ :: rest
+    | .branch p l r, path, rest => visit l ((p,true)::path) (visit r ((p,false)::path) rest)
+
+private theorem visit_eq (d : Diagram T A) (path rest) :
+    leaves.visit d path rest = (d.leaves.map fun t => {t with tests := path.reverse ++ t.tests}) ++ rest := by
+  induction d generalizing path rest with
+  | leaf => simp [leaves.visit,leaves]
+  | branch p l r il ir =>
+    rw [leaves]
+    simp [leaves.visit,il,ir,List.map_map,Function.comp_def]
+
+theorem leaves_branch (p : T) (l r : Diagram T A) :
+    (branch p l r).leaves = l.leaves.map (Trail.cons p true) ++ r.leaves.map (Trail.cons p false) := by
+  rw [leaves,leaves.visit,visit_eq,visit_eq,List.append_nil]
+  rfl
+
 def eval (f : T → Bool) : Diagram T A → A
   | .leaf a => a
   | .branch p l r => if f p then l.eval f else r.eval f
@@ -45,7 +66,7 @@ theorem covers (d : Diagram T A) (f) : d.trace f ∈ d.leaves := by
   induction d with
   | leaf => simp [trace,leaves]
   | branch p l r il ir =>
-    rw [trace,leaves]
+    rw [trace,leaves_branch]
     split
     · exact List.mem_append_left _ (List.mem_map.mpr ⟨_,il,rfl⟩)
     · exact List.mem_append_right _ (List.mem_map.mpr ⟨_,ir,rfl⟩)

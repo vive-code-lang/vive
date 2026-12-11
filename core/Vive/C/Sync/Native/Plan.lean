@@ -8,8 +8,8 @@ namespace Vive.C.Sync.Native
 open Callback.Workers (Program Term Cell Return)
 open Joined (Config)
 
-def result (v : Option UInt64) : Return UInt64 Descriptor := ⟨.ofBool v.isSome,[Workers.stage v]⟩
-def result_ (v : Option UInt64) : TestHead := .ret ⟨.ofBool v.isSome,[Workers.stage (v.map Term.word)]⟩
+def result (v : Option UInt64) : Return UInt64 Descriptor := ⟨.ofBool v.isSome,[Cell.stage v]⟩
+def result_ (v : Option UInt64) : TestHead := .ret ⟨.ofBool v.isSome,[Cell.stage (v.map Term.word)]⟩
 theorem finalCell (x : Keys) : Bind.head x.env.map (result_ v) = .ret (result v) := by cases v <;> rfl
 
 def after (p : Program) (c : Cursor Term Nat) (rs : List Recipe) :=

@@ -35,9 +35,9 @@ structure Decision where
   pc : Nat
   verified : Bool
 
-def check (w : Optimizer.Procedure) (rows : Thunk (Option (Option Table)))
-    (stored : Thunk (StoredWord.Plan w.proc)) : Instr × Nat → Option Decision
-  | (.step (.cmp cmp x y) ..,pc) => do
+private def check (w : Optimizer.Procedure) (rows : Thunk (Option (Option Table)))
+    (stored : Thunk (StoredWord.Plan w.proc)) (pc : Nat) : Instr → Option Decision
+  | .step (.cmp cmp x y) .. => do
     let take ← w.wordDecision? pc cmp x y
     return ⟨w.proc.decl.name,pc,valid w rows stored pc cmp x y take⟩
   | _ => none
@@ -46,11 +46,10 @@ def bounds (w : Optimizer.Procedure) :=
   Thunk.mk fun _ => w.storedWords.orElse fun _ => StoredWord.analyze w.proc true
 
 def review (l : Lowering) (root : String) (mode : Assumptions) : List Decision :=
-  let plan := Optimization.preserved l.graph mode
-  let entries := Thunk.mk fun _ => Intervals.Program.inputs l.graph root plan
+  let tables := Intervals.Program.tables l.graph root mode
   l.workerFrames.flatMap fun frame =>
-    let rows := Thunk.mk fun _ => Intervals.Program.localTable l.graph root plan frame.proc entries.get
-    frame.proc.code.toList.zipIdx.filterMap (check frame.toProcedure rows (bounds frame.toProcedure))
+    let w := frame.toProcedure
+    Analysis.Indexed.filterMapArray w.proc.code (check w (tables.worker w.proc).table (bounds w))
 
 def missing? (checks : List Decision) := checks.find? (!·.verified)
 
@@ -85,7 +84,8 @@ theorem site (w : Optimizer.Workers.Frame) (frame : w ∈ l.workerFrames)
   refine ⟨w,frame,List.mem_filterMap.mpr ⟨(.step (.cmp cmp x y) yes no,pc),?_,?_⟩⟩
   · apply List.mem_zipIdx_iff_getElem?.mpr
     simpa using at_
-  · simp only [check,fixed,bind,Option.bind,pure,Pure.pure]
+  · dsimp only [check]
+    simp only [fixed,bind,Option.bind,pure,Pure.pure]
     rfl
 
 theorem verified {w : Optimizer.Procedure} (ok : inspect l root mode = .ok n)

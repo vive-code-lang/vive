@@ -76,7 +76,7 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
     if h : w.next l r ∧ b = .jump (C.label l) then some ⟨h.2.symm ▸ .jump h.1⟩ else none
   | .step (.pack dst fields) y n => product s w pc r ⟨true,dst,fields,0⟩ y n b
   | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields,0⟩ y n b
-  | .step (.scalar dst (.project src ⟨false,[index]⟩)) y n => do
+  | .step (.scalar dst (.project src ⟨false,[index]⟩)) y _ => do
     let .product name ← w.sort src | none
     if h : (src,.product name) ∈ r ∧ (s.arity name).any (index < ·) ∧ w.valid dst .word ∧
         w.next y (emit r dst .word) ∧ b = .product ⟨false,src,[dst],index⟩ (C.label y) then

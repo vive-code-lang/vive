@@ -17,7 +17,7 @@ family StableRadixRows name rows columns
     expand RadixRows rows columns
 
 static for T in [word u8 u16 u32 i8 i16 i32 i64]
-  fn {T}_radix_key value:T -> :word = value.bits -% T.min.bits
+  fn {T}_radix_key value:T -> word = value.bits -% T.min.bits
 
 family StableRadixFields name Item columns
   defaults word wrapping

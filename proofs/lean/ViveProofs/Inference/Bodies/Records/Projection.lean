@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeMap.Lemmas
 import ViveProofs.Inference.Bodies.Records.Places
 
 /-! The receiver is fixed before its field is selected.
@@ -62,7 +63,7 @@ theorem typed_receiver (read : Typed env path (world q σ) e ty ds) : endpointTy
     obtain ⟨⟨root,label⟩,head,hit⟩ := Option.bind_eq_some.mp found
     have bound := receiver_bound head read
     have live : q.locals.contains root.text := by
-      rw [Std.HashMap.contains_eq_isSome_getElem?]
+      rw [Std.TreeMap.contains_eq_isSome_getElem?]
       cases found : q.locals[root.text]? with
       | none => simp [world,named,found] at bound
       | some _ => rfl

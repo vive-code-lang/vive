@@ -12,6 +12,8 @@ inductive Cell (W V : Type)
   | bytes (view : V)
   deriving Repr, DecidableEq, Inhabited
 
+def Cell.stage (value : Option W) : Cell W V := value.elim .vacant .word
+
 def Cell.live : Cell W V → Bool
   | .vacant => false
   | _ => true
@@ -19,6 +21,9 @@ def Cell.live : Cell W V → Bool
 def Cell.word? : Cell W V → Option W
   | .word val => some val
   | _ => none
+
+@[simp] theorem Cell.word?_stage (v : Option W) : (Cell.stage v : Cell W V).word? = v := by
+  cases v <;> rfl
 
 def Cell.bytes? : Cell W V → Option V
   | .bytes val => some val

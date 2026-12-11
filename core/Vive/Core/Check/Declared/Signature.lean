@@ -38,10 +38,6 @@ theorem Homes.empty (plain : ∀ s ∈ d.slots, s.placeHome = none) : Homes (env
 end Typing.Signature
 namespace Check
 
-private theorem params {xs : List String} (done : checkParams xs = .ok ()) : xs.Nodup := by
-  obtain ⟨_,ok,_⟩ := bind_ok done
-  exact Identifier.distinct_iff.mp ok
-
 private theorem allowable {xs : List String} {allows : String → Bool} {reason : String → String}
     (done : forIn xs () (fun name _ => do
       unless allows name do throw (reason name)
@@ -70,15 +66,7 @@ theorem decl_header (hit : checkDecl p d concrete = .ok ()) : Signature.Header d
     exact List.contains_iff_mem.mp (allowable tested name mem)
   obtain ⟨yes,left⟩ := all d.yes (by simp)
   obtain ⟨no,right⟩ := all d.no (by simp)
-  exact ⟨params form,Identifier.distinct_iff.mp keys,by simpa using allowable bound,yes,no,List.forall_mem_append.mpr ⟨left,right⟩⟩
-
-theorem decl_slots (checked : checkDecl p d concrete = .ok ()) : checkSlotDeclarations p d = .ok () := by
-  obtain ⟨_,_,checked⟩ := bind_ok checked
-  obtain ⟨_,_,checked⟩ := bind_ok checked
-  obtain ⟨_,_,checked⟩ := bind_ok checked
-  obtain ⟨_,_,checked⟩ := bind_ok checked
-  obtain ⟨_,slot,_⟩ := bind_ok checked
-  exact slot
+  exact ⟨params_distinct form,Identifier.distinct_iff.mp keys,by simpa using allowable bound,yes,no,List.forall_mem_append.mpr ⟨left,right⟩⟩
 
 /-- Only a vacant local may hold a partially initialized array. -/
 theorem prefix_local (ok : checkDecl p d mode = .ok ()) (mem : s ∈ d.slots)
@@ -104,8 +92,8 @@ theorem prefix_local (ok : checkDecl p d mode = .ok ()) (mem : s ∈ d.slots)
 theorem roots_eq {g h : Env} (look : SameLookup g.records h.records) (decl : g.caller = h.caller) :
     RootsMatch g s = RootsMatch h s := by
   unfold RootsMatch
-  rw [look.roots]
-  simp only [Proc.regionLender,look.windowOwner]
+  have names : g.record = h.record := look
+  rw [look.roots,names]
   cases g; cases h; cases decl; rfl
 
 private theorem growth (ok : checkIssued p d xs = .ok ()) :
