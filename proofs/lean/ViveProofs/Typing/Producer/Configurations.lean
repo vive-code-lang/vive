@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.IssuedProjection
 import Vive.Core.HostOwned
+import Vive.Identifier.Distinct
 
 /-! Binding host metadata preserves the procedures produced by declaration
     elaboration, so the compiler typing law applies with or without grants. -/
@@ -8,17 +9,51 @@ namespace ViveProofs.Typing.Producer.IssuedProjection
 
 open Vive.Core
 
+/-- Each grant names a distinct opaque type. Its first declaration belongs
+    to the specified module. Only the requested bindings change. -/
+theorem granted_records {p raw : Program} {gs : List HostOwned.Grant}
+    (bound : HostOwned.bind p gs = .ok raw) :
+    (gs.map HostOwned.Grant.declaration).Nodup ∧
+    (∀ g ∈ gs, ∃ r, p.records.find? (·.name == g.declaration) = some r ∧
+      r.isHostOwned = true ∧ r.isResource = false ∧ r.origin = g.origin ∧
+      HostOwned.validBinding g.binding = true) ∧
+    raw = { p with records := p.records.map fun r =>
+      (gs.find? (·.declaration == r.name)).elim r fun g => { r with hostBinding := some g.binding } } := by
+  unfold HostOwned.bind at bound
+  dsimp only at bound
+  split at bound
+  · rename_i distinct
+    simp only [pure_bind] at bound
+    obtain ⟨_, all, result⟩ := Result.bind_ok bound
+    refine ⟨(Vive.allDistinct_iff _).mp distinct, ?_, ?_⟩
+    · intro g member
+      have hit := Check.forM_ok all member
+      change g.check (p.records.find? (·.name == g.declaration)) = .ok () at hit
+      cases found : p.records.find? (·.name == g.declaration) with
+      | none => simp [HostOwned.Grant.check, found] at hit
+      | some r =>
+        refine ⟨r, rfl, ?_⟩
+        simp [HostOwned.Grant.check, found] at hit
+        split at hit <;> try contradiction
+        rename_i owns
+        split at hit <;> try contradiction
+        exact ⟨owns.1.1, owns.1.2, owns.2, by assumption⟩
+    · cases result
+      match gs with
+      | [] => simp
+      | [g] =>
+        congr 1
+        apply List.map_congr_left
+        intro r _
+        by_cases h : g.declaration = r.name <;> simp [h]
+      | _ :: _ :: _ => rfl
+  contradiction
+
 theorem grants (metadata : String) : KeepsProcedures (HostOwned.bindMetadata metadata) := by
   intro p raw h
   unfold HostOwned.bindMetadata at h
-  obtain ⟨_,_,h⟩ := Result.bind_ok h
-  unfold HostOwned.bind at h
-  dsimp only at h
-  split at h
-  · simp only [pure_bind] at h
-    obtain ⟨_,_,h⟩ := Result.bind_ok h
-    cases h; rfl
-  contradiction
+  obtain ⟨_, _, h⟩ := Result.bind_ok h
+  rw [(granted_records h).2.2]
 
 theorem configured (metadata : Option String) : KeepsProcedures (metadata.elim pure HostOwned.bindMetadata) := by
   cases metadata
