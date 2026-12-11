@@ -11,23 +11,6 @@ namespace Vive.Source.Headers
 open Surface hiding Cursor
 open Rows (Cursor Row)
 
-/-- Each pair brackets one symbolic count, excluding the closing bracket. -/
-def dimensionUses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat) := Id.run do
-  let mut arrays := []
-  let mut uses := #[]
-  for i in [:ts.size] do
-    match ts[i]!.text with
-    | "<" => arrays := (ts[i-1]!.text == "array") :: arrays
-    | ">" => arrays := arrays.drop 1
-    | ">>" => arrays := arrays.drop 2
-    | "," | "[" =>
-      let suffix := ts[i]!.text == "["
-      if (if suffix then i >= suffixEnd else arrays.head? != some true) then continue
-      if let some stop := Frame.Dimension.stop? ts (i+1) suffix then
-        uses := uses.push (i+1,stop)
-    | _ => pure ()
-  return uses
-
 /-- Indexed headers keep their physical source interval even when
     a catalog supplies its first row of fields on the header. -/
 structure HeaderRow extends Row where
@@ -89,7 +72,7 @@ private def scan (src : String) (requests : Bool)
     let mark := fun (s : Substring) => s.dropWhile (fun c => !(c matches ':' | '.' | '+' | '-' | '*' | '/' | '%' | '('))
     unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do continue
     let .ok ts := lexFrame "" r.slice.toString r.number | continue
-    for (i,stop) in dimensionUses ts do
+    for (i,stop) in Frame.Dimension.uses ts do
       info := {info with counts := info.counts.push (ts.extract i stop)}
   if selects && !info.counts.isEmpty then
     if let .ok scope := LocalNames.read none src hidden.get {} then info := {info with types := scope.types}
@@ -110,7 +93,7 @@ def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := 
   let mut start := 0
   -- An index in an inline expression uses its lexical values.
   let headerEnd := (Frame.Logical.bodyMarker? ts (results := true)).getD ts.size
-  for (i,stop) in dimensionUses ts headerEnd do
+  for (i,stop) in Frame.Dimension.uses ts headerEnd do
     let some value := env.bindings[Frame.Dimension.key (ts.extract i stop)]? | continue
     out := (out ++ ts.extract start i).push {ts[i]! with text := value}
     start := stop

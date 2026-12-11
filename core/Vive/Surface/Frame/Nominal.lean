@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.Frame.Data
+import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.Parameters
 import Vive.Source.TypeGroups
 
@@ -212,9 +213,12 @@ def declaration (header : Source.Line) (words : List String) : Except String Sou
           emptyValue? := empty.map (raw, ·)}
 
 def parse (file : Option String) (modifier : List String) : Parse Source.Declaration := do
+  let start := (← get).pos
   let kind ← Surface.take
   let name ← parseWord nameStops
   let words ← definition kind.text name modifier
-  liftM (declaration (declarationLine file kind []) words)
+  let d ← liftM (declaration (declarationLine file kind []) words)
+  let end_ ← get
+  return (Dimension.constants (end_.tokens.extract start end_.pos)).declaration d
 
 end Vive.Surface.Frame.Nominal

@@ -82,13 +82,15 @@ fn caller(n:word):word = sizeof<b.Row>() +% sizeof<array<u8,1_6>>() +% n
         self.check_framed()
 
     def test_grouped_dimensions(self):
-        fn = self.export("""codes Width = First Last
+        (self.work / "tiles.vive").write_text("module tiles;\npub type Tile = u8[(2+3)*4];\n")
+        fn = self.export("""import tiles as t
+codes Width = First Last
 type Row = u16[(Width.len+3)*2]
 struct Grid
   cells:Row[(Width.len+1)*2]
-fn caller(n:word):word = sizeof<Grid>() +% n
+fn caller(n:word):word = sizeof<Grid>() +% sizeof<t.Tile>() +% n
 """, [WORD])
-        assert observe(fn, 1)[0] == 121
+        assert observe(fn, 1)[0] == 141
         self.check_framed()
 
     def test_trailing_dimensions(self):

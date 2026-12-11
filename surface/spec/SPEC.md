@@ -864,9 +864,11 @@ storage rules. For example, `&T[]` expands to `ref<slice<T>>`, and
 These forms work in aliases, signatures, locals, fields and explicit
 type arguments on frame calls. For example, `sizeof<u8[4]>()` and
 `sizeof<array<u8,4>>()` both return 4. A count in a call can use
-unparenthesized arithmetic such as `u16[Width.len+1]`. Frame aliases and
-fields also accept grouped counts. For example, declare
-`type Row = u8[(Width.len+1)*2]` and use `Row` in the call.
+unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
+count, declare `type Row = u8[(Width.len+1)*2]` and use `Row` in the call.
+Aliases and fields in a braced module evaluate counts using integer
+literals, parentheses and the same exact arithmetic. For example,
+`pub type Row = u8[(2+3)*4];` declares a row of 20 octets.
 
 Square brackets on a value select an element or window. If a comma
 separates two comparisons and the brackets index a visible place,
