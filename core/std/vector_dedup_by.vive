@@ -50,9 +50,9 @@ fn finish<T> take scan -> vec ! vec
 
 # A projection can edit its resident on either exit. Each decision visits the
 # later resident first, then the last resident kept in the vector.
-method project_vector_dedup_key<P,T,K> in policy:P item:T key?:K ok = key err =
-method equal_vector_dedup_keys<S,K> in settlement:S left:ref<K> right:ref<K> equal?:word ok = equal err =
-method settle_vector_dedup_value<S,V> in settlement:S value:V ok settlement err settlement
+method project_vector_dedup_key<P,T,K>(policy:P item:T key?:K) ok = key err =
+method equal_vector_dedup_keys<S,K>(settlement:S left right:ref<K> equal?:word) ok = equal err =
+method settle_vector_dedup_value<S,V>(settlement:S value:V) ok settlement err settlement
 
 private record ImplicitDedupSettlement
 
@@ -83,14 +83,14 @@ private fn vector_equal_projected_keys<P,S,T,K> edit policy edit settlement edit
 
 # The comparison borrows neither resident across the next iteration. Its ordinary
 # refusal returns both residents with any edits the policy has already made.
-method same_vector_dedup_items<P,T> in policy:P later:T earlier:T same?:word ok = same err =
+method same_vector_dedup_items<P,T>(policy:P later earlier:T same?:word) ok = same err =
 
 # Shared comparisons borrow both residents and use the same policy for settlement.
-method same_vector_neighbors<P,T> in policy:P later:ref<T> earlier:ref<T> same?:word ok = same err =
+method same_vector_neighbors<P,T>(policy:P later earlier:ref<T> same?:word) ok = same err =
 
 private record MutableDedupComparison
 private record ProjectedDedupComparison
-private method decide_vector_dedup_pair<D,P,S,T,K> in policy:P settlement:S later:T earlier:T same?:word ok = same err =
+private method decide_vector_dedup_pair<D,P,S,T,K>(policy:P settlement:S later earlier:T same?:word) ok = same err =
 
 private fn compare_vector_dedup_items<P,S,T,K> edit policy, settlement edit later earlier -> same
   invoke same_vector_dedup_items policy later earlier same ?

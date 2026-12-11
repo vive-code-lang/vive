@@ -1,6 +1,6 @@
 import slice_chunks_mut.vive
 
-method split_mut_separator<P,T> in policy:P item:ref<T> yes?:word ok = yes err =
+method split_mut_separator<P,T>(policy:P item:ref<T> yes?:word) ok = yes err =
 
 private record MutableSplitEnds
 private record MutableSplitLimit
