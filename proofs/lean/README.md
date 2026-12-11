@@ -152,10 +152,11 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
   [`Imports.visible_iff`](ViveProofs/Imports/Visibility.lean#L62) identifies the local and imported families when each has one source.
   [`Codes.column_owner`](ViveProofs/Codes/Access.lean#L87) identifies the family of a qualified column read.
   [`CodeColumns.elaborate_iff`](ViveProofs/CodeColumns/Document.lean#L106) gives the emitted header and numeric tables for attribute rows. [`CodeColumns.archive_roundtrip`](ViveProofs/CodeColumns/Archive.lean#L34) recovers their index.
+  [`Valid.archived_bytes`](ViveProofs/CodeColumns/Archive.lean#L63) recovers the physical bytes and length of an archived cell. [`Rendered.source_bytes`](ViveProofs/Parser/Family/Projection/Splice.lean#L201) proves that a source splice joins the selected bytes in row order.
 - [`nameof`](../../core/Vive/Compiler/Correspondence/Framed/CodeNames.lean) reads a spelling by tag.
   For arithmetic indexing, [`Codes.Group.accepts_name`](ViveProofs/Codes/Spelling/Rows.lean#L181) proves that the word tests admit exactly the assigned tags, and [`Codes.Group.named_row`](ViveProofs/Codes/Spelling/Rows.lean#L140) identifies their rows regardless of declaration order.
   [`Codes.Group.sparse_keys`](ViveProofs/Codes/Spelling/Rows.lean#L222) identifies the strictly increasing keys for a sparse lookup.
-  [`Codes.packed_at`](ViveProofs/Codes/Spelling/Packed.lean#L116) recovers each fitting key or offset from its little-endian bytes.
+  [`Codes.packed_at`](ViveProofs/Codes/Spelling/Packed.lean#L97) recovers each fitting key or offset from its little-endian bytes.
   If the total UTF-8 byte count fits in a `word`, [`Codes.Group.spelling_window`](ViveProofs/Codes/Spelling.lean#L181) identifies each row’s UTF-8 bytes and [`Codes.Group.regular_window`](ViveProofs/Codes/Spelling.lean#L203) connects the window to its declared tag under arithmetic indexing.
   With Reference views of the decoded literals, [`Codes.SpellingWindow.reference`](ViveProofs/Codes/Spelling/Reference.lean#L29) proves the two endpoint loads and the bytes between them. [`Codes.Group.sparse_read`](ViveProofs/Codes/Spelling/Reference.lean#L54) proves the key load.
 - A family’s `lookup` worker finds a tag by spelling or byte column. [`Codes.Lookup.certify`](ViveProofs/Codes/Lookup.lean#L20) checks the [selected worker](ViveProofs/Codes/Lookup/Worker.lean) against the original family.

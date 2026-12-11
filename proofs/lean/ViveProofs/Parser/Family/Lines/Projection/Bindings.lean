@@ -15,7 +15,7 @@ namespace Projection
 open Vive.Core.Result (bind_ok)
 open Vive.Surface.Frame (CodeGroup)
 open Vive.Surface.Frame.CodeColumns (bindings Column cell)
-open CodeColumns (Meaning)
+open CodeColumns (Meaning escapeDigit)
 
 private theorem raw (h : Items d) (j : Nat) : Written d.body[j+1]!.words := by
   by_cases ok : j+1 < d.body.size
@@ -49,11 +49,8 @@ theorem encoded (bytes : List UInt8) : Single (Text.Hex.encode bytes) := by
 private theorem push_char (ok : Single s) (h : c ≠ '\n') : Single (s.push c) :=
   List.not_mem_append ok (by simp [Ne.symm h])
 
-private def escaped (x : String × Bool) (c : Char) : String × Bool :=
-  ((if x.2 then x.1 ++ "\\x" else x.1).push c, !x.2)
-
 private theorem escaped_line (src : '\n' ∉ xs) (init : Single x.1) :
-    Single (List.foldl escaped x xs).1 := by
+    Single (List.foldl escapeDigit x xs).1 := by
   induction xs generalizing x with
   | nil => exact init
   | cons c cs ih =>
@@ -66,10 +63,7 @@ private theorem escaped_line (src : '\n' ∉ xs) (init : Single x.1) :
     · exact init
 
 theorem token_line (h : Single hex) : Single (Vive.Surface.Frame.CodeColumns.byteToken hex) := by
-  have same : String.foldl escaped ("\"",true) hex = hex.toList.foldl escaped ("\"",true) :=
-    Text.Suffix.foldl (i := 0) (Text.Suffix.start hex) _ _
-  change Single ((hex.foldl escaped ("\"",true)).1.push '"')
-  rw [same]
+  rw [CodeColumns.token_fold]
   exact push_char (escaped_line h (by decide)) (by decide)
 
 private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .ok rows) (ok : Book g) : ∀ vs ∈ rows.toList, Written vs.toList := by
