@@ -29,6 +29,11 @@ def bind_edits(member, client, positions):
             arg["binding"] = {"edit": {"source": arg["name"]}}
 
 
+def declaration_name(spelling):
+    """Checked headers retain type parameters after the member name."""
+    return spelling.partition("<")[0]
+
+
 def contract_index(image, *, published=None):
     index = {}
     # A mode or result-order edit can change a caller's lowering without
@@ -42,19 +47,19 @@ def contract_index(image, *, published=None):
         for d in module["declarations"]:
             words = d["header"]["words"]
             if defaults := d.get("fieldDefaults"):
-                name = words[words.index("record") + 1].partition("<")[0]
+                name = declaration_name(words[words.index("record") + 1])
                 field_defaults[name] = defaults
             proc = d.get("procedure")
             if proc:
                 if words[0] != "private":
-                    name = proc["name"].partition("<")[0]
+                    name = declaration_name(proc["name"])
                     frames[name] = proc["frame"]
                     if method := proc["frame"].get("providerMethod"):
                         providers.setdefault(method, set()).add("proc/" + name)
             elif words[0] == "record" and "(" in words:
                 # The checked layout keeps only stored fields. Clients also
                 # observe the selections in the canonical source header.
-                selected_fields[words[1].partition("<")[0]] = words[2:]
+                selected_fields[declaration_name(words[1])] = words[2:]
             elif words[0] not in ("import", "record", "resource", "variant"):
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     for m in image["members"]:
