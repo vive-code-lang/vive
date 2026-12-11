@@ -24,5 +24,6 @@ def main (args : List String) : IO Unit := do
   let root ← match args with
     | [] => pure none
     | [dir] => pure (some (System.FilePath.mk dir))
-    | _ => throw <| IO.userError "usage: lean --run AuditProject.lean [core-directory]"
+    | _ => throw <| IO.userError "usage: proofAudit [core-directory]"
+  initSearchPath (← findSysroot)
   IO.println (← auditProject root).compress

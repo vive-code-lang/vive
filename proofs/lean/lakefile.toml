@@ -1,6 +1,6 @@
 name = "viveProofs"
 version = "0.1.0"
-defaultTargets = ["ViveProofs"]
+defaultTargets = ["ViveProofs", "proofAudit"]
 
 [[require]]
 name = "vive"
@@ -8,5 +8,10 @@ path = "../../core"
 
 [[lean_lib]]
 name = "ViveProofs"
-globs = ["ViveProofs.*", "AuditProject"]
+globs = ["ViveProofs.*"]
+moreLeanArgs = ["--error=hasSorry"]
+
+[[lean_exe]]
+name = "proofAudit"
+root = "AuditProject"
 moreLeanArgs = ["--error=hasSorry"]
