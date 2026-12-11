@@ -57,6 +57,9 @@ Use `word`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`
 and `bool` directly. Integer widths set the checked range. For a
 [signed difference of two bytes](spec/examples/value-widths.vive),
 convert both inputs to `i16` before subtracting.
+For a byte `x:u8`, `word(~x)` flips eight bits before widening.
+`~word(x)` flips all 64 bits. A named domain such as `domain Octet = u8;`
+sets the interval and keeps the 64-bit carrier.
 
 <!-- vive:run -->
 ```sh
@@ -160,9 +163,11 @@ pub domain Index = 0..65535;
 pub at(view data:Bytes, i:Index)->Digit { return data[i]; }
 ```
 
-Likewise, `n:Index := data.len;` checks the length against `Index`. In an
-unannotated local, write `n := Index(data.len);`. For arithmetic, choose
-the domain before computing, as in `Digit(data[i]) + 1`.
+`n:Index := data.len;` checks the length against `Index`. In
+`total += data[i];` the byte must fit the domain of `total` before
+addition. An unannotated local can take its type from a later use.
+If the domain is ambiguous, choose it explicitly, as in `Digit(data[i]) == 0`.
+Keep `Digit(data[i])` when widening to another domain if the digit check matters.
 [Checked reads](spec/SPEC.md#s-library-018)
 
 For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`

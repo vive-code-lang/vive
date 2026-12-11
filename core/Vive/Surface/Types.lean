@@ -100,6 +100,12 @@ def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
     return ⟨d.lo,d.hi⟩
   | _ => none
 
+/-- Unsigned built-ins complement their representation bits. Signed values
+    are sign-extended and declared intervals use the full word carrier. -/
+def TypeEnv.complementMask (e : TypeEnv) (ty : Ty) : UInt64 := Id.run do
+  let some (.integer d) := Intrinsic.lookup? ty.spelling e.declared | return -1
+  return if d.rep.signed then -1 else d.hi.toNat.toUInt64
+
 /-- A resolved type keeps its meaning across module boundaries. In a
     local body a helper wins even while its signature awaits inference. -/
 def TypeEnv.converts (e : TypeEnv) (t : Token) :=
@@ -176,7 +182,7 @@ def TypeEnv.width (e : TypeEnv) (ty : Ty) : Nat :=
 
 inductive CallTarget where
   | procedure (name : String)
-  | convert (type : Ty)
+  | convert
   | lanes
   | record (type : Ty)
   | alternative (type : Ty) (ordinal : Nat)
@@ -187,6 +193,10 @@ structure ExprInfo where
   constant : Option Int := none
   call : Option CallTarget := none
   deriving Inhabited, Repr
+
+/-- Explicit calls and checked projections convert to their solved site type. -/
+def ExprInfo.conversion? (info : ExprInfo) : Option Ty :=
+  if info.call matches some .convert then some info.type else none
 
 abbrev SiteMap (α : Type) := Std.HashMap (Nat × Nat) α
 
