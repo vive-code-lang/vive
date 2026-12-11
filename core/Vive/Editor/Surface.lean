@@ -211,10 +211,14 @@ private def blockEnds (doc : Document) : Surface.SiteMap Position := Id.run do
       else if let head :: _ := stack then ends := ends.insert t.toSite.key head
   return ends
 
+def Index.valueSpelling (index : Index) : Surface.Ty → String :=
+  let names := index.typeNames
+  let origin? := index.typeOrigin?
+  Surface.Driver.valueTypeSpelling fun n => names[n]? <|> origin? n
+
 def Index.scalarLocals (index : Index) (functions : Array Surface.CheckedFunction) : Index := Id.run do
   let d := index.doc
-  let names := index.typeNames
-  let display := Surface.Driver.valueTypeSpelling fun n => names[n]?
+  let display := index.valueSpelling
   let ends := blockEnds d
   let mut idx := index
   for f in functions do

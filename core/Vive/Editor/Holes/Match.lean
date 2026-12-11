@@ -24,6 +24,7 @@ structure Context where
   src : Core.Program
   peers : List Peer
   typeName? : String → Option String
+  display : Surface.Ty → String
   names : Std.HashSet String
 
 /-- Both clients need the checked text. Only a full hole report needs
@@ -297,7 +298,7 @@ private def valueConstructors (ctx : Context) (vars : List (String × Surface.Ty
 def valueReply (ctx : Context) (visible : List (String × Surface.Ty)) (v : Edits.Value) : Reply := Id.run do
   let ty := v.fn.result
   let range? := v.domain?.map fun d => (d.lower,d.upper)
-  let display := Surface.Driver.valueTypeSpelling ctx.typeName?
+  let display := ctx.display
   let vars := visible.mergeSort (·.1 < ·.1)
   let mut names := vars.filterMap fun (n,t) => if t == ty then some n else none
   if ty == .named "Bool" then names := names ++ ["false","true"]

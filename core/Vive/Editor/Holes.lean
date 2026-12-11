@@ -113,9 +113,10 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     | none =>
       let names := (idx?.map (·.typeNames)).getD {}
       fun n => names[n]?
+  let display := (idx?.map Index.valueSpelling).getD (Surface.Driver.valueTypeSpelling lookup?)
   let ctx : Context := ⟨input,effects,requirements,Requirements.indexCalls generic,
     p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
-    lookup?, Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
+    lookup?,display,Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
   let mut reports : Std.HashMap String (Array Reply) := {}
   for (q,decl,sites) in points do
     let states ← Compiler.Inspect.sites p q effects (sites.map Prod.fst)

@@ -268,6 +268,7 @@ pub domain N = 0..99;
 pub record Pair { low high:N; }
 pub sum Choice { Empty, Both(Pair) }
 """)
+    (work / "helper.vive").write_text("module helper; import types as t; pub read(c:t.Choice) -> word => 7;")
     path = work / "client.vive"
     path.write_text("""module client; import types as t;
 pub pair(low high:t.N) -> t.Pair => ??pair;
@@ -275,7 +276,7 @@ pub choose(p:t.Pair) -> t.Choice => ??choice;
 pub result(n:t.N) -> Result[t.N,t.N] => ??result;
 """)
     (work / "vive.toml").write_text('[package]\nname="pairs"\nversion="1"\n' + "".join(
-        f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in ("client", "types")))
+        f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in ("client", "helper", "types")))
     for context in ((), ("--project", work)):
         pair, choice, result = query(path, *context)
         assert "t.Pair(low, high)" in options(pair)
@@ -283,6 +284,10 @@ pub result(n:t.N) -> Result[t.N,t.N] => ??result;
         assert result["expected"][0]["type"] == "Result[t.N,t.N]"
         assert {"Ok(n)", "Err(n)"} <= options(result).keys()
         assert not query(path, *context, pair="t.Pair(low, high)", choice="t.Choice.Both(p)", result="Err(n)")
+    path.write_text("module client; import helper as h; pub use() -> word => h.read(??choice);")
+    choice, = query(path, "--project", work)
+    assert choice["expected"][0]["type"] == "pairs.types.Choice"
+    assert not options(choice)
 
 
 def large_draft(path):

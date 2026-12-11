@@ -255,10 +255,20 @@ private def context (r : SourceRequest) (img : PackageImage) (a : Admitted) (pat
   let owner ← (sources.scope.module? m.name).toOption
   return ⟨sources.scope,owner,disk,{}⟩
 
+private def publicTypes (ctx : Surface.Package.Names) : Std.HashMap String String := Id.run do
+  let mut names := {}
+  for (_,m) in ctx.scope.modules do
+    let qualifier := Surface.Package.reexportQualifier ctx.scope ctx.owner m
+    for (n,d) in m.types do
+      if d.isPublic then
+        names := names.insert (Surface.Package.memberName m.package m.name n) (qualifier ++ "." ++ n)
+  return names
+
 def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatalog) : Index := Id.run do
   let calls := idx.calls
   let shown := (Surface.Package.frameTypeNames ctx.scope ctx.owner).insertMany idx.typeNames
-  let mut idx := {idx with typeNames := shown.bindings}
+  let origins := Thunk.mk fun _ => publicTypes ctx
+  let mut idx := {idx with typeNames := shown.bindings, typeOrigin? := fun n => origins.get[n]?}
   let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: ctx.owner.imports.toList
   for (alias,key) in aliases do
     let .ok m := ctx.scope.module? key | continue

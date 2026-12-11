@@ -143,6 +143,8 @@ Completions list matching locals, moves and loans first, followed by literals, m
 
 For a record or tagged result, the server matches visible inputs by field name or unambiguous type. In a value function, it suggests constructors for copyable records, sums and `Result`. With `import types as t;`, a hole of type `t.Choice` can offer `t.Choice.Empty()` and `t.Choice.Both(p)` when `p` has the required type. For `Result[t.N,t.N]` and one input `n:t.N`, it offers `Ok(n)` and `Err(n)`.
 
+An imported function can require a public type from a third module. In a project, the expected type then includes its declaring package and module, such as `pairs.types.Choice`. Import that module to see its constructors.
+
 In a frame, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. For a single-field wrapper, `move box.item` consumes the wrapper and returns its contents. When destructuring a record, suggestions prefer the local field binding. Without a local binding, a nested field keeps a source path such as `row.box.data`. Private fields stay private across imports.
 
 At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. The matcher also restores fields opened by updates such as `box.count +%= 1` and calls such as `size(edit row.box.data)?`. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
