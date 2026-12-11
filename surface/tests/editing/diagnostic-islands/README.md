@@ -139,7 +139,7 @@ Run from the repository root:
   config=$(mktemp --suffix=.toml)
   trap 'rm -f "$config"' EXIT
   cat lakefile.toml > "$config"
-  printf '\\n[[lean_exe]]\\nname = "diagnosticSnapshot"\\nsrcDir = "../surface/tests/editing/diagnostic-islands"\\nroot = "Snapshot"\\n' >> "$config"
+  printf '\n[[lean_exe]]\nname = "diagnosticSnapshot"\nsrcDir = "../surface/tests/editing/diagnostic-islands"\nroot = "Snapshot"\n' >> "$config"
   lake -f "$config" build surfaceCompiler diagnosticSnapshot
 ) &&
 python3 -B surface/tests/editing/diagnostic-islands/compiled_edit.py \
