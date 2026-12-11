@@ -1,5 +1,5 @@
 import Vive.Core.Reference.Primitive
-import Vive.Memory
+import Vive.Memory.Spans
 import Vive.Core.IndexedBuffer
 import Vive.Core.Compaction
 import Vive.Core.Reference.Operations

@@ -3,8 +3,8 @@ import Vive.Surface.Elaboration.Templates
 import ViveProofs.Surface.Rewrite.Decision
 import ViveProofs.Surface.Rewrite.Total
 
-/-! Closing a numeric instance substitutes one spelling at the
-    binder’s type and call references. All other authored tokens
+/-! Closing a numeric instance marks the binder’s type and call
+    references with their resolved numeric type. Other authored tokens
     keep their values. The lexical tree relation covers every
     statement, expression and pattern in the body. -/
 
@@ -17,14 +17,15 @@ open Rewrite (Optional Paired bind_ok pure_ok Possible)
 open Elaboration.Templates (substitute instantiate)
 
 def Replaces (binder : String) (arg : Ty) (t u : Token) :=
-  (t.text = binder ∧ u = {t.toSite.token arg.spelling with width := t.width}) ∨ (t.text ≠ binder ∧ u = t)
+  (t.text = binder ∧ u = {t.toSite.token arg.spelling with role := .numeric, width := t.width}) ∨
+    (t.text ≠ binder ∧ u = t)
 
 theorem replaces_iff (binder : String) (arg : Ty) (t u : Token) :
     Replaces binder arg t u ↔ substitute binder arg t = u := by
   by_cases eq : t.text = binder <;> simp [Replaces, substitute, eq, Site.token] <;> exact eq_comm
 
 def substitution (binder : String) (arg : Ty) : Rewrite.Policy :=
-  ⟨Replaces binder arg, Replaces binder arg, fun _ _ => True⟩
+  ⟨Replaces binder arg, Replaces binder arg⟩
 
 theorem sites (binder : String) (arg : Ty) : Rewrite.Sites (substitution binder arg) := by
   rintro a b (⟨_,rfl⟩ | ⟨_,rfl⟩) <;> rfl
@@ -34,7 +35,7 @@ theorem implemented (binder : String) (arg : Ty) :
   constructor <;> simp [Elaboration.Templates.rewrite, substitution, replaces_iff, pure_ok]
 
 theorem total (binder : String) (arg : Ty) : Rewrite.Total (Elaboration.Templates.rewrite binder arg) :=
-  ⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩, fun _ _ => ⟨_, rfl⟩⟩
+  ⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩⟩
 
 def Reference (binder : String) (arg : Ty) : TypeRef → TypeRef → Prop
   | .named t, .named u => Replaces binder arg t u
@@ -44,7 +45,7 @@ def Reference (binder : String) (arg : Ty) : TypeRef → TypeRef → Prop
 
 theorem reference_iff (binder : String) (arg : Ty) (r s : TypeRef) :
     Reference binder arg r s ↔ Elaboration.Templates.typeRef binder arg r = s := by
-  cases r <;> cases s <;> simp [Reference, Elaboration.Templates.typeRef, replaces_iff]
+  cases r <;> cases s <;> simp [Reference, Elaboration.Templates.typeRef, TypeRef.mapNamesM, replaces_iff]
 
 theorem optional_iff (binder : String) (arg : Ty) (r s : Option TypeRef) :
     Optional (Reference binder arg) r s ↔ r.map (Elaboration.Templates.typeRef binder arg) = s := by

@@ -186,7 +186,7 @@ theorem value (found : t.graph.findProc? name = some q)
 theorem framed (found : t.graph.findProc? name = some q)
     (selected : Selection.instanceOf t.named name = some i)
     (source : catalog i.name = .ok (some (.framed s))) :
-    ∃ f : Frame.Translation {s with inst := i.types} t.selection.context t.graph q,
+    ∃ f : Frame.Translation (s.specialize i.types) t.selection.context t.graph q,
       t.whole.meaning.findProc? name = some f.proc := by
   obtain ⟨_, same, f, read⟩ := t.whole.framed (t.covered found).1 selected source
   cases Option.some.inj (same.symm.trans found)

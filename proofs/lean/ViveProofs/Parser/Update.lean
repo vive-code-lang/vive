@@ -22,17 +22,6 @@ structure Change (p q : Parts) (lo hi : Cursor) : Prop where
   body : Lifts p.body q.body lo hi
   stmt : Lifts p.stmt q.stmt lo hi
 
-private theorem numeric_iff : (IntegerOp.parse? word).isSome ↔ 5 ≤ priority word := by
-  constructor
-  · intro hit
-    unfold IntegerOp.parse? at hit
-    split at hit <;> try decide +kernel
-    unfold IntegerOp.shift? at hit
-    split at hit <;> first | decide +kernel | contradiction
-  · intro h
-    have all : ∀ row ∈ precedences, 5 ≤ row.2 → (IntegerOp.parse? row.1).isSome := by decide +kernel
-    exact all _ (priority_mem (by omega)) h
-
 inductive AssignmentOp : Cursor → Option Token → Cursor → Prop where
   | plain (eq : (token s).text = "=") : AssignmentOp s none (advance s)
   | compound (numeric : 5 ≤ priority (token s).text) (eq : (token (advance s)).text = "=") :
@@ -170,8 +159,8 @@ theorem namedUpdate_iff (other : (token s).text ∉ heads) :
       | absent bare =>
         simp only [eq, String.reduceEq, not_true_eq_false, not_false_eq_true, true_and, false_and, or_false, false_or]
         exact ⟨_,_,val,.inr ⟨kw,_,body,rfl⟩⟩
-      | names left nonempty first rest right =>
+      | names left nonempty bindings right =>
         simp only [left, String.reduceEq, not_true_eq_false, not_false_eq_true, true_and, false_and, or_false, false_or]
-        exact ⟨_,_,.names left nonempty first rest right,eq,_,_,val,kw,_,body,rfl⟩
+        exact ⟨_,_,.names left nonempty bindings right,eq,_,_,val,kw,_,body,rfl⟩
 
 end ViveProofs.Parser.Commands

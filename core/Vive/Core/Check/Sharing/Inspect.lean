@@ -64,12 +64,10 @@ private abbrev Candidate := Nat × ProcInstance × List Nat
 private def Site (p : Checked) (caller : Proc) (slots : Array Slot) (first : Nat) (c : Candidate) :=
   ∀ arg ∈ candidateArguments slots first c.2.2, Required p caller slots c.2.1 arg
 
-private def length (d : Proc) := d.args.length + d.locals.length
-
 private def Each (p : Checked) (pair : CheckedProc × Proc) :=
-  let first := length pair.2
+  let first := pair.2.slotCount
   let q := pair.1
-  ∀ call ∈ candidateCalls q (length q.decl) first, Site p q.decl (ValueInputs.bodyScope q.decl).slots.toArray first call
+  ∀ call ∈ candidateCalls q q.decl.slotCount first, Site p q.decl (ValueInputs.bodyScope q.decl).slots.toArray first call
 
 private theorem inspected (ok : checkCalls p sources = .ok ()) :
     ∀ pair ∈ p.procs.zip sources, Each p pair := by
@@ -78,20 +76,20 @@ private theorem inspected (ok : checkCalls p sources = .ok ()) :
   obtain ⟨_,outer,_⟩ := bind_ok ok
   exact (maintaining (Known p) (Each p) outer (by simp [Known,BankEffects.Closed]) (by
     rintro ⟨q,src⟩ ⟨shared,seen⟩ state initial h
-    by_cases empty : (candidateCalls q (q.decl.args.length + q.decl.locals.length) (src.args.length + src.locals.length)).isEmpty <;>
+    by_cases empty : (candidateCalls q q.decl.slotCount src.slotCount).isEmpty <;>
       simp only [empty,if_true,if_false,pure_bind] at h
     · cases h
-      exact ⟨_,rfl,initial,by simp [Each,length,List.isEmpty_iff.mp empty]⟩
+      exact ⟨_,rfl,initial,by simp [Each,List.isEmpty_iff.mp empty]⟩
     obtain ⟨_,calls,h⟩ := bind_ok h
     cases h
     let slots := (ValueInputs.bodyScope q.decl).slots.toArray
-    let first := length src
+    let first := src.slotCount
     refine ⟨_,rfl,maintaining (Known p) (Site p q.decl slots first) calls initial ?_⟩
     rintro ⟨pc,inst,args⟩ ⟨shared,seen⟩ state initial h
-    by_cases empty : (candidateArguments (ValueInputs.bodyScope q.decl).slots.toArray (src.args.length + src.locals.length) args).isEmpty <;>
+    by_cases empty : (candidateArguments (ValueInputs.bodyScope q.decl).slots.toArray src.slotCount args).isEmpty <;>
       simp only [empty,if_true,if_false,pure_bind] at h
     · cases h
-      exact ⟨_,rfl,initial,by simp [Site,slots,first,length,List.isEmpty_iff.mp empty]⟩
+      exact ⟨_,rfl,initial,by simp [Site,slots,first,List.isEmpty_iff.mp empty]⟩
     obtain ⟨_,args,h⟩ := bind_ok h
     cases h
     refine ⟨_,rfl,maintaining (Known p) (Required p q.decl slots inst) args initial ?_⟩
@@ -150,7 +148,7 @@ private theorem repeated_checked (p : Checked) (scan : checkCalls p sources = .o
   let slots := (ValueInputs.bodyScope q.decl).slots.toArray
   have calls := inspected scan (q,src) mem
   have selected := calls _ (repeated_candidate hit repeat_)
-  have present : (slot,index) ∈ candidateArguments slots (length src) args := by
+  have present : (slot,index) ∈ candidateArguments slots src.slotCount args := by
     simp only [candidateArguments,List.mem_filter,Bool.or_eq_true,Bool.and_eq_true]
     exact ⟨pos,.inr ⟨sort,decide_eq_true many⟩⟩
   exact selected _ present

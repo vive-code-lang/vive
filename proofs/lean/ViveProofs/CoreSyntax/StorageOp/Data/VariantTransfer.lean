@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Data
 import ViveProofs.CoreSyntax.StorageOp.Data.Variant
 import ViveProofs.CoreSyntax.StorageOp.Guards
 
@@ -6,7 +7,8 @@ import ViveProofs.CoreSyntax.StorageOp.Guards
     payload slots of a checked variant transfer. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Data
 open Vive.Core
-open Check (resolveVariant unique_iff)
+open Vive.Identifier (distinct_iff)
+open Check (resolveVariant)
 open Header (bind_iff)
 
 private theorem opens (origin : String) (mode : Bool) (r : Record) :
@@ -32,7 +34,7 @@ theorem variant_iff : resolveVariant p s mode name arm ws = .ok op ↔ Variant p
     let loan := borrowed mode (s.slot i).ty
     have receiver : Receiver mode (s.slot i).ty key args loan := receiver_iff.mp ⟨ty,rfl⟩
     refine ⟨i,tag,loan,_,ids,slot,⟨key,args,r,receiver,lookup.mp decl,allowed,(index_iff ..).mp found,rfl⟩,
-      (Assignment.combined _ (payload loan) s).mp ⟨count,assigned⟩,(unique_iff _).mp distinct,Except.ok.inj eq⟩
+      (Assignment.combined _ (payload loan) s).mp ⟨count,assigned⟩,distinct_iff.mp distinct,Except.ok.inj eq⟩
   · rintro ⟨i,tag,loan,_,ids,slot,⟨key,args,r,rec_,find,allowed,index,rfl⟩,assign,distinct,rfl⟩
     obtain ⟨ty,mode_⟩ := receiver_iff.mpr rec_
     subst loan
@@ -45,7 +47,7 @@ theorem variant_iff : resolveVariant p s mode name arm ws = .ok op ↔ Variant p
       refine bind_iff.mpr ⟨r,lookup.mpr find,?_⟩
       simp only [pure_bind,refused_bind,require,opens,
         (index_iff ..).mpr index,beq_iff_eq]
-      refine ⟨allowed,count,bind_iff.mpr ⟨ids,?_,bind_iff.mpr ⟨(),(unique_iff _).mpr distinct,?_⟩⟩⟩
+      refine ⟨allowed,count,bind_iff.mpr ⟨ids,?_,bind_iff.mpr ⟨(),distinct_iff.mpr distinct,?_⟩⟩⟩
       · exact read
       · rfl
     next no => exact (no _ _ ty).elim

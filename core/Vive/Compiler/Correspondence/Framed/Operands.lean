@@ -18,6 +18,7 @@ def address (e : Expr) : Read (String × List String) := do
 
 def declaredType? (e : Expr) : Read (Option Core.Ty) := do
   let calls := (← read).calls
+  if ← Surface.Frame.readsByteColumn indexedTable? e then return some .bytes
   if let some path := components e then
     return (← nameType (".".intercalate path)).bind calls.storageType?
   let some p ← selected? e | return none
@@ -56,7 +57,8 @@ def byteAccess (e : Expr) : Read (Expr × Nat) := do
   if let some (src,field) ← packedMember? e then
     if field.offset.isNone then
       return (.field src (e.site.token field.format.spelling),field.format.layout.bytes)
-  let extent ← if e matches .window .. then (← read).calls.byteReceiver? declaredType? e
+  let extent ← if ← Surface.Frame.readsByteColumn indexedTable? e then pure (some (e,Core.Ty.bytes))
+    else if e matches .window .. then (← read).calls.byteReceiver? declaredType? e
     else byteProjection? e
   if let some (base,.bytes) := extent then
     return (.field base (base.site.token "u8"), 1)
@@ -71,8 +73,10 @@ def initialType (ty : String) (e : Expr) : Read String := do
   let s ← get
   return ctx.calls.initialType ctx.source.signature s.scope.names.place (s.types[·]?) ty e
 
-def heldDescriptor? (e : Expr) : Read (Option Core.Ty) :=
-  return ← (← read).calls.heldDescriptor? declaredType? e
+def heldDescriptor? (e : Expr) : Read (Option Core.Ty) := do
+  if let some (src,ty) ← byteProjection? e then
+    if ← Surface.Frame.readsByteColumn indexedTable? src then return some ty
+  (← read).calls.heldDescriptor? declaredType? e
 
 def borrowType (e : Expr) : Read String := do
   if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
@@ -126,10 +130,10 @@ def hostStorage? (e : Expr) : Read (Option String) :=
 def staticFloat (ctx : Context) (name : String) : Bool :=
   name == "static" && resolveTarget ctx name == name && reflectionAvailable ctx name
 
-def floatIntrinsic? (ctx : Context) (target : String) : Option Nat := do
-  let arity ← Source.floatIntrinsicArity? target
+def floatIntrinsic? (ctx : Context) (target : String) : Option Source.FloatIntrinsic := do
+  let op ← Source.FloatIntrinsic.ofName? target
   guard (reflectionAvailable ctx target)
-  return arity
+  return op
 
 def contextualFloat (ctx : Context) : Expr → Bool
   | .name t => t.isDecimal
@@ -166,10 +170,11 @@ def typeFor : Expr → Read String
     let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)
       | throw "expected a contiguous sequence"
     return ty
-  | .unary op arg => do
+  | e@(.unary op arg) => do
     if op.text == "edit" then
       if let some (_,ty) ← byteProjection? arg then return (Core.Ty.bytesOf true ty.packedFormat?).spelling
     if op.text == "&" then return ← borrowType arg
+    if Surface.Frame.negativeAtom e && (← read).source.body.logical.isSome then return "i64"
     if op.text == "move" then
       let (root, fields) ← address arg
       return (← typeOf (".".intercalate (root :: fields))).getD "word"
@@ -238,7 +243,7 @@ def put (site : Site) (target : Option String) (value : String) : Read String :=
   let ty := (← typeOf dst).getD "word"
   let from_ := (← typeOf value).getD "word"
   let shapes := (← read).source.environment.shapes
-  if ← fixed ty then
+  if (← fixed ty) && !(← read).calls.reborrows from_ then
     effect site "int.set" [dst,value]
     return dst
   if let some (length,op) := (← read).calls.wholeRead? from_ then
@@ -328,9 +333,10 @@ def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String
   openRange site "bytes.window" dst root "0" size
   return dst
 
-def withPackedPlace (base : Expr) (editing : Bool)
+/-- Use a descriptor directly or borrow the owner's whole extent for
+    the duration of one selector or consecutive field sequence. -/
+def withPackedSource (src : Expr) (editing : Bool)
     (access : String → String → Read Unit) : Read Unit := do
-  let .field src _ := base | throw "expected a packed selector"
   let site := src.site
   let (name,fields) ← address src
   let root := ".".intercalate (name :: fields)
@@ -345,29 +351,36 @@ def withPackedPlace (base : Expr) (editing : Bool)
   access window op
   effect site "drop" [window]
 
+def withPackedPlace (base : Expr) (editing : Bool)
+    (access : String → String → Read Unit) : Read Unit := do
+  let .field src _ := base | throw "expected a packed selector"
+  withPackedSource src editing access
+
 def carrier (root : String) : Read String := do
   let some kind := (← typeOf root).bind (← read).calls.wordView?
     | throw s!"unsupported carrier at '{root}'"
   return kind
 
+def orderedField (t : Surface.Token) : Read (Expr × Surface.Frame.PackedLayout) := do
+  let [base,width] := t.text.splitOn "." | throw "expected a view and packed width"
+  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
+  return (.name {t with text := base},fmt)
+
 /-- A zero selector chooses little-endian byte order. Each arm issues
     one read or write, using operands captured before the split. -/
-def packed (site : Site) (receiver selector : String)
-    (access : String → String → Read Unit) : Read Unit := do
-  let [base, width] := receiver.splitOn "." | throw "expected a view and packed width"
-  let root ← name base
-  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
+def packedOrder (site : Site) (fmt : Surface.Frame.PackedLayout) (selector : String)
+    (access : String → Read Unit) : Read Unit := do
   let le := fmt.raw ++ "le"
   let be := fmt.raw ++ "be"
   if let some n := selector.toNat? then
-    return ← access root (if n == 0 then le else be)
+    return ← access (if n == 0 then le else be)
   let big ← label
   let end_ ← label
   effect site "eq" [selector, "0"] (.otherwise big)
-  access root le
+  access le
   goto site end_
   mark site big
-  access root be
+  access be
   mark site end_
 
 def integerInto (site : Surface.Site) (promotion : Option Core.IntDomain) (dst src : String) : Read Unit := do
@@ -449,6 +462,8 @@ def load (site : Site) (base : Expr) (index : Read String) (target : Option Stri
 
 def projection (e : Expr) (target : Option String) : Read String := do
   let .field base f := e | throw "expected a field access"
+  if let some n ← liftM (Surface.Frame.byteLiteralProperty? base f.text) then
+    return ← put f.toSite target (toString n)
   if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
     return ← load site src (pure (toString offset)) target
   let site := f.toSite

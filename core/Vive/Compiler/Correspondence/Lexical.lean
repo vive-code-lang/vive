@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Correctness
 import Vive.Compiler.Correspondence.Values.Lowering
+import Vive.Core.Result.Lists
 
 /-! Read the resolved lexical body and validate it against the selected
     worker. Positions suggested by lowering guide the search. The
@@ -71,17 +72,6 @@ def hints (src : Expression.Source) (q : CheckedProc) : Result Hints := do
     return Count.Places.mk (.reg i) limit test step
   return {pc,home,parameter := home ∘ src.fn.decl.name.toSite.token,count}
 
-private theorem arity_of_map {f : α → Result β} {xs : List α} (h : xs.mapM f = .ok ys) :
-    ys.length = xs.length := by
-  induction xs generalizing ys with
-  | nil => cases h; rfl
-  | cons x xs ih =>
-    rw [List.mapM_cons] at h
-    obtain ⟨_,_,next⟩ := Result.bind_ok h
-    obtain ⟨_,rest,done⟩ := Result.bind_ok next
-    cases done
-    simp [ih rest]
-
 theorem Procedure.param_count (read : Procedure.read types fn = .ok p) : p.params.length = fn.params.size := by
   obtain ⟨_,ps,read⟩ := Result.bind_ok read
   simp only [Procedure.fromParams] at read
@@ -91,7 +81,7 @@ theorem Procedure.param_count (read : Procedure.read types fn = .ok p) : p.param
     obtain ⟨_,_,r⟩ := Result.bind_ok r
     obtain ⟨_,_,r⟩ := Result.bind_ok r
     cases r
-    exact arity_of_map ps
+    exact Result.mapM_length ps
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) where
   declaration : Procedure

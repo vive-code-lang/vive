@@ -87,7 +87,7 @@ theorem Inside.host (flow : Follows l r) (sg : Subgraph l r) (names : NamesMatch
     · obtain ⟨_,read,rfl,_⟩ := HostRecipe.headerLinks_iff.mp h
       exact included read
 
-variable (old : Plans.Certificate p es trust o obj pub mode none out l ws hs)
+variable (old : Plans.Certificate p es trust ⟨o,obj,pub,mode,none⟩ out l ws hs)
     (plain : l.workers.named = []) (next : Layout.Derived r p es trust o.summaries obj pub mode (some s))
     (small : Subgraph l r) (mono : Resolution.Concrete p)
 include old next

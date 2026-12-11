@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Published
 import Vive.Compiler.Correspondence.Framed.Repeat.Check
 import Vive.Compiler.Correspondence.Framed.EditCall.Check
@@ -28,14 +29,6 @@ def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : Checked
   | some row =>
     let valid ← row.result.verify s q
     return ⟨by simpa [Verified,h] using valid.down⟩
-
-private def verify (s : Frame.Order.Program) (q : CheckedProc) :
-    (xs : List ReturnSite) → Result (PLift (∀ x ∈ xs, x.Verified s q))
-  | [] => .ok ⟨by simp⟩
-  | x :: xs => do
-    let site ← x.verify s q
-    let rest ← verify s q xs
-    return ⟨List.forall_mem_cons.mpr ⟨site.down,rest.down⟩⟩
 
 /-- A top-level result list belongs to its original logical header.
     A lifted function declares its own results before captures are added. -/
@@ -159,22 +152,23 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin)
     let body : Body src ctx g q := by unfold Body; rw [script_eq read]; exact b
     let ranges ← Iteration.checkBody body
-    let exits ← verify (Frame.Expansion.source body) q plan.exits.toList
-    let invocations ← InvocationPlan.all src (Frame.Expansion.source body) q plan.calls.toList
+    let source := Frame.Expansion.source body
+    let exits ← Certification.all (fun x => x.verify source q) plan.exits.toList
+    let invocations ← InvocationPlan.all src source q plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList
-    let sites := Thunk.mk fun _ => Indexed.sites (Frame.Expansion.source body) q
-    let lookup ← Indexed.Cells.all (Frame.Expansion.source body) q sites plan.lookups.toList
-    let projected ← Indexed.Views.all (Frame.Expansion.source body) q sites plan.views.toList
-    let residents ← Indexed.Residents.all (Frame.Expansion.source body) q sites plan.residentReads.toList
-    let enclosing ← Indexed.Parents.all plan (Frame.Expansion.source body) q sites
+    let sites := Thunk.mk fun _ => Indexed.sites source q
+    let lookup ← Indexed.Cells.all source q sites plan.lookups.toList
+    let projected ← Indexed.Views.all source q sites plan.views.toList
+    let residents ← Indexed.Residents.all source q sites plan.residentReads.toList
+    let enclosing ← Indexed.Parents.all plan source q sites
     let editor ← Indexed.Edits.Workers.certify g q plan.origin
-    let pairs ← PairCall.all src (Frame.Expansion.source body) q sites plan.pairs.toList
-    let callbacks ← EditCall.all src (Frame.Expansion.source body) q sites plan.editors.toList
-    let repeats ← Repeat.all (Frame.Expansion.source body) q sites plan.repeats.toList
-    let stores ← Indexed.all (Frame.Expansion.source body) q plan.stores.toList sites
-    let windows ← Windows.all src (Frame.Expansion.source body) q plan.windows.toList
-    let tests ← Condition.all (Frame.Expansion.source body) plan.conditions.toList
-    let members ← Collection.all (Frame.Expansion.source body) q plan.members.toList
+    let pairs ← PairCall.all src source q sites plan.pairs.toList
+    let callbacks ← EditCall.all src source q sites plan.editors.toList
+    let repeats ← Repeat.all source q sites plan.repeats.toList
+    let stores ← Indexed.all source q plan.stores.toList sites
+    let windows ← Windows.all src source q plan.windows.toList
+    let tests ← Condition.all source plan.conditions.toList
+    let members ← Collection.all source q plan.members.toList
     if well : plan.Declared src ∧ plan.Signatures src then
       return ⟨body,Body.traversals (s := src) body ranges.property,⟨plan,read,exits.down⟩,by
         intro p eq

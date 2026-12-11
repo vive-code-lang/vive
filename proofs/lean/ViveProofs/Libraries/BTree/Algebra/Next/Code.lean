@@ -63,13 +63,8 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   skipJob : Side.Skip.Layout p skip.proc
   takeJob : Side.Take.Layout p take.proc
 
-def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let merge ← target p q 2
-  let probe ← target p q 5
-  let first ← target p q 14
-  let last ← target p q 16
-  let skip ← target p q 18
-  let take ← target p q 23
+private def inspectTargets (q : CheckedProc) (key : StructuralKeys.Plan)
+    (merge probe first last skip take : Target p) : Option (Layout p q key) := do
   let body ← body? q (code merge.name probe.name first.name last.name skip.name take.name) 6
   return ⟨merge,probe,first,last,skip,take,body.down,
     ← Stream.inspect p merge.proc key,
@@ -78,6 +73,15 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
     ← Edge.Set.inspect p last.proc true,
     ← Side.Skip.inspect p skip.proc,
     ← Side.Take.inspect p take.proc⟩
+
+def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
+  let merge ← target p q 2
+  let probe ← target p q 5
+  let first ← target p q 14
+  let last ← target p q 16
+  let skip ← target p q 18
+  let take ← target p q 23
+  inspectTargets q key merge probe first last skip take
 
 abbrev args (t : Trees) (c : State) (o : Option Origin) := Algebra.args t c (Algebra.output t o)
 

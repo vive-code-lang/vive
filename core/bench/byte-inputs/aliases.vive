@@ -47,6 +47,11 @@ proc literal_at in offset:word result?:word ok = result err =
   return ok
 end
 
+proc literal_window in dst:mutbytes offset:word result?:word ok = result err =
+  call write_read dst "[é\0"[offset,2] result ?
+  return ok
+end
+
 private proc loan in src:bytes parent:slice<word> first:word count:word child?:slice<word>@parent width?:word ok = child width err =
   slice.open child parent first count else miss
   bytes.len width src

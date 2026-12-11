@@ -5,23 +5,23 @@ places: word
 static for op leaf in [from_u32 from_u32, from_i32 signed_f32]
   private ambient leaf f32.op
   fn ambient_f32_{op} x -> result:f32
-    invoke leaf x result ?
+    leaf x result ?
 
 namespace ambient_f32
 
 static for op leaf in [mul multiply, add add_f32, sub sub_f32, div divide_f32, max_first f32_first_max, min_first f32_first_min]
   private ambient leaf f32.op
   fn op x y:f32 -> result:f32
-    invoke leaf x y result ?
+    leaf x y result ?
 
 private ambient narrow_f32 f32.from_f64
 fn from_f64 x:f64 -> result:f32
-  invoke narrow_f32 x result ?
+  narrow_f32 x result ?
 
 static for op leaf in [trunc_i32 truncate, trunc_u32 truncate_u32, trunc_u64 unsigned_truncate]
   private ambient leaf f32.op
   fn op x:f32 -> result
-    invoke leaf x result ?
+    leaf x result ?
 
 # Add a signed 2^23 to round a small magnitude to an integer in the host's
 # rounding mode. Subtraction is then exact. Larger finite inputs are integral.
@@ -31,11 +31,11 @@ fn round_i32 x:f32 -> result
   if 0x4b000000 > (bits & i32.max)
     bits = bits & f32.msb_mask | 0x4b000000
     fp.from_bits scale bits ?
-    invoke add_f32 x scale padded ?
-    invoke sub_f32 padded scale rounded ?
-    invoke truncate rounded result ?
+    add_f32 x scale padded ?
+    sub_f32 padded scale rounded ?
+    truncate rounded result ?
     return
-  invoke truncate x result ?
+  truncate x result ?
 
 # For a fraction in [0,1], including negative zero, each rounded product
 # stays at most the largest binary32 below 2^31, so truncation fits i32.
@@ -47,7 +47,7 @@ fn ambient_f32_unit_scale factor:word fraction:f32 -> result
   bits = fraction.bits
   if bits != f32.msb_mask
     guard bits <= 0x3f800000
-  invoke from_u32 factor scale ?
-  invoke multiply scale fraction product ?
-  invoke truncate product result ?
+  from_u32 factor scale ?
+  multiply scale fraction product ?
+  truncate product result ?
 

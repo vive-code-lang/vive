@@ -3,6 +3,7 @@ import Vive.C.Objects.Machine.Destructors
 import Vive.C.Objects.Machine.Scoped
 import Vive.C.Objects.Machine.Packed
 import Vive.C.Views.Worker.Calls
+import Vive.C.Views.Comparison
 
 namespace Vive.C.Objects.Machine
 open Scalar (Expr Place Tokens)

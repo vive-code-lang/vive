@@ -19,25 +19,21 @@ theorem MethodTable.Unique.replace (ok : MethodTable.Unique table) (n : String) 
 
 namespace Methods
 
-private def defaults (rows : List Proc) (table : MethodTable) : MethodTable :=
-  rows.filterMap fun d =>
-    if d.isMethod && (table.lookup d.name).isNone then some (d.name,{hasDefault := false}) else none
-
-private theorem defaults_keys (ds : List Proc) (table : MethodTable) :
-    (defaults ds table).map Prod.fst =
+private theorem signature_keys (ds : List Proc) (table : MethodTable) :
+    (localSignatures ds (Rows.of table)).map Prod.fst =
       (ds.filter (fun d => d.isMethod && (table.lookup d.name).isNone)).map Proc.name := by
   induction ds with
   | nil => rfl
   | cons d ds ih =>
-    unfold defaults at *
+    simp only [localSignatures, Rows.lookup, Rows.table_of] at *
     cases same : d.isMethod && (table.lookup d.name).isNone <;>
       simp only [List.filterMap_cons, List.filter_cons, same, Bool.false_eq_true, if_true, if_false,
         List.map_cons, ih]
 
 private theorem initial_unique (src : (ds.map Proc.name).Nodup) (imports : MethodTable.Unique table) :
-    MethodTable.Unique (table ++ defaults ds table) := by
+    MethodTable.Unique (table ++ localSignatures ds (Rows.of table)) := by
   unfold MethodTable.Unique
-  rw [List.map_append, defaults_keys]
+  rw [List.map_append, signature_keys]
   refine List.pairwise_append.mpr ⟨imports, List.Nodup.sublist (List.Sublist.map _ List.filter_sublist) src, ?_⟩
   intro n used k pending same
   obtain ⟨pair,imported,rfl⟩ := List.mem_map.mp used
@@ -48,14 +44,14 @@ private theorem initial_unique (src : (ds.map Proc.name).Nodup) (imports : Metho
   simp [same] at distinct
 
 private theorem link_invariant (done : link p scope imports = .ok methods)
-    (inv : MethodTable → Prop) (start : inv (imports ++ defaults scope.procs imports))
+    (inv : MethodTable → Prop) (start : inv (imports ++ localSignatures scope.procs (Rows.of imports)))
     (advance : ∀ table origin name q impls, inv table → scope.resolve origin name = .ok q →
       inv ((q.name,impls) :: table.filter (fun row => row.1 != q.name))) :
     inv methods := by
   unfold link at done
   obtain ⟨table,loop,last⟩ := bind_ok done
-  have yes : inv table := by
-    refine ProcedureScope.scan_prefix (prior := []) (fun _ s => inv s) ?_ start loop
+  have yes : inv table.table := by
+    refine ProcedureScope.scan_prefix (prior := []) (state := (Rows.of imports).append _) (fun _ s => inv s.table) ?_ start loop
     intro prior d before out ok step
     obtain ⟨⟨key,impls⟩,one,step⟩ := bind_ok step
     have unpack {α : Type} {r : Result α} {v : α} {loc} (h : problemAt loc r = .ok v) : r = .ok v := by
@@ -81,7 +77,7 @@ theorem link_unique (done : link p scope imports = .ok methods)
 theorem link_names (done : link p scope [] = .ok methods) (lex : scope.Lexical raw) :
     methods.map Prod.fst ⊆ scope.procs.map Proc.name := by
   refine link_invariant done (fun rows => rows.map Prod.fst ⊆ scope.procs.map Proc.name) ?_ ?_
-  · simp only [List.nil_append,defaults_keys]
+  · simp only [List.nil_append,signature_keys]
     exact (List.Sublist.map _ List.filter_sublist).subset
   · intro table origin name q impls inv present n hn
     rcases List.mem_cons.mp hn with rfl | other
@@ -90,8 +86,6 @@ theorem link_names (done : link p scope [] = .ok methods) (lex : scope.Lexical r
 
 theorem inherit_methods : (Methods.inheritPromises p).methods = p.methods := by
   unfold Methods.inheritPromises
-  split <;> try rfl
-  simp only [pure_bind]
   split <;> rfl
 
 end Methods

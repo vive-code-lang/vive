@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import Vive.Surface.Frame.Expressions.FloatConstant
 import Vive.Surface.Frame.Expressions.Selection
 
 /-! Lower a framed value into an optional typed destination. -/
@@ -88,6 +89,8 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   if op.text == "-" then
     if let .literal _ n := arg then
       if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
+      if n != 0 && dest.isNone && expected.isNone && (← get).logical.isSome then
+        return ← assignSlot op.toSite (some (← freshSlot "i64")) ("-" ++ toString n)
   if op.text == "~" then
     let x ← eval.value arg
     let ty := (← placeType x).getD (if arg matches .boolean .. then "bool" else "word")
@@ -179,8 +182,8 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let out ← resultPlace dest
         emit t.toSite [query.op,out,ty]
         return out
-  if let some arity ← floatIntrinsic? t.text then
-    unless args.size == arity do problem t s!"wrong operand count for {t.text} (expected {arity}, got {args.size})"
+  if let some op ← floatIntrinsic? t.text then
+    unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
     let context := (← dest.mapM floatType?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType (bindingHint true) args) pure
     let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
@@ -203,7 +206,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           let p := (← floatType? x).getD ty
           return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
         return ← scalarResult t.toSite ty dest expected fun out => do
-          let (x,y) ← eval.pair a b (some out)
+          let (x,y) ← eval.pair a b (some out) (compared := true)
           let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
           let p ← integerPredicate t.toSite "lt" x y
           let (u,v) := if t.text == "min" then (x,y) else (y,x)
@@ -244,6 +247,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         castInto t.toSite dst (← eval.word arg)
   if wordConstructor t.text (← get).logical.isSome then
     let #[a] := args | problem t "Word expects one operand"
+    if integerAtom a then return ← eval.word a dest (some "word")
     let call ← expressionCall? a
     let fixed ← if call.isNone then isFixedInteger (← bindingType a) else pure false
     if call.isNone && !fixed && !(a matches .binary ..) then return ← eval.word a dest

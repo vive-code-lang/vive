@@ -20,12 +20,8 @@ def reexportName (scope : Scope) (source from_ : Interface) (n : Token) : Result
   if owner.origin == source.origin then return {n with text := d.name.text}
   return {n with text := reexportQualifier scope source owner ++ "." ++ d.name.text}
 
-def reexported (scope : Scope) (source from_ : Interface) (t : TypeRef) : Result TypeRef := do
-  let reference := reexportName scope source from_
-  match t with
-  | .named n => return .named (← reference n)
-  | .result ok err => return .result (← reference ok) (← reference err)
-  | .host _ => return t
+def reexported (scope : Scope) (source from_ : Interface) (t : TypeRef) : Result TypeRef :=
+  t.mapNamesM (reexportName scope source from_)
 
 structure ExportState where
   signatures : Std.HashMap String Member := {}

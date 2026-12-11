@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Authority.State
+import Vive.Core.Reference.Interleaving.Authority.Plan
+import Vive.Core.CallEffects
 import Vive.Core.Typing.Authority
 import Vive.Core.Typing.Faults
 
@@ -8,9 +9,6 @@ import Vive.Core.Typing.Faults
     outcomes. The fault-aware check also validates fault propagation
     and every worker's nonfaulting status. -/
 namespace Vive.Core.Reference.Interleaving.Authority
-
-open Scheduler (Activation Task World)
-open Standard (Ctx Territory Local)
 
 abbrev Faults := Std.HashSet String
 

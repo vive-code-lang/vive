@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.IR.Comparison
 
 namespace Vive.Core.Range
 
 /-- The strict arm of either comparison establishes `index < limit`. -/
 def indexLimit? : Instr → Option (Nat × Nat)
-  | .step (.cmp .lt (.reg i) (.reg n)) .. | .step (.cmp .le (.reg n) (.reg i)) .. => some (i,n)
+  | .step (.cmp fn (.reg i) (.reg j)) .. => fn.strictCandidate? i j
   | _ => none
 
 namespace Search
@@ -13,7 +14,7 @@ namespace Search
 /-- These bounds limit candidate enumeration. Each selected use still
     requires a certificate from its analysis. -/
 def eligible (proc : CheckedProc) : Bool :=
-  proc.code.size ≤ 96 && proc.decl.args.length + proc.decl.locals.length ≤ 32
+  proc.code.size ≤ 96 && proc.decl.slotCount ≤ 32
 
 def limit := 8
 

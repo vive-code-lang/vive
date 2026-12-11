@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Rights
 import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Check
 
 namespace Vive.Core.Reference.Ownership.Arena.Linear
@@ -94,7 +95,7 @@ theorem Route.entered (h : Route names d q.decl xs ws)
   rw [CallInventory.value_eq_join (entrySlots q _),entrySlots,Array.getElem?_append_left (by simpa using inside),List.getElem?_toArray,List.getElem?_map,present]
   rfl
 
-theorem Route.installed (h : Route names d child xs ws) (member : j ∈ arguments child)
+theorem Route.installed {parked_ returned : Slots} (h : Route names d child xs ws) (member : j ∈ arguments child)
     (width : parked_.size = d.slots.length) :
     (restoreArgs parked_ xs returned)[xs[j]!]! = returned[j]! := by
   obtain ⟨at_,last⟩ := Bool.and_eq_true_iff.mp (h.2.2.2 j member).1

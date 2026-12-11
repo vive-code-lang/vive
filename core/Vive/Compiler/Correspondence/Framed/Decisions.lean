@@ -41,12 +41,19 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
       if let some ty := target then return ← x.eval (some (← temporary ty))
     let peer ← other.typeHint
     if let some peer := (← read).source.environment.shapes.floatName? peer then return ← x.eval (some (← temporary (target.getD peer)))
-  if let some lit := negative? x.term then
-    if (← fixedDestination? dst).isSome || (← fixed (← other.typeHint true)) then return lit
+  if let some n := Surface.Frame.negatedInteger? x.term then
+    if (← fixedDestination? dst).isSome ||
+        (!Surface.Frame.integerAtom other.term && (← fixed (← other.typeHint true))) then
+      return "-" ++ toString n
+    return ← x.wordInput
   x.word
 
 def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
     (mixed := false) : Read (String × String) := do
+  if (compared || dst.isNone) && Surface.Frame.signedLiterals a.term b.term &&
+      (← read).source.body.logical.isSome then
+    let first ← a.eval (some (← temporary "i64"))
+    return (first, ← b.number a (some first))
   let input := fun (x other : Input) => do
     if compared then
       if ← (← read).source.environment.shapes.wordTest (fun _ => x.typeHint) x.term other.term then return ← x.wordInput

@@ -60,7 +60,7 @@ structure ValueNames where
   find? : String → Except String (Option Nat) := fun _ => pure none
   reflects : String → Bool := fun _ => false
   selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
-  column? : String → String → Except String (Option (String × Nat)) := fun _ _ => pure none
+  column? : String → String → Except String (Option (ColumnName × Nat)) := fun _ _ => pure none
 
 /-- The base and saved offsets name physical places. Rebuilding the
     path at a use postpones element checks until the selected operation. -/

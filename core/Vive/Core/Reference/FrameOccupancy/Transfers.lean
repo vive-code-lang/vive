@@ -2,6 +2,7 @@
 import Vive.Core.Reference.FrameOccupancy.Allocation
 import Vive.Core.Reference.FrameOccupancy.Guard
 import Vive.Core.Reference.FrameOccupancy.Operations
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
@@ -56,28 +57,12 @@ private theorem ensured (raw : action = Except.ok out) (h : Result.Ensures (Step
   unfold Result.Ensures at h
   exact h _ raw
 
-private theorem mapped (xs : List α) (f : α → Result β) (h : xs.toArray.mapM f = .ok vs) :
-    vs.size = xs.length := by
-  have size {xs ys : List _} (step : xs.mapM f = .ok ys) : ys.length = xs.length := by
-    induction xs generalizing ys with
-    | nil => cases step; rfl
-    | cons x rest ih =>
-      rw [List.mapM_cons] at step
-      obtain ⟨_,_,next⟩ := Result.bind_ok step
-      obtain ⟨_,tail,done⟩ := Result.bind_ok next
-      cases done
-      simp [ih tail]
-  rw [Array.mapM_eq_mapM_toList,List.toList_toArray] at h
-  cases ran : xs.mapM f <;> simp [ran,Functor.map,Except.map] at h
-  subst vs
-  simpa using size ran
-
 theorem simple_balance (seen : Matches rs args row s) (guard : safeOp rs row op)
     (funds : Asset.capacity.frame s ≤ m.held) (raw : runOp policy s m op = .ok out)
     (known : simple d row op = some edges) : Step s m out := by
   cases op <;> try contradiction
   case fromWords d words =>
-    exact new_owner (policy := policy) (initial := fun _ => words.toArray.mapM (readArg s)) seen guard (fun _ made => mapped words _ made) raw
+    exact new_owner (policy := policy) (initial := fun _ => words.toArray.mapM (readArg s)) seen guard (fun _ made => by simpa using Result.mapM_size made) raw
   case alloc d n =>
     obtain ⟨n,_,done⟩ := Result.bind_ok raw
     exact new_owner seen guard (by intro vs eq; cases eq; simp) done

@@ -15,28 +15,30 @@ private def children := #[
   offer 0 folded [0,1,2,3] 7,
   offer 0 (.ordered default) [0,1] 4,
   offer 2 (.counterCycle (.jump 0)) [2,3] 4]
-private def picked := choose (Array.range 4) .speed children
+private def picked := (Selector.prepare (Array.range 4) children).choose .speed
 #guard picked.kindAt? 0 == some .ordered && picked.kindAt? 2 == some .counterCycle
 #guard picked.dispositionAt 0 == .overlap && picked.covered 3
+#guard picked.coveringEntry? 3 == some 2 && (picked.offerAt? 3).isNone
 
 -- A fused candidate competes against its children; target and size choices use
 -- the same eligible operations with different costs and capabilities.
-private def fused := children.push (offer 0 folded [0,1,2,3] 10 3)
-#guard (choose (Array.range 4) .speed fused).kindAt? 0 == some .linearFold
-#guard (choose (Array.range 4) .size fused).kindAt? 0 == some .ordered
-#guard (choose (Array.range 4) .speed fused (fun o => o.kind != .linearFold)).dispositionAt 3 == .unavailable
+private def fused := Selector.prepare (Array.range 4) (children.push (offer 0 folded [0,1,2,3] 10 3))
+#guard (fused.choose .speed).kindAt? 0 == some .linearFold
+#guard (fused.choose .size).kindAt? 0 == some .ordered
+#guard (fused.choose .speed (fun o => o.kind != .linearFold)).dispositionAt 3 == .unavailable
 
 -- An oversized clone cannot displace a legal compact alternative at the same entry.
-private def expensive := #[offer 0 folded [0,1] 100 9, offer 0 (.ordered default) [0,1] 5 1]
-#guard (choose (Array.range 2) .speed expensive (growthBudget := some 8)).dispositionAt 0 == .budget
-#guard (choose (Array.range 2) .speed expensive (growthBudget := some 8)).kindAt? 0 == some .ordered
+private def expensive := (Selector.prepare (Array.range 2)
+  #[offer 0 folded [0,1] 100 9, offer 0 (.ordered default) [0,1] 5 1] {growthBytes := some 8}).choose .speed
+#guard expensive.dispositionAt 0 == .budget
+#guard expensive.kindAt? 0 == some .ordered
 
 
 -- Independent clones share one procedure-wide budget. The best affordable
 -- combination can require the smaller alternative in the first region.
 private def choices := #[offer 0 folded [0] 8 4, offer 0 (.counterCycle (.jump 0)) [0] 7 2,
                          offer 1 (.ordered default) [1] 6 2]
-private def budgeted := choose (Array.range 2) .speed choices (growthBudget := some 16)
+private def budgeted := (Selector.prepare (Array.range 2) choices {growthBytes := some 16}).choose .speed
 #guard budgeted.kindAt? 0 == some .counterCycle && budgeted.kindAt? 1 == some .ordered
 
 private def batch : Cost := {scalar := {loads := 1}, grouped := {loads := 1},
@@ -58,10 +60,10 @@ private def direct : Cost := { batch with
 
 -- Two schedules at the same entry keep distinct guards. A schedule
 -- with a known trip needs none, even when its quoted break-even is positive.
-private def sameEntry := choose #[0] .speed #[
+private def sameEntry := (Selector.prepare #[0] #[
   { (offer 0 (.ordered default) [0] 0) with cost := batch },
   { (offer 0 folded [0] 0) with cost := direct },
-  { (offer 0 folded [0] 0) with cost := {batch with trips := some 8} }]
+  { (offer 0 folded [0] 0) with cost := {batch with trips := some 8} }]).choose .speed
 #guard sameEntry.minimumTrips 0 == 6 && sameEntry.minimumTripsFor 0 == 8 && sameEntry.minimumTripsFor 2 == 0
 
 -- Failed speculation and the actually replayed prefix have different costs.
@@ -75,6 +77,7 @@ private def checkedBatch : Cost := {batch with recovery := {loads := 4}, dispatc
 -- normal instruction expansion budget.
 private def tabular : Offer (default : CheckedProc) none := { (offer 0 folded [0] 4) with
   cost := {scalar := {arithmetic := 4}, constantBytes := 1024} }
-#guard (choose #[0] .speed #[tabular]).kindAt? 0 == some .linearFold
-#guard (choose #[0] .size #[tabular]).kindAt? 0 == none
-#guard (choose #[0] .speed #[tabular] (growthBudget := some 1000)).dispositionAt 0 == .budget
+private def tablePrices := Selector.prepare #[0] #[tabular]
+#guard (tablePrices.choose .speed).kindAt? 0 == some .linearFold
+#guard (tablePrices.choose .size).kindAt? 0 == none
+#guard ((Selector.prepare #[0] #[tabular] {growthBytes := some 1000}).choose .speed).dispositionAt 0 == .budget

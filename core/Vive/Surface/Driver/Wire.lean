@@ -29,6 +29,24 @@ private def safeInteger : Int := 2^53-1
 def integerJson (number : Int) : Json :=
   if -safeInteger ≤ number && number ≤ safeInteger then toJson number else .str (toString number)
 
+/-- Accept the same unquoted inputs as package calls, or one JSON array. -/
+def inputArray (args : List String) : Except String (Array Json) := do
+  let values : List Json ← args.mapIdxM fun i arg => do
+    if let some n := arg.toInt? then return integerJson n
+    if arg.startsWith "hex:" || arg.startsWith "span:" then return .str arg
+    (Json.parse arg).mapError fun reason =>
+      s!"--inputs argument {i+1} must be a decimal integer, true, false, hex:bytes, span:words or JSON ({reason})"
+  match values with
+  | [.arr xs] => return xs
+  | _ => return values.toArray
+
+/-- A missing argument list denotes a call with no inputs. -/
+def requestInputs (r : Json) : Except String (Array Json) :=
+  match field? r "inputs" with
+  | none => .ok #[]
+  | some (.arr values) => .ok values
+  | some _ => .error "inputs must be a JSON array"
+
 def inputError (path : String) (site : Site) (message : String) : Except String α :=
   failAt path site "S_INPUT" message
 
@@ -54,16 +72,17 @@ def inputInteger? (v : Json) : Option Int := do
 
 /-- Bind one JSON argument to its Core transport word. The procedure checks
     its declared interval after binding. -/
-def bindWord (types : TypeEnv) (path : String) (s : Site) (ty : Ty) (v : Json) : Except String UInt64 := do
+def bindWord (types : TypeEnv) (path : String) (s : Site) (name : String) (ty : Ty) (v : Json) : Except String UInt64 := do
   if ty == .named "Bool" then
-    let .bool b := v | inputError path s "Bool input requires JSON true or false"
+    let .bool b := v | inputError path s s!"{name} expects true or false"
     return if b then 1 else 0
   else if let some domain := types.domain ty then
-    let some x := inputInteger? v | inputError path s "JSON inputs require safe integer numbers, Bool, or canonical large decimal strings"
+    let some x := inputInteger? v |
+      inputError path s s!"{name} expects an integer. In JSON, quote only decimal integers whose magnitude exceeds {safeInteger}."
     let signed := domain.lower < 0
     let lo : Int := if signed then -(2^63) else 0
     let hi : Int := if signed then 2^63-1 else 2^64-1
-    unless lo ≤ x && x ≤ hi do inputError path s "input is outside its numeric word carrier"
+    unless lo ≤ x && x ≤ hi do inputError path s s!"{name} requires an integer in {lo}..{hi}"
     return (x % (2^64 : Int)).toNat.toUInt64
   else
     failAt path s "S_UNSUPPORTED" "standalone execution requires a scalar entry; use emit-core-export for a structured boundary"
@@ -71,7 +90,7 @@ def bindWord (types : TypeEnv) (path : String) (s : Site) (ty : Ty) (v : Json) :
 def boundWords (types : TypeEnv) (fn : CheckedFunction) (args : Array Json) : Except String (Array UInt64) := do
   let s := fn.decl.name.toSite
   if args.size != fn.params.size then wrongInputCount fn args.size
-  let values ← (fn.params.zip args).mapM fun ((_,ty),v) => bindWord types fn.path s ty v
+  let values ← (fn.params.zip args).mapM fun ((name,ty),v) => bindWord types fn.path s name ty v
   unless types.isScalar fn.result do
     failAt fn.path s "S_UNSUPPORTED" "standalone execution requires a scalar result; use emit-core-export for a structured boundary"
   return values

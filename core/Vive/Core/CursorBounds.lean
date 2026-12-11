@@ -20,14 +20,11 @@ def Config.preserves (c : Config) (changed : Option (List Nat)) : Event :=
   if changed.any (fun ds => ds.all fun i => !c.slots.contains i) then .keep else .forget
 
 def Config.compare (c : Config) (fn : Cmp) (a b : Arg) (ok : Bool) : Event :=
-  let pair := match fn, a, b, ok with
-    | .lt, .reg i, .reg j, true | .le, .reg j, .reg i, false => some (i,j)
-    | _, _, _, _ => none
-  match pair with
-  | some (i,j) =>
+  match (fn.edge ok).strictOperands? a b with
+  | some (.reg i, .reg j) =>
     if i == c.index && j == c.limit then .test else
     if i == c.limit && j == c.length then .limitTest else .keep
-  | none => .keep
+  | _ => .keep
 
 /-- Unknown writes abandon the observations. A checked cursor transfer and
     an ordinary integer increment each have their own local transfer rule. -/
@@ -51,7 +48,8 @@ def Config.event (c : Config) (ok : Bool) (op : Op) : Event :=
   | .compactLast dst _ => c.preserves (some (if ok then [dst] else []))
   | _ => c.preserves (Range.writtenSlots ok op)
 
-def Config.edges (c : Config) (ins : Instr) := ins.mapEdges .keep c.event
+def Config.edges (c : Config) (ins : Instr) :=
+  Analysis.FlowGraph.coalesce <| ins.mapEdges .keep c.event
 
 def Config.graph (c : Config) (proc : CheckedProc) := proc.code.map c.edges
 
@@ -107,10 +105,10 @@ def Plan.admits (p : Plan proc) (pc cursor : Nat) := p.any (·.admits pc cursor)
 def select (proc : CheckedProc) : Plan proc :=
   if !Range.Search.eligible proc then [] else
   (candidates proc.code).filterMap fun ⟨cfg,distinct⟩ =>
-    if bounded : cfg.slots.all (fun i => i < proc.decl.slots.length) = true then
+    if bounded : cfg.slots.all (fun i => i < proc.decl.slotCount) = true then
       match closed : cfg.solve proc with
       | some table =>
-        let cert : Certificate proc := ⟨cfg,distinct,bounded,table,closed⟩
+        let cert : Certificate proc := ⟨cfg,distinct,by rwa [Proc.slots_length],table,closed⟩
         if Range.Search.anySite proc.code (fun pc ins => match ins with
           | .step (.compactNext cursor _) .. => cert.admits pc cursor
           | _ => false) then some cert else none

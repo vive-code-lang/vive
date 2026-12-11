@@ -1,6 +1,7 @@
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.CallCustody
-import Vive.Core.Reference.ReleaseProof
+import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Destruction.Inventory
 
 /-! Where the owning inventory of each caller slot goes when a procedure is entered. -/
 namespace Vive.Core.Reference.CallInventory

@@ -5,8 +5,7 @@ resource VectorExtendWithin<T> vec:Vector<T> next stop:word
 
 places: word
 
-places vec:Vector<T>
-places edit:VectorExtendWithin<T>
+places vec:Vector<T> edit:VectorExtendWithin<T>
 
 namespace vector_extend
 

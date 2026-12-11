@@ -11,14 +11,14 @@ signature edit: text pat:ref<Utf8String> view:Utf8Str@text needle:Utf8Str@pat
 
 private fn open_split text view pat needle val backward policy limit -> iter
   let hay:Utf8Str@text, pattern:Utf8Str@pat, size width
-  invoke utf8_str_len text view size ?
+  utf8_str_len .. ?
   if limit <= 1
-    invoke utf8_str_len pat needle width ?
+    utf8_str_len pat needle width ?
     key = 0
     goto borrow
-  invoke utf8_str_pattern_key pat needle width key ?
+  utf8_str_pattern_key pat needle width key ?
   borrow:
-  invoke utf8_str_get text view 0 size hay ?
+  utf8_str_get text view 0 size hay ?
   if try invoke utf8_str_get(pat, needle, 0, width, pattern)
     reverse, kind, remaining, state, pending = backward, policy, limit, 0, 0
     pack iter ..
@@ -31,7 +31,7 @@ private fn open_split text view pat needle val backward policy limit -> iter
 signature str_signature text view pat needle -> iter
 static for kind backward in Utf8Splits
   fn utf8_str_{kind}: str_signature
-    open_split text view pat needle backward 0 18446744073709551615 iter?
+    open_split text view pat needle backward 0 word.max iter?
 
 signature str_signatures text view pat needle val limit -> iter
 static for kind backward in Utf8Splits
@@ -40,10 +40,10 @@ static for kind backward in Utf8Splits
 
 static for kind backward in Utf8Splits
   fn utf8_str_{kind}_terminator: str_signature
-    open_split text view pat needle backward 1 18446744073709551615 iter?
+    open_split text view pat needle backward 1 word.max iter?
 
 fn utf8_str_split_inclusive: str_signature
-  open_split .. 0 2 18446744073709551615 iter ?
+  open_split .. 0 2 word.max iter ?
 
 # A high bit identifies a separator in this exact eight-byte window. After
 # yielding it, shift the remaining hits to the beginning of the next view.
@@ -52,11 +52,11 @@ private fn front_ascii_hits text edit hay:Utf8Str@text val key pending -> at res
   if pending != 0
     mask = pending
     goto hit
-  invoke utf8_str_as_bytes text hay octets ?
+  utf8_str_as_bytes text hay octets ?
   slice.read value octets 0 u64be else short
   drop(octets)
   repeated = key *% 0x0101010101010101
-  invoke word_byte_equal_lanes value repeated mask ?
+  word_byte_equal_lanes .. ?
   guard mask != 0 else absent
   hit:
   clz shift mask
@@ -77,23 +77,23 @@ fn utf8_split_next text pat edit iter -> item:Utf8Str@text
     guard state != 2, remaining != 0
     guard remaining != 1 else tail
     if width == 0
-      invoke utf8_str_len text hay size ?
+      utf8_str_len text hay size ?
       select.nz edge reverse size 0
       drop(size)
       if state == 0
         at = edge
         goto matched
-      invoke utf8_str_step_boundary text hay edge reverse at -> matched, tail
+      utf8_str_step_boundary text hay edge reverse at -> matched, tail
     if width == 1
       guard reverse == 0 else one_octet
       front_ascii_hits .. else one_octet
       pending = rest
       drop(rest)
       after = at +% 1
-      invoke utf8_str_take_split text hay at after reverse kind item -> placed, exhausted
+      utf8_str_take_split text hay at after .. -> placed, exhausted
       one_octet:
       pending = 0
-      invoke utf8_str_take_ascii_segment text hay key reverse kind at item -> placed, tail
+      utf8_str_take_ascii_segment text hay key .. -> placed, tail
     guard width >= 3, width <= 8 else literal
     utf8_str_short_edge text hay .. at -> matched, literal
     literal:
@@ -102,7 +102,7 @@ fn utf8_split_next text pat edit iter -> item:Utf8Str@text
     utf8_str_rfind text hay pat pattern at -> matched, tail
     matched:
     after = at +% width
-    invoke utf8_str_take_split text hay at after reverse kind item ?
+    utf8_str_take_split text hay at after .. ?
     placed:
     guard reverse != 0, kind == 1, state == 0 else emit
     if try invoke utf8_str_len(text, item, size)
@@ -118,14 +118,14 @@ fn utf8_split_next text pat edit iter -> item:Utf8Str@text
     remaining -%= 1
     goto ready
     tail:
-    invoke utf8_str_len text hay size ?
+    utf8_str_len text hay size ?
     guard size == 0 else final
     if !reverse
       guard kind == 0 -> final, exhausted
     guard kind == 1 else final
     guard state != 0
     final:
-    invoke utf8_str_get text hay 0 size item ?
+    utf8_str_get text hay 0 size item ?
     state = 2
     ready:
     return

@@ -41,11 +41,15 @@ def compare(before, after, sources, encoding):
     encode = tiktoken.get_encoding(encoding).encode_ordinary
     costs = {blob: len(encode(source)) for blob, source in sources.items()}
     shared = before.keys() & after.keys()
+    pairs = [(costs[before[p]], costs[after[p]]) for p in shared]
     return {
         "matched": {
             "files": len(shared),
-            "before": sum(costs[before[p]] for p in shared),
-            "after": sum(costs[after[p]] for p in shared),
+            "before": sum(a for a, b in pairs),
+            "after": sum(b for a, b in pairs),
+            "shorter": sum(b < a for a, b in pairs),
+            "tied": sum(b == a for a, b in pairs),
+            "longer": sum(b > a for a, b in pairs),
         },
         "changed": {
             p: {"before": costs[before[p]], "after": costs[after[p]]}

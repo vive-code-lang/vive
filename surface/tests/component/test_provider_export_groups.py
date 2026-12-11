@@ -1,10 +1,11 @@
 """Explicit provider admission preserves the public Source-only group default."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider
-from surface.tools import export_groups
+from surface.tests.native import Diagnostic, Provider, bind_inputs, check, export, load
+from surface.tools import export_groups, provider_snapshot
 
 ROOT=Path(__file__).resolve().parents[3]
 FIXTURE=ROOT/'surface/tests/build/library-provider'
@@ -19,6 +20,21 @@ def library():
 
 
 class ProviderExportGroups(unittest.TestCase):
+    def test_provider_import_paths_round_trip_through_emitted_core(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve()
+            provider = base / 'provider (1) #test.vive'
+            worker = base / 'say "hello".vive'
+            worker.write_text('fn mix(n:word) -> out:word = n\n')
+            provider.write_text('pub imports ' + json.dumps(worker.stem) + '\n')
+            checked = provider_snapshot.capture(provider, engine='surface')
+            plan = export_groups.prepare(FIXTURE/'source.vive', ['run'], library=checked,
+                                         allow_provider=True, output_dir=base)
+            emitted = base / 'run.vive'
+            emitted.write_text(plan['files']['0-run.vive'])
+            linked = provider_snapshot.capture(emitted, engine='surface')
+            self.assertEqual(linked.sources[1:], checked.sources)
+
     def test_existing_group_default_rejects_explicit_provider(self):
         with self.assertRaises(Diagnostic) as caught:
             export_groups.prepare(FIXTURE/'source.vive',['run'],library=library())
@@ -34,6 +50,40 @@ class ProviderExportGroups(unittest.TestCase):
         self.assertEqual(binding['err'], {'outputs': [], 'singleton': 0})
         self.assertEqual(plan['manifest']['entries'][0]['api']['domains']['N'],[0,100])
         export_groups.fresh(plan)
+
+    def test_shared_helpers_skip_public_names_with_unavailable_signatures(self):
+        provider = library()
+        source = """module client;
+domain N=0..100;
+domain Error=0..0;
+mix(n:N)->Result[N,Error];
+identity(n:N)->N{return n;}
+pub run(n:N)->N {
+  match mix(n) {
+    Ok(v)=>{return identity(v);}
+    Err(_)=>{return 0;}
+  }
+}"""
+
+        def emitted_names():
+            core, _ = export(check(source, provider), 'run', calls='shared')
+            return [line.split()[1] for line in core.splitlines() if line.startswith('proc ')]
+
+        _, helper = emitted_names()
+        provider.interface['procedures'].append(dict(name=helper))
+        self.assertNotIn(helper, emitted_names())
+
+    def test_imported_procedures_cannot_replace_generated_entries(self):
+        provider = library()
+        procedures = provider.interface['procedures']
+        procedures.extend(dict(procedures[0], name=n) for n in ('main', 'surface_export'))
+        program = load(FIXTURE / 'source.vive', provider)
+        with self.assertRaisesRegex(RuntimeError, 'surface_export.*--export-name'):
+            export(program, 'run')
+        core, _ = export(program, 'run', export_name='run_client')
+        self.assertIn('proc run_client ', core)
+        with self.assertRaisesRegex(RuntimeError, 'main.*private'):
+            bind_inputs(program, 'run', [5])
 
     def test_truthy_flags_and_missing_library_do_not_grant_authority(self):
         for value in [True,1,'yes']:

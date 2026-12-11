@@ -45,6 +45,7 @@ theorem issued_policy {p : Checked} (read_ : p.callRestrictions [] .noFault = .o
 theorem named_policy {p : Checked} (reported : p.faultingProcs = .ok names)
     (visit : Visits p n) (cb : Callbacks p) (explicit_ : VisibleFaults p n) :
     Faults.Policy p n (.ofList names) := by
+  rw [Checked.faultingProcs_eq] at reported
   obtain ⟨r,issued,done⟩ := Result.bind_ok reported
   cases Except.ok.inj done
   rw [←(Checked.restrictions_closed issued).1]
@@ -53,8 +54,7 @@ theorem named_policy {p : Checked} (reported : p.faultingProcs = .ok names)
 theorem Inference.report (r : Inference p [] seeds table) :
     p.faultingProcs = .ok r.faults.names ∧ r.faults.blocked = .ofList r.faults.names := by
   refine ⟨?_,(Checked.restrictions_closed r.effects).1⟩
-  unfold Checked.faultingProcs
-  rw [r.effects]; rfl
+  rw [Checked.faultingProcs_eq,r.effects]; rfl
 
 /-- The least active fault set justifies all retained-slot disposals.
     Active instructions need only be feasible; syntactically present

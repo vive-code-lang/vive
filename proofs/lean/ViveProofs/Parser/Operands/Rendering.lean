@@ -24,14 +24,9 @@ private theorem drop_one (h : text.toList = c :: cs) : (text : String).drop 1 = 
   rw [String.drop, at_.drop_one]
   exact window
 
-private theorem opens (text : String) : text.startsWith "`" ↔ text.toList.head? = some '`' := by
-  rw [Text.startsWith_iff]
-  change (∃ cs, text.toList = '`' :: cs) ↔ _
-  cases text.toList <;> simp
-
 theorem symbol_eq (t : Token) : (Frame.symbolText t).toList = spelling t := by
   unfold Frame.symbolText spelling
-  simp only [opens]
+  simp only [Text.front_iff _ '`' (by decide)]
   split
   · rename_i yes
     cases eq : t.text.toList with

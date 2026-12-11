@@ -13,13 +13,13 @@ private theorem launched (path : Chain p policy names width a b) (h : Live p pol
     (worker : Scheduled.Worker p q names name) (count : worker.before.decl.args.length = xs.length)
     (ref : a.proc.code[k]? = some (.step (.call name ts xs []) y n)) :
     Tree p policy names xs.length
-      (Banks.childFrame worker.before xs s held (privateBanks w (Banks.child ls xs) worker.before.decl.locals.length).1)
-      (Banks.childFrame worker.after xs s held (privateBanks w (Banks.child rs xs) worker.before.decl.locals.length).1) := by
-  have extent : (Banks.actuals s xs).size = worker.before.decl.args.length := by simp [Banks.actuals,count]
+      (Banks.childFrame worker.before xs s held (privateBanks w (gatherArgs ls xs) worker.before.decl.locals.length).1)
+      (Banks.childFrame worker.after xs s held (privateBanks w (gatherArgs rs xs) worker.before.decl.locals.length).1) := by
+  have extent : (gatherArgs s xs).size = worker.before.decl.args.length := by simp [count]
   have tags := Tags.callFrame path.member extent ref worker.source
   simp only [Banks.childFrame,←Correspondence.Link.entrySlots_eq worker.body.layout.1,←count]
   apply Tree.active (.root worker.member worker.body)
-  exact ⟨Prior.begin_ extent tags,.entry,rfl,by simp [privateBanks,Banks.child_size,Proc.slots,count,Context.root],
+  exact ⟨Prior.begin_ extent tags,.entry,rfl,by simp [privateBanks,Proc.slots,count,Context.root],
     Banks.private_keys (Banks.child_keys h.banks)⟩
 
 theorem launch (path : Chain p policy names width a b) (h : Live p policy a.proc b.proc pc s s ls rs)

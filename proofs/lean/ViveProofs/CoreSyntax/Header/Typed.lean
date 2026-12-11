@@ -12,20 +12,37 @@ def earlier (name : String) (vacant : Bool) (last : Formal) : Formal :=
 
 def comma (present : Bool) := if present then [","] else []
 
-inductive TypedEntry : Option Bool → List String → List Formal → Prop
+inductive Marker : String → SlotMode → Prop
+  | val : Marker "val" .value
+  | read : Marker "read" .read
+
+theorem marker_iff : SlotMode.marker? w = some m ↔ Marker w m := by
+  constructor
+  · unfold SlotMode.marker?
+    split
+    · rename_i key; cases beq_iff_eq.mp key; rintro ⟨⟩; exact .val
+    split
+    · rename_i key; cases beq_iff_eq.mp key; rintro ⟨⟩; exact .read
+    · simp
+  · intro h; cases h <;> rfl
+
+theorem plain_iff : SlotMode.marker? w = none ↔ w ≠ "val" ∧ w ≠ "read" := by
+  by_cases val : w = "val" <;> by_cases read : w = "read" <;> simp [SlotMode.marker?,val,read]
+
+inductive TypedEntry : Option SlotMode → List String → List Formal → Prop
   | done : TypedEntry none [] []
-  | value (next : TypedEntry (some true) ws fs) : TypedEntry none ("val" :: ws) fs
-  | share (plain : w ≠ "val") (name : SlotName w n vacant)
-      (next : TypedEntry (some (mode.getD false)) ws (f :: fs)) :
+  | marked (key : Marker w m) (next : TypedEntry (some m) ws fs) : TypedEntry none (w :: ws) fs
+  | share (plain : w ≠ "val" ∧ w ≠ "read") (name : SlotName w n vacant)
+      (next : TypedEntry (some (mode.getD .place)) ws (f :: fs)) :
       TypedEntry mode (w :: ws) (earlier n vacant f :: f :: fs)
-  | typed (colon : ':' ∈ w.toList) (slot : EntryItem w (mode.getD false) (.slot f))
+  | typed (colon : ':' ∈ w.toList) (slot : EntryItem w (mode.getD .place) (.slot f))
       (sep : Bool) (rest : TypedEntry none ws fs) :
       TypedEntry mode (w :: comma sep ++ ws) (f :: fs)
 
-private theorem SlotName.noColon (h : SlotName w n v) : ':' ∉ w.toList := by
-  have clean := h.1.excludes (c := ':') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
-  rw [h.2]
-  cases v <;> simp [vacancy] <;> exact clean
+private theorem SlotName.excludes (h : SlotName w n v)
+    (bad : ¬ Grammar.Lexical.Subsequent c true) (suffix : c ≠ '?') : c ∉ w.toList := by
+  rw [h.2,List.mem_append,not_or]
+  exact ⟨h.1.excludes bad,by cases v <;> simp [vacancy,suffix]⟩
 
 theorem typed_source (colon : ':' ∈ w.toList) (item : EntryItem w role (.slot f)) :
     ∃ n ty vacant, Name n ∧ w.toList = n.toList ++ vacancy vacant ++ ':' :: ty.toList ∧
@@ -44,14 +61,12 @@ theorem TypedEntry.pending (h : TypedEntry (some mode) ws fs) : fs ≠ [] := by
 private theorem TypedEntry.notComma (h : TypedEntry mode ws fs) : ∀ tail, ws ≠ "," :: tail := by
   intro tail eq
   cases h with
-  | done | value => simp at eq
+  | done => simp at eq
+  | marked key => cases key <;> simp at eq
   | share _ name =>
-    have no := name.1.excludes (c := ',') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide)
-    have mem : ',' ∈ _ := (List.cons.inj eq).1.symm ▸ (show ',' ∈ ",".toList by decide)
-    rw [name.2,List.mem_append] at mem
-    rcases mem with mem | mem
-    · exact no mem
-    · unfold vacancy at mem; split at mem <;> simp at mem
+    have no := name.excludes (c := ',') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+    rw [(List.cons.inj eq).1] at no
+    contradiction
   | typed colon =>
     rw [(List.cons.inj eq).1] at colon
     contradiction
@@ -59,16 +74,18 @@ private theorem TypedEntry.notComma (h : TypedEntry mode ws fs) : ∀ tail, ws �
 theorem TypedEntry.read (h : TypedEntry mode ws fs) : Signature.typedFields mode ws = .ok fs := by
   induction h with
   | done => rfl
-  | value _ ih => simpa [Signature.typedFields] using ih
+  | marked key _ ih => simpa [Signature.typedFields,marker_iff.mpr key] using ih
   | share plain name _ ih =>
-    have blank := (Text.contains_false _ _).mpr name.noColon
-    rw [Signature.typedFields,if_neg (by simp [plain]),if_neg (by simp [blank]),
-      storageSlotName_iff.mpr name]
+    have no := name.excludes (c := ':') (by unfold Grammar.Lexical.Subsequent Grammar.Lexical.Initial; decide) (by decide)
+    have blank := (Text.contains_false _ _).mpr no
+    rw [Signature.typedFields,plain_iff.mpr plain]
+    simp only [pure_bind,blank,Bool.false_eq_true,if_false,storageSlotName_iff.mpr name]
     simp [ih,List.head!,earlier,bind,Except.bind,pure,Except.pure]
   | @typed w _ _ _ _ colon slot sep rest ih =>
     have marked := (Text.contains_iff _ _).mpr colon
-    have plain : w ≠ "val" := fun same => by rw [same] at colon; contradiction
-    rw [List.cons_append,Signature.typedFields,if_neg (by simp [plain]),if_pos marked,field_iff.mpr slot]
+    have plain : w ≠ "val" ∧ w ≠ "read" := by constructor <;> rintro rfl <;> contradiction
+    rw [List.cons_append,Signature.typedFields,plain_iff.mpr plain]
+    simp only [pure_bind,if_pos marked,field_iff.mpr slot]
     cases sep <;> simp [comma,ih,bind,Except.bind,pure,Except.pure]
     split
     · exact (rest.notComma _ rfl).elim
@@ -82,15 +99,16 @@ private theorem typedFields_sound (read : Signature.typedFields mode ws = .ok fs
     exact .done
   | cons w ws =>
     rw [Signature.typedFields] at read
-    by_cases val : w = "val"
-    · subst w
+    cases mark : SlotMode.marker? w
+    case some m =>
+      rw [mark] at read
       cases mode with
-      | none => exact .value (typedFields_sound (by simpa using read))
+      | none => exact .marked (marker_iff.mp mark) (typedFields_sound (by simpa using read))
       | some _ => simp [throw,throwThe,bind,Except.bind] at read
-    rw [if_neg (by simp [val])] at read
+    rw [mark] at read
+    simp only [pure_bind] at read
     by_cases annotated : w.contains ':'
     · rw [if_pos annotated] at read
-      simp only [pure_bind] at read
       obtain ⟨field,seen,more⟩ := bind_iff.mp read
       cases field with
       | group _ | capability _ => contradiction
@@ -102,14 +120,13 @@ private theorem typedFields_sound (read : Signature.typedFields mode ws = .ok fs
         · exact .typed colon slot true (typedFields_sound tail)
         · exact .typed colon slot false (typedFields_sound tail)
     · rw [if_neg annotated] at read
-      simp only [pure_bind] at read
       obtain ⟨⟨n,v⟩,name,more⟩ := bind_iff.mp read
       obtain ⟨fs,tail,done⟩ := bind_iff.mp more
       cases done
       have rest := typedFields_sound tail
       cases fs with
       | nil => exact (rest.pending rfl).elim
-      | cons f fs => exact .share val (storageSlotName_iff.mp name) rest
+      | cons f fs => exact .share (plain_iff.mp mark) (storageSlotName_iff.mp name) rest
 termination_by ws.length
 
 theorem typedFields_iff : Signature.typedFields mode ws = .ok fs ↔ TypedEntry mode ws fs :=

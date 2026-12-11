@@ -13,16 +13,26 @@ The compiler rounds the exact decimal once to the selected precision, nearest wi
 
 A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `let x:f32 = 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. Floating columns and ambient formulas accept the same spelling. Write a decimal point or exponent to infer a float without a typed context. Outside an ambient formula or `static`, `7 / 2` gives the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
 
-In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus and the operators `+`, `-`, `*` and `/`. The expression cannot read a variable or call a procedure. A visible declaration named `static` takes precedence.
+In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus, `+`, `-`, `*`, `/`, `sqrt` and `fma`. The expression cannot read a variable or invoke a declared procedure or constructor. A visible declaration named `static`, `sqrt` or `fma` takes precedence.
 
 ```text
 fn third() -> value:f64 = static(1 / 3)
+fn diagonal() -> value:f32 = static(sqrt(2))
 fn rounded() -> value:f32 = static((16777216 + 1) - 16777216)
 ```
 
 As with decimal literals, the context selects `f32` or `f64`, with `f64` as the default. Each operation rounds to nearest with ties to even. In `rounded` the sum rounds back to 16777216, so the result is zero. At `f64` the same expression yields one.
 
 The compiler emits one `fp.from_bits` instruction. This sets no host exception flags and requires no floating-point admission check, even for an infinite or NaN result. Surrounding arithmetic still follows its ordinary or `with ambient` policy.
+
+A private `<T:float>` body is checked at both precisions. Pass a decimal
+or computed constant from a concrete caller. Here `x` fixes `T` to
+`f32`, so the compiler rounds the square root to binary32 before the call.
+
+```text
+private fn square_add<T:float>(x k:T) -> value:T = fma(x, x, k)
+fn shifted(x:f32) -> value:f32 = square_add(x, static(sqrt(2)))
+```
 
 From the repository root with the [Core toolchain](../../README.md#try-it), run the [square-root fixture](../../bench/ieee/sqrt.vive).
 
@@ -63,7 +73,7 @@ optimizer and the verifier see the same worker plan as the emitter.
 
 When ordinary floating arithmetic is reachable, the native entry checks the thread’s controls before the first source effect. Supported x86-64 and AArch64 profiles require nearest-even rounding, gradual underflow and masked exceptions. Every synchronous foreign call in that execution restores the controls on success and refusal, even inside an integer helper in another native unit. Sticky exception flags remain observable. Bit-only exports can run without that arithmetic check. Private ambient operations deliberately observe the host rounding mode and have separate trust requirements. [Entry implementation](../../runtime/ieee_control.h) · [Pending x87 exception regression](../../bench/ieee/pending-x87.c) · [Ambient operations](../../spec/SPEC.md#vc-013)
 
-For an ambient formula, the [checker](../../Vive/IEEE/Formula/Check.lean) assigns a scalar type to each positional input and result. The [Core signature](../../Vive/Core/IR/AmbientSignature.lean) maps these types to slots. The [C renderer](../../Vive/IEEE/Formula/Render.lean) uses the same expression tree and preserves its grouping.
+For an ambient formula, the [checker](../../Vive/IEEE/Formula/Check.lean) assigns a scalar type to each positional input and result. The [Core signature](../../Vive/Core/IR/AmbientSignature.lean) maps these types to slots. The [C renderer](../../Vive/IEEE/Formula/Render.lean) uses the same expression tree and preserves its grouping. The [ambient adapter](../../Vive/Core/Native/Ambient.lean) binds the inputs and publishes the results. It shares [bit transport and casts](../../Vive/IEEE/C.lean) and [evaluation controls](../../Vive/Core/Native/Floating.lean) with [ordinary scalar emission](../../Vive/Core/Native/Scalar.lean).
 
 ## Independent packed arithmetic
 

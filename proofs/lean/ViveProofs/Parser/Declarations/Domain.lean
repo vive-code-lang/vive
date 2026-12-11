@@ -4,7 +4,7 @@ import ViveProofs.Arithmetic.Admission
 import ViveProofs.Parser.Syntax
 
 /-! S0 domains denote a closed interval of the chosen signed or unsigned
-word. The reader accepts explicit endpoints or a full integer interval. -/
+word. Give both endpoints, a single value or a full integer interval. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Token Cursor DeclValue number)
@@ -18,7 +18,7 @@ open Grammar.Rule (literal ref)
 local infixr:60 " ⋅ " => Rule.seq
 
 private def signShape := Rule.optional (literal "-") ⋅ Rule.token "INT"
-private def intervalShape := ref "signed-integer" ⋅ literal ".." ⋅ ref "signed-integer"
+private def intervalShape := ref "signed-integer" ⋅ Rule.optional (literal ".." ⋅ ref "signed-integer")
 private def namedShape := Rule.alt (literal "word") (ref "integer-type")
 private def boundsShape := literal "=" ⋅ Rule.alt intervalShape namedShape ⋅ literal ";"
 private def domainShape := literal "domain" ⋅ Rule.token "IDENT" ⋅ boundsShape
@@ -136,6 +136,9 @@ inductive Domain (s : Cursor) : DeclValue → Cursor → Prop
       (range_ : (token mid).text = "..") (high : Signed (advance mid) hi last)
       (semi : (token last).text = ";") (fits : Fits lo hi) :
       Domain s (.domain lo hi) (advance last)
+  | single (eq : (token s).text = "=") (low : Signed (advance s) n last)
+      (semi : (token last).text = ";") (fits : Fits n n) :
+      Domain s (.domain n n) (advance last)
   | named (eq : (token s).text = "=") (name : NamedBounds (token (advance s)).text bounds)
       (semi : (token (advance (advance s))).text = ";") :
       Domain s (.domain bounds.lo bounds.hi) (advance (advance (advance s)))
@@ -143,6 +146,7 @@ inductive Domain (s : Cursor) : DeclValue → Cursor → Prop
 theorem Domain.fits (h : Domain s (.domain lo hi) t) : Fits lo hi := by
   cases h with
   | bounds _ _ _ _ _ fits => exact fits
+  | single _ _ _ fits => exact fits
   | named _ found =>
     generalize (token (advance s)).text = text at found
     cases found with
@@ -161,7 +165,7 @@ theorem domain_iff : Reads (parseDomain name) s d t ↔ Domain s d t := by
       exact .named eq (named_iff.mp lookup) semi
     · intro h
       cases h with
-      | bounds _ low => rw [low.explicit] at lookup; contradiction
+      | bounds _ low | single _ low => rw [low.explicit] at lookup; contradiction
       | named eq found semi =>
         rw [named_iff.mpr found] at lookup
         cases lookup
@@ -169,21 +173,28 @@ theorem domain_iff : Reads (parseDomain name) s d t ↔ Domain s d t := by
   | none =>
     simp only [reads_bind, reads_expect, signed_iff, reads_ite, reads_error,
       reads_pure, and_assoc, exists_and_left, exists_eq_left']
-    simp
+    simp [and_assoc, exists_and_left]
     constructor
-    · rintro ⟨eq,lo,mid,low,dots,hi,last,high,semi,ordered,carrier,rfl,rfl⟩
-      exact .bounds eq low dots high semi (by unfold Fits; omega)
+    · rintro ⟨eq,lo,mid,low,end_ | more⟩
+      · obtain ⟨_,semi,signed,unsigned,rfl,rfl⟩ := end_
+        exact .single eq low semi (by unfold Fits; omega)
+      · obtain ⟨dots,hi,last,high,semi,ordered,signed,unsigned,rfl,rfl⟩ := more
+        exact .bounds eq low dots high semi (by unfold Fits; omega)
     · intro h
       cases h with
       | named _ found => rw [named_iff.mpr found] at lookup; contradiction
       | bounds eq lo range_ hi semi fits =>
         unfold Fits at fits
-        exact ⟨eq,_,_,lo,range_,_,_,hi,semi,by omega,by omega,rfl,rfl⟩
+        refine ⟨eq,_,_,lo,.inr ⟨range_,_,_,hi,semi,fits.1,?_,?_,rfl,rfl⟩⟩ <;> omega
+      | single eq lo semi fits =>
+        unfold Fits at fits
+        refine ⟨eq,_,_,lo,.inl ⟨by rw [semi]; decide,semi,?_,?_,rfl,rfl⟩⟩ <;> omega
 
 theorem Domain.span (d : Domain s value t) : Span s t := by
   cases d with
   | bounds _ lo _ hi =>
     exact (((Span.advance.trans lo.span).trans .advance).trans hi.span).trans .advance
+  | single _ lo => exact (Span.advance.trans lo.span).trans .advance
   | named => exact (Span.advance.trans .advance).trans .advance
 
 theorem Domain.syntax (h : Domain (advance (advance s)) d t) (forms : Supplies g domainShapes)
@@ -193,7 +204,10 @@ theorem Domain.syntax (h : Domain (advance (advance s)) d t) (forms : Supplies g
   refine (Syntax.literal keyword).seq ((Syntax.ident name).seq ?_)
   cases h with
   | bounds eq lo dots hi semi =>
-    have interval := (lo.syntax forms).seq ((Syntax.literal dots).seq (hi.syntax forms))
+    have interval := (lo.syntax forms).seq ((Syntax.literal dots).seq (hi.syntax forms)).present
+    exact (Syntax.literal eq).seq (interval.left.seq (Syntax.literal semi))
+  | single eq lo semi =>
+    have interval : Syntax g intervalShape _ _ := (lo.syntax forms).seq Syntax.absent
     exact (Syntax.literal eq).seq (interval.left.seq (Syntax.literal semi))
   | named eq named semi =>
     exact (Syntax.literal eq).seq ((named.syntax forms).right.seq (Syntax.literal semi))

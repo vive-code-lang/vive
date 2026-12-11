@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Scheduler.FrameStep
 import Vive.Core.Reference.Interleaving.CallTree.Observation
 import Vive.Core.Reference.Interleaving.Protocol
 
@@ -14,32 +15,15 @@ open Vive.Memory (Interleave)
 variable {d : Hosted.Driver σ} {o : Observe α}
 
 variable {a : Activation} {w : World}
-private theorem allocation (get : Scheduler.allocation? decl ins = some (i,n,issue)) :
-    ∃ op y, ins = .step op y n ∧ Provider.canRefuse op := by
-  unfold Scheduler.allocation? at get
-  split at get <;> try contradiction
-  all_goals try split at get
-  all_goals cases get <;> exact ⟨_,_,rfl,rfl⟩
-
 private theorem data (run : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) :
     ∃ xs, Edge o d p policy (.active a) w.memory h xs t v.memory h := by
-  unfold Scheduler.advanceFrame at run
-  dsimp only at run
-  cases get : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! <;> simp only [get] at run
-  case' some pair =>
-    obtain ⟨i,n,issue⟩ := pair
-    obtain ⟨op,y,site,can⟩ := allocation get
-    split at run
-    · cases run
-      exact ⟨_,.execute site (.denied can) rfl rfl⟩
-  all_goals
-    obtain ⟨_,_,mid⟩ := Result.bind_ok run
-    obtain ⟨next_,move,raw⟩ := Result.bind_ok mid
-    cases next_ with
-    | stop => cases raw; exact ⟨_,.stop move⟩
-    | next f stack m =>
-      simp only [bind,Except.bind,pure,Except.pure] at raw
-      repeat' first | cases raw; exact ⟨_,.local_ move⟩ | split at raw <;> try contradiction
+  cases v
+  cases Scheduler.frame_step run with
+  | denied get =>
+    obtain ⟨op,y,site,can⟩ := Scheduler.allocation_refusal get
+    exact ⟨_,.execute site (.denied can) rfl rfl⟩
+  | stop move => exact ⟨_,.stop move⟩
+  | next move => exact ⟨_,.local_ move⟩
 
 theorem active (run : Scheduler.active p cfg policy a w = .ok (t,v)) :
     ∃ xs, Edge o d p policy (.active a) w.memory h xs t v.memory h := by

@@ -154,11 +154,14 @@ def sourceLines (header : String) : Option (List String) := do
   let unspliced := (header.replace "\r\n" "\n").replace "\\\n" ""
   return (String.mk (← strip unspliced.toList .code [])).splitOn "\n"
 
-/-- Process a header with the definitions active at its inclusion site. -/
-def selectFrom (p : Settings) (defines : Defines) (header : String) : Option Source := do
-  let lines ← sourceLines header
+/-- Reuse spliced, comment-free lines with the current macro definitions. -/
+def selectLines (p : Settings) (defines : Defines) (lines : List String) : Option Source := do
   let s ← lines.foldlM (Scan.step p) { defs := defines, names := defines.map Prod.fst }
   guard s.branches.isEmpty
   return ⟨s.defs, s.linesRev.reverse, s.names, s.includes.reverse⟩
+
+/-- Process a header with the definitions active at its inclusion site. -/
+def selectFrom (p : Settings) (defines : Defines) (header : String) : Option Source :=
+  (sourceLines header).bind (selectLines p defines)
 
 end Vive.C.Preprocessor

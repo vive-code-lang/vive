@@ -11,7 +11,7 @@ open Vive.Surface.Resolve
 open Vive.Core.Result (bind_ok)
 
 def nominal (g : ModuleGraph) (u : UnitSource) (name : String) :=
-  if ["Word","Bool","Bytes","Words"].contains name && !declares u name then name else address g u true name
+  if (Intrinsic.lookup? name (declaresType u)).isSome then name else address g u true name
 
 def localType (g : ModuleGraph) (u : UnitSource) (ps : List String) (name : String) :=
   if ps.contains name then name else nominal g u name
@@ -19,8 +19,9 @@ def localType (g : ModuleGraph) (u : UnitSource) (ps : List String) (name : Stri
 theorem type_name (binders : Matches s u) (ok : typeName (Names.collect g) s t = .ok name) :
     name.text = nominal g u t.text := by
   unfold typeName at ok
+  dsimp only at ok
   unfold nominal
-  rw [←binders.labels]
+  rw [←binders.types]
   split at ok <;> rename_i branch
   · rw [if_pos branch]
     cases ok; rfl

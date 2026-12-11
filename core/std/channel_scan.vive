@@ -1,6 +1,6 @@
 # Update one stream from its preceding output, preceding input, current input
 # and current sample. The policy specializes at its call site.
-method channel_step<P> in val left:word val above:word val corner:word sample:word ok = err =
+method channel_step<P>(val left above corner:word sample:word) ok = err =
 
 places: word
 
@@ -20,7 +20,7 @@ fn channel_scan<P> src:bytes row:mutbytes val count channels
   point:
   above = row[i]
   sample = src[i]
-  invoke channel_step<P> left above corner sample ?
+  channel_step<P> .. ?
   row[i] = sample
   left, corner = sample, above
   drop sample, above

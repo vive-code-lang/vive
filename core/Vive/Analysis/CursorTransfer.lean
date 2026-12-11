@@ -1,3 +1,4 @@
+import Vive.Core.IR.Comparison.Proof
 import Vive.Analysis.CursorQuery
 import Vive.Analysis.CursorStep
 
@@ -117,40 +118,38 @@ private theorem increment_sound (h : Sound rule facts x) (same : Others d x y)
         · trivial
     · exact forget_sound h same a b
 
-private def tested (cmp : Cmp) (ok reverse : Bool) (old : Order) : Order :=
-  match cmp, ok, reverse with
-  | .eq, true, _ => .weak
-  | .eq, false, _ => if old.known then .strict else .unknown
-  | .lt, true, false | .le, false, true => .strict
-  | .lt, false, true | .le, true, false => .weak
-  | _, _, _ => .unknown
+private def tested (edge : Core.IR.WordRelation) (old : Order) : Order :=
+  match edge with
+  | .equal | .atMost => .weak
+  | .different => if old.known then .strict else .unknown
+  | .less => .strict
+  | _ => .unknown
 
-private theorem tested_sound {cmp : Cmp} {a b : Word} {old : Order}
-    (taken : cmp.eval a b = ok) :
-    ∀ rev, old.holds (if rev then b.toNat else a.toNat) (if rev then a.toNat else b.toNat) →
-      (tested cmp ok rev old).holds (if rev then b.toNat else a.toNat) (if rev then a.toNat else b.toNat) := by
-  cases cmp <;> cases ok <;> intro rev <;> cases rev <;> cases old <;>
-    simp_all [Vive.Core.IR.Cmp.eval, tested, Order.known, Order.holds, UInt64.lt_iff_toNat_lt,
-      UInt64.le_iff_toNat_le, ← UInt64.toNat_inj] <;> omega
+private theorem tested_sound {edge : Core.IR.WordRelation} {old : Order}
+    (taken : edge.holds a b) (before : old.holds a b) : (tested edge old).holds a b := by
+  cases edge <;> cases old <;>
+    simp_all [Core.IR.WordRelation.holds, tested, Order.known, Order.holds] <;> omega
 
-private def compare (rule : Rule) (c : Cmp) (ok : Bool) (lhs rhs : Arg) (a b : Term) : Query Order :=
+private def compare (rule : Rule) (edge : Core.IR.WordRelation) (lhs rhs : Arg) (a b : Term) : Query Order :=
   let old := rule a b
-  if a = .word lhs ∧ b = .word rhs then old.map fun o => o.best (tested c ok false o)
-  else if a = .word rhs ∧ b = .word lhs then old.map fun o => o.best (tested c ok true o)
+  if a = .word lhs ∧ b = .word rhs then old.map fun o => o.best (tested edge o)
+  else if a = .word rhs ∧ b = .word lhs then old.map fun o => o.best (tested edge.flip o)
   else old
 
-private theorem compare_sound (h : Sound rule facts x) (taken : c.eval (value x lhs) (value x rhs) = ok) :
-    Sound (compare rule c ok lhs rhs) facts x := by
+private theorem compare_sound {c : Cmp} (h : Sound rule facts x) (taken : c.eval (value x lhs) (value x rhs) = ok) :
+    Sound (compare rule (c.edge ok) lhs rhs) facts x := by
   intro a b
+  have relation := c.edge_sound (value x lhs) (value x rhs)
+  rw [taken] at relation
   simp only [compare]
   split
   · obtain ⟨rfl,rfl⟩ := ‹_ ∧ _›
     rw [Query.run_map]
-    exact Order.best_sound (h ..) (tested_sound taken false (h ..))
+    exact Order.best_sound (h ..) (tested_sound relation (h ..))
   · split
     · obtain ⟨rfl,rfl⟩ := ‹_ ∧ _›
       rw [Query.run_map]
-      exact Order.best_sound (h ..) (tested_sound taken true (h ..))
+      exact Order.best_sound (h ..) (tested_sound (Core.IR.WordRelation.flip_sound relation) (h ..))
     · exact h a b
 
 private def hit (old : Rule) (slot : Nat) (idx : Arg) (a b : Term) : Query Order :=
@@ -271,7 +270,7 @@ def lower (d : Domain) : Change → Action
   | .increment dst a => if touches d dst then
       .update (d.compile (increment d.reader (room d.terms d.reader a) dst a)) true else .keep
   | .compare c a b ok => if d.terms.contains (.word a) && d.terms.contains (.word b) then
-      .update (d.compile (compare d.reader c ok a b)) true else .keep
+      .update (d.compile (compare d.reader (c.edge ok) a b)) true else .keep
   | .access dst s i => .update (d.compile (hit (forget d.reader dst) s i)) true
   | .store s i => .update (d.compile (hit d.reader s i)) true
 

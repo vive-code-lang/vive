@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.MixedParser
+import Vive.Surface.Frame.Heads
+import ViveProofs.Grammar.ParserTokens
 import ViveProofs.Grammar.Keywords
 import ViveProofs.Grammar.Layout
 import ViveProofs.Grammar.MixedSearch
@@ -9,21 +10,7 @@ import ViveProofs.Grammar.MixedSearch
     the layout and type-closing conventions of the selected profile. -/
 
 namespace ViveProofs.Grammar
-open Vive.Surface (Token ParsedModule lex parseModule)
-
-/-- For a successful value lexer the production parser consumes its exact
-    token array. This also covers token arrays on which parsing fails. -/
-theorem parser_uses_tokens (path : String) :
-    ∃ parse : Array Token → Except String ParsedModule, ∀ text ts,
-    lex path text 1 = .ok ts → parseModule path text = parse ts := by
-  refine ⟨?_, ?_⟩
-  rotate_left
-  intro text ts h
-  unfold parseModule
-  change ((match lex path text 1 with | .ok t => pure t | .error e => _) >>= _) = _
-  rw [h]
-  simp only [pure_bind]
-  exact rfl
+open Vive.Surface (Token lex)
 
 inductive Profile where
   | value
@@ -35,7 +22,7 @@ inductive Profile where
     productions in Surface S0. -/
 def Profile.ofText (text : String) : Profile :=
   if Vive.Surface.Frame.isModule text then .mixed
-  else if Vive.Source.isSurface text then .value
+  else if Vive.Surface.Preamble.value text then .value
   else .logical
 
 def Profile.lex (profile : Profile) (path text : String) (firstLine : Nat := 1) : Except String (Array Token) :=

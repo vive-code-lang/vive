@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Checkpoints
 
 /-! Trace a value across a sequence of source actions. The first action
@@ -187,11 +188,10 @@ instance : Decidable (Protects r i ins mode) := by
 
 abbrev Valid (r : Lifetime) (p : Order.Program) (size : Nat) (mode := Mode.value) :=
   r.start < r.stop ∧ bounded size r.saved = true ∧
-    ∀ i ∈ List.range p.schedule.code.size, r.Protects i p.schedule.code[i]! mode
+    Certification.Every p.schedule.code (fun i ins => r.Protects i ins mode)
 
-private theorem Valid.atPC (v : Valid r p size mode) (site : p.read pc = some ins) : r.Protects pc ins mode := by
-  obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
-  simpa only [getElem!_pos p.schedule.code pc bound,eq] using v.2.2 pc (List.mem_range.mpr bound)
+private theorem Valid.atPC (v : Valid r p size mode) (site : p.read pc = some ins) : r.Protects pc ins mode :=
+  v.2.2 site
 
 def point (r : Lifetime) (mode := Mode.value) : Checkpoint :=
   ⟨r.start,r.stop,fun i s => if i = r.start then mode.load s r.source else content s r.saved⟩
@@ -271,7 +271,7 @@ theorem Transfers.preserves (extra : Transfers r p q) :
 /-- The saved slot holds the same value from the result of the first
     instruction until the input of the last one. -/
 abbrev Retained (r : Lifetime) (p : Order.Program) (q : CheckedProc) :=
-  (∀ i ∈ List.range p.schedule.code.size, r.during i → r.Protects i p.schedule.code[i]!) ∧ Transfers r p q
+  Certification.Every p.schedule.code (fun i ins => r.during i → r.Protects i ins) ∧ Transfers r p q
 
 theorem Retained.keeps (stay : Retained r p q) (src : SourceTick p q policy i s before j t log)
     (prior : r.during i) (next : r.during j) : content t r.saved = content s r.saved := by
@@ -279,9 +279,7 @@ theorem Retained.keeps (stay : Retained r p q) (src : SourceTick p q policy i s 
   | stay | jump => rfl
   | localTransfer ok ran => exact unchanged ran (stay.2.preserves _ _ ok prior)
   | act hit ran =>
-    obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp hit
-    have valid := stay.1 i (List.mem_range.mpr bound) prior
-    rw [getElem!_pos p.schedule.code i bound,eq] at valid
+    have valid := stay.1 hit prior
     have use := valid (by split at next; exact .inl next; exact .inr next)
     rcases use with ⟨_,fixed⟩ | ⟨at_,_⟩
     · exact unchanged ran fixed

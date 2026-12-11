@@ -96,10 +96,11 @@ def State.collections (path : String) (s : State) : DeclarationFamily.BookSource
 
 def prepare (path source : String) (imports : TemplateScope)
     (codes : Codes := {}) : Except String Prepared := do
-  let (lines,hidden) := Source.Comments.templateRows source
-  let families ← Collection.scope path lines hidden imports
-  let out ← run path lines hidden families {books := {codes}}
-  return ⟨families,hidden,out.expanded,out.output.rows,out.collections path⟩
+  let input := Source.Comments.templateRows source
+  let masked := Source.Comments.templateMask input
+  let families ← Collection.scope path input.1 masked imports
+  let out ← run path input.1 masked families {books := {codes}}
+  return ⟨families,input.2,out.expanded,out.output.rows,out.collections path⟩
 
 end FamilyPass
 end Vive.Surface.Frame

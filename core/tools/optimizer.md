@@ -91,7 +91,19 @@ private, locally indexed tables.
 
 ## Select a stage or worker
 
-Use `--at` with a program counter (PC), source location or instruction fragment. Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
+Use `--at` with a zero-based program counter (PC), `line:N`, a source location or an instruction fragment. As in [call inspection](../design/checked-declarations.md#inspect-a-call), `line:N` selects every instruction on line N of the worker's source file, counting from 1. If a line produces several instructions, use the PC to edit just one block.
+
+Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
+
+To see the packed operations in a [sum of absolute differences](../tests/integration/source_forms/packed_words.vive), select their shared prefix.
+
+```sh
+./dev opt inspect core/tests/integration/source_forms/packed_words.vive main --through input --at lane.
+```
+
+The two matching SSA instructions are `lane.absdiff` and `lane.reduce_add`. The second consumes the result of the first. Both end in `8`, the lane width in bits. For a signed right shift, `sar` shows the value, shift count and bit width in that order.
+
+To inspect a helper that writes into a caller's buffer, select its worker.
 
 ```sh
 ./dev opt inspect core/tests/integration/typed_lanes/maps.vive scatter --proc put_record --json
@@ -137,6 +149,12 @@ the emitter will use. For a successful optimizer run, [`run_planned`](../Vive/Co
 relates the worker’s bounds table to the final graph and its inputs.
 [`frames_routed`](../Vive/Core/Optimize/WorkersProof.lean) traces the direct
 calls in its native frame to targets in the same graph.
+
+For `bounds`, `guards` and `frontier`, inspection computes facts across
+the reachable graph and builds a local plan only for the selected worker.
+[`runWorker?_eq`](../Vive/Core/Optimize/PipelineProof.lean) proves this lookup
+agrees with selecting the worker from the full Core plan given the same
+graph, root, policy, pass options and effect context.
 
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
@@ -185,7 +203,9 @@ the same complete elements before returning failure.
 ./dev opt inspect benchmarks/studies/core/scoped_history/records/source/root_partial.vive root_partial --through loops --json
 ```
 
-`compare` shows how disabling a pass changes the result. Repeat
+`compare` shows how disabling a pass changes the result. For SSA and
+bounds reports, both runs start from the same [concrete worker selection](../Vive/Compiler/Opt/Selection.lean)
+and compute their own optimizer decisions. Repeat
 `--without` to disable several passes. You can select `borrows`,
 `constants`, `accesses`, `contexts`, `variants`, `difference-bounds`
 or any of the passes below. The [native exporter](native.md) takes
@@ -221,14 +241,14 @@ A `.vir` contains editable JSON with the linked declarations, module choices, ty
 
 | Change | How to make it |
 | --- | --- |
-| Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Use the saved frame's slot names, including compiler-generated names beginning with `%`. Admission can insert cleanup and renumber PCs. |
+| Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Copy the saved slot names, including `%0` or ``#`result`` for a generated place. Single quotes keep the backtick literal in the shell. Admission can insert cleanup and renumber PCs. |
 | Change control flow | Edit block edges in the JSON, then replay it. |
 | Change a declaration, type, frame layout or capability | Edit the saved module text. Run `./dev opt refresh FILE.vir --out NEW.vir` to regenerate frames. |
 | Preserve a decision | `--keep proved` or `--keep kept` follows one access by source location as PCs change, preserving its inequality and deciding pass. |
 | Preserve a failure | `--keep mismatch` follows the first differing stage, field and kind, including a mutable byte offset, exit direction or native process exit code. |
 | Preserve an application-specific symptom | `--oracle /path/to/executable` passes the candidate, root and input arguments to an external test. Exit 0 keeps the candidate, exit 1 discards it, and any other code reports an oracle failure. |
 
-The reducer removes source ranges or blocks and rechecks each candidate. It retains existing graph edits when shrinking blocks. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
+When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
 
 ## Compare behavior and measure performance
 
@@ -241,7 +261,9 @@ packet=hex:4f707573486561640102380180bb0000000000
 ./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
 ```
 
-For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares the reference interpreter with a public C entry compiled by `CC`. Inputs are decimal words, `hex:` byte pairs or `span:` comma-separated decimal words. Observations cover the exit, fresh success words and mutable bytes on either exit. Refusal also checks the caller's output sentinels. An application with external providers may need its own oracle.
+For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. Like `vive run FILE NAME`, it accepts decimal integers, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
+
+The probe compares the exit, integer results on success and byte edits on either exit. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
 
@@ -274,7 +296,7 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
-The [argument decoder](../Vive/Compiler/Opt/ProbeABI.lean) prepares one set of values for both executors. Only a native probe [renders them into a C caller](../Vive/Compiler/Opt/ProbeCaller.lean). The timers above exclude argument decoding and writing the caller.
+The [host call](../Vive/Compiler/HostCall.lean) binds the same arguments and result slots for the typed file runner, packages, the editor and probes. A native probe also [renders a C caller](../Vive/Compiler/Opt/ProbeCaller.lean) and [compares its outputs](../Vive/Compiler/Opt/ProbeResult.lean) with Reference. The timers above exclude argument decoding and writing the caller.
 
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 

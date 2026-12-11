@@ -14,7 +14,7 @@ def Declared (p : Program) := ∀ d ∈ p.procs, Concrete d
 
 /-- Both programmatic and lexical clones copy their provider and
     method roles from the selected procedure. -/
-theorem clone (run : KeyLower.clone p named nameAt inst symbol keyName = .ok q) :
+theorem clone (run : KeyLower.clone (.build p named keyName) nameAt inst symbol = .ok q) :
     ∃ s ∈ p.procs, p.procedure inst.name = .ok s ∧
       q.isMethod = s.decl.isMethod ∧ q.nativeLeaf = s.decl.nativeLeaf ∧ q.floatFamily = s.decl.floatFamily := by
   unfold KeyLower.clone at run
@@ -31,7 +31,7 @@ theorem clone (run : KeyLower.clone p named nameAt inst symbol keyName = .ok q) 
   obtain ⟨_,_,run⟩ := bind_ok run
   cases run;exact ⟨rfl,rfl,rfl⟩
 
-private theorem copied (src : CheckedForms p) (run : KeyLower.clone p named nameAt inst symbol keyName = .ok q) : Concrete q := by
+private theorem copied (src : CheckedForms p) (run : KeyLower.clone (.build p named keyName) nameAt inst symbol = .ok q) : Concrete q := by
   obtain ⟨d,m,_,kind,leaf,fam⟩ := clone run
   unfold Concrete Separate;rw [kind,leaf,fam];exact src d m
 

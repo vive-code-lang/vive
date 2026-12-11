@@ -1,14 +1,12 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
 import Vive.Core.SourceScope
 
 /-! Validate declaration parameters and instantiate private float families. -/
 namespace Vive.Core.Check
 
-def unique [BEq α] [Hashable α] (what : String) (xs : List α) : Result Unit := do
-  unless Vive.allDistinct xs do throw s!"duplicate {what}"
-
 def checkParams (params : List String) : Result Unit := do
-  unique "type parameter" params
+  Identifier.distinct "type parameter" params
   for name in params do
     if reservedTypeName name then throw s!"reserved type parameter '{name}'"
 

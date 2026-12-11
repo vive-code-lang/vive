@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Ordinal.Capacity
+import ViveProofs.Renderer.Views.Ordinal.Operands
+import ViveProofs.Renderer.Views.Preheader.Admission
+import ViveProofs.Renderer.Views.Preheader.Capacity
 
 /-! Each reserved prefix of the quotient check supplies an
     additional span for the ordinal verifier. Its bound reads

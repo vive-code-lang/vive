@@ -4,6 +4,7 @@ import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Typing.Objects
 import Vive.Core.Reference.ElementLoan
+import Vive.Core.IR.Object.Proof
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership

@@ -1,9 +1,13 @@
 # Checked standard byte operations
 
-[std.bytes](../../../std/README.md) supplies ordinary Source fill/reverse
-operations through the existing edit-Bytes/helper/window rules. It needs no
-provider, compiler intrinsic or implicit runtime. The module remains an explicit
-vendored dependency within the entry directory's existing two-module profile.
+[std.bytes](../../../std/README.md) fills and reverses editable byte
+windows. A standalone `import std.bytes as b;` selects the bundled
+module and the Core provider for its comparison operations. See the
+[module guide](../../../std/README.md#choose-a-module-and-provider)
+when using a project copy.
+
+The original fill and reverse tests used a local copy of the module
+before it declared comparison procedures. That copy needed no provider.
 
 The [contract](CONTRACT.md), [sixteen manual histories](CASES.json) and
 [client](client.vive) were frozen at `9461883d0` before the library implementation.

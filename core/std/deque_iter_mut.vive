@@ -16,9 +16,7 @@ fn range_mut<T> take deq:Deque<T> val start val stop -> iter:DequeIterMut<T> ! d
   pack iter ..
   return
 
-places iter:DequeIterMut<T>
-places held:DequeIterMutVisit<T>
-places item:T
+places iter:DequeIterMut<T> held:DequeIterMutVisit<T> item:T
 
 fn iter_mut<T>(take deq:Deque<T>) -> iter ! deq
   len deq end?

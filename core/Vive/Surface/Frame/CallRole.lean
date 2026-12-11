@@ -129,6 +129,7 @@ private structure CallShape where
   ranges : Nat := 0
   marked : Bool := false
   places : Bool := true
+  labels : List String := []
   compound : Bool := false
   suffix : String := ""
 
@@ -136,6 +137,12 @@ private def CallShape.read (s : CallShape) (ts : Array Token) (i : Nat) (t : Str
   match t with
   | "," => {s with arity := s.arity + 1}
   | "." | ")" | "]" => s
+  | ":" =>
+    -- A label can bind an explicit frame destination. Keep the logical
+    -- input convention for named overrides after a range.
+    let label := ["(",","].contains ts[i-2]!.text && !ts[i+1]?.any (·.text == ":")
+    let labels := if label then ts[i-1]!.text :: s.labels else s.labels
+    {s with compound := true, places := s.places && label, labels}
   | "[" | "if" | "in" => {s with compound := true}
   | ".." | "edit" | "move" | "&" =>
     -- A bare range occupies a whole operand. A mode precedes a place.
@@ -175,6 +182,11 @@ def argumentRole (cursor : Cursor) (callee : Callable) (terminal : Bool) : CallR
   let value := if terminal then CallRole.result else .expression
   let some shape := callShape? cursor | return value
   if ["else","->","either"].contains shape.suffix then return .frame
+  -- A vacant place cannot be a logical input. Its label selects the
+  -- complete frame even if declared defaults supply some live inputs.
+  if shape.suffix == "?" && !shape.labels.isEmpty then
+    if callee.frame.entry.any fun | .slot f => !f.live && shape.labels.contains f.name | _ => false then
+      return .frame
   let some before := shape.bareRange? | do
     unless shape.suffix == "?" && shape.places && shape.arity == callee.frame.entry.length do return value
     let frame := callee.frame.entry.all (fun f => f matches .slot _) &&

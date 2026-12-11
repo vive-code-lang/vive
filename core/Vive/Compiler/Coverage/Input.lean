@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources
-import Vive.Compiler.Load
+import Vive.Compiler.Coverage.FileScope
 import Vive.Core.HostOwned
 import Vive.Core.Typing.Rules
 
@@ -59,17 +59,10 @@ def loadFile (path : System.FilePath) (library : Option System.FilePath := none)
   let provider ← IO.ofExcept (ProviderSource.admit files configure)
   IO.ofExcept (provider.bind (← Surface.ModuleGraph.load path))
 
-private def exported (evidence : Evidence) (origin? : Option String) : String → Bool :=
-  match evidence, origin? with
-  | .standalone (some files), some root => (files.exportedFiles [root]).contains
-  | _, _ => fun path => origin?.all (· == path)
-
 def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=
-  let visible := exported evidence origin?
-  fun q => !q.decl.isPrivate && visible q.decl.origin
-
-def ownedByFile (path : String) (q : CheckedProc) : Bool :=
-  q.decl.origin == path
+  match evidence with
+  | .standalone files? => fileExports files? origin?
+  | _ => fileExports none origin?
 
 def ownedByPackage (identity : String) (q : CheckedProc) : Bool :=
   (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")

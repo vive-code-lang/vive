@@ -201,9 +201,8 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let actual := joined (params.map (·.actual))
   let hostTrait := if schema.isEmpty then [] else
     [Rust.protocol host.records comparesText] ++ (if comparesText then ["pub const INLINE_TEXT_BYTES: usize = 16;"] else [])
-  let tags := host.members.filterMap fun member => member.variant.map fun (_, v) =>
-    "#[allow(non_camel_case_types)] type " ++ Rust.tagType (Projection.field schema member.record member.field) ++ " = " ++
-    String.intercalate "::" (v.splitOn "::").dropLast ++ ";"
+  let tags := host.members.filterMap fun (key,member) => member.variant.map fun v =>
+    "#[allow(non_camel_case_types)] type " ++ Rust.tagType key ++ " = " ++ v.type ++ ";"
   let mirrors := shapes.flatMap fun shape =>
     ["#[repr(C)] struct " ++ shape.tag ++ " {"] ++ (shape.columns.map fun col => col.key ++ ": " ++ col.rustType ++ ",") ++ ["}"]
   let matchesLayout := shapes.flatMap fun shape =>

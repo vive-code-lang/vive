@@ -3,13 +3,17 @@
 [Provider-bound edits](../../../EDITING.md#explicit-provider-bound-command) use
 [Core’s declaration command](../../../../core/Vive/Core/Declarations/Projection.lean)
 in both interpreted and compiled modes. `--snapshot` returns the checked
-declarations and the source files used to derive them. `--sources` returns
-only the files. Neither query executes provider operations.
+declarations and the source files used to derive them. `--sources` omits
+the declarations. Neither query executes provider operations.
 
 The [Python adapter](../../../tools/provider_snapshot.py) compares captured
 UTF-8 bytes with disk and identifies the ordered source manifest with Git’s
 ordinary blob identity. Canonical paths, private bodies, unused imports and
 Surface files linked into a single Core module all contribute to the revision.
+When a requested import resolves to a different path, the revision also
+includes the requested and selected paths. For example, moving an alias from
+one loaded file to another changes the revision even if the file list and
+public interface stay the same.
 Moving the same files to a different directory changes that revision.
 
 `require_current` repeats the actual Core load/check. Merely re-reading the old
@@ -22,8 +26,8 @@ cannot fall back to old facts; explicit Core source refusal retains its existing
 
 The opt-in `recheck='sources'` experiment replaces only the final freshness
 checks with Core's own loader. Initial captures still check declarations. The
-source-only reply carries no interface; its exact ordered path/text identity
-must match before the original checked interface can be reused. Default remains
+source-only reply must match the ordered files and import targets before the
+original checked interface can be reused. Default remains
 `checked`. See the [qualification protocol](../../../authoring/provider-edits/RECHECK.md)
 and [complete baseline costs](../../../authoring/provider-edits/README.md).
 This internal option changes no source grammar, public Core API, host ABI or
