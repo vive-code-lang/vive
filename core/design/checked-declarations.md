@@ -463,7 +463,13 @@ the Surface parser’s scope. The
 identify the target and operands that a call contributes to the lexical program.
 
 An exclusive child such as `right` in a `split.call` has a shared
-backing owner and its own start and count. For `right[i].count += n`,
+backing owner and its own start and count. When `flip(edit right, 1)?`
+passes that child to another worker, `Framed.InvocationPlan.Targets.child`
+checks that the first three arguments are the owner and both coordinates
+of `right`. The [worker signature](../Vive/Compiler/Correspondence/Framed/ChildForward.lean)
+keeps the remaining inputs and results in their physical positions.
+
+For `right[i].count += n`,
 `sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
 It follows the same bounds, saved index and replacement through the
 [bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
