@@ -134,9 +134,6 @@ def rewrite (ns : Names) (s : Scope) (parameters : Array Token) : NameRewrite wh
     if parameters.any (·.text == t.text) then pure {t with role := .spelling t.text}
     else callName ns s t
   annotation := annotation ns s parameters
-  field e _ := do
-    if let .name t := e then
-      if s.imports.contains t.text then s.problem t "S_UNSUPPORTED" "imported members are types or direct calls in this profile"
 
 def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
   let key := fun (t : Token) (type : Bool) => {t with text := ns.canonical s.unit.parsed.name.text t.text type}

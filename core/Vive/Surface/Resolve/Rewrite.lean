@@ -8,16 +8,13 @@ namespace Vive.Surface
 structure NameRewrite where
   call : Token → Except String Token
   annotation : Token → Except String Token
-  field : Expr → Token → Except String Unit := fun _ _ => pure ()
 
 mutual
   def NameRewrite.expr (r : NameRewrite) : Expr → Except String Expr
     | .call t args => do return .call (← r.call t) (← args.mapM r.expr)
     | .unary t x => do return .unary t (← r.expr x)
     | .binary t x y => do return .binary t (← r.expr x) (← r.expr y)
-    | .field e n => do
-      r.field e n
-      return .field (← r.expr e) n
+    | .field e n => do return .field (← r.expr e) n
     | .index x at_ i => do return .index (← r.expr x) at_ (← r.expr i)
     | .window x at_ a b => do return .window (← r.expr x) at_ (← r.expr a) (← r.expr b)
     | .propagate t x => do return .propagate t (← r.expr x)

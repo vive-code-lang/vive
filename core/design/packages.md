@@ -317,6 +317,11 @@ When two providers have the same package-qualified name, the diagnostic
 lists their versioned origins. Select a single dependency version or use
 distinct module names. An `as` alias applies after provider selection.
 
+In a value body, a local record or view can share an import alias.
+After `import lib as p;`, `p := p.Pair(n,2);` constructs a local pair.
+In `p.next(p.a)`, the argument reads the pair’s field and the call
+selects `next` from `lib`.
+
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
 By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.

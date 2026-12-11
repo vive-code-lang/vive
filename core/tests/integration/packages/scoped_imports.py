@@ -916,6 +916,22 @@ def physical_import_qualifiers(work):
         invoke(pkg, error="ambiguous import qualifier 'p'")
 
 
+def qualifier_and_local_value(work):
+    package(work, "pairs", """module pairs;
+pub domain N = 0..9;
+pub record Pair { a:N; b:N; }
+pub next(n:N)->N { return n; }
+""", module="pairs")
+    client = package(work, "pair_client", """module client;
+import pairs as p;
+pub read(n:p.N)->p.N {
+    p := p.Pair(n,2);
+    return p.next(p.a);
+}
+""", "pairs", module="client")
+    assert invoke(client, "run", "--entry", "client.read", "--inputs", "5")["result"] == 5
+
+
 def logical_ambiguity(work):
     # The second supplier's dotted module name is also an exact
     # package-qualified spelling in the first supplier.
@@ -1072,6 +1088,7 @@ if __name__ == "__main__":
         scope(Path(d))
         shared_numeric_predicate(Path(d))
         physical_import_qualifiers(Path(d))
+        qualifier_and_local_value(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))
         open_receiver(Path(d))

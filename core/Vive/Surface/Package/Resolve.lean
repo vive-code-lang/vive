@@ -111,10 +111,6 @@ def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
         return {t with text := ty.spelling}
     if ctx.owner.builtin t.text then return t
     return ← ctx.scopedName parameters t
-  field := fun root _ => do
-    if let .name n := root then
-      if ctx.owner.imports.contains n.text then
-        failAt ctx.file n.toSite "S_UNSUPPORTED" "imported members are types or direct calls in this profile"
 }
 
 def resolvedBody (ctx : Names) (parameters : Array Token) : FunctionBody → Result FunctionBody
