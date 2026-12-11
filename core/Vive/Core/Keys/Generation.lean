@@ -133,20 +133,25 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
   let args := if kind == .hashRef then source.args.modify 0 fun s => {s with ty := .ref ty} else source.args
   return ({source with args, body, name := name kind ty, isPrivate := false}, (callees source).filter (!foldTarget ·))
 
+/-- Produce workers in request order, then append each helper once.
+    Discover a worker's dependencies before considering the next request. -/
+def generateWorkers (lib : Program) (records : List Record) (name : Kind → Ty → String)
+    (helperName : String → String) :
+    List (Kind × Ty) → List Proc → List (Template lib) → Result (List Proc)
+  | [], rev, helpers =>
+    let linked := helpers.map fun recipe =>
+      let p := recipe.val
+      {p with body := p.body.map (renameCall helperName), name := helperName p.name, isPrivate := false}
+    .ok (rev.reverseAux linked)
+  | (kind,ty) :: rest, rev, helpers => do
+    let (proc, demands) ← derive lib records kind ty name helperName
+    let helpers ← includeHelpers lib helpers demands
+    generateWorkers lib records name helperName rest (proc :: rev) helpers
+
 def generateFrom (library : Thunk (Result Program)) (records : List Record)
     (requests : List (Kind × Ty)) (name : Kind → Ty → String)
     (helperName : String → String) : Result (List Proc) := do
   if requests.isEmpty then return []
-  let library ← library.get
-  let mut derived := []
-  let mut helpers := []
-  for (kind,ty) in requests do
-    let (proc, demands) ← derive library records kind ty name helperName
-    derived := proc :: derived
-    helpers ← includeHelpers library helpers demands
-  let linked := helpers.map fun recipe =>
-    let p := recipe.val
-    {p with body := p.body.map (renameCall helperName), name := helperName p.name, isPrivate := false}
-  return derived.reverse ++ linked
+  generateWorkers (← library.get) records name helperName requests [] []
 
 end Vive.Core.Keys
