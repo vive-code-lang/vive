@@ -27,7 +27,7 @@ private def dispatch : Nat → Nat → Tokens → Option (List Nat × Tokens)
 
 def block (m : Mode) (i : Nat) (ts : Tokens) : Option (Loop × Tokens) := do
   let ts ← consume (m.enter i ++ m.step i) ts
-  let (parts,ts) := Destructors.actions (clause m) ts.length ts
+  let (parts,ts) := Scalar.TokenReader.many (clause m) ts
   let ts ← consume (m.leave i) ts
   let (dest,tail) ← dispatch ts.length 0 ts
   return (⟨m,parts,dest⟩,tail)

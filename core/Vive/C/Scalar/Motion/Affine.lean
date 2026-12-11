@@ -2,13 +2,13 @@
 import Vive.C.Scalar.Motion.Linear
 import Vive.C.Scalar.Motion.Facts
 import Vive.Core.Optimize.Loops.Linear
-import Vive.Core.Native.ScalarC.Words
+import Vive.C.Scalar.WordExpressions
 
 /-! Read an ordinary C expression as an affine function of a given
     word. Each available equation supplies coefficients for its
     destination, without duplicating a shared expression tree. -/
 namespace Vive.C.Scalar.Motion
-open Core.Native.ScalarC.Workers (wordBinary)
+open WordExpressions (wordBinary)
 
 abbrev Form := Core.Loops.Linear
 def slope (f : Form) := if f.atom.isSome then f.scale else 0

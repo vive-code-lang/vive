@@ -146,8 +146,12 @@ def revision_tools(work, revision, binary):
     # Pair each package compiler with its own shipping CLI, cache driver and headers.
     before = work/"before-driver"
     before.mkdir(exist_ok=True)
+    paths = subprocess.check_output(
+        ["git", "-C", ROOT, "ls-tree", "--name-only", revision, "--",
+         "vive", "python/vive/commands.py", "core/tools", "core/runtime"], text=True,
+    ).splitlines()
     with tempfile.TemporaryFile() as archive:
-        subprocess.run(["git", "-C", ROOT, "archive", revision, "vive", "core/tools/packages", "core/runtime"],
+        subprocess.run(["git", "-C", ROOT, "archive", revision, *paths],
                        stdout=archive, check=True)
         archive.seek(0)
         subprocess.run(["tar", "-xf", "-", "-C", before], stdin=archive, check=True)

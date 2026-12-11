@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed.CallResults
 import Vive.Compiler.Correspondence.Framed.Copies
 import Vive.Compiler.Correspondence.Framed.Constructors
 import Vive.Compiler.Correspondence.Framed.Membership
+import Vive.Surface.Frame.CallRole
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Site Comparison)
@@ -12,11 +13,17 @@ private def intrinsic (ctx : Context) (n : String) :=
   ctx.source.body.logical.isSome && !(ctx.calls.contains n) &&
     (["min", "max", "clz", "ctz", "sext", "sar", "mulhi"].contains n || (Core.IR.LaneOp.parse? n).isSome)
 
+private def floatInputType (args : List Input) : Read String := do
+  for arg in args do
+    unless contextualFloat (← read) arg.term do
+      if let some ty ← floatName? (← arg.typeHint true) then return ty
+  return "f64"
+
 private def extremumType? (target : String) (args : List Input) : Read (Option String) := do
   unless Surface.Frame.extremum target do return none
   let [a,b] := args | return none
   let shapes := (← read).source.environment.shapes
-  return shapes.extremum? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true)
+  return shapes.selectionType? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true)
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
@@ -131,10 +138,10 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     | "-" =>
       if let some n := Surface.Frame.decimalAtom? e then
         let ty := (← dst.mapM floatPlace?).join
-        if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst true
+        if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-      let v ← if decimals (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
+      let v ← if contextualFloat (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
 
@@ -196,6 +203,12 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let out ← result dst
         effect token.toSite query.op [out,ty]
         return out
+  if let some arity := floatIntrinsic? ctx target then
+    unless args.length == arity do throw "incorrect floating operand count"
+    let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
+    let ty ← context.elim (floatInputType args) pure
+    let inputs ← inputValues args fun arg => arg.pass ty (some ty)
+    return ← floatArithmetic token.toSite ty target inputs dst
   if target == "maskof" && reflectionAvailable ctx target then return ← flagMask token terms dst
   if intrinsicName ctx target then
     match args with
@@ -263,7 +276,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let out ← result dst ty
         castInto token.toSite out word
         return out
-    return ← builtin token.toSite target (← inputWords args) dst
+    return ← builtin token.toSite target (← inputValues args) dst
   let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
   match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
   | [out] => return out
@@ -318,6 +331,7 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     from the same written and inferred inputs as the call reader. -/
 private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Bool) : Read String := do
   let target := resolveTarget (← read) t.text
+  if (floatIntrinsic? (← read) target).isSome then return ← floatInputType args
   if Surface.Frame.extremum target && intrinsic (← read) target then
     return (← extremumType? target args).getD "word"
   unless producing do return ← typeFor e
@@ -404,18 +418,24 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
   if let some (subject, members) := members? t.text inputs then
     decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
-    let descriptor := do
-      let some ty ← heldDescriptor? e | return none
-      return some (← temporary (← initialType ty.spelling e))
+    let hint := do
+      if let some ty ← heldDescriptor? e then return ty.spelling
+      let [_,a,b] := inputs | throw "expected a ternary conditional"
+      let shapes := (← read).source.environment.shapes
+      return (shapes.selectionType? true a.term b.term (← a.typeHint true) (← b.typeHint true)).getD "word"
     let receive := fun (checked : Bool) (dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
-      let dst ← if dst.isSome then pure dst else descriptor
-      conditional t.toSite test yes.toInput no.toInput dst checked
+      let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
+      conditional t.toSite test yes.toInput no.toInput (some out) checked
     let acquire := do
-      let some dst ← descriptor | return none
+      let some ty ← heldDescriptor? e | return none
+      let dst ← temporary (← initialType ty.spelling e)
       return some (← receive false (some dst))
-    let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) (typeFor e)
-    {scalar e (receive false) with checked? := some (fun dst => receive true (some dst)), path? := some path}
+    let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) hint
+    {scalar e (receive false) with
+      checked? := some (fun dst => receive true (some dst))
+      hint? := some (fun _ => hint)
+      path? := some path}
   else
     let invoke := fun (dst : Option Destination) => do
       let some callee ← callee? t (args.head?.map (·.term)) | return none

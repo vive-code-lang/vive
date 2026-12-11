@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.WordExpressions
 import Vive.Core.Native.ScalarC.Layout
 import Vive.Core.Native.ScalarC.Branches
 import Vive.Core.LowWordPlan
@@ -8,29 +9,9 @@ import Vive.Core.LowWordPlan
 namespace Vive.Core.Native.ScalarC.Workers
 open Vive.C.Scalar
 
+export Vive.C.Scalar.WordExpressions (masked wordBinary compare small shift32)
+
 abbrev WordArg (w : Worker) (a : Arg) := ArgType w IntDomain.word.rep a
-
-def masked (x : Expr) := Expr.binary .band x (.literal .int 63)
-
-def wordBinary (f : Bin) (x y : Expr) : Expr :=
-  match f with
-  | .add => .binary .add x y
-  | .sub => .binary .sub x y
-  | .mul => .binary .mul x y
-  | .mulHi => WordProduct.high (WordProduct.full x y)
-  | .band => .binary .band x y
-  | .bor => .binary .bor x y
-  | .xor => .binary .xor x y
-  | .shl => .binary .shl x (masked y)
-  | .shr => .binary .shr x (masked y)
-  | .order => .binary .add
-      (.cond (.binary .lt x y) (.literal .u64 0) (.literal .u64 1))
-      (.cond (.binary .gt x y) (.literal .u64 1) (.literal .u64 0))
-  | .ashr w => SignedShift.word w x y
-  | .lanes op w => .wordLanes op w x y
-
-def compare (f : Cmp) (x y : Expr) : Expr :=
-  .binary (match f with | .eq => .eq | .lt => .lt | .le => .le) x y
 
 def selection (cmp : Cmp) (x y t f : Arg) (l r yes no : Expr) : Expr :=
   if StoredWord.selectsMin cmp x y t f then .wordExtreme false l r
@@ -75,8 +56,6 @@ def bounds (q : CheckedProc) : Bounds q := Thunk.mk fun _ => StoredWord.analyze 
 def fits32 (plan : StoredWord.Plan q) (pc : Nat) (a : Arg) : Bool :=
   (plan.upper? pc a).any (· < 2^32)
 
-def small (e : Expr) := Expr.cast .u32 e
-
 def Formula.mask32At (homes : Homes) : Formula → Option Expr
   | .binary .band x y => do
     guard (LowWord.smallMask x || LowWord.smallMask y)
@@ -84,10 +63,6 @@ def Formula.mask32At (homes : Homes) : Formula → Option Expr
   | _ => none
 
 abbrev Formula.mask32 (w : Worker) := Formula.mask32At (layout w)
-
-def shift32 (x : Expr) (n : UInt64) : Expr :=
-  let k := n.toNat % 64
-  if k < 32 then .binary .shr (small x) (.literal .int k) else .literal .u64 0
 
 def clippedLimit (x : Expr) : Expr :=
   let word := Expr.cast .u64 x

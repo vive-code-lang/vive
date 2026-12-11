@@ -68,8 +68,7 @@ C lowering and the host compiler sit outside the scheduler theorem. See the [Cor
 Run the statement reader from `core/`. It checks the [integer](kernels.vive) and [strided bitmap](strided-bitmap.vive) fixtures together.
 
 ```sh
-lake build Vive.Core.Native.ScalarC.Emission Vive.Core.Native.ScalarC
-lake env lean --run tests/integration/integers/Rendered.lean
+lake exe renderedIntegers
 ```
 
 For each selected checked integer instruction, the reader invokes the ordinary emitter and parses its complete C statement, including the jumps. The [validation theorem](../../../../proofs/lean/ViveProofs/Renderer.lean) applies when the parsed code matches the required operations. Given a typed Core frame, corresponding input objects and a writable destination, executing the text in the scalar C model reaches the same successor as Reference. Refusal preserves the entire outer store. Success changes the destination, which can itself be an input. Preserving other live slots requires their addresses to be distinct from that destination. The [test](Rendered.lean) also changes the signed division guard and checks that the validator rejects the altered C.

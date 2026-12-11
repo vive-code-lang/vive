@@ -6,7 +6,6 @@ import ViveProofs.CoreSyntax.StorageOp.Direct
     integer, lane, floating, protocol and word instructions. -/
 namespace ViveProofs.CoreSyntax.StorageOp
 open Vive.Core
-open Vive.Core.Check (wordBin wordCmp)
 
 def Prefix (pre name : String) := name.toList.take pre.toList.length = pre.toList
 
@@ -33,9 +32,6 @@ theorem root (h : Container k) : (k.splitOn ".").head! = "buffer" ∨ (k.splitOn
   · obtain ⟨_,eq⟩ := s.parts
     rw [eq] at start; exact .inr start
 
-theorem library (h : Container k) : (Vive.Std.Library.resolve (k.splitOn ".").head!).isOk = false := by
-  rcases h.root with a|a <;> rw [a] <;> rfl
-
 theorem bank (h : Container k) : ["save","restore","copy","views","cleanup"].contains k = false := by
   apply Bool.eq_false_iff.mpr
   intro hit
@@ -49,26 +45,6 @@ theorem direct (c : Container key) : Direct key := by
   unfold Direct
   rcases h with e | e <;> rw [e] <;>
     exact ⟨by decide,by decide,by decide,rfl,fun hit => Bool.eq_false_iff.mp c.bank (List.contains_iff_mem.mpr hit)⟩
-
-theorem integer (h : Container k) : IntFn.parse? k = none := h.direct.integer
-
-theorem lane (h : Container k) : IR.LaneOp.parse? k = none := h.direct.lane
-
-theorem float (h : Container k) : k.startsWith "fp." = false := h.direct.float
-
-theorem binary (h : Container k) : wordBin k = none := by
-  unfold wordBin; split
-  · exfalso; revert h; decide
-  · unfold IR.Bin.common?
-    split <;> first | rfl | (exfalso; revert h; decide)
-
-theorem cmp (h : Container k) : wordCmp k = none := by
-  unfold wordCmp IR.Cmp.parse?
-  split <;> first | rfl | (exfalso; revert h; decide)
-
-theorem selection (h : Container k) (c : String) : k.splitOn "." ≠ ["select",c] := by
-  intro eq
-  rcases h.root with a | a <;> simp [eq,List.head!] at a
 
 end Container
 end ViveProofs.CoreSyntax.StorageOp

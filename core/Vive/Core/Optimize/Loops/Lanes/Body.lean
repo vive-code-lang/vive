@@ -5,7 +5,7 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.StoredWordPlan
-import Vive.Core.Requirements.Structural
+import Vive.Core.DeferredIndex
 
 /-! Build schedules from complete laps. The constructors stay private so
 changes to a plan keep its cached bounds and transfer evidence in sync. -/
@@ -351,6 +351,10 @@ structure Split (p : CheckedProc) where
 def Split.arms (s : Split p) : List (Plan p) :=
   s.branches.map Prod.snd ++ [s.fallback]
 
+abbrev Choice (p : CheckedProc) := Plan p ⊕ Split p
+
+def Choice.arms (v : Choice p) := Sum.elim (fun p => [p]) Split.arms v
+
 /-- Both choices keep the original effects. Change the selected value in
     the final store and in any register that carries it out of the loop. -/
 def Plan.resultSplit? (plan : Plan p) : Option (Split p) := do
@@ -564,7 +568,7 @@ private def pairedStores (p : CheckedProc) (members : Array Nat) : Bool := Id.ru
     and floating-point effects can commit as a group. -/
 def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
-    (retained : HeaderBounds) (admit : RowAdmission) (helperSelected := false) : Option (Plan p ⊕ Split p) := do
+    (retained : HeaderBounds) (admit : RowAdmission) (helperSelected := false) : Option (Choice p) := do
   let prepare ← prepareArms? effects p head members unitCursors known helperSelected
   let make := fun selected joinStore => do
     let (plan,condition) ← prepare selected joinStore
@@ -582,7 +586,7 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
     return (← arm none).1
   if let some plan := uniform then
     if !plan.streams.fitsPresence && plan.streams.choices.isEmpty then return .inl plan
-  let alternatives : Option (Plan p ⊕ Split p) := do
+  let alternatives : Option (Choice p) := do
     let (fallback,tests) ← arm (some .fallback)
     if tests.isEmpty then return .inl (uniform.getD fallback)
     guard (fallback.fittedMap || fallback.storedPrefix.isSome)
@@ -635,6 +639,19 @@ def Plan.withBacking (plan : Plan p) (backing : Backings p) (branch := false) : 
 def Split.withBacking (s : Split p) (backing : Backings p) : Split p :=
   let attach := fun (plan : Plan p) => plan.withBacking backing (s.branches.length > 1)
   ⟨s.branches.map (fun (t,p) => (t,attach p)), attach s.fallback⟩
+
+/-- Plans for a literal supplied to a helper by an invariant scalar.
+    Each option can retain its usual choice of publication expression. -/
+structure CallChoices (p : CheckedProc) where
+  selector : Nat
+  variants : Array (UInt64 × Choice p)
+
+def CallChoices.arms (choices : CallChoices p) :=
+  choices.variants.toList.flatMap (fun v => Choice.arms v.2)
+
+def CallChoices.withBacking (choices : CallChoices p) (backing : Backings p) : CallChoices p :=
+  {choices with variants := choices.variants.map fun (key,v) =>
+    (key, v.map (fun p => p.withBacking backing) (fun s => s.withBacking backing))}
 
 /-- Only emit DAG nodes that feed a guard, observable output or a reduction.
 Reads with dead values still contribute their required range to the preflight. -/

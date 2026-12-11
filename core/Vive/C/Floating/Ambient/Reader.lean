@@ -19,7 +19,7 @@ open Scalar (Tokens Token Variable)
 open IEEE IEEE.Ambient
 namespace Reader
 
-abbrev Read := StateT Tokens Option
+abbrev Read := Scalar.TokenReader
 
 def next : Read Token
   | [] => none

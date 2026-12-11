@@ -163,8 +163,8 @@ def Recipe.inlineHost? (recipe : Recipe) (headers : ProviderHeaders) (policy : R
                        imports? := some ⟨"vv_link_" ++ symbol, stores, workers⟩}
   let layout ← layout.withMembers graph policy.sourceMembers
   let l := {l with layout}
-  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
-    (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
+  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol
+    {protectCancellation := false, embedded := true, invalidInputs := recipe.entryRanges.map WordContract.invalidInput}
   let (unit,extents) ← (← localRecipe.emitted l).renderWithTypes (tables := localRecipe.tables graph) (wrappers := [wrapper.code]) (boundary := wrapper.snapshots ++ stores)
     (providerIncludes := includes headers layout recipe.inlineBodies)
     (inlineWorkers := policy.inlineWorkers.getD symbol {})
@@ -258,13 +258,13 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
     let q := if cleanup then {q with decl := {q.decl with isPrivate := false}} else q
-    let invalid := recipe.entryRanges.map WordContract.invalidInput
-    let declared := seen.frames.contains symbol
-    let masked := concurrent || options.masked.contains symbol
-    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol masked false false
-      (cleanupFP := cleanupFP) (invalidInputs := invalid) (reborrow := recipe.reborrow) (sharedFrame := recipe.sharedFrame) (storageDeclared := declared)
+    let frame : Native.HostABI.FrameOptions :=
+      { protectCancellation := concurrent || options.masked.contains symbol
+        invalidInputs := recipe.entryRanges.map WordContract.invalidInput
+        reborrow := recipe.reborrow, sharedFrame := recipe.sharedFrame, storageDeclared := seen.frames.contains symbol }
+    let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol {toFrameOptions := frame, cleanupFP}
     let extra ← recipe.companions.mapM fun (form, reborrow) =>
-      Native.HostABI.companion form l.toModule q symbol masked invalid reborrow recipe.sharedFrame declared
+      Native.HostABI.companion form l.toModule q symbol {frame with reborrow}
     let typedHeader := if extra.isEmpty then wrapper.typedHeader
       else some (String.intercalate "\n" (wrapper.publicHeader :: extra.map Prod.snd))
     let embedded ← recipe.inlineHost? headers options
@@ -279,8 +279,9 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
       let frames ← recipe.splitFrames.mapM fun frame => do
         let q ← graph.procedure root
         let masked := concurrent || options.masked.contains recipe.symbol
-        let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol masked false false
-          (form := .bound .execute) (reborrow := frame.reborrow) (storageDeclared := seen.frames.contains frame.symbol)
+        let w ← Native.HostABI.exportWrapper l.toModule q frame.symbol
+          {protectCancellation := masked, form := .bound .execute, reborrow := frame.reborrow,
+           storageDeclared := seen.frames.contains frame.symbol}
         return w.code
       return workers ++ extra ++ frames
     pure (output.flatten, none, none)

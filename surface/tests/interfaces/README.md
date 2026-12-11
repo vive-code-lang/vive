@@ -11,7 +11,6 @@ slot on entry and on both exits, and the source of each returned borrow.
 ## Query adapter
 
 From the repository root, build the tools with the [pinned Lake](../../../core/README.md#try-it).
-Set `LAKE` to its absolute executable path or put `lake` on `PATH`.
 Compare the public view of the client with the view from inside the provider.
 
 ```sh
@@ -26,21 +25,23 @@ response, the provider can see its own helper and both types' fields.
 Procedure order follows the loader, which visits the entry module first
 and its imports depth first. Compare the sequence as returned.
 
-The adapter builds the required query dependency under a lock. Its default
-engine runs the Lean declaration script. Pass `--core-query compiled` to
-use the declarations executable. Both engines check the linked source
-when queried. See the [query timing study](../../authoring/declaration-query/README.md)
-for first-build and repeated-query measurements.
+By default, the running Surface compiler checks the linked source on every
+query. Once built, it can answer without Lake. To refresh and run a separate
+tool, pass `--core-query interpreted` for the Lean script or
+`--core-query compiled` for the declarations executable. `--lake PATH` or
+`LAKE` selects an external toolchain and defaults to interpreted mode.
+See the [query timing study](../../authoring/declaration-query/README.md)
+for historical measurements of those two external engines.
 
 ## Selected declarations
 
 Repeat `--select NAME` to retrieve just the named procedures and the
-types they depend on. Selection happens after Core checks the full graph
-and preserves the order and visibility of the requested declarations.
+types they depend on. Selection happens after Core checks the full graph.
+The visible declarations keep their order in the provider.
 
 ```sh
 ./surface/vive core-api surface/tests/interfaces/client.vive \
-  --select consume --select try_consume --select secret_field --core-query compiled
+  --select consume --select try_consume --select secret_field
 ```
 
 | Procedure | What to inspect in the response |

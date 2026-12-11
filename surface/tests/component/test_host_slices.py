@@ -80,12 +80,6 @@ class HostSlices(unittest.TestCase):
     def test_literal_and_loop_controls_are_source_only_positives(self):
         for row in self.cases['source_controls']:
             source=row['source']
-            if row['id']=='L03-loop-reentry':
-                # Frozen proposal used reserved local sum; preserve its old-parser refusal.
-                with self.assertRaises(Diagnostic) as caught:
-                    with self.checked((HERE/source).read_text()):pass
-                self.assertEqual(caught.exception.code,'S_SYNTAX')
-                source='loop-total.vive'  # Separately informed local-spelling adoption.
             with self.subTest(case=row['id']),self.checked((HERE/source).read_text()) as checked:
                 for style in ['inline','shared']:
                     core,_=export(checked, 'run', calls=style)

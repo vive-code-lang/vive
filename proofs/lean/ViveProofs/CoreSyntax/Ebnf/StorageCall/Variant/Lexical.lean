@@ -6,11 +6,8 @@ import ViveProofs.CoreSyntax.Header.Names
     labels exclude both standalone separators. A printed list
     of named arms therefore recovers the identical ordered arms. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
-open Vive.Core (Proc Record Line Result)
-open Vive.Source (splitClause)
-open Header (Split splitClause_iff)
-open Physical.Nominal (Sections sections_iff)
-open Types (Each each_iff)
+open Physical.Nominal (Sections)
+open Types (Each)
 namespace Variant
 open Header (Name)
 

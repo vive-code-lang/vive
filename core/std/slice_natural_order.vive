@@ -1,5 +1,4 @@
-import slice_stable_by.vive
-import slice_unstable_by.vive
+imports slice_stable_by slice_unstable_by
 
 private record NaturalSliceOrder
 

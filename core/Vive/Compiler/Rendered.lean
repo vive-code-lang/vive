@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered.Emitted
 import Vive.Compiler.Rendered.Decisions
 import Vive.Compiler.Optimization.Lowering
 import Vive.Core.Native.ScalarC.Body
@@ -52,16 +53,6 @@ def compose (source optimized : Checked) (root symbol : String) (unit : C.Transl
     (choices : List Optimization.Worker := []) :
     Result (Chain source optimized root symbol unit) :=
   composeWith source optimized root symbol unit (fun p _ => Native.ScalarC.inspectBody p root symbol unit) choices
-
-/-- Capture one rendering to share its text between validators. -/
-structure Emitted (l : Native.Lowering) where
-  unit : C.TranslationUnit
-  issued : l.render = .ok unit
-
-def Emitted.read (l : Native.Lowering) : Result (Emitted l) :=
-  match h : l.render with
-  | .error why => .error why
-  | .ok u => .ok ⟨u,h⟩
 
 structure Issued (source : Checked) (l : Native.Lowering) (root : String) where
   unit : C.TranslationUnit

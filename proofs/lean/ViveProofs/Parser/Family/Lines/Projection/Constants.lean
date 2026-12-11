@@ -227,6 +227,14 @@ private theorem role_spelling {s : String} (ok : Vive.Identifier.valid (Vive.Sur
     rw [Grammar.Lexical.name_iff] at ok
     exact name ok
 
+theorem single_storage (s : String) : Single (Vive.Core.IR.WordWidth.storageName s) ↔ Single s := by
+  by_cases eq : s = "word"
+  · subst s; decide
+  · simp [Vive.Core.IR.WordWidth.storageName,eq]
+
+private theorem width_spelling (h : Vive.Core.IR.WordWidth.storageName s = CodeColumns.typeName e) :
+    Single s := (single_storage _).mp (h.symm ▸ encoding e)
+
 private theorem type_spelling (h : (Vive.Surface.Frame.CodeColumns.storage ty).1 = CodeColumns.typeName e) :
     Single ty := by
   unfold Vive.Surface.Frame.CodeColumns.storage at h
@@ -243,9 +251,9 @@ private theorem type_spelling (h : (Vive.Surface.Frame.CodeColumns.storage ty).1
         rw [suffix]
         exact List.not_mem_append family (by decide)
       rw [Text.Pattern.two split_]
-      exact ((h.symm ▸ encoding e).append (by decide : Single "<")).append end_
+      exact ((width_spelling h).append (by decide : Single "<")).append end_
     · dsimp only at h; exact h.symm ▸ encoding e
-  · dsimp only at h; exact h.symm ▸ encoding e
+  · exact width_spelling h
 
 private theorem selected_field (types : ColumnTypes) (key : Single k)
     (value : ∀ x, v = some x → Single x) (next : Single suffix) :

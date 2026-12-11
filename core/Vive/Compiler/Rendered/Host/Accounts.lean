@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Host.Owners
 import Vive.Compiler.Rendered.Host.Optimization
-import Vive.Compiler.ProofReport
+import Vive.Core.Declarations.Linked
+import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Typing
 
 /-! A typed host frame supplies the additional identity guarantee
 for managed calls. The graph is the one captured by the host binder. -/
