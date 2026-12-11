@@ -1,7 +1,6 @@
 """Compare typed reads and writes with byte-level Reference observations."""
 import ctypes as c
 from functools import partial
-import json
 import os
 from pathlib import Path
 import struct
@@ -12,12 +11,12 @@ import tempfile
 from check import CORE, NATIVE, SOURCE, VIVE
 
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.reference_cases import Frame, check_reference
+from core.tests.integration.reference_cases import Call, check_calls
 
 ptr, size_t, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
 
 
-def byte_probe(dll, frames, name, result_type, *inputs):
+def byte_probe(dll, calls, name, result_type, *inputs):
     native = getattr(dll, 'vive_' + name)
     native.argtypes = [ptr, size_t, *inputs, c.POINTER(result_type)]
     native.restype = c.c_bool
@@ -28,15 +27,13 @@ def byte_probe(dll, frames, name, result_type, *inputs):
         ok = native(backing, len(data), *args, c.byref(out))
         assert (ok, out.value, bytes(backing)) == (
             result is not None, 71 if result is None else result, updated), (name, args)
+        arguments = ('hex:' + data.hex(), *args)
         if fault:
             observed = subprocess.run([VIVE, 'opt', 'inspect', SOURCE, name,
-                '--emit', 'reference', '--', 'hex:' + data.hex(), *map(str, args)], capture_output=True)
+                '--emit', 'reference', '--', *map(str, arguments)], capture_output=True)
             assert observed.returncode == 1 and b'fault in procedure' in observed.stderr
         else:
-            # Reference carries signed integers as sign-extended words.
-            words = tuple(word(arg).value for arg in args)
-            value = None if result is None else word(result).value
-            frames.append(Frame(name, (), data, words, result is not None, updated, value))
+            calls.append(Call(name, arguments, result, updated))
 
     return compare
 
@@ -124,7 +121,7 @@ def inline_arrays(dll, probe):
     mark(b'ab', (0,), 0, b'ab')
 
 
-def readings(dll, probe):
+def readings(probe):
     data = bytes(range(1, 8))
     total = probe('readings_total', word)
     total(data, (), 0x010203 + 0x040506 + 0x0201 + 0x0403 + 0x0605 + 7, data)
@@ -153,6 +150,9 @@ def readings(dll, probe):
     data = struct.pack('=4h', -255, -255, -255, 1)
     for args, expected in (((0, 4, 0), 1), ((2, 1, 2), 1), ((2, 1, 3), 0), ((3, 1, 3), 0)):
         match(data, args, expected, data)
+
+
+def scalar_reads(dll, calls):
     for name, cases in (('read_pair', ((1, 31), (2, 17))),
                         ('latest', ((0, 17), (1, 0), (2, 31))),
                         ('edit_pairs', ((0, 17), (1, 22), (2, 10)))):
@@ -161,8 +161,7 @@ def readings(dll, probe):
         for i, expected in cases:
             out = word()
             assert read(i, c.byref(out)) and out.value == expected
-            ref = subprocess.check_output([VIVE, 'run', SOURCE, name, str(i)])
-            assert json.loads(ref) == {'status': 'ok', 'result': expected}
+            calls.append(Call(name, (i,), expected))
 
 
 def ordered_rows(probe):
@@ -370,15 +369,16 @@ def main():
         subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
                         '-I', CORE / 'runtime', *sorted(root.glob('*.c')), '-o', library], check=True)
         dll = c.CDLL(str(library))
-        frames = []
-        probe = partial(byte_probe, dll, frames)
+        calls = []
+        probe = partial(byte_probe, dll, calls)
         inline_arrays(dll, probe)
-        readings(dll, probe)
+        readings(probe)
+        scalar_reads(dll, calls)
         ordered_rows(probe)
         record_fields(dll, probe)
         copies(dll, probe)
-        check_reference(SOURCE, frames, root/'views.frames', CORE)
-    print('Typed views preserve padding, reject invalid objects and enforce exclusive access.')
+        check_calls(SOURCE, calls, CORE)
+    print(f'Reference and native C matched {len(calls)} object view results and byte images.')
 
 
 if __name__ == '__main__':

@@ -3,16 +3,14 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as c
 from dataclasses import dataclass
-import json
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 
 from check import CORE, HERE, SOURCE, workers
 
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.reference_cases import positional_calls
+from core.tests.integration.reference_cases import Call, check_calls
 
 i8, i16, i32, i64 = c.c_int8, c.c_int16, c.c_int32, c.c_int64
 u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
@@ -39,12 +37,8 @@ def native(root, source, probes):
 
 
 def reference(source, probes):
-    calls = [(probe.name, args, value) for probe in probes for *args, value in probe.cases]
-    command, data = positional_calls(source, ((name, args) for name, args, _ in calls))
-    rows = subprocess.check_output(command, input=data, cwd=CORE).splitlines()
-    for (name, args, expected), row in zip(calls, rows, strict=True):
-        observed = json.loads(row)
-        assert observed == {'status': 'err' if expected is None else 'ok', 'result': expected}, (name, args, observed)
+    calls = [Call(probe.name, tuple(args), value) for probe in probes for *args, value in probe.cases]
+    check_calls(source, calls, CORE)
 
 
 def residue_windows():

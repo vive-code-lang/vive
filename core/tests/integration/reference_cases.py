@@ -43,6 +43,26 @@ def positional_calls(source, calls):
     return [*reader(), "calls", source], "".join(line + "\n" for line in lines).encode()
 
 
+@dataclass(frozen=True)
+class Call:
+    name: str
+    args: tuple[int | str, ...]
+    result: int | None
+    after: bytes | None = None
+
+
+def check_calls(source, calls, core):
+    """Check typed scalar results and any caller-owned byte image."""
+    command, data = positional_calls(source, ((c.name, c.args) for c in calls))
+    rows = subprocess.check_output(command, input=data, cwd=core).splitlines()
+    for call, row in zip(calls, rows, strict=True):
+        expected = {"status": "err" if call.result is None else "ok", "result": call.result}
+        if call.after is not None:
+            expected["mutableBytes"] = [list(call.after)]
+        got = json.loads(row)
+        assert got == expected, (call.name, call.args, expected, got)
+
+
 def check_reference(source, frames, records, core, lake="lake"):
     records.write_text("".join(f.record() + "\n" for f in frames))
     subprocess.run([*reader(lake), "frames", source, records], cwd=core, check=True)
