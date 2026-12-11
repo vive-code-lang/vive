@@ -23,7 +23,7 @@ def candidate (d : Decl) : Option (FunctionDecl × Token) := do
   return (fn, b)
 
 def plan (path : String) (d : Decl) (fn : FunctionDecl) (binder : Token) : NumericTemplate :=
-  { path, decl := d, binder, arity := fn.params.size
+  { path, decl := d, binder
     parameterTypes := fn.params.map fun p => slot binder.text p.type
     resultType := slot binder.text fn.result }
 

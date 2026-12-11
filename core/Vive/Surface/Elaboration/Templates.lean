@@ -211,7 +211,7 @@ def header (env : TypeEnv) (publicNames : Std.HashSet String) (path : String) (d
     failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one numeric binder and explicit value contracts"
   let resultType ← resultType env path binder fn.result
   let parameterTypes ← fn.params.mapM (inputType env path binder publicNames (publicNames.contains decl.name.text))
-  return some {path,decl,binder,arity := fn.params.size,parameterTypes,resultType}
+  return some {path,decl,binder,parameterTypes,resultType}
 
 def register (env : TypeEnv) (publicNames : Std.HashSet String) (path : String)
     (table : Std.HashMap String NumericTemplate) (decl : Decl) : Except String (Std.HashMap String NumericTemplate) := do
