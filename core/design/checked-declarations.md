@@ -86,7 +86,9 @@ It adds entries as it creates literals, loans and discarded outputs.
 Type inference and permission checks then read the current slot array
 by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
 show that these reads give the same types and call decisions as a
-direct lookup in the declaration. For projected arguments, the
+direct lookup in the declaration. The
+[permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
+exclusive views a shared formal may borrow. For projected arguments, the
 [window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
 successful sweep admits only pairwise compatible operands in source order.
 
