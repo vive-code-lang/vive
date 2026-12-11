@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Relabel
+import ViveProofs.Scheduling.Relabel.Projection
 
-/-! Transport a scheduler instruction when only the procedure labels
-    and the dispatch name of the current call differ. -/
+/-! Transport a frame instruction across procedure renaming and
+    changes to the protocol store. -/
 namespace ViveProofs.Scheduling.Relabel
 open Vive.Core Reference
 open Copies (redirect)
@@ -18,12 +18,14 @@ private theorem callCut (q : CheckedProc) (pc : Nat) (d : CheckedProc) :
     Capabilities.callCut (b.proc q) pc (b.proc d).decl = Capabilities.callCut q pc d.decl := by
   simp [Capabilities.callCut,b.header]
 
-/-- Equal value transitions under a relabeling yield equal scheduler
-    transitions, including allocation refusal and grant transfer. -/
-theorem advanceFrame (site : (b.proc a.frame.proc).code[a.frame.pc]! = redirect b.name a.frame.proc.code[a.frame.pc]!)
+/-- A frame consults grants and the bank counter but never the protocol
+    store. Its result commutes with relabeling and any store update. -/
+theorem advanceMap (store : Vive.Standard.Shared 3 → Vive.Standard.Shared 3)
+    (site : (b.proc a.frame.proc).code[a.frame.pc]! = redirect b.name a.frame.proc.code[a.frame.pc]!)
     (move : Machine.advance q policy (b.frame a.frame) (b.stack a.stack) w.memory =
       (Machine.advance p policy a.frame a.stack w.memory).map b.next) :
-    Scheduler.advanceFrame q cfg policy (b.leaf a) w = (Scheduler.advanceFrame p cfg policy a w).map b.pair := by
+    Scheduler.advanceFrame q cfg policy (b.leaf a) {w with protocols := store w.protocols} =
+      (Scheduler.advanceFrame p cfg policy a w).map (fun (t,v) => (b.task t,{v with protocols := store v.protocols})) := by
   dsimp only [Scheduler.advanceFrame,leaf]
   rw [show (b.frame a.frame).proc = b.proc a.frame.proc from rfl,
     show (b.frame a.frame).pc = a.frame.pc from rfl,site,b.allocation,stack_length,move]
@@ -43,13 +45,22 @@ theorem advanceFrame (site : (b.proc a.frame.proc).code[a.frame.pc]! = redirect 
       generalize a.frame.proc.code[a.frame.pc]! = ins
       cases ins <;> try rfl
       case ret =>
+        dsimp only [redirect,Scheduler.allocation?,pure,Except.pure]
         cases a.saved with
         | nil => rfl
         | cons prior stack =>
-          cases hold : Scheduler.rejoin prior.cut a.held prior.held <;> simp [pure,Except.pure,hold] <;> rfl
+          cases hold : Scheduler.rejoin prior.cut a.held prior.held <;> simp only [pure,Except.pure,hold] <;> rfl
       case step op y n =>
         cases op <;> try rfl
         all_goals dsimp only [redirect,Scheduler.allocation?,pure,Except.pure,Proc.slots]
         all_goals repeat' first | rfl | contradiction | split
+
+/-- Equal value transitions under a relabeling yield equal scheduler
+    transitions, including allocation refusal and grant transfer. -/
+theorem advanceFrame (site : (b.proc a.frame.proc).code[a.frame.pc]! = redirect b.name a.frame.proc.code[a.frame.pc]!)
+    (move : Machine.advance q policy (b.frame a.frame) (b.stack a.stack) w.memory =
+      (Machine.advance p policy a.frame a.stack w.memory).map b.next) :
+    Scheduler.advanceFrame q cfg policy (b.leaf a) w = (Scheduler.advanceFrame p cfg policy a w).map b.pair := by
+  exact b.advanceMap id site move
 
 end ViveProofs.Scheduling.Relabel
