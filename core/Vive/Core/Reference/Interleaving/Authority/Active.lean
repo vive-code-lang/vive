@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.ActiveStep
 import Vive.Core.Reference.Interleaving.Authority.Serial
 import Vive.Core.Reference.Interleaving.Bank
 
@@ -19,23 +20,12 @@ private theorem fork {a : Activation} {w : World}
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (ran : Scheduler.active p cfg policy a w = .ok (task,v)) :
     Steady plan id base q w.protocols task v.protocols cursor := by
-  simp only [Scheduler.active,hit site] at ran
-  split at ran
-  · rename_i refused
-    have cond : a.frame.proc.decl.body[a.frame.pc]!.totalFork = false := by
-      simpa using (Bool.and_eq_true_iff.mp refused).2
-    cases ran
-    exact ⟨.active stack (point.unstarted site cond),rfl⟩
-  · obtain ⟨_,_,rest⟩ := Result.bind_ok ran
-    obtain ⟨s,found,rest⟩ := Result.bind_ok rest
-    obtain ⟨_,left,rest⟩ := Result.bind_ok rest
-    obtain ⟨_,right,rest⟩ := Result.bind_ok rest
-    obtain ⟨l,ls,lframe⟩ := Result.bind_ok left
-    obtain ⟨r,rs,rframe⟩ := Result.bind_ok right
-    cases lframe; cases rframe
+  cases launch_step (hit site) ran with
+  | denied off =>
+    exact ⟨.active stack (point.unstarted site (Bool.or_eq_false_iff.mp off).2),rfl⟩
+  | started _ found ls rs assigned =>
     obtain ⟨_,_,_,_,part,family,lp,rp,join⟩ := point.fork valid found (find_proc ls) (find_proc rs)
-    simp only [Machine.frame,part,bind,Except.bind,pure,Except.pure,Scheduler.privateBanks] at rest
-    cases rest
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj (assigned.symm.trans part))
     exact ⟨.joining point.member stack family join (.active .root lp) (.active .root rp),rfl⟩
 
 private theorem bank_edge (h : Provider.Observed q (.bank op) xs ok ys) :
@@ -54,13 +44,10 @@ private theorem absent {a : Activation} {w : World}
   have fallback : a.frame.proc.code[a.frame.pc]! = .step .joinStart 0 0 := by
     simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site]
     rfl
-  simp only [Scheduler.active,fallback] at ran
-  split at ran
-  · cases ran
-    exact ⟨.active stack ⟨member,t,held,fun h => (empty h).elim⟩,rfl⟩
-  · obtain ⟨_,_,rest⟩ := Result.bind_ok ran
-    obtain ⟨s,found,_⟩ := Result.bind_ok rest
-    have h := (ParallelReturn.site_calls _ _ s found).2.1
+  cases launch_step fallback ran with
+  | denied _ => exact ⟨.active stack ⟨member,t,held,fun h => (empty h).elim⟩,rfl⟩
+  | started _ found _ _ _ =>
+    have h := (ParallelReturn.site_calls _ _ _ found).2.1
     rw [site] at h
     contradiction
 
