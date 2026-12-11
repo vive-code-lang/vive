@@ -7,7 +7,7 @@ import Vive.Source.Syntax
     Line trials and package edits use the same equivalence test. -/
 namespace Vive.Compiler.Inspect
 
-deriving instance DecidableEq for Source.Line, Source.Formal, Source.Field, Source.Exit,
+deriving instance DecidableEq for Source.Line, Source.Formal, Source.Field,
   Source.LogicalCall, Source.Signature, Source.Procedure, Source.Declaration, Source.Module
 
 def changedWord : List String → List String → String
