@@ -196,6 +196,11 @@ count, a byte and a word on refusal. Each failure name denotes its own
 place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
 after a type annotation.
 
+Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
+is required. Both words default to one. A type, default, field selection
+or signature splice ends an input group. Keep a comma to end an untyped
+group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
+
 ### Give success results a default
 
 Put related results in the final group of the signature. For example,
