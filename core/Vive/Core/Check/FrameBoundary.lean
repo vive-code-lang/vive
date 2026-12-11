@@ -2,7 +2,7 @@
 import Vive.Analysis.Indexed
 import Vive.Core.Check.Live
 import Vive.Core.Check.LoanNames
-import Vive.Core.Loans.Homes
+import Vive.Core.Loans.Windows
 import Vive.Core.Requirements.Structural
 
 /-! Read a procedure’s declared occupancy and loan origins at entry and both returns. -/

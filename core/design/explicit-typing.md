@@ -219,8 +219,15 @@ and a type used in a layout query pass the same
 a storable element type and a C object layout for that element.
 [`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
 the recursive type check with `Typing.Formed` for a supplied record lookup
-and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
-tracks the backing place separately.
+and for the program's record table.
+
+Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
+lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact
+projections toward the declared lenders. At a join, every possible
+parent must be covered. The search builds a graph of borrowers only
+when direct traversal cannot settle the query.
+[`CoveredBy.check_iff`](../Vive/Core/Loans.lean) equates this decision
+with the inductive rule, including for cycles.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.

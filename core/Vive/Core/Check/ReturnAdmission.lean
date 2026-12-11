@@ -1,5 +1,6 @@
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.FrameBoundary
+import Vive.Core.Loans.Homes
 import Vive.Core.Result.Lists
 
 /-! What successful return checking requires of formal arguments and ordinary locals. -/
