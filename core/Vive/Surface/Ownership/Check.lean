@@ -1,23 +1,30 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Effects
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Ownership.RefusalEvidence
 
 namespace Vive.Surface.Ownership
 
-private structure Walk where
-  path : String
+/-- Share typed call identities across modules. A requested single-owner
+    inspection also follows transitive producers through recursive calls. -/
+private structure Context where
   types : TypeEnv
+  byName : Std.HashMap String CheckedFunction
+  authored : Std.HashSet String
+  produces : Std.HashSet String
+  terminals : Std.HashSet String
+  diagnosticProviders : Option (Std.HashMap String Provider.CallPlan)
+  deriving Inhabited
+
+private structure Walk extends Context where
+  path : String
   fn : FunctionDecl
   result : Ty
   checked : Option CheckedFunction := none
   expected : List Duty := []
   loops : Option (List Duty) := none
   selected : Bool := false
-  authored : Std.HashSet String := {}
-  produces : Std.HashSet String := {}
-  terminals : Std.HashSet String := {}
   residentAcquire : Option (Prod Nat Nat) := none
-  diagnosticProviders : Option (Std.HashMap String Provider.CallPlan) := none
   refusal : Option RefusalSite := none
   residents : List ResidentSite := []
   /-- Lexical residents and borrowed parameters both retain the original binding. -/
@@ -145,15 +152,6 @@ private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit 
 private def remember (c : Walk) (s : Site) (live : List Duty) (result : Ty) (helper : Bool) : Check Unit := do
   if c.selected && ((live.foldl (fun n d => n + c.types.ownerCount d.ty) 0 + c.types.ownerCount result > 1) || helper) then
     modify fun p => {p with profileViolation := p.profileViolation <|> some s}
-
-private def closure (incoming : Std.HashMap String (Array String)) (seeds : Std.HashSet String) : Std.HashSet String := Id.run do
-  let mut marked := seeds
-  let mut pending := seeds.toList
-  while !pending.isEmpty do
-    let called := pending.head!; pending := pending.tail!
-    for caller in incoming.getD called #[] do
-      if !marked.contains caller then marked := marked.insert caller; pending := caller :: pending
-  return marked
 
 /-- Match each iterator to the declaration identity of its actual parent.
     Shadowing and equal nominal types cannot substitute another deque. -/
@@ -291,7 +289,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
         let .procedure name ← resolution | none
         let #[(formal,_)] := sig.params | none
         return (t,name,formal)
-      after ← transfer c ls after (sig.params.map (·.2)) sig.modes args operands target
+      after ← transfer c ls after formals modes args operands target
       if c.produces.contains t.text && !c.types.residentProducers.contains t.text then
         remember c t.toSite after sig.result helperWithLive
     else if c.types.domains.contains t.text && live.any (fun d => !d.retained && c.types.isPending d.ty) then
@@ -397,12 +395,10 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
         problem c n.toSite "failure scope requires a synchronous owner acquisition" "S_SCOPE"
       let .result _ enclosingError := c.result | problem c s "failure scopes require a scalar Result return contract" "S_SCOPE"
       unless errorType == enclosingError do problem c s "acquisition and enclosing error contracts must match exactly" "S_SCOPE"
-      if let .named resource := ownerType then
-        if let some (some finalizer) := c.types.resources[resource]? then
-          if let some signature := c.types.signatures[finalizer]? then
-            if let .result _ cleanupError := signature.result then
-              unless cleanupError == enclosingError do
-                problem c s "finalizer and enclosing error contracts must match exactly" "S_SCOPE"
+      if let some finalizer := c.types.finalizer? ownerType then
+        if let some (Ty.result _ cleanupError) := c.types.signatures[finalizer]?.map FunctionType.result then
+          unless cleanupError == enclosingError do
+            problem c s "finalizer and enclosing error contracts must match exactly" "S_SCOPE"
       let after ← eval c locals flow e
       propagateExit c s after
       let (ls',next) := extend c locals after n ownerType (some policy)
@@ -526,21 +522,12 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
         "S_RESOURCE" "function exit leaves outstanding owner duties"
   return plan
 
-/-- Share typed call identities across modules. A requested single-owner
-    inspection also follows transitive producers through recursive calls. -/
-private structure Context where
-  types : TypeEnv
-  byName : Std.HashMap String CheckedFunction
-  authored : Std.HashSet String
-  produces : Std.HashSet String
-  terminals : Std.HashSet String
-  deriving Inhabited
-
-private def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
-    (typed : Array CheckedFunction) (inspect : Bool) : Context := Id.run do
-  let byName := Std.HashMap.ofList (typed.toList.map fun f => (f.decl.name.text,f))
-  let mut incoming : Std.HashMap String (Array String) := {}
-  let mut producers : Std.HashSet String := {}
+private def prepare (units : Array (String × ParsedModule)) (checked : CheckedModule)
+    (inspect : Bool) (diagnosticProviders : Option (Std.HashMap String Provider.CallPlan)) : Except String Context := do
+  let types := checked.types
+  let byName := checked.functions.foldl (init := ({} : Std.HashMap String CheckedFunction))
+    fun names f => names.insert f.decl.name.text f
+  let mut roots := []
   let mut authored : Std.HashSet String := {}
   let mut terminals : Std.HashSet String := {}
   for (_,m) in units do
@@ -553,28 +540,29 @@ private def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
         terminals := terminals.insert name
       unless inspect do continue
       if fd.body matches .statements .. then authored := authored.insert name
-      if types.isLinear sig.result then producers := producers.insert name
-      if let some fn := byName[name]? then
-        for called in fn.calls do incoming := incoming.alter called fun xs => some ((xs.getD #[]).push name)
-  return {types,byName,authored,produces := closure incoming producers,terminals}
+      if types.isLinear sig.result then roots := name :: roots
+  let mut produces := {}
+  if !roots.isEmpty then
+    let callers := Effects.callers checked.functions
+    let reached ← Analysis.Reachable.foldFromRoots roots id
+      (fun name => .ok (callers.getD name [])) (fun _ _ => ()) ()
+    produces := reached.members
+  return {types,byName,authored,produces,terminals,diagnosticProviders}
 
-private def checkModule (ctx : Context) (singleOwner : Std.HashSet String)
-    (diagnosticProviders : Option (Std.HashMap String Provider.CallPlan)) (plans : Plans)
+private def checkModule (ctx : Context) (singleOwner : Std.HashSet String) (plans : Plans)
     (source : String × ParsedModule) : Except String Plans := do
   let (path,m) := source
   let types := ctx.types
   checkOutcomes path m types
   for d in m.declarations do
-    let t := Ty.named d.name.text
-    if let .resource (some close) := d.value then
-      unless (types.signatures[close.text]?).any (fun sig =>
-        sig.params.size == 1 && sig.params[0]?.any (fun p => p.2 == t) && sig.modes[0]? == some .take &&
-          (sig.result matches .result ..)) do
-        failAt path close.toSite "S_RESOURCE" "resource finalizer must consume exactly this resource on both exits"
-      if let some sig := types.signatures[close.text]? then
-        if types.isLinear sig.result then
-          failAt path close.toSite "S_RESOURCE"
-            "resource finalizer must consume its owner without returning an owned value on either exit"
+    let .resource (some close) := d.value | continue
+    let some sig := types.signatures[close.text]?.filter (fun sig =>
+      sig.params.size == 1 && sig.params[0]!.2 == .named d.name.text &&
+      sig.modes[0]? == some .take && (sig.result matches .result ..))
+      | failAt path close.toSite "S_RESOURCE" "resource finalizer must consume exactly this resource on both exits"
+    if types.isLinear sig.result then
+      failAt path close.toSite "S_RESOURCE"
+        "resource finalizer must consume its owner without returning an owned value on either exit"
   if types.resources.isEmpty then return plans
   let mut plans := plans
   for d in m.declarations do
@@ -582,10 +570,8 @@ private def checkModule (ctx : Context) (singleOwner : Std.HashSet String)
     let .statements body := fn.body | continue
     let name := d.name.text
     let some sig := types.signatures[name]? | continue
-    let walk : Walk := {path,types,fn,result := sig.result,checked := ctx.byName[name]?,
-                        diagnosticProviders,
-                        selected := singleOwner.contains name,authored := ctx.authored,
-                        produces := ctx.produces,terminals := ctx.terminals}
+    let walk : Walk := {toContext := ctx, path, fn, result := sig.result,
+                        checked := ctx.byName[name]?, selected := singleOwner.contains name}
     plans := plans.insert name (← analyzeFunction walk sig body)
   return plans
 
@@ -594,8 +580,8 @@ private def checkModule (ctx : Context) (singleOwner : Std.HashSet String)
 def checkUnits (units : Array (String × ParsedModule)) (checked : CheckedModule)
     (singleOwner : Std.HashSet String := {})
     (diagnosticProviders : Option (Std.HashMap String Provider.CallPlan) := none) : Except String Plans := do
-  let ctx := prepare units checked.types checked.functions (!singleOwner.isEmpty)
-  let plans ← units.foldlM (checkModule ctx singleOwner diagnosticProviders) {}
+  let ctx ← prepare units checked (!singleOwner.isEmpty) diagnosticProviders
+  let plans ← units.foldlM (checkModule ctx singleOwner) {}
   if singleOwner.isEmpty then return plans
   for (path,m) in units do
     for d in m.declarations do
