@@ -43,7 +43,7 @@ private theorem kinds (slots : List Slot) (sz : slots.length = xs.length) (h : c
       cases eq
       exact List.cons.injEq _ _ _ _ |>.mpr ⟨argument head,ih (Nat.succ.inj sz) tail⟩
 
-theorem prepared (found : p.entry r.root = .ok q) (h : ProbeABI.prepare p r = .ok abi) :
+theorem prepared (found : p.entry root = .ok q) (h : ProbeABI.prepare p root args = .ok abi) :
     mask (values abi) = types q := by
   unfold ProbeABI.prepare at h
   obtain ⟨q',hit,h⟩ := Result.bind_ok h

@@ -1,3 +1,4 @@
+import Vive.Core.IR.Operation
 import Vive.Core.Destination
 import Vive.IEEE
 import Vive.Core.ByteLayout

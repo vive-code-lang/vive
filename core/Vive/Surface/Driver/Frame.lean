@@ -159,7 +159,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
     discard <| IO.ofExcept <| entryDecl i entry
-    let abi ← IO.ofExcept <| Compiler.Opt.ProbeABI.prepare i.checked {root := entry,inputs := args.toList.map inputText}
+    let abi ← IO.ofExcept <| Compiler.Opt.ProbeABI.prepare i.checked entry (args.toList.map inputText)
     let result ← IO.ofExcept <| abi.reference i.checked entry
     return json [("observation",result.setObjVal! "value" ((field? result "result").getD .null))]
   | "emit-core-export" | "emit-core-unit" =>

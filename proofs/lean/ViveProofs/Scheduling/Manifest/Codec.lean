@@ -42,7 +42,7 @@ private theorem arguments (slots : List Slot) (values : List String) (i : Nat) :
     | cons v values => simp only [List.map_cons,List.zip_cons_cons,List.zipIdx_cons,List.mapM_cons,one,ih]
 
 theorem Codec.prepare (hit : p.entry name = .ok q) :
-    ProbeABI.prepare p {root := name,inputs := xs} = (ofHeader q.decl >>= fun form => form.bind name xs) := by
+    ProbeABI.prepare p name xs = (ofHeader q.decl >>= fun form => form.bind name xs) := by
   simp only [ProbeABI.prepare,hit,ofHeader,Codec.bind,Bind.bind,Except.bind,pure,Except.pure]
   cases q.decl.hostSuccessResults
   · rfl
@@ -98,7 +98,7 @@ theorem unlinked (failed : referenceProgram units = .error why) :
   simp [invokeReference,failed,bind,Except.bind]
 
 theorem Interface.prepared (c : Interface t units name) :
-    ProbeABI.prepare c.input {root := name,inputs := args} = parse t name args := by
+    ProbeABI.prepare c.input name args = parse t name args := by
   rw [Codec.prepare c.hit,←c.fields]
   simp [parse,c.read,bind,Except.bind]
 
