@@ -20,6 +20,26 @@ fn caller() -> compound scalar nested:word
         assert observe(fn) == (16, 0, 8)
         self.check_framed()
 
+    def test_literal_dimensions(self):
+        (self.work / "blocks.vive").write_text("module blocks;\npub type Row = u16[0x1_0];\n")
+        fn = self.export("""import blocks as b
+fn caller(n:word):word = sizeof<b.Row>() +% sizeof<array<u8,1_6>>() +% n
+""", [WORD])
+        assert observe(fn, 1)[0] == 49
+        self.check_framed()
+
+    def test_grouped_dimensions(self):
+        (self.work / "tiles.vive").write_text("module tiles;\npub type Tile = u8[(2+3)*4];\n")
+        fn = self.export("""import tiles as t
+codes Width = First Last
+type Row = u16[(Width.len + 3) * 2]
+struct Grid
+  cells:Row[(Width.len + 1) * 2]
+fn caller(n:word):word = sizeof<Grid>() +% sizeof<t.Tile>() +% n
+""", [WORD])
+        assert observe(fn, 1)[0] == 141
+        self.check_framed()
+
     def test_named_literal_rows(self):
         rows = self.work / 'rows.vive'
         rows.write_text("""static table Measures

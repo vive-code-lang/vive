@@ -58,9 +58,10 @@ def python(path, *targets, args=(), replay=()):
     return Check(path, targets, (sys.executable, path, *args), replays=replays)
 
 
-def package_clients(script, pattern):
+def package_clients(script, pattern, **tools):
     replay = INTEGRATION / 'packages' / script
-    return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
+    return [python(p, 'packageCore', *tools.get(p.stem, ()), replay=replay)
+            for p in sorted(replay.parent.glob(pattern))]
 
 
 def object_clients(directory, *execution_tools):
@@ -158,7 +159,7 @@ SUITES = {
         ELISION, NETWORK_CHECK,
     ],
     'core-packages': [
-        *package_clients('check.py', 'native_*.py'),
+        *package_clients('check.py', 'native_*.py', native_applications=('surfaceCompiler', 'vive')),
         *package_clients('edit_plans.py', 'plan_*.py'),
         *package_clients('scoped_imports.py', 'import_*.py'),
         python('packages/returned_indices.py', 'packageCore'),
@@ -221,7 +222,7 @@ SUITES = {
     ],
     'core-host-integration': [
         unit('HostTransport'), unit('OutputPlacement'), CALLBACK_OWNERSHIP,
-        python('host_views.py', 'nativeC', imports('checked_optimizer/HostViews.lean')),
+        python('host_views.py', 'vive', 'nativeC', imports('checked_optimizer/HostViews.lean')),
         python('host_storage/check.py', 'nativeC'), python('host_text/check.py', 'nativeC'),
         python('scan_views.py', 'nativeC'), python('initialization/check.py', 'nativeC'),
     ],
