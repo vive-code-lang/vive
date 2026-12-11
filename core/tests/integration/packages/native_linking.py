@@ -157,6 +157,11 @@ int main(void) {
     ):
         assert "vive package pack" in reason, reason
 
+    archive = work / "wire.vpkg"
+    archive.write_bytes(archive.read_bytes()[:-32])
+    reason = invoke(app, cache, "check", error="wire.vpkg")
+    assert "vive package pack" in reason, reason
+
     invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg", "--no-summaries")
     with ZipFile(work/"wire.vpkg") as ar:
         meta = json.loads(ar.read("interface.json"))

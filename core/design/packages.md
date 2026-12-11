@@ -3915,7 +3915,9 @@ Place the archive beside the client directory and change the dependency to `wire
 Each saved source slot carries a `mode` of `place`, `read` or `value`.
 Core derives the required readonly positions from those slots after
 expanding the layout. If a compiled package cannot be decoded, the
-diagnostic includes the decoder error. Older archives that lack slot modes
+diagnostic includes the decoder error. For a damaged ZIP archive the
+driver also names the affected file. Replace a truncated download with
+a complete copy. Older archives that lack slot modes
 need a new build. Use the consumer’s compiler to repack the library at
 the path its clients reference, then refresh the client lock and build.
 
