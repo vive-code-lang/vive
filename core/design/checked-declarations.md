@@ -757,6 +757,12 @@ changing the denial key creates no extra profiles. The [service tests](../../pro
 show how this rules out a FIFO race that would require two distinct
 denials after a successful allocation.
 
+At a join, the [selector](../Vive/C/Service/Body/Scheduling/Selectors.lean)
+uses one bit to choose a child. If a sibling has finished or the launch
+fell back to serial execution, both bit values can select the same side.
+The search enumerates that side once. Every selector still has a
+representative with the same effect, route and parked peers.
+
 For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
 covers both success and refusal. When the reader rules out a fork on the
 next turn, it proves that both choices give the same transition and
