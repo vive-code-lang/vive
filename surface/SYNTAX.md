@@ -3812,10 +3812,11 @@ by name to update the same place on every row.
 Inside the fragment, `saved = row.saved` reads the field into a
 private place. `Code::saved` also keeps its member name. In
 `value(saved: saved)?`, the first `saved` names the callee's input and
-the second reads the private place. A template parameter or an
-enclosing static binding still supplies its value
-in a selector. To keep bare `saved` literal everywhere,
-list `local .. {saved}` and use `{saved}` for the private name.
+the second reads the private place. The same rule applies in
+`maskof(Code saved: saved)`. A template parameter or an enclosing
+static binding still supplies its value in a selector. To keep bare
+`saved` literal everywhere, list `local .. {saved}` and use `{saved}`
+for the private name.
 Inside `static expand {i} in ..count`, use `{saved}{i}` to name one
 private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private

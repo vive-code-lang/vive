@@ -65,9 +65,7 @@ theorem Scope.of_mixed (scanned : lexMixed path text line = .ok s.tokens) (lexic
     exact last.member
   refine ⟨lexMixed_decimals scanned, ?_, ?_, ?_, ?_, spawned⟩
   · intro u span
-    have plain : ¬Vive.Identifier.privateName (token u).text :=
-      Family.private_inaccessible (Grammar.Lexer.lexMixed_member scanned (member span))
-    cases role : (token u).role <;> simp [Token.operandName,role,plain]
+    exact operandName_self _ (Family.private_inaccessible (Grammar.Lexer.lexMixed_member scanned (member span)))
   · intro u span n
     exact lexical.names _ (member span) (span.named.mp n)
   · exact fun span => lexical.bytes _ (member span)

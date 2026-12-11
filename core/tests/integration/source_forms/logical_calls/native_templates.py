@@ -410,7 +410,7 @@ private fn exchange(edit data:mutbytes, x) -> previous
   return before
 fragment Latch(dst, input:expr) local Last
   Last:word := input
-  dst = maskof(Signal, Read, Last: Last != 0, # )
+  dst = maskof(Signal Read Last: Last, # )
     Read: exchange(edit data, input +% 1)?)
 fn caller(edit data:mutbytes, Read) -> selected latched seen
   mask = maskof(Signal, Read: exchange(edit data, Read)?, /* ( */
