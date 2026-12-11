@@ -193,6 +193,10 @@ fn delta(x:i16, flag:word): i16
     assert seed["expected"] == [dict(name="x", type="i16", origins=[])] and "x" in options(seed)
     assert not query(path, body="n", seed="x")
 
+    path.write_text("module scores; pub fn score(n:word) -> word => ??body;")
+    braced, = query(path)
+    assert "n" in options(braced) and not query(path, body="n")
+
     path.write_text("""fn test(flag:word,x:word) -> y:word
   if flag
     let x:bool = ??shadow

@@ -87,7 +87,7 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token) (br
         "\n" ++ String.mk (List.replicate (row[0]!.column + 1) ' ') ++ suspension
         else suspension
       pure (Kind.exit (prior.text == "return"),prior,last,text)
-    else if same && !raw && depth == 0 && (prior.text == "=" || (!braced && prior.text == "=>")) &&
+    else if same && !raw && depth == 0 && ["=","=>"].contains prior.text &&
         (braced || (explicitHeader row).any (·.text == "fn")) then do
       if braced then
         let some semi := next | throw s!"{name}: missing ';'"
