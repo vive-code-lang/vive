@@ -931,6 +931,11 @@ evaluate one initializer in the enclosing scope and bind <code>a</code> to its
 value. Each remaining name receives a copy of <code>a</code>. The initializer
 must supply one value, and its type must permit copying. An explicit
 <code>let</code> can declare additional groups after a comma.</p>
+<p>An integer input or call result can widen to a declared type that
+admits every value of its domain. To narrow a <code>word</code> to a <code>u32</code>, use
+<code>x y:u32 := u32(n)?</code> or <code>x y:u32 := u32(read(n)?)?</code>. The initializer
+checks the conversion once. On refusal neither local is initialized.
+<a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">Typed call example</a></p>
 <p>In a logical procedure, <code>a b := p(x)?</code> binds both results in the
 current lexical scope. In <code>a b := u16(x), u32(y)</code>, the expressions
 supply the types. They evaluate from left to right with the enclosing
@@ -1138,8 +1143,12 @@ annotation supplies the type of its whole group. Named defaults in
 <p>When a destination has scalar type <code>T</code> and the source has type
 <code>ref&lt;T&gt;</code>, an assignment copies the value of the referent and retains
 the reference. For example, <code>fn read(src:&amp;i16): i16 = src</code> returns
-a signed integer. An ordinary scalar input <code>n:i16</code> can lend <code>&amp;n</code> to
-this helper. Creating the shared reference preserves the value of <code>n</code>.
+a signed integer. An integer local, logical result or read-only argument
+can widen the copied value when its domain contains every value of <code>T</code>.
+An explicit conversion such as <code>u8(src)?</code> checks the copied value.
+A reference parameter receives the original loan.
+An ordinary scalar input <code>n:i16</code> can lend <code>&amp;n</code> to <code>read</code>.
+Creating the shared reference preserves the value of <code>n</code>.
 The address of that scalar input cannot escape as a borrowed result.
 <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Native and source checks</a></p>
 <p>If <code>key</code> is already a shared <code>ref&lt;T&gt;</code>, <code>&amp;key</code> reborrows the same
