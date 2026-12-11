@@ -91,7 +91,7 @@ theorem Variant.span (h : Variant s x t) : Span s t := by
   obtain ⟨_,_,payload⟩ := h
   exact Span.advance.trans payload.span
 
-theorem DataDecl.span (h : DataDecl c r ctor s v t) (ok : Advancing r) : Span s t := by
+theorem DataDecl.span (h : DataDecl c r ctor s v t) (ok : Framed r) : Span s t := by
   obtain ⟨body,_⟩ := h
   exact body.span ok
 

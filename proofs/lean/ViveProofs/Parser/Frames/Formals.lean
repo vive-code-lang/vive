@@ -7,7 +7,6 @@ import ViveProofs.Parser.Frames.Stream
 namespace ViveProofs.Parser.Frames
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame (formalWords readFormals parseWord)
-open Declarations (Parens parens_iff)
 open Operands (Word word_iff)
 
 def Valued (s : Cursor) := (token s).text = "val" ∧ (token s 1).text ∉ ["?",":",",",")"]

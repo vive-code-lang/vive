@@ -9,21 +9,20 @@ namespace ViveProofs.Parser.Operations
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Operations (Action)
 open Vive.Surface.Operations.Reader (returning exchange call)
-open Declarations (Name Parens Advancing)
 abbrev BodyRule := Cursor → Array Action → Cursor → Prop
 
 def IsEdge (s : Cursor) := (token s).text = "ok" ∨ (token s).text = "err"
 
 inductive Return (lexical : Bool) (site : Token) (s : Cursor) : Action → Cursor → Prop
   | roles (raw : lexical = false) (values : Parens ResultRole s vs.toList t) : Return lexical site s (.finish site none vs) t
-  | exit (lex : lexical = true) (edge : IsEdge s) (names : Parens Name (advance s) (ns : Array Token).toList t) :
+  | exit (lex : lexical = true) (edge : IsEdge s) (names : Parens LocatedName (advance s) (ns : Array Token).toList t) :
       Return lexical site s (.finish site (some ((token s).text == "ok")) (ns.map ((none,·)))) t
   | transfer (lex : lexical = true) (no : ¬IsEdge s) (target : Path s n u) (args : BoundRoles u bs t) :
       Return lexical site s (.forward n bs) t
 
 inductive Exchange (site : Token) (s : Cursor) : Action → Cursor → Prop
-  | write (op : (token s).text = "(") (buffer : Name (advance s) b u) (comma : (token u).text = ",")
-      (value : Word (advance u) (tok,idx) v) (sep : (token v).text = ",") (operand : Name (advance v) x w)
+  | write (op : (token s).text = "(") (buffer : LocatedName (advance s) b u) (comma : (token u).text = ",")
+      (value : Word (advance u) (tok,idx) v) (sep : (token v).text = ",") (operand : LocatedName (advance v) x w)
       (cl : (token w).text = ")") (policy : (token (advance w)).text = "else")
       (first : (token (advance (advance w))).text = "{") (last : (token (advance (advance (advance w)))).text = "}") :
       Exchange site s (.exchange site b idx x) (advance (advance (advance (advance w))))
@@ -38,7 +37,7 @@ inductive Call (child : BodyRule) (lexical : Bool) (target : Token) (s : Cursor)
       Call child lexical target s (.call target bs a (some b) none) t
 
 private theorem names_iff : Reads (Vive.Surface.Parser.parens Vive.Surface.identifier) s xs t ↔
-    Parens Name s xs.toList t := Declarations.namesInParens_iff
+    Parens LocatedName s xs.toList t := namesInParens_iff
 
 theorem return_iff : Reads (returning lex site) s a t ↔ Return lex site s a t := by
   simp [returning,reads_ite,results_iff,names_iff,reference_iff,bindings_iff,and_assoc,exists_and_left]
@@ -56,7 +55,7 @@ theorem return_iff : Reads (returning lex site) s a t ↔ Return lex site s a t 
       exact .inl ⟨lex,.inr ⟨a,b,_,_,target,_,args,rfl⟩⟩
 
 theorem exchange_iff : Reads (exchange site) s a t ↔ Exchange site s a t := by
-  simp [exchange,Declarations.name_iff,-reads_identifier,word_iff,Prod.exists,reads_ite,and_assoc,exists_and_left]
+  simp [exchange,locatedName_iff,-reads_identifier,word_iff,Prod.exists,reads_ite,and_assoc,exists_and_left]
   constructor
   · rintro ⟨op,b,u,name,sep,tok,idx,v,num,comma,x,w,val,cl,policy,open_,close,rfl,rfl⟩
     exact .write op name sep num comma val cl policy open_ close
@@ -86,7 +85,7 @@ theorem Exchange.span (h : Exchange site s a t) : Span s t := by
   have value := (header.trans .advance).trans x.span
   exact (((value.trans .advance).trans .advance).trans .advance).trans .advance
 
-theorem Call.span (h : Call child lex name s a t) (move : Advancing child) : Span s t := by
+theorem Call.span (h : Call child lex name s a t) (move : Framed child) : Span s t := by
   cases h with
   | shared args _ yes => exact (args.span.trans .advance).trans (move yes)
   | split args _ yes _ no => exact ((args.span.trans (move yes)).trans .advance).trans (move no)
