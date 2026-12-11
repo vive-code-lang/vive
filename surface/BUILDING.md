@@ -69,7 +69,7 @@ Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-sepa
 {"status":"ok","value":10}
 ```
 
-For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. Use `emit-core-export` for a value function with a structured result. Fixed-input `build` and `emit-core` accept only scalars.
+For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. Fixed-input `build` and `emit-core` accept only scalars.
 
 The same input forms work for framed procedures. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
 
@@ -83,6 +83,21 @@ The same input forms work for framed procedures. This [procedure](../core/spec/e
 ```
 
 Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+
+## Read a record or tagged result
+
+A typed file call returns a copyable record as an object with named fields. For a `Result` or named sum, `tag` gives the constructor and `payload` lists its active values. An alternative without arguments has an empty payload.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/records/outcomes/public/packets.vive --entry make_result --inputs 7 true
+```
+
+```json
+{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+```
+
+With `--inputs 7 false`, the same function returns `{"status":"ok","value":{"tag":"Err","payload":[0]}}`. With `--inputs 18 true`, the conversion to `Count` exceeds its upper bound of 17. The command reports `{"status":"trap"}` and exits 1.
 
 ## Build a fixed-input executable
 

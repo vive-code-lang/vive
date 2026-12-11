@@ -11,6 +11,7 @@ import Vive.Surface.Authoring.Graph
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Driver.ScalarSignature
 import Vive.Surface.Driver.Interface
+import Vive.Surface.Driver.Values
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Frame
 
@@ -77,9 +78,9 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
   IO.ofExcept <| Export.produce input (← IO.ofExcept <| mode r) symbol
 
-/-- A borrowed view is supplied at call time, never copied into a generated main.
-    Scalar carriers still follow the source function's nominal transport rules. -/
-private def runViews (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
+/-- Call a typed export directly when a bound scalar main cannot carry
+    the inputs or the result. -/
+private def runCallable (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
   let types := p.checked.types
   let site := fn.decl.name.toSite
   let inputs ← IO.ofExcept do
@@ -100,7 +101,7 @@ private def runViews (p : Program) (fn : CheckedFunction) (args : Array Json) : 
       | .error reason => failAt fn.path site "S_INPUT" reason
     let out ← IO.ofExcept <| abi.observeReference graph prod.entry
     let result ← if out.ok then do
-      let value ← IO.ofExcept <| observeWord types fn.result out.words[0]!.toNat
+      let value ← IO.ofExcept <| observeValue types fn.result out.words
       pure (json [("status","ok"),("value",value)])
     else pure (json [("status","trap")])
     let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
@@ -240,13 +241,13 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     let fn ← IO.ofExcept <| api.hostEntry entry
     let types := p.checked.types
     let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
-    if fn.params.any fun (_,t) => t matches .view _ | .host _ then
-      if op == "run" && types.isScalar fn.result &&
-          fn.params.all (fun (_,t) => types.isScalar t || (t matches .view _)) then
-        return ← runViews p fn args
-      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"
-    if !(types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t) then
-      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: standalone execution requires a scalar entry; use emit-core-export"
+    let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t
+    if !scalar then
+      if op == "run" && fn.params.all (fun (_,t) => types.isScalar t || (t matches .view _)) then
+        return ← runCallable p fn args
+      if fn.params.any fun (_,t) => t matches .view _ | .host _ then
+        throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"
+      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: fixed-input execution requires a scalar entry; use emit-core-export"
     let words ← IO.ofExcept <| boundWords types fn args
     let bind := fun (dir : FilePath) => IO.ofExcept do
       let input ← p.exportInput fn.decl.name.text (some dir)

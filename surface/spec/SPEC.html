@@ -2001,8 +2001,8 @@ fields named <code>f32le</code> or <code>f64be</code> keep their ordinary indexe
 <td>Bind scalar arguments from <code>--inputs</code> to a generated Core <code>main</code> with a scalar result. <code>emit-core</code> produces inspectable source and optional maps. <code>run</code> admits and interprets the graph. <code>build</code> admits it and compiles a native observation executable.</td>
 </tr>
 <tr>
-<td><code>run</code> with view inputs</td>
-<td>Calls the checked export in Reference. A value function with a scalar result may take scalar arguments, <code>view data:Bytes</code>, <code>edit data:Bytes</code> and <code>view data:Words</code>. Pass <a href="../BUILDING.md#pass-inputs-to-an-entry">byte pairs or words</a>. Editable buffers appear in <code>mutableBytes</code> in argument order on success and on a trap.</td>
+<td><code>run</code> with view inputs or structured results</td>
+<td>Calls the checked export in Reference. A value function may take scalar arguments, <code>view data:Bytes</code>, <code>edit data:Bytes</code> and <code>view data:Words</code>. Pass <a href="../BUILDING.md#pass-inputs-to-an-entry">byte pairs or words</a>. Editable buffers appear in <code>mutableBytes</code> in argument order on success and on a trap. A copyable record result uses named JSON fields. A <code>Result</code> or sum uses the constructor name in <code>tag</code> and an array of its active values in <code>payload</code>. Either alternative of a <code>Result</code> is a successful return.</td>
 </tr>
 <tr>
 <td><code>emit-core-export</code></td>
