@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Commands
+import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Framed.CallSyntax
 
 /-! Match the markers of the source reading to typed lexical
@@ -8,11 +8,6 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core
 
 namespace Capture
-def checked (r : Result α) : Result {x // r = .ok x} :=
-  match r with
-  | .ok x => .ok ⟨x,rfl⟩
-  | .error e => .error e
-
 def lookup (s : Frame.Script) (key : String) : Result Nat :=
   (s.frame.labels.lookup key).elim (.error s!"missing result marker '{key}'") .ok
 

@@ -1,9 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CodeNames
 import Vive.Compiler.Correspondence.Framed.Selections
-import Vive.Surface.Frame.InputEdits
-import Vive.Surface.Frame.PackedLayout
 import Vive.Source.Float
+import Vive.Surface.Bounds
+import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.ConstructorShape
+import Vive.Surface.Frame.Host
+import Vive.Surface.Frame.PlaceBinding
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -189,15 +192,16 @@ def typeFor : Expr → Read String
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
   | e@(.index base ..) => do
     if let some ty ← hostStorage? e then return ty
-    match ← tableKind? base with
-    | some (.bytes _) => return "bytes"
-    | some (.floating p) => return p.spelling
-    | _ => pure ()
+    if let some item ← indexedTable? base then return item.valueType
     if let some path ← selected? e then return path.ty
     return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
   | e@(.call t ⟨args⟩) => do
     if let some ty ← heldDescriptor? e then return ty.spelling
+    if t.text == "if word" then
+      let [_,a,b] := args | throw "expected a ternary conditional"
+      let shapes := (← read).source.environment.shapes
+      return (shapes.selectionType? true a b (← typeFor a) (← typeFor b)).getD "word"
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if (floatIntrinsic? (← read) target).isSome then return ← floatFor args
@@ -223,7 +227,7 @@ where
     | [] => pure lhs
     | b :: bs => do
       let shapes := (← read).source.environment.shapes
-      let ty := shapes.extremum? (← get).scope.ambient a b lhs (← typeFor b)
+      let ty := shapes.selectionType? (← get).scope.ambient a b lhs (← typeFor b)
       extremumFor t (.call t #[a,b]) (ty.getD "word") bs
 
 def boolPlace (place : String) : Read Bool := do
@@ -420,19 +424,19 @@ def byteOffset (s : Site) (index : String) (width : Nat) : Read String := do
   arithmetic (s.token "*%") index (toString width) (some offset)
 
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
-  let (base, width) ← byteAccess base
-  let (root, fields) ← address base
-  if let some kind ← tableKind? base then
+  if let some ⟨name,kind,_⟩ ← indexedTable? base then
     if let .bytes col := kind then return ← indexedBytes site col (← index) target
     let bits ← if kind matches .floating _ then temporary else result target
     let i ← index
-    let args := if i == bits then [root, i] else [root, i, "=>", bits]
+    let args := if i == bits then [name.text, i] else [name.text, i, "=>", bits]
     effect site "call" args .propagate
     if let .floating p := kind then
       let value ← temporary p.spelling
       effect site "fp.from_bits" [value,bits] (if p == .binary32 then .propagate else .next)
       return ← put site target value
     return bits
+  let (base, width) ← byteAccess base
+  let (root, fields) ← address base
   let fmt := Surface.Frame.PackedLayout.access? base
   packedRead site (fmt.bind (·.precision)) target fun dst => do
     if fields.isEmpty then

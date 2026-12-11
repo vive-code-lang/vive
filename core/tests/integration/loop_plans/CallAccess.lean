@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Loops.AccessSummary
 import Vive.Core.Optimize.Loops.Backing

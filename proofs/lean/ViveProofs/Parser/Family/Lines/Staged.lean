@@ -52,7 +52,7 @@ theorem directiveValues (read : Staged.Request path line n env books previous d)
   obtain ⟨_,scan,start⟩ := read
   unfold Staged.Starts at start
   split at start
-  · obtain ⟨_,_,_,_,_,_,⟨_,v,_,_,_,assigned⟩,rfl⟩ := start
+  · obtain ⟨_,_,_,_,_,_,⟨_,v,_,_,assigned⟩,rfl⟩ := start
     cases assigned with
     | word _ value =>
       cases v with

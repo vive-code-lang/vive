@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Frame.Expressions.FloatConstant
 import Vive.Surface.Frame.Expressions.Selection
 
@@ -133,8 +134,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
   if t.text == "if word" then
     let #[test,yes,no] := args | problem t "expected two conditional values"
     let result ← if let some slot := dest then pure slot
-      else if let some ty ← heldDescriptor? e then freshSlot ((← get).initialType ty.spelling e)
-      else freshWord
+      else freshSlot ((← get).initialType (← bindingType e) e)
     if let (.literal _ first, .literal _ second) := (yes, no) then
       if (← placeType result).any (← get).shapes.isWord then
         let truth := fun _ => do
@@ -198,7 +198,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
       let args := extremumOperands t args
       let #[a,b] := args | problem t "min and max require at least two operands"
       let s ← get
-      if let some ty := s.shapes.extremum? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
+      if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then
         if (s.shapes.floatName? ty).isSome then
           let (x,y) ← eval.pair a b dest
           let p := (← floatType? x).getD ty

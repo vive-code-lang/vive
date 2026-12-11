@@ -4,7 +4,6 @@ import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Compiler.ServiceC
 import Vive.Core.Native
-import Vive.Core.Reference.WordEntry
 
 namespace Vive.Compiler
 
@@ -12,7 +11,7 @@ def executable (p : Core.Checked) (observe := false) (policy : Core.Loops.Policy
   discard <| p.entry "main"
   if observe || Service.selected p then
     return ← Service.executable (← p.reachable "main") trusted options
-  Core.Reference.checkMain p
+  checkWordMain p
   let entry ← Core.renderExport p "main" "vive_core_main" trusted .external policy options
   return { entry.unit with
     declarations := entry.unit.declarations ++ ["#include <inttypes.h>", "#include <stdio.h>"],

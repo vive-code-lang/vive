@@ -1,10 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.BoundWorkerPlan
+import Vive.Core.Native.CallOperands
+import Vive.Core.Native.WorkerPrototype
 
 /-! Package-local execution entries reuse the host binder's frame layout.
     Each repeated caller builds one immutable frame in its own activation.
     The existing symbol can call the same body with a fresh frame. -/
 namespace Vive.Core.Native.BoundWorker
+
+def Source.expression (s : Source) (e : Emitter) :=
+  if s.value then e.place s.slot else "&" ++ e.place s.slot
 
 /-- Shared types can be dereferenced in place. A unit-local type crosses
     the link as an opaque pointer and regains its type in the provider. -/

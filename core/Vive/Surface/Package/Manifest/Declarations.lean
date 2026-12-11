@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Package.Archive
 import Vive.Surface.Package.Core
 import Vive.Surface.Package.Files
-import Vive.Source.Module
+import Vive.Source.Module.Frame
 
 /-! The pure declaration updates used by manifest admission. A mixed
     file retains its parsed values, frame and physical call names. -/

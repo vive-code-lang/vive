@@ -71,10 +71,10 @@ theorem installed_scalar (base : Compatible (specification ws env ts) ws) (scala
 theorem conservative : Groups.Conservative (specification ws env ts) ws (Known z) (Declared (specification ws env ts)) :=
   agrees (Replacements.bounded prep (covers prep src) read_)
 
-theorem policies (scalars : Checking.Scalars env) (views : Replacements.AnnotatedViews ws) (base : Compatible (specification ws env ts) ws)
+theorem policies (views : Replacements.AnnotatedViews ws) (base : Compatible (specification ws env ts) ws)
     (policy : Checking.Policies env ws (early (specification ws env ts) ws)) : Checking.Policies env ws (Known z) := by
   rw [←needs] at policy
-  apply Replacements.policies_with prep (covers prep src) read_ scalars views _ src.1.distinct policy
+  apply Replacements.policies_with prep (covers prep src) read_ views _ src.1.distinct policy
   rw [family];exact base
 
 end ViveProofs.Inference.Bodies.Conversions.DiscoveryRules

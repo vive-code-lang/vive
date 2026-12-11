@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Fragment.Blocks
+import Vive.Surface.Frame.Family.Fragment
 
 /-! Block placement is a permutation of the numbered rows after
     removing the template's hole. A nested request cannot copy or
     discard any piece of the block it receives. -/
 namespace ViveProofs.Parser.Family.Fragment
-open Vive.Surface.Frame.FamilyFragment.Body (arrange Piece Placement nest depth)
+open Vive.Surface.Frame.FamilyFragment.Body (arrange Piece Placement nest attached)
 open Vive.Surface.Frame.FamilyBody (padding)
 open Lean.Order
 open scoped Vive.Analysis.ResultOrder
@@ -69,7 +69,7 @@ private theorem arranged (path : String) (n : Nat) :
         simpa [indexes,nest,Function.comp_def,append,ordinals] using k
       | some args =>
         obtain ⟨col,post⟩ := args
-        let live := fun (x : Vive.Surface.Frame.FamilyFragment.Body.Item) => !x.1.content || depth x > padding site.text + d
+        let live := attached (padding site.text + d)
         dsimp only at hit
         split at hit
         · cases hit

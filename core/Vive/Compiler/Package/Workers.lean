@@ -2,7 +2,8 @@
 import Vive.Source.Targets
 import Vive.Core.SSA.Build
 import Vive.Core.KeyLower
-import Vive.Core.Foreign
+import Vive.Core.Foreign.Parameters
+import Vive.Core.Foreign.Origins
 import Vive.Compiler.Package.ABI
 
 /-! Assign archive identities to the selected concrete workers. A

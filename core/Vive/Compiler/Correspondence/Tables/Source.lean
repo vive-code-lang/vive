@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Definitions
 import Vive.Compiler.Correspondence.Iteration.Encoding
 
@@ -22,16 +23,11 @@ def Retained (names : Definitions) (modules : Modules) (symbol : String) (raw : 
   ∃ ms m n width, modules = .ok ms ∧ m ∈ ms ∧ raw ∈ m.declarations.toList ∧
     raw.words = ["table",n,width] ∧ names.resolve (m.file.getD "") n = some symbol
 
-private def decode (raw : Vive.Source.Declaration) : Result {t : WordTable // image raw = .ok t} :=
-  match image raw with
-  | .error why => .error why
-  | .ok t => .ok ⟨t,rfl⟩
-
 structure Definition (names : Definitions) (modules : Modules) where
   symbol : String
   raw : Vive.Source.Declaration
   source : Retained names modules symbol raw
-  table : Thunk (Result {t : WordTable // image raw = .ok t}) := Thunk.mk fun _ => decode raw
+  table : Thunk (Result {t : WordTable // image raw = .ok t}) := Thunk.mk fun _ => Result.attach (image raw)
 
 private def collect (names : Definitions) (modules : Modules) : Std.HashMap String (Definition names modules) := Id.run do
   match modules with

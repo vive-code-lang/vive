@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Transport
 import Vive.Compiler.Optimization.LoadResult
-import Vive.Core.Optimize.ExactAccess
+import Vive.Core.Optimize.CallSummary
 
 /-! One execution of a checked access, expressed either in caller
 positions selected by ExactAccess.apply or in the corresponding formal

@@ -1,5 +1,4 @@
-import vector_resize.vive
-import owned_deque.vive
+imports vector_resize owned_deque
 
 # The caller owns its generator. Reserve before the first call, and keep
 # every value already appended when generation stops.

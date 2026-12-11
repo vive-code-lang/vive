@@ -65,7 +65,11 @@ theorem certifyWith_iff : (certifyWith p root plan).isOk ↔ ∃ n, Implicit p r
 
 instance : Decidable (∃ n, Implicit p root plan n) := decidable_of_iff _ certifyWith_iff
 
-def certify (p : Checked) (root : String) : Except Failure { notes // WellTyped p root notes } :=
+/-- The inferred annotations and their typing proof, or the first failed obligation. -/
+abbrev CheckResult (p : Checked) (root : String) :=
+  Certification.Result { notes // WellTyped p root notes }
+
+def certify (p : Checked) (root : String) : CheckResult p root :=
   certifyWith p root (CallFrame.infer p)
 
 abbrev TypedEntry (p : Checked) (name : String) := Result { notes // WellTyped p name notes }

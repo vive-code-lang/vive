@@ -22,8 +22,12 @@ def callers (f : Files) (focus : Option String) (seed : Callables) :=
   f.texts.filterMap fun (file,src) =>
     if values || focus == some file || f.frames.contains file || Vive.Source.needsFrameImports src values then some file else none
 
+private def expansions (f : Files) (env : FamilyMap) :=
+  let index := Thunk.mk fun _ => f.declarationIndex {} {} env
+  f.expansions (fun path => f.importedFamilies env path) (fun path => f.declarationCodes {} path index)
+
 def plans (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : Except String Vive.Source.HeaderScopes :=
-  let sources := f.expansions env
+  let sources := expansions f env
   let scopes := (callers f focus seed).map fun path => (path,Thunk.mk fun _ => Vive.Source.reachableFiles f.dependencies path)
   let types := f.headerTypes (f.nominalScope sources scopes) seed base (f.dimensions sources {})
   f.headerScopes sources types {} (Thunk.mk fun _ => f.publicImports)
@@ -88,12 +92,12 @@ private theorem skip {f : Files} (declared : f.declaredModule? file = some m) (c
 
 private theorem completed {f : Files} (loaded : f.availableFamilies = .ok env)
     (built : Vive.Source.bindStatements env (fun file => f.importedFamilies env file) imports
-      (f.headerDrafts (f.expansions env) scopes) = .ok cache) :
+      (f.headerDrafts (expansions f env) scopes) = .ok cache) :
     Cached f env (choose f env scopes imports) cache := by
   unfold Vive.Source.bindStatements at built
   obtain ⟨cache,read,equation⟩ := bind_ok built
   cases Except.ok.inj equation
-  simp only [Files.headerDrafts,Files.expansions,List.forIn_map] at read
+  simp only [Files.headerDrafts,expansions,Files.expansions,List.forIn_map] at read
   intro key val
   have run := Scope.iterate read (pick:=Candidate f env (choose f env scopes imports) key)
     (lookup:=fun s v => s[key]? = some v) (v:=val) (by
@@ -136,10 +140,13 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     refine .inr ⟨mt List.isEmpty_iff.mpr any_,?_⟩
     obtain ⟨_,_,h⟩ := bind_ok h
     obtain ⟨env,loaded,h⟩ := bind_ok h
-    obtain ⟨scopes,plan,h⟩ := bind_ok h
+    obtain ⟨prepared,build,h⟩ := bind_ok h
+    unfold Files.planHeaders at build
+    obtain ⟨scopes,plan,ready⟩ := bind_ok build
+    cases Except.ok.inj ready
     change plans linked env focus seed types = .ok scopes at plan
     obtain ⟨state,read,h⟩ := bind_ok h
-    simp only [Files.headerDrafts,Files.expansions,List.forIn_map] at read
+    simp only [Files.headerDrafts,expansions,Files.expansions,List.forIn_map] at read
     have providers : Provides linked env state.2.1 := by
       intro key
       have setup := assign read (name:=Prod.fst) (key:=key) (want:=env.getD key {})

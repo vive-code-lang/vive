@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Storage
+import Vive.Surface.Frame.CallScope.Methods
 
 /-! A logical call separates evaluation of its live inputs from binding
     its destinations. An edit or a transfer names storage. A plain
@@ -63,7 +64,7 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
   return signature.map fun c => resolved ctx s t target c (some receiver)
 
 def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := do
-  if t.text == "." then return none
+  if Surface.Frame.contextualConstructor t.text then return none
   let ctx ← read
   if t.indexedMethod?.isSome then return ← member? ctx t first
   let name := resolveTarget ctx t.text
@@ -148,9 +149,13 @@ def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCa
     (fun i term => {i with term}) Input.fromPlace key mode lookup
 
 def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  if c.inputGroups.widths.isEmpty then return given
+  let form := Surface.Frame.argumentForm given Input.term
+  if form matches .positional then return given
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
+  if form matches .named then
+    return ← c.signature.namedInputs c.target.toSite fields given Input.term
+      (fun a term => {a with term}) (fun e => Input.fromPlace e "")
   Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode c.lookup
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do

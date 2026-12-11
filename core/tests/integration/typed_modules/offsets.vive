@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module offsets;
+
+variant Offset<T> { Reset, Shift(first last:T, word) }
+
+pub fn digits(first:word) -> result:word {
+  last = 2;
+  field2 = 3;
+  let offset:Offset<word>;
+  offset = Shift(..);
+  match offset {
+    Reset => { return 0; }
+    Shift(a,b,c) => { return a * 100 + b * 10 + c; }
+  }
+}
