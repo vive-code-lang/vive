@@ -11,12 +11,8 @@ open Check.OperandScope (through)
 
 def LocalOp (op : Op) := KeyLower.keyOperand? (.step op 0 0) = none
 
-set_option maxHeartbeats 600000
-set_option maxRecDepth 4096
-
 macro "ordinaryResult" : tactic => `(tactic| (
-  try simp only [bind_assoc,pure_bind]
-  repeat' readStep
+  readSteps
   all_goals repeat' first | rfl | split
 ))
 
@@ -63,9 +59,7 @@ private theorem pair : Ensures (fun _ => True) (OperandScope.float d name) := by
 
 theorem float : Ensures LocalOp (resolveScalar d name dst ws) := by
   scalarCases (apply through pair; rintro ⟨i,p⟩ _)
-  all_goals
-    try dsimp only []
-    repeat' readStep (OperandScope.float => apply through pair; rintro ⟨_,_⟩ _)
+  all_goals readSteps (OperandScope.float => apply through pair; rintro ⟨_,_⟩ _)
   all_goals rfl
 
 end ViveProofs.Execution.Specialization

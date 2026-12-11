@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Immediate
-import Vive.Core.Check.OperandTypes.Ordinary
-import Vive.Core.Check.OperandTypes.Dispatch
+import Vive.Core.Check.OperandTypes.Buffers
+import Vive.Core.Check.Resolve.Opcode
+import Vive.Core.Check.Nominals
 import Vive.Core.Check.OperandTypes.Floating
-import Vive.Core.Check.Permissions
 
 /-! Operand resolution supplies the structural duties for copies,
     comparisons, hashes and bulk buffer writes. -/
@@ -11,8 +11,7 @@ namespace Vive.Core.Check.OperandScope
 open Result
 
 local macro "sources" : tactic => `(tactic| (
-  try simp only [bind_assoc,pure_bind]
-  repeat' readStep
+  readSteps
   all_goals repeat' first | exact True.intro | split
 ))
 
@@ -28,7 +27,6 @@ private theorem scalar_ (m : Matched d g) : Ensures (Immediate g) (resolveScalar
   scalarCases (apply through m.floating; rintro ⟨i,p⟩ _)
   all_goals sources
 
-set_option maxHeartbeats 0 in
 private theorem sparse_ : Ensures (Immediate g) (resolveSparseOp rs d words) := by
   opcodeCases resolveSparseOp
   case fallback => exact ensures_throw _
@@ -58,13 +56,11 @@ private theorem tested (lookup : SameLookup rs ts) (k : Typing.Duty) (kind : k �
   unfold Ensures at copy
   exact copy _ got
 
-set_option maxHeartbeats 0 in
 private theorem buffer_ : Ensures (fun op => Requirements.bulkUses op = none → Immediate g op) (resolveBufferOp d words) := by
   opcodeCases resolveBufferOp
   case fallback => exact ensures_throw _
   all_goals
-    try simp only [bind_assoc,pure_bind]
-    repeat' readStep
+    readSteps
     all_goals intro no; first | exact True.intro | contradiction
 
 private theorem storage_ (m : Matched d g) (lookup : SameLookup rs g.records) : Ensures (Immediate g) (resolveStorageOp rs d words) := by
@@ -94,12 +90,15 @@ private theorem word_ : Ensures (Immediate g) (resolveWordOp d words) := by
   all_goals repeat' first | exact ensures_throw _ | split
   all_goals sources
 
+-- Match each duty to its property before expanding the structural check.
+attribute [local irreducible] Requirements.Property.check
+
 private theorem keys (m : Matched d g) (lookup : SameLookup p.records g.records) : Ensures (Immediate g) (resolveKeyOp p d words) := by
   opcodeCases resolveKeyOp
   case fallback => exact ensures_throw _
   all_goals
-    try simp +decide only [bind_assoc,pure_bind,if_true,if_false]
-    repeat' readStep
+    try simp +decide only [if_true,if_false]
+    readSteps
       (Requirements.Property.check => first
         | (apply through (allowed lookup .key (by decide)); intro _ _)
         | (apply through (allowed lookup .order (by decide)); intro _ _))
@@ -111,8 +110,6 @@ private theorem storage_property {field : String} {read : Nat → Nat → Op} (g
   unfold storageProperty at get
   split at get <;> cases get <;> exact True.intro
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 4096 in
 private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.records) :
     Ensures (Immediate g) (resolveOrdinaryOp p d words) := by
   sectionCases resolveOrdinaryOp using
@@ -121,13 +118,11 @@ private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.recor
   case inject | «case» => unfold resolveVariant; sources
   case view_open | view_int_bytes => unfold openView; sources
   case bytes_equal | slice_equal | slice_eq_words =>
-    try simp only [bind_assoc,pure_bind]
-    repeat' readStep (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)
+    readSteps (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)
     all_goals try simp only [m.ty] at *
     all_goals simp_all [Immediate,show (Ty.slice .word).isIntegerSlice = true from rfl]
   case dup | borrow_place | read_place | ref_u8 | ref_word | array_fill =>
-    try simp only [bind_assoc,pure_bind]
-    repeat' readStep
+    readSteps
       (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)
       (Requirements.Property.check => apply through (allowed lookup .copy (by decide)); intro _ _)
     all_goals repeat' readStep (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)

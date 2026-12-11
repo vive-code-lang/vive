@@ -61,8 +61,6 @@ private theorem keyed (rows : Ground (WordAt d) (words ++ suffix)) : Ensures Loc
     | exact comparing rows.concrete
     | exact ensures_throw _
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 4096 in
 private theorem ordinary (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOrdinaryOp p d words) := by
   sectionCases resolveOrdinaryOp using
     simp only [malformedInstruction,ensures_throw,keyed rows,Specialization.word,storage]
