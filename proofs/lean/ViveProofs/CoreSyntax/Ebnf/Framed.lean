@@ -14,7 +14,8 @@ open Vive.Source (Signature)
 private theorem lexical (h : vocabulary.token k w) : clauses.token k [w] := by
   by_cases a : k = "TYPED-SLOTS"; · subst k; contradiction
   by_cases b : k = "LIVE-NAMES"; · subst k; contradiction
-  exact (Grouped.singleton a b).mpr ⟨_,rfl,h⟩
+  by_cases c : k = "GROUPED-SLOTS"; · subst k; contradiction
+  exact (Grouped.singleton a b c).mpr ⟨_,rfl,h⟩
 
 theorem grouped (a : Accepts g shape ws) : Grouped g shape (atoms ws) := by
   induction a with

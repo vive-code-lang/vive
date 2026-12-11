@@ -1,8 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Native
+import Vive.Compiler.Package.Recipes
 import Vive.Compiler.Package.Together
 import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.Reference
+import Vive.Compiler.LoopReport.Profiles
+import Vive.Compiler.Opt.Inspect
 import Vive.JsonInput
 import Vive.Surface.Package.Signature
 import Vive.Surface.Driver.FrameSignature

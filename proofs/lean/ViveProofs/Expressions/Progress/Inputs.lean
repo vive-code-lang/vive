@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Validation
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 
 /-! An argument sequence accepted by the lexical declaration supplies
     a physically typed value for every live formal. Output lanes

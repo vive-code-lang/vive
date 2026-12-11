@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow
+import Vive.Core.ReferenceFacts
 import Vive.Core.RangeReference
 import Vive.Core.Reference.Provider.History
 import Vive.Compiler.Correspondence.Equality
@@ -31,11 +33,6 @@ private theorem untouched {s : Slots} {step : Result Effect} {i : Nat} (raw : st
   unfold Result.Ensures at ok
   exact ok _ raw
 
-private theorem rangeSlot (raw : runOp policy s m op = .ok out)
-    (safe : Range.preservesSlot i op = true) : out.slots[i]? = s[i]? := by
-  obtain ⟨changed,writes,away⟩ := Range.preservesSlot_on_edge safe out.ok
-  exact Range.reference_writes raw writes i away
-
 theorem sameSlot (raw : runOp policy s m op = .ok out)
     (safe : stable op i = true) : out.slots[i]? = s[i]? := by
   unfold stable at safe
@@ -48,7 +45,7 @@ theorem sameSlot (raw : runOp policy s m op = .ok out)
     · rw [h]
     · have ne : d ≠ i := by simpa [dest] using safe
       simp [h,Array.set!_eq_setIfInBounds,ne]
-  all_goals try exact rangeSlot raw safe
+  all_goals try exact Range.preservesSlot_sound raw safe
   all_goals
     apply untouched raw
     simp only [Bool.and_eq_true,bne_iff_ne] at safe

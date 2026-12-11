@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Placement
 import Vive.Core.Native.BoundWorkerPlan
 
@@ -6,68 +7,6 @@ import Vive.Core.Native.BoundWorkerPlan
     and boundary facts read while planning that unit. -/
 namespace Vive.Compiler.Package
 open Core Lean
-
-/-- Original checked code used only to compute a table. -/
-structure Initializers where
-  bodies : List Body
-  records : List Record
-  deriving ToJson, FromJson
-
-/-- A native object owns its entry and local callees. Calls to other objects
-    use their declared worker ABI. -/
-structure Recipe where
-  symbol : String
-  root : String
-  host : Bool
-  freshBanks : Bool
-  /-- Transitive ABI flags of the concrete root, before selecting local bodies. -/
-  flags : Nat
-  optimize : Bool
-  debugDirs? : Option (List (String × String)) := none
-  runtime : Bool
-  bodies : List Body
-  records : List Record
-  /-- Editors of the local definitions, in inlineBodies for an embedded header. -/
-  residents : List (String × ResidentCall)
-  effects : List (String × CallSummary)
-  imports : List String
-  entryRanges : List WordContract := []
-  callSite : Bool := false
-  boundCall : Option (List Nat) := none
-  boundEntries : List BoundEntry := []
-  directEntry? : Option LinkedWorker := none
-  directCalls : List String := []
-  literalReads : List (String × Native.TableShape) := []
-  rowImages : List (String × Native.RowImage) := []
-  inlineBodies : List Body := []
-  initializers? : Option Initializers := none
-  stateTypes : List Ty := []
-  deriving ToJson, FromJson
-
-structure UnitReads where
-  bodies : List String
-  boundaries : List String
-  prices : List String := []
-  frames : List (String × List Nat) := []
-  /-- This sole host owns its worker independently of the shape of the body. -/
-  ownsEntry : Bool := false
-  /-- All eligible workers are opened under the common file policy. -/
-  localCopies : Bool := false
-  /-- A worker that cannot be substituted into its callers records the
-      ordered calls and substitutions of its own opened definition. -/
-  opened? : Option (List String × List String) := none
-  deriving ToJson
-
-structure LinkPlan where
-  units : List Recipe
-  reads : List String
-  nodes : List (String × Node)
-  facts : List (String × Boundary)
-  uses : List (String × UnitReads)
-  specialized : Bool
-  bankRoots : List String
-  singleUses : List String
-  deriving ToJson
 
 private def requiredRecords (records : List Record) (types : List Ty) :=
   let required := Std.HashSet.ofList ((types.filterMap fun | .named n _ => some n | _ => none) ++
@@ -215,10 +154,16 @@ def UnitContent.add (out : UnitContent) (part : Part) : UnitContent :=
 def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : Std.HashSet String × ImportReads :=
   if optimize && layout.localImports member then (layout.localCopies.get, {})
   else if optimize then
-    (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none)
-      (fun n => (layout.facts.read n).scalarWorker) layout.boundaries member
-      (fun n => layout.images[n]?.any (·.complete))
-      ⟨layout.singleUses.index, fun n => layout.localCopies.get.contains n⟩).run {}
+    let policy : ImportPolicy := {
+      graph := layout.workers.byName
+      dependencies := layout.dependencies
+      boundary := layout.boundaries.contains
+      price := (layout.prices.getD · none)
+      scalar := fun n => (layout.facts.read n).scalarWorker
+      covered := fun n => layout.images[n]?.any (·.complete)
+      singleUse := layout.singleUses.index.contains
+      localBody := fun n => layout.localCopies.get.contains n }
+    (policy.copies member).run {}
   else ({}, {})
 
 def gatherParts (parts : Parts) (copies : Std.HashSet String)
@@ -489,20 +434,6 @@ private def cachedBuilders (l : Placement) (o : RecipeOptions) : Produce String 
   simp only [cachedBuilders,(indexedDefinitions l o).property]
   rfl
 
-structure Units where
-  recipes : List Recipe := []
-  uses : List (String × UnitReads) := []
-  symbols : Std.HashSet String := {}
-
-def Units.add (units : Units) (recipe : Recipe) (reads : UnitReads) : Result Units := do
-  if recipe.host && units.symbols.contains recipe.symbol then throw s!"duplicate export symbol '{recipe.symbol}'"
-  return ⟨recipe :: units.recipes,(recipe.symbol,reads) :: units.uses,units.symbols.insert recipe.symbol⟩
-
-def Units.emit (units : Units) (items : List α) (produce : α → Result (Recipe × UnitReads)) : Result Units :=
-  items.foldlM (fun out x => do
-    let (recipe,reads) ← produce x
-    out.add recipe reads) units
-
 def Placement.hosts (layout : Placement) (exports : List Export) :=
   exports.filter fun entry => entry.host && wanted layout.mask entry.symbol
 
@@ -545,20 +476,6 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let options : RecipeOptions := ⟨summaries,optimize,debugDirs?,separate⟩
   let layout ← Placement.prepare program exports trusted summaries objects archiveWorkers closed selection separate options.inlineCalls
   layout.link exports options
-
-structure LinkRequest where
-  packages : List String
-  exports : List Export
-  trusted : List String := []
-  optimize : Bool := true
-  debugInfo : Option Bool := none
-  sourceDirs : Option (List (String × String)) := none
-  objectCalls : List (String × List String) := []
-  executable : Option Bool := none
-  archiveWorkers : List String := []
-  separate : Option (List String) := none
-  selection : Option Selection := none
-  deriving FromJson
 
 def LinkRequest.options (r : LinkRequest) (units : List Unit) : RecipeOptions :=
   let effects := (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)

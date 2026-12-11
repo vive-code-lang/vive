@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow.Solver
 import Vive.Core.Optimize.SlotRestore.Projection
 
 namespace Vive.Core.SlotRestore
@@ -76,7 +77,7 @@ def fieldCounts (records : List Record) : FieldCounts := Thunk.mk fun _ =>
 
 def plan (p : CheckedProc) (counts : FieldCounts) : Thunk (Array (Option Vacancy)) :=
   Thunk.mk fun _ =>
-    let slots := Thunk.mk fun _ => p.decl.slots.toArray
+    let slots := p.decl.indexedSlots
     sites p fun i => match slots.get[i]!.ty with
       | .named name _ => counts.get.getD name 0
       | _ => 0

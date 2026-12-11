@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Operation
 import ViveProofs.Packages.Codec.Procedure
-import Vive.Compiler.Package.Recipes
+import Vive.Compiler.Package.Plan
 import ViveProofs.Packages.Codec.Catalog
 
 namespace ViveProofs.Packages.Codec
@@ -28,8 +28,8 @@ payload_codec EarlySuccess
 record_codec CallSummary
 payload_codec CallSummary
 variant_codec Requirements.Property
-record_codec Requirements.Application
-payload_codec Requirements.Application
+record_codec ProcInstance
+payload_codec ProcInstance
 variant_codec Requirements.Predicate
 variant_codec Requirements.Origin
 record_codec Requirements.Use

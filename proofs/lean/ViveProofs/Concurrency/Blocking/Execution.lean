@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Concurrency.Blocking.Steps
 import ViveProofs.Concurrency.Blocking.Opportunity
 import ViveProofs.Concurrency.Fairness.Service
@@ -24,7 +25,7 @@ open Runnable (boot)
 variable {contracts : Effects.Control.Contracts}
 variable {σ : Type} {p : Checked} {driver : Hosted.Driver σ} {rel : Relation σ}
 
-structure Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p)
+structure Plan (p : Checked) (name : String) (src : Program := p.declarations)
     (contracts : Effects.Control.Contracts := Proc.providerEffect) where
   worker : External.Plan p name src
   effects : Effects.Control.Certificate p name contracts

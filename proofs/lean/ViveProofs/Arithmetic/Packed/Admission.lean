@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Opcode
 
 /-!
 # Packed operation admission
@@ -42,14 +42,12 @@ theorem arguments_iff (op : LaneOp) (args : List α) (zero : α) (readWidth : α
   · cases h : readWidth y <;> simp [h, eq_comm, and_comm, and_assoc]
   · cases h : readWidth z <;> simp [h, eq_comm, and_comm, and_assoc]
 
-private theorem distinct (op : LaneOp) : IntFn.parse? op.spelling = none := by
-  cases op <;> rfl
-
 private theorem resolve_eq (p : Program) (d : Check.OperandScope) (target : String) (op : LaneOp)
     (args : List String) :
     Check.resolveOp p d (op.spelling :: target :: args) = Check.resolveLane d target op args := by
   have known := (op.parse?_iff op.spelling).mpr rfl
-  simp only [Check.resolveOp, distinct, known, bind_pure, pure_bind]
+  have group : Vive.Source.StorageOp.group? op.spelling = some .lane := by cases op <;> rfl
+  simp only [Check.resolveOp, List.headD_cons, group, known]
 
 /-- Resolving a packed instruction succeeds exactly when the argument
     shape and all typed operand lookups agree. This identifies the

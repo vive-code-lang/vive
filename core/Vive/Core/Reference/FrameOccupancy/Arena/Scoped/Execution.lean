@@ -2,6 +2,7 @@
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Action
 import Vive.Core.Reference.Interleaving.Lifetime
+import Vive.Core.Reference.Scheduler
 
 namespace Vive.Core.Reference.Ownership.Arena.Scoped
 open Machine Interleaving

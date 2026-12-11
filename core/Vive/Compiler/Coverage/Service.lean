@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Service.Worker
-import Vive.Compiler.Correspondence
+import Vive.Compiler.Correspondence.Reader
 
 /-! The service verdict compares the stock report at the original
 entry with the graph selected for the issued C service wrapper.

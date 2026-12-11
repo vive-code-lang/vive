@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Owners.Groups.Checker
 import Vive.Core.Native.MappedC.Owners.Checker
-import Vive.Compiler.Inspect
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Declarations.Linked
+import Vive.Core.Reference.FrameOccupancy.Composition.Reader
 
 /-! Evidence from the same issued worker unit. A single procedure
 can track partially initialized extents. Called procedures pass
@@ -13,7 +13,7 @@ open Core Native.MappedC
 open Bodies (Context Inventory Key)
 open Reference.FrameOccupancy
 
-abbrev Frame (u : Inventory) (k : Key) := Composition.Certificate (Inspect.declarations u.graph) u.graph k.1 false
+abbrev Frame (u : Inventory) (k : Key) := Composition.Certificate u.graph.declarations u.graph k.1 false
 
 inductive Bundle (u : Inventory) (k : Key) where
   | single (proof : Core.Native.MappedC.Owners.Certificate u k)
@@ -35,13 +35,13 @@ def Bundle.keys : Bundle u k → List Key
 def Bundle.workers (p : Bundle u k) := p.keys.filterMap u.lookup
 
 def Bundle.receipts? : Bundle u k → Option (Frame u k)
-  | .single _ => (Composition.certify (Inspect.declarations u.graph) u.graph k.1).toOption
+  | .single _ => (Composition.certify u.graph.declarations u.graph k.1).toOption
   | .group _ f => some f
 
 def inspect (u : Inventory) (key : Key) : Result (Bundle u key) := do
   if let .ok p := Core.Native.MappedC.Owners.certify u key then return .single p
   let p ← Core.Native.MappedC.Owners.Groups.inspect u key
-  let .ok f := Composition.certify (Inspect.declarations u.graph) u.graph key.1
+  let .ok f := Composition.certify u.graph.declarations u.graph key.1
     | throw "missing managed worker occupancy certificate"
   return .group p f
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Dependents.Closure
 import Vive.Core.Typing.Contracts
 
 namespace Vive.Core.Typing.Faults
@@ -53,7 +54,7 @@ private def Closed (p : Checked) (n : Notes) (s : Set) :=
 private def Subset (a b : Set) := ∀ n ∈ a, n ∈ b
 
 private def solve (causes : List Cause) : Except Failure Set :=
-  ((dependents (edges causes) (seeds causes)).mapError (Failure.mk "" none)).map Std.HashSet.ofList
+  ((dependents (edges causes) (seeds causes)).mapError (Certification.Failure.mk "" none)).map Std.HashSet.ofList
 
 def collect (p : Checked) (n : Notes) := solve (Contracts.roots p n start site)
 
@@ -68,16 +69,8 @@ private theorem smallest (h : ∀ e ∈ cs, Implies faults e) :
     intro x
     simp [s,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
   refine ⟨s,by simp only [solve,done]; rfl,implies_iff.mpr ⟨?_,?_⟩,?_⟩
-  · intro x seed
-    apply (incl x).mpr
-    apply Decidable.byContradiction
-    intro miss
-    exact (unaffected_calls done miss).1 seed
-  · intro a b edge mem
-    apply (incl a).mpr
-    apply Decidable.byContradiction
-    intro miss
-    exact (unaffected_calls done miss).2 _ edge ((incl b).mp mem)
+  · exact fun x seed => (incl x).mpr ((dependents_closed done).1 seed)
+  · exact fun a b edge mem => (incl a).mpr ((dependents_closed done).2 a b edge ((incl b).mp mem))
   · exact fun x hx => Std.HashSet.mem_toList.mp (sub ((incl x).mp hx))
 
 private theorem least (h : Closed p n faults) :

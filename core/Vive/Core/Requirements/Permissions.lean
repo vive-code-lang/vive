@@ -12,6 +12,7 @@ open Analysis.Reachable
 theorem Ty.collectParams_iff {step : Ty → Option ParamStep} {t : Ty} :
     (t.collectParams step).isSome ↔ ∃ xs, reachableFromRoots [t] (ParamStep.children step) = .ok xs := by
   unfold Ty.collectParams
+  rw [ParamStep.collected]
   cases h : step t with
   | none =>
     constructor

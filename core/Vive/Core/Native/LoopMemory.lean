@@ -1,13 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Instructions
+import Vive.Core.Native.Operands
+import Vive.Core.CByteIO
 import Vive.Core.Native.Target
+import Vive.Core.StripLoop
+import Vive.Core.Optimize.ByteMoveRuns
+import Vive.Core.Optimize.ExchangeRuns
 import Vive.Core.Optimize.RepeatedStores
 import Vive.Core.Optimize.LoadRunPlan
 
 /-! Memory loop emission consumes admitted bounds, layouts and alias facts. -/
 namespace Vive.Core.Native
-open Vive.C (Statement)
-open Instructions
+open Vive.C (Statement label go)
 
 def Emitter.fastLoads (e : Emitter) {failure : Nat} (group : LoadRuns.Group e.proc source failure pc)
     (fallback : Statement) : Result Statement := do
@@ -96,5 +99,86 @@ def Emitter.boundedCopy (e : Emitter) (site : BoundedCopy.Site e.proc) (scalar :
     "  }", "}", "}"]
   Statement.whenTarget Target.speed fast ++ "\n" ++
     Statement.mark (label site.head ++ "_copy_scalar") ++ " " ++ scalar
+
+private def Emitter.stripStatement (e : Emitter) (index : String) : StripLoop.Statement → String
+  | .set d a => e.place d ++ " = " ++ e.arg a ++ ";"
+  | .bin f d a b => e.place d ++ " = " ++ C.binary f (e.arg a) (e.arg b) e.layout.namePrefix ++ ";"
+  | .read d v layout => String.intercalate "\n" (["{"] ++
+      readElement layout (e.place v ++ ".data + " ++ index) ++ [e.place d ++ " = value;", "}"])
+
+def Emitter.strip (e : Emitter) (loop : StripLoop.Loop e.proc) (fallback : Statement) : Statement :=
+  let index := e.place loop.counter
+  let stride := e.arg (.lit loop.stride)
+  let guards := ["first <= last", "last <= UINT64_MAX - " ++ stride] ++ loop.views.map fun v =>
+    let len := e.place v ++ ".len"
+    len ++ " >= " ++ stride ++ " && last <= " ++ len ++ " - " ++ stride
+  let operations := String.intercalate "\n" (loop.body.map (e.stripStatement index))
+  let fast := Statement.join "\n" ["{",
+    "const uint64_t first = " ++ index ++ ", last = " ++ e.place loop.limit ++ ";",
+    "if (" ++ String.intercalate " && " guards ++ ") {",
+    "const uint64_t trips = (last - first) / " ++ stride ++ " + 1;",
+    "for (uint64_t j = 0; j < trips; ++j) {", index ++ " = first + j * " ++ stride ++ ";",
+    operations, "}", index ++ " = first + trips * " ++ stride ++ ";",
+    go loop.finish, "}", "}", .mark (label loop.header ++ "_scalar")]
+  fast ++ "\n" ++ fallback
+
+/-- A certified sequential scan can use a snapshot move only in the matching
+    direction and only when every source and destination access will succeed.
+    Other cases execute the original CFG, including its partial refusal state. -/
+def Emitter.byteMove (e : Emitter) (scan : ByteMoveRuns.Loop p head) (scalar : Statement) : Statement := Id.run do
+  let view := e.place scan.data
+  let src := e.place scan.src
+  let dst := e.place scan.dst
+  let left := e.place scan.left
+  let value := e.place scan.value
+  let (guards, firstSrc, firstDst, lastRead, change) := match scan.direction with
+    | .forward =>
+      ([s!"{dst} <= {src}", s!"{src} <= {view}.len", s!"{left} <= {view}.len - {src}"],
+        src, dst, s!"{src} + {left} - 1", "+=")
+    | .backward =>
+      ([s!"{src} <= {dst}", s!"{dst} <= {view}.len", s!"{left} <= {src}"],
+        s!"({src} - {left})", s!"({dst} - {left})", s!"{src} - {left}", "-=")
+  let checks := String.intercalate " && " (s!"{left} != 0" :: guards)
+  let work : List Statement := [s!"{value} = {view}.data[{lastRead}];",
+    s!"memmove({view}.data + {firstDst}, {view}.data + {firstSrc}, (size_t){left});",
+    s!"{src} {change} {left};", s!"{dst} {change} {left};", s!"{left} = 0;", go scan.finish]
+  return "if (" ++ checks ++ ") { " ++ Statement.join " " work ++ " } " ++ scalar
+
+/-- Rotate the carrier through a complete interval. Its last resident goes
+    back into the carrier while the overlapping move advances the prefix. -/
+def Emitter.exchangeRun (e : Emitter) (run : ExchangeRuns.Loop p head) : Statement := Id.run do
+  let storage := e.place run.store
+  let some (len,ty) := (match (e.slots[run.store]!).ty with
+    | .buf t => some (storage ++ ".len",t)
+    | .array n t => some (toString n,t)
+    | _ => none) | return ""
+  let pos := e.place run.cursor
+  let limit := e.arg run.limit
+  let item := e.place run.item
+  let tyName := e.layout.ctype ty
+  let first := e.layout.typedCell ty storage pos
+  let copy := e.layout.transfer ty
+  let finish : Statement := s!"{pos} = {limit}; " ++ go run.finish
+  let work : List Statement := [
+    s!"{tyName} *p = &({first});",
+    s!"const size_t n = {limit} - {pos} - 1;",
+    s!"{tyName} carry;",
+    "if (!n) {",
+    copy "carry" "*p", copy "*p" item, copy item "carry", finish, "}",
+    "const size_t width = sizeof(*p) < sizeof(size_t) ? sizeof(size_t) : sizeof(*p);",
+    "const size_t cells = VV_SMALL_COPY_BYTES / width;",
+    "if (n > cells) {",
+    copy "carry" item, copy item "p[n]",
+    "(memmove)(p+1, p, n * sizeof(*p));",
+    copy "*p" "carry", finish, "}",
+    copy "carry" "*p", copy "*p" item,
+    "for (size_t j = 1; j <= cells; ++j) {",
+    s!"{tyName} next;",
+    copy "next" "p[j]", copy "p[j]" "carry",
+    "if (j == n) {", copy item "next", "break; }",
+    copy "carry" "next", "}",
+    finish]
+  return "if (" ++ pos ++ " >= " ++ limit ++ ") " ++ go run.finish ++
+    " if (" ++ limit ++ " <= " ++ len ++ ") { " ++ Statement.join " " work ++ " }"
 
 end Vive.Core.Native

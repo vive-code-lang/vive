@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.AmbientOp
+import Vive.Core.IR.AmbientSignature
+import Vive.IEEE.Formula.Render
 import Vive.Core.IR.Operation
 import Vive.C.Objects.Labels
 import Vive.Core.Native.Integer
-import Vive.IEEE.Truncation
+import Vive.C.Floating.Ambient.Guard
 
 namespace Vive.Core.Native
 
@@ -14,20 +15,17 @@ private def fpBits (p : IEEE.Precision) (value : String) : String :=
   s!"vv_ieee_bits{p.width}({value})"
 
 private def fpCast (p : IEEE.Precision) (value : String) : String :=
-  (if p == .binary32 then "(float)" else "(double)") ++ value
+  "(" ++ p.cType ++ ")" ++ value
 
 /-- A hexadecimal floating literal represents every finite IEEE value exactly,
     including subnormals and signed zero. Keep special payloads as raw bits. -/
-def fpLiteral (p : IEEE.Precision) (bits : UInt64) : String := Id.run do
-  let n := bits.toNat
-  let frac := n % 2^p.fractionBits
-  let exp := (n / 2^p.fractionBits) % 2^p.exponentBits
-  if exp == p.special then return fpLoad p s!"UINT{p.width}_C({bits})"
-  let sig := if exp == 0 then frac else frac + 2^p.fractionBits
-  let scale := (Int.ofNat (max 1 exp)) - p.bias - Int.ofNat p.fractionBits
-  let suffix := if p == .binary32 then "f" else ""
-  let value := "0x" ++ String.mk (Nat.toDigits 16 sig) ++ s!"p{scale}{suffix}"
-  return if n < 2^(p.width-1) then value else "(-" ++ value ++ ")"
+def fpLiteral (p : IEEE.Precision) (bits : UInt64) : String :=
+  match IEEE.decode p (BitVec.ofNat p.width bits.toNat) with
+  | .finite negative sig scale =>
+    let suffix := if p == .binary32 then "f" else ""
+    let value := "0x" ++ String.mk (Nat.toDigits 16 sig) ++ s!"p{scale}{suffix}"
+    if negative then "(-" ++ value ++ ")" else value
+  | _ => fpLoad p s!"UINT{p.width}_C({bits})"
 
 def placeExpression (base : String) (path : PlacePath) (labels : C.Objects.Labels := .indexed) :=
   labels.descend (if path.indirect then "(*" ++ base ++ ")" else base) path.fieldsRev
@@ -60,7 +58,7 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
   | .binary p fn i j =>
     return fpBits p (load p i ++ " " ++ fn.symbol ++ " " ++ load p j)
   | .fma p i j k =>
-    let fn := if p == .binary32 then "fmaf(" else "fma("
+    let fn := IEEE.mathSymbol "fma" p ++ "("
     return fpBits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
 def orderedValue (x : String) := s!"VV_IEEE_EVAL({x})"
@@ -76,25 +74,21 @@ def checkedScalar (place : α → String) (word : β → String) (op : ScalarOp 
   if op.arithmetic then scalarExpression (orderedValue ∘ place) (orderedValue ∘ word) op tag labels
   else scalarExpression place word op tag labels
 
-private inductive Truncation where | i32 | i64 | u32 | u64
-
-/-- Test representations so refusal cannot disturb the exception flags. The
-    negative bound includes fractions whose integer part is still in range. -/
-private def truncateInteger (p : IEEE.Precision) (target : Truncation) (x : String) :
-    List String × String := Id.run do
-  let (signed, magnitudeBits, cast) := match target with
-    | .i32 => (true, 31, "(uint64_t)(int64_t)(int32_t)")
-    | .i64 => (true, 63, "(uint64_t)(int64_t)")
-    | .u32 => (false, 32, "(uint64_t)(uint32_t)")
-    | .u64 => (false, 64, "(uint64_t)")
-  let sign := 2^(p.width - 1)
-  let positive := p.integerLimit magnitudeBits
-  let negative := sign + (if signed then positive + 2^(p.fractionBits - magnitudeBits) else p.integerLimit 0)
-  return ([s!"  if ({x} >= UINT64_C({negative}) || ({x} >= UINT64_C({positive}) && {x} < UINT64_C({sign}))) return false;"],
-          cast ++ fpLoad p (orderedValue x))
+/-- Refuse from the input bits before touching the floating environment.
+    The same unsigned interval is checked by the C adapter reader. -/
+private def truncateInteger (p : IEEE.Precision) (target : IEEE.Ambient.IntKind) (x : String) :
+    List String × String :=
+  let cast := match target with
+    | .i32 => "(uint64_t)(int64_t)(int32_t)"
+    | .i64 => "(uint64_t)(int64_t)"
+    | .u32 => "(uint64_t)(uint32_t)"
+    | .u64 => "(uint64_t)"
+  let bounds := C.Floating.Ambient.interval p target
+  ([s!"  if ({x} >= UINT64_C({bounds.negative}) || ({x} >= UINT64_C({bounds.positive}) && {x} < UINT64_C({bounds.sign}))) return false;"],
+   cast ++ fpLoad p (orderedValue x))
 
 private def formulaCType (p : IEEE.Precision) : IEEE.FormulaResult → String
-  | .number => (IEEE.InputKind.fp p).cType
+  | .number => p.cType
   | .predicate => "bool"
   | .integer => "uint64_t"
 
@@ -205,7 +199,7 @@ def ambientBody (admitted : Bool) (op : AmbientOp) (symbol prototype : String) (
   | .fma p => return emit [] (scalarExpression operand id (.fma p 0 1 2))
   | .sqrt p => return emit [] (scalarExpression operand id (.sqrt p 0))
   | .rint p =>
-    let fn := if p == .binary32 then "rintf(" else "rint("
+    let fn := IEEE.mathSymbol "rint" p ++ "("
     return emit [] (fpBits p (fn ++ fpLoad p x ++ ")"))
   | .truncI32 p => return truncate p .i32
   | .truncI64 p => return truncate p .i64

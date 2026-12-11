@@ -13,7 +13,7 @@ section
 variable {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
 
 private def close (roots : List α) (next : α → List α) : Except Failure (Std.HashSet α) :=
-  ((reachableFromRoots roots (fun x => .ok (next x))).mapError (Failure.mk "" none)).map Std.HashSet.ofList
+  ((reachableFromRoots roots (fun x => .ok (next x))).mapError (Certification.Failure.mk "" none)).map Std.HashSet.ofList
 
 private theorem finishes {roots allowed : List α} {next : α → List α}
     (seeds : roots ⊆ allowed) (closed : ∀ k ∈ allowed, next k ⊆ allowed) :
