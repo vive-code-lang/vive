@@ -170,6 +170,12 @@ def scalar(path):
     assert "-2" in options(offset) and "0.0" in options(zero)
     assert not query(path, shift="-2", amount="0.0")
 
+    path.write_text("fn pair() -> left right:u8 = ??pair\n"
+                    "fn mixed() -> ok:bool delta:range<1,7,u8> = ??mixed\n")
+    pair, mixed = query(path)
+    assert "..0" in options(pair) and "false, 1" in options(mixed)
+    assert not query(path, pair="..0", mixed="false, 1")
+
     (path.parent / "helper.vive").write_text(
         "module helper; pub domain N = 1..255;\n"
         "aside(x:N) -> N { return x; } pub step(x:N) -> N { return aside(x); }")

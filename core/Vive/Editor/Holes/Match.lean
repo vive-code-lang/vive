@@ -76,19 +76,39 @@ private def Frame.transfer (f : Frame) (ctx : Context) (op : Op) : Result (Check
 
 private def nearestZero (lo hi : Int) := max lo (min hi 0)
 
-private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
-  let [dst] := f.destinations | return []
-  let target := f.body.slots[dst]!
-  let mut options := #[]
-  if let some d := target.ty.intDomain? then
+private def scalarLiteral? (dst : Nat) (ty : Ty) : Option (String × Op) := do
+  if let some d := ty.intDomain? then
     let n := nearestZero d.lo d.hi
-    let op := if target.ty == .word then Op.set dst (.lit 0)
+    let op := if ty == .word then Op.set dst (.lit 0)
       else .scalar dst (.integer ⟨.set,d.rep,d⟩ (.lit (intWord n)) (.lit 0))
-    options := options.push (toString n,some op)
-  if let .fp p := target.ty then
-    options := options.push ("0.0",some (.scalar dst (.fromBits p (.lit 0))))
+    return (toString n,op)
+  if let .fp p := ty then return ("0.0",.scalar dst (.fromBits p (.lit 0)))
+  if ty == .boolean then return ("false",.scalar dst (.boolSet false))
+  none
+
+private def Frame.write? (f : Frame) (ctx : Context) (dst : Nat) (op : Op) : Option Check.Live := do
+  guard (!f.worker.decl.requiredReadOnly.contains dst)
+  (f.transfer ctx op).toOption.map Prod.fst
+
+private def literalTuple? (ctx : Context) (f : Frame) : Option Suggestion := do
+  let mut live := f.live
+  let mut values := #[]
+  for dst in f.destinations do
+    let (text,op) ← scalarLiteral? dst f.slots[dst]!.ty
+    live ← ({f with live} : Frame).write? ctx dst op
+    values := values.push text
+  let first ← values[0]?
+  guard (f.finish live f.exits).isOk
+  let text := if values.all (· == first) then ".." ++ first else String.intercalate ", " values.toList
+  return {text}
+
+private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
+  let [dst] := f.destinations | return (literalTuple? ctx f).toList
+  let target := f.slots[dst]!
+  let mut options := #[]
   if target.ty == .boolean then
-    for b in [true,false] do options := options.push (toString b,some (.scalar dst (.boolSet b)))
+    options := options.push ("true",some (Op.scalar dst (.boolSet true)))
+  if let some (text,op) := scalarLiteral? dst target.ty then options := options.push (text,some op)
   let project (name : String) (i : Nat) (path : PlacePath) : String × Option Op :=
     if target.ty.isScalar then (name,some (Op.readPlace dst i target.ty path))
     else ("&" ++ name,some (.borrow dst i path))
@@ -115,9 +135,7 @@ private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
         options := options.push (project (n ++ "." ++ field.name) i path)
   return options.toList.filterMap fun (text,op) => do
     let state ← match op with
-      | some candidate => do
-        guard (!f.worker.decl.requiredReadOnly.contains dst)
-        (f.transfer ctx candidate).toOption.map Prod.fst
+      | some candidate => f.write? ctx dst candidate
       | none => pure f.live
     guard (f.finish state f.exits).isOk
     return {text}
