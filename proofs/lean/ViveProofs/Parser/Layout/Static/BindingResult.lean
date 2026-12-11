@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Binding
+import ViveProofs.Parser.Layout.Template.Paths
 import ViveProofs.Parser.Total
 import ViveProofs.Parser.Total.Result
 
@@ -44,7 +45,7 @@ private theorem termResult (h : Plain ts) (site : Site) :
     resolve After.expect
   exact Result.finish read.start
 
-private theorem valueResult (h : Plain ts) (site) : Result path (value path ts site) := by
+private theorem valueResult (h : Plain ts) (site) : Result path (value books path ts site) := by
   apply (termResult h site).bind
   rintro ⟨e,_⟩ _
   exact evalResult ..
@@ -168,13 +169,14 @@ private theorem namedResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.named books path ts site) := by
   unfold Frame.StaticWord.named
   simp only [prepared_eq,pure_bind]
-  have ok := h.punctuated site
+  have raw : Plain (Frame.selectOperands ts) := Clean.plain (Template.Selector.operands h.clean)
+  have ok := raw.punctuated site
   split
   · apply (located _).bind
     intro codes _
-    have trace := (Codes.resolveWith_iff (path:=path) codes (punctuated ts site) (some (column codes))).mp rfl
+    have trace := (Codes.resolveWith_iff (path:=path) codes (punctuated (Frame.selectOperands ts) site) (some (column codes))).mp rfl
     have sound := checkedTokens trace (by simp [Clean]) ok.clean
-    cases hit : codes.resolveWith path (punctuated ts site) (some (column codes)) with
+    cases hit : codes.resolveWith path (punctuated (Frame.selectOperands ts) site) (some (column codes)) with
     | error _ => rw [hit] at sound; exact sound
     | ok words => rw [hit] at sound; exact valueResult (Clean.plain sound) site
   · exact (valueResult ok _).bind (by intros; trivial)

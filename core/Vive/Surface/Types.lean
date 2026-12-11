@@ -4,10 +4,32 @@ import Vive.Surface.Syntax.Declarations
 
 namespace Vive.Surface
 
-structure NumericDomain where
-  lower : Int
-  upper : Int
+/-- A declared interval uses a checked word. An intrinsic keeps its own
+    signedness and width through numeric helper specialization. -/
+inductive NumericDomain where
+  | interval (lower upper : Int)
+  | integer (rep : Core.IntRep)
   deriving Inhabited, Repr
+
+namespace NumericDomain
+
+def lower : NumericDomain → Int
+  | .interval lo _ => lo
+  | .integer r => r.lower
+
+def upper : NumericDomain → Int
+  | .interval _ hi => hi
+  | .integer r => r.upper
+
+def rep : NumericDomain → Core.IntRep
+  | .interval lo _ => ⟨lo < 0,.u64⟩
+  | .integer r => r
+
+def allowsWrapping : NumericDomain → Bool
+  | .interval lo hi => lo == 0 && hi == 2^64-1
+  | .integer _ => true
+
+end NumericDomain
 
 structure FunctionType where
   params : Array (String × Ty) := #[]
@@ -96,15 +118,17 @@ def TypeEnv.asType (e : TypeEnv) (name : String) : Ty :=
 def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
   | .named n => do
     if let some d := e.domains[n]? then return d
-    let some (.integer d) := Intrinsic.lookup? n e.declared | none
-    return ⟨d.lo,d.hi⟩
+    let some (.integer rep) := Intrinsic.lookup? n e.declared | none
+    return .integer rep
   | _ => none
 
-/-- Unsigned built-ins complement their representation bits. Signed values
-    are sign-extended and declared intervals use the full word carrier. -/
+def TypeEnv.integerRep? (e : TypeEnv) (ty : Ty) : Option Core.IntRep :=
+  (e.domain ty).map NumericDomain.rep
+
+/-- Signed values are sign-extended in their physical word. -/
 def TypeEnv.complementMask (e : TypeEnv) (ty : Ty) : UInt64 := Id.run do
-  let some (.integer d) := Intrinsic.lookup? ty.spelling e.declared | return -1
-  return if d.rep.signed then -1 else d.hi.toNat.toUInt64
+  let some rep := e.integerRep? ty | return -1
+  return if rep.signed then -1 else rep.upper.toNat.toUInt64
 
 /-- A resolved type keeps its meaning across module boundaries. In a
     local body a helper wins even while its signature awaits inference. -/

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Arithmetic.Floating.Worker
 import ViveProofs.Renderer.Floating.Execution
 import Vive.Core.Native.FloatingC
 

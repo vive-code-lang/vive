@@ -13,6 +13,15 @@ def eval (s : Values) : Terms → Int
   | [] => 0
   | (x,k) :: xs => k * s x + eval s xs
 
+theorem frame (unchanged : ∀ x : Variable, x.slot ∉ writes → s x = t x)
+    (keep : Untouched writes xs) : eval s xs = eval t xs := by
+  induction xs with
+  | nil => rfl
+  | cons pair tail ih =>
+    obtain ⟨x,k⟩ := pair
+    obtain ⟨here,rest⟩ := List.forall_mem_cons.mp keep
+    simp only [eval,unchanged x here,ih rest]
+
 private theorem eval_insert (s : Values) (xs : Terms) (x : Variable) (k : Int) :
     eval s (insert x k xs) = k * s x + eval s xs := by
   induction xs with
@@ -132,23 +141,39 @@ private theorem lower_ok (range : Ranges s) (known : lower xs = some n) : n ≤ 
     obtain ⟨_,a,_,b,rfl⟩ := known
     exact Int.add_le_add (lowerTerm_ok range a) (ih b)
 
-/-- Rejecting a negative offset before computing the lower bound gives
-    exactly the same answers as evaluating the bound. -/
+private theorem lower_sign (xs : Terms) :
+    if xs.all (fun t => 0 ≤ t.2) then lower xs = some 0
+    else ∀ n, lower xs = some n → n ≤ -(2^64-1) := by
+  induction xs with
+  | nil => simp [lower]
+  | cons pair tail ih =>
+    obtain ⟨x,k⟩ := pair
+    by_cases sign : 0 ≤ k
+    · simp only [List.all_cons,sign,decide_true,Bool.true_and]
+      simpa [sign,lower,lowerTerm] using ih
+    simp only [List.all_cons,sign,decide_false,Bool.false_and,Bool.false_eq_true,↓reduceIte]
+    intro n hit
+    simp only [lower,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at hit
+    obtain ⟨a,ha,b,hb,rfl⟩ := hit
+    have nonpos : b ≤ 0 := by
+      split at ih
+      · rw [ih] at hb; cases hb; exact Int.le_refl _
+      · have := ih b hb; omega
+    cases x <;> simp [lowerTerm,sign] at ha
+    omega
+
+/-- Testing coefficient signs preserves the full lower-bound decision. -/
 theorem obvious_iff {f : Form} :
     f.obvious ↔ ∃ n, lower f.terms = some n ∧ 0 ≤ f.offset + n := by
-  cases hit : lower f.terms with
-  | none => simp [obvious,hit]
-  | some n =>
-    let zero : Values := fun _ => 0
-    have bounded : Ranges zero := ⟨by simp [zero],by simp [zero]⟩
-    have evalZero (xs : Terms) : Terms.eval zero xs = 0 := by
-      induction xs with
-      | nil => rfl
-      | cons x xs ih => cases x; simp [Terms.eval,zero,ih]
-    have nonpos := lower_ok bounded hit
-    rw [evalZero] at nonpos
-    simp [obvious,hit]
-    omega
+  have bound := lower_sign f.terms
+  split at bound <;> rename_i good
+  · simp [obvious,good,bound]
+  · cases hit : lower f.terms with
+    | none => simp [obvious,good,hit]
+    | some n =>
+      have := bound n hit
+      simp [obvious,good,hit]
+      omega
 
 theorem obvious_sound {f : Form} (range : Ranges s) (yes : f.obvious = true) : 0 ≤ f.eval s := by
   obtain ⟨n,hit,inside⟩ := obvious_iff.mp yes
@@ -157,19 +182,8 @@ theorem obvious_sound {f : Form} (range : Ranges s) (yes : f.obvious = true) : 0
   omega
 
 theorem frame (unchanged : ∀ x : Variable, x.slot ∉ writes → s x = t x)
-    (keep : untouched f writes = true) : f.eval s = f.eval t := by
-  have terms : ∀ xs : Terms, (xs.all fun (x,_) => !writes.contains x.slot) =
-      true → Terms.eval s xs = Terms.eval t xs := by
-    intro xs
-    induction xs with
-    | nil => intro; rfl
-    | cons pair tail ih =>
-      obtain ⟨x,k⟩ := pair
-      intro all
-      obtain ⟨here,rest⟩ := Bool.and_eq_true_iff.mp all
-      have apart : x.slot ∉ writes := by simpa [List.contains_iff_mem] using here
-      simp only [Terms.eval,unchanged x apart,ih rest]
-  exact congrArg (f.offset + ·) (terms _ keep)
+    (keep : Untouched f writes) : f.eval s = f.eval t :=
+  congrArg (f.offset + ·) (Terms.frame unchanged keep)
 
 end Form
 

@@ -79,6 +79,8 @@ def rust_path(value):
 def generate(manifest, geometry):
     owners = {o["name"]: o for o in manifest["owners"]}
     names = RustNames(owners)
+    status = manifest["status"]
+    exits = (("err", status["worker_err"], "Refused"), ("ok", status["worker_ok"], "Success"))
     native = {name: o for name, o in owners.items() if o["kind"] == "native"}
     has_bytes = any(s["kind"] == "bytes" for m in manifest["methods"] for s in m["slots"])
     scalars = {"@word", "@loan"} | ({"@bytes"} if has_bytes else set())
@@ -133,14 +135,14 @@ def generate(manifest, geometry):
                  f"impl {owner} {{"]
         for method in manifest["methods"]:
             if method["owner"] == raw_owner:
-                code.extend(emit_method(method, names))
+                code.extend(emit_method(method, names, exits))
         code.append("}")
-    return "\n".join(code) + "\n" + emit_slots(manifest, names)
+    return "\n".join(code) + "\n" + emit_slots(manifest, names, exits)
 
 
-def emit_method(method, names):
+def emit_method(method, names, exits):
     slots, receiver = method["slots"], method["receiver"]
-    mode = "static" if receiver is None else {"mut_receiver": "mut", "shared_receiver": "shared", "move_receiver": "move"}[slots[receiver]["abi"]["caller"]]
+    mode = method["mode"]
     loans = any(s["kind"] == "ref" and not s["live"] for s in slots)
     parameters = []
     if receiver is not None:
@@ -195,7 +197,7 @@ def emit_method(method, names):
         pointers.append(pointer)
     lines.append(f"        let __vive_status = unsafe {{ {method['typed_symbol']}({', '.join(pointers)}) }};")
     lines.append("        match __vive_status {")
-    for outcome, status, variant in (("err", 1, "Refused"), ("ok", 2, "Success")):
+    for outcome, status, variant in exits:
         values = []
         for s in outcomes[outcome]:
             local = f"__vive_s{s['index']}"
@@ -207,12 +209,12 @@ def emit_method(method, names):
                 values.append(f"::std::mem::ManuallyDrop::into_inner({local})")
             else:
                 values.append(local)
-        lines.append(f"            {status} => {names.call}::{variant}({tuple_of(values)}),")
+        lines.append(f"            {status:d} => {names.call}::{variant}({tuple_of(values)}),")
     lines += ["            _ => ::std::process::abort(),", "        }", "    }"]
     return lines
 
 
-def emit_slots(manifest, names):
+def emit_slots(manifest, names, exits):
     result = [f'pub mod {names.slots} {{', SLOT, "pub struct Access<'a, T>(&'a mut T);", "pub fn on<T>(value: &mut T) -> Access<'_, T> { Access(value) }"]
     for method in manifest['methods']:
         slots, receiver = method['slots'], method['receiver']
@@ -258,8 +260,8 @@ def emit_slots(manifest, names):
         lines.extend('        ' + s for s in setup)
         lines.append(f"        let status = unsafe {{ super::{method['typed_symbol']}({', '.join(pointers)}) }};")
         lines.append('        match status {')
-        for edge, status, variant in (('err',1,'Refused'),('ok',2,'Success')):
-            lines.append(f'            {status} => {{')
+        for edge, status, variant in exits:
+            lines.append(f'            {status:d} => {{')
             lines.extend(f"                slot{s['index']}.live = {str(s[edge]).lower()};" for s in owned)
             values = [f"local{s['index']}" if s['live'] else f"unsafe {{ local{s['index']}.assume_init() }}" for s in words[edge]]
             lines.append(f"                SlotCall::{variant}({tuple_of(values)})")

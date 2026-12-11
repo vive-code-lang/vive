@@ -13,6 +13,54 @@ namespace Vive.Core.Optimizer.Elision
 open Reference Vive.Analysis
 variable {start : Slots}
 
+private theorem addresses_discovered (graph : Checked) (roots : List CallFrame.Formal) :
+    ∃ order, CallFrame.discovery (addressBodies (CallFrame.bodies graph)) roots = .ok order := by
+  apply CallFrame.discoverable _ _ (graph.procs.map fun p => addressCode p.code)
+  intro name code hit
+  obtain ⟨raw,found,rfl⟩ := Option.map_eq_some'.mp hit
+  obtain ⟨q,at_,rfl⟩ := CallFrame.body_of found
+  exact List.mem_map.mpr ⟨q,List.mem_of_find?_eq_some at_,rfl⟩
+
+/-- Other workers contribute roots to the same solver. Each requested claim
+    agrees with the one obtained by analyzing this worker alone. -/
+theorem AddressPlan.claim_eq (site : p ∈ graph.procs) (indexed : p.code.any (fun ins => (Access.atInstr ins).isSome))
+    (asked : CallFrame.formal k ∈ Frames.requests inputs p) :
+    (AddressPlan.indexed graph inputs).frames.payload.get.contains k =
+      (Frames.prepare (CallFrame.bodies graph) inputs p).payload.get.contains k := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [← Std.HashSet.mem_iff_contains]
+  apply CallFrame.inferFrom_agrees (addresses_discovered graph _) (addresses_discovered graph _)
+  · exact .root (List.mem_flatMap.mpr ⟨p,site,by simpa only [indexed,if_true] using asked⟩)
+  · exact .root asked
+
+/-- Sharing the plan preserves the complete write list for either exit of
+    a call in an indexed worker, including every aliased argument. -/
+theorem AddressPlan.callWrites_eq (site : p ∈ graph.procs) (indexed : p.code.any (fun ins => (Access.atInstr ins).isSome))
+    (call : (.step (.call name types args windows) success refusal : Instr) ∈ p.code.toList) :
+    (AddressPlan.indexed graph inputs).frames.callWrites name args windows ok =
+      (Frames.prepare (CallFrame.bodies graph) inputs p).callWrites name args windows ok := by
+  rw [Frames.callWrites_eq _ types,Frames.callWrites_eq _ types]
+  apply List.filter_congr
+  intro slot member
+  change slot ∈ inputs.writes name args at member
+  have same (j) (pair : (slot,j) ∈ args.zipIdx) :
+      (AddressPlan.indexed graph inputs).frames.payload.get.contains (name,j,ok) =
+        (Frames.prepare (CallFrame.bodies graph) inputs p).payload.get.contains (name,j,ok) := by
+    apply AddressPlan.claim_eq site indexed
+    change (name,j) ∈ Frames.requests inputs p
+    exact CallFrame.forwardsWith_iff.mpr ⟨_,_,_,_,_,_,call,pair,by simp [member]⟩
+  apply congrArg Bool.not
+  apply Bool.eq_iff_iff.mpr
+  simp only [addressKept,addressOp,CallFrame.keeps,Analysis.Indexed.all,List.all_eq_true]
+  apply forall_congr'
+  rintro ⟨a,j⟩
+  apply imp_congr_right
+  intro pair
+  by_cases hit : a = slot
+  · subst a
+    simp only [same _ pair]
+  · simp [hit]
+
 theorem Table.witness (t : Table w) (hit : t.at pc body = true) :
     ∃ e : Evidence w, ∃ a why, (w.proc.code[pc]?.bind Access.atInstr) = some a ∧
     t.data[pc]? = some why ∧ why.admits body = true ∧ e.supports pc a why = true := by
@@ -109,11 +157,10 @@ theorem incoming_bound (e : Evidence w) (hit : e.supports pc a .callWindow = tru
     (index : readArg s a.index = .ok v) : v.toNat + a.width ≤ length := by
   obtain ⟨n,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
   obtain ⟨cap,upper,fit⟩ := option_hit check
-  obtain ⟨claims,verified⟩ := e.extents.checked
+  obtain ⟨_,verified⟩ := e.extents.checked
   have name := beq_iff_eq.mp (List.find?_some (p := fun q : CheckedProc => q.decl.name == e.extents.root) rootLookup)
-  rw [verified,← name] at seen
-  rw [← name] at rootLookup
-  have lower := Loops.Incoming.valid_at input rootLookup reach seen
+  rw [← name] at verified rootLookup
+  have lower := Loops.Incoming.valid_at input rootLookup reach verified seen
   simp only [Loops.Incoming.length,read,Except.toOption,Option.getD_some] at lower
   exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_bound reach upper index) _)
     (Nat.le_trans (of_decide_eq_true fit) lower)
@@ -126,7 +173,9 @@ theorem simplified_bound (e : Evidence w) (which : why = .simplified ∨ why = .
     (path : History e.graph policy w.proc start pc s) (shape : w.proc.decl.slots.length ≤ start.size)
     (index : readArg s a.index = .ok v) (size : extent s a.owner = n) :
     v.toNat + a.width ≤ n := by
-  have kept : Frames.Valid e.graph e.basic.frames := by rw [e.basic.origin]; exact Frames.valid input
+  have kept : Frames.Valid e.graph e.basic.frames := by
+    obtain ⟨_,issued⟩ := e.basic.origin
+    rw [issued]; exact Frames.valid input
   obtain ⟨cert,fit⟩ : ∃ c : Certificate w.proc e.basic.frames {}, c.admits pc a := by
     rcases which with rfl | rfl
     · exact e.basic.sites.get.checked pc a hit site
@@ -248,7 +297,8 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
   have checked_ (t : Sites w.proc e.basic.frames) (use_ : t.pcs.contains pc) : v.toNat + a.width ≤ n := by
     obtain ⟨proof,fit⟩ := t.checked pc a use_ site
     have input : Frames.Supplied e.graph e.basic.frames (ReturnBounds.Supply e.inputs e.summary.returned) := by
-      rw [e.basic.origin]; exact ⟨kept,Frames.authorized⟩
+      obtain ⟨_,issued⟩ := e.basic.origin
+      rw [issued]; exact ⟨kept,Frames.authorized⟩
     exact proof.safe_at (proof.supplied input path (Nat.le_of_eq shape.symm)) fit index storage.extent
   cases why with
   | unknown => cases body <;> contradiction
@@ -260,12 +310,11 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
   | callWindow =>
     obtain ⟨low,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
     obtain ⟨cap,upper,fit⟩ := option_hit check
-    obtain ⟨claims,verified⟩ := e.extents.checked
+    obtain ⟨_,verified⟩ := e.extents.checked
     have name := List.find?_some rootLookup
     simp only [beq_iff_eq] at name
-    rw [verified,← name] at seen
-    rw [← name] at rootLookup
-    have lower := Loops.Incoming.valid_provider kept rootLookup saved path seen
+    rw [← name] at verified rootLookup
+    have lower := Loops.Incoming.valid_provider kept rootLookup saved path verified seen
     simp only [Loops.Incoming.length,storage.length,Except.toOption,Option.getD_some] at lower
     exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_on_visit path.toRaw upper index) _)
       (Nat.le_trans (of_decide_eq_true fit) lower)

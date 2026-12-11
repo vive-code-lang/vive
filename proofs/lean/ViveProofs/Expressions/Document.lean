@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Frontend
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import Vive.Core.KeyLower
 
 /-! Start with the authored text or captured files. Resolve the lexical

@@ -1,30 +1,30 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Build
+import Vive.Analysis.Indexed.Tables
+import Vive.Core.IR.Declarations
 import Vive.Source.Syntax
-import Vive.Compiler.Package.MaskDeltas
 import Vive.Core.Requirements.Uses
 import Vive.Core.Optimize.CallSummary
 
-/-! The compiler cache stores resolved instructions and checked frame facts.
-    Reconstruct SSA from the current signature table when a native consumer
-    opens a body. Source and editable VIR always go through admission. -/
+/-! Resolved instructions, public summaries and checked frame facts in a
+    compiled package. Source and editable VIR always go through admission. -/
 namespace Vive.Compiler.Package
 open Core
 
-structure Body where
-  decl : Proc
-  code : Array Instr
+/-- One occupancy mask per instruction in the checked frame. -/
+def FrameMasks := Array Nat
+  deriving Inhabited, DecidableEq
+
+/-- The cache and an archived body carry the same checked frame facts. -/
+structure SavedFrame where
   unwind : Array (List Nat)
   occupied : FrameMasks
   forgets : List (Nat × Ty)
+  deriving Inhabited, DecidableEq
+
+structure Body extends SavedFrame where
+  decl : Proc
+  code : Array Instr
   excludesExplicitFault : Bool := false
-
-def Body.pack (p : CheckedProc) : Body :=
-  ⟨p.decl, p.code, p.unwind, p.occupied, p.implicitForgets, p.excludesExplicitFault⟩
-
-def Body.open (b : Body) (signatures : SSA.Signatures) : CheckedProc :=
-  {CheckedProc.ofCode b.decl b.code b.unwind b.occupied signatures with
-    implicitForgets := b.forgets, excludesExplicitFault := b.excludesExplicitFault}
 
 structure Member where
   signature : Proc
@@ -56,7 +56,7 @@ structure Unit where
 def clientSignature (d : Proc) : Proc := Id.run do
   let some origin := d.linkageOrigin | return d
   if !d.childWindows.isEmpty || (d.nativeLeaf.isSome && !(d.nativeLeaf matches some (.linked _))) then return d
-  let names := Std.HashMap.ofList (d.args.zipIdx.map fun (s,i) => (s.name,toString i))
+  let names := Analysis.Indexed.toMap d.args fun i s => (s.name,toString i)
   let rename := fun n => names.getD n n
   let args := d.args.map fun s => {s with
     name := rename s.name, location := none, origins := s.origins.map (·.map rename)

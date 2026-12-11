@@ -53,7 +53,7 @@ private theorem savedValue {a : Location σ} (inert : InertContexts p g ctx.note
   have at_ : (moveArgs a.slots args)[i]! = some v := by
     rw [getElem!_pos (moveArgs a.slots args) i inside]
     exact eq
-  rw [Reference.Ownership.move_at] at at_
+  rw [Reference.moveArgs_value] at at_
   split at at_
   · contradiction
   rename_i retain

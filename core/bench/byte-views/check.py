@@ -1,5 +1,6 @@
 """Run the Core byte-view reference, capability rejections, and native host checks."""
 
+import argparse
 from pathlib import Path
 import subprocess
 import sys
@@ -64,28 +65,37 @@ REJECTED = {
         proc bad in dst:mutbytes ok dst err -
           return ok
         end"""),
-    "forged_local": ("must be a borrowed parameter", """
-        proc bad in - ok - err -
-          locals escaped:bytes
+    "uninitialized_view": ("'missing' is not definitely live", """
+        proc bad in n?:word ok n err -
+          locals missing:bytes
+          bytes.len n missing
           return ok
         end"""),
 }
 
 
 def main():
-    subprocess.run(["lake", "build", "vive", "nativeC"], cwd=CORE, check=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bin-dir", type=Path, help="use prebuilt vive and nativeC executables")
+    parser.add_argument("--sanitize", action="store_true")
+    args = parser.parse_args()
+    if args.bin_dir is None:
+        subprocess.run(["lake", "build", "vive", "nativeC"], cwd=CORE, check=True)
+        bins = CORE / ".lake/build/bin"
+    else:
+        bins = args.bin_dir.resolve()
     subprocess.run(["lake", "env", "lean", "--run", HERE / "Reference.lean"], cwd=CORE, check=True)
     with TemporaryDirectory() as tmp:
         for name, (diagnostic, text) in REJECTED.items():
             path = Path(tmp) / (name + ".vive")
             path.write_text(text.strip() + "\n")
-            run = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], text=True, capture_output=True)
+            run = subprocess.run([bins / "vive", "check", path], text=True, capture_output=True)
             if run.returncode != 1 or diagnostic not in run.stderr:
                 raise AssertionError(f"{name}: expected {diagnostic!r}, got {run.stdout + run.stderr!r}")
     print(f"byte views: rejected {len(REJECTED)} capability or ownership errors", flush=True)
-    subprocess.run([sys.executable, HERE / "packed.py", *sys.argv[1:]], cwd=CORE, check=True)
-    subprocess.run([sys.executable, HERE / "packed-write.py", *sys.argv[1:]], cwd=CORE, check=True)
-    subprocess.run([sys.executable, HERE / "native.py", *sys.argv[1:]], cwd=CORE, check=True)
+    flags = ["--sanitize"] if args.sanitize else []
+    for script in ("packed.py", "packed-write.py", "native.py"):
+        subprocess.run([sys.executable, HERE / script, "--bin-dir", bins, *flags], cwd=CORE, check=True)
 
 
 if __name__ == "__main__":

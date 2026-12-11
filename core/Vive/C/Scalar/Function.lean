@@ -1,21 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Execution
+import Vive.C.Scalar.Syntax
 import Vive.C.Scalar.TokenReader
+import Vive.Source.Rows
 
 /-! Shared syntax of scalar function definitions. The attribute grammar
     admits the compiler's target clone and inlining annotations. The
     scalar model evaluates the body of the definition. It assumes the
     compiler preserves its semantics when it applies either attribute. -/
 namespace Vive.C.Scalar
-
-structure Variable where
-  ty : CType
-  name : String
-  pointer : Bool := false
-  deriving DecidableEq, Repr
-
-def Variable.place (v : Variable) : Place :=
-  if v.pointer then .deref (.name v.name) else .name v.name
 
 private def clones := "defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)"
 private def inlineCondition := "(defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
@@ -25,33 +17,45 @@ inductive Attribute where
   | inline_
   deriving DecidableEq
 
-/-- Recognized directives for a conditional function annotation. -/
-def Lexer.attribute? (condition annotation : String) : Option Attribute := do
-  match annotation with
-  | "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" =>
-    guard (condition == "#if " ++ clones)
-    return .clone
-  | "__attribute__((always_inline))" =>
-    let opt := "#if " ++ inlineCondition
-    guard (condition == opt || condition == opt ++ " && " ++ clones)
-    return .inline_
-  | _ => none
+private def Attribute.annotation : Attribute → String
+  | .clone => "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))"
+  | .inline_ => "__attribute__((always_inline))"
 
+private def Attribute.admits (attr : Attribute) (condition : String) : Bool :=
+  match attr with
+  | .clone => condition == "#if " ++ clones
+  | .inline_ =>
+    let opt := "#if " ++ inlineCondition
+    condition == opt || condition == opt ++ " && " ++ clones
+
+/-- Recognized directives for a conditional function annotation. -/
+def Lexer.attribute? (condition annotation : String) : Option Attribute :=
+  [Attribute.clone,.inline_].find? fun attr => attr.annotation == annotation && attr.admits condition
+
+private def unroll := "#pragma clang loop unroll(enable)"
 private def unrollHint :=
-  "\n#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n#pragma clang loop unroll(enable)\n#endif\nfor (;;) {"
+  "\n#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n" ++ unroll ++ "\n#endif\nfor (;;) {"
 
 /-- Read the source of one function. The conditional group may decorate
     the declaration or give an unrolling hint for an infinite loop. -/
-def Lexer.functionSource (source : String) : Option String :=
-  let source := if source.contains '#' then source.trimLeft.replace unrollHint "\nfor (;;) {" else source
-  match source.splitOn "\n" with
-  | condition :: attr@"__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" :: "#endif" :: rest => do
-    guard (attribute? condition attr == some .clone)
-    some (String.intercalate "\n" rest)
-  | "static inline" :: condition :: attr@"__attribute__((always_inline))" :: "#endif" :: rest => do
-    guard (attribute? condition attr == some .inline_)
-    some ("static inline\n" ++ String.intercalate "\n" rest)
-  | _ => some source
+def Lexer.functionSource (source : String) : Option String := do
+  unless source.contains '#' do return source
+  let source := source.trimLeft
+  let source :=
+    if Source.Rows.any source (· == unroll.toSubstring) then source.replace unrollHint "\nfor (;;) {" else source
+  let first := Source.Rows.Cursor.row {} source
+  let second := first.after.row source
+  let third := second.after.row source
+  let body := fun (last : Source.Rows.Row) => source.extract ⟨last.after.byte⟩ source.endPos
+  if second.slice == Attribute.clone.annotation.toSubstring && third.slice == "#endif".toSubstring then
+    guard (Attribute.clone.admits first.slice.toString)
+    return body third
+  if first.slice == "static inline".toSubstring && third.slice == Attribute.inline_.annotation.toSubstring then
+    let last := third.after.row source
+    if last.slice == "#endif".toSubstring then
+      guard (Attribute.inline_.admits second.slice.toString)
+      return "static inline\n" ++ body last
+  return source
 
 def Lexer.functionTokens (source : String) : Option Tokens := (functionSource source).bind tokenize
 
@@ -85,8 +89,7 @@ def variable? (form : PointerForm) : TokenReader Variable
 def functionHeadWith {α : Type} (read : TokenReader α) : Tokens → Option (String × List α × Tokens)
   | .name id :: .symbol "(" :: rest => do
     guard (Lexer.identifier id)
-    if let .name "void" :: .symbol ")" :: tail := rest then return (id, [], tail)
-    let (params, tail) ← TokenReader.parameters read rest
+    let (params, tail) ← TokenReader.formals read rest
     return (id, params, tail)
   | _ => none
 
@@ -95,6 +98,22 @@ def functionHead (form : PointerForm) := functionHeadWith (variable? form)
 def boolSignature (form : PointerForm) : Tokens → Option (String × List Variable × Tokens)
   | .name "bool" :: rest => functionHead form rest
   | _ => none
+
+/-- Read the first complete external boolean prototype for the given
+    symbol. The name prefix selects candidate rows before tokenization. -/
+def findPrototype (texts : List String) (symbol : Tokens) (read : TokenReader α) : Option α :=
+  let name := if let .name id :: _ := symbol then id.toSubstring else "".toSubstring
+  let start := .name "extern" :: .name "bool" :: symbol
+  texts.findSome? fun text =>
+    let candidates := Source.Rows.collectWith text (fun row => do
+      let rest ← row.slice.dropPrefix? "extern bool ".toSubstring
+      let _ ← (rest.dropWhile Lexer.spaces).dropPrefix? name
+      return row.slice) {} #[]
+    candidates.findSome? fun line => do
+      let ts ← Lexer.tokenize line.toString
+      let .symbol "(" :: args ← ts.dropPrefix? start | none
+      let (params,[.symbol ";"]) ← read args | none
+      return params
 
 /-- Read uninitialized locals up to the first other statement. -/
 def localDeclsWith (binding : TokenReader α) := TokenReader.many fun ts => do

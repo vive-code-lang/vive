@@ -5,7 +5,8 @@ import Vive.Source.Float
 import Vive.Surface.Bounds
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.ConstructorShape
-import Vive.Surface.Frame.Host
+import Vive.Surface.Frame.Projection
+import Vive.Surface.Host.Path
 import Vive.Surface.Frame.PlaceBinding
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -115,11 +116,11 @@ def constructorType? (key : String) (expected : Option String) : Read (Option (S
   return Surface.Frame.constructorType? c.source.environment.shapes c.calls key expected
 
 def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
-  let shapes := (← read).source.environment.shapes
+  let ctx ← read
   let s ← get
-  let lookup := fun n => s.types[s.scope.names.place n]?.bind shapes.hostType?
+  let lookup := fun n => s.types[s.scope.names.place n]?.bind ctx.calls.hostType?
   let member := fun record field =>
-    match (shapes.hostField? record field).bind shapes.hostType? with
+    match (ctx.source.environment.shapes.hostField? record field).bind ctx.calls.hostType? with
     | some ty => .ok ty
     | none => .error s!"unknown host field {record}.{field}"
   liftM (Surface.Host.resolveWith member lookup e)
@@ -219,7 +220,11 @@ def typeFor : Expr → Read String
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty
-    return ((← constructorType? t.text none).map Prod.fst).getD "word"
+    -- A qualified tag also looks like a receiver call. The complete
+    -- operand reader decides that role before using the family type.
+    if let some (ty,.named record) ← constructorType? t.text none then
+      if record.tag.isNone then return ty
+    return "word"
   | _ => pure "word"
 where
   floatFor : List Expr → Read String
@@ -496,7 +501,7 @@ private def aliasesPlace : Expr → Bool
   | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
   | .field .. => true
   | .propagate _ a => aliasesPlace a
-  | .call n _ => ["word", "Word"].contains n.text
+  | .call n _ => Surface.Frame.wordConstructor n.text
   | _ => false
 
 def Context.isScalar (c : Context) (ty : String) : Bool :=
@@ -574,9 +579,19 @@ def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp 
   effect site op [dst,src,"0",n] .propagate
   return dst
 
-def castInto (site : Surface.Site) (dst src : String) : Read Unit := do
-  let fit := (← read).source.environment.shapes.integerFit (← typeOf src) (← typeOf dst)
-  if fit matches .identity then discard <| put site (some dst) src
-  else integerInto site fit.promotion? dst src
+def readInteger (site : Site) (dst src : String) (r : Surface.Frame.IntegerRead) : Read Unit := do
+  if r.fit matches .identity then
+    discard <| put site (some dst) src
+    return
+  let value ← r.referent?.elim (pure src) fun ty => do
+    let cell ← temporary ty
+    effect site "dup" [cell,src]
+    return cell
+  integerInto site r.fit.promotion? dst value
+
+def castInto (site : Site) (dst src : String) : Read Unit := do
+  let ctx ← read
+  let r := ctx.source.environment.shapes.integerRead ctx.calls.storageType? (← typeOf src) (← typeOf dst)
+  readInteger site dst src r
 
 end Vive.Compiler.Correspondence.Framed

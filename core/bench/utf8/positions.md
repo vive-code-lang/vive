@@ -29,6 +29,10 @@ paired position. A helper can validate a projected input locally, and a
 separate argument can still receive an unrelated shared projection.
 [Suffix case](projected-open.vive) · [Parent case](projected-read.vive) · [Paired example](paired-views.vive)
 
+A paired position requires two distinct fields, each with a shared root.
+The [invalid pair](../../spec/examples/mutable-position-pair.vive) uses
+`mutbytes` as one root. The checker points to the pair declaration.
+
 Lean connects the admission rule to the interpreter's actual argument
 preparation. At a witnessed formal position the callee receives the complete
 original value, and the call holds no projected parent to replace there on

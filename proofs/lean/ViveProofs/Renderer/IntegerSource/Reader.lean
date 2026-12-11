@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Parser
 import ViveProofs.Renderer.Operands.Names
-import ViveProofs.Text.Suffix
 
 /-! When a C expression starts with a keyword or an overflow
     builtin, the expression reader cannot accept it as a function call. -/
@@ -30,17 +29,7 @@ private theorem forms (ok : builtin? id_ = some op) :
   split at ok <;> simp_all
 
 private theorem no_helper (ok : builtin? name_ = some op) : Vive.C.Scalar.WordHelper.Kind.parse? name_ = none := by
-  have tail (s p : String) : s.endsWith p ↔ List.IsSuffix p.toList s.toList := by
-    rw [Text.endsWith_iff]
-    exact exists_congr fun _ => eq_comm
-  have shift : Vive.C.Scalar.SignedShift.width? name_ = none := by
-    simp only [Vive.C.Scalar.SignedShift.width?,tail]
-    rcases forms ok with rfl|rfl|rfl <;> decide
-  have packed : Vive.C.Scalar.Packed.parse? name_ = none := by
-    rcases forms ok with rfl|rfl|rfl <;> rfl
-  unfold Vive.C.Scalar.WordHelper.Kind.parse?
-  rw [shift,packed]
-  rfl
+  rcases forms ok with rfl|rfl|rfl <;> rfl
 
 private theorem builtin_primary (ok : builtin? id_ = some op) (rest : Tokens) :
     head (.count (k+1)) ctx (.name id_ :: .symbol "(" :: rest) =
@@ -87,7 +76,7 @@ theorem branch_overflow (op_ : builtin? id_ = some op)
 theorem action_assign (d : expression ctx input = some (.load dst,.symbol "=" :: rhs))
     (r : expression ctx rhs = some (x,.symbol ";" :: rest)) : action ctx input = some (.assign dst x,rest) := by
   rw [action]
-  · simp [object,d,r]
+  · simp [action.assign,object,d,r]
   · intro _ eq
     rw [eq,if_call] at d
     contradiction
@@ -114,7 +103,7 @@ theorem two_names (a b : String) (ts : Tokens) : action ctx (.name a :: .name b 
       rfl
   change action ctx input = _
   rw [action]
-  · simp only [object,expr]
+  · simp only [action.assign,object,expr]
     cases got : primary ctx input with
     | none => rfl
     | some result =>

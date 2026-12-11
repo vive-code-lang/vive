@@ -45,8 +45,8 @@ theorem Local.nonempty (h : Local p scope b n (.tuple ts t)) : ts ≠ [] := by
     simp [empty,fixed] at arity
     exact need (List.length_eq_zero_iff.mp arity.symm)
 
-private theorem bind_local (found : scope.resolve b.origin b.method = .ok m)
-    (hit : bindImplementation p scope tab b m = .ok r) :
+private theorem bind_local {p : Program} (found : scope.resolve b.origin b.method = .ok m)
+    (hit : bindImplementation (RecordIndex.prepare p.records) scope tab b m = .ok r) :
     ∃ item, Local p scope b m.name item ∧
       ∀ asked, Offered r asked ↔ asked = item ∨ Offered (get tab.table m.name) asked := by
   obtain ⟨recv,args,hit⟩ := Result.bind_ok hit
@@ -55,7 +55,9 @@ private theorem bind_local (found : scope.resolve b.origin b.method = .ok m)
   obtain ⟨_,shape,rest⟩ := Result.bind_ok hit
   have open_ := (receiver_iff _ _).mp args
   have valid := fits shape
-  obtain ⟨access,item,entry,rfl⟩ := installed rest open_ valid.family
+  obtain ⟨item,selected,done⟩ := Result.bind_ok rest
+  cases Except.ok.inj done
+  obtain ⟨access,entry⟩ := installed selected open_ valid.family
   refine ⟨item,⟨m,dest,found,rfl,read,⟨recv,open_⟩,(owner_iff _ _ _).mp owns,valid,access,entry⟩,?_⟩
   intro asked
   rw [Binding.insertion]

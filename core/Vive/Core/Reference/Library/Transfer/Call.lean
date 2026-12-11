@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Transfer.Cursor
+import Vive.Core.Reference.Library.Adapter.Reader
+import Vive.Core.Reference.Library.Transfer.Segment
+import Vive.Core.Reference.Provider.Invocation
 
 /-! Follow a local segment to its selected external symbol.
     The invocation uses exactly the prepared arguments. Its
@@ -20,7 +22,7 @@ def Point.at (pt : Point W V) (q : CheckedProc) (env : Env W V) : Machine.Frame 
 
 structure Call (e : World I W V) (p : Checked) (q : CheckedProc) (point : Point W V) (symbol : String) (input : Template W V) where
   pc : Nat
-  pre : Cursor e p q (site e q point.pc point.slots) 0 pc
+  pre : Adapter.Segment e p q (site e q point.pc point.slots) 0 pc
   name : String
   callee : CheckedProc
   found : Machine.findProc p name = .ok callee
@@ -32,27 +34,24 @@ structure Call (e : World I W V) (p : Checked) (q : CheckedProc) (point : Point 
   no : Nat
   here : q.code[pc]? = some (.step (.call name types positions []) yes no)
 
-private def at? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (point : Point W V) (symbol : String) (input : Template W V) (pc : Nat) :
-    Option (Call e p q point symbol input) := do
-  match site : q.code[pc]? with
-  | some (.step (.call name ts pos []) y n) =>
-    match found : Machine.findProc p name with
-    | .error _ => none
-    | .ok callee =>
-      match spec : callee.decl.nativeLeaf with
-      | some (.external desc) =>
-        if nat : desc = symbol then
-          let pre ← Cursor.from? r q point.pc point.slots pc 0
-          if size : pre.out.gather pos = input then
-            return ⟨pc,pre,name,callee,found,by rw [spec,nat],pos,size,ts,y,n,site⟩
-          none
-        else none
-      | _ => none
-  | _ => none
-
-def call? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (point : Point W V) (symbol : String) (input : Template W V) :=
-  (List.range q.code.size).findSome? (at? r q point symbol input)
-
+/-- An ordinary segment cannot cross a native call. Follow it directly
+    to the request, checking the target and the actual argument vector there. -/
+@[nospecialize] def call? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc)
+    (point : Point W V) (symbol : String) (input : Template W V) : Option (Call e p q point symbol input) :=
+  let request := Adapter.Reader.Boundary.test fun pc cells _ _ _ path =>
+    match here : q.code[pc]? with
+    | some (.step (.call name ts pos []) y n) =>
+      match found : Machine.findProc p name with
+      | .error _ => none
+      | .ok callee =>
+        match leaf : callee.decl.nativeLeaf with
+        | some (.external desc) =>
+          if agreed : desc = symbol ∧ cells.gather pos = input then
+            some ⟨pc,path.segment,name,callee,found,by rw [leaf,agreed.1],pos,agreed.2,ts,y,n,here⟩
+          else none
+        | _ => none
+    | _ => none
+  r.follow r.summarize? request (q.code.size+1) false (.here point.pc point.slots)
 
 def Call.resume (c : Call e p q pt symbol input) (ok : Bool) (before ret : Template W V) : Point W V :=
   ⟨if ok then c.yes else c.no,before.restore c.positions ret⟩

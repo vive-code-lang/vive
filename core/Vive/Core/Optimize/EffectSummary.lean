@@ -1,14 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.IR.AmbientSignature
 import Vive.Core.Check.PlaceState
 import Vive.Core.ScalarInputs
+import Vive.Core.Optimize.CallPlan
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.ReturnBounds
 import Vive.Core.Optimize.EffectPlan
 import Vive.Core.Optimize.EarlySuccess
 import Vive.Core.Optimize.ExactAccess
 import Vive.Core.Optimize.LoanSplit
-import Vive.ControlFlow
+import Vive.ControlFlow.Forest
 
 namespace Vive.Core
 
@@ -145,11 +147,7 @@ private def ambientSummary (op : AmbientOp) : CallSummary :=
 private def unchangedPartitions (slots : Array Slot) (inputs : InputPlan) (p : CheckedProc) (live : Array Nat)
     (rows : Array EffectTransfer) (keptScalar : String → Nat → Bool) (candidates : BitMask) : BitMask := Id.run do
   unless candidates != 0 && slots.any (fun s => s.placeHome.any fun h => candidates.contains h.1) do return 0
-  -- Parents precede children. Only the root matters here, even for deep paths.
-  let mut roots := Array.emptyWithCapacity slots.size
-  for s in slots do
-    let i := match s.placeHome with | some (parent,_) => roots[parent]! | none => roots.size
-    roots := roots.push i
+  let roots := Slot.indexHomes slots id fun roots parent _ => roots[parent]!
   let root := fun i : Nat => roots[i]!
   let mut opened := 0
   let mut changed := 0
@@ -262,7 +260,7 @@ open EffectPlan (Component Accesses Summaries)
 
 private def components (graph : Checked) : List Component :=
   let procs := graph.procs.toArray
-  let ids := Std.HashMap.ofList (graph.procs.map (·.decl.name)).zipIdx
+  let ids := Optimizer.workerIds graph
   let calls := procs.map fun p =>
     (p.graph.flow.get.toOption).elim [] fun flow => flow.calls.filterMap (fun (n,_) => ids[n]?)
   (Vive.ControlFlow.components? calls).get!.map fun members =>
@@ -290,7 +288,7 @@ private def indexSummaries (keptScalar : String → Nat → Bool) (order : List 
           else summary)
         continue
     let members := component.members
-    let fixed := Thunk.mk fun _ => recursiveSummaries keptScalar members inputs access ctx
+    let fixed := deferredIndex fun _ => recursiveSummaries keptScalar members inputs access ctx
     for p in members do
       let name := p.decl.name
       known := known.insert name (Thunk.mk fun _ => fixed.get[name]!)

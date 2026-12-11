@@ -9,7 +9,7 @@ import ViveProofs.Grammar.Integer
 namespace ViveProofs.Parser
 open Vive.Surface
 open Vive.Surface.Parser (primary)
-open Grammar.Lexical (Integer number_iff)
+open Grammar.Lexical (Integer)
 
 abbrev BlockRule := ReadRule (Array Stmt)
 
@@ -50,9 +50,6 @@ def Initial (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (
     else if (token s).text.front.isDigit then
       ∃ n, Integer (token s).text n ∧ e = .literal (token s) n ∧ t = advance s
     else Reference child s e t
-
-theorem integer_read : Reads (number tok) s n t ↔ Integer tok.text n ∧ s = t := by
-  rw [← finish_iff, number_iff]
 
 theorem initial_iff (value : s.logicalFrame = false) :
     Reads (primary (token s) false word) s e t ↔ Initial ReadExpr (Reads block) word s e t := by

@@ -67,7 +67,7 @@ private theorem resume (h : Holds pt s d.request) (v : IEEE.Raw d.p) :
       ⟨true,frame d.operation (wires pt) (some [wordBits v]),pt.x.mem⟩ = ⟨q,code.cont,update (d := d) s v⟩ := by
   rw [received h]
   change Machine.Frame.mk q code.cont (SlotTransfer.restored s (sources d ++ [d.next]) (reply _ _)) = _
-  rw [restored_last _ _ (next_inside h)]
+  rw [restored_last]
   rfl
 
 variable {host : IEEE.Ambient.Formula.Host σ} {oracle : Provider.Oracle σ}

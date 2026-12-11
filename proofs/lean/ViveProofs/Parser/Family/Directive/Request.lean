@@ -14,11 +14,11 @@ open Vive.Surface.Frame.FamilyDirective
 open Frame.Substitution (Bindings)
 open Frame.DeclarationFamily (BookSource)
 
-def Supply (books : BookSource) (env : Bindings) (name : String) (codes : Frame.Codes) :=
-  if Vive.Identifier.valid name && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
+def Supply (books : BookSource) (env : Bindings) (name : String) (computed : Bool) (codes : Frame.Codes) :=
+  if computed || Vive.Identifier.valid name && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
 
-theorem selectionScope_iff : selectionScope books env name = .ok scope ↔
-    ∃ codes, Supply books env name codes ∧ Frame.Family.Scope.inRows codes env = scope := by
+theorem selectionScope_iff : selectionScope books env name computed = .ok scope ↔
+    ∃ codes, Supply books env name computed codes ∧ Frame.Family.Scope.inRows codes env = scope := by
   unfold Supply selectionScope
   split <;> simp [Layout.bind_result,pure,Except.pure]
 
@@ -26,10 +26,10 @@ theorem selectionScope_iff : selectionScope books env name = .ok scope ↔
     returned cursor sees the enclosing row's parameter values. -/
 def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings) (f : Frame.Family) :=
   ∃ b t codes rows last, LoopHead true false {path,tokens:=ts} b t ∧
-    Supply books env (selectionTokens env ts t.pos)[t.pos]!.text codes ∧
+    Supply books env (selectionTokens env ts t.pos)[t.pos]!.text (Frame.Family.Range.computed (selectionTokens env ts t.pos) t.pos) codes ∧
     SelectRows (some (Frame.Family.Scope.inRows codes env)) b.tuple b.fields.size
       {t with tokens:=selectionTokens env ts t.pos} rows last ∧ (token last).text = "<eof>" ∧
-    b.family (contextualRows (Frame.Family.Scope.inRows codes env) env (selectionTokens env ts t.pos)[t.pos]!.text rows) = f
+    b.family rows = f
 
 theorem loop_iff : Frame.FamilyDirective.loop books path ts env = .ok f ↔ Loop books path ts env f := by
   unfold Frame.FamilyDirective.loop Loop

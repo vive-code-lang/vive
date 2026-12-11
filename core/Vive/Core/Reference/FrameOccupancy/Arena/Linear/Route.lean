@@ -50,12 +50,12 @@ private theorem parkedCount (d : Proc) (s : Slots) (xs : List Nat) (a k) :
   rw [omitZero (registers d) _ (fun j => !xs.contains j) (by
     intro i _ passed
     have hit : i ∈ xs := by simpa using passed
-    simp [localCount,move_at,hit])]
+    simp [localCount,moveArgs_value,hit])]
   apply congrArg List.sum
   apply List.map_congr_left
   intro i member
   have away : i ∉ xs := by simpa using (List.mem_filter.mp member).2
-  simp [localCount,move_at,away]
+  simp [localCount,moveArgs_value,away]
 
 private theorem Route.split (h : Route names d child xs ws) (ready : NoLocals child body)
     (match_ : ∀ j ∈ arguments child, whole[xs[j]!]! = body[j]!)
@@ -100,14 +100,10 @@ theorem Route.installed {parked_ returned : Slots} (h : Route names d child xs w
     (restoreArgs parked_ xs returned)[xs[j]!]! = returned[j]! := by
   obtain ⟨at_,last⟩ := Bool.and_eq_true_iff.mp (h.2.2.2 j member).1
   have pos := beq_iff_eq.mp at_
-  obtain ⟨bound,hit⟩ := List.getElem?_eq_some_iff.mp pos
   have mapped := h.2.1.mem_iff.mpr (List.mem_append_right _ (List.mem_map_of_mem (f := fun k => xs[k]!) member))
   have inside : xs[j]! < parked_.size := width.symm ▸ List.mem_range.mp (List.mem_filter.mp mapped).1
-  have parts : xs.take j ++ xs[j]! :: xs.drop (j+1) = xs := by
-    rw [← hit,←List.drop_eq_getElem_cons bound,List.take_append_drop]
-  have seen := Range.restore_last_actual parked_ returned (xs.take j) (xs.drop (j+1)) xs[j]! inside (by simpa using last)
-  rw [parts,List.length_take,Nat.min_eq_left (Nat.le_of_lt bound)] at seen
-  rw [CallInventory.value_eq_join,seen]; rfl
+  rw [CallInventory.value_eq_join,Range.restore_at ⟨pos,by simpa using last⟩ inside]
+  rfl
 
 theorem Route.returned (h : Route names d child xs ws) (width : s.size = d.slots.length)
     (prepared : prepareCall s xs ws = .ok (some (actual,parents))) (free : NoLocals child body) :
@@ -131,7 +127,7 @@ private theorem Route.publish (h : Route names d child xs []) (width : s.size = 
     (vacant_ : ∀ i ∈ xs, s[i]! = none) (free : NoLocals child body) :
     count d (restoreArgs s xs body) = plus (count d s) (count child body) := by
   have clear : count d (moveArgs s xs) = count d s := unchanged (fun i _ => by
-    rw [move_at]; split <;> first | exact (vacant_ _ (by assumption)).symm | rfl)
+    rw [moveArgs_value]; split <;> first | exact (vacant_ _ (by assumption)).symm | rfl)
   rw [← clear]
   apply h.split free (fun _ member => h.installed member width)
   intro i outside
@@ -150,7 +146,7 @@ theorem launch {fork : Parallel.Site} (l : Route names d lp.decl fork.left.slots
     apply List.map_congr_left
     intro i hit
     have away : i ∉ fork.left.slots := fun h => (List.pairwise_append.mp fork.separate).2.2 _ h _ hit rfl
-    simp [move_at,away]
+    simp [moveArgs_value,away]
   have take := l.entered (prepare_empty _ _) lf
   rw [←match_] at rf
   have second := r.entered (prepare_empty (moveArgs s fork.left.slots) _) rf
@@ -170,7 +166,7 @@ theorem joined {fork : Parallel.Site} (l : Route names d lp fork.left.slots [])
   let saved := moveArgs s (fork.left.slots ++ fork.right.slots)
   have size : saved.size = d.slots.length := (moveArgs_size _ _).trans width
   have cleared {i : Nat} (h : i ∈ fork.left.slots ++ fork.right.slots) : saved[i]! = none := by
-    simp only [saved,move_at,h,if_true]
+    simp only [saved,moveArgs_value,h,if_true]
   have left := l.publish size (fun _ hit => cleared (List.mem_append_left _ hit)) lf
   have right := r.publish (s := restoreArgs saved fork.left.slots xs) ((restoreArgs_size _ _ _).trans size) (fun i hit => by
     have away : i ∉ fork.left.slots := fun h => (List.pairwise_append.mp fork.separate).2.2 _ h _ hit rfl

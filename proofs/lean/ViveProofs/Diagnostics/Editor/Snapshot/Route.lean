@@ -26,13 +26,13 @@ inductive Route (s : Server) (doc : Document) (tab : Table) (u v : IO.RealWorld)
       (accepted : Accepted doc tab)
   | mixed (standalone : projectIndex s doc = none) (source : framed doc)
       (read : Returned (modules doc tab) u graph t) (mixed : ¬graph.frames.isEmpty)
-      (accepted : Accepted doc tab)
+      (accepted : Accepted doc tab s.provider.library?)
   | scalar (standalone : projectIndex s doc = none) (source : framed doc)
       (read : Returned (modules doc tab) u graph t) (scalar : graph.frames.isEmpty)
-      (admit : Returned (Vive.Surface.Program.ofGraph graph {providers := s.provider.toList}) t program v)
+      (admit : Returned (s.provider.admit graph tab) t program v)
 
-private theorem scalar (run : Returned (Vive.Editor.surface doc graph provider) u idx v) (ok : idx.error = none) :
-    ∃ p, Returned (Vive.Surface.Program.ofGraph graph {providers := provider.toList}) u p v := by
+private theorem scalar (run : Returned (Vive.Editor.surface doc graph provider tab) u idx v) (ok : idx.error = none) :
+    ∃ p, Returned (provider.admit graph tab) u p v := by
   unfold Vive.Editor.surface at run
   simp only [bind_pure,pure_bind] at run
   rcases caught run with run | ⟨err,w,fail⟩
@@ -84,11 +84,11 @@ theorem proposal {p : Proposal s params} (v : Validated p initial stop) :
     Route {s with project := v.project} (draft p) p.overlay v.middle stop v.index :=
   validate v.validated v.admitted
 
-theorem proposed_text (p : Proposal s params) (captured : Accepted (draft p) p.overlay)
+theorem proposed_text (p : Proposal s params) (captured : Accepted (draft p) p.overlay library?)
     (included : (p.doc.path,text) ∈ captured.files.texts) : text = p.proposed :=
   captured.ready.consistent _ included _ p.target
 
-theorem imported_buffer (p : Proposal s params) (captured : Accepted (draft p) p.overlay)
+theorem imported_buffer (p : Proposal s params) (captured : Accepted (draft p) p.overlay library?)
     (other : p.doc.path ≠ key) (opened : s.docs[key]? = some f) (included : (key,text) ∈ captured.files.texts) :
     text = f.index.doc.map.source :=
   captured.ready.consistent _ included _ ((p.others other).trans (Buffers.active opened))

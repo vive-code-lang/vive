@@ -27,6 +27,26 @@ private theorem Covered.put (h : Covered ms entries) (key : String) (vs : List S
   · exact fresh _ mem
   · exact h _ _ mem
 
+/-- The origin index lets a fresh provider skip the duplicate scan
+    without changing the list or its order. -/
+theorem Coherent.choices (h : Coherent s) (name origin : String) (qualified : Bool) :
+    s.dependencyChoices name origin qualified =
+      let choices := s.names.getD name []
+      let prior := (choices.head?.bind (s.modules[·]?)).any (·.qualifiedName == name)
+      if prior == qualified then choices.insert origin
+      else if qualified then [origin] else choices := by
+  unfold Scope.dependencyChoices
+  cases keys : s.names.getD name [] with
+  | nil => cases qualified <;> rfl
+  | cons first rest =>
+    by_cases present : s.modules.contains origin = true
+    · simp [present]
+    have fresh : origin ∉ first :: rest := by
+      intro mem
+      apply present
+      exact HashMap.mem_iff_contains.mp (h.names name origin (keys.symm ▸ mem))
+    simp [present,List.insert,fresh]
+
 theorem Coherent.add (h : Coherent s) (m : Interface) (local_ : Bool) : Coherent (s.add m local_) := by
   let ms := s.modules.insert m.origin m
   let full := s.qualify m local_
@@ -36,7 +56,7 @@ theorem Coherent.add (h : Coherent s) (m : Interface) (local_ : Bool) : Coherent
     simp [ms,h.names n k mem]
   have covered (name : String) (kind : Bool) :
       ∀ k ∈ (if local_ then [m.origin] else s.dependencyChoices name m.origin kind), k ∈ ms := by
-    unfold Scope.dependencyChoices
+    rw [h.choices]
     dsimp only
     split
     · simp [present]
@@ -134,15 +154,13 @@ private theorem Fresh.add (free : Fresh s name) (other : u.qualifiedName ≠ nam
   · exact free k m hit
 
 private theorem Fresh.install (free : Fresh s m.qualifiedName) : Locates (s.add m false) m.qualifiedName m := by
-  have unseen (k : Option String) : (k.bind (s.modules[·]?)).any (·.qualifiedName == m.qualifiedName) = false := by
-    cases k with
-    | none => rfl
-    | some k =>
-      cases hit : s.modules[k]? with
-      | none => simp [hit]
-      | some u => simp [hit,free k u hit]
+  have unseen (k : String) : s.modules[k]?.any (·.qualifiedName == m.qualifiedName) = false := by
+    cases hit : s.modules[k]? with
+    | none => simp
+    | some u => simp [free k u hit]
   refine ⟨?_, known_add s m false⟩
-  simp [Scope.add,Scope.qualify,HashMap.getD_insert,(longer m).symm,Scope.dependencyChoices,unseen]
+  cases keys : s.names.getD m.qualifiedName [] <;>
+    simp [Scope.add,Scope.qualify,HashMap.getD_insert,(longer m).symm,Scope.dependencyChoices,keys,unseen]
 
 theorem Locates.keep_dependency (hit : Locates s m.qualifiedName m)
     (owner : u.origin ≠ m.origin) (path : u.qualifiedName ≠ m.qualifiedName) :

@@ -22,12 +22,12 @@ open Frame.Order (Actual Reached Projected)
 def ReturnSite.Verified (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc) : Prop :=
   ∀ row, site.tuple? = some row → row.result.Verified s q
 
-def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc) :
-    Result (PLift (site.Verified s q)) := do
+def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc)
+    (checks : Thunk (Frame.Lifetime.Checks s q)) : Result (PLift (site.Verified s q)) := do
   match h : site.tuple? with
   | none => return ⟨by simp [Verified,h]⟩
   | some row =>
-    let valid ← row.result.verify s q
+    let valid ← row.result.verify s q checks.get
     return ⟨by simpa [Verified,h] using valid.down⟩
 
 /-- A top-level result list belongs to its original logical header.
@@ -144,16 +144,17 @@ theorem Properties.singleton {b : Body src ctx g q} (proof : b.Properties) (plan
   obtain ⟨result,found⟩ := site.singleton name parsed
   exact ⟨result,found,Option.some.inj ((proof.names_at plan mem found).symm.trans one)⟩
 
-def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc) :
-    Result {b : Body src ctx g q // b.Properties} := do
+def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc)
+    (bindings : Frame.Bindings ctx.linked g := {}) : Result {b : Body src ctx g q // b.Properties} := do
   match read : readProgram src q.decl.origin with
   | .error e => throw e
   | .ok plan =>
-    let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin)
-    let body : Body src ctx g q := by unfold Body; rw [script_eq read]; exact b
+    let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
+    let body : Body src ctx g q := by unfold Body; rw [script_eq read]; rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let source := Frame.Expansion.source body
-    let exits ← Certification.all (fun x => x.verify source q) plan.exits.toList
+    let checks := deferredIndex fun _ => Frame.Lifetime.Checks.prepare source q
+    let exits ← Certification.all (fun x => x.verify source q checks) plan.exits.toList
     let invocations ← InvocationPlan.all src source q plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList
     let sites := Thunk.mk fun _ => Indexed.sites source q

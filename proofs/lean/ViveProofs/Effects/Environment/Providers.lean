@@ -26,7 +26,7 @@ theorem residents (run : Provider.prepareResidents c units env decls = .ok (out,
   rw [←eq]
   exact ⟨_,_,rfl⟩
 
-theorem carriers (env : TypeEnv) (held) : (Ownership.reserveCarriers env held).signatures = env.signatures := rfl
+theorem carriers (env : TypeEnv) (held owner) : (Ownership.reserveCarriers env held owner).signatures = env.signatures := rfl
 
 /-- The tables read by type and layout checks after provider preparation. -/
 def common (env : TypeEnv) := {Layout.valueTypes env with signatures := env.signatures, layouts := env.layouts}
@@ -34,7 +34,6 @@ def common (env : TypeEnv) := {Layout.valueTypes env with signatures := env.sign
 theorem prepared_common (ok : Provider.prepare c units env excluded = .ok (out,plans)) : common out = common env := by
   unfold Provider.prepare at ok
   obtain ⟨decls,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨⟨e,p⟩,read,ok⟩ := bind_ok ok
   obtain ⟨rs,ps,rfl⟩ := residents read
   repeat' first | obtain ⟨_,_,ok⟩ := bind_ok ok | contradiction | (dsimp only at ok; split at ok)

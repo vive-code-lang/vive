@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Primitive
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.EffectPlan
-import Vive.ControlFlow
+import Vive.ControlFlow.Joins
 import Vive.IEEE.Bits
 
 namespace Vive.Core.Loops.Lanes.Helpers
@@ -39,7 +39,7 @@ private def joinsFrom? (p : CheckedProc) (first budget : Nat) (continues : Nat �
           pcs := pcs.push dst
         next := i :: next
     edges := edges.push next.reverse
-  let post ← ControlFlow.acyclicJoins? edges
+  let post ← ControlFlow.acyclicJoins? edges 0
   let stop := p.code.size
   return fun pc => pcs[post[ids[pc]!]!]?.getD stop
 

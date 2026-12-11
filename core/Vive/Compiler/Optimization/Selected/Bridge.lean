@@ -9,7 +9,7 @@ namespace Vive.Compiler.Optimization.Selected
 open Core Reference
 open FrameOccupancy.Composition (Inputs)
 open Banks (scheduled)
-open Correspondence.Link (SameFrame Place places)
+open Correspondence.Link (SameFrame Place places_slots)
 
 private theorem parameter {i : Nat} {v : Slot} (ok : SameFrame a b) (right : b.args[i]? = some v) :
     ∃ u, a.args[i]? = some u ∧ u.ty = v.ty ∧ u.live = v.live := by
@@ -17,7 +17,7 @@ private theorem parameter {i : Nat} {v : Slot} (ok : SameFrame a b) (right : b.a
   have l : i < a.args.length := by rwa [ok.1]
   have eq := congrArg (fun ps : List Place => (ps[i]?).map (fun x => (x.ty,x.entry))) ok.2.1
   refine ⟨_,List.getElem?_eq_getElem l,?_⟩
-  simpa only [places,Proc.slots,List.getElem?_map,List.getElem?_append_left l,List.getElem?_append_left r,
+  simpa only [places_slots,Proc.slots,List.getElem?_map,List.getElem?_append_left l,List.getElem?_append_left r,
     List.getElem?_eq_getElem l,right,Option.map,Option.some.injEq,Prod.mk.injEq] using eq
 
 theorem input_frame (ok : SameFrame a b) (h : Inputs records a args) : Inputs records b args := by

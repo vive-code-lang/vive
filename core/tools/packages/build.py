@@ -20,7 +20,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import public_contracts
-from .manifest import SDK_ROOT, lock, manifest_path, requested_member, resolve
+from .manifest import SDK_ROOT, lock, manifest_path, public_worker, requested_member, resolve
 from .regions import Regions
 
 CORE = SDK_ROOT
@@ -65,7 +65,12 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     images = project.images
     entry = args.entry
     if entry and args.action in ("run", "inspect", "calls"):
-        entry = requested_member(root, images.header(root), entry)
+        header = images.header(root)
+        if args.surface:
+            # Select reachable bodies. The compiler diagnoses missing value declarations.
+            entry = public_worker(root, header, entry) or entry
+        else:
+            entry = requested_member(root, header, entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action == "contract":
@@ -247,7 +252,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     return result
 
 
-def main(args=None):
+def main(args=None, *, compiler_path=None):
     p = argparse.ArgumentParser(prog="vive package")
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "calls", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
@@ -282,7 +287,8 @@ def main(args=None):
     p.add_argument("--provider-object", type=Path, action="append", default=[])
     p.add_argument("--emit-dir", type=Path)
     p.add_argument("--header", type=Path, help="write the library's public C declarations to this file")
-    p.add_argument("--body", action="append", default=[], help="also publish this checked procedure body, or *")
+    p.add_argument("--body", action="append", default=[],
+                   help="publish a checked body by procedure name or MODULE.MEMBER, or * for all available bodies")
     p.add_argument("--no-summaries", action="store_true", help="publish only mandatory admission facts and required bodies")
     p.add_argument("-o", "--output", type=Path)
     argv = list(sys.argv[1:] if args is None else args)
@@ -344,7 +350,7 @@ def main(args=None):
         if ns.action == "deps":
             print(json.dumps(lock(packages), indent=2))
             return 0
-        binary = Path(os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
+        binary = Path(compiler_path or os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
         if not binary.is_file():
             raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
         jobs = targets(ns, root)

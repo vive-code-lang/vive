@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration.Calls
+import Vive.Core.Check.Elaboration.Inputs
 import ViveProofs.CoreSyntax.Types.Expression
 import ViveProofs.Text.Suffix
 
@@ -70,12 +70,22 @@ inductive Index (frame : Proc) : Option String × Nat → Operand → Prop
   | discard : Index frame (none,pos) .discard
   | slot (hit : (OperandScope.ofProc frame).callActual name pos = .ok (i,w)) : Index frame (some name,pos) (.place name i w)
 
+/-- Lowering can open a local descriptor and pass it whole. A projection
+    still present on the call must come from that operand, even when an
+    element or byte loan changes the physical slot. -/
+inductive Projection : Operand → Actual → Prop
+  | whole : Projection op (j,none)
+  | carry : Projection (.place name i w) (j,w)
+
+def Projected (input : (Operand × Slot) × Nat) := Projection input.1.1
+
 def Wired (rs : List Record) (d : Proc) (ln : Line) (methods : MethodTable) (callee : Proc)
-    (xs : List String) (ts inferred : List Ty) :=
+    (xs : List String) (ts inferred : List Ty) (actuals : List Actual) :=
   ∃ names : List (Option String), ∃ frame operands,
     Each (Input rs d ln callee) (xs.zip callee.args) names ∧
     Each (Index frame) names.zipIdx operands ∧
-    callTypes callee (.ofProc frame) ts (operands.map Operand.actual?) methods = .ok inferred
+    callTypes callee (.ofProc frame) ts (operands.map Operand.actual?) methods = .ok inferred ∧
+    Each Projected (operands.zip callee.args).zipIdx actuals
 
 theorem collect {x : List α} {f : α → σ → Result (ForInStep σ)} (steady : σ → γ) (proj : σ → Array β) (rel : α → β → Prop)
     (ok : forIn x init f = .ok out)

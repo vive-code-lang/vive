@@ -51,27 +51,25 @@ def search : Nat → List State → Option Nat
 
 variable {defs cfg started goal}
 
-/-- Relaxing the final observation cannot change a successful layer. -/
+/-- A weaker invariant or final observation preserves a successful search. -/
 def Goal.Relaxes (after before : Goal) :=
-  after.always = before.always ∧ ∀ s, before.finish s → after.finish s
+  (∀ s, before.always s → after.always s) ∧ ∀ s, before.finish s → after.finish s
 
-theorem Goal.Relaxes.refl (goal : Goal) : goal.Relaxes goal := ⟨rfl,fun _ h => h⟩
+theorem Goal.Relaxes.refl (goal : Goal) : goal.Relaxes goal := ⟨fun _ h => h,fun _ h => h⟩
+
+private theorem Node.inspected {node : Node} :
+    node.inspect cfg goal = some xs ↔
+      goal.always node.state ∧ node.expand cfg = some xs ∧ (xs = [] → goal.finish node.state) := by
+  unfold Node.inspect
+  cases goal.always node.state <;> simp
+  cases node.expand cfg with
+  | none => simp
+  | some moves => cases moves <;> cases xs <;> simp
 
 private theorem Node.relax {before after : Goal} (h : after.Relaxes before)
     (ok : Node.inspect cfg before node = some xs) : Node.inspect cfg after node = some xs := by
-  unfold Node.inspect at ok ⊢
-  rw [h.1]
-  split at ok <;> try contradiction
-  rename_i safe
-  simp only [safe,if_true]
-  obtain ⟨children,found,passed⟩ := Option.bind_eq_some.mp ok
-  rw [found]
-  cases children with
-  | cons t rest => simpa using passed
-  | nil =>
-    have good : before.finish node.state := by
-      cases hit : before.finish node.state <;> simp_all
-    simpa [good,h.2 _ good] using passed
+  obtain ⟨safe,moves,done⟩ := Node.inspected.mp ok
+  exact Node.inspected.mpr ⟨h.1 _ safe,moves,fun empty => h.2 _ (done empty)⟩
 
 theorem Goal.Relaxes.layer {before after : Goal} (h : after.Relaxes before)
     (ok : layer cfg before work = some xs) : layer cfg after work = some xs := by
@@ -83,18 +81,64 @@ theorem Goal.Relaxes.layer {before after : Goal} (h : after.Relaxes before)
     simp only [Scheduling.layer,Node.relax h passed,ih rest_]
     exact out
 
+theorem Goal.Relaxes.search (h : after.Relaxes before)
+    (hit : search defs cfg started before fuel states = some k) :
+    search defs cfg started after fuel states = some k := by
+  induction fuel generalizing states k with
+  | zero => cases states <;> exact hit
+  | succ fuel ih =>
+    cases states with
+    | nil => exact hit
+    | cons s states =>
+      obtain ⟨next,step,tail⟩ := Option.bind_eq_some.mp hit
+      obtain ⟨cost,ran,out⟩ := Option.bind_eq_some.mp tail
+      simp only [Scheduling.search,h.layer step,bind,Option.bind,ih ran]
+      exact out
+
+private theorem layer_moves {states : List State} (hit : layer cfg goal (states.map (Node.ofState defs started)) = some xs) :
+    t ∈ xs ↔ ∃ s ∈ states, Advances defs cfg started s t := by
+  induction states generalizing xs with
+  | nil => cases Option.some.inj hit; simp
+  | cons s rest ih =>
+    obtain ⟨first,one,more⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨tail,others,out⟩ := Option.bind_eq_some.mp more
+    cases Option.some.inj out
+    have moves := (Node.inspected.mp one).2.1
+    simp [(expansion moves).2,ih others]
+
+/-- If productive successors contain the whole incoming frontier, no
+    later frontier can become empty, whatever the order of its states. -/
+theorem persistent (hit : layer cfg goal ((s::rest).map (Node.ofState defs started)) = some xs)
+    (same : s::rest ⊆ xs) : search defs cfg started goal fuel (s::rest) = none := by
+  suffices ∀ current, s::rest ⊆ current → search defs cfg started goal fuel current = none from
+    this _ (fun _ h => h)
+  induction fuel with
+  | zero =>
+    intro current contains
+    have mem := contains (List.mem_cons_self (a := s))
+    cases current <;> first | contradiction | rfl
+  | succ fuel ih =>
+    intro current contains
+    have mem := contains (List.mem_cons_self (a := s))
+    cases current with
+    | nil => contradiction
+    | cons head tail =>
+      simp only [search]
+      cases expanded : layer cfg goal ((head::tail).map (Node.ofState defs started)) with
+      | none => rfl
+      | some children =>
+        have retained : s::rest ⊆ unique children := by
+          intro t prior
+          obtain ⟨u,known,move⟩ := (layer_moves hit).mp (same prior)
+          exact mem_unique.mpr ((layer_moves expanded).mpr ⟨u,contains known,move⟩)
+        simp only [bind,Option.bind,ih _ retained]
+
 theorem checked (ok : (Node.ofState defs started s).inspect cfg goal = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :
     Resolves defs cfg started goal (s.1.width+k) s := by
-  unfold Node.inspect at ok
-  split at ok <;> try contradiction
-  rename_i safe
-  obtain ⟨children,found,guarded⟩ := Option.bind_eq_some.mp ok
-  split at guarded <;> try contradiction
-  rename_i ok
-  cases Option.some.inj guarded
+  obtain ⟨safe,found,last⟩ := Node.inspected.mp ok
   cases xs with
-  | nil => exact .settled safe (quiet found) (by simpa using ok)
+  | nil => exact .settled safe (quiet found) (last rfl)
   | cons t ts =>
     obtain ⟨valid,which⟩ := expansion found
     exact .work safe valid ⟨t,(which _).mp (by simp)⟩ (fun y h => next y ((which y).mpr h))

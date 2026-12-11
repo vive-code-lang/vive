@@ -9,44 +9,45 @@ pub sum Report {
   Unexpected
 }
 
-exercise(edit deq:d.Deque)->Report {
-  match d.push_back(deq,10) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match d.push_back(deq,20) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match d.push_front(deq,5) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match d.len(deq) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=3 { return Unexpected(); } } }
-  // The anchored iterator walks the deque while it stays live.
+exercise(edit deq:d.Deque) -> Report {
+  Ok(_) := d.push_back(deq,10) else return Unexpected();
+  Ok(_) := d.push_back(deq,20) else return Unexpected();
+  Ok(_) := d.push_front(deq,5) else return Unexpected();
+  Ok(initial) := d.len(deq) else return Unexpected();
+  if initial != 3 return Unexpected();
   match d.iter(deq) {
-    Err(_) => { return Unexpected(); }
+    Err(_) => return Unexpected();
     Ok(walk) => {
-      match d.iter_next(deq,walk) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=5 { return Unexpected(); } } }
-      match d.iter_next(deq,walk) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=10 { return Unexpected(); } } }
-      match d.iter_next(deq,walk) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=20 { return Unexpected(); } } }
-      match d.iter_next(deq,walk) { Err(_) => {} Ok(_) => { return Unexpected(); } }
+      Ok(first) := d.iter_next(deq,walk) else return Unexpected();
+      if first != 5 return Unexpected();
+      Ok(second) := d.iter_next(deq,walk) else return Unexpected();
+      if second != 10 return Unexpected();
+      Ok(third) := d.iter_next(deq,walk) else return Unexpected();
+      if third != 20 return Unexpected();
+      Err(_) := d.iter_next(deq,walk) else return Unexpected();
     }
   }
   // Parent access is restored after the iterator arm closes.
-  match d.reserve(deq,4) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match d.get(deq,0) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=5 { return Unexpected(); } } }
-  match d.remove(deq,1) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=10 { return Unexpected(); } } }
-  match d.rotate_left(deq,1) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match d.get(deq,0) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=20 { return Unexpected(); } } }
-  match d.len(deq) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=2 { return Unexpected(); } } }
-  match d.pop_front(deq) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=20 { return Unexpected(); } } }
-  match d.len(deq) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=1 { return Unexpected(); } } }
-  return Ok(1,5);
+  Ok(_) := d.reserve(deq,4) else return Unexpected();
+  Ok(front) := d.get(deq,0) else return Unexpected();
+  if front != 5 return Unexpected();
+  Ok(middle) := d.remove(deq,1) else return Unexpected();
+  if middle != 10 return Unexpected();
+  Ok(_) := d.rotate_left(deq,1) else return Unexpected();
+  Ok(rotated) := d.get(deq,0) else return Unexpected();
+  if rotated != 20 return Unexpected();
+  Ok(remaining) := d.len(deq) else return Unexpected();
+  if remaining != 2 return Unexpected();
+  Ok(popped) := d.pop_front(deq) else return Unexpected();
+  if popped != 20 return Unexpected();
+  Ok(size) := d.len(deq) else return Unexpected();
+  if size != 1 return Unexpected();
+  return Ok(size,front);
 }
 
-pub run()->Report {
-  match d.init(4) {
-    Err(_) => { return InitRefused(); }
-    Ok(deq) => {
-      report:=exercise(deq);
-      gone:=d.release(deq);
-      match report {
-        Ok(len,v) => { return Ok(len,v); }
-        InitRefused => { return Unexpected(); }
-        Unexpected => { return Unexpected(); }
-      }
-    }
-  }
+pub run() -> Report {
+  Ok(deq) := d.init(4) else return InitRefused();
+  report := exercise(deq);
+  _ := d.release(deq);
+  return report;
 }

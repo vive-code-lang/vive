@@ -1,18 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Membership
-import Vive.Core.SSA.IR
+import Vive.Core.SSA.Signatures
 import Vive.Core.SSA.Index
 import Vive.Core.ValueInputs
 import Vive.ControlFlow.Reachable
+import Vive.Source.LayoutQuery
 
 /-! Index the definitions and predecessor edges used to name frame values. -/
 namespace Vive.Core.SSA.Builder
 
-/-- Size, alignment and view stride keep their instruction identities
-    when specialization gives two queries the same value. An explicit
-    word assignment can name the literal itself. -/
+/-- Layout results can change during specialization. Keep each query's
+    identity, even when concrete queries yield the same word. -/
 def deferredLiteral (d : Proc) (pc : Nat) : Bool :=
-  d.body[pc]?.any (fun row => row.words.head? != some "set")
+  d.body[pc]?.any fun row =>
+    match row.words with
+    | "read.place" :: _ :: _ :: "stride" :: _ => true
+    | op :: _ => (Source.LayoutQuery.fromOp? op).isSome
+    | _ => false
 
 def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
   if deferred pc then .result pc dst true else .literal n
@@ -114,16 +118,6 @@ def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array Si
   let incoming := sharedEdges code.size preds effects
   return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
 
-def returned (d : Proc) : Core.Instr → List Nat :=
-  let formals := d.args.zipIdx
-  let onExit := fun ok => Thunk.mk fun _ =>
-    let names := d.exitNames ok
-    formals.filterMap fun (s,i) => if names.contains s.name then some i else none
-  let onSuccess := onExit true
-  let onRefusal := onExit false
-  fun
-    | .ret true => onSuccess.get | .ret false => onRefusal.get | _ => []
-
 def cleanup (d : Proc) := Thunk.mk fun _ => ValueInputs.cleanup d
 
 def active (code : Array Core.Instr) :=
@@ -149,6 +143,7 @@ def active (code : Array Core.Instr) :=
   CFG.index (slots.map (·.live)) code inventory.1 inventory.2
 
 def configuration (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :=
-  configure (deferredLiteral d) d.slots.toArray code (active code) (returned d) (cleanup d) calls retained
+  let exits := ExitSlots.ofDecl d
+  configure (deferredLiteral d) d.slots.toArray code (active code) exits.read (cleanup d) calls retained
 
 end Vive.Core.SSA.Builder

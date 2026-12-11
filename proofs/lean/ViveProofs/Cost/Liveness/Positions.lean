@@ -28,9 +28,9 @@ private theorem picked (keep : Slot → Nat → Bool) (xs : List (Slot × Nat)) 
 theorem select_iff (slots : Array Slot) (mask i : Nat) :
     (select slots mask).testBit i ↔
       ∃ s, (s,i) ∈ slots.toList.zipIdx ∧ mask.testBit i ∧ ¬s.ty.isLoan ∧ s.origins.isSome := by
-  have eq := picked (fun s i => mask.testBit i && !s.ty.isLoan && s.origins.isSome) slots.toList.zipIdx 0 i
+  have eq := picked (fun s i => s.origins.isSome && !s.ty.isLoan && mask.testBit i) slots.toList.zipIdx 0 i
   change (select slots mask).testBit i ↔ _ at eq
-  simpa [and_assoc] using eq
+  simpa [and_assoc,and_left_comm,and_comm] using eq
 
 theorem entry_iff (d : Proc) (mask i : Nat) :
     (entry d mask).testBit i ↔ ∃ s, (s,i) ∈ d.args.zipIdx ∧ s.live ∧ mask.testBit i := by

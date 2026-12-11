@@ -7,7 +7,7 @@ import shutil
 import sys
 import tempfile
 
-from surface.tools.native_driver import command, tool, CORE
+from surface.tools.native_driver import command, licenses, tool, CORE
 from surface.tools import export_groups, native_link_layout
 from surface.tools.native_library_group import Selection
 
@@ -25,10 +25,10 @@ def prepare(args, stage, selection):
     from surface.tools.core_interface import provider_engine, query_batch
     from surface.tools.provider_stage import stage_provider
     from surface.tools.edit import EditError
-    graph = export_groups.ExportSource(args.source)
-    roots = (args.core_library,) if args.core_library else graph.inferred_providers
+    graph = export_groups.ExportSource(args.source, (args.core_library,) if args.core_library else ())
+    roots = graph.providers
     if not roots:
-        plan = selection.prepare(graph, args.calls)
+        plan = selection.prepare(graph, args.calls, output_dir=stage)
         return plan, plan, None, None
     lake = args.lake
     engine = provider_engine(args.core_query, lake)
@@ -38,7 +38,8 @@ def prepare(args, stage, selection):
     original = selection.prepare(graph, args.calls, library=provider.original, output_dir=stage)
     source_root = stage / 'source'
     source_root.mkdir()
-    sources = graph.source_files()
+    # A mixed module also captures the physical provider closure. Stage it once.
+    sources = graph.source_files(excluding=provider.mapping)
     for name, text in sources.items():
         relative = Path(name)
         if relative.is_absolute() or '..' in relative.parts:
@@ -116,8 +117,9 @@ def build(args):
         command(native_link_layout.shared_library_command(cc, args.opt, CORE / 'runtime',
             files[description['header']], [exports / (s + '.c') for s in selection.symbols],
             library, link_flags))
-        files.update({'libvive.so': library, 'VIVE-LICENSE.txt': CORE.parent / 'LICENSE',
-                      'VIVE-NOTICE.txt': CORE.parent / 'NOTICE'})
+        notices = licenses()
+        files.update({'libvive.so': library, 'VIVE-LICENSE.txt': notices / 'LICENSE',
+                      'VIVE-NOTICE.txt': notices / 'NOTICE'})
         manifest = dict(schema_version=1, library=library.name, **description,
             calls=args.calls, optimization=args.opt, source_revision=plan['manifest']['revision'],
             files={name: dict(bytes=path.stat().st_size,

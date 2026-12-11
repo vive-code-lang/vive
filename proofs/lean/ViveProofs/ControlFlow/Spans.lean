@@ -1,11 +1,42 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.ControlFlow.Resolution
+import Vive.Core.IR.Operation
+import Vive.Core.SourceScope
 
-/-! The pattern and operand passes replace each source instruction
-    with a nonempty span. Labels address the start of those spans. -/
+/-! Bounds on source labels and numeric edges. The pattern and
+    operand passes replace each instruction with a nonempty span
+    and relocate its labels to the start of that span. -/
 namespace ViveProofs.ControlFlow
 
 open Vive.Core
+
+def Within (n : Nat) : Instr → Prop
+  | .jump k => k < n
+  | .step _ y z => y < n ∧ z < n
+  | _ => True
+
+theorem Within.le (h : Within n ins) (size : n ≤ m) : Within m ins := by
+  cases ins <;> simp [Within] at * <;> omega
+
+theorem Within.successors (h : Within n ins) : ∀ k ∈ ins.successors, k < n := by
+  cases ins <;> simp_all [Within,Instr.successors,Instr.edges]
+
+structure Graph (code : Array Instr) : Prop where
+  entry : 0 < code.size
+  edges : ∀ ins ∈ code, Within code.size ins
+
+theorem Graph.get (h : Graph code) (pc : Nat) (hi : pc < code.size) : Within code.size code[pc]! := by
+  rw [getElem!_pos code pc hi]
+  exact h.edges _ (Array.getElem_mem hi)
+
+structure Labelled (d : Proc) : Prop where
+  entry : 0 < d.body.size
+  labels : ∀ item ∈ d.labels, item.2 < d.body.size
+
+/-- Each instruction has a source location, and every retained label
+    names one of those positions. -/
+structure Aligned (decl : Proc) (code : Array Instr) : Prop extends Graph code where
+  width : decl.body.size = code.size
+  labelled : Labelled decl
 
 structure Starts (indices : Array Nat) (inputs emitted : Nat) : Prop where
   size : indices.size = inputs

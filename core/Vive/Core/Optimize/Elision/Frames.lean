@@ -96,6 +96,18 @@ private theorem Visit.step (prior : Visit plan p entry pc s)
   have hit : (p.code.map addressInstr)[pc]? = some (.step (addressOp op) yes no) := by simp [site,addressInstr]
   exact CallFrame.edge hit (by rwa [declared])
 
+private theorem addressCode_eq (code : Array Instr) : addressCode code = code.map addressInstr := by
+  unfold addressCode
+  split
+  · rfl
+  rename_i h
+  have same (ins : Instr) (mem : ins ∈ code) : addressInstr ins = id ins := by
+    have absent := Array.any_eq_false'.mp (Bool.eq_false_iff.mpr h) ins mem
+    cases ins <;> try rfl
+    simp only [addressInstr,addressOp]
+    split <;> first | rfl | contradiction
+  simpa using (Array.map_congr_left same).symm
+
 private theorem restored (valid : Authorized prog plan)
     (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (found : prog.procs.find? (·.decl.name == name) = some q)
@@ -109,6 +121,7 @@ private theorem restored (valid : Authorized prog plan)
   have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
   obtain ⟨code,available,all⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ both.1)
   obtain ⟨src,read,rfl⟩ := Option.map_eq_some'.mp available
+  rw [addressCode_eq] at all
   obtain ⟨_,lookup,rfl⟩ := CallFrame.body_of read
   cases Option.some.inj (lookup.symm.trans found)
   obtain ⟨h,trace,same⟩ := body j
@@ -168,30 +181,52 @@ private theorem unprotected_eq (plan : CallFrame.Plan) (args : List Nat) (ws : L
   apply Bool.eq_iff_iff.mpr
   simp [unprotectedActuals,List.contains_iff_mem,addressKept,addressOp,CallFrame.keeps,and_comm]
 
+/-- Remove exactly the writes whose address the plan proves unchanged on this exit. -/
+theorem Frames.callWrites_eq (inputs : Frames) (types : List Ty) :
+    inputs.callWrites name args ws ok = (inputs.retained.writes name args).filter
+      (fun i => !addressKept inputs.payload.get i ok (.call name types args ws)) := by
+  unfold callWrites
+  dsimp only
+  split
+  · rename_i no
+    rcases Bool.or_eq_true_iff.mp no with no | no
+    · have e := List.isEmpty_iff.mp no
+      simp only [e,List.filter_nil]
+    symm
+    apply List.filter_eq_self.mpr
+    intro i member
+    cases kept : addressKept inputs.payload.get i ok (.call name types args ws)
+    · rfl
+    obtain ⟨j,pair,_⟩ := InputPlan.mem_writes.mp member
+    have ok_ := List.all_eq_true.mp kept (i,j) pair
+    simp only [bne_self_eq_false,Bool.false_or,Bool.and_eq_true] at ok_
+    have live := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr
+      ⟨(name,j,ok),Std.HashSet.mem_iff_contains.mpr ok_.1⟩
+    rw [no] at live
+    contradiction
+  · split
+    · rename_i i single
+      have same : addressKept inputs.payload.get i ok (.call name [] args ws) =
+        addressKept inputs.payload.get i ok (.call name types args ws) := rfl
+      rw [same,single]
+      cases held : addressKept inputs.payload.get i ok (.call name types args ws) <;> simp [held]
+    · apply List.filter_congr
+      exact fun _ _ => unprotected_eq _ _ _
+
 theorem Frames.exempt (inputs : Frames) (candidate : i ∈ inputs.retained.writes name args)
     (kept : i ∉ inputs.callWrites name args ws ok) : addressKept inputs.payload.get i ok (.call name types args ws) := by
-  unfold callWrites at kept
-  dsimp only at kept
-  split at kept
-  · contradiction
-  split at kept
-  · rename_i j one
-    have same : i = j := by simpa [one] using candidate
-    subst j
-    split at kept
-    · assumption
-    · simp at kept
-  · simpa [unprotected_eq (types := types),candidate] using kept
+  rw [Frames.callWrites_eq inputs types] at kept
+  simpa [candidate] using kept
 
 def Frames.Valid (prog : Checked) (inputs : Frames) :=
   ReturnBounds.InputEvidence prog inputs.retained ∧ Authorized prog inputs.payload.get
 
-theorem Frames.authorized : Authorized prog (Frames.prepare (CallFrame.bodies prog) inputs proc).payload.get := by
+theorem Frames.authorized : Authorized prog (Frames.infer (CallFrame.bodies prog) inputs request).payload.get := by
   unfold Authorized
   exact CallFrame.inferredFrom_closed _ _
 
 theorem Frames.valid (input : ReturnBounds.InputEvidence prog inputs) :
-    Frames.Valid prog (Frames.prepare (CallFrame.bodies prog) inputs proc) :=
+    Frames.Valid prog (Frames.infer (CallFrame.bodies prog) inputs request) :=
   ⟨input,Frames.authorized⟩
 
 def Edge.applies (e : Edge) (s t : Slots) :=

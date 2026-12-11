@@ -1,32 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.KeyLower
+import Vive.Core.KeyLower.Reuse
 
 /-! Equality of the graphs used by the batched, single-entry and
     single-export readers, including the order of specialized names. -/
 namespace ViveProofs.Surface.RootSelection
 open Vive.Core KeyLower
 
-private theorem lookup (f : CheckedProc → α) (p : Checked) (n : String) :
-    (p.procs.foldr (fun q (m : Std.HashMap String α) => m.insert q.decl.name (f q)) {})[n]? =
-      (p.findProc? n).map f := by
-  rw [Checked.findProc?_eq]
-  induction p.procs with
-  | nil => simp
-  | cons q qs ih =>
-    by_cases h : q.decl.name = n <;> simp [Std.HashMap.getElem?_insert, h, ih]
-
 private theorem reuse_congr (p : Checked) (u v : CheckedProc → Bool)
     (agree : ∀ n q, p.procedure n = .ok q → u q = v q) (all : List ProcInstance) :
     sourceGraphWith p p.procedure u all = sourceGraphWith p p.procedure v all := by
   unfold sourceGraphWith
-  dsimp only
-  congr 2
-  funext inst state
-  split
-  · rfl
-  · cases h : p.procedure inst.name with
-    | error _ => rfl
-    | ok q => simp only [pure, Except.pure, bind, Except.bind, agree _ _ h]
+  rw [sourceBodies_congr [] (fun _ _ => rfl) (fun i _ => agree i.name)]
 
 private theorem found {p : Checked} (h : p.procedure n = .ok q) : p.findProc? q.decl.name = some q := by
   cases d : p.findProc? n with
@@ -58,14 +42,11 @@ private theorem instances (p : Checked) (roots : List ProcInstance) :
     p.instancesFrom roots = ProcInstance.reachableFromRoots roots (fun inst => do
       let q ← p.procedure inst.name
       p.selectCallees (← q.calleesAt inst.types)) := by
-  unfold Checked.instancesFrom Checked.indexedCallees
+  unfold Checked.instancesFrom Checked.indexedInstances Checked.methodReader Checked.indexedCallees
   dsimp only
   congr 1
   funext inst
-  have idx := lookup id p inst.name
-  change p.proceduresByName[inst.name]? = _ at idx
-  simp only [Option.map_id] at idx
-  rw [idx, Checked.procedure]
+  rw [Checked.proceduresByName_eq, Checked.procedure]
   cases p.findProc? inst.name <;> rfl
 
 private theorem callee (p : Checked) (q : CheckedProc) (ts : List Ty) :
@@ -78,14 +59,10 @@ private theorem callee (p : Checked) (q : CheckedProc) (ts : List Ty) :
     This includes generic callees and the fallback through rechecking. -/
 theorem cached_eq (p : Checked) : p.prepareRoots = p.reachableNamed := by
   funext root
-  unfold Checked.prepareRoots Checked.rootReader Checked.reachableNamed
+  unfold Checked.prepareRoots Checked.rootReader Checked.reachableNamed discover selectInstances
   dsimp only
-  simp only [lookup, cached_bind, Thunk.get, callee, ← instances, map_bind, bind_pure, cached_reuse]
-  unfold concreteInstances Checked.reachableInstances sourceGraph?
-  rw [bind_assoc]
-  congr 1
-  funext q
-  split <;> rfl
+  simp only [SourceLookup.eq_indexed, Checked.indexByName_eq, cached_bind, RootReader.cache, Thunk.get,
+    callee, ← instances, map_bind, bind_pure, cached_reuse]
 
 /-- The shared batch reader has the same selection function. -/
 theorem reader_eq (p : Checked) : p.rootReader = ⟨p.reachableNamed⟩ :=
@@ -95,7 +72,7 @@ theorem reader_eq (p : Checked) : p.rootReader = ⟨p.reachableNamed⟩ :=
     graph and instance names. The linker's generic-root error names the export. -/
 theorem singleton_eq (p : Checked) (name : String) :
     (p.specializeRoots [name]).toOption = (p.reachableNamed name).toOption := by
-  unfold Checked.specializeRoots Checked.reachableNamed concreteInstances Checked.reachableInstances
+  unfold Checked.specializeRoots Checked.reachableNamed discover selectInstances
   dsimp only
   simp only [List.forIn_cons, List.forIn_nil, List.map_cons, List.map_nil]
   cases p.procedure name with

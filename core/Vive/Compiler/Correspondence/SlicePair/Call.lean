@@ -14,7 +14,7 @@ def Grant.saved (t : Grant w x) := Provider.save t.frame t.site.args [] t.site.y
 def Grant.prepared (t : Grant w x) := prepareCall t.frame.slots t.site.args []
 
 theorem Grant.ready (t : Grant w x) : t.prepared = .ok (some (x.dispatch k n,[])) := by
-  change Except.ok (some ((t.site.args.map (fun i => ((world n ⟨x,empty⟩).slots t.slots)[i]!)).toArray,[])) = _
+  change Except.ok (some (gatherArgs ((world n ⟨x,empty⟩).slots t.slots) t.site.args,[])) = _
   rw [←Adapter.Env.args,t.site.supply,Given.dispatch]
 
 theorem Grant.invokes (t : Grant w x) :
@@ -31,7 +31,7 @@ theorem Grant.invokes (t : Grant w x) :
 def Grant.output (t : Grant w x) (y : Answer) := (world n ⟨x,y⟩).slots (t.slots.restore t.site.args (k.call n true))
 
 theorem Grant.prefix_ (t : Grant w x) (y : Answer) : Prefix (y.out x k n) (t.output y) := by
-  have h := t.site.reply.project (n:=n) ⟨x,y⟩
+  have h := (world n ⟨x,y⟩).prefix t.site.reply
   rwa [Given.out] at h
 
 theorem Grant.restore (t : Grant w x) (y : Answer) (agrees : Prefix (y.reply x k n) ret) :

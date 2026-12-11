@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Readers
 import ViveProofs.Expressions.Packages.Input
 import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 
@@ -46,7 +46,8 @@ def Text.read (t : Text) : Result Meaning := do
   let ids := Std.HashMap.ofList (frames.toList.map fun (n,l) => (l.name,n))
   let values := valueDeclarations p frames (fun key => some (ids.getD key key))
   let library ← services (← raw t inputs members) deps
-  let origins := values.map fun _ s => t.origin ((Vive.Surface.Package.localPath? inputs.localSources s.fn.path).getD s.fn.path)
+  let paths := Vive.Surface.Package.SourcePaths.ofFiles inputs.localSources
+  let origins := values.map fun _ s => t.origin ((paths.path? s.fn.path).getD s.fn.path)
   return ⟨origins,values,library⟩
 
 namespace Meaning

@@ -9,30 +9,28 @@ pub sum Report {
   Unexpected
 }
 
-exercise(edit vec:v.Vector)->Report {
-  match v.push(vec,10) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match v.push(vec,20) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match v.insert(vec,0,5) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match v.get(vec,0) { Err(_) => { return Unexpected(); } Ok(x) => { if x!=5 { return Unexpected(); } } }
-  match v.get(vec,2) { Err(_) => { return Unexpected(); } Ok(x) => { if x!=20 { return Unexpected(); } } }
-  match v.remove(vec,1) { Err(_) => { return Unexpected(); } Ok(x) => { if x!=10 { return Unexpected(); } } }
-  match v.len(vec) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=2 { return Unexpected(); } } }
-  match v.pop(vec) { Err(_) => { return Unexpected(); } Ok(x) => { if x!=20 { return Unexpected(); } } }
-  match v.len(vec) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=1 { return Unexpected(); } } }
-  return Ok(1,5);
+exercise(edit vec:v.Vector) -> Report {
+  Ok(_) := v.push(vec,10) else return Unexpected();
+  Ok(_) := v.push(vec,20) else return Unexpected();
+  Ok(_) := v.insert(vec,0,5) else return Unexpected();
+  Ok(first) := v.get(vec,0) else return Unexpected();
+  if first != 5 return Unexpected();
+  Ok(last) := v.get(vec,2) else return Unexpected();
+  if last != 20 return Unexpected();
+  Ok(middle) := v.remove(vec,1) else return Unexpected();
+  if middle != 10 return Unexpected();
+  Ok(remaining) := v.len(vec) else return Unexpected();
+  if remaining != 2 return Unexpected();
+  Ok(popped) := v.pop(vec) else return Unexpected();
+  if popped != 20 return Unexpected();
+  Ok(size) := v.len(vec) else return Unexpected();
+  if size != 1 return Unexpected();
+  return Ok(size,first);
 }
 
-pub run()->Report {
-  match v.init(4) {
-    Err(_) => { return InitRefused(); }
-    Ok(vec) => {
-      report:=exercise(vec);
-      gone:=v.release(vec);
-      match report {
-        Ok(len,v) => { return Ok(len,v); }
-        InitRefused => { return Unexpected(); }
-        Unexpected => { return Unexpected(); }
-      }
-    }
-  }
+pub run() -> Report {
+  Ok(vec) := v.init(4) else return InitRefused();
+  report := exercise(vec);
+  _ := v.release(vec);
+  return report;
 }

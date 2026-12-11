@@ -4,6 +4,7 @@ import Vive.Core.ReferenceHistory
 import Vive.Core.CopyBytes.Fields
 import Vive.Core.RangeReference
 import Vive.Core.Reference.SlotTransfer
+import Vive.Core.LowWord.Bitwise
 import Vive.Core.WordNarrow.Plan
 
 /-! Bounds for the private words and call arguments selected by the planner

@@ -105,13 +105,23 @@ theorem Opened.root (h : Opened stop part m defaults s p t) :
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=
   let written := (part = .inputs ∨ (part matches .suffix _) ∧ resultInitializer s) ∧ (token s).text = "="
   (¬written ∧ xs = ys ∧ s = t) ∨
-    (written ∧ ∃ v, Declarations.Signed (advance s) v t ∧
+    (written ∧ ∃ v, Declarations.DeclaredInteger (advance s) v t ∧
       (∀ p ∈ xs, p.acceptsDefault) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)
 
 theorem default_iff : Reads (readDefault part xs) s ys t ↔ Defaulted part xs s ys t := by
   by_cases mark : (token s).text = "=" <;> by_cases init : resultInitializer s <;> cases part <;>
-    simp [readDefault,Defaulted,init,accept_bind,Declarations.signed_iff,reads_ite,mark,and_assoc,exists_and_left]
+    simp [readDefault,Vive.Surface.Frame.Logical.integerDefault?,Defaulted,init,accept_bind,
+      Declarations.declared_iff,reads_ite,mark,and_assoc,exists_and_left]
   all_goals simp [exists_eq_left,exists_eq_right,and_left_comm,and_comm,and_assoc]
+  all_goals
+    constructor
+    · rintro ⟨_,u,⟨v,rfl,read⟩,last⟩
+      simp [reads_ite] at last
+      obtain ⟨valid,eq,rfl⟩ := last
+      exact ⟨v,read,eq,valid⟩
+    · rintro ⟨v,read,eq,valid⟩
+      refine ⟨_,t,⟨v,rfl,read⟩,?_⟩
+      simpa [reads_ite,eq] using valid
 
 theorem Defaulted.span (h : Defaulted part xs s ys t) : Span s t := by
   rcases h with ⟨_,_,rfl⟩ | ⟨_,_,v,_,_⟩
@@ -121,7 +131,7 @@ theorem Defaulted.span (h : Defaulted part xs s ys t) : Span s t := by
 def NamedGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (m : String) (u : Cursor)
     (ps : List Parameter) (t : Cursor) :=
   let ends := if part matches .inputs then "=" :: stop else stop
-  ∃ names v, Names ends u names v ∧ ∃ ty w xs, Annotation ends v ty w ∧
+  ∃ names v, Names ends part u names v ∧ ∃ ty w xs, Annotation ends v ty w ∧
     Typed part (receiverTypes part defaults names) m ty names xs ∧ Defaulted part xs w ps t
 
 theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ NamedGroup stop part defaults m u ps t := by

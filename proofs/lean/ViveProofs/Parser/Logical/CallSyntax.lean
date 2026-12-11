@@ -40,6 +40,22 @@ private theorem lexicalName (h : Vive.Identifier.valid (token s).text) :
   .lexical ((Grammar.Lexical.core_name_iff _).mpr (.inl
     (Grammar.Lexer.name_hyphen ((Grammar.Lexical.name_iff _).mp h))))
 
+private theorem labelLinks (h : Steps LabelField root s text t) :
+    AngleSyntax g (many field) s t := by
+  induction h with
+  | done stop =>
+    unfold LabelField at stop
+    split at stop
+    · simp at stop
+    · rw [← stop.2]; exact .none
+  | more first _ ih =>
+    unfold LabelField at first
+    split at first
+    · next dot =>
+      obtain ⟨name,rfl,_⟩ := first
+      exact ((AngleSyntax.literal dot).seq (lexicalName name)).more ih
+    · simp at first
+
 private theorem actual (read : Children g body child) (forms : Supplies g shapes) :
     Produces g body (CallActual true child 1) arg := by
   intro s x t scope h
@@ -47,12 +63,13 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
   simp only [Bool.true_and,beq_iff_eq] at h
   have explicit := forms.get "frame-value-argument" labeled (by simp [shapes])
   split at h
-  · rename_i colon
-    obtain ⟨key,_,value,_⟩ := h
-    obtain ⟨span,val⟩ := read.full forms scope.advance.advance value
+  · obtain ⟨_,_,label,_,value,_⟩ := h
+    have step := label.span
+    obtain ⟨span,val⟩ := read.full forms (scope.next step) value
+    obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
     have name : AngleSyntax g core s (advance s) := lexicalName key
-    have mark : (token (advance s)).text = ":" := by rw [token_advance]; exact colon
-    exact ⟨(Span.advance.trans .advance).trans span,((name.seq (.literal mark)).present.seq val).grant explicit⟩
+    have path := (name.seq (labelLinks fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
+    exact ⟨step.trans span,((path.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots
     have start : AngleSyntax g (literal "..") s (advance s) := .literal dots

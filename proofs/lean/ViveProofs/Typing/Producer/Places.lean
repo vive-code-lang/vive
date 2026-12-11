@@ -12,7 +12,7 @@ open Check.Flow (Inspection)
 
 private theorem addresses (d : Proc) :
     Slot.addresses (Admission.layout d).toArray = Slot.addresses d.slots.toArray := by
-  simp [Slot.addresses,Id.run,Admission.layout,List.zipIdx_map,List.foldl_map]
+  simp [Slot.addresses,Slot.indexHomes,Id.run,Admission.layout,List.zipIdx_map,List.foldl_map]
 
 private theorem places (d : Proc) :
     (Admission.layout d).toArray.any (·.placeHome.isSome) = d.slots.toArray.any (·.placeHome.isSome) := by

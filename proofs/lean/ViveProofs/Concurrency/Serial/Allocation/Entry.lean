@@ -37,7 +37,7 @@ theorem Entry.cursor {rs : Array Vive.System.Row} (start : Entry q count) (len :
   have allowed := start.2
   simp only [hit,Option.all_some,Bool.and_eq_true,decide_eq_true_eq,←len] at allowed
   have room : i - rs.size < q.decl.locals.length := by omega
-  have pos : i < (Scheduler.privateBanks w rs q.decl.locals.length).1.size := by rw [BankLifetime.extended_size]; exact allowed.2
+  have pos : i < (Scheduler.privateBanks w rs q.decl.locals.length).1.size := by rw [Scheduler.privateBanks_size]; exact allowed.2
   rw [getElem!_pos (Scheduler.privateBanks w rs q.decl.locals.length).1 i pos]
   simp [Scheduler.privateBanks,Array.getElem_append_right allowed.1,room,Vive.System.Row.empty]
 

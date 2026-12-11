@@ -46,29 +46,42 @@ Choose the source context before starting a session. In VS Code, set `vive.langu
 | Source context | `vive.languageServer.arguments` |
 | --- | --- |
 | Standalone file and its imports | `[]` |
-| Standalone Surface file with a Core provider | `["--core-library", "/path/to/provider.vive"]` |
+| Standalone value or mixed module with an explicit Core provider | `["--core-library", "/path/to/provider.vive"]` |
 | Package with a `vive.toml` manifest | `["--project", "/path/to/project"]` |
 
 Append `"--feature", "NAME"` for each enabled package feature. A project session invokes the build's Python manifest resolver at startup. Reload after editing a manifest or replacing an archive. Source dependencies allow navigation into implementations. Object-only dependencies supply signatures.
 
 **Other LSP clients** can launch the built `core/.lake/build/bin/viveLsp` directly with the same arguments. From a checkout, `./vive lsp` launches it over standard input and output. For a mixed-language example, configure the client to launch `./vive lsp --project core/tests/integration/packages/mixed` from the repository root. In [client.vive](../../core/tests/integration/packages/mixed/client.vive), follow `packet.valid` to the Surface body in [policy.vive](../../core/tests/integration/packages/mixed/policy.vive), then follow `read` to the Core body in [reader.vive](../../core/tests/integration/packages/mixed/reader.vive).
 
-The server checks open buffers together. Renaming a declaration in an unsaved import updates its callers' diagnostics. Closing the buffer restores the disk version for the next check.
+The server checks open buffers together, including the selected Core provider and its imports. Renaming a declaration in an unsaved buffer updates its callers' diagnostics. Closing the buffer restores the disk version for the next check. In a braced module, `--core-library` selects the same provider for value and place functions. Inspection checks each proposed line against the captured provider and its imports.
 
 | Editor action | What the server uses |
 | --- | --- |
-| Definition and hover | Visible imported members, signatures and places. In a [mixed module](../../core/tests/integration/typed_modules/mixed.vive), `round` keeps its `Temp` input and result. Imported value functions show their checked types and requirements such as `!{spawn}` and link to the original declaration. Surface variable uses resolve to their binding even under shadowing. Frame uses resolve to checked slot declarations. In `fn value(value:word)`, `value(value)` and `call value value out ?`, the first name selects the procedure and the second selects the slot. |
-| Completion and signature help | Value functions use source spellings such as `view data: Bytes` and `max[T]`. Logical calls show input modes and defaults and highlight the formal selected by a grouped argument or named override. `invoke` shows the physical frame, including destinations. During an incomplete edit the server can draw on the last successful check. |
+| Definition and hover | Visible imported members, signatures and places. In a [mixed module](../../core/tests/integration/typed_modules/mixed.vive), `round` keeps its `Temp` input and result. Imported value functions show their checked types and requirements such as `!{spawn}` and link to the original declaration. If a type has several import aliases, each spelling leads to its declaration. Surface variable uses resolve to their binding even under shadowing. Frame uses resolve to checked slot declarations. In `fn value(value:word)`, `value(value)` and `call value value out ?`, the first name selects the procedure and the second selects the slot. |
+| Completion and signature help | Value functions use source spellings such as `view data: Bytes` and `max[T]`. Logical calls show input modes and defaults. A forwarded group highlights the first parameter it supplies. A label such as `right.y:` highlights that member. `invoke`, `if try` and a call that labels a vacant destination show the full frame, including both exits. During an incomplete edit the server can draw on the last successful check. |
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. On a Surface module name, references include the qualifiers its importers chose. A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules containing only frame procedures. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
 
-A package qualifier links to the module header in its interface or, if none is declared, the first Surface file in the manifest. This includes modules with only frame procedures. In Core, `m` in `call m.f` follows the import even if the file also declares `proc m`. References to the declaration of `f` include qualified calls in open importers.
+For [bundled value modules](../../surface/std/README.md), leave the server arguments empty. In a mixed module, `import std.utf8;` lets you navigate from `utf8.valid` to the selected module’s definition. A line-based Core file uses `import std.utf8`. In Core, `m` in `call m.f` follows the import even if the file also declares `proc m`. References to `f` include qualified calls in open importers.
 
 In the [B-tree library](../../core/std/btree.vive), use **Go to Definition** on `len` inside `read_len`. Both are in `namespace btree`. A member named `namespace` inside a `codes` block leaves this scope unchanged. The outline shows `btree_len` and selects `len` in the source. **Find All References** follows short and full names across open files, including [names selected by `calls`](../../surface/SYNTAX.md#select-calls-from-a-procedure-family). For procedures generated by `static for`, a definition selects the template name, while references distinguish the generated procedures.
 
 In a procedure, type `input.` on a `bytes` parameter for `len` and `stride`. A buffer offers `len` and `capacity`, including through a record field such as `box.data.`. A variant offers `tag` when its cases are visible.
 
+A mutable child offers `len`. In `fn choose(edit left right:mutslice<word>) -> count:word = right.len`, **Go to Definition** on `right` selects the second child. Hover shows `right: mutslice<word>` in a standalone file or a package.
+
 For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout.
+
+In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+such as `..left:Point`, type `left.` to see its members. Hover over
+`left.x` to see the checked type. If a member holds a record, use
+**Go to Definition** on its fields as you would on any other record.
+For a method on a place or array element, `meters[i].read(step)` links to
+the procedure the compiler selected, even when an alias has its own
+method. In a project this includes private procedures visible in the
+current file. Signature help shows the receiver and highlights the
+parameter for `step`. In `if try`, it also tracks destinations after
+omitted inputs. **Find All References** includes calls through the receiver.
 
 ## Typed holes
 
@@ -112,7 +125,7 @@ Each Vive request takes a `textDocument` with the open file's `uri` and current 
 | Request | Additional parameters | Result |
 | --- | --- | --- |
 | `vive/holes` | Optional `fills` object mapping names to replacement strings | The same hole report as the CLI, with proposed edits and ranges relative to the original buffer. Standard completion checks the same draft and computes suggestions only for the marker at the cursor. |
-| `vive/inspect` | `entry` plus either `position` for a whole source line or `pc` for a zero-based Core instruction. Optional `trials` array of replacement lines. Set `shorten` to `true` to [simplify call arguments or integer conversions](../../core/design/checked-declarations.md). | Checked state at the selected site and an independent result for each trial. Project sessions recheck affected packages. |
+| `vive/inspect` | `entry` plus either `position` for a whole source line or `pc` for a zero-based Core instruction. Optional `trials` array of replacement lines. Set `shorten` to `true` to [simplify a binding, update, call or conversion](../../core/design/checked-declarations.md#inspect-a-call). | Checked state at the selected site and an independent result for each trial. Project sessions recheck affected packages. |
 | `vive/checkBodyEdit` | `entry` and `text` containing a complete Surface body including braces | A versioned workspace edit if the proposed body passes the check. For on-disk revisions, use the [body editor](../../surface/EDITING.md). |
 
 ## Other consumers

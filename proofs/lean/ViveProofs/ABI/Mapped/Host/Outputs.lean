@@ -42,7 +42,7 @@ private theorem values (order : InOrder d n k) (done : Tuple.Complete n k slots)
   rw [order] at pos
   obtain ⟨j,jmem,rfl⟩ := List.mem_map.mp pos
   have slot := done _ (List.mem_range.mp jmem)
-  simp [readInteger,liveAt,slot,bind,Except.bind,pure,Except.pure]
+  simp [readScalar,ObjectCodec.raw?,liveAt,slot,bind,Except.bind,pure,Except.pure]
 
 private theorem output (order : InOrder d n k) :
     packet (report true (named d slots)) = Tuple.answer n k true slots := by

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.IOOrder
+import Vive.Source.Paths
 import Vive.Surface.ModuleGraph.Traversal
 import ViveSourceIO
 
@@ -54,6 +55,7 @@ def bundledFile (label : String) (project : FilePath) (files : Std.HashMap Strin
 def entryLabel (name : String) : String :=
   if name.startsWith "std." && !name.endsWith ".vive" &&
       (name.splitOn ".").all (Identifier.valid · true) then name.replace "." "/" ++ ".vive"
+  else if name.startsWith "std/" then Source.PathLiteral.fileName name
   else name
 
 /-- A direct command can name a standard module exactly as a caller imports
@@ -63,7 +65,7 @@ def entryPath (path : FilePath) (files : Std.HashMap String String := {})
   let name := path.toString
   let label := entryLabel name
   unless standardLabel label do return path
-  let lexical := label != name
+  let lexical := name.startsWith "std." && label != name
   let dir ← project.elim IO.currentDir pure
   if lexical && (files.contains name || (← (dir / path).pathExists)) then return path
   let target := dir / label
@@ -72,9 +74,8 @@ def entryPath (path : FilePath) (files : Std.HashMap String String := {})
 /-- The lexical reader keeps the source selected for the parser and
     any independently read disk contents used for freshness checks. -/
 def filesystem (entry : FilePath) (source : Option String) (files : Std.HashMap String String)
-    (standalone : Bool) (entryRead : Option String) : Traversal.Reader (ExceptT String IO) :=
-  let root := entry.parent.getD "."
-  let entryLabel := entry.fileName.getD entry.toString
+    (standalone : Bool) (entryRead : Option String) (root := entry.parent.getD ".")
+    (entryLabel := entry.fileName.getD entry.toString) : Traversal.Reader (ExceptT String IO) :=
   let resolve := fun atFile (site : Site) label => do
     let logical := root / label
     let actual ← overlayPath logical
@@ -99,18 +100,21 @@ open scoped Vive.Analysis.IOOrder in
 /-- Load and parse a lexical import closure. An editor or another source loader may supply
     a complete file overlay; those inputs belong to that caller rather than the filesystem. -/
 def load (path : FilePath) (source : Option String := none) (files : Std.HashMap String String := {})
-    (standalone := false) (entryRead : Option String := none) : IO ModuleGraph := do
+    (standalone := false) (entryRead : Option String := none) (project : Option FilePath := none) : IO ModuleGraph := do
   let requested := (← IO.currentDir) / path
   let entry ← overlayPath requested
-  let reader := filesystem entry source files standalone entryRead
-  let graph ← IO.ofExcept (← (Traversal.collect reader (entry.fileName.getD entry.toString)).run)
+  let root := project.getD (entry.parent.getD ".")
+  let label := project.elim (entry.fileName.getD entry.toString) (Source.relativeImport entry)
+  let reader := filesystem entry source files standalone entryRead root label
+  let graph ← IO.ofExcept (← (Traversal.collect reader label).run)
   return {graph with requested}
 
 /-- Recheck bytes and link destinations for the disk-backed portion of the capture. -/
 def unchanged (g : ModuleGraph) : IO Bool := do
   if g.disk.isEmpty then return true
   let rootFile := g.modules[0]!
-  let reader := filesystem rootFile.path none {} false none
+  let root := Source.labelRoot rootFile.path rootFile.label
+  let reader := filesystem rootFile.path none {} false none root rootFile.label
   try
     let mut seen : Std.HashSet String := {}
     for (label,path) in g.logicalFiles do

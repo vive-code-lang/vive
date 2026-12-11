@@ -22,7 +22,7 @@ private theorem each {xs : Array Stmt} (s : ∀ a ∈ xs, Scans lang (Discovery.
 theorem step {lang : Language} (s : Blocks.Form allowed lang.calls.env a) (heads : ∀ n, allowed n → SupportedHead (Ordinary lang.calls.env) lang n)
     (boolean_ : Ordinary lang.calls.env boolTy) (out : Var) : Scans lang (Discovery.next (old := old) out a) := by
   induction s with
-  | ret val => exact Keeps.discard (probe_range val heads boolean_ (some out) false)
+  | ret val => exact Keeps.discard (probe_range val heads boolean_ (some out) true)
   | binding val note =>
     exact Keeps.bind (Keeps.annotation note) fun hint =>
       Keeps.bind (probe_range val heads boolean_ hint false) fun v => Keeps.local_ _ v

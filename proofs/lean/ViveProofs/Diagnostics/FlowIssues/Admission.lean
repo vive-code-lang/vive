@@ -21,7 +21,7 @@ inductive Issue (d : Proc) (batch : Admission.Bodies) (w : Body) (msg : String) 
   | instruction (failed : VisitFailure batch w msg) (row : Line) (ins : Instr)
       (source : SourceRows.Source d row) (atRow : w.input.body[failed.pc]? = some row)
       (atOp : w.code[failed.pc]? = some ins)
-      (exact_ : msg = s!"{row.location}: {failed.first.cause.text w.input} ({w.input.name}/{label w.input failed.pc}: {String.intercalate " " row.words})")
+      (exact_ : msg = s!"{row.location}: {failed.first.cause.text w.input} ({w.input.sourceName}/{label w.input failed.pc}: {String.intercalate " " row.words})")
 
 theorem issue_iff (batch : Admission.Bodies) (b : Body)
     (aligned : ControlFlow.Aligned b.decl b.code) (kept : SourceRows.Carries d b.input) :

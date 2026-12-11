@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Operands
+import Vive.Core.Reference.ObjectCodec.Carrier
 import Vive.Core.ByteLayout
 import Vive.Core.IndexedBuffer.Operations
 
@@ -31,30 +32,16 @@ def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := 
       if xs[x.start+i]! != ys[y.start+i]! then return false
     return true
   | _ =>
-    let x := IndexedBuffer.materialize (← readSlice slots a)
-    let y := IndexedBuffer.materialize (← readSlice slots b)
-    return x.isEqv y equalInteger
-
-private def matchesOctet (cells : Array Value) (atByte : Nat) (needle : UInt8) : Bool :=
-  match cells[atByte]? with
-  | some (.octet b) => b == needle
-  | _ => false
+    let x ← readSlice slots a
+    let y ← readSlice slots b
+    return IndexedBuffer.equalSlices x y equalInteger
 
 def octetSearchIndex (cells : Array Value) (first stop : Nat) (needle : UInt8) (reverse : Bool) :
     Option Nat :=
-  let forward := List.range (stop - first)
-  (if reverse then forward.reverse else forward).find? (fun i => matchesOctet cells (first+i) needle)
-
-/-- Every result is inside the borrowed interval and selects the requested value. -/
-theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse = some i) :
-    i < stop - first ∧ cells[first+i]? = some (.octet needle) := by
-  unfold octetSearchIndex at hit
-  have member := List.mem_of_find?_eq_some hit
-  have matched := List.find?_some hit
-  constructor
-  · cases reverse <;> simpa using member
-  · simp only [matchesOctet] at matched
-    split at matched <;> simp_all
+  let matchAt (i : Nat) := match cells[first+i]? with
+    | some (.octet b) => b == needle
+    | _ => false
+  IndexedBuffer.findIndex? matchAt reverse 0 (stop - first)
 
 def pushOctet (xs : ByteArray) (cell : Value) : Result ByteArray := do
   let .octet x := cell | throw "reference: expected octet"
@@ -167,8 +154,7 @@ def writeObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat)
     return ((fields.attach.zip shape.layout.offsets).zip items).foldl
       (fun bs ((f,off),v) => writeObject f.val bs (atByte+off) v) data
   | _, v =>
-    let bits := match v with
-      | .word w => w | .octet x => x.toUInt64 | .fp _ x => x.toNat.toUInt64 | _ => unreachable!
+    let bits := (ObjectCodec.raw? v).get!
     let mut bytes := data
     for i in [:shape.layout.size] do
       bytes := bytes.set! (atByte+i) (bits >>> (8*i).toUInt64).toUInt8

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.ListCounts
+import Vive.Core.Check.ParentOrder
 import Vive.Core.Check.Join
 import Vive.Core.Typing.Join
 
@@ -11,28 +11,6 @@ namespace Vive.Core.Check
 open Typing
 open Analysis (Domain)
 
-theorem ordered_unique {xs ys : List Nat} (a : xs.Pairwise (· ≤ ·)) (b : ys.Pairwise (· ≤ ·))
-    (left : xs.Nodup) (right : ys.Nodup) (same : ∀ i, i ∈ xs ↔ i ∈ ys) : xs = ys := by
-  exact (Analysis.ListCounts.perm_of_mem left right same).eq_of_sorted
-    (fun _ _ _ _ => Nat.le_antisymm) a b
-
-private def indexed (n : Nat) (ps : List Nat) :=
-  ((Std.HashSet.ofList ps).toList.filter (· < n)).mergeSort
-
-private theorem indexed_eq (n : Nat) (ps : List Nat) :
-    indexed n ps = (List.range n).filter ps.contains := by
-  unfold indexed
-  let set := Std.HashSet.ofList ps
-  have distinct : set.toList.Nodup := by
-    simpa only [List.Nodup, beq_eq_false_iff_ne] using set.distinct_toList
-  refine ordered_unique ?_ ((List.pairwise_le_range).filter _) ?_
-    (List.filter_sublist.nodup List.nodup_range) ?_
-  · simpa using List.sorted_mergeSort (le := fun a b : Nat => decide (a ≤ b))
-      (by intros; simp_all; omega) (by intros; simp; omega) (set.toList.filter (· < n))
-  · exact (List.mergeSort_perm _ _).nodup_iff.mpr (List.filter_sublist.nodup distinct)
-  · intro i
-    simp [Std.HashSet.mem_toList, Std.HashSet.mem_iff_contains, Std.HashSet.contains_ofList, and_comm]
-
 private theorem joinReads_shape (a b : SlotState) (n : Nat) :
     a.joinReads? b n = if reader a && reader b then
       match (List.range n).filter (a.parents ++ b.parents).contains with
@@ -40,11 +18,11 @@ private theorem joinReads_shape (a b : SlotState) (n : Nat) :
       | p :: rest => some (.fromOrigins p rest)
     else none := by
   change (if reader a && reader b then
-    match indexed n (a.parents ++ b.parents) with
+    match SlotState.orderedParents n a.parents b.parents with
     | [] => none
     | p :: rest => some (SlotState.fromOrigins p rest)
     else none) = _
-  rw [indexed_eq]
+  rw [orderedParents_eq]
 
 private theorem joinReads_result (hit : SlotState.joinReads? a b n = some t) :
     reader a ∧ reader b ∧ t = States.collect n (a.parents ++ b.parents) ∧ States.Plain n t := by
@@ -131,8 +109,8 @@ private inductive Source (slot : Slot) (n : Nat) (a b : SlotState) : SlotState �
   | union (loan : slot.ty.isLoan) (hit : a.joinReads? b n = some t) : Source slot n a b t
   | forget (can : slot.canForget) : Source slot n a b .maybeScalar
 
-private theorem source_of_join (hit : joinDifferent slots i a b = .ok t) :
-    Source slots[i]! slots.size a b t := by
+private theorem source_of_join (hit : joinDifferent slot n a b = .ok t) :
+    Source slot n a b t := by
   simp only [joinDifferent, pure_bind] at hit
   repeat' split at hit <;> try contradiction
   all_goals
@@ -146,8 +124,8 @@ private theorem rank_positive (diff : s ≠ .maybeScalar) : 0 < slotRank n s := 
   · rw [States.rank, if_neg diff]
     split <;> omega
 
-theorem joinDifferent_rank (hit : joinDifferent slots i a b = .ok t) :
-    a = t ∨ slotRank slots.size t < slotRank slots.size a := by
+theorem joinDifferent_rank (hit : joinDifferent slot n a b = .ok t) :
+    a = t ∨ slotRank n t < slotRank n a := by
   cases source_of_join hit with
   | @shared p field left _ =>
     subst a
@@ -155,15 +133,15 @@ theorem joinDifferent_rank (hit : joinDifferent slots i a b = .ok t) :
     | none => exact .inl rfl
     | some ix =>
       right
-      have bound := States.rank_bound slots.size (.borrowed p)
-      change States.rank slots.size (.borrowed p) < slots.size + 3
+      have bound := States.rank_bound n (.borrowed p)
+      change States.rank n (.borrowed p) < n + 3
       omega
   | union loan both => exact joinReads_rank loan both
   | forget =>
     by_cases same : a = .maybeScalar
     · exact .inl same
     right
-    change States.rank slots.size .maybeScalar < _
+    change States.rank n .maybeScalar < _
     rw [States.rank, if_pos rfl]
     exact rank_positive same
 
@@ -201,7 +179,7 @@ theorem Mergeable.weaken (valid : Mergeable slot n s) (step : States.Below slot 
 namespace Join
 
 def choose (slots : Array Slot) (i : Nat) (a b : SlotState) : Result SlotState :=
-  if a != b then joinDifferent slots i a b else .ok a
+  if a != b then joinDifferent slots[i]! slots.size a b else .ok a
 
 /-- A merged slot can retain only parents already held on an incoming edge. -/
 theorem choose_retains (hit : choose slots i a b = .ok v) (hi : parent < slots.size)
@@ -250,7 +228,7 @@ theorem choose_eq : (choose slots i a b).toOption = mergeSlot slots[i]! slots.si
   unfold choose mergeSlot
   by_cases eq : a = b
   · simp [eq,Except.toOption]
-  simp only [eq, if_false, bne_iff_ne, if_pos eq, joinDifferent, inline, pure_bind]
+  simp only [eq, if_false, bne_iff_ne, if_pos eq, joinDifferent, pure_bind]
   unfold shared
   generalize a.joinReads? b slots.size = x
   cases a with

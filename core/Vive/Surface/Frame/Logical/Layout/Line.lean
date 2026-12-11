@@ -50,8 +50,9 @@ def functionHead (line : Array Token) (i : Nat) :=
   word line i "fn" || (word line i "move" && word line (i+1) "fn")
 
 /-- A place or call named `fn` ends at the next declaration. A lexical
-    function has a body and may group bare parameters or results. -/
-def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
+    function may group bare parameters or results. When reading a template
+    row, its body may start on the next row. -/
+def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool := Id.run do
   unless functionHead ts start do return false
   let first := if word ts start "move" then start+2 else start+1
   let mut grouped := ts[first]?.any fun t => Identifier.valid t.text || ["..","&","?"].contains t.text
@@ -64,7 +65,7 @@ def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
       if key == "->" || key == "!" then grouped := true
     if key == "(" || key == "[" then depth := depth + 1
     if key == ")" || key == "]" then depth := depth - 1
-  return false
+  return bodyFollows
 
 def functionBinding (line : Array Token) (eq : Nat) :=
   word line eq "=" && functionBody line (eq+1)
@@ -76,6 +77,13 @@ def arrow (line : Array Token) : Option Nat :=
 
 def usingName (ts : Array Token) (i : Nat) :=
   if word ts (i+1) "on" && word ts (i+2) "fail" then i+3 else i+1
+
+/-- An indented body completes a stored function. A propagated call
+    or a complete expression body starts an ordinary cleanup scope. -/
+def storedHeader (line : Array Token) :=
+  word line (usingName line 0 + 1) ":" && line.back!.text != "?" &&
+    (line.findIdx? (fun t => t.text == ":=" || t.text == "=")).any (fun eq =>
+      functionHead line (eq+1) && (line.back!.text == "=>" || !functionBody line (eq+1)))
 
 def usingBlock (line : Array Token) :=
   let i := usingName line 0
@@ -181,7 +189,7 @@ def tableUpdate (line : Array Token) :=
 def ending (line : Array Token) (opens : Bool) : Ending :=
   let first := line[0]!
   if opens then
-    if first.text == "using" then .binding first else .block first
+    if first.text == "using" && !storedHeader line then .binding first else .block first
   else if line.back!.text == ":" then .complete else .semi first.toSite
 
 def spell (path : String) (line : Array Token) : Form → Except String Emission

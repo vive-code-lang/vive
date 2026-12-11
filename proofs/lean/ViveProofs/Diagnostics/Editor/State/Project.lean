@@ -48,7 +48,7 @@ theorem frame_index (doc : Document) : anchors (Project.frameIndex doc spec img 
   change anchors idx = anchors {doc} at own
   dsimp only
   repeat' first
-    | simp only [private_anchors,frames_anchors,types_anchors,Id.run,qualified_anchors,step]
+    | simp only [private_anchors,frames_anchors,methods_anchors,types_anchors,Id.run,qualified_anchors,step]
     | assumption
     | split
     | apply retaining_anchors <;> intros

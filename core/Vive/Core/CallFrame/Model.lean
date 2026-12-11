@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
+import Vive.ControlFlow.Reachable
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.Reachable.Fold
 
@@ -67,21 +68,31 @@ def intact (code : Array Instr) (ok : Bool) (at_ : Nat × Bool) : Bool :=
   | some _ => true
   | none => false
 
+/-- A visited state pairs the instruction with whether it still holds the input. -/
+@[inline] def pointIndex (pt : Nat × Bool) : Nat :=
+  2 * pt.1 + pt.2.toNat
+
 def checks (lookup : Bodies) (plan : Plan) (key : Claim) : Bool :=
   (lookup key.1).any fun code =>
-    allFromRoots [(0,true)] (edges code plan key.2.1) (intact code key.2.2)
+    ControlFlow.allIndexed (2 * code.size) pointIndex [(0,true)]
+      (fun pt => advance code plan key.2.1 pt.1 pt.2) (intact code key.2.2)
 
 def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup plan)
 
 def validates (p : Checked) (plan : Plan) := closed (bodies p) plan
 
-/-- Only follow operands that could affect a sparse table or a compact cursor. -/
-def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
-  code.toList.flatMap fun instr =>
-    match instr with
+/-- Visit forwarding occurrences in call and operand order. A single
+    actual may occupy more than one formal position. -/
+@[inline] def forwardsWith (code : Array Instr) (select : String → List Nat → α) (wanted : α → Nat → Bool) :
+    List Formal :=
+  code.toList.flatMap fun
     | .step (.call name _ args _) .. =>
-      Analysis.Indexed.filterMap args fun j a => if wanted a then some (name,j) else none
+      let slots := select name args
+      Analysis.Indexed.filterMap args fun j a => if wanted slots a then some (name,j) else none
     | _ => []
+
+def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
+  forwardsWith code (fun _ _ => wanted) id
 
 def track (slots : Std.HashSet Nat) : Instr → Std.HashSet Nat
   | .step (.sinit i (.lit _)) .. | .step (.compactKeep i _) .. => slots.insert i
@@ -101,12 +112,8 @@ abbrev Parents := Std.HashMap Formal (List Formal)
 def exits (k : Formal) : List Claim := [(k.1,k.2,true),(k.1,k.2,false)]
 def formal (k : Claim) : Formal := (k.1,k.2.1)
 
-def parents (lookup : Bodies) (work : List Formal) : Parents := Id.run do
-  let mut back := {}
-  for key in work do
-    for child in children lookup key do
-      back := back.alter child fun old => some (key :: old.getD [])
-  return back
+@[inline] def addParents (back : Parents) (parent : Formal) (targets : List Formal) :=
+  targets.foldl (fun back child => back.alter child fun old => some (parent :: old.getD [])) back
 
 /-- The scheduling index affects which claim we check next. It has no
     authority to add or invalidate a claim. -/
@@ -115,7 +122,7 @@ def revisit (back : Parents) (k : Claim) (todo : List Claim) (queued : Plan) :=
     (exits parent).foldl (init := acc) fun (rest,seen) key =>
       if seen.contains key then (rest,seen) else (key::rest,seen.insert key)
 
-private theorem smaller (p : Plan) (h : k ∈ p) : (p.erase k).size < p.size := by
+theorem erase_smaller (p : Plan) (h : k ∈ p) : (p.erase k).size < p.size := by
   have live := Std.HashSet.isEmpty_eq_false_iff_exists_mem.mpr ⟨k,h⟩
   rw [Std.HashSet.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at live
   rw [Std.HashSet.size_erase,if_pos h]
@@ -132,45 +139,29 @@ def drain (lookup : Bodies) (back : Parents) (plan : Plan) (pending : List Claim
     else drain lookup back plan ks (queued.erase k)
 termination_by (plan.size,pending.length)
 decreasing_by
-  · exact Prod.Lex.left _ _ (smaller _ _bad.1)
+  · exact Prod.Lex.left _ _ (erase_smaller _ _bad.1)
   · exact Prod.Lex.right _ (Nat.lt_succ_self _)
-
-private def settle (lookup : Bodies) (plan : Plan) : Plan :=
-  match _found : plan.toList.find? (fun k => !checks lookup plan k) with
-  | none => plan
-  | some k => settle lookup (plan.erase k)
-termination_by plan.size
-decreasing_by exact smaller _ (Std.HashSet.mem_toList.mp (List.mem_of_find?_eq_some _found))
-
-/-- Finalize a solver with a caller-supplied reverse index. -/
-def solve (lookup : Bodies) (back : Parents) (plan : Plan) (pending : List Claim) (queued : Plan) :=
-  settle lookup (drain lookup back plan pending queued)
-
-theorem solve_closed : closed lookup (solve lookup back plan todo queued) := by
-  have finish (p : Plan) : closed lookup (settle lookup p) := by
-    fun_induction settle lookup p
-    · rename_i h
-      rw [settle,h]
-      simpa [closed,List.all_eq_true,List.find?_eq_none] using h
-    · rename_i h ih
-      rw [settle,h]; exact ih
-  exact finish _
-
-theorem settled (ok : closed lookup (drain lookup back plan todo queued)) :
-    solve lookup back plan todo queued = drain lookup back plan todo queued := by
-  have h : (drain lookup back plan todo queued).toList.find? (fun k => !checks lookup (drain lookup back plan todo queued) k) = none := by
-    simpa [closed,List.all_eq_true,List.find?_eq_none] using ok
-  rw [solve,settle,h]
 
 def discovery (lookup : Bodies) (needs : List Formal) :=
   reachableFromRoots needs fun k => .ok (children lookup k)
 
+/-- Expand each formal once. Its forwarding occurrences provide both the next
+    formals to visit and the reverse edges for later rechecks. -/
+def discoveryIndex (lookup : Bodies) (needs : List Formal) : List Formal × Parents :=
+  match foldFromRoots needs (row lookup) (fun r => .ok r.2) record ([],{}) with
+  | .ok out => (out.value.1.reverse,out.value.2)
+  | .error _ => ([],{})
+where
+  @[inline] row (lookup : Bodies) (key : Formal) := (key,children lookup key)
+  @[inline] record (acc : List Formal × Parents) (r : Formal × List Formal) :=
+    (r.1 :: acc.1,addParents acc.2 r.1 r.2)
+
 def inferFrom (lookup : Bodies) (needs : List Formal) : Plan :=
   if needs.isEmpty then {} else
-  let work := (discovery lookup needs).toOption.getD []
+  let (work,back) := discoveryIndex lookup needs
   let claims := work.flatMap exits
   let plan := Std.HashSet.ofList claims
-  drain lookup (parents lookup work) plan claims plan
+  drain lookup back plan claims plan
 
 def infer (p : Checked) : Plan :=
   inferFrom (bodies p) (p.procs.flatMap fun q => demands q.code)

@@ -34,7 +34,7 @@ private theorem in_pool {ts : Table} {name : String} (found : ts[name]? = some t
     | some b =>
       cases b with
       | alias => simp [cell,hit] at num
-      | integer _ => exact .inr (ViveProofs.Surface.Intrinsic.interval hit).1
+      | integer _ => exact .inr (ViveProofs.Surface.Intrinsic.representation hit).1
 
 private def unseen (ps : List Key) (ns : Names) := ps.filter fun k => !ns.contains k
 

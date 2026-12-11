@@ -22,32 +22,32 @@ private theorem picked : blocked cfg g (.joining a site cut l r) tick =
   cases branches l r <;> try rfl
   by_cases even : tick%2 = 0 <;> simp [Branch.pick,even]
 
-/-- Test every selectable activation. A fault or ready join is a step of
-    its own, so it cannot block on a worker instruction. -/
-@[specialize] def allBlocked (test : Scheduler.Activation → Bool) : Task → Bool
+/-- Every selectable turn reaches an activation satisfying the test.
+    A propagating fault or ready join is a turn of its own. -/
+@[specialize] def allSelectable (test : Scheduler.Activation → Bool) : Task → Bool
   | .active a => test a
   | .returned .. => false
-  | .joining _ _ _ l r => (branches l r).stalled (allBlocked test l) (allBlocked test r)
+  | .joining _ _ _ l r => (branches l r).stalled (allSelectable test l) (allSelectable test r)
 
 def stalled (cfg : RunOptions) (g : Store) :=
-  allBlocked fun a => blocks g (Authority.action cfg a)
+  allSelectable fun a => blocks g (Authority.action cfg a)
 
-theorem allBlocked_visit {advance : Scheduler.Activation → σ → Result (Task × σ)} {test : Scheduler.Activation → Bool}
+theorem allSelectable_visit {advance : Scheduler.Activation → σ → Result (Task × σ)} {test : Scheduler.Activation → Bool}
     (stays : ∀ a, test a → advance a host = .ok (.active a,host))
-    (wait : allBlocked test task) : Scheduler.visit advance tick host task = .ok (task,host) := by
+    (wait : allSelectable test task) : Scheduler.visit advance tick host task = .ok (task,host) := by
   induction task generalizing tick with
   | active a => exact stays a wait
   | returned => contradiction
   | joining a site cut l r il ir =>
-    rw [allBlocked] at wait
+    rw [allSelectable] at wait
     rcases (branches l r).atTick tick with finished | left | right
     · rw [finished] at wait; contradiction
-    · have pending : allBlocked test l := by
+    · have pending : allSelectable test l := by
         rcases left with side | ⟨side,_⟩ <;> rw [side] at wait
         · exact wait
         · exact (Bool.and_eq_true_iff.mp wait).1
       exact JoinStep.runs (.left left (il pending))
-    · have pending : allBlocked test r := by
+    · have pending : allSelectable test r := by
         rcases right with side | ⟨side,_⟩ <;> rw [side] at wait
         · exact wait
         · exact (Bool.and_eq_true_iff.mp wait).2
@@ -77,7 +77,7 @@ theorem stalled_iff (t : Task) : stalled cfg g t = true ↔ Deadlocked cfg g t :
   | active | returned => exact ⟨fun h _ => h,fun all => all 0⟩
   | joining _ _ _ l r il ir =>
     unfold Deadlocked
-    simp only [picked,stalled,allBlocked]
+    simp only [picked,stalled,allSelectable]
     exact agreement _ il ir
 
 instance (cfg g t) : Decidable (Deadlocked cfg g t) :=

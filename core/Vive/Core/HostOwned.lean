@@ -1,3 +1,4 @@
+import Vive.Analysis.NameIndex
 import Vive.Core.IR.Declarations
 
 namespace Vive.Core.HostOwned
@@ -7,24 +8,40 @@ structure Grant where
   origin : String
   binding : HostOwnedBinding
 
-/-- Only an explicit host grant for the declaring module attaches drop authority.
-    A grant cannot turn a structural record or a resource into an opaque type. -/
+def validBinding (b : HostOwnedBinding) : Bool :=
+  !b.typeIdentity.isEmpty && b.size > 0 && b.alignment > 0 &&
+    b.alignment &&& (b.alignment - 1) == 0 && b.size % b.alignment == 0 &&
+    Foreign.isCSymbol b.dropSymbol
+
+def Grant.check (g : Grant) (declaration : Option Record) : Result Unit := do
+  let some r := declaration | throw s!"unknown opaque declaration '{g.declaration}'"
+  unless r.isHostOwned && !r.isResource && r.origin == g.origin do
+    throw s!"'{g.declaration}': host grant requires its exact opaque declaring module"
+  unless validBinding g.binding do
+    throw s!"'{g.declaration}': invalid nonzero Rust geometry or destructor symbol"
+
+/-- Check unique grants in request order, then attach them in declaration
+    order. Only the opaque type's declaring module can receive drop authority. -/
 def bind (p : Program) (grants : List Grant) : Result Program := do
-  unless (grants.map (·.declaration)).eraseDups.length == grants.length do
-    throw "duplicate opaque host grant"
-  let mut records := p.records
-  for grant in grants do
-    let some record := records.find? (·.name == grant.declaration)
-      | throw s!"unknown opaque declaration '{grant.declaration}'"
-    unless record.isHostOwned && !record.isResource && record.origin == grant.origin do
-      throw s!"'{grant.declaration}': host grant requires its exact opaque declaring module"
-    let b := grant.binding
-    unless !b.typeIdentity.isEmpty && b.size > 0 && b.alignment > 0 &&
-        b.alignment &&& (b.alignment - 1) == 0 && b.size % b.alignment == 0 &&
-        Foreign.isCSymbol b.dropSymbol do
-      throw s!"'{grant.declaration}': invalid nonzero Rust geometry or destructor symbol"
-    records := records.map fun r => if r.name == grant.declaration then { r with hostBinding := some b } else r
-  return { p with records }
+  match grants with
+  | [] => return p
+  | [g] =>
+    g.check (p.records.find? (·.name == g.declaration))
+    let records := p.records.map fun r =>
+      if g.declaration == r.name then { r with hostBinding := some g.binding } else r
+    return { p with records }
+  | _ :: _ :: _ =>
+    let .ok bindings := Analysis.NameIndex.checked "opaque host grant" Grant.declaration grants
+      | throw "duplicate opaque host grant"
+    let check := fun (lookup : String → Option Record) =>
+      grants.forM fun g => g.check (lookup g.declaration)
+    -- Branch outside the traversal so compiled lookups share one index.
+    let validation := if grants.length ≤ 4 then check (fun name => p.records.find? (·.name == name))
+      else check (Analysis.NameIndex.first Record.name p.records).get
+    validation
+    let records := p.records.map fun r =>
+      (bindings.get r.name).elim r fun g => { r with hostBinding := some g.binding }
+    return { p with records }
 
 def bindMetadata (source : String) (p : Program) : Result Program := do
   let mut result : Array Grant := #[]

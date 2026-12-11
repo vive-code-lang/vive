@@ -91,6 +91,7 @@ theorem written (done : Request.produce r prev f = .ok product) :
     rw [bound]; rfl
   obtain ⟨_,_,more⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok more
+  simp only [Vive.Compiler.Package.publicationRows_eq] at done
   cases done
   refine ⟨j,s.rows,ready,values,?_⟩
   intro pair mem

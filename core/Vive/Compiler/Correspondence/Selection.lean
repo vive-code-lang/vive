@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link
-import Vive.Compiler.Correspondence.Selection.Instances
-import Vive.Compiler.Package.Unit
+import Vive.Compiler.Correspondence.Selection.Inputs
 import Vive.Core.Check.Resolve
 import Vive.Core.Instantiation.Callees
 import Vive.Core.SSA.Physical
@@ -12,40 +11,6 @@ import Vive.Core.TypeLayout
     linked output. Only its list of concrete worker names is a proposal. -/
 namespace Vive.Compiler.Correspondence.Selection
 open Core Reference
-
-structure Inputs where
-  definition : String → Option Package.Body
-  bindings : MethodTable
-  records : List Record
-  external : String → Option Package.Member := fun _ => none
-
-def standalone (input : Checked) : Inputs :=
-  {definition := fun n => (input.findProc? n).map Package.Body.pack,
-   bindings := input.methods, records := input.records}
-
-private def definition (m : Package.Member) (name : String) : Option Package.Body := do
-  let body ← m.body
-  if m.signature.name = name ∧ SameContract m.signature body.decl then some body else none
-
-/-- Inspect the original archive members, before coalescing or rechecking a
-    specialized worker. An opaque signature is never evidence for a body. -/
-def packages (units : List Package.Unit) : Inputs :=
-  let body := fun name => units.findSome? fun u => u.members.findSome? (definition · name)
-  let external := fun name => units.findSome? fun u =>
-    u.members.find? (fun m => m.signature.name == name && m.body.isNone)
-  ⟨body,units.flatMap (·.methods),(units.flatMap (·.records)).eraseDups,external⟩
-
-theorem package_member (read : (packages units).definition name = some raw) :
-    ∃ u ∈ units, ∃ m ∈ u.members, m.signature.name = name ∧
-      m.body = some raw ∧ SameContract m.signature raw.decl := by
-  obtain ⟨u,included,member⟩ := List.exists_of_findSome?_eq_some read
-  obtain ⟨m,owner,h⟩ := List.exists_of_findSome?_eq_some member
-  cases body : m.body <;> simp only [definition,body,bind,Option.bind,reduceCtorEq] at h
-  split at h
-  · rename_i agrees
-    cases h
-    exact ⟨u,included,m,owner,agrees.1,body,agrees.2⟩
-  · contradiction
 
 /-- Apply priority across all contributing units. In particular an exact
     binding from a dependency wins over a local default. -/
@@ -208,7 +173,8 @@ theorem specializedLiteral_result
   · obtain ⟨_,_,_,_,_,_,words,_⟩ := stride
     simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words]
   · obtain ⟨query,_,_,words,_⟩ := layout
-    cases query <;> simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words,Source.LayoutQuery.op]
+    cases query <;> simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words,
+      Source.LayoutQuery.op,Source.LayoutQuery.fromOp?]
 
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr

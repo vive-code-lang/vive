@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.InputArity
+import Vive.Core.Decimal
+import Vive.Identifier.Qualified
 import Lean.Data.Json
 import Vive.Surface.Types
 import Vive.Surface.Operations.Diagnostics
-import Vive.Surface.Provider.Errors
+import Vive.Surface.CoreRejection
 
 namespace Vive.Surface.Driver
 open Lean
@@ -32,10 +34,14 @@ def integerJson (number : Int) : Json :=
 /-- Accept the same unquoted inputs as package calls, or one JSON array. -/
 def inputArray (args : List String) : Except String (Array Json) := do
   let values : List Json ← args.mapIdxM fun i arg => do
-    if let some n := arg.toInt? then return integerJson n
-    if arg.startsWith "hex:" || arg.startsWith "span:" then return .str arg
-    (Json.parse arg).mapError fun reason =>
-      s!"--inputs argument {i+1} must be a decimal integer, true, false, hex:bytes, span:words or JSON ({reason})"
+    if let some n := Core.decimalInt? arg then return integerJson n
+    if arg.startsWith "hex:" || arg.startsWith "span:" || arg.startsWith "bits:" then return .str arg
+    let value ← (Json.parse arg).mapError fun reason =>
+      s!"--inputs argument {i+1} must be a number, true, false, hex:bytes, span:words, bits:word or JSON ({reason})"
+    -- JsonNumber's integer mantissa loses the sign of a decimal zero.
+    if let .num n := value then
+      if n.mantissa == 0 && arg.startsWith "-" then return .str arg
+    return value
   match values with
   | [.arr xs] => return xs
   | _ => return values.toArray
@@ -103,38 +109,32 @@ def observeWord (types : TypeEnv) (result : Ty) (word : Nat) : Except String Jso
   let signed := (types.domain result).any (·.lower < 0)
   return integerJson (if signed && 2^63 ≤ word then (word : Int) - 2^64 else word)
 
-def observed (types : TypeEnv) (result : Ty) (raw : Json) : Except String Json := do
-  match ← raw.getObjValAs? String "status" with
-  | "err" => return json [("status","trap")]
-  | "ok" =>
-    let rows ← (← raw.getObjVal? "rows").getArr?
-    let values : Array Nat := rows.filterMap fun row => (row.getObjValAs? Nat "word").toOption
-    let #[word] := values | throw "unexpected Core result shape"
-    let value ← observeWord types result word
-    return json [("status","ok"),("value",value)]
-  | _ => throw "unexpected Core result status"
+def observeScalar (types : TypeEnv) (result : Ty) (ok : Bool) (words : List Nat) : Except String Json := do
+  unless ok do return json [("status","trap")]
+  let [word] := words | throw "unexpected Core result shape"
+  let value ← observeWord types result word
+  return json [("status","ok"),("value",value)]
 
-/-- Lower-level diagnostics retain the source location in their text across Core admission.
-    The CLI presents the structured Surface record on the JSON wire. -/
-def diagnostic? (message : String) : Option Json := do
+/-- A file name can start with S_ or contain separators. A diagnostic code
+    follows a complete token location and occupies a field of its own. -/
+def diagnostic? (message : String) : Option Json :=
   let (message,details) := Operations.Diagnostics.separateDetails message
   let parts := message.splitOn ": "
-  let pair := parts.zipIdx.find? fun (s,_) => s.startsWith "S_"
-  let (code,i) ← pair
-  let location := String.intercalate ": " (parts.take i)
-  let pieces := (location.splitOn ":").reverse
-  let col :: line :: path := pieces | none
-  let line ← line.toNat?
-  let col ← col.toNat?
-  let file := String.intercalate ":" path.reverse
-  let fields := [("code",toJson code),("line",toJson line),("column",toJson col),
-    ("message",toJson (String.intercalate ": " (parts.drop (i+1))))]
-  return json (fields ++ (details.toList.map fun d => ("details",d)) ++ (if file.isEmpty || file == "<source>" then [] else [("source",toJson file)]))
+  parts.zipIdx.findSome? fun (code,i) => do
+    guard (code.startsWith "S_" && Identifier.valid code)
+    let location := String.intercalate ": " (parts.take i)
+    let (row,col) ← splitAtLast? location ':'
+    let (file,line) := (splitAtLast? row ':').getD ("",row)
+    let line ← line.toNat?
+    let col ← col.toNat?
+    let fields := [("code",toJson code),("line",toJson line),("column",toJson col),
+      ("message",toJson (String.intercalate ": " (parts.drop (i+1))))]
+    return json (fields ++ (details.toList.map fun d => ("details",d)) ++ (if file.isEmpty || file == "<source>" then [] else [("source",toJson file)]))
 
 def toolError (message : String) : Json := json [("status","tool-error"),("message",message)]
 
 def failure (e : IO.Error) : UInt32 × Json :=
-  if let some d := Provider.rejection? e.toString then (2,json [("status","rejected"),("diagnostic",d)])
+  if let some d := CoreRejection.read? e.toString then (2,json [("status","rejected"),("diagnostic",d)])
   else if let some d := diagnostic? e.toString then (2,json [("status","rejected"),("diagnostic",d)])
   else (3,toolError e.toString)
 

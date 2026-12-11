@@ -17,9 +17,13 @@ private def region (index : Nat) (ty : String) (values : List String) (writable 
     [s!"  for (size_t i = 0; i < {size}; ++i) printf(\"%02x\", (unsigned){name}[i]);","  putchar('\\n');"] else []
   ⟨[(pointer,name),("size_t",size)],some ("  " ++ ty ++ " " ++ name ++ "[] = {" ++ initializer ++ "};"),observe⟩
 
+private def number (rep : Core.IntRep) (n : UInt64) : ArgumentC :=
+  {parameters := [(rep.ctype,s!"({rep.ctype})UINT64_C({n})")]}
+
 private def argument (i : Nat) (a : Argument) : ArgumentC :=
   match a.value with
-  | .word rep n => {parameters := [(rep.ctype,s!"({rep.ctype})UINT64_C({n})")]}
+  | .word rep n => number rep n
+  | .fp p bits => number p.hostRep bits.toNat.toUInt64
   | .boolean b => {parameters := [("bool",toString b)]}
   | .bytes data writable => region i "uint8_t" (data.data.toList.map (toString ·.toNat)) writable
   | .span data => region i "uint64_t" (data.toList.map fun n => s!"UINT64_C({n})") false

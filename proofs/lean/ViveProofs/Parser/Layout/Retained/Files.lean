@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources.Files
 import ViveProofs.Parser.Layout.Retained.Pending
 
 /-! Logical sources returned by the whole-program file catalog are
@@ -67,24 +68,17 @@ abbrev FileFrame := FileEntry Payload
 
 theorem document_source {prepare : String → α → β} (found : (indexDocuments inputs prepare)[file]? = some doc) :
     ∃ text, inputs.lookup file = some text ∧ (file,text) ∈ inputs ∧ doc.get = prepare file text := by
-  induction inputs with
-  | nil => simp [indexDocuments] at found
-  | cons head tail ih =>
-    rcases head with ⟨path,text⟩
-    simp only [indexDocuments,List.foldr_cons,Std.HashMap.getElem?_insert,beq_iff_eq] at found
-    by_cases same : path = file
-    · subst path
-      simp only [↓reduceIte,Option.some.injEq] at found
-      subst doc
-      exact ⟨text,by simp [List.lookup],by simp,rfl⟩
-    · rw [if_neg same] at found
-      obtain ⟨source,read,mem,made⟩ := ih found
-      have other : (file == path) = false := by simpa using Ne.symm same
-      exact ⟨source,by simpa [List.lookup,other] using read,List.mem_cons_of_mem _ mem,made⟩
+  rw [indexDocuments,Vive.Analysis.Associations.lookup_indexBy] at found
+  obtain ⟨⟨path,text⟩,hit,rfl⟩ := Option.map_eq_some'.mp found
+  have same : path = file := by simpa using List.find?_some hit
+  subst path
+  refine ⟨text,?_,List.mem_of_find?_eq_some hit,rfl⟩
+  rw [← Vive.Analysis.Associations.lookup_table]
+  exact (Vive.Analysis.Associations.lookup_indexBy Prod.fst Prod.snd inputs file).trans (by rw [hit]; rfl)
 
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileFrame files q.decl.origin proc s) := by
-  unfold fileCatalog at ok
+  unfold fileCatalog FileSource.catalog at ok
   obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
   dsimp only at cell
   obtain ⟨provider,_,cell⟩ := bind_ok cell
@@ -95,9 +89,10 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
   · cases cell
   obtain ⟨_,_,cell⟩ := bind_ok cell
   obtain ⟨slices,_,cell⟩ := bind_ok cell
-  rcases projection_origin cell with synthetic | ⟨proc,resolve,worker,name,same,body⟩
+  rcases projection_origin cell with synthetic | ⟨proc,lookup,worker,name,same,origin,body⟩
   · exact ⟨q,member,rfl,.inl synthetic⟩
   refine ⟨q,member,rfl,.inr ⟨proc.name,name,?_⟩⟩
+  rw [←origin]
   split at body
   · obtain ⟨_,_,body⟩ := bind_ok body
     split at body <;> cases body
@@ -107,7 +102,9 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
     obtain ⟨unit,_,mem,made⟩ := document_source found
     rw [made] at body
     dsimp only at body
-    obtain ⟨env,_,body⟩ := bind_ok body
+    obtain ⟨reader,mapped,body⟩ := bind_ok body
+    unfold Except.map at mapped
+    split at mapped <;> cases mapped
     obtain ⟨authored,hit,body⟩ := bind_ok body
     cases authored with
     | some a =>

@@ -3,7 +3,7 @@ import Vive.C.Mapped.Worker.Execution
 import Vive.Core.Native.MappedC.Fields
 import Vive.C.Statement
 import Vive.Core.Optimize.Elision.Flow
-import Vive.Core.Check.LoanLiveness
+import Vive.Core.Check.LoanLiveness.Demand
 import Vive.Core.Native.ScalarC.Words
 
 /-!

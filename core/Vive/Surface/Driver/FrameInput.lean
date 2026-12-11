@@ -2,8 +2,7 @@
 import Vive.Compiler.Load
 import Vive.Source.Signature.Render
 import Vive.Surface.Driver.Origins
-import Vive.Surface.Authoring.Graph
-import Vive.Surface.Program
+import Vive.Surface.Driver.Module
 
 namespace Vive.Surface.Driver
 open Lean _root_.System
@@ -33,11 +32,13 @@ structure Input where
   root : Source.Module
   files : Source.Files
   values? : Option Surface.Frontend
+  providers : List String
   checked : Core.Checked
   physical : Thunk Source.Module
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
-def capture (path : FilePath) (source : FileInput) (r : Json) : IO (Source.Files × Option Surface.Frontend) := do
+def capture (path : FilePath) (source : FileInput) (r : Json) :
+    IO (Source.Files × Option Surface.Frontend × List String) := do
   let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
   let dir := entry.parent.getD "."
   let mut supplied := [(entry.toString,source.text)]
@@ -45,15 +46,15 @@ def capture (path : FilePath) (source : FileInput) (r : Json) : IO (Source.Files
     for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
       let actual ← ModuleGraph.overlayPath (dir / name)
       unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
-  let initial ← match source with
-    | .raw _ => pure ({} : Source.Snapshot)
-    | .modules graph => do
-      let (_,frame,values?) ← IO.ofExcept (Source.frameGraph graph)
-      pure (Source.Snapshot.withFrame {} entry.toString graph frame values?)
-  let snap ← Source.Snapshot.capture [entry] supplied {} initial
-  return (← IO.ofExcept snap.toFiles.bindFrameImports,snap.entryValues?)
+  let graph := match source with
+    | .raw _ => none
+    | .modules graph => some graph
+  let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles r))
+  let (files,values) ← Source.loadEntry entry supplied graph providers
+  let selected := ((files.dependencies.getD entry.toString []).take providers.length).reverse
+  return (files,values,selected)
 
-/-- Export readonly obligations and the loans inferred from logical
+/-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
 private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Source.Module :=
   let args := Std.HashMap.ofList (procs.map fun p => (p.name,p.args))
@@ -61,7 +62,7 @@ private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Sou
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
     let inferred := (args[Source.Targets.name p.name]?).elim [] (inferredLoanTypes p.frame)
-    if inferred.isEmpty then return if p.frame.hasReads then d.writeFrame p.frame else d
+    if inferred.isEmpty then return if p.frame.hasAccessModes then d.writeFrame p.frame else d
     let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
     let entry := p.frame.entry.map fun
       | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
@@ -69,13 +70,20 @@ private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Sou
     return d.writeFrame {p.frame with entry}
   {root with declarations}
 
+/-- File capture has already succeeded. Preserve token diagnostics from
+    lowering and classify pure Core refusals before crossing into IO. -/
+private def admitted (files : Source.Files) (result : Except String α) : IO α :=
+  IO.ofExcept <| result.mapError fun why =>
+    if (diagnostic? why).isSome then why
+    else (CoreRejection.admission files.sourcePaths.toList why).compress
+
 def load (path : FilePath) (source : FileInput) (r : Json) : IO Input := do
-  let (files,values?) ← capture path source r
-  let modules ← IO.ofExcept files.modules
-  let program := (← IO.ofExcept (Frontend.declarations modules)).program
-  let checked ← IO.ofExcept (Core.check program)
+  let (files,values?,providers) ← capture path source r
+  let modules ← admitted files files.modules
+  let program := (← admitted files (Frontend.declarations modules)).program
+  let checked ← admitted files (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨Frame.moduleName path.toString source.text,root,files,values?,checked,
+  return ⟨Frame.moduleName path.toString source.text,root,files,values?,providers,checked,
     Thunk.mk (fun _ => physicalModule root program.procs)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
@@ -88,26 +96,24 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
   let mut lookups : Std.HashMap (String × String) Authoring.LibraryLookup := {}
   for (path,src) in i.files.texts do
     if let some capture := i.files.surfaceCaptures[path]? then
-      let parent := (FilePath.mk path).parent.getD "."
+      let parent := Source.labelRoot path capture.entry
       for (name,target) in capture.logicalFiles do
         if name == capture.entry then continue
         let logical := Source.relativeImport (parent / name) dir
         links := links.push (logical,target)
         if ModuleGraph.standardLabel name then
           lookups := lookups.insert (logical,target) ⟨name,true,some parent.toString⟩
-    -- Value modules have lexical imports above and inferred provider
-    -- roots here. The latter have no authored file import to pair with.
-    if i.files.surfaceModules.contains path then
-      for target in (i.files.dependencies.getD path []).reverse do
-        links := links.push (Source.relativeImport target dir,target)
-      continue
+    let imports := if i.files.surfaceModules.contains path then #[] else i.files.importsAt path src
     let owner := i.files.frames[path]?.bind (·.sourceModule)
-    for (dep,target) in i.files.importsAt path src do
+    for (dep,target) in imports do
       let (name,requested) := Source.importPath path owner dep.name
       let logical := Source.relativeImport requested dir
       links := links.push (logical,target)
       if ModuleGraph.standardLabel name then
         lookups := lookups.insert (logical,target) ⟨name,!Source.FileImport.isPath dep.name,none⟩
+    if i.files.surfaceCaptures.contains path || (path == root.toString && !i.providers.isEmpty) then
+      for target in i.files.providerRoots path imports.size do
+        links := links.push (Source.relativeImport target dir,target)
   return ⟨⟨label,links⟩,Std.HashMap.ofList i.files.sourceTexts,toJson i.root.imports,lookups⟩
 
 end FrameRequest

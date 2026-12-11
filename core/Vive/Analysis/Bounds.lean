@@ -1,3 +1,4 @@
+import Std.Data.HashSet.Basic
 import Vive.System.Primitive
 import Vive.Analysis.CallEffects
 import Vive.Analysis.Flow
@@ -712,7 +713,7 @@ theorem call_step {f : Proc Standard.Ctx Standard.Op Standard.Cut} {tk : Publish
     (enter : Rep d t args.1.1) (leave : Rep d u returned.1.1) :
     Step (graph f) pc x.1.1 (pick (yes,no) b) y.1.1 := by
   refine ⟨.frame (List.range cut.1.1), ?_, (CallEffects.fromCall
-    (Constants.checkedCall (callee := callee) (yes := yes) (no := no) (b := b) split joined enter leave)).frame, by simp⟩
+    (checkedCall (callee := callee) (yes := yes) (no := no) (b := b) split joined enter leave)).frame, by simp⟩
   cases b <;> simp [graph, Array.getElem?_map, atPC, outgoing, pick]
 
 /-- Only promote facts for accesses that can consume them in this procedure. -/

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Visibility
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Preparation
 
 /-! Projecting a caller preserves the complete call preflight and the
 parked arguments. Restoration uses only the callee's formal positions. -/

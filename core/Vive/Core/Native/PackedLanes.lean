@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Native.PackedLanes.Expressions
 import Vive.Core.Native.LaneSchedule
 import Vive.Core.Native.Floating
@@ -163,15 +164,15 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   let facts := plan.castFacts
   let early? := plan.conversionPreflight? used frame.writes
   let checks := if early?.isSome || direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
-  let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
+  let wideChecks := deferredIndex fun _ => plan.body.nonfiniteChecks used .binary64
   let shared := (checks.map (sharedExponents plan.body used)).getD {}
-  let records := Thunk.mk fun _ => (plan.body.recordReads used).filterMap fun stream reads => do
+  let records := deferredIndex fun _ => (plan.body.recordReads used).filterMap fun stream reads => do
     guard (reads.complete stream)
     return (reads.first, PackedTranspose.firstBlock stream.fields lanes reads.little reads.big)
   let inputs := LaneInputs.bind frame "packed_env" share
   let floating := {frame with arg := inputs.word}
   let address := fun (s : Span) => s.cAddress inputs.source frame.arg
-  let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
+  let clipped := plan.body.clippedBounds
   let mut body := inputs.lines
   if !shared.isEmpty then body := body.push "      vv_ieee_lane_u32 exponent = 0;"
   let mut fma := false
@@ -253,7 +254,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
     let rhs ← expression? args (early?.any (·.exactWords)) width node <|> do
       -- A fitted zero bound includes the final lane used for writeback.
       guard (node matches .binary ..)
-      guard (StoredWord.argBound fitted.get (.reg i) == 0)
+      guard (StoredWord.argBound clipped.get.upper (.reg i) == 0)
       return literal width "0"
     body := body.push s!"      const {ctype width} {n} = {rhs};"
     if let .scalar op := node then

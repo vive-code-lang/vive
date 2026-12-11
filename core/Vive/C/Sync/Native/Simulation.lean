@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Callback.Workers.Algebra
 import Vive.C.Sync.Native.Interpret
 
 /-! Every successful symbolic block step is a concrete C step after interpretation, including activation and restoration through calls. Consequently a finite symbolic prefix ending at a provider, fork or return has exactly the same endpoint for every sufficiently large private instruction budget. -/

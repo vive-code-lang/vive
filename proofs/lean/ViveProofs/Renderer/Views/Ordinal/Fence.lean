@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Ordinal.Region
+import ViveProofs.Text.Prefix
+import ViveProofs.Wire.Decimal
 import ViveProofs.Renderer.Views.Ordinal.Access
 import ViveProofs.Renderer.Views.Iteration.Words
 import ViveProofs.Renderer.Views.Iteration.Slots
@@ -14,20 +16,37 @@ open Vive.C.Views.Control (Attached name)
 open Vive.Core.Native.ViewC.Ordinal
 variable {q : CheckedProc} {w : Worker} {b : Block}
 
+/-- The label of an attached instruction decodes to its source PC. -/
+theorem header_read (marked : name entry = Vive.C.label pc) : headerPC? entry = some pc := by
+  have strip : (Vive.C.label pc).drop 1 = toString pc := by
+    apply String.ext
+    rw [ViveProofs.Text.drop_eq]
+    rfl
+  rw [headerPC?,marked,strip,(ViveProofs.Wire.Numeral.rendered pc).parse]
+
+theorem header_site (read : headerPC? entry = some head) (marked : name entry = Vive.C.label pc) :
+    pc = head :=
+  Option.some.inj ((header_read marked).symm.trans read)
+
 theorem index (mark : name label = Vive.C.label pc) (mem : label ∈ labels) (valid : pc < q.code.size) :
     pc ∈ indices q labels := by
   apply List.mem_filter.mpr
   exact ⟨List.mem_range.mpr valid,List.contains_iff_mem.mpr (List.mem_map.mpr ⟨label,mem,mark⟩)⟩
 
-theorem fence_ (r : Region q w) (fetch : w.fetch src = some b) (edge : dst ∈ b.targets) (mem : dst ∈ r.labels) :
-    (src = r.entry ∧ b = carrier r.gate r.cells ∧ dst = r.gate.yes) ∨ (src ∈ r.labels ∧ inside r.head dst b r.cells) := by
+theorem edgeFence_incoming (closed : edgeFence w labels entry pass stay) (atGate : w.fetch entry = some gate)
+    (fetch : w.fetch src = some b) (edge : dst ∈ b.targets) (mem : dst ∈ labels) :
+    (src = entry ∧ b = gate ∧ pass dst) ∨ (src ∈ labels ∧ stay dst b) := by
   obtain ⟨_,_,rows,_⟩ := List.lookup_eq_some_iff.mp fetch
-  have out := List.all_eq_true.mp r.closed (src,b) (by rw [rows]; simp)
+  have out := List.all_eq_true.mp closed (src,b) (by rw [rows]; simp)
   have ok := List.all_eq_true.mp out dst edge
   simp only [List.contains_iff_mem.mpr mem,Bool.not_true,Bool.false_or,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at ok
   rcases ok with ⟨rfl,e⟩ | ⟨here,one⟩
-  · exact .inl ⟨rfl,Option.some.inj (fetch.symm.trans r.fetch),e⟩
+  · exact .inl ⟨rfl,Option.some.inj (fetch.symm.trans atGate),e⟩
   · exact .inr ⟨List.contains_iff_mem.mp here,one⟩
+
+theorem fence_ (r : Region q w) (fetch : w.fetch src = some b) (edge : dst ∈ b.targets) (mem : dst ∈ r.labels) :
+    (src = r.entry ∧ b = carrier r.gate r.cells ∧ dst = r.gate.yes) ∨ (src ∈ r.labels ∧ inside r.head dst b r.cells) := by
+  simpa using edgeFence_incoming r.closed r.fetch fetch edge mem
 
 def regular (b : Block) := !(b matches .mark _ | .preheader _ | .opening _ | .increment _)
 

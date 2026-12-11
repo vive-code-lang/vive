@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! GNU named operands use %[name] or a single-letter register
     modifier such as %w[name]. A doubled percent sign is literal. -/

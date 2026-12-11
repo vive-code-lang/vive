@@ -1,5 +1,7 @@
-import Vive.ControlFlow
+import Vive.Analysis.Indexed.Tables
+import Vive.ControlFlow.Forest
 import Vive.Core.CLayout.Types
+import Vive.Core.IR.CaseFields
 
 /-! Allocation-free, bounded-stack native destruction of cyclic owning stores.
 
@@ -52,8 +54,8 @@ private partial def parts (p : Checked) (l : Layout) (stores : Ty → Option Nat
   if let .named name args := t then
     if let some r := structuralRecord p name then
       if !r.cases.isEmpty then
-        let arms ← r.cases.zipIdx.mapM fun (_,tag) => do
-          let actions ← (r.caseFields args tag).reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [l.field t i])
+        let arms ← (r.casesAt args).zipIdx.mapM fun ((_,fields),tag) => do
+          let actions ← fields.reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [l.field t i])
           return if actions.isEmpty then [] else [.arm t path tag] ++ actions ++ [.endArm]
         return arms.flatten
       let fields := (r.fieldsAt args).zipIdx.reverse
@@ -72,14 +74,14 @@ structure Plan where
 
 def plans (p : Checked) (l : Layout) (dropTypes : List Ty) : Result (List Plan) := do
   if !l.recursiveDrops then return []
-  let ids := Std.HashMap.ofList l.types.zipIdx
+  let ids := Analysis.Indexed.positions l.types id
   let graph := l.types.toArray.map fun t => (children p t).filterMap (ids[·]?)
   let mut component := Array.replicate graph.size 0
   for (members,k) in (Vive.ControlFlow.components? graph).get!.zipIdx do
     for i in members do component := component.set! i k
   let stores := dropTypes.filter fun t => (store t).any fun (_,e) =>
     (ids[t]?).any fun i => (ids[e]?).any fun j => component[i]! == component[j]!
-  let index := Std.HashMap.ofList stores.zipIdx
+  let index := Analysis.Indexed.positions stores id
   let group := fun t => component[ids[t]!]!
   let mut returns : Array (Array (Nat × Nat)) := Array.replicate stores.length #[]
   let mut result : Array Plan := #[]

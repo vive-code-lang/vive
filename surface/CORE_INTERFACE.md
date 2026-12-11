@@ -38,7 +38,7 @@ Start with the caller. The source of its signature determines where to look when
 | A logical `fn` or a physical `proc` | A logical signature names arguments, modes, results and returned origins. A physical signature spells out the places live on each exit. Lowering resolves calls against the actual frame. | [Typed CPU programs](spec/SPEC.md#typed-cpu-programs) · [logical signatures](../core/Vive/Surface/Frame/Logical.lean) · [physical frames](spec/SPEC.md#physical-frame-procedures) |
 | A Surface body inside an existing Core `proc` | The Core header supplies the places. A value body `surface {` initializes a fresh word, and `surface -> place {` writes a retained word. Use `surface frame {` for explicit places and continuations. | [Value body adaptation](../core/Vive/Surface/Framed.lean) · [frame statements](../core/Vive/Surface/Frame/Statements.lean) · [worked frame](../core/tests/integration/source_forms/frame_places.vive) |
 
-Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on a package. Both loaders pass declarations in memory with their source locations. Use `./vive surface check FILE` for a source report. Its `core_admission` field records whether Core checked the lowered module.
+Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on a package. Both loaders pass declarations in memory with their source locations. Use `./vive surface check FILE` for a source report. Its `core_admission` field records whether Core checked the lowered module. If the checker refuses a captured frame, the Surface driver reports [`S_CORE_REJECTED` with phase `core-admission`](BUILDING.md#call-the-frontend-from-a-tool).
 
 A logical header [builds its typed frame](../core/Vive/Surface/Frame/Logical/Schema.lean) directly. For example, `fn status n:word -> err:word = n` returns a word on success. The [physical header](../core/Vive/Source/Signature/Render.lean) says `ok = err:word err =` so the result name and the refusal delimiter are distinct.
 
@@ -53,7 +53,7 @@ after the conversion succeeds. If it refuses, both bytes are unchanged.
 To swap two owners, write `return ok(first = move second, second = move first);`.
 Each move consumes its source before either destination receives a value.
 
-Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. Ordinary logical inputs retain their checked access requirements as `read` slots. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
+Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. Input slots retain their `read`, `edit` or `val` modes. Adjacent slots can share a type and mode, as in `read x y:word`. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
 
 An emitted `codes` declaration keeps its source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
 
@@ -62,7 +62,7 @@ Core query. For example, `slice.equal` on elements of type `T` can require
 `integer`. Selecting that procedure with `[word]` discharges the property
 through the Core integer check.
 
-For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
+Lean clients can import [`Vive.Compiler.Check`](../core/Vive/Compiler/Check.lean) to check captured files with `fromFiles`, a single string with `fromSource`, or parsed modules with `check`. Import [`Vive.Compiler.Load`](../core/Vive/Compiler/Load.lean) to read a file and its imports with `load`. These entry points return a checked program on success. See the [build and export commands](BUILDING.md).
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
 
@@ -108,27 +108,49 @@ At offset 1 only three bytes remain. The policy handles `Short` and successfully
 {"status":"ok","result":0}
 ```
 
-The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/mixed_check.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)
+The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/interop_policies.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)
 
 ### Repair a provider prototype
 
-Write one `word` per Core type parameter in the explicit target, such as
-`= vector_push[word]`. If the count is wrong, the diagnostic shows the
-target spelling. For a mismatched scalar parameter, use the missing Core
-input name in the prototype and keep the Surface domain. Parameter order
-can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
+Supply one `word` per Core type parameter, as in `= vector_push[word]`.
+For an ordinary binding, the diagnostic for a wrong count points to the
+selected target and shows the required spelling. Match each Core scalar
+input name in the prototype and keep its Surface domain. Parameter order
+can differ. A host schema error points to the parameter's `host` type,
+including when one of its fields needs a missing record.
+[Provider binding rules](spec/SPEC.md#s-library-002)
 
-For file-backed providers, the Surface request server reads the sources and
-resolves imports on each check. It can reuse the last checked declarations
-when the roots, file contents and import targets agree. It checks the client
-and its requested permissions each time.
+An owner can have a different Surface name when exactly one Core input
+has the required type. If several inputs share that type, use the names
+listed by the diagnostic. An edit or a view must retain the corresponding
+Core input on both exits.
+
+If two providers return the same owning sum as a stored Core variant,
+both must use the same variant. The diagnostic at the second prototype
+shows both Core names.
+
+The Surface request server and the language server both read file-backed
+providers and resolve their imports when checking a standalone value module.
+In the language server, open buffers take precedence over disk throughout
+the provider's import tree. Each server can reuse its last checked declarations
+when the roots, file contents and import targets agree. Both recheck the
+client and its requested permissions.
+
+In the request server, public queries share that result with source checks.
+A source-only request can defer checking provider bodies until a caller
+needs the public interface. An internal `--within` query runs separately.
 
 A saved interface retains the published method bindings, requirements and
 record layouts. Core checks the selected implementation in the linked program.
 
 ## Direct runtime scalar export
 
-A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
+A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. A private operation or duty emitted by `emit-core-unit` records its private Core name in the same field. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
+
+For an `f32` or `f64` procedure slot, the C status interface and
+borrowing Rust binding carry unsigned 32-bit or 64-bit IEEE encodings.
+`run` publishes the same bits for each floating result.
+[Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
 
 With a Core provider, choose an export name outside its public procedures.
 If the provider exports `surface_export`, pass another name with `--export-name`.

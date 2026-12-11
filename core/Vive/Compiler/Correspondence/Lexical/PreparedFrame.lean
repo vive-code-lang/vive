@@ -43,9 +43,9 @@ private theorem inputs (selected : Selection s args ws) (ok : ready width q args
     unfold ByteView.window at window_; split at window_ <;> first | contradiction | omega)
   refine ⟨as,parents,prep,fun j inside => ?_⟩
   by_cases direct : Windows.plain ws j
-  · rw [selected.direct j direct,(prepare_plain prep direct).1]
+  · rw [selected.direct j direct,prepare_actual prep direct (List.getElem?_eq_getElem inside)]
     have fit : args[j] < slots.size := seen.size.symm ▸ ok.1 _ (List.getElem_mem inside)
-    simp only [List.getElem?_toArray,List.getElem?_map,List.getElem!_eq_getElem?_getD,List.getElem?_eq_getElem inside]
+    rw [getElem!_pos args j inside]
     change (s.bank args[j]).holds v (some slots[args[j]]!)
     rw [peek fit]; exact seen.bank _
   simp [Windows.plain] at direct

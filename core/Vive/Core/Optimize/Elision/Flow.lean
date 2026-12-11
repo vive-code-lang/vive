@@ -9,8 +9,10 @@ namespace Vive.Core.Optimizer.Elision
 private structure Search where
   scope : Scope
   hints : Hints
-  incoming : Array (List (Nat × Edge))
+  incoming : Array (List (Nat × Thunk Edge))
   headers : Std.HashSet Nat
+  /-- First target of a backward edge, or the end of the procedure. -/
+  firstHeader : Nat
   trials : Option Trials
 
 private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints) : Search := Id.run do
@@ -19,7 +21,7 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
   let len := p.decl.slots.length
   for h : pc in [:p.code.size] do
     unless scope.member pc do continue
-    for (dst,e) in edges len inputs p.code[pc] do
+    for (dst,e) in searchEdges len inputs p.code[pc] do
       if scope.member dst then
         incoming := incoming.modify dst ((pc,e) :: ·)
         if dst ≤ pc then headers := headers.insert dst
@@ -34,11 +36,13 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
       unless scope.member dst && !visited[dst]! do continue
       visited := visited.set! dst true
       queue := queue.push dst
-      incoming := incoming.modify dst fun edges =>
-        let (first,rest) := edges.partition (·.1 == pc)
-        first ++ rest
+      -- All edges from one instruction are adjacent in the incoming list.
+      let before := incoming[dst]!
+      if before.head?.any (·.1 == pc) then continue
+      let (first,rest) := before.partition (·.1 == pc)
+      incoming := incoming.set! dst (first ++ rest)
   let trials := if scope.entry.isEmpty && hints.isEmpty then some (Trials.prepare p queue) else none
-  return ⟨scope,hints,incoming,headers,trials⟩
+  return ⟨scope,hints,incoming,headers,headers.fold min p.code.size,trials⟩
 
 private structure Query (α : Type) where
   pc : Nat
@@ -49,7 +53,10 @@ private structure Query (α : Type) where
     part. If we could not establish an inequality, trying a stronger
     offset on the same path cannot justify the weaker one. Keep only
     the weakest missed offset. Positive evidence always takes priority. -/
-private abbrev Misses := Std.TreeMap (Query Terms) Int
+private abbrev Misses :=
+  -- Specialize the usual pair order without allocating two projections per comparison.
+  letI : Ord (Variable × Int) := ⟨fun a b => (compare a.1 b.1).then (compare a.2 b.2)⟩
+  Std.TreeMap (Query Terms) Int
 
 /-- Retain the strongest established offset for a shared linear part.
     A later, weaker demand can reuse it without walking the path again. -/
@@ -74,7 +81,7 @@ private def carry (c : Search) (rows : Rows) (pc : Nat) (goal : Form) (extra : I
   let g := {goal with offset := goal.offset - extra}
   let local_ := rows.getD pc []
   if local_.entails g then return rows
-  unless c.incoming[pc]!.all (fun (src,e) => decide (e.Justifies (rows.getD src []) (c.hints.getD src []) g)) do
+  unless c.incoming[pc]!.all (fun (src,e) => decide (e.get.Justifies (rows.getD src []) (c.hints.getD src []) g)) do
     return rows
   return rows.insert pc (local_.offer g)
 
@@ -99,10 +106,20 @@ private def Attempt.key? (m : Attempt) (pc : Nat) (g : Form) : Option (Query Dem
   | [(.word _,_),(.size _,_)] => some ⟨pc,.bound⟩
   | _ => none
 
+private abbrev ActiveHeaders := List (Nat × List Variable)
+
+/-- Keep the tightest margin across successful edges and the largest PC
+    visited across all alternatives, including failures. -/
+private structure Progress where
+  rows? : Option Rows
+  room : Option Int
+  latest : Nat
+  deriving Inhabited
+
 /-- Return the largest PC visited, including failed alternatives. A miss
     can be reused only if the entire predecessor search stayed below its
     starting PC, where earlier provisional rows cannot affect it. -/
-private partial def derive (c : Search) (active : List (Nat × List Variable)) (rows : Rows)
+private partial def derive (c : Search) (active : ActiveHeaders) (rows : Rows)
     (pc : Nat) (goal : Form) : StateM Attempt (Option Rows × Nat) := do
   let known := rows.getD pc []
   if known.entails goal then return (some rows,pc)
@@ -111,7 +128,8 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
   let key := Query.mk pc goal.terms
   if ((← get).seen[key]?).any (goal.offset ≤ ·) then return (none,pc)
   let mut active := active
-  if c.headers.contains pc then
+  let mayCycle := c.firstHeader ≤ pc
+  if mayCycle && c.headers.contains pc then
     let header := (pc,goal.terms.map Prod.fst)
     if active.contains header then return (none,pc)
     active := header :: active
@@ -121,33 +139,46 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
     if ((← get).saved[k]?).any (fun missed => goal.offset ≤ missed.offset && goal.terms == missed.terms) then
       modify fun m => {m with seen := m.seen.insert key goal.offset}
       return (none,pc)
-  let mut latest := 0
-  let mut extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
-  let mut found := rows.insert pc (known.offer goal)
-  for (src,edge) in c.incoming[pc]! do
-    let mut result := none
-    for needs in edge.alternatives goal (c.hints.getD src []) do
-      let mut trial := some found
-      for g in needs do
-        let some prior := trial | break
-        let (checked,reached) ← derive c active prior src g
-        latest := max latest reached
-        trial := checked
-      if let some more := trial then
-        if extra != some 0 then
-          let room := surplus more src needs
-          extra := some (min room (extra.getD room))
-        result := trial
-        break
-    let some next := result | do
-      modify fun m => {m with
-        seen := m.seen.insert key goal.offset
-        saved := match save? with
-          | some k => if latest < pc then m.saved.insert k goal else m.saved
-          | none => m.saved}
-      return (none,max pc latest)
-    found := next
-  return (some (carry c found pc goal (extra.getD 0)),max pc latest)
+  let extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
+  -- Only cycles can use the target row while checking predecessors.
+  let found := if mayCycle then rows.insert pc (known.offer goal) else rows
+  let ⟨result,room,latest⟩ ← predecessors active found c.incoming[pc]! extra 0
+  let some found := result | do
+    modify fun m => {m with
+      seen := m.seen.insert key goal.offset
+      saved := match save? with
+        | some k => if latest < pc then m.saved.insert k goal else m.saved
+        | none => m.saved}
+    return (none,max pc latest)
+  let found := if mayCycle then found else found.insert pc (known.offer goal)
+  return (some (carry c found pc goal (room.getD 0)),max pc latest)
+where
+  predecessors (path : ActiveHeaders) (found : Rows)
+      (incoming : List (Nat × Thunk Edge)) (extra : Option Int) (latest : Nat) :
+      StateM Attempt Progress := do
+    let (src,e) :: rest := incoming | return ⟨some found,extra,latest⟩
+    let options := e.get.alternatives goal (c.hints.getD src [])
+    let ⟨trial,room,reached⟩ ← choose path found src options extra latest
+    let some next := trial | return ⟨none,room,reached⟩
+    predecessors path next rest room reached
+
+  choose (path : ActiveHeaders) (found : Rows) (site : Nat)
+      (options : List Row) (extra : Option Int) (latest : Nat) :
+      StateM Attempt Progress := do
+    let needs :: rest := options | return ⟨none,extra,latest⟩
+    let (trial,reached) ← prerequisites path found site needs latest
+    let some more := trial | choose path found site rest extra reached
+    if extra == some 0 then return ⟨trial,extra,reached⟩
+    let room := surplus more site needs
+    return ⟨trial,some (min room (extra.getD room)),reached⟩
+
+  prerequisites (path : ActiveHeaders) (found : Rows) (site : Nat)
+      (needs : Row) (latest : Nat) : StateM Attempt (Option Rows × Nat) := do
+    let g :: rest := needs | return (some found,latest)
+    let (checked,reached) ← derive c path found site g
+    let latest := max latest reached
+    let some next := checked | return (none,latest)
+    prerequisites path next site rest latest
 
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (pcs : Array Nat) (goal : Instr → Option Form := fun i => (Access.atInstr i).map Form.fits) :
@@ -196,7 +227,7 @@ private def entryRows (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) 
   for (src,e) in c.incoming[head]! do
     if inside.contains src then continue
     for g in facts do
-      rows ← (e.alternatives g []).findSome? fun needs =>
+      rows ← (e.get.alternatives g []).findSome? fun needs =>
         needs.foldlM (fun found h => ((derive c [] found src h).run' {}).1) rows
   return rows
 

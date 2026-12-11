@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.StructuralKeys
+import Vive.Core.Reference.State
+import ViveProofs.Libraries.IndexedSort.Model.Sequence
 
 namespace ViveProofs.Libraries.Resident
 
-open Vive.Core Reference Library IndexedSort
+open Vive.Core Reference IndexedSort
 
 abbrev Storage := Array Value
 
@@ -30,7 +31,7 @@ abbrev start := w.first.toNat
 abbrev n := w.count.toNat
 def stop := w.start + w.n
 abbrev root (xs : Storage) : Option Value := some (.buffer w.cap xs)
-abbrev policyRef := ref w.policy
+abbrev policyRef : Option Value := some (.reference w.policy)
 abbrev slice (xs : Storage) : Option Value := some (.slice xs w.start w.stop)
 def read (xs : Storage) := shift (contents xs) w.start
 

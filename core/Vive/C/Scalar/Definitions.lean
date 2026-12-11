@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Worker.Parser
 
 /-! Lookup of a named scalar function in emitted definition texts. -/
 namespace Vive.C.Scalar.Worker

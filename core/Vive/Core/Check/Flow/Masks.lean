@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
+import Vive.BitMask.Pack
 import Vive.Core.Check.Live
 import Vive.Core.IR.Declarations
 import Vive.Core.IR.Cleanup
@@ -25,12 +26,8 @@ namespace Flow
 
 def Agrees (partitions : Bool) (mask : Occupancy) (s : Live) := ∀ i, mask.contains i = bit partitions s[i]!
 
-@[inline] def shiftIn (p : Bool) (slot : SlotState) (bits : UInt64) :=
-  bits <<< 1 ||| (if bit p slot then 1 else 0)
-
-/-- The first slot supplies the low bit. Missing high slots in the last word stay zero. -/
 def occupancyWord (live : Live) (includePartitions : Bool) (start : Nat) : UInt64 :=
-  live.foldr (shiftIn includePartitions) 0 (start + 64) start
+  BitMask.wordOf live (bit includePartitions) start
 
 def occupancyOf (live : Live) (includePartitions := false) : Occupancy :=
   if live.size ≤ 64 then .narrow (occupancyWord live includePartitions 0).toNat

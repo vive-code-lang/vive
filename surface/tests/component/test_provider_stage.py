@@ -118,6 +118,17 @@ class ProviderStageTests(unittest.TestCase):
         staged = provider_stage.stage_provider(root, self.destination, engine='surface')
         self.assertEqual(staged.staged.interface, staged.original.interface)
 
+    def test_value_imports_keep_their_namespace_when_all_sources_are_siblings(self):
+        folder = self.source / 'util'
+        folder.mkdir()
+        root = folder / 'root.vive'
+        root.write_text('import leaf.vive as leaf\nfn flag() -> n:word = leaf.invert(0)?\n')
+        (folder / 'leaf.vive').write_text(
+            'module util.leaf; import util.bits; pub invert(x:Bool) -> Bool => bits.flip(x);')
+        (folder / 'bits.vive').write_text('module util.bits; pub flip(x:Bool) -> Bool => !x;')
+        staged = provider_stage.stage_provider(root, self.destination, engine='surface')
+        self.assertEqual(staged.staged.interface, staged.original.interface)
+
     def test_check_staged_reloads_its_authoritative_closure(self):
         staged = self.stage()
         with patch.object(provider_snapshot.ProviderSnapshot, 'require_current', return_value='current') as reload:

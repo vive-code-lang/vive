@@ -1,17 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
+import Vive.Surface.Driver.ValueEntry
 import Vive.Surface.Layout
 import Vive.Compiler.HostCall
 
 namespace Vive.Surface.Driver
 open Lean
-
-/-- A public call can use a checked function or an admitted package header. -/
-structure ValueEntry where
-  path : String
-  name : Token
-  params : Array (String × Ty)
-  result : Ty
 
 /-- Value exports transport scalars as words. Borrowed arguments keep their
     source names for diagnostics and use the ordinary Core view reader. -/
@@ -88,5 +82,10 @@ def ValueEntry.observe (fn : ValueEntry) (types : TypeEnv) (out : Compiler.HostC
   else pure (json [("status","trap")])
   if out.regions.isEmpty then return result
   return result.setObjVal! "mutableBytes" (toJson out.regions)
+
+def ValueEntry.run (fn : ValueEntry) (types : TypeEnv) (p : Core.Checked) (symbol : String)
+    (inputs : List InputLane) : Except String Json := do
+  let abi ← inputResult fn.path fn.name.toSite (Compiler.HostCall.prepareWith p symbol inputs InputLane.prepare)
+  fn.observe types (← abi.observeReference p symbol)
 
 end Vive.Surface.Driver

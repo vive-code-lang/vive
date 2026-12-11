@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.Declaration
+import Vive.Surface.Frame.LocalSyntax
 
 /-! Resolve the header and enclosing places of a lexical closure before
     the lowerer or the source reader visits its body. -/
@@ -35,17 +36,23 @@ def captureOwner (path : NamedPlace) (resolve : String → String) (storage : Li
     {path with root,fields}
   | [] => path
 
+private def declaredFunction (ts : Array Token) (key : Nat) :=
+  let eq := if Logical.Layout.Line.word ts (key+1) ":" then
+    Logical.Calls.through ts.size (fun i => !["=",":=",";"].contains ts[i]!.text) (key+2)
+    else key+1
+  (Logical.Layout.Line.word ts eq "=" || Logical.Layout.Line.word ts eq ":=") &&
+    Logical.Layout.Line.functionBody ts (eq+1)
+
+def stored (c : Cursor) :=
+  Logical.Layout.Line.word c.tokens (c.pos+1) ":" && declaredFunction c.tokens c.pos
+
 /-- Use the typed declaration's located operator when the author supplied one. -/
-def starts (c : Cursor) (typed : Option Nat) : Bool := Id.run do
+def starts (c : Cursor) (form : LocalHead) : Bool := Id.run do
   let ts := c.tokens
   let next := c.pos+1
-  if let some eq := typed then return Logical.Layout.Line.functionBody ts (eq+1)
+  if let .typed eq := form then return Logical.Layout.Line.functionBody ts (eq+1)
   if Logical.Layout.Line.word ts next ":=" then return Logical.Layout.Line.functionBody ts (next+1)
-  unless Logical.Layout.Line.word ts c.pos "let" do return false
-  let eq := if Logical.Layout.Line.word ts (next+1) ":" then
-    Logical.Calls.through ts.size (fun i => !["=",";"].contains ts[i]!.text) (next+2)
-    else next+1
-  return Logical.Layout.Line.functionBinding ts eq
+  return Logical.Layout.Line.word ts c.pos "let" && declaredFunction ts next
 
 structure Selection where
   store : String
@@ -98,9 +105,8 @@ def binding : Parse Binding := do
     return ⟨key, none, false, t "fn", params, some ⟨store,index,failure?,forwards⟩⟩
   unless compact do Surface.expect "let"
   let t ← parseName
-  let op := if compact then ":=" else "="
-  let spec ← if ← Surface.accept ":" then some <$> parseWord [op] else pure none
-  Surface.expect op
+  let spec ← localAnnotation
+  if compact && (← Surface.peek).text == ":=" then discard Surface.take else Surface.expect "="
   let moveAll ← Surface.accept "move"
   let fn ← Surface.peek
   Surface.expect "fn"
@@ -133,20 +139,38 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
   let schema := (← Logical.readExits defaults [p]).schema defaults
   schema.header file site ["private"] worker false
 
+/-- Read the authored input names before assigning the method's types.
+    Unannotated places remain vacant in this name-only pass. -/
+private def Binding.arrowInputs? (b : Binding) (defaults : PlaceTypes) : Option (List String) := do
+  guard (b.params.any (·.text == "=>"))
+  let parse : Parse (List String) := do
+    let paren ← Surface.accept "("
+    let stop := if paren then ")" else "=>"
+    let inputs ← Logical.parameters [stop] .inputs {defaults with defaultType := some "vacant"}
+    if paren then Surface.expect ")"
+    Surface.expect "=>"
+    return inputs.map (·.name)
+  let tokens := b.params.push (b.fn.toSite.token "<eof>")
+  return (← (Pass.finish parse {path := "", tokens}).toOption).1
+
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result Logical.Header := do
   let enclose := fun h : Logical.Header =>
     let inputGroups := h.visibleInputs parent.inputGroups
     {h with headers := parent.headers, inputGroups, declaration := capturedLoans inputGroups h.declaration}
+  let mut scope := parent.headers
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
+    if b.params[0]!.text == "=>" then
+      return enclose (e.header site worker (some (b.params.extract 1 b.params.size)))
+    if let some names := b.arrowInputs? scope.defaults then scope := e.expressionScope scope names
   let h ← if let some selection := b.selection? then do
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
       let parse := residentHeader b.fn site.file defaults worker
       pure (← Pass.finish parse {path := origin,tokens := b.params}).1
-    else Logical.localHeader origin site.file parent.headers b.fn worker b.params
+    else Logical.localHeader origin site.file scope b.fn worker b.params
   return enclose {h with declaration := calls.nominals.declaration h.declaration h.resolved}
 
 structure Enclosing where
@@ -222,11 +246,10 @@ def forwardedResults (stem : String) (frame : Source.Signature) (l : LogicalExit
     worker's original exits. The resident itself remains live on both. -/
 def atAddress (site : Source.Line) (driver target : String) (f : Source.Signature) : Source.Declaration := Id.run do
   let .slot item :: rest := f.entry | panic! "missing resident parameter"
-  let logical := f.logical.map fun c => {c with edits := c.edits.erase item.name}
   let entry := .slot {item with type := some "word", mode := .read} :: rest
   let rename := fun (part : String) => if part.startsWith (item.name ++ ":") then item.name else part
   let fixExit := fun (e : Source.Exit) => {e with fields := e.fields.map rename}
-  let frame := {f with entry, logical, ok := fixExit f.ok, err := fixExit f.err}
+  let frame := {f with entry, ok := fixExit f.ok, err := fixExit f.err}
   let d := Source.Declaration.worker site driver frame #[]
   let words := ["private","foreign","trusted","nounwind","noescape","proc",driver,
                 "region","edit","-","via",target] ++ d.header.words.drop 3

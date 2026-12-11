@@ -6,6 +6,8 @@ import Vive.Core.ValueInputs
     can have different byte ranges and still alias one auxiliary bank. -/
 namespace Vive.Core.Typing
 
+attribute [local instance] decideDistinct
+
 abbrev Input := String × Nat
 abbrev Shared := Std.HashSet Input
 

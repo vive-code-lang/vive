@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Boolean
+import Vive.Core.Reference.Primitive.Eval
+import Vive.Core.Typing.Operands
 import ViveProofs.Renderer.Plain.Block
 
 /-! Boolean C operands and logical reference slots represent the

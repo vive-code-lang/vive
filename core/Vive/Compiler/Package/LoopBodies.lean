@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Reachable.Fold
-import Vive.Core.Optimize.ContextCalls
+import Vive.Core.DeferredIndex
+import Vive.Core.Optimize.ContextCalls.Price
 import Vive.Core.Optimize.ImportBody
 import Vive.Core.Optimize.Loops.Info
 
@@ -50,7 +51,7 @@ private def residualPrice (p : CheckedProc) : Nat := Id.run do
   let seedsResult (pc d i : Nat) :=
     (args[d]?.any fun arg => !arg.live && arg.ty.isScalar) &&
     p.graph.heads[pc]! == 0 && (p.graph.valueAt? pc i matches some (.input _))
-  let errors := Thunk.mk fun _ => p.decl.yes.foldl Std.HashSet.erase (p.decl.exitNames false)
+  let errors := deferredIndex fun _ => p.decl.yes.foldl Std.HashSet.erase (Std.HashSet.ofList p.decl.no)
   let refusalOnly (d : Nat) :=
     args[d]?.any fun arg => !arg.live && arg.ty.isScalar && errors.get.contains arg.name
   let mut folded : Std.HashSet Nat := {}
@@ -118,7 +119,7 @@ private def loopCalls (p : CheckedProc) : Array String := Id.run do
   let mut hot := #[]
   for h : pc in [:p.code.size] do
     if let .step (.call n ..) .. := p.code[pc] then
-      if info.directOwners[pc]! < info.regions.size then hot := hot.push n
+      if (info.owner? pc).isSome then hot := hot.push n
   return hot
 
 private def knownWord? (p : CheckedProc) (pc : Nat) : Arg → Option Nat

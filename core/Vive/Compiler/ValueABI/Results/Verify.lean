@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Results.Induction
-import Vive.ControlFlow
+import Vive.ControlFlow.Layout
 
 /-!
 # Checking all successful results

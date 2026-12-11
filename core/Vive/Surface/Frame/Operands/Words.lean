@@ -19,7 +19,7 @@ def parseName : Parse Token := do
 open scoped Vive.Surface.Pass.Recursion in
 /-- Collect one compound operand. Commas inside type arguments and windows
     belong to that operand. The lexer can produce >> for two closing angles. -/
-def parseWord (stops : List String) : Parse String := do
+@[specialize] def collectWord (stops : List String) (spelling : Array String → Token → String) : Parse String := do
   let start ← Surface.peek
   let mut parts := #[]
   let mut closers : List String := []
@@ -36,10 +36,19 @@ def parseWord (stops : List String) : Parse String := do
       if closers.head? == some t.text then closers := closers.tail!
       else if t.text != ">" then Surface.syntaxError t s!"unexpected {t.text} in operand"
     | _ => pure ()
-    parts := parts.push (symbolText t)
+    parts := parts.push (spelling parts t)
   if let expected :: _ := closers then Surface.syntaxError (← Surface.peek) s!"expected {expected}"
   if parts.isEmpty then Surface.syntaxError start "expected an operand"
   return String.join parts.toList
+
+def parseWord (stops : List String) := collectWord stops (fun _ => symbolText)
+
+/-- Read a type or operation name. A loan origin after `@` still
+    selects the physical input, even in an otherwise nominal type. -/
+def declaredWord (stops : List String) := collectWord stops fun parts t =>
+  match t.role with
+  | .groupInput path => if parts.contains "@" then t.text else path
+  | _ => symbolText t
 
 /-- Locate the initializer of a typed local before expanding a fragment
     or reading a procedure body. A line ending in a colon is a label. -/
@@ -50,6 +59,13 @@ def Logical.typedInitializer? (ts : Array Token) (name : Nat) : Option Nat := do
     | none
   guard ((← ts[c.pos]?).text == ":=")
   return c.pos
+
+/-- A single captured host value can have a written type. A comma after
+    `view` keeps it a separate destination. -/
+def Logical.viewInitializer? (ts : Array Token) (start : Nat) : Option Nat := do
+  guard ((← ts[start]?).text == "view" && placeName (← ts[start+1]?).text)
+  if (← ts[start+2]?).text == ":=" then return start+2
+  typedInitializer? ts (start+1)
 
 /-- The placement hint follows the procedure name. The name itself may be
     `cold`, including when it introduces type parameters. -/

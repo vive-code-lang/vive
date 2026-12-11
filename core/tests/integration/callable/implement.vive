@@ -3,28 +3,24 @@ import "../../../std/transform.vive";
 
 pub fn mask(edit data:mutbytes, key:word) -> count:word {
     let n:word = 0;
-    let rotate:Transform<word> = fn {
+    using rotate:Transform<word> := fn {
         n = n +% 1;
         return (item ^ (key +% n)) & 255;
     };
-    on fail { drop(rotate); fail; }
     transform_bytes(edit rotate, edit data)?;
     count = rotate.n;
-    drop(rotate);
 }
 
 interface Reader {
     type Value;
-    fn read(self:ref<Self>) -> value:Value;
+    fn read(self:ref<Self>) -> n:Value;
 }
 
 pub fn read_twice(n:word) -> result:word {
-    c:Reader<word> := fn() -> x:word { return n; };
-    on fail { drop(c); fail; }
+    using c:Reader<word> := fn => n;
     let a = Reader.read(&c)?;
     let b = c.read()?;
     result = a +% b;
-    drop(c);
 }
 
 interface Finish {

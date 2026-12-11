@@ -1,9 +1,28 @@
 import Vive.Core.LowWordPlan
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.ReferenceFacts
 
 namespace Vive.Core.LowWord
 open Reference
+
+theorem selected_word {p : CheckedProc} (hit : i ∈ select p) : LocalWord p i := by
+  unfold select at hit
+  split at hit
+  · exact of_decide_eq_true (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (List.mem_filter.mp hit).2).1).1
+  · contradiction
+
+theorem selected_local {p : CheckedProc} (hit : i ∈ select p) : p.decl.args.length ≤ i :=
+  (selected_word hit).1
+
+theorem selected_at {p : CheckedProc} {pc yes no : Nat} (hit : i ∈ select p)
+    (atPC : p.code[pc]? = some (.step op yes no)) :
+    permits i op = true := by
+  unfold select at hit
+  split at hit
+  · obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
+    have all := (Bool.and_eq_true_iff.mp (List.mem_filter.mp hit).2).2
+    simpa [same,accepts] using Array.all_eq_true.mp all pc bound
+  · contradiction
 
 variable {x y u v mask : UInt64} {narrow : Bool} {f : Bin} {width : WordWidth}
 

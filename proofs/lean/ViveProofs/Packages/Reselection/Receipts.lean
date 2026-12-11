@@ -94,7 +94,13 @@ theorem retains (prep : Placement.prepare p es trust ⟨o,obj,pub,mode,some s⟩
         (local_root next small.reused kept).symm)
       have body : Body.pack l.workers.byName[k]! = Body.pack r.workers.byName[k]! := small.body kept
       obtain ⟨a,b⟩ := residents old.layout plain next small raw
-      simp only [Placement.storeWorker,body,locals,old.layout.editors,next.editors,Layout.editors,a,b]
+      simp only [Placement.storeWorker,locals,old.layout.editors,next.editors,Layout.editors,a,b]
+      generalize l.workers.byName[k]! = x, r.workers.byName[k]! = y at body ⊢
+      have decl : x.decl = y.decl := congrArg Body.decl body
+      have code : x.code = y.code := congrArg Body.code body
+      rcases x with ⟨_,⟨_,_⟩,_⟩
+      rcases y with ⟨_,⟨_,_⟩,_⟩
+      cases decl; cases code; rfl
     · intro k h
       rw [flags old.layout plain next small mono (covered chosen rec k (.inl h))]
 

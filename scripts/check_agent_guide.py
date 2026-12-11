@@ -26,6 +26,7 @@ CASES = [
     ("sizes", "change", [0, 61], None),
     ("scale", "scaled", [U, U, U], U),
     ("scale", "scaled", [U, U, 1], None),
+    ("float", "affine", ["1.5", 2, 1], 0x40800000),
     ("float", "from_wire", [0x3f800000], 0x40400000),
     ("float", "from_wire", [2**32], None),
     ("float", "fixed", [0xffffff, 2**64 - 150], 0x00800000),
@@ -232,10 +233,11 @@ fn retained(dx dy:word) -> x y:word
     run(*driver, "test", "demo")
     run(*driver, "run", "demo", "--bin", "scores", status=16)
     run(*driver, "test", "foreign")
-    for divisor, value in [(0, 9), (1, 9), (4, 4)]:
-        output = run(*driver, "run", "ratio", "--entry", "rate.bounded",
-                     "--inputs", 17, divisor, 9)
-        expect(("rate.bounded", divisor), json.loads(output), {"status": "ok", "result": value})
+    for mode, key in [((), "result"), (("surface",), "value")]:
+        for divisor, value in [(0, 9), (1, 9), (4, 4)]:
+            output = run(*driver, *mode, "run", "ratio", "--entry", "rate.bounded",
+                         "--inputs", 17, divisor, 9)
+            expect(("rate.bounded", divisor, key), json.loads(output), {"status": "ok", key: value})
     data = bytes(range(256)) * 9
     (directory / "sample").write_bytes(data)
     expect("show", run(*driver, "run", "show", "--", "sample"), data)
@@ -284,8 +286,8 @@ def count_tokens(text, baseline=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guide", type=Path, default=GUIDE, help="another revision of the guide")
+    parser.add_argument("--installed", action="store_true", help="use this Python’s installed wheel and run the C++20 caller")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--installed", action="store_true", help="use this Python’s installed wheel and run the C++20 caller")
     mode.add_argument("--native", action="store_true", help="also compare native C results and run the C++20 caller")
     mode.add_argument("--tokens", action="store_true", help="count tokens instead of running examples")
     mode.add_argument("--compare-tokens", type=Path, metavar="BASE", help="show how section sizes changed from BASE")

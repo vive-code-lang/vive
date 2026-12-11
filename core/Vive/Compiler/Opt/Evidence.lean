@@ -1,4 +1,4 @@
-import Vive.Core.Difference.Plan
+import Vive.Core.Difference.Certificate
 import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.StoredWordPlan
 import Vive.Compiler.Opt.Report
@@ -21,8 +21,8 @@ private def supporting (f : Facts) (low high : Value) : List Gap :=
   intermediate ++ f.gaps.filter fun e =>
     e.low == low && intermediate.any (fun next => next.low == e.high)
 
-def facts (slot : Nat → String) (g : GapPlan.Plan p) (q : GapPlan.Demand) :=
-  (g.certificatesFor q.high q.low).flatMap fun c =>
+def facts (slot : Nat → String) (certs : List (GapPlan.Certificate p)) (q : GapPlan.Demand) :=
+  certs.flatMap fun c =>
     (c.states.atPC q.pc).toList.flatMap fun f =>
       let name := GapPlan.atNames (c.basis.atPC q.pc)
       (supporting f (name q.low) (name q.high)).map (relation slot)
@@ -75,11 +75,11 @@ def accessEvidence (p : CheckedProc) (slot : Nat → String) (frames : Frames) (
 
 /-- Walk the certified incoming states. Report where a transfer establishes
     or loses the selected relation, and where a join weakens it. -/
-def evidence (p : CheckedProc) (slot : Nat → String) (plan : GapPlan.Plan p) (q : GapPlan.Demand) :
+def evidence (p : CheckedProc) (slot : Nat → String) (certs : List (GapPlan.Certificate p)) (q : GapPlan.Demand) :
     List Transition × List CertifiedGroup := Id.run do
   let mut result := #[]
   let mut groups := #[]
-  for cert in plan.certificatesFor q.high q.low do
+  for cert in certs do
     unless cert.basis.tracks q.high && cert.basis.tracks q.low do continue
     let graph := cert.basis.project p
     let mut incoming := Array.replicate graph.size []

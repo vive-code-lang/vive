@@ -8,7 +8,7 @@ import Vive.Compiler.Correspondence.Regions.Reference
     A known comparison needs only its reachable successor. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.IR Core.Reference
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 
 inductive Site where
   | here (pc : Nat)

@@ -7,6 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Approach
 /-! Locate a typed read and, for a resident, the following copy
     from the selected cell before releasing its loan. -/
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Cells
+open Surface.Frame (ElementKind)
 open Core Reference
 open FrameOccupancy
 
@@ -15,7 +16,7 @@ inductive Method where
   | descriptor
   | view (s : ObjectShape)
 
-def Method.kind : Method → Kind
+def Method.kind : Method → ElementKind
   | .resident _ => .resident
   | .descriptor => .descriptor
   | .view _ => .view
@@ -58,7 +59,7 @@ def read? : Option Instr → Option Command
   | some (.step (.object (.read _ _ i s)) y n) => some ⟨.view s,i,y,n⟩
   | _ => none
 
-structure Code (kind : Kind) (g : Checked) (q : CheckedProc) (l : Layout) (pc : Nat) (c : Command) : Prop where
+structure Code (kind : ElementKind) (g : Checked) (q : CheckedProc) (l : Layout) (pc : Nat) (c : Command) : Prop where
   method : c.method.kind = kind
   shape : named g.records q l c.method
   step : q.code[pc]? = some (c.instruction l)
@@ -67,7 +68,7 @@ structure Code (kind : Kind) (g : Checked) (q : CheckedProc) (l : Layout) (pc : 
   copy : copies q l c.yes c.method
   bound : l.dst < q.decl.slots.length
 
-private def probe (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) (l : Layout) (kind : Kind) (pc : Nat) :
+private def probe (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) (l : Layout) (kind : ElementKind) (pc : Nat) :
     Result (PLift (∃ c, Code kind p.graph q l pc c)) := do
   let some op := read? q.code[pc]? | throw s!"missing indexed read at {pc}"
   if form : op.method.kind = kind ∧ named p.graph.records q l op.method then

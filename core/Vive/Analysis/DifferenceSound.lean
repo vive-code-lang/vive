@@ -43,6 +43,8 @@ theorem bound_sound (zero : v .zero = 0) (valid : Valid v f)
 
 theorem covered_valid (zero : v .zero = 0) (valid : Valid v incoming)
     (covered : stored.coveredBy incoming = true) : Valid v stored := by
+  rcases Bool.or_eq_true_iff.mp covered with same | covered
+  · exact (beq_iff_eq.mp same) ▸ valid
   obtain ⟨gaps,defs⟩ := Bool.and_eq_true_iff.mp covered
   constructor
   · intro g mem
@@ -67,7 +69,7 @@ theorem meet_right (zero : v .zero = 0) (valid : Valid v b) : Valid v (meet a b)
       simp only [Gap.Holds]; omega
     · obtain ⟨e,mem,h⟩ := List.mem_filterMap.mp right
       split at h <;> try contradiction
-      obtain ⟨n,_,rfl⟩ := Option.map_eq_some'.mp h
+      cases h
       have := valid.gaps _ mem
       simp only [Gap.Holds] at *; omega
   · intro d h

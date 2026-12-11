@@ -32,18 +32,34 @@ private theorem position_eq {s : Frame.Script} {a : ReturnedPlace × Bool} (got 
 
 abbrev Ordered (r : Returned ok es) (s : Frame.Script) := r.phases.Pairwise (fun a b => position s a ≤ position s b)
 
+private def follows (pos : α → Nat) (lo : Nat) : List α → Bool
+  | [] => true
+  | x :: xs =>
+    let here := pos x
+    lo ≤ here && follows pos here xs
+
+private theorem follows_iff (pos : α → Nat) (lo : Nat) (xs : List α) :
+    follows pos lo xs ↔ (∀ x ∈ xs, lo ≤ pos x) ∧ xs.Pairwise (fun a b => pos a ≤ pos b) := by
+  induction xs generalizing lo with
+  | nil => simp [follows]
+  | cons x xs ih =>
+    simp only [follows,Bool.and_eq_true,decide_eq_true_eq,ih,List.forall_mem_cons,List.pairwise_cons]
+    exact ⟨fun ⟨le,rest,h⟩ => ⟨⟨le,fun y mem => Nat.le_trans le (rest y mem)⟩,rest,h⟩,
+      fun ⟨⟨le,_⟩,rest,h⟩ => ⟨le,rest,h⟩⟩
+
 def Verified (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) : Prop :=
   ∃ last, r.returnPC p.script = .ok last ∧ p.read last = some (.ret ok) ∧ r.Ordered p.script ∧
     ∀ x ∈ r.values, Capture.Checked p q ok last x
 
-def verify (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) : Result (PLift (r.Verified p q)) := do
+def verify (r : Returned ok es) (p : Frame.Order.Program) (q : CheckedProc) (checks : Frame.Lifetime.Checks p q) :
+    Result (PLift (r.Verified p q)) := do
   match h : r.returnPC p.script with
   | .error reason => throw reason
   | .ok last =>
     if ret : p.read last = some (.ret ok) then
-      if order : r.Ordered p.script then
-        let verified ← Certification.all (Capture.certify p q ok last) r.values
-        return ⟨⟨last,h,ret,order,verified.down⟩⟩
+      if order : follows (position p.script) 0 r.phases then
+        let verified ← Certification.all (Capture.certify p q ok last · checks) r.values
+        return ⟨last,h,ret,((follows_iff _ _ _).mp order).2,verified.down⟩
       else throw "tuple operands or publications are out of order"
     else throw "expected the declared outcome after publication"
 

@@ -45,7 +45,7 @@ private theorem choose_family (h : row.familyTarget? ts = some (name,args)) :
 
 theorem chosen {t : MethodTable} (hit : t.select r = .ok i) :
     i = r ∨ ∃ item, Stored (get t r.name) item ∧ Selects item r.types i := by
-  unfold MethodTable.select ProcedureBindings.choose at hit
+  unfold MethodTable.select MethodTable.choice ProcedureBindings.choose at hit
   cases row : t.lookup r.name <;> simp only [row] at hit
   · cases hit; exact .inl rfl
   rename_i b

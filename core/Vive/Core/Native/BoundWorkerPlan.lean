@@ -29,9 +29,7 @@ structure Caller where
   slots : Thunk (Array Slot) := proc.decl.indexedSlots
   forwards : Thunk Bool := Thunk.mk fun _ => edit?.isSome || (CallPlacement.forwardTarget? proc true).isSome
   views : Thunk (Std.HashSet Nat) := callViews proc
-  loops : Thunk (Nat → Bool) := Thunk.mk fun _ =>
-    let info := Loops.discover proc
-    fun pc => !info.regions.isEmpty && info.directOwners[pc]! < info.regions.size
+  loops : Thunk (Loops.Info proc) := Thunk.mk fun _ => Loops.discover proc
 
 /-- The address of a slot, or the supplied bits of a retained formal. -/
 structure Source where
@@ -82,14 +80,14 @@ def Caller.actuals (caller callee : Caller) (pc? : Option Nat) : Option (Nat →
   guard (caller.accepts pc)
   let some (.step (.call _ _ args windows) ..) := caller.proc.code[pc]? | none
   let projected := Std.HashSet.ofList (windows.map (·.position))
-  let repeated := repeatedSlots args
-  let args := args.toArray
-  return fun pos => do
-    guard (!projected.contains pos)
-    let i ← args[pos]?
-    let actual ← caller.slots.get[i]?
-    let formal ← callee.slots.get[pos]?
-    return wholeArgument caller.views (callee.values.contains pos) repeated i formal actual.ty
+  let positions := args.toArray
+  withRepeatedSlots callee.values.size args fun repeated =>
+    some fun pos => do
+      guard (!projected.contains pos)
+      let i ← positions[pos]?
+      let actual ← caller.slots.get[i]?
+      let formal ← callee.slots.get[pos]?
+      return wholeArgument caller.views (callee.values.contains pos) repeated i formal actual.ty
 
 abbrev Via := List (String × Option Nat)
 
@@ -172,7 +170,7 @@ def sites (callers : List Caller) (targets : String → Option LinkedWorker) : L
       | some _ =>
         if let some pc := pc? then
           let outer := route.extend caller (some pc) false edge
-          if outer.pays && caller.loops.get pc then found := Site.mk pc outer :: found
+          if outer.pays && (caller.loops.get.owner? pc).isSome then found := Site.mk pc outer :: found
         if caller.forwards.get then
           let next := route.extend caller pc? true edge
           if next.viable then pending := next :: pending

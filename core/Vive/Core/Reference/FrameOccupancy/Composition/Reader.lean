@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallTargets
 import Vive.Core.Reference.FrameOccupancy.Composition.Sites
 import Vive.Analysis.Reachable
 
@@ -33,9 +34,8 @@ private def checkBody (source : Program) (p : Checked) (plan : FlowPlan p)
       exact body⟩
 
 /-- Direct call targets, including the calls named by a dispatch site. -/
-def callees (program : Checked) (name : String) : Result (List String) := do
-  let proc ← program.procedure name
-  return proc.code.toList.filterMap fun | .step (.call n ..) .. => some n | _ => none
+def callees (program : Checked) (name : String) : Result (List String) :=
+  (program.procedure name).map CheckedProc.callTargets
 
 /-- Only the called bodies need to be in the fragment. Resolve direct calls
     as the Reference machine does, leaving other exports unexamined. -/

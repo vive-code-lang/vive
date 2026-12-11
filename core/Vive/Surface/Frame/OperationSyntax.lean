@@ -41,6 +41,14 @@ def CallPrefix.parse (worker := false) : Parse CallPrefix := do
     return .isolated
   return if ← Surface.accept "invoke" then .invoke else .infer
 
+structure CallHead where
+  start : Token
+  policy : CallPrefix
+  target : String
+
+def CallHead.read (worker := false) : Parse CallHead := do
+  return ⟨← Surface.peek, ← CallPrefix.parse worker, ← declaredWord ["("]⟩
+
 def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do
   match policy with
   | .permit items => return Core.Effects.callSpelling (← items.mapM (permitActual args))

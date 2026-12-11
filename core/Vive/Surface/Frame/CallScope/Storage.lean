@@ -4,6 +4,7 @@ import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Projection
+import Vive.Surface.Host.Types
 
 /-! Resolve the declared storage of places without evaluating them. -/
 namespace Vive.Surface.Frame
@@ -70,6 +71,18 @@ def typeScope (s : Callables) : Core.TypeScope :=
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   (s.typeScope.resolve s.parameters (unanchored ty)).toOption
+
+def elementKind (s : Callables) (kind elem : String) : ElementKind :=
+  if kind == "view" then .view
+  else if kind == "slice" && (Core.TypeExpr.builtinAtom elem <|> s.storageType? elem) == some .bytes then .descriptor
+  else .resident
+
+/-- Select the borrowed representation after resolving aliases and their arguments. -/
+def hostType? (s : Callables) (ty : String) : Option Surface.Ty :=
+  if ty == "word" then some .rawWord
+  else if ty == "bool" then some (.named "Bool")
+  else if ty == "str" then some .text
+  else (s.storageType? ty).bind Host.sourceType?
 
 def zeroFactory (name : String) := "__vive_empty_" ++ name
 

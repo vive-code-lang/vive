@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive.Shape
 
 /-- Distinct nominal records with inline byte-array payloads (alignment one). -/

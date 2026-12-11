@@ -29,7 +29,7 @@ structure Emission (r : Request) (source graph : Checked) (root : String)
 
   declarations : ∃ body, entry.lowering.layout.emit entry.lowering.graph entry.wrapper.snapshots = .ok body ∧
     product.unit.declarations = entry.includes ++ ([body] ++ entry.lowering.wordHelpers) ++
-      (if r.embedded then [] else entry.providers.map fun (n,p) => Native.foreignPrototype n p)
+      (if r.embedded then [] else Native.foreignPrototypes entry.providers)
   providerTypes : Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers = .ok product.providerObjects
 
 /-- Erasing the public type positions keeps both parts of the unit. -/
@@ -61,9 +61,8 @@ theorem emission {r : Request} {p : Checked} (issued : r.emit p root = .ok produ
   unfold Request.emit Vive.Compiler.exporter prepareExports at issued
   simp only [Surface.RootSelection.reader_eq, ite_self, pure_bind] at issued
   obtain ⟨⟨graph,named⟩,selected,issued⟩ := Result.bind_ok issued
-  obtain ⟨_,foreign,issued⟩ := Result.bind_ok issued
   obtain ⟨_,native,issued⟩ := Result.bind_ok issued
-  have allowed : Authorized graph r.options.trusted := (authorized_iff ..).mpr ⟨foreign,native⟩
+  have allowed : Authorized graph r.options.trusted := (authorized_iff ..).mpr native
   cases placed : r.placement <;> rw [placed] at issued
   all_goals
     obtain ⟨entry,prepared,issued⟩ := Result.bind_ok issued

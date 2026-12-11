@@ -4,9 +4,10 @@ import Vive.Compiler.Correspondence.Link.Frame
 import Vive.Compiler.Correspondence.Script
 import Vive.Core.Check.Elaboration
 import Vive.Core.Check.Resolve
+import Vive.Compiler.Correspondence.Frame.Bindings
 import Vive.Frontend.Body
 import Vive.Frontend.Inputs
-import Vive.Source.LineLexer
+import Vive.Compiler.Correspondence.Frame.Operation
 
 /-! Read the same lexical places and arguments as the framed parser.
     Continuations remain symbolic until a separate translation check. -/
@@ -196,18 +197,9 @@ private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Li
 /-- Interpret the labelled body of a provider using the declared procedures,
     records and methods visible at its binding site. -/
 def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
-    (uses : Array Surface.Frame.Calculation := #[]) (reads : Array Surface.Frame.ScalarRead := #[])
-    (predicates : Array Surface.Frame.Predicate := #[]) (counts : Array Surface.Frame.CountLoop := #[])
-    (literals : Std.HashMap String Vive.Source.Declaration := {}) : Result Script := do
-  let procs := p.procs
-  -- Archived package members carry stable private names assigned by
-  -- ProcedureScope.bind. Their local callers can use the original name.
-  let locals := procs.filterMap fun q =>
-    let suffix := "@" ++ q.origin
-    if q.isPrivate && q.name.endsWith suffix then
-      some ((q.origin,q.name.dropRight suffix.length),q)
-    else none
-  let scope : ProcedureScope := {procs,locals := Std.HashMap.ofList locals,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
+    (o : Surface.Frame.Observed := {})
+    (literals : Std.HashMap String Vive.Source.Declaration := {})
+    (scope : ProcedureScope := archivedScope p.procs) : Result Script := do
   let prepared ← Check.Elaboration.prepare p scope methods d {}
   let d := prepared.decl
   let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
@@ -221,10 +213,10 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
   let labels := Std.HashMap.ofList d.labels
   let propagated := forms.findIdx? (· matches .halt false)
   let pc := fun n => (labels[n]?).elim (throw s!"missing source label '{n}'") pure
-  let reads ← reads.toList.mapM fun r => do
+  let reads ← o.reads.toList.mapM fun r => do
     return (⟨← operands.index r.place,← operands.index r.saved,
       ← pc (markAt true r.start),← pc (markAt true r.stop)⟩ : ReadUse)
-  let predicates ← predicates.toList.mapM fun t => do
+  let predicates ← o.predicates.toList.mapM fun t => do
     let pos ← pc (markAt true t.site)
     let (alternatives,destination) ← match t.alternatives with
       | .condition c => do pure (← route pc c,none)
@@ -234,39 +226,27 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
         pure (.result yes no,none)
       | .select dst l r => do pure (.result l r,some (← operands.index dst))
     return (⟨t.operator,t.negate,← operands.word t.left,← operands.word t.right,pos,alternatives,destination⟩ : Predicate)
-  let calculations ← uses.toList.mapM fun u => do
+  let calculations ← o.calculations.toList.mapM fun u => do
     let some start := labels[markAt true u.start]? | throw "missing start of source operator"
     let some stop := labels[markAt false u.stop]? | throw "missing end of source operator"
     let refusal := u.refusal.elim propagated fun label => labels[label]?
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
       ← operands.index u.result,start,stop,refusal,u.framed⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
-  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList,literals}
+  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := o.counts.toList,literals}
 
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
-    (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
+    (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)
     (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {})
-    (reads : Array Surface.Frame.ScalarRead := #[]) (predicates : Array Surface.Frame.Predicate := #[])
-    (counts : Array Surface.Frame.CountLoop := #[]) : Result Script := do
-  let read := fun source => commands source input name origin locals lines
-    {calculations := uses,reads,predicates} matchGuards
+    (scope : LinkedScope input := ⟨_,rfl⟩) : Result Script := do
+  let read := fun source => commands source input name origin locals lines o matchGuards
   let d ← match s.slice? with
     | none => read s
     | some p => do
       let body ← p.original?.mapM fun _ => read {s with inst := [],slice? := none}
       p.expand s.inst name body
-  let procs := s.families ++ input.procs.map (·.decl)
-  let p : Program := {records := input.records,procs}
-  scriptOf p input.methods d origin uses reads predicates counts s.literals
-
-/-- A provider operation unit carries the authored site of each labelled
-    command. Preserve those sites from the header through both exits. -/
-def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source.Declaration := do
-  let lines := u.lines.map fun l =>
-    ({file := some path,number := l.origin.line,column := l.origin.column
-      content := .ofWords (Vive.Source.lineTokens l.text.toSubstring)} : Vive.Source.Line)
-  let d : Vive.Source.Declaration := {
-    header := lines[0]!,body := lines.extract 1 (lines.size - 1),sourceName? := some u.name.text}
-  return {d with procedure := some (← d.parseProcedure)}
+  let scope := (scope.withFamilies s.families).val
+  let p : Program := {records := input.records,procs := scope.procs}
+  scriptOf p input.methods d origin o s.literals scope
 
 end Vive.Compiler.Correspondence.Frame

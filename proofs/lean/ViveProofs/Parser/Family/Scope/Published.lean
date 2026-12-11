@@ -8,9 +8,6 @@ open Vive.Source (Files FamilyMap TemplateIndex templateIndex)
 open Vive.Surface.Frame (DeclarationFamily DeclarationFamilies PublishedTemplates TemplateScope)
 open Std (HashMap)
 
-@[simp] theorem empty_lookup : ({} : TemplateScope).lookup? n = none := by
-  simp [TemplateScope.lookup?,PublishedTemplates.lookup?,PublishedTemplates.providers,Thunk.pure,Thunk.get]
-
 private theorem singleton (xs : List α) (nodup : xs.Nodup) (x : α) :
     xs = [x] ↔ x ∈ xs ∧ ∀ y ∈ xs, y = x := by
   constructor

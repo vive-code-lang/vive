@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.ControlFlow
+import Vive.ControlFlow.Priority
 import Vive.Core.Loans.Rebase
+import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.Flow.Masks
 import Vive.Core.Check.Flow.Targets
 import Vive.Analysis.OrderedWorklist
@@ -8,7 +9,7 @@ import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Join
 import Vive.Core.Check.SlotEffects
-import Vive.Core.Check.LoanLiveness
+import Vive.Core.Check.LoanLiveness.Bindings
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
 
@@ -64,34 +65,13 @@ structure Config where
   possible : Nat → Op → Bool
   order : Thunk (Array Nat) := Thunk.mk fun _ =>
     let edges := code.map Instr.successors
-    (ControlFlow.reversePostorder? edges).elim #[] (·.afterPredecessors)
+    (ControlFlow.priorities? edges).getD #[]
   returnPlan : {plan : ReturnPlan // plan = Check.returnPlan scope.decl} := ⟨_,rfl⟩
   lenders : {names : Std.HashSet String //
     names = WindowOrigins.lenders (fun i => (scope.slot i).origins) returnedWindows} := ⟨_,rfl⟩
 
 theorem Config.returnPlan_eq (c : Config) : c.returnPlan = ⟨_,rfl⟩ :=
   Subtype.ext c.returnPlan.property
-
-/-- Collect the marked descriptors once, without building a list of the
-    other frame slots. -/
-def namedWindows (slots : Array Slot) := go slots.size []
-where
-  go : Nat → List Nat → List Nat
-    | 0, acc => acc
-    | i+1, acc =>
-      let s := slots[i]!
-      go i (if s.ty.isWindow && s.origins.isSome then i :: acc else acc)
-
-theorem namedWindows_eq (slots : Array Slot) : namedWindows slots =
-    (List.range slots.size).filter (fun i => slots[i]!.ty.isWindow && slots[i]!.origins.isSome) := by
-  have aux (n acc) : namedWindows.go slots n acc =
-      (List.range n).filter (fun i => slots[i]!.ty.isWindow && slots[i]!.origins.isSome) ++ acc := by
-    induction n generalizing acc with
-    | zero => rfl
-    | succ i ih =>
-      rw [namedWindows.go,ih,List.range_succ,List.filter_append,List.append_assoc]
-      cases h : slots[i]!.ty.isWindow && slots[i]!.origins.isSome <;> simp [h]
-  simpa only [namedWindows,List.append_nil] using aux slots.size []
 
 def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
     (withoutErr : Std.HashSet String) (plan : CallFrame.Plan) (materialize : Bool) : Config :=
@@ -186,9 +166,10 @@ def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
     preserves this order where their priorities agree. -/
 def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
   let d := c.scope.decl
+  let finish := fun live ok => checkReturn d live ok c.scope.program.records c.returnPlan c.scope.names
   match c.code[pc]! with
   | .ret ok =>
-    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records c.returnPlan)
+    d.atInstruction pc (finish input.live ok)
     return rest
   | .fault => return rest
   | .jump dst => return (dst,input) :: rest
@@ -198,8 +179,8 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
     if c.possible pc op then
       -- Report an illegal propagated exit at its operation.
       if d.body[pc]!.words.getLast? == some refusalLabel && (c.code[no]? matches some (.ret false)) then
-        d.atInstruction pc ((checkReturn d onNo false c.scope.program.records c.returnPlan).mapError fun e =>
-          s!"{e} when '?' returns err from procedure '{d.name}'")
+        d.atInstruction pc ((finish onNo false).mapError fun e =>
+          s!"{e} when '?' returns err from procedure '{d.sourceName}'")
       return (no,child c input op onNo) :: work
     return work
 
@@ -295,8 +276,8 @@ def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α)
 def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
     (plan : CallFrame.Plan) (summary : Summary α) (materialize : Bool) : Result (Tables α) := do
   let slots := d.slots.toArray
-  let entry ← slots.mapM (entrySlot d)
   let c := setup p d code slots withoutErr plan materialize
+  let entry ← slots.mapM (entrySlot d · ⟨c.scope.names.resolve,rfl⟩)
   Ordered.run (priority c) (initial c entry) (empty code.size) (expand c summary)
 
 end Check.Flow

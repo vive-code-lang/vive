@@ -6,11 +6,7 @@ namespace Vive.Analysis.Difference
 /-- Scalar words and descriptor extents have separate identities. -/
 inductive Value where
   | zero | word (slot : Nat) | version (home stamp : Nat) | result (home : Nat) | extent (slot : Nat)
-  deriving BEq, DecidableEq, Hashable, Inhabited, Repr
-
-instance : LawfulBEq Value where
-  eq_of_beq := by intro a b h; cases a <;> cases b <;> simp_all! [BEq.beq, instBEqValue]
-  rfl := by intro a; cases a <;> simp! [BEq.beq, instBEqValue]
+  deriving DecidableEq, Hashable, Inhabited, Repr
 
 def Value.untouched (writes : Option (List Value)) (v : Value) :=
   v == .zero || writes.any (!·.contains v)
@@ -19,17 +15,7 @@ structure Gap where
   low : Value
   high : Value
   width : Nat
-  deriving BEq, DecidableEq, Inhabited, Repr
-
-instance : LawfulBEq Gap where
-  eq_of_beq := by
-    rintro ⟨l,h,w⟩ ⟨l',h',w'⟩ same
-    change (l == l' && (h == h' && w == w')) = true at same
-    simpa [and_assoc] using same
-  rfl := by
-    rintro ⟨l,h,w⟩
-    change (l == l && (h == h && w == w)) = true
-    simp
+  deriving DecidableEq, Inhabited, Repr
 
 /-- result + low ≤ high. A checked subtraction establishes this only when
     its operands are ordered. A later lower bound on result strengthens the gap. -/
@@ -37,32 +23,12 @@ structure Difference where
   result : Value
   low : Value
   high : Value
-  deriving BEq, DecidableEq, Inhabited, Repr
-
-instance : LawfulBEq Difference where
-  eq_of_beq := by
-    rintro ⟨r,l,h⟩ ⟨r',l',h'⟩ same
-    change (r == r' && (l == l' && h == h')) = true at same
-    simpa [and_assoc] using same
-  rfl := by
-    rintro ⟨r,l,h⟩
-    change (r == r && (l == l && h == h)) = true
-    simp
+  deriving DecidableEq, Inhabited, Repr
 
 structure Facts where
   gaps : List Gap := []
   definitions : List Difference := []
-  deriving BEq, DecidableEq, Inhabited
-
-instance : LawfulBEq Facts where
-  eq_of_beq := by
-    rintro ⟨g,d⟩ ⟨g',d'⟩ same
-    change (g == g' && d == d') = true at same
-    simpa [and_assoc] using same
-  rfl := by
-    rintro ⟨g,d⟩
-    change (g == g && d == d) = true
-    simp
+  deriving DecidableEq, Inhabited
 
 def Facts.explicit (f : Facts) (a b : Value) := find f.gaps
 where
@@ -70,16 +36,20 @@ where
     | [] => none
     | g :: gs => if g.low == a && g.high == b then some g.width else find gs
 
+@[inline] private def implicitBound (low high : Value) (knownZero : Value → Bool) :=
+  low == high || low == .zero || knownZero low
+
 def Facts.bound (f : Facts) (a b : Value) : Option Nat :=
   match f.explicit a b with
   | some n => some n
-  | none => if a == b || a == .zero || (f.explicit a .zero).isSome then some 0 else none
+  | none => if implicitBound a b (fun x => (f.explicit x .zero).isSome) then some 0 else none
 
 /-- A projection may forget arbitrary relations. Every relation it retains
     must follow from the predecessor, including unsigned zero bounds. -/
 def Facts.coveredBy (stored incoming : Facts) : Bool :=
-  stored.gaps.all (fun g => (incoming.bound g.low g.high).any (g.width ≤ ·)) &&
-    stored.definitions.all incoming.definitions.contains
+  stored == incoming ||
+    (stored.gaps.all (fun g => (incoming.bound g.low g.high).any (g.width ≤ ·)) &&
+     stored.definitions.all incoming.definitions.contains)
 
 private def common (other : Facts) (e : Gap) : Option Gap :=
   (other.bound e.low e.high).map fun n => {e with width := min e.width n}
@@ -87,8 +57,12 @@ private def common (other : Facts) (e : Gap) : Option Gap :=
 /-- Either predecessor can supply an explicit key for a fact implicit on the
     other path (in particular, zero is below every unsigned value). -/
 def meet (a b : Facts) : Facts :=
+  -- The first pass visits every explicit key of a. Only an implicit
+  -- zero-width bound can add a new key in the second pass.
+  let zeros := a.gaps.filterMap fun e => if e.high == .zero then some e.low else none
   ⟨a.gaps.filterMap (common b) ++ b.gaps.filterMap (fun e =>
-    if (a.explicit e.low e.high).isSome then none else common a e),
+    if implicitBound e.low e.high zeros.contains && (a.explicit e.low e.high).isNone then
+      some {e with width := 0} else none),
    a.definitions.filter b.definitions.contains⟩
 
 /-- A shrinking loop-carried gap descends through the widths requested by
@@ -137,7 +111,7 @@ def Facts.order (f : Facts) (a b : Value) (rel : Core.IR.WordRelation) : Facts :
 
 /-- Parallel copy at a control-flow edge. A reused destination loses its previous
     dynamic definition. Apply all substitutions to the same incoming facts. -/
-def Facts.rename (f : Facts) (name : Value → Option Value) : Facts :=
+@[specialize] def Facts.rename (f : Facts) (name : Value → Option Value) : Facts :=
   ⟨f.gaps.filterMap fun e => do return ⟨← name e.low, ← name e.high, e.width⟩,
    f.definitions.filterMap fun e => do return ⟨← name e.result, ← name e.low, ← name e.high⟩⟩
 

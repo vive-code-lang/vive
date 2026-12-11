@@ -5,7 +5,7 @@ import Vive.C.Service.Body.Parser
 /-! Resolve word and buffer members in the supplied unit. A buffer occupies the three 64-bit fields of its checked descriptor. Adapter operands resolve to parameters or disjoint local stages of the declared prototype. The two branch copy lists update every field of an owned descriptor together. -/
 namespace Vive.C.Sync.Lock
 
-open Callback.Workers (Part Layout Code Mode Shape Actual Frame Block Object Call)
+open Callback.Workers (Part Layout Code Mode Shape Actual Frame)
 open Scalar.Foreign (Copies)
 open Scalar (Tokens)
 
@@ -47,9 +47,9 @@ private def copies (vs : Frame) (args : List Actual) (xs : Copies) : Option (Lis
     return Callback.Workers.Parser.copies dst.start actual.start dst.shape
   return fields.flatten
 
-def adapter (l : Layout) (ds : List String) (text : String) : Option Code := do
+def adapter (l : Layout) (ds : List String) (ts : Tokens) : Option Code := do
   let decl := Callback.Workers.Parser.declarations false
-  let r ← Scalar.Foreign.Parser.seen decl.signature decl.locals text
+  let r ← Scalar.Foreign.Parser.seen decl.signature decl.locals ts
   guard (r.status :: r.symbol :: (r.params ++ r.locals).map (·.name)).Nodup
   let modes ← Callback.Workers.modes l r.params
   let vars ← Callback.Workers.allocate l 0 (r.params ++ r.locals)
@@ -60,10 +60,8 @@ def adapter (l : Layout) (ds : List String) (text : String) : Option Code := do
   let (a,b) ← Scalar.Foreign.Parser.exits (r.params.map variable_) r.args r.status r.rest
   let yes ← copies vars args a
   let no ← copies vars args b
-  let call_ := Call.mk ⟨r.symbol,args,"yes","no"⟩ none none
-  let blocks := [("request",Block.call call_),("yes",.set yes "success"),("no",.set no "failure"),
-    ("success",.ret .success),("failure",.ret .failure)]
+  let worker := Callback.Workers.adapterWorker r.name r.symbol r.params r.locals args yes no
   let extent := (vars.map (·.2.shape.width)).sum
-  return ⟨{name := r.name,params := r.params,locals := r.locals,entry := "request",blocks},modes,extent,false⟩
+  return ⟨worker,modes,extent,false⟩
 
 end Vive.C.Sync.Lock

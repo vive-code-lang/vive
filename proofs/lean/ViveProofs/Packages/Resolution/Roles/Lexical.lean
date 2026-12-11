@@ -2,7 +2,7 @@
 import ViveProofs.Packages.Codec.Issued.Bound
 import Vive.Core.Check.CallableOrder
 import Vive.Core.Check.Provenance
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 
 namespace ViveProofs.Packages.Resolution.Roles
 open Vive.Core

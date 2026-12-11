@@ -19,7 +19,7 @@ def view (env : TypeEnv) (w : Work) (stored_ : Std.HashSet Key) (c : Chart) : Fo
 def Permitted (env : TypeEnv) (w : Work) (stored_ : Std.HashSet Key) (c : Chart) :=
   ∀ d, Legal d → (Folding.body (view env w stored_ c) (Finalization.body w)).accepts d
 
-private theorem domain : Legal ⟨0,0⟩ := ⟨by decide,by decide,by decide,by decide⟩
+private theorem domain : Legal (.interval 0 0) := ⟨by decide,by decide,by decide,by decide⟩
 
 theorem evaluated (mono : Mono q) (row : Inferred) (σ : Assignment) :
     (∃ f, ground q row σ = .ok f) ↔ Permitted q.env row.work row.stored (chart q row σ) := by

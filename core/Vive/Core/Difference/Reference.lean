@@ -3,7 +3,7 @@ import Vive.Analysis.Flow
 import Vive.Core.RangeReference
 import Vive.Core.ReferenceHistory
 import Vive.Analysis.DifferenceSound
-import Vive.Core.Difference.Plan
+import Vive.Core.Difference.Certificate
 import Vive.Core.Range.Observations
 import Vive.Core.CopyBytes.Access
 
@@ -166,6 +166,45 @@ private theorem operation_valid (names : Names) (old : Values) (ran : runOp poli
       simp only [Action.Permits,intermediate_key,observe_key,Range.seen ry,result]
       simpa [intermediate] using IR.WordRelation.lower_sound (IR.WordRelation.flip_sound (fn.edge_sound x y))
 
+private theorem stable_name (t : EdgeTransfer) (h : t.stable x = true) :
+    t.rename x = some x := by
+  cases x with
+  | zero | extent => rfl
+  | result => contradiction
+  | word i | version i _ =>
+    simp only [EdgeTransfer.stable, Bool.and_eq_true, Bool.not_eq_true, beq_iff_eq] at h
+    have same : key t.before i = key t.after i := by simp [key, Names.stamp?, h.1.2, h.2]
+    simp [EdgeTransfer.rename, EdgeTransfer.renameWord, h.1.1, same] <;> split <;> simp_all
+
+private theorem filterMap_self {xs : List α} {test : α → Bool} {f : α → Option α}
+    (all : xs.all test = true) (keeps : ∀ x, test x = true → f x = some x) : xs.filterMap f = xs := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.all_cons, Bool.and_eq_true] at all
+    simp [keeps x all.1, ih all.2]
+
+/-- Reusing the row gives exactly the result of parallel renaming. -/
+theorem EdgeTransfer.apply_eq (t : EdgeTransfer) (f : Facts) :
+    t.apply f = (t.effect.apply f).rename t.rename := by
+  unfold EdgeTransfer.apply
+  dsimp only
+  split
+  · rename_i same
+    rcases Bool.and_eq_true_iff.mp same with ⟨gs,ds⟩
+    symm
+    unfold Facts.rename
+    congr 1
+    · apply filterMap_self gs
+      intro g h
+      rcases Bool.and_eq_true_iff.mp h with ⟨a,b⟩
+      simp [stable_name t a, stable_name t b]
+    · apply filterMap_self ds
+      intro d h
+      rcases (Bool.and_eq_true_iff.mp h).imp_left Bool.and_eq_true_iff.mp with ⟨⟨r,a⟩,b⟩
+      simp [stable_name t r, stable_name t a, stable_name t b]
+  · rfl
+
 private theorem rename_valid (before after : Names) (effect : Analysis.Difference.Transfer) (writes : Option (List Nat))
     (unchanged : ∀ xs, writes = some xs → ∀ i, i ∉ xs → t[i]? = s[i]?) :
     let edge := (⟨effect,writes,before,after⟩ : EdgeTransfer)
@@ -206,6 +245,7 @@ private theorem step_valid (b : Slice) (valid : Valid (observe (b.atPC pc) s old
     (act : (operation (b.atPC pc) ok op).Permits (observe (b.atPC pc) s old)
       (intermediate (observe (b.atPC pc) s old) t)) :
     ∃ history, Valid (observe (b.atPC dst) t history) ((b.transfer pc dst op ok).apply f) := by
+  rw [EdgeTransfer.apply_eq]
   refine ⟨intermediate (observe (b.atPC pc) s old) t,rename_sound ?_ (rename_valid _ _ _ _ unchanged)⟩
   apply transfer_sound rfl rfl valid (kept_values b ok unchanged)
   simp only [Slice.transfer]; split <;> first | exact act | exact True.intro
@@ -231,9 +271,11 @@ private theorem edge_valid (b : Slice) (valid : ∃ old, Valid (observe (b.atPC 
   | jump atPC =>
     let pre := observe (b.atPC pc) s history
     let mid := intermediate pre s
-    refine ⟨(b.jump pc dst).apply f,?_,mid,rename_sound ?_ (rename_valid _ _ _ _ (by intros; rfl))⟩
+    refine ⟨(b.jump pc dst).apply f,?_,mid,?_⟩
     · simp [propagate,Slice.project,Array.getElem?_mapIdx,atPC]
-    · exact transfer_sound rfl rfl h (fun x _ => by cases x <;> rfl) True.intro
+    · rw [EdgeTransfer.apply_eq]
+      refine rename_sound ?_ (rename_valid _ _ _ _ (by intros; rfl))
+      exact transfer_sound rfl rfl h (fun x _ => by cases x <;> rfl) True.intro
   | @op m instr out yes no atPC ran =>
     let dst := if out.ok then yes else no
     refine ⟨(b.transfer pc dst instr out.ok).apply f,?_,step_valid b h
@@ -267,15 +309,18 @@ theorem Plan.gap_on_visit (plan : Plan p) (trace : Analysis.Visit (RawStep p pol
     (admit : plan.proveGap pc high low width = true) :
     values s low + width ≤ values s high := by
   obtain ⟨cert,conditions⟩ := plan.witness admit
-  obtain ⟨⟨lo,hi⟩,found⟩ := (Bool.and_eq_true_iff.mp conditions).imp_left Bool.and_eq_true_iff.mp
-  obtain ⟨facts,hf,hit⟩ := of_any found
+  obtain ⟨n,found,fit⟩ := of_any conditions
+  unfold Certificate.width? at found
+  split at found <;> try contradiction
+  rename_i tracked
+  obtain ⟨lo,hi⟩ := Bool.and_eq_true_iff.mp tracked
+  obtain ⟨facts,hf,hn⟩ := Option.bind_eq_some.mp found
   let holds := fun pc f s => ∃ old, Valid (observe (cert.basis.atPC pc) s old) f
   have init : holds 0 {} start := ⟨fun _ => 0,by constructor <;> simp⟩
   obtain ⟨f,atPC,old,valid⟩ := Analysis.closedBy_facts_at_visit (meaning := holds) cert.closed init
     (fun eq ⟨env,v⟩ => ⟨env,covered_valid rfl v eq⟩)
     (fun h e => edge_valid cert.basis h e) trace
   rw [cert.states.lookup atPC] at hf; cases hf
-  obtain ⟨n,hn,fit⟩ := of_any hit
   have bound := bound_sound rfl valid hn
   have resolve (v : Analysis.Difference.Value) (tracked : cert.basis.tracks v = true) :
       observe (cert.basis.atPC pc) s old (atNames (cert.basis.atPC pc) v) = values s v := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Values
 import Vive.C.Scalar.Expressions
 
 /-! Read a block-local static array of constant integers. Convert each
@@ -21,11 +22,15 @@ private def elements (ty : CType) (xs : Array Int) : Tokens → Option (Table ×
   | _ => none
 
 def staticTable (ts : Tokens) : Option (Scope × Tokens) := do
-  let .name "static" :: .name "const" :: .name type :: .name name ::
-      .symbol "[" :: .symbol "]" :: .symbol "=" :: .symbol "{" :: rest := ts | return ({},ts)
+  let some ((type,name),rest) := header ts | return ({},ts)
   let ty ← CType.parse? type
   guard (Lexer.identifier name)
   let (data,rest) ← elements ty #[] rest
   return ({ tables := [(name,data)] },rest)
+where
+  header : TokenReader (String × String)
+    | .name "static" :: .name "const" :: .name type :: .name name ::
+        .symbol "[" :: .symbol "]" :: .symbol "=" :: .symbol "{" :: rest => some ((type,name),rest)
+    | _ => none
 
 end Vive.C.Scalar.Parser

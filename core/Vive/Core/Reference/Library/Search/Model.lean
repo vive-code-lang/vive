@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! The specification of a search result is a partition of the selected
     span. The linear definition of its position needs no midpoint, machine

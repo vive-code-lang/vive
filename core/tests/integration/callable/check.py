@@ -43,7 +43,7 @@ def reject(work, source, reason):
 
 
 def closures(work):
-    compare(work, HERE / "private.vive", "capture", [((12,), 42)])
+    compare(work, HERE / "private.vive", "capture", [((12,), 42), ((0,), None)])
     compare(work, HERE / "private.vive", "ordinary", [((23,), 47)])
     fixture = HERE / "closure.vive"
     compare(work, fixture, "sum", [((1, 2), 45), ((2**64 - 1, 3), 37)])
@@ -66,6 +66,8 @@ def implementations(work):
            "deadlock_free 'locked': worker returns while holding a lock")
     generic = HERE / "generic.vive"
     compare(work, generic, "exercise", [((0,), 0), ((42,), 42)])
+    reject(work, generic.read_text().replace("Once.take_value(move callback)", "callback.take_value()"),
+           "pass the receiver first with 'move'")
     reject(work, generic.read_text().replace("type Item = T;", "type Item = word;"),
            "slot 2 'value' has type ref<U>, expected ref<word>")
     reject(work, """
@@ -86,9 +88,9 @@ impl Read for Cell
     assert list(data) == [i ^ ((74 + i) % 256) for i in range(256)]
 
     source = fixture.read_text().replace("../../../std/", os.path.relpath(CORE / "std", work) + "/")
-    reject(work, source.replace("return n;", "return move n;"),
+    reject(work, source.replace("fn => n;", "fn => move n;"),
            "requires a take receiver")
-    reject(work, source.replace("return n;","n = 1; return n;"), "requires a writable receiver")
+    reject(work, source.replace("fn => n;", "fn => { n = 1; return n; };"), "requires a writable receiver")
 
 
 def main(work):
@@ -106,6 +108,8 @@ def main(work):
 
     (work / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
     source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
+    receiver = source.replace("Accumulate.push(edit state,", "state.push(")
+    reject(work, receiver, "calls Accumulate: push")
     reject(work, source.replace("  current = get_total", ""), "missing implementation")
     reject(work, source.replace("type Item = word", "type Item = bool", 1),
            "'Accumulate.push' (slot 2 'item' has type word, expected bool)")
@@ -122,6 +126,12 @@ impl Current for Total
 """
     reject(work, source.replace("Accumulate.current(&state)", "state.current()") + other,
            "ambiguous method 'current'")
+    selected = work / "selected.vive"
+    # Current has a different method, so Accumulate still supplies its second member.
+    receiver = receiver.replace("Accumulate.current(&state)", "state.current()")
+    selected.write_text("calls Accumulate: push\n" + receiver + other.replace("current", "value"))
+    result = subprocess.check_output([BIN / "vive", "run", selected, "static_fold", "17", "25"])
+    assert json.loads(result)["result"] == 42
     begin = source.index("impl Accumulate for Total")
     reject(work, source[:begin] + "bind Accumulate_push<Total,word> plus\n",
            "same receivers and associated types")

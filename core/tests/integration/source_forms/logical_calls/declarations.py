@@ -13,6 +13,22 @@ class Declarations(Caller):
         signature, = json.loads(result)["signatures"]
         return signature
 
+    def test_inline_arrow_after_typed_results(self):
+        source = """private fn next n:word -> word => n +% 1
+fn caller x:word -> a b c:word => x, next(x)?, x +% 2
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
+
+    def test_type_limits_fill_omitted_inputs_and_fields(self):
+        source = """struct Meter initial:word=u16.max
+private fn step n:word = u8.max -> word => n
+fn caller() -> a b c:word
+  meter := Meter()
+  return step()?, step(3)?, meter.initial
+"""
+        assert observe(self.export(source, [])) == (255, 3, 65535)
+
     def test_edit_defaults(self):
         source = """places: word
 struct Counter count
@@ -383,6 +399,27 @@ fn caller(val n:word) -> a b c:word
             path.write_text(text)
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], diagnostic)
 
+    def test_typed_call_conversion(self):
+        source = """private fn read(n:word): word = n
+private fn small(): u8 = 7
+fn caller(n:word) -> a b c:word
+  width:word := small()?
+  x y:u32 := u32(read(n)?)?
+  return width x y
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 42) == (7, 42, 42)
+        assert not fn(1 << 32, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+        self.source.write_text(source.replace("u32(read(n)?)?", "read(n)?"))
+        self.assert_rejected([VIVE, "check", self.source],
+                             "'x' expects u32", "'read' returns word", "u32(value)")
+        self.source.write_text("""private fn read(n:word): word = n
+fn caller(n:word) -> a b:u32
+  return read(n)?, 0
+""")
+        self.assert_rejected([VIVE, "check", self.source], "The result expects u32", "'read' returns word")
+
     def test_local_types(self):
         (self.work / "lane.vive").write_text("""types Lane: Packet Header
 record LanePacket payload:word derive copy forget
@@ -462,6 +499,23 @@ fn caller(Key:word) -> a b c:word
             source = imports + "".join(f"types {p}: *\n" for p in prefixes)
             path.write_text(source + "fn caller(key:Key) -> y:word = 1\n")
             self.assert_rejected([VIVE, "check", path], "Key")
+
+    def test_contextual_loan_source(self):
+        source = """interface Pick
+  fn get(self:ref<Self>, first second:ref<word>) -> view:ref<word>@first
+fn caller(n:word) -> observed original other:word
+  using pick:Pick := fn(x, y) => &x
+  m := n +% 3
+  borrowed := pick.get(&n, &m)?
+  ref.word(observed, borrowed)
+  drop(borrowed)
+  return observed n m
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 7) == (7, 7, 10)
+        self.check_framed()
+        self.source.write_text(source.replace("=> &x", "=> &y"))
+        self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
 
     def test_local_calls(self):
         (self.work / "lane.vive").write_text("""calls lane: *
