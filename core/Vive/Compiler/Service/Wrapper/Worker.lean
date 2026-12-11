@@ -14,9 +14,16 @@ namespace Vive.Compiler.Service.Wrapper
 open Core Reference
 open Runtime.Service (RunOptions)
 open Scheduler (World)
-open C.Service (Worker)
+open C.Service (Report Response Worker)
 open Launch (Stock)
 variable {g : Checked} {cfg : RunOptions}
+
+/-- The unobserved wrapper publishes the Boolean exit as its process
+code. The observed wrapper publishes the entire structured report.
+A terminal fault uses the native failure exit in both modes. -/
+def expected (observe : Bool) : Result String → Result Response
+  | .ok text => (Report.decode text).map (Response.ordinary observe)
+  | .error _ => .ok .failure
 
 private def scalar : Option Value → Option UInt64
   | some (.word w) => some w
@@ -57,20 +64,11 @@ private theorem text_of (done : completion q raw = some info) : Launch.report q 
   · cases done; rfl
   · contradiction
 
-def initial (g : Checked) (q : CheckedProc) (grants : Runtime.Service.Grants) :=
-  Scheduler.boot q (Launch.args q) grants (Launch.memory g) 17
-
-def stock (g : Checked) (q : CheckedProc) (grants : Runtime.Service.Grants) (cfg : RunOptions) :=
-  let s := initial g q grants
-  Launch.play g 0 100000 s.1 s.2 cfg
-
 def completed (g : Checked) (cfg : RunOptions) : Option Completion :=
-  match entry g.declineAssembly with
-  | .error _ => none
-  | .ok (q,grants) => completion q (stock g.declineAssembly q grants cfg)
+  Launch.observeStock g (fun _ => none) completion cfg
 
 theorem reported (done : completed g cfg = some info) : run g cfg = info.text := by
-  unfold completed at done
+  unfold completed Launch.observeStock at done
   split at done
   · contradiction
   · rename_i q grants hit
@@ -87,7 +85,7 @@ private theorem present (h : Launch.report q raw = .ok text) : ∃ info, complet
     | active | joining => cases h
 
 theorem captures (ok : run g cfg = .ok text) : ∃ info, completed g cfg = some info := by
-  unfold completed
+  unfold completed Launch.observeStock
   split
   · rename_i why missing
     simp [run,missing,bind,Except.bind] at ok
@@ -96,19 +94,12 @@ theorem captures (ok : run g cfg = .ok text) : ∃ info, completed g cfg = some 
     exact present ok
 
 theorem returned (ready : entry g.declineAssembly = .ok (q,grants))
-    (end_ : stock g.declineAssembly q grants cfg = .ok (.returned stop held banks,w)) :
+    (end_ : Launch.stock g.declineAssembly q grants cfg = .ok (.returned stop held banks,w)) :
     completed g cfg = some ⟨project q.decl.args.length stop held banks w,Launch.encode q (Scheduler.report stop held banks w)⟩ := by
-  simp only [completed,ready,end_,completion]
+  simp only [completed,Launch.observeStock,ready,end_,completion]
 
 def explore (g : Checked) (s : Launch.Domain) (done : Launch.Continue s (completed g) f) : Launch.Build s f :=
-  match hit : entry g.declineAssembly with
-  | .error _ => done s none (fun _ h => h) (fun _ _ => by simp only [completed,hit])
-  | .ok (q,grants) =>
-    let start := initial g.declineAssembly q grants
-    Launch.trace g.declineAssembly 0 100000 start.1 start.2 s fun t raw sub answer =>
-      done t (completion q raw) sub (fun cfg ok => by
-        simp only [completed,hit]
-        exact congrArg (completion q) (answer cfg ok))
+  Launch.exploreStock g (fun _ => none) completion s done
 
 def cases (g : Checked) : Launch.Profiles {} (completed g) [] :=
   explore g {} (fun t x _ ok => Launch.Profiles.single t x ok) []

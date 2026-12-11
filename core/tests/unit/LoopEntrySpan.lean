@@ -51,6 +51,33 @@ private def frame (owner : Bool) : Proc :=
   let some short := propose 0 | return false
   return full.fit.windows.size == 1 && short.fit.windows.isEmpty && short.fit.separate == spans
 
+-- A failed search at the cursor also leaves the wider read checked.
+-- Its success edge then proves a narrower read at the same address.
+#guard Id.run do
+  let code := #[step 0 (.set 6 (.lit 0)), .step (.cmp .lt (.reg 6) (.reg 2)) 2 7,
+    .step (.byteLoad 8 0 (.reg 6) .u16le) 3 8, .step (.byteLoad 8 0 (.reg 6) .u64le) 4 8,
+    .step (.byteLoad 8 0 (.reg 6) .u32le) 5 8, step 5 (.bin .add 6 (.reg 6) (.lit 8)),
+    .jump 1, .ret true, .ret false]
+  let p := CheckedProc.ofCode (frame false) code
+  let pcs := #[2,3,4]
+  return [pcs,pcs.reverse].all fun order =>
+    let sites := Optimizer.Elision.selectSites p .opaque {} {} order
+    pcs.map sites.pcs.contains == #[false,false,true]
+
+-- The two incoming checks agree on eight bytes. The first access
+-- can carry that fact forward, but byte eight still needs its check.
+#guard Id.run do
+  let code := #[step 0 (.len 6 0), .step (.cmp .eq (.reg 1) (.lit 0)) 2 3,
+    .step (.cmp .le (.lit 8) (.reg 6)) 4 12, .step (.cmp .le (.lit 16) (.reg 6)) 4 12,
+    step 4 (.set 7 (.lit 0)), .step (.cmp .lt (.reg 7) (.reg 2)) 6 11,
+    .step (.byteLoad 8 0 (.lit 0) .u8) 7 12, .step (.byteLoad 8 0 (.lit 7) .u8) 8 12,
+    .step (.byteLoad 8 0 (.lit 8) .u8) 9 12, step 9 (.bin .add 7 (.reg 7) (.lit 1)),
+    .jump 5, .ret true, .ret false]
+  let p := CheckedProc.ofCode (frame false) code
+  let pcs := #[6,7,8]
+  let sites := Optimizer.Elision.selectSites p .opaque {} {} pcs
+  return pcs.map sites.pcs.contains == #[true,true,false]
+
 -- The two preheaders check different initial offsets. Each overwrites its
 -- length word with the exact subtraction before initializing the loop phi.
 private def windowLoop (scale : Nat) (ordered fitted shrink : Bool) : CheckedProc := Id.run do

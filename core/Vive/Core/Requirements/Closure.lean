@@ -276,7 +276,7 @@ theorem forwarded_guard {c : Call} {f : Fact} {p : Context} (required : f.use.go
   obtain ⟨rows,normalized,returned⟩ := Result.bind_ok ok
   obtain rfl := Except.ok.inj returned
   have actual : Predicate.disposeOnFault (app.subst c.bindings) (ty.subst c.bindings) ∈ c.actuals f.use.goal := by
-    simp [required, Call.actuals, Predicate.subst]
+    simp [required, Call.actuals, Predicate.subst, Predicate.map]
   obtain ⟨fs,part,reduced⟩ := Result.mapM_keeps normalized actual
   exact guarded_property rfl (Or.inl faults) reduced (fun x hx => included x (List.mem_flatten.mpr ⟨fs,part,hx⟩))
 

@@ -293,7 +293,17 @@ packet=core/tests/integration/packages/mixed
 ./vive package inspect "$packet" --entry packet.valid
 ```
 
-The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
+The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. A frame shows local nominal types by name and imported types by their defining module. For example, `wire.Utf8Key@packet` is a key anchored to `packet`. Substitute your local import alias for `wire` when writing the call. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
+
+Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
+to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
+and uses the public declaration to decode results and split exits. To run
+a packed copy, include the reachable bodies with `pack --body '*'`.
+Both `run` forms accept the same qualified names in the archive.
+The [command proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Pipeline.lean)
+covers both forms. Given the same request and byte payloads, reading certified
+images of the admitted package and its dependencies preserves the reply,
+including a logical call’s diagnostics. File reads and writes remain external.
 
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
@@ -2716,8 +2726,12 @@ fn deadline(body:ref<Payload>) -> tick:word
       choice(item) => return item.field
 ```
 
-The compiler checks the generated arms together. If you add another
-kind of work, it names the case that still needs a deadline.
+In `unpack job key body`, each field moves to its own destination.
+All operands of a physical `pack` or `unpack` must name distinct
+slots. If you repeat a slot, the diagnostic names it.
+
+The compiler checks the generated arms of `deadline` together. If you
+add another kind of work, it names the case that still needs a deadline.
 
 In the [C++ client](../tests/integration/packages/queue/client.cc),
 the snapshot lives on the stack. It needs no allocator or destructor.
@@ -3854,6 +3868,23 @@ archive=$(mktemp -d)
 
 Place the archive beside the client directory and change the dependency to `wire = { artifact = "../wire.vpkg" }`. The interface and native objects are trusted compiler outputs. Editable sources and VIR go through admission.
 
+Each saved source slot carries a `mode` of `place`, `read` or `value`.
+Core derives the required readonly positions from those slots after
+expanding the layout. If a compiled package cannot be decoded, the
+diagnostic includes the decoder error. Older archives that lack slot modes
+need a new build. Use the consumer’s compiler to repack the library at
+the path its clients reference, then refresh the client lock and build.
+
+```sh
+./vive package pack ./wire -o ./wire.vpkg
+./vive package lock ./client
+./vive package build ./client --locked
+```
+
+If you only have the archive, ask its publisher for a build with your
+compiler. An archive can omit worker bodies, so it cannot replace the
+library sources in the pack command.
+
 An [archive](../Vive/Compiler/Package/Image.lean) carries its dependencies' declarations and native workers,
 including a worker first called by a later client. For example, two
 libraries can import the same type alias. An application can use the
@@ -3887,12 +3918,24 @@ If you read it directly, use a lookup with a default, such as
 A borrowed slot still carries its origins. `contract` and `signature`
 show the logical interface.
 
+A source region's `nativeLeaf.region` object has `address` and `extent`
+strings. The extent is a field name, `"1"` for a single object, or `"-"`
+for an intrinsic. The codec writes a two-string array `[address, extent]`
+only for an internal field loan whose words also name an intrinsic.
+The [`region_source` proof](../../proofs/lean/ViveProofs/Packages/Codec/Procedure.lean)
+shows that every source field pair uses the object form.
+
 | Archive content | What it allows |
 | --- | --- |
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |
-| Required checked definitions | Instantiate generics and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. Add `--body NAME` or `--body '*'` to include concrete bodies for Reference execution or import into a caller. |
+| Required checked definitions | Instantiate generics and evaluate computed tables. A table keeps the checked bodies of its transitive callees, including separately compiled helpers. For Reference execution or import into a caller, select a concrete body by name, such as `--body wire_read` or `--body packet.valid`. Repeat the option for its callees, or use `--body '*'` for all available bodies. |
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
+
+If `pack` cannot include an explicitly named body, it fails without
+replacing the archive. Use `./vive package signature ROOT` to list
+public names. A dependency archive must already include any body you
+want to republish.
 
 A host entry can use a summary to skip a call that would do nothing.
 For example, a disposer might return immediately when its handle is zero.

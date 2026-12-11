@@ -2,6 +2,7 @@
 import Vive.Core.Declarations.Snapshot
 import Vive.Core.Declarations.Encoding
 import Vive.Source.Module
+import Vive.JsonOutput
 
 /-! File and snapshot queries for checked Core declarations. -/
 namespace Vive.Core.Declarations

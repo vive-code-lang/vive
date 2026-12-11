@@ -41,7 +41,8 @@ def defaultLayout (types : TypeEnv) (fn : CheckedFunction) (symbol : String) (is
     if borrow then ownerViews := ownerViews.push i
     for n in inputs[i]! do
       let byValue := (mode == .value && carrier == "word") || (ty matches .host _)
-      fields := fields.push (.slot {name := n, type := some carrier, live := true, byValue})
+      fields := fields.push (.slot {name := n, type := some carrier, live := true,
+                                    mode := if byValue then .value else .place})
       if mode != .take then retained := retained.push n
   for n in outputs do fields := fields.push (.slot {name := n, type := some (Lowering.coreKind types fn.result), live := false})
   let frame : Source.Signature := {

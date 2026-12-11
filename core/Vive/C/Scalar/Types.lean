@@ -10,6 +10,8 @@ inductive CType where
   | wide | uwide | boolean
   deriving DecidableEq, Repr
 
+attribute [local csimp] Core.shiftPowers_eq
+
 namespace CType
 
 abbrev int : CType := .fixed ⟨true,.u32⟩

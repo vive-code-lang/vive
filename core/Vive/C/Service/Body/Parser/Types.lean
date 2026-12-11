@@ -29,12 +29,7 @@ def typeName (ts : Tokens) : Option (CType × Tokens) := do
 def «variable» (param : Bool) (ts : Tokens) : Option (Variable × Tokens) := do
   let ts := match ts with | .name "const" :: rest => rest | _ => ts
   let (ty,rest) ← typeName ts
-  let (ptr,rest) := match rest with
-    | .symbol "*" :: .name "restrict" :: tail | .symbol "*" :: .name "VV_RESTRICT" :: tail
-    | .symbol "*" :: tail => (true,tail)
-    | tail => (false,tail)
-  let .name id :: rest := rest | none
-  guard ((param || !ptr) && Scalar.Lexer.identifier id)
+  let ((id,ptr),rest) ← Scalar.Parser.declarator (if param then .restricted else .valueOnly) rest
   return (⟨0,id,ty,ptr⟩,rest)
 
 end Vive.C.Service.Body.Parser.Types

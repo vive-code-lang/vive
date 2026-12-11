@@ -9,11 +9,23 @@ from pathlib import Path
 import subprocess
 
 CORE = Path(__file__).resolve().parents[1]
-READER = CORE / '.lake/build/bin/viveCoverage'
+
+
+def reader(args):
+    """Choose the checkout target and its argument prefix."""
+    match args:
+        case [_, '--recursive', *options] if '--typing' in options:
+            return 'vive', 'coverage'
+        case [path, '--typing'] | [path, _, '--waits']:
+            file = Path(path)
+            if file.suffix not in ('.toml', '.vpkg') and not file.is_dir():
+                return 'vive', 'coverage'
+    return ('viveCoverage',)
 
 
 def survey(file, mode):
-    run = subprocess.run([READER, file, mode], capture_output=True, text=True)
+    target, *prefix = reader([file, mode])
+    run = subprocess.run([CORE / '.lake/build/bin' / target, *prefix, file, mode], capture_output=True, text=True)
     if run.returncode:
         return {'file': str(file), 'exit': run.returncode, 'error': run.stderr.strip()}
     return {'file': str(file), 'exit': 0, **json.loads(run.stdout)}

@@ -39,7 +39,7 @@ def read(path):
         return info, image
 
 
-def assemble(project, objects, body_names, *, summaries, target, sources, data, source_members):
+def assemble(project, objects, requested, *, summaries, target, sources, data, source_members):
     pkg = project.packages[-1]
     images = [project.images.header(p) for p in project.packages]
     unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
@@ -56,6 +56,10 @@ def assemble(project, objects, body_names, *, summaries, target, sources, data, 
         unit["logical"] = logical
         unit["clientSignatures"] = {n:s for image in images for n,s in image.get("clientSignatures",{}).items()}
         unit["entryRanges"] = {n:r for image in images for n,r in image.get("entryRanges",{}).items()}
+    # Downstream table evaluation can call separately compiled helpers.
+    index = project.call_index
+    body_names = index.reachable(index.tables).union(requested)
+    missing = requested.keys() - {"*"}
     effects, body_keys = {}, {}
     members = (row for p in project.packages for row in project.images.members(p))
     for i, (member, key) in enumerate(members):
@@ -69,7 +73,13 @@ def assemble(project, objects, body_names, *, summaries, target, sources, data, 
         required = symbol not in objects or d["params"] or d.get("tabulate") or d.get("byteMap")
         if key and (required or "*" in body_names or d["name"] in body_names):
             body_keys[i] = key
+            missing.discard(d["name"])
         unit["members"].append(member)
+    if missing:
+        names = ", ".join(sorted(requested[n] for n in missing))
+        raise ValueError(f"No checked body for {names}. Use --body MODULE.MEMBER for a module export. "
+                         "List public names with 'vive package signature ROOT'. "
+                         "An archive dependency must already include the body.")
     info = dict(format="vive-core-package-1", name=pkg.name, version=pkg.version, features=list(pkg.features),
                 target=target, revision=sources[-1]["revision"], sources=sources, objects={})
     if source_members:

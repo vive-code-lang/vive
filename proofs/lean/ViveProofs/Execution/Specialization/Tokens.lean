@@ -32,9 +32,8 @@ theorem Ground.order (ready : word a) : Ground word ("value.cmp" :: out :: a :: 
 
 def WordAt (scope : OperandScope) (name : String) := ∀ i, scope.index name = .ok i → (scope.slot i).ty = .word
 
-private theorem property {perform : Nat → Nat → Op} (made : storageProperty t f = some perform) : LocalOp (perform i j) := by
-  unfold storageProperty at made
-  split at made <;> cases made <;> rfl
+private theorem measure (kind : StorageMeasure) : LocalOp (kind.op i j) := by
+  cases kind <;> rfl
 
 private theorem place : LocalOp (Op.readPlace dst src ty path) := by
   unfold Op.readPlace
@@ -68,7 +67,7 @@ private theorem ordinary (rows : Ground (WordAt d) (words ++ suffix)) : Ensures 
   case inject | «case» => exact variant
   case view_open | view_int_bytes => unfold openView; ordinaryResult
   all_goals ordinaryResult
-  all_goals first | exact place | exact property (by assumption)
+  all_goals first | exact place | exact measure _
 
 theorem Ground.resolve (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOp p d words) := by
   unfold resolveOp

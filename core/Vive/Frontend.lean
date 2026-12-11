@@ -23,7 +23,7 @@ open Vive.Core
 
 open Vive.Core.Syntax (RawProc)
 
-open Header (Resolve distinct)
+open Header (Resolve)
 
 def rawSignature (raw : RawProc) : Result Vive.Source.Signature :=
   match raw.frame with
@@ -80,8 +80,8 @@ structure SourceDeclarations where
 def parseInputs (modules : List Vive.Source.Module) : Result (List Inputs) := do
   let codes := modules.flatMap fun m => m.declarations.toList.filterMap fun d =>
     if d.header.words.head? == some "codes" then some d.header.words else none
-  distinct "code family" (codes.filterMap (·[1]?))
-  distinct "code macro" (codes.filterMap (·[3]?))
+  Identifier.distinct "code family" (codes.filterMap (·[1]?))
+  Identifier.distinct "code macro" (codes.filterMap (·[3]?))
   modules.mapM parseModule
 
 structure Vocabulary where
@@ -138,7 +138,7 @@ def vocabulary (files : List Inputs) : Result Vocabulary := do
   checkSelectedFields rawRecords records
   let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
     problemAt ln.location (LayoutSet.parse ln.words)
-  distinct "layout set" (sets.map (·.name))
+  Identifier.distinct "layout set" (sets.map (·.name))
   let fields ← ByteFields.collect (files.flatMap (·.byteFields.toList))
   let peers ← callablePeers files
   return {types,records,sets,fields,peers}

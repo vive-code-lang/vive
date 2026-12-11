@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import Vive.Core.Preservation
 import ViveProofs.Cost.Worklist
 
@@ -96,15 +97,6 @@ theorem Input.occurrences (s : Input lookup names rows) (f : Formal) :
     rw [forward n,count]
     exact List.Sublist.count_le _ ((sub (s.inventory _ _ key)).map Prod.fst)
 
-private theorem one (ss : List Formal) (once : ss.Nodup) (x : Formal) : ss.count x ≤ 1 := by
-  induction ss with
-  | nil => simp
-  | cons k ks ih =>
-    obtain ⟨miss,tail_⟩ := List.nodup_cons.mp once
-    by_cases eq : k = x
-    · subst x; simp [List.count_eq_zero.mpr miss]
-    simpa [List.count_cons,eq] using ih tail_
-
 private theorem row_count (xs : List Formal) (snd : Formal) (ys : List Formal) :
     Worklist.weight ((snd::ys).count ·) xs = Worklist.weight (ys.count ·) xs + xs.count snd := by
   induction xs with
@@ -121,7 +113,7 @@ private theorem sum_le (xs : List Formal) (ys : List Formal) (once : xs.Nodup) :
   | nil => clear once; induction xs <;> simp_all [Worklist.weight]
   | cons y ys ih =>
     rw [List.length_cons,row_count]
-    have single := one xs once y
+    have single := Vive.Analysis.ListCounts.nodup_iff.mp once y
     omega
 
 theorem Input.links_le (s : Input lookup names rows) (once : work.Nodup) :

@@ -33,15 +33,6 @@ theorem rejoined (site : Parallel.site q pc = .ok fork)
   intro _ _ gate
   exact .scheduled past gate .gate
 
-def allowProviders
-    (c : Composition.Certificate source graph root) :
-    Composition.Certificate source graph root true :=
-  ⟨c.names,c.root,by
-    intro name member
-    rcases c.bodies name member with ready | ⟨bad,_⟩
-    · exact .inl ready
-    · cases bad⟩
-
 structure Began (source : Program) (p : Checked) (names : List String) (q : CheckedProc) (args : Slots) : Prop where
   body : ∃ name ∈ names, p.findProc? name = some q ∧ Nonempty (Composition.Certificate source p name true)
   ordinary : q.decl.nativeLeaf.isSome = false

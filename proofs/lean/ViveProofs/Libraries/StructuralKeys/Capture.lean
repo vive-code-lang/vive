@@ -55,12 +55,11 @@ variable {v : Selection.Validation src linked graph named root}
 theorem Covered.invoked (coverage : Covered v) (name : symbol ∈ v.forward.names)
     (found : v.meaning.findProc? symbol = some caller) (original : Selection.Original v.context inst raw caller)
     (inside : pc < raw.code.size) (reached : Alignment.Live caller.code pc)
-    (use : Selection.plan inst raw pc raw.code[pc]! = .worker op ty pre args y z) :
+    (use : Selection.plan inst raw pc raw.code[pc] = .worker op ty pre args y z) :
     let key := v.keys.name op ty
     Selection.Sequence caller.code pc (.step (.call key [] args []) y z) pre ∧
       ∃ issued, graph.findProc? key = some issued ∧ Nonempty (Witness src.records graph issued op ty) := by
-  have matched := original.faithful.2.2.2 pc (List.mem_range.mpr inside)
-  obtain ⟨action,read_,body⟩ := matched.visited reached
+  obtain ⟨action,read_,body⟩ := original.instruction (Array.getElem?_eq_getElem inside) reached
   unfold Selection.Context.expansion Selection.action at read_
   rw [use] at read_
   obtain ⟨member,_,rfl⟩ := Selection.Recipe.invoked read_

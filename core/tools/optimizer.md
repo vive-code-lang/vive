@@ -93,6 +93,16 @@ private, locally indexed tables.
 
 Use `--at` with a program counter (PC), source location or instruction fragment. Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
 
+To see the packed operations in a [sum of absolute differences](../tests/integration/source_forms/packed_words.vive), select their shared prefix.
+
+```sh
+./dev opt inspect core/tests/integration/source_forms/packed_words.vive main --through input --at lane.
+```
+
+The two matching SSA instructions are `lane.absdiff` and `lane.reduce_add`. The second consumes the result of the first. Both end in `8`, the lane width in bits. For a signed right shift, `sar` shows the value, shift count and bit width in that order.
+
+To inspect a helper that writes into a caller's buffer, select its worker.
+
 ```sh
 ./dev opt inspect core/tests/integration/typed_lanes/maps.vive scatter --proc put_record --json
 ```
@@ -137,6 +147,12 @@ the emitter will use. For a successful optimizer run, [`run_planned`](../Vive/Co
 relates the worker’s bounds table to the final graph and its inputs.
 [`frames_routed`](../Vive/Core/Optimize/WorkersProof.lean) traces the direct
 calls in its native frame to targets in the same graph.
+
+For `bounds`, `guards` and `frontier`, inspection computes facts across
+the reachable graph and builds a local plan only for the selected worker.
+[`runWorker?_eq`](../Vive/Core/Optimize/PipelineProof.lean) proves this lookup
+agrees with selecting the worker from the full Core plan given the same
+graph, root, policy, pass options and effect context.
 
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 

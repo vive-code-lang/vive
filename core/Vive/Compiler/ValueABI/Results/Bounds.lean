@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Comparison.Proof
 import Vive.Compiler.ValueABI.Scalar
 
 /-! The tests generated for scalar domains, tags and padding compare
@@ -71,29 +72,28 @@ theorem bias_cover (h : Covers i v) : Covers i.biased (v ^^^ sign) := by
       split <;> omega
     · exact any _
 
-def tested (v : Interval) : Cmp → Bool → Interval
-  | .lt,true => {hi := v.hi-1}
-  | .lt,false => {lo := v.lo}
-  | .le,true => {hi := v.hi}
-  | .le,false => {lo := v.lo+1}
-  | .eq,true => v
-  | .eq,false => {lo := if v.hi = 0 then 1 else 0}
+private def related (v : Interval) (r : WordRelation) : Interval :=
+  -- Disequality excludes zero only when the other operand must be zero.
+  let lo := if r = .different then v.hi else v.lo
+  ⟨r.lowerBound lo, r.upperBound v.hi⟩
 
-theorem tested_cover (known : Covers v y) (h : Cmp.eval op x y = b) : Covers (tested v op b) x := by
+private theorem related_cover (known : Covers v y) (h : WordRelation.holds r x.toNat y.toNat) :
+    Covers (related v r) x := by
   have top := x.toNat_lt
-  cases op <;> cases b <;>
-    simp [Cmp.eval,tested,Covers,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt,← UInt64.toNat_inj] at *
-  all_goals first | omega | (split <;> omega)
+  cases r <;> cases hi : v.hi <;>
+    simp_all [related, Covers, WordRelation.holds, WordRelation.lowerBound, WordRelation.upperBound] <;> omega
 
-def reversed (v : Interval) (op : Cmp) (yes : Bool) : Interval :=
-  match op with
-  | .eq => tested v .eq yes
-  | .lt => tested v .le !yes
-  | .le => tested v .lt !yes
+def tested (v : Interval) (op : Cmp) (taken : Bool) : Interval :=
+  related v (op.edge taken)
 
-theorem reversed_cover (known : Covers v y) (h : Cmp.eval op y x = b) : Covers (reversed v op b) x := by
-  cases op <;> apply tested_cover known <;> cases b <;>
-    simp [Cmp.eval,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt,← UInt64.toNat_inj] at * <;> omega
+theorem tested_cover (known : Covers v y) (h : Cmp.eval op x y = b) : Covers (tested v op b) x :=
+  related_cover known ((op.edge_iff b x y).mpr h)
+
+def reversed (v : Interval) (op : Cmp) (taken : Bool) : Interval :=
+  related v (op.edge taken).flip
+
+theorem reversed_cover (known : Covers v y) (h : Cmp.eval op y x = b) : Covers (reversed v op b) x :=
+  related_cover known (WordRelation.flip_sound ((op.edge_iff b y x).mpr h))
 
 private def refine (target : Atom) (f : Fact) : Interval :=
   match f.test.a, f.test.b with
