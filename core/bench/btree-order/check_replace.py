@@ -1,13 +1,12 @@
 """Compare equal-key replacement, original owner disposal and vacant-insert refusal."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
 import tempfile
 
-from recover_check import BIN, CORE, HERE, MASK, SOURCE, native
+from recover_check import BIN, CORE, HERE, MASK, SOURCE, Call, check_calls, native
 
 
 def history(n, query, rounds, reverse, refused=False):
@@ -57,7 +56,8 @@ def resource_values(tmp, cc, flags):
              for value in (0,101,202,MASK)]
     raw = ''.join(' '.join(map(str,c))+'\n' for c in cases)
     stock = sp.check_output([tmp/'rust','map'],input=raw,text=True).splitlines()
-    total = refs = 0
+    total = 0
+    refs = []
     for i, (case, expected) in enumerate(zip(cases,stock,strict=True)):
         want, *tags = map(int,expected.split())
         rank,q,tag,_ = case
@@ -76,11 +76,9 @@ def resource_values(tmp, cc, flags):
                 assert all(a<denied for a,_,_ in released)
             total+=1
         if i%5==0:
-            result=json.loads(sp.check_output([BIN/'nativeC','reference',SOURCE,'replace_resource_map',
-                                              *map(str,case),'--fuel','1500000']))
-            assert result==dict(status='ok',result=want)
-            refs+=1
-    print(f'{len(cases)} stock resource-key/value map histories, {refs} Reference, {total} allocator histories')
+            refs.append(Call('replace_resource_map', case, want, fuel=1_500_000))
+    print(f'{len(cases)} stock resource-key/value map histories, {len(refs)} Reference, {total} allocator histories')
+    return refs
 
 
 def check(tmp, sanitize):
@@ -96,14 +94,12 @@ def check(tmp, sanitize):
     rows = native(tmp/'ordinary', [(*case,-1) for case in cases])
     raw = ''.join(' '.join(map(str,c))+'\n' for c in cases)
     rust = sp.check_output([tmp/'rust'], input=raw, text=True).splitlines()
-    references = 0
+    refs = []
     for i, (case, row, stock) in enumerate(zip(cases, rows, rust, strict=True)):
         h, tags = history(*case)
         assert row == f'1 {h}' and list(map(int, stock.split())) == [h, *tags], (case, row, stock)
         if i % 39 == 0:
-            value = json.loads(sp.check_output([BIN/'nativeC','reference',SOURCE,'scheduled_replace',*map(str,case),'--fuel','5000000']))
-            assert value == dict(status='ok',result=h)
-            references += 1
+            refs.append(Call('scheduled_replace', case, h, fuel=5_000_000))
     trials = rescues = 0
     for n in (0,1,4,5,8,9,16):
         for q, rounds, reverse in product(sorted({n//2,n,n+1}), (1,2,4), range(4)):
@@ -128,9 +124,9 @@ def check(tmp, sanitize):
                     assert h == '0' and i < num
                 trials += 1
     assert rescues
-    resource_values(tmp,cc,flags)
+    check_calls(SOURCE, refs + resource_values(tmp, cc, flags), CORE)
     rejected = rejected_results(tmp)
-    print(f'{len(cases)} stock Rust replace histories, {references} Reference, {trials} allocation histories, {rescues} candidate retries, {rejected} checker refusals')
+    print(f'{len(cases)} stock Rust replace histories, {len(refs)} Reference, {trials} allocation histories, {rescues} candidate retries, {rejected} checker refusals')
 
 
 if __name__ == '__main__':

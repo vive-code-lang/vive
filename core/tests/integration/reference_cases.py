@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from itertools import zip_longest
 import json
 import os
-from pathlib import Path
 import subprocess
 
 
@@ -34,7 +33,7 @@ class Frame:
 
 def reader(lake="lake"):
     executable = os.environ.get("VIVE_TEST_REFERENCE_CASES")
-    return [executable] if executable else [lake, "env", "lean", "--run", Path(__file__).with_name("ReferenceCases.lean")]
+    return [executable] if executable else [lake, "-q", "exe", "referenceCases"]
 
 
 def positional_calls(source, calls):
@@ -49,6 +48,16 @@ class Call:
     args: tuple[int | str, ...]
     result: int | None
     after: bytes | None = None
+    fuel: int | None = None
+    deny: int = -1  # Native history fixtures use -1 for no allocation refusal.
+
+    def run_args(self):
+        args = self.args
+        if self.fuel is not None:
+            args += ("--fuel", self.fuel)
+        if self.deny >= 0:
+            args += ("--deny-allocation", self.deny)
+        return args
 
 
 def observe_calls(source, calls, core):
@@ -58,13 +67,14 @@ def observe_calls(source, calls, core):
 
 
 def check_calls(source, calls, core):
-    """Check typed scalar results and any caller-owned byte image."""
-    rows = observe_calls(source, ((c.name, c.args) for c in calls), core)
+    """Check typed results and byte images. Return the observations in input order."""
+    rows = observe_calls(source, ((c.name, c.run_args()) for c in calls), core)
     for call, got in zip(calls, rows, strict=True):
         expected = {"status": "err" if call.result is None else "ok", "result": call.result}
         if call.after is not None:
             expected["mutableBytes"] = [list(call.after)]
-        assert got == expected, (call.name, call.args, expected, got)
+        assert got == expected, (call.name, call.run_args(), expected, got)
+    return rows
 
 
 def check_reference(source, frames, records, core, lake="lake"):

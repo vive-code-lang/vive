@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import subprocess as sp
 
-from recover_check import BIN, CORE, HERE, MASK, SOURCE, native
+from recover_check import BIN, CORE, HERE, MASK, SOURCE, Call, check_calls, native
 
 
 def model(kind, case, refused=False):
@@ -85,16 +85,8 @@ def run(kind, out, rust):
         h, _ = model(kind, case)
         assert row == f'1 {h}' and int(other) == h, (kind, case, row, other, h)
 
-    refs = []
-    def reference(case, deny, status, result):
-        flags = [] if deny < 0 else ['--deny-allocation', str(deny)]
-        actual = json.loads(sp.check_output([BIN/'nativeC', 'reference', SOURCE, entry, *map(str,case),
-                                             '--fuel', '8000000', *flags]))
-        refs.append(dict(case=case, deny=deny, output=actual))
-        assert actual == dict(status=status, result=result), (kind, case, deny, actual, result)
-    for case in cases[::23]:
-        if case[0] <= 65:
-            reference(case, -1, 'ok', model(kind, case)[0])
+    samples = [Call(entry, case, model(kind, case)[0], fuel=8_000_000)
+               for case in cases[::23] if case[0] <= 65]
 
     normal = setup_refused = split_refused = 0
     with (out/'custody.tsv').open('w') as journal:
@@ -130,7 +122,7 @@ def run(kind, out, rust):
                         assert actual == [(ids[t],8,t) for t in original], (kind,case,deny,actual,original)
                         split_refused += 1
                     if shape == 2 and rev == 1 and q == n and deny in (0,pivot_id,pivot_id+1,calls-1):
-                        reference(case, deny, 'ok' if ok else 'err', digest if ok else None)
+                        samples.append(Call(entry, case, digest if ok else None, fuel=8_000_000, deny=deny))
     # Exercise both orientations of the linear path on multi-level trees.
     # The destination reserves three arrays; denying any of them must leave
     # every old allocation reachable through the original input.
@@ -164,6 +156,8 @@ def run(kind, out, rust):
                 assert (ok, got) == (1, before) and actual == [(ids[k],8,k) for k in order]
                 print(*case, denied, fault, sep='\t', file=journal)
                 large_denials += 1
+    observed = check_calls(SOURCE, samples, CORE)
+    refs = [dict(case=c.args, deny=c.deny, output=row) for c, row in zip(samples, observed)]
     (out/'reference.json').write_text(json.dumps(refs, indent=2)+'\n')
     return dict(normal=len(cases), references=len(refs), traced_controls=normal,
                 setup_refusals=setup_refused, original_tree_after_refusal=split_refused,

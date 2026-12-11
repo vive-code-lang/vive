@@ -1,13 +1,12 @@
 """Check lazy set iterator bounds against stock Rust and the true suffix length."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
 import tempfile
 
-from check import CORE, HERE, MAX, NATIVE, outputs
+from check import Call, check_calls, CORE, HERE, MAX, NATIVE, outputs
 
 
 def cases():
@@ -46,7 +45,7 @@ def check(tmp, sanitize):
     fixtures = list(cases())
     observed = outputs(native, ((*c, -1) for c in fixtures))
     stock = outputs(rust, fixtures)
-    refs = 0
+    calls = []
     for i, (case, got, oracle) in enumerate(zip(fixtures, observed, stock, strict=True)):
         status, value = got.split()
         assert status == '1' and value == oracle, (case, got, oracle)
@@ -58,11 +57,9 @@ def check(tmp, sanitize):
         lower, upper, count = word >> 42, (word >> 21) & 0x1fffff, word & 0x1fffff
         assert lower <= count <= upper and count == suffix, (case, lower, upper, count, suffix)
         if i % 547 == 0:
-            ref = json.loads(sp.check_output([NATIVE, 'reference', source, 'hint_probe',
-                                              *map(str, case), '--fuel', '12000000']))
-            assert ref == dict(status='ok', result=word)
-            refs += 1
-    print(f'{len(fixtures)} size-hint histories matched Rust and the true suffix, {refs} Reference')
+            calls.append(Call('hint_probe', case, word, fuel=12_000_000))
+    check_calls(source, calls, CORE)
+    print(f'{len(fixtures)} size-hint histories matched Rust and the true suffix, {len(calls)} Reference')
 
 
 if __name__ == '__main__':
