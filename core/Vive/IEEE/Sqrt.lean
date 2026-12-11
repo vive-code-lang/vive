@@ -1,15 +1,8 @@
-import Std
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.IEEE.IntegerSqrt
 
+/-! Integer square root bounds and the rounding midpoint. -/
 namespace Vive.IEEE.IntegerSqrt
-
-/-- Dropping a base-four digit halves the root. Its next bit is determined
-    by comparing the odd candidate's square to the original radicand. -/
-def floor (n : Nat) : Nat :=
-  if _ : n = 0 then 0 else
-    let even := 2 * floor (n / 4)
-    if (even + 1) * (even + 1) ≤ n then even + 1 else even
-termination_by n
-decreasing_by omega
 
 theorem floor_bounds (n : Nat) :
     floor n * floor n ≤ n ∧ n < (floor n + 1) * (floor n + 1) := by
@@ -33,11 +26,6 @@ theorem floor_bounds (n : Nat) :
       by_cases odd : (2*r+1)*(2*r+1) ≤ n
       · simp only [if_pos odd]; exact ⟨odd, right⟩
       · simp only [if_neg odd]; exact ⟨left, Nat.lt_of_not_ge odd⟩
-
-/-- An integer radicand cannot equal the square of a half-integer. -/
-def nearest (n : Nat) : Nat :=
-  let r := floor n
-  if r * r + r < n then r + 1 else r
 
 theorem rounds_up_iff (n : Nat) :
     nearest n = floor n + 1 ↔ (2 * floor n + 1) * (2 * floor n + 1) < 4 * n := by

@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.IEEE
 import Vive.Surface.Frame.Observations
 import Vive.Surface.Frame.Operands
 import Vive.Source.Call
@@ -10,7 +9,7 @@ import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Tables
 import Vive.Surface.Frame.Scalar
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Codes.Data
 
 namespace Vive.Surface.Frame
 

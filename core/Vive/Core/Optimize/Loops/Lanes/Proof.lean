@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.IEEE.ArithmeticProofs
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Lanes.PrefixProof
 import Vive.Core.Optimize.Loops.Proof
