@@ -230,86 +230,103 @@ def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBi
   let status := if fault && !retire.isEmpty then ["  int state_status;"] else []
   { prepare := status ++ state.prepare ++ save, take, retire }
 
+private structure Activation where
+  prepare : List String
+  locals : List String
+  finish : String
+
+/-- A forwarding entry checks its frame without invoking a worker. The
+    direct entry and its inline projection share this setup and publication. -/
+private def activation (module : Module) (entry : Proc) (options : WrapperOptions)
+    (publication : Publication) (host : Arguments) (state : StateBinding) : Activation :=
+  let banked := module.frames.banked entry.name
+  let mayFault := module.faulty.contains entry.name
+  let args := entry.args.zipIdx
+  let (bankInit,bankArgs) := bankFrame banked entry.args.length
+  let invocation := workerCall module entry.name args bankArgs options.form.prepared host.loans
+  let status := Publication.Status.of mayFault (!state.retire.isEmpty)
+  let locals := args.flatMap fun (s,i) => Snapshot.localArg module.layout host.owned s i
+  let dispose := if banked then module.frames.dispose entry.name "rows" 0 entry.args.length else []
+  -- A disposer has no caller to handle a preflight refusal. Run it in
+  -- the required mode and restore controls before reenabling cancellation.
+  let enter := if options.cleanupFP then
+      ["  vv_ieee_control prior_fp = vv_ieee_save();"] ++
+      (if module.entryFP then ["  vv_ieee_restore(vv_ieee_defaults(prior_fp));"] else []) ++ state.take
+    else state.take
+  let retire := state.retire ++ dispose
+  let leave := if options.cleanupFP then retire ++ ["  vv_ieee_restore(prior_fp);"] else retire
+  let finish := publication.finish status invocation options.protectCancellation banked leave enter
+  let binding := state.prepare ++ bankInit
+  ⟨binding,locals,finish⟩
+
 /-- Emit the host checks and publish the results after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (options : WrapperOptions) : Result Wrapper := do
   let {toFrameOptions, form, embedded, byValue, workspace, cleanupFP} := options
   let {protectCancellation, invalidInputs, reborrow, sharedFrame, storageDeclared} := toFrameOptions
   let layout := module.layout
-  let target := module.symbol proc.decl.name
-  let mayFault := module.faulty.contains proc.decl.name
-  let banked := module.frames.banked proc.decl.name
   let entry := proc.decl
+  let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
   checkEdits module proc
-  checkSymbol symbol (banked || entry.args.head?.any fun s => s.live && s.ty == .owner)
-  if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
+  checkSymbol symbol (module.frames.banked entry.name || copied)
+  if copied then
+    let target := module.symbol entry.name
+    let mayFault := module.faulty.contains entry.name
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
       throw "workspace input requires a stable owner header and ordinary exits"
     return ← copiedBuffer layout entry symbol target options mayFault module.entryFP module.frames
   if workspace then throw "workspace export requires a copied owner input"
   let outputs ← entry.hostSuccessResults true
-  let args := entry.args.zipIdx
   let publication := Publication.ofSlots symbol byValue outputs
   let host ← Arguments.prepare module.graph layout entry publication form reborrow
   let snapshotStates := host.snapshotStates layout
-  let descriptors := host.descriptors layout false
-  let (bankInit,bankArgs) := bankFrame banked args.length
+
   -- Dispatch validates the frame. Execution masks cancellation through publication.
   let dispatch := form == .bound .dispatch
   let execute := form == .bound .execute
   let part := if dispatch || sharedFrame then BoundPart.dispatch else if execute then .execute else .whole
-  let invocation := workerCall module entry.name args bankArgs form.prepared host.loans
   let state := frameBinding module entry part
-  let status := Publication.Status.of mayFault (!state.retire.isEmpty)
-  let locals := args.flatMap fun (s,i) => Snapshot.localArg layout host.owned s i
-  let ret := publication.resultType.getD "bool"
+  let invoke := fun (_ : Unit) => activation module entry options publication host state
   let results := publication.pointers.map (·.name)
   let minimum := if module.fixedReads then LoadRuns.entryMinimum? proc else none
-  let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
-  let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
   let abi := host.parameters ++ host.destinations
-  let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
-  let api : Prototype := ⟨symbolName, ret, params⟩
-  let signature := api.declare embedded
-  let typeDecl := if byValue then
-    resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
-    else ""
   let failure := publication.decline
-  let dispose := if banked then module.frames.dispose entry.name "rows" 0 args.length else []
-  -- A disposer has no caller to handle a preflight refusal. Run it in
-  -- the required mode and restore controls before reenabling cancellation.
-  let enter := if cleanupFP then
-      ["  vv_ieee_control prior_fp = vv_ieee_save();"] ++
-      (if module.entryFP then ["  vv_ieee_restore(vv_ieee_defaults(prior_fp));"] else []) ++ state.take
-    else state.take
-  let retire := state.retire ++ dispose
-  let leave := if cleanupFP then retire ++ ["  vv_ieee_restore(prior_fp);"] else retire
-  let finish := publication.finish status invocation protectCancellation banked leave enter
   let values := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.entryFP && !cleanupFP then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else [])
-  let binding := state.prepare ++ bankInit
   let frame := fun (_ : Unit) =>
     let slots := entry.args.toArray
     BoundFrame.ofParams symbol abi (fun i => layout.ctype slots[i]!.ty) host.loans
   if form.prepared then
     let b := frame ()
-    let ranges := bindRanges layout host.owned host.views results module.fixedReads minimum b.sameAddresses
-    let prepare := ranges ++ descriptors ++ b.save ++
-      ["  frame->owner = (uintptr_t)frame;", "  return true;"]
-    let bind := b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
-    let current := host.descriptors layout true
+    let bind := if execute then "" else
+      let ranges := bindRanges layout host.owned host.views results module.fixedReads minimum b.sameAddresses
+      let prepare := ranges ++ host.descriptors layout false ++ b.save ++
+        ["  frame->owner = (uintptr_t)frame;", "  return true;"]
+      b.bindSignature ++ " {\n" ++ String.intercalate "\n" prepare ++ "\n}\n"
     let admit := values ++ host.refinements
     let code := if dispatch then
         let run := b.live ++ b.load host.dispatchInputs.contains ++ admit ++ state.prepare
         snapshotStates ++ (if sharedFrame then "" else b.declaration storageDeclared) ++ bind ++ b.runSignature ++
           " {\n" ++ String.intercalate "\n" run ++ "\n" ++ b.forward
       else
+        let active := invoke ()
+        let current := host.descriptors layout true
         let head := if execute then definition entry false b.executeSignature
                     else bind ++ definition entry false b.runSignature
-        let run := (if execute then b.load else b.live ++ b.load ++ admit) ++ current ++ binding ++ locals
-        snapshotStates ++ b.declareStorage storageDeclared ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ finish
+        let run := (if execute then b.load else b.live ++ b.load ++ admit) ++ current ++ active.prepare ++ active.locals
+        snapshotStates ++ b.declareStorage storageDeclared ++ head ++ " {\n" ++ String.intercalate "\n" run ++ "\n" ++ active.finish
     return {code, snapshots := host.snapshots, signature := if execute then b.executeSignature else b.runSignature,
             typedHeader := if execute then none else some (b.header protectCancellation), emitHeader := !execute}
+  let ret := publication.resultType.getD "bool"
+  let site := if form == .site then some (CallSite.plan host.owned host.views results (minimum.map (·.source))) else none
+  let symbolName := if form == .site then "vv_site_" ++ symbol else symbol
+  let params := if site.isSome then Parameter.pointer ("struct " ++ CallSite.name symbol ++ " *") "site" :: abi else abi
+  let api : Prototype := ⟨symbolName, ret, params⟩
+  let signature := api.declare embedded
+  let typeDecl := if byValue then
+    resultType symbol (publication.fields.map fun l => "  " ++ layout.ctype l.carrier ++ " " ++ l.name ++ ";")
+    else ""
+  let descriptors := host.descriptors layout false
   let ranges := match site with
     | none => guardHostRanges layout host.owned host.views results (publication.lanes.all (·.carrier == .word))
         module.fixedReads minimum failure
@@ -326,16 +343,24 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       let test := if e.whenTrue then test else "!(" ++ test ++ ")"
       s!"  if ({test}) return true;"
     else []
-  let run := fun start ranges =>
-    start ++ String.intercalate "\n" (admit ranges ++ early ++ binding ++ descriptors ++ locals) ++ "\n" ++ finish
+  let run := fun (active : Activation) start ranges =>
+    start ++ String.intercalate "\n" (admit ranges ++ early ++ active.prepare ++ descriptors ++ active.locals) ++ "\n" ++ active.finish
   let data := site.elim "" fun p => p.storage symbol ++ "\n"
   let head := data ++ typeDecl ++ definition entry embedded signature ++ " {\n"
-  let code := if sharedFrame then
+  let project := form == .ordinary && !byValue && !outputs.isEmpty &&
+    outputs.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty)
+  let projectionRanges := if embedded && project then
+    some (guardHostRanges layout host.owned host.views [] false module.fixedReads minimum failure)
+    else none
+  let (code,localRun) := if sharedFrame then
       let b := frame ()
       let decl := if form == .ordinary then b.declaration storageDeclared else ""
-      snapshotStates ++ decl ++ head ++
+      let forward := snapshotStates ++ decl ++ head ++
         String.intercalate "\n" (admit ranges ++ state.prepare ++ descriptors ++ b.temporary) ++ "\n" ++ b.forward
-    else run (snapshotStates ++ head) ranges
+      (forward, projectionRanges.map fun rs => run (invoke ()) "" rs)
+    else
+      let active := invoke ()
+      (run active (snapshotStates ++ head) ranges, projectionRanges.map (run active ""))
   let (typedHeader,typeExtents) := Id.run do
     if let some p := site then return (some (p.header symbol signature protectCancellation),[])
     unless byValue || host.needsHostTypes || !host.objects.isEmpty do return (none,[])
@@ -353,11 +378,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let emitHeader := !embedded && (typedHeader.isSome || adapts)
   let adapter := if adapts then borrowed symbol ret abi embedded form
     else if form == .ordinary then borrowedName symbol embedded else ""
-  let adapter := if form == .ordinary && !byValue && !outputs.isEmpty &&
-      outputs.all (fun (s,_) => s.ty.isLoan || layout.isPublicObject s.ty) then
-    let localRun := if embedded then
-      some (run "" (guardHostRanges layout host.owned host.views [] false module.fixedReads minimum failure))
-      else none
+  let adapter := if project then
     let widths := host.inputs.map fun arg => match arg with
       | .object _ ty => floatWidth ty
       | _ => 0
