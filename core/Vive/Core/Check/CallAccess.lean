@@ -1,4 +1,5 @@
-import Vive.Core.ScopedRecords
+import Vive.Core.IR.Declarations
+import Vive.Core.IR.Operation
 
 /-! Call permissions for whole slots and projected byte windows. -/
 namespace Vive.Core

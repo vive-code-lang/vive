@@ -1,7 +1,7 @@
 import Vive.Source.Call
 import Vive.Core.TypeLayout
 import Vive.Core.Check.Continuation
-import Vive.Core.Check.Declarations
+import Vive.Core.Check.SlotType
 import Vive.Core.LiteralTable
 import Vive.Core.Check.Resolve.Opcode
 

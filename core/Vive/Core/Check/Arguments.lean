@@ -3,6 +3,7 @@ import Vive.Source.Call
 import Vive.Core.ValueInputs
 import Vive.Core.Aliases
 import Vive.Core.Check.Operands
+import Vive.Core.Check.SlotType
 import Vive.Core.Check.WindowSeparation
 import Vive.Core.SourceScope
 
