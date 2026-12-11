@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.DefaultsProof
+import Vive.Surface.Elaboration.NumericProof
 import Vive.Surface.Elaboration.Calls
 
 /-! Rules for Surface constraints. An operation needs a unique nominal

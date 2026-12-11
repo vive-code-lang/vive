@@ -67,7 +67,7 @@ requires the entire unsigned word range.
 
 Pinning a [package contract](../../core/design/packages.md) lets a body change
 weaken these requirements. A stronger requirement fails even without a current
-caller. [`NumericRequirements.weakening`](../../core/Vive/Surface/Elaboration/Numeric.lean)
+caller. [`NumericRequirements.weakening`](../../core/Vive/Surface/Elaboration/NumericProof.lean)
 proves that every ordered interval accepted by the pinned requirements remains
 accepted when the comparison succeeds. It does not prove elaboration or
 execution. Every requested specialization still checks the actual nominal
