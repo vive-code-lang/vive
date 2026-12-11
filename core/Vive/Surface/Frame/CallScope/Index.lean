@@ -69,6 +69,16 @@ structure PackageResolver where
   qualifier : String → Bool
   symbol? : String → Option String
 
+/-- A public procedure reached through file paths. Keep the module
+    names so a conflicting short call can name its alternatives. -/
+inductive FileProcedure where
+  | member (owner symbol : String)
+  | ambiguous (first second : String)
+
+def FileProcedure.symbol? : FileProcedure → Option String
+  | .member _ symbol => some symbol
+  | .ambiguous .. => none
+
 /-- Exact names can use the import closure. Namespace shorthand follows
     only public edges after the first import. -/
 structure FileScope where
@@ -77,6 +87,7 @@ structure FileScope where
   publicImports : Thunk Source.PublicImports
   packageCalls : Bool
   packageTypes : Std.HashMap String (List Source.Line)
+  opened : Std.HashMap String FileProcedure := {}
 
 private def FileScope.namespaceImport (scope : FileScope) (path : String) : Bool :=
   scope.paths.direct.contains path ||
@@ -172,6 +183,8 @@ private def visible (s : Callables) (name : String) (c : Callable) : Bool :=
 
 def missingImport? (s : Callables) (name : String) : Option String := do
   if s.own.contains name || s.package.isSome then none else
+    if let some (.ambiguous a b) := s.fileScope.bind (·.opened[name]?) then
+      return s!"ambiguous procedure '{name}' from '{a}' and '{b}'. Use a qualified import."
     let c ← s.shared[name]?
     if s.visible name c then none else
       some s!"procedure '{name}' requires import of {← c.modulePath}"

@@ -99,7 +99,7 @@ def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let some doc := docs[origin]?.bind Thunk.get | return none
-      directSource doc target (lookup.resolve names ∘ (files.names.getD origin {}).symbol)
+      directSource doc target (lookup.resolve names ∘ doc.snapshot.names.symbol)
 
 abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files).catalog p
 

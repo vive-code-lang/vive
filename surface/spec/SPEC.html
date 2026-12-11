@@ -457,8 +457,18 @@ can import a bundled value module selected by its dotted name in
 of the value library. Selecting <code>"utf8"</code> admits the Core file directly.
 Both forms share the same provider.</p>
 <p>In a file-based program, a procedure can call its own declarations and the
-public procedures in its transitive file imports. Importing two files from a
-third file gives each its own scope. To supply a procedure at composition
+public procedures in its transitive file imports. A file path opens the short
+names of public procedures in a typed module. A local declaration takes
+precedence, including a private one. Two paths to the same module count once.
+If two modules expose <code>value</code>, a short call is ambiguous in either import
+order. Write <code>import alpha as a</code> and call <code>a.value(x)?</code> to select one.
+A qualifier belongs to the file that declares it. A direct path
+can supply a short type name if it resolves to one identity. An exact
+type name declared locally or in a directly imported plain file takes
+precedence. If two typed modules offer <code>Cell</code>, write <code>a.Cell</code> or
+select that type locally with <code>private type Cell = a.Cell</code>.
+<a href="../../core/tests/integration/typed_modules/check.py">Typed import examples</a> · <a href="../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean">Local target proof</a></p>
+<p>To supply a procedure at composition
 time, put <code>import proc NAME</code> in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
