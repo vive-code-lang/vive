@@ -5,11 +5,14 @@ import Vive.Core.Check.Capabilities
 import Vive.Core.Reference.Machine
 import Vive.Core.ValueInputs
 
-namespace Vive.Core.Reference.Scheduler
+namespace Vive.Core.Reference
+
+/-- The scheduler and its transfer proofs use the same vacant row for a missing bank. -/
+scoped instance rowDefault : Inhabited System.Row := ⟨System.Row.empty 0⟩
+
+namespace Scheduler
 
 open Machine (Frame Continuation)
-
-private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
 
 structure Saved where
   cut : Standard.Cut
@@ -39,12 +42,6 @@ structure World where
 def privateBanks (world : World) (args : Array System.Row) (n : Nat) :=
   (args ++ ((List.range n).map (fun i => System.Row.empty (world.nextBank+i))).toArray,
    {world with nextBank := world.nextBank+n})
-
-theorem gather_size (banks : Array System.Row) (xs : List Nat) :
-    (gatherArgs banks xs).size = xs.length := gatherArgs_size banks xs
-
-theorem restore_size (banks returned : Array System.Row) (xs : List Nat) :
-    (restoreArgs banks xs returned).size = banks.size := restoreArgs_size banks xs returned
 
 def physical (slots : Slots) (banks : Array System.Row) : System.State :=
   banks.toList.zipIdx.map fun (bank,i) =>
@@ -254,4 +251,5 @@ def execute (graph : Core.Checked) (root : CheckedProc) (args : Slots) (grants :
     world := updated
   throw s!"execution has not returned after {fuel} steps"
 
-end Vive.Core.Reference.Scheduler
+end Scheduler
+end Vive.Core.Reference

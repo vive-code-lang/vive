@@ -50,8 +50,6 @@ private theorem owner {i : Nat} (seen : Matches rs args row a.frame.slots) (size
   obtain ⟨_,ok⟩ := Hosted.physical_owner v idx
   exact ⟨_,_,_,_,v,idx,ok⟩
 
-private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
-
 private theorem put {s : System.State} (bound : dst < s.length) :
     (System.putWord s dst x).toArray[dst]!.val = .word x := by
   rw [System.putWord,System.modify_eq_set_of_slot (getElem?_pos s dst bound)]

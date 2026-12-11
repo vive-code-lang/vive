@@ -38,8 +38,8 @@ theorem Active.call (all : Covered p rule) (h : Active p need a rule)
     constructor
     · apply Tree.live
       refine ⟨code,?_,fun h => h,.saved h.code h.size edge allowed.1 rfl ?_ h.stack⟩
-      · simp [Machine.frame,Scheduler.privateBanks,Scheduler.gather_size,arity,Proc.slots]
-      · simp [Machine.frame,Scheduler.privateBanks,Scheduler.gather_size]
+      · simp [Machine.frame,Scheduler.privateBanks,arity,Proc.slots]
+      · simp [Machine.frame,Scheduler.privateBanks]
     · have part := supplied (w := w) (hidden := []) (saved := moveArgs a.frame.slots ids) child allowed
         (by simp) (picked prepared) (prepare_size prepared) (by
           intro i out

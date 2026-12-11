@@ -4,9 +4,6 @@ import Vive.Core.Reference.BankLifetime.Frames
 namespace Vive.Core.Reference.BankLifetime
 open System (Row)
 
-/-- The generic slot transfers use the same fallback as Scheduler. -/
-scoped instance rowDefault : Inhabited Row := ⟨Row.empty 0⟩
-
 variable {i j k : Nat} {ids : List Nat} {ss : Slots}
 
 theorem once (unique : ids.Nodup) (jSlot : ids[j]? = some i) (kSlot : ids[k]? = some i) : j = k := by
@@ -64,9 +61,7 @@ theorem published (unique : ids.Nodup) (actual : ids[j]? = some i) (room : i < s
 
 theorem restoreSize : (CallSlots.restore s ids t).size = s.size := by
   rw [←CallSlots.restore_eq]
-  exact ids.zipIdx.foldlRecOn (motive := fun a : Array α => a.size = s.size) _ rfl fun _ h pair _ => by
-    cases pair
-    simpa [Array.set!_eq_setIfInBounds] using h
+  exact restoreArgs_size s ids t
 
 end
 

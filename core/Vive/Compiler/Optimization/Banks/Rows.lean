@@ -20,8 +20,6 @@ abbrev keys (rs : Rows) := rs.toList.map key
 def push (v : UInt64) (k : Identity) := {k with saved := v :: k.saved}
 def pop (k : Identity) := {k with saved := k.saved.drop 1}
 
-private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
-
 theorem read_key {d : Nat} (h : keys ls = keys rs) : key ls[d]! = key rs[d]! := by
   have check := congrArg (fun rows : List Identity => rows[d]?) h
   simp only [keys,List.getElem?_map,Array.getElem?_toList] at check

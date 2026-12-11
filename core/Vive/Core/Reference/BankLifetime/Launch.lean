@@ -33,7 +33,7 @@ theorem Active.launch (all : Covered p rule) (h : Active p need a rule) (site : 
   constructor
   · refine .fork (h.here rfl (Array.getElem?_eq_some_iff.mp site).1 rfl rfl rfl) schema.exit
       (.live ⟨l,?_,fun h => h,.root ?_⟩) (.live ⟨r,?_,fun h => h,.root ?_⟩) <;>
-      simp [Machine.frame,Scheduler.privateBanks,Scheduler.gather_size,Proc.slots,ls,rs]
+      simp [Machine.frame,Scheduler.privateBanks,Proc.slots,ls,rs]
   · have allowed : Passable a.banks.size fork.left.slots := by rw [h.size];exact schema.left.1
     have next : Passable a.banks.size fork.right.slots := by rw [h.size];exact schema.right.1
     have flow := forked (s := a.frame.slots) (tail := savedBanks a.stack a.saved) w q u allowed next fork.separate
