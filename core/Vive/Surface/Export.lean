@@ -38,14 +38,16 @@ structure Input where
 structure Product where
   entry : String
   declarations : Array Declaration
-  text : String
-  mapping : Array Lean.Json
+  document : Thunk (String × Array Lean.Json)
   selection : Option Lean.Json := none
-  deriving Inhabited
+
+def Product.text (p : Product) : String := p.document.get.1
+def Product.mapping (p : Product) : Array Lean.Json := p.document.get.2
 
 def nameOf (d : Declaration) := d.procedure.get!.name
 def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
-def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
+private def document (declarations : Array Declaration) (sourceFiles : Bool) :
+    String × Array Lean.Json := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
   for d in declarations do
@@ -59,7 +61,13 @@ def render (entry : String) (declarations : Array Declaration) (selection : Opti
         mapping := mapping.push (Lean.Json.mkObj (row ++ (if sourceFiles then ln.file.toList else []).map fun f => ("source",Lean.toJson f)))
     if !d.body.isEmpty || ["proc","frame","table","asm"].contains (d.words.headD "") then
       text := text.push "end"
-  return ⟨entry,declarations,String.intercalate "\n" (text.push "").toList,mapping,selection⟩
+  return (String.intercalate "\n" (text.push "").toList,mapping)
+
+/-- Executing a closed product needs only the declarations. Text and source
+    positions share one traversal when a reader or an importer requests them. -/
+def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none)
+    (sourceFiles := true) : Product :=
+  ⟨entry,declarations,Thunk.mk fun _ => document declarations sourceFiles,selection⟩
 
 structure Graph where
   decls : Std.HashMap String Declaration

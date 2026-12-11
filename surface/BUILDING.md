@@ -285,6 +285,19 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
 
+For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
+
+<!-- vive:run -->
+```sh
+printf '%s\n' '{"operation":"run","path":"surface/spec/examples/sum.vive","entry":"sum_to","inputs":[11],"observationOnly":true}' | ./vive request
+```
+
+```json
+{"result":{"observation":{"status":"ok","value":66}}}
+```
+
+For a value-module `measure` request, `lowerNs` includes rendering the callable export and its source map. `coreBytes` gives the UTF-8 size of that export for each round.
+
 In repository tools the Python client reuses a `serve` process and returns the unwrapped result. A rejected source raises `Diagnostic` with its code and location. A failed tool request raises `RuntimeError`. [Protocol](../core/Vive/Surface/Driver/Protocol.lean) · [Tool client](tools/native_frontend.py) · [Checked edits](EDITING.md)
 
 ```python

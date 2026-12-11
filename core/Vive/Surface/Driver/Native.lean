@@ -11,6 +11,11 @@ def productJson (prod : Export.Product) : Json := json <|
   [("core",toJson prod.text),("mappings",.arr prod.mapping),("core_entry",toJson prod.entry)] ++
   prod.selection.toList.map (fun x => ("call_selection",x))
 
+def executionJson (r : Json) (product : Export.Product) (observation : Json) : Json :=
+  if (r.getObjValAs? Bool "observationOnly").toOption.getD false then
+    json [("observation",observation)]
+  else (productJson product).setObjVal! "observation" observation
+
 /-- Generated calls use a virtual root. Its imports resolve from the working
     directory, while disk dependencies retain their canonical identities. -/
 def checkProduct (p : Export.Product) : IO Core.Checked := do

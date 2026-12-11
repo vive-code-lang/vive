@@ -83,7 +83,7 @@ def options (args : List String) : Except String Options := do
 
 def Options.request (o : Options) : Json :=
   Json.mkObj ([("operation",toJson o.operation),("path",toJson o.path),("inputs",toJson o.inputs),
-    ("calls",toJson o.calls)] ++ [("entry",o.entry),("provider",o.provider),("exportName",o.exportName),
+    ("observationOnly",toJson o.sourceMap.isNone),("calls",toJson o.calls)] ++ [("entry",o.entry),("provider",o.provider),("exportName",o.exportName),
     ("outputDir",(o.output.map fun f => (f.parent.getD ".").toString))].filterMap fun (n,v) => v.map (fun s => (n,toJson s)))
 
 end Vive.Surface.Driver

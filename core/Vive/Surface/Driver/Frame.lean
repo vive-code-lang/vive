@@ -131,7 +131,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
     let p ← IO.ofExcept <| product i dir entry none (some words)
     if op == "emit-core" then return productJson p
     let out ← buildCore p (← stringField r "output") ((string? r "opt").getD "2")
-    return (productJson p).setObjVal! "observation" out
+    return executionJson r p out
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
 end Vive.Surface.Driver.FrameRequest

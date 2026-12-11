@@ -24,6 +24,17 @@ class RunCommand(unittest.TestCase):
                     cwd=cwd, env=env)
                 self.assertEqual(json.loads(out), dict(status='ok', value=value))
 
+    def test_run_can_still_emit_the_bound_source_map(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            maps = []
+            for op in ('emit-core', 'run'):
+                path = Path(cwd) / (op + '.json')
+                subprocess.check_output([ROOT / 'vive', op, SUM, '--entry', 'sum_to',
+                                         '--inputs', '10', '--map', path])
+                maps.append(json.loads(path.read_text()))
+            self.assertTrue(maps[0]['mappings'])
+            self.assertEqual(*maps)
+
     def test_compiler_failure_preserves_the_destination(self):
         with tempfile.TemporaryDirectory() as cwd:
             target = Path(cwd) / 'program'
