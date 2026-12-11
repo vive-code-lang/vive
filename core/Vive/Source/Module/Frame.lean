@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers
 import Vive.Surface.Frame.Family
-import Vive.Surface.Frame.Module
+import Vive.Surface.Frame.Heads
 
 /-! Read the declarations of one file. Both the import binder and the body
     reader use the same expansion, local names and located headers. -/
