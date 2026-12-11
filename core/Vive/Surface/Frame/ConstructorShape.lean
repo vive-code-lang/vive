@@ -95,9 +95,17 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
   let .array n elem ← calls.storageType? ty | none
   return (ty, .elements n elem.spelling)
 
-def movedField? : Expr → Option Token
-  | .unary op (.name src) => if op.text == "move" then some src else none
-  | _ => none
+/-- A move stays in its source until publication if it names a slot.
+    An opened projection also has a slot. An unopened wrapper must
+    still be unpacked as an expression. -/
+def movedField? (place : String → String) (e : Expr) : Option Token := do
+  let .unary op arg := e | none
+  guard (op.text == "move")
+  if let .name src := arg then return src
+  let (.name src,fields) := fieldPath arg | none
+  let path := ".".intercalate (src.text :: fields)
+  guard (!(place path).contains '.')
+  return {src with text := path}
 
 /-- Fresh fields of an unscoped value have separate homes and hold no loans
     on the destination. Publish them together after the last field succeeds. -/

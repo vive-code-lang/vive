@@ -1560,6 +1560,12 @@ The usual visibility rules apply to both taking an arm apart and
 putting it back. <a href="../SYNTAX.md#edit-an-arm-of-a-nested-variant">Example</a></p>
 <p>A block can direct propagated failures to a shared local handler with <code>on fail goto label</code>. The handler observes the current values and previously published writes. An inner scope unwinds records opened after the handler was installed. An explicit refusal edge still chooses its own label. <code>with move</code> opens the same fields for a consuming operation and reconstructs the original record on refusal. Core verifies each field’s liveness, type and borrow authority.</p>
 <p><code>retry</code> defines a block whose operations can resume at its entry on refusal with <code>or retry</code>.</p>
+<p>A move can name an opened field by its path or its local binding. After
+opening both <code>row</code> and <code>row.box</code>, <code>move row.box.data</code> transfers the
+opened slot. A constructor takes that slot after evaluating its other
+operands, so a refusal can still restore the original product. Moving
+a field of an unopened record requires it to be the sole field.
+<a href="../../core/tests/integration/source_forms/opened_moves.vive">Nested example</a></p>
 <h3 id="scoped-disposal">Scoped disposal</h3>
 <p>In a logical <code>fn</code>, <code>using name := expression</code> binds a local and
 registers its disposal after initialization succeeds. Use

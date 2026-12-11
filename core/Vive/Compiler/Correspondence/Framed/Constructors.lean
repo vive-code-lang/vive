@@ -49,7 +49,7 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
 termination_by sizeOf layout
 
 private def payload (arg : Input) (ty : String) (checked : Bool) : Read String := do
-  if let some src := Surface.Frame.movedField? arg.term then return ← name src.text
+  if let some src := Surface.Frame.movedField? (← get).scope.names.place arg.term then return ← name src.text
   let out ← temporary ty
   discard <| arg.payload out checked
   retainField arg.term.site ty out
@@ -87,7 +87,8 @@ def construct? (site : Site) (key : String) (args : List Input)
         throw "expected one positional expression for each array element"
       pure (ty,none, args.map (·, elem))
   let places ← stageOperands <| items.mapM fun (arg, element) => payload arg element checked
-  let moves := items.any fun (arg,_) => (Surface.Frame.movedField? arg.term).isSome
+  let placesAt := (← get).scope.names.place
+  let moves := items.any fun (arg,_) => (Surface.Frame.movedField? placesAt arg.term).isSome
   let target := Surface.Frame.constructorDestination? ty expected dst moves
   let x ← target.elim (temporary ty) pure
   match tag with

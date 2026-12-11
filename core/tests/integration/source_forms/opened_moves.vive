@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+record Box data:owner count:word
+record Row box:Box id:word
+
+fn take_data(take row:Row) -> out:owner ! row
+  with move row
+    with move row.box
+      return move row.box.data
+
+fn trim(take box:Box, scale:word) -> out:Box ! box
+  with move box
+    return .(move box.data, box.count / scale)
+
+fn caller(x divisor:word) -> value count accepted:word
+  let data:owner
+  owner.from data x ?
+  box := Box(move data, 8)
+  let flag:word
+  if try invoke trim(box, divisor, changed)
+    box = move changed
+    flag = 1
+  else
+    flag = 0
+  n = box.count
+  row := Row(move box, 7)
+  using payload := take_data(move row)?
+  owner.load value payload 0 ?
+  return value, n, flag

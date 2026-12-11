@@ -191,9 +191,10 @@ private def stageReturn (destinations : List String) (values : List Expr) :
   let prepare := stageValues destinations values fun dst e later => do
     -- A sole result can transfer a taken input in its original slot.
     -- In a tuple, a move must still vacate its source before later reads.
+    let scope ← get
     let source? := match e with
       | .name src => some src
-      | _ => if single then movedField? e else none
+      | _ => if single then movedField? scope.path e else none
     if let some src := source? then
       if (← resolve src.text) == dst then return ← hold e dst later
     let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
