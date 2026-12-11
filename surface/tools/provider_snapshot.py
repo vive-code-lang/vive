@@ -1,5 +1,5 @@
 """Checked Core declarations and their source closure for edits and native builds."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 
@@ -18,6 +18,7 @@ class SourceClosure:
     roots: tuple[str, ...]
     sources: tuple[tuple[str, str], ...]
     revision: str
+    sibling_imports: bool | None = field(default=None, kw_only=True, compare=False)
 
     @property
     def requested(self):
@@ -63,13 +64,14 @@ class ProviderSnapshot(SourceClosure):
         return current
 
 
-def identify_sources(requests, roots, sources):
+def identify_sources(requests, roots, sources, *, sibling_imports=None):
     """Identify the ordered roots and texts without reopening the files."""
     identity = dict(entry=roots[0], sources=sources)
     if len(roots) > 1:
         identity['roots'] = roots
     manifest = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
-    return SourceClosure(requests, roots, sources, revision(b'vive-core-provider-source-v1\0' + manifest))
+    return SourceClosure(requests, roots, sources, revision(b'vive-core-provider-source-v1\0' + manifest),
+                         sibling_imports=sibling_imports)
 
 
 def decode_sources(requested, envelope, *, additional=()):
@@ -100,7 +102,8 @@ def decode_sources(requested, envelope, *, additional=()):
             any(not isinstance(path, str) or path not in files for path in roots)):
         raise ValueError('provider roots must name loaded sources starting with the entry')
     requests = tuple(Path(p).absolute() for p in (requested, *additional))
-    result = identify_sources(requests, tuple(roots), tuple(files.items()))
+    result = identify_sources(requests, tuple(roots), tuple(files.items()),
+                              sibling_imports=envelope.get('siblingImports'))
     result.check_bytes()
     return result
 

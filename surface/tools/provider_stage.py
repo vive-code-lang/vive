@@ -44,7 +44,7 @@ def stage_provider(provider_path, directory, *, additional=(), lake=None, engine
     # Preserve the installation layout as well as relative imports. The loader
     # must recognize bundled modules by their new paths inside this tree.
     library_root = None
-    if any(path.is_relative_to(lib) for lib in libraries for path in paths):
+    if not original.sibling_imports and any(path.is_relative_to(lib) for lib in libraries for path in paths):
         common = Path(os.path.commonpath([common, root]))
         library_root = directory / root.relative_to(common)
     mapping = {str(path): directory / path.relative_to(common) for path in paths}
