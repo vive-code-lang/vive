@@ -1,5 +1,5 @@
 import Vive.Core.IR.Program
-import Vive.Core.Methods.Frame
+import Vive.Core.Methods.Diagnostic
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.SlotType
 import Vive.Core.SourceScope
@@ -80,7 +80,7 @@ def checkTarget (p : Program) (b : MethodBinding) (m dest : Proc) : Result Unit 
   b.types.forM (Check.validTy p b.params false)
   Requirements.checkArguments p.records m bindings
   unless sameFrame m bindings dest do
-    throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
+    throw (frameMismatch m bindings dest)
 
 def checkInterface (b : MethodBinding) (m dest : Proc) (current : ProcedureBindings) : Result Unit := do
   let family := !b.params.isEmpty

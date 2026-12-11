@@ -41,6 +41,8 @@ impl Accumulate for Total
 
 The first input of each interface method is the receiver, spelled `Self` or `ref<Self>`. Each implementation supplies every associated type and method exactly once. Here `Item = word` makes `push` accept a word and `current` return a reference to a word. The procedure can rename its places, provided the types, access modes, places live on each exit and origins of returned references satisfy the interface. The module defining a nominal receiver owns its implementation. Core checks implementations for primitive receivers in the interface's module.
 
+If a slot differs, the checker gives its name in the implementation and its position, counting from 1. It compares loan sources by position too. Here `@state` on `get_total` matches `@self` on `current` because both receivers occupy slot 1.
+
 The generic `fold_pair` calls `Accumulate.push(edit state,left)?` and then pushes `right`. The compiler infers a requirement on the receiver and item types. For a concrete receiver, specialization selects the matching procedures. The library's `accumulate_bytes(edit state,input)?` similarly pushes each byte as a word. Refusal stops the loop and preserves earlier updates. The [package client](../tests/integration/callable/client.vive) reads the finished state with `state.current()?`. When two interfaces define `current` for the same type, use `Accumulate.current(&state)?` to choose one. Its `@state` result keeps the backing state borrowed. In the example the caller copies the word with `ref.word`, drops the reference, then drops the state.
 
 ## Select a receiver at runtime
