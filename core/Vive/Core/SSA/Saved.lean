@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Derivation
+import Vive.Core.SSA.Substitution
+import Vive.Core.SSA.Values
+import Std.Data.TreeMap.Lemmas
 
 /-! The sparse memo table retains the derivation of each queried name.
     At the end of a walk the table undergoes one shared substitution

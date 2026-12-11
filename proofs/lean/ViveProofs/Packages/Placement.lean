@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects.Permissions.Proof
 import ViveProofs.Packages.BankRoots
 import ViveProofs.Packages.Workers
 import ViveProofs.Packages.Grants.Order
@@ -123,10 +124,9 @@ private theorem configured (ran : Placement.prepare p exports trusted summaries 
       l.convention.headers = head l.workers exports separate := by
   obtain ⟨w,prepared,more⟩ := Result.bind_ok ran
   obtain ⟨_,hosts,more⟩ := Result.bind_ok more
-  obtain ⟨faulty,failures,more⟩ := Result.bind_ok more
+  obtain ⟨policies,permitted,more⟩ := Result.bind_ok more
+  obtain ⟨failures,workers,isolation⟩ := Checked.callPolicies_ok permitted
   obtain ⟨permits,grants,more⟩ := Result.bind_ok more
-  obtain ⟨unsafe_,workers,more⟩ := Result.bind_ok more
-  obtain ⟨isolated,isolation,more⟩ := Result.bind_ok more
   obtain ⟨c,banks,more⟩ := Result.bind_ok more
   obtain ⟨writes,saved,done⟩ := Result.bind_ok more
   cases done
@@ -140,8 +140,8 @@ private theorem configured (ran : Placement.prepare p exports trusted summaries 
   rw [cached]
   rw [indexed]
   apply made _ header
-  exact ⟨rfl,rfl,rfl,⟨faulty,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨unsafe_,workers,rfl⟩,
-    ⟨isolated,isolation,rfl⟩,rfl⟩
+  exact ⟨rfl,rfl,rfl,⟨policies.faults,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨policies.workers,workers,rfl⟩,
+    ⟨policies.isolation,isolation,rfl⟩,rfl⟩
 
 theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) :
     Derived l p exports trusted summaries objects archive closed selection := (configured ran).1

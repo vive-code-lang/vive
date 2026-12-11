@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.HostView.Member
+import Vive.HostView.Projection
 
 namespace Vive.HostView.Rust
 
@@ -19,28 +20,69 @@ private def rustName (name : String) : String :=
   else name
 def associated := rustName
 
-def accessor (schema : List Record) (record member : String) : String :=
-  let preferred := fun r m => rustName (r.toLower ++ "_" ++ m)
-  let candidate := preferred record member
-  let count := schema.foldl (fun n r => n + (r.fields.filter fun f => preferred r.name f.name == candidate).length) 0
-  if count == 1 then candidate else "ViveEsc_" ++ encodedName record ++ "__" ++ encodedName member
+/-- The C callback key and Rust method name identify the same field.
+    A concrete member can implement the method directly. -/
+structure FieldAccess where
+  key : String
+  ty : Ty
+  method : String
+  member : Option Member
+
+structure RecordAccess where
+  name : String
+  associated : String
+  stride : String
+  fields : List FieldAccess
+  shape : Option MemberShape
+
+structure Bindings where
+  records : List RecordAccess
+  members : List Member
+  shapes : List MemberShape
+
+private def memberShape? (record : String) (index : Nat) (fields : List FieldAccess) : Option MemberShape := do
+  guard (!fields.isEmpty)
+  let columns ← fields.mapM fun f => do (← f.member).column? f.key f.ty
+  return { record, tag := s!"Shape{index}", columns }
+
+private def preferred (record member : String) := rustName (record.toLower ++ "_" ++ member)
+
+/-- Reserve names across the whole reachable schema, including fields supplied
+    by concrete members. Switching to a direct getter leaves the other names intact. -/
+def bindings (schema : List Record) (requested : List Member) : Bindings := Id.run do
+  let members := requested.filter fun m => schema.any (·.name == m.record)
+  let mut counts : Std.HashMap String Nat := {}
+  for r in schema do
+    for f in r.fields do
+      let key := preferred r.name f.name
+      counts := counts.insert key (counts.getD key 0 + 1)
+  let byField := Member.index members
+  let records : List RecordAccess := schema.zipIdx.map fun (r,i) =>
+    let fields := r.fields.zipIdx.map fun (f,j) =>
+      let name := preferred r.name f.name
+      let method := if counts[name]! == 1 then name else
+        "ViveEsc_" ++ encodedName r.name ++ "__" ++ encodedName f.name
+      { key := Projection.fieldKey i j, ty := f.ty, method, member := byField[(r.name,f.name)]? : FieldAccess }
+    { name := r.name, associated := associated r.name, stride := Projection.strideKey i,
+      fields, shape := memberShape? r.name i fields }
+  return { records, members, shapes := records.filterMap (·.shape) }
 
 def ty : Kind → String
   | .text => "&'call str"
   | .record n => s!"&'call H::{rustName n}"
   | .slice (.record n) => s!"&'call [H::{rustName n}]" | .slice .text => "&'call [String]"
 
-def protocol (schema : List Record) (comparesText := false) (members : List Member := []) : String :=
+def protocol (schema : List RecordAccess) (comparesText := false) : String :=
   let records := schema.flatMap fun r =>
-    s!"type {rustName r.name};" :: r.fields.filterMap fun f =>
-      if (Member.find? members r.name f.name).isSome then none else
+    s!"type {r.associated};" :: r.fields.filterMap fun f =>
+      if f.member.isSome then none else
       let output := match f.ty with | .host h => (ty h).replace "H::" "Self::" | .boolean => "bool" | _ => "u64"
-      some s!"fn {accessor schema r.name f.name}<'call>(x: &'call Self::{rustName r.name}) -> {output};"
+      some s!"fn {f.method}<'call>(x: &'call Self::{r.associated}) -> {output};"
   String.intercalate "\n" (["pub trait Host {"] ++ (if comparesText then ["const INLINE_TEXT: bool = false;"] else []) ++
     records ++ ["}"])
 
-def bounds (schema : List Record) : String :=
-  if schema.isEmpty then "" else " where " ++ String.intercalate ", " (schema.map fun r => s!"H::{rustName r.name}: 'call")
+def bounds (schema : List RecordAccess) : String :=
+  if schema.isEmpty then "" else " where " ++ String.intercalate ", " (schema.map fun r => s!"H::{r.associated}: 'call")
 
 def rawType : Ty → String
   | .host (.record _) => "*const u8"

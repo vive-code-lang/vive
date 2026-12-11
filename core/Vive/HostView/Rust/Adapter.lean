@@ -37,14 +37,16 @@ private def memberGetter (name : String) (ty : Ty) (m : Member) (shape : Option 
     The host supplies the strides and verifies any layout specialization. -/
 def symbolPrefix (symbol : String) := s!"vv_rust_{symbol.length}_{symbol}"
 
-def direct (schema : List Record) (symbol : String) (members : List Member) (rootViews : List (String × String)) (shapes : List MemberShape) : List String × List String := Id.run do
+def direct (host : Bindings) (symbol : String) (rootViews : List (String × String)) :
+    List String × List String := Id.run do
+  let shapes := host.shapes
   let symbol := symbolPrefix symbol
   let hidden := "extern __attribute__((visibility(\"hidden\"))) "
-  let mut declarations := [hidden ++ s!"vv_bytes {symbol}_text_at(const void *, size_t);"]
+  let mut declarations := #[hidden ++ s!"vv_bytes {symbol}_text_at(const void *, size_t);"]
   let textAt := symbol ++ "_text_at"
   let mut selectedTextAt := textAt
-  if !members.isEmpty then
-    declarations := declarations ++ ["#include \"rust_views.h\"", "#ifdef VIVE_RUST_STRING_DATA",
+  if !host.members.isEmpty then
+    declarations := declarations ++ #["#include \"rust_views.h\"", "#ifdef VIVE_RUST_STRING_DATA",
       hidden ++ "const size_t " ++ symbol ++ "_text_stride;",
       "static inline vv_bytes " ++ textAt ++ "_member(const void *base, size_t i) {",
       "  return vv_rust_string((const unsigned char *)base + i * " ++ symbol ++ "_text_stride);", "}",
@@ -54,73 +56,69 @@ def direct (schema : List Record) (symbol : String) (members : List Member) (roo
     let columns := shapes.flatMap (·.columns)
     let needs := [("vv_rust_string_storage", "VIVE_RUST_STRING_SIZE"), ("vv_rust_strings_storage", "VIVE_RUST_STRINGS_SIZE")].filterMap fun (ty, flag) =>
       if columns.any (·.cType == ty) then some ("defined(" ++ flag ++ ")") else none
-    declarations := declarations ++ ["#if " ++ (if needs.isEmpty then "1" else String.intercalate " && " needs), "#define VV_RUST_MEMBER_SHAPES 1"] ++
-      (shapes.flatMap fun shape => ["struct vv_host_" ++ shape.tag ++ " {"] ++ (shape.columns.map fun col => "  " ++ col.cType ++ " " ++ col.key ++ ";") ++ ["};"]) ++ ["#endif"]
-  let mut fields := [".text_at = " ++ selectedTextAt]
-  for r in schema do
-    let width := Projection.stride schema r.name
-    let shape := shapes.find? (·.record == r.name)
-    declarations := declarations ++ [hidden ++ s!"const size_t {symbol}_{width};"]
+    declarations := declarations ++ #["#if " ++ (if needs.isEmpty then "1" else String.intercalate " && " needs), "#define VV_RUST_MEMBER_SHAPES 1"] ++
+      (shapes.flatMap fun shape => ["struct vv_host_" ++ shape.tag ++ " {"] ++ (shape.columns.map fun col => "  " ++ col.cType ++ " " ++ col.key ++ ";") ++ ["};"]).toArray ++ #["#endif"]
+  let mut fields := #[".text_at = " ++ selectedTextAt]
+  for r in host.records do
+    let width := r.stride
+    let shape := r.shape
+    let root := (rootViews.lookup r.name).isSome
+    declarations := declarations.push (hidden ++ s!"const size_t {symbol}_{width};")
     if let some sh := shape then
-      declarations := declarations ++ ["#ifdef VV_RUST_MEMBER_SHAPES", "#define " ++ symbol ++ "_" ++ width ++ "_shaped sizeof(struct vv_host_" ++ sh.tag ++ ")", "#else", "#define " ++ symbol ++ "_" ++ width ++ "_shaped " ++ symbol ++ "_" ++ width, "#endif"]
+      declarations := declarations ++ #["#ifdef VV_RUST_MEMBER_SHAPES", "#define " ++ symbol ++ "_" ++ width ++ "_shaped sizeof(struct vv_host_" ++ sh.tag ++ ")", "#else", "#define " ++ symbol ++ "_" ++ width ++ "_shaped " ++ symbol ++ "_" ++ width, "#endif"]
     let selected := s!"{symbol}_{width}"
-    fields := fields ++ [s!".{width} = " ++ (if shape.isSome then s!"(shaped ? {selected}_shaped : {selected})" else selected)]
+    fields := fields.push (s!".{width} = " ++ (if shape.isSome then s!"(shaped ? {selected}_shaped : {selected})" else selected))
     for f in r.fields do
-      let key := Projection.field schema r.name f.name
-      declarations := declarations ++ [hidden ++ s!"{Projection.rawType f.ty} {symbol}_{key}(const void *);"]
+      let key := f.key
+      declarations := declarations.push (hidden ++ s!"{Projection.rawType f.ty} {symbol}_{key}(const void *);")
       let name := symbol ++ "_" ++ key
-      let member := Member.find? members r.name f.name
-      let root := (rootViews.lookup r.name).isSome
+      let member := f.member
       let inlineMember := member.isSome && !(f.ty matches .host (.slice (.record _)))
       if root then
-        declarations := declarations ++ ["static inline vv_slice " ++ name ++ "_member(const void *p) { return *(const vv_slice *)p; }"]
+        declarations := declarations.push ("static inline vv_slice " ++ name ++ "_member(const void *p) { return *(const vv_slice *)p; }")
       else if let some m := member then
-        if inlineMember then declarations := declarations ++ memberGetter name f.ty m (shape.map fun sh => "offsetof(struct vv_host_" ++ sh.tag ++ ", " ++ key ++ ")")
+        if inlineMember then
+          let offset := shape.map fun sh => "offsetof(struct vv_host_" ++ sh.tag ++ ", " ++ key ++ ")"
+          declarations := declarations ++ (memberGetter name f.ty m offset).toArray
       let selected := name ++ (if root || inlineMember then "_member" else "")
-      fields := fields ++ [s!".{key} = " ++ (if shape.isSome then s!"(shaped ? {name}_shaped : {selected})" else selected)]
-  return (declarations, ["  const struct vv_host_api bound = {" ++ String.intercalate ", " fields ++ "};",
+      fields := fields.push (s!".{key} = " ++ (if shape.isSome then s!"(shaped ? {name}_shaped : {selected})" else selected))
+  return (declarations.toList, ["  const struct vv_host_api bound = {" ++ String.intercalate ", " fields.toList ++ "};",
                          "  const struct vv_host_api *api = &bound;"])
 
-def table (schema : List Record) (concrete : Option String) (symbol : String) (members : List Member) : String := Id.run do
-  let mut fields := ["text_at: unsafe extern \"C-unwind\" fn(*const u8, usize) -> RawSlice,"]
-  let mut entries := ["text_at: text_at,"]
-  let mut methods := ["unsafe extern \"C-unwind\" fn text_at(p: *const u8, i: usize) -> RawSlice {",
+private def methods (r : RecordAccess) : List String :=
+  r.fields.flatMap fun f => if f.member.isSome then [] else
+    ["unsafe extern \"C-unwind\" fn " ++ f.key ++ "<H: Host>(p: *const u8) -> " ++ Rust.rawType f.ty ++ " {",
+     "    let value = H::" ++ f.method ++ "(unsafe { &*p.cast::<H::" ++ r.associated ++ ">() });",
+     "    " ++ Rust.encode "value" f.ty, "}"]
+
+private def bound (host : Bindings) (symbol : String) : List String :=
+  let symbol := symbolPrefix symbol
+  let attr := fun key => "#[unsafe(export_name = \"" ++ symbol ++ "_" ++ key ++ "\")]"
+  [attr "text_at", "unsafe extern \"C-unwind\" fn bound_text(p: *const u8, i: usize) -> RawSlice { unsafe { text_at(p, i) } }"] ++
+  (if !host.members.isEmpty then [attr "text_stride", "static TEXT_STRIDE: usize = core::mem::size_of::<self::alloc::string::String>();"] else []) ++
+  host.records.flatMap fun r =>
+    [attr r.stride, "static " ++ r.stride.toUpper ++ ": usize = core::mem::size_of::<<BoundHost as Host>::" ++ r.associated ++ ">();"] ++
+    r.fields.flatMap fun f =>
+      match f.member with
+      | some m => Rust.memberGetter symbol f.key r.name f.ty m
+      | none => [attr f.key, "unsafe extern \"C-unwind\" fn bound_" ++ f.key ++ "(p: *const u8) -> " ++ Rust.rawType f.ty ++
+          " { unsafe { " ++ f.key ++ "::<BoundHost>(p) } }"]
+
+def table (host : Bindings) (concrete : Bool) (symbol : String) : String :=
+  let schema := host.records
+  let header := ["#[repr(C)]", "struct RawSlice { data: *const u8, len: usize }"]
+  let getters := ["unsafe extern \"C-unwind\" fn text_at(p: *const u8, i: usize) -> RawSlice {",
     "    let value = unsafe { &*p.cast::<String>().add(i) };",
-    "    RawSlice { data: value.as_ptr(), len: value.len() }", "}"]
-  for r in schema do
-    let name := Rust.associated r.name
-    let stride := Projection.stride schema r.name
-    fields := fields ++ [stride ++ ": usize,"]
-    entries := entries ++ [stride ++ ": core::mem::size_of::<H::" ++ name ++ ">(),"]
-    for f in r.fields do
-      let key := Projection.field schema r.name f.name
-      let output := Rust.rawType f.ty
-      fields := fields ++ [key ++ ": unsafe extern \"C-unwind\" fn(*const u8) -> " ++ output ++ ","]
-      entries := entries ++ [key ++ ": " ++ key ++ "::<H>,"]
-      if (Member.find? members r.name f.name).isSome then continue
-      methods := methods ++ ["unsafe extern \"C-unwind\" fn " ++ key ++ "<H: Host>(p: *const u8) -> " ++ output ++ " {",
-        "    let value = H::" ++ Rust.accessor schema r.name f.name ++ "(unsafe { &*p.cast::<H::" ++ name ++ ">() });",
-        "    " ++ Rust.encode "value" f.ty, "}"]
-  if concrete.isSome then
-    let symbol := symbolPrefix symbol
-    let attr := fun key => "#[unsafe(export_name = \"" ++ symbol ++ "_" ++ key ++ "\")]"
-    methods := methods ++ [attr "text_at", "unsafe extern \"C-unwind\" fn bound_text(p: *const u8, i: usize) -> RawSlice { unsafe { text_at(p, i) } }"]
-    if !members.isEmpty then
-      methods := methods ++ [attr "text_stride", "static TEXT_STRIDE: usize = core::mem::size_of::<self::alloc::string::String>();"]
-    for r in schema do
-      let width := Projection.stride schema r.name
-      methods := methods ++ [attr width, "static " ++ width.toUpper ++ ": usize = core::mem::size_of::<<BoundHost as Host>::" ++ Rust.associated r.name ++ ">();"]
-      for f in r.fields do
-        let key := Projection.field schema r.name f.name
-        if let some m := Member.find? members r.name f.name then
-          methods := methods ++ Rust.memberGetter symbol key r.name f.ty m
-          continue
-        methods := methods ++ [attr key, "unsafe extern \"C-unwind\" fn bound_" ++ key ++ "(p: *const u8) -> " ++ Rust.rawType f.ty ++
-          " { unsafe { " ++ key ++ "::<BoundHost>(p) } }"]
-    return String.intercalate "\n" (["#[repr(C)]", "struct RawSlice { data: *const u8, len: usize }"] ++ methods)
-  let generics := if schema.isEmpty then "" else "<H: Host>"
-  return String.intercalate "\n" (["#[repr(C)]", "struct RawSlice { data: *const u8, len: usize }",
-    "#[repr(C)]", "struct HostApi {"] ++ fields ++ ["}"] ++ methods ++
-    ["fn host_api" ++ generics ++ "() -> &'static HostApi {", "    &HostApi {"] ++ entries ++ ["    }", "}"])
+    "    RawSlice { data: value.as_ptr(), len: value.len() }", "}"] ++ schema.flatMap methods
+  if concrete then String.intercalate "\n" (header ++ getters ++ bound host symbol)
+  else
+    let fields := schema.flatMap fun r => (r.stride ++ ": usize,") :: r.fields.map fun f =>
+      f.key ++ ": unsafe extern \"C-unwind\" fn(*const u8) -> " ++ Rust.rawType f.ty ++ ","
+    let entries := schema.flatMap fun r => (r.stride ++ ": core::mem::size_of::<H::" ++ r.associated ++ ">(),") ::
+      r.fields.map fun f => f.key ++ ": " ++ f.key ++ "::<H>,"
+    let generics := if schema.isEmpty then "" else "<H: Host>"
+    String.intercalate "\n" (header ++ ["#[repr(C)]", "struct HostApi {",
+      "text_at: unsafe extern \"C-unwind\" fn(*const u8, usize) -> RawSlice,"] ++ fields ++ ["}"] ++ getters ++
+      ["fn host_api" ++ generics ++ "() -> &'static HostApi {", "    &HostApi {", "text_at: text_at,"] ++ entries ++ ["    }", "}"])
 
 end Vive.HostView.Rust.Adapter

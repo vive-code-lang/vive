@@ -367,34 +367,27 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   workers.checkHosts exports mask
   let g := workers.graph
   let byName := workers.byName
-  let ctx := ScalarInputs.Forwarding.indexed g (Thunk.pure byName)
-  let input := InputPlan.analyze g
-  let effects := EffectPlan.build g input {
+  let inputs := InputPlan.analyze g
+  let effects := EffectPlan.build g inputs {
     lookup := fun n k => (summaries[n]?).getD (CallSummary.unknown k)
     isCallback := (HostView.ABI.direct none).isCallback }
-  let faulty := (← g.callRestrictions [] .noFault).blocked
-  let env := environment g
+  let policies ← g.callPolicies []
+  let flags := environment g
   let grants ← originGrants g
-  let unsafeWorkers := (← g.callRestrictions [] .concurrent).blocked
-  let isolation ← g.callRestrictions [] .isolated
   let standalone := hostOnly closed exports archive
   let residents := Std.HashMap.ofList g.residentEdits
-  let head := workers.headerEntries (Package.dependencies residents) exports separate
-  let images := workers.rowImages (standalone && shareRows) (Package.dependencies residents)
-  let nodes := g.procs.map fun q => (q.decl.name,describe workers residents env closed standalone q head (images[q.decl.name]?.any (·.complete)))
-  let convention ← Convention.prepare workers env standalone nodes objects selection head
-  let bankWrites ← BankEffects.byteBankWrites g byName convention.banked
-  let abi := fun n =>
-    let flags := env.getD n 0
-    let retained := input.getD n []
-    (⟨n, retained, scalarPermissions g byName[n]! retained ctx, faulty.contains n,
-      convention.banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 4, flags.testBit 2,
-      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, orderedGrants (grants.getD n [])⟩ : LinkedWorker)
-  let headers := workers.headerWorkers residents exports
   let deps := Package.dependencies residents
+  let head := workers.headerEntries deps exports separate
+  let images := workers.rowImages (standalone && shareRows) deps
+  let nodes := g.procs.map fun q =>
+    (q.decl.name, describe workers residents flags closed standalone q head (images[q.decl.name]?.any (·.complete)))
+  let convention ← Convention.prepare workers flags standalone nodes objects selection head
+  let bankWrites ← BankEffects.byteBankWrites g byName convention.banked
+  let abis : WorkerABIs g := {byName, inputs, flags, grants, policies, banked := convention.banked, bankWrites}
+  let headers := workers.headerWorkers residents exports
   let entries := candidates workers convention deps exports objects closed selection headers
   let facts := WorkerFacts.build g fun n =>
-    boundary g.records byName[n]! (fun _ => abi n) (env.getD n 0) (effects.published n n) (head.scalar n) images[n]?
+    boundary g.records byName[n]! (fun _ => abis.entry n n) (flags.getD n 0) (effects.published n n) (head.scalar n) images[n]?
   -- An incremental request can name hosts outside the selected graph.
   let localRoots := exports.filterMap fun e =>
     if e.localBodies then workers.index.concrete[e.name]? else none
@@ -411,7 +404,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   -- Compute the eligible set once if any root needs to import bodies.
   let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
     (prices.getD n none).isSome && !convention.banked n
-  return { workers, convention, closed, editors := residents, retained := input, mask, facts, boundaries, images, prices
+  return { workers, convention, closed, editors := residents, retained := inputs, mask, facts, boundaries, images, prices
            localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, singleUses := {names := single}, boundEntries
            entries := entries.filter (wanted mask), nodes }
 

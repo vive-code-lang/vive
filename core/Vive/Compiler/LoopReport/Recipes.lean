@@ -58,16 +58,15 @@ private def orderedRecipe (p : CheckedProc) (slot : Nat → String) (admitted : 
     let mut guards := [s!"{slot m.read} = 0 and {slot m.written} = 0",
       s!"{slot m.length} = extent({slot m.source}) and is divisible by {m.input.bytes}",
       s!"{slot m.destination} fits {m.output.bytes} bytes per input element"]
-    if let some (.word,i) := m.capture then
-      if !m.valueFit && m.captureFit && m.overflow.isSome && m.output.bytes < 8 then
-        guards := guards ++ [s!"{slot i} fits the output word"]
-      if m.selectedByte && m.output == .u8 then
-        guards := guards ++ [s!"selected-byte arm requires {slot i} divisible by 8 and below {8*m.input.bytes}"]
-      if m.zeroIdentity then guards := guards ++ [s!"identity arm requires {slot i} = 0"]
-    let apart := admitted && ByteRanges.separateArgs p.decl m.source m.destination
-    if (m.identity || m.zeroIdentity) && m.source != m.destination && !apart then
+    if let some i := m.boundedCapture? then
+      guards := guards ++ [s!"{slot i} fits the output word"]
+    if let some i := m.byteShift? then
+      guards := guards ++ [s!"selected-byte arm requires {slot i} divisible by 8 and below {8*m.input.bytes}"]
+    let some arm := m.identityArm? p.decl admitted | return recipe "element-counted map" guards
+    if let some i := arm.zeroCapture? then guards := guards ++ [s!"identity arm requires {slot i} = 0"]
+    if arm.checkSeparation then
       guards := guards ++ [s!"identity copy requires disjoint windows for {slot m.source} and {slot m.destination}"]
-    return recipe (if m.identity || m.zeroIdentity then "element-counted map with identity arm" else "element-counted map") guards
+    return recipe "element-counted map with identity arm" guards
   | .counted _ variants =>
     let guards := variants.toList.zipIdx.flatMap fun (v,i) =>
       let storage := v.bulk.toList.flatMap fun b => match b.destination,b.transfer with

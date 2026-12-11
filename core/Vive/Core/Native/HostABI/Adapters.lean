@@ -91,9 +91,13 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
   let entry := if embedded && form == Form.ordinary then
     [s!"#ifdef VV_SPANS_{symbol}", s!"VV_HEADER_ENTRY(::vive::borrowed::, {symbol})", "#endif"]
     else []
+  -- Ordinary ranges borrow only for the call. A returned loan or a bound
+  -- call also needs the full lender and handle adapters.
+  let plain := form == Form.ordinary && params.all (· matches .single .. | .pointer .. | .range _ _ _ false)
+  let header := if plain then "#include \"vive_spans.h\"" else "#include \"vive_borrowed.h\""
   String.intercalate "\n" ([
     s!"{cppSpans} && !defined({guardName})",
-    "#define " ++ guardName, "extern \"C++\" {", "#include \"vive_borrowed.h\"",
+    "#define " ++ guardName, "extern \"C++\" {", header,
     "namespace vive::borrowed {",
     "VV_BORROWED_INLINE " ++ ret ++ " " ++ name ++ "(" ++ cParameters formals ++ ") {",
     "  return " ++ target ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.args) ++ ");",

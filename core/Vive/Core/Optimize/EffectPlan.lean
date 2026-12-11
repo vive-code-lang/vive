@@ -24,8 +24,8 @@ structure EffectContext where
   /-- Extent of a provider's precomputed rows in this compilation unit. -/
   imageCount? : String → Option Nat := fun _ => none
 
-private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := Id.run do
-  let mut e : Footprint := match op with
+private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok : Bool) : Footprint :=
+  let e : Footprint := match op with
     | .destination (.claim _ a _) | .destination (.cancel a _) | .destination (.fill a ..) =>
       { writes := if ok then BitMask.bit a else 0 }
     | .destination (.prepare ..) | .alloc .. | .fromWords .. | .cellNew .. | .init .. | .sinit .. | .reserve .. => { allocation := true }
@@ -37,7 +37,7 @@ private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok :
     | .protocol .. | .bank .. | .choice | .joinStart
     | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => { external := true }
     | _ => {}
-  e := op.foldOperands e (fun state role i => Id.run do
+  op.foldOperands e (fun state role i => Id.run do
     let t := slots[i]!.ty
     if t.isScalar then return state
     let m := BitMask.bit i
@@ -48,11 +48,8 @@ private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok :
     if ok then
       if role == .update then f := {f with writes := f.writes ||| m}
       if (role matches .write | .take | .clear) || (role == .update && !op.writesPayloadOnly i) then
-        f := {f with descriptors := f.descriptors ||| m}
-      if t.owns && ((role matches .take | .clear | .write) ||
-          (role == .update && !op.writesPayloadOnly i)) then f := {f with ownership := true}
+        f := {f with descriptors := f.descriptors ||| m, ownership := f.ownership || t.owns}
     return f) fun state _ => state
-  return e
 
 /-- Coordinates of an effect at a checked instruction. The table of slots
     and the call contracts belong to the caller, including for imported code. -/
@@ -62,62 +59,88 @@ structure EffectCursor where
   private slots : Array Slot
   private calls : SSA.Signatures
 
+/-- Resolve the worker and its argument mapping once for all exit and
+    prefix queries at this instruction. -/
+private structure CallSite where
+  callee : CallSummary
+  slots : Array Slot
+  formals : Array SSA.Formal
+  actuals : List (Nat × Nat)
+  retained : List Nat
+  windows : List CallWindow
+
+private def EffectCursor.callSite (c : EffectCursor) (name : String) (args : List Nat)
+    (ws : List CallWindow) : CallSite :=
+  ⟨c.ctx.lookup name args.length, c.slots, c.calls.get! name, args.zipIdx, c.inputs.getD name [], ws⟩
+
 /-- Map formals to the storage at this call. Changing the occupancy of a
     place changes its descriptor even without a payload write. A window
     formal cannot replace its caller's descriptor. -/
-private def EffectCursor.instantiate (c : EffectCursor) (name : String) (args : List Nat)
-    (ws : List CallWindow) (exit : Option SSA.Exit) (e : Footprint) : Footprint := Id.run do
-  let retained := c.inputs.getD name []
-  let formals := c.calls.get! name
+private def CallSite.project (c : CallSite) (exit : Option SSA.Exit) (e : Footprint) : Footprint := Id.run do
   let mut r := {e with reads := 0, writes := 0, descriptors := 0}
-  for (a,j) in args.zipIdx do
+  for (a,j) in c.actuals do
     let m := BitMask.bit a
     if e.reads.contains j then r := {r with reads := r.reads ||| m}
     if e.writes.contains j then r := {r with writes := r.writes ||| m}
     let changes := e.descriptors.contains j || (!c.slots[a]!.ty.isScalar &&
-      exit.any fun side => formals[j]!.input != formals[j]!.occupied side)
-    if changes && !retained.contains j && !ws.any (·.position == j) then
+      exit.any fun side => c.formals[j]!.input != c.formals[j]!.occupied side)
+    if changes && !c.retained.contains j && !c.windows.any (·.position == j) then
       r := {r with descriptors := r.descriptors ||| m}
   return r
 
-private def EffectCursor.onOp? (c : EffectCursor) (op : Op) (exit : SSA.Exit) : Option Footprint :=
-  match exit, op with
-  | .preflight, .call _ _ _ (_ :: _) => some {}
-  | .preflight, _ => none
-  | _, .call name _ args ws =>
-    let callee := c.ctx.lookup name args.length
-    (if exit == .success then callee.success else callee.refusal).map
-      (c.instantiate name args ws (some exit))
-  | .refusal, _ => if op.canTakeFailure then some (primitive c.ctx c.slots op false) else none
-  | .success, _ => some (primitive c.ctx c.slots op true)
+private def CallSite.onReturn? (c : CallSite) (ok : Bool) : Option Footprint :=
+  (if ok then c.callee.success else c.callee.refusal).map
+    (c.project (some (if ok then .success else .refusal)))
 
 def EffectCursor.onOp (c : EffectCursor) (op : Op) (exit : SSA.Exit) : Footprint :=
-  (c.onOp? op exit).getD {}
+  match exit, op with
+  | .preflight, _ => {}
+  | _, .call name _ args ws =>
+    ((c.callSite name args ws).onReturn? (exit == .success)).getD {}
+  | .refusal, _ => if op.canTakeFailure then primitive c.ctx c.slots op false else {}
+  | .success, _ => primitive c.ctx c.slots op true
 
 /-- The prefix may include effects on a call path that never returns. The
     successors describe only effects committed on each particular return. -/
 structure EffectTransfer where
   next : List (Nat × Footprint) := []
   during : Footprint := {}
+  /-- Caller slots read at a dynamic index in inline array storage. -/
+  indexedReads : BitMask := 0
   mayFault : Bool := false
   mayDiverge : Bool := false
   deriving Inhabited
+
+@[inline] private def EffectTransfer.add (t : EffectTransfer) (dst : Nat) (e : Footprint) :=
+  {t with next := (dst,e) :: t.next, during := t.during.join e}
+
+private def CallSite.transfer (c : CallSite) (yes no : Nat) : EffectTransfer := Id.run do
+  let indexedReads := c.callee.indexedReads?.elim 0 fun mask =>
+    c.actuals.foldl (fun bits (arg,i) => if mask.contains i then bits ||| BitMask.bit arg else bits) 0
+  let mut t : EffectTransfer := {
+    during := c.project none c.callee.during, indexedReads,
+    mayFault := c.callee.mayFault, mayDiverge := c.callee.mayDiverge}
+  if let some e := c.onReturn? true then t := t.add yes e
+  if let some e := c.onReturn? false then t := t.add no e
+  if !c.windows.isEmpty then t := {t with next := (no,{}) :: t.next}
+  return t
+
+private def EffectCursor.primitiveTransfer (c : EffectCursor) (op : Op) (yes no : Nat) : EffectTransfer :=
+  let e := primitive c.ctx c.slots op true
+  let indexedReads := match op with
+    | .borrowCell _ src (.reg _) | .object (.read _ src (.reg _) _) | .load _ src (.reg _) =>
+      if c.slots[src]!.ty.referent matches .array .. then BitMask.bit src else 0
+    | _ => 0
+  let t : EffectTransfer := {next := [(yes,e)], during := e, indexedReads}
+  let t := if op.canTakeFailure then t.add no (primitive c.ctx c.slots op false) else t
+  {t with mayFault := t.during.external, mayDiverge := t.during.external}
 
 def EffectCursor.instruction (c : EffectCursor) : Instr → EffectTransfer
   | .jump dst => {next := [(dst,{})]}
   | .ret _ => {}
   | .fault => {mayFault := true, during := {release := true}}
-  | .step op yes no => Id.run do
-    let mut next := []
-    if let some e := c.onOp? op .success then next := (yes,e) :: next
-    if let some e := c.onOp? op .refusal then next := (no,e) :: next
-    if let some e := c.onOp? op .preflight then next := (no,e) :: next
-    let returns := next.foldl (fun seen edge => seen.join edge.2) ({} : Footprint)
-    if let .call name _ args ws := op then
-      let s := c.ctx.lookup name args.length
-      let during := returns.join (c.instantiate name args ws none s.during)
-      return ⟨next,during,s.mayFault,s.mayDiverge⟩
-    return {next, during := returns, mayFault := returns.external, mayDiverge := returns.external}
+  | .step (.call name _ args ws) yes no => (c.callSite name args ws).transfer yes no
+  | .step op yes no => c.primitiveTransfer op yes no
 
 namespace EffectPlan
 

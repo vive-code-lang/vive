@@ -10,8 +10,7 @@ open Vive.Core.Native
 
 /-- The layout variant is emitted for a projection with known member shapes. -/
 def genericOnly (m : Module) (req : BorrowedABI.Request) :=
-  let schema := m.layout.hostViews
-  (Vive.HostView.memberShapes schema (req.members.filter fun member => schema.any (·.name == member.record))).isEmpty
+  (Vive.HostView.Rust.bindings m.layout.hostViews req.members).shapes.isEmpty
 
 theorem both_entries (built : BorrowedABI.render m q symbol req true = .ok w) :
     ∃ front initial layout attr args yes no,

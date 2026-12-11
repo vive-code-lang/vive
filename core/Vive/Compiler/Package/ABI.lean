@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallEnvironment
+import Vive.Core.CallEffects.Permissions
+import Vive.Core.Optimize.Inputs
 import Vive.Core.TypeLabel
 import Vive.Core.ScalarInputs
 import Vive.Core.Foreign.Grants
@@ -99,5 +101,32 @@ def canonicalGrants (w : LinkedWorker) := {w with grants := orderedGrants w.gran
 def originGrants (p : Checked) : Result (Std.HashMap String (List String)) :=
   let policies := StorageProvider.required? p.records
   Dependencies.names.analyzeM p.procs (grantSite policies)
+
+/-- Facts shared by every worker in a checked graph. Placement can keep an
+    otherwise observable bank private to a closed host. -/
+structure WorkerABIs (graph : Checked) where
+  byName : Std.HashMap String CheckedProc
+  inputs : InputPlan
+  flags : Std.HashMap String Nat
+  grants : Std.HashMap String (List String)
+  policies : CallPolicies
+  banked : String → Bool
+  bankWrites : Std.HashMap String (List Nat)
+  forwarding : ScalarInputs.Forwarding graph := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
+
+/-- Admission publishes the source worker's symbol and resource effects.
+    Placement names a concrete worker at an object boundary. -/
+def WorkerABIs.entry (a : WorkerABIs graph) (name symbol : String)
+    (resourceFlow : Option Effects.Flow := none) : LinkedWorker :=
+  let bits := a.flags.getD name 0
+  let retained := a.inputs.getD name []
+  { symbol, retained, resourceFlow
+    readOnly := scalarPermissions graph a.byName[name]! retained a.forwarding
+    mayFault := a.policies.faults.blocked.contains name
+    banks := a.banked name, byteBankWrites := a.bankWrites.getD name []
+    fp := bits.testBit 1, clobbersFP := bits.testBit 4, parallel := bits.testBit 2
+    workerSafe := !a.policies.workers.blocked.contains name
+    isolated := !a.policies.isolation.blocked.contains name
+    grants := orderedGrants (a.grants.getD name []) }
 
 end Vive.Compiler.Package

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable
 import ViveProofs.Packages.Owners
 
 /-! VC-017. A package may call a prebuilt worker with no Vive body. Its
