@@ -450,7 +450,8 @@ listed passes disabled. Run the ordinary query for the source and graph
 claims and the default export.
 
 Use `--core-library PROVIDER` with a standalone Surface client to select
-its Core provider. It works with a named entry, `--entries` and `--typing`.
+its Core provider. A mixed module retains those provider paths when it
+replays value and place bodies. It works with a named entry, `--entries` and `--typing`.
 For a standard library, use the same name as in an import. From the checkout
 root, `./dev coverage std.search bounds --core-library std/search.vive`
 selects the value module and its physical provider. A local `std/search.vive`

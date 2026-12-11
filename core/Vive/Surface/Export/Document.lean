@@ -56,6 +56,7 @@ private def writeWords (result? : Option String) (words : List String) (text : S
 private def writeHeader (name : Option String) (d : Declaration) (text : String) : String := Id.run do
   let words := match d.header.words with
     | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
+    | "providers" :: paths => "providers" :: paths.map PathLiteral.render
     | other => other
   let some proc := d.procedure | return writeWords name words text
   let (pre,rest) := words.span (· != "(")

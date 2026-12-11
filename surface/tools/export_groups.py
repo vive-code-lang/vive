@@ -38,16 +38,14 @@ def validate_entries(entries):
 class ExportSource(Graph):
     """A captured graph whose entry can be shadowed by a new project file."""
 
-    def __init__(self, source):
+    def __init__(self, source, providers=()):
         self.spelling, self.directory = source, Path.cwd()
         path = entry_path(source, self.directory)
-        super().__init__(path, path.read_bytes())
+        super().__init__(path, path.read_bytes(), providers=providers)
+        self.providers = providers or self.inferred_providers
 
     def unchanged(self):
         return entry_path(self.spelling, self.directory) == self.requested_entry and super().unchanged()
-
-    def provider_paths(self, explicit):
-        return (explicit,) if explicit else self.inferred_providers
 
 
 def prepare(source, entries, *, calls='inline', bundle=False, library=None,
@@ -59,13 +57,13 @@ def prepare(source, entries, *, calls='inline', bundle=False, library=None,
         raise ExportGroupError('S_EXPORT_GROUP', 'bundle selection must be boolean')
     if type(allow_provider) is not bool or (allow_provider and library is None):
         raise ExportGroupError('S_EXPORT_GROUP', 'provider admission requires an explicit checked library')
-    graph = source if isinstance(source, Graph) else ExportSource(source)
-    logical = graph.requested_entry
-    provider = {}
+    roots, provider = (), {}
     if library is not None:
         roots = library.roots if isinstance(library, ProviderSnapshot) else (str(library.entry),)
         provider = dict(providerFiles=roots, providerInterface=library.interface)
-    response = request('export-group', path=str(logical), files=graph.source_files(),
+    graph = source if isinstance(source, Graph) else ExportSource(source, roots)
+    logical = graph.requested_entry
+    response = request('export-group', path=str(logical), files=graph.physical_files(),
                        entries=entries, calls=calls, bundle=bundle, allowProvider=allow_provider, includeMap=source_maps,
                        **({'outputDir':str(output_dir)} if output_dir else {}), **provider)
     files, products = {}, []
@@ -167,8 +165,8 @@ def main(argv=None):
         # before planning, then rely on exclusive mkdir to close the race.
         if args.output_dir.exists() or args.output_dir.is_symlink():
             raise ExportGroupError('S_OUTPUT_EXISTS','export output directory must not exist')
-        graph = ExportSource(args.source)
-        roots = graph.provider_paths(args.core_library)
+        graph = ExportSource(args.source, (args.core_library,) if args.core_library else ())
+        roots = graph.providers
         provider = capture(*roots, engine='surface') if roots else None
         plan = prepare(graph, args.entry, calls=args.calls, bundle=args.bundle, output_dir=args.output_dir,
                        library=provider, allow_provider=provider is not None)
