@@ -826,7 +826,7 @@ A synchronous C provider may borrow shared or exclusive byte views through a `no
 
 `bytes.read dst view offset layout` reads one unsigned packed element at a byte offset using any `byte-layout` listed in VC-007. The complete element must fit within the view; otherwise the failure edge preserves every slot and byte. Successful reads zero-extend into a word, except that a 64-bit layout fills the word. A six-byte `u48le` or `u48be` field occupies exactly six bytes at its offset. Its decoded word ranges from `0` through `0xffffffffffff`. Alignment is not required, and reading through a mutable view does not modify its bytes. `bytes.load` remains the one-byte form.
 
-A quoted byte literal can also supply the source view for `bytes.len`, `bytes.load`, `bytes.read`, or `bytes.window`. It has the same read-only backing and decoded length as a byte literal passed to a procedure.
+A quoted byte literal can also supply the source view for `bytes.len`, `bytes.load`, `bytes.read`, or `bytes.window`. It has the same read-only backing and decoded length as a byte literal passed to a procedure. In a logical frame, the compiler resolves `.len` and `.stride` on a quoted literal to word constants. The length counts decoded bytes and the stride is 1.
 
 A live immutable byte local obtains its entry value from its byte initializer. In a program supplied through the Core API, the slot must omit a separate loan-origin annotation. The initializer identifies either the literal or the live immutable byte parameter providing the capture. [Initial slot theorem](../Vive/Core/Check/SlotDeclarations.lean)
 
