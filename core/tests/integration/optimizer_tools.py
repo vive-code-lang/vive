@@ -262,6 +262,19 @@ def surface_import_snapshot(tmp):
     assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
 
 
+def bundled_value_snapshot(tmp):
+    source = tmp / 'text.vive'
+    source.write_text('module text; import std.bytes as b; import std.utf8 as u; '
+                      'pub same(view x:Bytes,view y:Bytes)->Bool {return u.valid(x) && b.equal(x,y);}')
+    snapshot = tmp / 'text.vir'
+    opt('repro', source, 'same', '--out', snapshot)
+    source.unlink()
+    for left, right, result in [('61', '61', 1), ('ff', 'ff', 0), ('61', '62', 0)]:
+        observed = opt('replay', snapshot, 'same', '--emit', 'reference',
+                       '--', f'hex:{left}', f'hex:{right}')
+        assert json.loads(observed) == {'status': 'ok', 'result': result}
+
+
 def loan_snapshot(tmp):
     source = CORE / 'bench/paired-positions/walk.vive'
     snap = tmp / 'loans.vir'
@@ -285,6 +298,7 @@ def main():
         tmp = Path(directory)
         loan_snapshot(tmp)
         surface_import_snapshot(tmp)
+        bundled_value_snapshot(tmp)
         reduce_observation(tmp)
         src, dep = tmp/'input.vive', tmp/'read.vive'
         dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')

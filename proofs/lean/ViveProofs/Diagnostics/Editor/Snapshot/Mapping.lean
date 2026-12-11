@@ -65,12 +65,19 @@ private theorem update {base out : Snapshot} (same : Same base out) (prepared : 
   · rw [←key,same.2]; exact .inr current
   · exact .inl (outside k key)
 
-theorem parsed (run : Returned (Snapshot.parseImports path base text tab) s (out,imported) t)
-    (present : (path.toString,text) ∈ base.texts) : Update base out := by
+theorem Update.linked {s : Snapshot} (current : placed s.texts key) (m) :
+    Update s {s with surfaceModules := s.surfaceModules.insert key m} := by
+  refine update ⟨rfl,rfl⟩ rfl current ?_
+  intro name neq
+  simp [slots,Std.HashMap.getElem?_insert,neq]
+
+theorem parsed (run : Returned (Snapshot.parseImports path base text tab) s (out,imports,values) t)
+    (present : (path.toString,text) ∈ base.texts) : Update base out ∧ (values.isSome → rich text) := by
   simp only [Snapshot.parseImports,proceed] at run
   split at run
   · rename_i enabled
     have current : placed base.texts path.toString := ⟨text,present,(Bool.and_eq_true_iff.mp enabled).2⟩
+    refine ⟨?_,fun _ => (Bool.and_eq_true_iff.mp enabled).2⟩
     repeat' first
       | (cases (Prod.mk.inj (given.mp run).1).1
          refine update (base := base) ?_ ?_ current ?_
@@ -81,8 +88,10 @@ theorem parsed (run : Returned (Snapshot.parseImports path base text tab) s (out
       | obtain ⟨_,_,_,run⟩ := then_.mp run
       | simp only [proceed] at run
       | split at run
-  · cases (Prod.mk.inj (given.mp run).1).1
-    exact ⟨⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl)⟩
+  · obtain ⟨out_,rest⟩ := Prod.mk.inj (given.mp run).1
+    cases out_
+    cases (Prod.mk.inj rest).2
+    exact ⟨⟨⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl)⟩,by simp⟩
 
 end Capture
 
