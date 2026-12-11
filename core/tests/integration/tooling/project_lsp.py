@@ -249,7 +249,8 @@ fn last(x:word) -> y:word = pick2(one(x)?)?
         ask(7, "references", "names", 10, first, context={"includeDeclaration": False}),
         ask(8, "definition", "names", 14, names.splitlines()[14].index("pick2")),
         ask(9, "definition", "names", 14, names.splitlines()[14].index("one(")),
-        message("shutdown", id=10), message("exit"),
+        ask(10, "references", "names", 2, 9, context={"includeDeclaration": False}),
+        message("shutdown", id=11), message("exit"),
     ]
     for values in both_modes(stream):
         declared = {"start": at(2, 3), "end": at(2, 8)}
@@ -263,6 +264,7 @@ fn last(x:word) -> y:word = pick2(one(x)?)?
         assert [r["range"]["start"] for r in values[7]] == [at(10, first)], values[7]
         assert values[8] == values[6], values[8]
         assert values[9]["range"]["start"] == at(3, 3), values[9]
+        assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("x"))]
 
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.
