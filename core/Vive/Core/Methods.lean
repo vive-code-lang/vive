@@ -2,7 +2,7 @@ import Vive.Core.IR.Program
 import Vive.Core.IR.RecordIndex
 import Vive.Core.Methods.Diagnostic
 import Vive.Core.Methods.Promises
-import Vive.Core.Methods.Rows
+import Vive.Core.Methods.Registry
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.Type
 import Vive.Core.SourceScope
@@ -94,18 +94,6 @@ def checkInterface (b : MethodBinding) (current : ProcedureBindings) : Result Un
       if family then receiverName? x.1 == constructor else x.1.head? == b.types.head?) then
     throw s!"duplicate implementation of '{b.method}' for '{b.types.head!.spelling}'"
 
-/-- A source binding installs one concrete tuple, open receiver or
-    generic family in the selected procedure's row. -/
-inductive Binding where
-  | tuple (types : List Ty) (target : String)
-  | receiver (type : Ty) (target : String)
-  | family (name : String) (target : InterfaceImpl)
-
-@[inline] def Binding.insert (row : ProcedureBindings) : Binding → ProcedureBindings
-  | .tuple ts t => {row with targets := (ts,t)::row.targets}
-  | .receiver ty t => {row with receivers := (ty,t)::row.receivers}
-  | .family key f => {row with families := (key,f)::row.families}
-
 def familyBinding (b : MethodBinding) (dest : Proc) : Result Binding := do
   let .named n args :: associated := b.types | throw "expected a nominal receiver constructor"
   unless args == b.params.map Ty.var do
@@ -113,12 +101,12 @@ def familyBinding (b : MethodBinding) (dest : Proc) : Result Binding := do
   let impl : InterfaceImpl := ⟨b.params,associated,dest.name⟩
   return .family n impl
 
-def singleBinding (b : MethodBinding) (dest : Proc) (receiver? : Option Ty)
-    (current : ProcedureBindings) : Result Binding := do
+def singleBinding (b : MethodBinding) (m dest : Proc) (receiver? : Option Ty)
+    (registry : Registry) : Result Binding := do
   if let some policy := receiver? then
-    if (current.receivers.lookup policy).isSome then throw s!"duplicate receiver binding for '{b.method}<{policy.spelling},...>'"
+    if ((registry.row m).receivers.lookup policy).isSome then throw s!"duplicate receiver binding for '{b.method}<{policy.spelling},...>'"
     return .receiver policy dest.name
-  if (current.targets.lookup b.types).isSome then
+  if (registry.target? m b.types).isSome then
     throw s!"duplicate binding for '{b.method}<{String.intercalate "," (b.types.map Ty.spelling)}>'"
   return .tuple b.types dest.name
 
@@ -128,22 +116,20 @@ def checkAccess (b : MethodBinding) (m dest : Proc) : Result Unit :=
   else .ok ()
 
 def selectBinding (b : MethodBinding) (m dest : Proc) (receiver? : Option Ty)
-    (current : ProcedureBindings) : Result Binding := do
+    (registry : Registry) : Result Binding := do
   checkAccess b m dest
   if m.interfaceMember.isSome then
-    checkInterface b current
+    checkInterface b (registry.row m)
     if !b.params.isEmpty then return ← familyBinding b dest
-  singleBinding b dest receiver? current
+  singleBinding b m dest receiver? registry
 
-def bindImplementation (names : Thunk (RecordIndex records)) (scope : ProcedureScope) (table : Rows)
-    (b : MethodBinding) (m : Proc) : Result ProcedureBindings := do
+def bindImplementation (names : Thunk (RecordIndex records)) (scope : ProcedureScope) (registry : Registry)
+    (b : MethodBinding) (m : Proc) : Result Binding := do
   let receiver? ← receiverType b m
   checkOwner names b m
   let dest ← scope.resolve b.origin b.target
   checkTarget names b m dest
-  let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
-  let entry ← selectBinding b m dest receiver? current
-  return Binding.insert current entry
+  selectBinding b m dest receiver? registry
 
 /-- Register a local method signature only when no import already supplies its row. -/
 @[inline] def localSignatures (decls : List Proc) (imported : Rows) : MethodTable :=
@@ -153,14 +139,14 @@ def bindImplementation (names : Thunk (RecordIndex records)) (scope : ProcedureS
 def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) : Result MethodTable := do
   let records := RecordIndex.prepare p.records
   let known := Rows.of imported
-  let mut rows := known.append (localSignatures scope.procs known)
+  let mut registry := Registry.of (known.append (localSignatures scope.procs known))
   for b in p.bindings do
-    let (name, implementations) ← problemAt b.location do
+    let (m, entry) ← problemAt b.location do
       let m ← scope.resolve b.origin b.method "procedure"
-      return (m.name, ← bindImplementation records scope rows b m)
-    rows := rows.insert name implementations
-  let table := rows.table
-  unless table.isEmpty do checkGroups scope rows
+      return (m, ← bindImplementation records scope registry b m)
+    registry := registry.install m entry
+  let table := registry.rows.table
+  unless table.isEmpty do checkGroups scope registry.rows
   return table
 
 end Vive.Core.Methods

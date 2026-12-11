@@ -55,7 +55,7 @@ theorem Check.scopeNames (ok : checkWorkingNames d = .ok ()) (public_ : (names d
   split at ok
   · rename_i empty
     simp [List.isEmpty_iff.mp empty] at m
-  have checked := forM_ok ok m
+  have checked := Result.forM_ok ok m
   split at checked
   · rename_i h
     simpa [names] using h

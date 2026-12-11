@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.Call
 import Vive.Core.Reference.Span
-import Vive.Core.Reference.WorkerExecution
 
 /-! A provider execution under a saved caller consists of a standalone
     callee execution and that caller's exact continuation. Returning

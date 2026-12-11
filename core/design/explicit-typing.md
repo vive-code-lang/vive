@@ -157,8 +157,11 @@ reconstruction succeeds, `Reconstruction.agrees_iff` says the original
 graph passes exactly when its live bits and duplicate-free unwind obligations
 agree at every inferred site. `certified_masks` gives that agreement directly
 for the ordinary reader. `Masks.admitted_order` also establishes equality
-of the unwind list in the order emitted by `Check.flow`. The agreement covers
-both arbitrary-precision masks and the compiler's indexed words for wide frames.
+of the unwind list in the order emitted by `Check.flow`. Reconstruction
+packs the inferred states with the [frame encoder](../Vive/Core/Check/Flow/Masks.lean)
+used by admission. Its [bit law](../Vive/Core/Check/Flow/Presence.lean) covers
+both live slots and partitioned owners due for cleanup. Frames wider than
+64 slots use indexed words. Agreement also covers arbitrary-precision input masks.
 
 [Frame admission](../Vive/Core/Check/Flow.lean) processes a transient
 frame while its predecessor is still current. If a refusal loops back, it
@@ -201,7 +204,11 @@ before inferring permissions. A field `slots<Tree<T>>` inside `Tree<T>`
 reuses the same type argument on each traversal. A field
 `slots<Tree<cell<T>>>` adds a `cell` on every traversal.
 `Nominals.admits_iff` rules out a return path for any parameter edge that
-adds a type constructor. The [finiteness proof](../Vive/Core/Typing/Nominals.lean)
+adds a type constructor.
+[`CheckedRecords.admitted`](../Vive/Core/Check/NominalGrowth.lean)
+establishes this property for the ordered catalogue. Each
+[structural duty](../Vive/Core/Typing/Duties.lean) lists the component types
+that need the same permission. The [finiteness proof](../Vive/Core/Typing/Nominals.lean)
 bounds substitutions by ranking parameters and using the original field and
 operand types. The executable visits the actual [structural and alias
 obligations](../Vive/Core/Typing/Contracts.lean) and [fault dependencies](../Vive/Core/Typing/Faults.lean).
@@ -238,7 +245,7 @@ and attribute checks and that ordering returned the checked record list.
 `CheckedRecords.perm` shows that ordering preserved every declaration.
 [`CheckedRecords.lookup` and `CheckedRecords.nominal`](../Vive/Core/Check/Nominals.lean)
 establish that lookup is unchanged and each ordered record satisfies
-`Typing.Nominal`, including distinct case tags and their field counts.
+[`Typing.Nominal`](../Vive/Core/Typing/Records.lean), including distinct case tags and their field counts.
 When inline layouts form a cycle, the [layout checker](../Vive/Core/Check/Inline.lean)
 traces the fields in one cycle, such as `Right.payload -> Left.next -> Right`.
 Other records that depend on that cycle are omitted. Storing recursive
@@ -258,6 +265,9 @@ The [recursive type check](../Vive/Core/Check/Type.lean) takes a lookup
 from a name to an optional record. [`validType_iff`](../Vive/Core/Typing/Type.lean)
 proves that it decides `Typing.Formed` for any such lookup. Both readers
 work without a procedure or C layout catalogue.
+The [open interface checker](../Vive/Core/Check/Interfaces.lean) names the
+interface, method and type when a slot fails. `Check.method_checked` proves
+that each slot passed the rules for its transfer, edit or loan.
 
 Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
 lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact
@@ -291,6 +301,10 @@ position so the two procedures can name their arguments differently.
 [Linked frame comparisons](../Vive/Compiler/Correspondence/Link/Frame.lean)
 use the same lookup over the arguments followed by the locals, preserving
 the declared order of each loan’s roots.
+For `val` inputs and staged results,
+[`Check.scopeNames`](../Vive/Core/Check/Declared/BindingNames.lean)
+establishes that every loan still names its original slot. With many
+loans, only names involved in a private rename need a position search.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.

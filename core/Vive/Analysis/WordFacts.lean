@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.FrameJoin
+import Vive.Analysis.FrameJoin.Agreement
 import Vive.Core.IR.Word
 
 namespace Vive.Analysis.WordFacts
@@ -8,10 +8,7 @@ open Vive.Core.IR
 
 abbrev Facts := Array (Option UInt64)
 
-def meet (a b : Facts) : Facts :=
-  FrameJoin.zipWith (fun x y => if x == y then x else none)
-    (fun old y => if y.isSome && old () != y then some none else none)
-    (by intro x y; cases y <;> simp <;> split <;> simp_all) a b
+def meet (a b : Facts) : Facts := FrameJoin.agree a b
 
 def substArg (facts : Facts) : Arg → Arg
   | .reg i => (facts[i]?.join).elim (.reg i) .lit

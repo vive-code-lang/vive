@@ -25,28 +25,26 @@ private def Goal.closed : Goal → Bool
   | .window _ (.literal 0) (.literal 0) _ => true
   | _ => false
 
-structure Edges where
-  predecessors : Array (List SSA.Edge)
-  effects : EffectCursor
-
+/-- An immediate entry check may need an edge's effects without
+    walking back through the worker's predecessors. -/
 structure Context (p : CheckedProc) where
-  edges : Thunk Edges
+  private predecessors : Thunk (Array (List SSA.Edge))
+  private effects : Thunk EffectCursor
   gaps : GapPlan.Plan p
   ranges : Thunk SSA.WordFacts.Context
 
-private def index (table : SlotTable p) (effects : EffectPlan) : Edges := Id.run do
-  let mut preds := Array.replicate p.code.size []
+private def index (p : CheckedProc) : Array (List SSA.Edge) :=
   let live := (p.graph.flow.get.toOption.map (·.live)).getD #[]
-  preds := preds.modify 0 (.entry :: ·)
-  for h : pc in [:p.code.size] do
-    unless live[pc]?.getD false do continue
-    for (dst,kind) in SSA.successors p.code[pc] do
-      preds := preds.modify dst (.from pc kind :: ·)
-  return ⟨preds,effects.atProc p table⟩
+  let roots : Array (List SSA.Edge) := (Array.replicate p.code.size []).modify 0 (.entry :: ·)
+  ProcFlow.foldLive p.code live roots fun rows ins pc =>
+    (SSA.successors ins).foldl (fun preds (dst,kind) => preds.modify dst (.from pc kind :: ·)) rows
 
 def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {})
     (table : Thunk (SlotTable p) := Thunk.mk fun _ => p.slotTable) : Context p :=
-  ⟨Thunk.mk fun _ => index table.get effects,gaps,Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]⟩
+  { predecessors := Thunk.mk fun _ => index p
+    effects := Thunk.mk fun _ => effects.atProc p table.get
+    ranges := Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]
+    gaps }
 
 private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
     Option Vive.Analysis.Difference.Value := do
@@ -113,13 +111,15 @@ mutual
     if g.mentions .vacant then return false
     if g.closed || (demand? p pc g).any c.gaps.proves then return true
     let key := (pc,g)
-    let m ← get
-    if let some old := m.answers[key]? then return old
-    if m.remaining == 0 then return false
-    -- A cyclic premise supplies no proof. Independent incoming edges must
-    -- each supply a finite derivation of the same requested fact.
-    set {m with answers := m.answers.insert key false, remaining := m.remaining-1}
-    let incoming := c.edges.get.predecessors[pc]!
+    -- Reserve an unseen goal as false so a cycle cannot prove itself.
+    -- A repeated query spends no work and can reuse a completed proof.
+    let prior ← modifyGet fun (m : Memo) =>
+      if m.remaining == 0 then (some (m.answers.getD key false),m)
+      else
+        let (old,answers) := m.answers.getThenInsertIfNew? key false
+        (old,{m with answers, remaining := if old.isSome then m.remaining else m.remaining - 1})
+    if let some old := prior then return old
+    let incoming := c.predecessors.get[pc]!
     let known ← if incoming.isEmpty then pure false else incoming.allM fun e => onEdge c pc e g
     if known then modify fun m => {m with answers := m.answers.insert key true}
     return known
@@ -132,7 +132,7 @@ mutual
     if g.closed then return true
     let .from pc kind := edge | return false
     if let .window view .. := g then
-      unless (c.edges.get.effects.onEdge p.code[pc]! kind).stableExtent view do return false
+      unless (c.effects.get.onEdge p.code[pc]! kind).stableExtent view do return false
     if let .step op .. := p.graph.sites[pc]!.instruction then
       if let .cmp cmp left right := op then
         if let some a := left.value? then

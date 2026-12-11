@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Answers
 import Vive.Compiler.Service.Worker.Trace
 import Vive.Compiler.Service.Wrapper.Worker
 
@@ -64,8 +65,39 @@ theorem complete (term : Wrapper.completed g cfg = some info) :
     · cases term; rfl
     · contradiction
 
-def cases (g : Checked) (mode : Bool) (s : Domain) (done : Continue s (fun cfg => source g cfg mode) f) : Build s f :=
-  Launch.exploreStock g Except.error (finish mode) s done
+/-- The ordinary launch derives its process status from the same
+    report, including the distinct fault and pending cases. -/
+private def present (mode : Bool) : Answer → Answer
+  | .ok (some ⟨_,some report⟩) => .ok (some (.ordinary mode report))
+  | answer => answer
+
+private theorem mode_eq : source g cfg mode = present mode (source g cfg true) := by
+  unfold source Launch.observeStock
+  split
+  · rfl
+  · generalize Launch.stock _ _ _ _ = raw
+    cases raw with
+    | error why => rfl
+    | ok state =>
+      obtain ⟨t,w⟩ := state
+      cases t <;> try rfl
+      simp only [finish,Wrapper.expected]
+      split
+      · rename_i text _
+        cases C.Service.Report.decode text <;> rfl
+      · rfl
+
+abbrev Responses (g : Checked) := Thunk (Launch.Answers (fun cfg => source g cfg true) {})
+
+/-- Run each stock source prefix once for all native targets. -/
+def responses (g : Checked) : Responses g := .mk fun _ =>
+  Launch.exploreStock Launch.Answers.collect g Except.error (finish true) {}
+    (fun _ value _ seen => .leaf value seen)
+
+def Responses.cases (answers : Responses g) (mode : Bool) (s : Domain)
+    (done : Continue s (fun cfg => source g cfg mode) f) : Build s f :=
+  answers.get.use s fun part answer sub fixed =>
+    done part (present mode answer) sub fun cfg hit => mode_eq.trans (congrArg (present mode) (fixed cfg hit))
 
 def publish (main : C.Service.Wrapper) (d : Driver α) (state : Option α) : Answer := do
   let some s := state | throw "C worker reached an unsupported operation, undefined access or missing function"

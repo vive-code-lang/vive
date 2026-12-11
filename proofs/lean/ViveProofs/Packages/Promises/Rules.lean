@@ -57,7 +57,7 @@ private theorem compareArrays (xs ys : Array Json) (msg : String) :
       cases test : known.contains (Promises.item x) <;> simp [inspect,check,test,bind,Except.bind] at *; assumption
   change (forIn xs.toList () inspect >>= (fun _ => pure ())) = .ok () ↔ _
   rw [scan]
-  rw [visits]
+  rw [Result.forM_ok_iff]
   simp only [member]
   exact ⟨fun h k m => let ⟨x,got,same⟩ := List.mem_map.mp m; same ▸ h _ got,
     fun sub x m => sub (List.mem_map.mpr ⟨x,m,rfl⟩)⟩
@@ -107,10 +107,10 @@ private theorem visit (read : String → Json → Result _root_.Unit) :
   · intro ok
     obtain ⟨xs,hit,all⟩ := Result.bind_ok ok
     obtain ⟨obj,rfl⟩ := pairs.mp hit
-    exact ⟨obj,fun _ _ m => (visits _).mp all _ (List.mem_reverse.mpr m)⟩
+    exact ⟨obj,fun _ _ m => Result.forM_ok_iff.mp all _ (List.mem_reverse.mpr m)⟩
   · rintro ⟨obj,all⟩
     rw [pairs.mpr ⟨obj,rfl⟩]
-    exact (visits _).mpr (fun ⟨k,v⟩ m => all k v (List.mem_reverse.mp m))
+    exact Result.forM_ok_iff.mpr (fun ⟨k,v⟩ m => all k v (List.mem_reverse.mp m))
 
 theorem entry : Promises.checkEntry name old cur = .ok () ↔ Entry old cur := by
   let read := fun k v => do
@@ -130,7 +130,7 @@ private theorem reads (actual : Json) (xs : List (String × Json)) :
       (actual.getObjVal? row.1 >>= Promises.checkEntry row.1 row.2) = .ok () ↔ Has actual row.1 (Entry row.2) := by
     unfold Has
     cases actual.getObjVal? row.1 <;> simp [bind,Except.bind,entry]
-  rw [visits]
+  rw [Result.forM_ok_iff]
   simp only [each]
   exact ⟨fun h n v m => h (n,v) m,fun h ⟨n,v⟩ => h n v⟩
 

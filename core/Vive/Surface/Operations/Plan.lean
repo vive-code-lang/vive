@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Surface.Operations.Frame
 
 /-! Bind the initial provider and reserve the physical frame and named results. -/
@@ -84,7 +85,7 @@ def selectProvider (source : String) (s : Syntax) (resolve : Resolve) (reserved 
   let tree := s.form == .tree || s.form == .lexical
   let part := if tree then "BIND" else "SCOPE"
   let initial ← (resolve name).tryCatch (sourceError source s.form s.target part)
-  let hidden := Std.HashMap.ofList (s.literals.toList.map fun (token,value) => (token.text,value))
+  let hidden := Analysis.toMapArray s.literals fun (token,value) => (token.text,value)
   if hidden.size != s.literals.size || !initial.roles.all (fun r =>
         (r.coreType == "word") == hidden.contains r.name && (!hidden.contains r.name || (r.entry && r.ok && r.err))) ||
       hidden.size != (initial.roles.filter (·.coreType == "word")).size then

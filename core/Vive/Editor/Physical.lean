@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Editor.Surface
 import Vive.Surface.Driver.AuthoredFrames
 import Vive.Source.Comments
@@ -338,7 +339,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let names := input.names.getD doc.path {}
   let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then
     fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) graph.isSome else #[]
-  let idx : Index := {doc,locals,files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
+  let idx : Index := {doc,locals,files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let calls ← IO.ofExcept (input.callScope doc.path)
   let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
   let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}.headers docs names authored.entries

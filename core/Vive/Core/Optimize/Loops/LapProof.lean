@@ -28,6 +28,7 @@ theorem Runs.kept (ran : Runs p policy stop pcs entry final) (stable : keeps p s
   induction ran with
   | done => rfl
   | step raw rest ih =>
+    rw [keeps_cons] at stable
     obtain ⟨all,tail⟩ := Bool.and_eq_true_iff.mp stable
     obtain ⟨ok,member,unchanged,_⟩ := FixedGroups.raw_edge raw
     have edge := List.all_eq_true.mp all _ member

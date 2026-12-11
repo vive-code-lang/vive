@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Type
 import Vive.Core.Methods
+import Vive.Core.Result.Lists
 import ViveProofs.Except
 import ViveProofs.Packages.Resolution.Frame
-import ViveProofs.Packages.Enumeration
 
 /-! Contract of a selected implementation at the author’s type arguments. -/
 namespace ViveProofs.Packages.Resolution
@@ -41,12 +41,12 @@ private theorem callable_iff (m dest : Proc) :
 private theorem types_iff (names : Thunk (RecordIndex records)) (b : MethodBinding) :
     b.types.forM (Check.validType (fun n => names.get.val n) b.params false) = .ok () ↔
       ValidTypes records b := by
-  rw [visits]
+  rw [Result.forM_ok_iff]
   simp only [Check.validType_iff,RecordIndex.lookup_eq,ValidTypes]
 
 private theorem bounds_iff (records : List Record) (m : Proc) (vs : List (String × Ty)) :
     Requirements.checkArguments records m vs = .ok () ↔ Satisfies records m vs := by
-  rw [Requirements.checkArguments,visits]
+  rw [Requirements.checkArguments,Result.forM_ok_iff]
   simp [Satisfies]
 
 theorem fits {names : Thunk (RecordIndex records)}

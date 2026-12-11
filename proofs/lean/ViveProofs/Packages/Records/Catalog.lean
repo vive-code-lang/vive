@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Cost.Inline.Checked
-import Vive.Core.Check.Nominals
+import Vive.Core.Check.Declared
 
 /-! Every named type constructor in an admitted field has a declaration
     in that catalog. Once the catalog embeds in a linked program, a

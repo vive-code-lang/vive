@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallTyping.Permissions
+import Vive.Core.Check.Names
 import Vive.Core.Result.Lists
 
 /-! The proof obligations that the resolver discharges before issuing

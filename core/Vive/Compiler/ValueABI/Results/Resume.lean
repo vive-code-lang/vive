@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Results.Actuals
 import Vive.Compiler.ValueABI.Results.Join
-import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.InstructionStep
 
 /-!
 # Resuming a value caller

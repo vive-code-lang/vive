@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Entry
-import Vive.Core.Check.Nominals
+import Vive.Core.Check.Declared
 import Vive.Core.Check.Flow.RecordLookup
 
 /-! Nominal lookup is preserved through declaration ordering, and

@@ -7,7 +7,7 @@ import Vive.Core.Check.WorkingSlots
 import Vive.Core.Check.Derivations
 import Vive.Core.StorageProvider
 import Vive.Core.Foreign
-import Vive.Core.Foreign.Storage
+import Vive.Core.Check.Interfaces
 
 /-! Check record layouts and procedure declarations before resolving instruction bodies. -/
 namespace Vive.Core
@@ -83,31 +83,6 @@ def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc)
   atSource d.location (checkWorkingNames d)
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty types)
 
-def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty : Ty) (mode : MethodMode) : Result Unit := do
-  if Foreign.isStore ty || (Foreign.receiverStore? (ty,mode)).isSome then
-    let store := ty.referent
-    validType (findDecl? p.records Record.name) [] false store
-    unless (store.dropParams records).isSome do throw s!"'{member}': open stores require disposable residents"
-    return ()
-  let loan := (Foreign.receiverLoan? (ty,mode)).isSome
-  if loan && ty == .slice .bytes then return ()
-  if ty.isBorrowed && mode == .output && !loan then
-    throw s!"'{member}': return a shared ref<T> or slice<T> borrowed from the receiver"
-  let obj := match ty with | .ref e | .slice e | .view true e => e | t => t
-  if mode == .edit && !(ty matches .named .. | .view true _) then
-    throw s!"'{member}': open edits require a mobile owner, C product, mutable typed view, slot store or buffer"
-  if ty.isTypedView && mode != .edit then throw s!"'{member}': an open mutable view requires edit"
-  unless ty.isByteView do
-    validType (findDecl? p.records Record.name) [] false obj
-    if (Foreign.privateCarrier? records (ty,mode)).isSome then
-      unless Foreign.admitsOwner records obj && !Foreign.admitsSnapshot records obj do
-        throw s!"'{member}': {Foreign.ownerRefusal records obj}"
-      return ()
-    if Foreign.sharedInterface records ty then return ()
-    let unrestricted ← ObjectShape.allBitsValid records obj
-    if loan && !unrestricted then throw s!"'{member}': an open loan result requires unrestricted elements"
-    if mode == .edit && !unrestricted then throw s!"'{member}': open edits require unrestricted elements"
-
 def Check.checkDisposer (r : Record) : Result Unit := do
   if let some symbol := r.disposer then
     unless (StorageProvider.worker? symbol).isSome || Foreign.isCSymbol (StorageProvider.symbol symbol) do
@@ -140,12 +115,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
     if let some a := r.allocator then
       unless Foreign.isCSymbol a.allocate && Foreign.isCSymbol a.release && a.allocate != a.release do
         throw s!"'{r.name}': allocator needs distinct allocation and release symbols valid in C"
-    if !r.vtable.isEmpty then
-      Identifier.distinct "interface member" (r.vtable.map Prod.fst)
-      for (member,slots) in r.vtable do
-        unless Identifier.valid member do throw s!"invalid open interface method name '{member}'"
-        for (ty,mode) in slots do
-          methodSlot p records member ty mode
+    if !r.vtable.isEmpty then checkMethods scope.index.val records r
     if r.reprC then
       if r.isPrivate || r.isScoped || r.isResource then
         throw s!"'{r.name}': repr C requires a public ordinary product"

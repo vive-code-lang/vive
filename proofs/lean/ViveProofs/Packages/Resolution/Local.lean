@@ -46,24 +46,22 @@ theorem Local.nonempty (h : Local p scope b n (.tuple ts t)) : ts ≠ [] := by
     exact need (List.length_eq_zero_iff.mp arity.symm)
 
 private theorem bind_local {p : Program} (found : scope.resolve b.origin b.method = .ok m)
-    (hit : bindImplementation (RecordIndex.prepare p.records) scope tab b m = .ok r) :
-    ∃ item, Local p scope b m.name item ∧
-      ∀ asked, Offered r asked ↔ asked = item ∨ Offered (get tab.table m.name) asked := by
+    (hit : bindImplementation (RecordIndex.prepare p.records) scope tab b m = .ok item) :
+    Local p scope b m.name item ∧ ∀ asked,
+      Offered (Binding.insert (tab.row m) item) asked ↔ asked = item ∨ Offered (get tab.rows.table m.name) asked := by
   obtain ⟨recv,args,hit⟩ := Result.bind_ok hit
   obtain ⟨_,owns,hit⟩ := Result.bind_ok hit
   obtain ⟨dest,read,hit⟩ := Result.bind_ok hit
   obtain ⟨_,shape,rest⟩ := Result.bind_ok hit
   have open_ := (receiver_iff _ _).mp args
   have valid := fits shape
-  obtain ⟨item,selected,done⟩ := Result.bind_ok rest
-  cases Except.ok.inj done
-  obtain ⟨access,entry⟩ := installed selected open_ valid.family
-  refine ⟨item,⟨m,dest,found,rfl,read,⟨recv,open_⟩,(owner_iff _ _ _).mp owns,valid,access,entry⟩,?_⟩
+  obtain ⟨access,entry⟩ := installed rest open_ valid.family
+  refine ⟨⟨m,dest,found,rfl,read,⟨recv,open_⟩,(owner_iff _ _ _).mp owns,valid,access,entry⟩,?_⟩
   intro asked
   rw [Binding.insertion]
   unfold get
-  unfold Rows.lookup
-  cases tab.table.lookup m.name <;> cases asked <;> rfl
+  change (_ ∨ Offered ((tab.rows.table.lookup m.name).getD _) asked) ↔ _
+  cases tab.rows.table.lookup m.name <;> cases asked <;> rfl
 
 private theorem new_record (old : MethodTable) (k : String) (r : ProcedureBindings)
     (adds : ∀ asked, Offered r asked ↔ asked = item ∨ Offered (get old k) asked) :
@@ -159,22 +157,22 @@ private theorem account (ran : Methods.link p scope imports = .ok table) :
     Account p scope imports p.bindings table := by
   unfold Methods.link at ran
   obtain ⟨result,loop,last⟩ := Result.bind_ok ran
-  have eq : result.table = table := by
+  have eq : result.rows.table = table := by
     dsimp only at last
     split at last
     · cases last; rfl
     · obtain ⟨_,_,last⟩ := Result.bind_ok last
       exact Except.ok.inj last
   subst table
-  refine ProcedureScope.scan_prefix (prior := []) (state := (Rows.of imports).append _)
-    (fun prior rows => Account p scope imports prior rows.table) ?_ (initial scope.procs imports) loop
+  refine ProcedureScope.scan_prefix (prior := []) (state := Registry.of ((Rows.of imports).append _))
+    (fun prior state => Account p scope imports prior state.rows.table) ?_ (initial scope.procs imports) loop
   intro prior b state ack ok hit
   obtain ⟨⟨_,_⟩,first,hit⟩ := Result.bind_ok hit
   obtain ⟨m,read,rest⟩ := Result.bind_ok (unpack first)
   obtain ⟨impl,made,done⟩ := Result.bind_ok rest
   cases done
   cases hit
-  obtain ⟨item,rule,offers⟩ := bind_local read made
+  obtain ⟨rule,offers⟩ := bind_local read made
   exact ⟨_,rfl,ok.insert rule (new_record _ _ _ offers) (fun v => v.insert _ _)⟩
 
 theorem all_local (ran : Methods.link p scope imports = .ok table) (mem : b ∈ p.bindings) :

@@ -29,7 +29,8 @@ theorem declarations_in (read : Check.checkDeclarations p locals concreteImage =
   exact fun _ m => good _ (scope.perm.subset m)
 
 theorem declarations (read : Check.checkDeclarations p locals concreteImage = .ok rs) : Layouts rs :=
-  (records (Check.records_checked read)).reorder (Check.declaration_lookup read)
+  let scope := Check.records_checked read
+  (records scope).reorder scope.lookup
 
 theorem prepared (run : Admission.prepareBindings p mode imports memo excluded = .ok unit) :
     Layouts unit.checked.records := by

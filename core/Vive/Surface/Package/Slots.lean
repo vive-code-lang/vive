@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed.Array
+import Vive.Analysis.Tables
 import Vive.Surface.Lowering.Layout
 import Vive.Surface.NameSupply
 
@@ -20,7 +21,7 @@ structure Slots where
   formals : Array Source.Formal := #[]
 
 def reserve (params : Array (String × Ty)) : Slots :=
-  {labels := Std.HashMap.ofList <| params.toList.map fun p => (p.1,SlotUse.reserved)}
+  {labels := Analysis.toMapArray params fun p => (p.1,SlotUse.reserved)}
 
 /-- Only a parameter's primary lane can take its reserved label. -/
 def choose (labels : Labels) (preferred : String) (primary : Bool) :=

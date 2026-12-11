@@ -24,8 +24,11 @@ structure Profiles (s : Domain) (f : RunOptions → α) (prior : List (Sample α
 abbrev Build (s : Domain) (f : RunOptions → α) := ∀ prior, Profiles s f prior
 abbrev Fixed (s : Domain) (f : RunOptions → α) (value : α) := ∀ cfg, s.has cfg → f cfg = value
 
+abbrev Accept (domain : Domain) (input : RunOptions → α) (F : Domain → Type) :=
+  ∀ s x, Refines s domain → Fixed s input x → F s
+
 abbrev Continue (domain : Domain) (input : RunOptions → α) (goal : RunOptions → β) :=
-  ∀ s x, Refines s domain → Fixed s input x → Build s goal
+  Accept domain input (fun s => Build s goal)
 
 variable {s : Domain} {f : RunOptions → α}
 
@@ -58,13 +61,13 @@ private theorem picked (unset : s.fixedAt k = false) : Refines (s.pick k b) s �
   have transfer (c) := (Domain.choice s (c := c) unset b).mp
   exact ⟨fun c h => (transfer c h).1,fun c d h g _ => (transfer c h).2.trans (transfer d g).2.symm⟩
 
-private def combine (unset : s.fixedAt k = false) (yes : Profiles (s.pick k true) f prior)
+def Profiles.combine (unset : s.known k = false) (yes : Profiles (s.pick k true) f prior)
     (no : Profiles (s.pick k false) f yes.values) : Profiles s f prior where
   values := no.values
   kept x h := no.kept x (yes.kept x h)
   actual x h := (no.actual x h).elim (yes.actual x) Or.inr
   covers cfg h := by
-    have input : (s.pick k (k.read cfg)).has cfg := (Domain.choice s unset _).mpr ⟨h,rfl⟩
+    have input : (s.pick k (k.read cfg)).has cfg := (Domain.split s unset _).mpr ⟨h,rfl⟩
     cases test : k.read cfg <;> rw [test] at input
     · exact no.covers cfg input
     · obtain ⟨x,hx,eq⟩ := yes.covers cfg input
@@ -106,10 +109,12 @@ the path taken on successive iterations of a deterministic loop. -/
     done s (fun _ x => x) (Domain.ready known)
   else partition both s tests done
 
+@[inline] def Profiles.collect : Split (fun t => Build t f) := fun _ _ unset visit prior =>
+  let yes := visit true prior
+  Profiles.combine (Domain.unresolved unset) yes (visit false yes.values)
+
 @[macro_inline] def resolve (s : Domain) (tests : List Test)
     (done : ∀ t, Refines t s → Ready t tests → Build t f) : Build s f :=
-  divide (F := fun t => Build t f) (fun _ _ unset visit prior =>
-    let yes := visit true prior
-    combine unset yes (visit false yes.values)) s tests done
+  divide Profiles.collect s tests done
 
 end Vive.Compiler.Service.Launch
