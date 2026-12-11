@@ -4964,6 +4964,7 @@ The following rules let the author decide who handles each outstanding duty.
 | Call another provider operation while preserving the initial outcome | [Nest a call](#s-owner-010) |
 | Supply an extra duty on entry or use a handler to select the outer outcome | [Declare a lexical operation](#s-owner-011) |
 
+Other modules cannot import the forwarding module.
 The forwarding module MUST contain only private provider forwardings. It
 cannot declare types, ordinary bodies or imports. In an ordinary Surface
 module, an explicit import named `core` resolves under
