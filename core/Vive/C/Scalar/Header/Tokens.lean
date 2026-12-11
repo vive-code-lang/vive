@@ -24,13 +24,15 @@ def preprocessing (condition : String → Option Bool) (stack : List Bool) (sele
       guard (!line.startsWith "#")
       preprocessing condition stack (if stack.all id then line :: selected else selected) lines
 
-/-- Only the first matching definition, through its closing brace on
-    a line of its own, is split into lines for preprocessing. -/
+/-- Select the first matching declaration through its closing line. -/
+def declaration (header : String) (opens : Substring → Bool) (stop : String) : Option String := do
+  let first ← (Source.Rows.seek header opens {}).2
+  let last ← (Source.Rows.seek header (· == stop.toSubstring) first.after).2
+  return header.extract first.slice.startPos last.slice.stopPos
+
 def source (condition : String → Option Bool) (header name : String) (returnType := "uint64_t") : Option String := do
   let start := s!"static inline {returnType} {name}(".toSubstring
-  let first ← (Source.Rows.seek header (fun row => (row.dropPrefix? start).isSome) {}).2
-  let last ← (Source.Rows.seek header (· == "}".toSubstring) first.after).2
-  let text := header.extract first.slice.startPos last.slice.stopPos
+  let text ← declaration header (fun row => (row.dropPrefix? start).isSome) "}"
   preprocessing condition [] [] (text.splitOn "\n")
 
 -- Keep thunk creation and forcing separate so Lean lifts the thunk,

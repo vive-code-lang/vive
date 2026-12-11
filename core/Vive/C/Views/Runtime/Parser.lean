@@ -76,10 +76,9 @@ def read (clang : Bool) (header name params : String) : Option Body := do
 private def layout (header name fields : String) : Option Unit := do
   let tag := "typedef struct " ++ name ++ " {"
   let stop := "} " ++ name ++ ";"
-  let lines := (header.splitOn "\n").dropWhile (· != tag)
-  let (before,_::_) := lines.span (· != stop) | none
-  let actual ← Scalar.Lexer.tokenize (String.intercalate "\n" before)
-  let decl ← Scalar.Lexer.tokenize (tag ++ " " ++ fields)
+  let text ← Scalar.Header.declaration header (· == tag.toSubstring) stop
+  let actual ← Scalar.Lexer.tokenize text
+  let decl ← Scalar.Lexer.tokenize (tag ++ " " ++ fields ++ " " ++ stop)
   guard (actual == decl)
 
 def library (clang : Bool) (header : String) : Option Library := do
