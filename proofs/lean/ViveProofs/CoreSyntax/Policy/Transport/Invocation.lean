@@ -39,12 +39,12 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   obtain ⟨callee,lookup,rest⟩ := Result.bind_ok rest
   obtain ⟨inputs,bound,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨start,names⟩,args,rest⟩ := Result.bind_ok rest
-  simp only [bindNames,DeclaredSlots.eq_direct frames.declared,bind_pure] at args
+  simp only [bindNames,DeclaredSlots.eq_direct frames.declared,Vive.Analysis.Indexed.foldPairsM_unindexed] at args
   obtain ⟨first,staged⟩ := Arguments.gathered (fun v => stream v.1) (fun v => v.2)
     (Arguments.Input p.records d ln callee) args rfl (by
       rintro ⟨token,formal⟩ ⟨prior,bound_⟩ next read
       dsimp only at read
-      split at read
+      split at read <;> simp only [bind_assoc,pure_bind] at read
       · rename_i skip
         have n := eq_of_beq (Bool.and_eq_true_iff.mp skip).1
         subst token
@@ -60,7 +60,7 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at types
   obtain ⟨filled,places,rest⟩ := Result.bind_ok rest
-  simp only [materializeArgs,bind_pure] at places
+  simp only [materializeArgs,Vive.Analysis.Indexed.foldPairsM,bind_assoc,pure_bind] at places
   obtain ⟨sameRows,issued⟩ := Arguments.gathered (fun v => stream v.builder) CallArgs.actuals
     Arguments.Projected places rfl (by
       rintro ⟨⟨operand,formal⟩,pos⟩ args next read
