@@ -114,11 +114,11 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
       -- summary cannot establish the concrete callee's effect.
       if ctx.isConcrete procedure then properties .dispose ty
       else return (guardedResidents program.records ty).map fun t => fact (.disposeOnFault app t)
-  | .binding name args =>
-    if program.methods.target? name args |>.isSome then return []
+  | .binding app =>
+    if program.methods.target? app.name app.types |>.isSome then return []
     -- A generic library can be linked to a policy supplied by its concrete client.
     if ctx.isConcrete procedure then
-      discard <| (program.selectMethod ⟨name,args⟩).mapError fun e => s!"{use.location}: {e}"
+      discard <| (program.selectMethod app).mapError fun e => s!"{use.location}: {e}"
       return []
     return [fact use.goal]
 

@@ -76,8 +76,8 @@ def main (args : List String) : IO UInt32 := do
     "{\"kind\":\"key\",\"type\":{\"kind\":\"nominal\",\"name\":\"HashMap\",\"arguments\":[{\"kind\":\"parameter\",\"name\":\"K\"},{\"kind\":\"parameter\",\"name\":\"V\"}]},\"operation\":\"ref.hash\",\"location\":\"authority.vive:15\"}"]
   let application : Vive.Core.ProcInstance := .mk "map_insert" [.var "K",.var "V"]
   let retained : List Use := [
-    .mk (.binding application.name application.types) "authority.vive:12" (.call "hm_write") (some application),
-    .mk (.binding application.name application.types) "authority.vive:13" (.direct "ref.hash") none,
+    .mk (.binding application) "authority.vive:12" (.call "hm_write") (some application),
+    .mk (.binding application) "authority.vive:13" (.direct "ref.hash") none,
     .mk (.disposeOnFault application (.var "V")) "authority.vive:14" (.call "hm_write") none,
     .mk (.property .key (.named "HashMap" [.var "K",.var "V"])) "authority.vive:15" (.direct "ref.hash") none]
   for text in reports, expected in retained do

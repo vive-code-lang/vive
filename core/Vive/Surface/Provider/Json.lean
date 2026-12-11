@@ -86,18 +86,11 @@ private def requirementType (j : Json) : Except String Core.Ty := do
   unless j == typeJson ty do throw "malformed checked Core requirement type"
   return ty
 
-private def requirementTypes (j : Json) : Except String (List Core.Ty) := do
-  let types : List Json <- field j "types"
-  types.mapM requirementType
-
-private def requirementApplication (j : Json) : Except String Core.ProcInstance := do
-  let object <- j.getObj?
-  unless Lean.RBNode.fold (fun ok key _ => ok && ["procedure","types"].contains key) true object do
-    throw "unsupported checked Core requirement application field"
-  let name : String <- field j "procedure"
-  unless validName name do throw "invalid checked Core requirement procedure"
-  let types <- requirementTypes j
-  return .mk name types
+private def requirementApplication (j : Json) (key := "procedure") : Except String Core.ProcInstance := do
+  let name : String ← field j key
+  unless validName name do throw s!"invalid checked Core requirement {key}"
+  let types : List Json ← field j "types"
+  return ⟨name, ← types.mapM requirementType⟩
 
 private def requirementProperty : String -> Option Core.Requirements.Property
   | "dispose" => some .dispose | "mobile" => some .mobile
@@ -119,10 +112,7 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
   if ["selectedCall","workerSafe","isolated","sharedBank","permitted","deadlockFree"].contains kind then
     let extra := if kind == "sharedBank" then ["position"] else if kind == "permitted" then ["permissions"] else []
     requirementFields j (["kind","procedure","types"] ++ extra)
-    let name : String <- field j "procedure"
-    unless validName name do throw "invalid checked Core requirement procedure"
-    let types <- requirementTypes j
-    let application : Core.ProcInstance := .mk name types
+    let application ← requirementApplication j
     if kind == "sharedBank" then return .mk (.sharedBank application (← field j "position")) location origin none
     if kind == "deadlockFree" then return .mk (.restricted application .deadlockFree) location origin none
     if kind == "permitted" then
@@ -133,13 +123,10 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
     if kind == "workerSafe" then return .mk (.workerSafe application) location origin none
     -- The wire intentionally hides this selected body's private goal. Keep
     -- its reported call opaque; it must never become a property discharge.
-    return .mk (.binding name types) location origin (some application)
+    return .mk (.binding application) location origin (some application)
   if kind == "binding" then
     requirementFields j ["kind","method","types"]
-    let name : String <- field j "method"
-    unless validName name do throw "invalid checked Core requirement method"
-    let types <- requirementTypes j
-    return .mk (.binding name types) location origin none
+    return .mk (.binding (← requirementApplication j "method")) location origin none
   if kind == "bytePlain" then
     requirementFields j ["kind","type"]
     let ty ← requirementType (← j.getObjVal? "type")
@@ -149,7 +136,10 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
   requirementFields j (if kind == "dispose" then ["kind","type","ifFault"] else ["kind","type"])
   let ty <- requirementType (<- j.getObjVal? "type")
   if let some condition := optionalField j "ifFault" then
-    let application <- requirementApplication condition
+    let object ← condition.getObj?
+    unless Lean.RBNode.fold (fun ok key _ => ok && ["procedure","types"].contains key) true object do
+      throw "unsupported checked Core requirement application field"
+    let application ← requirementApplication condition
     return .mk (.disposeOnFault application ty) location origin none
   return .mk (.property property ty) location origin none
 

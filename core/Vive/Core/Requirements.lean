@@ -28,7 +28,7 @@ def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
   match q.decl.callback with
   | some (name,types) =>
     if (ctx.program.methods.lookup name).any (!·.hasDefault) then
-      ⟨.binding name types,q.decl.location,.call name,none⟩ :: uses
+      ⟨.binding ⟨name,types⟩,q.decl.location,.call name,none⟩ :: uses
     else uses
   | none => uses
 
