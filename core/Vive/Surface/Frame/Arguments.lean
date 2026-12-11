@@ -265,7 +265,14 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
     let n := if (range a).isSome then (width a).getD gap else 1
     if let some (root,fallback) := group a then
       let overrides := labels.filterMap fun attr => (named attr).map fun (label,e) => (label,setTerm attr e)
-      let memberKey := fun f => groupKey scope root (paths.getD (key f) [key f])
+      let qualified := Std.HashSet.ofList (overrides.filterMap fun (label,_) =>
+        if label.text.contains '.' then some label.text else none)
+      let memberKey := fun f => Id.run do
+        let path := paths.getD (key f) [key f]
+        if !qualified.isEmpty then
+          let full := ".".intercalate path
+          if qualified.contains full then return full
+        return groupKey scope root path
       let supply := fun f k => do
         let name := (term a).site.token k
         let path := root ++ "." ++ k

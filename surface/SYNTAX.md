@@ -1408,7 +1408,9 @@ can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
 Use the full path when naming a member of the receiving group.
 For example, `difference(a, i, b, right.index: j)?` sets the last
 input to `j`. A caller with both groups in scope can also use
-`difference(.., right.index: j)?`.
+`difference(.., right.index: j)?`. After `..y` in
+`difference(..x, ..y, right.index: j)?`, the shorter `index: j`
+selects the same slot.
 A local function can use the same groups and result syntax. Inside
 `difference`, write `let read = fn(..right:Cell) => right.values[right.index]`.
 Its own `right` hides the outer group. The enclosing `left` stays available

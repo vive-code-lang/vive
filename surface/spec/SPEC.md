@@ -264,11 +264,14 @@ and order are preserved. `left` names a group of places, so it
 cannot be used as a single value or reused as an input or result
 name. A qualified input like `left.x` can itself have fields.
 Nested signature groups retain their full paths. Use those paths as
-labels in a named suffix or after a bare `..`. Given `signature Point x y`
+labels in a named suffix or after a range. Given `signature Point x y`
 and `fn score ..left:Point ..right:Point => left.x +% right.y`,
 `score(a, b, right.x: c, right.y: d)?` supplies the four inputs in
 order. A same-named group in the caller affects the operand expression
-only. The label identifies the callee's member.
+only. The label identifies the callee's member. After a source group,
+`score(..first, ..second, right.x: c)?` and
+`score(..first, ..second, x: c)?` both replace the first member of
+the second group.
 [Qualified inputs](../../core/tests/integration/source_forms/frame_places.py)
 
 In a borrow annotation,

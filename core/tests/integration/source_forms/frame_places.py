@@ -102,6 +102,7 @@ private fn score ..left:Point ..right:Point -> total ! code
   if !left.x fail 9
   return 1000 * left.x + 100 * left.y + 10 * right.x + right.y
 private fn adjusted ..left:Point ..right:Point =>
+  if left.x == 2 return score(..left, ..right, right.x: 7)?
   return score(.., right.x: 3)?
 fn labels seed -> out
   if !try score(seed, left.y: 2, right.x: 3, right.y: 4, total: n, code: reason)
@@ -109,7 +110,7 @@ fn labels seed -> out
   return n + adjusted(left.x: seed left.y: 2 right.x: 9 right.y: 4)?
 """
     path.write_text(source)
-    run_cases(path, 'labels', work, [(0, 9), (1, 2468)])
+    run_cases(path, 'labels', work, [(0, 9), (1, 2468), (2, 4508)])
     check_framed(path, 'labels')
     path.write_text(source.replace('adjusted(left.x:', 'adjusted(x:'))
     rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
