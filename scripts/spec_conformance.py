@@ -227,13 +227,18 @@ def build_core(lake, env, targets):
     return lean
 
 
+def named_cases(manifest, section, names):
+    by_id = {case['id']: case for case in manifest[section]}
+    try:
+        return [by_id[name] for name in names]
+    except KeyError as error:
+        kind = 'fixture' if section == 'fixtures' else 'CPU client'
+        raise ValueError(f'Unknown {kind} {error}. See {section} in docs/spec/compatibility.json.') from error
+
+
 def replay_fixtures(manifest, names, lake, env):
     """Replay just the named fixtures, without publishing a conformance report."""
-    by_id = {fixture['id']: fixture for fixture in manifest['fixtures']}
-    try:
-        fixtures = [by_id[name] for name in names]
-    except KeyError as error:
-        raise ValueError(f'Unknown fixture {error}. See fixtures in docs/spec/compatibility.json.') from error
+    fixtures = named_cases(manifest, 'fixtures', names)
     storage = native_storage(fixtures)
     exports = {'rust-host': 'nativeC', 'c-host': 'nativeC', 'owning-rust-host': 'nativeOwn'}
     targets = {exports.get(f['profile'], 'vive') for f in fixtures}
@@ -293,25 +298,23 @@ def conformance(manifest, lake, env):
     return report
 
 
-def cpu_conformance(manifest, destination, lake, env):
-    """Run the maintained CPU clients at this revision and retain their actual exit codes."""
+def build_clients(cases, lake, env):
     sys.path.insert(0, str(ROOT))
     from core.tests.run import SUITES
 
-    paths = {ROOT / case['path'] for case in manifest['cpu_conformance']}
-    targets = {'surfaceCompiler', 'declarations'}
+    paths = {ROOT / case['path'] for case in cases}
+    targets = set()
+    if any(case.get('unittest') for case in cases):
+        targets.update(('surfaceCompiler', 'declarations', 'vive', 'nativeC', 'packageCore'))
     for suite in SUITES.values():
         for client in suite:
             if paths.intersection(client.files):
                 targets.update(client.targets)
-    subprocess.run([lake, 'build', *sorted(targets)], cwd=CORE, env=env, check=True)
-    report = {**revision(manifest), 'platform': platform.platform()}
-    report['toolchains'] = {
-        'lean': version(env, lake, 'env', 'lean'),
-        'cc': version(env, env.get('CC', 'cc')),
-        'rust': version(env, 'rustc'),
-    }
+    if targets:
+        subprocess.run([lake, 'build', *sorted(targets)], cwd=CORE, env=env, check=True)
 
+
+def run_clients(cases, env):
     def run_client(case):
         path = case['path']
         command = [sys.executable, path]
@@ -322,10 +325,35 @@ def cpu_conformance(manifest, destination, lake, env):
         return dict(id=case['id'], command=command, status=proc.returncode,
                     stdout=proc.stdout, stderr=proc.stderr)
 
+    with ThreadPoolExecutor() as workers:
+        return list(workers.map(run_client, cases))
+
+
+def replay_clients(manifest, names, lake, env):
+    """Replay named CPU clients without writing a partial release report."""
+    cases = named_cases(manifest, 'cpu_conformance', names)
+    build_clients(cases, lake, env)
+    failed = [row for row in run_clients(cases, env) if row['status']]
+    if failed:
+        for row in failed:
+            print(f"{row['id']} output\n{row['stdout']}{row['stderr']}", file=sys.stderr)
+        raise ValueError("CPU clients failed: " + ", ".join(row['id'] for row in failed))
+
+
+def cpu_conformance(manifest, destination, lake, env):
+    """Run all maintained CPU clients and retain their actual exit codes."""
+    cases = manifest['cpu_conformance']
+    build_clients(cases, lake, env)
+    report = {**revision(manifest), 'platform': platform.platform()}
+    report['toolchains'] = {
+        'lean': version(env, lake, 'env', 'lean'),
+        'cc': version(env, env.get('CC', 'cc')),
+        'rust': version(env, 'rustc'),
+    }
+
     if (ROOT/'revision').is_file():
         report['archive_revision'] = (ROOT/'revision').read_text().strip()
-    with ThreadPoolExecutor() as workers:
-        report['cases'] = list(workers.map(run_client, manifest['cpu_conformance']))
+    report['cases'] = run_clients(cases, env)
     failed = [case['id'] for case in report['cases'] if case['status']]
     report['passed'] = not failed
     destination.write_text(json.dumps(report, indent=2)+'\n')
