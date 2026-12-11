@@ -161,6 +161,24 @@ def packages(directory):
     assert result['affected_callers'] == ['lib.vive::both', 'lib.vive::go']
 
 
+def local_override(directory):
+    root = directory/'choose.vive'
+    root.write_text('module choose; import std.order as o; pub pick(a b:Word) -> Word => a;')
+    plan = batch.inspect(root, ['pick'])
+    plan['edits']['choose.vive::pick']['body'] = '=> o.max(a,b);'
+    plan['checks'] = [case('pick', [3, 4], 4)]
+    stage = edit.stage
+
+    def install(*args):
+        local = directory/'std/order.vive'
+        local.parent.mkdir()
+        local.write_text('module std.order; pub max[T](a b:T) -> T => a;')
+        return stage(*args)
+
+    with patch.object(edit, 'stage', install):
+        rejected(root, 'E_STALE', plan, coverage=False)
+
+
 def shared_interface(directory):
     root = directory/'mixed'
     shutil.copytree(ROOT/'core/tests/integration/packages/mixed', root)
@@ -185,4 +203,5 @@ if __name__ == '__main__':
         movement(directory)
         packages(directory)
         shared_interface(directory)
+        local_override(directory)
     print('Joint admission, scoped conflicts, Reference cases, arithmetic moves and rollback passed')
