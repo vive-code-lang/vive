@@ -242,7 +242,7 @@ def fileTables (files : Source.Files) (p : Checked) : Tables.Pool :=
 
 /-- The first occurrence of a path owns its text, as in the file loader. -/
 def indexDocuments (inputs : List (String × α)) (prepare : String → α → β) : Std.HashMap String (Thunk β) :=
-  inputs.foldr (fun (file,text) docs => docs.insert file (Thunk.mk fun _ => prepare file text)) {}
+  Analysis.Associations.indexBy Prod.fst (fun (file,text) => Thunk.mk fun _ => prepare file text) inputs
 
 /-- Restore captured lexical source once per queried module. -/
 def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=

@@ -67,20 +67,13 @@ abbrev FileFrame := FileEntry Payload
 
 theorem document_source {prepare : String → α → β} (found : (indexDocuments inputs prepare)[file]? = some doc) :
     ∃ text, inputs.lookup file = some text ∧ (file,text) ∈ inputs ∧ doc.get = prepare file text := by
-  induction inputs with
-  | nil => simp [indexDocuments] at found
-  | cons head tail ih =>
-    rcases head with ⟨path,text⟩
-    simp only [indexDocuments,List.foldr_cons,Std.HashMap.getElem?_insert,beq_iff_eq] at found
-    by_cases same : path = file
-    · subst path
-      simp only [↓reduceIte,Option.some.injEq] at found
-      subst doc
-      exact ⟨text,by simp [List.lookup],by simp,rfl⟩
-    · rw [if_neg same] at found
-      obtain ⟨source,read,mem,made⟩ := ih found
-      have other : (file == path) = false := by simpa using Ne.symm same
-      exact ⟨source,by simpa [List.lookup,other] using read,List.mem_cons_of_mem _ mem,made⟩
+  rw [indexDocuments,Vive.Analysis.Associations.lookup_indexBy] at found
+  obtain ⟨⟨path,text⟩,hit,rfl⟩ := Option.map_eq_some'.mp found
+  have same : path = file := by simpa using List.find?_some hit
+  subst path
+  refine ⟨text,?_,List.mem_of_find?_eq_some hit,rfl⟩
+  rw [← Vive.Analysis.Associations.lookup_table]
+  exact (Vive.Analysis.Associations.lookup_indexBy Prod.fst Prod.snd inputs file).trans (by rw [hit]; rfl)
 
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileFrame files q.decl.origin proc s) := by
