@@ -227,7 +227,7 @@ def Index.frameValues (idx : Index) (frontend : Surface.Frontend) : Index := Id.
 def surface (d : Document) (graph : Surface.ModuleGraph)
     (provider : Option _root_.System.FilePath) : IO Index := do
   let idx := surfaceHeader d graph
-  try return idx.scalarMembers (← Surface.Program.ofGraph graph {provider})
+  try return idx.scalarMembers (← Surface.Program.ofGraph graph {providers := provider.toList})
   catch e => return {idx with error := some e.toString}
 
 end Vive.Editor

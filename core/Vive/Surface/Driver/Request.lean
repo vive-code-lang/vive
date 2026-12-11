@@ -43,17 +43,23 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
 
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let root := p.graph.modules[0]!
-  let some file := p.providerFile | throw <| IO.userError s!"{root.label}:1:1: S_LIBRARY: typed-unit emission requires a checked Core library"
-  let current ← IO.currentDir
-  let abs := current / file
-  let abs ← if ← abs.pathExists then IO.FS.realPath abs else pure abs
-  let to := (← outputDir r).getD current
-  let importPath := Program.relativeImport abs to
-  let (text,mappings) ← IO.ofExcept <| match p.operations with
-    | some ops => ops.emit entry importPath
+  if p.providerFiles.isEmpty then
+    throw <| IO.userError s!"{root.label}:1:1: S_LIBRARY: typed-unit emission requires a checked Core library"
+  let to := (← outputDir r).getD (← IO.currentDir)
+  let imports ← p.providerFiles.mapM fun file => do
+    let abs ← if ← file.pathExists then IO.FS.realPath file else pure file
+    return "import " ++ Program.relativeImport abs to
+  let (body,rows) ← IO.ofExcept <| match p.operations with
+    | some ops => Operations.Unit.emit <$> ops.member entry
     | none => do
       let some catalog := p.provider | failAt root.label {line := 1,column := 1} "S_OPERATION" "typed-unit emission requires an admitted Core library"
-      Operations.emitDuty p.checked p.providers catalog root.label entry importPath
+      Operations.emitDuty p.checked p.providers catalog root.label entry
+  let text := String.intercalate "\n" imports ++ "\n\n" ++ body
+  let offset := imports.length + 1
+  let mappings := rows.map fun row =>
+    match row.getObjValAs? Nat "core_line" with
+    | .ok n => row.setObjVal! "core_line" (toJson (n+offset))
+    | _ => row
   return json [("core",text),("mappings",.arr mappings),("core_entry",entry)]
 
 private def exportGroup (p : Program) (api : Interface) (r : Json) : IO Json := do
@@ -154,9 +160,9 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     let physical := p.checked.functions.any fun f => f.decl.value matches .function {body := .framed ..,..}
     if physical then
       let unit ← IO.ofExcept p.toFrontend.lowerModule
-      let providers ← match p.providerFile with
-        | some file => do let docs ← Source.load file; IO.ofExcept docs.modules
-        | none => pure []
+      let providers ← if p.providerFiles.isEmpty then pure [] else do
+        let docs ← Source.loadRoots p.providerFiles
+        IO.ofExcept docs.modules
       discard <| IO.ofExcept (Compiler.check (unit :: providers))
     let functions := p.operations.elim p.checked.functions.size (·.members.size)
     let privateProfile := p.operations.map (·.profile) |>.filter (· != "private-operation-forwarding")

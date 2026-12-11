@@ -205,9 +205,9 @@ def check_std_import(work):
     assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
 
     values = work / "values.vive"
-    values.write_text("module values; import std.order as o; pub domain N=0..9; "
-                      "pub larger(a:N,b:N)->N {return o.max(a,b);}")
-    assert signature(values, "larger")["success"][0]["type"] == "values.N"
+    values.write_text("module values; import std.order as o; import std.bytes as b; "
+                      "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
+    assert signature(values, "greatest")["success"][0]["type"] == "std.bytes.Count"
 
     draft.write_text("""import std/byte_translate.vive
 places: word
