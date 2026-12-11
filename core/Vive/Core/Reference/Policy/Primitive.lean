@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.Reference.Policy.Question
 
 /-! The complete effect of a primitive is fixed by its current

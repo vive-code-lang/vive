@@ -1,53 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Iteration.Effects
 import Vive.Core.Optimize.ImportBody
+import Vive.Core.Optimize.TableScans.Execution
 
 /-! Semantics of one selected literal table call. The callee has a
     single argument and its sole operation is the table lookup. -/
-
-namespace Vive.Core.TableScans
-open Reference
-
-private def update (s : Slots) (i : Nat) (value : Option UInt64) :=
-  (value.map fun w => s.set! i (some (.word w))).getD s
-
-private theorem Lookup.step (a : Lookup proc) (read : readArg s (.reg 0) = .ok index)
-    (next : RawStep proc policy 0 s dst out) :
-    let value := a.table.words[index.toNat]?
-    proc.code[dst]? = some (.ret value.isSome) ∧ out = update s 0 value := by
-  cases next with
-  | jump site | windowRefused site | call site _ _ => simp [a.load] at site
-  | op site ran =>
-    rw [a.load] at site
-    cases Option.some.inj site
-    cases val : a.table.words[index.toNat]? <;>
-      simp [runOp,read,val,bind,Except.bind,pure,Except.pure] at ran <;>
-      cases ran <;> simp [a.hit,a.miss,update]
-  | denied site why | scheduled site why =>
-    rw [a.load] at site
-    cases Option.some.inj site
-    cases why
-
-theorem Lookup.history (a : Lookup proc) (read : readArg s (.reg 0) = .ok index)
-    (ran : Analysis.Visit (RawStep proc policy) s pc out) (ret : proc.code[pc]? = some (.ret ok)) :
-    let value := a.table.words[index.toNat]?
-    ok = value.isSome ∧ out = (value.map fun w => s.set! 0 (some (.word w))).getD s := by
-  let value := a.table.words[index.toNat]?
-  have visit : (pc = 0 ∧ out = s) ∨
-      (proc.code[pc]? = some (.ret value.isSome) ∧ out = update s 0 value) := by
-    clear ret
-    induction ran with
-    | entry => exact .inl ⟨rfl,rfl⟩
-    | next _ edge ih =>
-      rcases ih with ⟨rfl,rfl⟩ | ⟨halt,_⟩
-      · exact .inr (a.step read edge)
-      · cases edge <;> simp [halt] at *
-  rcases visit with ⟨rfl,_⟩ | ⟨halt,held⟩
-  · rw [a.load] at ret
-    cases ret
-  · simpa [ret,update] using And.intro halt held
-
-end Vive.Core.TableScans
 
 namespace Vive.Compiler.Correspondence.Iteration
 open Core Reference Frame.Order

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Scheduler
 import Vive.Compiler.Optimization.Scheduled.Step
 
 /-! Compare prepared workers in the actual scheduler with a

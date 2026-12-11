@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Rows.Indented
+import Vive.Source.Catalog
 import Vive.Source.Braced
-import Vive.Source.HeaderKinds
 import Vive.Surface.Frame.Family.Directive
 import Vive.Source.AssemblyText
 
@@ -10,23 +9,12 @@ import Vive.Source.AssemblyText
     is invisible to these passes, even at column zero. -/
 namespace Vive.Source
 
-def staticTable (row : Substring) := RowHead.begins row ["static","table"]
-
-def staticCodes (row : Substring) := RowHead.begins row ["static","codes"]
-
-/-- A generated token table selects and substitutes rows before the
-    ordinary literal-table reader captures its published cells. -/
-def generatedTable (row : Substring) :=
-  staticTable row && (lineTokens row).getLast? == some "="
-
-def projectedCollection (row : Substring) := staticCodes row || generatedTable row
-
 /-- At the left margin, a physical instruction label can use any
     directive name. A braced Surface body replaces the instruction body. -/
 def procedureRow (body : Bool) (row : Substring) : Bool :=
   if body then
     let s := row.trimLeft
-    !(Braced.starts s || (s.front == 'e' && lineTokens s == ["end"]))
+    !(Braced.starts s || codeEnd s)
   else
     row.front == 'p' && [["proc"], ["private","proc"], ["policy","proc"]].any (RowHead.begins row)
 
@@ -106,7 +94,7 @@ def step (s : State) (r : Rows.Row) : State :=
     else {s with region := p.region}
 
 def inspect (source : String) : State :=
-  if Surface.Lexer.mayOpenBlock source 0 source.utf8ByteSize then (Rows.all source).foldl step {} else {}
+  if Surface.Lexer.mayOpenBlock source 0 source.utf8ByteSize then Rows.foldl source step {} {} else {}
 
 /-- One-based line numbers beginning inside a multiline Surface comment. -/
 def hidden (source : String) := (inspect source).hidden
@@ -133,63 +121,44 @@ def templateRows (source : String) :=
 
 end Comments
 
-/-- Split options from an inline vocabulary or an indented schema.
-    A lookup's own name and key column may themselves be named `columns`. -/
-private def optionCount (words : List String) : Nat :=
-  let c := match words.drop 2 with
-    | "c" :: symbol :: _ => if symbol.startsWith "VIVE_CODES_" then 4 else 3
-    | _ => 2
-  match words.drop c with
-    | "lookup" :: _ :: "by" :: _ :: _ => c+4
-    | "lookup" :: _ :: _ => c+2
-    | _ => c
+namespace Rows
 
-def codeParts (words : List String) : List String × List String :=
-  let n := optionCount words
-  let tail := words.drop n
-  if tail.head? == some "columns" then (words.take n,tail)
-  else words.span (· != "=")
+@[inline] def visibleStep (hidden : Std.HashSet Nat) (step : α → Row → α)
+    (state : Bool × α) (row : Row) : Bool × α :=
+  let (codes,acc) := state
+  let masked := hidden.contains row.number
+  (codeRegion codes row.slice masked, if codes || masked then acc else step acc row)
 
-inductive Catalog where
-  | block
-  | row (options : List String) (first : String) (rest : List String)
-  | layout (options schema : List String)
+/-- Discover directives in source order. Multiline comment continuations
+    and code-family members through their closing `end` are invisible. -/
+@[inline] def foldVisible (source : String) (step : α → Row → α) (init : α) : α :=
+  (foldl source (visibleStep (Comments.hidden source) step) {} (false,init)).2
 
-def catalog (words : List String) : Catalog :=
-  match codeParts words with
-  | (opts, ["="]) => .layout opts []
-  | (opts, "=" :: first :: rest) => .row opts first rest
-  | (opts, fields@("columns" :: _ :: _)) => .layout opts fields
-  | _ => .block
+inductive Section where
+  | declarations
+  | codes
+  | procedure
+  deriving BEq
 
-def Catalog.isInline : Catalog → Bool
-  | .row .. => true
-  | _ => false
+/-- Classify one visible row and advance to the section containing the next.
+    At the left margin, code names and procedure labels can spell directives. -/
+@[inline] def Section.advance (s : Section) (row : Substring) : Section × Bool :=
+  match s with
+  | .codes => (if codeEnd row then .declarations else s,false)
+  | .procedure => (if procedureRow true row then s else .declarations,false)
+  | .declarations =>
+    if !topLevel row then (s,false)
+    else if procedureRow false row then (.procedure,true)
+    else if codeGroup row then (.codes,true)
+    else (s,true)
 
-def Catalog.schema? : Catalog → Option (List String)
-  | .layout _ fields => some fields
-  | _ => none
+@[inline] def foldHeaders (source : String) (hidden : Std.HashSet Nat) (step : α → Row → α) (init : α) :=
+  let visit := fun (state : Section × α) (row : Row) =>
+    if hidden.contains row.number then state else
+    let (next,header) := state.1.advance row.slice
+    (next, if header then step state.2 row else state.2)
+  (foldl source visit {} (.declarations,init)).2
 
-def codeGroup (row : Substring) : Bool := Id.run do
-  if staticCodes row then return (catalog (lineTokens row).tail!).schema?.isNone
-  return RowHead.begins row ["codes"] && (catalog (lineTokens row) matches .block)
-
-@[inline] def codeEnd (row : Substring) := !row.front.isWhitespace && lineTokens row == ["end"]
-
-@[inline] def codeBoundary (layout : Bool) (row : Substring) :=
-  if layout then Rows.topLevel row else codeEnd row
-
-/-- At the left margin, a member of a code family may look like an import. -/
-@[inline] def codeRegion (inside : Bool) (row : Substring) (masked := false) : Bool :=
-  if inside then !codeEnd row else codeGroup row && !masked
-
-private def startsWord (row : Substring) (word : String) : Bool :=
-  (row.dropPrefix? word.toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
-
-def publicImport (row : Substring) : Bool :=
-  (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"
-
-def fileGroupDirective (row : Substring) : Bool :=
-  startsWord row "imports" || publicImport row
+end Rows
 
 end Vive.Source

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.State
 import Vive.Surface.Frame.Range
 
 /-! Align written operands and forwarded names with a declaration.
@@ -21,6 +21,26 @@ def expandRange (site : Token) (args : List α) (fields : List β)
 
 def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
   expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
+
+def missingForwardedPlace (key : String) := s!"no visible place '{key}' to forward"
+
+private def requireVisible (site : Token) (key : String) : Compile Unit := do
+  unless (← get).cursor.hasPlace key do problem site (missingForwardedPlace key)
+
+def requireRole (site : Token) (key : String) (live : Bool) : Compile Unit :=
+  if key == anonymousResult then problem site "supply the anonymous result positionally"
+  else if live then requireVisible site key else pure ()
+
+/-- Physical forwarding can introduce vacant destinations in a logical fn.
+    A live input must be visible even when an internal slot has its name. -/
+def forwardActuals (site : Token) (args : List String) (fields : List β)
+    (key : β → String) (live : β → Bool) : Compile (List String) :=
+  expandRangeM site args fields (· == "..") fun _ omitted => do
+    let physical := (← get).logical.isNone
+    omitted.mapM fun field => do
+      let n := key field
+      requireRole site n (physical || live field)
+      return n
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)

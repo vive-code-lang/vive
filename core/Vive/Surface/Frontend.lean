@@ -1,9 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.ModuleGraph.Capture
 import Vive.Surface.Resolve
 import Vive.Surface.Profiles.FailureScopes
 import Vive.Surface.Pipeline
+import Vive.Surface.Pipeline.Lower
+import Vive.Surface.Profiles
 import Vive.Surface.Operations
-import Vive.Surface.Provider.Json
+import Vive.Surface.Provider.Options
 import Vive.Surface.Ownership.TerminalTails
 
 namespace Vive.Surface
@@ -65,13 +68,6 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
   let terminalTails ← if failureScopes.terminalSharing then
     some <$> Ownership.TerminalTails.plan pipeline.checked pipeline.ownership graph.modules else pure none
   return {toPipeline := pipeline, graph, linked, provider, failureScopes, terminalTails}
-
-/-- The defining file and spelling of procedures renamed during lexical linking. -/
-abbrev AuthoredNames := Std.HashMap String (String × String)
-
-structure LinkedModule where
-  unit : Source.Module
-  authoredNames : AuthoredNames
 
 def physical (p : Frontend) (targets : Std.HashMap String String := {}) :
     Except String (Std.HashMap String ProcedureLayout × AuthoredNames) := do

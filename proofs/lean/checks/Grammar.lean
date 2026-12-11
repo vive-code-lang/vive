@@ -70,7 +70,7 @@ run_cmd
       throwError "accepted a compound or mixed-separator set '{expr}'"
   for expr in ["first<word,word>(x,y)", "x in y +% 1 .. z", "x in y..=z", "first<word,ref<word>>(x,y)", "x < y >> (z)",
       "Row(1, ..recorded.header, offset: advance(edit state)?, 2)", "read(.., count: limit)?", "Row(..0, count: width)",
-      ".(.(..), 7)?"] do
+      ".(.(..), 7)?", ".([3 5])", "[next(edit i)?, n]?"] do
     discard <| IO.ofExcept (Parser.Logical.certify schema.down "expression" expr)
 
   for expr in ["xs[..]", "xs[..0]", "xs[i..]", "xs[i..n]", "rows[i].data[..next(edit i)?]", "xs[0, n]"] do

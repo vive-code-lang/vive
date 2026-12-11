@@ -15,6 +15,9 @@ def main(argv):
     from surface.tools.native_frontend import Diagnostic
     from surface.tools.core_interface import CoreSourceRejected
     try:
+        if cmd == 'context':
+            from surface.tools.context import main as context
+            return context(rest)
         if cmd == 'edit':
             from surface.tools.edit_command import main as edit
             return edit(rest)
@@ -25,7 +28,7 @@ def main(argv):
         parser.add_argument('source', type=Path)
         parser.add_argument('--entry')
         parser.add_argument('--entries', nargs='+')
-        parser.add_argument('--output', type=Path)
+        parser.add_argument('-o', '--output', type=Path)
         parser.add_argument('--export-name')
         parser.add_argument('--calls', choices=('inline','shared','auto'), default='inline')
         parser.add_argument('--within', action='store_true')

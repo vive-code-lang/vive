@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallAccess
 import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Numeric
+import Vive.Surface.Frame.Scalar
 
 /-! Infer argument and result types from declared places and the call context. -/
 namespace Vive.Surface.Frame
@@ -14,7 +16,7 @@ partial def needsTypeArgument (params : List String) (ty : String) : Bool := Id.
     only when its type is known in the caller's scope. -/
 def Callable.inputHint (c : Callable) (f : Source.Formal) : Option String :=
   if c.typeParams.isEmpty then f.type
-  else f.type.filter fun ty => !needsTypeArgument c.typeParams (ty.splitOn "@").head!
+  else f.type.filter fun ty => !needsTypeArgument c.typeParams (unanchored ty)
 
 /-- A positional call reads named inputs once computed operands have
     finished. A wider slot can receive every value of the input type.
@@ -33,6 +35,38 @@ def Callable.widenInputs {m : Type → Type} [Monad m] (c : Callable) (shapes : 
   let fs := c.frame.formals
   if fs.length != args.length || c.frame.entry.length != fs.length then return args
   (fs.zip args).mapM fun (f,x) => c.widenInput shapes f x typeOf promote
+
+namespace Callable
+
+/-- Supply a missing suffix after ordinary positional inputs. A complete
+    call or a declaration with no defaults has nothing to expand. -/
+def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.run do
+  let some defaults := c.frame.logical.bind (·.defaults?) | return []
+  let missing := c.inputs.length - count
+  return (defaultSuffix missing defaults).map fun (_,n) => defaultLiteral site n
+
+/-- A total conversion of the delivered result at the caller. -/
+inductive Promotion
+  | integer (domain : Core.IntDomain)
+  | boolWord
+
+/-- Use the types of the resolved places. A type parameter can have the
+    same spelling as an alias in the caller. A taken input or an output
+    returned on refusal keeps its declared place on both exits. -/
+@[inline] def resultPromotion? {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
+    (typeOf : String → m (Option String)) (src : String) (dst hint : Option String) :
+    m (Option (String × Promotion)) := do
+  if dst == some src then return none
+  let some exits := c.frame.logical | return none
+  let [n] := exits.success | return none
+  if exits.consumed.contains n || exits.failure.contains n then return none
+  let some target ← dst.elim (pure hint) typeOf | return none
+  let some actual ← typeOf src | return none
+  if actual == target then return none
+  if shapes.boolean actual && shapes.isWord target then return some (target, .boolWord)
+  return (shapes.widening? actual target).map fun domain => (target, .integer domain)
+
+end Callable
 
 /-- A cut, possibly followed by selections, computes a new receiver. -/
 def clipped : Expr → Bool
@@ -113,7 +147,7 @@ def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.For
   unless resolved.typeParams.isEmpty do
     for f in resolved.frame.formals do
       let ty := (f.type <|> resolved.frame.resultType f.name).getD "word"
-      if !f.live && needsTypeArgument resolved.typeParams (ty.splitOn "@").head! then
+      if !f.live && needsTypeArgument resolved.typeParams (unanchored ty) then
         throw s!"cannot infer the type of '{f.name}'. Declare the result type or supply type arguments"
   return resolved
 
@@ -139,7 +173,7 @@ structure ResultPlace where
     origin. A scoped product instead keeps its anchors in the caller's names. -/
 def resultPlace (s : Callables) (ty : String) (actual : String → String := id) : ResultPlace :=
   if !ty.contains '@' then ⟨ty, (Core.TypeExpr.builtinAtom ty <|> s.storageType? ty).any Core.Ty.isLoanResult⟩
-  else if (s.storageType? ty).any Core.Ty.isLoan then ⟨(ty.splitOn "@").head!, true⟩
+  else if (s.storageType? ty).any Core.Ty.isLoan then ⟨unanchored ty, true⟩
   else ⟨reanchor ty actual, false⟩
 
 end Callables

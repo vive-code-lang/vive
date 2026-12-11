@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import Vive.Core.Reference.Library.VectorDrain.Model
 
 /-! After rotation the unselected prefix and suffix form one contiguous

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Operations.Elaborate
+import Vive.Surface.Operations.Origin
 import ViveProofs.Parser.Operations.Source
 
 /-! The production role elaborator accepts only qualified root calls and
@@ -99,32 +99,15 @@ private theorem bodies_valid (h : Succeeds c (bodies entry)) : ValidArm c.parsed
   exact ⟨branch_valid arms.bind.1,branch_valid arms.follow⟩
 
 theorem ok_bind {m : Except String α} {k : α → Except String β}
-    (h : (m >>= k) = .ok x) : ∃ a, m = .ok a ∧ k a = .ok x := by
-  cases m with
-  | error e => cases h
-  | ok a => exact ⟨a,rfl,h⟩
-
-private theorem context_valid (h : selectProvider path op resolve reserved = .ok c) :
-    c.parsed = op ∧ Provider op.target := by
-  unfold selectProvider at h
-  split at h
-  · have target : Provider op.target := ⟨_,by assumption⟩
-    dsimp only at h
-    split at h
-    · cases h
-    · obtain ⟨_,_,h⟩ := ok_bind h
-      obtain ⟨_,_,h⟩ := ok_bind h
-      split at h
-      · cases h
-      · cases h; exact ⟨rfl,target⟩
-  · cases h
+    (h : (m >>= k) = .ok x) : ∃ a, m = .ok a ∧ k a = .ok x :=
+  Vive.Core.Result.bind_ok h
 
 theorem elaborate_valid (h : elaborate path op resolve reserved = .ok unit) : ValidDeclaration op := by
   unfold elaborate at h
   obtain ⟨c,made,h⟩ := ok_bind h
   obtain ⟨⟨frame,entry⟩,_,h⟩ := ok_bind h
   obtain ⟨⟨x,t⟩,sent,_⟩ := ok_bind h
-  obtain ⟨rfl,target⟩ := context_valid made
+  obtain ⟨rfl,_,target⟩ := selected made
   obtain ⟨yes,no⟩ := bodies_valid ⟨_,x,t,sent⟩
   exact ⟨target,yes,no⟩
 

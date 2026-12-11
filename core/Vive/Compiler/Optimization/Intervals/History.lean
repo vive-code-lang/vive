@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Intervals.Learn
 import Vive.Core.Reference.Refusal
-import Vive.Core.StoredWordPlan
+import Vive.Core.StoredWord.Scalar
 
 /-! A checked forward solution at every visited instruction. Calls
     retain facts only about slots preserved by the corresponding

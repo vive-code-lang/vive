@@ -9,7 +9,6 @@ namespace ViveProofs.Inference.Bodies.Conversions.Annotations
 open Vive.Surface Vive.Surface.Elaboration Unification
 
 open Headers (Schema LegalHeaders)
-open Checking (Scalars)
 open Finalization (plan)
 
 def Joint (s : Schema) (ws : Array Work) (w : World) (ds : List Demand) :=
@@ -59,14 +58,14 @@ theorem principal (h : ResultFor s ws ext out) : ∃ ds, Principal s ws ext (Out
     rw [(h.types.table v).mp t] at b
     exact ⟨r,b,ok⟩
 
-theorem principal_iff (form : Profile src env) (scalar : Scalars env) (views : Replacements.AnnotatedViews (workList src)) (v : World) :
+theorem principal_iff (form : Profile src env) (views : Replacements.AnnotatedViews (workList src)) (v : World) :
     (∃ out, checkPrepared src env ext pub = .ok out ∧ Output.ofEnv out.types = v) ↔
       ∃ ds, Principal (plan src env) (workList src) ext v ds := by
   constructor
   · rintro ⟨out,ok,rfl⟩
     exact principal (verified form ok)
   · rintro ⟨ds,p⟩
-    obtain ⟨out,ok⟩ := (prepare_iff (pub := pub) form scalar views).mpr p.accepts
+    obtain ⟨out,ok⟩ := (prepare_iff (pub := pub) form views).mpr p.accepts
     exact ⟨out,ok,p.typed.mp (((verified form ok).types.table _).mpr rfl)⟩
 
 end ViveProofs.Inference.Bodies.Conversions.Annotations

@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Internal scalar return-payload preview; no draft is parsed or published."""
 import argparse
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import subprocess
 import sys
 
 from surface.tools import edit, provider_snapshot, resource_edit
-from surface.tools.core_interface import CoreSourceRejected
-from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.authored_source import SourceLines
+from surface.tools.core_interface import CoreSourceRejected, provider_engine, query_batch
+from surface.tools.native_frontend import Diagnostic, Site, request
 
 
 def _payload_range(source, tokens, line, column, body_start, body_end):
@@ -23,13 +25,11 @@ def _payload_range(source, tokens, line, column, body_start, body_end):
     for finish in range(index + 1, len(tokens)):
         token = tokens[finish]['text']
         if token == ';' and not stack and finish > index + 1:
-            starts = edit.SourceLines(source).starts
-            first, last = tokens[index + 1], tokens[finish - 1]
-            start = starts[first['line'] - 1] + first['column'] - 1
-            end = starts[last['line'] - 1] + last['column'] - 1 + len(last['text'])
+            lines = SourceLines(source)
+            first, last = Site(**tokens[index + 1]), Site(**tokens[finish - 1])
+            start, end = lines.offsets((first, last))
             if body_start < start < end < body_end:
-                delimiter = tokens[finish]
-                return start, end, starts[delimiter['line'] - 1] + delimiter['column'] - 1
+                return start, end, lines.offset(Site(**tokens[finish]))
             break
         if token in openings:
             stack.append(openings[token])
@@ -42,10 +42,22 @@ def _payload_range(source, tokens, line, column, body_start, body_end):
 
 
 def _preview(path, entry, line, column, *, provider, lake, expected, payload=None):
-    graph, root, (body_start, body_end) = resource_edit._prepare_inspection(path, entry)
-    captured = provider_snapshot.capture(provider, lake=lake) if provider is not None else None
-    extras = (dict(provider=str(captured.entry), providerInterface=captured.interface)
-              if captured is not None else {})
+    graph, _, span = resource_edit._prepare_inspection(path, entry)
+    engine = provider_engine(None, lake)
+    with (nullcontext() if provider is None else query_batch(engine=engine)) as batch:
+        query = dict(lake=lake, engine=engine, batch=batch)
+        captured = None if provider is None else provider_snapshot.capture(provider, **query)
+        draft = _draft(graph, span, entry, line, column, captured=captured, expected=expected, payload=payload)
+        if captured is not None:
+            captured.require_current(**query)
+        if not graph.unchanged():
+            raise edit.EditError('E_STALE', 'Surface source changed during preview')
+        return draft
+
+
+def _draft(graph, span, entry, line, column, *, captured, expected, payload):
+    root = graph.root
+    body_start, body_end = span
     if captured is None:
         revision = edit.source_revision(graph, root)
         scope = edit.revision_scope(root).get('revision_scope', 'entry-source')
@@ -55,10 +67,7 @@ def _preview(path, entry, line, column, *, provider, lake, expected, payload=Non
     if expected is not None and revision != expected:
         raise edit.EditError('E_STALE', 'source or provider changed; inspect again')
 
-    index = request('authoring-sites', path=str(graph.entry), entry=entry, capture=graph.capture,
-                    sourceName=root.path.name,
-                    files={str(graph.entry.parent / name): text for name, text in graph.sources().items()},
-                    **graph.options, **extras)
+    index = graph.authoring_request('authoring-sites', entry, captured, sourceName=root.path.name)
     selected = [row for row in index['statements']
                 if row['function']['file'] == root.path.name and row['function']['name'] == entry
                 and row['kind'] == 'return'
@@ -82,10 +91,6 @@ def _preview(path, entry, line, column, *, provider, lake, expected, payload=Non
             raise edit.EditError('E_DRAFT_FOCUS', 'payload must preserve the authored return terminator')
         candidate = source[body_start:body_end + delta]
 
-    if captured is not None:
-        captured.require_current(lake=lake)
-    if not graph.unchanged():
-        raise edit.EditError('E_STALE', 'Surface source changed during preview')
     result = dict(status='incomplete', entry=entry, revision=revision, revision_scope=scope,
                   focus=dict(head=[line, column], offsets=[start, end], units='unicode-codepoints',
                              original=root.text[start:end]),

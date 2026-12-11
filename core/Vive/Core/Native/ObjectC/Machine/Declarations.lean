@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Machine.Scope
-import Vive.Core.Native.ObjectC.Unit
+import Vive.Certification
+import Vive.Certification.Traversal
 
 namespace Vive.Core.Native.ObjectC.Machine
 open C.Objects.Machine (Code)
@@ -30,8 +31,8 @@ def readType (w : Code) (name : String) : (k : Kind) → Option (PLift (RealType
 def Declared (rs : List Record) (q : CheckedProc) (w : Code) :=
   ∀ row ∈ q.decl.slots.zip w.worker.vars, RealType w row.2.ty (kind rs row.1.ty)
 
-def types (rs : List Record) (q : CheckedProc) (w : Code) : Check (PLift (Declared rs q w)) :=
-  visit (fun row : Slot × C.Objects.Variable =>
+def types (rs : List Record) (q : CheckedProc) (w : Code) : Certification.Result (PLift (Declared rs q w)) :=
+  Certification.all (fun row : Slot × C.Objects.Variable =>
     match readType w row.2.ty (kind rs row.1.ty) with
     | some ok => .ok ok
     | none => .error ⟨q.decl.name,none,s!"different C storage at {row.2.name}"⟩) (q.decl.slots.zip w.worker.vars)

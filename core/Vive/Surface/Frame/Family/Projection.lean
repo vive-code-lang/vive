@@ -14,7 +14,7 @@ structure Prefix where
   stop : Nat := 0
   codes : Codes := {}
   types : ColumnTypes := {}
-  physicalBody : Bool := false
+  region : Source.Rows.Section := .declarations
   typePrefix : String := ""
 
 /-- A staged loop can use either spelling of an earlier declaration. -/
@@ -32,10 +32,9 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
   for i in [:lines.size] do
     let row := lines[i]!
     if hidden.contains (i+1) then continue
-    let inside := Source.procedureRow next.physicalBody row.toSubstring
-    if next.physicalBody || inside then
-      next := {next with physicalBody := inside}
-      continue
+    let (region,header) := next.region.advance row.toSubstring
+    next := {next with region}
+    if !header then continue
     if let some stem := Source.LocalNames.typeNamespace? row.toSubstring then
       if (Source.LocalNames.owned expanded.source hidden).start == i+1 then next := {next with typePrefix := stem}
       continue

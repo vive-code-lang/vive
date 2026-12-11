@@ -134,11 +134,17 @@ VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py rustc --edition=2021 "$out/m
 (true, 42)
 ```
 
-The wrapper maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. The native frame initializes only fields live on the selected exit. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
+The [wrapper](../Vive/Core/Native/BorrowedABI.lean) maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. Each tuple follows formal parameter order, even if the exit lists its names in a different order. The native frame initializes only fields live on the selected exit. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
+
+For several entries, run `python3 tools/rust_host.py export-many SOURCE PROCEDURE MODULE.rs ...`.
+Repeat the three arguments for each entry and choose distinct output paths.
+The builder checks each source once and links all the modules against one
+archive. Set `VIVE_RUST_LIB_DIR` for both commands as above, or pass
+`--lib-dir DIR` to `export-many` and `-L DIR` to `rustc`.
 
 For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs).
 
-- Add `--host super::Binding` immediately after `bind-rust` to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. Unlisted fields use trait accessors.
+- Add `--host super::Binding` immediately after `bind-rust` to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. For unlisted fields, the [host adapter](../Vive/HostView/Rust/Adapter.lean) calls trait accessors.
 - A single-field root lending a vector of records can pass the slice directly. Rust selects a specialized C worker at compile time when the observed stride and offsets match. The linker can discard unused entries through function sections.
 - The [standalone builder](rust_host.py) and DefraDB's Cargo build use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt).
 

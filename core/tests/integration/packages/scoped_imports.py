@@ -36,11 +36,19 @@ def invoke(pkg, action="check", *args, cache="cache", error=None):
 def sibling_files(work):
     body = "fn client(x:word) -> y:word = next(read(x)?)?\n"
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
-    # A member named imports can stand at the left margin, even when
-    # a family emits it or the file infers a private helper's type.
-    (pkg / "channel.vive").write_text("""codes Plain
-imports Next
+    # Code names and instruction labels can spell directives at the left margin.
+    (pkg / "channel.vive").write_text("""codes Width = echo
+codes Plain
+codes Width
+imports Next echo
+pub signature Phantom
 end
+pub signature Input x:word
+static codes Copy =
+  static for member in Width
+    member
+fn size() -> n:word = Copy.len
+fn same x:array<word,Width.len> -> y:array<word,1> = x
 family Aliases(K)
   codes K
   imports Next
@@ -49,8 +57,8 @@ instantiate Aliases(Action)
 private fn echo(x) -> value:word
   return x
 proc read in x:word out?:word ok = out err =
-  call echo x out -> yes no
-yes: return ok
+  call echo x out -> signature no
+signature: return ok
 no: return err
 end
 """)
@@ -58,6 +66,7 @@ end
     source = "fn next(x:word) -> y:word = x +% 1\n"
     provider.write_text(source)
     expected = invoke(pkg)["checked"]
+    assert invoke(pkg, "run", "--entry", "size")["result"] == 1
     client = pkg / "lib.vive"
     client.write_text("# Local providers\nimports channel next-row # order matters\n" + body)
     assert invoke(pkg, cache="cold")["checked"] == expected
@@ -66,8 +75,8 @@ end
     invoke(pkg, error="'next' is private")
     provider.unlink()
     invoke(pkg, error="lib.vive:2")
-    client.write_text("imports no/path\n" + body)
-    invoke(pkg, error="expected one or more sibling file stems")
+    client.write_text("imports no.path\n" + body)
+    invoke(pkg, error="expected one or more file names or relative paths")
     client.write_text("static for name in [a, b]\n  imports name\n")
     invoke(pkg, error="file imports must be written outside templates")
 
@@ -168,14 +177,15 @@ def public_imports(work):
 namespace lane
 fn run() -> out:word = next()? +% lane_next()?
 """)
-    (pkg / "facade.vive").write_text("pub import detail.vive\nimports values\n")
+    (pkg / "detail").mkdir()
+    (pkg / "facade.vive").write_text("pub imports detail/steps.vive\nimports values\n")
     (pkg / "values.vive").write_text("""private record Row value:word
 fn lane_make(n:word) -> row:Row = Row(n)
 fn next() -> n:word = 1
 fn lane_next() -> n:word = 2
 """)
     for prefix, total in [("pub ", 4), ("", 3), ("pub ", 4)]:
-        (pkg / "detail.vive").write_text(prefix + "imports values\n")
+        (pkg / "detail/steps.vive").write_text(prefix + "imports ../values\n")
         assert invoke(pkg, "run", "--entry", "lane_run")["result"] == total
     (pkg / "lib.vive").write_text("imports facade\nnamespace lane\nfn run() -> out:word = make(9)?.value\n")
     invoke(pkg, error="private to its module")
@@ -886,6 +896,24 @@ end
     assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 8
 
 
+def shared_numeric_predicate(work):
+    """The same nominal specialization is private in both calling units."""
+    pkg = package(work, "compare", """module order;
+pub domain Digit = 0..9;
+pub less[T](a:T,b:T)->Bool { return a<b; }
+pub below(a:Digit,b:Digit)->Bool { return less(a,b); }
+""", module="order")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="range"\nsurface=["range.vive"]\n')
+    (pkg / "range.vive").write_text("""module range;
+import order as o;
+pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
+""")
+    run = ("run", "--entry", "range.inside", "--inputs")
+    assert invoke(pkg, *run, "4")["result"] == 1
+    assert invoke(pkg, *run, "2")["result"] == 0
+
+
 def logical_ambiguity(work):
     source = "module m; pub f(x:Bool)->Bool { return x; }"
     package(work, "one", source, module="m")
@@ -1025,6 +1053,7 @@ if __name__ == "__main__":
         projected_inputs(Path(d))
         conversion_input(Path(d))
         scope(Path(d))
+        shared_numeric_predicate(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))
         open_receiver(Path(d))

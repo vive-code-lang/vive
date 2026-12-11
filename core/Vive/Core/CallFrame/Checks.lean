@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame.Model
+import Vive.Analysis.Reachable
 
 namespace Vive.Core.CallFrame
 open Analysis.Reachable

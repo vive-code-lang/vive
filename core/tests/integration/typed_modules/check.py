@@ -30,6 +30,26 @@ def lexical_imports(work):
     assert json.loads(restored) == {'status':'ok','result':83}
 
 
+def value_imports(work):
+    for name, increment in [('alpha', 2), ('beta', 7)]:
+        (work / f'{name}.vive').write_text(f"""module {name};
+domain Word = 0..18446744073709551615;
+pub value(x:Word) -> Word {{ return x +% {increment}; }}
+""")
+    (work / 'bridge.vive').write_text('imports alpha\n')
+    app = work / 'caller.vive'
+    app.write_text("""imports bridge
+import alpha as left
+import beta as right
+fn mixed(x:word) -> answer:word = value(x)? +% left.value(x)? *% 10 +% right.value(x)?
+""")
+    output = work / 'moved' / 'caller.vive'
+    output.parent.mkdir()
+    subprocess.run([CORE.parent / 'surface/vive', 'emit-core-export', app,
+                    '--entry', 'mixed', '--output', output], check=True)
+    run_native_and_reference(work, output, 'mixed', [(3, 65)])
+
+
 def imported_marker_names(work):
     (work / 'provider.vive').write_text("""module provider;
 pub type fresh = word;
@@ -125,6 +145,7 @@ end
 
 
 def ordinary(work):
+    run_native_and_reference(work, HERE / 'offsets.vive', 'digits', [(4, 423)])
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text()
@@ -145,6 +166,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory).resolve()
         lexical_imports(work)
+        value_imports(work)
         imported_marker_names(work)
         ordinary(work)
         iteration(work)

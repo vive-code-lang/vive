@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.ControlFlow
 import Vive.Core.IR.Program
-import Vive.Core.SSA.Substitution
+import Vive.Core.SSA.Retained
 import Vive.ControlFlow.Loops
 
 namespace Vive.Core.Optimizer.ArithmeticRegion.Ordered

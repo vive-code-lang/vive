@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Deliveries
 
 /-! Both logical call exits publish bound results and dispose of
@@ -56,13 +57,6 @@ private def discard (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
     if h : d.Disposed p q first last then return ⟨d,Delivery.resolve_bound found,h⟩
     else throw s!"unbound result '{r.formal}' lacks disposal"
 
-private def all {P : α → Prop} (check : (a : α) → Result (PLift (P a))) : (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
-  | [] => .ok ⟨by simp⟩
-  | r :: rs => do
-    let head ← check r
-    let rest ← all check rs
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
-
 def route (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
     (sig : Source.Signature) (first : Nat) : Result (PLift (xs.Route p q inv sig first)) := do
   match hit : Capture.lookup p.script xs.first with
@@ -73,8 +67,8 @@ def route (xs : CallOutputs) (p : Frame.Order.Program) (q : CheckedProc) (inv : 
       | .error e => throw e
       | .ok last =>
         if advances : Passage p first last then
-          let proof ← all (transfer p q inv sig first last) (effective xs.places)
-          let drops ← all (discard p q inv sig first last) xs.drops
+          let proof ← Certification.all (transfer p q inv sig first last) (effective xs.places)
+          let drops ← Certification.all (discard p q inv sig first last) xs.drops
           return ⟨last,h ▸ hit,at_,advances,proof.down,drops.down⟩
         else throw "publication leaves the result interval"
     else throw s!"return reaches position {first} before publication at {pc}"
