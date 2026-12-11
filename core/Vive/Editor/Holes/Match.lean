@@ -48,11 +48,12 @@ instance : Lean.ToJson Suggestion where
 
 structure Reply where
   options : List Suggestion
-  fields : List (String × Json)
-  deriving Inhabited
+  fields : Thunk (List (String × Json))
+
+instance : Inhabited Reply := ⟨⟨[], Thunk.pure []⟩⟩
 
 instance : Lean.ToJson Reply where
-  toJson r := Json.mkObj (("completions",toJson r.options) :: r.fields)
+  toJson r := Json.mkObj (("completions",toJson r.options) :: r.fields.get)
 
 private def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result Unit := do
   let some ok := exit? | return ()
@@ -182,14 +183,14 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
 private def payloads (ctx : Context) (f : Frame) :=
   simple ctx f ++ ctx.peers.filterMap (call? ctx f)
 
-def frameReply (ctx : Context) (q : CheckedProc) (pc : Nat) (decl : Source.Declaration)
+def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     (hole : Hole) (site : Compiler.Inspect.Site) : Result Reply := do
   let kind := hole.kind
   let bindings := (decl.labelPlaces.lookup hole.marker).getD []
   let aliases := match kind with
     | .assign _ (some before) => (decl.labelPlaces.lookup before).getD []
     | _ => bindings
-  let body := ValueInputs.bodyScope q.decl
+  let body := site.body
   let logical := decl.procedure.bind (·.frame.logical)
   let names ← match kind with
     | .exit ok => do
@@ -198,10 +199,6 @@ def frameReply (ctx : Context) (q : CheckedProc) (pc : Nat) (decl : Source.Decla
     | .assign n _ => pure [(bindings.lookup n).getD n]
     | _ => pure []
   let dests ← names.mapM (Check.slotIndex body)
-  let expected := dests.map fun i =>
-    let s := body.slots[i]!
-    let name := if let .assign n _ := kind then n else s.name
-    Json.mkObj [("name",toJson name),("type",toJson s.ty.spelling),("origins",toJson s.roots)]
   let exit? := if let .exit ok := kind then some ok else none
   let mut options : List Suggestion := []
   if let some live := site.live then
@@ -212,7 +209,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (pc : Nat) (decl : Source.Decla
       guard (ctx.names.contains s.name && (aliases.lookup s.name).isNone)
       return (s.name,i)
     let places := Check.Places.ofSlots slots
-    let f : Frame := ⟨q, pc, body, live, site.held.getD {}, slots, available, places,
+    let f : Frame := ⟨q, site.pc, body, live, site.held.getD {}, slots, available, places,
       Check.PlaceLoans.ofState places slots live, logical, exit?, dests⟩
     if kind == .statement then
       for ok in [true,false] do
@@ -225,8 +222,14 @@ def frameReply (ctx : Context) (q : CheckedProc) (pc : Nat) (decl : Source.Decla
           let values := payloads ctx {f with exits := some ok, destinations}
           options := options ++ values.map fun v => {v with text := head ++ " " ++ v.text}
     else options := payloads ctx f
-  return ⟨options,[("expected",toJson expected),("places",Json.mkObj (aliases.map fun (n,a) => (n,toJson a))),
-    ("exit",toJson (exit?.map fun ok => if ok then "ok" else "err"))]⟩
+  let fields := Thunk.mk fun _ =>
+    let expected := dests.map fun i =>
+      let s := body.slots[i]!
+      let name := if let .assign n _ := kind then n else s.name
+      Json.mkObj [("name",toJson name),("type",toJson s.ty.spelling),("origins",toJson s.roots)]
+    [("expected",toJson expected),("places",Json.mkObj (aliases.map fun (n,a) => (n,toJson a))),
+     ("exit",toJson (exit?.map fun ok => if ok then "ok" else "err"))]
+  return {options,fields}
 
 /-- Value expressions use the Surface solver's nominal types and shadowing.
     A machine word with a different domain is not a candidate. -/
@@ -256,9 +259,10 @@ def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Va
         ("effects",toJson (ctx.effects.report c.worker []))]
       [("call",call)]
     options := options.push {text,details}
-  let bounds := range?.map fun (lo,hi) => [Surface.Driver.integerJson lo,Surface.Driver.integerJson hi]
-  let expected := Json.mkObj [("type",toJson (display spelling)),("bounds",toJson bounds)]
-  return ⟨options.toList,[("expected",toJson [expected]),
-    ("visible",Json.mkObj (vars.map fun (n,t) => (n,toJson (display t))))]⟩
+  let fields := Thunk.mk fun _ =>
+    let bounds := range?.map fun (lo,hi) => [Surface.Driver.integerJson lo,Surface.Driver.integerJson hi]
+    let expected := Json.mkObj [("type",toJson (display spelling)),("bounds",toJson bounds)]
+    [("expected",toJson [expected]),("visible",Json.mkObj (vars.map fun (n,t) => (n,toJson (display t))))]
+  return ⟨options.toList,fields⟩
 
 end Vive.Editor.Holes
