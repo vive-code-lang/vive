@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider.Model
+import Vive.Surface.Provider.Inputs
 import Vive.Analysis.Associations
 import Vive.Core.Requirements.Predicate
 
@@ -33,32 +34,6 @@ def Catalog.select (c : Catalog) (name : String) (types : Array Core.Ty := #[]) 
       | _ => false))
   let target := name ++ "<" ++ String.intercalate "," (types.toList.map (·.spelling)) ++ ">"
   return (target, {p with params := [], keyParams := [], requirements, formals := p.formals.map fun f => {f with ty := f.ty.subst substitution}})
-
-/-- Match against the entire argument list, including later arguments.
-    Report the missing names in declaration order. -/
-private def unmatched (formals : Array Formal) (args : Array (String × Core.Ty)) : String :=
-  let supplied := Std.HashSet.ofList (args.toList.map (·.1))
-  let missing := formals.toList.filterMap fun f =>
-    if f.entry && !supplied.contains f.name then some s!"'{f.name}'" else none
-  if missing.isEmpty then "" else ". Core still needs " ++ ", ".intercalate missing
-
-def matchInputs (target : String) (formals : Array Formal) (args : Array (String × Core.Ty)) :
-    Except String (Array Nat) := do
-  let mut live : Std.HashMap String (Nat × Core.Ty) := {}
-  for (f,i) in formals.zipIdx do
-    if f.entry then live := live.insert f.name (i,f.ty)
-  let mut mapping := #[]
-  for (name,ty) in args do
-    let some (i,expected) := live[name]? | do
-      if ty.isByteView then
-        if let [f] := formals.toList.filter (fun f => f.entry && f.ty == ty) then
-          throw s!"{target}: Source view parameter '{name}' must match Core byte formal '{f.name}'"
-      throw s!"{target}: unexpected or duplicate parameter '{name}'{unmatched formals args}"
-    unless ty == expected do throw s!"{target}: '{name}' requires {expected.spelling}, got {ty.spelling}"
-    mapping := mapping.push i
-    live := live.erase name
-  unless live.isEmpty do throw s!"{target}: missing a live Core formal{unmatched formals args}"
-  return mapping
 
 /-- Both the signature binder and the declaration query use these permissions. -/
 def Access.checkView (access : Access) (ty : Core.Ty) : Except String Unit := do
@@ -110,7 +85,7 @@ def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
 def bindSelected (catalog : Catalog) (callee : String) (proc : Procedure)
     (args : Array (String × Core.Ty)) (shape : ResultShape) : Except String CallPlan := do
   let formals := proc.formals.toArray
-  let inputs ← matchInputs callee formals args
+  let inputs ← (Inputs.of formals).bind callee args
   let plan : CallPlan := {callee,formals,inputs}
   let words := fun okN errN okOne errOne => do
     memoryOrHostInputs callee formals
