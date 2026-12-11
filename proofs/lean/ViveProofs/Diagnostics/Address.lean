@@ -4,7 +4,7 @@ import Vive.Surface.Token
 
 /-! VC-018. Diagnostic coordinates cross module boundaries as strings.
    Prove recovery of the primary address and the entire reason, including
-   embedded separators, for the three formats emitted by the compiler. -/
+   embedded separators, for row and token addresses. -/
 namespace ViveProofs.Diagnostics.Address
 open Vive.Surface.Frame LocatedMessage
 
@@ -78,13 +78,11 @@ theorem read_render (file : Option String) (line : Nat) (address : Address) (rea
     read file (render file line address reason) = some (line,address,reason) := by
   cases address with
   | row =>
-    unfold LocatedMessage.read render
-    simp [string_append,coordinates,nonspace]
+    cases file <;> unfold LocatedMessage.read render <;>
+      simp [Vive.Source.lineLocation,string_append,coordinates,unnamed]
   | token col =>
     unfold LocatedMessage.read render
     simp [string_append,coordinates,nonspace]
-  | declaration =>
-    cases file <;> unfold LocatedMessage.read render <;> simp [string_append,declaration]
 
 theorem locate_render (origin : site? line = some src) :
     locate site? file (render file line address reason) =
@@ -109,11 +107,7 @@ theorem surface {α : Type} (e : Expansion) (file : Option String) (at_ : Vive.S
   simp [failAt_format,Expansion.locateError,Except.mapError,locate_render site,Address.locate]
 
 private theorem problem_format {α : Type} (line : Vive.Source.Line) (reason : String) :
-    line.problem (α := α) reason = .error (render line.file line.number .declaration reason) := by
-  unfold Vive.Source.Line.problem Vive.Source.Line.location render
-  congr 1
-  apply String.ext
-  simp [string_append]
+    line.problem (α := α) reason = .error (render line.file line.number .row reason) := rfl
 
 /-- Issuing a Core declaration problem and then remapping it is
     equivalent to issuing the problem at the remapped line. -/

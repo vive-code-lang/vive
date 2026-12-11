@@ -57,8 +57,10 @@ by name if both files keep their `maths/numbers/` prefix.
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
 imported private body, exits 65. File or import I/O failure exits 1, and
-invalid usage exits 2. A failure produces a diagnostic on stderr. Use the
-exit status of the executable to decide whether a reply is available.
+invalid usage exits 2. A failure produces a diagnostic on stderr. Frame
+diagnostics use `file:line` for the defining source, including imported
+[layouts](protocol-obligations/README.md). Use the exit status of the
+executable to decide whether a reply is available.
 
 For one query from an empty build cache, the interpreted driver needs only
 the declaration module.
