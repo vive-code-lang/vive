@@ -65,11 +65,14 @@ def exits (p : CheckedProc) (ok : Bool) :=
 def Proofs.accepts (proof : Proofs p calls inputs) (ok : Bool) (f : Fact) :=
   f.atExit p.decl ok && (exits p ok).all (fun pc => proof.atPC pc f)
 
-private def candidates (p : CheckedProc) : List Fact :=
-  let args := p.decl.args.zipIdx
-  let views := args.filter (viewType ·.1.ty)
-  let indices := args.filter (·.1.ty == .word)
-  views.flatMap fun (_,view) => indices.map fun (_,i) => ⟨view,i,1⟩
+private def hasIndexPair (d : Proc) :=
+  d.args.any (viewType ·.ty) && d.args.any (·.ty == .word)
+
+private def candidates (d : Proc) : List Fact :=
+  let positions := fun (accepts : Ty → Bool) =>
+    Analysis.Indexed.filterMap d.args fun i s => if accepts s.ty then some i else none
+  let indices := positions (· == .word)
+  (positions viewType).flatMap fun view => indices.map fun i => ⟨view,i,1⟩
 
 /-- The discovery pass proposes a width from the available gaps. Acceptance
     replays the exact demand at each return on the checked body. -/
@@ -106,15 +109,15 @@ def noLocalBounds (p : CheckedProc) (yes no : List Nat) : Bool :=
   excluded yes && excluded no
 
 def infer (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option Summary := do
-  guard (p.decl.nativeLeaf.isNone && p.decl.params.isEmpty)
-  let pairs := candidates p
-  guard (!pairs.isEmpty)
+  guard (p.decl.nativeLeaf.isNone && p.decl.params.isEmpty && hasIndexPair p.decl)
   let incoming := carry p calls inputs
   let measured := p.code.any (· matches .step (.len ..) .. | .step (.openWindow ..) ..)
   guard (measured || incoming.isSome)
   let yes := exits p true
   let no := exits p false
   guard (incoming.isSome || !noLocalBounds p yes no)
+  -- Form the product only for workers that can still publish a promise.
+  let pairs := candidates p.decl
   let uses := if !measured then #[] else
     ((yes ++ no).flatMap fun pc => pairs.map (·.demand pc)).toArray
   let proof := Proofs.mk (GapPlan.forSites p uses) incoming
@@ -125,7 +128,7 @@ def infer (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option Summar
 
 def Index.add (imports : CheckedProc → Option Summary) (inputs : InputPlan)
     (deps known : Index) (p : CheckedProc) : Index :=
-  if !p.decl.args.any (viewType ·.ty) || !p.decl.args.any (·.ty == .word) then known else
+  if !hasIndexPair p.decl then known else
   known.insertIfNew p.decl.name (Thunk.mk fun _ =>
     (imports p).orElse fun _ => infer p deps.lookup inputs)
 

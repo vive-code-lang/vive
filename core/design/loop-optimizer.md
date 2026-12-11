@@ -51,7 +51,8 @@ a call or byte search, [inference](../Vive/Core/Optimize/ReturnBounds.lean)
 tries two fixed frames. One has empty views. In the other, argument indices
 equal the view extent. A path to a return of each kind under these frames
 [rules out a positive local bound](../Vive/Core/Optimize/ReturnBoundsProof.lean),
-so the compiler skips the gap search. The paths need to satisfy only the
+so the compiler stops before pairing view arguments with words and
+searching for gaps. The paths need to satisfy only the
 [abstract arithmetic premises](../Vive/Core/Difference/CertificateProof.lean).
 An actual execution may take different branches.
 
