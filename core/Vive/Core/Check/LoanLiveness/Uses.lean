@@ -62,7 +62,7 @@ def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : I
   | .step (.call name _ args windows) .. =>
     let callee := callees.get! name
     let bindings := callee.args.zip args
-    let bound := deferredIndex fun _ => (Analysis.NameIndex.first (·.1.name) bindings).get
+    let bound := deferredIndex fun _ => Analysis.NameIndex.first (·.1.name) bindings
     callee.withExitMasks args.length fun yes no => Id.run do
       let mut info : Uses := {}
       for (formal,i) in bindings do
@@ -72,7 +72,7 @@ def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : I
             {info.no with live := info.no.live ||| (if no formal.name then bit i else 0)}}
         if slots[i]!.origins.isNone then
           for n in formal.roots do
-            if let some parent := (bound.get n).map Prod.snd then
+            if let some parent := (bound.get.get n).map Prod.snd then
               info := {info with parents := (i,parent) :: info.parents}
       return info
   | .step (.endLoans loans) .. =>
