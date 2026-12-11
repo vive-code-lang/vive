@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.TreeMap.Basic
+import Vive.Surface.Host.Fields
 import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax.Declarations
 
@@ -98,7 +99,7 @@ structure TypeEnv where
   residentProducers : Std.HashMap String String := {}
   residentInputs : Std.HashMap String (Array ResidentInput) := {}
   contextualPositions : Bool := true
-  hosts : Std.HashMap String (Array (String × Ty)) := {}
+  hosts : Host.FieldIndex := {}
   procedures : Std.HashSet String := {}
   signatures : Std.HashMap String FunctionType := {}
   deriving Inhabited

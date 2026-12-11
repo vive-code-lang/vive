@@ -65,7 +65,7 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
     if fn.body matches .provider .. then explicitResources := explicitResources.insert resource
   let owners ← resourceTypes c env decls sources[0]! duties.carriers
   let schemas ← hostSchemas c env decls sources[0]!
-  let env := {env with hosts := schemas, pendingRoots := duties.roots
+  let env := {env with hosts := schemas.index, pendingRoots := duties.roots
                        ownerTypes := owners.fold (init := env.ownerTypes) fun m n t => m.insert n t.spelling}
   let mut carriers := env.ownerTypes
   let mut plans := residents.fold (init := duties.plans) fun found name plan => found.insert name plan

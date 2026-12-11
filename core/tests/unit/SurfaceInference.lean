@@ -3,6 +3,7 @@ import Vive.Surface.Elaboration.Inference
 import Vive.Surface.Annotation.Decision
 import Vive.Surface.Elaboration
 import Vive.Surface.Declarations
+import Vive.Surface.Host
 
 open Vive.Surface
 
@@ -219,11 +220,12 @@ private def hostPaths : Except String Unit := do
       view names := r.names;
       return names[0] == r.names[1];
     }"
-  let schemas : TypeEnv := {hosts := Std.HashMap.ofList [("Row",#[("names",.hostSlice .text)])]}
+  let schemas : TypeEnv := {hosts := Std.HashMap.ofList [("Row",Host.indexFields #[("names",.hostSlice .text)])]}
   let checked ← Elaboration.check "host.vive" m schemas
   let f := checked.functions[0]!
   if let .error issue := Annotation.certify checked.types checked.instances f then throw (reprStr issue)
-  let changed := {checked.types with hosts := schemas.hosts.insert "Row" #[("names",.hostSlice (.host "Row"))]}
+  let wrong := Host.indexFields #[("names",.hostSlice (.host "Row"))]
+  let changed := {checked.types with hosts := schemas.hosts.insert "Row" wrong}
   if (Annotation.certify changed checked.instances f).isOk then throw "accepted a different host payload"
 
 #guard taskContracts.isOk

@@ -36,7 +36,7 @@ def surface : Surface.Ty → Form
 abbrev Catalog := List (String × List Form)
 
 def catalog (types : Surface.TypeEnv) : Catalog :=
-  types.hosts.toList.map (fun (n,fields) => (n,fields.toList.map (surface ∘ Prod.snd)))
+  types.hosts.toList.map (fun (n,fields) => (n,fields.ordered.toList.map (surface ∘ Prod.snd)))
 
 def columns (c : Catalog) (name : String) := (c.find? (·.1 == name)).map Prod.snd
 
