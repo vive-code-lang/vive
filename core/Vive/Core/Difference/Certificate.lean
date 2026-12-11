@@ -48,6 +48,29 @@ def operation (names : Names) (ok : Bool) : Op → Action
   | .cmp c (.lit k) (.reg a) => .establish .zero (key names a) ((c.edge ok).flip.lowerBound k.toNat)
   | _ => .keep
 
+/-- A fixed valuation of the abstract frame. A word has the same value
+    under every SSA name and every view has the same extent. -/
+structure Model where
+  word : Nat → Nat
+  extent : Nat
+
+def Model.value (m : Model) : Values
+  | .zero => 0
+  | .word i | .result i | .version i _ => m.word i
+  | .extent _ => m.extent
+
+/-- Follow only edges whose unprojected premises hold in this model.
+    Dropping an operation during projection can only relax its premises. -/
+def Model.successors (m : Model) (p : CheckedProc) (pc : Nat) : List Nat :=
+  match p.code[pc]? with
+  | some (.jump dst) => [dst]
+  | some (.step op yes no) => [true,false].filterMap fun side =>
+    if (operation ⟨0,{}⟩ side op).Permits m.value m.value then some (if side then yes else no) else none
+  | _ => []
+
+def Model.reached (m : Model) (p : CheckedProc) : Array Bool :=
+  (ControlFlow.reachable p.code.size (m.successors p)).toOption.getD #[]
+
 @[inline] def Slice.atPC (s : Slice) (pc : Nat) : Names := ⟨s.names.size,s.names[pc]?.getD {}⟩
 
 def Slice.transfer (s : Slice) (pc dst : Nat) (op : Op) (ok : Bool) : EdgeTransfer :=

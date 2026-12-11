@@ -82,6 +82,32 @@ def Proofs.returned (proof : Proofs p calls inputs) (ok : Bool) (pairs : List Fa
     let width := ([8,6,4,3,2].find? fits).getD 1
     return {f with width}
 
+/-- Try empty views and zero counters. Give other parameters the
+    largest possible literal lower bound, including `word.max + 1`.
+    These natural numbers model the premises of the gap analysis. -/
+def emptyViews (p : CheckedProc) : GapPlan.Model :=
+  let paired := p.code.foldl (init := ({} : Std.HashSet Nat)) fun seen ins =>
+    if let .step (.cmp _ (.reg i) (.reg j)) .. := ins then (seen.insert i).insert j else seen
+  let args := p.decl.args.length
+  ⟨(fun i => if i < args && !paired.contains i then UInt64.size else 0),0⟩
+
+/-- Alternatively, set argument indices and observed lengths equal to
+    the extent. No positive gap fits in either model. -/
+def equalIndices (p : CheckedProc) : GapPlan.Model :=
+  let lengths := p.code.foldl (init := ({} : Std.HashSet Nat)) fun seen ins =>
+    if let .step (.len n _) .. := ins then seen.insert n else seen
+  let args := p.decl.args.length
+  ⟨(fun i => if i < args || lengths.contains i then UInt64.size else 0),UInt64.size⟩
+
+/-- A local promise must hold at every return of one kind. A model
+    reaching even one such site therefore rules out that kind. -/
+def noLocalBounds (p : CheckedProc) (yes no : List Nat) : Bool :=
+  let empty := (emptyViews p).reached p
+  let equal := deferredIndex fun _ => (equalIndices p).reached p
+  let excluded := fun (pcs : List Nat) => pcs.isEmpty ||
+    pcs.any (fun pc => empty[pc]? == some true) || pcs.any (fun pc => equal.get[pc]? == some true)
+  excluded yes && excluded no
+
 def infer (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option Summary := do
   guard (p.decl.nativeLeaf.isNone && p.decl.params.isEmpty)
   let pairs := candidates p
@@ -89,8 +115,11 @@ def infer (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option Summar
   let incoming := carry p calls inputs
   let measured := p.code.any (· matches .step (.len ..) .. | .step (.openWindow ..) ..)
   guard (measured || incoming.isSome)
+  let yes := exits p true
+  let no := exits p false
+  guard (incoming.isSome || !noLocalBounds p yes no)
   let uses := if !measured then #[] else
-    ((exits p true ++ exits p false).flatMap fun pc => pairs.map (·.demand pc)).toArray
+    ((yes ++ no).flatMap fun pc => pairs.map (·.demand pc)).toArray
   let proof := Proofs.mk (GapPlan.forSites p uses) incoming
   let success := proof.returned true pairs
   let refusal := proof.returned false pairs
