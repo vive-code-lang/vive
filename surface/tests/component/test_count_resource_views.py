@@ -86,6 +86,12 @@ class CountResourceViews(unittest.TestCase):
                     continue
                 with self.assertRaises(Diagnostic) as caught:
                     self.checked(row['candidate'])
+                if row['id'] == 'failure-scope':
+                    # Keep discards a distinct finalizer error. The ordinary return
+                    # still has to consume extra. Replace must match the error type.
+                    self.assertEqual(caught.exception.code, 'S_RESOURCE')
+                    with self.assertRaises(Diagnostic) as caught:
+                        self.checked(row['candidate'].replace("using keep", "using replace"))
                 self.assertEqual(caught.exception.code, row['expected_code'])
                 if 'message_contains' in row:
                     self.assertIn(row['message_contains'], caught.exception.message)
