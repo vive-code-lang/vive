@@ -30,16 +30,8 @@ def last (vs : Vars) (ts : Tokens) (rich : Bool := false) : Option (Last × Toke
   let typed := fun () => (Storage.Parser.block ts).map (fun (b,t) => (Last.structured b,t))
   if rich || vs.any (·.ty matches .object _ | .sequence | .flag) then ieee () <|> typed () <|> plain () else plain () <|> ieee () <|> typed ()
 
-private def effects (vs : Vars) : Nat → Tokens → List Prefix × Tokens
-  | 0,ts => ([],ts)
-  | k+1,ts =>
-    if let some (a,next) := effect vs ts then
-      let (more,rest) := effects vs k next
-      (a::more,rest)
-    else ([],ts)
-
 def block (vs : Vars) (ts : Tokens) (rich : Bool := false) : Option (Block × Tokens) := do
-  let (pre,ts) := effects vs ts.length ts
+  let (pre,ts) := Scalar.TokenReader.many (effect vs) ts
   let (term,ts) ← last vs ts rich
   if term matches .test (.send true _) .. | .test (.receive true _) .. | .test .acquire .. then guard pre.isEmpty
   return (⟨pre,term⟩,ts)

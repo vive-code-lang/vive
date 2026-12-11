@@ -37,13 +37,15 @@ def argumentPair (read : TokenReader α) : TokenReader (α × α) := fun ts => d
   let (xs,rest) ← more rest
   return (cons x xs,rest)
 
-/-- Read a nonempty comma-separated list through its closing parenthesis. -/
-def parameters (read : TokenReader α) : TokenReader (List α) := fun ts =>
+/-- Read a nonempty comma-separated list through its closing delimiter. -/
+def commaList (close : String) (read : TokenReader α) : TokenReader (List α) := fun ts =>
   go (.length ts) ts
 where
   go : Fuel → TokenReader (List α)
     | .done, _ => none
-    | .more next, ts => commaSep ")" List.cons [] read (fun rest => go (next ()) rest) ts
+    | .more next, ts => commaSep close List.cons [] read (fun rest => go (next ()) rest) ts
+
+abbrev parameters (read : TokenReader α) := commaList ")" read
 
 /-- Calls can have an empty argument list. Function definitions spell it `void`. -/
 def arguments (read : TokenReader α) : TokenReader (List α)
