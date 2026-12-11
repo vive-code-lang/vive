@@ -17,6 +17,18 @@ structure Continuation where
   yes : Nat
   no : Nat
 
+/-- Suspend the caller after preflight. The passed slots become vacant.
+    The continuation keeps both return edges and the original window parents. -/
+@[inline] abbrev Frame.save (f : Frame) (args : List Nat) (parents : List (Nat × ByteView))
+    (yes no : Nat) : Continuation :=
+  let slots := moveArgs f.slots args
+  ⟨{f with slots},args,parents,yes,no⟩
+
+/-- Restore the window parents before publishing returned slots in argument order. -/
+@[inline] abbrev Continuation.resume (k : Continuation) (ok : Bool) (returned : Slots) : Frame :=
+  let slots := restoreArgs k.caller.slots k.args (restoreParents k.parents returned)
+  {k.caller with pc := if ok then k.yes else k.no,slots}
+
 def findProc (p : Checked) (name : String) : Result CheckedProc :=
   match p.findProc? name with
   | some proc => .ok proc
@@ -29,8 +41,9 @@ inductive Stop where
   | returned (ok : Bool) (slots : Slots)
   | fault (message : String)
 
-private def releaseFrame (f : Frame) (mem : Memory) :=
-  f.slots.foldr (fun slot m => slot.elim m (fun v => release v m)) mem
+/-- After the current frame, a fault visits saved callers from nearest to oldest. -/
+@[inline] abbrev unwindStack (stack : List Continuation) (mem : Memory) : Memory :=
+  stack.foldl (fun m k => releaseSlots k.caller.slots m) mem
 
 inductive Next where
   | stop (out : Stop) (mem : Memory)
@@ -48,23 +61,20 @@ inductive Next where
   let some instr := f.proc.code[f.pc]? | throw s!"reference: missing instruction at {f.pc}"
   match instr with
   | .fault =>
-    let mem := stack.foldl (fun m k => releaseFrame k.caller m) (releaseFrame f mem)
+    let mem := unwindStack stack (releaseSlots f.slots mem)
     let loc := (f.proc.decl.body[f.pc]?.map (·.location)).getD f.proc.decl.location
     return .stop (.fault s!"{loc}: fault in procedure '{f.proc.decl.sourceName}'") mem
   | .ret ok =>
     match stack with
     | [] => return .stop (.returned ok f.slots) mem
-    | k :: rest =>
-      let slots := restoreArgs k.caller.slots k.args (restoreParents k.parents f.slots)
-      return .next { k.caller with pc := if ok then k.yes else k.no, slots } rest mem
+    | k :: rest => return .next (k.resume ok f.slots) rest mem
   | .jump pc => return .next { f with pc } stack mem
   | .step (.call name _ args windows) yes no =>
     let some (values, parents) ← prepareCall f.slots args windows | return .next { f with pc := no } stack mem
     let callee ← findProc p name
     if callee.decl.nativeLeaf.isSome then
       throw s!"reference execution does not support trusted foreign leaf '{name}'"
-    let saved := moveArgs f.slots args
-    let k := Continuation.mk { f with slots := saved } args parents yes no
+    let k := f.save args parents yes no
     return .next (frame callee values) (k :: stack) mem
   | .step op yes no => advanceOp policy f stack mem op yes no
 

@@ -7,7 +7,6 @@ import Vive.Core.Reference.Interleaving.CallTree.Evaluation
 namespace Vive.Core.Reference.Interleaving.CallTree
 
 open Machine (Frame Continuation)
-open ParallelReturn (resumeCaller)
 open Scheduler (Activation Task World)
 open Vive.Memory (Interleave)
 variable {d : Hosted.Driver σ} {o : Observe α}
@@ -15,7 +14,7 @@ variable {d : Hosted.Driver σ} {o : Observe α}
 inductive Stack (o : Observe α) (d : Hosted.Driver σ) (p : Checked) (policy : RunPolicy) :
     List Continuation → Bool → Slots → List α → Bool → Slots → Prop where
   | nil : Stack o d p policy [] ok slots [] ok slots
-  | next (caller : Eval o d p policy (resumeCaller saved b s) xs c t)
+  | next (caller : Eval o d p policy (saved.resume b s) xs c t)
       (tail : Stack o d p policy ks c t ys ok slots) : Stack o d p policy (saved::ks) b s (xs ++ ys) ok slots
 
 def Pending (o : Observe α) (d : Hosted.Driver σ) (p : Checked) (policy : RunPolicy)
@@ -61,7 +60,7 @@ theorem Pending.context {f : Frame} (site : f.proc.code[f.pc]? = some (.ret ok))
 theorem Pending.call {f : Frame} (site : f.proc.code[f.pc]? = some (.step (.call name ts args ws) y n))
     (prepared : prepareCall f.slots args ws = .ok (some (actual,parents)))
     (found : Machine.findProc p name = .ok callee) (plain : callee.decl.nativeLeaf.isNone)
-    (rest : Pending o d p policy (Machine.frame callee actual) (Provider.save f args parents y n :: ks) log ok slots) :
+    (rest : Pending o d p policy (Machine.frame callee actual) (f.save args parents y n :: ks) log ok slots) :
     Pending o d p policy f ks log ok slots := by
   obtain ⟨_,_,_,_,child,tail,rfl⟩ := rest
   cases tail with

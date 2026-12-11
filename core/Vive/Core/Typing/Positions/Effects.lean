@@ -19,14 +19,6 @@ inductive PositionWrite : Op → Nat → Prop where
   | unpack (field : dst ∈ ids) : PositionWrite (.unpack src ids) dst
   | branch (field : dst ∈ ids) : PositionWrite (.caseOf src tag ids false) dst
 
-theorem write_edit (h : (.write,i) ∈ (operands op).1) : (i,.live) ∈ changes op (fun _ => .live) .vacant := by
-  rw [changes_roles]
-  exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
-
-theorem take_edit (h : (.take,i) ∈ (operands op).1) : (i,.maybeScalar) ∈ changes op (fun _ => .live) .maybeScalar := by
-  rw [changes_roles]
-  exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
-
 def SlotTypes (g : Env) := ∀ i, i < g.slots.size → SlotType g.records g.caller.params (g.ty i)
 
 def needsOrigin (rs : List Record) (op : Op) (t : Ty) :=

@@ -33,37 +33,33 @@ private structure Builder where
   plan : Plan := {}
   deriving Inhabited
 
-/-- Follow total word operations by SSA definition. A dependency declared
-    later in source order is still initialized before its first scratch use. -/
-private partial def materialize (c : Context p) (v : SSA.Value) : StateM Builder (Option Operand) := do
-  if let some input := c.invariant? v then return some input
-  if let some saved := (← get).values[v]? then return saved
-  modify fun b => {b with values := b.values.insert v none}
-  let .result pc dst true := v | return none
-  unless c.region.contains pc do return none
-  let .step op .. := p.graph.sites[pc]!.instruction | return none
-  let read := fun (w : SSA.Word) => match w with
-    | .literal n => pure (some (Operand.entry (.lit n)))
+private abbrev Build (α : Type) := OptionT (StateM Builder) α
+
+/-- Follow definitions in dependency order. A failed operand preserves
+    earlier initializers and the pending entry that breaks cycles. -/
+private partial def materialize (c : Context p) (v : SSA.Value) : Build Operand := do
+  if let some input := c.invariant? v then return input
+  let saved ← modifyGet fun (⟨values,plan⟩ : Builder) =>
+    let (prior,values) := values.getThenInsertIfNew? v none
+    (prior,{values,plan})
+  if let some result := saved then return ← OptionT.mk (pure result)
+  let .result pc dst true := v | failure
+  guard (c.region.contains pc)
+  let .step op .. := p.graph.sites[pc]!.instruction | failure
+  let init ← initializer op
+  modifyGet fun (⟨values,plan⟩ : Builder) =>
+    let temporary := Operand.temp plan.items.size
+    (temporary,{values := values.insert v (some temporary), plan := plan.add ⟨pc,dst,init,0⟩})
+where
+  read : SSA.Word → Build Operand
+    | .literal n => pure (.entry (.lit n))
     | .use name => materialize c name
-    | .load _ => pure none
-  let expression : Option Init ← match op with
-    | .bin f _ a b => do
-      let some x ← read a | pure none
-      let some y ← read b | pure none
-      pure (some (Init.binary f x y))
-    | .countZeros side _ a => do pure ((← read a).map (Init.zeros side))
-    | .select cmp _ a b yes no => do
-      let some x ← read a | pure none
-      let some y ← read b | pure none
-      let some t ← read yes | pure none
-      let some f ← read no | pure none
-      pure (some (Init.select cmp x y t f))
-    | _ => pure none
-  let some init := expression | return none
-  let b ← get
-  let temporary := Operand.temp b.plan.items.size
-  set ({values := b.values.insert v (some temporary),plan := b.plan.add ⟨pc,dst,init,0⟩} : Builder)
-  return some temporary
+    | .load _ => failure
+  initializer : Operation SSA.Binding SSA.Word → Build Init
+    | .bin f _ a b => return .binary f (← read a) (← read b)
+    | .countZeros side _ a => return .zeros side (← read a)
+    | .select cmp _ a b yes no => return .select cmp (← read a) (← read b) (← read yes) (← read no)
+    | _ => failure
 
 private def result? (site : SSA.Site) : Option SSA.Value := do
   let .step op .. := site.instruction | none
@@ -82,7 +78,7 @@ def select (defs : Definitions p) (r : Region) (facts : Facts p) : Plan := Id.ru
     for pc in r.members do
       let site := p.graph.sites[pc]!
       if let some v := result? site then
-        if (← materialize c v).isNone &&
+        if (← (materialize c v).run).isNone &&
             (site.instruction matches .step (.bin .mul ..) .. | .step (.bin .shl ..) ..) then
           scaled := scaled.push v
     return scaled

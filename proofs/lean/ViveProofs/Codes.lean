@@ -6,3 +6,4 @@ import ViveProofs.Codes.Archive
 import ViveProofs.Codes.Lookup
 import ViveProofs.Codes.CHeader
 import ViveProofs.CodeColumns.Archive
+import ViveProofs.CodeColumns.Pool

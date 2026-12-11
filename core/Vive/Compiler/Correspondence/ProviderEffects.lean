@@ -27,7 +27,7 @@ inductive Stack (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
       (site : src.proc.code[pc]? = some (.step (.call name types args ws) y n))
       (ready : prepareCall slots args ws = .ok (some (input,parents)))
       (found : Machine.findProc p name = .ok worker) (body : worker.decl.nativeLeaf = none) :
-      Stack p policy oracle root ⟨worker,input,m,h⟩ (Provider.save ⟨src.proc,pc,slots⟩ args parents y n :: ks)
+      Stack p policy oracle root ⟨worker,input,m,h⟩ (Machine.Frame.save ⟨src.proc,pc,slots⟩ args parents y n :: ks)
 
 def Current (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (root : Entry σ)
     (frame : Machine.Frame) (ks : List Machine.Continuation) (m : Memory) (h : σ) :=

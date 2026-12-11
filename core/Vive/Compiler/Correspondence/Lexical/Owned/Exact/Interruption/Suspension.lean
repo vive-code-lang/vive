@@ -42,7 +42,7 @@ def args (h : Handoff σ) := (h.cells.map (fun i => h.site.slots[i]!)).toArray
 
 def source (p : Program) (h : Handoff σ) : Pending σ := ⟨h.site.expose p,.procedure h.target,h.args⟩
 
-def save (h : Handoff σ) := Provider.save h.site.frame h.cells [] h.yes h.no
+def save (h : Handoff σ) := h.site.frame.save h.cells [] h.yes h.no
 
 def Valid (p : Program) (ctx : Session g σ) (h : Handoff σ) :=
   Active p ctx h.site ∧ ∃ ts, h.site.proc.code[h.site.pc]? = some (.step (.call h.target ts h.cells []) h.yes h.no)
@@ -54,7 +54,7 @@ theorem left (h : Handoff σ) (i : Nat) :
 theorem available {args : List Nat} (live : Active p ctx a) (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z))
     (prep : prepareCall a.slots args ws = .ok (some (actual,parents))) :
     ∃ h : Handoff σ, h.Valid p ctx ∧ h.source p = ⟨a.expose p,.procedure name,actual⟩ ∧
-      h.save = Provider.save a.frame args parents y z := by
+      h.save = a.frame.save args parents y z := by
   obtain ⟨member⟩ := live.checked
   cases member.instruction fetch with
   | primitive valid => contradiction

@@ -3,6 +3,7 @@ import Vive.C.Sync.Atomic.Admissible
 import Vive.C.Sync.Atomic.Client
 import Vive.C.Sync.Shared.Admissible
 import Vive.C.Sync.Shared.Provider
+import Vive.Core.Reference.Interleaving.HostProfile
 
 /-! A mixed host for the reached synchronization operations. The two heaps keep their own reference inventories and share one event log. A caller chooses allocation, mutex initialization, lock error and actor identity for each request. The domain is the set of defined handle operations. The executable interpreter evaluates the checked code without reparsing at every step. -/
 namespace Vive.C.Sync.Runtime

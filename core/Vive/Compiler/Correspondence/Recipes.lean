@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Symbols
 import Vive.Compiler.Correspondence.Selection.Instruction
+import Vive.Compiler.Correspondence.Selection.Layout
 
 /-! An unlowered key operation denotes a call to the Vive structural key
     library, specialized at the type of the operand in the admitted frame.
@@ -19,12 +20,6 @@ structure Recipe where
   library : Checked
 
 def Recipe.name (k : Recipe) := KeyLower.keySymbol k.entry
-
-/-- An ordinary instruction, optionally preceded by ordered assignments.
-    Aliasing hash operands need a fresh slot before the accumulator is reset. -/
-structure Action where
-  pre : List Op
-  last : Instr
 
 def Recipe.invoke (k : Recipe) (kind : Keys.Kind) (ty : Ty) (pre : List Op)
     (args : List Nat) (yes no : Nat) : Option Action :=
@@ -86,49 +81,5 @@ def action (k : Recipe) (src : Inputs) (linked : Checked) (named : Names)
   | .invalid => none
   | .immediate done => some ⟨[],done⟩
   | .worker kind ty pre args y z => k.invoke kind ty pre args y z
-
-private def successor (code : Array Instr) (pc : Nat) :=
-  match code[pc]? with | some (.step _ y _) => y | _ => pc
-
-/-- PC numbers for additional assignments are immaterial. Their operands
-    and order, and the final instruction including both edges, must match. -/
-def Sequence (code : Array Instr) (pc : Nat) (last : Instr) : List Op → Prop
-  | [] => code[pc]? = some last
-  | op::ops =>
-    let dst := successor code pc
-    code[pc]? = some (.step op dst dst) ∧ Sequence code dst last ops
-
-private def checkSequence (code : Array Instr) (pc : Nat) (last : Instr) :
-    (ops : List Op) → Decidable (Sequence code pc last ops)
-  | [] => inferInstanceAs (Decidable (code[pc]? = some last))
-  | op::ops =>
-    let dst := successor code pc
-    letI := checkSequence code dst last ops
-    inferInstanceAs (Decidable (code[pc]? = some (.step op dst dst) ∧ Sequence code dst last ops))
-
-instance : Decidable (Sequence code pc last ops) := checkSequence code pc last ops
-
-theorem Sequence.cons (s : Sequence code pc last (op::ops)) :
-    ∃ dst, code[pc]? = some (.step op dst dst) ∧ Sequence code dst last ops := ⟨_,s⟩
-
-/-- Keep the original entry PCs. A prelude's continuation and the final
-    key call inherit the same source PC as the first assignment. -/
-def layout (steps : Array Action) : Array (Nat × Instr) := Id.run do
-  let mut entries := #[]
-  let mut extras := #[]
-  for x in steps do
-    let pc := entries.size
-    match x.pre with
-    | [] => entries := entries.push (pc,x.last)
-    | op::tail =>
-      let at_ := steps.size + extras.size
-      entries := entries.push (pc,.step op at_ at_)
-      for act in tail do
-        let after := steps.size + extras.size + 1
-        extras := extras.push (pc,.step act after after)
-      extras := extras.push (pc,x.last)
-  return entries ++ extras
-
-def assemble (steps : Array Action) : Array Instr := (layout steps).map Prod.snd
 
 end Vive.Compiler.Correspondence.Selection

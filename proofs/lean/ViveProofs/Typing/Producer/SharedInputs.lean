@@ -79,12 +79,7 @@ private theorem at_call {o : Admission.Origin} (ok : o.Produces input mode exclu
     (member : q ∈ p.procs) (hit : q.code[(pc : Nat)]? = some (.step (.call name ts args ws) y z))
     (seed : key ∈ repeated (.step (.call name ts args ws) y z)) :
     Offer p on key := by
-  simp only [repeated] at seed
-  split at seed <;> try contradiction
-  rename_i manyArgs
-  obtain ⟨⟨slot,index⟩,pos,eq⟩ := List.mem_filterMap.mp seed
-  by_cases many : 1 < args.count slot <;> simp [many] at eq
-  subst key
+  obtain ⟨slot,index,manyArgs,pos,many,rfl⟩ := repeated_call seed
   rcases (produced_operator (plan := {}) ok member hit).resolved with typed | absent <;> try contradiction
   obtain ⟨_,callee,app⟩ := typed.1
   rcases app.repeated_type many with scalar | bytes

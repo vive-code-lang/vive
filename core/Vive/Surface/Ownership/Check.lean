@@ -101,8 +101,9 @@ private partial def block (c : Walk) (ls : Locals) (live : Live) (stmts : Array 
         problem c n.toSite "failure scope requires a synchronous owner acquisition" "S_SCOPE"
       let .result _ enclosingError := c.result | problem c s "failure scopes require a scalar Result return contract" "S_SCOPE"
       unless errorType == enclosingError do problem c s "acquisition and enclosing error contracts must match exactly" "S_SCOPE"
-      if let some finalizer := c.types.finalizer? ownerType then
-        if let some (Ty.result _ cleanupError) := c.types.signatures[finalizer]?.map FunctionType.result then
+      if policy == .replace then
+        let finalizer := (c.types.finalizer? ownerType).bind (fun name => c.types.signatures[name]?)
+        if let some (.result _ cleanupError) := finalizer.map FunctionType.result then
           unless cleanupError == enclosingError do
             problem c s "finalizer and enclosing error contracts must match exactly" "S_SCOPE"
       let after ← eval c locals flow e

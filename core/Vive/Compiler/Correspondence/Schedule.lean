@@ -11,7 +11,7 @@ namespace Vive.Compiler.Correspondence.Frame
 open Core
 
 private def Script.Reader.body (r : Script.Reader) : Package.Body :=
-  {decl := r.frame, code := (Array.range r.forms.size).map fun i => (r.fetch i).getD .fault
+  {decl := r.frame, code := r.forms.mapIdx fun i _ => (r.fetch i).getD .fault
    unwind := #[], occupied := #[], forgets := []}
 
 def Script.raw (s : Script) : Package.Body := s.reader.body
@@ -34,28 +34,30 @@ private def exit_ : Statement → Option Bool
 
 structure Schedule (s : Script) (c : Selection.Context) (graph : Checked) where
   code : Array Instr
-  selected : ∀ i ∈ List.range s.forms.size, Selection.Implements code i (s.action c i) (Alignment.refusal graph graph)
-  exits : ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_
+  selected : Certification.Every s.forms fun i _ => Selection.Implements code i (s.action c i) (Alignment.refusal graph graph)
+  exits : Certification.Every code fun i ins => returns ins = (s.forms[i]?).bind exit_
 
 def Script.schedule (s : Script) (c : Selection.Context) (graph : Checked) : Result (Schedule s c graph) := do
   let read := s.reader
   let action := read.action c read.body
-  let ops ← (Array.range s.forms.size).mapM fun i => do
-    if let some a := action i then return a
-    -- Check that the placeholder is unreachable once the callees are resolved.
-    if read.fetch i matches some (.step (.call ..) ..) then return ⟨[],.fault⟩
-    throw s!"unresolved source action {i}"
-  let code := Selection.assemble ops
-  if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i) (Alignment.refusal graph graph)) ∧
-      ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_ then
-    return ⟨code,same.1,same.2⟩
-  else throw "selected calls, prelude or exits differ from authored commands"
+  let pick := fun pc (_ : Statement) => action pc
+  -- For a missing callee the completed graph decides which exits are feasible.
+  match made : Selection.expand s.forms pick (fun pc => read.fetch pc matches some (.step (.call ..) ..)) with
+  | .error e => throw e
+  | .ok ops =>
+    let code := Selection.assemble ops
+    let can := Alignment.refusal graph graph
+    letI := Selection.decideExpansion (code := code) made rfl can
+    if same : (Certification.Every s.forms fun pc x => Selection.Implements code pc (pick pc x) can) ∧
+        Certification.Every code fun i ins => returns ins = (s.forms[i]?).bind exit_ then
+      return ⟨code,same.1,same.2⟩
+    else throw "selected calls, prelude or exits differ from authored commands"
 
 theorem Schedule.action (l : Schedule s c graph) (bound : i < s.forms.size)
     (live : Alignment.Live l.code i (Alignment.refusal graph graph)) :
     ∃ ins a, s.fetch i = some ins ∧ c.expansion ⟨s.frame.name,[]⟩ s.raw i ins = some a ∧
       Selection.Sequence l.code i a.last a.pre := by
-  have selected := l.selected i (List.mem_range.mpr bound)
+  have selected := l.selected (Array.getElem?_eq_getElem bound)
   obtain ⟨a,chosen,steps⟩ := selected.visited live
   obtain ⟨ins,site,args⟩ := Option.bind_eq_some.mp chosen
   exact ⟨ins,a,site,args,steps⟩
@@ -81,8 +83,8 @@ theorem Schedule.call {i : Nat} (l : Schedule s c graph)
 
 theorem Schedule.halt {i : Nat} (l : Schedule s c graph) (hit : l.code[i]? = some (.ret ok)) :
     s.forms[i]? = some (.halt ok) := by
-  have eq := l.exits i (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp hit).1)
-  simp only [hit,Option.bind_some,returns] at eq
+  have eq := l.exits hit
+  simp only [returns] at eq
   obtain ⟨form,read,end_⟩ := Option.bind_eq_some.mp eq.symm
   cases form <;> simp [exit_] at end_
   simpa [end_] using read
@@ -91,12 +93,12 @@ theorem Schedule.halt {i : Nat} (l : Schedule s c graph) (hit : l.code[i]? = som
     source proof checks moves and operand reads against the earlier schedule. -/
 def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked)
     (bindings : Bindings c.linked graph := {}) : Result CheckedProc := do
-  let (d,code) := Check.PlaceOperands.lower s.products s.scope s.frame s.raw.code
+  let raw := s.raw
+  let (d,code) := Check.PlaceOperands.lower s.products s.scope s.frame raw.code
   let (d,code) := Check.LoanLiveness.elaborate s.scope.publics bindings.withoutErr.val d code
-  let raw := {s.raw with decl := d,code}
+  let raw := {raw with decl := d,code}
   let inst := ProcInstance.mk d.name []
-  let ops ← code.zipIdx.mapM fun (ins,pc) =>
-    Selection.materialize code pc (c.expansion inst raw pc ins)
+  let ops ← c.actions inst raw
   let rows := Selection.layout ops
   let d := c.frame inst d.name raw none rows
   -- Use the lexical identity from the original instance in diagnostics

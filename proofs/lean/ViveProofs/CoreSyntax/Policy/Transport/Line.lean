@@ -33,7 +33,7 @@ theorem Direct.active (src : Direct ln) : ln.content.call? ≠ .ok none := by
     obtain ⟨_,_,bad⟩ := Result.bind_ok h
     cases Except.ok.inj bad
 
-def Chosen (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (ln : Line) (op : Op) :=
+def Chosen (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (ln : Line) (op : Op) :=
   ∃ inv, ln.content.call? = .ok (some inv) ∧ ∃ c : Choice p scope methods d ln inv, op = c.op
 
 theorem line {frames : Frames visible d} (ok : prepareLine p scope methods d visible names b pc site frames = .ok out) :

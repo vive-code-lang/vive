@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.StructuralKeys.Reader
 import ViveProofs.Libraries.BTree.Memory
 
 namespace ViveProofs.Libraries.BTree
@@ -42,7 +43,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.R
   have proof : ∃ fuel, Returns p pol fuel (Machine.frame q (args v needle a old order)) m true
       (args v needle a (v.slot i).toUInt64 rank) m := by
     let s := (((((Bank.empty.set 0 (some v.table)).set 1 (some v.entries)).set 2 (ref needle)).set 3 (reg a)).put 4 old).put 5 order
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=8) (s:=s) ?_ rfl
     refine v.load (g.body.site 0) hit.inside hit.equal rfl rfl ?_
     refine v.toStore.borrow (g.body.site 1) hit.rank (.inr rfl) rfl ?_

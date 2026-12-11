@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.InstructionStep
 
 /-! A relational extension at the one point where Reference refuses
     to execute a native leaf. Everything else uses Machine.advance. -/
@@ -11,8 +11,7 @@ abbrev Oracle (State : Type) := NativeLeaf → Slots → Memory → State → Ef
 
 def resume (f : Machine.Frame) (args : List Nat) (parents : List (Nat × ByteView))
     (yes no : Nat) (out : Effect) : Machine.Frame :=
-  { f with pc := if out.ok then yes else no
-           slots := restoreArgs (moveArgs f.slots args) args (restoreParents parents out.slots) }
+  (f.save args parents yes no).resume out.ok out.slots
 
 /-- Preflight must finish before a provider can observe its arguments. -/
 inductive Call (p : Checked) (oracle : Oracle σ) (f : Machine.Frame)
@@ -29,6 +28,30 @@ inductive Step (p : Checked) (policy : RunPolicy) (oracle : Oracle σ) (f : Mach
   | ordinary (actual : Machine.advance p policy f stack m = .ok next) :
       Step p policy oracle f stack m host next host
   | foreign (call : Call p oracle f stack m host next final) : Step p policy oracle f stack m host next final
+
+/-- A provider step can run under any enclosing continuation stack. -/
+theorem Step.under (step : Step p policy oracle f stack m host n k) (tail : List Machine.Continuation) :
+    Step p policy oracle f (stack ++ tail) m host (Machine.stacked tail n) k := by
+  cases step with
+  | ordinary raw => exact .ordinary (by rw [Machine.advance_stack,raw]; rfl)
+  | foreign call =>
+    cases call with
+    | dispatch site prepared found native reply => exact .foreign (.dispatch site prepared found native reply)
+
+theorem Step.under_iff :
+    Step p policy oracle f (stack ++ tail) m host n k ↔
+      ∃ inner, Step p policy oracle f stack m host inner k ∧ Machine.stacked tail inner = n := by
+  constructor
+  · intro step
+    cases step with
+    | ordinary raw =>
+      rw [Machine.advance_stack] at raw
+      cases actually : Machine.advance p policy f stack m <;> simp [actually,Except.map] at raw
+      exact ⟨_,.ordinary actually,raw⟩
+    | foreign call =>
+      cases call with
+      | dispatch site prepared found native reply => exact ⟨_,.foreign (.dispatch site prepared found native reply),rfl⟩
+  · rintro ⟨_,one,rfl⟩; exact one.under tail
 
 inductive Execution (p : Checked) (policy : RunPolicy) (oracle : Oracle σ) :
     Machine.Frame → List Machine.Continuation → Memory → σ → Machine.Stop → Memory → σ → Prop where

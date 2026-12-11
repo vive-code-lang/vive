@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
 import Vive.ControlFlow.Reachable
+import Vive.Core.CallFrame.Edges
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.Reachable.Fold
 
@@ -38,22 +39,8 @@ def keeps (plan : Plan) (i : Nat) (ok : Bool) : Op → Bool
     | some changed => !changed.contains i
     | none => ScalarInputs.primitiveKeeps i op
 
-/-- The provider supplies opaque protocol signals. For ordinary
-    operations only a possible refusal contributes a path. -/
-def canRefuse : Op → Bool
-  | .protocol _ => true
-  | op => op.canTakeFailure
-
-theorem allowed {op : Op} (h : op.canTakeFailure) : canRefuse op := by
-  unfold canRefuse
-  split <;> first | rfl | exact h
-
 def advance (code : Array Instr) (plan : Plan) (i pc : Nat) (held : Bool) : List (Nat × Bool) :=
-  match code[pc]? with
-  | some (.jump dst) => [(dst,held)]
-  | some (.step op yes no) =>
-    (yes,held && keeps plan i true op) :: (if canRefuse op then [(no,held && keeps plan i false op)] else [])
-  | _ => []
+  outcomes code[pc]? held fun op ok => held && keeps plan i ok op
 
 open Analysis.Reachable
 

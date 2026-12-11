@@ -29,7 +29,7 @@ theorem lift {out : Option Value} (v : Arena) (get : Target p) (w : Body q (code
     (run_ : Returns p pol fuel (Machine.frame get.proc #[ref v.object,some s,none]) m out.isSome #[ref v.object,some s,out] mem) :
     ∃ cost, Returns p pol cost (Machine.frame q (args v s none)) m out.isSome (args v s out) mem := by
   let init := (Bank.empty.set 0 (loan v)).set 1 (some (wrap s))
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start w (n:=6) (s:=init) ?_ rfl
   refine At.borrow (w.site 0) v.object rfl ?_
   refine Records.unpack (w.site 1) [s] rfl ?_

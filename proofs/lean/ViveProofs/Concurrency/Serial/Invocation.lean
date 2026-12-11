@@ -11,11 +11,11 @@ open Vive.Core Reference Machine ParallelReturn
 private theorem cut (quiet : Quiet p name) (family : Within (Interference.Member p name) f stack)
     (run : exec p policy fuel f (stack ++ saved::tail) m = .ok (result,z)) :
     ∃ k rest result_ out v, k+rest = fuel ∧ exec p policy k f stack m = .ok (.returned result_ out,v) ∧
-      exec p policy rest (resumeCaller saved result_ out) tail v = .ok (result,z) := by
+      exec p policy rest (saved.resume result_ out) tail v = .ok (result,z) := by
   induction fuel generalizing f stack m with
   | zero => contradiction
   | succ n ih =>
-    rw [exec,advance_with_caller] at run
+    rw [exec,Machine.advance_stack] at run
     cases h : advance p policy f stack m <;> simp only [h,Except.map,bind,Except.bind] at run
     · contradiction
     rename_i next

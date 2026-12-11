@@ -56,7 +56,7 @@ theorem lift {x : Inputs} {u : Option Value} (get : Target p) (w : Body q (code 
     ∃ n, Returns p pol n (Machine.frame q (x.args (wrap obj) none)) m u.isSome (x.args (wrap obj) (u.map wrap)) mem := by
   let parent := if x.arity = 2 then 4 else x.arity+3
   let item := if x.arity = 2 then 5 else x.arity+2
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start w (n:=x.arity+4) (s:=x.bank obj) ?_ (by cases x <;> rfl)
   refine At.borrow (w.site 0) obj (by cases x <;> rfl) ?_
   refine At.call get (w.site 1) (·.set item u) run_ (by cases x <;> rfl) (by cases x <;> exact Nat.le_refl _)

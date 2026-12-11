@@ -78,7 +78,7 @@ theorem Update.framed {s : Snapshot} (current : placed s.texts key) (m) (front) 
   intro name neq
   simp [slots,Std.HashMap.getElem?_insert,neq]
 
-theorem parsed (run : Returned (Snapshot.parseImports path base text tab context) s (out,⟨imports,values,providers⟩) t)
+theorem parsed (run : Returned (Snapshot.parseImports path base text tab context) s (out,⟨imports,values,scope⟩) t)
     (present : (path.toString,text) ∈ base.texts) :
     Update base out ∧ out.entryValues? = base.entryValues? ∧
       ∀ g, values = some g → rich text ∧ (base.entryGraph? = none ∨ base.entryGraph? = some g) := by

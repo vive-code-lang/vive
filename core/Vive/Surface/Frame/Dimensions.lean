@@ -22,6 +22,23 @@ def stop? (ts : Array Token) (start : Nat) (suffix := false) : Option Nat := Id.
     if [",", "<", "[", "]", ">", ">>"].contains token then return none
   return none
 
+/-- Each pair brackets one symbolic count, excluding the closing bracket. -/
+def uses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat) := Id.run do
+  let mut arrays := []
+  let mut uses := #[]
+  for i in [:ts.size] do
+    match ts[i]!.text with
+    | "<" => arrays := (ts[i-1]!.text == "array") :: arrays
+    | ">" => arrays := arrays.drop 1
+    | ">>" => arrays := arrays.drop 2
+    | "," | "[" =>
+      let suffix := ts[i]!.text == "["
+      if (if suffix then i >= suffixEnd else arrays.head? != some true) then continue
+      if let some stop := stop? ts (i+1) suffix then
+        uses := uses.push (i+1,stop)
+    | _ => pure ()
+  return uses
+
 def families (ts : Array Token) (names : Std.HashSet String) (resolve : String → String := id) : Std.HashSet String := Id.run do
   let mut names := names
   for h : i in [:ts.size] do
@@ -52,4 +69,10 @@ def bind (codes : Codes) (types : TypeNames) (ts : Array Token) : TypeNames := I
   let some n := fold (fun name => (codes.group? name).map (·.members.size)) e | return types
   let literal := toString n
   return (types.insert name literal).insert (key expanded) literal
+
+/-- Braced nominal declarations can fold arithmetic on integer literals
+    before the file's names have been published. -/
+def constants (ts : Array Token) : TypeNames :=
+  (uses ts).foldl (fun env (first,last) => bind {} env (ts.extract first last)) {}
+
 end Vive.Surface.Frame.Dimension

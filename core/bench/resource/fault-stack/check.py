@@ -1,7 +1,6 @@
 """Compare the reference machine's receipts to actual allocation frees at a recursive fault."""
 import argparse
 import json
-import os
 from pathlib import Path
 import subprocess
 
@@ -48,9 +47,9 @@ def main():
     with (out / "generated.c").open("w") as target:
         subprocess.run([build / "bin/nativeC", "export", source, "fault_stack", "vive_fault_stack"],
                        stdout=target, check=True)
-    env = {**os.environ, "LEAN_PATH": str(build / "lib/lean")}
     with (out / "reference.tsv").open("wb") as target:
-        subprocess.run([args.lean, "--run", HERE / "Observe.lean", source], env=env, stdout=target, check=True)
+        subprocess.run(["lake", "env", args.lean, "--run", HERE / "Observe.lean", source],
+                       cwd=core, stdout=target, check=True)
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else []
     subprocess.run([args.cc, "-std=c11", "-O2", *flags, "-I", out, "-I", core / "runtime",
                     HERE / "host.c", "-o", out / "native"], check=True)

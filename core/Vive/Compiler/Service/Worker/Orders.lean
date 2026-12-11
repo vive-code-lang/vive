@@ -22,31 +22,33 @@ inductive Orders (c : Product p trusted opts) (model : Backend := backend c.unit
   | fixed (checked : Certificate c (orderAt schedule.granularity id) model)
 
 private def compareWorkers (c : Product p trusted opts) (model : Backend) (schedule : Profile)
+    (w : Wrapper.Image c.unit c.workers model.observe)
     (alone : Certificate c (soloAt schedule.granularity) model → α)
     (joined : Certificate c (orderAt schedule.granularity id) model → α) : Result α := do
-  if let .ok solo := read c (soloAt schedule.granularity) model soloStationary then
+  if let .ok solo := compare c (soloAt schedule.granularity) model w soloStationary then
     return alone solo
-  let checked ← read c (orderAt schedule.granularity id) model sessionStationary
+  let checked ← compare c (orderAt schedule.granularity id) model w sessionStationary
   return joined checked
 
 private def successfulStarts (checked : Certificate c (orderAt schedule.granularity id) model) : Orders c model schedule :=
-  match Schedules.certify c model schedule with
+  match Schedules.check (c := c) (model := model) checked.toImage schedule true with
   | .ok all => .joined checked all
   | .error _ => .fixed checked
 
-def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : Profile := {}) : Result (Orders c model schedule) :=
-  compareWorkers c model schedule Orders.solo successfulStarts
+def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : Profile := {}) : Result (Orders c model schedule) := do
+  let w ← Wrapper.read c.unit c.workers model.observe
+  compareWorkers c model schedule w Orders.solo successfulStarts
 
 /-- Check both pthread creation and protocol histories at effect granularity. -/
 def checkEffects (c : Product p trusted opts) (model : Backend)
     (w : Wrapper.Image c.unit c.workers model.observe) (checks : Schedules.Inspection model.defs w.body α) :
     Result (Orders c model .fine × Creation c model .fine × α) :=
-  compareWorkers c model .fine (fun solo => (.solo solo,⟨.solo,solo⟩,checks.run fuel)) fun checked =>
+  compareWorkers c model .fine w (fun solo => (.solo solo,⟨.solo,solo⟩,checks.run fuel)) fun checked =>
     let (all,history) := Schedules.inspect (c := c) (model := model) w checks
     match all with
     | .ok proof => (.joined checked (Schedules.Independent.fixed proof),⟨.independent,proof⟩,history)
     | .error _ =>
-      let creation := match Outcomes.byAdmission c model .fine with
+      let creation := match Outcomes.byAdmission (c := c) (model := model) w .fine with
         | .ok variants => Creation.mk .admission variants
         | .error _ => Creation.mk .assumed ()
       (successfulStarts checked,creation,history)

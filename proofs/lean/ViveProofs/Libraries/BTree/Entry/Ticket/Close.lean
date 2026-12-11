@@ -37,7 +37,7 @@ theorem worker (g : Layout p q) (v : Arena) (h : i < v.n) (val : Value) :
     ∃ n, Returns p pol n (Machine.frame q (args v i val)) m true (result (Replace.tree v i h val)) m := by
   let dst := Replace.tree v i h val
   obtain ⟨_,ran⟩ := Replace.Restore.worker (pol:=pol) (m:=m) g.restoreJob v h val
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=5) (s:=(Bank.empty.set 0 (some (occupied v i))).set 1 (some val)) ?_ rfl
   refine Records.unpack (g.body.site 0) [Replace.pending v i,.word (v.slot i).toUInt64,v.key i] rfl ?_
   refine At.call g.restore (g.body.site 1) (fun z => ((z.set 2 (some dst.object)).set 4 none).set 1 none) ran rfl
@@ -59,7 +59,7 @@ def result (x : Needle v) := #[none,some v.object,some x.needle]
 
 theorem worker (g : Layout q) (x : Needle v) (a i : Nat) :
     ∃ n, Returns p pol n (Machine.frame q (args x a i)) m true (result x) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g (n:=5) (s:=Bank.empty.set 0 (some (vacant x a i))) ?_ rfl
   refine Records.unpack (g.site 0) [v.object,.word a.toUInt64,.word i.toUInt64,x.needle] rfl ?_
   exact At.finish (g.site 1) (result x) rfl ⟨rfl,rfl,rfl⟩

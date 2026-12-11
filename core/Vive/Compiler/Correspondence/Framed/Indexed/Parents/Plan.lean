@@ -59,7 +59,7 @@ def resolve (pool : List Producer) (p : Frame.Order.Program) (q : CheckedProc) (
       let r ← Residents.locatePath x p q sites
       return ⟨.resident r.val,expr ▸ Plan.resident h r.property⟩
     | .cell x,h,expr =>
-      let l ← Cells.layout x p q
+      let l ← Cells.layout x sites.checks
       let m ← single x p q sites l.val
       if tag : x.snapshot then
         let parent ← resolve pool p q sites fuel x.input x.owner

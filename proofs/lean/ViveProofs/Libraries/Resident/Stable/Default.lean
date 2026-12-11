@@ -1,10 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Resident.Natural
 import ViveProofs.Libraries.Resident.Stable.Worker.Main
 import ViveProofs.Libraries.Resident.Wrapper
 
 namespace ViveProofs.Libraries.Resident.Stable
 
 open Vive.Core Reference Library IndexedSort
+
+theorem natural (a : Natural.CheckedOrder p q projection)
+    (allowed : w.allowed = projection.Ready) (ordered : w.order = projection.order) : Exact p q w fallible := by
+  intro pol m x y hx hy
+  rw [allowed] at hx hy
+  obtain ⟨n,r,done,answer⟩ := a.exact (policy := w.policy) (pol := pol) (m := m) hx hy
+  exact ⟨n,some r,done,by unfold Reply; rw [ordered]; exact answer,by simp⟩
 
 abbrev Structural (projection : StructuralKeys.Plan) (calls : List (Sorting.PolicyCall p)) :=
   ∀ c ∈ calls, Nonempty (Natural.CheckedOrder p c.1.proc projection)

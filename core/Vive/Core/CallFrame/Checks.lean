@@ -141,8 +141,8 @@ private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwar
     · simp [same]
 
 theorem edge (atPC : code[pc]? = some (.step op yes no)) (legal : ok = true ∨ canRefuse op) :
-    ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held := by
-  cases ok <;> simp_all [advance]
+    ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held :=
+  outcome (next := fun op ok => held && keeps plan i ok op) atPC legal
 
 theorem step_edge (atPC : code[pc]? = some (.step op yes no)) (passed : v ∈ advance code plan i pc held) :
     ∃ ok, (ok = true ∨ canRefuse op) ∧ v = ((if ok then yes else no),held && keeps plan i ok op) := by

@@ -2,7 +2,6 @@
 import ViveProofs.Cost.KeyRequests.Permissions
 import Vive.Core.Typing.Anchors
 import Vive.Core.Check.Declared.Producer
-import Vive.Core.Disposal.Specialization
 import ViveProofs.Typing.Producer.Operands
 import ViveProofs.Packages.Instances
 
@@ -123,7 +122,7 @@ theorem mono (ok : check raw = .ok p) (found : p.instancesFrom entries = .ok all
   have s := use_.typed ok (findDecl?_member orig).1
   have sub := Parameter.type ⟨rfl,eq⟩ s
   rw [empty] at s sub
-  simp [Disposal.subst_empty] at sub
+  simp [Ty.subst_empty] at sub
   rw [sub]
   exact ⟨s.2.1,_,uses_duty _,s.2.2⟩
 

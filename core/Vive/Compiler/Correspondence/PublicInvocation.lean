@@ -42,23 +42,16 @@ private theorem restore (s vals : Slots) (args : List Nat) (n : Nat) (bound : ar
   intro p mem
   exact Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp mem)).1 bound
 
-private theorem projected {args : List Nat} (bound : args.length ≤ n) (reply : Machine.Stop) :
-    Provider.Continues p policy oracle (Provider.save f args [] yes no) ks (publicStop n reply) m h out final k =
-      Provider.Continues p policy oracle (Provider.save f args [] yes no) ks reply m h out final k := by
+private theorem projected {f : Machine.Frame} {args : List Nat} (bound : args.length ≤ n) (reply : Machine.Stop) :
+    Provider.Continues p policy oracle (f.save args [] yes no) ks (publicStop n reply) m h out final k =
+      Provider.Continues p policy oracle (f.save args [] yes no) ks reply m h out final k := by
   cases reply with
   | fault => rfl
   | returned =>
-    simp only [publicStop,Provider.Continues,Provider.save,ParallelReturn.resumeCaller,restoreParents,List.foldl_nil]
+    simp only [publicStop,Provider.Continues,Machine.Frame.save,Machine.Continuation.resume,restoreParents,List.foldl_nil]
     rw [restore _ _ _ _ bound]
 
 variable {f : Machine.Frame} {oracle : Provider.Oracle σ}
-
-private theorem supplied {args : List Nat} {vals : Slots} (ready : prepareCall f.slots args [] = .ok (some (vals,[]))) :
-    args.length = vals.size := by
-  change Except.ok (some ((args.map fun i => f.slots[i]!).toArray,[])) = _ at ready
-  have same := (Prod.mk.inj (Option.some.inj (Except.ok.inj ready))).1
-  rw [←same]
-  simp
 
 
 theorem invoke {guarantee : Machine.Stop → Memory → σ → Prop}
@@ -68,9 +61,9 @@ theorem invoke {guarantee : Machine.Stop → Memory → σ → Prop}
     (found : p.findProc? name = some q) (ordinary : q.decl.nativeLeaf = none) :
     Provider.Execution p policy oracle f stack m host result mem final ↔
       ∃ reply mid observed, guarantee reply mid observed ∧
-        Provider.Continues p policy oracle (Provider.save f args [] yes no) stack reply mid observed result mem final := by
+        Provider.Continues p policy oracle (f.save args [] yes no) stack reply mid observed result mem final := by
   have local_ : Machine.findProc p name = .ok q := by rw [Machine.findProc,found]
-  have covered := Nat.le_of_eq (supplied prep)
+  have covered := Nat.le_of_eq (prepare_size prep).symm
   rw [Provider.Execution.invoked site prep local_]
   simp only [Provider.Invocation,ordinary,←spec]
   constructor

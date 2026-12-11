@@ -5,7 +5,6 @@ import Vive.Core.SourceScope.Visibility
 import Vive.Core.Check.Visibility
 import Vive.Core.Check.Names
 import Vive.Core.Check.ProcedureNames
-import Vive.Core.Disposal.Specialization
 import Vive.Core.KeyLower.Reuse
 import Vive.Analysis.Reachable
 import Vive.Core.Check.ChildParameters
@@ -61,8 +60,8 @@ private theorem clone_shape (run : clone (.build p names key) fallback ⟨root,[
   obtain ⟨_,_,run⟩ := bind_ok run
   cases run
   refine ⟨rfl,rfl,rfl,?_,?_⟩
-  · simp [argumentTypes,empty,List.map_map,Function.comp_def,Disposal.subst_empty]
-  simp [declaredPorts,ports,port,empty,List.map_map,Function.comp_def,Disposal.subst_empty]
+  · simp [argumentTypes,empty,List.map_map,Function.comp_def,Ty.subst_empty]
+  simp [declaredPorts,ports,port,empty,List.map_map,Function.comp_def,Ty.subst_empty]
 
 private theorem expand_after (shape : CloneShape root source d) (plain : (ExclusiveSlices.children source).isEmpty) :
     WillPublish root (declaredPorts source) true { d with isPrivate := false } := by

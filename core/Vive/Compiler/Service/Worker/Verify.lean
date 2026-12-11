@@ -58,18 +58,18 @@ structure Certificate (c : Product p trusted opts) (e : Engine α) (model : Back
   launches : Profiles {} (pair c.graph (e model.defs) body model.observe) []
   agrees : ∀ cfg, Equal (pair c.graph (e model.defs) body model.observe cfg)
 
-def read (c : Product p trusted opts) (engine : Engine α) (model : Backend)
-    (stationary : StationaryReader (engine model.defs)) : Result (Certificate c engine model) := do
-  let image ← Wrapper.read c.unit c.workers model.observe
-  let defs := model.defs
-  unless (C.Service.Body.find? defs image.body.call.symbol).isSome do throw "the emitted service entry is outside the C worker grammar"
+def compare (c : Product p trusted opts) (engine : Engine α) (model : Backend)
+    (image : Wrapper.Image c.unit c.workers model.observe) (stationary : StationaryReader (engine model.defs)) : Result (Certificate c engine model) := do
+  unless (C.Service.Body.find? model.defs image.body.call.symbol).isSome do throw "the emitted service entry is outside the C worker grammar"
   let rows := profiles c.graph stationary image.body model.observe
   let ok ← Certification.all (P := fun x => Equal x.2) each rows.values
   return ⟨image,rows,fun cfg => by
     obtain ⟨x,mem,eq⟩ := rows.complete cfg
     exact eq.symm ▸ ok.down x mem⟩
 
-def stock (c : Product p trusted opts) (model : Backend := backend c.unit) :=
-  read c C.Service.Body.Scheduling.stock model (sessionStationary (ticks := id) (how := true) (g := .label))
+def stock (c : Product p trusted opts) (model : Backend := backend c.unit) :
+    Result (Certificate c C.Service.Body.Scheduling.stock model) := do
+  let image ← Wrapper.read c.unit c.workers model.observe
+  compare c C.Service.Body.Scheduling.stock model image (sessionStationary (ticks := id) (how := true) (g := .label))
 
 end Vive.Compiler.Service.Worker

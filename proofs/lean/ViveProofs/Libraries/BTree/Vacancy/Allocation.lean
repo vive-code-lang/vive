@@ -50,7 +50,7 @@ theorem table (site : q.code[pc]? = some (.step (.sinit dst count) y z))
     (bad : ¬can pol m n → At p pol q r z (deny m) s P) : At p pol q r pc m s P := by
   by_cases h : can pol m n
   · refine At.advance site (ok:=true) ?_ (opened h)
-    simp [runOp,read,UInt64.toNat_ofNat_of_lt' fit,yes h,slots,Keys.packed_set,-Array.set!_eq_setIfInBounds,
+    simp [runOp,read,UInt64.toNat_ofNat_of_lt' fit,yes h,slots,packed_set,-Array.set!_eq_setIfInBounds,
       bind,Except.bind,pure,Except.pure]
   · refine At.advance site (ok:=false) ?_ (bad h)
     simp [runOp,read,UInt64.toNat_ofNat_of_lt' fit,no h,bind,Except.bind,pure,Except.pure]

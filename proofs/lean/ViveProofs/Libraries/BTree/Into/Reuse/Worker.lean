@@ -20,7 +20,7 @@ private theorem header (v : Arena) (s : Cursor) (x : Interval) :
 
 theorem worker (body : Body q code 12) (fit : Fits v z) (enough : sized v) (ok : Consuming v s x) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v s x)) m (!decide x.live) (result v s x) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (n:=14) (s:=Bank.empty.set 0 (some (value v s x))) ?_ (header v s x)
   refine Records.unpack (body.site 0) (Step.fields v s x) rfl ?_
   refine At.write (body.site 1) 9 x.length.toUInt64 rfl ?_
@@ -37,7 +37,7 @@ theorem worker (body : Body q code 12) (fit : Fits v z) (enough : sized v) (ok :
     have live_ : x.live := by unfold Interval.length at nz; unfold Interval.live; omega
     refine Records.pack (body.site 15) (Step.fields v s x) rfl ?_
     refine At.finish (body.site 16) (args v s x) rfl ?_
-    simp [StructuralKeys.Owned.output,result,live_]
+    simp [Post.exact,result,live_]
 
 end Reuse
 

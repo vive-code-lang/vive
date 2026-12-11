@@ -57,6 +57,16 @@ def main():
             status, exact = report(binary, source, "caller", worker, "c")
             assert status == 0 and {p["plan"]["instance"] for p in exact["profiles"]} == {worker}
 
+        # An unused declaration with the same spelling cannot own a generated worker.
+        body = "proc digest in x:word h?:word ok = h err =\n  value.hash h x\n  return ok\nend\n"
+        source.write_text(body)
+        status, plain = report(binary, source, "digest", "digest", "c")
+        assert status == 0, plain
+        helper = next(s["symbol"] for s in plain["sourceInstances"] if s["source"] is None)
+        source.write_text(body + f"proc {helper} in x:word ok = err =\n  return ok\nend\n")
+        status, collision = report(binary, source, "digest", helper, "c")
+        assert status == 0 and collision["sourceInstances"] == plain["sourceInstances"], collision
+
     studies = CORE.parent / "benchmarks/studies"
     for path, proc, kind in [
         (studies / "surface/crc32/bit_steps.vive", "update_bits", "linearFold"),

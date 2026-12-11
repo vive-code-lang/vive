@@ -283,6 +283,15 @@ to a private helper. For example, after `signature Bounds(x high:word)`,
 `private fn relay: Bounds` can call `within(x high)?` to supply both
 types for `private fn within(n limit)`. With `..cfg:Bounds` as the
 input group, write `within(cfg.x cfg.high)?` or `within cfg.x cfg.high ?`.
+You can name a trailing input, as in `within(cfg.x, limit:cfg.high)?`.
+The supplied place determines the type of `limit` even when you skip
+another input with a default.
+
+A fully typed public function can supply the same word types. At the
+outermost level of its body, write a direct call, return a call such as
+`return next(cfg.x)?`, or test its outcome with `if try within cfg.x cfg.high`.
+Use explicit private input types
+inside nested public scopes, where a local can shadow a formal place.
 
 ## Read both exits of a procedure
 
@@ -328,6 +337,11 @@ Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
 is required. Both words default to one. A type, default, field selection
 or signature splice ends an input group. Keep a comma to end an untyped
 group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
+
+A mode applies to the whole group. Without a type annotation, each name
+keeps its own default type. In the [bit writer](../core/std/bit_writer.vive),
+`fn bits_write edit dst pos, width value` edits a mutable byte view and a
+word cursor. The comma ends the edited group. `width` and `value` are read-only.
 
 Without parentheses, write `fn add x:word step:word=1 -> word = x +% step`.
 `add(5)?` returns 6. The [bitmap operations](../core/std/bitmap.vive)
@@ -390,7 +404,13 @@ a call or a constructor on the next line. A nested group can wrap too.
     min(limit, x + 1))?
 ```
 
-In this indented file, `fn width` exports the procedure. You can also
+In an indented call statement, `advance edit dst count ?` means
+`advance(edit dst, count)?`. Each mode applies to one visible place.
+Repeat it for another owner, as in `if try choose move left move right key`.
+Keep a borrow together as `&src`. [Examples with both exits](../core/tests/integration/source_forms/frame_places.py)
+
+In this indented file, the newline ends each statement. Omit the trailing
+semicolon. `fn width` exports the procedure. You can also
 write `pub fn width`. To use braces and semicolons, start the file
 with a module declaration such as `module dimensions;`. In that
 module, write `pub fn` to export a procedure.
@@ -2246,8 +2266,9 @@ declaration templates that follow the selection. With
 `codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
 A later `static codes` block can use `Phase.len` and `Phase::Done`.
-If two opened prefixes supply `Phase`, the diagnostic gives both names.
-Use `LanePhase` or select `types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
+A type such as `u8[Phase.len]` reserves one byte per member.
+If two opened prefixes supply `Phase`, use `LanePhase` or select
+`types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
 ### Declare types under one public prefix
 
@@ -2783,6 +2804,10 @@ On success, release it with the returned disposer after its last use.
 See the [pin example](../core/std/native-services.md#reference-counted-native-storage)
 for a library owner that handles disposal.
 
+For a typed view, you can declare `type Item<T> = Row<T>` before
+`record Row<T> repr C amount:T derive copy forget`. A function with
+`edit rows:mutview<Item<word>>` can write `rows[i].amount += 1`.
+
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
 Counts can use hexadecimal or digit separators, as in `u8[0x10]` or `u8[1_024]`.
@@ -2792,9 +2817,10 @@ calls. For example, `sizeof<u8[4]>()` returns 4, and
 `keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
 With a receiver, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
-In frame source, counts in aliases and fields can use parentheses.
-Keep the expression together. For example, declare
-`type Row = u8[(Width.len+1)*2]` and write `sizeof<Row>()`.
+In aliases and fields, counts can use parentheses. A braced module can
+declare `pub type Row = u8[(2+3)*4];`. In frame source, a count can
+also use named values, as in `type Row = u8[(Width.len + 1) * 2]`.
+Use `sizeof<Row>()` in a call.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
 typed fields below `host Group`. In a braced module, use
@@ -2804,8 +2830,10 @@ and refuses if `i` is outside the slice. You can name the borrow with
 Write `view row := group.rows[i]` when you want the compiler to require a
 host record or slice at this binding. If `view` is the name of a tuple
 result, separate it from the next name, as in `view, n := pair()?`.
-A copy such as `saved := rows` borrows the same records. After a callback
-that can replace them, project `group.rows` again.
+Fields and slice elements are read-only. To edit a scalar locally, copy
+it with `amount := row.amount`. A copy such as `saved := rows` borrows
+the same records. To update the original, call the host. After a callback
+that can replace the records, project `group.rows` again.
 [Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
 
 To keep a native region borrowed after a helper returns, name the

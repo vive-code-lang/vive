@@ -27,7 +27,7 @@ theorem Worker.denied (w : Worker k n p q) (u : Given (Absent k n)) :
     exact ⟨_,(unique _).mpr ⟨rfl,mem,state⟩,published effect⟩
 
 def Worker.faultMemory (w : Worker k n p q) (u : Given (Available k n)) (after : Memory) :=
-  ParallelReturn.unwind [w.call.saved u] after
+  Machine.unwindStack [w.call.saved u] after
 
 def Worker.Live (w : Worker k n p q) (u : Given (Available k n)) (oracle : Provider.Oracle σ) (host : σ) :=
   ∀ ok slots after final, w.call.handlerRun u oracle host (.returned ok slots) after final →

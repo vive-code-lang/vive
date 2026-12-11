@@ -10,7 +10,7 @@ namespace Requested
 open Core Core.Reference
 open Region.Reference (World Local activation actual)
 open Region (Walk)
-open Region.Reference (step withStack ended step_unstack)
+open Region.Reference (step withStack ended)
 open Machine (Continuation)
 
 theorem split_stack (x : Region.Reference.State σ) (tail : List Continuation)
@@ -34,7 +34,7 @@ theorem split_stack (x : Region.Reference.State σ) (tail : List Continuation)
       | @cons _ _ y _ _ _ s rest =>
         rcases y with ⟨y,b⟩
         obtain ⟨rfl,raw⟩ := s
-        obtain ⟨v,ran,rfl⟩ := step_unstack raw
+        obtain ⟨v,ran,rfl⟩ := Provider.Step.under_iff.mp raw
         rcases ih (_,b) rest with ⟨val,first,path,eq⟩|⟨i,out,j,done,u,v,count⟩
         · exact .inl ⟨val,first,Walk.cons (left := []) ⟨rfl,ran⟩ path,eq⟩
         · exact .inr ⟨i+1,out,j,done,Walk.cons (left := []) ⟨rfl,ran⟩ u,v,by omega⟩

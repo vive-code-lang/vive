@@ -39,8 +39,14 @@ fn run(data:bytes) -> n:word = count(borrow(data)?)?
     slice_loan = """fn count(data:view<word>) -> n:word = data.len
 fn caller(data:slice<word>) -> n:word = count(data)?
 """
+    forward = """type Item<T> = Row<T>
+record Row<T> repr C amount:T derive copy forget
+fn increment(edit rows:mutview<Item<word>>, i:word) -> value:word
+  rows[i].amount += 1
+  return rows[i].amount
+"""
     packed = PACKED.read_text()
-    for text, accepted in ((fields, True), (escape, True), (window, True),
+    for text, accepted in ((fields, True), (escape, True), (window, True), (forward, True),
                            (packed, True), (packed.replace('2,2', '1,2'), False),
                            (packed.replace('3..5', '2..4'), False),
                            (slice_loan.replace('view<', 'mutview<'), False),

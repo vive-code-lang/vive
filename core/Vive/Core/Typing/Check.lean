@@ -96,16 +96,22 @@ private theorem checkSite_iff :
   cases point : notes.point q.decl.name pc <;> cases ins : q.code[pc]? <;>
     simp [checkSite,Site,point,ins,checkInstruction_iff]
 
-private def checkProc (get : Proc → Env) (notes : Notes) (q : CheckedProc) : Verdict := do
-  let g := get q.decl
+private def checkProc (p : Checked) (notes : Notes) (get : {r // r = (env p · notes.plan)})
+    (records : RecordIndex p.records) (q : CheckedProc) : Verdict :=
+  let g := get.val q.decl
+  have same : g.records = p.records := by unfold g; rw [get.property]; rfl
+  letI : Decidable (Signature g) := decideSignature g (same.symm ▸ records)
   let issue := Certification.Failure.mk q.decl.name none
-  require (issue "ill-formed slot or signature") (Boundary g notes)
-  if body q then
-    require (issue "missing or incompatible entry context") (0 < q.code.size ∧ Flows g notes 0 ⟨entry g,none⟩)
-    each (checkSite g notes q) (List.range q.code.size)
-  else require (issue "expected a declaration without a body") (q.code.isEmpty = true)
+  do
+    require (issue "ill-formed slot or signature") (Boundary g notes)
+    if body q then
+      require (issue "missing or incompatible entry context") (0 < q.code.size ∧ Flows g notes 0 ⟨entry g,none⟩)
+      each (checkSite g notes q) (List.range q.code.size)
+    else require (issue "expected a declaration without a body") (q.code.isEmpty = true)
 
-private theorem checkProc_iff : checkProc (env p · notes.plan) notes q = .ok () ↔ Procedure p notes q := by
+private theorem checkProc_iff (get : {r // r = (env p · notes.plan)}) (records : RecordIndex p.records) :
+    checkProc p notes get records q = .ok () ↔ Procedure p notes q := by
+  obtain ⟨_,rfl⟩ := get
   cases present : body q <;> simp [checkProc,Procedure,present,checkSite_iff,and_assoc]
 
 private def checkProtocols (p : Checked) (notes : Notes) : Verdict :=
@@ -122,16 +128,19 @@ def check (p : Checked) (root : String) (notes : Notes) : Except Failure Unit :=
   require ⟨root,none,"entry has no Core body"⟩ (Found (p.findProc? root) (fun q => body q))
   require ⟨root,none,"ambiguous procedure or nominal type"⟩
     ((p.procs.map (·.decl.name)).Nodup ∧ (p.records.map (·.name)).Nodup)
-  each (fun r => require ⟨root,none,"ill-formed fields of " ++ r.name⟩ (Nominal p.records r)) p.records
+  let records := RecordIndex.prepare p.records
+  let find : RecordIndex p.records := ⟨fun name => records.get.val name, records.get.property⟩
+  each (fun r => @require ⟨root,none,"ill-formed fields of " ++ r.name⟩
+    (Nominal p.records r) (decideNominal find r)) p.records
   require ⟨root,none,"unjustified call preservation"⟩ (CallFrame.validates p notes.plan)
   require ⟨root,none,"a stored component lacks a required permission"⟩ (Closed p.records notes.permissions)
   require ⟨root,none,"an aliased input or its forwarded bank is writable"⟩ (Retains p notes.active notes.shared)
   checkProtocols p notes
-  each (checkProc (environments p notes.plan).val notes) p.procs
+  each (checkProc p notes (environments p notes.plan) find) p.procs
 
 /-- Both success and rejection agree with the independent typing judgment. -/
 theorem check_iff : check p root notes = .ok () ↔ WellTyped p root notes := by
-  simp only [check,(environments p notes.plan).property,sequence_iff,require_iff,each_iff,checkProtocols_iff,checkProc_iff,and_assoc]
+  simp only [check,sequence_iff,require_iff,each_iff,checkProtocols_iff,checkProc_iff,and_assoc]
   exact ⟨fun ⟨a,b,c,d,e,f,g,h,i⟩ => ⟨a,b,c,d,e,f,g,h,i⟩,
     fun t => ⟨t.entry,t.procedures,t.records,t.fields,t.preservation,t.permissions,t.shared,t.grants,t.atProc⟩⟩
 

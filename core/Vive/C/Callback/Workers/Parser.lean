@@ -157,7 +157,7 @@ def fromTokens (l : Layout) (ts : Tokens) (extend : Extension) : Option Code := 
       | none => plain
       | some extra => fun t => extra t <|> plain t
     (Scalar.Parser.labelledBlocks read body).map ([],·)
-  let w ← Scalar.Parser.readFunction (declarations exceptional) entries "" id (fun _ => some ts)
+  let w ← Scalar.Parser.readTokens (declarations exceptional) entries ts
   let vars ← allocate l 0 w.vars
   let extent := (vars.map (·.2.shape.width)).sum
   return ⟨w,←modes l w.params,extent,exceptional⟩

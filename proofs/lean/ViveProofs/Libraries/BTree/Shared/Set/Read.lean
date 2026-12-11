@@ -31,7 +31,7 @@ theorem lift (v : Arena) (get : Target p) (w : Body q (code get.name) 3)
       #[ref v.object,some t,binding v.toStore rank] m) :
     ∃ cost, Returns p pol cost (Machine.frame q (args v s none)) m rank.isSome (args v t (member v.toStore rank)) m := by
   let init := (Bank.empty.set 0 (loan v)).set 1 (some (wrap s))
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start w (n:=6) (s:=init) ?_ rfl
   refine At.borrow (w.site 0) v.object rfl ?_
   refine Records.unpack (w.site 1) [s] rfl ?_

@@ -51,7 +51,7 @@ private theorem scan (body : Body q code 4) (left : Position xs i as) (right : P
     refine At.write (body.site 10) 6 ys.size.toUInt64 rfl ?_
     refine At.write (body.site 11) 2 tag ?_ ?_
     · by_cases eq : i.toUInt64 = ys.size.toUInt64 <;> simp [tag,runOp,IR.Cmp.eval,readArg,liveAt,bind,Except.bind,
-        pure,Except.pure,state,Bank.put,Bank.set,eq,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+        pure,Except.pure,state,Bank.put,Bank.set,eq,packed_set,-Array.set!_eq_setIfInBounds]
     exact At.finish (body.site 12) (pair _ _ tag) rfl ⟨tag,rfl,rfl,rfl,finish right rfit⟩
   | cons a as ih =>
     refine load (body.site 1) rfl rfl (left.bound lfit) left ?_
@@ -76,7 +76,7 @@ private theorem scan (body : Body q code 4) (left : Position xs i as) (right : P
         let tag := Words.rank a b
         refine At.compute (body.site 6) 2 (select a b ne) ?_ ?_
         · by_cases lt : a < b <;> simp [runOp,IR.Cmp.eval,readArg,liveAt,bind,Except.bind,pure,Except.pure,
-            Bank.put,Bank.set,lt,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+            Bank.put,Bank.set,lt,packed_set,-Array.set!_eq_setIfInBounds]
         exact At.finish (body.site 7) (pair _ _ tag) rfl ⟨tag,rfl,rfl,rfl,Rank.head ne⟩
 
 theorem fromInitial (body : Body q code 4) (initial : UInt64) : RelatedFrom initial .order p q .owner := by

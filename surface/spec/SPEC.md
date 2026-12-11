@@ -462,8 +462,11 @@ In a plain Core-facing file, a local monomorphic private helper MAY omit word
 input types when exact constraints determine them. A direct positional physical
 call supplies the explicit type of each caller place. A direct private logical
 call equates its actual formal's cell with the corresponding callee input cell.
-Only explicit header annotations, declared defaults and explicitly typed physical
-caller/local places supply ground contracts. Literals, name spellings and body
+In the outermost body scope of a typed public logical caller, its formal
+places supply their declared types. Nested public scopes can shadow those
+places and require explicit private input types. Only header annotations,
+declared type defaults and explicitly typed physical caller/local places
+supply ground contracts. Literals, name spellings and body
 arithmetic MUST NOT select a word default. Every missing input MUST resolve to
 exactly `word`; exact conflicting contracts or unresolved cells MUST refuse.
 
@@ -475,14 +478,20 @@ The input types of `private fn relay: Bounds` come from `Bounds`.
 If `Bounds` contains `..limits:Pair`, a member such as `limits.high`
 is a direct formal place. It can supply type evidence just like a
 separately written input.
-A logical call can omit a trailing defaulted input. A parameter written
+A logical call can omit trailing defaults or name later inputs in
+declaration order. For example, `limit(limits.x, ceiling:limits.bound)?`
+can skip a defaulted `floor` before `ceiling`. The supplied place
+determines the type of the named input. A parameter written
 `limit:word=7` supplies its declared type to the component. A parameter
 written `limit=7` still needs its type from a declaration or a caller
 that supplies the argument.
 
 The private-call extension accepts direct call statements in a separate
 body, optionally followed by `?`. Write `within(x limits.high)?` or
-`within x limits.high ?`. Each actual MUST be a direct formal place.
+`within x limits.high ?`. A direct call can supply the whole returned
+value, as in `return next(x)?`, or the entire outcome test before an
+indented body, as in `if !try within x limits.high`.
+Each actual MUST be a direct formal place.
 In `valid(valid)?` only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any `edit`, `move` or
 `&` mode on an argument. Private inference does not
@@ -560,10 +569,11 @@ Both forms share the same provider.
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. A file path opens the short
 names of public procedures in a typed module. A local declaration takes
-precedence, including a private one. Two paths to the same module count once.
-If two imported files expose `value`, a short call is ambiguous in either
-order, including in a registered package module. Write `import alpha as a`
-and call `a.value(x)?` to select one.
+precedence, including a private one. In a registered package module, its
+public procedures can be declared in another file of that module. Two paths
+to the same imported module count once. Without a local declaration, a
+short call to `value` offered by two files is ambiguous in either import
+order. Write `import alpha as a` and call `a.value(x)?` to select one.
 A qualifier is one identifier, even when the imported module name has
 several parts. It belongs to the file that declares it. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`
@@ -611,7 +621,8 @@ or generated table, put the `types` selection before its first use.
 The projection reads the local code families declared so far and the
 visible imported families. If a record and a code family
 both match a short name in a static loop, choose one explicitly or use
-its full name. Column schemas and literal array dimensions use the
+its full name. An array count can use either spelling, as in
+`u8[Phase.len]` or `u8[LanePhase.len]`. Column schemas use the
 declared family name.
 
 A file may declare one `namespace types Lane`. Each subsequent `struct`,
@@ -863,9 +874,12 @@ storage rules. For example, `&T[]` expands to `ref<slice<T>>`, and
 These forms work in aliases, signatures, locals, fields and explicit
 type arguments on frame calls. For example, `sizeof<u8[4]>()` and
 `sizeof<array<u8,4>>()` both return 4. A count in a call can use
-unparenthesized arithmetic such as `u16[Width.len+1]`. Frame aliases and
-fields also accept grouped counts. For example, declare
-`type Row = u8[(Width.len+1)*2]` and use `Row` in the call.
+unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
+count, declare `type Row = u8[(Width.len + 1) * 2]` and use `Row` in the
+call. Spaces around operators and parentheses are optional.
+Aliases and fields in a braced module evaluate counts using integer
+literals, parentheses and the same exact arithmetic. For example,
+`pub type Row = u8[(2+3)*4];` declares a row of 20 octets.
 
 Square brackets on a value select an element or window. If a comma
 separates two comparisons and the brackets index a visible place,
@@ -1018,6 +1032,8 @@ and binds `second` on success or `code` on refusal.
 [Both exits](../../core/tests/integration/source_forms/frame_places.py)
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
+
+In a call statement or a `try` condition without parentheses, an unbound `edit` or `move` before a visible place marks that operand alone. For example, `advance edit dst count ?` means `advance(edit dst, count)?`. Keep a label attached to the mode, as in `advance dst:edit total by:n ?`. Write `if try choose move first move second n` to transfer both owners. Keep a borrow attached to its place as `&src`. A visible place named `edit` or `move` remains positional. To introduce a destination with either spelling immediately before an existing place, separate the operands with a written comma, as in `invoke pair(n, edit, saved)?`. [Scoped modes and ownership on both exits](../../core/tests/integration/source_forms/frame_places.py)
 
 In a logical call or constructor, spaces can separate a group of names, literals and paths such as `rows[i].value`. For example, `Point(x y)` initializes two fields, `max(p.x p.y)` reads the larger one and `if try ordered(a b)` tests a call with two operands. Commas separate these groups from other arguments, as in `update(edit dst, x y, count + 1)?`. An operator keeps its expression together, so `max(x -y, 0)` compares the difference with zero. The reader uses the static row syntax after substituting values, so a template can supply an argument mode. The callee’s signature then checks the operand count. [Call examples](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
@@ -2098,7 +2114,9 @@ dependency order. Packages retain the resulting literal rows.
 
 A static list in a procedure or a `static codes` declaration can continue on later lines inside its brackets. Row expansion finishes before call parsing, so each interpolated procedure name sees the row that supplied it. [Multiline example](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
-Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset. A top-level loop can select an earlier family from the same file, including an instantiated or derived family. It can also select an imported literal `codes` family, an explicitly named `static codes` family from a direct or transitive import with no import path back to the consumer, or a resolved family in a package header. Names generated by imported declaration templates become available in procedure bodies after expansion. It accepts both single names and tuples. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+Inside a logical procedure, `static for name in Color` binds one name at a time from a visible code family. Expansion follows declaration order, including when the assigned integers are sparse or decrease. For the first row of `Color` above, `Color::name` and `Color::{name}` both select `Color::Red`. The call `shade_{name}(sample)` selects `shade_Red(sample)`. A literal list can select a subset.
+
+A top-level loop accepts single names and tuples. It can select an earlier family from the same file, an imported literal family or a resolved family in a package header. If a direct or transitive import has no path back to the consumer, its generated code families and tables are also visible, including names computed by templates. Its generated nominal types participate in short-name selection. Within an import cycle, generated names from another file become available to procedure bodies after declaration expansion. Each row generates declarations, and the incoming arithmetic mode resumes after the loop. [Static code iteration](../../core/design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
 For a code family with columns, `static for (member, event, cost, text) in Action` binds the member first, then all three attributes of the same row in schema order. The tuple needs one distinct parameter per field, including the member. Unsigned fields yield word literals, floating fields yield their IEEE bit words, and byte fields yield quoted byte literals. `static for member in Action` selects only the member. Imported package headers provide the same rows to expansion. [Column example](../../core/design/packages.md#attach-attributes-to-named-codes) · [Row reader](../../proofs/lean/ViveProofs/Parser/Family/Table.lean)
 
@@ -3279,7 +3297,7 @@ destination-names = CORE-NAME, { CORE-NAME } ;
 (* A space-delimited call starts with a named operation. Its operands
    begin with a symbol, borrow, literal or forwarded range. Their parts are adjacent. *)
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
-logical-operand = ( [ "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
+logical-operand = [ place-path, ":" ], ( [ "edit" | "move" | "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
 logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
@@ -4831,7 +4849,7 @@ Nested acquisitions and calls compose if their ownership contracts agree. A shor
 <a id="s-owner-016"></a>
 **S-OWNER-012 through S-OWNER-016 - Marked failure and iteration-local ownership.** Write `using keep handle := acquire(args);` or `using replace handle := acquire(args);` when acquisition returns `Result[Owner,Error]`. On success, `handle` belongs to the enclosing lexical block. To leave that block successfully, the body must explicitly consume or transfer the owner. On acquisition refusal, cleanup starts with the previously acquired owners and the error from `acquire`.
 
-Each binding selects its own policy. Its finalizer must take the owner on both ordinary exits and return the enclosing error type on refusal. Cleanup visits each remaining marked owner exactly once, starting with the most recently acquired. After each finalizer returns, its binding determines which error continues to propagate.
+The acquisition error must have the enclosing Result’s error type. Each finalizer consumes its owner on both ordinary exits. With `using replace`, the finalizer’s error type must also match the enclosing Result. With `using keep`, it may differ because the current error survives. Cleanup visits each remaining marked owner exactly once, starting with the most recently acquired. After each finalizer returns, its binding determines which error continues to propagate.
 
 | Binding | Finalizer succeeds | Finalizer refuses |
 | --- | --- | --- |
@@ -7697,6 +7715,8 @@ A Core client can import these files and call `left_entry` and `right_entry`. Ex
 
 For a frame module, the default export name is the original procedure name. A different name adds a forwarding tail call with the same frame. The bare name MUST match `[A-Za-z_][A-Za-z_0-9-]*` and avoid all local and imported public procedure names, including generic names. A generic alias inherits the original type parameters and bounds. An explicit parameter list MUST match the original. Bundle symbols follow the same collision rule. Private names in other files remain available. Relocated file imports resolve to their original targets. At native export, `nativeC export FILE NAME C_SYMBOL` selects the Core entry and the C symbol separately. [Frame emission](../../core/Vive/Surface/Driver/Frame.lean)
 
+If a frame depends on a sibling's private grant, a compiler-generated private capture or an interface identity required by a generic implementation or dynamic receiver, the product imports the original file. The selected Core name remains callable. Only the defining file can use its private grants. The map covers instructions in the generated file and can be empty for a single import. [File and interface examples](../tests/component/test_named_exports.py)
+
 <a id="s-export-002"></a>
 **S-EXPORT-002 - Callable export groups.** Repeat `--entry NAME` in `emit-core-exports FILE --entry NAME ... --output-dir DIR` to select a nonempty ordered list of distinct public entries. You can name a bundled module, such as `std.words`, in place of `FILE`. A new project override invalidates the selection before publication. The command checks the source graph and writes an indexed Core file and source map for each selection. The manifest records each public API, Core entry, call strategy and the source revision. For value entries, `--calls` accepts `inline`, `shared` and `auto`. Each selected signature must satisfy its host ABI, including the declared access for builtin `Bytes` or `Words`. A nominal domain with either spelling stays scalar. [Group planner](../tools/export_groups.py) · [Value export driver](../../core/Vive/Surface/Driver/Request.lean)
 
@@ -7707,7 +7727,7 @@ For a frame module, the default export name is the original procedure name. A di
 
 For a value group, the running compiler checks the providers selected by bundled imports. `--core-library FILE` replaces that selection as in [S-BUILD-003](#s-build-003). Before publication, the provider sources and import targets MUST still match the captured graph. The manifest records its `provider_revision` separately from the Surface `revision`. Generated Core imports the original provider files by relative path. Those files remain dependencies when a consumer admits the products.
 
-Add `--bundle` to name the roots `bundle_entry_0`, `bundle_entry_1` and so on in selection order. The bundle adds `exports.vive`, an ordinary module importing the indexed products. Both the manifest and success response name it in the relative `core_module` field. Value products use private helpers under [S-EXPORT-001](#s-export-001). Frame products forward to the imported source procedures. To build a native library from the module, use Core's `nativeC export-many` with explicit root and symbol pairs. Emission finishes at Core source. [Group corpus](../tests/export-groups/PLAN.md) · [Read-only group cases](../tests/export-groups/views/CONTRACT.md)
+Add `--bundle` to name the roots `bundle_entry_0`, `bundle_entry_1` and so on in selection order. The bundle adds `exports.vive`, an ordinary module importing the indexed products. Both the manifest and success response name it in the relative `core_module` field. Value products use private helpers under [S-EXPORT-001](#s-export-001). Frame products forward to the imported source procedures. Each forwarding file imports the builtin protocols used by the selected frame and declares its original grants. To build a native library from the module, use Core's `nativeC export-many` with explicit root and symbol pairs. Emission finishes at Core source. [Group corpus](../tests/export-groups/PLAN.md) · [Read-only group cases](../tests/export-groups/views/CONTRACT.md)
 
 **Publishing a group.** The destination MUST be absent, including empty directories and dangling symlinks. Every selection and product MUST validate before reserving the directory. The source bytes and logical import targets MUST still match the checked graph before publication. The command publishes `manifest.json` only after writing all products and completing the final freshness check. A validation failure MUST NOT publish a prefix or overwrite existing contents. An abrupt exit may leave a directory without a manifest. Treat the directory as incomplete and use a fresh destination on retry.
 
@@ -8033,7 +8053,7 @@ Each target advertises supported numeric families, layouts, foreign capabilities
 #### Build an executable with fixed inputs
 
 <a id="s-build-001"></a>
-**S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. The resulting executable emits Core observation JSON with raw word payloads. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
+**S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. For a framed procedure, the generated `main` preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
 
 `--opt s` selects `-Os` and removes unused sections at link time. Linux uses separate function and data sections with `--gc-sections`. macOS uses `-dead_strip`. The other optimization levels are `0` and `2` (default). All strategies MUST preserve the observation protocol and program outcomes. Unsupported flags must fail without silently switching strategies. The driver compiles and links to a temporary file beside the destination, sets executable permissions and renames it into place. A compiler or linker failure preserves any existing target's bytes and permissions. [Native build driver](../../core/Vive/Surface/Driver/Native.lean) · [Size and publication cases](../tests/build/size/README.md)
 

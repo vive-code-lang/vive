@@ -8,26 +8,6 @@ open Vive.Core Reference Library
 
 namespace Keys
 
-@[simp] theorem packed_index (s : Bank) (bound : i < (packed n s).size) : (packed n s)[i] = s i := by
-  simp [packed]
-
-theorem packed_at {s : Bank} (room : i < n) : (packed n s)[i]! = s i := by
-  simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room]
-
-theorem packed_set (s : Bank) (i : Nat) (v) : (packed n s).set! i v = packed n (s.set i v) := by
-  rw [Array.set!_eq_setIfInBounds]
-  apply Array.ext
-  · simp
-  intro j hi hj
-  have room : j < n := by simpa using hj
-  suffices eq : ((packed n s).setIfInBounds i v)[j]? = (packed n (s.set i v))[j]? by
-    simpa only [getElem?_pos ((packed n s).setIfInBounds i v) j hi,getElem?_pos (packed n (s.set i v)) j hj,
-      Option.some.injEq] using eq
-  rw [packed_get _ room]
-  by_cases same : i = j
-  · subst j; simp [Bank.set,room]
-  · simp [Bank.set,room,same]
-
 theorem pair_bank (x y : Value) (r : UInt64) (n : Nat) :
     pair x y r ++ Array.replicate n none = packed (n+3) (Words.bank x y r) := by
   apply Array.ext

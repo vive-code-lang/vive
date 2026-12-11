@@ -8,7 +8,6 @@ import Vive.Core.Reference.Interleaving.CallTree.Flow
 namespace Vive.Core.Reference.Interleaving.CallTree
 
 open Machine (Frame Continuation)
-open ParallelReturn (resumeCaller)
 open Scheduler (Activation Task World)
 open Vive.Memory (Interleave)
 variable {d : Hosted.Driver σ} {o : Observe α}

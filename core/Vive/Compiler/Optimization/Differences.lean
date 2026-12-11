@@ -61,10 +61,10 @@ theorem replace (m : Hidden) (i : Nat) (s : Slots) (v : Option Value) : (m.revea
 
 def Inert (slot : Option Value) := slot.bind forget = none
 
-theorem write (m : Hidden) (new : release v = id) (old : Inert s[i]!) (hit : i ∈ m) :
-    m.view (s.set! i (some v)) = m.view s := by
+theorem overwrite (m : Hidden) (new : Inert x) (old : Inert s[i]!) (hit : i ∈ m) :
+    m.view (s.set! i x) = m.view s := by
   have hidden : m.visible i = false := by simp [visible,hit]
-  have discard : forget v = none := by simp [forget,new]
+  unfold Inert at new
   rw [CallInventory.value_eq_join] at old
   apply Array.ext_getElem?
   intro j
@@ -74,12 +74,16 @@ theorem write (m : Hidden) (new : release v = id) (old : Inert s[i]!) (hit : i �
     by_cases bound : i < s.size
     · rw [getElem?_pos s i bound] at old
       change s[i].bind forget = none at old
-      simp [Array.set!_eq_setIfInBounds,bound,old,discard]
+      simp [Array.set!_eq_setIfInBounds,bound,old,new]
     · simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,bound]
   · simp [view,Visibility.project,Array.set!_eq_setIfInBounds,same]
 
+theorem write (m : Hidden) (new : release v = id) (old : Inert s[i]!) (hit : i ∈ m) :
+    m.view (s.set! i (some v)) = m.view s :=
+  m.overwrite (by simp [Inert,forget,new]) old hit
+
 theorem unwind (m : Hidden) (s : Slots) (mem : Memory) :
-    (m.view s).foldr Visibility.dispose mem = s.foldr Visibility.dispose mem := by
+    releaseSlots (m.view s) mem = releaseSlots s mem := by
   apply Visibility.project_unwind
   intro i v _ _
   unfold forget
@@ -109,6 +113,19 @@ theorem Agree.live (eq : Agree m s t) (ok : m.visible i) : liveAt s i = liveAt t
   have at_ := congrArg (fun s => liveAt s i) eq
   simpa only [Hidden.view,Visibility.live ok] using at_
 
+theorem Agree.inert {i : Nat} (eq : Agree m s t) (old : Hidden.Inert s[i]!) : Hidden.Inert t[i]! := by
+  by_cases h : i < s.size
+  · have g : i < t.size := eq.size ▸ h
+    have both := congrArg (fun xs : Slots => xs[i]?) eq
+    simp only [Hidden.view,Visibility.project,Array.getElem?_mapIdx,getElem?_pos s i h,getElem?_pos t i g,
+      Option.map,Option.some.injEq] at both
+    simp only [Hidden.Inert,getElem!_pos s i h,getElem!_pos t i g] at old ⊢
+    cases vis : m.visible i <;> simp only [vis,Bool.false_eq_true,↓reduceIte] at both
+    · exact both.symm.trans old
+    · rwa [←both]
+  · rw [getElem!_neg t i (eq.size ▸ h)]
+    rfl
+
 theorem Agree.word (eq : Agree m s t) (ok : Visibility.argument m.visible a) : readArg s a = readArg t a := by
   have at_ := congrArg (fun s => readArg s a) eq
   simpa only [Hidden.view,Visibility.word ok] using at_
@@ -127,7 +144,7 @@ theorem Agree.public_ (eq : Agree m s t) (ok : ∀ i ∈ m, count ≤ i) : Visib
   simp only [Hidden.view,Visibility.get yes] at both
   rw [CallInventory.value_eq_join,CallInventory.value_eq_join,both]
 
-theorem Agree.unwind (eq : Agree m s t) : s.foldr Visibility.dispose mem = t.foldr Visibility.dispose mem := by
+theorem Agree.unwind (eq : Agree m s t) : releaseSlots s mem = releaseSlots t mem := by
   rw [←m.unwind s mem,eq,m.unwind]
 
 theorem Agree.move (eq : Agree m s t) (args : List Nat) : Agree m (moveArgs s args) (moveArgs t args) := by

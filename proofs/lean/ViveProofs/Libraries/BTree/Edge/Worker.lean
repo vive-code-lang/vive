@@ -67,7 +67,7 @@ private theorem route (tree : Tree v addr lo hi depth) : Route p pol q m v last 
 theorem worker (valid : Valid v) : ∃ fuel, Returns p pol fuel (Machine.frame q (args v last none)) m
     (endpoint last 0 v.n).isSome (args v last (binding v.toStore (endpoint last 0 v.n))) m := by
   obtain ⟨_,nodes⟩ := Nodes.worker (p:=p) (m:=m) (pol:=pol) g.child v
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=10) (s:=slots v last Bank.empty) ?_ rfl
   refine At.call g.nodes (g.body.site 0) (fun s => (s.set 3 (ref v.table)).set 7 (reg v.root)) nodes rfl
     (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_

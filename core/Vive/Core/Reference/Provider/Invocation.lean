@@ -9,9 +9,6 @@ namespace Vive.Core.Reference.Provider
 
 open Machine
 
-def save (f : Machine.Frame) (args : List Nat) (parents : List (Nat × ByteView)) (yes no : Nat) : Continuation :=
-  ⟨{f with slots := moveArgs f.slots args},args,parents,yes,no⟩
-
 /-- The actual answer of an invocation with the prepared operands. -/
 def Invocation (p : Checked) (policy : RunPolicy) (oracle : Oracle σ) (callee : CheckedProc)
     (args : Slots) (m : Memory) (host : σ) (result : Stop) (mem : Memory) (final : σ) : Prop :=
@@ -51,12 +48,12 @@ theorem Execution.invoked
     (resolved : findProc p name = .ok callee) :
     Execution p policy oracle f stack m host result mem final ↔
       ∃ answer mid k, Invocation p policy oracle callee values m host answer mid k ∧
-        Continues p policy oracle (save f args parents yes no) stack answer mid k result mem final := by
+        Continues p policy oracle (f.save args parents yes no) stack answer mid k result mem final := by
   cases native : callee.decl.nativeLeaf with
   | none =>
     have ordinary : Machine.advance p policy f stack m =
-        .ok (.next (frame callee values) (save f args parents yes no :: stack) m) := by
-      simp [advance,site,prep,resolved,native,save,bind,Except.bind,pure,Except.pure]
+        .ok (.next (frame callee values) (f.save args parents yes no :: stack) m) := by
+      simp [advance,site,prep,resolved,native,Frame.save,bind,Except.bind,pure,Except.pure]
     rw [Execution.after ordinary]
     simp only [Invocation,native,After]
     exact under_iff (stack := [])

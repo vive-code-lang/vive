@@ -72,18 +72,17 @@ def Identifies (named : Named) (n : String) (i : ProcInstance) :=
 
 private theorem fromName_iff (unique : (named.map Prod.snd).Nodup) :
     (WorkerOrigins.build p named providers).identify n = some i ↔ Identifies named n i := by
-  unfold WorkerOrigins.build WorkerOrigins.identify Identifies
+  change (InstanceNames.reader named).get n = some i ↔ _
+  rw [InstanceNames.reader_eq]
+  unfold InstanceNames.instanceOf Identifies
   by_cases eq : named = []
   · simp [eq,eq_comm,concrete]
-  · let rows := named.map fun (i,k) => (k,i)
-    have distinct : (rows.map Prod.fst).Nodup := by simpa [rows,Function.comp_def] using unique
-    simp only [List.isEmpty_iff,eq,↓reduceIte,false_and,false_or]
-    rw [table_iff distinct]
+  · simp only [List.isEmpty_iff,eq,↓reduceIte,false_and,false_or,Option.map_eq_some']
     constructor
-    · intro hit
-      obtain ⟨⟨a,b⟩,m,same⟩ := List.mem_map.mp hit
-      cases same; exact m
-    · exact fun hit => List.mem_map.mpr ⟨(i,n),hit,rfl⟩
+    · rintro ⟨⟨a,b⟩,hit,rfl⟩
+      obtain ⟨member,rfl⟩ := findDecl?_member hit
+      exact member
+    · exact fun hit => ⟨(i,n),findDecl?_named unique hit,rfl⟩
 
 theorem assignment_iff {named : Named} (unique : (named.map Prod.snd).Nodup) :
     (WorkerOrigins.build p named providers).resolve q = some a ↔

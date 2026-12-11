@@ -61,11 +61,13 @@ For explicit annotations, `check_iff` gives the exact decision.
 Typing.check graph entry notes = .ok () ↔ Typing.WellTyped graph entry notes
 ```
 
-Each body needs an entry context. Each instruction needs valid operands and
-a compatible context on every possible outgoing edge. For example, a window
-check can refuse before a call starts, preserving the original frame. Once
-the call starts, the caller must handle both declared exits. Omitting a sparse
-refusal edge requires evidence of a vacancy on every incoming path. Structural
+The [signature rule](../Vive/Core/Typing/Signature.lean) checks slot types,
+backing views and both declared exits. Each body needs an entry context.
+Each instruction needs valid operands and a compatible context on every
+possible outgoing edge. A window check can refuse before a call starts,
+preserving the original frame. Once the call starts, the caller must handle
+both declared exits. Omitting a sparse refusal edge requires evidence of
+a vacancy on every incoming path. Structural
 permissions apply to each reachable component of a value, including recursive
 storage. A fork splits the grants and must account for each possible join.
 

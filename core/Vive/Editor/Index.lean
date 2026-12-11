@@ -12,6 +12,11 @@ open Lean (Json toJson)
 open Lean.Lsp (Location Range Position SymbolKind)
 open Surface (Token)
 
+structure Presentation where
+  detail : String
+  parameters : Array String := #[]
+  deriving Inhabited
+
 structure Symbol where
   name : String
   /-- The declaration key before a local spelling abbreviates it. -/
@@ -19,14 +24,18 @@ structure Symbol where
   kind : SymbolKind
   location : Option Location := none
   range : Range := (location.map (·.range)).getD default
-  detail : String
+  /-- Navigation only needs the location. Share the rendered signature
+      between hover, completion and signature help when requested. -/
+  presentation : Thunk Presentation := .pure default
   typeName : String := ""
   placeType? : Option Core.Ty := none
-  parameters : Array String := #[]
-  deriving Inhabited
+
+def Symbol.detail (s : Symbol) := s.presentation.get.detail
+
+def Symbol.parameters (s : Symbol) := s.presentation.get.parameters
 
 def Document.symbolAt (d : Document) (name : String) (ts : Token × Token) (kind : SymbolKind) (detail : String) : Symbol :=
-  {name,kind,location := some (d.atSpan ts),detail}
+  {name,kind,location := some (d.atSpan ts),presentation := .pure {detail}}
 
 def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : String) : Symbol :=
   d.symbolAt t.text (t,t) kind detail
@@ -163,7 +172,7 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
   let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)
   let some ty := view.map Prod.snd <|> declared e | return names
   return fun key => names key <|>
-    if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable,detail := ""} ty) else none
+    if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable} ty) else none
 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
@@ -244,7 +253,7 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
     let ty? := active.projectedType? lookup owner <|> receiver.bind (·.placeType?)
     if let some ty := ty? then
       for name in active.properties.names ty do
-        let member := {name,kind := .field,detail := name ++ ": word" : Symbol}
+        let member := {name,kind := .field,presentation := .pure {detail := name ++ ": word"} : Symbol}
         names := names.insert (owner ++ "." ++ name) member
     if let some key := ty?.map recordName <|> receiver.map (·.typeName) then
       let fields := i.fields[key]? <|> previous.bind (·.fields[key]?)

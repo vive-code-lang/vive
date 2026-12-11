@@ -64,9 +64,7 @@ theorem Lookup.exec_lookup (a : Lookup proc) (read : readArg slots (.reg 0) = .o
       match stack with
       | [] => .ok (.returned value.isSome after,mem)
       | k :: rest =>
-        exec program policy fuel
-          ⟨k.caller.proc, (if value.isSome then k.yes else k.no),
-            restoreArgs k.caller.slots k.args (restoreParents k.parents after)⟩ rest mem := by
+        exec program policy fuel (k.resume value.isSome after) rest mem := by
   cases found : a.table.words[index.toNat]? <;> cases stack <;>
     simp [exec,advance,a.load,a.run_op read,found,a.hit,a.miss,bind,Except.bind,pure,Except.pure]
 

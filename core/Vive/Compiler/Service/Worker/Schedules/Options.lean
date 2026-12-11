@@ -61,11 +61,24 @@ private structure Checkpoint (how : Starts) (defs : Definitions) (f : Goal → R
   fixed : Fixed scope (f probe) budget
   reached : Prefix how defs f probe scope cursor
 
+/-- Brent's cycle search keeps one frontier for an interval that
+    doubles each time it expires. A covered frontier refutes any
+    finite bound, even if the productive steps have a longer period. -/
+private structure Interval (how : Starts) (defs : Definitions) (scope : Domain) (states : List State) where
+  origin : List State
+  length : Nat
+  remaining : Nat
+  earlier : ∀ cfg, scope.has cfg → Frontier.From defs cfg how origin states
+
+private def Interval.start (states : List State) (length := 1) : Interval how defs scope states :=
+  ⟨states,length,length,fun _ _ => .refl states⟩
+
 /-- A weaker goal accepts every successful layer. At a rejected
     layer, retain the incoming frontier. -/
 private def loop (how : Starts) (defs : Definitions) (probe : Goal)
     (finish : ∀ part, Refines part domain → Checkpoint how defs f probe part → Build part goal)
     (spent : Nat) (states : List State) (fuel : Nat) (scope : Domain) (sub : Refines scope domain)
+    (since : Interval how defs scope states)
     (valid : Prefix how defs f probe scope ⟨spent,states,fuel⟩) : Build scope goal :=
   match fuel,states with
   | remaining,[] => finish scope sub ⟨⟨spent,[],remaining⟩,some spent,fun cfg ok => by
@@ -82,15 +95,24 @@ private def loop (how : Starts) (defs : Definitions) (probe : Goal)
           rw [same_layer ready ok,shift]
           rfl, fun cfg ok => valid cfg (smaller cfg ok)⟩
       | some ys =>
-        match Frontier.build (s::rest) ys with
+        match Frontier.build (s::rest) since.origin ys with
         | .persistent repeated =>
           have exhausted : Prefix how defs f probe part ⟨spent,s::rest,0⟩ := fun cfg ok want accepts => by
             have same := (same_layer (want := want) ready ok).trans (accepts.layer shift)
-            rw [valid cfg (smaller cfg ok) want accepts,Cursor.run,C.Service.Body.Scheduling.persistent same repeated]
+            have unbounded : search defs cfg how want (n+1) (s::rest) = none := by
+              cases repeated with
+              | inl now => exact C.Service.Body.Scheduling.persistent (.refl _) same now
+              | inr past => exact C.Service.Body.Scheduling.persistent (since.earlier cfg (smaller cfg ok)) same past
+            rw [valid cfg (smaller cfg ok) want accepts,Cursor.run,unbounded]
             rfl
           finish part smaller' ⟨⟨spent,s::rest,0⟩,none,fun cfg ok => exhausted cfg ok probe (.refl probe),exhausted⟩
         | .next next exact_ =>
-          loop how defs probe finish (spent+breadth (s::rest)) next n part smaller'
+          let interval : Interval how defs part next :=
+            if since.remaining == 1 then .start next (2*since.length)
+            else ⟨since.origin,since.length,since.remaining-1,fun cfg ok => by
+              rw [exact_]
+              exact (since.earlier cfg (smaller cfg ok)).next ((same_layer ready ok).trans shift)⟩
+          loop how defs probe finish (spent+breadth (s::rest)) next n part smaller' interval
             (fun cfg ok want accepts => by
               simp only [exact_,valid cfg (smaller cfg ok) want accepts,Cursor.run,search]
               rw [same_layer ready ok,accepts.layer shift]
@@ -102,7 +124,7 @@ def examineWith (how : Starts) (defs : Definitions) (main : C.Service.Wrapper) (
   | none => finish scope none (fun _ x => x) (by intro cfg _; simp [examine,start])
   | some a => loop (f := fun want cfg => examine defs cfg main want fuel g how) how defs want
       (fun part sub seen => finish part seen.budget sub seen.fixed)
-      0 [bootAt g a] fuel scope (fun _ x => x)
+      0 [bootAt g a] fuel scope (fun _ x => x) (.start _)
       (by intro cfg _ _ _; simp [Cursor.run,examine,start])
 
 def examineAt (defs : Definitions) (main : C.Service.Wrapper) (want : Goal) (fuel : Nat) (g : Granularity)
@@ -124,7 +146,7 @@ private def Checkpoint.resume
     loop (f := pos.run how defs) how defs want (fun last smaller seen =>
       finish last seen.budget smaller (fun cfg ok =>
         (saved.reached cfg (sub cfg (smaller cfg ok)) want accepts).trans (seen.fixed cfg ok)))
-      pos.spent pos.states pos.fuel part (fun _ x => x) (by intro cfg _ _ _; rfl)
+      pos.spent pos.states pos.fuel part (fun _ x => x) (.start _) (by intro cfg _ _ _; rfl)
 
 /-- Search a shared prefix before determining each final observation. -/
 def sharedPrefix (how : Starts) (defs : Definitions) (main : Wrapper) (fuel : Nat)
@@ -136,7 +158,7 @@ def sharedPrefix (how : Starts) (defs : Definitions) (main : Wrapper) (fuel : Na
   | some a =>
     loop (f := fun want cfg => examine defs cfg main want fuel g how)
       how defs probe (fun part _ seen => done part seen.resume)
-      0 [bootAt g a] fuel scope (fun _ x => x)
+      0 [bootAt g a] fuel scope (fun _ x => x) (.start _)
       (by intro cfg _ _ _; simp [Cursor.run,examine,start])
 
 end Vive.Compiler.Service.Worker.Schedules

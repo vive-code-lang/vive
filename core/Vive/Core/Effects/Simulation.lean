@@ -30,9 +30,7 @@ def Follows (env : Handles) (t : Thread) : Action Thread → Reference.Machine.N
 theorem Tracks.returned {stack : List Reference.Machine.Continuation} (tracks : Tracks env t f stack) (ok) (mem) :
     Follows env t (t.returned ok) (match stack with
       | [] => .stop (.returned ok f.slots) mem
-      | k::ks => .next {k.caller with
-          pc := if ok then k.yes else k.no
-          slots := Reference.restoreArgs k.caller.slots k.args (Reference.restoreParents k.parents f.slots)} ks mem) := by
+      | k::ks => .next (k.resume ok f.slots) ks mem) := by
   cases saved : t.saved <;> have held := tracks.stack <;> rw [saved] at held
   · cases held
     simp only [Thread.returned,saved,Follows]

@@ -9,14 +9,15 @@ namespace Vive.Core.Reference.Interleaving.Schedule
 private theorem additional_kept (ran : runOp policy s m op = .ok out) (away : preserves.additional i op) :
     out.slots[i]? = s[i]? := by
   cases op <;> try contradiction
+  all_goals dsimp only [preserves.additional] at away
   case host h =>
     obtain ⟨⟨_,value⟩,_,done⟩ := Result.bind_ok ran
     dsimp only at done
     cases dst : h.destination <;> cases value <;> simp only [dst] at done <;> cases done <;> try rfl
-    simp only [preserves.additional,dst,bne_iff_ne,ne_eq,Option.some.injEq] at away
+    simp only [dst,bne_iff_ne,ne_eq,Option.some.injEq] at away
     simp [Array.set!_eq_setIfInBounds,away]
   all_goals
-    simp only [preserves.additional,Bool.and_eq_true,bne_iff_ne] at away
+    simp only [Bool.and_eq_true,bne_iff_ne] at away
     apply (show Result.Ensures (fun e : Effect => e.slots[i]? = s[i]?) _ → _ from by
       intro h; unfold Result.Ensures at h; exact h _ ran)
     simp only [runOp]
@@ -37,34 +38,35 @@ theorem preserved (known : stable p q ins) (held : descriptor q i = true) :
 
 theorem primitive_kept (held : preserves p d i (.step op y n) = true)
     (ran : runOp policy s m op = .ok out) : out.slots[i]? = s[i]? := by
-  unfold preserves at held
-  split at held <;> rename_i eq <;> try { cases eq; cases ran <;> rfl }
-  · cases eq
+  have ordinary {op} (ran : runOp policy s m op = .ok out)
+      (cover : (Range.preservesSlot i op || preserves.additional i op) = true) :
+      out.slots[i]? = s[i]? :=
+    (Bool.or_eq_true_iff.mp cover).elim (Range.preservesSlot_sound ran) (additional_kept ran)
+  cases op
+  case borrowCell =>
     rcases FrameOccupancy.Composition.resident_read ran with stayed | ⟨_,_,_,_,_,_,written⟩
     · rw [stayed.2]
     · simp [written,Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
-  · cases eq
+  case borrow =>
     obtain ⟨_,_,done⟩ := Result.bind_ok ran
     cases done
     simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
-  · cases eq
+  case init =>
     obtain ⟨n,_,done⟩ := Result.bind_ok ran
     cases take : Reference.request policy m n.toNat with
     | mk ok mem =>
       cases ok <;> simp [take,pure,Except.pure,bind,Except.bind] at done <;> cases done
       · rfl
       · simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
-  · cases eq
-    rcases Bool.or_eq_true_iff.mp held with ordinary | extra
-    · exact Range.preservesSlot_sound ran ordinary
-    · exact additional_kept ran extra
-  · exact (eq op y n rfl).elim
+  case bank | protocol | choice | joinStart | call => cases ran <;> rfl
+  all_goals exact ordinary ran held
 
 theorem scheduled_kept (held : preserves p d i (.step op y n))
     (effect : Provider.Observed d op s ok t) : t[i]? = s[i]? := by
   cases effect <;> try rfl
   case cleared =>
-    have outside : i ∉ Provider.cleanup d := by simpa [preserves] using held
+    dsimp only [preserves] at held
+    have outside : i ∉ Provider.cleanup d := by simpa using held
     generalize Provider.cleanup d = ids at outside ⊢
     induction ids generalizing s with
     | nil => rfl

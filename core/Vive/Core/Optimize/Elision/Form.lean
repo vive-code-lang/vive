@@ -17,6 +17,10 @@ abbrev Terms := List (Variable × Int)
 
 namespace Terms
 
+/-- Propagating an inequality or changing its offset can preserve the linear part. -/
+@[inline] private def decEq (xs ys : Terms) : Decidable (xs = ys) :=
+  withPtrEqDecEq xs ys fun _ => decidable_of_iff (xs == ys) beq_iff_eq
+
 def insert (x : Variable) (k : Int) : Terms → Terms
   | [] => [(x,k)]
   | (y,j) :: ys =>
@@ -53,10 +57,15 @@ structure Form where
 /-- Carried bounds often share a form or its list of terms. -/
 instance : DecidableEq Form := fun a b =>
   withPtrEqDecEq a b fun _ =>
-    letI := withPtrEqDecEq a.terms b.terms fun _ => decidable_of_iff (a.terms == b.terms) beq_iff_eq
+    letI := Terms.decEq a.terms b.terms
     decidable_of_iff (a.offset = b.offset ∧ a.terms = b.terms) (by cases a; cases b; simp)
 
 namespace Form
+
+/-- With the same terms, a smaller or equal offset gives at least as strong a bound. -/
+def subsumes (f g : Form) : Bool :=
+  letI := Terms.decEq f.terms g.terms
+  decide (f.offset ≤ g.offset ∧ f.terms = g.terms)
 
 def literal (k : Int) : Form := ⟨k,[]⟩
 def term (x : Variable) : Form := ⟨0,[(x,1)]⟩

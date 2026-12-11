@@ -35,7 +35,7 @@ private theorem remove (site : q.code[pc]? = some (.step (.releaseEmpty i) y z))
     (no : 0<k → At p pol q n z m u P) : At p pol q n pc m u P := by
   by_cases zero : k=0
   · refine At.advance site (ok:=true) ?_ (ok zero)
-    simp [runOp,read,zero,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,read,zero,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · refine At.advance site (ok:=false) ?_ (no (Nat.pos_of_ne_zero zero))
     simp [runOp,read,zero,bind,pure,Except.bind,Except.pure]
 
@@ -47,7 +47,7 @@ def result (v : Arena) (x : Interval) (m : Memory) := if x.live then m else disp
 theorem worker (body : Body q code 7) (ok : Consuming v s x) :
     ∃ fuel, Returns p pol fuel (Machine.frame q #[some (value v s x)]) m (!decide x.live)
       #[finish v s x] (result v x m) := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (n:=8) (s:=Bank.empty.set 0 (some (value v s x))) ?_ rfl
   refine Records.unpack (body.site 0) (Step.fields v s x) rfl ?_
   refine remove (k:=x.length) (data:=s.cells) (body.site 1) rfl ?_ ?_
@@ -56,12 +56,12 @@ theorem worker (body : Body q code 7) (ok : Consuming v s x) :
     refine Resident.Stable.Scratch.drop (body.site 2) s.path rfl ?_
     refine Resident.Stable.Scratch.drop (body.site 3) v.nodes rfl ?_
     refine At.finish (body.site 4) #[none] rfl ?_
-    simp [StructuralKeys.Owned.output,finish,result,blank,dispose,retire,elements,ok.items.size,ok.same.size,ok.same.id_]
+    simp [Post.exact,finish,result,blank,dispose,retire,elements,ok.items.size,ok.same.size,ok.same.id_]
   · intro hit
     have live_ : x.live := by unfold Interval.live; unfold Interval.length at hit; omega
     refine Records.pack (body.site 5) (Step.fields v s x) rfl ?_
     refine At.finish (body.site 6) #[some (value v s x)] rfl ?_
-    simp [StructuralKeys.Owned.output,finish,result,live_]
+    simp [Post.exact,finish,result,live_]
 
 end Empty
 

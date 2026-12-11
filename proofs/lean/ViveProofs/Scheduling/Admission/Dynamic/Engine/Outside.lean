@@ -19,7 +19,6 @@ variable {cfg : RunOptions} {x : Memory × σ}
 open Interference (Member)
 open Serial (restored)
 open Machine (frame findProc)
-open Provider (save)
 
 def Beyond (p : Checked) (name : String) (q : Frame) :=
   ¬Member p name q.proc ∧ ∀ ts args ws y n, q.proc.code[q.pc]? ≠ some (.step (.call name ts args ws) y n)

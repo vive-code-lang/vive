@@ -57,12 +57,21 @@ private theorem components {root text : String} (h : Steps LabelField root s tex
       exact ⟨_,List.forall_mem_cons.mpr ⟨⟨ctx.step.member,name⟩,held⟩,same⟩
     · simp at first
 
+private theorem actualValue (f : Children child) : Children (ActualValue logical child) := by
+  intro m s e t arg ts ctx
+  unfold ActualValue at arg
+  split at arg
+  · obtain ⟨value,inner,rfl⟩ := arg
+    obtain ⟨next,held⟩ := f m inner ctx.step.step
+    exact ⟨next,.unary held⟩
+  exact f m arg ctx
+
 private theorem actual (f : Children child) : Children (CallActual logical child) := by
   intro m s e t arg ts ctx
   unfold CallActual at arg
   split at arg
   · obtain ⟨key,_,label,_,value,rfl⟩ := arg
-    obtain ⟨next,ok⟩ := f m value (ctx.next label.span)
+    obtain ⟨next,ok⟩ := actualValue f m value (ctx.next label.span)
     obtain ⟨_,_,_,names,_,rfl,_⟩ := label
     obtain ⟨xs,held,rfl⟩ := components names ctx.step
     refine ⟨next,.binary ?_ ok⟩
@@ -81,7 +90,7 @@ private theorem actual (f : Children child) : Children (CallActual logical child
       · exact .field source
     | pos value => exact .unary (fill value ctx.step)
     | neg _ value => exact .unary (.unary (fill value ctx.step.step))
-  exact f m arg ctx
+  exact actualValue f m arg ctx
 
 private theorem selector (f : Children child) : Add Term (Selector logical child) := by
   intro _ _ _ _ h _ ctx base

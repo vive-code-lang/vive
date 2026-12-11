@@ -11,13 +11,13 @@ open Reference
 
 private theorem reaches {proc : CheckedProc}
     (fetch : proc.code[pc]? = some (.step op yes no)) (legal : ok = true ∨ CallFrame.canRefuse op) :
-    (if ok then yes else no,transfer facts op ok) ∈ edges proc pc facts := by
-  cases ok <;> simp_all [edges,outcomes]
+    (if ok then yes else no,transfer facts op ok) ∈ edges proc pc facts :=
+  CallFrame.outcome fetch legal
 
 theorem edge_sound (valid : Valid facts s) (step : Reference.RawStep proc policy pc s dst t) :
     ∃ out, (dst,out) ∈ edges proc pc facts ∧ Valid out t := by
   cases step with
-  | jump atPC => exact ⟨facts,by simp [edges,outcomes,atPC],valid⟩
+  | jump atPC => exact ⟨facts,by simp [edges,CallFrame.outcomes,atPC],valid⟩
   | @op m instr out yes no atPC raw =>
     exact ⟨_,reaches atPC (CallFrame.ordinary raw),valid.primitive raw⟩
   | @scheduled instr yes no ok _ atPC event =>

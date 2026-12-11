@@ -135,7 +135,7 @@ events identifies each pending caller, its prior replies and the
 operands passed to its callee. `Interruption.Unwind.paired` gives
 the corresponding held frames, innermost first. `Handoff.left`
 gives the value of every saved slot after the transferred operands
-have left. The final memory applies `ParallelReturn.unwind` to
+have left. The final memory applies `Machine.unwindStack` to
 these frames in that order, starting from the supplier’s memory.
 `Exact.InertCallers` checks the slots left in each caller at a
 potentially faulting call. When these slots are inert,

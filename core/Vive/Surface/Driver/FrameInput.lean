@@ -30,8 +30,10 @@ namespace FrameRequest
 /-- Names visible from the exported root, before specialization. -/
 structure Physical where
   root : Source.Module
-  locals : Std.HashMap String (List Core.Slot)
+  locals : Std.HashMap String Core.Proc
   imported : Std.HashSet String
+  /-- Plain procedure text cannot carry the root's lexical authority or binding metadata. -/
+  retainSource : Bool
 
 def Physical.occupied (m : Physical) (name : String) : Bool :=
   m.locals.contains name || m.imported.contains name
@@ -49,40 +51,47 @@ structure Input where
 def capture (path : FilePath) (source : FileInput) (r : Json) :
     IO (Source.Files × Option Surface.Frontend × List String) := do
   let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
-  let dir := entry.parent.getD "."
-  let mut supplied := [(entry.toString,source.text)]
-  if let some obj := field? r "files" then
-    for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
-      let actual ← ModuleGraph.overlayPath (dir / name)
-      unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
+  let buffers ← providerBuffers entry (← IO.ofExcept (Authoring.fileOverrides r))
+  let supplied := (entry.toString,source.text) :: buffers.toList
   let graph := match source with
     | .raw _ => none
     | .modules graph => some graph
-  let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles r))
+  let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles r)) buffers
   let (files,values) ← Source.loadEntry entry supplied graph providers
   let selected := ((files.dependencies.getD entry.toString []).take providers.length).reverse
   return (files,values,selected)
 
 /-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
-private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Physical := Id.run do
+private def physicalModule (root : Source.Module) (program : Core.Program) : Physical := Id.run do
   let origin := root.file.getD ""
-  let mut args : Std.HashMap String (List Core.Slot) := {}
+  let mut locals : Std.HashMap String Core.Proc := {}
   let mut imported : Std.HashSet String := {}
-  for p in procs do
-    if p.origin == origin then args := args.insert p.name p.args
+  let mut retainSource := program.records.any (·.peer == some origin)
+  let mut members := false
+  for p in program.procs do
+    if p.origin == origin then
+      locals := locals.insert p.name p
+      if p.interfaceMember.isSome then members := true
+      if p.isPrivate && p.args.any (Identifier.privateName ·.name) then retainSource := true
     else if !p.isPrivate then imported := imported.insert p.name
+    else if p.peer? == some origin then retainSource := true
+  -- A plain method omits the interface identity required by generic
+  -- implementations and indirect calls through a dynamic receiver.
+  if members then
+    retainSource := retainSource || program.bindings.any (fun b => b.origin == origin && !b.params.isEmpty) ||
+      program.records.any (fun r => r.origin == origin && !r.vtable.isEmpty)
   let declarations := root.declarations.map fun d => Id.run do
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
-    let inferred := (args[Source.Targets.name p.name]?).elim [] (inferredLoanTypes p.frame)
+    let inferred := (locals[Source.Targets.name p.name]?).elim [] fun q => inferredLoanTypes p.frame q.args
     if inferred.isEmpty then return if p.frame.hasAccessModes then d.writeFrame p.frame else d
     let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
     let entry := p.frame.entry.map fun
       | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
       | field => field
     return d.writeFrame {p.frame with entry}
-  return ⟨{root with declarations},args,imported⟩
+  return ⟨{root with declarations},locals,imported,retainSource⟩
 
 /-- File capture has already succeeded. Preserve token diagnostics from
     lowering and classify pure Core refusals before crossing into IO. -/
@@ -98,7 +107,7 @@ def load (path : FilePath) (source : FileInput) (r : Json) : IO Input := do
   let checked ← admitted files (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
   return ⟨Frame.moduleName path.toString source.text,root,files,values?,providers,checked,
-    Thunk.mk (fun _ => physicalModule root program.procs)⟩
+    Thunk.mk (fun _ => physicalModule root program)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
     associate the checked text with a different destination. -/

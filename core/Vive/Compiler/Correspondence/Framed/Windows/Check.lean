@@ -28,7 +28,7 @@ def samples (xs : List Binding) := xs.flatMap fun b => [b.start,b.count]
 def Binding.Extent (b : Binding) (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) :=
   Grants.Extent p q pc (Grants.stride q b.carrier.owner) (some b.view.written.2) (some ⟨b.start,b.count⟩)
 
-private def Binding.checkExtent (b : Binding) (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat)
+private def Binding.checkExtent (b : Binding) (checks : Frame.Lifetime.Checks p q) (pc : Nat)
     (first : b.view.start.Known p.script b.start) (count : b.view.count.Known p.script b.count)
     (seen : b.start.Valid p q pc ∧ b.count.Valid p q pc) : Result (PLift (b.Extent p q pc)) := do
   let width := Grants.stride q b.carrier.owner
@@ -37,7 +37,7 @@ private def Binding.checkExtent (b : Binding) (p : Frame.Order.Program) (q : Che
     have a : b.view.cut.start.Known p.script b.start := by simpa [View.start,Cut.extent,same] using first
     have n : b.view.cut.count.Known p.script b.count := by simpa [View.count,Cut.extent,same] using count
     return ⟨.same (.inl plain.1) (.subrange ⟨⟨_,rfl,a⟩,seen.1⟩ ⟨⟨_,rfl,n⟩,seen.2⟩ plain.2.2)⟩
-  let ⟨actual,h⟩ ← Grants.extent p q pc width (some b.view.written.2) (b.view.cut.grant [])
+  let ⟨actual,h⟩ ← Grants.extent checks pc width (some b.view.written.2) (b.view.cut.grant [])
   if matched : actual = some ⟨b.start,b.count⟩ then return ⟨by rwa [matched] at h⟩
   throw "different byte extent for an explicit window"
 
@@ -47,7 +47,7 @@ abbrev Binding.Checked (b : Binding) (plan : Plan) (p : Frame.Order.Program) (q 
   b.view.start.Known p.script b.start ∧ b.view.count.Known p.script b.count ∧
   b.start.Valid p q inv.pc ∧ b.count.Valid p q inv.pc ∧ b.Extent p q inv.pc
 
-private def one (plan : Plan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (at_ : View) :
+private def one (plan : Plan) (checks : Frame.Lifetime.Checks p q) (inv : Invocation) (at_ : View) :
     Result {b : Binding // b.view = at_ ∧ b.Checked plan p q inv} :=
   match h : Capture.operand p.script (plan.names.place at_.parent) with
   | .ok (.reg slot) =>
@@ -57,9 +57,10 @@ private def one (plan : Plan) (p : Frame.Order.Program) (q : CheckedProc) (inv :
       | some parent => do
         let origin ← Carrier.check ⟨slot,parent⟩ p.graph q
         if written : at_.start.direct?.all (· == at_.start.value) ∧ at_.count.direct?.all (· == at_.count.value) then
-          if seen : a.Valid p q inv.pc ∧ b.Valid p q inv.pc then
+          letI := checks.available
+          if seen : a.Valid p q inv.pc ∧ b.Valid p q inv.pc then do
             let binding := Binding.mk at_ ⟨slot,parent⟩ a b
-            let extent ← binding.checkExtent p q inv.pc ⟨start,written.1⟩ ⟨count,written.2⟩ seen
+            let extent ← binding.checkExtent checks inv.pc ⟨start,written.1⟩ ⟨count,written.2⟩ seen
             return ⟨binding,rfl,⟨h,origin.down⟩,arg,⟨start,written.1⟩,⟨count,written.2⟩,seen.1,seen.2,extent.down⟩
           else .error s!"a coordinate of '{at_.parent}' may change before invocation"
         else .error s!"a coordinate of '{at_.parent}' has a different lexical value"
@@ -67,12 +68,12 @@ private def one (plan : Plan) (p : Frame.Order.Program) (q : CheckedProc) (inv :
     | .error e,_ | _,.error e => .error e
   | _ => .error s!"missing window parent '{at_.parent}'"
 
-private def bindViews (plan : Plan) (p : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) :
+private def bindViews (plan : Plan) (checks : Frame.Lifetime.Checks p q) (inv : Invocation) :
     (xs : List View) → Result {bs : List Binding // bs.map Binding.view = xs ∧ ∀ b ∈ bs, b.Checked plan p q inv}
   | [] => .ok ⟨[],rfl,by simp⟩
   | x::xs => do
-    let h ← one plan p q inv x
-    let tail_ ← bindViews plan p q inv xs
+    let h ← one plan checks inv x
+    let tail_ ← bindViews plan checks inv xs
     return ⟨h.val::tail_.val,by simp [h.property.1,tail_.property.1],List.forall_mem_cons.mpr ⟨h.property.2,tail_.property.2⟩⟩
 
 abbrev Layout (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc)
@@ -91,12 +92,12 @@ abbrev Sequence (xs : List Binding) (p : Frame.Order.Program) (last : Nat) :=
 def Plan.Valid (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∃ inv rows, plan.call p.script = .ok inv ∧ Layout plan src p q inv rows ∧ Sequence rows p inv.pc
 
-def Plan.check (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
+def Plan.check (plan : Plan) (src : Frame.Source) (checks : Frame.Lifetime.Checks p q) :
     Result (PLift (plan.Valid src p q)) := do
   match found : plan.call p.script with
   | .error e => throw e
   | .ok inv =>
-    let ⟨rows,origin,detail⟩ ← bindViews plan p q inv plan.args.views
+    let ⟨rows,origin,detail⟩ ← bindViews plan checks inv plan.args.views
     if same : (InvocationPlan.namedCall plan.target src p inv).toOption = some (InvocationPlan.Invocation.operation inv) then
       if uses : rows.map Binding.window = inv.windows ∧ (inv.windows.map (·.position)).Nodup then
         if ordered : (samples rows).Pairwise (fun x y => x.ready ≤ y.first) then
@@ -106,8 +107,8 @@ def Plan.check (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q :
       else throw "changed the windows of the selected call"
     else throw "changed the target of the window call"
 
-def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
+def all (src : Frame.Source) (checks : Frame.Lifetime.Checks p q) :
     (xs : List Plan) → Result (PLift (∀ site ∈ xs, site.Valid src p q)) :=
-  Certification.all fun x => (x.check src p q).mapError (fun e => s!"{x.target}: {e}")
+  Certification.all fun x => (x.check src checks).mapError (fun e => s!"{x.target}: {e}")
 
 end Vive.Compiler.Correspondence.Framed.Windows
