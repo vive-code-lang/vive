@@ -42,6 +42,17 @@ theorem dispatch_eq (c : Config) (summary : Summary α) (first) (state) :
     Ordered.run (priority c) first state (expand c summary) =
     Analysis.Worklist.run [first] state (visit c summary) := Ordered.run_eq _
 
+/-- Worklist clients use the entry declared by the procedure. The
+    scope's choice of name index does not change that entry. -/
+theorem walkStates_run :
+    walkStates p d code quiet plan summary materialize = (do
+      let slots := d.slots.toArray
+      let entry ← slots.mapM (entrySlot d)
+      let c := setup p d code slots quiet plan materialize
+      Analysis.Worklist.run [initial c entry] (empty code.size) (visit c summary)) := by
+  simp only [walkStates,dispatch_eq]
+  rfl
+
 /-- A successful source pass gives the exact initial inputs and a
     derivation of every popped edge, in order. Both the memoized
     inputs and the snapshots are those returned by the visitor. -/
@@ -51,10 +62,9 @@ theorem walkStates_iff :
     let c := setup p d code slots quiet plan materialize
     ∃ entry history, slots.mapM (entrySlot d) = .ok entry ∧
       Analysis.Worklist.Run (visit c summary) [initial c entry] (empty code.size) history (.ok out) := by
-  unfold walkStates
-  change (d.slots.toArray.mapM (entrySlot d) >>= _) = .ok out ↔ _
+  rw [walkStates_run]
   cases h : d.slots.toArray.mapM (entrySlot d) <;>
-    simp [h,bind,Except.bind,dispatch_eq,Analysis.Worklist.accepts_iff]
+    simp [h,bind,Except.bind,Analysis.Worklist.accepts_iff]
 
 end Flow
 
