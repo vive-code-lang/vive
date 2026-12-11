@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.HostView.Schema
+import Vive.HostView.Projection
 import Vive.Identifier
 
 namespace Vive.HostView
@@ -71,7 +71,7 @@ def memberShapes (schema : List Record) (members : List Member) : List MemberSha
         | .host .text, _ => some ("vv_rust_string_storage", "self::alloc::string::String")
         | .host (.slice .text), _ => some ("vv_rust_strings_storage", "self::alloc::vec::Vec<self::alloc::string::String>")
         | _, _ => none
-      return {key := s!"field_{i}_{j}", source, cType := c, rustType := rust : MemberColumn}
+      return {key := Projection.fieldKey i j, source, cType := c, rustType := rust : MemberColumn}
     return {record := record.name, tag := s!"Shape{i}", columns}
 
 end Vive.HostView
