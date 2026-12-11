@@ -20,6 +20,6 @@ Ranges below are half-open word indices. For a swap, one unit is a pair of excha
 | `overlap-left` | One of 256 words | Copy `[32..224]` to `[16..208]`. | 192 |
 | `overlap-right` | One of 256 words | Copy `[16..208]` to `[32..224]`. | 192 |
 
-The overlap cases move the same number of words by 16 positions in opposite directions. Each destination must receive the original source values, including where the ranges overlap. C++ uses `std::memmove` for copies and `std::swap_ranges` for swaps. Rust uses `copy_within` and `swap_with_slice`. [C++ control](../../../../../core/bench/slice-range-transforms/cost.cpp) · [Rust control](../std_slice_common/ranges.rs)
+The overlap cases move the same number of words by 16 positions in opposite directions. Each destination must receive the original source values, including where the ranges overlap. C++ uses `std::memmove` for copies and `std::swap_ranges` for swaps. Rust uses `copy_within` and `swap_with_slice`. [C++ control](../../../../../core/bench/slice-range-transforms/cost.cpp) · [Rust control](baseline.rs)
 
 Before timing, the harness checks a digest that encodes whether the transfer succeeded and folds in every word of both buffers, including the untouched prefixes and suffixes. It also checks a refused swap between overlapping ranges `[0..5]` and `[3..8]` in one eight-word buffer. [Core trace](../../../../../core/bench/slice-range-transforms/trace.vive.in) · [Original workload and evidence](../../../../../core/bench/slice-range-transforms/README.md)
