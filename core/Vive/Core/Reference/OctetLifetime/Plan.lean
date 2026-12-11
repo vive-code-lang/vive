@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Backing
 import Vive.Core.IR.ControlFlow
+import Vive.BitMask.Indices
 
 namespace Vive.Core.Reference.OctetLifetime
 open Interleaving
@@ -40,8 +41,7 @@ def table (q : CheckedProc) : Array (List Nat) :=
       | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. => BitMask.without mask (BitMask.bit i)
       | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => mask ||| BitMask.bit i
       | _ => mask
-    let indices := List.range q.decl.slots.length
-    masks.map (fun mask => BitMask.select mask indices)
+    masks.map (BitMask.indices q.decl.slots.length)
 
 def atSite (ids : Array (List Nat)) (i : Nat) := ids[i]?.getD []
 def active (q : CheckedProc) := atSite (table q)

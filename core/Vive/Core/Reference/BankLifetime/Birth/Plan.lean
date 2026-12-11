@@ -3,6 +3,7 @@ import Vive.Core.Reference.BankLifetime.Rules
 import Vive.Core.Reference.Interleaving.Instructions
 import Vive.Core.Parallel.Site
 import Vive.Core.IR.ControlFlow
+import Vive.BitMask.Indices
 
 namespace Vive.Core.Reference.BankLifetime
 namespace Birth
@@ -45,8 +46,7 @@ def forecast (p : Checked) (q : CheckedProc) : Array (List Nat) :=
   let here := q.code.map (fun ins => BitMask.ofList (positionsAt p q ins))
   let masks := backwardBits q.code fun pc after =>
     q.code[pc]!.successors.foldl (fun acc i => acc ||| after[i]!) here[pc]!
-  let slots := List.range q.decl.slots.length
-  masks.map (fun mask => BitMask.select mask slots)
+  masks.map (BitMask.indices q.decl.slots.length)
 
 def pending (p : Checked) (q : CheckedProc) (pc : Nat) := (forecast p q)[pc]!
 
