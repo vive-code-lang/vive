@@ -341,6 +341,15 @@ why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
 A [result default](SYNTAX.md#give-success-results-a-default) shortens a
 `return` inside the body. The caller still receives every success role.
 
+The `binding` form names the results on success. To keep a result
+that appears only in `failure`, use the `explicit` form. Try
+`./vive signature std/utf8 --entry utf8_validate`. The binding names
+the valid prefix length. With `if try invoke utf8_validate(src, n, width)`,
+a refusal also gives you the length of the invalid sequence in `width`,
+or zero for an incomplete suffix.
+The [UTF-8 caller](../docs/agent-guide.md#validate-text-without-allocating)
+returns those observations as ordinary words.
+
 For a qualified signature splice such as `..right:Point`, the inputs and
 both exit lists use the member names you can write in a call, such as
 `right.x` and `right.y`.
