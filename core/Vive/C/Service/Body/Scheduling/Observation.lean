@@ -41,18 +41,29 @@ def Profile.secure (p : Profile) (defs : Definitions) (s : State) (started := tr
 def Profile.validCreation (p : Profile) (defs : Definitions) (s : State) (started : Bool) :=
   p.secure defs s started && Failure.check defs s started
 
+private theorem Profile.same_start {p : Profile} (no : s.1.mayStart = false) :
+    p.validCreation defs s false = p.validCreation defs s true := by
+  have same (i) : visit defs i false s.2 s.1 = visit defs i true s.2 s.1 := visit_same_start _ no
+  simp only [validCreation,secure,guardPeers,Publishing.inspect,Failure.check,same,Failure.no_creation no]
+
 def Profile.observing (p : Profile) (defs : Definitions) (predicate : State → Bool) (how : Starts := true) : Goal :=
   match how with
   | .fixed b => ⟨predicate,fun s => p.secure defs s b⟩
   | .either => ⟨fun s => Failure.halted s || predicate s,
-      fun s => p.validCreation defs s true && p.validCreation defs s false⟩
+      fun s => p.validCreation defs s true && (!s.1.mayStart || p.validCreation defs s false)⟩
 
 def Profile.goal (p : Profile) (defs : Definitions) (main : Wrapper) (expected : Option Response) (how : Starts := true) :=
   p.observing defs (matching main expected) how
 
 theorem Profile.creation {p : Profile} (ok : (p.observing defs predicate .either).always s) (b : Bool) :
     p.secure defs s b ∧ Failure.Rule defs s b := by
-  have holds : p.validCreation defs s b := by cases b <;> simp_all [observing]
+  obtain ⟨created,other⟩ := Bool.and_eq_true_iff.mp ok
+  have holds : p.validCreation defs s b := by
+    cases b
+    · cases fresh : s.1.mayStart
+      · exact (same_start fresh).trans created
+      · simpa [fresh] using other
+    · exact created
   exact ⟨(Bool.and_eq_true_iff.mp holds).1,Failure.rule (Bool.and_eq_true_iff.mp holds).2⟩
 
 theorem Profile.storage {p : Profile} (wanted : p.separate) (safe : p.secure defs s b) :
