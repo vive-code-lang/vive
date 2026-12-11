@@ -117,6 +117,11 @@ def number (t : Token) : Parse Nat := do
   let some n := number.value? raw | syntaxError t "invalid numeric literal"
   return n
 
+def Parser.signedNumber : Parse Int := do
+  let neg ← accept "-"
+  let n : Int := Int.ofNat (← number (← take))
+  return if neg then -n else n
+
 /-- A local or a field alias takes precedence over a code import. -/
 abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.fieldNames.contains name
 
