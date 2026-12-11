@@ -367,9 +367,11 @@ def main(args=None, *, compiler_path=None):
                 print(f"{program.name}: exit {code}", file=sys.stderr)
                 failures += code != 0
             return int(failures != 0)
-        if ns.surface:
+        if ns.action == "signature" or ns.surface:
             record = results[0]
-            code = {"ok": 0, "err": 0, "trap": 1, "rejected": 2, "tool-error": 3}[record["status"]]
+            code = 0
+            if ns.surface:
+                code = {"ok": 0, "err": 0, "trap": 1, "rejected": 2, "tool-error": 3}[record["status"]]
             print(json.dumps(record, separators=(",", ":"), ensure_ascii=False),
                   file=sys.stderr if code >= 2 else sys.stdout)
             return code
