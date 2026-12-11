@@ -98,7 +98,10 @@ access sites and effects before applying resolved comparisons for
 selection. A proof ties this index to the checked worker, its regions
 and effect plan. Ordered validation reconstructs loop facts from that
 index and the candidate’s guards. It does not inherit the scheduler’s
-branch decisions.
+branch decisions. Original and translated spans both keep instruction
+order, so the validator can [look up each claimed span](../Vive/Core/Optimize/Loops/Facts.lean)
+by program counter. It computes translated spans once, on the first
+claim absent from the original list.
 
 Loop facts, entry checks and schedule validation share a slot array
 for each worker. Lane, channel and affine candidates use it during
@@ -335,10 +338,12 @@ For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
 adjacent lanes. [join_tags](../tests/integration/checked_optimizer/accesses.vive)
 uses just the high halves of two fields to write a four-byte field.
-The renderer can keep these reads contiguous when their signed steps
-match, each advances by a full field and both feed a store of the
-same little-endian layout (2, 4 or 8 bytes). The check still requires
-the full logical width.
+The [read width analysis](../Vive/Core/Optimize/Loops/ReadWidths.lean)
+looks up each span or derives its step from the counted column when
+the starting address is unknown. The renderer can keep these reads
+contiguous when their signed steps match, each advances by a full
+field and both feed a store of the same little-endian layout (2, 4
+or 8 bytes). The check still requires the full logical width.
 A packed three-byte field never requires a fourth byte.
 
 For ordinary loads and stores, the solver starts at each final access.
