@@ -23,7 +23,8 @@ def run_cases(path, name, work, cases=CASES):
     unit = work / (name + '.c')
     with unit.open('w') as dest:
         subprocess.run([BIN/'nativeC', 'export', path, name, 'vive_frame_result'], stdout=dest, check=True)
-    library = work / (name + '.so')
+    # dlopen reuses a loaded path when another source exports the same name.
+    library = work / f'{path.stem}-{name}.so'
     subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-shared', '-fPIC', '-I', CORE/'runtime',
                     unit, '-o', library], check=True)
     exported = ctypes.CDLL(str(library)).vive_frame_result
