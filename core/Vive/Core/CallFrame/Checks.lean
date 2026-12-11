@@ -9,24 +9,6 @@ open Analysis.Reachable
 /-- Finite paths through the calls and both ordinary exits of one body. -/
 abbrev Path (code : Array Instr) (s : Plan) (i : Nat) := Reach [(0,true)] (edges code s i)
 
-theorem paths_finite (code : Array Instr) (s : Plan) (i : Nat) :
-    ∃ xs, reachableFromRoots [(0,true)] (edges code s i) = .ok xs := by
-  let points := (List.range code.size).flatMap fun pc =>
-    advance code s i pc true ++ advance code s i pc false
-  apply admits_iff_finite_solution.mpr
-  refine ⟨(0,true)::points,by simp,?_⟩
-  rintro ⟨pc,b⟩ _
-  refine ⟨advance code s i pc b,rfl,?_⟩
-  intro j found
-  have bound : pc < code.size := by
-    by_cases in_ : pc < code.size
-    · exact in_
-    simp [advance,Array.getElem?_eq_none (by omega : code.size ≤ pc)] at found
-  apply List.mem_cons_of_mem
-  apply List.mem_flatMap.mpr
-  refine ⟨pc,List.mem_range.mpr bound,?_⟩
-  cases b <;> simp [found]
-
 /-- Preservation concerns all syntactic paths to this exit, including
     loop backedges. An unavailable body supplies no preservation claim. -/
 def Preserves (lookup : Bodies) (s : Plan) (k : Claim) : Prop :=
