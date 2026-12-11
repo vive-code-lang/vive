@@ -2109,8 +2109,9 @@ families and assembly fragments. In `static for {n} in ..{n}`,
 the outer `{n}` supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. Dedenting restores the
 outer binding. A literal list can refer to outer parameters.
-Cells read from a named collection keep their selected values even
-if a member shares an outer parameter’s name.
+A named static table resolves symbolic cells at each use. A list
+argument occupies one cell when forwarded. Code-family members
+keep their spelling even if an outer parameter has the same name.
 
 An unmarked family or fragment parameter substitutes its argument at each
 use. Enclose an expression in parentheses to supply it as one argument,
