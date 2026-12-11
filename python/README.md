@@ -58,11 +58,11 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
 }
 ```
 
-Use `--entry` and a JSON array of `--inputs` to run a typed call.
+Use `--entry` and pass the values in declaration order after `--inputs`.
 
 ```sh
 vive check choice.vive
-vive run choice.vive --entry choose --inputs '[false,34,52]'
+vive run choice.vive --entry choose --inputs false 34 52
 ```
 
 The call returns `{"status":"ok","value":52}`. To compile an executable with
@@ -70,7 +70,7 @@ those inputs fixed, run the following commands. The executable reports `52`
 in `rows[0].word`.
 
 ```sh
-vive build choice.vive --entry choose --inputs '[false,34,52]' --output choice
+vive build choice.vive --entry choose --inputs false 34 52 -o choice
 ./choice
 ```
 
