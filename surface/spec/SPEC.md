@@ -419,6 +419,8 @@ refusal. Self-writes and mutation followed by restoration require `edit` under
 the existing conservative certificate. Unknown or unproved effects do not gain
 readonly permission. A `val` input retains its independent local-copy rule.
 A physical `proc` requests the same check with `read` in a typed input group.
+When a method promises a read, each implementation must declare that
+position readonly and pass the check after substitution.
 An explicit `edit` binds a retained input for in-place updates. Unmarked
 physical places keep their existing write-back rules.
 

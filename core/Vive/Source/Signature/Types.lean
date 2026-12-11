@@ -35,7 +35,7 @@ inductive Field where
 structure Exit where
   inheritEntry : Bool
   fields : List String
-  deriving Repr, Inhabited
+  deriving DecidableEq, Repr, Inhabited
 
 /-- Names of independent formal inputs reached through qualified signature
     splices. No group has a physical place of its own. -/

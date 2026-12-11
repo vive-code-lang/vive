@@ -155,7 +155,9 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
   let find ← byName args
   checkDefaults signature find
   let yes ← exitNames resolve params find signature.entry signature.ok
-  let no ← exitNames resolve params find signature.entry signature.err
+  let refusal := if signature.err = signature.ok then Except.ok yes
+    else exitNames resolve params find signature.entry signature.err
+  let no ← refusal
   let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)
   let capabilities ← Frontend.parseCapabilities imports signature
   return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,

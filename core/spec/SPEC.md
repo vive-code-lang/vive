@@ -1125,8 +1125,10 @@ argument.
   A trailing comma is optional. `()` is an empty entry.
 - `(read x y:word, out?:word)` requires both live inputs to pass
   the same readonly check as ordinary logical inputs. Core verifies
-  scalar effects on both exits, including calls. Non-scalar places
-  retain their resource and view rules.
+  scalar effects on both exits, including calls. A method's installed
+  implementations must declare each promised read position. Core checks
+  their bodies after substitution. Non-scalar places retain their
+  resource and view rules.
 - `(edit state:State)` binds a live input for updates to the
   caller's place. Native exports pass an edited inline object by
   address and require it to stay live on both exits. They reject
