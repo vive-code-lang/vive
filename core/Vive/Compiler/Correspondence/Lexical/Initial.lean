@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Ports
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
 
 /-! Entry slots may contain replicas of a borrowed byte input.
     Other uninitialized locals are vacant individually, including

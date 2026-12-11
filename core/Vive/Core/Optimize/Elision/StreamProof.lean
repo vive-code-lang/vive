@@ -224,7 +224,7 @@ theorem mem_distinctArcs : edge ∈ distinctArcs len ins inputs ↔ edge ∈ arc
   cases ins with
   | ret _ | fault | jump _ => rfl
   | step op y n =>
-    simp only [distinctArcs,arcs,Instr.mapEdges,IR.Instruction.mapEdges]
+    simp only [distinctArcs,coalesceEdges,arcs,Instr.mapEdges,IR.Instruction.mapEdges]
     split
     · rename_i same
       simp only [Bool.and_eq_true,beq_iff_eq,Arc.ofOp] at same

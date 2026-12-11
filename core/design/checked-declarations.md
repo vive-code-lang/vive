@@ -113,6 +113,11 @@ The [delimiter reader](../Vive/Source/Delimited.lean) compares individual
 Unicode scalars. Its proofs establish the same fields and leading markers
 as string splitting and prefix comparison, including empty fields.
 
+In a physical return, each positional value uses its position in the full
+argument list. For `ok(=, low, high)`, `return ok(low = 1, 2)` writes
+`2` to `high`. Writing `return ok(high = 1, 2)` targets `high` twice
+and is rejected.
+
 When displaying a bare exit name, `Signature.exitFields` takes the type
 from the first matching formal. A named return can read the destination
 names directly from the chosen exit. The
@@ -141,7 +146,8 @@ a separate index on the first projected path.
 that these lookups agree with reading the declarations directly.
 
 When a call expands a field group, each argument still names one slot.
-The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
+Ordinary calls and variant-result inference use the same
+[operand reader](../Vive/Core/Check/Elaboration/Inputs.lean). It shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
@@ -156,12 +162,35 @@ implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaborat
 show that name, window and ordinal lookup agree with rebuilding the
 declaration from the current frame.
 
-For a whole-slot call the checker counts
-an actual directly when only one formal needs a unique slot. It builds a
-count table only when several formals need uniqueness.
+The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
+an omitted output contains its scalar type. A supplied place can keep
+its slot, open a range or reuse a loan descriptor. If multiple
+fresh byte results name the same destination, earlier results use
+temporary slots. The last result remains visible.
+`CallArgs.issue` applies these decisions in formal order.
+[`materialize_keeps`](../Vive/Core/Check/Elaboration/CallStages.lean)
+lets a proof establish a frame property for each kind of decision
+and carry it through the entire call.
+The checker and [native argument emitter](../Vive/Core/Native/Arguments.lean)
+visit each actual and formal together. The [indexed traversal proofs](../Vive/Analysis/Indexed/Monadic.lean)
+equate these direct walks with pairing and numbering the inputs first.
+They preserve operand order and the first failure.
+
+For a whole-slot call the checker counts an actual directly when only
+one formal needs a unique slot. When several formals need uniqueness,
+it builds a [count table](../Vive/Core/IR/SlotCounts.lean).
 [`checkCallArgs_eq`](../Vive/Core/Check/CallTyping/Arguments.lean)
 proves that either path returns the same first error as individual checks in
-declaration order. The
+declaration order. The [native planner](../Vive/Core/Native/Arguments.lean)
+uses the same counting rule to give repeated scalars distinct addresses
+when passing them by pointer. `slotCounts_eq` proves that the table
+counts every occurrence, including arguments passed by value.
+For a linked call, [`Argument.plainValue_iff`](../Vive/Core/Native/Transfers/Layout.lean)
+shows that a whole slot of the exact formal type passes unchanged as a value
+precisely when the callee requests a value. Borrowing an exclusive view
+as a shared one changes the type and requires a separate descriptor.
+
+The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
 exclusive views a shared formal may borrow. For projected arguments, the
 [window proof](../Vive/Core/Check/CallTyping/Windows.lean) establishes
@@ -814,9 +843,18 @@ in a forwarding chain and follows [private copies](../Vive/Compiler/Optimization
 that stage the index or the loaded value.
 
 [Load forwarding](../Vive/Compiler/Optimization/Cells.lean) remembers
-the index and value of each successful word access. A later load can
-read the saved value while the source, index and value keep their
-meaning. This also proves the value used by subsequent scalar operations.
+the index and value of each successful word access alongside
+[proved word equalities](../Vive/Compiler/Optimization/WordFlow.lean).
+If a store writes a computed constant, the checker can reuse that value
+after the register changes, as long as the owner and index still refer
+to the same cell. Reloading a word into its own register preserves
+equalities with earlier copies.
+
+The target can retain a refusal block that the source can never enter.
+The [graph check](../Vive/Compiler/Optimization/Reader.lean) can omit
+an instruction pairing there only when a validated source table excludes
+that site. If inference fails, every target-reachable site still needs
+a pairing. See the [store and reload examples](../tests/integration/checked_optimizer/accesses.vive).
 
 [Borrow projections](../Vive/Compiler/Optimization/Borrows.lean) use
 the original place and field path while both the loan and its base

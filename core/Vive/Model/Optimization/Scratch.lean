@@ -109,7 +109,7 @@ theorem empty_cleanup (r : System.Row) (empty : r.saved = []) :
   simp [System.Row.kill, empty]
 
 /-- A restore with no possible source for its saved words has only its failure edge. -/
-def emptyRestore (plan : Plan) (id : Nat) : Constants.Statement → Option Constants.Statement
+def emptyRestore (plan : Plan) (id : Nat) : Statement → Option Statement
   | .prim (.inl (.system (.restore _ s))) _ no =>
     if plan.mayHold id s then none else some (.jump no)
   | _ => none

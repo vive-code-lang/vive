@@ -3,6 +3,7 @@ import Vive.Core.DeferredIndex
 import Vive.Core.IR.AmbientSignature
 import Vive.Core.Check.PlaceState
 import Vive.Core.ScalarInputs
+import Vive.Core.Optimize.CallPlan
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.ReturnBounds
 import Vive.Core.Optimize.EffectPlan
@@ -259,7 +260,7 @@ open EffectPlan (Component Accesses Summaries)
 
 private def components (graph : Checked) : List Component :=
   let procs := graph.procs.toArray
-  let ids := Std.HashMap.ofList (graph.procs.map (·.decl.name)).zipIdx
+  let ids := Optimizer.workerIds graph
   let calls := procs.map fun p =>
     (p.graph.flow.get.toOption).elim [] fun flow => flow.calls.filterMap (fun (n,_) => ids[n]?)
   (Vive.ControlFlow.components? calls).get!.map fun members =>

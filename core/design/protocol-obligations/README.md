@@ -67,7 +67,7 @@ lake env lean design/protocol-obligations/PacketReceipt.lean
 lake env lean design/protocol-obligations/VectorRemove.lean
 ```
 
-The historical client is a rejection test on current Core. Run it separately. Expect exit status 1 and a diagnostic saying that `pending` and `ready` have the same live fields.
+The historical client is a rejection test on current Core. Expect exit status 1. The diagnostic points to the frame in [resource.vive](resource.vive) and names `pending` and `ready`, which have the same live fields.
 
 ```sh
 .lake/build/bin/vive check design/protocol-obligations/client.vive

@@ -27,13 +27,11 @@ def markPrivate (names : _root_.Std.HashSet String) (d : Proc) :=
 abbrev ConcreteImage.named (image : ConcreteImage) := image.symbols.entries
 
 def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
-    (requests : List (Keys.Kind × Ty)) : Result ConcreteImage := do
-  let stem := freshPrefix entry ++ "proc_"
-  let nameAt := fun (index : Nat) => stem ++ toString index
-  let named := all.mapIdx fun index inst =>
-    (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
+    (requests : List (Keys.Kind × Ty)) (lookup : SourceLookup p := .indexed p) : Result ConcreteImage := do
+  let nameAt := instanceSymbol entry
+  let named := workerNames entry all
   let keyName := keySymbol entry
-  let plan := ClonePlan.build p named keyName
+  let plan := ClonePlan.build p named keyName lookup
   let procs ← named.mapM fun (inst, symbol) => clone plan nameAt inst symbol
   let derived ← Keys.generate p.records requests keyName (helperSymbol entry)
   let privateNames := procs.foldl markPrivate {}
@@ -43,6 +41,13 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let renamed := Std.HashSet.ofList (named.filterMap fun (inst, symbol) =>
     if excluded.contains inst.name then some symbol else none)
   return ⟨{records := p.records, procs := linked ++ derived}, plan.symbols, privateNames, renamed, keyName⟩
+
+theorem ConcreteImage.build_names (made : ConcreteImage.build p entry all req lookup = .ok image) :
+    image.named = workerNames entry all := by
+  obtain ⟨_,_,more⟩ := Result.bind_ok made
+  obtain ⟨_,_,done⟩ := Result.bind_ok more
+  cases done
+  rfl
 
 /-- Concrete instances retain the certified bounds of the checked bodies from
     which their instructions were rebuilt. User input cannot construct an image. -/

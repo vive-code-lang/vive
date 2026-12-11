@@ -196,8 +196,7 @@ stores and selects the transaction identity 17. -/
 theorem initial_valid (typed : Core.Typing.WellTyped p "main" notes)
     (enabled : Core.Typing.protocols p) (entry : Compiler.Service.entry p = .ok (q, g))
     (args : Core.Reference.Slots) (memory : Core.Reference.Memory) :
-    let boot := Core.Reference.Scheduler.privateBanks {protocols := g.shared, memory}
-      (System.initial args.size).toArray q.decl.locals.length
+    let boot := Core.Reference.Scheduler.rootBanks q args g memory
     let a := {frame := Core.Reference.Machine.frame q args, held := g.initial 17, banks := boot.1 : Activation}
     q ∈ p.procs ∧ Valid (notes.grants.getD q.decl.name {}) 17 g.territory a boot.2 := by
   have spec := Core.Reference.Interleaving.Authority.entry_spec entry

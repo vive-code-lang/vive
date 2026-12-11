@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Region.Island
 import ViveProofs.Renderer.Views.Group.Calls
+import ViveProofs.Renderer.Views.Ordinal.Fence
 
 /-!
 The source history at a guarded entry is the original invocation frame. Its only internal effects are the scalar and byte reads and the selected native numerical request.
@@ -27,8 +28,7 @@ variable {q : CheckedProc} {pc : Nat} {initial : Slots} (h : island q key)
 include h
 
 theorem site (fetch : q.code[pc]? = some i) : internal key i := by
-  have mem : i ∈ q.code.toList := List.mem_of_getElem? (i := pc) (by simpa using fetch)
-  have ok := List.all_eq_true.mp h.1 i mem
+  have ok := Array.all_eq_true_iff_forall_mem.mp h i (Array.mem_of_getElem? fetch)
   cases i with
   | ret | fault => trivial
   | jump => exact bne_iff_ne.mp ok
@@ -49,9 +49,8 @@ theorem fresh (path : StagedPath p policy q initial pc args) (start_ : pc = 0) :
     exact (edge h fetch _ start_).elim
 
 omit h in
-theorem label {f : Native.ViewC.Group.Member p texts} (closed : island f.proc key)
-    (fetch : f.proc.code[pc]? = some i) (live : C.Views.Control.Attached f.worker f.worker.entry pc) : pc = 0 := by
-  apply closed.2 pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp fetch).1)
-  exact live.marked.symm.trans (Group.startLabel f).marked
+theorem label {f : Native.ViewC.Group.Member p texts}
+    (live : C.Views.Control.Attached f.worker f.worker.entry pc) : pc = 0 :=
+  Ordinal.header_site (Ordinal.header_read (Group.startLabel f).marked) live.marked
 
 end ViveProofs.Renderer.Views.Region

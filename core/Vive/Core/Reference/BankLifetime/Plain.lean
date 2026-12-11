@@ -60,7 +60,7 @@ private theorem rawRetains (allowed : sameSlot op = true) (raw : runOp policy ss
     cases raw
     intro i
     change Grows _ (moveArgs ss loans)[i]!
-    rw [Ownership.move_at]; split <;> first | exact .same _ | simp [Grows]
+    rw [moveArgs_value]; split <;> first | exact .same _ | simp [Grows]
   case byteStore =>
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
     obtain ⟨_,_,next⟩ := Result.bind_ok next

@@ -21,7 +21,7 @@ theorem Present.cleared (h : Present (s.set! i none)[j]! v) : j ≠ i ∧ Presen
   · exact old
 
 theorem Present.moved (h : Present (moveArgs s ids)[j]! v) : j ∉ ids ∧ Present s[j]! v := by
-  rw [Ownership.move_at] at h
+  rw [moveArgs_value] at h
   split at h
   · obtain ⟨_,bad,_⟩ := h; contradiction
   · exact ⟨by assumption,h⟩

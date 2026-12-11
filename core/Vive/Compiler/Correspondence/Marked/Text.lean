@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.History
+import Vive.Core.ReferenceFacts
 
 /-! Equality of text reached through host projections reads the byte
 ranges in the current memory. The two views may use different regions. -/

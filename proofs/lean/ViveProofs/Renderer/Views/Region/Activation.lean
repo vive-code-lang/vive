@@ -44,8 +44,7 @@ theorem activation (called : loc = f.worker.entry) :
       (Fast ⟨r,c,m.regions,ls⟩ big env st) (fun a b => Related im notes policy scope initMem (stacked ks a) b) := by
   have attached := cur.live
   rw [called] at attached
-  obtain ⟨_,_,_,fetch,_⟩ := Typed.site typed cur.typed.position.reached
-  have zero := label t.isolated fetch attached
+  have zero := label (f := f) attached
   have init := fresh t.isolated cur.history zero
   subst pc
   subst s

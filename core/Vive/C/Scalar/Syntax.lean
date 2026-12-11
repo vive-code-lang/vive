@@ -12,6 +12,10 @@ inductive Place where
   | field (base : Place) (id : String)
   deriving DecidableEq, Repr
 
+/-- A pointer binding denotes its referent, a value binding its own cell. -/
+abbrev Place.declared (name : String) (pointer : Bool) : Place :=
+  if pointer then .deref (.name name) else .name name
+
 inductive Object where
   | outer (p : Place)
   | temp (i : Nat)
@@ -23,8 +27,7 @@ structure Variable where
   pointer : Bool := false
   deriving DecidableEq, Repr
 
-def Variable.place (v : Variable) : Place :=
-  if v.pointer then .deref (.name v.name) else .name v.name
+def Variable.place (v : Variable) : Place := .declared v.name v.pointer
 
 namespace WordHelper
 open Core.IR (WordWidth LaneOp LaneWidth)

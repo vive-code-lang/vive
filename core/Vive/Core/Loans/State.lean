@@ -59,49 +59,6 @@ theorem SlotState.mem_parents (state : SlotState) :
   rename_i origin
   cases origin <;> simp [LoanOrigin.roots,or_assoc,List.contains_iff_mem]
 
-/-- Immediate parents in frame order, with each valid slot retained once. -/
-def SlotState.orderedParents (size : Nat) (parents : List Nat) :=
-  match parents with
-  | [] => []
-  | [p] => if p < size then [p] else []
-  | _ => ((Std.HashSet.ofList parents).toList.filter (· < size)).mergeSort
-
-theorem SlotState.mem_orderedParents : i ∈ orderedParents size ps ↔ i ∈ ps ∧ i < size := by
-  unfold orderedParents
-  split
-  · simp
-  · split <;> simp_all
-  · simp [Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
-
-/-- Both incoming states must be live read loans. Slot order gives their
-    union a canonical representation independent of predecessor order. -/
-def SlotState.joinReads? (left right : SlotState) (size : Nat) : Option SlotState :=
-  if left.isRead && right.isRead then
-    match orderedParents size (left.parents ++ right.parents) with
-    | [] => none
-    | first :: rest => some (fromOrigins first rest)
-  else none
-
-private theorem SlotState.fromOrigins_retains (first : Nat) (rest : List Nat) :
-    (fromOrigins first rest).retains i = true ↔ i ∈ first :: rest := by
-  cases rest <;> simp [fromOrigins, LoanOrigin.choices, retains, or_assoc]
-
-/-- At a merge, exactly the live immediate parents from both predecessor
-    states remain protected. The slot table bounds every valid parent index. -/
-theorem SlotState.joinReads_retains (merged : joinReads? left right size = some joined)
-    (valid : i < size) : joined.retains i = true ↔ left.retains i = true ∨ right.retains i = true := by
-  unfold joinReads? at merged
-  split at merged
-  · generalize members : orderedParents size (left.parents ++ right.parents) = parents at merged
-    cases parents with
-    | nil => simp at merged
-    | cons first rest =>
-      have eq : fromOrigins first rest = joined := Option.some.inj merged
-      rw [← eq, fromOrigins_retains, ← members]
-      simp [mem_orderedParents,valid,mem_parents]
-
-  · contradiction
-
 /-- Answer a group of loan checks against one frame. -/
 structure LoanRoots where
   contains : Nat → Bool

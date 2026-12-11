@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
-import Vive.Analysis.Associations
+import Vive.Analysis.Indexed.Tables
 
 /-! Read a slot by ordinal or look up the first declaration of its name.
     The operand table preserves earlier positions as the frame grows. -/
@@ -115,20 +115,10 @@ theorem first (xs : List (String × Nat)) (t : Table) (key : String) :
   rw [add,Analysis.Associations.lookup_extend]
   cases t[key]? <;> rfl
 
-private theorem lookup (xs : List String) (i : Nat) (w : String) :
-    (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by
-  induction xs generalizing i with
-  | nil => simp
-  | cons x xs ih =>
-    rw [List.zipIdx_cons,List.lookup,ih,List.findIdx?_cons]
-    by_cases h : x = w
-    · simp [h]
-    · cases xs.findIdx? (· == w) <;> simp [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr (Ne.symm h)] <;> omega
-
 /-- The table selects the first matching slot, including in a growing frame. -/
 theorem position (slots : Array Slot) (name : String) :
     (build slots)[name]? = slots.toList.findIdx? (·.name == name) := by
-  rw [build,addSlots_eq,first,lookup,List.findIdx?_map]
+  rw [build,addSlots_eq,first,Analysis.Indexed.lookup_zipIdx,List.findIdx?_map]
   simp [Function.comp_def]
 
 theorem index_eq (d : Proc) (name : String) :

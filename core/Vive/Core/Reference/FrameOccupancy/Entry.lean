@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.FrameBoundary
 import Vive.Core.Check.SlotDeclarations
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
 
 /-! Relate checked occupancy to physical slots at procedure entry
     and across a weakening of the incoming facts. -/
