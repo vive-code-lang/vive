@@ -878,6 +878,10 @@ An index outside the table refuses. Use
 have the label `"begin stream"` with distinct row numbers 0 and 1.
 `action("Open")` returns 1 and `event_for("Open")` returns 32.
 
+A numeric column such as `cost:u16` also accepts a built-in scalar
+property. For example, `u16.max` supplies 65535, and `cost:u16=u16.max`
+makes that value the default. The value must fit the unsigned column.
+
 In a byte column, a bare identifier supplies its ASCII spelling.
 A default of `..` uses each member’s own name. In `label:bytes=..`
 it supplies the label string. In `kind:u8<Event>=..` it selects the
