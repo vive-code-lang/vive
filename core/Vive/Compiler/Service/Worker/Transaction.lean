@@ -21,7 +21,7 @@ abbrev Certificate (defs : Definitions) (main : C.Service.Wrapper) :=
 def inspection (defs : Definitions) (main : C.Service.Wrapper) :
     Schedules.Inspection defs main (Option (PLift (Certificate defs main))) :=
   if (Transactions.users defs).isEmpty then .ready none
-  else .request (Transactions.monitor defs) id
+  else .request (Transactions.checks defs) id
 
 variable {defs : Definitions} {main : C.Service.Wrapper}
 

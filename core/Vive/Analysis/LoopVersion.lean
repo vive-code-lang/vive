@@ -88,7 +88,7 @@ theorem Plan.enter {plan : Plan p} (index : (Vive.Core.IR.Arg.reg plan.guard.ind
   have raw := plan.guard.enter plan.cmp plan.reversed (env := env) index limit passed
   exact ⟨raw.1,plan.taken,raw.2⟩
 
-def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Constants.Statement) :=
+def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Statement) :=
   plan.body.contains pc && ((plan.table[pc-plan.body.first]?).join).any fun facts =>
     (Bounds.access stmt).any fun (s,idx) => Bounds.proves facts s idx
 
@@ -116,7 +116,7 @@ private def Plan.stableBody (plan : Plan p) (s : Nat) :=
 def Plan.captures (plan : Plan p) (existing : List Nat) :=
   plan.guard.owners.filter fun s => !existing.contains s && plan.stableBody s
 
-private theorem Plan.stable_at {plan : Plan p} {ctx : Standard.Ctx} {stmt : Constants.Statement} (selected : s ∈ plan.captures existing)
+private theorem Plan.stable_at {plan : Plan p} {ctx : Standard.Ctx} {stmt : Statement} (selected : s ∈ plan.captures existing)
     (covered : pc = plan.header ∨ plan.body.In pc) (atPC : p.source.blocks[pc]? = some (ctx,stmt)) :
     Descriptors.stable s stmt = true := by
   rcases covered with rfl | ⟨lo,hi⟩

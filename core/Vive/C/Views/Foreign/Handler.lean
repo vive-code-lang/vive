@@ -41,7 +41,8 @@ private def operands (params : Vars) (args : List Actual) : Option (List Scalar.
   return (params.map (fun v => ⟨.u64,v.name,v.mode.pointer⟩),slots)
 
 def read (text : String) : Option Handler := do
-  let (formals,body) ← Scalar.Foreign.Parser.readWith Views.Parser.declarations.signature operands text
+  let ts ← Scalar.Foreign.Parser.tokens text
+  let (formals,body) ← Scalar.Foreign.Parser.readWith Views.Parser.declarations.signature operands ts
   return ⟨formals,body⟩
 
 def mode : Tokens → Option (Option Kind × Tokens)

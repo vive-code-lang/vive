@@ -31,7 +31,7 @@ theorem splitHoldings (a : Asset) (site : Parallel.Site) (caller : Activation)
     held (.active caller) a = held (.active (suspend caller site)) a +
       a.frame (gather caller.frame.slots site.left) + a.frame (gather caller.frame.slots site.right) := by
   have cut := a.move caller.frame.slots site.separate valid
-  simp only [held,contents,heldSlots_weight,suspend,gather,gatherArgs,Asset.gathered,weight.append] at *
+  simp only [held,contents,heldSlots_weight,suspend,gather,Asset.gathered,weight.append] at *
   omega
 
 theorem validArms {a : Activation} (input : Began source p names q args) (safe : Control p names mode)

@@ -43,10 +43,9 @@ def Member.children (f : Member p u) :=
     let .call site _ ← C.Objects.Group.lookup f.worker (C.label pc) | none
     return (name,site.symbol)
 
-def members (p : Checked) (u : C.TranslationUnit) (root : Key) := do
+def members (p : Checked) (u : C.TranslationUnit) (root : Key) :=
   let get := member p u (C.Objects.Machine.Index.prepare u)
-  let keys ← reachableFromRoots [root] (fun k => (get k).map Member.children)
-  keys.mapM get
+  collectFromRoots [root] get (·.map Member.children) (·.toOption.toList)
 
 /-- A descriptor can reach a typed opening in a nested call. The
     common requirement is the alignment of each opened element. -/

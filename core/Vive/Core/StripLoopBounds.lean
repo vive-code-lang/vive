@@ -1,6 +1,6 @@
 import Vive.Analysis.EraseDups
 import Vive.Core.StripLoop
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Primitive.Eval
 
 namespace Vive.Core.StripLoop
 open Reference

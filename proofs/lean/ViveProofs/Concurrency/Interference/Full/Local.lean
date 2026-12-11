@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.ActiveStep
+import Vive.Core.Reference.Interleaving.CallStep
 import ViveProofs.Concurrency.Interference.Reads
 import ViveProofs.Concurrency.Interference.Full.Visit
 import Vive.Core.Reference.Interleaving.Bridge.Arms
@@ -26,49 +28,53 @@ theorem Free.commutes (quiet : Free f a) : Commutes f a b m := by
 
 export Vive.Core.Reference.Interleaving.Bridge.Arms (direct localOnly)
 
-private theorem permitted (ok : direct i) : Confluence.basic i ∧ frameOnly i := by
-  cases i <;> first | contradiction | exact ⟨rfl,rfl⟩ | skip
-  case step op _ _ => cases op <;> first | contradiction | exact ⟨rfl,rfl⟩
-
-private theorem op {a : Activation} (ok : direct ins) (pc : a.frame.proc.code[a.frame.pc]? = some ins) :
-    Free (Scheduler.active p cfg policy) a := by
+private theorem frame {a : Activation} (ok : direct ins) (pc : a.frame.proc.code[a.frame.pc]? = some ins) :
+    Free (Scheduler.advanceFrame p cfg policy) a := by
   intro w u z ran other
-  obtain ⟨h,plain⟩ := permitted ok
   have sel := Interleaving.hit pc
-  obtain ⟨eq,free⟩ := normal (p := p) (cfg := cfg) (policy := policy) (w := w) pc (feasible h)
-  rw [eq] at ran
-  rw [(normal pc (feasible h)).1]
-  obtain ⟨n,move,_⟩ := Confluence.framed (by rw [sel]; exact free) ran
-  have none_ : (thread a).write = none := (localWrites (a := thread a) (by simpa [accepts,thread,pc] using plain)).2
-  have fixed (m) : Machine.advance p policy a.frame a.stack m = .ok (Confluence.replace m n) := by
-    have next := Confluence.lifted (by rw [pc]; exact h) move m
-    change Machine.advance _ _ _ _ _ = .ok (Confluence.replace (Confluence.apply m (thread a).write) n) at next
-    rw [none_] at next
-    exact next
-  simp only [Scheduler.advanceFrame,sel,free,fixed] at ran ⊢
-  cases n <;> simp only [Confluence.replace,bind,Except.bind,pure,Except.pure] at ran ⊢
-  · cases ran; rfl
-  · cases ins with
-    | fault => contradiction
-    | jump => cases ran; rfl
-    | step op _ _ => cases op <;> first | contradiction | (cases ran; rfl)
-    | ret =>
-      cases back : a.saved <;> simp only [back] at ran ⊢
-      · contradiction
-      rename_i h ks
-      cases ret : Scheduler.rejoin h.cut a.held h.held <;> simp only [ret] at ran ⊢
-      · contradiction
-      cases ran; rfl
+  cases ins with
+  | fault => contradiction
+  | ret =>
+    cases Interleaving.frame_return pc ran with
+    | returned root => exact Interleaving.ReturnStep.runs pc (.returned root)
+    | resumed ks saved joined => exact Interleaving.ReturnStep.runs pc (.resumed ks saved joined)
+  | jump =>
+    simp only [Scheduler.advanceFrame,sel,Scheduler.allocation?,Machine.advance,pc,pure_bind] at ran ⊢
+    cases ran
+    rfl
+  | step op y n =>
+    have valid : Confluence.basic (.step op y n) ∧ frameOnly (.step op y n) ∧
+        Scheduler.allocation? a.frame.proc.decl (.step op y n) = none := by
+      cases op <;> first | contradiction | exact ⟨rfl,rfl,rfl⟩
+    obtain ⟨h,plain,free⟩ := valid
+    obtain ⟨result_,move,_⟩ := Confluence.framed (by rw [sel]; exact free) ran
+    have none_ : (thread a).write = none := (localWrites (a := thread a) (by simpa [accepts,thread,pc] using plain)).2
+    have fixed (m) : Machine.advance p policy a.frame a.stack m = .ok (Confluence.replace m result_) := by
+      have next := Confluence.lifted (by rw [pc]; exact h) move m
+      change Machine.advance _ _ _ _ _ = .ok (Confluence.replace (Confluence.apply m (thread a).write) result_) at next
+      rw [none_] at next
+      exact next
+    rw [Scheduler.advanceFrame,sel,free,fixed] at ran ⊢
+    cases result_ <;> dsimp only [Confluence.replace,bind,Except.bind,pure,Except.pure] at ran ⊢
+    · cases ran; rfl
+    · cases op <;> first | contradiction | (cases ran; rfl)
 
 theorem free {a : Activation} (ok : accepts (thread a) (fun _ => localOnly)) : Free (Scheduler.active p cfg policy) a := by
   cases pc : a.frame.proc.code[a.frame.pc]? <;> simp only [accepts,thread,pc,Option.any] at ok
   · contradiction
-  unfold localOnly at ok
-  split at ok
-  · intro w u z ran other
-    simp only [Scheduler.active,Interleaving.hit pc] at ran ⊢
-    cases ran
-    rfl
-  · exact op ok pc
+  rename_i ins
+  intro w u z ran other
+  cases Interleaving.active_step ran with
+  | bank gate _ | protocol gate _ | fork gate _ =>
+    cases (Interleaving.hit pc).symm.trans gate
+    contradiction
+  | choice gate => simp only [Scheduler.active,gate]; rfl
+  | frame step plain =>
+    rw [Interleaving.active_plain plain]
+    rw [Interleaving.hit pc] at plain
+    have valid : direct ins := by
+      cases ins <;> try exact ok
+      case step op _ _ => cases op <;> first | exact ok | contradiction
+    exact frame valid pc step other
 
 end ViveProofs.Concurrency.Interference.Full

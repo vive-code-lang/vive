@@ -7,8 +7,8 @@ import ViveProofs.CoreSyntax.StorageOp.Selection
 namespace ViveProofs.CoreSyntax.StorageOp.Data
 open Vive.Core
 
-theorem lookup : Check.findRecord p n = .ok r ↔ First p.records Record.name n r :=
-  Check.findRecord_iff.trans (record_iff _)
+theorem lookup : Check.findRecord p n = .ok r ↔ First p.records Record.name n r := by
+  rw [←record_iff,Check.findRecord_iff]
 
 theorem index_iff (xs : List α) (key : α → String) :
     xs.findIdx? (fun x => key x == name) = some i ↔ Index (xs.map key) name i := by

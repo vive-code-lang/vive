@@ -63,15 +63,15 @@ theorem Journal.acknowledgement {pc packet : Nat} {ack : String} {xs : List Nat}
     · simp [Array.getElem?_eq_none (Nat.le_of_not_gt small)] at input
   have body : old[packet]! = some (.byteView v) := by
     rw [CallInventory.value_eq_join,Hosted.Path.descriptor history cert.control views here descriptor,
-      ← CallInventory.value_eq_join,entry_at _ _ present]
+      ← CallInventory.value_eq_join,entrySlots_value present]
     exact input
   rw [events] at reports
   obtain ⟨same,order⟩ := j.successful found result
     (fun r inLog => reports r (List.mem_append_right _ inLog))
-    (by simp) ((Range.gather_at old params rfl).trans body) fits
+    (by simp) ((gatherArgs_value old params rfl).trans body) fits
   have retained := SlotTransfer.restored_value old slots params (i := store) (j := 0) ⟨rfl,by simp [params,packetNe,ticketNe]⟩ valid
   refine ⟨rfl,early,calls,events,?_⟩
-  rw [Range.gather_at (i := store) (j := 0) s [store,ticket,response] rfl,frame,retained,same]
+  rw [gatherArgs_value (i := store) (j := 0) s [store,ticket,response] rfl,frame,retained,same]
   exact order
 
 /-- Only actual prepared calls and replies to the recognized write

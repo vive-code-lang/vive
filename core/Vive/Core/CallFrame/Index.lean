@@ -6,6 +6,10 @@ import Vive.Analysis.Reachable
 namespace Vive.Core.CallFrame
 open Analysis.Reachable
 
+/-- Reconstruct the callers of each formal in reverse discovery order. -/
+def parents (lookup : Bodies) (work : List Formal) : Parents :=
+  work.foldl (fun back key => addParents back key (children lookup key)) {}
+
 private theorem recorded (lookup : Bodies) (work prior : List Formal) (back : Parents) :
     (work.map (discoveryIndex.row lookup)).foldl discoveryIndex.record (prior,back) =
       (work.reverse ++ prior,work.foldl (fun b k => addParents b k (children lookup k)) back) := by

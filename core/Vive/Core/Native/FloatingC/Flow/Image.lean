@@ -242,13 +242,13 @@ def Plan.demand (s : Plan q w pcs) : WordDemand.Certificate q (StoredWord.analyz
 
 def read (q : CheckedProc) (w : Worker) (pcs : List Nat) : Option (PLift (Plan q w pcs)) := do
   if h : ¬Workers.Signature q w ∧ ScalarC.Workers.hasCalls q = false then
-    let vars := locations q w
+    let ⟨vars,layout⟩ := indexedLocations q w
     let m := mask q vars
     let bounds := StoredWord.analyze q true
     if valid : WordDemand.ValidMask m bounds then
       let targets := ScalarC.Workers.Targets.prepare w.labelIndex pcs
       let checks ← Certification.all (checkBlock q targets (check m vars)) pcs
-      return ⟨h.1,h.2,valid,checks.down⟩
+      return ⟨h.1,h.2,by simpa only [m,layout] using valid, by simpa only [m,layout] using checks.down⟩
   none
 
 end Projection
@@ -291,11 +291,12 @@ abbrev Site (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) (openCall
 private def checkPoints (q : CheckedProc) (w : Worker) (pcs : List Nat) (openCalls : Bool) :
     Result (PLift (∀ pc ∈ pcs, Site q w pcs pc openCalls)) :=
   let targets := ScalarC.Workers.Targets.prepare w.labelIndex pcs
-  let check := checkBlock q targets (checkRule (limits q) (locations q w))
+  let ⟨vars,layout⟩ := indexedLocations q w
+  let check := checkBlock q targets (checkRule (limits q) vars)
   Certification.all (fun pc => do
     if h : openCalls ∧ (request? q w pc).isSome then return ⟨.inr h⟩
     let some t := check pc | throw s!"PC {pc}: unproved mixed operation or control label"
-    return ⟨.inl (.inl t.down)⟩) pcs
+    return ⟨.inl (.inl (by simpa only [layout] using t.down))⟩) pcs
 
 abbrev Shape (q : CheckedProc) (w : Worker) (calls : Bool) :=
   Signature q w ∧ (calls = false → Workers.Signature q w)

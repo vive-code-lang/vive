@@ -1,6 +1,6 @@
 import Vive.Core.SlotUse
 import Vive.Core.RangeFacts
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Primitive.Eval
 
 namespace Vive.Core.SlotUse
 open Reference

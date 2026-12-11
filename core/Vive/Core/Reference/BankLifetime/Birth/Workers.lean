@@ -25,7 +25,7 @@ theorem forked (base : World) (left : Body p f) (right : Body p g)
     (gather_picked s l) (gatherArgs_size ..) (by simp)
   have apart : Away r l := fun i hi hj => distinct i hj i hi rfl
   have two := supplied (w := lw) (skip := l) (saved := moveArgs s (l++r)) (wait := wait) right rs rg (single solo) rbound apart
-    (gather_picked s r) (gatherArgs_size ..) (fun i hi => by rw [Ownership.move_at,if_neg hi])
+    (gather_picked s r) (gatherArgs_size ..) (fun i hi => by rw [moveArgs_value,if_neg hi])
   exact ((one.trans (two.right _)).left tail).trans ordered
 
 private theorem ignore_order (s : Slots) (bs : Array System.Row) (wait l r : List Nat) :

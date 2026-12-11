@@ -109,7 +109,7 @@ theorem field_call_entry {caller callee : CheckedProc} {slots : Slots} {front la
     have value : slots[field]! = some v := by rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,resident]; rfl
     change (entrySlots callee values)[front.length]? = _
     rw [entrySlots, Array.getElem?_append_left bound]
-    simp only [values,Range.gather_actual arg]
+    simp only [values,gatherArgs_slot arg]
     exact congrArg some value
 
 /-- For either ordinary outcome the real return edge restores the callee's

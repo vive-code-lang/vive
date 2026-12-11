@@ -2,6 +2,7 @@
 import Vive.Core.Range.Restoration
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Provider.ABI
+import Vive.Core.Reference.Preparation
 
 namespace Vive.Core.Reference.Provider
 

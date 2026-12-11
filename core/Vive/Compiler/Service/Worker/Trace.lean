@@ -38,8 +38,9 @@ theorem same (e : Effect α) (s : Domain) (ready : Ready s (questions e)) (has :
       simp only [Effect.run,C.Service.Body.admits,Option.all,ok]
     | some k =>
       obtain ⟨i,j⟩ := k
-      obtain ⟨ok,denial⟩ := Query.bank_agrees h
-      simp only [Effect.run,C.Service.Body.admits,Option.all,ok,bne,denial]
+      have eq := congrArg Bool.not (Query.bank_agrees h).2
+      simp only [Effect.run,C.Service.Body.admits,Option.all,bne]
+      exact congrArg f (by simpa only [Bool.not_or,Bool.not_not] using eq)
 
 /-- Given the selected transition, check whether every turn stays at
     this state throughout the launch domain. -/

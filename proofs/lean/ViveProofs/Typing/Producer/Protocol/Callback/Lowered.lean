@@ -45,23 +45,15 @@ private theorem modified (ok : claim.Holds d) (leaf : d.nativeLeaf = none) (targ
 private theorem staged (done : StagedResults.expand d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
   cases StagedResults.origin done with
   | unchanged => exact ok
-  | staged _ _ leaf method => exact worker ok leaf rfl rfl rfl method
+  | staged leaf method _ => exact worker ok leaf rfl rfl rfl method
 
 private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (ok : claim.Holds d) (leaf : d.nativeLeaf = none) :
     claim.Holds r := by
-  obtain ⟨⟨copies,_⟩,loop,done⟩ := bind_ok done
-  cases done
+  obtain ⟨sources,_,live,rfl⟩ := ValueInputs.copy_origin done
   refine modified ok leaf ?_ ?_ ?_ ?_ ?_ <;> try rfl
   intro args locals
   refine ⟨args,List.forall_mem_append.mpr ⟨locals,?_⟩⟩
-  apply forIn_inv loop (fun st => Clear st.1.toList) (by simp [Clear])
-  intro n _ old _ prev run
-  split at run <;> try contradiction
-  rename_i arg found
-  split at run <;> try contradiction
-  cases run
-  simp only [Array.push_toList]
-  exact List.forall_mem_append.mpr ⟨prev,List.forall_mem_singleton.mpr (args arg (List.mem_of_find?_eq_some found))⟩
+  exact List.forall_mem_map.mpr fun s mem => args s (live s mem).member
 
 private theorem value (done : ValueInputs.expand d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
   obtain ⟨_,stage,more⟩ := ValueInputs.expansion done
