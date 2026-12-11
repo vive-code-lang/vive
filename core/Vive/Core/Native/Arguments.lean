@@ -3,6 +3,7 @@ import Vive.Analysis.Indexed.Monadic
 import Vive.Analysis.Membership
 import Vive.Core.Check.CallAccess
 import Vive.Core.IR.Operands
+import Vive.Core.IR.PositionWindows
 import Vive.Core.IR.Program
 import Vive.Core.IR.SlotCounts
 
@@ -81,11 +82,6 @@ def needsGuard (slots : Array Nat) (ws : List CallWindow)
     | some keys => keys.contains (parent,w.count)
     | none => ws.any fun v => v.start == w.count && v.start != .lit 0 && slots[v.position]? == some parent
 
-/-- Fill backwards to retain the first range at each argument position. -/
-@[inline] def byPosition (n : Nat) (ws : List CallWindow) (guard : CallWindow → Bool) :=
-  ws.foldr (fun w (ranges : Array (Option (CallWindow × Bool))) =>
-    ranges.setIfInBounds w.position (some (w,guard w))) (Array.replicate n none)
-
 def prepare (args : List Nat) (ws : List CallWindow) : CallWindows :=
   match ws with
   | [] => .empty
@@ -94,7 +90,7 @@ def prepare (args : List Nat) (ws : List CallWindow) : CallWindows :=
   | _ =>
     let slots := args.toArray
     let supplied := if multiplePrefixes ws then some (starts slots ws) else none
-    .indexed (byPosition slots.size ws (needsGuard slots ws supplied))
+    .indexed (CallWindow.byPosition slots.size ws fun w => (w,needsGuard slots ws supplied w))
 
 @[inline] def get? (windows : CallWindows) (pos : Nat) : Option (CallWindow × Bool) :=
   match windows with

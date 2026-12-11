@@ -242,9 +242,13 @@ while preserving their types. Literal bounds and formal positions stay
 unchanged.
 
 A scoped position also needs its original descriptor. For multiple windows,
-the checker indexes projected formal names only if the callee has a
-position holder. `Proc.projectsPosition_eq` proves this finds exactly the
-same conflict as checking each window against every formal.
+admission and [instruction typing](../Vive/Core/Typing/Operands.lean)
+index projected formal names only if the callee has a position holder.
+[`Proc.projectsPosition_eq`](../Vive/Core/IR/PositionWindows.lean)
+proves this finds the same conflict as checking each window against
+every formal. In the same module, `CallWindow.byPosition_eq` proves
+that the index used by typing and native call planning returns the
+first window at each argument position.
 
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.

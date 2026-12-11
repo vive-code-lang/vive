@@ -5,6 +5,7 @@ import Vive.Core.ValueInputs
 import Vive.Core.Check.Operands
 import Vive.Core.Check.Lookup
 import Vive.Core.Check.WindowSeparation
+import Vive.Core.IR.PositionWindows
 import Vive.Core.IR.SlotCounts
 import Vive.Core.SourceScope
 
@@ -54,27 +55,6 @@ private def duplicateMessage (d : Caller) (args : List WindowActual) : String :=
 def checkWindowArgs (d : Caller) (args : List WindowActual) : Result Unit := do
   if (WindowSeparation.conflict args).isSome then throw (duplicateMessage d args)
   args.forM fun a => checkCallType d a.slot a.formal
-
-/-- A returned window carries its own extent and retains the caller's backing.
-    A position in that backing requires the original descriptor. -/
-def Proc.positionUses (d : Proc) (root : String) : Bool :=
-  d.args.any fun s =>
-    !s.ty.isWindow && s.roots.contains root &&
-      (s.live || d.liveOnExit true s || d.liveOnExit false s)
-
-/-- A single projection needs one slot lookup. For sibling windows, visit
-    each position holder once, looking up its roots among the projected names. -/
-def Proc.projectsPosition (d : Proc) (ws : List CallWindow) : Bool :=
-  match ws with
-  | [] => false
-  | [w] => d.args[w.position]?.any (fun root => d.positionUses root.name)
-  | _ =>
-    let holders := d.args.filter (fun s => s.origins.isSome && !s.ty.isWindow)
-    if holders.isEmpty then false else
-      let slots := d.args.toArray
-      let names := Std.HashSet.ofList (ws.filterMap fun w => slots[w.position]?.map (·.name))
-      holders.any fun s =>
-        s.roots.any names.contains && (s.live || d.liveOnExit true s || d.liveOnExit false s)
 
 def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=
   if d.projectsPosition ws then
