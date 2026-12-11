@@ -20,6 +20,13 @@ structure LaneFrame (p : CheckedProc) where
   storedWords : StoredWord.Plan p
   admittedByteLoans : Bool
 
+def LaneFrame.base (frame : LaneFrame p) (i : Nat) := frame.place i ++ ".data"
+
+/-- Advance all stream cursors by the number of committed laps. -/
+def LaneFrame.advance (frame : LaneFrame p) (lines : Array String) (count : String)
+    (indent := "      ") : Array String :=
+  frame.plan.cursors.foldl (fun acc i => acc.push s!"{indent}{frame.place i} += {count};") lines
+
 structure LaneInputs where
   lines : Array String
   source : Nat → String
@@ -66,7 +73,7 @@ def needsMix (plan : Plan p) : Value → Bool
 def bind (frame : LaneFrame p) (env : String) (share : Bool) (bindBases := false) : LaneInputs := Id.run do
   let plan := frame.plan
   let arg := frame.arg
-  let address := fun i => frame.place i ++ ".data"
+  let address := frame.base
   let pointer := fun i =>
     if plan.body.stores.any (fun s => s.fields.any (·.1.view == i)) then "uint8_t *const"
     else "const uint8_t *const"

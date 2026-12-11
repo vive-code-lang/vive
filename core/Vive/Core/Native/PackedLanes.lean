@@ -294,7 +294,7 @@ def render? (frame : LaneFrame p) (admittedFP : Bool) (replay : Nat → Array St
     let offsets := String.intercalate ", " ((List.range lanes).map toString)
     lines := lines.push s!"    VV_IEEE_PACK({size}, {offsets});"
   lines := lines.push "    do {" ++ body
-  for i in plan.cursors do lines := lines.push s!"      {frame.place i} += {size};"
+  lines := frame.advance lines size
   return (target, lines ++ #[s!"      lane_count -= {size};",
     "    } while (lane_count >= " ++ size ++ ");", "  }"])
 

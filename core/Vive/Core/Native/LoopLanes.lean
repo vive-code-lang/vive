@@ -22,10 +22,11 @@ private def wholeRow? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Group
   let .rows size check := plan.mapExtent | none
   let step := plan.naturalBatch
   let cursor := e.place plan.counter
+  let frame := {frame with writes := #[], place := e.place}
   let chunk : Nat → Option (Array String) := fun width => do
     let batch := if width == step then Batch.fixed width else .fitted (toString width)
-    let body ← group? {frame with writes := #[], place := e.place} {schedule with batch}
-    return body ++ plan.cursors.map fun i => s!"      {e.place i} += {width};"
+    let body ← group? frame {schedule with batch}
+    return frame.advance body (toString width)
   let tail := size % step
   let mut lines := #[s!"      while ({cursor} < {size-tail}) " ++ "{"] ++ (← chunk step) ++ #["      }"]
   if tail > 0 then lines := lines ++ (← chunk tail)
@@ -84,8 +85,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc)
     let batch := if width == plan.groupWidth then Batch.fixed width else .fitted size
     let some body := group? frame {groups.get with batch} (share := share)
       | return "{}"
-    let advance := plan.cursors.map fun i => s!"      {place i} += {size};"
-    return "if (" ++ gate ++ ") " ++ block (body ++ advance)
+    return "if (" ++ gate ++ ") " ++ block (frame.advance body size)
   if coverage == .clipped then
     lines := #[s!"  uint64_t lane_limit = {idx} < {stop} ? {stop} : 0;"]
     for s in Span.endpoints plan.spans do
@@ -105,13 +105,13 @@ private def ordered (e : Emitter) (plan : Plan e.proc)
   if let some .ordered := plan.storedPrefix then
     let schedule := {groups.get with batch := .fitted "1"}
     let some body := group? frame schedule | return "{}"
-    let advance := plan.cursors.map fun i => s!"    {place i} += 1;"
-    return block (lines ++ #["  while (lane_count) {"] ++ body ++ advance ++ #["    --lane_count;","  }"])
+    let lap := frame.advance body "1" "    "
+    return block (lines ++ #["  while (lane_count) {"] ++ lap ++ #["    --lane_count;","  }"])
   if let some (.packed scan) := plan.storedPrefix then
     let some body := PrefixLanes.render? frame scan | return "{}"
     return block (lines ++ body)
   if let some transfer := plan.bulkTransfer? move then
-    let address := fun (s : Span) lane => s!"{place s.view}.data + {s.indexExpr arg lane}"
+    let address := fun (s : Span) lane => s.cAddress frame.base arg lane
     let src := transfer.source
     let dst := transfer.destination
     let width := src.layout.bytes
@@ -122,7 +122,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc)
       lines := lines.push s!"    (memcpy)({address dst first}, {address src first}, (size_t)(skip * {width}));"
     else
       lines := lines.push s!"    vv_copy_ordered({address dst none}, {address src none}, (size_t)(skip * {width}), {width}, false);"
-    for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
+    lines := frame.advance lines "skip" "    "
     return block (lines.push "  }")
   let schedule := groups.get
   let fitted := schedule.direct
@@ -181,7 +181,6 @@ private def ordered (e : Emitter) (plan : Plan e.proc)
   if let some period := schedule.period then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
   let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"] else []
-  let cursors := fun (n : String) => plan.cursors.map fun i => s!"      {place i} += {n};"
   let direct := fun (body : Array String) =>
     let separate := if plan.stridedMapCandidate && paired.isNone then
       plan.cSeparationTests "lane_count" place arg e.admittedByteLoans
@@ -192,7 +191,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc)
     let guards := String.intercalate " && " ([active] ++ controls ++ separate)
     let start := #[s!"  if ({guards})" ++ " {"]
     let start := if peel then start.push "    --lane_count;" else start
-    start ++ body ++ cursors "lane_count" ++ #["  }"]
+    (frame.advance (start ++ body) "lane_count").push "  }"
   let bounded := fun (cap : String) =>
     s!"      const uint64_t lane_batch = lane_count < {cap} ? lane_count : {cap};"
   if let some cap := limit then
@@ -215,7 +214,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc)
     lines := lines.push ("  if (" ++ guard ++ ") {")
     unless schedule.batch matches .guarded do lines := lines.push (s!"    while ({active})" ++ " {")
     if checked then lines := lines.push (bounded schedule.batch.capacity)
-  lines := lines ++ body ++ cursors count
+  lines := frame.advance (lines ++ body) count
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
   else unless fitted || (schedule.batch matches .guarded) do
     lines := lines ++ #[s!"      lane_count -= {count};", "    }"]
