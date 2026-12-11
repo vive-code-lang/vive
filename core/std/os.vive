@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_buffer.vive
-import path.vive
+imports byte_buffer path
 
 # The descriptor can move between workers. Only this module can name it.
-mobile resource Stream fd:word socket:word
+mobile resource Stream fd socket:word
 
 places: word
 places io:Stream
@@ -212,7 +211,7 @@ private fn await fd millis accepting -> out ! error
     return
   timed_out reason timeout else refused
   if !timeout goto refused
-  if millis != 0xffffffffffffffff
+  if millis != word.max
     monotonic current error ?
     elapsed = (current -% start) / 1000000
     if elapsed >= millis
@@ -238,7 +237,7 @@ fn accept_timeout edit io millis -> client:Stream ! error
     pack client next stream
 
 fn accept edit io -> client:Stream ! error
-  accept_timeout io 0xffffffffffffffff client error ?
+  accept_timeout io word.max client error ?
 
 extern c threadsafe noescape change_path_raw path op ! error = vv_os_change_path
 pub extern c threadsafe noescape rename path target:bytes ! error = vv_os_rename

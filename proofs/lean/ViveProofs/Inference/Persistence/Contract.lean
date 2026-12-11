@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration
+import Vive.Surface.Elaboration.Headers
 import ViveProofs.Inference.Persistence.Queries
-import ViveProofs.Inference.Discovery.Views
+import ViveProofs.Inference.Headers.Legal
 
 /-! A private signature can enter ordinary body checking when its
     result is known. Omitted private views need an ordinary resource
     finalizer. If the result itself is inferred, it and all inputs
-    must be known scalars. -/
+    must be copyable values with known nominal types. -/
 
 namespace ViveProofs.Inference.Persistence
 
@@ -26,12 +26,15 @@ def ViewPositions (w : Work) (sig : Signature) (f : Facts) :=
   Discovery.ViewHeader w.decl w.function → ∀ item ∈ w.function.params.toList.zip sig.params.toList,
     item.1.type = none → item.1.mode = .view → ∃ t, f.type item.2.2.1 = some t ∧ Discovery.Retained f.env t
 
-def ScalarPositions (w : Work) (sig : Signature) (f : Facts) (t : Ty) :=
-  InferredResult f.env w.decl w.function → f.env.isScalar t = true ∧
-    ∀ p ∈ sig.params.toList, ∃ ty, f.type p.2.1 = some ty ∧ f.env.isScalar ty = true
+def ValueResult (env : TypeEnv) (d : Decl) (t : Ty) :=
+  Discovery.Copyable env t ∧ ∀ tag ∈ env.alternatives t, tag.1 ≠ d.name.text
+
+def ValuePositions (w : Work) (sig : Signature) (f : Facts) (t : Ty) :=
+  InferredResult f.env w.decl w.function → ValueResult f.env w.decl t ∧
+    ∀ p ∈ sig.params.toList, ∃ ty, f.type p.2.1 = some ty ∧ Discovery.Copyable f.env ty
 
 def Entry (w : Work) (sig : Signature) (f : Facts) (t : Ty) :=
-  f.type sig.result = some t ∧ ViewPositions w sig f ∧ ScalarPositions w sig f t
+  f.type sig.result = some t ∧ ViewPositions w sig f ∧ ValuePositions w sig f t
 
 private def viewInput (env : TypeEnv) (p : ParamDecl) (input : InputSlot) : Solve Unit := do
   if p.type.isNone && p.mode == .view then
@@ -56,17 +59,21 @@ private def views (w : Work) (sig : Signature) : Solve Unit := do
   let q ← get
   if privateViewInference w.decl w.function then viewPairs q.env w.function.params sig.params
 
-private def scalar (t : Ty) (site : Site) (msg : String) : Solve Unit := do
-  unless (← get).env.isScalar t do atSite site "S_UNSUPPORTED" msg
+private def value (t : Ty) (site : Site) (msg : String) : Solve Unit := do
+  unless inferredValue (← get).env t do atSite site "S_UNSUPPORTED" msg
 
-private def scalarInput (p : InputSlot) : Solve Unit := do
+private def valueInput (p : InputSlot) : Solve Unit := do
   let t ← known p.1.toSite p.2.1 "unresolved private parameter contract; add an annotation"
-  scalar t p.1.toSite "inferred private results require scalar value parameters"
+  value t p.1.toSite "an inferred result requires copyable value inputs"
 
-private def scalars (w : Work) (sig : Signature) (t : Ty) : Solve Unit := do
+private def resultName (w : Work) (t : Ty) : Solve Unit := do
+  liftM <| w.checkResultName (← get).env w.path t
+
+private def values (w : Work) (sig : Signature) (t : Ty) : Solve Unit := do
   if w.function.result.isNone && !(← get).env.signatures.contains w.decl.name.text then
-    scalar t w.decl.name.toSite "inferred private results require a scalar contract"
-    for p in sig.params do scalarInput p
+    value t w.decl.name.toSite "an inferred result must be a copyable value"
+    resultName w t
+    for p in sig.params do valueInput p
 
 private def output (w : Work) (sig : Signature) :=
   known w.decl.name.toSite sig.result "unresolved private result contract; add an annotation"
@@ -78,9 +85,9 @@ private theorem parts (w : Work) (sig : Signature) :
     w.checkContract sig = (do
       let t ← output w sig
       views w sig
-      scalars w sig t
+      values w sig t
       return t) := by
-  simp only [Work.checkContract, output, views, viewPairs, viewInput, scalars, scalarInput, scalar,
+  simp only [Work.checkContract, output, views, viewPairs, viewInput, values, valueInput, value, resultName,
     bind_assoc, if_bind, pure_bind]
   rfl
 
@@ -101,27 +108,40 @@ private theorem views_test (w : Work) (sig : Signature) : Tests (views w sig) (V
   have needed (env) := Tests.when (privateViewInference w.decl w.function = true) (all env)
   exact (Decides.env needed).congr (by simp [ViewPositions, Discovery.private_header])
 
-private theorem scalar_test (t : Ty) (site : Site) (msg : String) : Tests (scalar t site msg) (fun f => f.env.isScalar t) :=
-  Decides.env (fun env => Tests.require (env.isScalar t = true) site "S_UNSUPPORTED" msg)
+private theorem value_test (t : Ty) (site : Site) (msg : String) :
+    Tests (value t site msg) (fun f => Discovery.Copyable f.env t) :=
+  (Decides.env (fun env => Tests.require (inferredValue env t = true) site "S_UNSUPPORTED" msg)).congr
+    (by simp [Discovery.inferred_value])
 
 private theorem input_test (p : InputSlot) :
-    Tests (scalarInput p) (fun f => ∃ ty, f.type p.2.1 = some ty ∧ f.env.isScalar ty) :=
-  Decides.bind (u := fun f ty _ => f.env.isScalar ty = true) (Decides.known ..) (fun ty => scalar_test ty ..)
+    Tests (valueInput p) (fun f => ∃ ty, f.type p.2.1 = some ty ∧ Discovery.Copyable f.env ty) :=
+  Decides.bind (u := fun f ty _ => Discovery.Copyable f.env ty) (Decides.known ..) (fun ty => value_test ty ..)
 
-private theorem scalars_test (w : Work) (sig : Signature) (t : Ty) : Tests (scalars w sig t) (fun f => ScalarPositions w sig f t) := by
-  have inputs := Tests.series (rule := fun (p : InputSlot) f => ∃ ty, f.type p.2.1 = some ty ∧ f.env.isScalar ty = true)
+private theorem fixed_test (op : Except String Unit) : Tests (liftM op) (fun _ => op = .ok ()) := by
+  cases op with
+  | error e => exact ⟨fun _ _ => ⟨(fun ⟨_,h⟩ => nomatch h), (fun h => nomatch h)⟩, fun h => nomatch h⟩
+  | ok x => cases x; exact Tests.trivial.congr (by simp)
+
+private theorem name_test (w : Work) (t : Ty) :
+    Tests (resultName w t) (fun f => ∀ tag ∈ f.env.alternatives t, tag.1 ≠ w.decl.name.text) :=
+  (Decides.env (fun env => fixed_test (w.checkResultName env w.path t))).congr
+    (by simp [Headers.result_name])
+
+private theorem values_test (w : Work) (sig : Signature) (t : Ty) : Tests (values w sig t) (fun f => ValuePositions w sig f t) := by
+  have inputs := Tests.series (rule := fun (p : InputSlot) f => ∃ ty, f.type p.2.1 = some ty ∧ Discovery.Copyable f.env ty)
     input_test sig.params.toList
   rw [← Traversal.forIn_sequence] at inputs
-  have both := (scalar_test t w.decl.name.toSite "inferred private results require a scalar contract").then inputs
+  have result := value_test t w.decl.name.toSite "an inferred result must be a copyable value"
+  have both := result.then ((name_test w t).then inputs)
   have needed (env : TypeEnv) := Tests.when ((w.function.result.isNone && !env.signatures.contains w.decl.name.text) = true) both
-  exact (Decides.env needed).congr (by simp [ScalarPositions, InferredResult, Std.HashMap.contains_eq_isSome_getElem?])
+  exact (Decides.env needed).congr (by simp [ValuePositions, ValueResult, InferredResult, Std.HashMap.contains_eq_isSome_getElem?, and_assoc])
 
 theorem entry_test (w : Work) (sig : Signature) : Decides (w.checkContract sig) (Entry w sig) := by
   rw [parts]
-  have checks (t) := (views_test w sig).then (scalars_test w sig t)
+  have checks (t) := (views_test w sig).then (values_test w sig t)
   have returned (t) := Decides.bind (u := fun _ (_ : Unit) y => t = y) (checks t) (fun _ => Decides.pure t)
   have result : Decides (output w sig) (fun f t => f.type sig.result = some t) := Decides.known ..
-  have test := Decides.bind (u := fun f t y => ∃ _ : Unit, (ViewPositions w sig f ∧ ScalarPositions w sig f t) ∧ t = y)
+  have test := Decides.bind (u := fun f t y => ∃ _ : Unit, (ViewPositions w sig f ∧ ValuePositions w sig f t) ∧ t = y)
     result returned
   simp only [bind_assoc] at test
   exact test.congr (by simp [Entry, ← and_assoc])
@@ -141,14 +161,14 @@ theorem Entry.grow {q z : Problem} (h : Entry w sig (facts q) t) (env : z.env = 
   rw [base]
   exact ⟨result, fun p mem => let ⟨ty, found, ok⟩ := inputs p mem; ⟨ty, retains.known found, ok⟩⟩
 
-/-- The view and scalar policies by parameter index, usable with a
+/-- The view and value policies by parameter index, usable with a
     source model as well as the emitted parameter types. -/
 def InputPolicy (env : TypeEnv) (d : Decl) (fn : FunctionDecl) (count : Nat) (input : Nat → Ty → Prop) (result : Ty) :=
   (Discovery.ViewHeader d fn →
     ∀ i (bound : i < fn.params.size), i < count →
       fn.params[i].type = none → fn.params[i].mode = .view →
         ∃ t, input i t ∧ Discovery.Retained env t) ∧
-  (InferredResult env d fn → env.isScalar result = true ∧ ∀ i, i < count → ∃ t, input i t ∧ env.isScalar t = true)
+  (InferredResult env d fn → ValueResult env d result ∧ ∀ i, i < count → ∃ t, input i t ∧ Discovery.Copyable env t)
 
 theorem policy_iff {input : Nat → Ty → Prop} {f : Facts}
     (slots : ∀ i (h : i < sig.params.size) ty, f.type sig.params[i].2.1 = some ty ↔ input i ty) :
@@ -158,26 +178,26 @@ theorem policy_iff {input : Nat → Ty → Prop} {f : Facts}
   have pair (i) (h : i < ps.length) :
       ps[i] = (w.function.params[i]'((at_ i).mp h).1, sig.params[i]'((at_ i).mp h).2) := by simp [ps]
   constructor
-  · rintro ⟨out, views, scalars⟩
+  · rintro ⟨out, views, values⟩
     refine ⟨out, ?_, ?_⟩
     · intro hdr i b inside
       have h := (at_ i).mpr ⟨b, inside⟩
       have val := views hdr ps[i] (List.getElem_mem h)
       simpa only [pair, slots] using val
     intro need
-    obtain ⟨ret, val⟩ := scalars need
+    obtain ⟨ret, val⟩ := values need
     refine ⟨ret, ?_⟩
     intro i hi
-    obtain ⟨ty, found, scalar_⟩ := val sig.params[i] (Array.mem_toList.mpr (Array.getElem_mem hi))
-    exact ⟨ty, (slots _ hi _).mp found, scalar_⟩
-  · rintro ⟨out, views, scalars⟩
+    obtain ⟨ty, found, allowed⟩ := val sig.params[i] (Array.mem_toList.mpr (Array.getElem_mem hi))
+    exact ⟨ty, (slots _ hi _).mp found, allowed⟩
+  · rintro ⟨out, views, values⟩
     refine ⟨out, ?_, ?_⟩
     · intro hdr p mem
       obtain ⟨i, b, rfl⟩ := List.getElem_of_mem mem
       obtain ⟨l, r⟩ := (at_ i).mp b
       simpa only [List.getElem_zip, Array.getElem_toList, slots] using views hdr i l r
     intro need
-    obtain ⟨ret, val⟩ := scalars need
+    obtain ⟨ret, val⟩ := values need
     refine ⟨ret, ?_⟩
     intro p mem
     obtain ⟨i, b, rfl⟩ := Array.getElem_of_mem (Array.mem_toList.mp mem)

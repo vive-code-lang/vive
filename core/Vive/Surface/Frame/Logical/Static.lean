@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family
+import Vive.Surface.Frame.Family.Binding
 import Vive.Analysis.ResultOrder
 
 /-! Static directives select a contiguous indented body before
@@ -19,7 +19,7 @@ def alternative (tokens : Array Token) (i : Nat) :=
     (i == 0 || tokens[i-1]!.line != tokens[i]!.line)
 
 def read (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
-  if tokens[i+1]!.text == "let" then
+  if FamilyDirective.operation tokens i == "let" then
     let (key,v,next) ← StaticWord.read (Thunk.pure (.ok tables.codes)) path tokens i
     return (.family ⟨#[key],#[#[v]]⟩,next)
   if tokens[i+1]!.text == "if" then
@@ -45,7 +45,7 @@ def region (path : String) (tokens : Array Token) (anchor : Token) (first : Nat)
 /-- A local binding applies through the last sibling before the next
     outdent. Its suffix keeps the original indentation. -/
 def area (path : String) (tokens : Array Token) (i first : Nat) : Except String Region :=
-  if tokens[i+1]!.text == "let" then .ok ⟨limit tokens (tokens[i]!.column-1) first,0⟩
+  if FamilyDirective.operation tokens i == "let" then .ok ⟨limit tokens (tokens[i]!.column-1) first,0⟩
   else region path tokens tokens[i]! first
 
 structure Level where
@@ -112,8 +112,9 @@ def Expanded.merge (w : Expanded) (seen : Std.HashSet String) :=
     when none of its tokens survive expansion. -/
 def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSet String :=
   if codes.observe?.isNone then {} else
-  match ts[i+1]!.text with
-  | "if" | "let" => CodeScope.queries codes [] (ts.extract (i+2) first) {}
+  match FamilyDirective.operation ts i with
+  | "if" => CodeScope.queries codes [] (ts.extract (i+2) first) {}
+  | "let" => CodeScope.queries codes [] (ts.extract (FamilyDirective.bindingHead ts i).1 first) {}
   | "else" => {}
   | _ => codes.observe ts[first-1]!.text {}
 
@@ -130,7 +131,7 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
   let active := scope i levels
   let removed := (active.head?.map Level.removed).getD 0
   let anchor := {head with column := head.column-removed}
-  if head.text != "static" || !(["for","expand","if","let"].contains tokens[i+1]!.text || alternative tokens i) then
+  if head.text != "static" || !(["for","expand","if","let"].contains (FamilyDirective.operation tokens i) || alternative tokens i) then
     let last := Rows.stop tokens i
     walkWithQueries tables path tokens last active (out ++ written tokens i last removed)
   else

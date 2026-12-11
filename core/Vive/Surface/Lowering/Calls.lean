@@ -43,7 +43,7 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
     jump site (← refusal)
     mark site yes
     close
-  if dest.isNone && (kind == .word || kind == .boolean || kind == .composite) then
+  if dest.isNone && kind.isWordValue then
     let values ← outputs.mapM fun output => do
       let home ← slot
       moveTo site home output
@@ -79,6 +79,8 @@ def publish (site : Site) (v : Value) : Emit Unit := do
   for d in outputs, src in v.operands do moveTo site d src carrier
   emit site ["return","ok"]
 
+/-- An immutable alias reuses the physical operand and its arithmetic facts.
+    Copies to or from mutable homes carry no reusable definition. -/
 def bindResult (name : Token) (v : Value) : Emit Unit := do
   let mutableBinding := (← read).assigned.contains name.text
   let mutableHomes := (← get).mutableHomes

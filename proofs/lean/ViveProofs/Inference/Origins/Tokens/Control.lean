@@ -13,10 +13,20 @@ open ViveProofs.Parser ViveProofs.Parser.Commands
 
 def AlternativeBody (ts : Array Token) (arm : StmtArm) := Names ts arm.2.1 ∧ Body ts arm.2.2
 
+private theorem Term.returnAt (v : Term ts e) (site) : Action ts (e.returnAt site) := by
+  induction site, e using Expr.returnAt.induct
+  · rw [Expr.returnAt.eq_1]
+    cases v with
+    | matchValue cond _ arms =>
+      simp at arms
+      exact .branch cond (by simp_all) (by simp_all)
+  · rw [Expr.returnAt.eq_2] <;> try assumption
+    exact .ret v
+
 private theorem returned_body (r : Reader p) : Branch AlternativeBody (ReturnedBody p) := by
   rintro _ _ _ _ _ _ ⟨_,_,expr,_,rfl,rfl⟩ _ names ctx
   obtain ⟨v,value⟩ := r.term expr ctx
-  exact ⟨v.step.next (remembered ..),names,Items.nil.push (.ret value)⟩
+  exact ⟨v.step.next (remembered ..),names,Items.nil.push (value.returnAt _)⟩
 
 private theorem branch_body (r : Reader p) : Branch AlternativeBody (BranchBody p) := by
   rintro _ _ _ _ _ _ (⟨_,_,body,rfl⟩ | ⟨_,_,st,rfl⟩) _ names ctx
@@ -31,16 +41,21 @@ private theorem match_stmt (r : Reader p) (arm : Branch AlternativeBody body) : 
   obtain ⟨end_,cases_⟩ := arms arm rows next
   exact ⟨end_,.matchValue x (fun _ m => (cases_ _ m).1) (fun _ m => (cases_ _ m).2)⟩
 
+private theorem returned (r : Reader p) : Emits Action (Returned p head) := by
+  intro _ _ _ h _ ctx
+  cases h with
+  | value _ rhs _ =>
+    obtain ⟨v,value⟩ := r.term rhs ctx
+    exact ⟨v.step,value.returnAt _⟩
+  | matched _ val _ =>
+    obtain ⟨v,valid⟩ := match_stmt r (returned_body r) val ctx
+    exact ⟨v.step,valid⟩
+
 private theorem ret (r : Reader p) : Emits Action (Return p) := by
   intro _ _ _ h _ ctx
   cases h with
   | bare => exact ⟨ctx.step.step,.bare⟩
-  | value _ rhs _ =>
-    obtain ⟨v,value⟩ := r.term rhs ctx.step
-    exact ⟨v.step,.ret value⟩
-  | matched _ val _ =>
-    obtain ⟨v,valid⟩ := match_stmt r (returned_body r) val ctx.step
-    exact ⟨v.step,valid⟩
+  | result _ read => exact returned r read ctx.step
 
 private theorem alternative (r : Reader p) : Emits Body (Alternative p) := by
   intro _ _ _ h _ ctx
@@ -116,5 +131,13 @@ theorem statement : Emits Action (StatementAt false) := by
     exact stated (p := partsAt false child) ⟨phrase b 1,b,line⟩ form ctx
 
 theorem block_ : Emits Body (BlockAt false) := braces statement
+
+theorem authored : Emits Body AuthoredBody := by
+  intro _ _ _ h _ ctx
+  cases h with
+  | braced _ read => exact block_ read ctx
+  | concise _ read =>
+    obtain ⟨v,valid⟩ := returned ⟨phrase block_ 1,block_,statement⟩ read ctx.step
+    exact ⟨v.next (remembered ..),Items.nil.push valid⟩
 
 end ViveProofs.Inference.Origins.Tokens

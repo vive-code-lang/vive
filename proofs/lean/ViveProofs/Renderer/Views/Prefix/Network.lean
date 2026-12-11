@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Prefix.Network
-import Vive.Core.Optimize.Loops.Lanes.Proof
+import Vive.Core.Optimize.Loops.Lanes.PrefixProof
 
 /-! Compare the actual shuffle positions with a padded prefix.
     The second vector contributes the operator's identity. -/

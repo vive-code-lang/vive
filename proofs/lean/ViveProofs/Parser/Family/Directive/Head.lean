@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Directive.First
+import ViveProofs.Grammar.Lexer.Scanning
 import ViveProofs.Text.StripPrefix
 
 /-! The physical-row recognizer consumes a keyword, its exact suffix
@@ -84,11 +85,32 @@ theorem keyword_iff (h : Suffix src i (row ++ rest)) :
 theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i row) ↔ Selection row rest := by
   simp only [selection,beq_iff_eq,keyword_iff h,Selection]
 
+def ShortBinding (row : List Char) :=
+  ∃ ts : Array Vive.Surface.Token, Grammar.Lexer.Scan true "" (.atPosition 1 1) row (.ok ts.toList) ∧
+    ∃ marker, ts[if ts[1]!.text = "{" then 4 else 2]? = some marker ∧
+      marker.text = ":=" ∧ marker.line = ts[0]!.line
+
+private theorem short_form (row : List Char) :
+    ShortBinding row ↔ ∃ ts, Vive.Surface.lexFrame "" (String.mk row) 1 = .ok ts ∧ shortBinding ts 0 := by
+  unfold ShortBinding
+  have scan (ts : Array Vive.Surface.Token) :
+      Vive.Surface.lexFrame "" (String.mk row) 1 = .ok ts ↔ Grammar.Lexer.Scan true "" (.atPosition 1 1) row (.ok ts.toList) :=
+    Grammar.Lexer.lexMixed_ok_iff
+  simp only [scan,shortBinding,anyWord,Bool.and_eq_true,beq_iff_eq,Nat.zero_add]
+
 def Control (row rest : List Char) :=
-  Selection row rest ∨ ∃ k, Pair "static" k row rest ∧ k ∈ ["let","if","else"]
+  ∃ k, Pair "static" k row rest ∧ (k = "for" ∨ k ∈ ["let","if","else"] ∨ ShortBinding row)
 
 theorem control_iff (h : Suffix src i (row ++ rest)) : control (window src i row) ↔ Control row rest := by
-  simp only [Vive.Surface.Frame.FamilyDirective.control,Control,Selection,Vive.Surface.Frame.FamilyDirective.staged,Bool.or_eq_true,beq_iff_eq,anyWord,keyword_iff h,List.contains_iff_mem]
+  unfold Vive.Surface.Frame.FamilyDirective.control control? Control
+  simp only [←keyword_iff h,h.window_string,short_form]
+  cases keyword? (window src i row) with
+  | none => simp
+  | some key =>
+    by_cases known : key = "for" ∨ key ∈ ["let","if","else"]
+    all_goals simp only [List.mem_cons,List.not_mem_nil,or_false,←or_assoc] at known
+    · simp [staged,←or_assoc,known]
+    · cases Vive.Surface.lexFrame "" (String.mk row) 1 <;> simp [staged,←or_assoc,known,guard,Except.toOption] <;> split <;> simp_all
 
 theorem assembly_iff (h : Suffix src i (row ++ rest)) : assembly (window src i row) ↔ Assembly row rest :=
   pair_iff h

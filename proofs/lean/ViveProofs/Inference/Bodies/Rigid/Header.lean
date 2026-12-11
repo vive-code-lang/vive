@@ -25,22 +25,26 @@ structure Explicit (w : Work) (t : NumericTemplate) (a : Ty) : Prop where
 
 theorem ordinary (n : String) : Ordinary {} (.named n) := ⟨⟨n,rfl⟩,by simp [TypeEnv.isOutcome]⟩
 
-private theorem substitute (h : Ordinary {} a) (b : String) (r : Option TypeRef) :
-    Ordinary {} ((Inference.Templates.slot b r).getD a) := by
-  cases r with
-  | none => exact h
-  | some r =>
-    cases r <;> simp only [Inference.Templates.slot] <;> first | exact h | split <;> first | exact h | exact ordinary _
+private theorem substitute (h : Ordinary {} a) (form : Inference.Package.Slot b r) :
+    Ordinary {} ((Inference.Templates.slot {} b.text r).getD a) := by
+  obtain ⟨n,rfl,allowed⟩ := form
+  by_cases binder : n.text = b.text
+  · simpa [Inference.Templates.slot,binder] using h
+  have fixed : Inference.Templates.Intrinsic {} n.text :=
+    ⟨allowed.resolve_left binder,by simp [TypeEnv.declared]⟩
+  simpa [Inference.Templates.slot,binder,fixed.type] using ordinary "Bool"
 
-theorem opened (op : Inference.Package.Opened path src (plan path decl fn b) w a) : Explicit w (plan path decl fn b) a := by
+theorem opened (header : Inference.Package.Contract decl fn b)
+    (op : Inference.Package.Opened path src (plan {} path decl fn b) w a) :
+    Explicit w (plan {} path decl fn b) a := by
   obtain ⟨g,val,types⟩ := op.2.1.2
   have arg : Ordinary {} a := op.1.symm ▸ ordinary _
-  refine ⟨DeclValue.function.inj (val.symm.trans op.2.2.2.1) ▸ types,?_,substitute arg _ _,arg⟩
+  refine ⟨DeclValue.function.inj (val.symm.trans op.2.2.2.1) ▸ types,?_,substitute arg header.2.2.2.2.1,arg⟩
   intro ty mem
   obtain ⟨p,m,rfl⟩ := Array.mem_map.mp (Array.mem_toList.mp mem)
   simp only [plan] at m
-  obtain ⟨q,_,rfl⟩ := Array.mem_map.mp m
-  exact substitute arg _ _
+  obtain ⟨q,member,rfl⟩ := Array.mem_map.mp m
+  exact substitute arg (header.2.2.2.2.2 _ member).2
 
 def scopeOf (w : Work) (t : NumericTemplate) (a : Ty) : World :=
   { locals := fun _ => none

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Slot
 
 /-! A physical place is a root followed by field indices. Reversing
     the field path lets a child share storage with its parent. The

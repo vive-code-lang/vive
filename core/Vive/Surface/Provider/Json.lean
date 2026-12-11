@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Data.Json
+import Vive.Core.Declarations.Json
 import Vive.Surface.Provider.Model
 
 /-! Read the caller-visible portion of a saved checked declaration projection.
@@ -7,34 +7,9 @@ import Vive.Surface.Provider.Model
 namespace Vive.Surface.Provider
 
 open Lean (Json toJson)
+export Core.Declarations (typeOfJson)
 
-/-- The command-line file loader uses the normal Source profile. Explicit saved
-    projections can request the historical scalar control and opt into individual bindings. -/
-def Access.ofJson (opts : Json) : Access := Id.run do
-  if opts == .null then return {}
-  let on := fun key => (opts.getObjValAs? Bool key).toOption.getD false
-  return {outcomes := on "experimentalWordOutcomes", bytes := on "sourceByteBindings" || on "experimentalByteViews",
-          mutableBytes := on "sourceByteBindings", spans := on "sourceSpanBindings", hosts := on "sourceHostBindings"}
-
-partial def typeJson (t : Core.Ty) : Json := Id.run do
-  let unary := fun (k : String) (t : Core.Ty) => Json.mkObj [("kind",toJson k),("element",typeJson t)]
-  match t with
-  | .var n => return Json.mkObj [("kind","parameter"),("name",toJson n)]
-  | .named "mutslice" [a] => return unary "mutslice" a
-  | .named n as => return Json.mkObj [("kind","nominal"),("name",toJson n),("arguments",toJson (as.map typeJson))]
-  | .view w a => return unary (if w then "mutview" else "view") a
-  | .array n a => return Json.mkObj [("kind","array"),("count",toJson n),("element",typeJson a)]
-  | .buf a => return unary "buffer" a
-  | .slots a => return unary "slots" a
-  | .destinations a => return unary "destinations" a
-  | .destination a => return unary "destination" a
-  | .cell a => return unary "cell" a
-  | .compact a => return unary "compact" a
-  | .ref a => return unary "ref" a
-  | .slice a => return unary "slice" a
-  | .host (.record n) => return Json.mkObj [("kind","host-record"),("name",toJson n)]
-  | .host (.slice e) => return unary "host-slice" (.host e.type)
-  | _ => return Json.mkObj [("kind",toJson t.spelling)]
+def typeJson (t : Core.Ty) : Json := toJson (Core.Declarations.typeJson t)
 
 private def validName (name : String) :=
   !name.isEmpty && !name.toList.any (fun c => c.isWhitespace || c == Char.ofNat 0)
@@ -45,46 +20,6 @@ private def opt [Lean.FromJson α] (j : Json) (k : String) : Except String (Opti
   match optionalField j k with
   | none | some .null => pure none
   | some v => some <$> Lean.fromJson? v
-
-partial def typeOfJson (j : Json) : Except String Core.Ty := do
-  let k : String ← field j "kind"
-  let child := fun _ : Unit => do typeOfJson (← j.getObjVal? "element")
-  match k with
-  | "word" => return .word
-  | "bool" => return .boolean
-  | "u8" => return .octet
-  | "f32" => return .fp .binary32
-  | "f64" => return .fp .binary64
-  | "owner" => return .owner
-  | "span" => return .span
-  | "bytes" => return .bytes
-  | "mutbytes" => return .mutbytes
-  | "str" => return .host .text
-  | "host-record" => return .host (.record (← field j "name"))
-  | "host-slice" =>
-    match ← child () with
-    | .host .text => return .host (.slice .text)
-    | .host (.record n) => return .host (.slice (.record n))
-    | _ => throw "invalid checked host slice element"
-  | "parameter" => return .var (← field j "name")
-  | "nominal" =>
-    let args : List Json ← field j "arguments"
-    return .named (← field j "name") (← args.mapM typeOfJson)
-  | "view" | "mutview" => return .view (k == "mutview") (← child ())
-  | "array" => return .array (← field j "count") (← child ())
-  | "buffer" => return .buf (← child ())
-  | "ref" => return .ref (← child ())
-  | "slots" => return .slots (← child ())
-  | "destinations" => return .destinations (← child ())
-  | "destination" => return .destination (← child ())
-  | "cell" => return .cell (← child ())
-  | "compact" => return .compact (← child ())
-  | "slice" => return .slice (← child ())
-  | "mutslice" => return .named "mutslice" [← child ()]
-  | _ =>
-    if k.startsWith "range<" then return .ofIntDomain (← Core.IntDomain.parseRange (((k.drop 6).dropRight 1).splitOn ","))
-    if let some r := Core.IntRep.ofName? k then return .ofIntDomain (.full r)
-    throw s!"unknown checked Core kind '{k}'"
 
 private def formal (j : Json) : Except String Formal := do
   let raw ← j.getObjVal? "ty"
@@ -245,18 +180,14 @@ def Catalog.ofJson (j : Json) : Except String Catalog := do
   let mut c : Catalog := {}
   for row in ps do
     let name : String ← field row "name"
-    if c.procedures.contains name || c.procedureErrors.contains name then throw s!"ambiguous Core procedure: {name}"
-    match proc row with
-    | .ok p => c := {c with procedures := c.procedures.insert name p}
-    | .error why => c := {c with procedureErrors := c.procedureErrors.insert name why}
+    if c.procedures.contains name then throw s!"ambiguous Core procedure: {name}"
+    c := {c with procedures := c.procedures.insert name (.saved (Thunk.mk fun _ => proc row))}
   for row in ns do
     let name : String ← field row "name"
     unless validName name do throw "host schemas require nonempty Core declaration names"
-    if c.nominals.contains name || c.nominalErrors.contains name then throw s!"ambiguous Core nominal: {name}"
-    c := {c with nominalOrder := c.nominalOrder.push name}
-    match nominalOfJson row with
-    | .ok n => c := {c with nominals := c.nominals.insert name n}
-    | .error why => c := {c with nominalErrors := c.nominalErrors.insert name why}
+    if c.nominals.contains name then throw s!"ambiguous Core nominal: {name}"
+    c := {c with nominals := c.nominals.insert name (.saved (Thunk.mk fun _ => nominalOfJson row))
+                 nominalOrder := c.nominalOrder.push name}
   return c
 
 end Vive.Surface.Provider

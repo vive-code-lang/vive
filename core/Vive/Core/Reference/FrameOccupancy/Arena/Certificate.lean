@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.FrameOccupancy.Arena.Transition
 
@@ -41,14 +42,6 @@ structure Body (source : Program) (p : Checked) (names : List String) (q : Check
   site : ∀ pc ins, q.code[pc]? = some ins → (state rows pc).size = (state rows 0).size →
     Rule p names q.decl rows pc ins ∧ dispatchable p names q (factsAt p.records q.decl rows pc) pc ins
 
-def each {P : α → Prop} (inspect : (x : α) → Result (PLift (P x))) :
-    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let head ← inspect x
-    let tail ← each inspect xs
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,tail.down⟩⟩
-
 private def validate (source : Program) (p : Checked) (names : List String) (q : CheckedProc)
     (total : Std.HashSet String) (valid : total = p.withoutErr)
     (plan : CallFrame.Plan) (checked : plan = CallFrame.infer p) : Result (PLift (∃ rows, Body source p names q rows)) := do
@@ -62,19 +55,19 @@ private def validate (source : Program) (p : Checked) (names : List String) (q :
   | .error e => throw e
   | .ok first =>
   if start : Refines (initial p.records q.decl first) (factsAt p.records q.decl rows 0) then
-    let ready ← each (P := fun i : Fin q.code.size => (state rows i).size = (state rows 0).size →
+    let ready ← Certification.indices (P := fun i : Fin q.code.size => (state rows i).size = (state rows 0).size →
         Rule p names q.decl rows i q.code[i] ∧
-        dispatchable p names q (factsAt p.records q.decl rows i) i q.code[i]) (fun i => do
+        dispatchable p names q (factsAt p.records q.decl rows i) i q.code[i]) fun i => do
       if h : (state rows i).size = (state rows 0).size then
         let ok ← (verify p names q.decl rows i q.code[i]).mapError fun why => s!"{q.decl.name}:{i.val}: {why}"
         if arms : dispatchable p names q (factsAt p.records q.decl rows i) i q.code[i] then
           return ⟨fun _ => ⟨ok.down,arms⟩⟩
         throw s!"{q.decl.name}:{i.val}: unproved parallel captures"
-      else return ⟨fun bad => (h bad).elim⟩) (List.finRange q.code.size)
+      else return ⟨fun bad => (h bad).elim⟩
     return ⟨⟨rows,checked ▸ valid ▸ flow,declared,⟨first,init,start⟩,by
       intro pc _ hit
       obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
-      exact ready.down ⟨pc,bound⟩ (List.mem_ofFn.mpr ⟨_,rfl⟩)⟩⟩
+      exact ready.down ⟨pc,bound⟩⟩⟩
   throw s!"{q.decl.name}: unproved entry frame"
 
 structure Certificate (source : Program) (p : Checked) (entry : String) where
@@ -93,7 +86,7 @@ def certify (source : Program) (p : Checked) (entry : String) : Result (Certific
     if local_ : root.decl.nativeLeaf.isNone then
       let total := p.withoutErr
       let plan := CallFrame.infer p
-      let all ← each (P := fun q : CheckedProc => q.decl.nativeLeaf.isNone → ∃ rows, Body source p names q rows)
+      let all ← Certification.all (P := fun q : CheckedProc => q.decl.nativeLeaf.isNone → ∃ rows, Body source p names q rows)
         (fun q => do
           if h : q.decl.nativeLeaf.isNone then
             let body ← validate source p names q total rfl plan rfl

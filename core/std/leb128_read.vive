@@ -25,7 +25,7 @@ fragment UlebGroup src at acc shift diagnose local byte
 # The tenth byte must terminate. Bounded mode limits it to one payload
 # bit. Otherwise the value retains the low 64 bits. Minimal mode
 # rejects an extra zero group at the high end.
-fn uleb64_prefix(src:bytes, offset:word, bounded:word=1, minimal:word=1) -> next value:word ! issue:word
+fn uleb64_prefix(src:bytes offset:word bounded minimal:word=1) -> next value:word ! issue:word
   at acc = offset 0
   for i in ..10
     shift = 7 *% i

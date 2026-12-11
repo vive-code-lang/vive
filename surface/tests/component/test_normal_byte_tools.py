@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, bind_inputs, load
+from surface.tests.native import Diagnostic, bind_inputs, load, request
 from surface.tools import context, edit, export_groups
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -53,6 +53,24 @@ class NormalByteTools(unittest.TestCase):
         self.assertTrue(source[opening:closing].startswith('{'))
         self.assertTrue(source[opening:closing].endswith('}'))
         self.assertIn('input[first..last]', source[opening:closing])
+
+    def test_typed_run_reports_stores_on_both_exits(self):
+        source = """module edits;
+domain Byte = 0..255;
+domain Index = 0..10;
+pub write(edit data:Bytes, index:Index, flag:Bool) -> Bool {
+    data[0] = Byte(7);
+    return flag && Byte(data[index]) == 7;
+}
+"""
+
+        def run(index):
+            return request('run', path='edits.vive', source=source, entry='write',
+                           inputs=['hex:00', index, True])['observation']
+
+        self.assertEqual(run(0), dict(status='ok', value=True, mutableBytes=[[7]]))
+        self.assertEqual(run(1), dict(status='trap', mutableBytes=[[7]]))
+        self.assertEqual(run(11), dict(status='trap', mutableBytes=[[0]]))
 
     def test_grouped_views_report_the_declared_access(self):
         with tempfile.TemporaryDirectory() as temporary:

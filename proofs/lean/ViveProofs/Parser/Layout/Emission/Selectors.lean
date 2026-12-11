@@ -62,20 +62,25 @@ def Control (ts : Array Token) :=
   ¬(Has ts 1 "=" ∨ Has ts 1 ":=" ∨ Has ts 2 "=") ∧ ts[0]!.text ∈ controls ∧
     ¬(ts[0]!.text = "match" ∧ Has ts 1 "(") ∧ ts.back!.text ≠ ":"
 
+def ScopedBinding (ts : Array Token) :=
+  let i := if Has ts 1 "on" ∧ Has ts 2 "fail" then 3 else 1
+  ts.size = i+1 ∧ ¬Has ts i ":" ∨ Has ts (i+1) ":=" ∨ Has ts (i+1) "=" ∨ Has ts (i+1) ":"
+
+theorem usingBlock_iff : usingBlock ts ↔ ScopedBinding ts := by
+  simp [usingBlock,usingName,ScopedBinding,word_iff,Bool.eq_false_iff,or_assoc]
+
 def Open (ts : Array Token) (deep : Bool) :=
   Control ts ∨ Arrow ts (ts.size-1) ∨
   (deep = true ∧ ts[0]!.text = "edit" ∧ "as" ∈ ts.toList.map Token.text) ∨
-  (deep = true ∧ ts[0]!.text = "let" ∧ "fn" ∈ ts.toList.map Token.text) ∨
-  (deep = true ∧ ts[0]!.text = "using" ∧ (ts.size = 2 ∧ ¬Has ts 1 ":" ∨ Has ts 2 ":=" ∨
-    Has ts 1 "on" ∧ Has ts 2 "fail" ∧
-      (ts.size = 4 ∧ ¬Has ts 3 ":" ∨ Has ts 4 ":=" ∨ Has ts 4 "=" ∨ Has ts 4 ":"))) ∨
+  (deep = true ∧ (ts[0]!.text = "let" ∨ Has ts 1 ":" ∨ Has ts 1 ":=") ∧ "fn" ∈ ts.toList.map Token.text) ∨
+  (deep = true ∧ ts[0]!.text = "using" ∧ ScopedBinding ts) ∨
   (ts[0]!.text = "on" ∧ ts.size = 2 ∧ ts.back!.text = "fail")
 
 theorem pending_iff : pending ts deep (arrow ts) ↔ Open ts deep := by
   have marked (ts : Array Token) (keyword : String) : ts.any (·.text == keyword) ↔ keyword ∈ ts.toList.map Token.text := by
     rw [←Array.any_toList]
     simp only [List.any_eq_true,List.mem_map,beq_iff_eq]
-  simp only [Open,Control,pending,marked,word_iff,arrow_iff,Bool.and_eq_true,Bool.or_eq_true,
+  simp only [Open,Control,pending,usingBlock_iff,marked,word_iff,arrow_iff,Bool.and_eq_true,Bool.or_eq_true,
     Bool.not_eq_true',beq_iff_eq,bne_iff_ne,List.contains_iff_mem,and_assoc,or_assoc]
   simp only [Bool.eq_false_iff,ne_eq,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,word_iff,or_assoc]
 

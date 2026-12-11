@@ -61,8 +61,8 @@ static for F in [f32, f64]
 # Maximum unsigned key wins. Invert the order for a minimum.
 family FloatNumberKey method U inf
   fn method bits reverse:U -> key:U
-    static let top = U.bit_width - 1
-    static let low = U.msb_mask - 1
+    static top := U.bit_width - 1
+    static low := U.msb_mask - 1
     let magnitude flip missing:U
     magnitude = bits & low
     flip = (0 -% (bits >>% top) & low) | U.msb_mask

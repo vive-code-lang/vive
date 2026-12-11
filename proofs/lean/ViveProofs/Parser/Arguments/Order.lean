@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
+import Vive.Surface.Frame.Arguments
 import ViveProofs.Parser.Pass
 
 /-! Range expansion builds an ordered list of operands. It preserves
@@ -110,6 +111,63 @@ theorem group_ordered {fields : List β} {key : β → String} {supply : β → 
       exact ⟨x,by simp only [sent,Except.toOption],tail⟩)
   cases eq
   exact ⟨ys,rest⟩
+
+private theorem labels_read {args : List α} {named : α → Option (Token × α)}
+    {err : String} {labels : List (Token × α)}
+    (ran : args.mapM (fun a => do
+      let some pair := named a | throw err
+      pure pair) = Except.ok labels) :
+    args.filterMap named = labels := by
+  induction args generalizing labels with
+  | nil => cases ran; rfl
+  | cons a rest ih =>
+    rw [List.mapM_cons] at ran
+    obtain ⟨v,first,more⟩ := Vive.Core.Result.bind_ok ran
+    obtain ⟨vs,read,last⟩ := Vive.Core.Result.bind_ok more
+    cases e : named a with
+    | none => simp [e] at first
+    | some pair =>
+      simp only [e] at first
+      cases first
+      cases last
+      simp [e,ih read]
+
+/-- Each remaining position receives its labelled operand or a default.
+    With no defaults, every remaining operand comes from a label. -/
+theorem suffix_ordered {args pre post : List α} {fields : List β}
+    (front : args.span (fun a => (named a).isNone) = (pre,post))
+    (ran : namedSuffix kind fields key args named default? = .ok out) :
+    ∃ ys, out = pre ++ ys ∧
+      Aligned key (fun f => default? (key f)) (fields.drop pre.length) (post.filterMap named) ys := by
+  simp only [namedSuffix,front] at ran
+  obtain ⟨labels,read,more⟩ := Vive.Core.Result.bind_ok ran
+  obtain ⟨xs,used,done⟩ := Vive.Core.Result.bind_ok more
+  have labelsEq := labels_read read
+  cases done
+  rw [labelsEq]
+  obtain ⟨_,ys,fixed,eq,order⟩ := picks (accept := fun p => p = Except.ok xs)
+    (pick := fun f => default? (key f)) used (by intro l; split <;> simp) (by
+      intro f next h
+      obtain ⟨e,given,tail⟩ := Vive.Core.Result.bind_ok h
+      cases d : default? (key f) with
+      | none => simp only [d,pure_bind] at given; split at given <;> cases given
+      | some value =>
+        simp only [d] at given
+        cases given
+        exact ⟨_,d,tail⟩)
+  cases fixed
+  exact ⟨ys,by simpa using eq,order⟩
+
+/-- The positional prefix is unchanged. Remaining operands come from
+    the ordered labels or the declaration's defaults. -/
+theorem declared_ordered {args pre post : List Expr} {fields : List β}
+    (front : args.span (fun a => (namedArgument? a).isNone) = (pre,post))
+    (ran : declaredOperands kind site defaults fields key args id (fun _ e => e) id = .ok out) :
+    ∃ ys, out = pre ++ ys ∧
+      Aligned key (fun f => ((Std.HashMap.ofList defaults)[key f]?).map (defaultLiteral site))
+        (fields.drop pre.length) (post.filterMap namedArgument?) ys := by
+  simp [declaredOperands] at ran
+  exact suffix_ordered front ran
 
 private theorem aligned {pick : State → β → Option α}
     (used : Reads (placeOverrides omitted labels key supply) s out t)

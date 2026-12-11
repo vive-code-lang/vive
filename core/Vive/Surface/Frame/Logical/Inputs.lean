@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax
 import Vive.Surface.Column
-import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Family.Cells
 
 /-! Positional groups in logical calls, constructors and results. Read cells after
     substitution so an instantiated mode or operator keeps its meaning. -/

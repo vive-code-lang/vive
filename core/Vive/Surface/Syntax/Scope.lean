@@ -1,0 +1,175 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax.Tree
+import Vive.IEEE.Format
+
+/-! Lexical bindings and member resolution shared by framed headers and bodies. -/
+namespace Vive.Surface
+
+inductive EncodingPart where
+  | bits | msb | low | high
+
+def EncodingPart.ofName? : String → Option EncodingPart
+  | "bits" => some .bits
+  | "msb" => some .msb
+  | "low" => some .low
+  | "high" => some .high
+  | _ => none
+
+/-- Recognize a numeric type member before resolving the qualified type. -/
+inductive NumericMember where
+  | lower | upper | width | bitMask | msbMask | signed | exponentBits | fractionBits | bias | infinity | nan | bits
+
+def NumericMember.named? : String → Option NumericMember
+  | "min" => some .lower
+  | "max" => some .upper
+  | "bit_width" => some .width
+  | "bit_mask" => some .bitMask
+  | "msb_mask" => some .msbMask
+  | "is_signed" => some .signed
+  | "inf" => some .infinity
+  | "nan" => some .nan
+  | "bits" => some .bits
+  | "fraction_bits" => some .fractionBits
+  | "exponent_bits" => some .exponentBits
+  | "exponent_bias" => some .bias
+  | _ => none
+
+inductive ScalarEndpoint where
+  | integer (value : Int)
+  | floating (precision : IEEE.Precision) (bits : Nat)
+
+inductive MemberAccess where
+  | field (name : String)
+  | window
+
+/-- The receiver selected before a visible member access. -/
+inductive MemberOwner where
+  | child (name : String)
+  | payload
+
+/-- The floating form is a resolved bit constructor. Its internal call spelling
+    keeps subsequent lookup independent of local methods and type aliases. -/
+def ScalarEndpoint.expr (root : Token) : ScalarEndpoint → Expr
+  | .integer value =>
+    let magnitude := Expr.literalAt root.toSite value.natAbs
+    if value < 0 then .unary {root with text := "-"} magnitude else magnitude
+  | .floating p bits => .call (root.toSite.token ("literal " ++ p.spelling)) #[.literalAt root.toSite bits]
+
+structure ValueNames where
+  byteAddress? : Expr → Option Expr := fun _ => none
+  find? : String → Except String (Option Nat) := fun _ => pure none
+  reflects : String → Bool := fun _ => false
+  selected? : Option (Expr → MemberAccess → Option MemberOwner) := none
+  column? : String → String → Except String (Option (ColumnName × Nat)) := fun _ _ => pure none
+
+/-- The base and saved offsets name physical places. Rebuilding the
+    path at a use postpones element checks until the selected operation. -/
+inductive PlaceIndex where
+  | literal (value : Nat)
+  | saved (slot : String)
+  deriving Inhabited
+
+structure NamedPlace where
+  ty : String
+  root : String
+  fields : List String
+  items : List (PlaceIndex × List String) := []
+  deriving Inhabited
+
+def NamedPlace.projected (path : NamedPlace) : Bool :=
+  !(path.fields.isEmpty && path.items.isEmpty)
+
+def NamedPlace.spelling (path : NamedPlace) : String :=
+  path.items.foldl (fun base (i,fs) =>
+    let idx := match i with | .saved n => n | .literal v => toString v
+    ".".intercalate ((base ++ "[" ++ idx ++ "]") :: fs)) (".".intercalate (path.root :: path.fields))
+
+def NamedPlace.expression (path : NamedPlace) (useSite : Token) : Expr :=
+  let alias := fun text => { useSite with text, role := .spelling useSite.tagName }
+  let fields := fun (e : Expr) (fs : List String) => fs.foldl (fun x f => .field x (alias f)) e
+  let root := fields (.name (alias ("#" ++ path.root))) path.fields
+  path.items.foldl (fun e (i,fs) =>
+    let index_ := match i with
+      | .saved n => Expr.name (alias ("#" ++ n))
+      | .literal v => Expr.literal (alias (toString v)) v
+    fields (.index e useSite.toSite index_) fs) root
+
+def NamedPlace.append (path : NamedPlace) (fields : List String) (ty : String) : NamedPlace :=
+  match path.items.getLast? with
+  | none => {path with ty,fields := path.fields ++ fields}
+  | some (i,fs) => {path with ty,items := path.items.dropLast ++ [(i, fs ++ fields)]}
+
+def NamedPlace.inputs (path : NamedPlace) : List String :=
+  path.root :: path.items.filterMap fun | (.saved s,_) => some s | _ => none
+
+def NamedPlace.capture (path : NamedPlace) (lookup : String → String) : NamedPlace :=
+  { path with root := lookup path.root, items := path.items.map fun
+    | (.saved s,fs) => (.saved (lookup s),fs)
+    | item => item }
+
+abbrev NamedPlaces := Std.HashMap String NamedPlace
+
+namespace Frame
+
+inductive PlaceNames where
+  | alias (name : Token)
+  | fields (names : List String) -- empty opens the whole record
+  | remaining (bound : Std.HashSet String)
+
+structure PlaceBinding where
+  target : Token
+  path : String
+  names : PlaceNames
+  items : List (Expr × List String) := []
+
+structure Logical.Parameter where
+  inputPath : List String := []
+  name : String
+  ty : String
+  mode : String := ""
+  opening? : Option PlaceBinding := none
+  defaultValue? : Option Int := none
+  captured : Bool := false
+  deriving Inhabited
+
+-- The header reader admits these names and modes for an input. A packed
+-- group carries the same invariant when inserted without reading it again.
+def Logical.Parameter.validInput (p : Logical.Parameter) :=
+  (Identifier.valid p.name true && ["","out","edit","take","val"].contains p.mode) &&
+    p.inputPath.all (Identifier.valid · true)
+
+abbrev PublishedInputs := {ps : List Logical.Parameter // ps.all Logical.Parameter.validInput}
+
+def PublishedInputs.check (ps : List Logical.Parameter) : Except String PublishedInputs :=
+  if h : ps.all Logical.Parameter.validInput then .ok ⟨ps,h⟩ else .error "invalid published signature"
+
+abbrev InputLookup := String → Option (Except String PublishedInputs)
+
+structure InputScope where
+  own : Std.TreeMap String PublishedInputs := {}
+  inherited? : Option InputLookup := none
+  deriving Inhabited
+
+def InputScope.find? (s : InputScope) (name : String) :=
+  (s.own[name]?).map Except.ok <|> s.inherited?.bind (· name)
+
+structure PlaceTypes where
+  groups : InputScope := {}
+  inputOpenings : Std.HashMap String PlaceBinding := {}
+  named : Std.HashMap String String := {}
+  defaultType : Option String := none
+  editInputs : Std.HashSet String := {}
+  inlineOpen : Bool := false
+  deriving Inhabited
+
+/-- Every parsed header retains its lexical signatures for local procedures. -/
+abbrev Logical.Signatures := Std.TreeMap String (Array Token)
+
+structure HeaderScope where
+  signatures : Logical.Signatures := {}
+  defaults : PlaceTypes := {}
+  deriving Inhabited
+
+end Frame
+
+end Vive.Surface

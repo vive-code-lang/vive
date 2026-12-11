@@ -86,7 +86,7 @@ theorem body_iff (path binder : String) (xs : Array Stmt) (r z : Tokens) :
 
 def dependencies (env : TypeEnv) (declared : String → Bool) (tokens : Tokens) :=
   tokens.filterMap fun t =>
-    if (env.domain (env.asType t.text)).isNone && (Elaboration.Templates.lane? env declared t).isNone then some t.text else none
+    if !env.converts t && (Elaboration.Templates.lane? env declared t).isNone then some t.text else none
 
 def References (env : TypeEnv) (declared : String → Bool) (t : NumericTemplate) (calls : Array String) :=
   ∃ fn stmts tokens, t.decl.value = .function fn ∧ fn.body = .statements stmts ∧

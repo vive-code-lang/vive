@@ -68,14 +68,14 @@ asm fragment NeonRows8 readShift writeShift
 # halfwords stops at the last readable dword and shifts out the leading
 # bytes. Every operand layout has already passed the range check.
 family HalfKernel mode
-  static let bf = mode & 1
-  static let wide = mode & 2
+  static bf := mode & 1
+  static wide := mode & 2
   # The paired kernel deinterleaves two halfwords and canonicalizes both.
-  static let pair = mode == 14
-  static let unit = if wide && !pair then 2 else 4
-  static let box = mode == Float16Map::boxed_f16
-  static let retain = mode & 4 && !pair
-  static let fix_nan = mode != Float16Map::bf16_bits_to_f32_bits && mode != Float16Map::f16_bits_to_quiet_f32_bits
+  static pair := mode == 14
+  static unit := if wide && !pair then 2 else 4
+  static box := mode == Float16Map::boxed_f16
+  static retain := mode & 4 && !pair
+  static fix_nan := mode != Float16Map::bf16_bits_to_f32_bits && mode != Float16Map::f16_bits_to_quiet_f32_bits
   private asm fn half_{mode}_native edit dst, src delta first count total pitch upper
     target x86_64 cpu.avx512f
     expand Avx512Read 16
@@ -86,7 +86,7 @@ family HalfKernel mode
       static if pair
         lea (%[dst],%[count],4), %rdi
       static if fix_nan
-        static let constant = if wide && retain then 20 else 16
+        static constant := if wide && retain then 20 else 16
         vpbroadcastd 7b+{constant}(%rip), nan
       static if box
         vpbroadcastd %k[upper], bias
@@ -130,8 +130,8 @@ family HalfKernel mode
   # FCVTL widens finite inputs exactly. Clear bit 14 for exponent 31
   # to convert it as exponent 15, then set binary32 bit 30 to restore
   # exponent 255. This keeps signaling NaNs and the caller's FP flags.
-  static let canon = mode == Float16Map::f16_bits_to_canonical_f32_bits
-  static let quiet = mode == Float16Map::f16_bits_to_quiet_f32_bits
+  static canon := mode == Float16Map::f16_bits_to_canonical_f32_bits
+  static quiet := mode == Float16Map::f16_bits_to_quiet_f32_bits
   static if wide && !bf && !pair
     private asm fn neon_widen_{mode} edit dst, src first count total pitch
       target aarch64 __ARM_NEON __AARCH64EL__

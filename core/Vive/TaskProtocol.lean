@@ -275,7 +275,7 @@ end
 namespace Transaction
 
 open Interface.Settlement (Phase Action Outcome Network api invoke rep post settle abandon blindRetry)
-open Resource (Machine Owner Receipt Terminal Accounted)
+open Resource (Machine Owner Receipt Accounted)
 
 def reconcile : Code Action Outcome := .call .reconcile (.ret .applied) abandon
 
@@ -341,10 +341,6 @@ theorem applied_at_most_once (valid : Valid api rep post s) : s.external ≤ 1 :
   cases valid with
   | active q holds _ _ _ => cases q <;> simp_all [rep]
   | done r holds _ _ => cases r <;> simp_all [post]
-
-def terminal : Outcome → Terminal
-  | .applied => .finish
-  | .unapplied => .abort
 
 /-- Returning to the parent requires both tasks to exit and the protocol
     receipt to exist. A parked reaper cannot pass this join. -/

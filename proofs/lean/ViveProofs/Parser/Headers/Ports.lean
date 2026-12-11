@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Groups
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (Parameter FailurePlace Ports resultTypes results failures failurePlace readPorts)
+open Vive.Surface.Frame.Logical (Parameter FailurePlace Ports resultTypes results failures failureGroup failureFields readPorts)
 open Declarations (Series manyWhile_iff)
 
 def NamedResults (stop : List String) (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
@@ -29,17 +29,28 @@ theorem NamedResults.valid (h : NamedResults stop types s ps t) :
   · exact g.valid
   · exact List.forall_mem_append.mpr ⟨g.valid,rest.valid⟩
 
+def TypedResult (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  ∃ ty, TypeWord [",","!","=","<eof>"] s ty t ∧ [{name := anonymousResult, ty}] = ps
+
+def ArrowType (types : PlaceTypes) (s : Cursor) :=
+  let first := (token s).text
+  let next := (token s 1).text
+  first = "&" ∨ next ∈ ["<","[",".","@"] ∨
+    (next ∈ ["!","=","<eof>"] ∧ types.named.contains first = false ∧
+      (first.front.isUpper ∨ (Vive.Core.TypeExpr.builtinAtom first).isSome))
+
+theorem arrowType_iff :
+    Vive.Surface.Frame.Logical.arrowType ["!","=","<eof>"] types (token s).text (token s 1).text ↔ ArrowType types s := by
+  simp [Vive.Surface.Frame.Logical.arrowType, ArrowType, and_assoc, or_assoc]
+
 def Results (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   if (token s).text = "=>" then
     ∃ ty, types.defaultType = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
   else if (token s).text = "->" then
-    if (token (advance s)).text = ":" then
-      ∃ ty, TypeWord [",","!","=","<eof>"] (advance (advance s)) ty t ∧
-        [{name := anonymousResult, ty}] = ps
-    else NamedResults ["!","=","<eof>"] types (advance s) ps t
-  else if (token s).text = ":" then
-    ∃ ty, TypeWord [",","!","=","<eof>"] (advance s) ty t ∧
-      [{name := anonymousResult, ty}] = ps
+    if (token (advance s)).text = ":" then TypedResult (advance (advance s)) ps t
+    else (ArrowType types (advance s) ∧ TypedResult (advance s) ps t) ∨
+      (¬ArrowType types (advance s) ∧ NamedResults ["!","=","<eof>"] types (advance s) ps t)
+  else if (token s).text = ":" then TypedResult (advance s) ps t
   else [] = ps ∧ s = t
 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
@@ -48,9 +59,10 @@ theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := b
   · cases ht : types.defaultType <;> simp [results,value,ht,and_assoc,exists_and_left]
   by_cases arrow : (token s).text = "->"
   · by_cases colon : (token (advance s)).text = ":" <;>
-      simp [results,value,arrow,colon,accept_bind,typeWord_iff,NamedResults,reads_ite,group_iff,parameters_iff,and_assoc,exists_and_left,exists_eq_left']
+      simp [results,value,arrow,colon,accept_bind,typeWord_iff,← arrowType_iff,TypedResult,NamedResults,
+        reads_ite,group_iff,parameters_iff,and_assoc,exists_and_left,exists_eq_left']
   · by_cases colon : (token s).text = ":" <;>
-      simp [results,value,arrow,colon,accept_bind,typeWord_iff,and_assoc,exists_and_left]
+      simp [results,value,arrow,colon,accept_bind,typeWord_iff,TypedResult,and_assoc,exists_and_left]
 
 theorem Results.span (h : Results ty s ps t) : Span s t := by
   unfold Results at h
@@ -59,7 +71,9 @@ theorem Results.span (h : Results ty s ps t) : Span s t := by
   split at h
   · split at h
     · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans (Span.advance.trans ty.span)
-    · exact Span.advance.trans h.span
+    · rcases h with ⟨_,h⟩ | ⟨_,h⟩
+      · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans ty.span
+      · exact Span.advance.trans h.span
   · split at h
     · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans ty.span
     · rw [←h.2]; exact .refl
@@ -72,72 +86,78 @@ theorem Results.valid (h : Results ty s ps t) :
   split at h
   · split at h
     · obtain ⟨_,_,rfl⟩ := h; simp
-    · intro x hx
-      obtain ⟨valid,mode⟩ := h.valid x hx
-      exact ⟨.inl valid,mode⟩
+    · rcases h with ⟨_,h⟩ | ⟨_,h⟩
+      · obtain ⟨_,_,rfl⟩ := h; simp
+      · intro x hx
+        obtain ⟨valid,mode⟩ := h.valid x hx
+        exact ⟨.inl valid,mode⟩
   · split at h
     · obtain ⟨_,_,rfl⟩ := h; simp
     · rw [←h.1]; simp
 
-def ErrorPlace (s : Cursor) (p : FailurePlace) (t : Cursor) :=
-  ∃ u, Symbol s p.1 u ∧ ∃ v, Annotation ["=","<eof>"] u p.2 v ∧
-    t = if (token v).text = "," then advance v else v
+def ErrorGroup (types : PlaceTypes) (outputs : List Parameter) (s : Cursor) (ps : List FailurePlace) (t : Cursor) :=
+  ∃ ns u, Names ["=","<eof>"] s ns u ∧ ∃ ty v, Annotation ["=","<eof>"] u ty v ∧
+    failureFields types outputs ns ty = ps ∧ t = if (token v).text = "," then advance v else v
 
-theorem errorPlace_iff : Reads failurePlace s p t ↔ ErrorPlace s p t := by
-  cases p
-  simp [failurePlace,ErrorPlace,symbol_iff,annotation_iff,accept_bind,and_assoc,exists_and_left]
+theorem errorGroup_iff : Reads (failureGroup types outs) s ps t ↔ ErrorGroup types outs s ps t := by
+  simp [failureGroup,ErrorGroup,names_iff,annotation_iff,accept_bind,and_assoc,exists_and_left]
   constructor
-  · rintro ⟨_,u,name,_,v,ty,finish,rfl,rfl⟩
-    refine ⟨u,name,v,ty,?_⟩
+  · rintro ⟨ns,u,name,ty,v,read,finish,rfl⟩
+    refine ⟨ns,u,name,ty,v,read,rfl,?_⟩
     rcases finish with ⟨no,rfl⟩ | ⟨yes,rfl⟩ <;> simp_all
-  · rintro ⟨u,name,v,ty,end_⟩
-    refine ⟨_,u,name,_,v,ty,?_,rfl,rfl⟩
+  · rintro ⟨ns,u,name,ty,v,read,rfl,end_⟩
+    refine ⟨ns,u,name,ty,v,read,?_,rfl⟩
     split at end_ <;> simp_all
 
-theorem ErrorPlace.span (h : ErrorPlace s p t) : Span s t := by
-  obtain ⟨_,n,_,ty,rfl⟩ := h
+theorem ErrorGroup.span (h : ErrorGroup types outs s ps t) : Span s t := by
+  obtain ⟨_,_,n,_,_,ty,_,rfl⟩ := h
   split
   · exact (n.span.trans ty.span).trans .advance
   · exact n.span.trans ty.span
 
+theorem ErrorGroup.valid (h : ErrorGroup types outs s ps t) : ∀ x ∈ ps, Grammar.Lexical.Name x.1 true := by
+  obtain ⟨_,_,ns,_,_,_,rfl,_⟩ := h
+  intro x hx
+  obtain ⟨n,mem,rfl⟩ := List.mem_map.mp hx
+  exact ns.valid n mem
+
 def moreError (s : Cursor) := (token s).text ≠ "=" ∧ (token s).text ≠ "<eof>"
 
-inductive Failure (s : Cursor) : List FailurePlace → Cursor → Prop
-  | absent (no : (token s).text ≠ "!") : Failure s [] s
-  | listed (kw : (token s).text = "!") (first : ErrorPlace (advance s) x u)
-      (tail : Series moreError ErrorPlace u xs t) : Failure s (x :: xs) t
+inductive Failure (types : PlaceTypes) (outs : List Parameter) (s : Cursor) : List FailurePlace → Cursor → Prop
+  | absent (no : (token s).text ≠ "!") : Failure types outs s [] s
+  | listed (kw : (token s).text = "!") (first : ErrorGroup types outs (advance s) x u)
+      (tail : Series moreError (ErrorGroup types outs) u xs t) : Failure types outs s (x ++ xs.flatten) t
 
-theorem failure_iff : Reads failures s ps t ↔ Failure s ps t := by
-  simp [failures,accept_bind,errorPlace_iff,manyWhile_iff errorPlace_iff,and_assoc,exists_and_left]
+theorem failure_iff : Reads (failures types outs) s ps t ↔ Failure types outs s ps t := by
+  simp [failures,accept_bind,errorGroup_iff,manyWhile_iff errorGroup_iff,and_assoc,exists_and_left]
   constructor
-  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,_,first,_,tail,rfl⟩)
+  · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,first,_,tail,rfl⟩)
     · exact .absent no
     · exact .listed kw first tail
   · intro h
     cases h with
     | absent no => exact .inl ⟨no,rfl,rfl⟩
-    | @listed x u xs _ kw first tail => exact .inr ⟨kw,x.1,x.2,u,first,xs.toArray,tail,rfl⟩
+    | @listed x u xs _ kw first tail => exact .inr ⟨kw,x,u,first,xs.toArray,tail,rfl⟩
 
-theorem Failure.span (h : Failure s vals t) : Span s t := by
+theorem Failure.span (h : Failure types outs s vals t) : Span s t := by
   cases h with
   | absent => exact .refl
   | listed _ first tail => exact (Span.advance.trans first.span).trans (tail.span (fun p => p.span))
 
-theorem Failure.valid (h : Failure s vals t) : ∀ x ∈ vals, Grammar.Lexical.Name x.1 true := by
-  have first {s p t} (item : ErrorPlace s p t) : Grammar.Lexical.Name p.1 true := by
-    obtain ⟨_,n,_⟩ := item
-    exact n.2.1
-  have rest {s xs t} (seq : Series moreError ErrorPlace s xs t) : ∀ x ∈ xs, Grammar.Lexical.Name x.1 true := by
+theorem Failure.valid (h : Failure types outs s vals t) : ∀ x ∈ vals, Grammar.Lexical.Name x.1 true := by
+  have rest {s xs t} (seq : Series moreError (ErrorGroup types outs) s xs t) :
+      ∀ x ∈ xs.flatten, Grammar.Lexical.Name x.1 true := by
     induction seq with
     | stop => simp
-    | next _ item _ ih => exact List.forall_mem_cons.mpr ⟨first item,ih⟩
+    | next _ item _ ih => exact List.forall_mem_append.mpr ⟨item.valid,ih⟩
   cases h with
   | absent => simp
-  | listed _ p ps => exact List.forall_mem_cons.mpr ⟨first p,rest ps⟩
+  | listed _ p ps => exact List.forall_mem_append.mpr ⟨p.valid,rest ps⟩
 
 def Declared (defaults : PlaceTypes) (s : Cursor) (p : Ports) (t : Cursor) :=
   ∃ u, Groups [")"] .inputs defaults s p.declared u ∧ (token u).text = ")" ∧
-    ∃ v, Results (resultTypes defaults p.declared) (advance u) p.outputs v ∧ Failure v p.failure t
+    ∃ v, Results (resultTypes defaults p.declared) (advance u) p.outputs v ∧
+      Failure (resultTypes defaults p.declared) p.outputs v p.failure t
 
 theorem declared_iff : Reads (readPorts defaults) s ports t ↔ Declared defaults s ports t := by
   cases ports

@@ -255,7 +255,7 @@ private fn validate_byte_vector(edit vec:ref<ByteVector>) -> valid ! valid, erro
 
 namespace utf8_string
 
-fn from_byte_vector take vec:ByteVector -> text ! vec, valid:word, error:word
+fn from_byte_vector take vec:ByteVector -> text ! vec, valid error:word
   source = &vec
   if try validate_byte_vector(source, ..)
     drop valid
@@ -472,7 +472,7 @@ fn as_bytes(..StringRead) -> part:slice<u8>
   bytes_range text 0 size part?
 
 # A checked mutable range holds the original string exclusively until finish.
-resource Utf8StrMut text:Utf8String first:word stop:word
+resource Utf8StrMut text:Utf8String first stop:word
 
 fn get_mut take text val lo val hi -> view ! text
   let root:ref<Utf8String>, first, stop

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Execution
-import Vive.IEEE
+import Vive.IEEE.Bits
 
 /-!
 # Strict floating arithmetic in an emitted C block

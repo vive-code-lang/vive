@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """EBNF/reference-example syntax probe. This does not type-check or lower Surface."""
-from collections import defaultdict, deque
+from collections import defaultdict
 import ast
 import re
+from typing import NamedTuple
 
 EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'BYTE-STRING', 'CORE-NAME', 'C-BASE', 'GROUP-NAME', 'GROUP-TAIL', 'FRAGMENT-TOKEN', 'NEWLINE', 'INDENT', 'DEDENT'}
 GROUP_PREFIXES = {'read', 'order', 'repr', 'align', 'allocator', 'anchored', 'paired', 'vtable'}
@@ -12,11 +13,48 @@ C_BASE_EXCLUDED = {
     'struct', 'switch', 'typedef', 'union', 'volatile', 'while', '_Alignas', '_Alignof',
     '_Atomic', '_Bool', '_Complex', '_Generic', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
 }
-META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
-SOURCE = re.compile(r'\s+|#[^\n]*|`(?:[^`\\\n]|\\[^\n])*`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
+IDENT = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
+GROUP = re.compile(r'[A-Za-z_][A-Za-z_0-9-]*')
+DIGITS = r'[0-9](?:_?[0-9])*'
+EXPONENT = rf'[eE][+-]?{DIGITS}'
+META = re.compile(
+    r'(?P<skip>\s+|\(\*[\s\S]*?\*\))'
+    rf'|"(?:[^"\\]|\\.)*"|{GROUP.pattern}'
+    r'|[=;,|{}\[\]()]'
+)
+SOURCE = re.compile(
+    r'(?P<skip>\s+|#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/)'
+    r'|(?P<quoted>"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*")'
+    rf'|(?P<FLOAT>{DIGITS}(?:\.{DIGITS}(?:{EXPONENT})?|{EXPONENT}))'
+    rf'|(?P<INT>0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|{DIGITS})'
+    rf'|(?P<IDENT>{IDENT.pattern})'
+    r'|(?P<literal>`(?:[^`\\\n]|\\[^\n])*`|@|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.'
+    r'|[{}()\[\];:,.+*/%!=<>?&^|\-])'
+)
 
 
-def string_kind(word):
+class SourceError(ValueError):
+    def __init__(self, offset, message):
+        super().__init__(message)
+        self.offset = offset
+
+    def at(self, source, name, first_line=1):
+        line = first_line + source.count('\n', 0, self.offset)
+        column = self.offset - source.rfind('\n', 0, self.offset)
+        return ValueError(f'{name}:{line}:{column}: {self}')
+
+
+class Token(NamedTuple):
+    line_start: int
+    offset: int
+    kind: str
+    text: str
+
+    def newline(self):
+        return Token(self.line_start, self.offset + len(self.text), 'NEWLINE', '')
+
+
+def string_kind(word, offset):
     """Classify a quoted spelling after SOURCE checks each escape's shape."""
     has_bytes = False
     has_scalars = False
@@ -24,12 +62,12 @@ def string_kind(word):
         if digits:
             scalar = int(digits, 16)
             if scalar > 0x10FFFF or 0xD800 <= scalar <= 0xDFFF:
-                raise ValueError('invalid Unicode scalar in source string')
+                raise SourceError(offset, 'invalid Unicode scalar in source string')
             has_scalars = True
         elif escape == 'x':
             has_bytes = True
     if has_bytes and has_scalars:
-        raise ValueError('mixed byte and scalar escapes in source string')
+        raise SourceError(offset, 'mixed byte and scalar escapes in source string')
     if has_bytes:
         return 'BYTE-STRING'
     if has_scalars:
@@ -42,226 +80,262 @@ def pieces(pattern, text):
     while at < len(text):
         match = pattern.match(text, at)
         if not match:
-            raise ValueError(f'unrecognized token at offset {at}: {text[at:at+24]!r}')
-        yield at, match.group()
+            raise SourceError(at, f'unrecognized token at offset {at}: {text[at:at+24]!r}')
+        yield at, match.lastgroup, match.group()
         at = match.end()
 
 
-def scan(pattern, text, skip):
-    return [word for _, word in pieces(pattern, text) if not skip(word)]
-
-
 def table_start(tokens, index):
-    line, indent, (_, word) = tokens[index]
-    if word != 'static':
+    token = tokens[index]
+    if token.text != 'static':
         return False
-    head = [t[2][1] for t in tokens[index:index+5]]
-    if len(head) < 3 or head[1] != 'for':
+    head = tokens[index:index+3]
+    if len(head) < 3 or head[1].text != 'for':
         return False
     source = index + 4
-    if head[2] == '(':
+    if head[2].text == '(':
         close = index + 3
-        while close < len(tokens) and tokens[close][2][1] != ')':
+        while close < len(tokens) and tokens[close].text != ')':
             close += 1
         source = close + 2
-    if source >= len(tokens) or tokens[source - 1][2][1] != 'in' or tokens[source][2][1] != '[':
+    if source >= len(tokens) or tokens[source - 1].text != 'in' or tokens[source].text != '[':
         return False
-    if indent:
+    if token.offset > token.line_start:
         return True
-    while index + 1 < len(tokens) and tokens[index + 1][0] == line:
+    while index + 1 < len(tokens) and tokens[index + 1].line_start == token.line_start:
         index += 1
-    return tokens[index][2][1] == '['
+    return tokens[index].text == '['
 
 
 def layout(tokens):
     words, levels = [], [0]
     table = False
-    for index, (line, indent, token) in enumerate(tokens):
-        if not index or line != tokens[index-1][0]:
+    for index, token in enumerate(tokens):
+        if not index or token.line_start != tokens[index-1].line_start:
             # Table items can cross physical lines. The two bracket
             # boundaries determine whether a final comma is possible.
-            if index and (not table or words[-1][1] == '[' or token[1] == ']'):
-                words.append(('NEWLINE', ''))
+            if index and (not table or words[-1].text == '[' or token.text == ']'):
+                words.append(words[-1].newline())
             if not table:
+                indent = token.offset - token.line_start
                 if indent > levels[-1]:
                     levels.append(indent)
-                    words.append(('INDENT', ''))
+                    words.append(Token(token.line_start, token.offset, 'INDENT', ''))
                 while indent < levels[-1]:
                     levels.pop()
-                    words.append(('DEDENT', ''))
+                    words.append(Token(token.line_start, token.offset, 'DEDENT', ''))
                 if levels[-1] != indent:
-                    raise ValueError('inconsistent indentation')
+                    raise SourceError(token.offset, 'inconsistent indentation')
                 table = table_start(tokens, index)
         words.append(token)
-        if token[1] == ']':
+        if token.text == ']':
             table = False
     if tokens:
-        words.append(('NEWLINE', ''))
-    words.extend(('DEDENT', '') for level in levels[1:])
+        end = tokens[-1].newline()
+        words.append(end)
+        words.extend(Token(end.line_start, end.offset, 'DEDENT', '') for _ in levels[1:])
     return words
 
 
-class Grammar:
+def terminals(words, position):
+    """Map each terminal matching this token to the position after it."""
+    _, _, kind, value = words[position]
+    end = position + 1
+    matches = {kind: end, ('literal', value): end}
+    if value == '>' and end < len(words) and words[end].kind == 'shift-tail':
+        matches['literal', '>>'] = end + 1
+    if kind == 'quoted':
+        matches['STRING'] = matches['BYTE-STRING'] = end
+    if kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}'):
+        matches['FRAGMENT-TOKEN'] = end
+    if GROUP.fullmatch(value) and value != 'derive':
+        matches['GROUP-TAIL'] = end
+        if value not in GROUP_PREFIXES:
+            matches['GROUP-NAME'] = end
+    if IDENT.fullmatch(value):
+        matches['CORE-NAME'] = end
+        if value not in C_BASE_EXCLUDED:
+            matches['C-BASE'] = end
+    elif value.startswith('`'):
+        matches['CORE-NAME'] = end
+    return matches
+
+
+class Productions:
+    """Read EBNF with one token of lookahead and name its groups."""
+
     def __init__(self, text):
-        self.tokens = scan(META, text, lambda s: s.isspace() or s.startswith('(*'))
-        self.index = 0
-        self.rules = defaultdict(list)
+        self.tokens = ((at, word) for at, kind, word in pieces(META, text) if kind != 'skip')
+        self.end = (len(text), None)
+        self.offset, self.word = next(self.tokens, self.end)
+        self.rules = {}
+        self.repeated = set()
+        self.references = {}
         self.serial = 0
-        self.declared = set()
-        while self.index < len(self.tokens):
+
+    def read(self):
+        while self.word is not None:
+            at = self.offset
             name = self.take()
-            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', name) or name in self.declared:
-                raise ValueError(f'invalid or duplicate grammar production: {name}')
-            self.declared.add(name)
+            if not GROUP.fullmatch(name) or name in self.rules:
+                raise SourceError(at, f'invalid or duplicate grammar production: {name}')
             self.take('=')
-            self.rules[name].extend(self.expression())
+            self.rules[name] = self.expression()
             self.take(';')
-        used = {symbol for alternatives in self.rules.values() for rhs in alternatives for symbol in rhs if isinstance(symbol, str)}
-        missing = used - set(self.rules) - EXTERNAL
+        missing = self.references.keys() - self.rules.keys() - EXTERNAL
         if missing:
-            raise ValueError(f'undefined grammar productions: {sorted(missing)}')
+            at = min(self.references[name] for name in missing)
+            raise SourceError(at, f'undefined grammar productions: {sorted(missing)}')
         if 'program' not in self.rules:
-            raise ValueError('grammar needs a program production')
-        # S-LEX-001 lists one quoted word per alternative for IDENT.
-        self.keywords = {word for ((_, word),) in self.rules.get('reserved-word', ())}
-        self.nullable = set()
-        changed = True
-        while changed:
-            prior = len(self.nullable)
-            for lhs, alternatives in self.rules.items():
-                if any(all(isinstance(s, str) and s in self.nullable for s in rhs) for rhs in alternatives):
-                    self.nullable.add(lhs)
-            changed = len(self.nullable) != prior
+            raise SourceError(self.offset, 'grammar needs a program production')
+        return self.rules, self.repeated
 
     def take(self, expected=None):
-        if self.index >= len(self.tokens):
-            raise ValueError('incomplete EBNF')
-        value = self.tokens[self.index]
+        value = self.word
+        if value is None:
+            raise SourceError(self.offset, 'incomplete EBNF')
         if expected and value != expected:
-            raise ValueError(f'expected {expected!r}, got {value!r}')
-        self.index += 1
+            raise SourceError(self.offset, f'expected {expected!r}, got {value!r}')
+        self.offset, self.word = next(self.tokens, self.end)
         return value
 
     def expression(self):
         alternatives = [self.sequence()]
-        while self.index < len(self.tokens) and self.tokens[self.index] == '|':
-            self.take('|')
+        while self.word == '|':
+            self.take()
             alternatives.append(self.sequence())
         return alternatives
 
     def sequence(self):
         result = [self.factor()]
-        while self.index < len(self.tokens) and self.tokens[self.index] == ',':
-            self.take(',')
+        while self.word == ',':
+            self.take()
             result.append(self.factor())
         return tuple(result)
 
     def factor(self):
+        at = self.offset
         token = self.take()
         if token.startswith('"'):
-            return ('literal', ast.literal_eval(token))
+            try:
+                return ('literal', ast.literal_eval(token))
+            except SyntaxError as error:
+                raise SourceError(at, f'invalid grammar literal: {token}') from error
         if token in ('[', '{', '('):
             alternatives = self.expression()
-            self.take({'[':']', '{':'}', '(':')'}[token])
+            self.take({'[': ']', '{': '}', '(': ')'}[token])
             self.serial += 1
             name = f'@group{self.serial}'
-            self.rules[name].extend(alternatives)
             if token == '[':
-                self.rules[name].append(())
+                alternatives.append(())
             elif token == '{':
-                self.rules[name] = [rhs + (name,) for rhs in alternatives] + [()]
+                self.repeated.add(name)
+            self.rules[name] = alternatives
             return name
-        if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', token):
-            raise ValueError(f'invalid EBNF factor: {token}')
+        if not GROUP.fullmatch(token):
+            raise SourceError(at, f'invalid EBNF factor: {token}')
+        self.references.setdefault(token, at)
         return token
+
+
+class Grammar:
+    def __init__(self, text, name='EBNF'):
+        try:
+            self.rules, self.repeated = Productions(text).read()
+        except SourceError as error:
+            raise error.at(text, name) from error
+        # S-LEX-001 lists one quoted word per alternative for IDENT.
+        self.keywords = {word for ((_, word),) in self.rules.get('reserved-word', ())}
+        self.nullable = self.repeated.copy()
+        while True:
+            prior = len(self.nullable)
+            for lhs, alternatives in self.rules.items():
+                if lhs not in self.nullable and any(all(s in self.nullable for s in rhs) for rhs in alternatives):
+                    self.nullable.add(lhs)
+            if len(self.nullable) == prior:
+                break
 
     def located(self, source):
         first = 0
-        for pos, word in pieces(SOURCE, source):
-            if word.isspace() or word.startswith(('#', '//', '/*')):
+        for pos, kind, word in pieces(SOURCE, source):
+            if kind == 'skip':
                 newline = word.rfind('\n')
                 if newline >= 0:
                     first = pos + newline + 1
                 continue
             if word == '/' and source.startswith('/*', pos):
-                raise ValueError(f'unterminated block comment at offset {pos}')
-            column = pos - first
+                raise SourceError(pos, f'unterminated block comment at offset {pos}')
             if word == '>>':
                 # The same spelling closes nested type arguments or shifts.
-                yield first, column, ('literal', '>')
-                yield first, column, ('shift-tail', '>')
+                yield Token(first, pos, 'literal', '>')
+                yield Token(first, pos + 1, 'shift-tail', '>')
                 continue
-            if word.startswith('"'):
-                kind = string_kind(word)
-            elif re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', word) and word not in self.keywords:
-                kind = 'IDENT'
-            elif re.fullmatch(r'0x[0-9A-Fa-f_]+|[0-9][0-9_]*', word):
-                kind = 'INT'
-            elif word[0].isdigit():
-                kind = 'FLOAT'
-            else:
+            if kind == 'quoted':
+                kind = string_kind(word, pos)
+            elif kind == 'IDENT' and word in self.keywords:
                 kind = 'literal'
-            yield first, column, (kind, word)
+            yield Token(first, pos, kind, word)
 
     def lex(self, source):
-        return [token for _, _, token in self.located(source)]
+        return [(token.kind, token.text) for token in self.located(source)]
+
+    def check_example(self, source, name, first_line=1):
+        """Locate syntax errors in a source file or an embedded example."""
+        try:
+            return self.accepts(source)
+        except SourceError as error:
+            raise error.at(source, name, first_line) from error
 
     def accepts(self, source):
         """Earley recognition over the EBNF and located tokens."""
         tokens = list(self.located(source))
-        head = [t[2][1] for t in tokens[:2]]
+        head = [token.text for token in tokens[:2]]
         braced = head[:1] == ['module'] or head == ['frame', 'module']
-        words = [t for _, _, t in tokens] if braced else layout(tokens)
-        charts = [set() for _ in range(len(words) + 1)]
-        start = ('@start', ('program',), 0, 0)
-        charts[0].add(start)
+        words = tokens if braced else layout(tokens)
+        queues = [[] for _ in range(len(words) + 1)]
+        queues[0].append(('@start', ('program',), 0, 0))
+        waiting = []
         processed = 0
-        for position, chart in enumerate(charts):
-            pending = deque(chart)
-
-            def add(state):
-                if state not in chart:
-                    chart.add(state)
-                    pending.append(state)
+        for position, pending in enumerate(queues):
+            # Only parents waiting for a nonterminal outlive their chart.
+            chart = set()
+            parents = defaultdict(list)
+            waiting.append(parents)
+            if not pending:
+                continue
+            furthest = position
+            offset = words[position].offset if position < len(words) else len(source)
+            matches = terminals(words, position) if position < len(words) else {}
 
             while pending:
-                lhs, rhs, dot, origin = pending.popleft()
+                state = pending.pop()
+                if state in chart:
+                    continue
+                chart.add(state)
                 processed += 1
                 if processed > 1_000_000:
-                    raise ValueError('spec grammar probe exceeded its state budget')
+                    raise SourceError(offset, 'spec grammar probe exceeded its state budget')
+                lhs, rhs, dot, origin = state
                 if dot == len(rhs):
-                    for parent, body, cursor, at in tuple(charts[origin]):
-                        if cursor < len(body) and body[cursor] == lhs:
-                            add((parent, body, cursor + 1, at))
+                    if origin < position:
+                        pending.extend(waiting[origin].get(lhs, ()))
                     continue
                 symbol = rhs[dot]
-                if isinstance(symbol, str) and symbol in self.rules:
-                    for body in self.rules[symbol]:
-                        add((symbol, body, 0, position))
+                if symbol in self.rules:
+                    if symbol not in parents:
+                        for body in self.rules[symbol]:
+                            pending.append((symbol, body, 0, position))
+                    continuation = (lhs, rhs, dot + 1, origin)
+                    # After one item of a repetition, resume at the same
+                    # dot. Its nullable edge exits the loop at any position.
+                    parents[symbol].append(state if symbol in self.repeated else continuation)
+                    # Complete empty productions here, even if the parent
+                    # appeared after the empty production finished.
                     if symbol in self.nullable:
-                        add((lhs, rhs, dot + 1, origin))
-                elif position < len(words):
-                    kind, value = words[position]
-                    if symbol == ('literal', '>>') and value == '>' and words[position+1:position+2] == [('shift-tail', '>')]:
-                        charts[position + 2].add((lhs, rhs, dot + 1, origin))
-                    if kind == 'quoted' and symbol in ('STRING', 'BYTE-STRING'):
-                        matches = True
-                    elif symbol == 'FRAGMENT-TOKEN':
-                        matches = kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}')
-                    elif symbol in ('GROUP-NAME', 'GROUP-TAIL'):
-                        matches = (re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', value) and value != 'derive'
-                                   and (symbol == 'GROUP-TAIL' or value not in GROUP_PREFIXES))
-                    elif symbol == 'CORE-NAME':
-                        matches = value.startswith('`') or re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value)
-                    elif symbol == 'C-BASE':
-                        matches = re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value) and value not in C_BASE_EXCLUDED
-                    else:
-                        matches = kind == symbol if isinstance(symbol, str) else value == symbol[1]
-                    if matches:
-                        charts[position + 1].add((lhs, rhs, dot + 1, origin))
-        accepted = ('@start', ('program',), 1, 0) in charts[-1]
-        if not accepted:
-            furthest = max(i for i, chart in enumerate(charts) if chart)
-            near = words[furthest:furthest+4]
-            raise ValueError(f'Surface candidate syntax rejected near token {furthest}: {near}')
+                        pending.append(continuation)
+                elif symbol in matches:
+                    queues[matches[symbol]].append((lhs, rhs, dot + 1, origin))
+        if ('@start', ('program',), 1, 0) not in chart:
+            near = [(token.kind, token.text) for token in words[furthest:furthest+4]]
+            raise SourceError(offset, f'Surface candidate syntax rejected near token {furthest}: {near}')
         return {'tokens': len(words), 'states': processed}

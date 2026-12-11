@@ -38,25 +38,11 @@ class ByteModuleDAG(unittest.TestCase):
                 snapshot=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',
                     str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
                 self.assertEqual(snapshot.returncode,0,snapshot.stdout+snapshot.stderr)
-                import json as _json
-                from surface.tests.native import Provider as _Provider
-                provider=_Provider.for_source(ROOT/'core/std/byte_order.vive',
-                    _json.loads(snapshot.stdout)['interface'],output_directory=root)
+                provider=Provider.for_source(ROOT/'core/std/byte_order.vive',
+                    json.loads(snapshot.stdout)['interface'],output_directory=root)
                 yield root,entry,provider
                 return
             yield root,entry
-
-    def sibling_provider(self,root):
-        run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',
-            str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
-        snapshot=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',
-            str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
-        self.assertEqual(snapshot.returncode,0,snapshot.stdout+snapshot.stderr)
-        import json as _json
-        from surface.tests.native import Provider as _Provider
-        return _Provider.for_source(ROOT/'core/std/byte_order.vive',
-            _json.loads(snapshot.stdout)['interface'],output_directory=root)
 
     def test_sibling_diamond_domains_and_both_emission_routes(self):
         for family,entries in [('sibling',['paint_put','flip','read']),('diamond',['twice','once','read'])]:
@@ -100,27 +86,34 @@ class ByteModuleDAG(unittest.TestCase):
 
     def test_raw_scalar_root_and_private_member_refusals(self):
         with self.project() as (_,entry), self.assertRaises(Diagnostic):load(entry,source_profile='control')
-        with self.project('sibling') as (root,entry,_provider):
+        with self.project('sibling') as (_,entry,provider):
             entry.write_text('module sibling; import std.bytes as b; import std.be as be; '
                 'pub scalar()->be.Word {return be.Word(1);}')
             # The providerLeafCheck fence is deferred (Profiles.lean), so the
             # pure scalar rewrite with no incoming builtin Bytes root is no
             # longer refused by the byte authority gate; it admits against the
             # supplied byte-order provider.
-            checked=load(entry,_provider)
+            checked=load(entry,provider)
             self.assertEqual(set(checked.api()['functions']),{'scalar'})
-        with self.project('sibling') as (root,entry,_provider):
+        with self.project('sibling') as (_,entry,provider):
             entry.write_text(entry.read_text().replace('be.Width(2)','be.Byte(2)'))
-            with self.assertRaises(Diagnostic) as error:load(entry,self.sibling_provider(root))
+            with self.assertRaises(Diagnostic) as error:load(entry,provider)
             self.assertEqual(error.exception.code,'S_VISIBILITY')
 
     def test_loader_cycle_and_missing_dependency(self):
-        for variant in ['cycle','missing']:
-            with self.subTest(variant=variant),self.project('sibling') as (root,entry,_provider):
-                if variant=='cycle':
-                    path=root/'std/be.vive';path.write_text(path.read_text().replace('module std.be;','module std.be; import sibling;'))
-                else:(root/'std/be.vive').unlink()
-                with self.assertRaises(Diagnostic):load(entry,self.sibling_provider(root))
+        edits = [
+            ('std/be.vive', 'module std.be;', 'module std.be; import sibling;', 'sibling'),
+            ('sibling.vive', 'import std.be as', 'import std.be_missing as', 'std.be_missing'),
+        ]
+        for name, before, after, target in edits:
+            with self.subTest(target=target), self.project('sibling') as (root, entry, provider):
+                path = root/name
+                path.write_text(path.read_text().replace(before, after))
+                with self.assertRaises(Diagnostic) as caught:
+                    load(entry, provider)
+                error = caught.exception
+                self.assertEqual((error.code, error.token.source, error.token.text),
+                                 ('S_IMPORT', name, target))
 
     def test_diamond_edges_are_rechecked_from_the_current_sources(self):
         edits = [

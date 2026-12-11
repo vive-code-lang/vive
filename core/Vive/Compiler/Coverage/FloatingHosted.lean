@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.RenderedFloating.Hosted.TupleProduct
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 /-!
 # Matching mixed synchronous worker and public call results

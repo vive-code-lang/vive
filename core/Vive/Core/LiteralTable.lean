@@ -1,13 +1,16 @@
-import Vive.Core.ByteLiterals
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
 import Vive.Core.WordLiteral
+import Vive.Source.Word
 
 /-! A dense literal table is a checked in-place word procedure. The immutable
     data belongs to its lookup instruction, rather than to runtime storage. -/
 namespace Vive.Core
 
-def tableWidth : String → Result WordWidth
-  | "u8" => pure .u8 | "u16" => pure .u16 | "u32" => pure .u32 | "u64" => pure .u64
-  | s => throw s!"unsupported table width '{s}'; expected u8, u16, u32 or u64"
+def tableWidth (s : String) : Result WordWidth :=
+  match IR.WordWidth.ofName? (IR.WordWidth.storageName s) with
+  | some w => .ok w
+  | none => .error s!"unsupported table width '{s}'; expected u8, u16, u32, u64 or word"
 
 namespace WordTable
 

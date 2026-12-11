@@ -1,3 +1,4 @@
+import Lean.Elab.Tactic.Basic
 import Vive.Std.Model
 import Vive.Elaborate
 
@@ -55,10 +56,14 @@ def source (v : UInt64) : Elaborate.Source Ctx Op Cut := [main v,sender,receiver
 private abbrev start := initial 3
 private abbrev area := territory 3
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 4000000 in
 theorem source_accepted (v : UInt64) : ∃ p, Elaborate.infer rules (source v) = .ok p := by
-  exact ⟨_,rfl⟩
+  -- The free packet value prevents `decide +kernel`. Give the kernel
+  -- `Eq.refl true` directly so the elaborator needn't compute the program.
+  have ok : (Elaborate.infer rules (source v)).isOk = true := by
+    run_tac Lean.Elab.Tactic.closeMainGoal `rfl (← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.true))
+  cases found : Elaborate.infer rules (source v) with
+  | error _ => rw [found] at ok; contradiction
+  | ok p => exact ⟨p,rfl⟩
 
 /-- Elaboration keeps the exact source instructions, including failure blocks.
 The cell read, FIFO history, heap custody and remote receipt share one trace. -/
