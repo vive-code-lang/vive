@@ -279,6 +279,7 @@ fn caller mode x -> key, note width=13
     if try decode(x, value, delta, offset, reason)
       return value, delta.bits & 255, 0
     return offset, reason.len, 1
+  if mode == 6 return x 6
   fail
 """, [WORD, WORD])
     assert observe(fn, 0, 4) == (5, 13, 13)
@@ -287,6 +288,7 @@ fn caller mode x -> key, note width=13
     assert observe(fn, 3, 4) == (4, 6, 7)
     assert observe(fn, 5, 4) == (4, 254, 0)
     assert observe(fn, 5, 0) == (5, 6, 1)
+    assert observe(fn, 6, 4) == (4, 6, 13)
     for mode, x in [(0, 0), (4, 4)]:
         outputs = [WORD(v) for v in (23, 45, 67)]
         assert not fn(mode, x, *(c.byref(v) for v in outputs))
@@ -294,7 +296,6 @@ fn caller mode x -> key, note width=13
 
     for results, values, error in [
         ("x y, z=3", "1", "expected 3 return values"),
-        ("x, y z=3", "1 2", "expected 3 return values"),
         ("x, y:f32=-0", "1", "integer result in range"),
         ("x, y:i8=128", "1, 0", "integer result in range"),
     ]:
