@@ -82,12 +82,13 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   return Export.render alias ds
 
 private def graph (i : Input) : IO Json := do
-  let sources ← i.sources
+  let sources := i.sources
+  let libraries ← ModuleGraph.libraries
   let functions := i.root.declarations.filterMap fun d => d.procedure.map fun p =>
     json [("name",json [("text",p.name),("line",toJson d.header.number),("column",toJson d.header.column)]),
           ("public",toJson (!d.isPrivate)),("body",.null)]
   let outline := json [("module",i.name),("functions",.arr functions),("imports",sources.imports)]
-  return json [("root",outline),("files",sources.filesJson),("limits",json []),
+  return json [("root",outline),("files",sources.filesJson libraries),("limits",json []),
                ("capture",toJson sources.capture)]
 
 private def directory (r : Json) : IO FilePath := do

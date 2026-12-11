@@ -56,6 +56,23 @@ pub main() -> Bool {
             with self.assertRaises(Diagnostic) as refused:
                 request('check', path=entry, provider=HERE.parents[2] / 'core/std/vector_transfer.vive')
             self.assertEqual(refused.exception.code, 'S_LIBRARY')
+    def test_physical_library_override_invalidates_a_transitive_capture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'app').mkdir()
+            entry = root / 'app/entry.vive'
+            entry.write_text('import ../helper.vive\nfn go n:word -> :word = count(n)?\n')
+            (root / 'helper.vive').write_text('import std/bit_count.vive\n'
+                                              'fn count n:word -> :word = bits_count_ones(n)?\n')
+            call = dict(path=str(entry), entry='go', inputs=[3])
+            self.assertEqual(request('run', **call)['observation']['value'], 2)
+            graph = Graph(entry, entry.read_bytes())
+            self.assertTrue(graph.unchanged())
+            self.assertIn('../std/bit_count.vive', graph.sources())
+            (root / 'std').mkdir()
+            (root / 'std/bit_count.vive').write_text('fn bits_count_ones n:word -> :word = 30\n')
+            self.assertFalse(graph.unchanged())
+            self.assertEqual(request('run', **call)['observation']['value'], 30)
 
     def test_requested_entry_retarget_invalidates_an_equal_byte_graph(self):
         with tempfile.TemporaryDirectory() as directory:

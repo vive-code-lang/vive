@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only, source-bound function context for the development Surface profile."""
+"""Inspect checked signatures, selected source bodies, callees and callers."""
 import argparse
 import json
 from pathlib import Path
@@ -57,7 +57,7 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog='vive context', description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expand', action='append', default=[], help='also include this function body')

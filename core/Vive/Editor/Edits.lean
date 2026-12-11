@@ -24,8 +24,7 @@ private def index (input : Program) : Except String Json := do
     let src := doc.map.source
     let chars := Surface.Authoring.Document.ofString src
     starts := starts.insert key chars.starts
-    let ranges := if Surface.Preamble.present src then chars.frameRanges doc.rows
-                  else chars.lineRanges doc.rows
+    let ranges := if Surface.Preamble.present src then chars.frameRanges doc.rows else chars.lineRanges doc.rows
     for ((line,column),span) in ranges do spans := spans.insert (key,line,column) span
   let sites := input.declarations
   let procs := graph.proceduresByName.map fun _ (q : Core.CheckedProc) => q.decl
