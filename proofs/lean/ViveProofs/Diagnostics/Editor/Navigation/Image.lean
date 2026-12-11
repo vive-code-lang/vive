@@ -50,6 +50,7 @@ private theorem included {spec : PackageInput} {a : Admitted} {i : Index} (h : a
     exact ⟨info,h,fn,mem.1,selected_file unit_ syntax_ mem.2,typed ▸ comes⟩
 
 private theorem step (i : Index) : (ForInStep.yield i).value = i := rfl
+private theorem rebound (i : Index) (bs : Array Binding) : sites {i with locals := bs} = sites i := rfl
 private theorem added (i : Index) : sites (i.add k s) = sites i := rfl
 private theorem full {f : α → Index → Id (ForInStep Index)} {xs : List α}
     (stay : ∀ a s, sites (f a s).run.value = sites s)
@@ -69,7 +70,7 @@ theorem image (doc : Document) (hit : lookup p sym (Project.index doc spec img d
       split at hit
       · rename_i parsed valid
         refine included source disk valid hit ?_
-        apply full _ (primary doc)
+        apply full _ ((rebound _ _).trans (primary doc))
         intro d idx
         simp only [Id.run]
         split <;> simp only [added,Navigation.noted,step]

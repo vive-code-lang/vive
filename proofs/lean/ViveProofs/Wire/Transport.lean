@@ -74,7 +74,7 @@ private theorem bound_test (d : NumericDomain) (n : Int) :
 
 private theorem bind_numeric (domain : env.domain ty = some d) (ht : ty ≠ .named "Bool")
     (read : inputInteger? v = some n) :
-    bindWord env path site ty v = .ok w ↔ Fits d n ∧ w = intWord n := by
+    bindWord env path site name ty v = .ok w ↔ Fits d n ∧ w = intWord n := by
   have cond : (decide ((if d.lower < 0 then -(2^63) else 0) ≤ n) &&
       decide (n ≤ (if d.lower < 0 then 2^63-1 else 2^64-1))) = true ↔ Fits d n := by
     simp only [Bool.and_eq_true, decide_eq_true_eq, bound_test]
@@ -88,8 +88,8 @@ private theorem bind_numeric (domain : env.domain ty = some d) (ht : ty ≠ .nam
     intro err
     contradiction
 
-theorem bindWord_iff (env : TypeEnv) (path : String) (site : Site) (ty : Ty) (v : Json) (w : UInt64) :
-    bindWord env path site ty v = .ok w ↔ Binding env ty v w := by
+theorem bindWord_iff (env : TypeEnv) (path : String) (site : Site) (name : String) (ty : Ty) (v : Json) (w : UInt64) :
+    bindWord env path site name ty v = .ok w ↔ Binding env ty v w := by
   unfold Binding
   by_cases ht : ty = .named "Bool"
   · cases v <;> simp [bindWord, ht, pure, Except.pure, eq_comm] <;> intro err <;> contradiction

@@ -274,7 +274,7 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
-The [argument decoder](../Vive/Compiler/Opt/ProbeABI.lean) prepares one set of values for both executors. Only a native probe [renders them into a C caller](../Vive/Compiler/Opt/ProbeCaller.lean). The timers above exclude argument decoding and writing the caller.
+The [host call](../Vive/Compiler/HostCall.lean) binds the same arguments and result slots for the typed file runner, packages, the editor and probes. A native probe also [renders a C caller](../Vive/Compiler/Opt/ProbeCaller.lean) and [compares its outputs](../Vive/Compiler/Opt/ProbeResult.lean) with Reference. The timers above exclude argument decoding and writing the caller.
 
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 

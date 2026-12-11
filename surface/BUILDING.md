@@ -58,7 +58,7 @@ For a value function, pass decimal integers and `true` or `false`. Type large in
 {"status":"ok","value":"-9223372036854775807"}
 ```
 
-Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function with a scalar result can borrow these inputs. This [word-span function](std/words.vive) returns their sum.
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
 
 <!-- vive:run -->
 ```sh
@@ -84,7 +84,7 @@ The same input forms work for framed procedures. This [procedure](../core/spec/e
 
 Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
 
-If a typed call has the wrong number of inputs, `S_INPUT` lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A malformed byte or word view also reports `S_INPUT` at the selected declaration. These input errors exit 2 before execution.
+If a typed call has the wrong number of inputs, `S_INPUT` lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
 
 ## Read a record or tagged result
 

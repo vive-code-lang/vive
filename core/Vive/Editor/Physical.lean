@@ -92,7 +92,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let some doc := docs[d.header.file.getD ""]? | continue
       let name := Source.Targets.name n
       let visible := idx.typeNames.getD name name
-      let sourceName := (visible.splitOn ".").getLast!
+      let sourceName := Identifier.short visible
       let layout := if kind == "type" && visible == sourceName && idx.calls.nominals.getD visible visible == name
         then idx.calls.byteSelection? .bytes visible else none
       if let some (.member f) := layout then
@@ -185,7 +185,7 @@ private def Index.family (idx : Index) (qualifier : String) : Array (String × S
 
 private def Index.callBindings (idx : Index) : Array Binding := Id.run do
   let mut aliases := #[]
-  let file : Range := ⟨⟨0,0⟩,⟨idx.doc.rows.size,0⟩⟩
+  let file := idx.doc.fileScope
   let calls := idx.calls
   -- A wildcard supplies an unambiguous name absent from the current scope.
   for group in calls.localTargets.prefixes do

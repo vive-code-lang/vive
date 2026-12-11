@@ -169,19 +169,22 @@ private def payloads (ctx : Context) (f : Frame) :=
 def frameReply (ctx : Context) (q : CheckedProc) (pc : Nat) (decl : Source.Declaration)
     (hole : Hole) (site : Compiler.Inspect.Site) : Result Json := do
   let kind := hole.kind
-  let aliases := (decl.labelPlaces.lookup hole.marker).getD []
+  let bindings := (decl.labelPlaces.lookup hole.marker).getD []
+  let aliases := match kind with
+    | .assign _ (some before) => (decl.labelPlaces.lookup before).getD []
+    | _ => bindings
   let body := ValueInputs.bodyScope q.decl
   let logical := decl.procedure.bind (·.frame.logical)
   let names ← match kind with
     | .exit ok => do
       let some frame := logical | throw "return payload requires a logical procedure"
       pure (if ok then frame.success else frame.failure)
-    | .assign n => pure [(aliases.lookup n).getD n]
+    | .assign n _ => pure [(bindings.lookup n).getD n]
     | _ => pure []
   let dests ← names.mapM (Check.slotIndex body)
   let expected := dests.map fun i =>
     let s := body.slots[i]!
-    let name := if let .assign n := kind then n else s.name
+    let name := if let .assign n _ := kind then n else s.name
     Json.mkObj [("name",toJson name),("type",toJson s.ty.spelling),("origins",toJson s.roots)]
   let exit? := if let .exit ok := kind then some ok else none
   let mut options := []
