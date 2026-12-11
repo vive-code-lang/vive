@@ -15,9 +15,16 @@ private def cellType? : Nat → Option String
   | 8 => some "vv_ieee_lane_words"
   | _ => none
 
-private def streamType? (s : Span) : Option String := do
-  guard s.contiguous
-  cellType? s.layout.bytes
+private structure Store where
+  span : Span
+  value : Value
+  vector : String
+  deriving Inhabited
+
+private def store? (field : Span × Value) : Option Store := do
+  let (span, value) := field
+  guard span.contiguous
+  return ⟨span, value, ← cellType? span.layout.bytes⟩
 
 private def extent (lanes : Nat) :=
   if lanes == PackedTranspose.recordLanes then "VV_IEEE_LANES" else toString lanes
@@ -88,6 +95,55 @@ private inductive LastCheck where
   | predicate
   | cast (position : Nat) (direct : String)
 
+/-- The last checked cast can run unmasked after all lanes pass. Earlier
+    casts can feed later checks and must keep their safe operands. -/
+private def LastCheck.finish (check : LastCheck) (body commit : Array String)
+    (replay : Unit → Array String) (speculative saveErrno : Bool) : Array String := Id.run do
+  if check matches .none then return body ++ commit
+  let (attempt, success) := match check with
+    | .beforeFP i => (body.extract 0 i, body.extract i body.size)
+    | .cast i direct => (body.extract 0 i, #[direct] ++ body.extract (i+1) body.size)
+    | _ => (body, #[])
+  let mut lines := #[]
+  if speculative then
+    let save := if saveErrno then " const int saved_errno = errno;" else ""
+    lines := lines.push ("      const vv_ieee_status status = vv_ieee_status_read();" ++ save)
+  lines := lines.push "      vv_ieee_lane_u32 replay = 0;" ++ attempt
+  lines := lines.push "      if (__builtin_reduce_or(replay)) {"
+  if speculative then
+    let restore := if saveErrno then " errno = saved_errno;" else ""
+    lines := lines.push ("        vv_ieee_status_restore(status);" ++ restore)
+  lines := (lines ++ replay ()).push "      } else {"
+  return (lines ++ success ++ commit).push "      }"
+
+private def target (plan : Plan p) (fma shuffle : Bool) : String :=
+  let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
+  let target := if plan.spans.any (·.layout.bytes > 1) then
+    target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
+  if !shuffle then target else
+    s!"{target} && VV_IEEE_LANES == {PackedTranspose.recordLanes} && VV_HAS_BUILTIN(__builtin_shufflevector)"
+
+private def publication (frame : LaneFrame p) (source : Nat → String) (size : String)
+    (outputs : Array Store) (mayReplay : Bool) : Array String := Id.run do
+  let mut lines := #[]
+  for ⟨dst, result, outType⟩ in outputs do
+    if outputs.size > 1 then lines := lines.push "      {"
+    let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
+    lines := lines.push s!"      {outType} output = {convert (inWidth frame width result) outType};"
+    lines := lines ++ byteOrder dst "output" size
+    -- Keep replay results packed until commit. Direct maps can issue the
+    -- low and high halves in order without extracting individual lanes.
+    if mayReplay then lines := lines.push s!"      (memcpy)({dst.cAddress source frame.arg}, &output, sizeof output);"
+    else
+      lines := lines ++ #["      const unsigned char *cells = (const unsigned char *)&output;",
+        s!"      uint8_t *dest = {dst.cAddress source frame.arg};",
+        "      const size_t half = sizeof output / 2;",
+        "      (memcpy)(dest, cells, half);",
+        "      (memcpy)(dest + half, cells + half, sizeof output - half);"]
+    if outputs.size > 1 then lines := lines.push "      }"
+  for (i,v) in frame.writes do lines := lines.push s!"      {frame.place i} = ({inWidth frame .word v})[{size} - 1];"
+  return lines
+
 /-- The fitted prefix covers every memory access. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
 def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := false)
@@ -95,18 +151,13 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   let plan := frame.plan
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let size := extent lanes
-  let fields := plan.body.fields
-  let outputs ← fields.mapM fun (dst,_) => streamType? dst
-  let inputs := LaneInputs.bind frame "packed_env" share
-  let floating := {frame with arg := inputs.word}
-  let address := fun (s : Span) => s.cAddress inputs.source frame.arg
-  let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
+  let outputs ← plan.body.fields.mapM store?
   let used := plan.usedTerms false
   let foldsWord := needsWordLiteral plan used
   let direct := plan.body.directBinary
   if foldsWord then
     guard direct
-    let first := fields[0]!.1
+    let first := outputs[0]!.span
     guard (plan.spans.all (first.sameStride ·))
   -- Keep scalar NaN payload selection when folding admits a new packed group.
   let facts := plan.castFacts
@@ -117,6 +168,10 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   let records := Thunk.mk fun _ => (plan.body.recordReads used).filterMap fun stream reads => do
     guard (reads.complete stream)
     return (reads.first, PackedTranspose.firstBlock stream.fields lanes reads.little reads.big)
+  let inputs := LaneInputs.bind frame "packed_env" share
+  let floating := {frame with arg := inputs.word}
+  let address := fun (s : Span) => s.cAddress inputs.source frame.arg
+  let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
   let mut body := inputs.lines
   if !shared.isEmpty then body := body.push "      vv_ieee_lane_u32 exponent = 0;"
   let mut fma := false
@@ -217,49 +272,10 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   if !shared.isEmpty then
     lastCheck := .predicate
     body := body.push s!"      replay |= (vv_ieee_lane_u32)(exponent == UINT32_C({exponentMask}));"
-  let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
-  let target := if plan.spans.any (·.layout.bytes > 1) then
-    target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
-  let mut lines := #[]
-  let mayReplay := !(lastCheck matches .none)
-  if mayReplay then
-    -- Delay the last checked cast and its users until every lane passed
-    -- the range test. Earlier casts may feed subsequent tests.
-    let mut success := #[]
-    if let .beforeFP i := lastCheck then
-      success := body.extract i body.size
-      body := body.extract 0 i
-    else if let .cast i cast := lastCheck then
-      success := #[cast] ++ body.extract (i+1) body.size
-      body := body.extract 0 i
-    let save := if saveErrno then " const int saved_errno = errno;" else ""
-    let restore := if saveErrno then " errno = saved_errno;" else ""
-    let speculative := early?.isNone && !(checkedFirst && (lastCheck matches .cast ..))
-    if speculative then lines := lines.push ("      const vv_ieee_status status = vv_ieee_status_read();" ++ save)
-    lines := lines ++ #["      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {"]
-    if speculative then lines := lines.push ("        vv_ieee_status_restore(status);" ++ restore)
-    lines := lines ++ replay () ++ #["      } else {"] ++ success
-  else lines := lines ++ body
-  for (dst,result) in fields, outType in outputs do
-    if fields.size > 1 then lines := lines.push "      {"
-    let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
-    lines := lines.push s!"      {outType} output = {convert (inWidth frame width result) outType};"
-    lines := lines ++ byteOrder dst "output" size
-    -- Keep replay results packed until commit. Direct maps can issue the
-    -- low and high halves in order without extracting individual lanes.
-    if mayReplay then lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
-    else
-      lines := lines ++ #["      const unsigned char *cells = (const unsigned char *)&output;",
-        s!"      uint8_t *dest = {address dst};",
-        "      const size_t half = sizeof output / 2;",
-        "      (memcpy)(dest, cells, half);",
-        "      (memcpy)(dest + half, cells + half, sizeof output - half);"]
-    if fields.size > 1 then lines := lines.push "      }"
-  for (i,v) in frame.writes do lines := lines.push s!"      {frame.place i} = ({inWidth frame .word v})[{size} - 1];"
-  if mayReplay then lines := lines.push "      }"
-  let target := if !shuffle then target else
-    s!"{target} && VV_IEEE_LANES == {PackedTranspose.recordLanes} && VV_HAS_BUILTIN(__builtin_shufflevector)"
-  return (target,lines)
+  let commit := publication frame inputs.source size outputs (!(lastCheck matches .none))
+  let speculative := early?.isNone && !(checkedFirst && (lastCheck matches .cast ..))
+  let lines := lastCheck.finish body commit replay speculative saveErrno
+  return (target plan fma shuffle, lines)
 
 def render? (frame : LaneFrame p) (admittedFP : Bool) (replay : Nat → Array String)
     (check : ConversionCheck) (share := false) : Option (String × Array String) := do
