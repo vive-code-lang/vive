@@ -91,12 +91,12 @@ private def elementForm? (src dst : Ty) (w : Option CallWindow) (records : List 
 
 /-- Bind literals and field places before reading any ordinal. This lets
     inference process all operands in one shared frame. -/
-@[inline] def bindNames (records : List Record) (d visible callee : Proc) (line : Line)
+@[inline] def bindNames (records : List Record) (d : Proc) (visible : OperandScope) (callee : Proc) (line : Line)
     (b : Builder) (tokens : List String) : Result (Builder × Array (Option String)) := do
   let values := Std.HashSet.ofList callee.valueInputs
   let mut bound : Builder × Array (Option String) := (b,#[])
   for (token,formal) in tokens.zip callee.args do
-    if token == "_" && !visible.slots.any (·.name == "_") then
+    if token == "_" && !visible.contains "_" then
       bound := (bound.1,bound.2.push none)
     else
       let (base,window) := splitActual token
@@ -211,7 +211,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   let (name,spelled) ← readTarget d.params line spec
   let callee ← scope.resolveCall d.layoutSite name
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
-  let (b,boundNames) ← bindNames p.records d visible callee line b tokens
+  let (b,boundNames) ← bindNames p.records d frames.scope callee line b tokens
   let actual := frames.actual b
   let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (word,pos) => do
     let some n := word | return .discard

@@ -49,8 +49,10 @@ structure Builder where
 @[inline] def Builder.push (b : Builder) (s : Slot) : Builder :=
   {b with slots := b.slots.push s, positions := b.positions.push s}
 
+@[inline] def Builder.position? (b : Builder) (name : String) := b.positions.val[name]?
+
 def Builder.index (b : Builder) (name : String) : Result Nat :=
-  requireSlot name b.positions.val[name]?
+  requireSlot name (b.position? name)
 
 /-- Bind the child slots of an opened product, reusing prior exposures. -/
 def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat) :
@@ -107,10 +109,9 @@ private def readsSequence (site : Line) (token : String) (formal : Option Slot) 
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   let some (name,fields) := unboundPath? d token | return (b,token)
-  let some base := b.slots.find? (·.name == name) | return (b,token)
-  unless (base.ty matches .named .. | .ref (.named ..)) do return (b,token)
-  let root ← b.index name
+  let some root := b.position? name | return (b,token)
   let ty := b.slots[root]!.ty
+  unless (ty matches .named .. | .ref (.named ..)) do return (b,token)
   let shared := ty matches .ref _
   let wantsRef := formal.any (fun s => s.ty matches .ref _)
   let mutable := !shared && (fields.foldlM (m := Option) (init := ty) fun t f => do
@@ -137,7 +138,8 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
 def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   if formal.any (fun s => s.live && (s.ty matches .ref _)) then
-    if let some slot := b.slots.find? (·.name == token) then
+    if let some i := b.position? token then
+      let slot := b.slots[i]!
       if !(slot.ty matches .ref _) then
         let temp := s!"borrow {token} at {b.slots.size}"
         let loan : Slot := {name := temp, ty := .ref slot.ty, location := some site.location}

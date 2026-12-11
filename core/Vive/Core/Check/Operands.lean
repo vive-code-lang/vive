@@ -54,6 +54,9 @@ theorem fromNames_eq {slots : Array Slot} {d : Proc} (names : SlotNames slots) (
 def index (scope : OperandScope) (name : String) : Result Nat :=
   requireSlot name scope.names[name]?
 
+def contains (scope : OperandScope) (name : String) : Bool :=
+  scope.names.contains name
+
 def slot (scope : OperandScope) (i : Nat) := scope.slots[i]!
 
 def typed (scope : OperandScope) (name : String) (ty : Ty) : Result Nat := do
