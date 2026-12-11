@@ -425,7 +425,9 @@ preserves its entire state.
 For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
 covers both success and refusal. When the reader rules out a fork on the
 next turn, it proves that both choices give the same transition and
-checks it once.
+checks it once. The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
+checks sibling storage, publication and required launch failure against
+the same successor state.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
