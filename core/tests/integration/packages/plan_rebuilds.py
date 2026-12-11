@@ -32,10 +32,10 @@ def toolchain_edits(work):
     nested.write_text("-DBASE=1")
     linker.write_text(f'"{extra}" -DEXTRA=10')
 
-    def compile_package(offset=0, *options):
+    def compile_package(offset=0, *options, cwd=None):
         return json.loads(subprocess.check_output([
             driver, "build", work, "--cache", work / "cache", f"--cflag=@{compiler}", f"--ldflag=@{linker}", *options
-        ], env={**os.environ, "CPATH": str(work / str(offset))}))
+        ], cwd=cwd, env={**os.environ, "CPATH": str(work / str(offset))}))
 
     compile_package()
     assert compile_package()["cache_hit"]
@@ -59,6 +59,20 @@ def toolchain_edits(work):
         assert linked["linked"] and not linked["objects"]
         assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 9 + amount)
         assert compile_package(*args)["cache_hit"]
+        shutil.copyfile(work / "libextra.a", work / str(amount) / "libextra.a")
+
+    # Keep the options and package fixed while changing their working directory.
+    linker.write_text("-L. -lextra")
+    for amount in (30, 40):
+        cwd = work / str(amount)
+        linked = compile_package(4, "-o", cwd / "relative.so", cwd=cwd)
+        assert not linked["objects"]
+        assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 9 + amount)
+    linker.write_text(f'-L"{work}" -lextra')
+    for offset in (0, 4):
+        cwd = work / str(offset)
+        linked = compile_package(4, "--cflag=-I.", "-o", cwd / "relative.so", cwd=cwd)
+        assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 45 + offset)
 
 
 def image_ownership(work):
@@ -273,6 +287,30 @@ fn row""")
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
 
 
+def concurrent_generations(work):
+    """A plan can consume a body revision without fetching the body itself."""
+    import sys
+    from unittest.mock import patch
+    with patch.object(sys, "path", [str(driver.parent), *sys.path]):
+        from core.tools.packages.cache import CacheRace, Store
+
+    def snapshot():
+        return closing(Store(work, "demo", "compiler"))
+
+    with snapshot() as plan, snapshot() as edit, snapshot() as other:
+        plan.save("plan", "bump", plan.expected("body", "bump"))
+        edit.save("body", "bump", "new body")
+        other.save("body", "sum", "independent edit")
+        edit.commit()
+        other.commit()
+        try:
+            plan.commit()
+        except CacheRace:
+            pass
+        else:
+            raise AssertionError("published a plan for a stale body revision")
+
+
 def checkouts(work):
     # Same public symbols, different implementation, one shared cache.
     other = work / "other"
@@ -441,5 +479,6 @@ if __name__ == "__main__":
     run(image_ownership)
     run(spelling_edits)
     run(toolchain_edits)
+    run(concurrent_generations)
     # checkouts starts from the final source and manifest written by loop.
     run(shared, loop, checkouts, report_sites, shared_targets)

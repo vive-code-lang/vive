@@ -219,7 +219,10 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
     -- Instances of one generated declaration share the whole body.
     bounds := if s.range.start == bounds.start then bounds else ⟨s.range.start,bounds.start⟩
     unless idx.bodies.contains p.sourceName do
-      idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p bounds
+      -- A slot may repeat the procedure name. Its scope and declaration
+      -- search both begin after the authored name.
+      let slots : Range := ⟨s.location.get!.range.end,bounds.end⟩
+      idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots
   return idx
 
 def physical (doc : Document) (files : Std.HashMap String String)

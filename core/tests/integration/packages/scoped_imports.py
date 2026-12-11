@@ -4,7 +4,8 @@ from zipfile import ZipFile
 import json
 import shutil
 import subprocess
-import tempfile
+
+from check import run_groups
 
 HERE = Path(__file__).resolve().parent
 METHODS = HERE.parents[2] / "bench/static-methods"
@@ -1026,37 +1027,13 @@ end
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
-        sibling_files(Path(d))
-        layout_imports(Path(d))
-        layout_peer(Path(d))
-        callable_peer(Path(d))
-        layout_origins(Path(d))
-        public_imports(Path(d))
-        public_templates(Path(d))
-        fragment_lookups(Path(d))
-        private_constructor_lookup(Path(d))
-        public_signatures(Path(d))
-        first_publication(Path(d))
-        table_dependencies(Path(d))
-        typed_empty(Path(d))
-        child_fields(Path(d))
-        opened_types(Path(d))
-        type_namespaces(Path(d))
-        opened_families(Path(d))
-        opened_calls(Path(d))
-        explicit_selections(Path(d))
-        packed_diamond(Path(d))
-        receiver_calls(Path(d))
-        receiver_namespaces(Path(d))
-        qualified_receivers(Path(d))
-        projected_inputs(Path(d))
-        conversion_input(Path(d))
-        scope(Path(d))
-        shared_numeric_predicate(Path(d))
-        logical_ambiguity(Path(d))
-        policy_diamond(Path(d))
-        open_receiver(Path(d))
-        private_fault(Path(d))
-        export_promises(Path(d))
+    run_groups(
+        (sibling_files, layout_imports, layout_peer, callable_peer, layout_origins, public_imports),
+        (public_templates, fragment_lookups, private_constructor_lookup, public_signatures,
+         first_publication, table_dependencies),
+        (typed_empty, child_fields, opened_types, type_namespaces, opened_families),
+        (opened_calls, explicit_selections, packed_diamond, receiver_calls, receiver_namespaces,
+         qualified_receivers, projected_inputs, conversion_input),
+        (scope, shared_numeric_predicate, logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises),
+    )
     print("Scoped aliases, missing calls and specialized policy edits passed.")

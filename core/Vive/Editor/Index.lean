@@ -65,6 +65,19 @@ def Index.visible? (i : Index) (p : Position) (name : String) : Option Symbol :=
   let b := i.locals.findRev? fun b => b.symbol.name == name && contains b.scope p
   b.map (·.symbol) <|> i.globals[name]?
 
+/-- A slot may share a name with a procedure. In a call, only
+    procedure bindings compete with the enclosing global. -/
+def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
+  let b := i.locals.findRev? fun b => b.symbol.kind == .function && b.symbol.name == name && contains b.scope p
+  b.map (·.symbol) <|> (i.globals[name]?).filter (·.kind == .function)
+
+def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
+    (names : SymbolLookup) : SymbolLookup := fun key => do
+  let s ← names key
+  if key == word && s.kind == .variable && i.doc.isCallee t then
+    return (i.callee? p key).getD s
+  return s
+
 def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
   if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
@@ -124,17 +137,23 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
   return fun key => names key <|>
     if key.isEmpty then some {name := "",kind := .variable,detail := "",typeName := recordName ty} else none
 
-def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
+def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
   if let some s := i.uses[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
-  let s ← i.lookup? (i.memberScope i.doc (i.visible? p) name start) name
+  let scope := i.tokenScope p t name visible
+  let s ← i.lookup? (i.memberScope i.doc scope name start) name
   return (s,⟨start,r.end⟩)
 
 def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
   let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
-  i.resolveToken? t p
+  i.resolveToken? t p (i.visible? p)
+
+/-- Keep shadowing bindings for the words being searched. A qualified
+    receiver can still look up any other name in the original scope. -/
+def Index.withLocalNames (i : Index) (names : Std.HashSet String) : Index :=
+  {i with locals := i.locals.filter fun b => names.contains b.symbol.name}
 
 /-- A declaration can be visible under several names, even in one file.
     Collect candidate words, then disambiguate each use in its own scope. -/
@@ -147,14 +166,17 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
     if same s then names := names.insert (last n)
   let bindings := i.locals.filter fun b => same b.symbol
   for b in bindings do names := names.insert (last b.symbol.name)
+  let localVariable := target.kind == .variable
+  let narrowed := if localVariable then i else i.withLocalNames names
   let mut found := #[]
   for row in i.doc.rows do
     for t in row do
       unless names.contains t.text do continue
       let p := i.doc.start t
       -- An untracked variable use can only resolve inside its binding.
-      if target.kind == .variable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
-      let some (s,r) := i.resolveToken? t p | continue
+      if localVariable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
+      let lookup := fun key => (if names.contains key then narrowed else i).visible? p key
+      let some (s,r) := i.resolveToken? t p lookup | continue
       let loc : Location := ⟨i.doc.uri,r⟩
       if same s && loc != definition then found := found.push loc
   return found

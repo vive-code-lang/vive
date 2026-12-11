@@ -90,7 +90,7 @@ class ProviderSnapshots(unittest.TestCase):
             with self.assertRaises(EditError) as caught:
                 before.require_current(lake='pinned-lake')
             self.assertEqual(caught.exception.code, 'E_STALE')
-            capture.assert_called_once_with(self.path, lake='pinned-lake', engine='interpreted', batch=None)
+            capture.assert_called_once_with(self.path, lake='pinned-lake')
 
     def test_refresh_failure_never_runs_snapshot_script(self):
         failed = subprocess.CompletedProcess([], 1, '', 'fresh build failed')
@@ -108,7 +108,7 @@ class ProviderSnapshots(unittest.TestCase):
             snapshot.decode(self.path, envelope)
         with patch.object(snapshot, 'capture_sources', return_value=closure) as read:
             self.assertIs(self.decode().require_current(mode='sources', lake='pinned'), closure)
-            read.assert_called_once_with(self.path, lake='pinned', engine='interpreted', batch=None)
+            read.assert_called_once_with(self.path, lake='pinned')
 
     def test_source_only_recheck_rejects_retargeted_closure(self):
         before = self.decode()
@@ -153,7 +153,7 @@ class ProviderSnapshots(unittest.TestCase):
             with self.subTest(shape=shape), patch.object(snapshot, 'read_projection', return_value=self.envelope) as run:
                 result = function(self.path, lake='pinned', engine='compiled')
                 self.assertEqual(result.revision, self.decode().revision)
-                run.assert_called_once_with(self.path.absolute(), lake='pinned', engine='compiled', projection=shape, batch=None)
+                run.assert_called_once_with(self.path.absolute(), lake='pinned', engine='compiled', projection=shape)
                 self.assertEqual(hasattr(result, 'interface'), shape == 'snapshot')
 
     def test_compiled_missing_or_old_envelopes_never_fall_back(self):
@@ -172,7 +172,7 @@ class ProviderSnapshots(unittest.TestCase):
         only = snapshot.decode_sources(self.path, self.envelope)
         with patch.object(snapshot, 'capture_sources', return_value=only) as read:
             self.assertIs(before.require_current(mode='sources', engine='compiled', lake='pinned'), only)
-            read.assert_called_once_with(self.path, lake='pinned', engine='compiled', batch=None)
+            read.assert_called_once_with(self.path, lake='pinned', engine='compiled')
 
 
 if __name__ == '__main__':

@@ -102,17 +102,9 @@ def main():
         parser.error('unrecognized arguments: ' + ' '.join(rest))
 
     from benchmarks.build import lake_for
-    lake = Path(lake_for(CORE, args.lake))
-    resolved = Path(shutil.which(str(lake)) or lake).absolute()
-    with tempfile.TemporaryDirectory(prefix='vive-dev-lean-') as directory:
-        # Nested Make and Python commands invoke bare lake/lean. The standalone
-        # toolchain also ships its own clang and linker for internal use.
-        tools = Path(directory)
-        (tools / 'lake').symlink_to(resolved)
-        lean = resolved.with_name('lean')
-        if lean.is_file():
-            (tools / 'lean').symlink_to(lean)
-        return run_command(args, parser, resolved, tools)
+    from scripts.lean_tools import lean_tools
+    with lean_tools(lake_for(CORE, args.lake)) as (lake, env):
+        return run_command(args, parser, lake, env)
 
 
 def surface_python(run, python):
@@ -152,9 +144,7 @@ def check_surface(args, run, env, lake, python):
     run([python, '-m', 'unittest', *selection, *match])
 
 
-def run_command(args, parser, resolved, tools):
-    env = os.environ.copy()
-    env['PATH'] = str(tools) + os.pathsep + env['PATH']
+def run_command(args, parser, resolved, env):
     env['PYTHONPATH'] = os.pathsep.join([str(ROOT / 'scripts'), str(ROOT), env.get('PYTHONPATH', '')])
     env.pop('PYTHONSAFEPATH', None)
     if sys.platform == 'darwin':

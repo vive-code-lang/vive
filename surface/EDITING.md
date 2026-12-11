@@ -6,12 +6,12 @@ Start with the state of the program and the files you need to change.
 | --- | --- | --- |
 | Try shorter spellings throughout a package | [`vive package inspect --edits`](#try-shorter-spellings-in-a-package) | The combined edits preserve the checked declarations and instructions |
 | Change a signature and its callers, move a definition, or edit a package | [`./dev edit`](#edit-several-definitions-together) | Admission of the current and proposed programs through Core, plus any Reference checks in the plan |
-| Replace one body, including a repair to parseable Surface source | [`./surface/vive edit`](#strict-single-file-body-edits) | Surface validation of the new module graph before replacing the entry file |
-| Edit a client of a Core provider | [`./surface/vive edit --core-library`](#explicit-provider-bound-command) | Surface validation against fresh provider declarations, with both sets of sources included in the revision |
+| Replace one body, including a repair to parseable Surface source | [`./vive edit`](#strict-single-file-body-edits) | Surface validation of the new module graph before replacing the entry file |
+| Edit a client of a Core provider | [`./vive edit --core-library`](#explicit-provider-bound-command) | Surface validation against fresh provider declarations, with both sets of sources included in the revision |
 | Read signatures, callers or callee bodies before planning an edit | [Signature and context queries](#selected-function-context) | A read-only view of the selected source |
 | Complete an unfinished expression or branch | [Typed holes](../editors/vive/README.md#typed-holes) | Local suggestions and a joint check of proposed fills in memory |
 
-Run the examples from the repository root after the [Surface build](README.md#start-here). The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the selected reader on demand. Inspection and `--no-coverage` use `viveEdit` for admission and Reference checks. Default preview and apply also need the proof readers in `viveCoverage`. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
+Run the examples from the repository root after the [Surface build](README.md#start-here). Use `./vive edit --help` or `./vive context --help` for command options. The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the selected reader on demand. Inspection and `--no-coverage` use `viveEdit` for admission and Reference checks. Default preview and apply also need the proof readers in `viveCoverage`. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
 
 ## Try shorter spellings in a package
 
@@ -177,7 +177,7 @@ The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 
 
 ## Strict single-file body edits
 
-Use `./surface/vive edit` to keep the declaration and replace one value function body. Supply a complete block or `=> expression;`. You can switch between these two forms. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
+Use `./vive edit` to keep the declaration and replace one value function body. Supply a complete block or `=> expression;`. You can switch between these two forms. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
 
 If inspection reports `E_ENTRY` for a framed `fn` or `proc`, use [`./dev edit inspect FILE NAME`](#edit-several-definitions-together). A binding declaration without a body has nothing to replace.
 
@@ -191,11 +191,11 @@ module echo;
 domain N = 0..10;
 pub echo(n: N) -> N { return missing; }
 VIVE
-./surface/vive edit inspect "$d/echo.vive" --entry echo > "$d/inspection.json"
+./vive edit inspect "$d/echo.vive" --entry echo > "$d/inspection.json"
 revision=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["revision"])' < "$d/inspection.json")
 printf '=> n;' > "$d/body.txt"
-./surface/vive edit apply "$d/echo.vive" --entry echo --expect "$revision" --body-file "$d/body.txt" > "$d/applied.json"
-./surface/vive run "$d/echo.vive" --entry echo --inputs '[7]'
+./vive edit apply "$d/echo.vive" --entry echo --expect "$revision" --body-file "$d/body.txt" > "$d/applied.json"
+./vive run "$d/echo.vive" --entry echo --inputs 7
 ```
 
 ```json
@@ -224,7 +224,7 @@ Pass the same `--core-library` to both `inspect` and `apply`. The provider suppl
 
 ```sh
 fixture=surface/tests/editing/provider-snapshot/fixtures
-./surface/vive edit inspect "$fixture/client.vive" --entry choose \
+./vive edit inspect "$fixture/client.vive" --entry choose \
   --core-library "$fixture/provider.vive" --context
 ```
 
@@ -232,7 +232,7 @@ Look for `context_status: checked-signatures` and `revision_scope: surface-sourc
 
 By default the Surface frontend reads the provider. Select `--core-query interpreted` or `--core-query compiled` to prepare a separate declaration reader with Lake. Setting `--lake PATH` or `LAKE` selects the interpreted reader unless you request the compiled one. The editor uses the same reader throughout the command. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
 
-For either single-body mode, `./surface/vive edit` returns JSON on stdout with exit 0 for successful inspection or application. Read `validation` on inspection. A source or edit refusal exits 2 with `status: rejected` on stderr. A Core refusal carries `S_CORE_REJECTED` and the dependency path. A refresh, transport or I/O failure exits 3 with `status: tool-error`. Existing scripts invoking [`surface/tools/edit.py`](tools/edit.py) directly receive exit 2 for both refusals and tool errors.
+For either single-body mode, `./vive edit` returns JSON on stdout with exit 0 for successful inspection or application. Read `validation` on inspection. A source or edit refusal exits 2 with `status: rejected` on stderr. A Core refusal carries `S_CORE_REJECTED` and the dependency path. A refresh, transport or I/O failure exits 3 with `status: tool-error`. Existing scripts invoking [`surface/tools/edit.py`](tools/edit.py) directly receive exit 2 for both refusals and tool errors.
 
 ## Selected function context
 

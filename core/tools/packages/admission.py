@@ -5,12 +5,11 @@ import os
 from pathlib import Path
 import time
 
-import dependencies
-import distribution
-from cache import file_stamps, files_current, stamp
-from compiler import write
-from images import Images, SavedFrames, admission_bodies
-from manifest import SDK_ROOT, closure, encode
+from . import dependencies, distribution
+from .cache import file_stamps, files_current, stamp
+from .compiler import write
+from .images import Images, SavedFrames, admission_bodies
+from .manifest import SDK_ROOT, closure, encode
 
 
 def published_edits(image, compiler, path):

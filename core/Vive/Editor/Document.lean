@@ -126,6 +126,50 @@ def Document.before (d : Document) (p : Position) : String × Position :=
   let name := prefix_.takeRightWhile referenceChar
   (name.toString,d.map.utf8PosToLspPos name.startPos)
 
+structure OpenCall where
+  name : String
+  callee : Token
+  paren : Token
+  argument : Nat
+  explicit : Bool
+
+/-- Find the innermost open call, skipping balanced argument expressions
+    and optional concrete type arguments. -/
+def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
+  let mut nesting := 0
+  let mut argument := 0
+  let mut target := none
+  for line in [:p.line+1] do
+    for t in (d.row (p.line+1-line)).reverse do
+      if d.start t ≥ p then continue
+      if let some paren := target then
+        if t.text == ">" || t.text == ">>" then nesting := nesting + t.text.length
+        else if nesting > 0 then
+          if t.text == "<" then nesting := nesting - 1
+        else
+          guard (Identifier.valid t.text)
+          let name := (d.before (d.stop t)).1
+          let start := t.column + t.text.length - name.length
+          let prior := (d.row t.line).findRev? (·.column < start)
+          -- A closing bracket can end a permit list before the callee.
+          let explicit := prior.any fun w => ["invoke","try","isolated","]"].contains w.text
+          return ⟨name,t,paren,argument,explicit⟩
+      else
+        match t.text with
+        | ")" | "]" => nesting := nesting + 1
+        | "(" => if nesting == 0 then target := some t else nesting := nesting-1
+        | "[" => nesting := nesting-1
+        | "," => if nesting == 0 then argument := argument+1
+        | ";" | "{" | "}" => failure
+        | _ => pure ()
+  failure
+
+/-- Ask the same call reader used for signature help whether this
+    token precedes an argument list, possibly through type arguments. -/
+def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
+  let some paren := (d.row t.line).find? (fun k => k.column > t.column && k.text == "(") | return false
+  return (d.openCall (d.stop paren)).any fun c => c.callee.line == t.line && c.callee.column == t.column
+
 /-- Keep text after the replaced block outside any trailing line comment. -/
 def Document.replacement (doc : Document) (range : Range) (text : String) (openLine : Bool) : String :=
   if openLine then

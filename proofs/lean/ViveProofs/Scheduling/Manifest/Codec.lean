@@ -26,7 +26,7 @@ def Codec.ofHeader (d : Proc) : Result Codec := do
   return ⟨(d.args.filter (·.live)).map parameter,outputs.toArray.map fun (s,_) => (s.name,s.ty.intDomain?.get!.rep)⟩
 
 def Codec.bind (abi : Codec) (name : String) (values : List String) : Result ProbeABI := do
-  unless abi.inputs.length == values.length do throw s!"{name} expects {abi.inputs.length} inputs"
+  unless abi.inputs.length == values.length do throw (Vive.inputArityError name (abi.inputs.map Prod.fst) values.length)
   let args ← (abi.inputs.zip values).mapM fun (s,text) => ProbeArgument.prepare (slot s) text
   return ⟨args,abi.outputs⟩
 
@@ -48,7 +48,7 @@ theorem Codec.prepare (hit : p.entry name = .ok q) :
   · rfl
   · dsimp only
     split
-    · simp only [List.length_map,arguments]
+    · simp only [List.length_map,arguments,List.map_map,Function.comp_def,parameter]
     · rfl
 
 /-- Read the header declared in the source interface. Its
