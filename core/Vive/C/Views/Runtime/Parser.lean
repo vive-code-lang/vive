@@ -68,9 +68,8 @@ def read (clang : Bool) (header name params : String) : Option Body := do
   let profile := fun directive => if directive == "#ifdef __clang__" then some clang else none
   let definition ← Scalar.Header.source profile header name "bool"
   let tokens ← Scalar.Lexer.tokenize (← clean definition)
-  let args ← Scalar.Lexer.tokenize ("static inline bool " ++ name ++ "(" ++ params ++ ") {")
-  guard (tokens.take args.length == args)
-  let tail := (tokens.drop args.length).map expand
+  let args := "static inline bool " ++ name ++ "(" ++ params ++ ") {"
+  let tail := (← Scalar.Header.consume args tokens).map expand
   let (b,[.symbol "}"]) ← body tail.length tail | none
   return b
 

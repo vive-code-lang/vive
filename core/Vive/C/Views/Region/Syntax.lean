@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Header.Tokens
 import Vive.C.Views.Region.Shape
 import Vive.C.Floating.Ambient.Reader
 
@@ -31,10 +32,8 @@ def word : Read UInt64 := UInt64.ofNat <$> u64
 
 /-- Consume fixed punctuation and identifiers up to the next operand. -/
 def expect (fragment : String) : Read Unit := do
-  let some ts := Scalar.Lexer.tokenize fragment | failure
-  let src ← get
-  guard (src.take ts.length == ts)
-  set (src.drop ts.length)
+  let some tail := Scalar.Header.consume fragment (← get) | failure
+  set tail
 
 private def manyAux (read : Read α) : Nat → Read (List α)
   | 0 => pure []

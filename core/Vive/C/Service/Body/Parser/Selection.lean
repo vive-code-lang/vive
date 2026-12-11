@@ -10,9 +10,9 @@ namespace Vive.C.Service.Body.Parser
 open Scalar (Tokens)
 
 private def quoted : List String → Option Tokens
-  | [code] => tokenize code
+  | [code] => Scalar.Lexer.tokenize code
   | code::raw::args => do
-    let xs ← tokenize code
+    let xs ← Scalar.Lexer.tokenize code
     let field := "\"" ++ raw ++ "\""
     guard (raw.toNat?.any (toString · == raw) || (octets field).isSome)
     return xs ++ [.symbol field] ++ (← quoted args)
