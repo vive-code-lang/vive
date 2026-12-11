@@ -70,14 +70,13 @@ def FlowPlan.infer (p : Checked) : FlowPlan p := ⟨p.withoutErr,CallFrame.infer
 
 /-- Successors can share a row, and later checks may never run after
     a refusal. Cache each observed frame on demand for this body. -/
-private def snapshot (records : List Record) (d : Proc) (rows : Rows) :
+private def snapshot (records : List Record) (d : Proc) (rows : Rows) (read : Ordinals d) :
     { facts : Nat → Facts // facts = factsAt records d rows } :=
-  let table := Array.ofFn fun i : Fin rows.size => Thunk.mk fun _ => factsAt records d rows i
-  ⟨fun i => if h : i < table.size then table[i].get else factsAt records d rows i, by
+  let row (i : Nat) := observed records d (state rows i) read
+  let table := Array.ofFn fun i : Fin rows.size => Thunk.mk fun _ => row i
+  ⟨fun i => if h : i < table.size then table[i].get else row i, by
     funext i
-    split
-    · simp [table,Thunk.get]
-    · rfl⟩
+    split <;> simp [table,Thunk.get,row,factsAt,Ordinals.eq_direct]⟩
 
 def FlowPlan.inspect (plan : FlowPlan p) (src : Program) (q : CheckedProc) (entryGap : String)
     {rule : SiteRule} (check : ∀ facts pc instr, Result (PLift (rule facts pc instr))) :
@@ -89,11 +88,12 @@ def FlowPlan.inspect (plan : FlowPlan p) (src : Program) (q : CheckedProc) (entr
   match flow : Check.flowStates src q.decl q.code plan.total plan.calls with
   | .error e => throw (fail none e)
   | .ok rows =>
-  match init : q.decl.slots.toArray.mapM (Check.entrySlot q.decl) with
+  let slots := q.decl.slots.toArray
+  match init : slots.mapM (Check.entrySlot q.decl) with
   | .error e => throw (fail none e)
   | .ok first =>
-  if start : Refines (initial p.records q.decl first) (factsAt p.records q.decl rows 0) then
-    let ⟨facts,agree⟩ := snapshot p.records q.decl rows
+  let ⟨facts,agree⟩ := snapshot p.records q.decl rows (.ofArray q.decl slots rfl)
+  if start : Refines (initial p.records q.decl first) (facts 0) then
     let sites ← Certification.indices
       (P := fun i : Fin q.code.size => (state rows i).size = (state rows 0).size → rule facts i q.code[i])
       fun i => do
@@ -101,7 +101,7 @@ def FlowPlan.inspect (plan : FlowPlan p) (src : Program) (q : CheckedProc) (entr
           let point ← (check facts i q.code[i]).mapError (fail (some i))
           return ⟨fun _ => point.down⟩
         else return ⟨fun same => (live same).elim⟩
-    return ⟨⟨rows,plan.calls_eq ▸ plan.total_eq ▸ flow,declared,⟨first,init,start⟩,by
+    return ⟨⟨rows,plan.calls_eq ▸ plan.total_eq ▸ flow,declared,⟨first,init,agree ▸ start⟩,by
       intro pc instr hit
       obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
       rw [← agree]

@@ -2,6 +2,7 @@
 import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import Vive.Core.Reference.FrameOccupancy.Guard
 import Vive.Core.Check.Live
+import Vive.Core.Check.SlotNames
 
 /-! Frame facts at program points and across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -76,14 +77,14 @@ private def original (d : Proc) (s : Live) : Nat → Nat → Option Nat
       guard (a.live && (a.ty matches .ref _ | .slice _))
       return i
 
-def observed (records : List Record) (d : Proc) (s : Live) : Facts :=
-  let slots := d.slots.toArray
+def observed (records : List Record) (d : Proc) (s : Live)
+    (read : Ordinals d := .ofArray d d.slots.toArray rfl) : Facts :=
   Array.ofFn fun i : Fin s.size => match s[i].present with
-    | none => if s[i] matches .partitioned .. then .vacant else .possible (layout records slots[i.val]!.ty)
+    | none => if s[i] matches .partitioned .. then .vacant else .possible (layout records (read.val i).ty)
     | some false => .vacant
     -- A loan rooted in a temporary retains its shape without claiming
     -- a projection from an immutable entry argument.
-    | some true => occupied records d slots[i.val]! i (s[i].origin?.bind (original d s s.size))
+    | some true => occupied records d (read.val i) i (s[i].origin?.bind (original d s s.size))
 
 def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot) : Fact :=
   if d.liveOnExit ok arg then occupied records d arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
