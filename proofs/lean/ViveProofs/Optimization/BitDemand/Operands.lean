@@ -7,6 +7,7 @@ namespace ViveProofs.Optimization.BitDemand
 open Vive.Core
 
 open SSA.WordFacts (Known)
+open IR (Bin)
 open Vive.Core.BitDemand (operands)
 variable {u v a b x y m : UInt64}
 

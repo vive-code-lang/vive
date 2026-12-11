@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.WordFacts
+import Vive.Core.SSA.WordFacts.Domain
 
 /-! The six shifts in the known-bit mask fill exactly the positions
     at or below the most significant set bit. -/

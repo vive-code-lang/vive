@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Program
 import Vive.Core.Optimize.BitDemand.Masks
 
 /-! A bit-demand certificate indexed by raw Core program counters

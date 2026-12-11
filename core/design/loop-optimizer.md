@@ -364,7 +364,10 @@ To decide whether to run this analysis, the planner scans the procedure
 once in reverse. Each loop header can then find a multiplication of its
 cursor or a load indexed by a different word without revisiting its body.
 
-[Word facts](../Vive/Core/SSA/WordFacts.lean) recover overflow tests from SSA definitions. An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
+[Word facts](../Vive/Core/SSA/WordFacts.lean) combine the
+[interval and bit-mask rules](../Vive/Core/SSA/WordFacts/Domain.lean)
+with [predicates and overflow tests](../Vive/Core/SSA/WordFacts/Context.lean)
+from the checked SSA graph. An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 
 `SSA.WordFacts.Matches` gives one meaning to the two inclusive bounds and the masks of known zero and one bits. `through_at` shows that the mask used for an upper endpoint contains bit `i` exactly when `2^i` fits beneath that endpoint. For matching inputs, `binary` covers every word operator, `divmod` bounds both results on success and `comparison` proves each decided branch has the same truth value in Reference. `refine_` shows the taken edge preserves the meaning of the refined operand. These are local transfer laws. Applying them at a particular instruction requires facts for its incoming values. [Mask](../Vive/Core/SSA/WordFacts/Mask.lean) · [Transfer proofs](../Vive/Core/SSA/WordFacts/Transfer.lean)
 

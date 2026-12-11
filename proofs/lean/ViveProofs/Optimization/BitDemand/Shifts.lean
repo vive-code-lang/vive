@@ -35,12 +35,12 @@ theorem Agrees.right (h : Agrees (need <<< n) a b) : Agrees need (a >>> n) (b >>
   · apply h.at
     simp [shl,show n.toNat%64 + i < 64 by omega,show n.toNat%64 + i - n.toNat%64 = i by omega,hit]
 
-private def reverseMask (f : Bin) (m n : UInt64) :=
+private def reverseMask (f : IR.Bin) (m n : UInt64) :=
   if f matches .shl then m >>> n else m <<< n
 
 private def span (k : Known) := if k.high < 64 then (k.low.toNat,k.high.toNat) else (0,63)
 
-private def merge (f : Bin) (m : UInt64) (s : UInt64) (i : Nat) := s ||| reverseMask f m i.toUInt64
+private def merge (f : IR.Bin) (m : UInt64) (s : UInt64) (i : Nat) := s ||| reverseMask f m i.toUInt64
 
 private theorem formula (k : Known) :
     shifts f m k = if k.low = k.high then reverseMask f m (k.low % 64) else
