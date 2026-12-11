@@ -386,6 +386,10 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 
 The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
 
+If Core refuses a captured frame, the Surface command exits 2 with `status` set to `rejected`. Read `diagnostic.message` and any `source`, `line` or `column` inside `diagnostic`. A Core refusal has code `S_CORE_REJECTED`. The phase is `core-admission` for a checked frame and `core-declarations` for a provider query. In `request` and `serve`, these fields are inside `error`.
+
+If your script used exit 3 and the top-level `message` for frame errors, handle exit 2 and `diagnostic.message` as well. An I/O error during frame capture or a failed tool invocation still reports `tool-error` with exit 3. A session stays open after either failure.
+
 For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `main`. Pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. Other JSON types, including `null`, return `S_ENTRY` for the selector or `S_INPUT` for the arguments.
 
 ```sh
