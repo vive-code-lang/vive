@@ -139,7 +139,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     need src; fresh dst
     let moved := mark s src false
     if let some named := (slot dst).origins then
-      let origins ← declaredLoan d named
+      let origins ← scope.names.resolve named
       match origins with
       | .product a b => ScopedRecords.checkPair s[src]! a b
       | _ => ScopedRecords.checkSource s[src]! origins.first
@@ -156,7 +156,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     let moved := moveFields s dst fields
     let target := slot dst
     let some root := target.exactRoot? | return mark moved dst true
-    let parent ← slotIndex d root
+    let parent ← scope.names.index root
     requireParent scope moved dst parent false
     for i in fields do
       let ty := (slot i).ty
@@ -174,7 +174,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       let f := slot i
       if f.ty.isLoan || (f.ty.scopeRoot? p.records).isSome then
         let some root := (slot src).exactRoot? | throw "a borrowed case needs an anchored variant"
-        let parent ← slotIndex d root
+        let parent ← scope.names.index root
         ScopedRecords.checkSource s[src]! parent
         if (f.ty.scopeRoot? p.records).isSome then
           unless f.exactRoot? == some root do throw "a stored position must retain its exact view"
@@ -219,17 +219,17 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       fresh dst; fields.forM need
     let moved := moveFields s dst fields
     if let some named := (slot dst).origins then
-      let origins ← declaredLoan d named
+      let origins ← scope.names.resolve named
       let parent := origins.first
       let restored := inplace && (s[dst]! matches .partitioned ..)
       requireParent scope moved dst parent restored
       if let .product _ second := origins then
         requireState d moved second true
-        for (member,root) in ← pairedMembers p d dst parent second fields do
+        for (member,root) in ← pairedMembers p d dst parent second fields scope.names do
           ScopedRecords.checkSource s[member]! root
         return moved.set! dst (.paired parent second)
       checkPayloads scope s parent fields "record"
-      for (inner, child) in ← nestedPositions p d s dst parent fields do
+      for (inner, child) in ← nestedPositions p d s dst parent fields scope.names do
         ScopedRecords.checkSource s[inner]! child
       pure (moved.set! dst (.borrowed parent))
     else pure (mark moved dst true)

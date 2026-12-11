@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.ParentOrder
 import Vive.Core.Check.Flow.Edits
 import Vive.Core.Typing.Delta.Groups
 
@@ -19,14 +20,9 @@ theorem Products.lookup (h : Products c g) (found : findRecord c.program n = .ok
   rw [h.record] at found
   cases e : g.record n <;> simp_all
 
-theorem retains_parents (s : SlotState) (i : Nat) : s.retains i = s.parents.contains i := by
-  cases s <;> try rfl
-  case child => apply Bool.eq_iff_iff.mpr; simp [SlotState.parents,SlotState.retains]
-  case loan r => cases r <;> apply Bool.eq_iff_iff.mpr <;> simp [SlotState.parents,SlotState.retains,LoanOrigin.roots,List.contains_cons,or_assoc]
-
 theorem retaining (s : Live) (i : Nat) :
-    (List.range s.size).filter (s[i]!.retains ·) = (List.range s.size).filter (s[i]?.getD .vacant).parents.contains := by
-  simp only [retains_parents,getElem!_def]
+    SlotState.orderedParents s.size s[i]!.parents = (List.range s.size).filter (s[i]?.getD .vacant).parents.contains := by
+  simp only [orderedParents_eq,getElem!_def]
   cases s[i]? <;> rfl
 
 @[simp] theorem fill_mark (s : Live) (v : Bool) (xs : List Nat) :

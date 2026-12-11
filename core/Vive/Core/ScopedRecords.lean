@@ -1,7 +1,7 @@
 import Vive.Core.IR.Lookup
 import Vive.Core.IR.Slot
 import Vive.Core.Result
-import Vive.Core.Loans
+import Vive.Core.Loans.State
 
 namespace Vive.Core
 

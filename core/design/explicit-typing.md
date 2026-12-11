@@ -234,8 +234,21 @@ Views of the same product and type arguments reuse its declaration check.
 this gives the same answer as validating the layout from scratch.
 [`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
 the recursive type check with `Typing.Formed` for a supplied record lookup
-and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
-tracks the backing place separately. The [lender lookup](../Vive/Core/Check/LenderNames.lean)
+and for the program's record table.
+
+Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
+lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact
+projections toward the declared lenders. At a join, every possible
+parent must be covered. The search builds a graph of borrowers only
+when direct traversal cannot settle the query.
+[`CoveredBy.check_iff`](../Vive/Core/Loans.lean) equates this decision
+with the inductive rule, including for cycles.
+
+When merging read loans or opening a record in place, the checker keeps
+each immediate parent once in slot order. [`orderedParents_eq`](../Vive/Core/Check/ParentOrder.lean)
+proves that ordering just those parents agrees with scanning the whole frame.
+
+The [lender lookup](../Vive/Core/Check/LenderNames.lean)
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its
 position so the two procedures can name their arguments differently.
