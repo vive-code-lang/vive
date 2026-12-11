@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
-import Std.Data.HashMap.Lemmas
+import Vive.Analysis.Associations
 
 /-! Read a slot by ordinal or look up the first declaration of its name.
     The operand table preserves earlier positions as the frame grows. -/
@@ -87,7 +87,7 @@ namespace SlotNames
 abbrev Table := Std.HashMap String Nat
 
 def add (xs : List (String × Nat)) (t : Table) :=
-  xs.foldl (fun (t : Table) (x : String × Nat) => t.insertIfNew x.1 x.2) t
+  Analysis.Associations.extend t xs
 
 @[inline] private def insertName (s : Table × Nat) (slot : Slot) :=
   (s.1.insertIfNew slot.name s.2, s.2 + 1)
@@ -112,16 +112,8 @@ def build (slots : Array Slot) : Table := addSlots slots 0 {}
 
 theorem first (xs : List (String × Nat)) (t : Table) (key : String) :
     (add xs t)[key]? = (t[key]? <|> xs.lookup key) := by
-  induction xs generalizing t with
-  | nil => simp [add]
-  | cons x xs ih =>
-    obtain ⟨k,i⟩ := x
-    change (add xs (t.insertIfNew k i))[key]? = _
-    rw [ih,Std.HashMap.getElem?_insertIfNew,List.lookup]
-    by_cases h : k = key
-    · subst k
-      cases hit : t[key]? <;> simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]
-    · simp [h, beq_eq_false_iff_ne.mpr (Ne.symm h)]
+  rw [add,Analysis.Associations.lookup_extend]
+  cases t[key]? <;> rfl
 
 private theorem lookup (xs : List String) (i : Nat) (w : String) :
     (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by
@@ -154,11 +146,11 @@ def ofSlots (slots : Array Slot) : SlotNames slots := ⟨build slots, rfl⟩
 
 @[inline] def push (t : SlotNames slots) (s : Slot) : SlotNames (slots.push s) :=
   ⟨t.val.insertIfNew s.name slots.size, by
-    simp [t.property,build,addSlots_eq,add,List.zipIdx_append]⟩
+    simp [t.property,build,addSlots_eq,add,Analysis.Associations.extend,Analysis.Associations.indexBy,List.zipIdx_append]⟩
 
 @[inline] def append (t : SlotNames slots) (rest : Array Slot) : SlotNames (slots ++ rest) :=
   ⟨addSlots rest slots.size t.val, by
-    simp [t.property,build,addSlots_eq,add,List.zipIdx_append]⟩
+    simp [t.property,build,addSlots_eq,add,Analysis.Associations.extend,Analysis.Associations.indexBy,List.zipIdx_append]⟩
 
 theorem projected_modify (xs : Array Slot) (i : Nat) (f : Slot → Slot) (proj : Slot → α)
     (keep : ∀ s, proj (f s) = proj s) :

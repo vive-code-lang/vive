@@ -42,7 +42,7 @@ end Vive.Core.TypeGrowth
 namespace Vive.Core
 
 /-- Parameter constraints from direct and late-bound call sites, in diagnostic order. -/
-def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) :=
+@[inline] def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) :=
   let reader := p.instanceReader
   let rows := TypeGrowth.routes p
   p.procs.foldlM (init := []) fun edges caller => do
