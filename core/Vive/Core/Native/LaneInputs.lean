@@ -7,6 +7,19 @@ namespace Vive.Core.Native
 
 open Loops.Lanes
 
+/-- Frame slots and writebacks for one selected loop. Scalar, packed and
+    prefix groups all use the same bindings, including during replay. -/
+structure LaneFrame (p : CheckedProc) where
+  plan : Plan p
+  writes : Array (Nat × Value)
+  arg : Arg → String
+  place : Nat → String
+  namePrefix : String
+  imageEntry? : ImageSource → Nat → String → Option String
+  slots : Array Slot
+  storedWords : StoredWord.Plan p
+  admittedByteLoans : Bool
+
 structure LaneInputs where
   lines : Array String
   source : Nat → String
@@ -50,9 +63,10 @@ def needsMix (plan : Plan p) : Value → Bool
 /-- Bind stable byte-view bases on entry. Floating operations also capture
     their input values under the current environment. All indexed reads
     stay inside the admitted lane. -/
-def bind (plan : Plan p) (place : Nat → String) (arg : Arg → String) (env : String)
-    (share : Bool) (bindBases := false) : LaneInputs := Id.run do
-  let address := fun i => place i ++ ".data"
+def bind (frame : LaneFrame p) (env : String) (share : Bool) (bindBases := false) : LaneInputs := Id.run do
+  let plan := frame.plan
+  let arg := frame.arg
+  let address := fun i => frame.place i ++ ".data"
   let pointer := fun i =>
     if plan.body.stores.any (fun s => s.fields.any (·.1.view == i)) then "uint8_t *const"
     else "const uint8_t *const"
@@ -71,13 +85,12 @@ def bind (plan : Plan p) (place : Nat → String) (arg : Arg → String) (env : 
   let mut lines := #[s!"      const uint64_t {env} = {key};"]
   let mut captures : Std.HashMap String String := {}
   let view := fun i => (pointer i, "VV_IEEE_CAPTURE", address i)
-  let slots := p.decl.slots.toArray
   let value := fun (v : Value) =>
     let ty := if plan.wordCap v < UInt32.size then "const uint32_t" else "const uint64_t"
     match v with
     | .literal n => some (ty,"VV_IEEE_CAPTURE",arg (.lit n))
     | .input i =>
-      match slots[i]!.ty with
+      match frame.slots[i]!.ty with
       | .fp precision => some (s!"const uint{precision.width}_t",s!"VV_IEEE_CAPTURE{precision.width}",arg (.reg i))
       | _ => some (ty,"VV_IEEE_CAPTURE",arg (.reg i))
     | .term k => (inputView? plan plan.body.terms[k]!).map view

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Operands
+import Vive.Core.Native.LaneWorker
 import Vive.Core.Native.LaneSchedule
 import Vive.Core.Native.LaneInputs
 import Vive.Core.Native.PackedLanes
@@ -101,16 +101,16 @@ private def completeIteration (count : String) (body : Array String) (tableWidth
 
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
-def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
-    (schedule : Grouping) (mask : Option (Nat × FlagFold) := none)
-    (place : Nat → String := e.place)
+def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × FlagFold) := none)
     (paired : Bool := false) (move : Option FieldMove := none)
     (wholeRows := false) (captureOver? : Option Nat := none) (share := false) : Option (Array String) := Id.run do
+  let plan := frame.plan
   -- Keep the original branches unless the target preserves explicit
   -- selection of neutral operands before performing arithmetic.
   if plan.body.floatMode == .predicated then return none
-  let arg := e.arg
-  let mut lines := #[]
+  let arg := frame.arg
+  let place := frame.place
+  let writes := frame.writes
   let ⟨batch, tests, effects, _, tables⟩ := schedule
   let prechecked := batch matches .checked _
   let guarded := batch matches .guarded
@@ -122,13 +122,13 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let ⟨initial,source,captured⟩ :=
-    LaneInputs.bind plan place arg "lane_env" (share && !casts) (fitted && tables != .indirect)
-  lines := lines ++ initial
+    LaneInputs.bind frame "lane_env" (share && !casts) (fitted && tables != .indirect)
+  let mut lines := initial
   let mix := fun (x : String) => s!"VV_IEEE_MIX(lane_env, {x})"
   let facts := plan.castFacts
   let exprs : Syntax := {
     zeros := C.countZeros,
-    word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
+    word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") frame.namePrefix, compare := C.compare,
     choose := fun c x y => s!"{c} ? {x} : {y}",
     narrow := fun width x => s!"(uint{width}_t)({x})",
     magnitude? := fun bits x =>
@@ -173,9 +173,9 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       let value := r.op.identity.toNat % 2^bits
       let init := if value == 0 then "0" else s!"UINT64_C({value})"
       lines := lines.push s!"      uint{bits}_t part{r.slot} = {init};"
-  let cap := plan.operandCap e.storedWords
+  let cap := plan.operandCap frame.storedWords
   let bounds := plan.wordBounds.get
-  let choiceBounds := Thunk.mk fun _ => plan.operandBounds e.slots e.storedWords
+  let choiceBounds := Thunk.mk fun _ => plan.operandBounds frame.slots frame.storedWords
   -- The current lap has changed neither memory nor floating status.
   -- Only advance past the preceding, fully published laps.
   let check := fun valid => if guarded then
@@ -195,15 +195,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
       if let .trunc p k x := node then
         unless prechecked do terms := terms.push (check (LaneInputs.validTrunc p k (exprs.value plan x)))
       if let .imageRead source count dst x := node then
-        let actual := exprs.value plan x
-        let entry ← match source with
-          | .worker worker => do
-            let some image := e.toModule.rowImage? worker | return none
-            if image.count != count then return none
-            pure s!"{image.symbol worker}[{actual}]"
-          | .cells slot => do
-            let some elem := e.slots[slot]!.ty.sliceElement? | return none
-            pure (e.layout.typedCell elem (e.storagePlace slot) actual true)
+        let some entry := frame.imageEntry? source count (exprs.value plan x) | return none
         terms := terms.push s!"        const {dst.ctype} lv{i} = {entry};"
         continue
       let read? := match node with
@@ -302,7 +294,7 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   payload := payload ++ final regular
   payload := payload ++ #["      }"]
   let completeGroups := fitted && schedule.period.isNone && move.isNone && !paired &&
-    (schedule.tableTail || castGroups plan e.admittedByteLoans)
+    (schedule.tableTail || castGroups plan frame.admittedByteLoans)
   let mapped := if completeGroups then
       completeIteration count payload (if schedule.tableTail then some plan.groupWidth else none)
     else iteration plan count schedule move wholeRows ++ payload
@@ -341,21 +333,6 @@ def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     return some (lines ++ #["      if (lane_count) {"] ++ publish ++ #["      }"])
   return some (lines ++ publish)
 
-def boundPlace (e : Emitter) (plan : Plan e.proc) (i : Nat) : String :=
-  if plan.selects i then s!"lane_view{i}" else e.place i
-
-def bindChoices (e : Emitter) (plan : Plan e.proc) : Array String := Id.run do
-  let mut lines := #[]
-  let place := boundPlace e plan
-  for choice in plan.streams.choices do
-    let test := condition e.arg choice.test
-    let (primary,other) := (e.place choice.view, e.place choice.alternative)
-    let (left,right) := if choice.primaryOnTrue then (primary,other) else (other,primary)
-    let selected := fun field => s!"{test} ? {left}.{field} : {right}.{field}"
-    lines := lines.push ("  const vv_bytes " ++ place choice.view ++ " = {" ++
-      selected "data" ++ ", " ++ selected "len" ++ "};")
-  return lines
-
 private def enough (e : Emitter) (plan : Plan e.proc) (minimum : Nat) : String :=
   let start := e.place plan.counter
   let stop := e.arg plan.limit
@@ -363,14 +340,15 @@ private def enough (e : Emitter) (plan : Plan e.proc) (minimum : Nat) : String :
 
 /-- The extent plan leaves at most one pair of rows to check for
     fit and independence. Emit the ordinary groups and an optional tail. -/
-private def wholeRow? (e : Emitter) (plan : Plan e.proc) (schedule : Grouping)
+private def wholeRow? (e : Emitter) (frame : LaneFrame e.proc) (schedule : Grouping)
     (clipped : Thunk String) : Option (Array String) := do
+  let plan := frame.plan
   let .rows size check := plan.mapExtent | none
   let step := plan.naturalBatch
   let cursor := e.place plan.counter
   let chunk : Nat → Option (Array String) := fun width => do
     let batch := if width == step then Batch.fixed width else .fitted (toString width)
-    let body ← group? e plan #[] {schedule with batch}
+    let body ← group? {frame with writes := #[], place := e.place} {schedule with batch}
     return body ++ plan.cursors.map fun i => s!"      {e.place i} += {width};"
   let tail := size % step
   let mut lines := #[s!"      while ({cursor} < {size-tail}) " ++ "{"] ++ (← chunk step) ++ #["      }"]
@@ -398,10 +376,11 @@ private def descendingInput (plan : Plan p) (admitted : Bool) : Bool := Id.run d
 
 /-- Clip to the physical byte streams, then run their selected transfer, map
 or validation groups. The source header resumes at the first unprocessed lap. -/
-private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
+private def ordered (e : Emitter) (plan : Plan e.proc)
     (groups : Thunk Grouping) (share branch : Bool) : String := Id.run do
-  let place := boundPlace e plan
-  let arg := e.arg
+  let frame := e.laneFrame plan
+  let place := frame.place
+  let arg := frame.arg
   let idx := arg (.reg plan.counter)
   let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
@@ -426,7 +405,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     -- Stage a complete group for one contiguous commit. A shorter
     -- fixed range can write its cells without a partial record copy.
     let batch := if width == plan.groupWidth then Batch.fixed width else .fitted size
-    let some body := group? e plan writes {groups.get with batch} (place := place) (share := share)
+    let some body := group? frame {groups.get with batch} (share := share)
       | return "{}"
     let advance := plan.cursors.map fun i => s!"      {place i} += {size};"
     return "if (" ++ gate ++ ") " ++ block (body ++ advance)
@@ -448,11 +427,11 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   -- typed cell and retire it before evaluating its successor.
   if let some .ordered := plan.storedPrefix then
     let schedule := {groups.get with batch := .fitted "1"}
-    let some body := group? e plan writes schedule (place := place) | return "{}"
+    let some body := group? frame schedule | return "{}"
     let advance := plan.cursors.map fun i => s!"    {place i} += 1;"
     return block (lines ++ #["  while (lane_count) {"] ++ body ++ advance ++ #["    --lane_count;","  }"])
   if let some (.packed scan) := plan.storedPrefix then
-    let some body := PrefixLanes.render? e plan scan arg place | return "{}"
+    let some body := PrefixLanes.render? frame scan | return "{}"
     return block (lines ++ body)
   if let some transfer := plan.bulkTransfer? move then
     let address := fun (s : Span) lane => s!"{place s.view}.data + {s.indexExpr arg lane}"
@@ -479,7 +458,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   let wide? : Option Nat := do
     guard (fitted && plan.reductions.isEmpty && schedule.period.isNone && !plan.hasFloat)
     let cap := plan.body.fields.foldl (fun w (s,_) => max w s.layout.maxValue.toNat) 0
-    guard (cap < StoredWord.wordMax && writes.any fun (slot,value) =>
+    guard (cap < StoredWord.wordMax && frame.writes.any fun (slot,value) =>
       e.proc.occupiedAt plan.header slot && cap < plan.wordCap value)
     return cap
   -- A strided map establishes independence across laps over the clipped
@@ -487,8 +466,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   -- fields without a native integer width keep the ordinary final lap.
   let peel := wide?.isSome && !(plan.stridedMapCandidate &&
     plan.spans.all (fun s => [1,2,4,8].contains s.layout.bytes))
-  let writes := if peel then #[] else if wide?.isNone then writes else
-    writes.filter fun w => e.proc.occupiedAt plan.header w.1
+  let frame := if peel then {frame with writes := #[]} else if wide?.isNone then frame else
+    {frame with writes := frame.writes.filter fun w => e.proc.occupiedAt plan.header w.1}
   -- A fitted map checks separation over the full prefix. Its integer
   -- operands stay valid from preflight through this group's writes.
   let mut schedule := schedule
@@ -496,10 +475,10 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
       plan.reductions.isEmpty && move.isNone && paired.isNone && schedule.period.isNone then
     if effects.check == .beforeEffects && effects.observe.isEmpty && schedule.tests.isEmpty then
       schedule := { schedule with batch := .guarded }
-    else if let some proof := plan.conversionPreflight? (plan.termsFor schedule.tests) writes then
+    else if let some proof := plan.conversionPreflight? (plan.termsFor schedule.tests) frame.writes then
       schedule := { schedule with batch := .checked proof }
   let count := schedule.batch.extent
-  let body? := group? e plan writes schedule mask place (paired := paired.isSome || packed)
+  let body? := group? frame schedule mask (paired := paired.isSome || packed)
     (move := move) (wholeRows := plan.independentPlanes e.admittedByteLoans ||
       (branch && plan.independentLaps e.admittedByteLoans))
     (captureOver? := if peel then none else wide?) (share := share)
@@ -513,9 +492,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
     let check := e.fpEnvironment && !e.admittedFP && !plan.body.ambient
     if check then lines := lines.push "  if (lane_count && !vv_ieee_admitted()) lane_count = 0;"
     let replay := fun lanes => if effects.mayRefuse then #["        break;"] else
-      (group? e plan writes (schedule.replay lanes) (place := place)).getD #["        break;"]
-    if let some (target,packed) := PackedLanes.render? plan writes place arg e.admittedByteLoans
-        (e.admittedFP || check) replay effects.check share then
+      (group? frame (schedule.replay lanes)).getD #["        break;"]
+    if let some (target,packed) := PackedLanes.render? frame (e.admittedFP || check) replay effects.check share then
       -- Some casts require an explicit vector operation. On other
       -- targets fall through to the original checked loop.
       if body?.isNone then
@@ -545,7 +523,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   else if fitted then
     let ordinary := Thunk.mk fun _ => block (lines ++ direct body)
     if move.isNone && paired.isNone then
-      if let some whole := wholeRow? e plan schedule ordinary then return block whole
+      if let some whole := wholeRow? e frame schedule ordinary then return block whole
     return ordinary.get
   else
     -- In a fitted lap every read precedes the stores. A single ordered
@@ -571,7 +549,7 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
   if !effects.observe.isEmpty && !effects.mayRefuse && plan.fittedMap &&
       plan.reductions.isEmpty && plan.compactionWidth?.isNone then
     let tail := {schedule with batch := .fitted "lane_count"}
-    if let some rest := group? e plan writes tail mask place
+    if let some rest := group? frame tail mask
         (paired := paired.isSome || packed) (move := move) (share := share) then
       lines := lines ++ direct rest
   return block lines
@@ -579,9 +557,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × V
 /-- A native SIMD version uses only instructions enabled for the translation
     unit. Other targets still consume the checked, ordered lane schedule. -/
 private def renderPlan (e : Emitter) (plan : Plan e.proc) (minimum := 0) (share := false) (branch := false) : String := Id.run do
-  let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
   let groups := Thunk.mk fun _ => grouping plan e.slots
-  let orderedBody := ordered e plan writes groups share branch
+  let orderedBody := ordered e plan groups share branch
   let minimum := minimumCount plan groups minimum
   let covered := match plan.mapExtent with
     | .batch n _ => n

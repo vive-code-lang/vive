@@ -285,15 +285,16 @@ private inductive LastCheck where
 
 /-- The fitted prefix covers every memory access. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
-def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (replay : Unit → Array String) (share := false) (lanes := PackedTranspose.recordLanes)
-    (checkedFirst := false) :
-    Option (String × Array String) := do
+def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := false)
+    (lanes := PackedTranspose.recordLanes) (checkedFirst := false) : Option (String × Array String) := do
+  let plan := frame.plan
+  let arg := frame.arg
+  let place := frame.place
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let size := extent lanes
   let fields := plan.body.fields
   let outputs ← fields.mapM fun (dst,_) => streamType? dst
-  let ⟨initial, source, floating⟩ := LaneInputs.bind plan place arg "packed_env" share
+  let ⟨initial, source, floating⟩ := LaneInputs.bind frame "packed_env" share
   let address := fun (s : Span) => s!"{source s.view} + {s.indexExpr arg}"
   let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
   let used := plan.usedTerms false
@@ -305,7 +306,7 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     guard (plan.spans.all (first.sameStride ·))
   -- Keep scalar NaN payload selection when folding admits a new packed group.
   let facts := plan.castFacts
-  let early? := plan.conversionPreflight? used writes
+  let early? := plan.conversionPreflight? used frame.writes
   let checks := if early?.isSome || direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
   let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
   let shared := (checks.map (sharedExponents plan.body used)).getD {}
@@ -449,19 +450,19 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
         "      (memcpy)(dest, cells, half);",
         "      (memcpy)(dest + half, cells + half, sizeof output - half);"]
     if fields.size > 1 then lines := lines.push "      }"
-  for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[{size} - 1];"
+  for (i,v) in frame.writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[{size} - 1];"
   if mayReplay then lines := lines.push "      }"
   let target := if !shuffle then target else
     s!"{target} && VV_IEEE_LANES == {PackedTranspose.recordLanes} && VV_HAS_BUILTIN(__builtin_shufflevector)"
   return (target,lines)
 
-def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans admittedFP : Bool) (replay : Nat → Array String) (check : ConversionCheck)
-    (share := false) : Option (String × String) := do
+def render? (frame : LaneFrame p) (admittedFP : Bool) (replay : Nat → Array String)
+    (check : ConversionCheck) (share := false) : Option (String × String) := do
+  let plan := frame.plan
   let lanes := mapLanes plan
   let size := extent lanes
-  let (target,body) ← group? plan writes place arg (fun () => replay lanes) share lanes (check == .beforeEffects)
-  let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
+  let (target,body) ← group? frame (fun () => replay lanes) share lanes (check == .beforeEffects)
+  let guards := plan.cSeparationTests "lane_count" frame.place frame.arg frame.admittedByteLoans
   -- A deterministic entry admits its controls before any source effect
   -- and restores them across foreign calls, including protected links.
   let controls := if plan.body.ambient then ["vv_ieee_ambient_lanes()"]
@@ -472,7 +473,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
     let offsets := String.intercalate ", " ((List.range lanes).map toString)
     lines := lines.push s!"    VV_IEEE_PACK({size}, {offsets});"
   lines := lines.push "    do {" ++ body
-  for i in plan.cursors do lines := lines.push s!"      {place i} += {size};"
+  for i in plan.cursors do lines := lines.push s!"      {frame.place i} += {size};"
   return (target, String.intercalate "\n" ((lines ++ #[s!"      lane_count -= {size};",
     "    } while (lane_count >= " ++ size ++ ");", "  }"]).toList))
 
