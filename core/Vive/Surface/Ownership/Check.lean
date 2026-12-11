@@ -35,13 +35,25 @@ private structure Local where
 private abbrev Locals := Std.HashMap String Local
 private abbrev Check := StateT FunctionPlan (Except String)
 
+/-- A checked occurrence names its original binder, even inside a
+    shadowing pattern or loop. Only raw analysis needs a lexical table. -/
+private def localAt? (c : Walk) (ls : Locals) (t : Token) : Option Local :=
+  match c.checked with
+  | none => ls[t.text]?
+  | some f => do
+    let key := t.toSite.key
+    return ⟨← f.origins[key]?, ← f.bindings[key]?⟩
+
+private def declareLocal (c : Walk) (ls : Locals) (n : Token) (ty : Ty) : Locals :=
+  if c.checked.isSome then ls else ls.insert n.text ⟨n,ty⟩
+
 private def problem (c : Walk) (s : Site) (message : String) (code := "S_RESOURCE") : Check α :=
   liftM <| failAt c.path s code message
 
 private def exprTy (c : Walk) (locals : Locals) (e : Expr) : Ty := Id.run do
   if let some item := c.checked.bind (fun f => f.exprs[e.site.key]?) then return item.type
   match e with
-  | .name t => return (locals[t.text]?.map (·.type)).getD (.named "")
+  | .name t => return ((localAt? c locals t).map (·.type)).getD (.named "")
   | .call t _ =>
     if let some sig := c.types.signatures[t.text]? then return sig.result
     return .named t.text
@@ -75,7 +87,7 @@ private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId
 
 private def takeNamed (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
   let .name t := e | problem c e.site "move requires a named owner"
-  let some v := ls[t.text]? | problem c t.toSite "owner is unavailable or already consumed"
+  let some v := localAt? c ls t | problem c t.toSite "owner is unavailable or already consumed"
   takeDuty c t.toSite live (.inl v.token.toSite.key)
 
 /-- All arguments are evaluated before the call. Recheck the resolved
@@ -84,7 +96,7 @@ private def ownerActual (c : Walk) (ls : Locals) (live : List Duty)
     (actual : Expr) (temp : Option OperandTemp) (mode : ParamMode) : Check DutyId := do
   if let some operand := temp then return .inr operand.identity
   let .name name := actual | problem c actual.site "an owner argument must name its binding"
-  let some binding := ls[name.text]? | problem c actual.site "owner is unavailable or already consumed"
+  let some binding := localAt? c ls name | problem c actual.site "owner is unavailable or already consumed"
   let id : DutyId := .inl binding.token.toSite.key
   let some duty := live.find? (·.identity == id) | problem c actual.site "owner is unavailable or already consumed"
   if duty.retained && mode != .view then
@@ -167,7 +179,7 @@ private def checkResidents (c : Walk) (t : Token) (args : Array Expr)
 private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
   match e with
   | .name t =>
-    if let some v := ls[t.text]? then
+    if let some v := localAt? c ls t then
       if c.types.residents.contains v.type.spelling then
         problem c t.toSite "a resident cannot be copied or moved"
       if c.types.isLinear v.type then
@@ -191,18 +203,15 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       let some (_,fields) := variants.find? (·.1 == tag.text)
         | problem c tag.toSite "unknown scalar match alternative" "S_MATCH"
       unless names.size == fields.size do problem c tag.toSite "scalar match payload arity differs" "S_MATCH"
-      let mut locals := ls
       for name in names, field in fields do
         if name.text != "_" then
           unless checked.bindings[name.toSite.key]? == some field do
             problem c name.toSite "scalar match payload metadata differs" "S_UNSUPPORTED"
-          -- Payload scope shadows even a same-spelled consumed outer owner.
-          locals := locals.insert name.text ⟨name,field⟩
-      unless sameState entry (← eval c locals entry arm) do
+      unless sameState entry (← eval c ls entry arm) do
         problem c arm.site "scalar match arm changes owner custody"
     return entry
   | .field (.name token) field =>
-    if let some binding := ls[token.text]? then
+    if let some binding := localAt? c ls token then
       if let some role := c.types.residents[binding.type.spelling]? then
         if field.text == "value" && role.kind != .word then
           problem c field.toSite "anchored residents have no value projection"
@@ -256,7 +265,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       checkResidents c t args sig residents
       for mode in sig.modes, arg in args do
         let .name name := arg | continue
-        let some binding := ls[name.text]? | continue
+        let some binding := localAt? c ls name | continue
         if mode != .view && c.residents.any (fun loan => loan.parent == binding.token.toSite.key) then
           problem c arg.site "the parent cannot be edited or taken while its resident is live"
     let mut after := live
@@ -303,13 +312,9 @@ private def join (c : Walk) (s : Site) (flows : Array (Option (List Duty))) : Ch
   unless continuing.all (sameState first) do problem c s "continuing branches disagree about owner custody"
   return some first
 
-private def declared (c : Walk) (name : Token) (fallback : Ty) := (c.checked.bind
-    fun cf => cf.bindings[name.toSite.key]?).getD fallback
-
-private def extend (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (fallback : Ty)
+private def extend (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (ty : Ty)
     (policy : Option FailurePolicy := none) : Locals × List Duty := Id.run do
-  let ty := declared c n fallback
-  let vars := ls.insert n.text ⟨n,ty⟩
+  let vars := declareLocal c ls n ty
   return (vars, if c.types.isLinear ty then {source := n, ty, policy} :: live else live)
 
 /-- An underscore discards a copyable pattern field. In an ordinary
@@ -325,8 +330,9 @@ private def extendPattern (c : Walk) (ls : Locals) (live : List Duty)
 
 private def applyBinding (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (e : Expr)
     (annotation : Option Token := none) : Check (Locals × List Duty) := do
-  let inferred := exprTy c ls e
-  let ty := declared c n ((annotation.map fun t => c.types.asType t.text).getD inferred)
+  let ty := match c.checked with
+    | some f => f.bindingType n
+    | none => (annotation.map fun t => c.types.asType t.text).getD (exprTy c ls e)
   let mut after ← eval c ls live e
   if c.types.isLinear ty then
     if let .name _ := e then
@@ -375,11 +381,11 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
       let (ls',next) ← applyBinding c locals flow n e annotation
       locals := ls'; flow := next
     | .assign n e =>
-      if let some dest := locals[n.text]? then
+      if let some dest := localAt? c locals n then
         if c.types.isLinear dest.type then problem c n.toSite "an owner cannot be replaced by assignment"
       flow ← eval c locals flow e
     | .assignField n _ e =>
-      if let some dest := locals[n.text]? then
+      if let some dest := localAt? c locals n then
         if c.types.isLinear dest.type then problem c n.toSite "owned product fields cannot be assigned"
       flow ← eval c locals flow e
     | .usingOwner p n e =>
@@ -409,7 +415,10 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     | .loop cond body | .count _ cond body =>
       let entry ← eval c locals flow cond
       unless sameState flow entry do problem c s "loop header must preserve entry owner custody"
-      let after ← block {c with loops := some flow} locals flow body
+      let loopLocals := match st, c.checked with
+        | .count n .., none => declareLocal c locals n (exprTy c locals cond)
+        | _, _ => locals
+      let after ← block {c with loops := some flow} loopLocals flow body
       if let some back := after then
         unless sameState back flow do problem c s "loop back edge must preserve entry owner custody"
     | .transfer _ =>
@@ -441,13 +450,12 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
           unless call.call == some (.procedure target.text) && call.type == sig.result &&
               args.size == sig.params.size do problem c s "resident producer metadata differs"
           let some (.name root) := args[registered.parentInput]? | problem c s "resident parent must name its exact duty"
-          let some binding := locals[root.text]? | problem c root.toSite "resident parent is unavailable"
+          let some binding := localAt? c locals root | problem c root.toSite "resident parent is unavailable"
           let identity : DutyId := .inl binding.token.toSite.key
           let some parent := flow.find? (·.identity == identity)
             | problem c root.toSite "resident parent is unavailable"
           unless parent.ty == registered.parent && c.types.isResource parent.ty &&
-              !c.types.isPending parent.ty &&
-              (checked.origins[root.toSite.key]?).any (fun t => t.toSite.key == binding.token.toSite.key) do
+              !c.types.isPending parent.ty do
             problem c root.toSite "resident match requires its exact ordinary finalized parent"
           let entry <- eval {c with residentAcquire := some e.site.key} locals flow e
           unless sameState entry flow do problem c s "resident acquisition changes Source parent custody"
@@ -460,10 +468,9 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
                 problem c name.toSite "resident binding type metadata differs"
               let fact : ResidentSite := {producer := target.text,role := role,parent := binding.token.toSite.key,binder := name.toSite.key}
               modify fun p => {p with residents := p.residents.insert e.site.key fact}
-              let armLocals := locals.insert name.text {token := name,type := .named role}
               let scope := {c with residents := fact :: c.residents, residentAcquire := none,
                                    anchors := c.anchors.insert fact.binder fact.parent}
-              let exit ← block scope armLocals entry body
+              let exit ← block scope locals entry body
               alternatives := alternatives.push exit
             else
               let .result _ err := sig.result | problem c s "resident result must be a Result"
@@ -503,7 +510,7 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
   let mut initial := []
   for p in c.fn.params, named in sig.params do
     let ty := named.2
-    ls := ls.insert p.name.text ⟨p.name,ty⟩
+    ls := declareLocal c ls p.name ty
     if c.types.isLinear ty then
       initial := {source := p.name, ty, retained := p.mode != .take} :: initial
   let mut anchors := {}
