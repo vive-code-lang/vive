@@ -708,8 +708,9 @@ computes it. To share the result type, write `signature Read(x): word`
 and `fn peek: Read = x` under `places: word`.
 
 An indented function with one anonymous result can end with a value
-at the same indentation as its first statement. A typed constructor or
-a call returning one value can supply the result there, including
+at the same indentation as its first statement. A word expression
+such as `clz(x)` or `lane.add(a,b,8)` supplies that result directly.
+Typed constructors and calls returning one value work here, including
 `lookup(key)?`, `key.lookup()?` and `lookup(..)?`. The anonymous result
 exists only on success. If the callee also produces a partial value on
 refusal, Vive drops it before propagating the refusal. Bind it to a
