@@ -17,14 +17,15 @@ def bit_counts(root):
     return '\n'.join(lines + ['  cleanup', '  return ok', 'bad:', '  cleanup', '  return err', 'end', ''])
 
 
-def primitives(root):
-    assert check(root, 'bit-counts', bit_counts(root)) == 0
+def primitives(programs):
+    root = programs.work
+    assert check(programs, 'bit-counts', bit_counts(root)) == 0
     for name, probe in [('radix', 'verify_sort'), ('scratch', 'verify')]:
         source = (HERE / (name + '.vive')).read_text()
-        check(root, name, source + f'  {probe}(0)?\n')
-        check(root, name + '-refused', source + f'  {probe}(1)?\n', ('--allocation-fails',))
+        check(programs, name, source + f'  {probe}(0)?\n')
+        check(programs, name + '-refused', source + f'  {probe}(1)?\n', ('--allocation-fails',))
     for name, births in [('copy', 2), ('grow', 1), ('move-word', 0)]:
-        assert check(root, name, (CORE / 'bench/collections' / (name + '.vive')).read_text()) == births
+        assert check(programs, name, (CORE / 'bench/collections' / (name + '.vive')).read_text()) == births
     print('Bit counts, shifts, radix, scratch, growth, overlapping copies and scalar moves passed')
 
 

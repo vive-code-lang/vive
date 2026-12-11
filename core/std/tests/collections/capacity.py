@@ -17,11 +17,12 @@ def capacity(root, name, n):
     return t.source()
 
 
-def constructors(root):
+def constructors(programs):
+    root = programs.work
     for name in ('vec', 'seq', 'map', 'set'):
         flags = DENY_SEQUENCE_GROWTH if name in ('vec', 'seq') else DENY_TABLE_GROWTH
-        assert check(root, name + '-capacity', capacity(root, name, 25), flags) == 1
-        assert check(root, name + '-oversize', capacity(root, name, MAX), status='err') == 0
+        assert check(programs, name + '-capacity', capacity(root, name, 25), flags) == 1
+        assert check(programs, name + '-oversize', capacity(root, name, MAX), status='err') == 0
     print('Capacity constructors accepted 25 inserts without growth and refused oversize requests')
 
 

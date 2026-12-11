@@ -5,19 +5,14 @@ import os
 import shutil
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
-CORE = Path(__file__).resolve().parents[2]
-TOOLS = CORE / ".lake/build/bin"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from core.tests.integration.program_cases import CORE, TOOLS, Programs, run
+
 FIXTURES = Path(__file__).with_suffix("")
 ROOT = FIXTURES / "main.vive"
-
-
-def run(*args):
-    result = subprocess.run(args, capture_output=True, text=True)
-    if result.returncode:
-        raise AssertionError(f"{args} failed with {result.returncode}\n{result.stderr}")
-    return result.stdout
 
 
 def worker_cuts(path):
@@ -138,21 +133,19 @@ def main():
         cc = os.environ.get("CC", "cc")
         flags = ["-O2", "-std=c11", "-pthread", "-I", CORE / "runtime"]
         runtime = CORE / "runtime/runtime.c"
+        programs = Programs(work, cc, (vive, "run"))
+
         def service(source, cases, observe=False, receipts=None):
             run(vive, "check-exe", source)
-            program = work / "main.c"
-            flags_host = ["--observe"] if observe else []
-            program.write_text(run(native, *flags_host, source))
-            run(cc, *flags, "-DVIVE_OBSERVE=1", program, runtime, "-o", work / "main")
+            program = programs.build(source, observe=observe)
             for options, status, words in cases:
-                reference = json.loads(run(vive, "run", source, *flags_host, *options))
-                assert reference["status"] == status and [row["word"] for row in reference["rows"]] == words, reference
-                assert json.loads(run(work / "main", *options)) == reference, (source, options, reference)
+                result = program.compare(options)
+                assert result["status"] == status and [row["word"] for row in result["rows"]] == words, result
                 if receipts is not None and status == "ok":
-                    assert [(r["next"], r["receipts"]) for r in reference["rows"]] == receipts, reference
-                if "channel" in reference:
+                    assert [(r["next"], r["receipts"]) for r in result["rows"]] == receipts, result
+                if "channel" in result:
                     sent = [8] if status == "ok" else []
-                    assert reference["channel"]["sent"] == sent and reference["channel"]["received"] == sent
+                    assert result["channel"]["sent"] == sent and result["channel"]["received"] == sent
 
         service(ROOT, [([], "ok", [7, 8])])
         scalar = CORE / "spec/examples/system-shared-call-target.vive"

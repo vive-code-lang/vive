@@ -1,5 +1,4 @@
 """Compare collection traces on the checked machine and in native code."""
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -7,13 +6,10 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-CORE = HERE.parents[2]
-sys.path.insert(0, str(CORE.parent))
-from core.tools.observations import first_difference
+sys.path.insert(0, str(HERE.parents[3]))
+from core.tests.integration.program_cases import CORE, TOOLS, Programs
 
-BACKEND = CORE / '.lake/build/bin/nativeC'
-RUNTIME = CORE / 'runtime'
-CC = (os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-pthread', '-DVIVE_OBSERVE=1', '-I', RUNTIME)
+BACKEND = TOOLS / 'nativeC'
 MAX = (1 << 64) - 1
 FAMILIES = {
     'vec': ('vector', 'Vector'),
@@ -23,13 +19,6 @@ FAMILIES = {
 }
 DENY_SEQUENCE_GROWTH = ('--deny', '0', '1')
 DENY_TABLE_GROWTH = ('--deny', '17', '0')
-
-
-def run(*args):
-    proc = subprocess.run(args, cwd=CORE, text=True, capture_output=True)
-    if proc.returncode:
-        raise RuntimeError(f'{args}: {proc.stderr or proc.stdout}')
-    return proc.stdout
 
 
 class Trace:
@@ -68,22 +57,15 @@ class Trace:
         ])
 
 
-def build(root, name, source):
-    exe = root / name
-    path = exe.with_suffix('.vive')
+def build(programs, name, source):
+    path = programs.work / (name + '.vive')
     path.write_text(source)
-    c = exe.with_suffix('.c')
-    c.write_text(run(BACKEND, '--observe', path))
-    run(*CC, c, root / 'runtime.o', '-o', exe)
-    return exe
+    return programs.build(path)
 
 
-def observe(exe, flags=(), status='ok'):
-    case = ' '.join((exe.name, *flags))
-    machine = json.loads(run(BACKEND, 'reference', exe.with_suffix('.vive'), '--observe', *flags))
-    native = json.loads(run(exe, *flags))
-    diff = first_difference(machine, native)
-    assert not diff, f'{case}: {diff}'
+def observe(program, flags=(), status='ok'):
+    case = ' '.join((program.executable.name, *flags))
+    native = program.compare(flags)
     assert native['status'] == status, (case, native)
     for row in native['rows']:
         assert row['receipts'] == list(reversed(range(row['next']))), (case, row)
@@ -91,23 +73,21 @@ def observe(exe, flags=(), status='ok'):
     return sum(row['next'] for row in native['rows'])
 
 
-def check(root, name, source, flags=(), status='ok'):
-    return observe(build(root, name, source), flags, status)
+def check(programs, name, source, flags=(), status='ok'):
+    return observe(build(programs, name, source), flags, status)
 
 
-def growth(root, name, success, refusal, denial):
-    exe = build(root, name, success)
-    births = observe(exe)
-    assert observe(exe, ('--allocation-fails',), 'err') == 0
-    assert check(root, name + '-refusal', refusal, denial) == 1
+def growth(programs, name, success, refusal, denial):
+    program = build(programs, name, success)
+    births = observe(program)
+    assert observe(program, ('--allocation-fails',), 'err') == 0
+    assert check(programs, name + '-refusal', refusal, denial) == 1
     return births
 
 
 def replay(checks):
     with tempfile.TemporaryDirectory(prefix='vive-collections-') as tmp:
-        root = Path(tmp).resolve()
-        run(*CC, '-c', RUNTIME / 'runtime.c', '-o', root / 'runtime.o')
-        checks(root)
+        checks(Programs(Path(tmp).resolve(), os.environ.get('CC', 'clang'), (BACKEND, 'reference')))
 
 
 if __name__ == '__main__':
