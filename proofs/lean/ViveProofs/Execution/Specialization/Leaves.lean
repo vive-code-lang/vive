@@ -38,9 +38,9 @@ theorem storage : Ensures LocalOp (resolveStorageOp records d ws) := by
   intro op ok
   split <;> simp only [ensures_bind,ensures_pure] <;> intros <;> exact ok
 
-theorem word : Ensures LocalOp (resolveWordOp p d ws) := by
+theorem word : Ensures LocalOp (resolveWordOp d ws) := by
   opcodeCases resolveWordOp
-  all_goals repeat' first | simp only [storage] | split
+  all_goals repeat' first | exact ensures_throw _ | split
   all_goals ordinaryResult
 
 theorem variant : Ensures LocalOp (resolveVariant p d open_ name arm fields) := by

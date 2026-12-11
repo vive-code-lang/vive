@@ -98,14 +98,14 @@ private theorem storage_ (m : Matched d g) (lookup : SameLookup rs g.records) : 
   rename_i pair_
   exact (missing pair_.1 pair_.2 hit).elim
 
-private theorem word_ (m : Matched d g) (lookup : SameLookup p.records g.records) : Ensures (Immediate g) (resolveWordOp p d words) := by
+private theorem word_ : Ensures (Immediate g) (resolveWordOp d words) := by
   opcodeCases resolveWordOp
-  all_goals repeat' first | simp only [storage_ m lookup] | split
+  all_goals repeat' first | exact ensures_throw _ | split
   all_goals sources
 
-private theorem key_or_word (m : Matched d g) (lookup : SameLookup p.records g.records) : Ensures (Immediate g) (resolveKeyOrWordOp p d words) := by
-  opcodeCases resolveKeyOrWordOp
-  case fallback => exact word_ m lookup
+private theorem keys (m : Matched d g) (lookup : SameLookup p.records g.records) : Ensures (Immediate g) (resolveKeyOp p d words) := by
+  opcodeCases resolveKeyOp
+  case fallback => exact ensures_throw _
   all_goals
     try simp +decide only [bind_assoc,pure_bind,if_true,if_false]
     repeat' readStep
@@ -124,7 +124,8 @@ set_option maxHeartbeats 0 in
 set_option maxRecDepth 4096 in
 private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.records) :
     Ensures (Immediate g) (resolveOrdinaryOp p d words) := by
-  sectionCases resolveOrdinaryOp using key_or_word m lookup
+  sectionCases resolveOrdinaryOp using
+    simp only [malformedInstruction,ensures_throw,keys m lookup,word_,storage_ m lookup]
   case pack | unpack => unfold resolveProduct; sources
   case inject | «case» => unfold resolveVariant; sources
   case view_open | view_int_bytes => unfold openView; sources

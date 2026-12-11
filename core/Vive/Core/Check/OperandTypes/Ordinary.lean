@@ -120,7 +120,7 @@ private theorem opens (lookup : SameLookup rs g.records) (dst : g.ty i = t)
   rw [←same,build]
   rfl
 
-macro "operandsOf" m:ident lookup:ident origin:ident : tactic => `(tactic| (
+macro "operandsOf" m:ident fields:readRule* : tactic => `(tactic| (
   try simp only [bind_assoc,pure_bind]
   repeat' readStep
     (OperandScope.index => apply through (Matched.checkedIndex $m); rintro _ ⟨_,_⟩)
@@ -135,19 +135,17 @@ macro "operandsOf" m:ident lookup:ident origin:ident : tactic => `(tactic| (
     (Check.prefixCell => apply through (Matched.prefixCell $m); rintro ⟨_,_,_⟩ ⟨_,_⟩)
     (Check.compactElem => apply through (Matched.compactElem $m); intro _ _)
     (HostView.slice => apply through (Matched.hostSlice $m); rintro ⟨_,_⟩ ⟨_,_⟩)
-    (FieldProjection.field => apply through (field $lookup $origin); rintro ⟨_,_⟩ _)
-    (FieldProjection.resolve => apply through (Matched.route $m $lookup $origin); rintro ⟨_,_⟩ h; specialize h (by assumption))
+    $fields*
   all_goals try contradiction
   all_goals try simp only [Matched.ty $m,Matched.origins $m,Matched.args $m] at *
   all_goals apply Or.inl
   all_goals try split
 ))
-theorem Matched.keyOrWord (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.layoutSite = g.caller.layoutSite)
-    (lookup : SameLookup p.records g.records) :
-    Ensures (Resolved g) (resolveKeyOrWordOp p d words) := by
-  opcodeCases resolveKeyOrWordOp
-  case fallback => exact present (m.wordOp tickets origin lookup)
-  all_goals operandsOf m lookup origin
+theorem Matched.keyOp (m : Matched d g) :
+    Ensures (Resolved g) (resolveKeyOp p d words) := by
+  opcodeCases resolveKeyOp
+  case fallback => exact ensures_throw _
+  all_goals operandsOf m
   all_goals apply operands
   all_goals try simp_all [Typing.Shape,Typing.Scalar]
   all_goals repeat' first | assumption | rfl | constructor
@@ -157,19 +155,21 @@ set_option maxRecDepth 4096 in
 theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.layoutSite = g.caller.layoutSite)
     (lookup : SameLookup p.records g.records) :
     Ensures (Resolved g) (resolveOrdinaryOp p d words) := by
-  sectionCases resolveOrdinaryOp using m.keyOrWord tickets origin lookup
+  sectionCases resolveOrdinaryOp using
+    simp only [malformedInstruction,ensures_throw,m.keyOp,
+      present m.wordOp,present (m.storage tickets origin lookup)]
   case pack | unpack =>
     unfold Ensures; exact fun _ hit => .inl (m.product lookup origin hit)
   case inject | «case» =>
     unfold Ensures; exact fun _ hit => .inl (m.variant lookup origin hit)
   case slice_table =>
-    operandsOf m lookup origin
+    operandsOf m
     exact m.table ⟨by assumption,by assumption⟩ ⟨by assumption,by assumption⟩ (by assumption)
   case owner_from => exact m.ownerWords
   case end_loans => exact m.ending
   case view_open | view_int_bytes | slice_open =>
     try unfold Check.openView
-    operandsOf m lookup origin
+    operandsOf m
     all_goals apply operands
     all_goals first
       | (apply opensSlice <;> assumption)
@@ -177,7 +177,9 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
       | repeat' first | assumption | constructor
   case field => exact through (m.hostField lookup) fun op ok => (ensures_pure _).mpr (.inl ok)
   case dup | borrow_place | read_place | ref_local | ref_field | ref_u8 | ref_word =>
-    operandsOf m lookup origin
+    operandsOf m
+      (FieldProjection.field => apply through (field lookup origin); rintro ⟨_,_⟩ _)
+      (FieldProjection.resolve => apply through (Matched.route m lookup origin); rintro ⟨_,_⟩ h; specialize h (by assumption))
     all_goals first
       | (apply property <;> assumption)
       | (apply operands; exact ⟨by assumption, by rw [Typing.Env.record, ← lookup, ← show d.decl.origin = g.caller.origin from congrArg LayoutSite.file origin]; assumption⟩)
@@ -192,14 +194,14 @@ theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d
     all_goals try (apply duplicate <;> first | assumption | simp_all)
     all_goals repeat' first | assumption | rfl | constructor
   case bytes_len | array_len | drop =>
-    operandsOf m lookup origin
+    operandsOf m
     all_goals apply operands
     all_goals first
       | (apply widthOfBytes <;> assumption)
       | (apply widthOfArray <;> assumption)
       | (apply droppable; assumption)
       | repeat' first | assumption | constructor
-  all_goals operandsOf m lookup origin
+  all_goals operandsOf m
   all_goals apply operands
   all_goals try simp_all [Typing.Shape,Typing.Object,Typing.Host,Typing.Scalar,Ty.isExclusiveView,Ty.isBorrowed,
     show (Ty.slice .word).isIntegerSlice = true from rfl]

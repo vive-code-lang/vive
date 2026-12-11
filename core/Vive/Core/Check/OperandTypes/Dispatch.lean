@@ -100,12 +100,12 @@ elab "readerCases" : tactic => withMainContext do
   let reader := (← getMainTarget).appArg!.getAppFn.constName!
   evalTactic (← `(tactic| opcodeCases $(mkIdent reader)))
 
-macro "sectionCases " decl:ident " using " rest:term : tactic => `(tactic| (
+macro "sectionCases " decl:ident " using " rest:tacticSeq : tactic => `(tactic| (
   unfold $decl
   split
   all_goals first
-    | exact $rest
-    | (readerCases; case fallback => exact $rest)
+    | (readerCases; case fallback => $rest)
+    | $rest
 ))
 
 syntax readRule := "(" ident " => " tacticSeq ")"

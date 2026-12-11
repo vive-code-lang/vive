@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Storage
+import ViveProofs.CoreSyntax.StorageOp.Scope
 import ViveProofs.CoreSyntax.StorageOp.WordOp.Code
 
 /-! Word operations use a declared destination and literal or
@@ -36,14 +36,5 @@ theorem Computation.lexical_on (names : NamesOn s ws) (cmd : Computation s ws op
 
 theorem Computation.lexical (names : Names s) (cmd : Computation s ws op) : wordOps.accepts ws :=
   Computation.lexical_on (names.on _) cmd
-
-def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :=
-  Computation s ws op ∨ Storage.Meaning rs s ws op
-
-theorem lexical_on (names : NamesOn s ws) (fields : FieldsNamed rs) (read : Meaning rs s ws op) : Form ws :=
-  read.elim (fun v => ⟨wordOps,.head _,v.lexical_on names⟩) (Storage.lexical_on names fields)
-
-theorem lexical (names : Names s) (fields : FieldsNamed rs) (read : Meaning rs s ws op) : Form ws :=
-  lexical_on (names.on _) fields read
 
 end ViveProofs.CoreSyntax.StorageOp.WordOp
