@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Experimental source-revision-checked edits of one scalar function body."""
-import argparse
+"""Capture, validate and publish edits of one Surface function body."""
 from contextlib import contextmanager
 from dataclasses import dataclass
 import fcntl
@@ -17,9 +16,9 @@ sys.path.insert(0, str(ROOT))
 from surface.tools.json_wire import encode
 from surface.tools.authored_source import Graph, Module
 from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.source_file import NotRegularFile, open_regular
 
 PROFILE = 'scalar-0'
-from surface.tools.source_file import NotRegularFile, open_regular
 
 
 class EditError(Exception):
@@ -80,7 +79,8 @@ def parsed_body_span(source, functions, entry, *, selection_error=None):
     if fn is None:
         raise EditError('E_ENTRY', selection_error or 'function does not exist')
     if fn.body_span is None:
-        raise EditError('E_ENTRY', selection_error or 'function is a binding declaration with no editable body')
+        raise EditError('E_ENTRY', f'{entry} has no brace-delimited body. '
+                        f'For a framed procedure, use ./dev edit inspect FILE {entry}')
     return SourceLines(source).offsets(fn.body_span)
 
 
@@ -94,21 +94,6 @@ class SourceLines:
         first, last = span
         return (self.starts[first.line - 1] + first.column - 1,
                 self.starts[last.line - 1] + last.column)
-
-
-def inspect(path, entry):
-    data, _ = read_source(path)
-    source = data.decode('utf-8')
-    start, end = body_span(source, entry)
-    graph, root = source_graph(path, data)
-    result = dict(profile=PROFILE, entry=entry, revision=source_revision(graph, root), body=source[start:end],
-                  core_admission='not-run', **revision_scope(root))
-    try:
-        result['profile'] = graph.selection(entry)['profile']
-        result['validation'] = 'surface-check-passed'
-    except Diagnostic as error:
-        result.update(validation='surface-check-failed', diagnostic=error.record())
-    return encode(result)
 
 
 @contextmanager
@@ -201,61 +186,68 @@ class BodyReplacement:
         suffix = source[end:]
         continued = self.open_comment and suffix.partition('\n')[0].strip(' \t\r')
         separator = '\n' if continued else ''
-        return (source[:start] + self.text + separator + suffix).encode('utf-8')
+        return source[:start] + self.text + separator + suffix
+
+
+class BodySource:
+    """Keep the original file and both import graphs available until publication."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.data, self.info = read_source(self.path)
+        self.graph, self.root = source_graph(self.path, self.data)
+
+    def span(self, entry):
+        return parsed_body_span(self.root.text, self.root.functions, entry)
+
+    def propose(self, replacement, span):
+        source = replacement.splice(self.root.text, *span)
+        return Graph(self.path, self.data, source=source)
+
+    def publish(self, proposed, *, recheck_provider=None):
+        def verify():
+            if recheck_provider:
+                recheck_provider()
+            data, now = read_source(self.path)
+            if (data != self.data or not os.path.samestat(now, self.info)
+                    or now.st_mtime_ns != self.info.st_mtime_ns
+                    or not self.graph.unchanged() or not proposed.unchanged()):
+                raise EditError('E_STALE', 'source changed during validation; edit not published')
+
+        return publish(self.path, proposed.root.text.encode('utf-8'), self.info, verify)
+
+
+def inspect(path, entry):
+    source = BodySource(path)
+    start, end = source.span(entry)
+    result = dict(profile=PROFILE, entry=entry, revision=source_revision(source.graph, source.root),
+                  body=source.root.text[start:end], core_admission='not-run', **revision_scope(source.root))
+    try:
+        result['profile'] = source.graph.selection(entry)['profile']
+        result['validation'] = 'surface-check-passed'
+    except Diagnostic as error:
+        result.update(validation='surface-check-failed', diagnostic=error.record())
+    return encode(result)
 
 
 def apply(path, entry, expected, body):
     replacement = BodyReplacement.parse(body)
     with edit_lock():
-        data, info = read_source(path)
-        graph, root = source_graph(path, data)
-        if source_revision(graph, root) != expected:
+        source = BodySource(path)
+        if source_revision(source.graph, source.root) != expected:
             raise EditError('E_STALE', 'source changed; inspect it again before editing')
-        source = data.decode('utf-8')
-        start, end = parsed_body_span(source, root.functions, entry)
-        updated = replacement.splice(source, start, end)
-        new_graph = Graph(path, data, source=updated.decode('utf-8'))
-        new_root = new_graph.root
-        new_graph.selection(entry)
-        new_revision = source_revision(new_graph, new_root)
-        def verify():
-            current, current_info = read_source(path)
-            if current != data or (current_info.st_dev, current_info.st_ino, current_info.st_mtime_ns) != (
-                    info.st_dev, info.st_ino, info.st_mtime_ns) or not graph.unchanged() or not new_graph.unchanged():
-                raise EditError('E_STALE', 'source changed during validation; edit not published')
-        durability = publish(path, updated, info, verify)
+        proposed = source.propose(replacement, source.span(entry))
+        proposed.selection(entry)
+        new_revision = source_revision(proposed, proposed.root)
+        durability = source.publish(proposed)
         return dict(status='applied', revision=new_revision, validation='surface-check-passed',
-                    core_admission='not-run', **durability, **revision_scope(new_root))
+                    core_admission='not-run', **durability, **revision_scope(proposed.root))
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['inspect', 'apply'])
-    parser.add_argument('source', type=Path)
-    parser.add_argument('--entry', required=True)
-    parser.add_argument('--expect', help='exact source or module-graph Git blob identity returned by inspect')
-    parser.add_argument('--body-file', type=Path, help='UTF-8 file containing exactly one brace-delimited body')
-    args = parser.parse_args(argv)
-    try:
-        if args.command == 'inspect':
-            if args.expect or args.body_file:
-                raise EditError('E_ARGUMENT', 'inspect does not accept edit arguments')
-            result = inspect(args.source, args.entry)
-        else:
-            if not args.expect or not args.body_file:
-                raise EditError('E_ARGUMENT', 'apply requires --expect and --body-file')
-            with args.body_file.open('rb') as stream:
-                body = stream.read().decode('utf-8')
-            result = apply(args.source, args.entry, args.expect, body)
-        print(json.dumps(encode(result), separators=(',', ':')))
-        return 0
-    except Diagnostic as error:
-        print(json.dumps({'status':'rejected', 'diagnostic':error.record()}), file=sys.stderr)
-    except EditError as error:
-        print(json.dumps({'status':'rejected', 'code':error.code, 'message':str(error)}), file=sys.stderr)
-    except (OSError, UnicodeError, subprocess.SubprocessError) as error:
-        print(json.dumps({'status':'tool-error', 'message':str(error)}), file=sys.stderr)
-    return 2
+    from surface.tools import edit_command
+    # Direct script callers receive exit 2 for both refusals and tool failures.
+    return 2 if edit_command.main(argv) else 0
 
 
 if __name__ == '__main__':

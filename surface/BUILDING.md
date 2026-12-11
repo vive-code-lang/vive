@@ -28,7 +28,9 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
-For a file, `run FILE --entry NAME --inputs JSON` makes a typed Surface call. The JSON array holds the arguments in order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. With positional arguments, `run FILE NAME INTEGER...` runs the Core procedure. Read `status` and `result` even when the command exits 0. Omit the name to run Core's `main`. For a package, see [running an application](../core/design/packages.md#build-and-run-an-application).
+Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. A [package call](../core/design/packages.md#build-and-run-an-application) accepts the same flags and reports `result`.
+
+With positional arguments, `run FILE NAME INTEGER...` runs the Core procedure. Read `status` and `result` even when the command exits 0. Omit the name to run Core's `main`.
 
 For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
 
@@ -43,14 +45,40 @@ For example, the input 21 exceeds the [sum function’s domain](../docs/first-pr
 
 Use `./vive surface` or `./vive core` before a file command to select the driver explicitly. The dedicated `./surface/vive` launcher runs the same Surface driver. The checkout’s [arithmetic research control](../docs/numeric-control.md) requires `./vive numeric`.
 
+## Pass inputs to an entry
+
+For a value function, pass decimal integers and `true` or `false`. Type large integers directly. The JSON result uses a decimal string when its magnitude exceeds 2⁵³ − 1.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/numeric/signed/source.vive --entry add --inputs -9223372036854775808 1
+```
+
+```json
+{"status":"ok","value":"-9223372036854775807"}
+```
+
+For a framed procedure, use `hex:` followed by byte pairs for bytes and `span:` followed by comma-separated decimal words for a word span. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
+
+<!-- vive:run -->
+```sh
+./vive run core/spec/examples/borrowed-fields.vive --entry field_pair --inputs hex:000100000000 0
+```
+
+```json
+{"status":"ok","result":[4294967296,256],"value":[4294967296,256]}
+```
+
+Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+
 ## Build a fixed-input executable
 
-`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The input array becomes part of the program. Calling the binary again repeats the same calculation.
+`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Calling the binary again repeats the same calculation.
 
 <!-- vive:run -->
 ```sh
 out=$(mktemp -d)
-./vive build surface/spec/examples/sum.vive --entry sum_to --inputs '[20]' --output "$out/sum" >/dev/null
+./vive build surface/spec/examples/sum.vive --entry sum_to --inputs 20 -o "$out/sum" >/dev/null
 "$out/sum"
 ```
 
@@ -91,12 +119,12 @@ The client prints `55` and `210` on separate lines. Read payload fields only whe
 
 The output directory must be new, with an existing parent. It contains `libvive.so`, the C header, `api.json`, `manifest.json` and license notices. A single entry defaults to the C symbol `vive_entry`. With `--export-name`, use an ASCII C identifier beginning with `vive_`.
 
-To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest.
+To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. For either form, `nativeC export-many` checks the entire generated Core module before emitting the selected entries.
 
 ```sh
 out=$(mktemp -d)
 ./vive build-lib surface/tests/build/library-group/plain.vive \
-  --entries increase flip choose at --output "$out/lib"
+  --entries increase flip choose at -o "$out/lib"
 ```
 
 Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md), [provider](tests/build/library-provider/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
@@ -190,7 +218,7 @@ The [composition example](tests/modules/composition/entry.vive) imports a [box l
 ```sh
 dir=surface/tests/modules/composition
 out=$(mktemp -d)
-./vive run "$dir/entry.vive" --core-library "$dir/provider.vive" --entry consume --inputs '[12]'
+./vive run "$dir/entry.vive" --core-library "$dir/provider.vive" --entry consume --inputs 12
 ./vive emit-core-export "$dir/entry.vive" --core-library "$dir/provider.vive" \
   --entry compute --output "$out/compute.vive"
 ./vive check "$out/compute.vive"

@@ -2,6 +2,7 @@
 """Maintain the paired Vive references and check named Core conformance fixtures."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 import html
 import importlib.util
 from html.parser import HTMLParser
@@ -48,121 +49,127 @@ def block(text, name, value):
     return re.sub(pattern, lambda m: m[1] + '\n' + value.strip() + '\n' + m[2], text)
 
 
-def generated_markdown(layer):
-    manifest = read_json(SHARED / 'compatibility.json')
-    lock = read_json(SHARED / 'sources.lock.json')
-    base = ROOT / layer / 'spec'
-    text = (base / 'SPEC.md').read_text()
-    meta = f"> **Paired edition {manifest['edition']} / contract {manifest['contract_revision']}.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `{lock['reviewed_commit']}`."
-    text = block(text, 'edition', meta)
-    rows = ['| Contract | Surface | Core target / current boundary | Connector |', '| --- | --- | --- | --- |']
-    for rule in manifest['contracts']:
-        partner = ROOT / rule['core' if layer == 'surface' else 'surface'].split('#')[0]
-        link = relative(partner, base) + '#' + rule['id'].lower()
-        rows.append(f"| [{rule['id']}]({link}) - {cell(rule['title'])} | {rule['surface_status']} | {cell(rule['core_status'])} | {rule['connector_status']} |")
-    rows.extend(['', '### CPU conformance', '',
-                 'The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. '
-                 'The report for a particular target records the observed outcomes.', '',
-                 '| Executable client | Shared contracts |', '| --- | --- |'])
-    for case in manifest['cpu_conformance']:
-        link = relative(ROOT / case['path'], base)
-        rules = ', '.join(f"[{rule}](#{rule.lower()})" for rule in case['contracts'])
-        rows.append(f"| [{case['id']}]({link}) | {rules} |")
-    text = block(text, 'compatibility', '\n'.join(rows))
-    if layer == 'surface':
-        text = block(text, 'grammar', '```ebnf\n' + (base / 'grammar.ebnf').read_text().strip() + '\n```')
-        resources = (ROOT / 'surface/RESOURCES.md').read_text()
-        table = resources.split('| ID / family |', 1)[1].split('\n\n', 1)[0]
-        text = block(text, 'resources', '| ID / family |' + table)
-        features = read_json(ROOT / 'surface/features.json')['features']
-        rows = ['| Feature guide | Shared rules |', '| --- | --- |']
-        for feature in features:
-            rules = ', '.join(f"[{r}](#{r.lower()})" for r in manifest['feature_rules'][feature['id']])
-            guide = f"[{feature['id']}](../FEATURES.md#{feature['id'].lower()})"
-            rows.append(f"| {guide} - {cell(feature['feature'])} | {rules} |")
-        text = block(text, 'features', '\n'.join(rows))
-    else:
-        revision = lock['reviewed_commit']
-        tree = f"https://github.com/vive-code-lang/vive/tree/{revision}/core"
-        sources = (
-            f"Browse the [Core tree at the reviewed revision]({tree}). To read a reviewed file "
-            "locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). "
-            "In a checkout containing that commit, use `git show` with the recorded revision and path. "
-            "For example, this prints the Core checker as it stood at review time.\n\n"
-            f"```sh\ngit show {revision}:core/Vive/Core/Check.lean\n```"
-        )
-        text = block(text, 'sources', sources)
-    return text
+class Edition:
+    """Use the same review and generated Markdown for both readers."""
 
+    def __init__(self):
+        self.manifest = read_json(SHARED / 'compatibility.json')
+        self.lock = read_json(SHARED / 'sources.lock.json')
+        self.features = read_json(ROOT / 'surface/features.json')['features']
+        self.markdown = {layer: self._markdown(layer) for layer in LAYERS}
 
-def render(layer, *, atlas=None):
-    import markdown
+    def _markdown(self, layer):
+        manifest, lock = self.manifest, self.lock
+        base = ROOT / layer / 'spec'
+        text = (base / 'SPEC.md').read_text()
+        meta = f"> **Paired edition {manifest['edition']} / contract {manifest['contract_revision']}.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `{lock['reviewed_commit']}`."
+        text = block(text, 'edition', meta)
+        rows = ['| Contract | Surface | Core target / current boundary | Connector |', '| --- | --- | --- | --- |']
+        for rule in manifest['contracts']:
+            partner = ROOT / rule['core' if layer == 'surface' else 'surface'].split('#')[0]
+            link = relative(partner, base) + '#' + rule['id'].lower()
+            rows.append(f"| [{rule['id']}]({link}) - {cell(rule['title'])} | {rule['surface_status']} | {cell(rule['core_status'])} | {rule['connector_status']} |")
+        rows.extend(['', '### CPU conformance', '',
+                     'The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. '
+                     'The report for a particular target records the observed outcomes.', '',
+                     '| Executable client | Shared contracts |', '| --- | --- |'])
+        for case in manifest['cpu_conformance']:
+            link = relative(ROOT / case['path'], base)
+            rules = ', '.join(f"[{rule}](#{rule.lower()})" for rule in case['contracts'])
+            rows.append(f"| [{case['id']}]({link}) | {rules} |")
+        text = block(text, 'compatibility', '\n'.join(rows))
+        if layer == 'surface':
+            text = block(text, 'grammar', '```ebnf\n' + (base / 'grammar.ebnf').read_text().strip() + '\n```')
+            resources = (ROOT / 'surface/RESOURCES.md').read_text()
+            table = resources.split('| ID / family |', 1)[1].split('\n\n', 1)[0]
+            text = block(text, 'resources', '| ID / family |' + table)
+            rows = ['| Feature guide | Shared rules |', '| --- | --- |']
+            for feature in self.features:
+                rules = ', '.join(f"[{r}](#{r.lower()})" for r in manifest['feature_rules'][feature['id']])
+                guide = f"[{feature['id']}](../FEATURES.md#{feature['id'].lower()})"
+                rows.append(f"| {guide} - {cell(feature['feature'])} | {rules} |")
+            text = block(text, 'features', '\n'.join(rows))
+        else:
+            revision = lock['reviewed_commit']
+            tree = f"https://github.com/vive-code-lang/vive/tree/{revision}/core"
+            sources = (
+                f"Browse the [Core tree at the reviewed revision]({tree}). To read a reviewed file "
+                "locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). "
+                "In a checkout containing that commit, use `git show` with the recorded revision and path. "
+                "For example, this prints the Core checker as it stood at review time.\n\n"
+                f"```sh\ngit show {revision}:core/Vive/Core/Check.lean\n```"
+            )
+            text = block(text, 'sources', sources)
+        return text
 
-    manifest = read_json(SHARED / 'compatibility.json')
-    lock = read_json(SHARED / 'sources.lock.json')
-    base = ROOT / layer / 'spec'
-    text = generated_markdown(layer)
-    heading = re.match(r'^# [^\n]+\n\n([^\n]+)\n\n', text)
-    assert heading, f'{layer}: missing title and lead'
-    lead = heading[1]
-    body = text[heading.end():]
-    body = re.sub(r'<!-- edition:start -->[\s\S]*?<!-- edition:end -->', '', body)
-    md = markdown.Markdown(extensions=['fenced_code', 'tables', 'toc', 'sane_lists'])
-    content = md.convert(body)
-    counterpart = 'core' if layer == 'surface' else 'surface'
+    def render(self, layer, *, atlas=None):
+        import markdown
 
-    def rule_heading(match):
-        attributes, number, title = match.groups()
-        anchor = f'#vc-{number}'
-        peer = f'../../{counterpart}/spec/SPEC.html{anchor}'
-        peer_name = f'{counterpart.title()} rule'
-        return (f'<h3{attributes}><span class="rule-id"><a href="{anchor}">VC-{number}</a> · '
-                f'<a href="{peer}" aria-label="{peer_name} VC-{number}">{peer_name}</a></span>{title}</h3>')
+        manifest, lock = self.manifest, self.lock
+        base = ROOT / layer / 'spec'
+        text = self.markdown[layer]
+        heading = re.match(r'^# [^\n]+\n\n([^\n]+)\n\n', text)
+        assert heading, f'{layer}: missing title and lead'
+        lead = heading[1]
+        body = text[heading.end():]
+        body = re.sub(r'<!-- edition:start -->[\s\S]*?<!-- edition:end -->', '', body)
+        md = markdown.Markdown(extensions=['fenced_code', 'tables', 'toc', 'sane_lists'])
+        content = md.convert(body)
+        counterpart = 'core' if layer == 'surface' else 'surface'
 
-    def link_target(url):
-        parsed = urlsplit(html.unescape(url))
-        if parsed.scheme or parsed.netloc or not parsed.path:
-            return url
-        target = (base / unquote(parsed.path)).resolve()
-        if not target.is_relative_to(ROOT):
-            raise ValueError(f'nonportable spec link: {url}')
-        rel = target.relative_to(ROOT)
-        if rel.as_posix() in [f'{name}/spec/SPEC.md' for name in LAYERS]:
-            target = target.with_suffix('.html')
-        elif atlas and target in atlas:
-            target = ROOT / atlas[target]
-        elif atlas:
-            kind = 'tree' if target.is_dir() else 'blob'
-            return urlunsplit(('https', 'github.com', f'/vive-code-lang/vive/{kind}/main/{rel.as_posix()}', parsed.query, parsed.fragment))
-        return urlunsplit(('', '', relative(target, base), parsed.query, parsed.fragment))
+        def rule_heading(match):
+            attributes, number, title = match.groups()
+            anchor = f'#vc-{number}'
+            peer = f'../../{counterpart}/spec/SPEC.html{anchor}'
+            peer_name = f'{counterpart.title()} rule'
+            return (f'<h3{attributes}><span class="rule-id"><a href="{anchor}">VC-{number}</a> · '
+                    f'<a href="{peer}" aria-label="{peer_name} VC-{number}">{peer_name}</a></span>{title}</h3>')
 
-    content = re.sub(r'(href|src)="([^"]+)"', lambda m: m[1] + '="' + html.escape(link_target(m[2]), quote=True) + '"', content)
-    content = content.replace('<table>', '<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>').replace('</table>', '</table></div>')
-    content = re.sub(r'<h3([^>]*)>VC-(\d{3}) - ([\s\S]*?)</h3>', rule_heading, content)
+        @cache
+        def link_target(url):
+            parsed = urlsplit(html.unescape(url))
+            if parsed.scheme or parsed.netloc or not parsed.path:
+                return url
+            target = (base / unquote(parsed.path)).resolve()
+            if not target.is_relative_to(ROOT):
+                raise ValueError(f'nonportable spec link: {url}')
+            rel = target.relative_to(ROOT)
+            if rel.as_posix() in [f'{name}/spec/SPEC.md' for name in LAYERS]:
+                target = target.with_suffix('.html')
+            elif atlas and target in atlas:
+                target = ROOT / atlas[target]
+            elif atlas:
+                kind = 'tree' if target.is_dir() else 'blob'
+                return urlunsplit(('https', 'github.com', f'/vive-code-lang/vive/{kind}/main/{rel.as_posix()}', parsed.query, parsed.fragment))
+            return urlunsplit(('', '', relative(target, base), parsed.query, parsed.fragment))
 
-    def diagram(match):
-        attributes = dict(re.findall(r'([\w-]+)="([^"]*)"', match[0]))
-        src = html.unescape(attributes.get('src', ''))
-        filename = Path(src).name
-        if filename not in ('layers.svg', 'obligations.svg', 'admission.svg'):
-            return match[0]
-        value = (ROOT / 'assets/spec' / filename).read_text()
-        prefix = filename.replace('.', '-')
-        value = value.replace('id="title"', f'id="{prefix}-title"').replace('id="desc"', f'id="{prefix}-desc"').replace('aria-labelledby="title desc"', f'aria-labelledby="{prefix}-title {prefix}-desc"')
-        value = value.replace('<svg ', '<svg class="diagram" ', 1)
-        return '<span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram">' + value + '</span>'
+        content = re.sub(r'(href|src)="([^"]+)"', lambda m: m[1] + '="' + html.escape(link_target(m[2]), quote=True) + '"', content)
+        content = content.replace('<table>', '<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>').replace('</table>', '</table></div>')
+        content = re.sub(r'<h3([^>]*)>VC-(\d{3}) - ([\s\S]*?)</h3>', rule_heading, content)
 
-    content = re.sub(r'<img\b[^>]*>', diagram, content)
-    content = re.sub(r'<p>(<span class="diagram-scroll"[\s\S]*?</span>)</p>', r'\1', content)
-    motion = '''<figure class="motion-figure" data-motion data-poster-light="../../assets/spec/lowering.png" data-poster-dark="../../assets/spec/lowering-dark.png" data-animation-light="../../assets/spec/lowering.gif" data-animation-dark="../../assets/spec/lowering-dark.gif"><div class="motion-viewport" tabindex="0" role="region" aria-label="Scrollable conceptual pipeline"><img src="../../assets/spec/lowering.png" alt="Conceptual pipeline: Surface, elaborate, Core, admit, execute" width="1000" height="242"></div><figcaption class="motion-controls"><button type="button" aria-pressed="false" hidden>Play animation</button><span>Conceptual pipeline, not a recorded compiler run. Static by default.</span></figcaption></figure>'''
-    content = re.sub(r'<p><img[^>]*src="[^\"]*lowering\.gif"[^>]*\s*/?></p>', lambda _: motion, content)
-    content = re.sub(r'<img[^>]*src="[^\"]*lowering\.gif"[^>]*\s*/?>', lambda _: motion, content)
-    parts = re.split(r'(?=<h2\b)', content)
-    content = parts[0] + ''.join('<section class="chapter">' + part + '</section>' for part in parts[1:])
-    toc = ''.join(f'<li><a href="#{item["id"]}">{html.escape(item["name"])}</a></li>' for item in md.toc_tokens if item['level'] == 2)
-    label = layer.title()
-    selected = lambda name: ' aria-current="page"' if name == layer else ''
-    return f'''<!doctype html>
+        def diagram(match):
+            attributes = dict(re.findall(r'([\w-]+)="([^"]*)"', match[0]))
+            src = html.unescape(attributes.get('src', ''))
+            filename = Path(src).name
+            if filename not in ('layers.svg', 'obligations.svg', 'admission.svg'):
+                return match[0]
+            value = (ROOT / 'assets/spec' / filename).read_text()
+            prefix = filename.replace('.', '-')
+            value = value.replace('id="title"', f'id="{prefix}-title"').replace('id="desc"', f'id="{prefix}-desc"').replace('aria-labelledby="title desc"', f'aria-labelledby="{prefix}-title {prefix}-desc"')
+            value = value.replace('<svg ', '<svg class="diagram" ', 1)
+            return '<span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram">' + value + '</span>'
+
+        content = re.sub(r'<img\b[^>]*>', diagram, content)
+        content = re.sub(r'<p>(<span class="diagram-scroll"[\s\S]*?</span>)</p>', r'\1', content)
+        motion = '''<figure class="motion-figure" data-motion data-poster-light="../../assets/spec/lowering.png" data-poster-dark="../../assets/spec/lowering-dark.png" data-animation-light="../../assets/spec/lowering.gif" data-animation-dark="../../assets/spec/lowering-dark.gif"><div class="motion-viewport" tabindex="0" role="region" aria-label="Scrollable conceptual pipeline"><img src="../../assets/spec/lowering.png" alt="Conceptual pipeline: Surface, elaborate, Core, admit, execute" width="1000" height="242"></div><figcaption class="motion-controls"><button type="button" aria-pressed="false" hidden>Play animation</button><span>Conceptual pipeline, not a recorded compiler run. Static by default.</span></figcaption></figure>'''
+        content = re.sub(r'<p><img[^>]*src="[^\"]*lowering\.gif"[^>]*\s*/?></p>', lambda _: motion, content)
+        content = re.sub(r'<img[^>]*src="[^\"]*lowering\.gif"[^>]*\s*/?>', lambda _: motion, content)
+        parts = re.split(r'(?=<h2\b)', content)
+        content = parts[0] + ''.join('<section class="chapter">' + part + '</section>' for part in parts[1:])
+        toc = ''.join(f'<li><a href="#{item["id"]}">{html.escape(item["name"])}</a></li>' for item in md.toc_tokens if item['level'] == 2)
+        label = layer.title()
+        selected = lambda name: ' aria-current="page"' if name == layer else ''
+        return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Vive {label} language reference: grammar, semantics, ownership, admission and the shared Surface/Core contract.">
 <meta name="color-scheme" content="light dark"><title>Vive {label} specification</title>
@@ -448,9 +455,16 @@ def check_evidence(manifest, grammar):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
 
 
-def check(*, readers_only=False):
-    manifest = read_json(SHARED / 'compatibility.json')
-    lock = read_json(SHARED / 'sources.lock.json')
+def check(*, readers_only=False, write=False):
+    edition = Edition()
+    manifest, lock, features = edition.manifest, edition.lock, edition.features
+    rendered = {layer: edition.render(layer) for layer in LAYERS}
+    if write:
+        for layer in LAYERS:
+            base = ROOT / layer / 'spec'
+            (base / 'SPEC.md').write_text(edition.markdown[layer])
+            (base / 'SPEC.html').write_text(rendered[layer])
+        print('Built both Markdown appendices and canonical HTML editions.')
     checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
     assert manifest['core_reviewed_commit'] == lock['reviewed_commit'], 'reviewed revisions differ'
     assert manifest['automatic_surface_lowering'] == 'checked-core-profiles', 'unreviewed connector claim'
@@ -469,7 +483,6 @@ def check(*, readers_only=False):
     for case in manifest['cpu_conformance']:
         assert (ROOT / case['path']).is_file(), case['id']
         assert case['contracts'] and set(case['contracts']) <= ids, case['id']
-    features = read_json(ROOT / 'surface/features.json')['features']
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
 
@@ -486,21 +499,19 @@ def check(*, readers_only=False):
             pass
         else:
             raise AssertionError('grammar probe accepted a malformed source control')
-    references = {}
-    for layer in LAYERS:
+    pages = {layer: References(rendered[layer]) for layer in LAYERS}
+    references = {ROOT / layer / 'spec/SPEC.html': set(page.ids) for layer, page in pages.items()}
+    for layer, page in pages.items():
         base = ROOT / layer / 'spec'
-        expected = generated_markdown(layer)
+        expected = edition.markdown[layer]
         assert (base / 'SPEC.md').read_text() == expected, f'{layer}: stale generated Markdown appendices; run --write'
-        rendered = render(layer)
-        assert (base / 'SPEC.html').read_text() == rendered, f'{layer}: stale HTML; run --write'
+        assert (base / 'SPEC.html').read_text() == rendered[layer], f'{layer}: stale HTML; run --write'
         found = re.findall(r'<a id="(vc-\d{3})"></a>', expected)
         assert len(found) == len(ids) and {s.upper() for s in found} == ids, f'{layer}: missing/duplicate contract rules'
         for anchor in found:
             assert f'<a id="{anchor}"></a>\n### {anchor.upper()} - ' in expected, f'{layer}: {anchor} must lead to its own heading'
-        page = References(rendered)
-        references[base / 'SPEC.html'] = set(page.ids)
-        assert len(page.ids) == len(set(page.ids)), f'{layer}: duplicate HTML IDs'
-        for url in page.links:
+        assert len(page.ids) == len(references[base / 'SPEC.html']), f'{layer}: duplicate HTML IDs'
+        for url in dict.fromkeys(page.links):
             parsed = urlsplit(unquote(url))
             if parsed.scheme or parsed.netloc:
                 continue
@@ -514,7 +525,7 @@ def check(*, readers_only=False):
             if source.startswith('module '):
                 grammar.accepts(source)
         assert '/home/' not in expected and '.local/' not in expected, 'private machine context in public spec'
-    resources = (ROOT / 'surface/spec/SPEC.md').read_text()
+    resources = edition.markdown['surface']
     assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
     for fixture in manifest['fixtures']:
         assert (ROOT / fixture['path']).is_file(), fixture['id']
@@ -795,14 +806,8 @@ def main():
         changes = SHARED / 'CHANGES.md'
         changes.write_text(changes.read_text() + f'\nInterface review at `{revision}`: {args.reason.strip()}\n')
         print('Recorded explicit interface review. Rebuild both specs and run checks.')
-    if args.write:
-        for layer in LAYERS:
-            (ROOT / layer / 'spec/SPEC.md').write_text(generated_markdown(layer))
-        for layer in LAYERS:
-            (ROOT / layer / 'spec/SPEC.html').write_text(render(layer))
-        print('Built both Markdown appendices and canonical HTML editions.')
     if args.check or args.write or args.conformance or args.readers or not (args.refresh_lock or args.cpu_conformance):
-        check(readers_only=args.readers)
+        check(readers_only=args.readers, write=args.write)
     if args.conformance:
         conformance(args.lake)
     if args.cpu_conformance:

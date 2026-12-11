@@ -7,7 +7,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from surface.tests.component.test_provider_export_groups import library
-from surface.tools import export_groups, native_library, native_library_group, provider_stage
+from surface.tools import export_groups, native_library, provider_stage
+from surface.tools.native_library_group import Selection
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/build/library-provider-group'
@@ -37,8 +38,8 @@ class ProviderLibraryGroup(unittest.TestCase):
 
     def prepare(self, directory, **changes):
         with patch.object(provider_stage, 'stage_provider', side_effect=self.stage):
-            return native_library.prepare_provider(args(**changes), directory,
-                                                  entries=changes.get('entries', ['run', 'raw']), bundle=True)
+            options = args(**changes)
+            return native_library.prepare_provider(options, directory, Selection.from_args(options))
 
     def test_entire_selection_retains_each_contract_and_freshness(self):
         for entries in (['run', 'raw'], ['raw', 'run']):
@@ -87,7 +88,7 @@ class ProviderLibraryGroup(unittest.TestCase):
                 output = Path(directory) / 'output'
                 with patch.object(native_library, 'prepare_provider', side_effect=AssertionError('query reached')) as query:
                     with self.assertRaises((ValueError, export_groups.ExportGroupError)):
-                        native_library_group.build(args(**change), output, 'cc')
+                        native_library.build(args(output=output, inputs='[]', source_map=None, **change))
                 query.assert_not_called()
                 self.assertFalse(output.exists())
 
