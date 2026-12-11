@@ -9,22 +9,33 @@ private structure Pattern where
   tag : Option String := none
   labels : Option (List Token) := none
 
+private def patternLabel : Parse Token := do
+  if (← Surface.peek).text == ".." then Surface.take else parseName
+
+private def caseLabels : Compile (List Token) := do
+  return (← syntaxP (Surface.Parser.parens patternLabel)).toList
+
+private def fieldLabels (site : Token) (labels : List Token)
+    (fields : List (String × String)) : Compile (List Token) := do
+  let labels ← expandRange site labels fields (·.text == "..") (fun gap f => gap.toSite.token f.1)
+  unless labels.length == fields.length do problem site "expected a binding for each field"
+  return labels
+
+/-- A match binds fresh places with the same field names as an opening. -/
+def matchLabels (tag : Token) (fields : List (String × String)) : Compile (List Token) := do
+  if fields.isEmpty then return []
+  fieldLabels tag (← caseLabels) fields
+
 private def openingPattern : Compile Pattern := do
   unless ← accept "as" do return {}
-  let arm := (← peekAt 1).text == "("
-  let tag ← if arm then do
+  if (← peekAt 1).text == "(" then
     let tag ← name
-    expect "("
-    pure (some tag.text)
-  else pure none
-  let mut labels := #[]
-  while (← peek).text != (if arm then ")" else "{") do
-    if arm && !labels.isEmpty then expect ","
-    labels := labels.push (← if (← peek).text == ".." then take else name)
-  if arm then
-    expect ")"
+    let labels ← caseLabels
     expect "?"
-  return ⟨tag, some labels.toList⟩
+    return ⟨some tag.text, some labels⟩
+  let mut labels := #[]
+  while (← peek).text != "{" do labels := labels.push (← syntaxP patternLabel)
+  return ⟨none, some labels.toList⟩
 
 private def openFields (site : Token) (root : String) (p : Pattern) (consume : Bool) : Compile Unit := do
   let some ty ← placeType root | problem site "expected a typed place"
@@ -33,10 +44,7 @@ private def openFields (site : Token) (root : String) (p : Pattern) (consume : B
   let fields ← liftM <| shapes.fields ty p.tag
   let bindings ← match p.labels with
     | none => pure (fields.map fun _ => none)
-    | some pattern => do
-      let labels ← forwardPlaces site pattern (fields.map fun f => site.toSite.token f.1) Token.text
-      unless labels.length == fields.length do problem site "expected a binding for each field"
-      pure (labels.map some)
+    | some pattern => do pure ((← fieldLabels site pattern fields).map some)
   let mut parts := #[]
   for ((field,fieldTy),binding) in fields.zip bindings do
     let t := if p.tag.isSome then shapes.caseType ty false fieldTy else fieldTy

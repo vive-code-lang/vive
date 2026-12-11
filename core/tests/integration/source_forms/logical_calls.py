@@ -1923,7 +1923,7 @@ fn caller(val n:word) -> at value rest:word
   if !try read(edit n, token) return n 0 0
   match token
     End => fail
-    Letter(b, r) => return n, word(b), r
+    Letter(..) => return n, word(byte), rest
 """, [WORD])
     assert observe(fn, 255) == (257, 255, 256)
     assert observe(fn, 256) == (257, 0, 0)

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions.Lower
 import Vive.Surface.Frame.LiteralWindow
+import Vive.Surface.Frame.Open
 
 /-! Dispatch byte strings by length, variants by tag and scalar arms by value. -/
 namespace Vive.Surface.Frame.Statements
@@ -130,19 +131,15 @@ private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
     mark tag.toSite target
     let payload ← withScope do
       let mut payload := #[]
-      if !fields.isEmpty then
-        expect "("
-        for ((_,field),i) in fields.zipIdx do
-          if i != 0 then expect ","
-          let binding ← name
-          let field := shapes.caseType ty shared field
-          let dst ← if binding.text == "_" then do
-              let temp ← freshSlot field
-              emit binding.toSite ["drop",temp]
-              pure temp
-            else declare binding field
-          payload := payload.push dst
-        expect ")"
+      let bindings ← matchLabels tag fields
+      for ((_,field),binding) in fields.zip bindings do
+        let field := shapes.caseType ty shared field
+        let dst ← if binding.text == "_" then do
+            let temp ← freshSlot field
+            emit binding.toSite ["drop",temp]
+            pure temp
+          else declare binding field
+        payload := payload.push dst
       expect "=>"
       block
       if ← fallsThrough then jump site done_
