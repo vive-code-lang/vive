@@ -61,8 +61,6 @@ def formalWords : Parse (List String) := do
 def readFormals : Parse (List String) := do
   return (← Surface.Parser.parens formalWords).toList.flatten
 
-private def clause (words : List String) := if words.isEmpty then ["-"] else words
-
 open scoped Pass.Recursion in
 def bracedBody (name : String) : Parse (Array Token) := do
   let start := (← get).pos
@@ -86,7 +84,7 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   let yes ← parseArguments
   Surface.expect "err"
   let no ← parseArguments
-  let words := ["in"] ++ clause args ++ ["ok"] ++ clause yes ++ ["err"] ++ clause no
+  let words := Source.Signature.words args yes no
   let words := words.map (TypeNames.mapSlot TypeNames.expandNotation)
   let frame ← liftM <| (Source.Signature.parse words).mapError fun e => s!"{path}:{site.line}:{site.column}: S_SIGNATURE: {name}: {e}"
   let body ← bracedBody name
