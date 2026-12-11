@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Form
-import Vive.C.Objects.Layout
+import Vive.C.Scalar.Lexer
+import Vive.Core.IR.Object
 
 namespace Vive.C.Objects
 namespace Declarations
