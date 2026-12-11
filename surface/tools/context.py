@@ -40,7 +40,7 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
     try:
         data, _ = read_source(path)
     except FileNotFoundError:
-        path = Path(request('authoring-entry', path=path))
+        path = Path(request('entry-path', path=path, directory=Path.cwd()))
         data, _ = read_source(path)
     graph, root, selected = checked_context(
         path, data, entry, library, expand, dependencies, output_format,
