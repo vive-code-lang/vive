@@ -215,10 +215,6 @@ pub accumulate(n:Count) -> Count {
   if n > 3 { x = x - 1; }
   return x;
 }
-pub first(view src:bytes) -> word {
-  x := if word(src.len) == 0 then 7 else word(src[0]);
-  return x;
-}
 """)
     expect("step", 3, "n--;")
     expect("odd", 6, "pub odd(n:Count) -> Count { x := n;")
@@ -226,9 +222,26 @@ pub first(view src:bytes) -> word {
     expect("odd", 8, "x++;")
     expect("accumulate", 13, "for i in 0..n { x += i; }")
     expect("accumulate", 14, "if n > 3 { x--; }")
-    row, = query("coverage", path, "first")["exports"]
-    proof = row["proofs"]["sourceLexical"]
-    assert proof["status"] == "proved" and proof["direction"] == "equivalence", proof
+
+
+def conditional_values(root):
+    path = root / "sizes.vive"
+    path.write_text("""module sizes;
+import std.vector as v;
+pub size(view xs:v.Vector, empty:bool) -> v.Count {
+  Ok(n) := v.len(xs) else return 0;
+  x := if empty then 0 else n;
+  return x;
+}
+pub first(view src:bytes) -> word {
+  x := if word(src.len) == 0 then 7 else word(src[0]);
+  return x;
+}
+""")
+    for name in ("size", "first"):
+        row, = query("coverage", path, name)["exports"]
+        proof = row["proofs"]["sourceLexical"]
+        assert proof["status"] == "proved" and proof["direction"] == "equivalence", proof
 
 
 def check():
@@ -237,6 +250,7 @@ def check():
         sibling_layout(Path(directory) / "layout")
         policy_loan(Path(directory) / "fallback.vive")
         compact_bindings(Path(directory))
+        conditional_values(Path(directory))
     # Both files instantiate DequeScope. Only the root's private wrap is visible.
     file = "std/owned_deque.vive"
     wrap, = query("coverage", file, "deque_wrap")["exports"]

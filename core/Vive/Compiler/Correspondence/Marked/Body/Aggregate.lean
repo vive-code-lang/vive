@@ -121,7 +121,11 @@ def unpack (types : TypeEnv) (fields : List Ty) (values : List Atom) : Action (L
     rest := rest.drop n
   return result.reverse
 
+def truth (d : Datum) : Action Bool := do
+  test ⟨.eq, ← word d, .literal 1⟩
+
 def arm (types : TypeEnv) : Datum → Action (String × List Datum)
+  | bit@(.atom _) => do return (toString (← truth bit), [])
   | .result ok data => pure (if ok then "Ok" else "Err", [data])
   | .packed ty (tag :: fields) => do
     let (label, ts) ← dispatch tag 0 (types.alternatives ty).toList
