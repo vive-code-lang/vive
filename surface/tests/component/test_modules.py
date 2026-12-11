@@ -56,6 +56,12 @@ pub main() -> Bool {
             with self.assertRaises(Diagnostic) as refused:
                 request('check', path=entry, provider=HERE.parents[2] / 'core/std/vector_transfer.vive')
             self.assertEqual(refused.exception.code, 'S_LIBRARY')
+            outer = entry.with_name('outer.vive')
+            outer.write_text('import client.vive\n')
+            captured = Graph(outer, outer.read_bytes())
+            providers = Graph(entry, entry.read_bytes()).inferred_providers
+            self.assertLessEqual(set(providers), {path for path, _ in captured.files.values()})
+
     def test_physical_library_override_invalidates_a_transitive_capture(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

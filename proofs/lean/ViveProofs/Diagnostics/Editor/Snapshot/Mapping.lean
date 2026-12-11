@@ -47,7 +47,7 @@ theorem Extends.add (s : Snapshot) (name text : String) : Extends s (Capture.add
 
 abbrev Update (x y : Snapshot) := Same x y ∧ Extends x y
 
-theorem resolved (run : Returned (Snapshot.resolve base choices req site) u (next,selected) v) : Update base next := by
+theorem resolved (run : Returned (Snapshot.resolve base choices req site bundled) u (next,selected) v) : Update base next := by
   obtain ⟨physical,_,_,run⟩ := then_.mp run
   simp only [proceed] at run
   split at run <;> obtain ⟨eq,_⟩ := given.mp run <;> cases (Prod.mk.inj eq).1
