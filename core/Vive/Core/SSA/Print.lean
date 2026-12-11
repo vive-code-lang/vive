@@ -79,7 +79,7 @@ private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat
   let name := valueName slot
   let text := match site.instruction with
     | .step op yes no => operationText slot op ++
-      (if op matches .call _ _ _ (_ :: _) then s!" -> ok ^{yes}, err ^{no}, preflight ^{no}"
+      (if let some dst := preflight? site.instruction then s!" -> ok ^{yes}, err ^{no}, preflight ^{dst}"
        else if yes == pc+1 && g.heads[yes]? == some head then ""
        else if yes == no && !(op matches .call ..) then s!" -> ^{yes}"
        else s!" -> ok ^{yes}, err ^{no}")
