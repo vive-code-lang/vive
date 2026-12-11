@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Core.DeferredIndex
 import Vive.Core.Native.WorkerControls
 import Vive.Core.Native.TableShape
@@ -157,7 +158,8 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let admittedByteLoans := boundary.admitsByteLoans
   return {
     effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment, entryFP,
-    admittedFP, admittedByteLoans, controls, effectfulDrops, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
+    admittedFP, admittedByteLoans, controls, effectfulDrops,
+    procedureIds := Analysis.Indexed.firstPositions graph.procs (·.decl.name),
     zeroInputs := Thunk.mk (fun _ => ContextCalls.zeroInputs graph root),
     frames := {frames with interacting}}
 
