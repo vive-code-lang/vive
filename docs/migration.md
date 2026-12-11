@@ -103,8 +103,10 @@ For two ordinary locals with the same initial value, write
 
 After `let saved:word`, the call `invoke pair n edit saved ?`
 can read `edit saved` as one argument if `edit` is a fresh name.
-To pass two destinations, use `invoke pair(n, edit, saved)?`
-or declare both names first. The same rule applies to `move`.
+For two positional destinations, use `invoke pair(n, edit, saved)?`
+or declare both names first. For labeled arguments, use commas even
+if both names exist, as in `if try read(x:x, output:output, edit:edit)`.
+The same rules apply to `move`.
 To pass two owners, repeat the mode, as in
 `if try choose move first move second key`.
 
@@ -410,11 +412,17 @@ Keep the source and the rest of the command. Package commands stay the same.
 | Previous command | Command from the checkout root |
 | --- | --- |
 | `./vive run kernel.vive --input 10` | `./vive numeric run kernel.vive --input 10` |
+| `./vive --version` for the arithmetic control | `./vive numeric --version` |
 | `./surface/vive check FILE` | `./vive surface check FILE` for the Surface JSON report |
 | `core/.lake/build/bin/vive check FILE` | `./vive check FILE` for Core admission |
 | `./surface/vive run FILE --entry f --inputs '[10]'` | `./vive run FILE --entry f --inputs 10` |
 | `core/.lake/build/bin/vive run FILE f 10` | `./vive run FILE f 10` |
 | `core/.lake/build/bin/vive coverage FILE f` | `./dev coverage FILE f` to build and run the proof tools |
+
+To save a new [verification report](numeric-control.md#check-a-frontend-change),
+run `./vive verify > report.json` or
+`python3 scripts/verify_domains.py > domains.json`. Both commands leave
+the historical reports in `docs/vive/results/` unchanged.
 
 With the installed compiler, use `vive lsp` or `vive holes FILE`.
 In a checkout, run `./dev build viveLsp` before `./vive lsp` or
@@ -456,12 +464,17 @@ and the [numeric control](numeric-control.md) for build options.
 
 `./vive run FILE NAME` accepts `hex:0123` for a byte view and `span:10,20`
 for a read-only word span. Pass live inputs in declaration order.
-You can use `main` as the name of a procedure with borrowed inputs
-or a floating result. A closed service `main` still reports `rows`.
 For Boolean inputs use `true` or `false`. Boolean procedure results
-are 1 or 0, just as in C. One result keeps its scalar format. Zero or several results form an
-array. On refusal `result` is null. Earlier byte edits are still visible
-in `mutableBytes`. See [worked calls](../core/bench/host-results/README.md#compare-success-refusal-and-fault).
+are 1 or 0, just as in C. One result keeps its scalar format. Zero
+or several results form an array. On refusal `result` is null.
+Earlier byte edits are still visible in `mutableBytes`.
+See [worked calls](../core/bench/host-results/README.md#compare-success-refusal-and-fault).
+
+You can name a procedure with borrowed inputs or a floating result
+`main`. A closed service `main` still reports `rows`. For example,
+`fn main() -> a b:word = 1, 2` reports two rows.
+`fn main(n:word) -> a b:word = n, n` called with 2 reports
+`"result":[2,2]`.
 
 For a procedure with `f32` or `f64` inputs, pass a decimal such
 as `1.5` or an exact bit pattern such as `bits:0x3fc00000` for
