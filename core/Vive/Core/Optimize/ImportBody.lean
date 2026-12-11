@@ -5,7 +5,7 @@ import Vive.Core.Difference.Plan
 import Vive.Core.Check.Flow
 import Vive.Core.ValueInputs
 import Vive.Core.StoredWordPlan
-import Vive.Core.Optimize.Loops.Pricing
+import Vive.Core.Optimize.Loops.Work
 import Vive.Core.Optimize.TableScans.Lookup
 
 namespace Vive.Core.Optimizer.ImportBody
