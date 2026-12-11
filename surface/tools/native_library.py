@@ -7,7 +7,7 @@ import shutil
 import sys
 import tempfile
 
-from surface.tools.native_driver import command, tool, CORE
+from surface.tools.native_driver import command, licenses, tool, CORE
 from surface.tools import export_groups, native_link_layout
 from surface.tools.native_library_group import Selection
 
@@ -116,8 +116,9 @@ def build(args):
         command(native_link_layout.shared_library_command(cc, args.opt, CORE / 'runtime',
             files[description['header']], [exports / (s + '.c') for s in selection.symbols],
             library, link_flags))
-        files.update({'libvive.so': library, 'VIVE-LICENSE.txt': CORE.parent / 'LICENSE',
-                      'VIVE-NOTICE.txt': CORE.parent / 'NOTICE'})
+        notices = licenses()
+        files.update({'libvive.so': library, 'VIVE-LICENSE.txt': notices / 'LICENSE',
+                      'VIVE-NOTICE.txt': notices / 'NOTICE'})
         manifest = dict(schema_version=1, library=library.name, **description,
             calls=args.calls, optimization=args.opt, source_revision=plan['manifest']['revision'],
             files={name: dict(bytes=path.stat().st_size,
