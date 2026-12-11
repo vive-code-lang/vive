@@ -6004,6 +6004,12 @@ precedence. Write the input modes in the list. The result takes its
 type from the method, including the loan source under its local name.
 For a method returning <code>ref&lt;word&gt;@first</code>, the example borrows the first
 input <code>x</code>. Borrowing <code>y</code> fails the origin check.
+The input list expands named signatures before binding the result's
+lenders. Given <code>signature Loan data:ref&lt;word&gt;</code> and
+<code>signature Pair ..left:Loan ..right:Loan</code>, write
+<code>fn(..Pair) =&gt; &amp;left.data</code> or put <code>return &amp;left.data</code> in a block
+after <code>fn(..Pair) =&gt;</code>. If the method takes <code>..Pair</code>, its inherited
+input names include the same qualified paths in both body forms.
 <a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">Renamed inputs and result loan</a></p>
 <h4 id="inspecting-a-checked-declaration">Inspecting a checked declaration</h4>
 <p><code>./surface/vive core-api FILE</code> uses the running Surface compiler to obtain Core’s public <a href="../../core/spec/SPEC.html#declaration-queries">checked declaration query</a>. Standard names and paths follow the same project and bundled library lookup as <code>signature</code>. Use <code>./std/</code> to require a local file. Add <code>--within</code> for the entry file’s lexical view. Repeat <code>--select NAME</code> to return only the named procedures and the types they depend on. Selection preserves declaration order and happens after Core checks the entire graph. <a href="../tests/interfaces/README.md#query-adapter">Query examples and toolchain options</a></p>

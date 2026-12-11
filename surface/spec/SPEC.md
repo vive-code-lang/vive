@@ -6272,6 +6272,12 @@ precedence. Write the input modes in the list. The result takes its
 type from the method, including the loan source under its local name.
 For a method returning `ref<word>@first`, the example borrows the first
 input `x`. Borrowing `y` fails the origin check.
+The input list expands named signatures before binding the result's
+lenders. Given `signature Loan data:ref<word>` and
+`signature Pair ..left:Loan ..right:Loan`, write
+`fn(..Pair) => &left.data` or put `return &left.data` in a block
+after `fn(..Pair) =>`. If the method takes `..Pair`, its inherited
+input names include the same qualified paths in both body forms.
 [Renamed inputs and result loan](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 #### Inspecting a checked declaration
