@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Signatures.Projection
+import ViveProofs.Text.Qualified
+import ViveProofs.Text.Trim
 
 namespace ViveProofs.Signatures
 open Lean Vive.Surface Vive.Surface.Package Vive.Surface.Driver
@@ -18,7 +20,9 @@ theorem declaration (m : Interface) (n : Token) (ps : Array ParamDecl) (ty : Typ
       row.calls = [("import","import " ++ pkg ++ "." ++ m.name ++ " as " ++ alias ++ ";"),
                    ("expression",alias ++ "." ++ n.text ++ "(" ++
                      String.intercalate ", " (ps.toList.map fun p => p.name.text) ++ ")")] := by
-  repeat' first | apply And.intro | rfl
+  have package : (m.package.splitOn "@").head! = m.package.takeWhile (· != '@') :=
+    (Text.splitOn_head m.package '@').trans (Text.takeWhile ..).symm
+  simp [callableInfo,Id.run,Interface.qualifiedName,String.append_assoc,qualified,Text.short_eq,package]
 
 def access : ParamMode → String
   | .value => "val" | .view => "read" | .edit => "edit" | .take => "take"
@@ -31,7 +35,7 @@ theorem parameter_count : (callableInfo m n params t bs es).parameters.length = 
 
 theorem parameter_at {i : Nat} (hit : params[i]? = some p) (typed : p.type = some t) :
     (callableInfo m n params result bs es).parameters[i]? = some (parameter p t) := by
-  simp [callableInfo, Id.run, hit, typed, parameter, SignatureParameter.declared, SignatureParameter.value]
+  simp [callableInfo, Id.run, hit, typed, parameter, SignatureParameter.declared, SignatureParameter.declaredWith, SignatureParameter.value]
   cases p.mode <;> rfl
 
 /-- The complete key list for a compact package signature. -/

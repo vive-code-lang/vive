@@ -27,7 +27,7 @@ instance : LawfulBEq ParamMode where
 inductive Binders (role : ModuleRole) (s : Cursor) : Array Token → Cursor → Prop
   | absent (no : (token s).text ≠ "[") : Binders role s #[] s
   | single (op : (token s).text = "[") (source : role ≠ .interface)
-      (name : Name (advance s) n u) (cl : (token u).text = "]") :
+      (name : LocatedName (advance s) n u) (cl : (token u).text = "]") :
       Binders role s #[n] (advance u)
 
 def CanInfer (public_ : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl) :=
@@ -42,7 +42,7 @@ inductive ResultContract (pub : Bool) (role : ModuleRole) (bs : Array Token) (ps
 
 def TemplateOK (bs : Array Token) (ps : Array ParamDecl) (res : Option TypeRef) (s : Cursor) : Prop :=
   ∀ b, bs[0]? = some b → (∀ p ∈ ps, p.mode = .value ∧ p.type ≠ none) ∧
-    (∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool")) ∧
+    (∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool" ∨ v.text = "bool")) ∧
     ((token s).text = "{" ∨ (token s).text = "=>")
 
 inductive PackageExits (role : ModuleRole) (s : Cursor) : Array ExitDecl → Cursor → Prop
@@ -60,7 +60,7 @@ inductive Signature (pub : Bool) (role : ModuleRole) (bs : Array Token) (s : Cur
       Signature pub role bs s {typeParameters := bs, params := ps, result := res, effects := eff, exits := xs} t
 
 theorem binders_iff : Reads (typeParameters role) s bs t ↔ Binders role s bs t := by
-  simp [typeParameters, name_iff, -reads_identifier, reads_ite, and_assoc, exists_and_left]
+  simp [typeParameters, locatedName_iff, -reads_identifier, reads_ite, and_assoc, exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨op,src,n,u,name,cl,rfl,rfl⟩)
     · exact .absent no
@@ -84,11 +84,11 @@ theorem result_iff : Reads (resultContract pub role bs ps) s res t ↔ ResultCon
     | explicit arrow ty => exact .inr ⟨arrow,_,ty,rfl⟩
 
 private theorem result_name {res : Option TypeRef} {b : Token} :
-    (match res with | some (.named v) => (v.text == b.text || v.text == "Bool") | _ => false) = true ↔
-      ∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool") := by
+    (match res with | some (.named v) => (v.text == b.text || Vive.Surface.Intrinsic.boolean v.text) | _ => false) = true ↔
+      ∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool" ∨ v.text = "bool") := by
   cases res with
   | none => simp
-  | some ty => cases ty <;> simp
+  | some ty => cases ty <;> simp [Vive.Surface.Intrinsic.boolean]
 
 theorem checkTemplate_iff {v : Unit} : Reads (checkTemplate bs ps res) s v t ↔ TemplateOK bs ps res s ∧ s = t := by
   cases v

@@ -11,14 +11,17 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
-from cache import CacheRace, Store, publish, stamp
-from compiler import package_compiler, write
-from manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
-from regions import Regions
-from native import NativeBuild, publish_sources
-import toolchain
+# Direct invocations, including isolated wheel launches, start outside the package.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "tools.packages"
+
+from .admission import admit, installed_wheel, source_request, wheel_identity
+from .cache import CacheRace, Store, publish, stamp
+from .compiler import package_compiler, write
+from .contracts import public_contracts
+from .manifest import SDK_ROOT, lock, manifest_path, requested_member, resolve
+from .regions import Regions
 
 CORE = SDK_ROOT
 
@@ -52,16 +55,19 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             raise ValueError("--edits needs a source package")
         # The reader admits the root and its overlay against the same dependency images.
         deps = session.admit(packages[:-1], located=True)
-        request = source_request(root, deps.packages, deps.images, deps.indices, full=True)
+        request = source_request(root, deps.packages, deps, full=True)
         request["edits"] = str(args.edits.resolve())
         request["allowLocalRenaming"] = args.allow_local_renaming
         request["explain"] = args.explain
         return session.query("inspect-edits", request), None
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     project = session.admit(packages, located=located)
-    images, indices = project.images, project.indices
+    images = project.images
+    entry = args.entry
+    if entry and args.action in ("run", "inspect", "calls"):
+        header = images.header(root)
+        entry = requested_member(root, header, entry)
     if args.action == "calls":
-        entry = exported_member(root, images.header(root), args.entry) if args.entry and root.modules else args.entry
         return images.call_graph(packages, entry), None
     if args.action == "contract":
         header = images.header(root)
@@ -70,13 +76,15 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "signature":
         header = images.header(root)
-        query = dict(identity=root.identity, logical=header.get("logical", {}), entry=args.entry,
-                     templates=header.get("templates", []))
+        frames = signature_frames(root.identity, header, args.entry)
+        logical = logical_interfaces(images, packages) if frames else header.get("logical", {})
+        query = dict(identity=root.identity, logical=logical, entry=args.entry,
+                     templates=header.get("templates", []), frames=frames)
         return session.query("signature", query), None
     if args.action == "interface":
         header = images.header(root)
         public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
-        return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
+        return {"package": root.identity, "contracts": public_contracts(project.index(root), map(project.index, packages)),
                 **({"modules": header["logical"]} if header.get("logical") else {}),
                 **({"data": dict(symbols)} if (symbols := root.data_symbols) else {}),
                 "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
@@ -90,19 +98,49 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action in ("run", "inspect"):
         if not args.entry:
             raise ValueError(f"package {args.action} requires --entry MODULE.MEMBER")
-        name = exported_member(root, images.header(root), args.entry) if root.modules else args.entry
-        needed = images.call_index(packages).reachable([name])
-        query = dict(packages=images.link_inputs(packages, needed), root=name, inputs=args.inputs)
+        needed = images.call_index(packages).reachable([entry])
+        query = dict(packages=images.link_inputs(packages, needed), root=entry, inputs=args.inputs)
         if args.action == "run" and data.versions:
             refs = {r for p in packages for n, names in images.header(p).get("dataReads", {}).items()
                     if n in needed for r in names}
             query["byteFiles"] = data.files(sorted(refs))
-        query["entryRanges"] = images.header(root).get("entryRanges", {}).get(name, [])
+        query["entryRanges"] = images.header(root).get("entryRanges", {}).get(entry, [])
+        if args.surface:
+            logical = logical_interfaces(images, packages)
+            site = next((d["header"] for d in procedure_headers(root.identity, header)
+                         if d["procedure"]["name"] == entry), None)
+            query["valueCall"] = dict(identity=root.identity, entry=args.entry, logical=logical, site=site)
         return session.query(args.action, query), None
-    return NativeBuild(session, args, project, data).run()
+    return args.native.NativeBuild(session, args, project, data).run()
+
+
+def logical_interfaces(images, packages):
+    return {key: api for p in packages for key, api in images.header(p).get("logical", {}).items()}
+
+
+def procedure_headers(identity, header):
+    return (d for file in header["headers"] if file["file"].startswith(identity + "/")
+            for d in file["declarations"] if d["procedure"])
+
+
+def signature_frames(identity, header, entry):
+    """Select admitted physical headers by their public source names."""
+    modules = [m for m in header.get("logical", {}).values() if m["package"] == identity]
+    if modules:
+        selected = {symbol for m in modules for name, symbol in m["core"].items()
+                    if not entry or entry == m["module"] + "." + name}
+    else:
+        signatures = (m["signature"] for m in header["members"])
+        selected = {s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
+                    and (not entry or s["name"] == entry)}
+    if not selected:
+        return []
+    return [d for d in procedure_headers(identity, header) if d["procedure"]["name"] in selected]
 
 
 def build_target(args, root, name, entry):
+    from . import toolchain
+
     destination = root.path.parent / ".vive-build"
     if entry:
         if not name or Path(name).name != name or name in (".", ".."):
@@ -129,8 +167,12 @@ def build_target(args, root, name, entry):
     return argparse.Namespace(**{**vars(args), "action": "build", "kind": kind, "program": entry, "ldflag": flags}), products
 
 
+def builds_target(args):
+    return args.action in ("build", "test") or (args.action == "run" and not args.entry)
+
+
 def targets(args, root):
-    if args.action not in ("build", "run", "test") or (args.action == "run" and args.entry):
+    if not builds_target(args):
         return [(args, {})]
     programs = root.tests if args.action == "test" else root.binaries
     selection = args.test or args.bin
@@ -195,7 +237,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     if args.action == "emit":
         result["wait_seconds"] = waited
         result["check_seconds"] -= waited
-        publish_sources(args.output, product)
+        args.native.publish_sources(args.output, product)
     if args.action == "pack":
         root = packages[-1]
         out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
@@ -225,6 +267,7 @@ def main(args=None):
     target.add_argument("--bin", help="select a native program by name")
     target.add_argument("--test", help="select one native test by name")
     p.add_argument("--inputs", nargs="*", default=[])
+    p.add_argument("--surface", action="store_true", help="call a named package member with logical values")
     p.add_argument("--locked", action="store_true")
     p.add_argument("--profile", choices=("dev", "release"), default="release")
     p.add_argument("--target")
@@ -240,12 +283,15 @@ def main(args=None):
     p.add_argument("--provider-object", type=Path, action="append", default=[])
     p.add_argument("--emit-dir", type=Path)
     p.add_argument("--header", type=Path, help="write the library's public C declarations to this file")
-    p.add_argument("--body", action="append", default=[], help="also publish this checked procedure body, or *")
+    p.add_argument("--body", action="append", default=[],
+                   help="publish a checked body by procedure name or MODULE.MEMBER, or * for all available bodies")
     p.add_argument("--no-summaries", action="store_true", help="publish only mandatory admission facts and required bodies")
     p.add_argument("-o", "--output", type=Path)
     argv = list(sys.argv[1:] if args is None else args)
     separator = argv.index("--") if "--" in argv else len(argv)
     ns = p.parse_args(argv[:separator])
+    if ns.surface and (ns.action != "run" or not ns.entry):
+        p.error("--surface requires run --entry MODULE.MEMBER")
     if ns.cache_key is not None and ns.reuse_from:
         p.error("--cache-key selects a writable cache and cannot be combined with --reuse-from")
     if (ns.reuse_from or ns.seed_from) and ns.action not in ("emit", "build"):
@@ -279,6 +325,11 @@ def main(args=None):
         ns.ldflag += flags
     if ns.header and ns.action != "build":
         p.error("--header requires package build")
+    # Load native planning before starting the package timers. Reader commands skip it.
+    if builds_target(ns) or ns.action in ("emit", "pack", "loops"):
+        from . import native
+
+        ns.native = native
     ns.started = time.perf_counter()
     try:
         packages = resolve(ns.manifest, ns.feature)
@@ -312,6 +363,12 @@ def main(args=None):
                 print(f"{program.name}: exit {code}", file=sys.stderr)
                 failures += code != 0
             return int(failures != 0)
+        if ns.surface:
+            record = results[0]
+            code = {"ok": 0, "trap": 1, "rejected": 2, "tool-error": 3}[record["status"]]
+            print(json.dumps(record, separators=(",", ":"), ensure_ascii=False),
+                  file=sys.stderr if code >= 2 else sys.stdout)
+            return code
         print(json.dumps(results[0] if len(results) == 1 else {"targets": results}, indent=2))
         return 0
     except (ValueError, KeyError, OSError, sqlite3.Error) as e:

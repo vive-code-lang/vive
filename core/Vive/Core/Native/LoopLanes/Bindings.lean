@@ -55,9 +55,9 @@ def prepare (frame : LaneFrame p) (schedule : Grouping) (paired share : Bool) : 
     truncWord := fun p k value x =>
       let arg := if casts then s!"{LaneInputs.validTrunc p k x} ? {x} : 0" else x
       let signed := if facts.kind p k value == .u64 then "" else "(int64_t)"
-      s!"(uint64_t){signed}vv_ieee_{p.spelling}({arg})",
+      s!"(uint64_t){signed}{p.cLoad arg}",
     scalar := fun op => scalarExpression id id op,
-    extent := fun view => s!"(uint64_t){frame.place view}.len",
+    extent := frame.extent,
     term := SignedLanes.word narrow }
   let floating := {exprs with
     word := inputs.word

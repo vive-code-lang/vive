@@ -67,7 +67,7 @@ end Vive.Surface.Frame.Interface
 
 namespace Vive.Surface.Frame
 
-def placeKeywords := ["fn","signature","extern","struct","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
+def placeKeywords := ["fn","signature","extern","host","struct","packed","variant","type","private","mobile","policy"] ++ Interface.keywords
 
 end Vive.Surface.Frame
 

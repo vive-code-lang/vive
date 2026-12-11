@@ -6,9 +6,7 @@ private record SliceIter<T> anchored slice<T> front end:word
 
 places: word
 
-places iter:SliceIter<T>@data
-places item:ref<T>@data
-places data:slice<T>
+places iter:SliceIter<T>@data item:ref<T>@data data:slice<T>
 
 fn slice_iter<T> edit data -> iter
   first = 0

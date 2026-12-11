@@ -117,6 +117,19 @@ def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Opti
 def commonArithmetic (op : String) :=
   ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^"].contains op
 
+/-- A bare integer literal takes its domain from the other operand or the
+    destination. Only a negative value needs a signed default. -/
+def negatedInteger? : Expr → Option Nat
+  | .unary {text := "-", ..} (.literal _ n) => some n
+  | _ => none
+
+def integerAtom (e : Expr) := (e matches .literal ..) || (negatedInteger? e).isSome
+def negativeAtom (e : Expr) := (negatedInteger? e).any (· != 0)
+
+/-- Two integer literals need a signed domain if either is negative. -/
+def signedLiterals (a b : Expr) :=
+  (negativeAtom a && integerAtom b) || (negativeAtom b && integerAtom a)
+
 private def untyped : Expr → Bool
   | .literal .. | .boolean .. | .unary _ (.literal ..) => true
   | .call t ⟨[e]⟩ => wordConstructor t.text && untyped e
@@ -130,8 +143,9 @@ def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
   let (b,a) ← if widen then
       shapes.integerOperands right left (known rhs right) (known lhs left) fun _ ty _ => pure ty
     else pure (right,left)
-  if shapes.fixedInteger a then return a
-  if shapes.fixedInteger b then return b
+  -- A typed peer takes precedence over a literal's inferred width.
+  if shapes.fixedInteger a && (!integerAtom lhs || integerAtom rhs) then return a
+  if shapes.fixedInteger b && (!integerAtom rhs || integerAtom lhs) then return b
   return (shapes.floatPair? a b).getD "word"
 
 def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=

@@ -1,0 +1,44 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical.Calls
+import Vive.Surface.Frame.Operands
+
+/-! Read one lexical group in the enclosing scope. The lowerer and
+    correspondence reader each decide how to initialize its places. -/
+namespace Vive.Surface.Frame
+
+/-- A leading keyword such as `using` has its own reader. -/
+def typedBinding? (c : Cursor) : Option Nat := do
+  let next := c.pos+1
+  let stop := Logical.Calls.through c.tokens.size (fun j => placeName c.tokens[j]!.text) next
+  let eq ← Logical.typedInitializer? c.tokens (stop-1)
+  let head := c.tokens[c.pos]!.text
+  guard (stop == next || (placeName head && !Logical.Calls.reserved.contains head))
+  return eq
+
+/-- A physical frame can also declare a local table of byte descriptors. -/
+def localInitializer : Parse Expr := do
+  if !(← get).logicalFrame && (← peek).text == "[" then
+    return ← Surface.Parser.brackets valueExpression
+  valueExpression
+
+def localAnnotation : Parse (Option String) := do
+  if ← Surface.accept ":" then some <$> parseWord [",",";","=",":="] else pure none
+
+structure LocalGroup where
+  first : Token
+  rest : List Token
+  ty? : Option String
+  initial? : Option Expr
+
+open scoped Vive.Surface.Pass.Recursion in
+def localGroup (compact : Bool) : Parse LocalGroup := do
+  let first ← parseName
+  discard <| Surface.accept "?"
+  let mut rest := []
+  while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← parseName) :: rest
+  let ty ← localAnnotation
+  let op := if compact then ":=" else "="
+  let initial ← if ← Surface.accept op then some <$> localInitializer else pure none
+  return ⟨first,rest.reverse,ty,initial⟩
+
+end Vive.Surface.Frame

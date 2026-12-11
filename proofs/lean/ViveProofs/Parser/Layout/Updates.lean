@@ -49,33 +49,30 @@ private theorem scanned (made : scan path ts i copied out = .ok result)
     have here : p ts[i]!.toSite := by
       simpa only [getElem!_pos ts i live] using h.item live
     split at made
-    · apply scanned made h
-      split <;> simp [prior,-Array.toList_extract,h.extract,here,anchored h (by omega)]
+    · dsimp only at made
+      split at made
+      · contradiction
+      · rename_i target indices args c _
+        have both := fun stop => captured h (by omega) (dest:=#[]) Sites.nil
+          (out:=out ++ ts.extract copied stop)
+          (by simp [prior,-Array.toList_extract,h.extract]) target indices
+        apply scanned made h
+        split <;> simp [both,-Array.toList_extract,h.extract,here]
     · split at made
-      · dsimp only at made
-        split at made
-        · contradiction
-        · rename_i target indices args c _
-          have both := fun stop => captured h (by omega) (dest:=#[]) Sites.nil
-            (out:=out ++ ts.extract copied stop)
-            (by simp [prior,-Array.toList_extract,h.extract]) target indices
-          apply scanned made h
-          split <;> simp [both,-Array.toList_extract,h.extract,here]
+      · apply scanned made h
+        simp [prior,-Array.toList_extract,h.extract,here]
       · split at made
-        · apply scanned made h
-          simp [prior,-Array.toList_extract,h.extract,here]
         · split at made
-          · split at made
-            · contradiction
-            · rename_i fields c _
-              have ne : 0 < ts.size := by omega
-              have both := captured h ne (dest:=#[]) Sites.nil (out:=out ++ ts.extract copied i)
-                (by simp [prior,-Array.toList_extract,h.extract]) fields.target fields.indices
-              dsimp only at made
-              rw [bind_result] at made
-              obtain ⟨_,fields,tail⟩ := made
-              exact scanned tail h (assigned fields h ne both.1 both.2)
-          · exact scanned made h prior
+          · contradiction
+          · rename_i fields c _
+            have ne : 0 < ts.size := by omega
+            have both := captured h ne (dest:=#[]) Sites.nil (out:=out ++ ts.extract copied i)
+              (by simp [prior,-Array.toList_extract,h.extract]) fields.target fields.indices
+            dsimp only at made
+            rw [bind_result] at made
+            obtain ⟨_,fields,tail⟩ := made
+            exact scanned tail h (assigned fields h ne both.1 both.2)
+        · exact scanned made h prior
   · rw [←Except.ok.inj made]
     split <;> simp [h,prior,-Array.toList_extract,h.extract]
 termination_by ts.size-i

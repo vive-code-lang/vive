@@ -12,7 +12,7 @@ private theorem build_before (d : Proc) (code : Array Instr) (calls : SSA.Signat
   have ty (s : Slot) : (unpool s).ty = s.ty := by unfold unpool; split <;> rfl
   have live (s : Slot) : (unpool s).live = s.live := by unfold unpool; split <;> rfl
   have home (s : Slot) : (unpool s).placeHome = s.placeHome := by unfold unpool; split <;> rfl
-  refine SSA.build_layout ?_ ?_ ?_ rfl ?_ rfl rfl rfl
+  refine SSA.build_layout ?_ ?_ ?_ rfl ?_ rfl rfl
   · funext i
     have t (d : Proc) : Slot.typeAt? d.slots.toArray i = (d.slots.map (·.ty))[i]? := by simp [Slot.typeAt?]
     rw [t,t]
@@ -20,7 +20,8 @@ private theorem build_before (d : Proc) (code : Array Instr) (calls : SSA.Signat
   · simp [SSA.scopedReads,beforePromising,Proc.slots,Function.comp_def,ty,home]
   · simp [beforePromising,Proc.slots,List.map_toArray,Function.comp_def,live]
   apply Thunk.ext
-  simp [SSA.Builder.cleanup,beforePromising,Proc.slots,ValueInputs.retained,List.zipIdx_append,List.zipIdx_map,
+  unfold SSA.Builder.cleanup ValueInputs.cleanup ValueInputs.clearing
+  simp [beforePromising,Proc.slots,ValueInputs.retained,List.zipIdx_append,List.zipIdx_map,
     List.filterMap_map,Function.comp_def,ty]
 
 /-- Literal pooling and inherited promises commute with SSA construction. -/

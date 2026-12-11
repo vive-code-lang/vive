@@ -9,10 +9,11 @@ import Vive.Surface.Driver.Module
 namespace Vive.Surface.Authoring
 open Lean
 
-private def sources (p : Program) (names : Resolve.Names) : Sources :=
+private def sources (p : Program) (names : Thunk Resolve.Names) : Sources :=
   let documents := Std.HashMap.ofList <| p.graph.modules.toList.map fun u =>
     (u.label,Thunk.mk fun _ => Document.ofString u.source)
   let origin? : String → Option Origin := fun name => do
+    let names := names.get
     if p.operations.isSome then
       let root := names.modules.get! names.root
       let decl ← root.declarations[name]?
@@ -33,38 +34,42 @@ private def valueSelector (p : Program) (names : Thunk Resolve.Names) (name : St
   let .ok (owner,n,some _) := Resolve.member ns scope ((Site.atPosition 1 1).token name) | return name
   return ns.canonical owner.unit.parsed.name.text n false
 
-private def selectContext (p : Program) (obj : Json) : Except String Json := do
+private def query (obj : Json) : Except String ContextQuery := do
+  let entry ← obj.getObjValAs? String "entry"
+  return {
+    entry, expand := (obj.getObjValAs? (Array String) "expand").toOption.getD #[],
+    dependencies := enabled obj "dependencies", structured := enabled obj "context",
+    fullSource := enabled obj "full_source"}
+
+private def selectContext (p : Program) (obj : Json) (q : ContextQuery)
+    (frames? : Option CheckedFrames := none) : Except String Json := do
   let names := Thunk.mk fun _ => Resolve.Names.collect p.graph
-  let selector := valueSelector p names
-  let entry := selector (← obj.getObjValAs? String "entry")
-  let expand := ((obj.getObjValAs? (Array String) "expand").toOption.getD #[]).map selector
-  let details := enabled obj "context"
-  let full := enabled obj "full_source"
-  let selected := p.checked.functions.filter (·.decl.name.text == entry)
+  let q := q.resolve (valueSelector p names)
+  let q := if let some frames := frames? then q.resolve frames.selector else q
+  let selected := p.checked.functions.filter (·.decl.name.text == q.entry)
   let internalBytes := Driver.string? obj "profile" == some "control"
   let sourceProfile := Ownership.checkedSourceProfile p (if internalBytes then "control" else "readonly-bytes")
-  let profile := (p.operations.map (·.profile)).getD (Driver.profile selected internalBytes)
+  let profile := if frames?.any (·.members.contains q.entry) then "frame"
+                 else (p.operations.map (·.profile)).getD (Driver.profile selected internalBytes)
   let mut answer := Json.mkObj [("profile",toJson profile),("source_profile",toJson sourceProfile)]
   if let some authority := Ownership.scopeAuthority p then answer := answer.setObjVal! "authority" authority
-  unless details do return answer
-  let docs := sources p names.get
+  unless q.structured || q.fullSource do return answer
+  let docs := sources p names
   let mut fullFacts := Json.mkObj []
   if let some ops := p.operations then
-    let desc ← operationContext docs ops entry expand
+    let (desc,facts) ← operationContext docs ops q
     answer := answer.setObjVal! "description" desc
-    if full then
-      let all ← operationContext docs ops entry (ops.members.map (·.name.text))
-      fullFacts := Json.mkObj [("operation_contracts", ← all.getObjVal? "functions"),("omitted_functions",toJson 0)]
+    fullFacts := facts
   else
-    let (description,hostRoots) ← describe docs p.checked entry expand (enabled obj "dependencies")
+    let (description,hostRoots) ← describe docs p.checked q frames?
     let hs ← Driver.hostSchemasFor p.provider hostRoots
     answer := answer.setObjVal! "description" (if hs.isEmpty then description else description.setObjVal! "hosts" (.arr hs))
-    if full then
+    if q.fullSource then
       let roots := p.checked.functions.flatMap fun f => f.params.filterMap fun (_,t) =>
         match t with | .host n => some n | _ => none
       let hs ← Driver.hostSchemasFor p.provider roots
       unless hs.isEmpty do fullFacts := fullFacts.setObjVal! "hosts" (.arr hs)
-  if full then answer := answer.setObjVal! "source_context" fullFacts
+  if q.fullSource then answer := answer.setObjVal! "source_context" fullFacts
   return answer
 
 private def reply (selected : Except String Json) : IO Json := do
@@ -74,30 +79,37 @@ private def reply (selected : Except String Json) : IO Json := do
     if err.startsWith "E_ENTRY: " then return Json.mkObj [("selection_error",toJson (err.drop 9))]
     throw <| IO.userError err
 
-/-- The file list and the selected bodies must describe the same admission.
-    For mixed modules, check physical declarations before projecting value bodies. -/
-private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions) : IO Json := do
+private def frameContext (input : Driver.FrameRequest.Input) (files : CapturedSources)
+    (obj : Json) (q : ContextQuery) : Except String Json := do
+  let frames ← checkedFrames input files q.structured
+  if let some p := input.values? then
+    return ← selectContext {toFrontend := p} obj q (some frames)
+  let (desc,_) ← describe {moduleName := input.name} {types := {}, functions := #[]}
+    (q.resolve frames.selector) (some frames)
+  return Json.mkObj [("profile","frame"),("description",desc)]
+
+/-- The selected bodies and file list come from the same admission, including
+    a value-only entry file that imports a place procedure. -/
+private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions)
+    (session? : Option Provider.Session) : IO Json := do
   let text ← Driver.stringField obj "source"
-  let (answer,files) ← if Source.isPhysicalSource text then do
-    let input ← Driver.FrameRequest.load path text obj
+  let q ← IO.ofExcept (query obj)
+  let source ← Driver.FileInput.read path options (some text)
+  let select := do
+    if let .modules graph := source then
+      if graph.frames.isEmpty then
+        let prog ← Program.ofGraph graph options session?
+        return (selectContext prog obj q,CapturedSources.ofGraph prog.graph)
+    let input ← Driver.FrameRequest.load path source obj
     let files := input.sources
-    let entry ← Driver.stringField obj "entry"
-    let scope ← IO.ofExcept <| input.files.callScope input.root.file.get!
-    if frameEntry input scope entry then
-      let expand := (obj.getObjValAs? (Array String) "expand").toOption.getD #[]
-      pure (frameContext input scope files entry expand (enabled obj "dependencies"), files)
-    else
-      let graph ← IO.ofExcept <| ModuleGraph.restore files.capture files.texts
-      pure (selectContext (← Program.ofGraph graph options) obj,files)
-  else do
-    let prog ← Program.loadWith path options
-    pure (selectContext prog obj, CapturedSources.ofGraph prog.graph)
+    return (frameContext input files obj q,files)
+  let (answer,files) ← select
   let value ← reply answer
   let lib ← ModuleGraph.libraries
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
-def request (operation : String) (obj : Json) : IO Json := do
+def request (operation : String) (obj : Json) (session? : Option Provider.Session := none) : IO Json := do
   if operation == "authoring-operations" then
     let provider ← IO.ofExcept <| Provider.Catalog.ofJson (← IO.ofExcept <| obj.getObjVal? "providerInterface")
     for name in (← IO.ofExcept <| obj.getObjValAs? (Array String) "entries") do
@@ -106,11 +118,11 @@ def request (operation : String) (obj : Json) : IO Json := do
   if operation != "authoring-context" && operation != "authoring-sites" then return ← parseRequest operation obj
   let path ← Driver.stringField obj "path"
   let options ← IO.ofExcept (Driver.moduleOptions obj)
-  if enabled obj "snapshot" then return ← snapshotContext path obj options
+  if enabled obj "snapshot" then return ← snapshotContext path obj options session?
   let prog ← if let some topology := Driver.field? obj "capture" then do
     let captured ← IO.ofExcept <| fromJson? topology
-    Program.ofGraph (← IO.ofExcept <| ModuleGraph.restore captured options.files) options
-  else Program.loadWith path options
+    Program.ofGraph (← IO.ofExcept <| ModuleGraph.restore captured options.files) options session?
+  else Program.loadWith path options (session? := session?)
   if operation == "authoring-sites" then
     let unit := prog.graph.modules[0]!
     let mut names := {}
@@ -118,6 +130,6 @@ def request (operation : String) (obj : Json) : IO Json := do
       if unit.label == org.label then names := names.insert org.name n
     return sites unit.parsed prog.checked prog.ownership names (Driver.string? obj "entry")
       ((Driver.string? obj "sourceName").getD unit.label)
-  reply (selectContext prog obj)
+  reply (selectContext prog obj (← IO.ofExcept (query obj)))
 
 end Vive.Surface.Authoring

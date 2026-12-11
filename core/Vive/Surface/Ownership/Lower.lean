@@ -53,13 +53,15 @@ private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Uni
         dispose arm.fields
 
 private def track (s : Site) (ty : Ty) (home : String) (policy : Option FailurePolicy := none) : Emit Unit := do
-  if (← read).types.isPending ty then return
-  let outer ← ownerRefusal
+  if (← read).types.isPending ty then
+    modify fun b => {b with owners := {home, trap := none} :: b.owners}
+    return
+  let outer ← ownerRefusal s
   let cleanup ← fresh; let ready ← fresh
   jump s ready; mark s cleanup
   clean s ty home outer
   mark s ready
-  let owner := {home, trap := cleanup, onError := policy.map (ty,·)}
+  let owner := {home, trap := some cleanup, onError := policy.map (ty,·)}
   modify fun b => {b with owners := owner :: b.owners}
 
 private def bindOwner (n : Token) (ty : Ty) (home : String) (policy : Option FailurePolicy := none) : Emit Unit := do
@@ -153,7 +155,7 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
       | some name => pure #[← vacant name]
       | none => (Array.range (c.types.width ty)).mapM fun _ => slot
     let done_ ← fresh
-    for arm in providerArms c.types ty p homes yes no do
+    let publish := fun (arm : Arm) => do
       resume arm.label
       if storage.isSome then
         let mut payload := #[]
@@ -167,8 +169,9 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
         moveTo s outputs[0]! (toString arm.ordinal)
         for i in [1:outputs.size] do moveTo s outputs[i]! (actual[i-1]?.getD "0")
       for home in arm.release do emit s ["drop",home]
-      jump s done_
-    mark s done_
+    let (ok,err) := providerArms c.types ty p homes yes no
+    publish ok; jump s done_
+    publish err; mark s done_
     return Value.ofOperands outputs (if storage.isSome then .place else kindOf c.types ty)
   let some l := c.links[sym]? | problem s "S_CALL" s!"missing checked owner call '{sym}'"
   let mut actuals := values
@@ -261,7 +264,8 @@ private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (
         transferArgs name.text values
         let yes ← fresh; let no ← fresh
         let (homes,_) ← callFrame expr.site p (values.flatMap (·.operands)) yes no
-        return providerArms c.types ty p homes yes no
+        let (ok,err) := providerArms c.types ty p homes yes no
+        return #[ok,err]
   let source ← eval expr
   removeDuty source.operand
   destruct site ty source.operand
@@ -372,7 +376,7 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
     if policy == .replace then
       let keep ← fresh; let replace_ ← fresh
       emit s ["eq",v.operand,"0","->",keep,replace_]
-      mark s replace_; Aggregate.assignWords s carry v.tail; jump s keep; mark s keep
+      mark s replace_; Aggregate.assignWords s carry v.tail; mark s keep
   if let some physical := coreType? c.types returnTy then
     let result ← vacant physical
     inject s "Err" carry result

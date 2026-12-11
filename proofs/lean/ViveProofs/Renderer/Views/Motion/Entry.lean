@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Motion.Record
 import Vive.Core.Native.ViewC.Motion.Frame
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 
 /-! Each word required at the entry is an initialized source
     parameter, carried by the worker's corresponding object. -/

@@ -3,7 +3,8 @@ import Vive.Identifier.Fresh
 import Vive.Source.Dispatch
 import Vive.Source.Targets
 import Vive.Std.Primitives
-import Vive.Core.Methods
+import Vive.Core.Methods.Diagnostic
+import Vive.Core.SourceScope
 
 namespace Vive.Core.Check
 
@@ -34,7 +35,7 @@ def expand (scope : ProcedureScope) (p : Proc) (pc : Nat) (line : Line) :
   let mut blocks := #[]
   for (target,i) in arms.zipIdx do
     let callee ← scope.resolveCall p.layoutSite target
-    unless Methods.sameFrame original [] callee do throw "dispatch targets must have the same input and output slot types"
+    unless Methods.sameFrame original [] callee do throw ("dispatch target " ++ Methods.frameMismatch original [] callee)
     let arm := s!"dispatch {pc} arm {i}"
     let next := if i+1 == arms.length then bad else name (i+1)
     let test := {line with content := ["eq",request.tag,toString i,"->",arm,next]}

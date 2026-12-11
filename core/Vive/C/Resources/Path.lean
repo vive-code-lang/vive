@@ -28,7 +28,7 @@ private def select : Scalar.Tokens → Option (Selector × Scalar.Tokens)
     return (key,ts)
   | _ => none
 
-def Path.read (ts : Scalar.Tokens) := Destructors.actions select ts.length ts
+def Path.read (ts : Scalar.Tokens) := Scalar.TokenReader.many select ts
 
 def Selector.ordinal : Selector → Nat
   | .field n | .item n => n

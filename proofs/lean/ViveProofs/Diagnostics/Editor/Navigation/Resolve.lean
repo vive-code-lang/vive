@@ -27,7 +27,7 @@ theorem retained {key name : String} (i : Index) (names : SymbolLookup) (found :
 def Chosen (i : Index) (p : Pos) (t : Token) (name : String) (loc : Range) (sym : Symbol) (hit : Range) :=
   (i.uses[loc.start]? = some sym ∧ loc = hit) ∨
   (i.uses[loc.start]? = none ∧ Vive.Identifier.valid t.text ∧
-    Member i (i.memberScope i.doc ((i.scope p)[·]?) name (i.doc.before loc.end).2) name sym ∧
+    Member i (i.memberScope i.doc (i.tokenScope p t name ((i.scope p)[·]?)) name (i.doc.before loc.end).2) name sym ∧
     (⟨(i.doc.before loc.end).2,loc.end⟩ : Range) = hit)
 
 def Choice (i : Index) (p : Pos) (t : Token) (s : Symbol) (r : Range) :=

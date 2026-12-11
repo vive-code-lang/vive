@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Reexports
 import ViveProofs.Effects.Package.Scope
-import ViveProofs.Text.Join
+import ViveProofs.Text.Qualified
 
 /-! Reexported nominal references select a module by its stable
     origin. Qualified spellings preserve their source components. -/
@@ -63,23 +63,7 @@ theorem qualifier_eq {s : Scope} {here owner : Interface} :
   unfold reexportQualifier
   cases probe : s.binding? here owner.qualifiedName <;> simp [Except.toOption]
 
-theorem joined (clean : '.' ∉ label.toList) : qualified (q ++ "." ++ label) = some (q,label) := by
-  have parts := Text.split_last q '.' clean
-  have eq := Text.split_join q '.'
-  have ne := ((Text.splitOn_iff q '.').mp rfl).nonempty
-  change (q ++ "." ++ label).splitOn "." = q.splitOn "." ++ [label] at parts
-  change String.intercalate "." (q.splitOn ".") = q at eq
-  change q.splitOn "." ≠ [] at ne
-  have last (xs : List String) : (xs ++ [label]).getLast! = label := by
-    cases xs with
-    | nil => rfl
-    | cons x xs =>
-      change ((x :: xs) ++ [label]).getLast _ = label
-      rw [List.getLast_append]
-      simp
-  simp only [qualified,parts,List.dropLast_concat,last,eq]
-  cases list : q.splitOn "." with
-  | nil => contradiction
-  | cons head tail => cases tail <;> rfl
+theorem joined (clean : '.' ∉ label.toList) : qualified (q ++ "." ++ label) = some (q,label) :=
+  Text.qualified_join clean
 
 end ViveProofs.Effects.Package

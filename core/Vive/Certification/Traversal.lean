@@ -29,4 +29,21 @@ where
     else return ⟨fun i => done i (Nat.lt_of_lt_of_le i.isLt (Nat.le_of_not_gt inside))⟩
   termination_by n - pos
 
+/-- An array certificate gives the obligation directly at each successful
+    indexed lookup. Its decision walks the array in order. -/
+def Every (xs : Array α) (P : Nat → α → Prop) : Prop :=
+  ∀ ⦃i x⦄, xs[i]? = some x → P i x
+
+@[inline] instance (xs : Array α) (P : Nat → α → Prop) [∀ i x, Decidable (P i x)] :
+    Decidable (Every xs P) :=
+  decidable_of_iff (xs.size.all fun i _ => decide (P i xs[i])) (by
+    rw [Nat.all_eq_finRange_all, List.all_eq_true]
+    constructor
+    · intro ok i x hit
+      obtain ⟨h,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
+      let j : Fin xs.size := ⟨i,h⟩
+      exact of_decide_eq_true (ok j (List.mem_ofFn.mpr ⟨j,rfl⟩))
+    · intro ok i _
+      exact decide_eq_true (ok (Array.getElem?_eq_getElem i.isLt)))
+
 end Vive.Certification

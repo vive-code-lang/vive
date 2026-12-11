@@ -3,14 +3,19 @@ import Vive.Core.SSA.IR
 import Vive.Core.SSA.Index
 import Vive.Core.ValueInputs
 import Vive.ControlFlow.Reachable
+import Vive.Source.LayoutQuery
 
 /-! Index the definitions and predecessor edges used to name frame values. -/
 namespace Vive.Core.SSA.Builder
 
-/-- Size, alignment and view stride can change when a generic body is
-    specialized. Only an explicit word assignment promises a stable literal. -/
+/-- Layout results can change during specialization. Keep each query's
+    identity, even when concrete queries yield the same word. -/
 def deferredLiteral (d : Proc) (pc : Nat) : Bool :=
-  !d.params.isEmpty && d.body[pc]?.any (fun row => row.words.head? != some "set")
+  d.body[pc]?.any fun row =>
+    match row.words with
+    | "read.place" :: _ :: _ :: "stride" :: _ => true
+    | op :: _ => (Source.LayoutQuery.fromOp? op).isSome
+    | _ => false
 
 def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
   if deferred pc then .result pc dst true else .literal n
@@ -33,6 +38,17 @@ private def retainedSet (width : Nat) (positions : List Nat) : Retained :=
   · exact congrArg Retained.mk (funext fun _ => Std.HashSet.contains_ofList.symm)
   · rfl
 
+/-- Shared references and retained inputs keep their names. Other actuals
+    publish a result or become vacant on each exit. -/
+def SiteEffects.argument (effects : SiteEffects) (pc i : Nat) (f : Formal) (preserved : Bool) :=
+  if preserved then
+    if f.input then effects.read i else effects
+  else
+    let result := fun (ok : Bool) =>
+      let live := f.occupied (if ok then .success else .refusal)
+      Definition.value (if live then .result pc i ok else .vacant)
+    effects.define i f.input (result true) (result false)
+
 def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     (returns : List Nat) (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
   let .step op .. := ins | return {reads := returns}
@@ -44,11 +60,7 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     let mut effects := SiteEffects.start formals.size
     for (i,j) in args.zipIdx do
       let f := formals[j]!
-      if f.input then effects := effects.read i
-      unless f.sharedReference || kept.contains j do
-        for ok in [true,false] do
-          let live := f.occupied (if ok then .success else .refusal)
-          effects := effects.write ok i (.value (if live then .result pc i ok else .vacant))
+      effects := effects.argument pc i f (f.sharedReference || kept.contains j)
     for win in windows do
       for a in [win.start,win.count] do
         if let .reg i := a then effects := effects.read i
@@ -60,7 +72,7 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     | _ => .value (.result pc i true)
   -- Primitive operands write only the success edge and never need a table.
   let read := fun (s : SiteEffects) i => inline ({s with slots := none}.read i)
-  let write := fun (s : SiteEffects) i v => inline ({s with slots := none}.write true i v)
+  let write := fun (s : SiteEffects) i v => {s with success := (i,v)::s.success, slots := none}
   let slot := fun (s : SiteEffects) role i => match role with
     | .read | .address => read s i
     | .write => write s i (value i)
@@ -132,10 +144,7 @@ def returned (d : Proc) : Core.Instr → List Nat :=
   fun
     | .ret true => onSuccess.get | .ret false => onRefusal.get | _ => []
 
-def cleanup (d : Proc) :=
-  let slots := d.slots.toArray
-  Thunk.mk fun _ => slots.toList.zipIdx.filterMap fun (s,i) =>
-    if (s.ty == .word || s.ty == .owner) && !ValueInputs.retained d i then some i else none
+def cleanup (d : Proc) := Thunk.mk fun _ => ValueInputs.cleanup d
 
 def active (code : Array Core.Instr) :=
   (Vive.ControlFlow.reachable code.size fun pc =>

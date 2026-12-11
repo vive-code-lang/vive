@@ -90,7 +90,6 @@ theorem wrapper_included (l : Native.Lowering)
   generalize l.planWorkers _ _ = plan at ok
   rcases plan with ⟨read,workers⟩
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,done⟩ := Result.bind_ok ok
   cases done
   intro x hx

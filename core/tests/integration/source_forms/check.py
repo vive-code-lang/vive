@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 CORE = Path(__file__).resolve().parents[3]
 VIVE = CORE / ".lake/build/bin/vive"
-DIMS = """proc dimensions in packed:word w?:word h?:word ok = w h err =
+DIMS = """proc dimensions(packed w? h?:word) ok = w h err =
   eq packed 0 -> missing ready
 ready:
   and w packed 255
@@ -30,8 +30,20 @@ missing:
   return err
 end
 """
+REPEATED_INPUT = """private proc consume(val first second:word) ok - err -
+  drop first
+  drop second
+  return ok
+end
+
+proc keep in result input:word ok = result:word err =
+  call consume input input ?
+  set result input
+  return ok
+end
+"""
 BORROW = """private record Box item:word
-proc choose in left:ref<Box> right:ref<Box> found?:ref<word>@left ok = found:ref<word>@left err =
+proc choose(left right:ref<Box>, found?:ref<word>@left) ok = found:ref<word>@left err =
   ref.field found left item
   return ok
 end
@@ -44,6 +56,11 @@ def reject(path, source, error):
     assert result.returncode == 1 and error in result.stderr, (error, result.stderr)
 
 
+def method_api(path, header):
+    path.write_text(f"method find<T>{header}\n")
+    return json.loads(subprocess.check_output([CORE / ".lake/build/bin/surfaceCompiler", "api", path]))
+
+
 def main():
     with TemporaryDirectory() as directory:
         path = Path(directory) / "dimensions.vive"
@@ -52,9 +69,9 @@ def main():
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
         reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
-        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected ;, found =")
+        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected an identifier, found '='")
         reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "explicitly typed physical caller place")
-        reject(path, DIMS.replace("w?:word", "w??:word"), "invalid name 'w?'")
+        reject(path, DIMS.replace("w?", "w??"), "invalid name 'w?'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w missing"), "unknown exit slot 'missing'")
@@ -73,6 +90,14 @@ end
 """)
             actual = subprocess.check_output([VIVE, "run", path, "main", "42"], text=True)
             assert json.loads(actual) == {"status": "ok", "result": 42}, actual
+        lookup = method_api(path, "(key item?:T) ok = item err =")
+        assert lookup == method_api(path, " in key:T item?:T ok = item err =")
+        assert lookup["fingerprint"] != method_api(path, "(key item?:T) ok = item err = item")["fingerprint"]
+        bounded = method_api(path, " in key:range<1,99> item?:T ok = item err =")
+        assert bounded == method_api(path, "(key:range<1,99>,item?:T) ok = item err =")
+        path.write_text(REPEATED_INPUT)
+        actual = subprocess.check_output([VIVE, "run", path, "keep", "42"], text=True)
+        assert json.loads(actual) == {"status": "ok", "result": 42}, actual
         path.write_text(BORROW)
         subprocess.run([VIVE, "check", path], capture_output=True, check=True)
         reject(path, BORROW.replace("@left err", "@right err"), "wrong loan origin")

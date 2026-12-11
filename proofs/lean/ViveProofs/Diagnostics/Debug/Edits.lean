@@ -78,6 +78,8 @@ theorem pruned (ran : prune q = .ok out) : SourcePC q.code out.code := by
   · cases ran; exact .refl _
   simp only [pure_bind,Std.Range.forIn'_eq_forIn'_range'] at ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+  split at ran
+  · cases ran; exact .refl _
   obtain ⟨⟨changed,code⟩,scan,ran⟩ := Result.bind_ok ran
   have kept := SourceRows.loop' (fun s : State => SourcePC q.code s.snd) scan (.refl _) (by
     rintro i h ⟨b,rows⟩ old

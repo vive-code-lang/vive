@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.System.State
 import Vive.Core.Reference.Interleaving.Runnable.Alignment
-import Vive.Core.Reference.FrameOccupancy.Ready.Operands
+import Vive.Core.Reference.Interleaving.Runnable.Operands
+import Vive.System.State
 
 /-! Bank operations see physical words and owners from the current
     frame. Empty scratch, invalid indices and rejected views all have
@@ -10,16 +12,6 @@ open Scheduler (Activation World physical)
 open FrameOccupancy.Composition
 
 variable {a : Activation} {w : World}
-
-def BankOperands (row : Facts) : IR.Bank → Prop
-  | .save bank word => bank < row.size ∧ WordOperand row word
-  | .restore dst bank => dst < row.size ∧ bank < row.size
-  | .copy d off s start count => row[d]!.fits .owner ∧ row[s]!.fits .owner ∧
-      WordOperand row off ∧ WordOperand row start ∧ WordOperand row count
-  | .views slot _ => row[slot]!.fits .owner
-  | .cleanup => True
-
-instance (row op) : Decidable (BankOperands row op) := by cases op <;> unfold BankOperands <;> infer_instance
 
 private theorem physical_bound (seen : Matches rs args row a.frame.slots) (size : Aligned a) (bound : i < row.size) :
     i < (physical a.frame.slots a.banks).length := by

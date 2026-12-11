@@ -15,6 +15,7 @@ def Reserved (m : Interface) (k : String) :=
 private def check (m : Interface) (row : String × SourceScheme) (_ : Unit) : Result (ForInStep Unit) := do
   if m.members.contains row.1 || m.types.contains row.1 || m.core.contains row.1 || m.forwards.contains row.1 then
     throw s!"{m.name}: duplicate shared scheme declaration {row.1}"
+  m.bindScheme row.2.unit.declarations[0]!
   return .yield ()
 
 private theorem valid (rows : List (String × SourceScheme)) (ok : forIn rows () (check m) = .ok ()) :
@@ -27,6 +28,8 @@ private theorem valid (rows : List (String × SourceScheme)) (ok : forIn rows ()
     split at ok <;> try contradiction
     rename_i clear
     have left : Reserved m x.1 := by simpa [Reserved,HashMap.mem_iff_contains,and_assoc] using clear
+    simp only [pure_bind,bind_assoc] at ok
+    obtain ⟨_,_,ok⟩ := bind_ok ok
     intro y hit
     rcases List.mem_cons.mp hit with rfl|seen
     · exact left

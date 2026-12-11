@@ -3,7 +3,7 @@ import Vive.Source.TypeGroups
 import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Problem
 import Vive.Core.IR.Word
 
 /-! A bounded private header overlay, not body, mode, result or generic inference.
@@ -268,16 +268,16 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
   let mut out := #[]
   for (text,line) in spans do
     let row := text.toSubstring
-    if let some form := family then
-      let layout := form.schema?.isSome
-      if !codeBoundary layout row then continue
+    match Catalog.position family row with
+    | .member => continue
+    | .terminator =>
       family := none
-      -- Consume an explicit end. A dedent starts the next declaration.
-      if !layout then continue
-    if let some form := catalogAt? row then
-      if !form.isInline then family := some form
-      helper := none
       continue
+    | .outside =>
+      family := catalogAt? row
+      if family.isSome then
+        helper := none
+        continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := unmarked words

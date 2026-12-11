@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.LanguageFeatures
+import Vive.Identifier.Qualified
 import Vive.Editor.Document
+import Vive.Editor.Properties
 import Vive.Surface.Syntax
 import Vive.Surface.Frame.CallScope.Views
 
@@ -12,13 +14,14 @@ open Surface (Token)
 
 structure Symbol where
   name : String
-  /-- The procedure key before a local spelling abbreviates it. -/
+  /-- The declaration key before a local spelling abbreviates it. -/
   target : String := name
   kind : SymbolKind
   location : Option Location := none
   range : Range := (location.map (·.range)).getD default
   detail : String
   typeName : String := ""
+  placeType? : Option Core.Ty := none
   parameters : Array String := #[]
   deriving Inhabited
 
@@ -27,6 +30,9 @@ def Document.symbolAt (d : Document) (name : String) (ts : Token × Token) (kind
 
 def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : String) : Symbol :=
   d.symbolAt t.text (t,t) kind detail
+
+def Document.moduleSymbol (d : Document) (name : Token) : Symbol :=
+  d.symbol name .module ("module " ++ name.text)
 
 abbrev Symbols := Std.HashMap String Symbol
 abbrev SymbolLookup := String → Option Symbol
@@ -41,6 +47,7 @@ structure Index where
   globals : Symbols := {}
   bodies : Std.HashMap String Range := {}
   fields : Std.HashMap String Symbols := {}
+  properties : PropertyScope := {}
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   locals : Array Binding := #[]
@@ -54,6 +61,15 @@ def Index.add (i : Index) (name : String) (s : Symbol) : Index :=
 def Index.bind (i : Index) (s : Symbol) (scope : Range) : Index :=
   {i with locals := i.locals.push ⟨s,scope⟩}
 
+def Document.fileScope (d : Document) : Range := ⟨⟨0,0⟩,⟨d.rows.size,0⟩⟩
+
+/-- Keep module qualifiers separate from procedure keys. An ordinary
+    call and the first component of a qualified call can share a name. -/
+def Index.qualifier (i : Index) (name : String) (symbol : Option Symbol) : Index :=
+  let locals := if name.isEmpty then i.locals else
+    symbol.elim i.locals fun s => i.locals.push ⟨{s with name},i.doc.fileScope⟩
+  {i with locals}
+
 def contains (r : Range) (p : Position) : Bool := r.start ≤ p && p < r.end
 
 def Index.scope (i : Index) (p : Position) : Symbols :=
@@ -64,6 +80,24 @@ def Index.scope (i : Index) (p : Position) : Symbols :=
 def Index.visible? (i : Index) (p : Position) (name : String) : Option Symbol :=
   let b := i.locals.findRev? fun b => b.symbol.name == name && contains b.scope p
   b.map (·.symbol) <|> i.globals[name]?
+
+/-- A slot may share a name with a procedure. In a call, only
+    procedure bindings compete with the enclosing global. -/
+def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
+  let b := i.locals.findRev? fun b => b.symbol.kind == .function && b.symbol.name == name && contains b.scope p
+  b.map (·.symbol) <|> (i.globals[name]?).filter (·.kind == .function)
+
+def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
+    (names : SymbolLookup) : SymbolLookup := fun key => do
+  let s ← names key
+  if key != word then return s
+  -- At a declaration, its authored site wins over a file-wide qualifier.
+  if s.kind == .module then
+    if let some decl := i.globals[key]? then
+      if decl.location.any (fun loc => loc.uri == i.doc.uri && contains loc.range p) then return decl
+  if (s.kind == .variable || s.kind == .module) && i.doc.isCallee t then
+    return (i.callee? p key).getD s
+  return s
 
 def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
   if let some s := visible name then return s
@@ -77,6 +111,9 @@ def recordName : Core.Ty → String
   | .packedBytes _ (.packet id) => id.val
   | .named n _ => n
   | t => if Surface.Frame.Callables.byteStorage t then "bytes" else t.spelling
+
+def Symbol.withPlace (s : Symbol) (ty : Core.Ty) :=
+  {s with typeName := recordName ty, placeType? := some ty}
 
 /-- Find the beginning of a same-line receiver. The Surface reader decides
     whether the bracket is a cut or an index and checks the whole expression. -/
@@ -104,7 +141,7 @@ private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr �
   | .name t => do
     let s ← names t.text
     guard (s.kind == .variable)
-    i.calls.storageType? s.typeName
+    s.placeType? <|> i.calls.storageType? s.typeName
   | .propagate _ e => i.declared? names e
   | .call t _ => do
     let some c ← (i.calls.lookup t.text).toOption | none
@@ -122,39 +159,47 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
   let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)
   let some ty := view.map Prod.snd <|> declared e | return names
   return fun key => names key <|>
-    if key.isEmpty then some {name := "",kind := .variable,detail := "",typeName := recordName ty} else none
+    if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable,detail := ""} ty) else none
 
-def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
+def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
   if let some s := i.uses[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
-  let s ← i.lookup? (i.memberScope i.doc (i.visible? p) name start) name
+  let scope := i.tokenScope p t name visible
+  let s ← i.lookup? (i.memberScope i.doc scope name start) name
   return (s,⟨start,r.end⟩)
 
 def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
   let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
-  i.resolveToken? t p
+  i.resolveToken? t p (i.visible? p)
+
+/-- Keep shadowing bindings for the words being searched. A qualified
+    receiver can still look up any other name in the original scope. -/
+def Index.withLocalNames (i : Index) (names : Std.HashSet String) : Index :=
+  {i with locals := i.locals.filter fun b => names.contains b.symbol.name}
 
 /-- A declaration can be visible under several names, even in one file.
     Collect candidate words, then disambiguate each use in its own scope. -/
 def Index.references (i : Index) (target : Symbol) (definition : Location) : Array Location := Id.run do
-  let last := fun (n : String) => (n.splitOn ".").getLast!
   -- Several generated procedures can share one source range.
   let same := fun (s : Symbol) => s.target == target.target && s.location == some definition
-  let mut names := Std.HashSet.ofList [last target.name]
+  let mut names := Std.HashSet.ofList [Identifier.short target.name]
   for (n,s) in i.globals do
-    if same s then names := names.insert (last n)
+    if same s then names := names.insert (Identifier.short n)
   let bindings := i.locals.filter fun b => same b.symbol
-  for b in bindings do names := names.insert (last b.symbol.name)
+  for b in bindings do names := names.insert (Identifier.short b.symbol.name)
+  let localVariable := target.kind == .variable
+  let narrowed := if localVariable then i else i.withLocalNames names
   let mut found := #[]
   for row in i.doc.rows do
     for t in row do
       unless names.contains t.text do continue
       let p := i.doc.start t
       -- An untracked variable use can only resolve inside its binding.
-      if target.kind == .variable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
-      let some (s,r) := i.resolveToken? t p | continue
+      if localVariable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
+      let lookup := fun key => (if names.contains key then narrowed else i).visible? p key
+      let some (s,r) := i.resolveToken? t p lookup | continue
       let loc : Location := ⟨i.doc.uri,r⟩
       if same s && loc != definition then found := found.push loc
   return found
@@ -173,10 +218,14 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   -- Reuse the last successful names for suggestions only.
   let previous := previous.filter fun _ => i.error.isSome
   let mut names := previous.elim current fun old => (old.scope p).insertMany current
-  if let _ :: parts@(_ :: _) := (stem.splitOn ".").reverse then
-    let lookup := (previous.getD i).memberScope i.doc (names[·]?) stem start
-    let owner := String.intercalate "." parts.reverse
+  if let some (owner,_) := Identifier.qualified stem then
+    let active := previous.getD i
+    let lookup := active.memberScope i.doc (names[·]?) stem start
     if let some s := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner) then
+      if let some ty := s.placeType? then
+        for name in active.properties.names ty do
+          let member := {name,kind := .field,detail := name ++ ": word" : Symbol}
+          names := names.insert (owner ++ "." ++ name) member
       let fields := i.fields[s.typeName]? <|> previous.bind (·.fields[s.typeName]?)
       if let some fields := fields then
         for (name,f) in fields do names := names.insert (owner ++ "." ++ name) f

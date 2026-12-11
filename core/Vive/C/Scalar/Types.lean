@@ -10,6 +10,8 @@ inductive CType where
   | wide | uwide | boolean
   deriving DecidableEq, Repr
 
+attribute [local csimp] Core.shiftPowers_eq
+
 namespace CType
 
 abbrev int : CType := .fixed ⟨true,.u32⟩
@@ -27,8 +29,17 @@ def signed : CType → Bool
   | .wide => true
   | .uwide | .boolean => false
 
-def lower (t : CType) : Int := if t.signed then -(2 ^ (t.bits - 1)) else 0
-def upper (t : CType) : Int := 2 ^ (if t.signed then t.bits - 1 else t.bits) - 1
+/-- C conversions frequently need the modulus or high bit of a word. -/
+@[simp] abbrev pow2 (width : Nat) : Int := 2 ^ width
+
+@[inline] private def bit (width : Nat) : Int := Int.ofNat (1 <<< width)
+
+@[csimp] private theorem pow2_eq_bit : pow2 = bit := by
+  funext width
+  simp [pow2,bit,Nat.shiftLeft_eq,Int.natCast_pow]
+
+def lower (t : CType) : Int := if t.signed then -(pow2 (t.bits - 1)) else 0
+def upper (t : CType) : Int := pow2 (if t.signed then t.bits - 1 else t.bits) - 1
 abbrev Fits (t : CType) (n : Int) := t.lower ≤ n ∧ n ≤ t.upper
 
 def parse? : String → Option CType

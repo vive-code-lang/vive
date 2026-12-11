@@ -11,6 +11,7 @@ from unittest.mock import patch
 from surface.tools import core_interface
 from surface.tools import provider_snapshot as snapshot
 from surface.tools.edit import EditError
+from surface.tools.native_frontend import request
 
 
 class ProviderSnapshots(unittest.TestCase):
@@ -25,6 +26,28 @@ class ProviderSnapshots(unittest.TestCase):
 
     def decode(self, value=None):
         return snapshot.decode(self.path, self.envelope if value is None else value)
+
+    def test_saved_integer_requirement_binds_like_a_direct_query(self):
+        self.path.write_text("""fn same<T>(left right:T) -> answer:word
+  let a:T[1] = [left]
+  let b:T[1] = [right]
+  let x y:T[]
+  slice.open x a 0 1 ?
+  slice.open y b 0 1 ?
+  slice.equal answer x y
+""")
+        client = """module client;
+pub domain Value = word;
+pub domain Empty = 0..0;
+compare(left:Value, right:Value)->Result[Value,Empty] = same[word];
+pub run(left:Value, right:Value)->Result[Value,Empty] { return compare(left,right); }
+"""
+        interface = core_interface.read_projection(self.path, engine='surface')
+        fields = dict(path='<source>', source=client, provider=str(self.path))
+        direct = request('inspect', **fields)['providers']['compare']
+        saved = request('inspect', **fields, providerInterface=interface)['providers']['compare']
+        self.assertEqual(direct['callee'], 'same<word>')
+        self.assertEqual(saved, direct)
 
     def test_exact_bytes_unknown_interface_facts_and_stable_identity(self):
         value = self.decode()
@@ -79,6 +102,27 @@ class ProviderSnapshots(unittest.TestCase):
             value.require_current(mode='sources', engine='surface')
         self.assertEqual(error.exception.code, 'E_STALE')
 
+    def test_import_can_switch_between_already_loaded_providers(self):
+        self.path.write_text('import left.vive as left\nimport right.vive as right\n'
+                             'import selected.vive as selected\n'
+                             'proc run in val x:word answer?:word ok x answer err x\n'
+                             '  call selected.pick x answer ?\n  return ok\nend\n')
+        for i, name in enumerate(('left', 'right')):
+            (self.path.parent / f'{name}.vive').write_text(
+                f'module {name}; pub fn pick(val x:word)->answer:word {{ answer = {i}; }}')
+        alias = self.path.parent / 'selected.vive'
+        alias.symlink_to('left.vive')
+        before = snapshot.capture(self.path, engine='surface')
+        alias.unlink()
+        alias.symlink_to('right.vive')
+        after = snapshot.capture(self.path, engine='surface')
+        self.assertEqual(before.sources, after.sources)
+        self.assertEqual(before.interface, after.interface)
+        self.assertNotEqual(before.revision, after.revision)
+        with self.assertRaises(EditError) as stale:
+            before.require_current(engine='surface', mode='sources')
+        self.assertEqual(stale.exception.code, 'E_STALE')
+
     def test_current_check_recaptures_closure_not_only_old_file_bytes(self):
         before = self.decode()
         other = self.path.parent/'unused.vive'; other.write_text('private dependency')
@@ -90,7 +134,7 @@ class ProviderSnapshots(unittest.TestCase):
             with self.assertRaises(EditError) as caught:
                 before.require_current(lake='pinned-lake')
             self.assertEqual(caught.exception.code, 'E_STALE')
-            capture.assert_called_once_with(self.path, lake='pinned-lake', engine='interpreted', batch=None)
+            capture.assert_called_once_with(self.path, lake='pinned-lake')
 
     def test_refresh_failure_never_runs_snapshot_script(self):
         failed = subprocess.CompletedProcess([], 1, '', 'fresh build failed')
@@ -108,7 +152,7 @@ class ProviderSnapshots(unittest.TestCase):
             snapshot.decode(self.path, envelope)
         with patch.object(snapshot, 'capture_sources', return_value=closure) as read:
             self.assertIs(self.decode().require_current(mode='sources', lake='pinned'), closure)
-            read.assert_called_once_with(self.path, lake='pinned', engine='interpreted', batch=None)
+            read.assert_called_once_with(self.path, lake='pinned')
 
     def test_source_only_recheck_rejects_retargeted_closure(self):
         before = self.decode()
@@ -153,7 +197,7 @@ class ProviderSnapshots(unittest.TestCase):
             with self.subTest(shape=shape), patch.object(snapshot, 'read_projection', return_value=self.envelope) as run:
                 result = function(self.path, lake='pinned', engine='compiled')
                 self.assertEqual(result.revision, self.decode().revision)
-                run.assert_called_once_with(self.path.absolute(), lake='pinned', engine='compiled', projection=shape, batch=None)
+                run.assert_called_once_with(self.path.absolute(), lake='pinned', engine='compiled', projection=shape)
                 self.assertEqual(hasattr(result, 'interface'), shape == 'snapshot')
 
     def test_compiled_missing_or_old_envelopes_never_fall_back(self):
@@ -172,7 +216,7 @@ class ProviderSnapshots(unittest.TestCase):
         only = snapshot.decode_sources(self.path, self.envelope)
         with patch.object(snapshot, 'capture_sources', return_value=only) as read:
             self.assertIs(before.require_current(mode='sources', engine='compiled', lake='pinned'), only)
-            read.assert_called_once_with(self.path, lake='pinned', engine='compiled', batch=None)
+            read.assert_called_once_with(self.path, lake='pinned', engine='compiled')
 
 
 if __name__ == '__main__':

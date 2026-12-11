@@ -54,6 +54,19 @@ class NormalByteTools(unittest.TestCase):
         self.assertTrue(source[opening:closing].endswith('}'))
         self.assertIn('input[first..last]', source[opening:closing])
 
+    def test_wrong_borrowed_input_format_names_the_source_parameter(self):
+        with self.assertRaises(Diagnostic) as err:
+            request('run', path='byte_tools.vive', source=SOURCE, entry='run', inputs=['span:1'])
+        self.assertIn('input expects hex:', err.exception.message)
+
+    def test_bad_framed_inputs_are_located_at_the_selected_entry(self):
+        source = 'fn start x:word -> y:word = x\nfn size src:bytes -> n:word = src.len\n'
+        for command, entry, inputs, line in [('run', 'size', [], 2), ('run', 'size', ['hex:0'], 2),
+                                             ('emit-core', 'start', [-1], 1)]:
+            with self.subTest(inputs=inputs), self.assertRaises(Diagnostic) as error:
+                request(command, path='frame.vive', source=source, entry=entry, inputs=inputs)
+            self.assertEqual((error.exception.code, error.exception.token.line), ('S_INPUT', line))
+
     def test_typed_run_reports_stores_on_both_exits(self):
         source = """module edits;
 domain Byte = 0..255;

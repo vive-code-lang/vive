@@ -64,6 +64,10 @@ def main (args : List String) : IO UInt32 := do
   let decoded <- IO.ofExcept (Provider.Catalog.ofJson wire)
   let original <- checkBase direct
   discard <| checkBase decoded
+  for name in ["ByteQuery_digest","map_merge_values"] do
+    let checked ← IO.ofExcept (direct.findProcedure name)
+    let saved ← IO.ofExcept (decoded.findProcedure name)
+    require (toJson checked == toJson saved) s!"saved method lost public binding metadata: {name}"
   let decodedDrop <- IO.ofExcept (decoded.findProcedure "map_drop")
   require (decodedDrop.requirements.all fun use =>
     use.location == "" && use.origin == .direct "checked projection")
@@ -75,10 +79,10 @@ def main (args : List String) : IO UInt32 := do
     "{\"kind\":\"binding\",\"method\":\"map_insert\",\"types\":[{\"kind\":\"parameter\",\"name\":\"K\"},{\"kind\":\"parameter\",\"name\":\"V\"}],\"operation\":\"ref.hash\",\"location\":\"authority.vive:13\"}",
     "{\"kind\":\"dispose\",\"type\":{\"kind\":\"parameter\",\"name\":\"V\"},\"ifFault\":{\"procedure\":\"map_insert\",\"types\":[{\"kind\":\"parameter\",\"name\":\"K\"},{\"kind\":\"parameter\",\"name\":\"V\"}]},\"operation\":\"call 'hm_write'\",\"location\":\"authority.vive:14\"}",
     "{\"kind\":\"key\",\"type\":{\"kind\":\"nominal\",\"name\":\"HashMap\",\"arguments\":[{\"kind\":\"parameter\",\"name\":\"K\"},{\"kind\":\"parameter\",\"name\":\"V\"}]},\"operation\":\"ref.hash\",\"location\":\"authority.vive:15\"}"]
-  let application : Application := .mk "map_insert" [.var "K",.var "V"]
+  let application : Vive.Core.ProcInstance := .mk "map_insert" [.var "K",.var "V"]
   let retained : List Use := [
-    .mk (.binding application.name application.types) "authority.vive:12" (.call "hm_write") (some application),
-    .mk (.binding application.name application.types) "authority.vive:13" (.direct "ref.hash") none,
+    .mk (.binding application) "authority.vive:12" (.call "hm_write") (some application),
+    .mk (.binding application) "authority.vive:13" (.direct "ref.hash") none,
     .mk (.disposeOnFault application (.var "V")) "authority.vive:14" (.call "hm_write") none,
     .mk (.property .key (.named "HashMap" [.var "K",.var "V"])) "authority.vive:15" (.direct "ref.hash") none]
   for text in reports, expected in retained do

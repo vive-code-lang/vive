@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Emitter
+import Vive.Core.Optimize.Workers
 import Vive.Core.Optimize.ArithmeticRegion.Plan
 
 namespace Vive.Core.Native
@@ -29,8 +30,8 @@ structure SelectedWorkers where
 /-- Materialize the optimizer's selected frames in this translation unit. -/
 def Lowering.planWorkers (l : Lowering) (tableWords : TableReader)
     (prepared : LinearByteFold.PreparedKernels) : SelectedWorkers :=
-  let read := LinearByteFold.reader l.graph tableWords
-  let plans := Optimizer.Workers.select l.graph l.effects l.workerFrames read prepared
+  let tables := LinearByteFold.LocalTables.prepare l.graph tableWords prepared
+  let plans := Optimizer.Workers.select l.effects l.workerFrames tables
   let context := Optimizer.ArithmeticRegion.Context.ofProcs? l.graph.procs
   let workers := plans.map fun plan =>
     let frame := l.emitter plan.toFrame
@@ -43,7 +44,7 @@ def Lowering.planWorkers (l : Lowering) (tableWords : TableReader)
       if c.shared.contains w.proc.decl.name then
         some {w with localSymbols := l.protectedNames, fpEnvironment := true, admittedFP := l.admittedFP}
       else none
-  ⟨read,workers,l.fpEnvironment,extra⟩
+  ⟨tables.words,workers,l.fpEnvironment,extra⟩
 
 def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) :=
   (⟨w.toFrame,w.bodies⟩ : Optimizer.Workers.WorkerPlan).loopSelections goal

@@ -5,9 +5,11 @@ USAGE = """Usage: vive COMMAND ...
 
   check FILE|PROJECT                 Check a file through Core or check a package
   signature FILE|PROJECT [--entry NAME]
-  run FILE [NAME [INTEGER ...]]      Run main or a Core procedure in Reference
+  run FILE [NAME [VALUE ...]]        Run main or a Core procedure in Reference
   run FILE|PROJECT --entry NAME --inputs VALUE...
                                      Call a named entry with arguments in order
+  surface run PROJECT --entry MODULE.FUNCTION --inputs VALUE...
+                                     Use declared values for a package function
   run PROJECT [--bin NAME] [-- ARGS...]
   build FILE -o PATH [--entry NAME] [--inputs VALUE...]
   build PROJECT | test PROJECT | lock PROJECT | deps PROJECT
@@ -21,14 +23,15 @@ USAGE = """Usage: vive COMMAND ...
   loops FILE NAME [--proc INSTANCE] [--json]
   ssa FILE NAME                      Show the procedure in SSA form
   export FILE NAME SYMBOL | export-many FILE OUT_DIR (NAME SYMBOL)...
+  request | serve                    Read one JSON request or one per line
   --version"""
 
 _PROJECT = {"check", "run", "build", "signature", "inspect", "loops"}
-_SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-core-unit"}
+_SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-core-unit", "request", "serve"}
 _CORE = {"check-exe", "inspect", "loops", "ssa"}
 _NATIVE = {"export", "export-many", "export-local", "export-vtable", "bind-rust", "reference",
            "tables", "--observe"}
-_CHECKOUT_SURFACE = {"build-lib", "context", "edit", "emit-core-exports", "core-api", "request", "serve"}
+HOST_COMMANDS = {"build-lib", "context", "core-api", "edit", "emit-core-exports"}
 _CHECKOUT_CORE = {"coverage", "opt"}
 
 
@@ -40,24 +43,25 @@ def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]
     if not args or args[0] in ("-h", "--help"):
         return "help", []
     command = args[0]
-    if command != "package" and args[1:] in (["--help"], ["-h"]):
+    if command != "package" and command not in HOST_COMMANDS and args[1:] in (["--help"], ["-h"]):
         return "help", []
     if explicit is None:
         if command == "package":
             return "package", args[1:]
         if command in ("test", "lock", "deps"):
             return "package", args
-        if command in _PROJECT:
-            path = Path(args[1]) if len(args) > 1 and not args[1].startswith("-") else Path(".")
-            if path.is_dir() or path.suffix in (".toml", ".vpkg"):
-                return "package", args
+    value_call = explicit == "surface" and command == "run"
+    if command in _PROJECT and (explicit is None or value_call):
+        path = Path(args[1]) if len(args) > 1 and not args[1].startswith("-") else Path(".")
+        if path.is_dir() or path.suffix in (".toml", ".vpkg"):
+            return "package", (["--surface", *args] if value_call else args)
 
-    if not checkout and (command in _CHECKOUT_CORE or command in _CHECKOUT_SURFACE):
+    if not checkout and (command in _CHECKOUT_CORE or command in HOST_COMMANDS):
         raise SystemExit(f"vive {command} requires a source checkout.")
     if command in ("check", "run"):
         typed = {"--core-library", "--entry", "--inputs"} if command == "run" else {"--core-library"}
         return explicit or ("surface" if typed.intersection(args[2:]) else "core"), args
-    if command in _SURFACE or command in _CHECKOUT_SURFACE:
+    if command in _SURFACE or command in HOST_COMMANDS:
         route = "surface"
     elif command in _CORE or command in _CHECKOUT_CORE:
         route = "core"
@@ -67,4 +71,4 @@ def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]
         raise SystemExit(f"Unknown Vive command '{command}'. Run vive --help.")
     if explicit and explicit != route:
         raise SystemExit(f"'{command}' is not a {explicit} command. Use vive {command}.")
-    return route, args
+    return ("host" if command in HOST_COMMANDS else route), args

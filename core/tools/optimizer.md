@@ -93,6 +93,16 @@ private, locally indexed tables.
 
 Use `--at` with a program counter (PC), source location or instruction fragment. Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
 
+To see the packed operations in a [sum of absolute differences](../tests/integration/source_forms/packed_words.vive), select their shared prefix.
+
+```sh
+./dev opt inspect core/tests/integration/source_forms/packed_words.vive main --through input --at lane.
+```
+
+The two matching SSA instructions are `lane.absdiff` and `lane.reduce_add`. The second consumes the result of the first. Both end in `8`, the lane width in bits. For a signed right shift, `sar` shows the value, shift count and bit width in that order.
+
+To inspect a helper that writes into a caller's buffer, select its worker.
+
 ```sh
 ./dev opt inspect core/tests/integration/typed_lanes/maps.vive scatter --proc put_record --json
 ```
@@ -137,6 +147,12 @@ the emitter will use. For a successful optimizer run, [`run_planned`](../Vive/Co
 relates the worker’s bounds table to the final graph and its inputs.
 [`frames_routed`](../Vive/Core/Optimize/WorkersProof.lean) traces the direct
 calls in its native frame to targets in the same graph.
+
+For `bounds`, `guards` and `frontier`, inspection computes facts across
+the reachable graph and builds a local plan only for the selected worker.
+[`runWorker?_eq`](../Vive/Core/Optimize/PipelineProof.lean) proves this lookup
+agrees with selecting the worker from the full Core plan given the same
+graph, root, policy, pass options and effect context.
 
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
@@ -241,7 +257,9 @@ packet=hex:4f707573486561640102380180bb0000000000
 ./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
 ```
 
-For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares the reference interpreter with a public C entry compiled by `CC`. Inputs are decimal words, `hex:` byte pairs or `span:` comma-separated decimal words. Observations cover the exit, fresh success words and mutable bytes on either exit. Refusal also checks the caller's output sentinels. An application with external providers may need its own oracle.
+For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. Like `vive run FILE NAME`, it accepts decimal integers, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
+
+The probe compares the exit, integer results on success and byte edits on either exit. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
 
@@ -261,7 +279,7 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 ./dev opt probe "$out/short.vir"
 ```
 
-`--save-case` captures the admitted program and inputs before execution, then adds the first difference on failure. It records the expectation, disabled passes and active loop profile, as does `opt repro`. Both `./dev probe` and `./dev opt probe` reuse the saved inputs and expectation by default. Supply `-- INPUTS...` to try new inputs. To compare just the two executors on the reduced case, run `./dev probe "$out/short.vir" --expect null`. This clears the expectation for this run. `VIVE_LOOP_PROFILE` overrides a saved profile. Replay uses the current runtime and `CC`.
+`--save-case` captures the admitted program and inputs before execution, then adds the first difference on failure. It records the expectation, disabled passes and active loop profile, as does `opt repro`. Both `./dev probe` and `./dev opt probe` reuse the saved inputs and expectation by default. Supply `-- INPUTS...` to try new inputs. To compare just the two executors on the reduced case, run `./dev probe "$out/short.vir" --expect null`. This clears the expectation for this run. `opt replay FILE.vir --through loops --json` shows the offers selected under the same profile as `--emit c`. `VIVE_LOOP_PROFILE` overrides a saved profile for either command. Replay uses the current runtime and `CC`.
 
 ### Interpret the timing fields
 
@@ -274,7 +292,7 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
-The [argument decoder](../Vive/Compiler/Opt/ProbeABI.lean) prepares one set of values for both executors. Only a native probe [renders them into a C caller](../Vive/Compiler/Opt/ProbeCaller.lean). The timers above exclude argument decoding and writing the caller.
+The [host call](../Vive/Compiler/HostCall.lean) binds the same arguments and result slots for the typed file runner, packages, the editor and probes. A native probe also [renders a C caller](../Vive/Compiler/Opt/ProbeCaller.lean) and [compares its outputs](../Vive/Compiler/Opt/ProbeResult.lean) with Reference. The timers above exclude argument decoding and writing the caller.
 
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 

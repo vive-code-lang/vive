@@ -4,7 +4,8 @@ from zipfile import ZipFile
 import json
 import shutil
 import subprocess
-import tempfile
+
+from check import run_groups
 
 HERE = Path(__file__).resolve().parent
 METHODS = HERE.parents[2] / "bench/static-methods"
@@ -38,6 +39,8 @@ def sibling_files(work):
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
     # Code names and instruction labels can spell directives at the left margin.
     (pkg / "channel.vive").write_text("""codes Width = echo
+codes Aliased =
+  import Missing as Name
 codes Plain
 codes Width
 imports Next echo
@@ -942,7 +945,38 @@ def physical_import_qualifiers(work):
         invoke(pkg, error="ambiguous import qualifier 'p'")
 
 
+def qualifier_and_local_value(work):
+    package(work, "pairs", """module pairs;
+pub domain N = 0..9;
+pub record Pair { a:N; b:N; }
+pub next(n:N)->N { return n; }
+""", module="pairs")
+    client = package(work, "pair_client", """module client;
+import pairs as p;
+pub read(n:p.N)->p.N {
+    p := p.Pair(n,2);
+    return p.next(p.a);
+}
+""", "pairs", module="client")
+    assert invoke(client, "run", "--entry", "client.read", "--inputs", "5")["result"] == 5
+
+
 def logical_ambiguity(work):
+    # The second supplier's dotted module name is also an exact
+    # package-qualified spelling in the first supplier.
+    package(work, "alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
+    package(work, "beta", "module alpha.x; pub f(b:Bool)->Bool { return !b; }", module="alpha.x")
+    client = package(work, "qualified", """module consumer;
+import alpha.x;
+import beta.alpha.x as other;
+pub both(b:Bool)->Bool { return x.f(b) && !other.f(b); }
+""", "alpha", "beta", module="consumer")
+    assert invoke(client, "run", "--entry", "consumer.both", "--inputs", "1")["result"] == 1
+    package(work, "beta.alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
+    spec = client / "vive.toml"
+    spec.write_text(spec.read_text().replace("[dependencies]", '[dependencies]\n"beta.alpha"="../beta.alpha"'))
+    invoke(client, error="ambiguous imported module beta.alpha.x")
+
     source = "module m; pub f(x:Bool)->Bool { return x; }"
     package(work, "one", source, module="m")
     package(work, "two", "module z; pub f(x:Bool)->Bool { return x; }", module="z")
@@ -1054,38 +1088,14 @@ end
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
-        sibling_files(Path(d))
-        layout_imports(Path(d))
-        layout_peer(Path(d))
-        callable_peer(Path(d))
-        layout_origins(Path(d))
-        public_imports(Path(d))
-        public_templates(Path(d))
-        fragment_lookups(Path(d))
-        private_constructor_lookup(Path(d))
-        public_signatures(Path(d))
-        first_publication(Path(d))
-        table_dependencies(Path(d))
-        typed_empty(Path(d))
-        child_fields(Path(d))
-        opened_types(Path(d))
-        type_namespaces(Path(d))
-        opened_families(Path(d))
-        opened_calls(Path(d))
-        explicit_selections(Path(d))
-        packed_diamond(Path(d))
-        receiver_calls(Path(d))
-        receiver_namespaces(Path(d))
-        qualified_receivers(Path(d))
-        projected_inputs(Path(d))
-        conversion_input(Path(d))
-        scope(Path(d))
-        shared_numeric_predicate(Path(d))
-        physical_import_qualifiers(Path(d))
-        logical_ambiguity(Path(d))
-        policy_diamond(Path(d))
-        open_receiver(Path(d))
-        private_fault(Path(d))
-        export_promises(Path(d))
+    run_groups(
+        (sibling_files, layout_imports, layout_peer, callable_peer, layout_origins, public_imports),
+        (public_templates, fragment_lookups, private_constructor_lookup, public_signatures,
+         first_publication, table_dependencies),
+        (typed_empty, child_fields, opened_types, type_namespaces, opened_families),
+        (opened_calls, explicit_selections, packed_diamond, receiver_calls, receiver_namespaces,
+         qualified_receivers, projected_inputs, conversion_input),
+        (scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, logical_ambiguity,
+         policy_diamond, open_receiver, private_fault, export_promises),
+    )
     print("Scoped aliases, missing calls and specialized policy edits passed.")

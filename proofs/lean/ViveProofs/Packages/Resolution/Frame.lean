@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Methods
+import Vive.Core.Methods.Frame
 
 /-! A statically bound implementation has the same frame as the
     method, after instantiation and positional normalization of loans. -/
@@ -43,9 +43,19 @@ private instance : LawfulBEq IR.Grants where
     change (ends==ends' && (p==p' && t==t')) = true at eq
     simpa [and_assoc] using eq
 
+private theorem compare_slots (xs ys : List Slot) (f g : Slot → Formal) :
+    xs.isEqv ys (fun x y => f x == g y) = (xs.map f == ys.map g) := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> rfl
+  | cons x xs ih =>
+    cases ys with
+    | nil => rfl
+    | cons y ys => rw [List.isEqv_cons₂, ih]; rfl
+
 theorem frame_iff (m dest : Proc) (bindings) :
     sameFrame m bindings dest ↔ formals m bindings = formals dest [] ∧ m.capabilities = dest.capabilities := by
-  unfold sameFrame
+  simp only [sameFrame, compare_slots]
+  change (formals m bindings == formals dest [] && _ && _ && _) ↔ _
   cases m.capabilities; cases dest.capabilities
   simp [and_assoc]
 

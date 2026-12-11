@@ -1,3 +1,4 @@
+import Vive.Certification.Traversal
 import Vive.Core.StoredWordPlan
 import Vive.Core.LowWordPlan
 
@@ -44,6 +45,11 @@ def permitted (mask : Mask) (bounds : StoredWord.Plan p) (pc : Nat) : Arg × Nee
 def valid (mask : Mask) (bounds : StoredWord.Plan p) (pc : Nat) : Instr → Bool
   | .step op .. => (reads op).any fun uses => uses.all (permitted mask bounds pc)
   | _ => true
+
+/-- Check the same width choices at every instruction, whether proposed
+    by the optimizer or recovered from a rendered worker. -/
+abbrev ValidMask (mask : Mask) (bounds : StoredWord.Plan p) : Prop :=
+  Certification.Every p.code fun pc ins => valid mask bounds pc ins
 
 private structure Graph where
   wide : Mask
@@ -97,20 +103,36 @@ private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mas
       g := uses.foldl (fun partialGraph use => partialGraph.add bounds pc use) g
   g.close size
 
-def localMask (p : CheckedProc) (wide : Mask) : Mask :=
-  Array.replicate p.decl.args.length false ++
-    p.decl.locals.toArray.mapIdx fun j slot => slot.ty == .word && !narrow wide (p.decl.args.length+j)
+/-- Slot choices apply only to private word locals. -/
+@[inline] def localMask (p : CheckedProc) (pick : Nat → Bool) : Mask :=
+  let n := p.decl.args.length
+  Array.replicate n false ++ p.decl.locals.toArray.mapIdx fun j slot => slot.ty == .word && pick (n+j)
+
+abbrev LocalWord (p : CheckedProc) (i : Nat) : Prop :=
+  p.decl.args.length ≤ i ∧ (p.decl.locals[i-p.decl.args.length]?).any (·.ty == .word)
+
+theorem localMask_formal (formal : i < p.decl.args.length) : narrow (localMask p pick) i = false := by
+  simp [narrow,localMask,Array.getElem?_append_left,formal]
+
+theorem narrow_localMask : narrow (localMask p pick) i ↔ LocalWord p i ∧ pick i := by
+  by_cases formal : i < p.decl.args.length
+  · simp [localMask_formal formal,LocalWord,Nat.not_le.mpr formal]
+  have outside := Nat.le_of_not_gt formal
+  have idx : (Array.replicate p.decl.args.length false).size ≤ i := by simpa using outside
+  simp only [narrow,localMask,Array.getElem?_append_right idx,Array.size_replicate,
+    Array.getElem?_mapIdx,List.getElem?_toArray,Nat.add_sub_of_le outside,LocalWord,outside,true_and]
+  cases p.decl.locals[i-p.decl.args.length]? <;> simp
 
 structure Certificate (p : CheckedProc) (bounds : StoredWord.Plan p) where
   mask : Mask
-  privateLocals : ∃ wide, mask = localMask p wide
-  checked : (List.range p.code.size).all (fun pc => valid mask bounds pc p.code[pc]!) = true
+  privateLocals : ∃ pick, mask = localMask p pick
+  checked : ValidMask mask bounds
 
 def analyze (p : CheckedProc) (bounds : StoredWord.Plan p) : Option (Certificate p bounds) := do
   let wide ← proposal p bounds
-  let mask := localMask p wide
-  if proof : (List.range p.code.size).all (fun pc => valid mask bounds pc p.code[pc]!) = true then
-    some ⟨mask,⟨wide,rfl⟩,proof⟩
+  let mask := localMask p fun i => !narrow wide i
+  if proof : ValidMask mask bounds then
+    some ⟨mask,⟨_,rfl⟩,proof⟩
   else none
 
 def Certificate.locals (c : Certificate p bounds) :=

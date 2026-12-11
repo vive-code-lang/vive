@@ -1,19 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Header
 import ViveProofs.Parser.Family.Literal
 import ViveProofs.Text.Cursor
-import ViveProofs.CoreSyntax.Layouts.Order
+import Vive.Core.Result.Lists
 
 /-! A named table in the current code scope binds the members of the
     selected group in declaration order. Tuple rows include every column. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
-
-private theorem mapped {xs : Array α} {f : α → Except String β} (ok : xs.mapM f = .ok ys) :
-    ys.size = xs.size ∧ ∀ (i : Nat) y, ys[i]? = some y → ∃ x, xs[i]? = some x ∧ f x = .ok y := by
-  have paired := CoreSyntax.Layouts.Matches.array (rule := fun x y => f x = .ok y) (fun _ _ h => h) ok
-  refine ⟨paired.length.symm,?_⟩
-  intro i y hit
-  simpa using paired.index (i := i) (b := y) (by simpa using hit)
 
 /-- Successful column resolution preserves declaration order and binds
     exactly one entry per name in the static iteration. -/
@@ -39,16 +33,15 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
   split at h <;> try contradiction
   rename_i arity
   simp only [pure_bind] at h
-  obtain ⟨len,paired⟩ := mapped h
-  refine ⟨by simpa using len,?_⟩
+  refine ⟨by simpa using Vive.Core.Result.mapM_size h,?_⟩
   intro i row rowAt
-  obtain ⟨⟨⟨name,k⟩,j⟩,nameAt,entry⟩ := paired i row rowAt
+  obtain ⟨⟨⟨name,k⟩,j⟩,nameAt,entry⟩ := Vive.Core.Result.mapM_array_source h rowAt
   dsimp only at entry
   split at entry <;> try contradiction
   rename_i width
   obtain ⟨cells,ok,eq⟩ := Vive.Core.Result.bind_ok entry
   cases Except.ok.inj eq
-  have count := (mapped ok).1
+  have count := Vive.Core.Result.mapM_size ok
   simp only [beq_iff_eq] at arity width
   constructor
   · simp [Array.size_append,count,Array.size_zip,width,arity,Nat.add_comm]

@@ -13,11 +13,18 @@ SOURCE = Path(__file__).with_suffix('.vive')
 CASES = [(0, 7), (32, 2), (225, 13), (15, 2**64 - 15)]
 
 
+def check_framed(path, name):
+    report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
+    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+    assert proof['status'] == 'proved', proof['firstUnsupported']
+
+
 def run_cases(path, name, work, cases=CASES):
     unit = work / (name + '.c')
     with unit.open('w') as dest:
         subprocess.run([BIN/'nativeC', 'export', path, name, 'vive_frame_result'], stdout=dest, check=True)
-    library = work / (name + '.so')
+    # dlopen reuses a loaded path when another source exports the same name.
+    library = work / f'{path.stem}-{name}.so'
     subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-shared', '-fPIC', '-I', CORE/'runtime',
                     unit, '-o', library], check=True)
     exported = ctypes.CDLL(str(library)).vive_frame_result
@@ -60,19 +67,52 @@ fn adjusted(val x:word) -> err:word
 def named_exits(work):
     path = work / 'named.vive'
     path.write_text("""defaults word wrapping
-private fn read(x) -> value ! code
+private fn read(x, scale=2, bias:u8=1) -> value ! code
   if !x fail 9
-  return 2 * x
+  return x * scale + word(bias)
 fn named seed -> out
-  if !try read(seed, value: doubled, code: reason)
+  scale = 3
+  if !try read(seed, value: first, code: reason)
     return reason
-  read(doubled, value: result, code: reason)?
+  read(first, .., value: result, code: reason)?
   return result
+
+struct Meter value:word
+private fn Meter_read(edit meter:Meter, n, step=2) -> value ! code
+  meter.value += n
+  if !n fail 9
+  return meter.value * step
+fn measured n -> out
+  meter := Meter(10)
+  if !try meter.read(n, value: first, code: reason)
+    return reason
+  if try meter.read(.., step: 3, value: second)
+    return first + second
+  return code
 """)
-    run_cases(path, 'named', work, [(0, 9), (4, 16)])
-    report = subprocess.check_output([BIN/'vive', 'coverage', path, 'named'])
-    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-    assert proof['status'] == 'proved', proof['firstUnsupported']
+    for name, success in [('named', 28), ('measured', 82)]:
+        run_cases(path, name, work, [(0, 9), (4, success)])
+        check_framed(path, name)
+
+
+def typed_inputs(work):
+    path = work / 'literals.vive'
+    source = """defaults word wrapping
+type Tag = u8
+private fn decode(x, tag:Tag, unit:f32, ready:bool) -> value
+  guard x, ready, unit.bits == 0x40200000
+  return x + word(tag)
+fn literal seed -> out
+  if try decode(seed, 0xff, 2.5, true, result)
+    return result
+  return 9
+"""
+    path.write_text(source)
+    run_cases(path, 'literal', work, [(0, 9), (4, 259)])
+    check_framed(path, 'literal')
+    path.write_text(source.replace('0xff', '256'))
+    rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert rejected.returncode == 1 and b'outside u8' in rejected.stderr, rejected.stderr
 
 
 def imported_split(work):
@@ -118,6 +158,35 @@ end
     bridge.unlink()
     obs = subprocess.check_output([*opt, 'replay', snapshot, 'apply', '--emit', 'reference', '--', '0'])
     assert json.loads(obs)['result'] == 7
+
+
+def refusal_groups(work):
+    source = work / 'limits.vive'
+    source.write_text("""places: word
+places at:word
+private fn limits n:word -> count:word ! count:word at tag code:u8
+  if n == 0 fail 256 257 255 128
+  return n
+fn observe_limits n:word -> word
+  if try invoke limits(..)
+    return count
+  return count + at + word(tag +% code)
+""")
+    run_cases(source, 'observe_limits', work, [(9, 9), (0, 640)])
+    source.write_text(source.read_text().replace('! count:word', '! count:u8'))
+    refused = subprocess.run([BIN/'vive', 'check', source], capture_output=True)
+    assert refused.returncode and b"conflicting failure type for 'count'" in refused.stderr
+
+
+def input_defaults(work):
+    source = work / 'stride.vive'
+    source.write_text("""signature Input x:word step:word=7
+private fn span ..Input stride:word=2 -> key:word, at width:word = 0, x +% stride, step
+fn measure x:word -> word
+  code start size = span(x)?
+  return code +% start +% size
+""")
+    run_cases(source, 'measure', work, [(0, 9), (2**64 - 1, 8)])
 
 
 def mixed_calls(work):
@@ -458,6 +527,12 @@ def main():
                           'proc client in val x:word out?:word ok = out err =\n'
                           '  call tagged x out ?\n  return ok\nend\n')
         run_cases(frame, 'rotate', work, [(1, 2), (1 << 63, 1)])
+        run_cases(frame, 'swapped', work, [(3, 7), (25, 2**64 - 15)])
+        check_framed(frame, 'swapped')
+        run_cases(frame, 'rebound', work, [(0, 0), (3, 6)])
+        check_framed(frame, 'rebound')
+        run_cases(frame, 'staged', work, [(9, 12 << 8 | 9), (256, 11 << 8 | 12)])
+        check_framed(frame, 'staged')
         run_cases(frame, 'tagged', work)
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
@@ -471,15 +546,16 @@ def main():
             ('positions', [(0, 141), (7, 841)]),
         ]:
             run_cases(live, name, work, cases)
-            report = subprocess.check_output([BIN/'vive', 'coverage', live, name])
-            proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-            assert proof['status'] == 'proved', proof['firstUnsupported']
+            check_framed(live, name)
         edit_origins(work)
         forwarded_values(work)
         converted_calls(work)
         declared_properties(work)
         emitted_result(work)
         named_exits(work)
+        typed_inputs(work)
+        refusal_groups(work)
+        input_defaults(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

@@ -1,22 +1,41 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Layout
+import Vive.Compiler.HostCall
 
 namespace Vive.Surface.Driver
 open Lean
 
+/-- A public call can use a checked function or an admitted package header. -/
+structure ValueEntry where
+  path : String
+  name : Token
+  params : Array (String × Ty)
+  result : Ty
+
+/-- Value exports transport scalars as words. Borrowed arguments keep their
+    source names for diagnostics and use the ordinary Core view reader. -/
+inductive InputLane where
+  | word (bits : UInt64)
+  | view (name text : String)
+
+def InputLane.prepare (s : Core.Slot) : InputLane → Except String Compiler.HostCall.Argument
+  | .word bits => .ok ⟨s.name, .word Core.IntDomain.word.rep bits⟩
+  | .view name text => Compiler.HostCall.Argument.prepare {s with name} text
+
 /-- Flatten one source value in the same order as its callable layout.
     Inactive outcome lanes are zero even if the inactive domain excludes zero. -/
-private partial def appendInput (types : TypeEnv) (fn : CheckedFunction) (name : String)
-    (ty : Ty) (value : Json) (inputs : Array String) : Except String (Array String) := do
-  let site := fn.decl.name.toSite
-  let reject := fun why => failAt fn.path site "S_INPUT" (name ++ " " ++ why)
+private partial def appendInput (types : TypeEnv) (fn : ValueEntry) (name : String)
+    (ty : Ty) (value : Json) (inputs : Array InputLane) : Except String (Array InputLane) := do
+  let site := fn.name.toSite
+  let reject := fun why => inputError fn.path site (name ++ " " ++ why)
   if ty matches .view _ then
     let .str text := value | reject "expects a view input"
-    return inputs.push text
+    return inputs.push (.view name text)
   if types.isRecord ty then
-    let .obj object := value | reject s!"expects a {ty.spelling} object"
     let fields := Layout.recordFields types ty
+    let .obj object := value |
+      reject ("expects an object with fields " ++ String.intercalate ", " (fields.toList.map (·.name)))
     let mut result := inputs
     for field in fields do
       let some v := field? value field.name | reject s!"needs field '{field.name}'"
@@ -24,23 +43,24 @@ private partial def appendInput (types : TypeEnv) (fn : CheckedFunction) (name :
     unless object.size == fields.size do reject "contains an unknown field"
     return result
   if types.isOutcome ty then
-    let .obj object := value | reject s!"expects a {ty.spelling} object"
+    let .obj object := value | reject "expects an object with tag and payload"
     let some tag := string? value "tag" | reject "expects an outcome tag"
-    let some arm := (Layout.arms types ty).find? (·.tag == tag) |
-      reject s!"has no alternative '{tag}' in {ty.spelling}"
+    let arms := Layout.arms types ty
+    let some arm := arms.find? (·.tag == tag) |
+      reject (s!"has no alternative '{tag}'. Expected one of " ++ String.intercalate ", " (arms.toList.map (·.tag)))
     let some (.arr payload) := field? value "payload" | reject "expects a payload array"
     unless object.size == 2 do reject "contains an unknown field"
-    unless payload.size == arm.fields.size do reject s!"expects {arm.fields.size} payload values for {tag}"
-    let mut result := inputs.push (toString arm.ordinal)
+    unless payload.size == arm.fields.size do reject s!"expects {tag} with a payload of length {arm.fields.size}"
+    let mut result := inputs.push (.word arm.ordinal.toUInt64)
     for field in arm.fields, v in payload do
       result ← appendInput types fn s!"{name}.{tag}[{field.name}]" field.type v result
-    return result ++ Array.replicate (types.width ty - (arm.width + 1)) "0"
-  let word ← (bindWord types fn.path site ty value).mapError (· ++ s!" ({name})")
-  return inputs.push (toString word)
+    return result ++ Array.replicate (types.width ty - (arm.width + 1)) (.word 0)
+  let word ← bindWord types fn.path site name ty value
+  return inputs.push (.word word)
 
-def bindInputs (types : TypeEnv) (fn : CheckedFunction) (args : Array Json) : Except String (List String) := do
+def ValueEntry.bind (fn : ValueEntry) (types : TypeEnv) (args : Array Json) : Except String (List InputLane) := do
   unless args.size == fn.params.size do
-    failAt fn.path fn.decl.name.toSite "S_INPUT" s!"entry needs {fn.params.size} input values"
+    inputError fn.path fn.name.toSite (inputArityError fn.name.text (fn.params.toList.map Prod.fst) args.size)
   let mut inputs := #[]
   for (name,ty) in fn.params, v in args do
     inputs ← appendInput types fn name ty v inputs
@@ -59,5 +79,14 @@ partial def observeValue (types : TypeEnv) (ty : Ty) (words : Array Int)
     let some arm := (Layout.arms types ty)[tag]? | throw s!"invalid {ty.spelling} tag from Core"
     return json [("tag",toJson arm.tag),("payload",.arr (← arm.fields.mapM read))]
   observeWord types ty words[offset]!.toNat
+
+def ValueEntry.observe (fn : ValueEntry) (types : TypeEnv) (out : Compiler.HostCall.Observation) :
+    Except String Json := do
+  let result ← if out.ok then do
+    let value ← observeValue types fn.result out.words
+    pure (json [("status","ok"),("value",value)])
+  else pure (json [("status","trap")])
+  if out.regions.isEmpty then return result
+  return result.setObjVal! "mutableBytes" (toJson out.regions)
 
 end Vive.Surface.Driver

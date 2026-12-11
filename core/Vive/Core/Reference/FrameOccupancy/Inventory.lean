@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.ReleaseProof
-import Vive.Core.Reference.FrameOccupancy.Facts
+import Vive.Core.Reference.Destruction.Inventory
+import Vive.Core.Reference.FrameOccupancy.Guard
 
 namespace Vive.Core.Reference.Ownership
 
@@ -160,13 +160,7 @@ theorem pair (a : Asset) {s : Slots} (l : i < s.size) (r : j < s.size) (diff : i
 
 end Asset
 
-private def light (rs : List Record) : Nat → Layout → Bool
-  | _, .word | _, .octet | _, .fp _ | _, .reference _ | _, .span | _, .bytes | _, .text | _, .slice _ => true
-  | fuel+1, .product ts => ts.all fun t => light rs fuel (layout rs t)
-  | fuel+1, .choice tags => tags.all fun ts => light rs fuel (.product ts)
-  | _, _ => false
-
-private theorem light_value (a : Asset) (shape : Shaped rs k v) (known : light rs fuel k) : a.value v = 0 := by
+private theorem nonOwning_value (a : Asset) (shape : Shaped rs k v) (known : nonOwning rs fuel k) : a.value v = 0 := by
   induction fuel generalizing k v with
   | zero => cases shape <;> first | contradiction | simp
   | succ n ih =>
@@ -183,19 +177,13 @@ private theorem light_value (a : Asset) (shape : Shaped rs k v) (known : light r
       simpa only [Asset.record,weight.cons,Asset.word,Nat.zero_add] using h
     all_goals simp
 
-/-- An absent or non-owning value may be overwritten or omitted at return. -/
-def disposable (rs : List Record) : Fact → Bool
-  | .vacant | .bytes => true
-  | .possible k | .data k | .input _ k | .loan _ k => light rs (2*rs.length+1) k
-  | _ => false
-
 theorem plain_array (plain : (ObjectShape.scalar t).bytePlain) :
     disposable rs (.data (layout rs (.array n t))) := by
-  simp only [disposable,layout,light,List.all_eq_true,List.mem_replicate]
+  simp only [disposable,layout,nonOwning,List.all_eq_true,List.mem_replicate]
   rintro elem ⟨_,rfl⟩
   cases elem <;> simp only [ObjectShape.bytePlain] at plain <;> try contradiction
-  all_goals simp only [layout,Layout.integer,light]
-  split <;> simp only [light]
+  all_goals simp only [layout,Layout.integer,nonOwning]
+  split <;> simp only [nonOwning]
 
 theorem omitted [Resources] (a : Asset) (present : Fact.Holds rs args v fact)
     (plain : disposable rs fact) : a.slot v = 0 := by
@@ -205,16 +193,16 @@ theorem omitted [Resources] (a : Asset) (present : Fact.Holds rs args v fact)
   case possible =>
     cases v
     · rfl
-    · exact light_value a (present _ rfl) plain
+    · exact nonOwning_value a (present _ rfl) plain
   case data =>
     obtain ⟨_,rfl,typed⟩ := present
-    exact light_value a typed plain
+    exact nonOwning_value a typed plain
   case input =>
     obtain ⟨_,_,rfl,typed⟩ := present
-    exact light_value a typed plain
+    exact nonOwning_value a typed plain
   case loan =>
     obtain ⟨_,rfl,typed,_⟩ := present
-    exact light_value a typed plain
+    exact nonOwning_value a typed plain
 
 theorem inFrame {s : Slots} {i : Nat} (hit : s[i]! = some v) : i < s.size := by
   apply Classical.byContradiction; intro outside
@@ -254,6 +242,5 @@ theorem preserved (same : ∀ a : Asset, a.frame t = a.frame s) :
     Step s m ⟨ok,t,m⟩ := ⟨Nat.le_refl _,fun a => by simp only [same]⟩
 
 theorem unchanged (s : Slots) (m : Memory) : Step s m ⟨ok,s,m⟩ := preserved fun _ => rfl
-
 
 end Vive.Core.Reference.Ownership

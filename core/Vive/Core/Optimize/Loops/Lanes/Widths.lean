@@ -57,7 +57,6 @@ def Term.range (facts : Array WordRange) (upper : Nat) : Term → WordRange
   | _ => .unsigned upper
 
 structure WordRanges where
-  bounds : StoredWord.Bounds := #[]
   facts : Array WordRange := #[]
   deriving Inhabited
 
@@ -83,12 +82,12 @@ def Value.integer32? (x : Value) (ranges : WordRanges) (signed : Bool) : Option 
   | .signed32 => if signed then some true else none
   | .word => none
 
-def WordRanges.push (s : WordRanges) (term : Term) : WordRanges :=
-  let upper := term.upperBound s.bounds
-  ⟨s.bounds.push (StoredWord.encode upper), s.facts.push (term.range s.facts upper)⟩
+/-- Signed ranges use the same inclusive upper bounds as the lane tests. -/
+def Term.rangeAt (bounds : StoredWord.Bounds) (facts : Array WordRange) (term : Term) : WordRange :=
+  term.range facts (StoredWord.argBound bounds (.reg facts.size))
 
-def Body.wordRanges (body : Body) : WordRanges :=
-  body.terms.foldl WordRanges.push {}
+def Body.wordRanges (body : Body) (bounds : StoredWord.Bounds := body.upperBounds) : WordRanges :=
+  {facts := body.terms.foldl (fun facts node => facts.push (node.rangeAt bounds facts)) #[]}
 
 /-- The unsigned bound can exclude every negative representative. -/
 def WordRange.negativeRadius (r : WordRange) := if r.upper < 2^63 then 0 else r.radius
@@ -111,12 +110,7 @@ def WordRanges.compare32 (ranges : WordRanges) (test : Test) : Bool :=
 def Body.fullWords (body : Body) (ranges : WordRanges) (reductions : Array Reduction)
     (writes : Array (Nat × Value)) : Array Bool := Id.run do
   let demand := Value.markTerm true
-  let mut full := Array.replicate body.terms.size false
-  for (dst,v) in body.fields do
-    if dst.layout.bytes > 4 then full := demand full v
-  for t in body.tests do full := demand (demand full t.left) t.right
-  for r in reductions do full := demand full r.value
-  for (_,v) in writes do full := demand full v
+  let mut full := body.rootTerms body.tests reductions writes (·.bytes > 4)
   for k in [:body.terms.size] do
     let i := body.terms.size - k - 1
     let node := body.terms[i]!

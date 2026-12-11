@@ -35,7 +35,6 @@ theorem specialized_search (active : Admission.specializes p) :
     | cons => simp
   rw [indexed_iff]
   simp only [ordinary,Checked.methodInstances,run,Bool.false_eq_true,if_false,pure_bind]
-  rfl
 
 theorem checked_instances (ok : check raw = .ok p) (active : Admission.specializes p)
     (ran : p.methodInstances p.needsLogicalInstances = .ok xs) : Requirements.checkInstances p xs = .ok () := by

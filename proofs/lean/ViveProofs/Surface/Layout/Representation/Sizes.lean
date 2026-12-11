@@ -23,15 +23,6 @@ private theorem placed (v : Value) (ok : NonemptyValue v) :
     simp [Present,Environment.Declarations.install,key,Std.HashMap.getElem?_insert]
   all_goals split <;> simp_all [NonemptyValue]
 
-private theorem words (xs : List String) (start : TypeEnv) (has : Present kind start n) :
-    Present kind (xs.foldl Environment.Declarations.word start) n := by
-  induction xs generalizing start with
-  | nil => exact has
-  | cons x xs ih =>
-    apply ih
-    unfold Environment.Declarations.word
-    split <;> cases kind <;> exact has
-
 private theorem accumulate {step : TypeEnv → α → TypeEnv} {ok add : α → Prop}
     (consume : ∀ v e, ok v → Present kind e n ∨ add v → Present kind (step e v) n)
     (xs : List α) (e) (valid : ∀ v ∈ xs, ok v) (seed : Present kind e n ∨ ∃ v ∈ xs, add v) :
@@ -49,9 +40,7 @@ private theorem accumulate {step : TypeEnv → α → TypeEnv} {ok add : α → 
 
 private theorem fill_one (g : Group) (env) (valid : NonemptyGroup g) (h : Present k env n ∨ Includes k n g) :
     Present k (fill env g) n := by
-  unfold fill
-  apply accumulate (fun v _ => placed (kind := k) (n := n) v) g.values _ valid
-  exact h.imp (words g.frames env) id
+  exact accumulate (fun v _ => placed (kind := k) (n := n) v) g.values env valid h
 
 theorem populated {imp : TypeEnv} (valid : ∀ g ∈ groups us, NonemptyGroup g)
     (empty : imp.records = {} ∧ imp.sums = {}) : Sized (populate imp (groups us)) := by

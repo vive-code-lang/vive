@@ -29,9 +29,9 @@ private theorem shape (origin name : String) (tokens : List String) :
   rw [bind_iff]
   apply exists_congr
   intro fields
-  cases empty : fields.isEmpty <;> cases distinct : Vive.allDistinct (fields.map Field.name) <;>
-    simp_all [bind_iff,pure,Except.pure]
-  intro _; constructor <;> rintro ⟨n,ok,eq⟩ <;> exact ⟨n,ok,eq.symm⟩
+  cases empty : fields.isEmpty <;>
+    simp_all [bind_iff,pure,Except.pure,Vive.allDistinct_iff,Vive.Identifier.distinct_iff]
+  intro _ _; constructor <;> rintro ⟨n,ok,eq⟩ <;> exact ⟨n,ok,eq.symm⟩
 
 theorem declare_iff : declare origin name tokens = .ok f ↔ Start origin name tokens f := by
   simp [shape,fields_iff,allDistinct_iff,identifier_iff,Start,and_assoc]

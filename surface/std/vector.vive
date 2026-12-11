@@ -2,9 +2,9 @@
 module std.vector;
 pub domain Count = word;
 pub domain Value = word;
-pub domain Done = 0..0;
-pub domain Refused = 0..0;
-pub domain Empty = 0..0;
+pub domain Done = 0;
+pub domain Refused = 0;
+pub domain Empty = 0;
 pub resource Vector using release;
 
 pub init(cap:Count)->Result[Vector,Refused] = vector_init[word];

@@ -130,6 +130,9 @@ theorem Combine.comm (op : Combine) (a b : UInt64) : op.eval a b = op.eval b a :
   all_goals
     simp [Combine.eval,Combine.apply,IR.Bin.eval,UInt64.add_comm,UInt64.mul_comm,UInt64.xor_comm,UInt64.or_comm,UInt64.and_comm]
 
+theorem Combine.right_identity (op : Combine) (x : UInt64) :
+    op.eval x op.identity = x := by rw [op.comm,op.left_identity]
+
 theorem Combine.assoc (op : Combine) (a b c : UInt64) :
     op.eval (op.eval a b) c = op.eval a (op.eval b c) := by
   cases op
@@ -143,8 +146,7 @@ theorem Combine.assoc (op : Combine) (a b c : UInt64) :
 theorem Combine.group_fold (op : Combine) (words : List UInt64) (initial : UInt64) :
     words.foldl op.eval initial = op.eval initial (words.foldl op.eval op.identity) := by
   letI : Std.Associative op.eval := ⟨op.assoc⟩
-  have neutral : op.eval initial op.identity = initial := by rw [op.comm,op.left_identity]
-  conv => lhs; rw [← neutral]
+  conv => lhs; rw [← op.right_identity initial]
   exact List.foldl_assoc
 
 /-- A width projection may shrink the identity. The first contribution

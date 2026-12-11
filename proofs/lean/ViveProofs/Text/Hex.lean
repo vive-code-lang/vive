@@ -1,14 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ByteLiterals.Decode
+import Vive.Core.ByteLiterals.Hex
 
 namespace ViveProofs.Text.Hex
-open Vive.Core.ByteLiterals (hex)
+open Vive.Core.ByteLiterals (hex appendHexByte)
 
-private theorem nibble (h : d < 16) : hex d.digitChar = some d := by
-  have cases : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 ∨ d = 5 ∨ d = 6 ∨ d = 7 ∨
-      d = 8 ∨ d = 9 ∨ d = 10 ∨ d = 11 ∨ d = 12 ∨ d = 13 ∨ d = 14 ∨ d = 15 := by omega
-  rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+private theorem nibble (h : d < 16) : hex d.digitChar = some d :=
+  (by decide : ∀ i : Fin 16, hex i.val.digitChar = some i.val) ⟨d,h⟩
 
 private theorem head (h : n < 16) (fuel : Nat) (acc : List Char) :
     Nat.toDigitsCore 16 (fuel+1) n acc = Nat.digitChar n :: acc := by
@@ -33,6 +30,12 @@ theorem two_digits (b : UInt8) : b.toBitVec.toHex = String.mk (digits b) := by
     rfl
   · rw [large (by omega) bound]
     rfl
+
+theorem append_byte : appendHexByte = fun out b => out ++ b.toBitVec.toHex := by
+  funext out b
+  rw [two_digits]
+  simp [appendHexByte,digits,String.push]
+  rfl
 
 def decode : List Char → Option (List UInt8)
   | [] => some []
@@ -78,6 +81,10 @@ private theorem folded (data : List UInt8) (acc : String) :
   | cons b bs ih =>
     rw [List.foldl_cons,ih,two_digits,String.append_assoc]
     rfl
+
+theorem appended (data : Array UInt8) (acc : String) :
+    data.foldl appendHexByte acc = acc ++ encode data.toList := by
+  rw [append_byte,←Array.foldl_toList,folded]
 
 theorem encoded (data : Array UInt8) :
     data.foldl (fun out b => out ++ b.toBitVec.toHex) "" = encode data.toList := by

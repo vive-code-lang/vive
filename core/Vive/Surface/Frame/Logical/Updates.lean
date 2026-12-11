@@ -2,9 +2,8 @@
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.TypePolicy
 
-/-! Normalize bindings and field updates before the typed statement
+/-! Normalize field and unit updates before the typed statement
     reader and its independent correspondence reader. Each operand keeps
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
@@ -155,38 +154,9 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
-/-- A name or call spelled `fn` is still an expression. A lexical
-    function supplies a block or an expression body after its header. -/
-private def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
-  unless Layout.Line.functionHead ts start do return false
-  let mut depth := 0
-  for i in [start+1:ts.size] do
-    let word := ts[i]!.text
-    if depth == 0 then
-      if [";", "}"].contains word then return false
-      if ["{", "=", "=>"].contains word then return true
-    if word == "(" || word == "[" then depth := depth + 1
-    if word == ")" || word == "]" then depth := depth - 1
-  return false
-
-private def freshBinding? (ts : Array Token) (i : Nat) : Option Nat := do
-  guard (atHead ts i)
-  if Layout.Line.word ts (i+1) ":=" && functionBody ts (i+2) then return i+1
-  let head := ts[i]!.text
-  if head == "using" then return ← typedInitializer? ts (Layout.Line.usingName ts i)
-  if Layout.Line.word ts (i+1) ":" then return ← typedInitializer? ts i
-  guard (placeName head && !Calls.reserved.contains head)
-  let stop := Calls.through ts.size (fun j => placeName ts[j]!.text) (i+1)
-  typedInitializer? ts (stop-1)
-
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if let some eq := freshBinding? ts i then
-      let acc := out ++ ts.extract copied i
-      let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
-      let acc := (acc ++ ts.extract i eq).push ((tokenAt ts eq).toSite.token "=")
-      scan path ts (max (i+1) (eq+1)) (eq+1) acc
-    else if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
+    if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i
       match callAssignment i {path,tokens:=ts,pos:=start,logicalFrame:=true} with
       | .error e _ => .error e

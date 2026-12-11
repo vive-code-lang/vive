@@ -10,10 +10,10 @@ static for width in [32 64]
 
 # Packed little-endian cells, in order of increasing byte width.
 codes LECells columns width:u8 mask:u64
-  u8 1 255
-  u16le 2 65535
-  u32le 4 0xffffffff
-  u64le 8 0xffffffffffffffff
+  u8 1 u8.max
+  u16le 2 u16.max
+  u32le 4 u32.max
+  u64le 8 u64.max
 
 # Select one packed layout by its width in bytes. Other widths skip the body.
 fragment SelectLECell size cell width mask supported

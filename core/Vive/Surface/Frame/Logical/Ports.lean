@@ -6,25 +6,35 @@ namespace Vive.Surface.Frame.Logical
 
 abbrev FailurePlace := String × Option String
 
+def indexPlaces (ps : List Parameter) : PlaceTable :=
+  ps.foldl (fun names p => names.insert p.name p) {}
+
+/-- Both exit readers and frame projection share the original declaration index. -/
 structure Ports where
   declared : List Parameter
   outputs : List Parameter
   failure : List FailurePlace
+  known : PlaceTable
+  indexed : known = indexPlaces declared
 
-def resultTypes (defaults : PlaceTypes) (declared : List Parameter) : PlaceTypes :=
-  {defaults with named := declared.foldl (fun env p => env.insert p.name p.ty) defaults.named}
+structure ExitTypes where
+  defaults : PlaceTypes
+  known : PlaceTable
+
+def ExitTypes.contains (types : ExitTypes) (n : String) :=
+  types.known.contains n || types.defaults.named.contains n
 
 /-- A declared place wins over a bare type name. Constructed types cannot
     name places, and a list or annotated group still names its results. -/
-def arrowType (stop : List String) (types : PlaceTypes) (first next : String) : Bool :=
+def arrowType (stop : List String) (types : ExitTypes) (first next : String) : Bool :=
   first == "&" || ["<","[",".","@"].contains next ||
-    (stop.contains next && !types.named.contains first &&
+    (stop.contains next && !types.contains first &&
       (first.front.isUpper || (Core.TypeExpr.builtinAtom first).isSome))
 
-def results (types : PlaceTypes) : Parse (List Parameter) := do
+def results (types : ExitTypes) : Parse (List Parameter) := do
   let t ← Surface.peek
   if t.text == "=>" then
-    let some ty := types.defaultType | Surface.syntaxError t "an anonymous result needs a default place type"
+    let some ty := types.defaults.defaultType | Surface.syntaxError t "an anonymous result needs a default place type"
     return [{name := anonymousResult, ty}]
   let arrow ← Surface.accept "->"
   let stop := ["!","=","<eof>"]
@@ -33,25 +43,38 @@ def results (types : PlaceTypes) : Parse (List Parameter) := do
     return [{name := anonymousResult, ty}]
   unless arrow do return []
   if stop.contains (← Surface.peek).text then return []
-  let required ← parameterGroup stop .results types
+  let required ← parameterGroup stop (.results types.known) types.defaults
   unless ← Surface.accept "," do return required
-  return required ++ (← parameters stop .suffix types)
+  return required ++ (← parameters stop (.suffix types.known) types.defaults)
 
-def failurePlace : Parse FailurePlace := do
-  let name ← symbol
+/-- A refusal can reuse a success place or taken input. A trailing
+    type also annotates fresh names earlier in the group. -/
+def failureFields (types : ExitTypes) (outputs : List Parameter)
+    (names : List String) (ty : Option String) : List FailurePlace :=
+  let last := names.getLast?
+  names.map fun n =>
+    let declared := ty.isSome && last != some n &&
+      (types.contains n || outputs.any (·.name == n))
+    (n,if declared then none else ty)
+
+def failureGroup (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
+  let names ← parameterNames ["=","<eof>"]
   let ty ← annotation ["=","<eof>"]
   discard <| Surface.accept ","
-  return (name,ty)
+  return failureFields types outputs names ty
 
-def failures : Parse (List FailurePlace) := do
+def failures (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
   unless ← Surface.accept "!" do return []
-  let first ← failurePlace
-  let rest ← Parser.manyWhile (fun t => !["=","<eof>"].contains t.text) failurePlace
-  return first :: rest.toList
+  let read := failureGroup types outputs
+  let first ← read
+  let rest ← Parser.manyWhile (fun t => !["=","<eof>"].contains t.text) read
+  return first ++ rest.toList.flatten
 
 def readExits (defaults : PlaceTypes) (declared : List Parameter) : Parse Ports := do
-  let outputs ← results (resultTypes defaults declared)
-  return ⟨declared,outputs,← failures⟩
+  let known := indexPlaces declared
+  let types : ExitTypes := ⟨defaults,known⟩
+  let outputs ← results types
+  return ⟨declared,outputs,← failures types outputs,known,rfl⟩
 
 def readPorts (defaults : PlaceTypes) : Parse Ports := do
   let declared ← parameters [")"] .inputs defaults

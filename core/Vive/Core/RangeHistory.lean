@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow
 import Vive.Core.Range.Observations
 import Vive.Core.RangeBounds
 import Vive.Core.RangeReference
@@ -8,6 +9,39 @@ import Vive.Core.ReferenceHistory
     range certificate and prove access bounds under its entry guards. -/
 namespace Vive.Core.Range
 open Reference
+
+theorem join_right (valid : Valid r s) : Valid (join l r) s :=
+  ⟨fun h => valid.1 (Bool.and_eq_true_iff.mp h).2,fun h => valid.2 (Bool.and_eq_true_iff.mp h).2⟩
+
+theorem Effect.apply_sound {e : Effect} (valid : Valid f s) (permitted : e.permits s t) : Valid (e.apply f) t := by
+  obtain ⟨len,idx,lim,compared,measured⟩ := permitted
+  have cap : (e.apply f).cap = true → t.limit ≤ t.length := by
+    intro hit
+    rcases Bool.or_eq_true_iff.mp hit with read | same
+    · exact measured read
+    · obtain ⟨pair,sameLim⟩ := Bool.and_eq_true_iff.mp same
+      obtain ⟨had,sameLen⟩ := Bool.and_eq_true_iff.mp pair
+      rw [lim sameLim,len sameLen]
+      exact valid.1 had
+  refine ⟨cap,?_⟩
+  intro hit
+  rcases Bool.or_eq_true_iff.mp hit with same | test
+  · obtain ⟨pair,sameIdx⟩ := Bool.and_eq_true_iff.mp same
+    obtain ⟨had,sameLen⟩ := Bool.and_eq_true_iff.mp pair
+    rw [idx sameIdx,len sameLen]
+    exact valid.2 had
+  · obtain ⟨hasCap,taken⟩ := Bool.and_eq_true_iff.mp test
+    exact Nat.lt_of_lt_of_le (compared taken) (cap hasCap)
+
+theorem Certificate.in_bounds {c : Certificate proc gated} (entry : gated = true → start.limit ≤ start.length)
+    (trace : Analysis.Visit (Step (c.rule.graph proc)) start pc s)
+    (admitted : c.admits pc owner idx = true) : s.index < s.length := by
+  have initial : Valid ⟨gated,false⟩ start := ⟨entry,by simp⟩
+  obtain ⟨f,found,valid⟩ := Analysis.FlowGraph.onVisit (meaning := Valid) c.closed initial
+    join_right (fun valid permitted => Effect.apply_sound valid permitted) trace
+  have hit := (Bool.and_eq_true_iff.mp admitted).2
+  simp only [found,Option.any_some] at hit
+  exact valid.2 hit
 
 def project (r : Rule) (s : Slots) : State := ⟨extent s r.storage,word s r.index,word s r.limit⟩
 
@@ -22,12 +56,14 @@ private theorem compare_permits (r : Rule) (fn : Cmp) (a b : Arg)
   refine ⟨fun _ => rfl,fun _ => rfl,fun _ => rfl,?_,by simp [Rule.effect,writtenSlots,Rule.writes]⟩
   intro test
   change r.comparison fn a b (fn.eval l v) = true at test
-  cases h : fn.eval l v <;> rw [h] at test <;> cases fn <;> cases a <;> cases b <;>
-    simp [Rule.comparison] at test
-  all_goals
+  unfold Rule.comparison at test
+  split at test
+  · rename_i i n hit
+    obtain ⟨x,y,lo,hi,lt⟩ := strict_reads left right hit
+    simp only [Bool.and_eq_true, beq_iff_eq] at test
     obtain ⟨rfl,rfl⟩ := test
-    simp [project,seen left,seen right, IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] at h ⊢
-    omega
+    simpa only [project, seen lo, seen hi] using lt
+  · contradiction
 
 private theorem cleared : ({} : Effect).permits s t := by simp [Effect.permits]
 

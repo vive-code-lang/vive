@@ -172,63 +172,66 @@ def checkRule (lo : Limits proc) (vars : Places) (i : Instr) (b : Block) : Optio
     else none
   | _, _ => none
 
-abbrev ExactPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
-  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q (locations q w) i b ∧ (∀ j ∈ Instr.successors i, j ∈ pcs)
+abbrev BlockAt (q : CheckedProc) (w : Worker) (pcs : List Nat) (rule : Instr → Block → Prop) (pc : Nat) :=
+  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ rule i b ∧ (∀ j ∈ Instr.successors i, j ∈ pcs)
+
+private def checkBlock (q : CheckedProc) (w : Worker) (pcs : List Nat)
+    (check : (i : Instr) → (b : Block) → Option (PLift (rule i b))) (pc : Nat) :
+    Option (PLift (BlockAt q w pcs rule pc)) := do
+  let ⟨i,ins⟩ ← (q.code[pc]?).attach
+  let ⟨b,body⟩ ← (w.fetch (C.label pc)).attach
+  let matched ← check i b
+  if h : ∀ j ∈ Instr.successors i, j ∈ pcs then return ⟨i,b,ins,body,matched.down,h⟩ else none
+
+abbrev ExactPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) :=
+  BlockAt q w pcs (Rule q (locations q w))
 
 namespace Projection
 
-def mask (q : CheckedProc) (vars : Places) :=
-  WordDemand.localMask q (q.decl.slots.toArray.mapIdx fun i _ => !(vars i).any (·.ty == .u32))
+open ScalarC.Low (mask)
 
-def wide (q : CheckedProc) (vars : Places) := { homes vars with widen := WordDemand.narrow (mask q vars) }
+def wide (m : WordDemand.Mask) (vars : Places) := { homes vars with widen := WordDemand.narrow m }
 
-abbrev ExprMatches (q : CheckedProc) (vars : Places) (dst : Nat) (f : Formula) (e : Expr) :=
-  f.targetAt (wide q vars) = some e ∨ f.mask32At (homes vars) = some e ∨
-    WordDemand.narrow (mask q vars) dst ∧ ScalarC.Low.reducedAt (homes vars) f = some e
+abbrev ExprMatches (m : WordDemand.Mask) (vars : Places) (dst : Nat) (f : Formula) (e : Expr) :=
+  f.targetAt (wide m vars) = some e ∨ f.mask32At (homes vars) = some e ∨
+    WordDemand.narrow m dst ∧ ScalarC.Low.reducedAt (homes vars) f = some e
 
-inductive Rule (q : CheckedProc) (vars : Places) : Instr → Block → Prop where
-  | ret : Rule q vars (.ret ok) (.ret ok)
-  | jump : Rule q vars (.jump j) (.control none (C.label j))
-  | test (left : (wide q vars).arg a = some x) (right : (wide q vars).arg b = some y) :
-      Rule q vars (.step (.cmp cmp a b) yes no) (branch cmp x y yes no)
-  | write {f : Formula} (place : vars dst = some x) (kind : x.ty = ScalarC.Low.ty (mask q vars) dst)
-      (expr : ExprMatches q vars dst f e) : Rule q vars (.step (f.source dst) yes no) (assignment x e yes)
+inductive Rule (m : WordDemand.Mask) (vars : Places) : Instr → Block → Prop where
+  | ret : Rule m vars (.ret ok) (.ret ok)
+  | jump : Rule m vars (.jump j) (.control none (C.label j))
+  | test (left : (wide m vars).arg a = some x) (right : (wide m vars).arg b = some y) :
+      Rule m vars (.step (.cmp cmp a b) yes no) (branch cmp x y yes no)
+  | write {f : Formula} (place : vars dst = some x) (kind : x.ty = ScalarC.Low.ty m dst)
+      (expr : ExprMatches m vars dst f e) : Rule m vars (.step (f.source dst) yes no) (assignment x e yes)
 
-def check (q : CheckedProc) (vars : Places) (i : Instr) (b : Block) : Option (PLift (Rule q vars i b)) :=
+def check (m : WordDemand.Mask) (vars : Places) (i : Instr) (b : Block) : Option (PLift (Rule m vars i b)) :=
   match i with
   | .ret ok => if eq : Block.ret ok = b then some ⟨eq ▸ .ret⟩ else none
   | .jump j => if eq : Block.control none (C.label j) = b then some ⟨eq ▸ .jump⟩ else none
   | .step (.cmp cmp a d) yes no => do
-    let ⟨x,h⟩ ← ((wide q vars).arg a).attach
-    let ⟨y,j⟩ ← ((wide q vars).arg d).attach
+    let ⟨x,h⟩ ← ((wide m vars).arg a).attach
+    let ⟨y,j⟩ ← ((wide m vars).arg d).attach
     if eq : branch cmp x y yes no = b then return ⟨eq ▸ Rule.test h j⟩
     none
-  | .step op yes _ => do
+  | .step op yes no => write op yes no
+  | _ => none
+where
+  write (op : Op) (yes no : Nat) : Option (PLift (Rule m vars (.step op yes no) b)) := do
     let ⟨dst,f,same⟩ ← ScalarC.Workers.writes op
     let e ← assigned b
     let ⟨out,hit⟩ ← (vars dst).attach
-    if eq : out.ty = ScalarC.Low.ty (mask q vars) dst ∧ ExprMatches q vars dst f e ∧ assignment out e yes = b then
+    if eq : out.ty = ScalarC.Low.ty m dst ∧ ExprMatches m vars dst f e ∧ assignment out e yes = b then
       return ⟨same ▸ eq.2.2 ▸ Rule.write hit eq.1 eq.2.1⟩
     none
-  | _ => none
 
-abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
-  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q (locations q w) i b ∧ (∀ j ∈ Instr.successors i, j ∈ pcs)
-
-def inspect (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) : Result (PLift (Point q w pcs pc)) :=
-  match h : q.code[pc]?, j : w.fetch (C.label pc) with
-  | some i,some b =>
-    if ok : ∀ k ∈ Instr.successors i, k ∈ pcs then
-      match check q (locations q w) i b with
-      | some t => .ok ⟨i,b,h,j,t.down,ok⟩
-      | none => .error "unknown word conversion"
-    else .error "missing successor"
-  | _,_ => .error "missing label"
+abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) :=
+  let vars := locations q w
+  BlockAt q w pcs (Rule (mask q vars) vars)
 
 structure Plan (q : CheckedProc) (w : Worker) (pcs : List Nat) : Prop where
   private_ : ¬Workers.Signature q w
   closed : ScalarC.Workers.hasCalls q = false
-  valid : (List.range q.code.size).all (fun pc => WordDemand.valid (mask q (locations q w)) (StoredWord.analyze q true) pc q.code[pc]!) = true
+  valid : WordDemand.ValidMask (mask q (locations q w)) (StoredWord.analyze q true)
   points : ∀ pc ∈ pcs, Point q w pcs pc
 
 def Plan.demand (s : Plan q w pcs) : WordDemand.Certificate q (StoredWord.analyze q true) :=
@@ -236,23 +239,17 @@ def Plan.demand (s : Plan q w pcs) : WordDemand.Certificate q (StoredWord.analyz
 
 def read (q : CheckedProc) (w : Worker) (pcs : List Nat) : Option (PLift (Plan q w pcs)) := do
   if h : ¬Workers.Signature q w ∧ ScalarC.Workers.hasCalls q = false then
-    let m := mask q (locations q w)
+    let vars := locations q w
+    let m := mask q vars
     let bounds := StoredWord.analyze q true
-    if valid : (List.range q.code.size).all (fun pc => WordDemand.valid m bounds pc q.code[pc]!) then
-      let checks ← (Certification.all (inspect q w pcs) pcs).toOption
+    if valid : WordDemand.ValidMask m bounds then
+      let checks ← Certification.all (checkBlock q w pcs (check m vars)) pcs
       return ⟨h.1,h.2,valid,checks.down⟩
   none
 
 end Projection
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) := ExactPoint q w pcs pc ∨ Projection.Plan q w pcs ∧ pc ∈ pcs
-
-private def checkPoint (q : CheckedProc) (lo : Limits q) (w : Worker) (pcs : List Nat) (pc : Nat) :
-    Option (PLift (Point q w pcs pc)) := do
-  let ⟨i, ins⟩ ← (q.code[pc]?).attach
-  let ⟨b, body⟩ ← (w.fetch (C.label pc)).attach
-  let rule ← checkRule lo (locations q w) i b
-  if h : ∀ j ∈ Instr.successors i, j ∈ pcs then return ⟨.inl ⟨i, b, ins, body, rule.down, h⟩⟩ else none
 
 /-- A direct call paired with its concrete mixed C invocation. -/
 structure Request where
@@ -282,18 +279,13 @@ theorem request_spec (read : request? q w pc = some r) :
 abbrev Site (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) (openCalls : Bool) :=
   Point q w pcs pc ∨ (openCalls ∧ (request? q w pc).isSome)
 
-private def checkSite (q : CheckedProc) (lo : Limits q) (w : Worker) (pcs : List Nat) (pc : Nat) (openCalls : Bool) :
-    Option (PLift (Site q w pcs pc openCalls)) :=
-  if h : openCalls ∧ (request? q w pc).isSome then some ⟨.inr h⟩
-  else (checkPoint q lo w pcs pc).map (fun t => ⟨.inl t.down⟩)
-
-private def checkPoints (q : CheckedProc) (lo : Limits q) (w : Worker) (pcs : List Nat) (openCalls : Bool) :
-    (rest : List Nat) → Result (PLift (∀ pc ∈ rest, Site q w pcs pc openCalls))
-  | [] => .ok ⟨by simp⟩
-  | pc :: more => do
-    let some site := checkSite q lo w pcs pc openCalls | throw s!"PC {pc}: unproved mixed operation or control label"
-    let rest ← checkPoints q lo w pcs openCalls more
-    return ⟨List.forall_mem_cons.mpr ⟨site.down, rest.down⟩⟩
+private def checkPoints (q : CheckedProc) (w : Worker) (pcs : List Nat) (openCalls : Bool) :
+    Result (PLift (∀ pc ∈ pcs, Site q w pcs pc openCalls)) :=
+  let check := checkBlock q w pcs (checkRule (limits q) (locations q w))
+  Certification.all (fun pc => do
+    if h : openCalls ∧ (request? q w pc).isSome then return ⟨.inr h⟩
+    let some t := check pc | throw s!"PC {pc}: unproved mixed operation or control label"
+    return ⟨.inl (.inl t.down)⟩) pcs
 
 abbrev Shape (q : CheckedProc) (w : Worker) (calls : Bool) :=
   Signature q w ∧ (calls = false → Workers.Signature q w)
@@ -316,7 +308,7 @@ def certify (q : CheckedProc) (w : Worker) (openCalls := false) : Result (Body q
     if w.locals.any (·.ty == .u32) then
       if let some proj := Projection.read q w pcs then
         return ⟨pcs,h.1,h.2.1,h.2.2,fun _ at_ => .inl (.inr ⟨proj.down,at_⟩)⟩
-    return ⟨pcs, h.1, h.2.1, h.2.2, (← checkPoints q (limits q) w pcs openCalls pcs).down⟩
+    return ⟨pcs, h.1, h.2.1, h.2.2, (← checkPoints q w pcs openCalls).down⟩
   else throw "unsupported mixed worker parameter, local layout or entry label"
 
 /-- A selected worker and its typed body in one emitted translation

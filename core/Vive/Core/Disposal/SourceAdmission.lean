@@ -48,11 +48,8 @@ theorem SafetyImage.checked_restrictions (image : SafetyImage raw safe visits)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true) :
     ∃ faulty, safe.callRestrictions visits .noFault = .ok faulty := by
   obtain ⟨_,_,_,_,disposed⟩ := image
-  obtain ⟨rows,disposed⟩ := disposed
-  unfold Vive.Core.Requirements.infer Vive.Core.Requirements.needsInference at disposed
-  simp only [enabled,Bool.true_or,if_true] at disposed
-  obtain ⟨faulty,restrictions,_⟩ := Result.bind_ok disposed
-  exact ⟨faulty,restrictions⟩
+  obtain ⟨_,⟨r⟩⟩ := disposed.inferred enabled
+  exact ⟨r.faults,r.effects⟩
 
 /-- Every selected local disposal in this image excludes a resource along any finite
     ownership path. Selection covers direct drops and values retained across a fault. -/
@@ -88,7 +85,7 @@ theorem checked_source_disposal {program : Program} {checked : Checked}
 theorem checked_exact_method_target {program : Program} {checked : Checked}
     (accepted : check program = .ok checked) (specialized : checked.methods.any (·.2.hasDefault) = true)
     (row : checked.methods.lookup callee = some implementations)
-    (hit : implementations.targets.lookup (AdmissionInstances.actualTypes bindings types) = some target)
+    (hit : implementations.targets.lookup (TypeBindings.substTuple types bindings) = some target)
     (found : checked.findProc? target = some proc) :
     ∃ safe visits body, SafetyImage checked safe visits ∧
       checked.selectMethod (ProcInstance.ofCall callee types bindings) = .ok ⟨target,[]⟩ ∧

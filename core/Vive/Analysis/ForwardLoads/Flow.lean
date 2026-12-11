@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Graph
+import Vive.Analysis.Flow.Solver
 import Vive.Core.IR.Word
 
 namespace Vive.Analysis.ForwardLoads
@@ -47,9 +48,9 @@ def Effect.apply (effect : Effect) (facts : Facts) : Facts :=
   | .unknown => []
 
 /-- Propagate cell observations on the original edges of either machine. -/
-@[specialize classify] def infer (graph : Array (List (Nat × α))) (classify : α → Effect) :=
-  forward graph.size ([] : Facts) join fun pc facts =>
-    (graph[pc]?.getD []).map fun (dst, e) => (dst, ((classify e).apply facts).take factLimit)
+@[specialize classify] def infer (graph : FlowGraph α) (classify : α → Effect) :=
+  forward graph.size ([] : Facts) join (graph.transfer fun _ e facts =>
+    ((classify e).apply facts).take factLimit)
 
 def select (facts : Facts) (available : Arg → Bool) (s : Nat) (i : Arg) : Option Arg :=
   (facts.find? fun f => decide (f.owner = s ∧ f.index = i) && available f.value).map Cell.value

@@ -1,0 +1,234 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration.Builder
+import Vive.Core.Check.Arguments
+import Vive.Core.Check.ResultSlots
+
+/-! Resolve each invocation against the current frame, materialize loans,
+    and emit the checked call and its cleanup. -/
+namespace Vive.Core.Check.Elaboration
+
+inductive Operand where
+  | discard
+  | place (name : String) (slot : Nat) (window : Option CallWindow)
+  deriving Inhabited
+
+def Operand.actual? : Operand → Option (Nat × Option CallWindow)
+  | .discard => none | .place _ i w => some (i,w)
+
+private def unusedResult (pc pos : Nat) := s!"unused result {pc}.{pos}"
+
+/-- The reference return restores actuals in formal order. When two
+    fresh byte descriptors share a destination, the last one is visible
+    in the caller. Give earlier descriptors independent storage so the
+    callee can initialize its results in any order. -/
+private def freshByteResult (formal : Slot) (window : Option CallWindow) :=
+  !formal.live && formal.ty.byteCarrier == .bytes && window.isNone
+
+private def byteOutput : Operand × Slot → Option Nat
+  | (.place _ i window,formal) => if freshByteResult formal window then some i else none
+  | _ => none
+
+private def loanType (callee : Proc) (types : List Ty) (src formal : Slot) (w : Option CallWindow) : Ty :=
+  if types.isEmpty || (w.isNone && !(src.ty.referent matches .array .. | .slice .. | .buf .. | .named ..)) then formal.ty
+  else formal.ty.subst (callee.params.zip types)
+
+/-- Element projections open a local descriptor. Inline arrays also
+    have a known full extent when passed as a slice. -/
+private def rangeBounds? (slots : Array Slot) (source formal : Ty) (window : Option CallWindow) (live : Bool) :
+    Option (String × String) := do
+  guard live
+  if let some w := window then
+    guard ((formal matches .slice _) || (formal.isTypedView && !source.isByteView))
+    let word : Arg → String := fun | .lit v => toString v | .reg i => slots[i]!.name
+    return (word w.start, word w.count)
+  let .slice _ := formal | none
+  let .array n _ := source.referent | none
+  return ("0", toString n)
+
+/-- Reuse an existing window only at the same element type. A scalar
+    array can lend either its elements or the whole inline array. -/
+inductive LoanForm where
+  | bytes | elements | place
+  deriving DecidableEq, Hashable
+
+abbrev LoanKey := Nat × LoanForm
+abbrev CallLoans := Std.HashMap LoanKey Nat
+
+/-- Keep each source name and physical operand at the same formal position.
+    Loan descriptors and discarded outputs belong to this call. -/
+structure CallArgs where
+  builder : Builder
+  actuals : Array (Nat × Option CallWindow) := #[]
+  names : Array String := #[]
+  loans : CallLoans := {}
+  drops : Array Line := #[]
+
+@[inline] def CallArgs.push (args : CallArgs) (name : String) (slot : Nat) (window : Option CallWindow := none) : CallArgs :=
+  {args with names := args.names.push name, actuals := args.actuals.push (slot,window)}
+
+private def elementForm? (src dst : Ty) (w : Option CallWindow) (records : List Record) : Option LoanForm := do
+  let (extent,_) ← src.elementLoan? dst records
+  guard (w.isNone || (extent matches .fixed ..))
+  if dst.isByteView then return .bytes
+  return if extent matches .place _ then .place else .elements
+
+/-- Split off the final window before resolving its parent. An opening
+    bracket inside quoted bytes belongs to the payload. -/
+@[inline] def splitActual (token : String) : String × String :=
+  if token.back != ']' then (token,"") else
+    let pos := (token.revFind (· == '[')).getD token.endPos
+    (token.extract 0 pos, token.extract pos token.endPos)
+
+/-- A resolved target may use a private symbol outside the source grammar.
+    Parse type arguments only for an unresolved application. -/
+@[inline] def readTarget (params : List String) (line : Line) (spec : String) : Result (String × List Ty) :=
+  match line.resolvedCall with
+  | some [] => pure (spec,[])
+  | some ts => pure (spec.takeWhile (· != '<'),ts)
+  | none => do
+    let (name,spellings) ← nameArg spec
+    pure (name,← spellings.mapM (parseTy params))
+
+/-- Bind literals and field places before reading any ordinal. This lets
+    inference process all operands in one shared frame. -/
+@[inline] def bindNames (records : List Record) (d visible callee : Proc) (line : Line)
+    (b : Builder) (tokens : List String) : Result (Builder × Array (Option String)) := do
+  let values := Std.HashSet.ofList callee.valueInputs
+  let mut bound : Builder × Array (Option String) := (b,#[])
+  for (token,formal) in tokens.zip callee.args do
+    if token == "_" && !visible.slots.any (·.name == "_") then
+      bound := (bound.1,bound.2.push none)
+    else
+      let (base,window) := splitActual token
+      let (state,root) ← bound.1.literal d line base
+      let (places,place) ← PlaceOperands.actual records d line state.toBuilder root (some formal)
+        (values.contains formal.name)
+      bound := ({state with toBuilder := places},bound.2.push (some (place ++ window)))
+  return bound
+
+/-- Turn each typed operand into a physical slot and optional window.
+    A temporary slot is local to this invocation. -/
+def materializeArgs (records : List Record) (callee : Proc) (name : String) (types : List Ty)
+    (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs := do
+  let mut args : CallArgs := {builder := b}
+  -- Byte windows of one lender must share a descriptor for separation checks.
+  let roots := Thunk.mk fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
+    fun seen arg => arg.roots.foldl (·.insert ·) seen
+  let bound := (operands.zip callee.args).zipIdx
+  let last := Thunk.mk fun _ => ResultSlots.latest byteOutput bound
+  for ((operand,formal),pos) in bound do
+    let current := args.builder
+    match operand with
+    | .place n i w =>
+      let src := current.slots[i]!
+      let ty := loanType callee types src formal w
+      let range := rangeBounds? current.slots src.ty ty w formal.live
+      let loan := elementForm? src.ty ty w records
+      let elements := loan.isSome
+      if freshByteResult formal w && ResultSlots.overridden last.get i pos then
+        let temp := unusedResult pc pos
+        let slot : Slot := {name := temp, ty := src.ty, brand := src.brand, location := some line.location}
+        let builder := {current.push slot with discards := true}
+        args := {args.push temp current.slots.size with builder}
+      else if let some (first,count) := range then
+        if roots.get.contains formal.name then
+          throw s!"slice loan to '{name}.{formal.name}' cannot escape the call"
+        let resident := PlaceOperands.lendsRange src.ty ty
+        let base := if resident then current.toBuilder.lend line src.name ty true else current.toBuilder
+        let parent := if resident then base.slots.back!.name else src.name
+        let j := base.slots.size
+        let temp := s!"slice loan {j}"
+        let failure : Continuation := match edge.insertOnSuccess with | .next => .propagate | other => other
+        let op := if ty.isTypedView then "view.open" else "slice.open"
+        let opener : Line := {location := line.location, content := [op,temp,parent,first,count] ++ failure.words}
+        let descriptor : Slot := {name := temp, ty, location := some line.location}
+        let builder := {current with
+          viewInputs := true, slots := base.slots.push descriptor,
+          positions := base.positions.push descriptor, before := base.before.push opener}
+        args := {args.push temp j with builder}
+      else if formal.live && (elements || src.ty.lendsOctets ty) then
+        if elements && roots.get.contains formal.name then
+          throw s!"element loan to '{name}.{formal.name}' cannot escape the call"
+        let key : LoanKey := (i,loan.getD .bytes)
+        let j := args.loans.getD key current.slots.size
+        if j == current.slots.size then
+          let builder := {current with toBuilder := current.toBuilder.lend line src.name ty elements}
+          args := {args with builder, loans := args.loans.insert key j}
+        else if ty.byteCarrier == .mutbytes then
+          args := {args with builder := current.modify j (fun s => {s with ty}) (fun _ => rfl)}
+        args := args.push (args.builder.slots[j]!.name ++ n.drop src.name.length) j w
+      else
+        args := args.push n i w
+    | .discard =>
+      let ty := formal.ty.subst (callee.params.zip types)
+      unless ty.isScalar && callee.isFreshSuccessResult formal do
+        throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
+      let n := unusedResult pc pos
+      let updated := current.push {name := n, ty, location := some line.location}
+      args := {args.push n current.slots.size with
+        builder := {updated with discards := true},
+        drops := args.drops.push {location := line.location, content := ["drop",n]}}
+  return args
+
+/-- Match-bound results use the names of the materialized lenders. -/
+@[inline] def CallArgs.rebindResults (args : CallArgs) (tokens : List String)
+    (matchResults : Std.HashSet String) : Result Builder := do
+  if matchResults.isEmpty then return args.builder
+  let bindings := tokens.zip args.names.toList
+  let mut b := args.builder
+  for n in tokens do
+    if matchResults.contains n then
+      let i ← b.index n
+      let rename := fun root => (bindings.lookup root).getD root
+      let origins := b.slots[i]!.origins.map (·.map rename)
+      b := b.modify i (fun s => {s with origins}) (fun _ => rfl)
+  return b
+
+/-- Drop discarded scalars on the success edge unless it returns directly.
+    Resume a named continuation after the drops when it is not next. -/
+@[inline] def CallArgs.cleanup (args : CallArgs) (d : Proc) (pc : Nat)
+    (edge : Continuation) (loc : String) : Array Line :=
+  if args.drops.isEmpty then #[] else
+    let dest := edge.success?
+    let next := dest.elim (some (pc+1)) (d.labels.lookup ·)
+    let returning := (next.bind (d.body[·]?)).any fun l => l.words == ["return","ok"] || l.words == ["return","err"]
+    if returning then #[] else
+      match dest with
+      | some label =>
+        if next != some (pc+1) then args.drops.push {location := loc, content := ["jump",label]} else args.drops
+      | none => args.drops
+
+def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
+    (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
+    (matchResults : Std.HashSet String) (frames : Frames visible := .ofProc visible) : Result Builder := do
+  let ⟨spec,source,edge⟩ := invocation
+  let (name,spelled) ← readTarget d.params line spec
+  let callee ← scope.resolveCall d.layoutSite name
+  let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
+  let (b,boundNames) ← bindNames p.records d visible callee line b tokens
+  let frame := b.frame visible
+  let actualScope := frames.scope b
+  let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (actual,pos) => do
+    let some n := actual | return .discard
+    let (i,w) ← actualScope.callActual n pos
+    return .place n i w
+  let read := Ordinals.ofArray frame actualScope.slots (by
+    simp only [actualScope, Frames.scope_eq, frame, OperandScope.ofProc])
+  let types ← callTypes callee frame spelled (operands.map Operand.actual?) methods read
+  let size := b.slots.size
+  let args ← materializeArgs p.records callee name types line pc edge b operands
+  let b ← args.rebindResults tokens matchResults
+  let final := if b.slots.size == size then frame else b.frame visible
+  let ordinals : Ordinals final :=
+    if h : b.slots.size == size then (show frame = final by simp [final,h]) ▸ read
+    else .ofArray final (frames.scope b).slots (by
+      simp [final,h,Frames.scope_eq,OperandScope.ofProc])
+  let op ← resolveCall p methods final callee types args.actuals.toList ordinals
+  let cleanup := args.cleanup d pc edge line.location
+  let emitted := if !cleanup.isEmpty then edge.insertOnSuccess else edge
+  let atCall := b.lines.size + b.before.size
+  let source := {source with operands := if args.names.isEmpty then none else some args.names.toList}
+  let placed := b.addLine {line with content := .invoke ⟨spec,source,emitted⟩}
+  return {placed with lines := placed.lines ++ cleanup, calls := b.calls.insert atCall (op,emitted)}
+
+end Vive.Core.Check.Elaboration

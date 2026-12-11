@@ -16,10 +16,7 @@ private theorem added {v : Array String} (env : Environment parent) (values : Wr
   rintro ⟨k,x⟩ mem
   obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp (List.mem_filter.mp mem).1
   have value := List.mem_of_getElem? (List.getElem?_zip_eq_some.mp hit).2
-  obtain ⟨key,seen,rfl⟩ := List.mem_map.mp value
-  cases found : parent[key]? with
-  | none => exact values key seen
-  | some x => exact env key x found
+  exact values x value
 
 def Supplies : Task → Prop
   | .copies b env vs => Written b.body.rows.toList ∧ Environment env ∧ ∀ v ∈ vs, Written v.toList

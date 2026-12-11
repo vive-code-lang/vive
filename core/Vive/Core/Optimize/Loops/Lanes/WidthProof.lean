@@ -5,7 +5,7 @@ import Vive.Core.IR.Comparison.Proof
 
 namespace Vive.Core.Loops.Lanes
 
-variable {input : Inputs} {w : UInt64} {v : Value} {values : Array UInt64} {ranges : WordRanges}
+variable {input : Inputs} {w : UInt64} {v : Value} {values : Array UInt64}
 
 /-- A short signed representative of a modular Core word. -/
 private def Within (word : UInt64) (radius : Nat) : Prop :=
@@ -347,28 +347,41 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
           apply capped_valid bound (left.signedShift width y (b.minShift width) ?_)
           cases b <;> simp_all [Value.minShift,Value.eval?]
 
-private theorem fold_ranges (nodes : List Term) (bounded : Bounded values ranges.bounds)
-    (ranged : Ranged values ranges.facts)
-    (observed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :
-    Ranged out (nodes.foldl WordRanges.push ranges).facts := by
-  induction nodes generalizing values ranges with
-  | nil => cases observed; exact ranged
+private def recordCap (bounds : StoredWord.Bounds) (node : Term) :=
+  StoredWord.encode (node.upperBound bounds)
+
+/-- Appending facts for more terms preserves every index already solved. -/
+private theorem fold_preserves (nodes : List Term) (step : Array α → Term → α)
+    (facts : Array α) (i : Nat) (present : i < facts.size) :
+    (nodes.foldl (fun old t => old.push (step old t)) facts)[i]? = facts[i]? := by
+  induction nodes generalizing facts with
+  | nil => rfl
   | cons term rest ih =>
+    rw [List.foldl_cons, ih _ (by simp; omega)]
+    simp [Array.getElem?_push,Nat.ne_of_lt present]
+
+private theorem fold_ranges (nodes rest : List Term) (bounded : Bounded values bounds)
+    (ranged : Ranged values facts)
+    (observed : nodes.foldlM (fun vs t => (t.eval? input vs).map vs.push) values = some out) :
+    let caps := (nodes ++ rest).foldl (fun old t => old.push (recordCap old t)) bounds
+    Ranged out (nodes.foldl (fun old t => old.push (t.rangeAt caps old)) facts) := by
+  induction nodes generalizing values bounds facts with
+  | nil => cases observed; exact ranged
+  | cons term tail ih =>
     cases got : term.eval? input values with
     | none => simp [List.foldlM,got] at observed
     | some w =>
-      have cap := term.bound_of_eval bounded got
-      apply ih (bounded.push cap) (ranged.push (range_valid ranged term got cap))
+      let next := bounds.push (recordCap bounds term)
+      let caps := (tail ++ rest).foldl (fun old t => old.push (recordCap old t)) next
+      have valid : Bounded (values.push w) next := bounded.push (term.bound_of_eval bounded got)
+      have cap : w.toNat ≤ StoredWord.argBound caps (.reg facts.size) := by
+        have fits := valid.holds values.size w (by simp)
+        rw [← ranged.size_eq]
+        simp only [StoredWord.argBound,caps]
+        rw [fold_preserves (tail ++ rest) recordCap next values.size (by simp [next,bounded.size_eq])]
+        exact fits
+      apply ih valid (ranged.push (range_valid ranged term got cap))
       simpa [List.foldlM,got] using observed
-
-private theorem fold_preserves (rest : List Term) (ranges : WordRanges) (i : Nat)
-    (present : i < ranges.facts.size) :
-    (rest.foldl WordRanges.push ranges).facts[i]? = ranges.facts[i]? := by
-  induction rest generalizing ranges with
-  | nil => rfl
-  | cons term rest ih =>
-    rw [List.foldl_cons, ih _ (by simp [WordRanges.push]; omega)]
-    simp [WordRanges.push,Array.getElem?_push,Nat.ne_of_lt present]
 
 private theorem Body.ranges_valid (body : Body) {initial : Body}
     (got : initial.values? input = some values) (observed : v.eval? input values = some w)
@@ -376,15 +389,19 @@ private theorem Body.ranges_valid (body : Body) {initial : Body}
     Valid (v.range body.wordRanges.facts) w := by
   obtain ⟨rest,eq⟩ := before
   rw [Body.values?,← Array.foldlM_toList] at got
-  have all := fold_ranges (ranges := {}) initial.terms.toList ⟨rfl,by simp⟩ ⟨rfl,by simp⟩ got
-  rw [Body.wordRanges,← Array.foldl_toList,← eq,List.foldl_append]
+  have all := fold_ranges (bounds := #[]) (facts := #[]) initial.terms.toList rest ⟨rfl,by simp⟩ ⟨rfl,by simp⟩ got
+  have caps : (initial.terms.toList ++ rest).foldl (fun old t => old.push (recordCap old t)) #[] = body.upperBounds := by
+    rw [eq,Body.upperBounds_eq,←Array.foldl_toList]; rfl
+  rw [caps] at all
+  simp only [Body.wordRanges]
+  rw [← Array.foldl_toList,← eq,List.foldl_append]
   have old := all.value v observed
   cases v with
   | literal _ | input _ => exact old
   | term i =>
     obtain ⟨present,_⟩ := Array.getElem?_eq_some_iff.mp observed
     rw [all.size_eq] at present
-    simpa only [Value.range, fold_preserves rest _ i present] using old
+    simpa only [Value.range, fold_preserves rest (Term.rangeAt body.upperBounds) _ i present] using old
 
 /-- Sign-extending a field in a dword agrees with the original word shifts. -/
 theorem shift_field (w : UInt64) (k : Nat) (lo : 32 ≤ k) (hi : k < 64) :

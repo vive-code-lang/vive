@@ -16,6 +16,36 @@ theorem specialize_site (row : Inferred) (ts targets) (k : Sites.Key) :
     (row.specialize ts targets).exprs[k]? = row.exprs[k]?.map (replace targets k) :=
   Sites.rebuild row.exprs (replace targets) k
 
+private def append (cs : Array String) (_k : Sites.Key) (n : String) :=
+  if cs.contains n then cs else cs.push n
+
+private theorem folded (xs : List (Sites.Key × String)) (s : Std.HashSet String × Array String)
+    (ok : ∀ x, s.1.contains x = s.2.contains x) :
+    (xs.foldl (fun s x => Inferred.addWorker s x.1 x.2) s).2 = xs.foldl (fun cs x => append cs x.1 x.2) s.2 := by
+  induction xs generalizing s with
+  | nil => rfl
+  | cons p xs ih =>
+    obtain ⟨k,a⟩ := p
+    have same : (Inferred.addWorker s k a).2 = append s.2 k a := by simp [Inferred.addWorker,append,ok]
+    have next (m : String) : (Inferred.addWorker s k a).1.contains m = (Inferred.addWorker s k a).2.contains m := by
+      simp only [Inferred.addWorker,Std.HashSet.containsThenInsert_fst,
+        Std.HashSet.containsThenInsert_snd,Std.HashSet.contains_insert,ok]
+      split
+      · by_cases e : a = m <;> simp_all
+      · apply Bool.eq_iff_iff.mpr; simp [or_comm,eq_comm (a := a)]
+    rw [List.foldl_cons,List.foldl_cons,ih _ next,same]
+
+/-- The hash index preserves the same call order as appending each unseen worker. -/
+private theorem worker_calls (targets : SiteMap String) (cs : Array String) :
+    Inferred.workerCalls targets cs = targets.fold append cs := by
+  unfold Inferred.workerCalls
+  simp only [Std.HashMap.fold_eq_foldl_toList]
+  split
+  · rename_i h
+    have empty : targets.toList = [] := List.isEmpty_iff.mp (by simpa using h)
+    simp [empty]
+  exact folded _ _ (by simp [Std.HashSet.contains_ofList])
+
 theorem specialize_calls (row : Inferred) (ts targets) (name : String) :
     name ∈ (row.specialize ts targets).calls ↔
       (name ∈ row.calls ∧ name ∉ ts) ∨ ∃ k : Sites.Key, targets[k]? = some name := by
@@ -24,7 +54,8 @@ theorem specialize_calls (row : Inferred) (ts targets) (name : String) :
     split <;> simp_all [eq_comm]
   unfold Inferred.specialize
   simp only
-  rw [Std.HashMap.fold_eq_foldl_toList]
+  rw [worker_calls,Std.HashMap.fold_eq_foldl_toList]
+  unfold append
   rw [accumulates _ (name ∈ ·) (fun v => v.2 = name) put]
   simp [Std.HashMap.mem_toList_iff_getElem?_eq_some,Std.HashMap.mem_iff_contains]
 

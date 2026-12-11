@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Fuel
 import Vive.C.Storage.Parser.Types
 import Vive.C.Storage.Syntax
 import Vive.C.Scalar.Expressions
@@ -10,7 +11,7 @@ namespace Vive.C.Storage.Parser
 open Scalar (Tokens)
 
 private def literal : Read Term := fun ts => do
-  let (.literal ty n,tail) ← Scalar.Parser.primary {} ts | none
+  let (.literal ty n,tail) ← Scalar.Parser.primaryWith (fun _ _ => none) ts | none
   guard (n ≤ ty.upper)
   return (.literal ⟨ty,n⟩,tail)
 
@@ -55,103 +56,96 @@ private def atomic (read : Read Term) (args : String → Read Arguments) : Read 
   | _ => none
 
 mutual
-  private def head : Nat → Read Term
-    | 0,_ => none
-    | n+1,.name "sizeof" :: ts => do
+  private def head : Fuel → Read Term
+    | .done,_ => none
+    | .more next,.name "sizeof" :: ts => do
       if let .symbol "(" :: rest := ts then
         if let some (ty,.symbol ")" :: tail) := ctype rest then return (.size ty,tail)
-      let (value,tail) ← head n ts
+      let (value,tail) ← head (next ()) ts
       return (.measure value,tail)
-    | n+1,.name "VV_LITERAL" :: .symbol "(" :: ts => head n (.symbol "(" :: ts)
-    | n+1,ts => do
+    | .more next,.name "VV_LITERAL" :: .symbol "(" :: ts => head (next ()) (.symbol "(" :: ts)
+    | .more next,ts => do
       if let .symbol "(" :: rest := ts then
         if let some (ty,.symbol ")" :: tail) := ctype rest then
           if let (.named name,.symbol "{" :: rest) := (ty,tail) then
-            let ((names,xs),rest) ← fields n rest
-            return ← project n (.initializer name names xs) rest
-          let (val,rest) ← head n tail
+            let ((names,xs),rest) ← fields (next ()) rest
+            return ← project (next ()) (.initializer name names xs) rest
+          let (val,rest) ← head (next ()) tail
           return (.cast ty val,rest)
       if let .symbol op :: rest := ts then
         if let some make := unary op then
-          let (val,rest) ← head n rest
+          let (val,rest) ← head (next ()) rest
           return (make val,rest)
-      let (base,rest) ← atomic (sequence n) (arguments n) ts
-      project n base rest
+      let (base,rest) ← atomic (sequence (next ())) (arguments (next ())) ts
+      project (next ()) base rest
 
-  private def project : Nat → Term → Read Term
-    | 0,_,_ => none
-    | k+1,b,.symbol "." :: .name id :: ts => project k (.field b id) ts
-    | k+1,b,.symbol "->" :: .name id :: ts => project k (.field (.deref b) id) ts
-    | k+1,b,.symbol "[" :: ts => do
-      let (i,.symbol "]" :: ts) ← read k 1 ts | none
-      project k (.index b i) ts
-    | _+1,b,.symbol "++" :: ts => some (.bump b true true,ts)
-    | _+1,b,.symbol "--" :: ts => some (.bump b false true,ts)
-    | _+1,b,ts => some (b,ts)
+  private def project : Fuel → Term → Read Term
+    | .done,_,_ => none
+    | .more next,b,.symbol "." :: .name id :: ts => project (next ()) (.field b id) ts
+    | .more next,b,.symbol "->" :: .name id :: ts => project (next ()) (.field (.deref b) id) ts
+    | .more next,b,.symbol "[" :: ts => do
+      let (i,.symbol "]" :: ts) ← read (next ()) 1 ts | none
+      project (next ()) (.index b i) ts
+    | .more _,b,.symbol "++" :: ts => some (.bump b true true,ts)
+    | .more _,b,.symbol "--" :: ts => some (.bump b false true,ts)
+    | .more _,b,ts => some (b,ts)
 
-  private def assignment : Nat → Read Term
-    | 0,_ => none
-    | n+1,ts => do
-      let (lhs,ts) ← read n 1 ts
+  private def assignment : Fuel → Read Term
+    | .done,_ => none
+    | .more next,ts => do
+      let (lhs,ts) ← read (next ()) 1 ts
       if let .symbol "=" :: rest := ts then
-        let (rhs,ts) ← assignment n rest
+        let (rhs,ts) ← assignment (next ()) rest
         return (.assign lhs rhs,ts)
       return (lhs,ts)
 
-  private def sequence : Nat → Read Term
-    | 0,_ => none
-    | n+1,ts => do
-      let (x,ts) ← assignment n ts
+  private def sequence : Fuel → Read Term
+    | .done,_ => none
+    | .more next,ts => do
+      let (x,ts) ← assignment (next ()) ts
       if let .symbol "," :: tail := ts then
-        let (y,ts) ← sequence n tail
+        let (y,ts) ← sequence (next ()) tail
         return (.then_ x y,ts)
       return (x,ts)
 
-  private def fields : Nat → Read (List (Option String) × Arguments)
-    | 0,_ => none
-    | _+1,.symbol "}" :: ts => some (([],.nil),ts)
-    | n+1,ts => do
+  private def fields : Fuel → Read (List (Option String) × Arguments)
+    | .done,_ => none
+    | .more _,.symbol "}" :: ts => some (([],.nil),ts)
+    | .more next,ts => do
       let (id,ts) := match ts with
         | .symbol "." :: .name field :: .symbol "=" :: rest => (some field,rest)
         | _ => (none,ts)
-      let (value,.symbol sep :: ts) ← read n 1 ts | none
+      let (value,.symbol sep :: ts) ← read (next ()) 1 ts | none
       if sep == "}" then return (([id],.cons value .nil),ts)
       guard (sep == ",")
-      let ((ids,xs),rest) ← fields n ts
+      let ((ids,xs),rest) ← fields (next ()) ts
       return ((id::ids,.cons value xs),rest)
 
-  private def arguments : Nat → String → Read Arguments
-    | 0,_,_ => none
-    | n+1,stop,ts => do
+  private def arguments : Fuel → String → Read Arguments
+    | .done,_,_ => none
+    | .more next,stop,ts => do
       if let .symbol s :: tail := ts then
         if s == stop then return (.nil,tail)
-      let (x,.symbol sep :: tail) ← read n 1 ts | none
+      let (x,.symbol sep :: tail) ← read (next ()) 1 ts | none
       if sep == stop then return (.cons x .nil,tail)
       guard (sep == ",")
-      let (xs,rest) ← arguments n stop tail
+      let (xs,rest) ← arguments (next ()) stop tail
       guard (stop == "}" || xs != .nil)
       return (.cons x xs,rest)
 
-  private def read : Nat → Nat → Read Term
-    | 0,_,_ => none
-    | k+1,n,ts => do
-      let (x,ts) ← head k ts
-      suffix k n x ts
+  private def read : Fuel → Nat → Read Term
+    | .done,_,_ => none
+    | .more next,n,ts => do
+      let (x,ts) ← head (next ()) ts
+      suffix (next ()) n x ts
 
-  private def suffix : Nat → Nat → Term → Read Term
-    | 0,_,_,_ => none
-    | k+1,n,x,ts => do
-      let .symbol sep :: tail := ts | return (x,ts)
-      if sep == "?" && n ≤ 1 then
-        let (yes,.symbol ":" :: rest) ← read k 1 tail | none
-        let (no,rest) ← read k 1 rest
-        return (.conditional x yes no,rest)
-      let some (prec,f) := binary sep | return (x,ts)
-      if prec < n then return (x,ts)
-      let (y,rest) ← read k (prec+1) tail
-      suffix k n (f x y) rest
+  private def suffix : Fuel → Nat → Term → Read Term
+    | .done,_,_,_ => none
+    | .more next,n,x,ts =>
+      Scalar.Parser.suffixWith binary Term.conditional (fun p rest => read (next ()) p rest)
+        (fun y rest => suffix (next ()) n y rest) n x ts
 end
 
-def expression (ts : Tokens) : Option (Term × Tokens) := read (4*ts.length+2) 1 ts
+def expression (ts : Tokens) : Option (Term × Tokens) := read (.tokens 4 2 ts) 1 ts
 
 end Vive.C.Storage.Parser

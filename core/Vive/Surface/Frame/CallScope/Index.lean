@@ -69,11 +69,15 @@ structure PackageResolver where
 /-- Exact names can use the import closure. Namespace shorthand follows
     only public edges after the first import. -/
 structure FileScope where
-  reachable : Thunk (Std.HashSet String)
+  paths : Source.ImportPaths
   imports : List String
   publicImports : Thunk Source.PublicImports
   packageCalls : Bool
   packageTypes : Std.HashMap String (List Source.Line)
+
+private def FileScope.namespaceImport (scope : FileScope) (path : String) : Bool :=
+  scope.paths.direct.contains path ||
+    (!scope.imports.isEmpty && scope.publicImports.get.reexports scope.imports path)
 
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
@@ -89,7 +93,6 @@ structure Callables where
   shared : Std.HashMap String Callable := {}
   bindings : Std.HashSet String := {}
   fileScope : Option FileScope := none
-  directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
   nominals : TypeNames := {}
   localTargets : Source.Targets.Local := {}
@@ -132,7 +135,7 @@ def knowsType (s : Callables) (name : String) : Bool :=
   | none => s.typeOrigins.contains name
   | some scope =>
     scope.packageTypes.contains name ||
-      (s.typeOrigins.getD name []).any fun h => scope.reachable.get.contains (h.file.getD "<source>")
+      (s.typeOrigins.getD name []).any fun h => scope.paths.contains (h.file.getD "<source>")
 
 /-- All callers share this scope. An ordinary structural match needs no
     alias table and keeps the author's spelling in the inferred place. -/
@@ -155,19 +158,16 @@ def enter (s : Callables) (name : String) : Callables := Id.run do
   let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
   return {s with nominals,parameters := proc.params}
 
-private def namespaceImport (s : Callables) (path : String) : Bool :=
-  s.directImports.contains path || s.fileScope.any fun scope =>
-    !scope.imports.isEmpty && scope.publicImports.get.reexports scope.imports path
-
-private def visible (s : Callables) (c : Callable) : Bool :=
+private def visible (s : Callables) (name : String) (c : Callable) : Bool :=
   match s.fileScope, c.modulePath with
-  | some scope, some path => scope.packageCalls || s.namespaceImport path || scope.reachable.get.contains path
+  | some scope, some path =>
+    scope.packageCalls || s.bindings.contains name || scope.namespaceImport path || scope.paths.reachable.get.contains path
   | _, _ => true
 
 def missingImport? (s : Callables) (name : String) : Option String := do
   if s.own.contains name || s.package.isSome then none else
     let c ← s.shared[name]?
-    if s.bindings.contains name || s.visible c then none else
+    if s.visible name c then none else
       some s!"procedure '{name}' requires import of {← c.modulePath}"
 
 def localTarget? (s : Callables) (name : String) : Option String := do
@@ -181,7 +181,7 @@ private def fromPeer? (s : Callables) (name : String) := (s.peerCalls[name]?).jo
 def find? (s : Callables) (name : String) : Option Callable :=
   let own := s.own[name]?
   match s.package with
-  | none => own <|> s.shared[name]?.filter (fun c => s.bindings.contains name || s.visible c) <|> s.fromPeer? name
+  | none => own <|> s.shared[name]?.filter (s.visible name) <|> s.fromPeer? name
   | some pkg =>
     if own.any (fun c => c.origin.words.head? == some "private") then own
     else pkg.resolve name <|> own <|> s.shared[name]? <|> s.fromPeer? name
@@ -190,7 +190,9 @@ def find? (s : Callables) (name : String) : Option Callable :=
     Linking another caller cannot change the expansion of a short name. -/
 def lexical (s : Callables) (name : String) :=
   s.own.contains name || s.package.any (fun pkg => (pkg.resolve name).isSome) ||
-    (s.shared[name]? <|> s.fromPeer? name).any (fun c => c.modulePath.any s.namespaceImport)
+    s.fileScope.any fun scope =>
+      let shared := s.shared[name]? <|> s.fromPeer? name
+      shared.any fun c => c.modulePath.any scope.namespaceImport
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
 
@@ -306,12 +308,13 @@ def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool)
   if exportedOnly && c.origin.words.head? == some "private" then s.hide name c.origin
   else s.insert name c
 
-def forPeer (s : Callables) (file : String) (deps : Source.Reachable.Imports) : Callables := Id.run do
+/-- A private grant is usable only if its provider is in this file's import closure. -/
+def forFile (s : Callables) (file : String) (scope : FileScope) : Callables := Id.run do
+  let s := {s with fileScope := some scope}
   let some requests := s.grants[file]? | return s
-  let visible := Source.importsFor deps file
   let mut peerCalls := {}
   for (name,c) in requests do
-    if s.shared.contains name || !c.modulePath.any visible.contains then continue
+    if s.shared.contains name || !c.modulePath.any scope.paths.contains then continue
     let candidate := if peerCalls.contains name then none else some c
     peerCalls := peerCalls.insert name candidate
   return {s with peerCalls}
@@ -359,7 +362,7 @@ def withLocals (s declarations : Callables) :=
 def toList (s : Callables) : List (String × Callable) :=
   let grants := s.peerCalls.toList.filterMap fun (n,c) =>
     if s.own.contains n || s.shared.contains n then none else c.map (n,·)
-  grants ++ s.own.toList ++ s.shared.toList.filter fun (n,c) => !s.own.contains n && (s.bindings.contains n || s.visible c)
+  grants ++ s.own.toList ++ s.shared.toList.filter fun (n,c) => !s.own.contains n && s.visible n c
 
 /-- Map the locations in a file's declarations after macro expansion. -/
 def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=

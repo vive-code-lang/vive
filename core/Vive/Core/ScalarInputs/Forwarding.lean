@@ -9,7 +9,7 @@ namespace Vive.Core.ScalarInputs
 def written (ok : Bool) : Op → Option (List Nat)
   -- Dispatch chooses an edge. The worker calls account for their own writes.
   | .joinStart => some []
-  | .init dst _ | .sinit dst _ | .borrowCell dst .. | .borrow dst _ ⟨true,_⟩ | .openSlice dst .. => some [dst]
+  | .init dst _ | .sinit dst _ | .borrow dst .. | .openSlice dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
   | op => Range.writtenSlots ok op
 
@@ -53,6 +53,13 @@ def primitiveKeeps (i : Nat) (op : Op) : Bool :=
   match written true op with
   | some changed => !changed.contains i
   | none => SlotUse.disjoint i op
+
+/-- Batch the per-slot rule. Without a write summary, discard every
+    explicit operand, or the whole frame if its effects are implicit. -/
+@[inline] def clobbers (ok : Bool) (op : Op) : Option (List Nat) :=
+  match written ok op with
+  | some changed => some changed
+  | none => if op.implicitFrame then none else some (SlotUse.fold op [] fun xs _ i => i :: xs)
 
 def permits (formals : List Formal) (i : Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>

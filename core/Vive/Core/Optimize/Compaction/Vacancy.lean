@@ -1,3 +1,4 @@
+import Vive.Analysis.Flow.Solver
 import Vive.Core.CallFrame.Model
 
 /-! Select compaction keeps with a proven vacant slot across every incoming edge. -/

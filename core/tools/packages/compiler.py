@@ -5,7 +5,7 @@ import os
 from queue import Empty, LifoQueue
 import subprocess
 
-from manifest import encode
+from .manifest import encode
 
 
 def execute(argv, *, stdin=None, stdout=None, env=None):

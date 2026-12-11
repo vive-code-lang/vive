@@ -263,35 +263,36 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   cases resolved
   exact order seg
 
-def framePlace (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
-  if f.name == Vive.Surface.Frame.anonymousResult || (f.live && !s.cursor.hasPlace f.name) then none else some (.place f.name)
+def framePlace (site : Token) (c : Callable) (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
+  if f.name == Vive.Surface.Frame.anonymousResult then none
+  else if f.live && !s.cursor.hasPlace f.name then
+    ((frameDefaults c)[f.name]?).map (FrameActual.defaultInput site.toSite)
+  else some (.place f.name)
 
-/-- Frame overrides keep their mode and selectors. A forwarded live place
-    must be visible. A fresh destination can take its name from the frame. -/
+/-- Overrides keep their modes and selectors. An absent live input needs
+    a declared default. A vacant place can take its name from the frame. -/
 theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     (seg : (args.filter (·.named?.isNone)).span (!FrameActual.range ·) = (pre,gap::post))
     (ok : Reads (forwardFrame site args c) s out t) :
     t = s ∧ out.length = c.frame.formals.length ∧ ∃ ys, out = pre ++ ys ++ post ∧
-      Aligned (·.name) (framePlace s)
+      Aligned (·.name) (framePlace site c s)
         ((c.frame.formals.drop pre.length).take (c.frame.formals.length - pre.length - post.length))
         (args.filterMap FrameActual.named?) ys := by
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
   simp only [pure_bind] at fill
   split at fill <;> try exact (refused fill).elim
   split at fill <;> try exact (refused fill).elim
-  obtain ⟨rfl,order⟩ := aligned (pick := framePlace) fill (by
+  obtain ⟨rfl,order⟩ := aligned (pick := framePlace site c) fill (by
     intro f u x v h
-    obtain ⟨_,_,allowed,h⟩ := (reads_bind ..).mp h
-    unfold Vive.Surface.Frame.requireRole at allowed
-    split at allowed <;> try exact (refused allowed).elim
-    split at allowed
-    · obtain ⟨_,_,get_,valid⟩ := (reads_bind ..).mp allowed
-      obtain ⟨rfl,rfl⟩ := reads_get.mp get_
-      split at valid <;> try exact (refused valid).elim
-      cases valid
-      cases h
-      simp [framePlace, *]
-    · cases allowed; cases h; simp [framePlace, *])
+    unfold forwardRole at h
+    split at h <;> try exact (refused h).elim
+    obtain ⟨_,_,snapshot,h⟩ := (reads_bind ..).mp h
+    obtain ⟨rfl,rfl⟩ := reads_get.mp snapshot
+    split at h
+    · cases found : (frameDefaults c)[f.name]? with
+      | none => simp [found] at h; exact (refused h).elim
+      | some n => simp [found] at h; rcases h with ⟨rfl,rfl⟩; simp [framePlace, *]
+    · cases h; simp [framePlace, *])
   refine ⟨rfl,?_,ys,eq,order⟩
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]

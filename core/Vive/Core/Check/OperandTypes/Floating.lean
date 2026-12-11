@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Dispatch
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Scalar
 
 namespace Vive.Core.Check.OperandScope
 open Result
@@ -15,36 +15,38 @@ theorem Matched.floating (m : Matched d g) : Ensures (fun (i,p) => Typed g i (.f
     exact ⟨hi,by assumption⟩
   exact ensures_throw _
 
-set_option maxHeartbeats 0 in
-theorem Matched.scalars (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveScalar d name dst inputs) := by
+private theorem branches {p : Prop} [Decidable p] {a b : Result α}
+    (yes : Ensures Q a) (no : Ensures Q b) : Ensures Q (if p then a else b) := by
+  split <;> assumption
+
+/-- Bit extraction reads the input precision. All other opcodes read
+    the result precision before matching the operands. Keep the outer
+    conditional separate so Lean only expands that token matcher once. -/
+macro "scalarCases " read:tactic : tactic => `(tactic| (
   unfold resolveScalar
-  split
-  case' isTrue =>
+  apply branches
+  case' yes =>
     split <;> try exact ensures_throw _
-    apply through m.floating
-    rintro ⟨i,p⟩ ⟨hi,ty⟩
-  case' isFalse =>
-    apply through m.floating
-    rintro ⟨i,p⟩ ⟨hi,ty⟩
+    $read
+  case' no =>
+    $read
     tokenCases
-  all_goals
-    repeat' first
-      | exact ensures_throw _
-      | apply through m.floating; rintro ⟨_,_⟩ ⟨_,_⟩
-      | resolvedTerm m
-      | (split <;> try simp only [pure_bind])
-      | apply (ensures_pure _).mpr
-  all_goals apply operands
-  all_goals try simp_all [Typing.Shape,Typing.Scalar]
+))
+
+theorem Matched.scalars (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveScalar d name dst inputs) := by
+  scalarCases (apply through m.floating; rintro ⟨i,p⟩ ⟨hi,ty⟩)
+  all_goals typedReads m
+    (OperandScope.float => apply through m.floating; rintro ⟨_,_⟩ ⟨_,_⟩)
+  all_goals operandShape
   all_goals repeat' first | assumption | rfl | constructor
-  exact Ne.symm (by assumption)
+  exact Ne.symm (mt beq_iff_eq.mpr (by assumption))
 
 theorem Matched.lane (m : Matched d g) : Ensures (Typing.HasOperands g) (resolveLane d out op inputs) := by
   unfold resolveLane
   apply ensures_bind.mpr
   intro use _
-  repeat' first | resolvedTerm m | apply (ensures_pure _).mpr
-  apply operands
+  typedReads m
+  operandShape
   all_goals repeat' first | assumption | rfl | constructor
 
 end Vive.Core.Check.OperandScope

@@ -46,10 +46,13 @@ def isBoolean (dest : Option String) : Compile Bool := do
 
 def assignSlot (s : Site) (dest : Option String) (value : String) : Compile String := do
   let some out := dest | return value
-  if (← integerType? out).isSome then
+  let source ← placeType value
+  -- `dup` can copy through a shared reference. `int.set` takes an
+  -- integer slot or a literal in the destination's domain.
+  if (← integerType? out).isSome && !source.any (← get).calls.reborrows then
     emit s ["int.set",out,value]
     return out
-  let ty := (← placeType value).getD "word"
+  let ty := source.getD "word"
   if let some (length,op) := (← get).calls.wholeRead? ty then
     let len ← freshWord
     emit s [length,len,value]

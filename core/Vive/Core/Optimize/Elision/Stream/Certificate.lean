@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.Optimize.Loops.Iteration
+import Vive.Core.Optimize.Loops.Ordered.Guards
 
 /-! Check modular recurrences against the original loop and its entry guards. -/
 namespace Vive.Core.Optimizer.Elision.Stream
@@ -41,19 +42,17 @@ structure Arc where
   assign : Option (Nat × Form)
   deriving Inhabited
 
-def Arc.ofOp (slots : Nat) (op : Op) (ok : Bool) (inputs : Frames) : Arc :=
+@[inline] def Arc.ofOp (slots : Nat) (op : Op) (ok : Bool) (inputs : Frames) : Arc :=
   ⟨writes inputs op ok,result? slots op⟩
 
 def arcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
-  match ins with
-  | .step op yes no => [(yes,.ofOp slots op true inputs),(no,.ofOp slots op false inputs)]
-  | .jump dst => [(dst,⟨some [],none⟩)]
-  | _ => []
+  ins.mapEdges ⟨some [],none⟩ fun ok op => .ofOp slots op ok inputs
 
 def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation := do
   let changed ← e.changes
   let initial := if back then g.initial.plus (.literal g.stride) else g.initial
-  if g.now.untouched changed then return equation g.now initial g.stride
+  if g.now.untouched changed then
+    return if back then equation g.now initial g.stride else g
   let (d,f) ← e.assign
   let k := g.now.coeff (.word d)
   let rest := g.now.plus (.term (.word d)) (-k)
@@ -99,25 +98,28 @@ def Equation.enters (g : Equation) (given : Guards) :=
 abbrev Table := Std.TreeMap Nat (List Equation)
 abbrev PCs := Std.HashSet Nat
 
+/-- Check both physical outcomes without computing their effects. -/
+@[inline] def allTargets (accept : Nat → Bool) : Instr → Bool
+  | .jump dst => accept dst
+  | .step _ yes no => accept yes && accept no
+  | .ret _ | .fault => true
+
 /-- A flag lives in the scalar worker. Any jump into its body from
     outside must first refresh it at the header, even on a refusal. -/
 def singleEntry (p : CheckedProc) (head : Nat) (members : PCs) :=
   let enters := fun pc => !members.contains pc || pc == head
   enters 0 && p.code.toList.zipIdx.all fun (ins,pc) =>
-    members.contains pc || match ins with
-      | .jump dst => enters dst
-      | .step _ yes no => enters yes && enters no
-      | _ => true
+    members.contains pc || allTargets enters ins
 
 def closed (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards)
     (table : Table) (views : List Nat) (narrow : Bool) (inputs : Frames) :=
   let fixed := if narrow then given else []
-  let kept := if narrow then (given.map (·.1)) ++ views else views
+  let kept := Std.HashSet.ofList (fixed.map (·.1) ++ views)
   let slots := p.decl.slots.length
   (table.getD head []).all (·.enters given) &&
     members.toList.all fun pc => (p.code[pc]?).any fun ins =>
       (guardedArcs slots ins fixed inputs).all fun (dst,e) => !members.contains dst ||
-        (e.changes.any (fun ds => kept.all (!ds.contains ·)) &&
+        (e.changes.any (fun ds => ds.all (!kept.contains ·)) &&
           (table.getD dst []).all fun eq =>
             (eq.before? e (dst == head)).any ((table.getD pc []).contains ·))
 
@@ -150,7 +152,7 @@ def controls (p : CheckedProc) (t : Trip) (h : Nat) (members : PCs) : Bool :=
   !members.contains t.exit && t.body != t.exit &&
   if t.postTest then
     members.toList.all fun pc => pc == t.test ||
-      (p.code[pc]?).any (fun ins => (arcs p.decl.slots.length ins .opaque).all (·.1 != h))
+      (p.code[pc]?).any (allTargets (· != h))
   else t.test == h && t.body != h
 
 def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
@@ -160,16 +162,6 @@ def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
 
 def records (p : CheckedProc) (rows : Table) (s : Span) :=
   (fieldAt p s).any (fun g => (rows.getD s.pc []).contains g)
-
-inductive FittedKind where
-  | high | aboveBase | aboveLap
-  deriving BEq, DecidableEq
-
-/-- Identify the fitted span and the factor applied to an unscaled sum. -/
-structure Fitted where
-  field : Nat
-  unit : Nat
-  kind : FittedKind
 
 def Fitted.input? (q : Fitted) (a b : Arg) : Option Arg :=
   match a, b with
