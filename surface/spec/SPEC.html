@@ -1658,11 +1658,13 @@ An indexed cell or a quoted string still occupies one position.
 An indexed place such as <code>rows[cursor].value</code> is resolved at each use in
 the selected statements. Nested static tables can forward that cell. A
 change to <code>cursor</code> between two uses changes which row the second selects.</p>
-<p>A static range such as <code>static for i in ..4</code> binds one name to the
-decimal ordinals 0 through 3 in ascending order. The exclusive upper
-bound must be a nonnegative integer literal after enclosing parameters
-are substituted. A bound of zero produces no instances. The same range
-works in declaration loops and in a procedure's <code>static expand</code>.</p>
+<p>A static range such as <code>static for i in 1..4</code> binds one name to
+the decimal integers 1, 2 and 3 in order. As in an ordinary count loop,
+the lower bound defaults to zero and the upper bound is exclusive.
+Both bounds must be nonnegative integer literals after substitution.
+A start at or above the limit produces no rows. In
+<code>static for pos, i in 1..4</code>, the row position <code>pos</code> still starts at zero.
+The same selection works in declaration loops and <code>static expand</code>.</p>
 <p>In a logical procedure, <code>.(static for i in ..4 =&gt; base + i)</code> supplies
 the four operands of a positional constructor. A fixed array can use
 <code>[static for i in ..4 =&gt; base + i]</code>. A value call can use
@@ -2296,9 +2298,11 @@ template-argument = &quot;..&quot; | family-constant | fragment-input | &quot;[&
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when &quot;[&quot; ends its opening physical line.
    With one bare binder, every unparenthesized cell is a separate row. *)
-family-rows = &quot;..&quot;, INT | &quot;..&quot;, IDENT | &quot;[&quot;, [ family-lines ], &quot;]&quot;
+family-bound = INT | IDENT | family-name ;
+family-range = [ family-bound ], &quot;..&quot;, family-bound ;
+family-rows = family-range | &quot;[&quot;, [ family-lines ], &quot;]&quot;
             | &quot;[&quot;, NEWLINE, [ family-lines, [ &quot;,&quot; ], NEWLINE ], &quot;]&quot; ;
-family-body-rows = &quot;..&quot;, INT | &quot;[&quot;, [ NEWLINE ], [ family-lines, [ NEWLINE ] ], &quot;]&quot;
+family-body-rows = family-range | &quot;[&quot;, [ NEWLINE ], [ family-lines, [ NEWLINE ] ], &quot;]&quot;
                  | &quot;[&quot;, NEWLINE, family-lines, &quot;,&quot;, NEWLINE, &quot;]&quot;
                  | &quot;[&quot;, NEWLINE, &quot;..&quot;, &quot;body&quot;, NEWLINE, &quot;]&quot; ;
 family-lines = static-family-row, { &quot;,&quot;, static-family-row } ;
@@ -2585,7 +2589,7 @@ tuple-column = &quot;each&quot;, finite-column ;
 (* A template supplies every positional operand of a call or constructor,
    or every element of a fixed array or byte table, on one physical line. *)
 static-elements = &quot;static&quot;, &quot;for&quot;, family-parameters, &quot;in&quot;,
-                  ( family-rows | code-name | family-name | &quot;..&quot;, family-name ), &quot;=&gt;&quot;, logical-value ;
+                  ( family-rows | code-name | family-name ), &quot;=&gt;&quot;, logical-value ;
 frame-primary = &quot;[&quot;, static-elements, &quot;]&quot;
               | tuple-column | column-test | family-name | [ [ code-name ], &quot;:&quot;, &quot;:&quot; ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | &quot;..&quot;, &quot;0&quot; | &quot;if&quot;, logical-value, &quot;then&quot;, logical-value, &quot;else&quot;, logical-value
               | &quot;.&quot;, &quot;(&quot;, [ frame-value-arguments ], &quot;)&quot;

@@ -687,9 +687,10 @@ eight. Both loops expand in declaration order. A literal list such as
 `[Red, Blue]` selects a subset. Use braces to insert part of a name,
 as in `Color::Dark{name}`.
 
-Use `static for i in ..4` to bind the decimal ordinals 0, 1, 2
-and 3. The limit is a nonnegative integer literal. `..0` emits no
-rows. The same source works in `static expand` inside a procedure.
+Use `static for i in ..4` to select 0, 1, 2 and 3, or `1..4` to
+start at 1. The bounds must be nonnegative integer literals after
+substitution. A start at or above the limit emits no rows. The same
+selection works in `static expand` inside a procedure.
 
 To bind several names, give each row one cell per name. A comma
 separates rows, and the opening bracket can end the first line.
