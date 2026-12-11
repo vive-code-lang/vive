@@ -23,15 +23,15 @@ USAGE = """Usage: vive COMMAND ...
   loops FILE NAME [--proc INSTANCE] [--json]
   ssa FILE NAME                      Show the procedure in SSA form
   export FILE NAME SYMBOL | export-many FILE OUT_DIR (NAME SYMBOL)...
+  request | serve                    Read one JSON request or one per line
   --version"""
 
 _PROJECT = {"check", "run", "build", "signature", "inspect", "loops"}
-_SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-core-unit"}
+_SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-core-unit", "request", "serve"}
 _CORE = {"check-exe", "inspect", "loops", "ssa"}
 _NATIVE = {"export", "export-many", "export-local", "export-vtable", "bind-rust", "reference",
            "tables", "--observe"}
 HOST_COMMANDS = {"build-lib", "context", "core-api", "edit", "emit-core-exports"}
-_CHECKOUT_SURFACE = HOST_COMMANDS | {"request", "serve"}
 _CHECKOUT_CORE = {"coverage", "opt"}
 
 
@@ -56,12 +56,12 @@ def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]
         if path.is_dir() or path.suffix in (".toml", ".vpkg"):
             return "package", (["--surface", *args] if value_call else args)
 
-    if not checkout and (command in _CHECKOUT_CORE or command in _CHECKOUT_SURFACE):
+    if not checkout and (command in _CHECKOUT_CORE or command in HOST_COMMANDS):
         raise SystemExit(f"vive {command} requires a source checkout.")
     if command in ("check", "run"):
         typed = {"--core-library", "--entry", "--inputs"} if command == "run" else {"--core-library"}
         return explicit or ("surface" if typed.intersection(args[2:]) else "core"), args
-    if command in _SURFACE or command in _CHECKOUT_SURFACE:
+    if command in _SURFACE or command in HOST_COMMANDS:
         route = "surface"
     elif command in _CORE or command in _CHECKOUT_CORE:
         route = "core"
