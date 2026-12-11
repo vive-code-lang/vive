@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Dependents.Closure
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Sources
 import Vive.Core.CallEffects.Storage.Terms
 
 /-! Every nominal identified by the storage analysis has a field path

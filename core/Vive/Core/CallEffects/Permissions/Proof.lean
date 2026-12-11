@@ -93,9 +93,9 @@ private theorem collect_projection (qs : List CheckedProc) (prior : CallPolicies
       exact ih next _
 
 private theorem propagate_native {native other : Std.HashSet String}
-    (run : CallPolicy.propagate p insts native missing direct edges = .ok r) :
-    CallPolicy.propagate p insts other missing direct edges = .ok {r with nativeTypes := other} := by
-  unfold CallPolicy.propagate at run ⊢
+    (run : CallPolicy.propagate p insts ⟨native,missing,direct,edges⟩ = .ok r) :
+    CallPolicy.propagate p insts ⟨other,missing,direct,edges⟩ = .ok {r with nativeTypes := other} := by
+  unfold CallPolicy.propagate CallPolicy.Sources.names at run ⊢
   obtain ⟨names,walk,run⟩ := Result.bind_ok run
   obtain ⟨decisions,selected,run⟩ := Result.bind_ok run
   obtain ⟨effects,profile,run⟩ := Result.bind_ok run
@@ -113,15 +113,15 @@ theorem Checked.callPolicies_eq (p : Checked) (insts : List ProcInstance) :
   let scanned := CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ methods.2
   have derive (policy : CallPolicy) : p.callRestrictions insts policy = (do
       let (seeds,g) ← scanned
-      CallPolicy.propagate p insts (providers native policy) methods.1 (seeds.get policy) g) := by
+      CallPolicy.propagate p insts ⟨(providers native policy),methods.1,(seeds.get policy),g⟩) := by
     have got : policy.native p = .ok (providers native policy) := by
       unfold CallPolicy.native providers
       split <;> first | rfl | exact stored
     have collected := collect_projection p.procs ⟨[],[],[]⟩ methods.2 native policy
     have empty : CallPolicies.get ⟨[],[],[]⟩ policy = ([] : List String) := by cases policy <;> rfl
     rw [empty] at collected
-    unfold Checked.callRestrictions
-    simp only [got,bind,Except.bind]
+    unfold Checked.callRestrictions CallPolicy.sources
+    simp only [bind_assoc,pure_bind,got,bind,Except.bind]
     rw [collected]
     unfold scanned
     cases CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ methods.2 <;> rfl
@@ -134,13 +134,13 @@ theorem Checked.callPolicies_eq (p : Checked) (insts : List ProcInstance) :
   | ok row =>
     obtain ⟨seeds,edges⟩ := row
     simp +decide only [reduceIte]
-    cases faults : CallPolicy.propagate p insts {} (CallPolicy.Methods.collect p.methods).1 seeds.faults edges with
+    cases faults : CallPolicy.propagate p insts ⟨{},(CallPolicy.Methods.collect p.methods).1,seeds.faults,edges⟩ with
     | error _ => rfl
     | ok r =>
       have worker :
           (if seeds.workers == seeds.faults then .ok {r with nativeTypes := native}
-           else CallPolicy.propagate p insts native methods.1 seeds.workers edges) =
-          CallPolicy.propagate p insts native methods.1 seeds.workers edges := by
+           else CallPolicy.propagate p insts ⟨native,methods.1,seeds.workers,edges⟩) =
+          CallPolicy.propagate p insts ⟨native,methods.1,seeds.workers,edges⟩ := by
         split
         · rename_i same
           rw [eq_of_beq same]
@@ -148,7 +148,7 @@ theorem Checked.callPolicies_eq (p : Checked) (insts : List ProcInstance) :
         · rfl
       dsimp only
       rw [worker]
-      cases workers : CallPolicy.propagate p insts native methods.1 seeds.workers edges with
+      cases workers : CallPolicy.propagate p insts ⟨native,methods.1,seeds.workers,edges⟩ with
       | error _ => rfl
       | ok w =>
         dsimp only

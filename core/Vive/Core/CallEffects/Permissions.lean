@@ -26,11 +26,11 @@ def Checked.callPolicies (p : Checked) (instances : List ProcInstance) : Result 
   let native ← CallPolicy.Storage.resolve p.records
   let (missing,edges) := CallPolicy.Methods.collect p.methods
   let (direct,edges) ← CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ edges
-  let faults ← CallPolicy.propagate p instances {} missing direct.faults edges
+  let faults ← CallPolicy.propagate p instances ⟨{},missing,direct.faults,edges⟩
   let workers ← (if direct.workers == direct.faults then pure {faults with nativeTypes := native}
-    else CallPolicy.propagate p instances native missing direct.workers edges)
+    else CallPolicy.propagate p instances ⟨native,missing,direct.workers,edges⟩)
   let isolation ← (if direct.isolation == direct.workers then pure workers
-    else CallPolicy.propagate p instances native missing direct.isolation edges)
+    else CallPolicy.propagate p instances ⟨native,missing,direct.isolation,edges⟩)
   return ⟨faults, workers, isolation⟩
 
 end Vive.Core
