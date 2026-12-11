@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Distinct
-import Vive.Analysis.NameIndex
+import Vive.Core.DeferredIndex
 import Vive.Core.Typing.Objects
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
@@ -46,9 +46,10 @@ def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
 /-- Share a first-match procedure index over a batch of workers. -/
 def environments (p : Checked) (plan : CallFrame.Plan) :
     {get : Proc → Env // get = (env p · plan)} :=
-  let find := Analysis.NameIndex.withFirst p.procs.length (·.decl.name) p.procs id
+  let procs := deferredIndex fun _ => p.proceduresByName
+  let find := fun name => procs.get[name]?
   ⟨Env.ofLookup p plan find, by
-    have same : find = p.findProc? := funext fun n => (p.findProc?_eq n).symm
+    have same : find = p.findProc? := funext p.proceduresByName_eq
     rw [same]; rfl⟩
 
 def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default
