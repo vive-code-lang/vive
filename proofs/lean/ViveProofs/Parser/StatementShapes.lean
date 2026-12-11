@@ -31,7 +31,9 @@ def unpack := literal "(" ⋅ names ⋅ literal ")" ⋅ init
 def capture := literal "view" ⋅ ident ⋅ init
 def failure := literal "using" ⋅ alt (literal "keep") (literal "replace") ⋅ ident ⋅ init
 def ret := literal "return" ⋅ optional value ⋅ semi
-def returned := literal "return" ⋅ literal "match" ⋅ value ⋅ ValueShapes.arms "returned-arm" ⋅ semi
+def matchedResult := literal "match" ⋅ value ⋅ ValueShapes.arms "returned-arm" ⋅ semi
+def returned := literal "return" ⋅ ref "matched-result"
+def expressionBody := literal "=>" ⋅ alt rhs (ref "matched-result")
 def armHead := ref "pattern" ⋅ literal "=>"
 def arm := armHead ⋅ alt block (ref "return")
 def returnedArm := armHead ⋅ rhs
@@ -51,7 +53,8 @@ def statementShapes : Rules := expressionShapes ++ kinds.map (fun k => ("stateme
   ("block",braced), ("place",ident), ("place",ident ⋅ ValueShapes.field), ("place",ident ⋅ ValueShapes.index),
   ("assignment",assign), ("binding",StatementShapes.bind), ("outcome-binding",outcome), ("record-binding",unpack),
   ("host-capture",capture), ("failure-binding",failure), ("return",ret), ("return",ref "returned-match"),
-  ("returned-match",returned), ("match",matched), ("path",ident), ("pattern",pattern), ("arm",arm),
+  ("returned-match",returned), ("matched-result",matchedResult), ("expression-body",expressionBody),
+  ("match",matched), ("path",ident), ("pattern",pattern), ("arm",arm),
   ("returned-arm",returnedArm), ("conditional",conditional), ("loop",loop), ("count-iteration",count),
   ("scope",scope), ("statement",literal "break" ⋅ semi), ("statement",literal "continue" ⋅ semi)]
 

@@ -49,6 +49,38 @@ open Lean.Order in
   unfold Parser.selectMember
   repeat' first | assumption | apply monotone_const | monotonicity
 
+/-- Attach the original statement head even when a returned match
+    places its control-flow node at a different token. -/
+@[inline] def Parser.locatedStatement (head : Token) (stmt : Stmt) : Parse Stmt := do
+  if (← get).recordHeads then
+    modify fun c => {c with statementHeads := c.statementHeads.insert (stmt.site.line,stmt.site.column) head}
+  return stmt
+
+/-- A return statement and a concise function body use the same result reader. -/
+@[inline] def Parser.returned (head : Token) (read : Parse Expr) : Parse Stmt := do
+  if (← peek).text == "match" then
+    let matched ← take
+    let value ← read
+    let arms ← Parser.matchArms fun tag payload arrow => do
+      let result ← read
+      expect ";"
+      -- Custody facts are keyed by statement site. Each arm needs its own
+      -- authored site rather than sharing the outer return marker.
+      let arm ← Parser.locatedStatement arrow (.ret arrow.toSite (some result))
+      return (tag,payload,#[arm])
+    expect ";"
+    return .matchValue matched value arms
+  let e ← read
+  expect ";"
+  return .ret head.toSite (some e)
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.returned_mono {γ : Type} [PartialOrder γ]
+    (head : Token) (read : γ → Parse Expr) (hf : monotone read) :
+    monotone (fun k => Parser.returned head (read k)) := by
+  unfold Parser.returned
+  repeat' first | assumption | apply monotone_const | monotonicity
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
@@ -202,10 +234,7 @@ mutual
 
   def statement : Parse Stmt := do
     let t ← peek
-    let stmt ← statementFrom t
-    if (← get).recordHeads then
-      modify fun c => {c with statementHeads := c.statementHeads.insert (stmt.site.line,stmt.site.column) t}
-    return stmt
+    Parser.locatedStatement t (← statementFrom t)
   partial_fixpoint
 
   def statementFrom (t : Token) : Parse Stmt := do
@@ -213,21 +242,7 @@ mutual
     | "return" =>
       discard take
       if ← accept ";" then return .ret t.toSite none
-      if (← peek).text == "match" then
-        let matched ← take
-        let value ← expression
-        let arms ← Parser.matchArms fun tag payload arrow => do
-          let result ← expression
-          expect ";"
-          -- Custody facts are keyed by statement site. Each arm needs its own
-          -- authored site rather than sharing the outer return marker.
-          if (← get).recordHeads then
-            modify fun c => {c with statementHeads := c.statementHeads.insert (arrow.line,arrow.column) arrow}
-          return (tag,payload,#[Stmt.ret arrow.toSite (some result)])
-        expect ";"
-        -- statement records the outer return head for this actual match site.
-        return .matchValue matched value arms
-      let e ← expression; expect ";"; return .ret t.toSite (some e)
+      Parser.returned t expression
     | "if" =>
       discard take
       let cond ← expression

@@ -68,6 +68,7 @@ theorem After.statementFrom (term : Terminal base.tokens) (reads : Readers (Pars
   have b := reads.body
   have child := reads.stmt
   rw [Vive.Surface.statementFrom.eq_def]
+  simp only [Vive.Surface.Parser.returned,Vive.Surface.Parser.locatedStatement]
   split
   all_goals try (apply leading; intro _)
   all_goals resolve namedStart, After.arms, After.typeRef, After.payloads
@@ -75,6 +76,7 @@ theorem After.statementFrom (term : Terminal base.tokens) (reads : Readers (Pars
 theorem After.statement (term : Terminal base.tokens) (reads : Readers (Parser.advance base)) :
     After base Vive.Surface.statement := by
   rw [Vive.Surface.statement]
+  simp only [Vive.Surface.Parser.locatedStatement]
   resolve After.statementFrom
 
 end ViveProofs.Parser.Total
