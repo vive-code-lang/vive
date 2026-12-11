@@ -64,7 +64,7 @@ private theorem builtin_call (ok : builtin? id_ = some op) (rest : Tokens) :
   | zero => rfl
   | succ k =>
     rw [builtin_primary ok,bind_pure]
-    rcases forms ok with rfl|rfl|rfl <;> simp [primary,macroType?,bad,guard]
+    rcases forms ok with rfl|rfl|rfl <;> simp [primary,primaryWith,macroType?,bad,guard]
 
 theorem branch_test (h : expression ctx input = some (x,.symbol ")" :: next))
     (j : jump next = some (label,rest)) : branch ctx input = some (.branch x label,rest) := by
@@ -94,7 +94,7 @@ theorem action_assign (d : expression ctx input = some (.load dst,.symbol "=" ::
 
 private theorem primary_tail (t : primary ctx (.name a :: .name b :: ts) = some (x,tail)) :
     tail = .name b :: ts := by
-  unfold primary at t
+  unfold primary primaryWith at t
   split at t <;> rename_i eq <;> simp at eq <;> try contradiction
   all_goals rw [←eq.2] at t; simp [fields,guard] at t
   all_goals first | exact t.2.symm | (repeat' first | contradiction | exact (Prod.mk.inj (Option.some.inj t)).2.symm | split at t)

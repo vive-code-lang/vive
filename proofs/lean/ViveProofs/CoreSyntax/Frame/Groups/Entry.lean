@@ -31,7 +31,7 @@ theorem valid_entry (h : Header.Entry ws items) : ∀ f ∈ items, WellFormed f 
 theorem valid_typed (h : Header.TypedEntry mode ws slots) : ∀ f ∈ slots, WellFormed (.slot f) := by
   induction h with
   | done => simp
-  | value _ ih => exact ih
+  | marked _ _ ih => exact ih
   | typed _ slot _ _ ih => exact List.forall_mem_cons.mpr ⟨valid_item slot,ih⟩
   | share _ name _ ih => exact List.forall_mem_cons.mpr ⟨⟨name.1,(ih _ (.head _)).2⟩,ih⟩
 

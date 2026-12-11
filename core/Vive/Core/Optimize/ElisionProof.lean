@@ -4,6 +4,7 @@ import Vive.Core.Optimize.Elision.Walk
 import Vive.Core.Optimize.ReturnBoundsProof
 import Vive.Core.Optimize.Loops.IncomingProof
 import Vive.Core.FixedGroups.PreflightBounds
+import Vive.Core.CopyBytes.Access
 import Vive.Core.WindowReference
 import Vive.Core.ConservedReference
 import Vive.Core.StoredWordBounds
@@ -108,11 +109,10 @@ theorem incoming_bound (e : Evidence w) (hit : e.supports pc a .callWindow = tru
     (index : readArg s a.index = .ok v) : v.toNat + a.width ≤ length := by
   obtain ⟨n,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
   obtain ⟨cap,upper,fit⟩ := option_hit check
-  obtain ⟨claims,verified⟩ := e.extents.checked
+  obtain ⟨_,verified⟩ := e.extents.checked
   have name := beq_iff_eq.mp (List.find?_some (p := fun q : CheckedProc => q.decl.name == e.extents.root) rootLookup)
-  rw [verified,← name] at seen
-  rw [← name] at rootLookup
-  have lower := Loops.Incoming.valid_at input rootLookup reach seen
+  rw [← name] at verified rootLookup
+  have lower := Loops.Incoming.valid_at input rootLookup reach verified seen
   simp only [Loops.Incoming.length,read,Except.toOption,Option.getD_some] at lower
   exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_bound reach upper index) _)
     (Nat.le_trans (of_decide_eq_true fit) lower)
@@ -259,12 +259,11 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
   | callWindow =>
     obtain ⟨low,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
     obtain ⟨cap,upper,fit⟩ := option_hit check
-    obtain ⟨claims,verified⟩ := e.extents.checked
+    obtain ⟨_,verified⟩ := e.extents.checked
     have name := List.find?_some rootLookup
     simp only [beq_iff_eq] at name
-    rw [verified,← name] at seen
-    rw [← name] at rootLookup
-    have lower := Loops.Incoming.valid_provider kept rootLookup saved path seen
+    rw [← name] at verified rootLookup
+    have lower := Loops.Incoming.valid_provider kept rootLookup saved path verified seen
     simp only [Loops.Incoming.length,storage.length,Except.toOption,Option.getD_some] at lower
     exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_on_visit path.toRaw upper index) _)
       (Nat.le_trans (of_decide_eq_true fit) lower)
@@ -289,6 +288,6 @@ theorem byte_load (e : Evidence w)
   have fit : v.toNat + layout.bytes ≤ bytes.length :=
     reference_bound (a := ⟨.bytes,owner,arg,layout.bytes⟩) e used matching rfl published kept rootLookup reach gate shape path index (.bytes view)
   have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  simp [runOp,read,index,Nat.not_lt.mpr fit,bind,Except.bind,pure,Except.pure]
+  exact EqualFields.run_field read index fit
 
 end Vive.Core.Optimizer.Elision

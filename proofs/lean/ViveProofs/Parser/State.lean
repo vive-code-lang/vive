@@ -42,6 +42,10 @@ theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recor
   · exact calls _
   · exact Advances.pure _
 
+theorem advances_operandLabel : Advances Vive.Surface.Parser.operandLabel := by
+  unfold Vive.Surface.Parser.operandLabel Vive.Surface.Parser.fieldLabel referenceFields
+  cursor_motion
+
 theorem advances_located (head st) : Advances (Vive.Surface.Parser.locatedStatement head st) := by
   unfold Vive.Surface.Parser.locatedStatement
   cursor_motion advances_heads
@@ -57,7 +61,7 @@ theorem advances_selected (base field logical read) (ok : Advances read) :
 
 scoped macro "parser_motion" "[" extra:term,* "]" : tactic =>
   `(tactic| cursor_motion Option.forall, and_self, advances_typeRef, advances_number, advances_payloads, advances_close,
-    advances_application, advances_heads, advances_recordCall, advances_setMember, advances_arguments,
+    advances_application, advances_heads, advances_recordCall, advances_setMember, advances_operandLabel, advances_arguments,
     advances_brackets, advances_braces, advances_arms, advances_located, advances_returned, advances_selected, $[$extra:term],*)
 
 /-- Each parser in the recursive group works inside the same input snapshot. -/

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.EraseDups
-import Std
-import Vive.Core.Result
+import Std.Data.HashMap.Lemmas
+import Vive.Core.Result.Lists
 
 /-! Package inventories enumerate successful lookups, retaining one copy
     of each type, symbol or grant. -/
@@ -19,15 +19,8 @@ theorem fromLast {motive : List γ → Prop} (nil : motive [])
 export Vive (mem_eraseDups)
 
 theorem mapM_iff {f : α → Result β} {xs : List α} {ys : List β} (ran : xs.mapM f = .ok ys) :
-    y ∈ ys ↔ ∃ x ∈ xs, f x = .ok y := by
-  induction xs generalizing ys with
-  | nil => cases ran; simp
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ran
-    obtain ⟨v,first,rest⟩ := Result.bind_ok ran
-    obtain ⟨vs,more,done⟩ := Result.bind_ok rest
-    cases done
-    simp [ih more,first,eq_comm,or_and_right,exists_or]
+    y ∈ ys ↔ ∃ x ∈ xs, f x = .ok y :=
+  Result.mapM_mem_iff ran
 
 theorem mapM_exists {f : α → Result β} {xs : List α} :
     (∃ ys, xs.mapM f = .ok ys) ↔ ∀ x ∈ xs, ∃ y, f x = .ok y := by

@@ -54,6 +54,7 @@ structure Context (graph : Checked) (inputs : InputPlan) where
   words : WordNarrow.Summaries
   arities : Reference.ArityIndex
   procedures : Thunk (Std.HashMap String CheckedProc)
+  caseDecisions : CheckedProc → Array (Option Bool)
   counts : SlotRestore.FieldCounts
   wordInputs : Loops.Inputs
   demands : Std.HashMap String BitDemand.Plan
@@ -73,6 +74,7 @@ def context (graph : Checked) (root : String) (inputs : InputPlan) (effects : Ef
     words := WordNarrow.summaries graph,
     arities := Reference.incomingArities graph,
     procedures := Thunk.mk fun _ => graph.proceduresByName,
+    caseDecisions := if options.variants then Variants.decisions graph.records else fun _ => #[],
     counts := SlotRestore.fieldCounts graph.records }
 
 def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : Procedure := Id.run do
@@ -120,7 +122,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
     inspection := if options.observeBounds == some p.decl.name then
       some ⟨gaps,worker.base.frames,worker.base.sites.get.observed⟩ else none,
-    caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
+    caseDecisions := ctx.caseDecisions p, bitDemand,
     freshOwners := Initialization.select ctx.procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else {},
     lowCandidates := low, lowWords := .ofList storage, storedWords,
     callContext := ctx.choices[p.decl.name]?,
@@ -128,6 +130,20 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p graph,
     restores := if options.slotRestore then SlotRestore.plan p ctx.counts else Thunk.pure #[],
     knownCells := Thunk.mk fun _ => if options.elementCheck then ElementCheck.sites p else #[]}
+
+structure Prepared (graph : Checked) where
+  inputs : InputPlan
+  workers : List (Worker graph inputs)
+  facts : Context graph inputs
+
+/-- Close interprocedural facts before choosing which workers to plan. -/
+def prepare (stage : CallStage) (root : String) (policy : Loops.PolicyFile)
+    (options : Options) (ctx : EffectContext) : Prepared stage.called.graph :=
+  let graph := stage.called.graph
+  let inputs := InputPlan.analyze graph
+  let effects := EffectPlan.build graph inputs ctx
+  let ws := workers graph inputs options
+  ⟨inputs,ws,context graph root inputs effects ws options policy stage.choices⟩
 
 end Planning
 
@@ -140,11 +156,15 @@ def wordInputs (g : Checked) (root : String) (effects : EffectPlan) (options : O
     target choices consume this result after the interprocedural facts close. -/
 def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) (options : Options := {})
     (ctx : EffectContext := {}) : Result Program := do
-  let ⟨called,choices⟩ ← throughCalls graph root freshBanks options ctx
-  let inputs := InputPlan.analyze called.graph
-  let effects := EffectPlan.build called.graph inputs ctx
-  let workers := Planning.workers called.graph inputs options
-  let facts := Planning.context called.graph root inputs effects workers options policy choices
-  return ⟨called,effects,inputs,workers.map facts.plan⟩
+  let stage ← throughCalls graph root freshBanks options ctx
+  let prepared := Planning.prepare stage root policy options ctx
+  return ⟨stage.called,prepared.facts.effects,prepared.inputs,prepared.workers.map prepared.facts.plan⟩
+
+/-- Inspect one worker with the same incoming facts as the entire export. -/
+def runWorker? (graph : Checked) (root name : String) (policy : Loops.PolicyFile)
+    (options : Options) (ctx : EffectContext) : Result (Option Procedure) := do
+  let stage ← throughCalls graph root true options ctx
+  let prepared := Planning.prepare stage root policy options ctx
+  return (prepared.workers.find? (·.proc.decl.name == name)).map prepared.facts.plan
 
 end Vive.Core.Optimizer

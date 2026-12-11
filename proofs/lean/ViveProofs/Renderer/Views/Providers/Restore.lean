@@ -7,7 +7,6 @@ import ViveProofs.Renderer.Views.Providers.Outputs
 namespace ViveProofs.Renderer.Views.Providers
 open Vive Core Core.Reference Native.ViewC.Providers
 open Core.Native.ScalarC.Hosted (ports Port Writes produce)
-open SlotTransfer (actuals)
 open FrameOccupancy.Composition (Inputs)
 open C.Views.Provider (cells loaded)
 open C.Views.Call (Route)

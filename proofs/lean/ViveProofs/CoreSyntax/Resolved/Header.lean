@@ -18,47 +18,14 @@ formals. Control flow and the body still need to satisfy the contract.
 namespace ViveProofs.CoreSyntax.Resolved
 open Vive.Core
 open Vive.Source (Signature Formal)
-open Vive.Frontend.Header (Resolve distinct)
+open Vive.Frontend.Header (Resolve)
 open CoreSyntax.Header (bind_iff)
-
-private def table (args : List Slot) :=
-  args.foldr (fun arg t => t.insert arg.name arg) ({} : Std.HashMap String Slot)
-
-private theorem table_cons (s : Slot) (args : List Slot) :
-    table (s :: args) = (table args).insert s.name s := rfl
-
-private theorem slot_at (args : List Slot) (name : String) :
-    (table args)[name]? = findArg args name := by
-  induction args with
-  | nil => simp [table,findArg]
-  | cons x xs ih =>
-    by_cases same : x.name = name <;> simp [same,table_cons,Std.HashMap.getElem?_insert,ih,findArg,List.find?_cons]
-
-private theorem member (args : List Slot) (name : String) :
-    name ∈ table args ↔ name ∈ args.map (·.name) := by
-  induction args with
-  | nil => simp [table]
-  | cons x xs ih =>
-    simp only [table_cons,Std.HashMap.mem_insert,beq_iff_eq,ih,List.map_cons,List.mem_cons]
-    rw [eq_comm (a := x.name)]
-
-private theorem count (args : List Slot) :
-    (table args).size ≤ args.length ∧ ((table args).size = args.length ↔ (args.map (·.name)).Nodup) := by
-  induction args with
-  | nil => simp [table]
-  | cons x xs ih =>
-    rw [table_cons,Std.HashMap.size_insert]
-    simp only [List.length_cons,List.map_cons,List.nodup_cons,member]
-    split <;> simp_all <;> omega
 
 theorem byName_iff : Vive.Frontend.Header.byName args = .ok lookup ↔
     (args.map (·.name)).Nodup ∧ findArg args = lookup := by
-  unfold Vive.Frontend.Header.byName
-  change (if (table args).size == args.length then Except.ok (fun name => (table args)[name]?)
-    else Except.error "duplicate argument name") = .ok lookup ↔ _
-  have eq := funext (slot_at args)
-  simp only [eq, beq_iff_eq,(count args).2]
-  split <;> simp_all
+  unfold findArg
+  simp [Vive.Frontend.Header.byName,bind_iff,Vive.Analysis.NameIndex.checked_iff,
+    Vive.Analysis.NameIndex.first,pure,Except.pure,and_assoc,exists_and_left]
 
 def Defaults (s : Signature) (args : List Slot) :=
   ∀ row ∈ (s.logical.bind (·.defaults?)).getD [], Vive.Frontend.Header.defaultFits (findArg args) row
@@ -93,10 +60,6 @@ structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc fi
     imports, capabilities := p.capabilities, args := p.args, yes := p.yes, no := p.no,
     locals := [], labels := [], body := #[] }
 
-theorem distinct_iff : distinct kind names = .ok () ↔ names.Nodup := by
-  rw [← allDistinct_iff]
-  cases eq : Vive.allDistinct names <;> simp [distinct, eq, pure, Except.pure, throw]
-
 theorem read_iff : Vive.Frontend.Header.read resolve imports loc file name private_ s = .ok p ↔
     ∃ n, Contract resolve imports loc file name private_ s n p := by
   unfold Vive.Frontend.Header.read
@@ -125,7 +88,7 @@ theorem formals :
 
 theorem argument {i : Nat} (at_ : s.formals[i]? = some f) :
     ∃ a, p.args[i]? = some a ∧ a.name = f.name ∧ a.live = f.live ∧ a.brand = f.brand ∧
-      a.binding = binding s f ∧ ∀ n ∈ a.roots, Header.Name n := by
+      a.binding = binding f ∧ ∀ n ∈ a.roots, Header.Name n := by
   obtain ⟨a,at_,arg⟩ := h.inputs.atIndex at_
   obtain ⟨name,live,brand,mode,_⟩ := arg.roles
   exact ⟨a,at_,name,live,brand,mode,arg.origins⟩
@@ -158,7 +121,7 @@ end Contract
 theorem Contract.typedAt (scope : TypeScope) (h : Contract scope.resolve imports loc file name private_ s n p)
     {i : Nat} (at_ : s.formals[i]? = some f) :
     ∃ a raw, p.args[i]? = some a ∧ Annotation (spelling s f) raw a.origins ∧ Types.Denotes scope p.params raw a.ty := by
-  obtain ⟨slot,hit,raw,ty,origins,ann,read,eq⟩ := h.inputs.atIndex at_
+  obtain ⟨slot,hit,raw,ty,origins,ann,read,_,eq⟩ := h.inputs.atIndex at_
   have params : p.params = n.params := congrArg Proc.params h.result
   refine ⟨slot,raw,hit,?_,?_⟩
   · rw [eq]; exact ann

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Check.Elaboration.Builder
 import Vive.Core.Check.Arguments
 import Vive.Core.Check.ResultSlots
@@ -91,12 +92,12 @@ private def elementForm? (src dst : Ty) (w : Option CallWindow) (records : List 
 
 /-- Bind literals and field places before reading any ordinal. This lets
     inference process all operands in one shared frame. -/
-@[inline] def bindNames (records : List Record) (d visible callee : Proc) (line : Line)
+@[inline] def bindNames (records : List Record) (d : Proc) (visible : OperandScope) (callee : Proc) (line : Line)
     (b : Builder) (tokens : List String) : Result (Builder × Array (Option String)) := do
   let values := Std.HashSet.ofList callee.valueInputs
   let mut bound : Builder × Array (Option String) := (b,#[])
   for (token,formal) in tokens.zip callee.args do
-    if token == "_" && !visible.slots.any (·.name == "_") then
+    if token == "_" && !visible.contains "_" then
       bound := (bound.1,bound.2.push none)
     else
       let (base,window) := splitActual token
@@ -112,10 +113,10 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
     (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs := do
   let mut args : CallArgs := {builder := b}
   -- Byte windows of one lender must share a descriptor for separation checks.
-  let roots := Thunk.mk fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
+  let roots := deferredIndex fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
     fun seen arg => arg.roots.foldl (·.insert ·) seen
   let bound := (operands.zip callee.args).zipIdx
-  let last := Thunk.mk fun _ => ResultSlots.latest byteOutput bound
+  let last := deferredIndex fun _ => ResultSlots.latest byteOutput bound
   for ((operand,formal),pos) in bound do
     let current := args.builder
     match operand with
@@ -198,6 +199,20 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
         if next != some (pc+1) then args.drops.push {location := loc, content := ["jump",label]} else args.drops
       | none => args.drops
 
+/-- Name and window lookup uses only the indexed slots. -/
+@[inline] def Frames.actual (f : Frames visible) (b : Builder) :=
+  let scope := if b.slots.size == b.originalArity then f.scope
+               else OperandScope.fromNames visible b.slots b.positions
+  scope.callActual
+
+@[inline] def Frames.operands (frames : Frames visible) (b : Builder) (boundNames : Array (Option String)) :
+    Result (List Operand) :=
+  let actual := frames.actual b
+  boundNames.toList.zipIdx.mapM fun (word,pos) => do
+    let some n := word | return .discard
+    let (i,w) ← actual n pos
+    return .place n i w
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) (frames : Frames visible := .ofProc visible) : Result Builder := do
@@ -205,25 +220,12 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   let (name,spelled) ← readTarget d.params line spec
   let callee ← scope.resolveCall d.layoutSite name
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
-  let (b,boundNames) ← bindNames p.records d visible callee line b tokens
-  let frame := b.frame visible
-  let actualScope := frames.scope b
-  let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (actual,pos) => do
-    let some n := actual | return .discard
-    let (i,w) ← actualScope.callActual n pos
-    return .place n i w
-  let read := Ordinals.ofArray frame actualScope.slots (by
-    simp only [actualScope, Frames.scope_eq, frame, OperandScope.ofProc])
-  let types ← callTypes callee frame spelled (operands.map Operand.actual?) methods read
-  let size := b.slots.size
+  let (b,boundNames) ← bindNames p.records d frames.scope callee line b tokens
+  let operands ← frames.operands b boundNames
+  let types ← callTypes callee (frames.read b) spelled (operands.map Operand.actual?) methods
   let args ← materializeArgs p.records callee name types line pc edge b operands
   let b ← args.rebindResults tokens matchResults
-  let final := if b.slots.size == size then frame else b.frame visible
-  let ordinals : Ordinals final :=
-    if h : b.slots.size == size then (show frame = final by simp [final,h]) ▸ read
-    else .ofArray final (frames.scope b).slots (by
-      simp [final,h,Frames.scope_eq,OperandScope.ofProc])
-  let op ← resolveCall p methods final callee types args.actuals.toList ordinals
+  let op ← resolveCall p methods (frames.read b) callee types args.actuals.toList
   let cleanup := args.cleanup d pc edge line.location
   let emitted := if !cleanup.isEmpty then edge.insertOnSuccess else edge
   let atCall := b.lines.size + b.before.size

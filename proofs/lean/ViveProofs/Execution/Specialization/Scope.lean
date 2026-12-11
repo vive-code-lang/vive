@@ -1,15 +1,34 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Execution.Specialization.Names
-import ViveProofs.Execution.Specialization.Reified
-import ViveProofs.Typing.Producer.Clones
+import Vive.Core.Check.SlotNames
+import Vive.Core.ValueInputs
 
-/-! Visible slot names survive specialization and the addition of local temporaries. -/
+/-! The visible names and types of word operands, including private
+    working slots and substitution of type parameters. -/
 namespace ViveProofs.Execution.Specialization
-open Vive.Core Check Result
+open Vive.Core Check ValueInputs
 
-variable {d to_ : Proc} {i : Nat}
-open ValueInputs
-open ViveProofs.Typing.Producer.Clones (concrete)
+def bindSlot (s : Slot) := (s.name,s.ty)
+
+def bindings (slots : List Slot) := slots.map bindSlot
+
+def WordSlot (slots : List Slot) (n : String) := (n,Ty.word) ∈ bindings slots
+
+def Visible (d : Proc) := WordSlot (ValueInputs.bodyScope d).slots
+
+instance : Decidable (WordSlot slots s) := by unfold WordSlot; infer_instance
+
+theorem WordSlot.member (hit : WordSlot slots n) : ∃ s ∈ slots, s.name = n ∧ s.ty = .word := by
+  obtain ⟨s,where_,eq⟩ := List.mem_map.mp hit
+  exact ⟨s,where_,Prod.mk.inj eq⟩
+
+theorem WordSlot.mk (mem : s ∈ slots) (nm : s.name = n) (ty : s.ty = .word) : WordSlot slots n :=
+  List.mem_map.mpr ⟨s,mem,by simp [bindSlot,nm,ty]⟩
+
+theorem WordSlot.named (hit : WordSlot slots n) : slots.any (·.name == n) := by
+  obtain ⟨s,mem,eq,_⟩ := hit.member
+  exact List.any_eq_true.mpr ⟨s,mem,by simp [eq]⟩
+
+variable {d : Proc} {i : Nat}
 
 def public_ (v s : List String) (x : Slot) := (formalName v s x.name,x.ty)
 def private_ (v s : List String) (x : Slot) := ((workingName? v s x.name).getD x.name,x.ty)
@@ -56,15 +75,6 @@ theorem ordered (ok : i < d.slots.length) (ty : (slotAt (bodyScope d) i).ty.subs
     SpecializedWord d bs (slotAt (bodyScope d) i).name := by
   have e := List.mem_map_of_mem (f:=mapped bs) (at_slot (d:=bodyScope d) i (by rw [width]; exact ok))
   simpa [SpecializedWord,bindings_layout,mapped,bindSlot,ty] using e
-
-theorem mapped_layout (a : to_.args = d.args.map (concrete bs)) (b : to_.locals = d.locals.map (concrete bs) ++ fresh)
-    (v : to_.valueInputs = d.valueInputs) (s : to_.stagedResults = d.stagedResults) :
-    (layout d).map (mapped bs) <+: layout to_ := by
-  unfold layout
-  rw [a,b,v,s]
-  refine ⟨fresh.map (private_ d.valueInputs d.stagedResults),?_⟩
-  simp only [List.map_append,List.map_map,Function.comp_def,List.append_assoc]
-  rfl
 
 theorem SpecializedWord.cloned (h : SpecializedWord d bs n) (layout_ : (layout d).map (mapped bs) <+: layout target) :
     Visible target n := visible_iff.mpr (layout_.subset h)

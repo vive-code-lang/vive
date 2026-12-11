@@ -1,6 +1,7 @@
 import Vive.Core.Check.CallTyping.Arguments
-import Vive.Core.ByteRanges
+import Vive.Core.ByteRanges.View
 import Vive.Core.Parallel.Site
+import Vive.Memory.Spans
 
 /-! A synchronous call inherits a compatible set of byte loans from its caller.
     Other argument types may occur anywhere in the complete argument list. -/
@@ -41,26 +42,12 @@ private theorem actual_isByte {ty : Ty} {mode : Mode}
     (ok : (byteTy mode).acceptsCallArg ty = true) : ty.isByteView = true := by
   exact Ty.byteView_actual (by cases mode <;> rfl) ok
 
-/-- The argument builder preserves every actual slot, in order, once the
-    call resolver has checked its arity. This is independent of substitution. -/
-theorem callArguments_slots {indices : List Nat} {formals : List Slot} (bindings : List (String × Ty))
-    (arity : indices.length = formals.length) :
-    (callArguments indices formals bindings).map Prod.fst = indices := by
-  induction indices generalizing formals with
-  | nil => rfl
-  | cons i rest ih =>
-    cases formals with
-    | nil => simp at arity
-    | cons f fs =>
-      simp only [List.length_cons, Nat.succ.injEq] at arity
-      simpa [callArguments] using congrArg (List.cons i) (ih arity)
-
 /-- Every byte formal in a checked call reborrows its actual, and every two
     positional byte formals are compatible. Other formals can occur anywhere.
     The caller supplies the existing typed, compatible loans. `callArguments_slots`
     supplies the positional equality for the list produced by the compiler. -/
 theorem checked_call_loans (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
-    (slots : args.map Prod.fst = indices) (checked : checkCallArgs d indices args = .ok ())
+    (slots : args.map Prod.fst = indices) (checked : checkCallArgs (.ofProc d) indices args = .ok ())
     (frame : Nat → View)
     (typed : ∀ i, d.slots[i]!.ty.isByteView = true → d.slots[i]!.ty = byteTy (frame i).mode)
     (parents : ∀ i j, i ≠ j → d.slots[i]!.ty.isByteView = true → d.slots[j]!.ty.isByteView = true →
@@ -96,7 +83,7 @@ theorem checked_join_loans (s : Parallel.Site) (d : Proc) (frame : Nat → View)
     (parents : ∀ i j, i ≠ j → d.slots[i]!.ty.isByteView = true → d.slots[j]!.ty.isByteView = true →
       (frame i).loan.compatible (frame j).loan)
     {left right : List (Nat × Ty)} (ls : left.map Prod.fst = s.left.slots) (rs : right.map Prod.fst = s.right.slots)
-    (lc : checkCallArgs d s.left.slots left = .ok ()) (rc : checkCallArgs d s.right.slots right = .ok ())
+    (lc : checkCallArgs (.ofProc d) s.left.slots left = .ok ()) (rc : checkCallArgs (.ofProc d) s.right.slots right = .ok ())
     (la : a ∈ left) (rb : b ∈ right) (lx : a.2 = byteTy x) (ry : b.2 = byteTy y) :
     (callLoan frame a.1 x).compatible (callLoan frame b.1 y) := by
   have l := (checked_call_loans d _ _ ls lc frame typed parents).1 a la x lx

@@ -51,7 +51,7 @@ fn intern<P,A> ..BuildByte take initial:A -> selected:word unused:ByteInput<A> !
 # Install the fresh key before calling append, which can fail to reserve
 # its backing. On refusal the just-inserted position is still ours.
 fn intern_hashed<P,A> ..BuildByte val hash take initial:A -> selected:word unused:ByteInput<A> ! initial
-  invoke word_digest hash placed either
+  word_digest hash placed either
   with edit index as ..
     if try probe_by(cells mask placed ..)
       selected = bucket.key
@@ -59,7 +59,7 @@ fn intern_hashed<P,A> ..BuildByte val hash take initial:A -> selected:word unuse
       return
     guard vacant
     key = cells.len
-    invoke reserve_at cells mask pos placed ?
+    reserve_at .. placed ?
     next = ByteSlot<word,P>(placed key)
     if !try slots.put(cells pos next)
       drop(next)

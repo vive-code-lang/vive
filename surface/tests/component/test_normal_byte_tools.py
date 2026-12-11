@@ -54,6 +54,11 @@ class NormalByteTools(unittest.TestCase):
         self.assertTrue(source[opening:closing].endswith('}'))
         self.assertIn('input[first..last]', source[opening:closing])
 
+    def test_wrong_borrowed_input_format_names_the_source_parameter(self):
+        with self.assertRaises(Diagnostic) as err:
+            request('run', path='byte_tools.vive', source=SOURCE, entry='run', inputs=['span:1'])
+        self.assertIn('input expects hex:', err.exception.message)
+
     def test_bad_framed_inputs_are_located_at_the_selected_entry(self):
         source = 'fn start x:word -> y:word = x\nfn size src:bytes -> n:word = src.len\n'
         for command, entry, inputs, line in [('run', 'size', [], 2), ('run', 'size', ['hex:0'], 2),

@@ -6,9 +6,8 @@ import Vive.Core.Typing.Allocation.Windows
 namespace Vive.Core.Typing.Allocation
 
 theorem view {g : Env} (m : ReadMap.Preserves g.slots f) (i) : g.ty (f i) = g.ty i := by
-  have eq := m i
-  simp only [Slot.typeAt?] at eq
-  cases a : g.slots[f i]? <;> cases b : g.slots[i]? <;> simp [a,b,Env.ty,Env.slot] at *; assumption
+  simpa only [Slot.typeAt?,Option.getD_map,Env.ty,Env.slot] using
+    congrArg (fun t : Option Ty => t.getD (default : Slot).ty) (m i)
 
 private theorem projection {g : Env} (m : ReadMap.Preserves g.slots f) (i p) : g.project (f i) p = g.project i p := by
   have eq := m i

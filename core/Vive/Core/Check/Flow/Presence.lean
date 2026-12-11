@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Masks
-import Vive.Core.IR.Occupancy
-import Vive.Core.IR.Traversal
+import Vive.BitMask.PackProof
+import Vive.Core.Check.Flow.Touches
 import Vive.Core.Typing.Frame
 
 /-! A freshly captured frame and its incremental mask updates
@@ -18,30 +18,10 @@ private theorem padding {s : Live} (past : ¬ i < s.size) : bit partitions s[i]!
   rw [getElem!_def,getElem?_neg s i past]
   cases partitions <;> rfl
 
-private theorem unpack (xs : List SlotState) (p : Bool) (i : Nat) (small : i < 64) :
-    (xs.foldr (shiftIn p) 0).toNat.testBit i = bit p xs[i]! := by
-  induction xs generalizing i with
-  | nil => cases p <;> simp [getElem!_def] <;> rfl
-  | cons h xs ih =>
-    rw [List.foldr_cons,shiftIn,UInt64.toNat_or,UInt64.toNat_shiftLeft,
-      Nat.testBit_or,Nat.testBit_mod_two_pow,Nat.testBit_shiftLeft]
-    have one (k) : Nat.testBit 1 k = decide (0 = k) := @Nat.testBit_two_pow 0 k
-    cases i with
-    | zero => cases e : bit p h <;> simp [e]
-    | succ i =>
-      cases bit p h <;> simp [one,small,ih i (by omega),getElem!_def]
-
 private theorem word_bit (s : Live) (p : Bool) (start i : Nat) (small : i < 64) :
-    (occupancyWord s p start).toNat.testBit i = bit p s[start + i]! := by
-  change (s.foldr (shiftIn p) 0 (start+64) start).toNat.testBit i = _
-  unfold Array.foldr
-  rw [Array.foldrM_start_stop]
-  change ((s.extract start (start+64)).foldr (shiftIn p) 0).toNat.testBit i = _
-  rw [←Array.foldr_toList,unpack _ _ _ small]
-  simp only [getElem!_def,Array.getElem?_toList,Array.getElem?_extract]
-  by_cases found : start + i < s.size
-  · rw [if_pos (by omega)]
-  rw [if_neg (by omega),getElem?_neg s _ found]
+    (occupancyWord s p start).toNat.testBit i = bit p s[start+i]! := by
+  rw [occupancyWord,BitMask.wordOf_bit _ _ _ _ small,getElem!_def]
+  cases s[start+i]? <;> cases p <;> rfl
 
 private abbrev Words := Std.TreeMap Nat UInt64
 
@@ -60,8 +40,6 @@ private theorem lookup (word : Nat → UInt64) (xs : List Nat) (ws : Words) (i :
     · subst x
       by_cases empty : word i = 0 <;> simp [empty]
     by_cases empty : word x = 0 <;> simp [same,Ne.symm same,empty,Std.TreeMap.getD_insert]
-
-def Agrees (partitions : Bool) (mask : Occupancy) (s : Live) := ∀ i, mask.contains i = bit partitions s[i]!
 
 theorem occupancyOf_agrees (s : Live) (partitions : Bool) : Agrees partitions (occupancyOf s partitions) s := by
   intro i
@@ -83,14 +61,6 @@ theorem occupancyOf_agrees (s : Live) (partitions : Bool) : Agrees partitions (o
   · by_cases empty : word (i/64) = 0 <;> simp [inside,empty,← eq]
   simp [inside,padding (s := s) (i := i) (by omega)]
 
-def changed : IR.Role → Bool
-  | .read | .address => false
-  | _ => true
-
-def touches (op : Op) (i : Nat) :=
-  refreshAll op ||
-    op.foldOperands false (fun seen role k => seen || (changed role && k == i)) (fun seen _ => seen)
-
 /-- The incremental updater refreshes exactly the positions visited
     as potential writes, updates or call actuals. A bulk cleanup
     refreshes every position. -/
@@ -110,8 +80,6 @@ theorem afterOccupancy_bit (before : Occupancy) (state : Live) (op : Op) (partit
   · intro role k m b h
     cases role <;> by_cases eq : k = i <;> simp [eq,changed,h]
   · exact fun _ _ _ h => h
-
-def Outside (op : Op) (s t : Live) := ∀ i, ¬touches op i → s[i]! = t[i]!
 
 theorem afterOccupancy_agrees (init : Agrees partitions before s) (eff : Outside op s t) :
     Agrees partitions (afterOccupancy before t op partitions) t := by

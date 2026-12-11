@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Dependents
+import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
+import Vive.Core.Destination.Registers
+import Vive.Core.CallTargets
 import Vive.Core.Reference.FrameOccupancy.Arena.OperandRules
 
 namespace Vive.Core.Reference.Ownership.Arena.Linear
@@ -19,9 +21,6 @@ def Route (issuers : List String) (d e : Proc) (xs : List Nat) (ws : List CallWi
   ∀ j ∈ arguments e, Destination.Worker.boundTo xs xs[j]! j ∧ role d xs[j]! = role e j
 
 instance : Decidable (Route issuers d e xs ws) := by unfold Route; infer_instance
-
-def Kind (d : Proc) (i : Nat) (r : Role) := i ∈ registers d ∧ role d i = some r
-instance : Decidable (Kind d i k) := by unfold Kind; infer_instance
 
 def Present (row : Facts) (i : Nat) := row[i]!.present = some true
 def Empty (row : Facts) (d : Proc) (except : Option Nat) :=
@@ -95,10 +94,7 @@ private def creators (p : Checked) : Result (List String) :=
   let seeds := p.procs.filterMap fun q =>
     if q.code.any (fun ins => ins matches .step (.destination (.prepare ..)) .. | .step (.destination (.finish ..)) ..)
     then some q.decl.name else none
-  let edges := p.procs.flatMap fun q => q.code.toList.filterMap fun
-    | .step (.call name ..) .. => some (q.decl.name,name)
-    | _ => none
-  dependents edges seeds
+  callerClosure p.procs seeds
 
 def certify (c : Arena.Certificate src p entry) : Result (Certificate c) := do
   let t := (p.procs.findSome? fun q => q.code.toList.findSome? fun ins => match ins with

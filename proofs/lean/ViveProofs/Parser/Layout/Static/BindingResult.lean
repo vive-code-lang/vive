@@ -44,7 +44,7 @@ private theorem termResult (h : Plain ts) (site : Site) :
     resolve After.expect
   exact Result.finish read.start
 
-private theorem valueResult (h : Plain ts) (site) : Result path (value path ts site) := by
+private theorem valueResult (h : Plain ts) (site) : Result path (value books path ts site) := by
   apply (termResult h site).bind
   rintro ⟨e,_⟩ _
   exact evalResult ..

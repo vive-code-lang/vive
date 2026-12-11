@@ -24,7 +24,7 @@ private theorem childForward (ok : ExclusiveSlices.forward fetch root target cal
 
 theorem loweredLine (ok : lowerLine records scope ids edits n d spans line = .ok out) :
     SourceRows.Follows line out := by
-  unfold lowerLine lowerLine.lowerCall at ok
+  unfold lowerLine lowerLine.indexed lowerLine.measured lowerLine.lowerCall at ok
   repeat' first
     | exact childForward ok
     | (cases Except.ok.inj ok; first | exact .refl _ | exact retained rfl rfl)

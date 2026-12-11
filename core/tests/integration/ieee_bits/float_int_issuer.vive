@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../std/float_int.vive
+imports std/float_int
 
 instantiate ScaledIntegerToF32 scaled
 

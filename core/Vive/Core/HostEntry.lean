@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
-import Vive.Analysis.NameIndex
+import Vive.Core.IR.ExitMasks
 
 /-! Public procedure admission shared by the reference machine and native bindings. -/
 namespace Vive.Core
@@ -25,7 +24,7 @@ def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (
 /-- Index a wide exit once before testing the candidate results. Short results
     can consult the authored mask without allocating a table. -/
 @[inline] def Proc.withHostExit (d : Proc) (ok : Bool) (width : Nat) (read : (Slot → Bool) → α) : α :=
-  Analysis.NameIndex.withMembers width (if ok then d.yes else d.no) fun live =>
+  d.withExitMask ok width fun live =>
     read (fun s => live s.name)
 
 theorem Proc.withHostExit_eq (d : Proc) (ok : Bool) (width : Nat) (read : (Slot → Bool) → α) :

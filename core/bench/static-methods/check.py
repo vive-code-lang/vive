@@ -63,7 +63,7 @@ def main():
             visible["compare_by"]["methodBindings"]] == [("Ascending", "word"), ("Descending", "word")]
     library = json.loads(run(tools / "declarations", HERE / "default_client.vive"))
     assert "methodBindings" not in next(p for p in library["procedures"] if p["name"] == "score")
-    refused(tools, HERE / "unbounded-receiver.vive", "step.V grows through step.V")
+    refused(tools, HERE / "unbounded-receiver.vive", ":7: unbounded type specialization: step.V grows through step.V")
     receiver = json.loads(run(tools / "declarations", HERE / "receiver.vive"))
     projected = {p["name"]: p for p in receiver["procedures"]}
     assert not {"discard", "settle"} & projected.keys()
@@ -223,6 +223,11 @@ end
         source.write_text(ordinary + "\nrecord Free\nmethod required<P> in x:ref<P> ok = err =\n"
                           "proc missing in x:ref<Free> ok = err =\n  call required x ?\n  return ok\nend\n")
         refused(tools, source, "no implementation for 'required<Free>'")
+        refused(tools, CORE / "spec/examples/static-missing-policy.vive",
+                ":4: no implementation for 'mix<Unbound>' in 'helper<Unbound>'")
+        pair = (CORE / "bench/slice-chunks/mutable/pair-binding.vive").read_text()
+        source.write_text(pair.replace("bind visit_siblings<ExchangeState,word> firsts", ""))
+        refused(tools, source, "no implementation for 'visit_siblings<ExchangeState,word>'")
         source = temp / "outside.vive"
         ordering = os.path.relpath(CORE / "std/ordering.vive", temp)
         source.write_text(f"import {ordering}\nproc fabricate in tag:word out?:Ordering ok out err tag\n"

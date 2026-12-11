@@ -1,5 +1,3 @@
-import Std
-
 /-! Finite fact transfer with proved preservation and implication rules. -/
 namespace Vive.Analysis.FactRules
 
@@ -15,25 +13,32 @@ structure Rule (holds : State → Fact → Prop) (step : State → State → Pro
 
 variable {holds : State → Fact → Prop} {step : State → State → Prop}
 variable {rules : List (Rule holds step)}
-variable {keep : Fact → Bool} {facts domain left right : List Fact} {s t : State}
+variable {keep : Fact → Bool} {facts left right : List Fact} {s t : State}
 
-@[inline] def transfer (domain : List Fact) (keep : Fact → Bool)
-    (rules : List (Rule holds step)) (facts : List Fact) : List Fact :=
-  domain.filter fun fact => (facts.contains fact && keep fact) ||
-    rules.any fun rule => rule.conclude == fact && rule.premises.all facts.contains
+/-- Test every rule against the input. A consequence established on
+    this edge cannot serve as a premise for another rule on the same edge. -/
+@[inline] def transfer (keep : Fact → Bool) (rules : List (Rule holds step)) (facts : List Fact) : List Fact :=
+  rules.foldr (fun rule out =>
+    if rule.premises.all facts.contains then out.insert rule.conclude else out) (facts.filter keep)
+
+theorem mem_transfer {f : Fact} :
+    f ∈ transfer keep rules facts ↔ (f ∈ facts ∧ keep f = true) ∨
+      ∃ r ∈ rules, f = r.conclude ∧ r.premises.all facts.contains = true := by
+  induction rules with
+  | nil => simp [transfer]
+  | cons r rs ih =>
+    change f ∈ (if r.premises.all facts.contains then
+      (transfer keep rs facts).insert r.conclude else transfer keep rs facts) ↔ _
+    by_cases enabled : r.premises.all facts.contains <;> simp [enabled, ih, -List.all_eq_true, or_left_comm]
 
 theorem transfer_sound
     (preserve : ∀ {fact s t}, keep fact = true → step s t → holds s fact → holds t fact)
     (good : Valid holds facts s) (transition : step s t) :
-    Valid holds (transfer domain keep rules facts) t := by
+    Valid holds (transfer keep rules facts) t := by
   intro fact member
-  rcases Bool.or_eq_true_iff.mp (List.mem_filter.mp member).2 with kept | added
-  · obtain ⟨old, stays⟩ := Bool.and_eq_true_iff.mp kept
-    exact preserve stays transition (good fact (List.contains_iff_mem.mp old))
-  · obtain ⟨rule, _, derives⟩ := List.any_eq_true.mp added
-    obtain ⟨eq, checked⟩ := Bool.and_eq_true_iff.mp derives
-    rw [← beq_iff_eq.mp eq]
-    exact rule.sound transition
+  rcases mem_transfer.mp member with ⟨old, stays⟩ | ⟨rule, _, rfl, checked⟩
+  · exact preserve stays transition (good fact old)
+  · exact rule.sound transition
       (fun premise h => good premise (List.contains_iff_mem.mp ((List.all_eq_true.mp checked) premise h)))
 
 def join (left right : List Fact) := left.filter right.contains

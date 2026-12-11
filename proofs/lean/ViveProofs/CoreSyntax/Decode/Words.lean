@@ -17,6 +17,19 @@ def Primitive (p : Program) (scope : OperandScope) (words : List String) (op : O
   | some table => ∃ index slot, words = ["table.lookup",index] ∧ table.check = .ok () ∧
       scope.typed index .word = .ok slot ∧ op = .lookup slot table
 
+theorem primitive_iff : Check.resolvePrimitive p scope line words = .ok op ↔
+    Primitive p scope words op line.resolvedCall line.literalTable := by
+  unfold Check.resolvePrimitive Primitive
+  cases line.literalTable with
+  | none => rfl
+  | some table =>
+    simp only
+    split <;> simp_all [Header.bind_iff,pure,Except.pure,throw]
+    have ok : (∃ x, table.check = .ok x) ↔ table.check = .ok () :=
+      ⟨fun ⟨_,h⟩ => h, fun h => ⟨(),h⟩⟩
+    rw [ok]
+    simp only [eq_comm]
+
 def TextStep (p : Program) (scope : OperandScope) (labels : Labels) (size pc : Nat) (line : Line) (ins : Instr) :=
   ∃ words op edge, Cut operand line.words words edge.words ∧ Primitive p scope words op line.resolvedCall line.literalTable ∧
     Connected labels size pc op edge ins
@@ -43,19 +56,7 @@ private theorem parsed (plain : ¬Direct line.words) (src : line.words.span oper
     rw [e] at plain
     exact (plain ⟨.jump 0,.jump trivial⟩).elim
   · rw [src]
-    cases line.literalTable with
-    | none => simp [Primitive, Header.bind_iff]
-    | some table =>
-      simp only [Primitive,Header.bind_iff]
-      split <;> simp_all [Header.bind_iff,pure,Except.pure,throw,and_assoc]
-      have ok : (∃ x, table.check = .ok x) ↔ table.check = .ok () :=
-        ⟨fun ⟨_,h⟩ => h, fun h => ⟨(),h⟩⟩
-      rw [ok]
-      constructor
-      · rintro ⟨table_,slot,hit,next⟩
-        exact ⟨table_,_,⟨slot,hit,rfl⟩,next⟩
-      · rintro ⟨table_,_,⟨slot,hit,rfl⟩,next⟩
-        exact ⟨table_,slot,hit,next⟩
+    simp [Header.bind_iff,primitive_iff]
 
 theorem text_iff (plain : ¬Direct line.words) :
     resolveLine p scope labels size pc line none = .ok ins ↔ TextStep p scope labels size pc line ins := by

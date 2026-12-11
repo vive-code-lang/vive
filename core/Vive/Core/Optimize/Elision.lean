@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Table
 import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.Loops.Incoming
 import Vive.Core.Optimize.Loops.Summary
 
 /-! Assemble and validate bounds decisions after call specialization. -/
@@ -30,7 +31,8 @@ def hintsOf (facts : Array (Loops.Facts p)) : Hints :=
     | some t => hints.insert t.test (f.accesses.toList.map (·.step.natAbs)).eraseDups
 
 def incoming (graph : Checked) (root : String) (inputs : InputPlan) (claims : Loops.ExtentIndex) :
-    Incoming graph inputs := ⟨root,Loops.validateExtents graph root inputs claims,claims,rfl⟩
+    Incoming graph inputs :=
+  ⟨root,Loops.validateExtents graph root inputs claims,Loops.Incoming.floors,Loops.validated_extents ..⟩
 
 def Evidence.withLoops (e : Evidence w) (gaps : GapPlan.Plan w.proc) (facts : Array (Loops.Facts w.proc))
     (claims : Std.HashSet Nat) : Evidence w :=

@@ -32,7 +32,7 @@ private theorem prior (h : Resolved.Arguments resolve ps loc sig xs ys) (mem : a
 
 private theorem word (h : Resolved.Argument resolve ps loc sig f a) (t : f.type = some "word") :
     resolve ps "word" = .ok a.ty := by
-  obtain ⟨raw,ty,origins,ann,found,rfl⟩ := h
+  obtain ⟨raw,ty,origins,ann,found,_,rfl⟩ := h
   have normal : Resolved.Annotation "word" "word" none := .plain (.last (by decide))
   simp only [Resolved.spelling,t] at ann
   have eq := (Resolved.annotation_iff (name := f.name)).mpr normal

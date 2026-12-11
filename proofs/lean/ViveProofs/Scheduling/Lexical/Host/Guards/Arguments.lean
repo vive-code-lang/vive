@@ -45,7 +45,7 @@ private theorem kinds (slots : List Slot) (sz : slots.length = xs.length) (h : c
 
 theorem prepared (found : p.entry root = .ok q) (h : HostCall.prepare p root args = .ok abi) :
     mask (values abi) = types q := by
-  unfold HostCall.prepare at h
+  unfold HostCall.prepare HostCall.prepareWith at h
   obtain ⟨q',hit,h⟩ := Result.bind_ok h
   cases Except.ok.inj (hit.symm.trans found)
   obtain ⟨os,_,h⟩ := Result.bind_ok h

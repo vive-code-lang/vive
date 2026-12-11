@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Signatures.Inventory
 import ViveProofs.Diagnostics.Signatures.Values
 import ViveProofs.Diagnostics.Signatures.ByteMap
-import Vive.Core.Check
+import Vive.Core.Check.Inputs
 import Vive.Core.Result.Lists
 
 /-! The first admission step processes staged outputs, value inputs and canonical byte maps. -/

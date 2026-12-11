@@ -128,7 +128,7 @@ def declaredProc (source : String) : Result ProcedureName := do
   let (name, args) ← typeApplication source
   let binds ← args.mapM ProcedureName.parameter
   let params := binds.map Prod.fst
-  unless params.Nodup do throw s!"duplicate type parameter in '{name}'"
+  Identifier.distinct "type parameter" params (fun n => s!"{name}.{n}")
   let floatFamily := binds.any (·.2 == "float")
   if floatFamily && params.length != 1 then throw "a float parameter must be the only type parameter"
   return ⟨name, params, (binds.filter (·.2 == "key")).map Prod.fst,

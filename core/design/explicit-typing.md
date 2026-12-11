@@ -124,6 +124,13 @@ plan. A client with explicit structural, alias and fault contracts can use
    `certified_minimal` shows that every such assignment with the same plan
    includes the inferred faults, permissions and shared inputs.
 
+In the [shared call example](../spec/examples/shared-call-owner.vive),
+`consume` drops `item` on success and returns it on refusal. At `joined`
+the checker reports that `item` is live on one path and vacant on another.
+The caller promises exactly the same exits as `consume`. Replace its body
+with `call consume item gate ?` followed by `return ok`. Now refusal
+returns `item` to the caller and success has nothing left to drop.
+
 ## Starting without admission masks
 
 In the [`changedMask` regression](../tests/unit/CoreTyping.lean), a procedure
@@ -152,8 +159,13 @@ of the unwind list in the order emitted by `Check.flow`. The agreement covers
 both arbitrary-precision masks and the compiler's indexed words for wide frames.
 
 [Frame admission](../Vive/Core/Check/Flow.lean) processes a transient
-frame while its predecessor is still current. For states it keeps at joins,
-it starts with each instruction’s position in reverse postorder.
+frame while its predecessor is still current. If a refusal loops back, it
+can queue a newer success before the older one arrives. To keep both inputs
+at that join, the [predecessor pass](../Vive/Core/Check/Flow/Targets.lean)
+counts the success target twice whenever the refusal can continue.
+
+The priority of a retained input starts with the instruction’s position
+in reverse postorder.
 A loop header gets a priority just after the last instruction with a
 backedge to it. This lets pending arrivals at a join inside the loop
 merge before another pass around the loop. If two paths are invalid,
@@ -186,23 +198,41 @@ obligations](../Vive/Core/Typing/Contracts.lean) and [fault dependencies](../Viv
 `contracts_terminate` covers rejection as well as success.
 
 The [plan solver](../Vive/Core/Preservation.lean) follows demanded inputs
-through calls and solves both exits together. Each dependency comes from a
-finite argument list. Requeuing removes a claim, and the worklist shrinks
-between removals. `CallFrame.infer_iff` says an input is preserved on an
-exit exactly when some closed plan justifies it. The solver considers all
-syntactic paths to the exit. A property that depends on a particular runtime
-value or an opaque implementation may therefore be unavailable.
+through calls and solves both exits together. As it discovers a formal, it
+records which callees receive it and which callers to revisit if a claim
+fails. Each dependency comes from a finite argument list. Requeuing removes
+a claim, and the worklist shrinks between removals. `CallFrame.infer_iff`
+says an input is preserved on an exit exactly when some closed plan
+justifies it. For each claim, the
+[control-flow traversal](../Vive/ControlFlow/Reachable.lean) can visit an
+instruction twice, once with the input held and once after a possible change.
+[`CallFrame.checks_iff`](../Vive/Core/CallFrame/Checks.lean) relates this
+check to all syntactic paths to the exit. A property that depends on a
+particular runtime value or an opaque implementation may therefore be
+unavailable.
 
 The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
-before resolving procedure bodies. A declared slot, a
+before resolving procedure bodies. Procedure arguments and record declarations
+use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
+reports a repeated name. `NameIndex.checked_iff` proves that it accepts
+exactly the lists with distinct names and finds the same declaration as a
+search in source order.
+
+A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
 and a type used in a layout query pass the same
 [slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
 a storable element type and a C object layout for that element.
+Views of the same product and type arguments reuse its declaration check.
+[`Admissions.require_eq`](../Vive/Core/IR/ObjectQueries.lean) proves that
+this gives the same answer as validating the layout from scratch.
 [`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
 the recursive type check with `Typing.Formed` for a supplied record lookup
 and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
-tracks the backing place separately.
+tracks the backing place separately. The [lender lookup](../Vive/Core/Check/LenderNames.lean)
+selects the first matching argument in declaration order. Loan checks
+read that argument's type and lifetime. Method comparisons use its
+position so the two procedures can name their arguments differently.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.

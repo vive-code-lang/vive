@@ -35,15 +35,15 @@ private fn sort_merge<K,V> edit vec edit src dst:owner first middle end
     left = src[i]?
     write_left:
     dst[out] = left
-    out += 1
-    i += 1
+    out++
+    i++
     goto next
   guard j < end else done
   right = src[j]?
   write_right:
   dst[out] = right
-  out += 1
-  j += 1
+  out++
+  j++
   goto next
   done:
 
@@ -63,7 +63,7 @@ private fn sort_permute<K,V> edit vec edit p:owner n
     goto cycle
     closed:
     p[at] = at
-    first += 1
+    first++
 
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.
@@ -79,14 +79,14 @@ fn vector_key_run_direction<K,V> edit vec -> direction
   prev = i - 1
   invoke sort_compare vec prev i order ?
   guard order != 2 else mixed
-  i += 1
+  i++
   goto ascending
   descending:
   guard i < n else reverse
   prev = i - 1
   invoke sort_compare vec prev i order ?
   guard order == 2 else mixed
-  i += 1
+  i++
   goto descending
   forward:
   return 0
@@ -103,7 +103,7 @@ fn vector_key_permutation<K,V> edit vec -> p:owner
   i = 0
   while i < n
     owner.store p i i else release_p
-    i += 1
+    i++
   if n > 1
     owner.new q n else release_p
     width = 1
@@ -142,7 +142,7 @@ fn vector_stable_sort_by_key<K,V>(edit vec)
     prev = i - 1
     invoke sort_compare vec prev i order ?
     if order != 2
-      i += 1
+      i++
       goto ordered
     vector_key_permutation .. ?
     sort_permute .. else release

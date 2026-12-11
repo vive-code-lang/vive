@@ -4,6 +4,7 @@ import Vive.Core.Check.Capabilities
 import Vive.Core.Check.Flow
 import Vive.Core.Declarations.Encoding
 import Vive.Core.Declarations.Linked
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Instantiation
 import Vive.Core.Requirements.Sites
 import Vive.Core.ScalarInputs
@@ -62,10 +63,11 @@ private def declaredOrigin (slot : Slot) (name : String → String := id) : Opti
 private def frame (records : List Record) (d : Proc) (states : Check.Live) : List Value := Id.run do
   let slots := d.slots.toArray
   let name := fun i : Nat => slots[i]!.name
+  let argCount := d.args.length
   let mut held := Array.replicate slots.size ([] : List String)
-  for (s,i) in states.toList.zipIdx do
-    for parent in s.parents do held := held.modify parent (name i :: ·)
-  return states.toList.zipIdx.map fun (s,i) =>
+  for i in [:states.size] do
+    for parent in states[i]!.parents do held := held.modify parent (name i :: ·)
+  return d.withExitMasks argCount fun ok err => states.toList.mapIdx fun i s =>
     let slot := slots[i]!
     let state := match s with
       | .vacant => "vacant" | .maybeScalar => "maybe" | .partitioned .. => "partitioned" | _ => "live"
@@ -76,8 +78,8 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
       | .child root first => object [("kind", encode "child"), ("parents", encode [name root]), ("first", encode (name first))]
       | .partitioned roots _ => object [("kind", encode "partitioned"), ("parents", encode (roots.map name))]
       | _ => .null
-    let requiresLive := fun ok =>
-      if i < d.args.length then encode (d.liveOnExit ok slot)
+    let requiresLive := fun (mask : String → Bool) =>
+      if i < argCount then encode (mask slot.name)
       else if slot.canForget || slot.byteSource.isSome then .null else encode false
     let permission := fun (k : Requirements.Property) => (k.name,encode (k.parameters records slot.ty))
     let place := slot.placeHome.map fun (parent,field) =>
@@ -87,20 +89,21 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
       ("origin", dependency), ("declaredOrigin", encode (declaredOrigin slot)),
       ("place", encode place), ("heldBy", encode held[i]!.reverse),
       ("typePermissions", object ([.duplicate, .forget, .dispose, .mobile, .sharedElement].map permission)),
-      ("requiredLive", object [("ok", requiresLive true),("err", requiresLive false)])]
+      ("requiredLive", object [("ok", requiresLive ok),("err", requiresLive err)])]
 
 def callInfo (p : Checked) (e : Effects) (target : CheckedProc) (types : List Ty)
     (actuals : List String) : List (String × Value) :=
   let d := target.decl
-  let bindings := (d.args.map (·.name)).zip actuals
-  let mapping := (d.args.zip actuals).zipIdx.map fun ((formal,actual),i) =>
-    let from_ := declaredOrigin formal (fun n => (bindings.lookup n).getD n)
+  let pairs := d.args.zip actuals
+  let actualName := fun n => ((pairs.find? (·.1.name == n)).map Prod.snd).getD n
+  let mapping := d.withExitMasks pairs.length fun ok err => pairs.mapIdx fun i (formal,actual) =>
+    let from_ := declaredOrigin formal actualName
     let readOnly := if formal.live && formal.ty.isScalar then
       some (ScalarInputs.acceptsReadOnly p target i) else none
     object [("formal",encode formal.name),("actual",encode actual),("origin",encode from_),
       ("scalarReadOnly",encode readOnly),
-      ("entry",encode formal.live),("ok",encode (d.liveOnExit true formal)),
-      ("err",encode (d.liveOnExit false formal))]
+      ("entry",encode formal.live),("ok",encode (ok formal.name)),
+      ("err",encode (err formal.name))]
   [("procedure",encode d.name),("types",encode (types.map Ty.spelling)),
    ("bindings",encode mapping),("effects",e.report target types)]
 

@@ -1,5 +1,3 @@
-import Std
-
 /-!
 The scoped worker group starts children 1 through n and does foreground work
 on lane 0 only after every start succeeds. Once admission ends, it joins each

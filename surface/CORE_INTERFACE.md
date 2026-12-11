@@ -53,9 +53,14 @@ after the conversion succeeds. If it refuses, both bytes are unchanged.
 To swap two owners, write `return ok(first = move second, second = move first);`.
 Each move consumes its source before either destination receives a value.
 
-Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
+Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. Input slots retain their `read`, `edit` or `val` modes. Adjacent slots can share a type and mode, as in `read x y:word`. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
 
 An emitted `codes` declaration keeps its source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
+
+A saved provider interface carries the same named type properties as a direct
+Core query. For example, `slice.equal` on elements of type `T` can require
+`integer`. Selecting that procedure with `[word]` discharges the property
+through the Core integer check.
 
 For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
 
@@ -111,12 +116,21 @@ Write one `word` per Core type parameter in the explicit target, such as
 `= vector_push[word]`. If the count is wrong, the diagnostic shows the
 target spelling. For a mismatched scalar parameter, use the missing Core
 input name in the prototype and keep the Surface domain. Parameter order
-can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
+can differ. A host schema error points to the parameter’s `host` type,
+including when one of its fields needs a missing record.
+[Provider binding rules](spec/SPEC.md#s-library-002)
+
+If two providers return the same owning sum as a stored Core variant,
+both must use the same variant. The diagnostic at the second prototype
+shows both Core names.
 
 For file-backed providers, the Surface request server reads the sources and
 resolves imports on each check. It can reuse the last checked declarations
-when the roots, file contents and import targets agree. It checks the client
-and its requested permissions each time.
+when the roots, file contents and import targets agree. Public queries and
+source checks share that result. A source-only request can defer checking
+provider bodies until a caller needs the public interface. An internal
+`--within` query runs separately. The server checks the client and its
+requested permissions each time.
 
 A saved interface retains the published method bindings, requirements and
 record layouts. Core checks the selected implementation in the linked program.

@@ -30,7 +30,7 @@ def BoundaryABI (l : Placement) (out : LinkPlan) :=
     ∃ abi, b.body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧
       ∀ i, i ∈ abi.retained ↔ Inputs.Retained l.workers.graph n i
 
-theorem emits (h : Plans.Certificate p es trust opts obj pub mode sel out l ws hs)
+theorem emits (h : Plans.Certificate p es trust config out l ws hs)
     (d : Distinct l.workers.graph) : BoundaryABI l out := by
   intro n b mem own
   obtain ⟨_,_,derive⟩ := h.layout.facts

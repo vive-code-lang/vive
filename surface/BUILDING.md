@@ -2,7 +2,7 @@
 
 Use `./vive build` to turn a call with known inputs into a standalone executable. To supply arguments at runtime, build a package or export a callable function. The examples below follow [the same sum function](spec/examples/sum.vive) through all three representations, from Surface source to checked Core to native code.
 
-Run the [Surface quick start](README.md#start-here) first. All commands here start at the repository root after `./dev build`. Native builds need a C compiler and linker. Run `./vive build-lib --help`, `./vive core-api --help` or `./vive emit-core-exports --help` for the checkout commands’ options. For a prebuilt compiler, see the [Python wheel](../python/README.md). For deployment, see the [CPU target matrix](../docs/spec/CPU.md#supported-targets).
+The examples use files from the repository. Run `./dev build` and follow the [Surface quick start](README.md#start-here), or install the [Python wheel](../python/README.md) and use `vive` in place of `./vive`. Native builds need a C compiler and linker. Run `vive build-lib --help`, `vive core-api --help` or `vive emit-core-exports --help` for their options. External Lake queries require a checkout. See the [CPU target matrix](../docs/spec/CPU.md#supported-targets) for deployment.
 
 Use the generated owner when a host method
 [takes](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)
@@ -28,7 +28,7 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
-Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. A [package call](../core/design/packages.md#build-and-run-an-application) accepts the same flags and reports `result`.
+Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same value format on a public package function. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
 
 `run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
@@ -58,7 +58,7 @@ For a value function, pass decimal integers and `true` or `false`. Type large in
 {"status":"ok","value":"-9223372036854775807"}
 ```
 
-Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. If the prefix is wrong, the diagnostic names the parameter and expected prefix. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
 
 <!-- vive:run -->
 ```sh
@@ -82,9 +82,22 @@ The same input forms work for framed procedures. This [procedure](../core/spec/e
 {"status":"ok","result":[4294967296,256],"value":[4294967296,256]}
 ```
 
-Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+For a framed procedure, `value` repeats the physical `result`. Check `status` even when the command exits 0. For example, `--inputs hex:00 0` is too short for the read. It returns `{"status":"err","result":null,"value":null}`.
 
-If a typed call has the wrong number of inputs, `S_INPUT` lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
+In a [mixed file](../core/tests/integration/typed_modules/mixed.vive), the selected declaration determines the format. The value function `round` converts the next integer back to `Temp`, whose upper bound is 9. With input 9 it traps. The framed caller `test` propagates the refusal on its `err` exit.
+
+<!-- vive:run exit=1 -->
+```sh
+./vive run core/tests/integration/typed_modules/mixed.vive --entry round --inputs 9
+```
+
+```json
+{"status":"trap"}
+```
+
+Typed file and package calls also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+
+If an argument cannot be parsed, `S_INPUT` identifies its position after `--inputs`. If the count is wrong, the diagnostic lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
 
 ## Read a record or tagged result
 
@@ -112,6 +125,21 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 ```json
 {"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
 ```
+
+## Call a package function by its declared types
+
+Use `signature` to find the qualified name. This [package policy](../core/tests/integration/packages/mixed/policy.vive) returns a `Bool` after reading a word.
+
+<!-- vive:run -->
+```sh
+./vive surface run core/tests/integration/packages/mixed --entry packet.valid --inputs hex:01000000 0
+```
+
+```json
+{"status":"ok","value":true}
+```
+
+Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. A malformed value produces an `S_INPUT` diagnostic on stderr and exits 2. A packed header retains the implementation’s source location. Use `run PROJECT` for a physical frame or to inspect the raw carriers.
 
 ## Build a fixed-input executable
 
@@ -194,6 +222,22 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. Each export supports `--calls inline`, `shared` or `auto`. See [call sharing](CALL_SHARING.md) to interpret the selection.
 
+A bundled value module selects its Core providers automatically. Use `--core-library FILE` to select your own provider for the whole group. Keep the provider files in place after emission. The generated Core imports them by relative path, and the manifest records their `provider_revision` separately from the Surface source `revision`.
+
+This example exports both bounds of a sorted search. The second entry returns the index after the last 3.
+
+<!-- vive:run -->
+```sh
+d=$(mktemp -d)
+./vive emit-core-exports std.search --entry lower --entry upper --bundle \
+  --output-dir "$d/search" > /dev/null
+./vive run "$d/search/exports.vive" bundle_entry_1 span:1,3,3,6 3
+```
+
+```json
+{"status":"ok","result":3}
+```
+
 ## Inspect a call
 
 With the [installed compiler](../python/README.md#look-up-a-call), run
@@ -227,6 +271,10 @@ why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
 A [result default](SYNTAX.md#give-success-results-a-default) shortens a
 `return` inside the body. The caller still receives every success role.
 
+For a qualified signature splice such as `..right:Point`, the inputs and
+both exit lists use the member names you can write in a call, such as
+`right.x` and `right.y`.
+
 For a physical module, `api` includes the entry slots and both exit clauses
 of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint.
@@ -239,7 +287,7 @@ over `Words` and the Core procedure over a `span`, respectively.
 <!-- vive:run -->
 ```sh
 ./vive signature std.search --entry lower
-./vive signature std/search.vive --entry lower_bound
+./vive signature std/search --entry lower_bound
 ```
 
 `check`, `core-api`, `run` and the export commands use the same lookup.
@@ -334,13 +382,17 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 
 ## Call the frontend from a tool
 
-`./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
+The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
+
+For `run`, `build` or `emit-core`, pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. A different JSON type, including `null`, returns `S_INPUT`.
 
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
 
 For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
+
+For a framed or mixed file, `run` invokes the checked procedure directly. Set `"observationOnly":false` to include its callable Core source and mappings. On the command line, `run FILE --entry NAME --inputs VALUE... --map PATH` saves the same map as `emit-core-export FILE --entry NAME --map PATH`.
 
 <!-- vive:run -->
 ```sh

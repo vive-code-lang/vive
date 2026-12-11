@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.ControlFlow.Spans
 import ViveProofs.CoreSyntax.Policy.Transport.Line
 
 /-! A source invocation can pass through several declaration

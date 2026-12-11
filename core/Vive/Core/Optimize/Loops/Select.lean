@@ -71,29 +71,42 @@ private def withinBudget (rows : Array Interval) (budget : Nat) : List Nat := Id
     frontiers := frontiers.push (pareto alternatives budget 32)
   return frontiers.back!.back!.chosen
 
-/-- Weighted interval selection compares a whole-region recipe with the sum of its
-    best disjoint children. A tied score retains the earlier selection. -/
-def choose (rank : Array Nat) (goal : Goal) (offers : Array (Offer p stored))
-    (available : Offer p stored → Bool := fun _ => true) (prices : Prices := {})
-    (growthBudget : Option Nat := none) (sourceInstructions : Option Nat := none) (histories : Histories := {}) : Selection p stored := Id.run do
-  if offers.isEmpty then return {}
-  -- The whole body and any expanded helpers contribute to the original
-  -- footprint. A caller with a deployment byte budget can override it.
-  let source := sourceInstructions.getD rank.size
-  let budget := growthBudget.getD (prices.instructionBytes *
+/-- Size and speed share the same physical work, observations and budget. -/
+structure Selector (p : CheckedProc) (stored : StoredWord.Plan p) where
+  private rank : Array Nat
+  private offers : Array (Offer p stored)
+  private quotes : Array Quote
+  private budget : Nat
+  private includeData : Bool
+
+def Selector.prepare (rank : Array Nat) (offers : Array (Offer p stored))
+    (policy : Policy := {}) (source : Nat := rank.size) : Selector p stored :=
+  let prices := policy.prices
+  let histories := policy.histories
+  -- The default budget covers instruction growth in the body and expanded
+  -- helpers. An explicit deployment budget also covers immutable data.
+  let budget := policy.growthBytes.getD (prices.instructionBytes *
     offers.foldl (fun n o => max n (max (o.cost.scalar.units prices) (source + o.cost.expandedInstructions))) source)
-  let mut reasons := Array.replicate offers.size Disposition.overlap
-  let mut rows := #[]
-  let mut quotes := #[]
-  for h : i in [:offers.size] do
-    let o := offers[i]
+  let quotes := offers.map fun o =>
     let known := if histories.isEmpty then none else
       histories[(o.entry,o.kind,o.profileIndex,some o.cost.lanes)]? <|> histories[(o.entry,o.kind,o.profileIndex,(none : Option Nat))]?
-    let quote := known.elim (o.cost.quote prices) (o.cost.quoteHistory prices)
-    quotes := quotes.push quote
-    -- The default is an instruction-expansion budget. Immutable data still
-    -- counts in the size objective and in any explicit deployment byte budget.
-    let growth := if growthBudget.isSome then quote.growthBytes else quote.growthBytes - o.cost.constantBytes
+    match known with
+    | some h => o.cost.quoteHistory prices h
+    | none => o.cost.quote prices
+  ⟨rank,offers,quotes,budget,policy.growthBytes.isSome⟩
+
+/-- Weighted interval selection compares a whole-region recipe with the sum of its
+    best disjoint children. A tied score retains the earlier selection. -/
+def Selector.choose (s : Selector p stored) (goal : Goal)
+    (available : Offer p stored → Bool := fun _ => true) : Selection p stored := Id.run do
+  let ⟨rank,offers,quotes,budget,includeData⟩ := s
+  if offers.isEmpty then return {}
+  let mut reasons := Array.replicate offers.size Disposition.overlap
+  let mut rows := #[]
+  for h : i in [:offers.size] do
+    let o := offers[i]
+    let quote := quotes[i]!
+    let growth := if includeData then quote.growthBytes else quote.growthBytes - o.cost.constantBytes
     let score := quote.rank goal
     if !available o then reasons := reasons.set! i .unavailable
     else if !score.better {} then reasons := reasons.set! i .cost
@@ -129,13 +142,13 @@ def choose (rank : Array Nat) (goal : Goal) (offers : Array (Offer p stored))
   if bytes > budget then ids := (withinBudget rows budget).reverse
   let mut chosen := #[]
   let mut entries := {}
-  let mut coverage : Std.HashSet Nat := {}
+  let mut coverage : Std.HashMap Nat Nat := {}
   for id in ids do
     let o := offers[id]!
     reasons := reasons.set! id .selected
     chosen := chosen.push o
     entries := entries.insert o.entry id
-    coverage := o.members.foldl (fun s pc => s.insert pc) (coverage.insert o.entry)
+    coverage := o.members.foldl (fun s pc => s.insert pc o.entry) (coverage.insert o.entry o.entry)
   return ⟨offers,quotes,chosen,reasons,ids,entries,coverage⟩
 
 end Vive.Core.Loops

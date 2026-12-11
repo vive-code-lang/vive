@@ -1,15 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
-import Vive.Compiler.Package.Recipes
+import Vive.Compiler.Package.Link
 import Vive.Compiler.Package.Together
 import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
-import Vive.Compiler.Package.Reference
+import Vive.Compiler.Package.ValueCall
 import Vive.Compiler.LoopReport.Profiles
-import Vive.Compiler.Opt.Inspect
+import Vive.Compiler.Opt.Input
 import Vive.Core.Declarations.Encoding
 import Vive.JsonInput
 import Vive.Compiler.Package.Signature
+import Vive.JsonOutput
 
 namespace Vive.Compiler.Package
 open Lean Core
@@ -25,8 +26,19 @@ structure RunRequest where
   root : String
   inputs : List String
   entryRanges : List WordContract := []
+  valueCall : Option ValueCall := none
   byteFiles : Option (List (String × String)) := none
   deriving FromJson
+
+/-- A logical call reports diagnostics in the reply. A physical call propagates
+    an invalid request to the command's error handler. -/
+def RunRequest.reply (bytes : BytePayloads) (r : RunRequest) (units : List Unit) : Result Json :=
+  match r.valueCall with
+  | none => invokeReference units r.root r.inputs r.entryRanges (bytes := bytes)
+  | some call =>
+    match call.invoke units r.inputs r.entryRanges bytes with
+    | .ok result => .ok result
+    | .error why => .ok (Surface.Driver.failure (IO.userError why)).2
 
 structure DataRequest where
   packages : List String
@@ -37,6 +49,15 @@ structure DataRequest where
 
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
+
+def decodeImage [FromJson α] (json : Json) : IO α :=
+  match fromJson? json with
+  | .ok image => pure image
+  | .error cause =>
+    throw <| IO.userError s!"Cannot decode the compiled package. Repack it from source with `vive package pack DIR -o NAME.vpkg` or obtain an archive built with this compiler.\n{cause}"
+
+def readImage (file : String) : IO Unit := do
+  decodeImage (← JsonInput.readFile file)
 
 def readByteFiles (files : Option (List (String × String))) : IO BytePayloads := do
   let mut bytes : BytePayloads := {}
@@ -216,7 +237,7 @@ def Admitted.metadata (result : Admitted) (request : AdmissionRequest) : Json :=
 def admitRequest (input output : String) (openTables? : Option OpenTables := none) : IO Json := do
   let request : AdmissionRequest ← read input
   let r := request.toSourceRequest
-  let deps ← r.imports.mapM (fun f => read (α := Unit) f)
+  let deps ← r.imports.mapM readImage
   let old ← MemoFile.load r.previous
   let admitted ← admitSources r deps old.previous.toList (openTables? := openTables?)
   let data ← MemoFile.publish output admitted.product old.encoded (request.reuseBodies.getD false)
@@ -224,7 +245,7 @@ def admitRequest (input output : String) (openTables? : Option OpenTables := non
 
 private def planRequest (input output : String) : IO SelectedPlan := do
   let r : LinkRequest ← read input
-  let units ← r.packages.mapM (fun f => read (α := Unit) f)
+  let units ← r.packages.mapM readImage
   let result ← IO.ofExcept (r.compileSources units)
   let selected := (input, result.units.toArray)
   let data ← publishPlan output result
@@ -237,11 +258,11 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
     | "inspect-edits" => do
       let request : EditRequest ← read input
       let edits ← read (α := Array Inspect.Replacement) request.edits
-      let deps ← request.imports.mapM (fun f => read (α := Unit) f)
+      let deps ← request.imports.mapM readImage
       inspectReplacements request.toSourceRequest deps edits request.allowLocalRenaming request.explain
     | "contract" => do
       let j ← JsonInput.readFile input
-      let image ← IO.ofExcept (j.getObjValAs? Unit "image")
+      let image : Unit ← decodeImage (← IO.ofExcept (j.getObjVal? "image"))
       let logical ← IO.ofExcept (j.getObjVal? "logical")
       let entry ← IO.ofExcept (j.getObjValAs? (Option String) "entry")
       IO.ofExcept (Promises.describe image logical (entry.map (fun n => [n])))
@@ -252,38 +273,39 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let prepared ← IO.ofExcept (Surface.Package.prepare ⟨scope,#[],#[],#[],{}⟩ none)
       pure (toJson (editPositions prepared).toList)
     | "signature" => do
-      let r : SignatureRequest ← read input
+      let r : SignatureRequest ← decodeImage (← JsonInput.readFile input)
       IO.ofExcept r.report
     | "refresh" => do
       let paths : List String ← read input
       let source :: imports := paths | throw (IO.userError "missing package for summary refresh")
-      let units ← imports.mapM (fun f => read (α := Unit) f)
-      pure <| toJson (← IO.ofExcept (refresh (← read source) units))
+      let units ← imports.mapM readImage
+      pure <| toJson (← IO.ofExcept (refresh (← readImage source) units))
     | "declarations" => do
       let paths : List String ← read input
-      let units ← paths.mapM (fun f => read (α := Unit) f)
+      let units ← paths.mapM readImage
       IO.FS.writeFile output (Vive.JsonOutput.encode (← IO.ofExcept (declarations units))).compress
       return
     | "run" => do
       let r : RunRequest ← read input
-      let units ← r.packages.mapM (fun f => read (α := Unit) f)
+      let units ← r.packages.mapM readImage
       let bytes ← readByteFiles r.byteFiles
-      IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
+      IO.ofExcept (r.reply bytes units)
     | "data-reads" => do
       let r : DataRequest ← read input
-      let units ← r.packages.mapM (fun f => read (α := Unit) f)
+      let units ← r.packages.mapM readImage
       pure <| toJson (← IO.ofExcept (byteInitializerReads units r.root))
     | "data" => do
       let r : DataRequest ← read input
-      let units ← r.packages.mapM (fun f => read (α := Unit) f)
+      let units ← r.packages.mapM readImage
       let bytes ← readByteFiles r.byteFiles
       let data ← IO.ofExcept (evaluateBytes units r.root r.size (100000 * max 1 r.size) bytes)
       return ← IO.FS.writeBinFile output data
     | "inspect" => do
       let r : RunRequest ← read input
-      let units ← r.packages.mapM (fun f => read (α := Unit) f)
+      let units ← r.packages.mapM readImage
       let checked ← IO.ofExcept (link units)
-      IO.ofExcept (Opt.report checked {root := r.root, stage := "input", emit := "ssa", json := true})
+      let selected ← IO.ofExcept ({program := checked, name := r.root} : Opt.Root).select
+      pure (toJson (← IO.ofExcept selected.input))
     | "plan" => return ← discard (planRequest input output)
     | "loops" => do
       let paths : List String ← read input

@@ -21,9 +21,8 @@ private def Emitter.constructAt (e : Emitter) : Result (Ty × List String) := do
   let d := e.graph.proceduresByName[target]!.decl
   Foreign.checkProducer e.proc.decl d [] e.graph.records
   let item := d.args[1]!.ty
-  let arg := e.formal 1
   let byValue := (e.inputs.getD target []).contains 0
-  let seed := if byValue == e.supplied.val.contains 1 then arg else if byValue then "*" ++ arg else "&" ++ arg
+  let seed := e.forwardSlot 1 (e.formal 1) byValue
   let dest := s!"({e.layout.ctype item} *)(uintptr_t){e.place 0}"
   let banked := e.frames.banked target
   let args := if banked then ["frame",seed,dest] else [seed,dest]
@@ -80,10 +79,7 @@ private def Emitter.editBody (e : Emitter) (prototype : String) : Result String 
         banks := banks.push s!"&rows[{fresh}]"
         fresh := fresh + 1
     else
-      let v := e.formal i
-      let arg := if inputs.contains i == e.supplied.val.contains i then v
-        else if inputs.contains i then "*" ++ v else "&" ++ v
-      args := args.push arg
+      args := args.push (e.forwardSlot i (e.formal i) (inputs.contains i))
       if banked then banks := banks.push (e.bank i)
   if banked then args := #["frame"] ++ args
   let call := e.toModule.symbol target ++ "(" ++ String.intercalate ", " args.toList ++ ")"
@@ -165,7 +161,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let cb := (e.proc.decl.callback.map fun (name,_) =>
     e.callbackAdapter name stem arg).getD {}
   let indirect := e.proc.decl.nativeLeaf matches some (.indirect _)
-  let receiver := if e.valueInputs.contains 0 then arg 0 else "(*" ++ arg 0 ++ ")"
+  let receiver := if e.supplied.val.contains 0 then arg 0 else "(*" ++ arg 0 ++ ")"
   let callee := if indirect then receiver ++ "->vtable->call_" ++ symbol else symbol
   let shape := fun (s : Slot) =>
     if indirect then Foreign.tableParam records (s.ty,s.methodMode)
@@ -190,7 +186,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let guard_ := "VV_DECL_" ++ tag
       String.intercalate "\n" (["#ifndef " ++ guard_, "#define " ++ guard_] ++ defns ++ ["#endif",""])
   let borrows := readers.map fun (t,i) =>
-    let address := if e.valueInputs.contains i then arg i else "*" ++ arg i
+    let address := e.forwardSlot i (arg i) (byValue := true)
     "  const " ++ HostABI.Snapshot.reader t ++ " " ++ reading i ++
       " = {" ++ address ++ ", &" ++ (domain t).1 ++ "};"
   -- The method owns every input transfer even on refusal or a nested
@@ -198,7 +194,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let taken := fun i => arg i ++ "_take"
   let transfers := if !indirect then [] else args.filterMap fun (s,i) =>
     if !Foreign.takesOwner records (s.ty,s.methodMode) then none else
-    let address := if e.valueInputs.contains i then "&" ++ arg i else arg i
+    let address := e.forwardSlot i (arg i) (byValue := false)
     some ("  struct " ++ HostABI.transferName s.ty ++ " " ++ taken i ++
       " = {" ++ address ++ ", " ++ e.layout.dropName s.ty ++ "};")
   let failed := fun (s : Slot) i =>
@@ -245,7 +241,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     else if i == 0 && !cb.arguments.isEmpty then cb.arguments
     else if i < e.proc.decl.callbackWidth && !cb.arguments.isEmpty then []
     else
-      let view := arg i ++ (if e.valueInputs.contains i then "." else "->")
+      let view := arg i ++ (if e.supplied.val.contains i then "." else "->")
       let data := view ++ "data"
       let len := view ++ "len"
       match role with
@@ -257,7 +253,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       | .ownerRead _ => [reading i]
       | .ownerIn _ => [taken i]
       | .objectEdit _ => [if lends[i]?.getD false then "&" ++ loan i else arg i]
-      | _ => [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
+      | _ => [if !s.live then "&" ++ out i else e.forwardSlot i (arg i) (byValue := true)]
   let provider : ForeignCall.Emission := match e.proc.decl.cCall? with
     | none =>
       let operands := args.flatMap fun (s,i) => actual s i (shape s)
@@ -266,7 +262,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
       let inputs : List ForeignCall.Operand := args.filterMap fun (s,i) => do
         guard s.live
         let role := shape s
-        return {slot := s, role, place := arg i, byValue := e.valueInputs.contains i, actuals := actual s i role}
+        return {slot := s, role, place := arg i, byValue := e.supplied.val.contains i, actuals := actual s i role}
       let destinations := outputs.map fun (s,i) => (s.ty, out i)
       let .ok frame := abi.frame inputs destinations | unreachable!
       return ForeignCall.render abi.result frame e.proc.decl.origin symbol stem

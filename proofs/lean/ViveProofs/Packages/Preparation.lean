@@ -13,28 +13,28 @@ open NativeWorkers (Basis)
 
 theorem prepare (lib : Templates.Library) (ready : Basis p (rootsFor sel es) trust save w g prov)
     (h : Grant w es sel) :
-    ∃ r, Placement.prepare p es trust sums obj save mode sel separate shareRows = .ok r ∧ r.workers = w :=
+    ∃ r, Placement.prepare p es trust ⟨o,obj,save,mode,sel⟩ = .ok r ∧ r.workers = w :=
   Reselection.place (basis ready) (workers lib ready) ((grant ready).mpr h)
 
 def Eligible (p : Checked) (es : List Export) (trust : List String) (saved : Std.HashSet String) (sel : Option Selection) :=
   ∃ w g prov, Basis p (rootsFor sel es) trust saved w g prov ∧ Grant w es sel
 
 theorem placement (lib : Templates.Library) :
-    (∃ r, Placement.prepare p es trust sums obj save mode sel separate shareRows = .ok r) ↔ Eligible p es trust save sel := by
+    (∃ r, Placement.prepare p es trust ⟨o,obj,save,mode,sel⟩ = .ok r) ↔ Eligible p es trust save sel := by
   constructor
   · rintro ⟨r,ok⟩
     have d := Layout.derived ok
     obtain ⟨_,_,b⟩ := d.sources
     exact ⟨_,_,_,b,(grant b).mp d.hosts⟩
   · rintro ⟨_,_,_,b,permits⟩
-    obtain ⟨_,ready,_⟩ := prepare lib b permits (sums := sums) (obj := obj) (mode := mode)
+    obtain ⟨_,ready,_⟩ := prepare lib b permits (o := o) (obj := obj) (mode := mode)
     exact ⟨_,ready⟩
 
 /-- Import summaries, object callees and closed-build mode guide
     placement independently of whether the request is admissible. -/
 theorem inputs (lib : Templates.Library) :
-    (∃ r, Placement.prepare p es trust sums obj save mode sel separate shareRows = .ok r) ↔
-      ∃ r, Placement.prepare p es trust hints calls_ save isolated sel separate shareRows = .ok r := by
+    (∃ r, Placement.prepare p es trust ⟨o,obj,save,mode,sel⟩ = .ok r) ↔
+      ∃ r, Placement.prepare p es trust ⟨other,calls_,save,isolated,sel⟩ = .ok r := by
   rw [placement lib,placement lib]
 
 def Accepted (req : LinkRequest) (images : List Vive.Compiler.Package.Unit) :=

@@ -46,11 +46,10 @@ private def Groups (g : Rules) := Accepts g (many (ref "typed-slot-group"))
 private def Pending (g : Rules) (xs : List String) := ∃ names final rest,
   xs = names ++ final ++ rest ∧ Accepts g (many prefixName) names ∧ Accepts g typedName final ∧ Groups g rest
 
-private theorem Pending.finish (h : Pending g xs) (link : Syntax g) (val : Bool) :
-    Groups g (passing val ++ xs) := by
+private theorem Pending.finish (h : Pending g xs) (link : Syntax g) (lead : Accepts g groupMode prefix_) :
+    Groups g (prefix_ ++ xs) := by
   obtain ⟨names,final,rest,rfl,first,final_,more⟩ := h
-  have grp : Accepts g slotGroup (passing val ++ (names ++ final)) :=
-    .seq (flag val "val") (.seq first final_)
+  have grp : Accepts g slotGroup (prefix_ ++ (names ++ final)) := .seq lead (.seq first final_)
   rw [←List.append_assoc]
   exact .more (.ref link.rules.slotGroup grp) more
 
@@ -58,21 +57,26 @@ private theorem Pending.share (h : Pending g xs) (pre : Accepts g prefixName ns)
   obtain ⟨names,final,rest,rfl,first,item,more⟩ := h
   exact ⟨ns ++ names,final,rest,by simp,.more pre first,item,more⟩
 
-private def Follows (g : Rules) (pending : Option Bool) (xs : List String) :=
+private def Follows (g : Rules) (pending : Option Vive.Source.SlotMode) (xs : List String) :=
   if pending.isSome then Pending g xs else Groups g xs
 
-private theorem Pending.follows (s : Syntax g) (p : Pending g xs) (mode : Option Bool) : Follows g mode xs := by
+private theorem Pending.follows (s : Syntax g) (p : Pending g xs) (mode : Option Vive.Source.SlotMode) : Follows g mode xs := by
   cases mode
-  · exact p.finish s false
+  · exact p.finish s .absent
   · exact p
 
 private theorem groups (link : Syntax g) (h : Header.TypedEntry mode ws fs)
     (ok : ∀ f ∈ fs, Allowed (.slot f)) : ∃ ts, Blocks ws ts ∧ Follows g mode ts := by
   induction h with
   | done => exact ⟨[],Blocks.plain _,.nil⟩
-  | value _ ih =>
+  | @marked w _ _ _ key _ ih =>
     obtain ⟨ts,spell,p⟩ := ih ok
-    exact ⟨_,(Blocks.plain ["val"]).append spell,Pending.finish p link true⟩
+    have lead : Accepts g groupMode [w] := by
+      cases key
+      · exact .present (.left (literal_iff.mpr rfl))
+      · exact .present (.right (.left (literal_iff.mpr rfl)))
+      · exact .present (.right (.right (literal_iff.mpr rfl)))
+    exact ⟨_,(Blocks.plain [w]).append spell,Pending.finish p link lead⟩
   | share _ name _ ih =>
     obtain ⟨_,rest⟩ := List.forall_mem_cons.mp ok
     obtain ⟨ts,spell,p⟩ := ih rest

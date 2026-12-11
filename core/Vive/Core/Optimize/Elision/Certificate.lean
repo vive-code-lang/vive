@@ -24,8 +24,18 @@ structure Edge where
 def Edge.ofOp (len : Nat) (inputs : Frames) (op : Op) (ok : Bool) : Edge :=
   ⟨Elision.writes inputs op ok,Thunk.mk fun _ => Rule.instruction len op ok⟩
 
+private abbrev unchanged : Edge :=
+  ⟨some [],Thunk.mk fun _ => []⟩
+
 def edges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Edge) :=
-  ins.mapEdges ⟨some [],Thunk.mk fun _ => []⟩ fun ok op => .ofOp len inputs op ok
+  ins.mapEdges unchanged fun ok op => .ofOp len inputs op ok
+
+/-- Inspect both physical outcomes, even when they target the same instruction. -/
+@[inline] def allEdges (ins : Instr) (jump : Nat → Bool) (step : Nat → Bool → Op → Bool) : Bool :=
+  match ins with
+  | .jump d => jump d
+  | .step op y n => step y true op && step n false op
+  | .ret _ | .fault => true
 
 def Edge.alternatives (e : Edge) (g : Form) (hints : List Nat) : List Row :=
   match e.writes with
@@ -33,6 +43,27 @@ def Edge.alternatives (e : Edge) (g : Form) (hints : List Nat) : List Row :=
   | some slots =>
     let reduced := e.rules.flatMap fun r => (r.factors g hints).filterMap (r.reduce g slots)
     if g.untouched slots then reduced ++ [[g]] else reduced
+
+def Edge.Justifies (e : Edge) (row : Row) (hints : List Nat) (g : Form) : Prop :=
+  ∃ needs ∈ e.alternatives g hints, ∀ f ∈ needs, row.entails f
+
+/-- Forward an unchanged bound before forcing any instruction rules.
+    Stop at the first sufficient reduction without building a list of alternatives. -/
+instance {e : Edge} : Decidable (e.Justifies row hints g) :=
+  let checked : Bool := match e.writes with
+    | none => false
+    | some slots =>
+      (g.untouched slots && row.entails g) ||
+        e.rules.any fun r => (r.factors g hints).any fun k =>
+          (r.reduce g slots k).any (fun (needs : Row) => needs.all row.entails)
+  decidable_of_iff (checked = true) (by
+    have same : checked = (e.alternatives g hints).any (fun needs => needs.all row.entails) := by
+      cases source : e.writes with
+      | none => simp [checked,Edge.alternatives,source]
+      | some slots =>
+        cases keep : g.untouched slots <;>
+          simp [checked,Edge.alternatives,source,keep,Option.any,Bool.or_comm] <;> rfl
+    simp only [Edge.Justifies,same,List.any_eq_true,List.all_eq_true])
 
 abbrev Rows := Std.TreeMap Nat Row
 abbrev Hints := Std.HashMap Nat (List Nat)
@@ -57,13 +88,39 @@ def Transfers (len : Nat) (inputs : Frames) (code : Array Instr)
     (src dst : Nat → Prop) (rows : Rows) (facts : Nat → Row) (hints : Nat → List Nat) : Prop :=
   Certification.Every code fun pc ins => src pc →
     ∀ edge ∈ edges len inputs ins, dst edge.1 →
-      ∀ g ∈ facts edge.1, ∃ needs ∈ edge.2.alternatives g (hints pc),
-        ∀ f ∈ needs, (rows.getD pc []).entails f
+      ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g
 
--- Inline each implication so skipping a PC or edge needs no closure.
+/-- Skip unrelated successors before computing either exit's frame effects. -/
+@[inline] private def transfer (dst : Nat → Prop) [DecidablePred dst] (rows : Rows)
+    (facts : Nat → Row) (hints : Nat → List Nat) (pc target : Nat) (make : Unit → Edge) : Bool :=
+  if dst target then
+    let goals := facts target
+    if goals.isEmpty then true else
+      let e := make ()
+      let row := rows.getD pc []
+      let ks := hints pc
+      goals.all fun g => decide (e.Justifies row ks g)
+  else true
+
+private theorem transfer_ok {dst : Nat → Prop} [DecidablePred dst] :
+    transfer dst rows facts hints pc target make ↔ dst target →
+      ∀ g ∈ facts target, (make ()).Justifies (rows.getD pc []) (hints pc) g := by
+  unfold transfer
+  split
+  · cases facts target <;> simp_all [List.all_eq_true]
+  · simp_all
+
 attribute [local instance high] instDecidableForall in
 @[inline] instance [DecidablePred src] [DecidablePred dst] :
     Decidable (Transfers len inputs code src dst rows facts hints) := by
+  let test (pc : Nat) (ins : Instr) :=
+    let check := transfer dst rows facts hints pc
+    allEdges ins (fun d => check d fun _ => unchanged)
+      (fun d ok op => check d fun _ => .ofOp len inputs op ok)
+  letI (pc : Nat) (ins : Instr) :
+      Decidable (∀ edge ∈ edges len inputs ins, dst edge.1 →
+        ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g) :=
+    decidable_of_iff (test pc ins) (by cases ins <;> simp [test,allEdges,transfer_ok,edges])
   unfold Transfers
   infer_instance
 

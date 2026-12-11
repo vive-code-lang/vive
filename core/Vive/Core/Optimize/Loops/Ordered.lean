@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Arithmetic
 import Vive.Core.Optimize.Loops.Motion
 import Vive.Core.Optimize.Loops.Bulk
@@ -64,7 +65,7 @@ def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool :
   let f := defs.facts r c.guards
   unless f.trip == some c.trip do return false
   let spans := Std.HashMap.ofList (f.accesses.toList.map fun s => (s.pc,s))
-  let derived := Thunk.mk fun _ => Std.HashMap.ofList
+  let derived := deferredIndex fun _ => Std.HashMap.ofList
     ((Arithmetic.translated p r f c.trip).toList.map fun t => (t.pc,t))
   let bases := if c.fit.windows.isEmpty then #[] else defs.entryBases r c.trip.limit c.spans
   for s in c.spans, i in [:c.spans.size] do
@@ -82,7 +83,8 @@ private theorem Bulk.covered_backing (b : Bulk) :
 
 /-- Each field has a separate gate or belongs to its view's merged window.
     Check the margins together so the entire loop shares one predecessor search. -/
-private def Counted.coverage? (c : Counted) (p : CheckedProc) (r : Region) :
+private def Counted.coverage? (c : Counted) (p : CheckedProc) (r : Region)
+    (entry : (facts : Optimizer.Elision.Row) → Option (PLift (Optimizer.Elision.AtEntry p r.header (members r) facts))) :
     Option (PLift (∀ s ∈ c.spans.toList, c.fit.protects p r c.trip s)) := do
   if same : c.fit.separate = c.spans then return ⟨fun _ mem => .inl (same ▸ mem)⟩
   let separate := c.fit.separate.toList
@@ -91,7 +93,7 @@ private def Counted.coverage? (c : Counted) (p : CheckedProc) (r : Region) :
   let margin := fun s => (windows.find? (·.eligible c.trip s)).map (·.margin c.trip s)
   let facts := needed.filterMap margin
   if complete : facts.length = needed.length then
-    let proof ← Optimizer.Elision.verifyEntry p r.header (members r) (facts.filter (!·.obvious))
+    let proof ← entry (facts.filter (!·.obvious))
     return ⟨by
       intro s mem
       by_cases own : s ∈ separate
@@ -133,10 +135,11 @@ private def Counted.claims (c : Counted) (p : CheckedProc) (r : Region)
 private def Counted.check? (p : CheckedProc) (r : Region) (c : Counted)
     (local_ : Thunk CallFrame.Plan := Thunk.mk fun _ => {}) : Option (Approved p r) := do
   if valid : c.bulk.all (Bulk.coveredBy c.spans) ∧ c.parameters then
+    let inside := members r
     let accept := fun (claims : List CallFrame.Claim) => do
-      let ok ← Optimizer.Elision.Stream.validate p r.header (members r) c.trip c.guards c.spans.toList
+      let ok ← Optimizer.Elision.Stream.validate p r.header inside c.trip c.guards c.spans.toList
         (Optimizer.Elision.Stream.frame claims) c.arithmetic.facts.toList
-      if let some covered := c.coverage? p r then
+      if let some covered := c.coverage? p r (Optimizer.Elision.verifyEntry p r.header inside) then
         return Approved.mk c claims ok.down covered.down valid.1 valid.2
       return individual p r c claims ok.down valid.1 valid.2
     if let some raw := accept [] then return raw
@@ -181,7 +184,7 @@ def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
     s.scale == 1 && s.offset == 0 &&
       (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
   let inside := members r
-  if safe : Optimizer.Elision.Stream.singleEntry p r.header inside ∧
+  if safe : Optimizer.Elision.Stream.SingleEntry p r.header inside ∧
       c.spans.toList.all (fun s => inside.contains s.pc) then
     return .shared r ⟨individual p r c.toCounted c.requires c.projection c.contiguous c.literals,safe.1,safe.2⟩
   none

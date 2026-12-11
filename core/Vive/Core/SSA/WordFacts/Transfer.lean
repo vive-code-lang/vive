@@ -9,7 +9,7 @@ import Vive.Core.IR.Comparison.Proof
 namespace Vive.Core.SSA.WordFacts
 variable {a b : Known} {x y : UInt64}
 
-theorem binary (p : Matches a x) (q : Matches b y) (op : Bin) : Matches (binKnown op a b) (op.eval x y) := by
+theorem binary (p : Matches a x) (q : Matches b y) (op : IR.Bin) : Matches (binKnown op a b) (op.eval x y) := by
   unfold binKnown
   split
   · rename_i both_

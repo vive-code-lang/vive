@@ -87,9 +87,11 @@ def assembly (file : Option String) (site : Token) (vis : List String) (name : S
 /-- Named places use the physical slot rule, including its marker for
     inferred storage. An anonymous result always has a declared type. -/
 def portField (s : Schema) (p : Parameter) (vacant : Bool) : Vive.Source.Field :=
+  let mode := if !vacant && p.mode.isEmpty then Vive.Source.SlotMode.read
+    else if p.mode == "val" then .value else if p.mode == "edit" then .edit else .place
   if p.name = anonymousResult then
-    .slot ⟨p.name, some (s.annotation p), !vacant, p.mode == "val", none⟩
-  else CoreSyntax.Header.typed p.name (s.annotation p) vacant (p.mode == "val")
+    .slot ⟨p.name, some (s.annotation p), !vacant, mode, none⟩
+  else CoreSyntax.Header.typed p.name (s.annotation p) vacant mode
 
 theorem slot_typed : s.slot p vacant = portField s p vacant := by
   by_cases anon : p.name = anonymousResult <;>
@@ -140,6 +142,7 @@ theorem Individual.call (h : Individual file site vis name cold defaults s x t) 
       ∃ q, x.declaration.procedure = some q ∧ q.name = name ∧ q.cold = cold ∧
         q.frame.logical = some (contract ps) ∧ (∀ i, i ∈ q.frame.requiredReadOnly ↔ ReadOnly ps f i) := by
   obtain ⟨input,legal,sig,tail⟩ := h
-  exact ⟨_,_,_,input,legal,sig,tail,_,rfl,rfl,rfl,logical_contract _ _ _,fun _ => readOnly_iff _ _ _⟩
+  cases portFrame_iff.mpr sig
+  exact ⟨_,_,_,input,legal,sig,tail,_,rfl,rfl,rfl,logical_contract _ _ _,fun _ => readOnly_iff _ _ legal⟩
 
 end ViveProofs.Parser.Headers

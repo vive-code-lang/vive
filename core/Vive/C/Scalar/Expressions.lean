@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Fuel
+import Vive.C.Scalar.TokenReader
 import Vive.C.Scalar.WordHelper
 import Vive.C.Scalar.WordProduct
 
@@ -51,7 +51,9 @@ private def macroLiteral (ty : CType) : Tokens → Option (Expr × Tokens)
   | .number n :: .symbol ")" :: rest => fields (.literal ty n) rest
   | _ => none
 
-def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
+/-- Fixed constants and integer macros have the same spelling in both
+    grammars. Ordinary names have grammar-specific bindings. -/
+@[inline] def primaryWith (name : String → TokenReader Expr) : TokenReader Expr
   | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
   | .name "UINT8_MAX" :: rest => some (.literal .int 255,rest)
   | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
@@ -61,17 +63,20 @@ def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
     if let some ty := macroType? id then
       let .symbol "(" :: args := rest | none
       return ← macroLiteral ty args
-    guard (Lexer.identifier id && (scope.tables.lookup id).isNone)
-    let value := Expr.load (lookup scope id)
-    if scope.product == some id then
-      let .symbol "." :: .name field :: tail := rest | none
-      return (← WordProduct.field? field value,tail)
-    fields value rest
+    name id rest
   | .number n :: rest =>
     fields (.literal (if n < 2^31 then .int else .i64) n) rest
   | .unsignedInt n :: rest => fields (.literal (if n < 2^32 then .u32 else .u64) n) rest
   | .unsigned n :: rest => fields (.literal .u64 n) rest
   | _ => none
+
+def primary (scope : Scope) : TokenReader Expr := primaryWith fun id rest => do
+  guard (Lexer.identifier id && (scope.tables.lookup id).isNone)
+  let value := Expr.load (lookup scope id)
+  if scope.product == some id then
+    let .symbol "." :: .name field :: tail := rest | none
+    return (← WordProduct.field? field value,tail)
+  fields value rest
 
 /-- C11 infix precedence is the same for the scalar and storage grammars.
     Supply the constructors of each grammar, including its short-circuit forms. -/
@@ -92,6 +97,21 @@ def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | _ => none
 
 abbrev infix? := infixOperator? Expr.binary Expr.andAlso Expr.orElse
+
+/-- C binary operators group to the left by raising the right operand's
+    binding power. The conditional groups to the right, including in
+    the storage grammar with its additional prefix and postfix forms. -/
+@[inline] def suffixWith (operator? : String → Option (Nat × (α → α → α))) (conditional : α → α → α → α)
+    (read : Nat → TokenReader α) (more : α → TokenReader α) (threshold : Nat) (x : α) : TokenReader α := fun ts => do
+  let .symbol name :: tail := ts | return (x,ts)
+  if name == "?" && threshold ≤ 1 then
+    let (yes,.symbol ":" :: rest) ← read 1 tail | none
+    let (no,rest) ← read 1 rest
+    return (conditional x yes no,rest)
+  let some (prec,f) := operator? name | return (x,ts)
+  if prec < threshold then return (x,ts)
+  let (y,rest) ← read (prec+1) tail
+  more (f x y) rest
 
 def unary? : String → Option Unary
   | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
@@ -167,16 +187,9 @@ mutual
 
   def suffix : Fuel → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
     | .done,_,_,_,_ => none
-    | .more next,scope,threshold,x,ts => do
-      let .symbol name :: tail := ts | return (x,ts)
-      if name == "?" && threshold ≤ 1 then
-        let (yes,.symbol ":" :: rest) ← read (next ()) scope 1 tail | none
-        let (no,rest) ← read (next ()) scope 1 rest
-        return (.cond x yes no,rest)
-      let some (prec,f) := infix? name | return (x,ts)
-      if prec < threshold then return (x,ts)
-      let (y,rest) ← read (next ()) scope (prec+1) tail
-      suffix (next ()) scope threshold (f x y) rest
+    | .more next,scope,threshold,x,ts =>
+      suffixWith infix? Expr.cond (fun p rest => read (next ()) scope p rest)
+        (fun y rest => suffix (next ()) scope threshold y rest) threshold x ts
 end
 
 /-- Read one primary, prefix or parenthesized expression, stopping before

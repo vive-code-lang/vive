@@ -7,7 +7,6 @@ import ViveProofs.Renderer.Views.Providers.Arguments
 namespace ViveProofs.Renderer.Views.Providers
 open Vive Core Core.Reference Native.ViewC.Providers
 open Core.Native.ScalarC.Hosted (ports Port Writes produce)
-open SlotTransfer (actuals)
 open FrameOccupancy.Composition (Inputs)
 open C.Views.Provider (cells loaded)
 open C.Views.Call (Route)
@@ -15,7 +14,7 @@ variable {p : Checked} {ds texts : List String} {f : Native.ViewC.Group.Member p
   {s : Slots} {c : C.Views.Slots} {m : Memory} {i j : Nat} {r : Route}
 variable (b : Binding reg ds f loc q xs y n)
 
-abbrev result (s : Slots) (reply : C.Scalar.Foreign.Reply) := produce (profile b) (actuals s xs) reply
+abbrev result (s : Slots) (reply : C.Scalar.Foreign.Reply) := produce (profile b) (gatherArgs s xs) reply
 abbrev remote (store : C.Scalar.Store) := C.Views.Provider.values b.routes.length store
 abbrev Posted (s : Slots) (reply : C.Scalar.Foreign.Reply) := Hosted.Outgoing (profile b) reply.ok (result b s reply)
 
@@ -36,8 +35,8 @@ theorem no_view (inside : j < b.routes.length) : (remote b store)[j]! ≠ some (
   cases C.Scalar.Foreign.read store j <;> simp
 
 theorem input_returned (pos : (profile b)[j]? = some port) (ret : (result b s reply)[j]! = some v)
-    (initial : port.initial) : (actuals s xs)[j]! = some v := by
-  have h := Hosted.produced_at (s := actuals s xs) (reply := reply) pos
+    (initial : port.initial) : (gatherArgs s xs)[j]! = some v := by
+  have h := Hosted.produced_at (s := gatherArgs s xs) (reply := reply) pos
   rw [ret,if_pos initial] at h
   split at h
   · exact h.symm
@@ -51,7 +50,7 @@ theorem output_at (pos : (profile b)[j]? = some port) (ret : (result b s reply)[
   have use_ : port.live reply.ok := by
     apply Classical.byContradiction
     intro bad
-    have h := Hosted.produced_at (s := actuals s xs) (reply := reply) pos
+    have h := Hosted.produced_at (s := gatherArgs s xs) (reply := reply) pos
     rw [ret,if_neg bad] at h
     contradiction
   obtain ⟨_,old,send⟩ := out j port pos
@@ -72,7 +71,7 @@ theorem parameters : Typed.Parameters p.records b.adapter.proc.decl (b.adapter.p
     rw [used,eq]
     exact .live .word
   · have no : port.live reply.ok = false := Bool.eq_false_iff.mpr used
-    have none_ := Hosted.produced_at (s := actuals s xs) (reply := reply) hit
+    have none_ := Hosted.produced_at (s := gatherArgs s xs) (reply := reply) hit
     rw [if_neg used] at none_
     rw [no,none_]
     exact .vacant

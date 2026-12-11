@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Dependents
-import Vive.Core.Instantiation.Callees
+import Vive.Core.IR.BodyFlow
+import Vive.Core.Instantiation.Selection
 import Vive.Core.TypeBindings
 
 /-! Byte windows can be disjoint while sharing one auxiliary bank. -/
@@ -50,7 +52,9 @@ def observe (body : Array Line) (arity : Nat) (rows : Slots) (site : Instr × Na
   let (ins,pc) := site
   let rows := (writes arity ins).foldl (localWrite body arity pc) rows
   match ins with
-  | .step (.call name types args _) .. => args.zipIdx.foldl (pass arity ⟨name,types⟩) rows
+  | .step (.call name types args _) .. =>
+    let target := ProcInstance.mk name types
+    Analysis.Indexed.foldl args rows fun out pos arg => pass arity target out (arg,pos)
   | _ => rows
 
 /-- Index the first local write or the forwarded positions of each formal. -/
@@ -97,7 +101,7 @@ def shared (methods : MethodTable) (tables : Index) (key : Formal) (stop : Forma
 
 def demand (p : Checked) (banked : String → Bool) :=
   p.procs.flatMap fun q =>
-    if !banked q.decl.name then [] else q.decl.args.zipIdx.filterMap fun (s,i) =>
+    if !banked q.decl.name then [] else Analysis.Indexed.filterMap q.decl.args fun i s =>
       if s.ty.isByteView then some (ProcInstance.mk q.decl.name (q.decl.params.map Ty.var),i) else none
 
 /-- A missing forwarding row requires exclusive use of its bank. -/

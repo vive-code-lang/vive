@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Scheduling.Tasks
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.QueryProof
 
 /-!
 # Mutable storage reachable by one C worker
@@ -14,7 +14,7 @@ namespace Vive.C.Service.Body.Scheduling
 
 namespace Inventory
 open C.Storage (Base Location Data Access)
-open Analysis.Reachable (Reach reachableFromRoots reachableFromRoots_exact)
+open Analysis.Reachable (Reach foldFromRoots foldFromRoots_order reachableFromRoots_exact allFromRoots allFromRoots_at)
 
 inductive Place where
   | cell (slot : Nat)
@@ -59,10 +59,8 @@ def Disjoint (w : World) (left right : List Place) :=
 
 def apart (w : World) (left right : List Place) : Bool := Id.run do
   if left.isEmpty || right.isEmpty then return true
-  let .ok one := reachableFromRoots left (graph w) | return false
-  let .ok two := reachableFromRoots right (graph w) | return false
-  let held := Std.HashSet.ofList one
-  return two.all (!held.contains ·)
+  let .ok one := foldFromRoots left id (graph w) (fun _ _ => ()) () | return false
+  return allFromRoots right (graph w) (!one.members.contains ·)
 
 private theorem absent (p : Owns w [] x) : False := by
   induction p with
@@ -83,12 +81,10 @@ theorem checked (ok : apart w left right) : Disjoint w left right := by
       exact absent r
   split at ok <;> try contradiction
   rename_i one h
-  split at ok <;> try contradiction
-  rename_i two h'
-  have lp := ((reachableFromRoots_exact h).2.1 p).mpr l
-  have rp := ((reachableFromRoots_exact h').2.1 p).mpr r
-  have bad := List.all_eq_true.mp ok p rp
-  simp [Std.HashSet.contains_ofList,lp] at bad
+  obtain ⟨order,found,same,_⟩ := foldFromRoots_order h
+  have member := ((reachableFromRoots_exact found).2.1 p).mpr l
+  have absent := allFromRoots_at ok r
+  simp [same p,member] at absent
 
 def Assigned (w : World) (xs : List Place) (a : Access) : Prop :=
   match physical a.base with

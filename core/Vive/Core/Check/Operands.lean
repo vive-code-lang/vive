@@ -54,6 +54,9 @@ theorem fromNames_eq {slots : Array Slot} {d : Proc} (names : SlotNames slots) (
 def index (scope : OperandScope) (name : String) : Result Nat :=
   requireSlot name scope.names[name]?
 
+def contains (scope : OperandScope) (name : String) : Bool :=
+  scope.names.contains name
+
 theorem index_eq (d : Proc) (name : String) :
     (ofProc d).index name = slotIndex d name :=
   SlotNames.index_eq d name
@@ -102,8 +105,8 @@ def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
   return elem
 
 /-- Check a single slot against the permission of a call formal. -/
-def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) (read : Ordinals d := .direct d) : Result Unit :=
-  let slot := read.val i
+def Check.checkCallType (d : Caller) (i : Nat) (formal : Ty) : Result Unit :=
+  let slot := d.slot i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
 
 end Vive.Core

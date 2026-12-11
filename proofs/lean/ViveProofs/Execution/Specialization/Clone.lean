@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.Working.Published
-import ViveProofs.Execution.Specialization.Scope
+import ViveProofs.Execution.Specialization.Reified
+import ViveProofs.Typing.Producer.Clones
 import ViveProofs.Execution.Specialization.Issued
 import ViveProofs.Typing.Producer.Operands
 
@@ -31,17 +32,13 @@ theorem reifiable {o : Admission.Origin} (ok : o.Produces src mode excluded p) (
     exact ordered fit.2.1 ty
   contradiction
 
-def CommandsOf (w : String → Prop) (d : Proc) := ∀ line ∈ d.body, Ground w line.words
-def Grounded (d : Proc) := CommandsOf (Visible d) d
-def Draft (d : Proc) := d.nativeLeaf.isSome ∨ d.byteMap.isSome ∨ Grounded d
-
 private theorem appends (chain : Blocks src bs emit pending locals start final labels rows) : locals <+: final := by
   induction chain with
   | nil => exact ⟨[],by simp⟩
   | cons _ _ ih => exact List.IsPrefix.trans ⟨_,rfl⟩ ih
 
 private theorem commands {q : CheckedProc} (source : Reifiable q) (reach : q.reachable = .ok live)
-    (chain : Blocks q.decl.body bs (reifyInstruction p named key (bodyScope q.decl) bs) live xs start ys labels rows)
+    (chain : Blocks q.decl.body bs (reifyInstruction plan (bodyScope q.decl) bs) live xs start ys labels rows)
     (mem : line ∈ rows) : Ground (SpecializedWord q.decl bs) line.words := by
   obtain ⟨i,hit⟩ := List.getElem?_of_mem mem
   obtain ⟨ins,pc,site⟩ := chain.locate hit
@@ -50,10 +47,19 @@ private theorem commands {q : CheckedProc} (source : Reifiable q) (reach : q.rea
   obtain ⟨tokens,cmp⟩ := source bs op
   exact reified tokens cmp run (List.mem_of_getElem? inc)
 
+theorem mapped_layout {d to_ : Proc} (a : to_.args = d.args.map (concrete bs)) (b : to_.locals = d.locals.map (concrete bs) ++ fresh)
+    (v : to_.valueInputs = d.valueInputs) (s : to_.stagedResults = d.stagedResults) :
+    (layout d).map (mapped bs) <+: layout to_ := by
+  unfold layout
+  rw [a,b,v,s]
+  refine ⟨fresh.map (private_ d.valueInputs d.stagedResults),?_⟩
+  simp only [List.map_append,List.map_map,Function.comp_def,List.append_assoc]
+  rfl
+
 private theorem complete {d : Proc} {q : CheckedProc} (source : Reifiable q) (reach : q.reachable = .ok live)
     (args : d.args = q.decl.args.map (concrete bs)) (values : d.valueInputs = q.decl.valueInputs)
     (staged : d.stagedResults = q.decl.stagedResults)
-    (chain : Blocks q.decl.body bs (reifyInstruction p named key (bodyScope q.decl) bs) live
+    (chain : Blocks q.decl.body bs (reifyInstruction plan (bodyScope q.decl) bs) live
       (q.decl.locals.map (concrete bs)) 0 d.locals labels d.body.toList) : Draft d := by
   obtain ⟨rest,locals⟩ := appends chain
   have holds := mapped_layout args locals.symm values staged
@@ -67,7 +73,7 @@ private theorem registered {d q : Proc} (source : Working.Registered q)
 
 def Origin (q : CheckedProc) := Reifiable q ∧ Working.Registered q.decl
 
-theorem clone_ground (run : clone p named fallback inst symbol key = .ok v) (source : ∀ q ∈ p.procs, Origin q) :
+theorem clone_ground (run : clone (.build p named key) fallback inst symbol = .ok v) (source : ∀ q ∈ p.procs, Origin q) :
     Draft v ∧ Working.Registered v := by
   unfold clone at run
   obtain ⟨q,hit,run⟩ := bind_ok run
@@ -86,7 +92,7 @@ theorem clone_ground (run : clone p named fallback inst symbol key = .ok v) (sou
   obtain ⟨_,_,_,rows,chain⟩ := Diagnostics.Clone.expand visit_
   cases run
   refine ⟨?_,registered (bs:=q.decl.params.zip inst.types) names_ rfl rfl rfl⟩
-  apply complete (bs:=q.decl.params.zip inst.types) (p:=p) (named:=named) (key:=key) prep issued
+  apply complete (bs:=q.decl.params.zip inst.types) (plan:=.build p named key) prep issued
   all_goals try rfl
   change Blocks _ _ _ _ _ _ _ _ body.toList
   rw [rows]

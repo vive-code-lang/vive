@@ -32,7 +32,7 @@ open BitMask (bit)
 /-- Scalar values observed before replacement, including on refused calls.
     Loans and non-word lifetimes are never summarized as redundant scratch. -/
 def liveBefore (p : CheckedProc) (readFits : Nat → Bool) : Array Nat := Id.run do
-  let allSlots := BitMask.full p.decl.slots.length
+  let allSlots := BitMask.full p.decl.slotCount
   let reads := p.code.map fun ins => match ins with
     | .ret ok => p.decl.args.zipIdx.foldl (fun mask (s,i) =>
         if p.decl.liveOnExit ok s then mask ||| bit i else mask) 0

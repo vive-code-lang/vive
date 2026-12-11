@@ -44,7 +44,7 @@ theorem windows {o : Admission.Origin} (s : Diagnostics.Sites.Path o) :
 theorem checked {o : Admission.Origin} {s : Diagnostics.Sites.Path o} (r : Transport.Route s q i src)
     (hidden_ : s.input.childWindows ≠ []) (omitted : r.invocation.binding.operands = none) :
     r.choice.decl.args = [] ∧ Transport.StepAt q.decl q.code r.pc r.row
-      (.call r.choice.target.name r.choice.types [] r.windows) := by
+      (.call r.choice.target.name r.choice.types [] []) := by
   obtain ⟨_,decl,none_⟩ := empty r.choice (by rwa [windows]) omitted
   exact ⟨decl,by simpa [none_] using r.output⟩
 

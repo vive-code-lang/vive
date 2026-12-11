@@ -140,6 +140,23 @@ int main(void) {
     assert any("guarded" in n and decision for n, decision in fitted.items()), fitted
     assert any("direct" in n and not decision for n, decision in fitted.items()), fitted
 
+    # An unreadable dependency must identify the failed field and how to replace the archive.
+    with ZipFile(work / "wire.vpkg") as archive, ZipFile(work / "invalid.vpkg", "w") as out:
+        for name in archive.namelist():
+            data = archive.read(name)
+            if name == "interface.json":
+                meta = json.loads(data)
+                frame = meta["headers"][0]["declarations"][0]["procedure"]["frame"]
+                frame["entry"][0] = {"unknown": {}}
+                data = json.dumps(meta).encode()
+            out.writestr(name, data)
+    (work / "invalid.vpkg").replace(work / "wire.vpkg")
+    for reason in (
+        invoke(app, cache, "build", "-o", lib, success=False),
+        invoke(work / "wire.vpkg", cache, "signature", "--entry", "wire_read", success=False),
+    ):
+        assert "Signature.entry" in reason and "vive package pack" in reason, reason
+
     invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg", "--no-summaries")
     with ZipFile(work/"wire.vpkg") as ar:
         meta = json.loads(ar.read("interface.json"))

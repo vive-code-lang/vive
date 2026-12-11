@@ -1,6 +1,8 @@
-import Vive.Core.ByteCalls
+import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Reference.Machine
+import Vive.Core.Reference.Operations
 import Vive.Core.Range.Restoration
+import Vive.Memory.Spans
 
 /-! Transfer of a live resource from a caller into an ordinary call frame. -/
 namespace Vive.Core.Reference.CallCustody
@@ -52,7 +54,7 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
     (stepped : Machine.advance program policy f stack mem = .ok (.next next (saved :: stack) mem'))
     (arg : args[j]? = some i) (live : next.slots[j]? = some (some (.byteView child))) :
     ∃ parent : ByteView, f.slots[i]! = some (.byteView parent) ∧
-      (Memory.Span.mk child.region child.start child.length).within ⟨parent.region, parent.start, parent.length⟩ := by
+      child.span.within parent.span := by
   cases prepared : prepareCall f.slots args windows with
   | error msg => simp [Machine.advance,site,prepared,bind,Except.bind] at stepped
   | ok result =>
@@ -73,7 +75,8 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
             exact (List.getElem?_eq_some_iff.mp arg).1
           have inArgs : actual[j]? = some (some (.byteView child)) := by
             simpa [Machine.frame,entrySlots,Array.getElem?_append_left inside] using live
-          exact prepare_byte_view prepared arg inArgs
+          obtain ⟨parent,source,inside⟩ := prepare_byte_view prepared arg inArgs
+          exact ⟨parent,source,inside.spans⟩
 
 /-- If the caller's views were disjoint, two callee arguments obtained from
     them cannot name the same byte at any valid pair of offsets. -/
@@ -103,7 +106,7 @@ theorem call_disjoint_bytes (program : Checked) (policy : RunPolicy) (f : Machin
     formal that needs exclusive transfer. The resolved type can be generic. -/
 theorem plain_once {indices : List Nat} {formals : List Slot} (bindings : List (String × Ty))
     (arity : indices.length = formals.length)
-    (admitted : checkCallArgs d indices (callArguments indices formals bindings) = .ok ())
+    (admitted : checkCallArgs (.ofProc d) indices (callArguments indices formals bindings) = .ok ())
     (parameter : (i, formal) ∈ callArguments indices formals bindings)
     (linear : formal.requiresUniqueActual = true) : indices.count i = 1 := by
   have valid := (checkCallArg_admitted (checkCallArgs_member admitted _ parameter)).1
@@ -131,7 +134,7 @@ private theorem window_slots {actuals : List (Nat × Option CallWindow)} {formal
 theorem window_once {actuals : List (Nat × Option CallWindow)} {formals : List Slot}
     (bindings : List (String × Ty)) (arity : actuals.length = formals.length)
     (resolved : typed = actuals.zipWith (fun (i,w) (f : Slot) => ⟨i, f.ty.subst bindings, w⟩) formals)
-    (admitted : checkWindowArgs d typed = .ok ()) (parameter : a ∈ typed)
+    (admitted : checkWindowArgs (.ofProc d) typed = .ok ()) (parameter : a ∈ typed)
     (scalar : a.formal.isScalar = false) (view : a.formal.isByteView = false) :
     (actuals.map Prod.fst).count a.slot = 1 := by
   rw [← window_slots bindings arity, ← resolved]

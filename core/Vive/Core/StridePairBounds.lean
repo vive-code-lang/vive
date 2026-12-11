@@ -1,5 +1,3 @@
-import Vive.Core.Optimize.GuardedStrides
-
 namespace Vive.Core.StridePairs
 
 structure Point where

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Arguments
 import ViveProofs.Diagnostics.SourceRows.Origin
+import Std.Data.TreeMap.Lemmas
 
 /-! Call elaboration inserts only invocation operations in the resolver’s prepared-call table. -/
 namespace ViveProofs.Diagnostics.SourceRows
@@ -24,7 +26,7 @@ theorem CallsOnly.insert (known : CallsOnly table) (call : IsCall op) : CallsOnl
     exact call
   · exact known _ item (by simpa [Std.TreeMap.getElem?_insert,same,Ne.symm same] using hit)
 
-theorem resolvedCall (run : Check.resolveCall program methods d callee types args = .ok op) : IsCall op := by
+theorem resolvedCall (run : Check.resolveCall program methods (.ofProc d) callee types args = .ok op) : IsCall op := by
   unfold Check.resolveCall at run
   repeat' first
     | cases Except.ok.inj run; exact .call

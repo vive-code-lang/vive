@@ -28,7 +28,7 @@ REJECTED = {
         proc bad in - ok - err -
           return ok
         end"""),
-    "expanding_indirection": ("unbounded type specialization", """
+    "expanding_indirection": ("First.T grows through Second.T in field 'First.peers'", """
         record First<T> peers:slots<Second<buffer<T>>>
         record Second<T> peers:slots<First<T>>
         proc bad in - ok - err -
@@ -46,7 +46,7 @@ REJECTED = {
         proc bad in x:SelectWord<MisspelledRecord> ok x err x
           return ok
         end"""),
-    "duplicate_field": ("duplicate slot in record transfer", """
+    "duplicate_field": ("duplicate slot in record transfer: 'source'", """
         proc bad in source:owner out?:Pair ok out err -
           pack out source source
           return ok

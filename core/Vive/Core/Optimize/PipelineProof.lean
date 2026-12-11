@@ -38,8 +38,10 @@ private theorem worker_properties (member : w ∈ CallBounds.plan graph) :
     let facts := Planning.context graph root inputs effects workers options policy choices
     PlanFacts graph root inputs effects options
       (facts.plan ⟨w, Loops.discover w.proc, base⟩) := by
-  refine { member, bounds := ⟨_,_,rfl,rfl,rfl,rfl,rfl⟩, tags := rfl, words := ?_,
+  refine { member, bounds := ⟨_,_,rfl,rfl,rfl,rfl,rfl⟩, tags := ?_, words := ?_,
            compaction := ⟨?_,rfl⟩, restores := rfl, knownCells := rfl, fresh := rfl }
+  · change (if options.variants then Variants.decisions graph.records else fun _ => #[]) w.proc = _
+    split <;> rfl
   · -- Reduce the fields before comparing the two folds over loop tests.
     simp only [WordPlan,Planning.Context.plan,Id.run,pure,Pure.pure,Planning.context,wordInputs,and_self]
   intro bad
@@ -63,6 +65,16 @@ private theorem run_data (ran : run graph root fresh policy options ctx = .ok re
 private theorem original_proc (ctx : Planning.Context graph inputs) (w : Planning.Worker graph inputs) :
     (ctx.plan w).proc = w.proc := rfl
 
+theorem runWorker?_eq (graph : Checked) (root name : String) (policy : Loops.PolicyFile)
+    (options : Options) (ctx : EffectContext) :
+    runWorker? graph root name policy options ctx =
+      (run graph root true policy options ctx).map (fun p => p.procedures.find? (·.proc.decl.name == name)) := by
+  unfold runWorker? run
+  cases throughCalls graph root true options ctx with
+  | error e => rfl
+  | ok stage =>
+    simp only [bind,Except.bind,pure,Except.pure,Except.map,List.find?_map,Function.comp_def,original_proc]
+
 /-- Every worker plan retains the source procedure at its position
     in the transformed graph. Named lookup selects the same body. -/
 theorem run_procedures (ran : run graph root fresh policy options ctx = .ok result) :
@@ -70,7 +82,7 @@ theorem run_procedures (ran : run graph root fresh policy options ctx = .ok resu
   obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
   cases done
   dsimp only
-  simp only [Planning.workers,List.map_map,Function.comp_def,original_proc]
+  simp only [Planning.prepare,Planning.workers,List.map_map,Function.comp_def,original_proc]
   exact CallBounds.plan_procedures _
 
 theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)

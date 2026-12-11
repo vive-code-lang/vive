@@ -50,7 +50,7 @@ hidden(x:Word) -> Word {{ return x; }}
     app = work / 'caller.vive'
     app.write_text("""imports bridge
 import alpha
-import beta as right
+import ./beta as right
 fn mixed(x:word) -> answer:word = value(x)? +% alpha.value(x)? *% 10 +% right.value(x)?
 """)
     output = work / 'moved' / 'caller.vive'

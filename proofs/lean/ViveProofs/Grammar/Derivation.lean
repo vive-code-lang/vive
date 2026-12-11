@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Token-level EBNF semantics. The rules and vocabulary are parameters,
 so a derivation refers to the actual production table and input tokens.

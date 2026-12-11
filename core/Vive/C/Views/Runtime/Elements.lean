@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Runtime.Model
+import Vive.Core.ByteRanges.Overlap
 import Vive.C.Scalar.Header.Tokens
 
 /-! These routines share the unsigned 64-bit address model.

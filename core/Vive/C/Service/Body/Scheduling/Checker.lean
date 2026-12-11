@@ -16,16 +16,16 @@ namespace Vive.C.Service.Body.Scheduling
 open Runtime.Service (RunOptions)
 variable (defs : Definitions) (cfg : RunOptions) (started : Starts) (goal : Goal)
 
-def inspect (s : State) : Option (List State) :=
-  if goal.always s then do
-    let xs ← expand defs cfg started s
-    if xs.isEmpty && !goal.finish s then none else some xs
+def Node.inspect (node : Node) : Option (List State) :=
+  if goal.always node.state then do
+    let xs ← node.expand cfg
+    if xs.isEmpty && !goal.finish node.state then none else some xs
   else none
 
-def layer : List State → Option (List State)
+def layer : List Node → Option (List State)
   | [] => some []
-  | s::rest => do
-    let moves ← inspect defs cfg started goal s
+  | node::rest => do
+    let moves ← node.inspect cfg goal
     let more ← layer rest
     return moves ++ more
 
@@ -45,16 +45,61 @@ def search : Nat → List State → Option Nat
   | _,[] => some 0
   | 0,_ => none
   | k+1,states => do
-    let next ← layer defs cfg started goal states
+    let next ← layer cfg goal (states.map (Node.ofState defs started))
     let cost ← search k (unique next)
     return breadth states + cost
 
 variable {defs cfg started goal}
 
-theorem checked (ok : inspect defs cfg started goal s = some xs)
+/-- A weaker invariant or final observation preserves a successful search. -/
+def Goal.Relaxes (after before : Goal) :=
+  (∀ s, before.always s → after.always s) ∧ ∀ s, before.finish s → after.finish s
+
+theorem Goal.Relaxes.refl (goal : Goal) : goal.Relaxes goal := ⟨fun _ h => h,fun _ h => h⟩
+
+private theorem Node.relax {before after : Goal} (h : after.Relaxes before)
+    (ok : Node.inspect cfg before node = some xs) : Node.inspect cfg after node = some xs := by
+  unfold Node.inspect at ok ⊢
+  split at ok <;> try contradiction
+  rename_i safe
+  simp only [h.1 _ safe,if_true]
+  obtain ⟨children,found,passed⟩ := Option.bind_eq_some.mp ok
+  rw [found]
+  cases children with
+  | cons t rest => simpa using passed
+  | nil =>
+    have good : before.finish node.state := by
+      cases hit : before.finish node.state <;> simp_all
+    simpa [good,h.2 _ good] using passed
+
+theorem Goal.Relaxes.layer {before after : Goal} (h : after.Relaxes before)
+    (ok : layer cfg before work = some xs) : layer cfg after work = some xs := by
+  induction work generalizing xs with
+  | nil => exact ok
+  | cons node rest ih =>
+    obtain ⟨head,passed,more⟩ := Option.bind_eq_some.mp ok
+    obtain ⟨tail,rest_,out⟩ := Option.bind_eq_some.mp more
+    simp only [Scheduling.layer,Node.relax h passed,ih rest_]
+    exact out
+
+theorem Goal.Relaxes.search (h : after.Relaxes before)
+    (hit : search defs cfg started before fuel states = some k) :
+    search defs cfg started after fuel states = some k := by
+  induction fuel generalizing states k with
+  | zero => cases states <;> exact hit
+  | succ fuel ih =>
+    cases states with
+    | nil => exact hit
+    | cons s states =>
+      obtain ⟨next,step,tail⟩ := Option.bind_eq_some.mp hit
+      obtain ⟨cost,ran,out⟩ := Option.bind_eq_some.mp tail
+      simp only [Scheduling.search,h.layer step,bind,Option.bind,ih ran]
+      exact out
+
+theorem checked (ok : (Node.ofState defs started s).inspect cfg goal = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :
     Resolves defs cfg started goal (s.1.width+k) s := by
-  unfold inspect at ok
+  unfold Node.inspect at ok
   split at ok <;> try contradiction
   rename_i safe
   obtain ⟨children,found,guarded⟩ := Option.bind_eq_some.mp ok
@@ -67,7 +112,7 @@ theorem checked (ok : inspect defs cfg started goal s = some xs)
     obtain ⟨valid,which⟩ := expansion found
     exact .work safe valid ⟨t,(which _).mp (by simp)⟩ (fun y h => next y ((which y).mpr h))
 
-theorem layer_ok (ok : layer defs cfg started goal states = some xs)
+theorem layer_ok {states : List State} (ok : layer cfg goal (states.map (Node.ofState defs started)) = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :
     ∀ s ∈ states, Resolves defs cfg started goal (s.1.width+k) s := by
   induction states generalizing xs with

@@ -42,18 +42,12 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
     the inputs or the result. -/
 private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
   let types := p.checked.types
-  let site := fn.decl.name.toSite
-  let inputs ← IO.ofExcept <| bindInputs types fn args
+  let target := ValueEntry.ofFunction fn
+  let inputs ← IO.ofExcept <| target.bind types args
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
   let prod ← IO.ofExcept <| Export.produce input
   let graph ← checkProduct prod
-  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.HostCall.prepare graph prod.entry inputs)
-  let out ← IO.ofExcept <| abi.observeReference graph prod.entry
-  let result ← if out.ok then do
-    let value ← IO.ofExcept <| observeValue types fn.result out.words
-    pure (json [("status","ok"),("value",value)])
-  else pure (json [("status","trap")])
-  let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
+  let result ← IO.ofExcept <| target.run types graph prod.entry inputs
   return executionJson r prod result
 
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
@@ -130,7 +124,7 @@ private def providerReply [ToJson α] (file : FilePath) : Except String α → I
   | .error why => throw <| IO.userError (Provider.rejection file why).compress
 
 private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptions)
-    (graph : ModuleGraph) (session? : Option Provider.Session) : IO Json := do
+    (graph : ModuleGraph) (session? : Option Core.Declarations.Session) : IO Json := do
   let p ← Program.ofGraph graph opts session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
@@ -161,7 +155,7 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
   | "emit-core" | "run" | "build" =>
     let fn ← IO.ofExcept <| api.hostEntry entry
     let types := p.checked.types
-    let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
+    let args ← IO.ofExcept <| inputResult fn.path fn.decl.name.toSite (requestInputs r)
     let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t
     if !scalar then
       if op == "run" && fn.params.all (fun (_,t) => Ownership.copyableMatchField types t || (t matches .view _)) then
@@ -180,7 +174,7 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
 def handle (r : Json) (authoring : String → Json → IO Json)
-    (session? : Option Provider.Session := none) : IO Json := do
+    (session? : Option Core.Declarations.Session := none) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
@@ -192,11 +186,11 @@ def handle (r : Json) (authoring : String → Json → IO Json)
   if op == "provider-interface" then
     let file := FilePath.mk path
     let within := (r.getObjValAs? Bool "within").toOption.getD false
-    return ← providerReply file (← Core.Declarations.queryFile file within)
+    return ← providerReply file (← Core.Declarations.queryFile file within session?)
   if op == "provider-snapshot" || op == "provider-sources" then
     let file := FilePath.mk path
     let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
-    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk) session?)
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text

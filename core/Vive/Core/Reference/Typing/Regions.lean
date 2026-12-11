@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Progress
 import Vive.Core.Reference.Interleaving.Objects
+import Vive.Core.IR.Object.Proof
 
 /-! An immutable host string has its own region. The actually edited
     byte descriptors belong to the complement of these regions, even

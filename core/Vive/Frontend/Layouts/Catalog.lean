@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature.ResultTypes
 import Vive.Source.Syntax
 import Vive.Frontend.Layouts.Propagation
 
@@ -6,7 +7,7 @@ import Vive.Frontend.Layouts.Propagation
     types. Callers can use signatures in the same file and exported
     signatures in other files. -/
 namespace Vive.Frontend.Layouts
-open Source (Declaration Procedure Signature Formal Module)
+open Source (Declaration Procedure Formal Module)
 
 structure Catalog where
   declarations : Std.HashMap Site Procedure := {}
@@ -26,8 +27,8 @@ def hostField? (host field : String) : Option (String × String) :=
   | [member,ty] => some (host ++ "." ++ member,ty)
   | _ => none
 
-def formalType? (site : Site) (sig : Signature) (f : Formal) : Option Job :=
-  (f.type <|> sig.resultType f.name).map (((site,f.name), ·))
+@[inline] def formalType? (site : Site) (typeOf : Formal → Option String) (f : Formal) : Option Job :=
+  (typeOf f).map (((site,f.name), ·))
 
 def Catalog.host (c : Catalog) (words : List String) : Catalog :=
   match words with
@@ -41,7 +42,7 @@ def Catalog.declare (path : String) (c : Catalog) (d : Declaration) : Catalog :=
   | none => c
   | some p =>
     let site := siteOf path p.name
-    let slots := p.frame.formals.filterMap (formalType? site p.frame)
+    let slots := p.frame.withTypes fun typeOf => p.frame.formals.filterMap (formalType? site typeOf)
     {c with declarations := c.declarations.insert site p,
             publicNames := if d.isPrivate then c.publicNames else c.publicNames.insert site.2 site,
             signatures := c.signatures.insertMany slots}

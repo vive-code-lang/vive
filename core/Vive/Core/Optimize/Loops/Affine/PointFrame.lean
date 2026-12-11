@@ -62,19 +62,29 @@ theorem Visited.size (past : Visited p policy es start t) : t.size = start.size 
   | counter _ _ ih => simpa [assign,Array.set!_eq_setIfInBounds] using ih
   | op _ _ edge ih => exact (op_size edge).trans ih
 
+private theorem opaque_refusal (op : Op) :
+    writes .opaque op false = some [] ∨ writes .opaque op false = writes .opaque op true := by
+  cases op <;> try first | exact .inl rfl | exact .inr rfl
+  case borrow dst source path =>
+    cases path with | mk root _ => cases root <;> exact .inr rfl
+  case bank bank =>
+    cases bank <;> first | exact .inl rfl | exact .inr rfl
+  case call =>
+    right
+    simp [writes,Frames.callWrites,Frames.opaque,Thunk.get]
+
 private theorem writes_op {p : CheckedProc} {ok : Bool} (site : p.code[pc]? = some (.step op yes no))
     (read : writes? p (.site pc) = some ds) (away : i ∉ ds) :
     ∃ ws, Optimizer.Elision.writes .opaque op ok = some ws ∧ i ∉ ws := by
   unfold writes? at read
   obtain ⟨_,same,read⟩ := Option.bind_eq_some.mp read
   cases Option.some.inj (site.symm.trans same)
-  obtain ⟨ys,hy,tail⟩ := Option.bind_eq_some.mp read
-  obtain ⟨ns,hn,done⟩ := Option.bind_eq_some.mp tail
-  cases done
-  simp only [List.mem_append,not_or] at away
-  cases ok
-  · exact ⟨_,hn,away.2⟩
-  · exact ⟨_,hy,away.1⟩
+  cases ok with
+  | true => exact ⟨ds,read,away⟩
+  | false =>
+    rcases opaque_refusal op with empty | same
+    · exact ⟨[],empty,by simp⟩
+    · exact ⟨ds,same.trans read,away⟩
 
 theorem op_keeps (edge : RawStep p policy pc s dst t) (shape : p.decl.slots.length ≤ s.size)
     (read : writes? p (.site pc) = some ds) (away : x.slot ∉ ds) :
@@ -89,7 +99,7 @@ theorem op_keeps (edge : RawStep p policy pc s dst t) (shape : p.decl.slots.leng
     exact (Edge.scheduled (len := p.decl.slots.length) event).1 _ h x keep
   | call code ok _ =>
     obtain ⟨_,h,keep⟩ := writes_op (ok := ok) code read away
-    exact (opaque_call (len := p.decl.slots.length)).1 _ h x keep
+    exact (opaque_call (types := ‹List Ty›) (len := p.decl.slots.length)).1 _ h x keep
 
 theorem Visited.keeps (past : Visited p policy es start t) (shape : p.decl.slots.length ≤ start.size)
     (checked : changed? p es = some modified) (fixed : modified.contains x.slot = false) :
@@ -193,7 +203,7 @@ private theorem computed (held : Env.Holds env coord origin s) (limit : ∀ i, c
 theorem Env.Holds.next (held : Env.Holds env coord origin s) (limit : ∀ i, coord i < 2^64)
     (shape : p.decl.slots.length ≤ s.size) (edge : RawStep p policy pc s dst t)
     (site : p.code[pc]? = some (.step op yes no)) (changes : writes? p (.site pc) = some ds) :
-    Env.Holds (advance p env op ds) coord origin t := by
+    Env.Holds (advance p.decl.slots.length env op ds) coord origin t := by
   intro i v hit
   have kept (h : (if ds.contains i then none else env.get i) = some v) :
       (Range.word t i).toUInt64 = (v.eval coord origin).toUInt64 := by

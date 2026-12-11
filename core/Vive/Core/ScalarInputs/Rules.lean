@@ -8,8 +8,8 @@ abbrev WordSlots := Array (Option (List Formal))
 
 def initial (proc : CheckedProc) : WordSlots :=
   let args := proc.decl.args.toArray
-  let allowed := allowedSlots args proc
-  args.mapIdx fun i arg => if arg.ty == .word && allowed i then some [] else none
+  withAllowedSlots args proc fun allowed =>
+    args.mapIdx fun i arg => if arg.ty == .word && allowed i then some [] else none
 
 @[inline] def pass (name : String) (window : Nat → Bool) (slots : WordSlots) (pos : Nat × Nat) :=
   let (a,j) := pos
@@ -17,7 +17,13 @@ def initial (proc : CheckedProc) : WordSlots :=
   | some (some needs) => slots.set! a (if window j then none else some ((name,j) :: needs))
   | _ => slots
 
-def wordStep (slots : WordSlots) : Instr → WordSlots
+/-- Borrowing a word preserves its value, but the worker needs its
+    address. Forward the caller's storage without making a local copy. -/
+def addressed? : Instr → Option Nat
+  | .step (.borrow _ src ⟨false,[]⟩) .. => some src
+  | _ => none
+
+def retainWords (slots : WordSlots) : Instr → WordSlots
   | .step (.call name _ args windows) .. =>
     args.zipIdx.foldl (pass name (fun j => windows.any (·.position == j))) slots
   | .step op .. =>
@@ -25,6 +31,10 @@ def wordStep (slots : WordSlots) : Instr → WordSlots
     | some changed => changed.foldl (fun rows i => rows.setIfInBounds i none) slots
     | none => #[] -- No formal can regain eligibility.
   | _ => slots
+
+def wordStep (slots : WordSlots) (ins : Instr) : WordSlots :=
+  let kept := retainWords slots ins
+  (addressed? ins).elim kept fun i => kept.setIfInBounds i none
 
 /-- Scan the body once. Writes discard a formal, and calls record the positions
     that must retain it for the caller to use its input value. -/
@@ -53,9 +63,9 @@ def permitsGroup (formals : Std.HashSet Formal) (members : Std.HashSet Nat) : In
 def validatesGroup (workers : Std.HashMap String CheckedProc) (formals : Std.HashSet Formal)
     (group : String × List Nat) : Bool :=
   group.2.isEmpty || (workers[group.1]?).any fun proc =>
-    let allowed := allowedSlots proc.decl.args.toArray proc
     let members := Std.HashSet.ofList group.2
-    group.2.all allowed && proc.code.all (permitsGroup formals members)
+    withAllowedSlots proc.decl.args.toArray proc fun allowed =>
+      group.2.all allowed && proc.code.all (permitsGroup formals members)
 
 /-- Share the procedure and position indexes across the entire certificate. -/
 def validatesPlan (p : Checked) (plan : FormalPlan.Plan) :=

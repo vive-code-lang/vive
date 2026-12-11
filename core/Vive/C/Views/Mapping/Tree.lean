@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Mapping.Fixed
+import Vive.C.Views.Worker.Route
 
 /-! A closed finite kernel may call a second kernel. The resolved
     callee, parameter routes and both continuations belong to

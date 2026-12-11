@@ -41,7 +41,7 @@ theorem ordinary (path : w.Link kept i j) (types : Kinds w) (before : Physical w
   (before.cells i _ path.from_).exact_ (by rw [path.valid.1]; exact Flow.unsigned (types _ _ _ path.into path.decl))
 
 theorem incoming [Resources] (path : w.Link kept i j) (pos : w.args[j]? = some i)
-    (types : Kinds w) (args : FrameOccupancy.Composition.Inputs rs w.decl (actuals s w.args))
+    (types : Kinds w) (args : FrameOccupancy.Composition.Inputs rs w.decl (gatherArgs s w.args))
     (before : Physical w s store) : copied w store j = store (w.addr path.parent.place) := by
   obtain ⟨bits, cell, meaning⟩ := ordinary path types before
   have same := path.valid.1
@@ -56,8 +56,8 @@ theorem incoming [Resources] (path : w.Link kept i j) (pos : w.args[j]? = some i
   · simp [if_pos path.valid.2.2.2.2,Actual.pass, pointer, cell, same, guard]
 
 theorem transferred [Resources] (h : w.Connected kept) (types : Kinds w)
-    (args : FrameOccupancy.Composition.Inputs rs w.decl (actuals s w.args)) (before : Physical w s store) :
-    Cells w.params (actuals s w.args) (copied w store) := by
+    (args : FrameOccupancy.Composition.Inputs rs w.decl (gatherArgs s w.args)) (before : Physical w s store) :
+    Cells w.params (gatherArgs s w.args) (copied w store) := by
   intro j v param
   obtain ⟨i,pos,⟨path⟩⟩ := Layout.route_at h (List.getElem?_eq_some_iff.mp param).1
   cases Option.some.inj (path.into.symm.trans param)

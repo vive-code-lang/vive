@@ -30,7 +30,7 @@ theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) 
   repeat' first
     | obtain ⟨_,ok,done⟩ := bind_ok done
     | split at done
-  all_goals exact forM_ok ok hit
+  all_goals exact forM_ok (x := d) ok hit
 
 theorem declaration_no_call_loan (done : checkDeclarations p locals false = .ok rs) (hit : d ∈ locals.getD p.procs) :
     ∀ l ∈ d.body, l.callLoanAction = false := by
@@ -94,7 +94,7 @@ theorem declaration_slots_distinct (checked : checkDeclarations p locals mode = 
   obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨_,names,_⟩ := bind_ok h
-  exact (unique_iff _).mp names
+  exact Identifier.distinct_iff.mp names
 
 theorem declaration_args_distinct (checked : checkDeclarations p locals mode = .ok rs) (local_ : d ∈ locals.getD p.procs) :
     (d.args.map (·.name)).Nodup := by
