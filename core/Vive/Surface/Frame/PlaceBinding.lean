@@ -1,16 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.PackedLayout
+import Vive.Surface.Frame.InputEdits
 
 /-! Capture coordinates and resolve a named place through records,
     indexed storage and packed views. -/
 namespace Vive.Surface.Frame
-
-def Callables.residentType? (calls : Callables) (ty : String) : Option String := do
-  match ← calls.storageType? ty with
-  | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>
-    return elem.spelling
-  | _ => none
 
 abbrev PlaceIndices := Std.TreeMap String PlaceIndex
 
@@ -19,6 +14,11 @@ abbrev PlaceIndices := Std.TreeMap String PlaceIndex
 def placeCoordinate (c : Cursor) : Expr → Expr
   | .name t => c.placeExpr t
   | e => e
+
+/-- Collection traversal has a stable counter even if the body edits
+    its named ordinal. Use that counter as the captured place index. -/
+def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : PlaceBinding :=
+  {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(.name item,[])]}
 
 /-- Sibling bindings share a snapshot of each named coordinate until
     another expression can edit the word. -/
@@ -103,15 +103,5 @@ def PlaceBinding.resolve (b : PlaceBinding) (calls : Callables) (shapes : Record
     fields.mapM fun field => do
       let .ok selected := selectFields calls shapes path [field] | throw s!"unknown field '{b.spelling}.{field}'"
       return (b.target.toSite.token field,selected)
-
-/-- The resident has no named actual. Use the store's element type to
-    infer a generic output just as a regular input type would. -/
-def Callables.residentEvidence (calls : Callables) (callee : Callable)
-    (store : Option String) : Array (Source.Formal × String) := Id.run do
-  let some ty := store | return #[]
-  if callee.typeParams.isEmpty then return #[]
-  let some resident := callee.frame.formals.head? | return #[]
-  let some elem := calls.residentType? ty | return #[]
-  return #[(resident,elem)]
 
 end Vive.Surface.Frame

@@ -2,6 +2,7 @@
 import Vive.Core.Requirements.Structural
 import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.Projection
 
 /-! Resolve the declared storage of places without evaluating them. -/
 namespace Vive.Surface.Frame
@@ -36,7 +37,7 @@ def RecordShapes.placeEvidence (shapes : RecordShapes) (lookup : String → Opti
     let ty ← shapes.placeEvidence lookup e
     if op.text == "edit" || op.text == "move" then return ty
     guard (op.text == "&")
-    let ty := (ty.splitOn "@").head!
+    let ty := unanchored ty
     return if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">"
   | _ => none
 
@@ -63,7 +64,7 @@ private def typeScope (s : Callables) : Core.TypeScope :=
   (s.aliasScope.bind fun f => f.get.toOption).getD {}
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
-  (s.typeScope.resolve s.parameters (ty.splitOn "@").head!).toOption
+  (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
 def zeroFactory (name : String) := "__vive_empty_" ++ name
 
@@ -119,6 +120,22 @@ def childNames (calls : Callables) (locals : Callables := {}) : ChildNames :=
     original reference just like a projection with a nonempty path. -/
 def reborrows (calls : Callables) (ty : String) : Bool :=
   calls.storageType? ty matches some (.ref _)
+
+def residentType? (calls : Callables) (ty : String) : Option String := do
+  match ← calls.storageType? ty with
+  | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>
+    return elem.spelling
+  | _ => none
+
+/-- The resident has no named actual. Use the store's element type to
+    infer a generic output just as a regular input type would. -/
+def residentEvidence (calls : Callables) (callee : Callable)
+    (store : Option String) : Array (Source.Formal × String) := Id.run do
+  let some ty := store | return #[]
+  if callee.typeParams.isEmpty then return #[]
+  let some resident := callee.frame.formals.head? | return #[]
+  let some elem := calls.residentType? ty | return #[]
+  return #[(resident,elem)]
 
 end Callables
 
