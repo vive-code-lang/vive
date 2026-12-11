@@ -954,7 +954,7 @@ pub read(n:digits.N)->digits.N {
     unit.write_text(source.replace("return copy;", "return digits.next(copy);"))
     invoke(client, error="module digits is not imported")
     unit.write_text(source.replace("numbers.digits.N", "digits.Hidden"))
-    invoke(client, error="unknown or private shared type digits.Hidden")
+    invoke(client, error="lib.vive:5:10: S_TYPE: unknown or private shared type digits.Hidden")
 
 
 def logical_ambiguity(work):

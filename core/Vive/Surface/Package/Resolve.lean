@@ -94,7 +94,9 @@ private def Names.typeToken (ctx : Names) (parameters : Array Token) (mode : Par
     if q == ctx.owner.name && !ctx.owner.imports.contains q then
       if let some d := ctx.owner.types[name]? then
         return {t with text := memberName ctx.owner.package ctx.owner.name d.name.text}
-  ctx.scope.namedToken ctx.owner mode t
+  match ctx.scope.namedToken ctx.owner mode t with
+  | .ok resolved => return resolved
+  | .error reason => failAt ctx.file t.toSite "S_TYPE" reason
 
 def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
     (mode := ParamMode.value) : Result TypeRef :=

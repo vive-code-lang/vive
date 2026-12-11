@@ -164,7 +164,8 @@ def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface √
     let other ‚Üê s.binding? m alias
     if let some d := other.types[n]? then if d.isPublic then return (other,d)
   if let some d := m.types[name]? then return (m,d)
-  throw s!"{m.path}: unknown or private shared type {name}"
+  let reason := if name.contains '.' then "unknown or private shared type" else "unknown type"
+  throw s!"{reason} {name} in {m.origin}"
 
 /-- The declaring module may provide a nominal with a view type's
     ordinary spelling. An exact origin selects the original context. -/

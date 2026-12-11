@@ -325,7 +325,8 @@ selects `next` from `lib`.
 In a `[[module]].surface` file, a signature or local annotation can
 name a public type from a registered module. For example, `x:digits.N` and
 `copy:digits.N := x;` in the body name the same type. An import alias
-takes precedence over a registry name. Add `import digits;` to make
+takes precedence over a registry name. If a local annotation cannot be
+resolved, `S_TYPE` points to that annotation. Add `import digits;` to make
 calls such as `digits.next(copy)` available.
 
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
