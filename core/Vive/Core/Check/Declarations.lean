@@ -4,6 +4,7 @@ import Vive.Core.Check.Operands
 import Vive.Core.Check.Parameters
 import Vive.Core.Check.SlotDeclarations
 import Vive.Core.ValueInputs
+import Vive.Core.StorageProvider
 import Vive.Core.Foreign
 import Vive.Core.Foreign.Storage
 import Vive.Core.Check.DeclarationOrder
