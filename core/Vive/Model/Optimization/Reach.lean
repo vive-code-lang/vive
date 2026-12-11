@@ -14,7 +14,7 @@ open Language
 structure Procedure where
   id : Nat
   source : Proc Standard.Ctx Standard.Op Standard.Cut
-  code : Array (Option Constants.Statement)
+  code : Array (Option Statement)
   bounded : Array Bool
 
 def compileProcedure (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Procedure :=
@@ -22,7 +22,7 @@ def compileProcedure (id : Nat) (f : Proc Standard.Ctx Standard.Op Standard.Cut)
   let (bounded, prepared) := Access.prepare f (code.map fun stmt => stmt.map (SavedWords.rewrite code))
   ⟨id, f, prune prepared, bounded⟩
 
-def callees : Constants.Statement → List Nat
+def callees : Statement → List Nat
   | .call _ id .. | .tail id => [id]
   | .fork _ left right .. => [left, right]
   | _ => []
