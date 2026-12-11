@@ -5,10 +5,7 @@ import ViveProofs.Parser.Family.Fragment.Root
     mask uses one-based physical indices. The only invocation
     text present among the final leaves comes from masked rows. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamilies)
-open Vive.Surface.Frame.DeclarationFamily (Use application)
-open Vive.Surface.Frame.FamilyFragment
-open Vive.Core.Result (bind_ok)
+open Vive.Surface.Frame (ExpandedRow)
 
 namespace Fragment
 
@@ -23,6 +20,18 @@ inductive Failure (path : String) (fs : Context) (mask : Nat → Prop) :
   | first (issue : Problem path fs n (mask n) r msg) : Failure path fs mask n (r::rs) msg
   | later (root : Root path fs n (mask n) r t) (bad : Failure path fs mask (n+1) rs msg) :
       Failure path fs mask n (r::rs) msg
+
+theorem seriesOutcome (path : String) (fs : Context) (mask : Nat → Prop)
+    (n : Nat) (rs : List ExpandedRow) :
+    (∃ ts, Series path fs mask n rs ts) ∨ ∃ msg, Failure path fs mask n rs msg := by
+  induction rs generalizing n with
+  | nil => exact .inl ⟨[],.nil⟩
+  | cons r rs rest =>
+    rcases rootOutcome path fs n (mask n) r with ⟨_,head⟩ | ⟨msg,bad⟩
+    · rcases rest (n+1) with ⟨_,tail⟩ | ⟨msg,bad⟩
+      · exact .inl ⟨_,.next head tail⟩
+      · exact .inr ⟨msg,.later head bad⟩
+    · exact .inr ⟨msg,.first bad⟩
 
 theorem Series.rows (h : Series path fs mask n rs ts) : ts.map Tree.row = rs := by
   induction h with

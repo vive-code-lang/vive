@@ -47,8 +47,11 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
   | some "[" => Template.bracketEnd ts start 0
   | _ => (Family.Range.dots? ts start).elim (start+1) fun dots => Family.Range.next ts (dots+1)
 
-/-- A bare loop binder hides the old bare name. A braced binder hides
-    interpolation while leaving the bare name visible. -/
+/-- An explicit brace binding has priority over the fallback to
+    a bare name. Constants and loop parameters share this rule. -/
+private def overlaps (env : Substitution.Bindings) (key : String) :=
+  env.contains key || key.startsWith "{" && env.contains (Family.unbraced key)
+
 private def shadow (env : Substitution.Bindings) (name : String) :=
   if name.startsWith "{" then env.insert name name else env.erase name
 
@@ -59,15 +62,11 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
   let keyword ← ts[i+1]?
   if FamilyDirective.operation ts i == "let" then
     let (key,s) ← (StaticWord.binder "" ts i).toOption
-    let bare := Family.unbraced key
-    let brace := "{" ++ bare ++ "}"
-    guard (outer.contains bare || outer.contains brace)
-    let inner := (outer.erase key).insert brace brace
-    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,inner,none⟩
+    guard (overlaps outer key)
+    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,shadow outer key,none⟩
   guard (keyword.text == "for" || keyword.text == "expand")
   let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
-  let names := head.names.filter fun key =>
-    outer.contains key || key.startsWith "{" && outer.contains (Family.unbraced key)
+  let names := head.names.filter (overlaps outer)
   guard (!names.isEmpty)
   let inner := names.foldl shadow outer
   let stop := (elementClose? ts i).bind fun close => elementEnd? ts ts[i]!.line s.pos [close]

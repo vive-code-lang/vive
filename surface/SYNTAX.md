@@ -2251,9 +2251,9 @@ Each copy is checked against the actual field type.
 
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 3. Write `w{i}` to select `w0` through `w3` in order. Use `1..4`
-to start at `w1`. The upper bound is always exclusive. Use a property
-or put a calculation in parentheses at either end, as in
-`static for i in 1..Color.len` or `static for j in ..(width / 2)`.
+to start at `w1`. The upper bound is always exclusive. A code or property
+can supply either bound, as in `Span::First..Span::Last` or `1..Color.len`.
+Put calculations in parentheses, as in `static for j in ..(width / 2)`.
 For the next word in a ring, use `w{(i + 1) % 4}`.
 Without a name, `{(4 * i)}`
 supplies a constant byte offset. Start the calculation with `{(` and
@@ -2376,7 +2376,8 @@ row on its own line or separate rows with commas.
 For a cell named `value`, an enclosing `static value := 3` supplies 3
 whether you visit the table in a block or use it for call arguments.
 If a fragment takes `value` as a parameter, the same cell uses
-the argument supplied to that invocation.
+the argument supplied to that invocation. A cell such as `item.x`
+can read a field of a record passed as `item`.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to
@@ -2471,7 +2472,9 @@ aliases and generic parameters are resolved.
 In a static loop, family or fragment, a parameter declared as `{field}`
 replaces only occurrences of `{field}`. A bare `field` can still refer to
 a local or to a member named `field`. A parameter declared as `field`
-replaces both spellings. Inside another static loop,
+also supplies `{field}` unless a braced binding is in scope.
+After `static {n} := 9` and `static n := 3`, `{n}` is 9 and `n` is 3.
+Inside another static loop,
 `static for {i} in [0, {i}]` uses the outer `{i}` to choose the
 second value. Within the inner body, `{i}` refers to the selected
 value and a bare `i` keeps its outer meaning.

@@ -50,11 +50,16 @@ fn caller(x:word) -> a b c:word
 
     def test_selected_fields(self):
         fn = self.export("""struct Point x y:word
+static table Inputs
+  item.x, T.max
+fragment add_fields(item:Point, sum)
+  static for T in [u8]
+    static for value in Inputs
+      sum +%= word(value)
 fn caller(n:word) -> x y total:word
   let p:Point = .(n, 7)
   sum := 0
-  static for value in [p.x u8.max]
-    sum +%= word(value)
+  add_fields(p, sum)
   let q:Point = .(static for field in [p.y p.x] => field)
   return q.x, q.y, sum
 """, [WORD])
@@ -85,7 +90,7 @@ instantiate Read(3, 8)
 
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
-static for i in 1..Level.len
+static for i in Level::B..Level.len
   fn param_{i} -> out:word = i
 static codes Items =
   static for i in ..(Level.len + 1)
@@ -133,18 +138,19 @@ fn caller -> item count score:word
 
     def test_inner_static_binders(self):
         fn = self.export("""fn pair(x y:word) -> out:word = x *% 10 +% y
-fn caller(i:word) -> total arguments limit:word
+fn caller(i:word) -> total arguments saved:word
   acc := 0
   static for n in [i]
     static for n in ..2
       acc +%= i +% n
+  static {n} := 9
   static n := 3
   static for n in ..n
     acc +%= n
   value := pair(static for n in 1..n => n)? +% n
-  return acc, value, n
+  return acc, value, {n}
 """, [WORD])
-        assert observe(fn, 10) == (24, 15, 3)
+        assert observe(fn, 10) == (24, 15, 9)
 
     def test_table_cells_in_nested_scopes(self):
         (self.work / "rows.vive").write_text("static table Entries\n  First value, Second 4\n")

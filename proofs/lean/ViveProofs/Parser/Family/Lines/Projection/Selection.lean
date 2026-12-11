@@ -15,18 +15,8 @@ namespace Projection
 open Vive.Surface (Token)
 open Vive.Surface.Frame (rowTemplate bindAt bindName memberBinding? memberSpelling)
 open Vive.Surface.Frame.FamilyDirective (bindToken operands selectionTokens)
-open Vive.Surface.Frame.Substitution (text)
-open Diagnostics.Substitution (text_eq parts parts_source parts_symbol)
 open Parser.Layout.Template (letters preserved)
 open Parser.Family.Projection (Selected)
-
-theorem substituted_text (clean : Single s) (scope : Environment env) : Single (text s env) := by
-  rw [text_eq]
-  have terms : Inserted (parts env s.toList) := by
-    intro p mem v eq
-    obtain ⟨_,hit,_⟩ := parts_symbol _ _ mem eq
-    exact scope _ _ hit
-  exact terms.output (by rw [parts_source]; exact clean)
 
 theorem whole {ts : Array Token} (all_ : ∀ x ∈ ts.toList, Single x.text) : Stream {path,tokens:=ts} := by
   constructor
