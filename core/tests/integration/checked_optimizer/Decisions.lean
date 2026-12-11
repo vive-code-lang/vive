@@ -180,3 +180,14 @@ def main (args : List String) : IO Unit := do
   unless !cuts.proveGap 0 (.word 0) .zero 4 && cuts.proveGap 1 (.word 0) .zero 4 &&
       cuts.proveGap 2 (.word 0) .zero 8 && !cuts.proveGap 2 (.word 0) .zero 9 do
     throw (IO.userError "inconsistent batched bounds")
+
+  -- The projection for x alone fills before it reaches y. The other
+  -- projection keeps y and can establish 4 ≤ y < x at the same site.
+  let guards := String.join (names.map fun n => s!"le {n} x ?\n")
+  let g ← IO.ofExcept (Vive.Compiler.fromSource
+    s!"proc overlap in x:word y:word {formals} ok = err =\nle 4 y ?\nlt y x ?\n{guards}return ok\nend")
+  let p ← IO.ofExcept (g.procedure "overlap")
+  let some pc := p.code.findIdx? (· matches .ret true) | throw (IO.userError "missing overlap return")
+  let plan := GapPlan.analyze p #[⟨pc,.word 0,.zero,1⟩,⟨pc,.word 0,.word 1,1⟩]
+  unless plan.proveGap pc (.word 0) .zero 5 && !plan.proveGap pc (.word 0) .zero 6 do
+    throw (IO.userError "lost the stronger bound from an overlapping slice")

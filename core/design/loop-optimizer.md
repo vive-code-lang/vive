@@ -37,6 +37,15 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) passes the same [selected frames](../Vive/Core/Optimize/Workers/Frame.lean) to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 | When do lane writes become visible? | Follow [batch selection](../Vive/Core/Native/LaneSchedule.lean) into the [group driver](../Vive/Core/Native/LoopLanes/Group.lean). For a staged group, [output emission](../Vive/Core/Native/LoopLanes/Output.lean) fills a temporary per lap. The driver publishes those fields and register results only after validation. |
 
+A helper can assume a minimum view length only when its
+[incoming extent certificate](../Vive/Core/Optimize/Loops/Incoming/Certificate.lean)
+accounts for every call to that helper in the selected export. For a window, the
+minimum applies to the passed count. The length of the parent alone
+cannot justify the helper's read. In the other direction, a callee can
+establish that an index fits a view on one exit. The
+[return bounds certificate](../Vive/Core/Optimize/ReturnBounds/Certificate.lean)
+tracks that relation through later instructions in the caller.
+
 Each natural loop and its children occupy a contiguous interval of
 instruction ranks, even if the source places a body before its header.
 [Loop facts](../Vive/Core/Optimize/Loops/Facts.lean) use that interval
