@@ -101,7 +101,9 @@ end
         run(case.stem + '-check', [check, 'check', case], 1, reason)
         run(case.stem + '-export', [native, 'export', case, 'bad', 'vive_bad'], 1, reason)
     pair_source = paired.read_text().replace('import raw-view.vive', import_source.strip())
-    for side, actuals in [('first', 'first[0,0] second'), ('second', 'first second[0,0]')]:
+    projections = [('first', 'first[0,0] second'), ('second', 'first second[0,0]'),
+                   ('both', 'first[0,0] second[0,0]')]
+    for side, actuals in projections:
         f = out / ('pair-' + side + '.vive')
         f.write_text(pair_source.replace('call text_pair first second pair', 'call text_pair ' + actuals + ' pair'))
         run(f.stem + '-check', [check, 'check', f], 1, crossed)
@@ -128,7 +130,7 @@ end
         raise ValueError('Rust controls differed between native profiles')
     print(run('reference', [args.lean, '--run', HERE/'PositionReference.lean', source, paired, out/'optimized.tsv']).strip())
     print(f'{len(expected.splitlines())} single plus 5 paired native calls per profile, {len(units)} roots, '
-          f'{len(variants) + 2} misuse cases rejected in both entry points, scoped host export refused')
+          f'{len(variants) + len(projections)} misuse cases rejected in both entry points, scoped host export refused')
 
 
 if __name__ == '__main__':
