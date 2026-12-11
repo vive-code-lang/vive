@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.IEEE.Math
 import Vive.Core.Native.CSignatures
 
 /-! The caller-facing part of an export, shared by C and Rust. -/
