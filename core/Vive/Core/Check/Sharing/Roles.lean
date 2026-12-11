@@ -59,9 +59,6 @@ private theorem footprint (op : Op) (known : (written true op).isSome) :
     cases e <;> first | exact fun _ x => x | contradiction | skip
     case restore _ _ _ _ edit =>
       cases edit <;> first | exact fun _ x => x | exact List.nil_subset _
-  case borrow d a p =>
-    obtain ⟨ind,fields⟩ := p
-    cases ind <;> first | exact fun _ x => x | contradiction | skip
   case openWindow w =>
     obtain ⟨d,a,x,n,series⟩ := w
     cases series <;> exact fun _ h => h

@@ -5,22 +5,22 @@ namespace ambient_f64
 static for op in [from_u32 from_i32 from_u64 from_i64]
   private ambient integer_{op} f64.op
   fn op x -> result:f64
-    invoke integer_{op} x result ?
+    integer_{op} x result ?
 
 static for op in [add sub mul div max_first min_first]
   private ambient binary_{op} f64.op
   fn op a b:f64 -> result:f64
-    invoke binary_{op} a b result ?
+    binary_{op} a b result ?
 
 private ambient widen f64.from_f32
 fn from_f32 x:f32 -> result:f64
-  invoke widen x result ?
+  widen x result ?
 
 static for op leaf in [trunc_i32 truncate, trunc_u32 truncate_u32, trunc_u64 unsigned_truncate, trunc_i64 wide_truncate]
   private ambient leaf f64.op
   fn op x:f64 -> result
-    invoke leaf x result ?
+    leaf x result ?
 
 private ambient rounded f64.rint
 fn rint x:f64 -> result:f64
-  invoke rounded x result ?
+  rounded x result ?

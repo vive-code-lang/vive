@@ -162,21 +162,21 @@ arithmetic wrapping
 fn put(%Map)
   invoke seek() ?
   if bits != 0
-    pos += 1
+    pos++
     store data pos value ?
     return
   tmp = (mask + 1) * 6
   if !(count < tmp)
-    invoke grow() ?
+    grow()?
   invoke place() ?
-  count += 1
+  count++
   return
 
 fn get(%Map)
   seek() else failed
   guard bits == 0 -> failed, found
   found:
-  pos += 1
+  pos++
   load value data pos else failed
   return
   failed:
@@ -186,7 +186,7 @@ fn erase(%Map)
   seek() else failed
   guard bits == 0 -> failed, found
   found:
-  pos += 1
+  pos++
   load value data pos else failed
   pos = group * 2
   shl tmp tag shift
@@ -197,10 +197,10 @@ fn erase(%Map)
   while scan != group
     pos = scan * 2 + 1
     load tmp data pos else failed
-    tmp -= 1
+    tmp--
     store data pos tmp else failed
     scan = scan + 1 & mask
-  count -= 1
+  count--
   return
   failed:
   fail

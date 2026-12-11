@@ -166,13 +166,31 @@ def main(project):
     (project / "arithmetic.vive").write_text("module arithmetic;\npub fn increment(x:word) -> y:word { return x +% 1; }\n")
     (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\n"
                                        "pub fn calculate(x:word) -> y:word {\n  return a.increment(x)?;\n}\n")
-    stream = [
-        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
-        ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
-        message("shutdown", id=3), message("exit"),
-    ]
-    for values in both_modes(stream):
-        assert [r["range"]["start"] for r in values[2]] == [at(1, 7), at(1, 21), at(3, 9)]
+
+    def check_imports(sites):
+        stream = [
+            message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+            ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
+            ask(3, "references", "arithmetic", 1, 7, context={"includeDeclaration": False}),
+            message("shutdown", id=4), message("exit"),
+        ]
+        for values in both_modes(stream):
+            assert [r["range"]["start"] for r in values[2]] == sites, values[2]
+            assert [r["range"]["start"] for r in values[3]] == [sites[-1]], values[3]
+
+    check_imports([at(1, 7), at(1, 21), at(3, 9)])
+    manifest.write_text(manifest.read_text().replace('surface = ["middle.vive"]', 'core = ["middle.vive"]'))
+    (project / "middle.vive").write_text("""import arithmetic as a
+proc a in x:word out?:word ok = out err =
+  set out 5
+  return ok
+end
+proc calculate in x:word out?:word ok = out err =
+  call a.increment x out ?
+  return ok
+end
+""")
+    check_imports([at(0, 7), at(0, 21), at(6, 7)])
 
     # File-private helpers also take precedence after another file
     # publishes a procedure with the same spelling.
@@ -314,9 +332,12 @@ fn plain(x:word) -> y:word = value(x)?
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.
     manifest.write_text('[package]\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')
-    shutil.copy(HERE / "forward.vive", project)
+    source = (HERE / "forward.vive").read_text()
+    source += "fn inline_copy(src:&Pair) -> result:word = joined(src.first, src.second)?\n"
+    inline = len(source.splitlines())
+    (project / "forward.vive").write_text(source)
     stream = [message("initialize", {"capabilities": {}}, 1), message("initialized", {}), open_file("forward")]
-    for entry, line in [("copy", 13), ("relay", 15)]:
+    for entry, line in [("copy", 13), ("relay", 15), ("inline_copy", inline)]:
         stream.append(message("vive/inspect", {
             "textDocument": {**doc("forward"), "version": 1}, "entry": entry, "position": at(line - 1, 2),
             "shorten": True,
@@ -324,7 +345,7 @@ fn plain(x:word) -> y:word = value(x)?
     stream += [message("shutdown", id=2), message("exit")]
     proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True, check=True)
     values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
-    assert "shorter" not in values[13]
+    assert "shorter" not in values[13] and "shorter" not in values[inline]
     assert values[15]["shorter"]["trial"]["line"].strip() == "return joined(..)?"
 
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")

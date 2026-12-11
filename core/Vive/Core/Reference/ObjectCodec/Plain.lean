@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ObjectCodec.Image
+import Vive.Core.IR.Object.Proof
 
 namespace Vive.Core.Reference.ObjectCodec
 open Interleaving.Objects (MemberByte)

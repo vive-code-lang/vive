@@ -22,7 +22,7 @@ theorem retaining_anchors {f : α → Index → Id (ForInStep Index)} {xs : List
     (root : anchors start = a) : anchors (forIn xs start f) = a :=
   (fixed anchors stay xs start).trans root
 
-@[simp] theorem headers_anchors (idx : Index) : anchors (idx.headers docs) = anchors idx := by
+@[simp] theorem headers_anchors (idx : Index) : anchors (idx.headers docs names visibleCalls) = anchors idx := by
   unfold Index.headers; index_loops
   apply fixed anchors
   intro f i; simp only [Id.run]; split <;> rfl
@@ -68,7 +68,7 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
     simp only [Id.run,h]
     repeat' first | rfl | split
 
-@[simp] theorem headers (idx : Index) : (idx.headers docs).doc = idx.doc :=
+@[simp] theorem headers (idx : Index) : (idx.headers docs names visibleCalls).doc = idx.doc :=
   congrArg Anchors.doc (headers_anchors idx)
 
 @[simp] theorem slots (idx : Index) : (idx.frameSlots p bounds).doc = idx.doc :=

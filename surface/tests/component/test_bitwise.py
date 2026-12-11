@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from surface.tests.native import Diagnostic, Provider, check, declarations, export, load
+from surface.tests.native import Diagnostic, Provider, check, declarations, export, load, request
 from surface.tests.component.test_helper_windows import checked as checked_bytes
 
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/numeric/bitwise'
@@ -42,6 +42,23 @@ class Bitwise(unittest.TestCase):
                     if entry in ['bits_and','bits_or','bits_xor']:
                         self.assertIn({'bits_and':'and ','bits_or':'or ','bits_xor':'xor '}[entry],core)
                         self.assertNotIn('mulhi ',core)
+
+    def test_complement_uses_the_specialized_operand_width(self):
+        program = check("""module widths;
+            flip[u8](x:u8)->u8 => ~x;
+            pub small(x:u8)->word => word(flip(x));
+            pub half(x:u16)->u16 => flip(x);
+            pub signed(x:i8)->i8 => flip(x);
+            pub constant_bits()->u32 => ~0;
+        """)
+        for entry, args, value in [('small', [1], 254), ('half', [65535], 0),
+                                   ('signed', [-128], 127), ('constant_bits', [], 2**32-1)]:
+            result = request('run', **program.fields, entry=entry, inputs=args)
+            self.assertEqual(result['observation'], {'status': 'ok', 'value': value})
+
+        shadow = check('module shadow; pub domain u8=0..255; pub flip(x:u8)->u8 => ~x;')
+        result = request('run', **shadow.fields, entry='flip', inputs=[1])
+        self.assertEqual(result['observation'], {'status': 'trap'})
 
     def test_precedence_association_and_longest_logical_tokens(self):
         def expression(text):

@@ -1,14 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Ambient.Formula
 import ViveProofs.Parser.Statement
-import ViveProofs.Parser.Declarations.Lists
+import ViveProofs.Parser.Lists.Syntax
 
 /-! A formula contains one expression. Native calls may instead use
     brackets around a nonempty comma list. Both forms consume EOF. -/
 namespace ViveProofs.Parser.Ambient
 open Vive.Surface (Cursor Token Expr expression)
 open Vive.Source.Ambient (moreTerms expressions readFormulas)
-open Declarations (Commas Separated commaList_iff)
 
 abbrev Child := Cursor → Expr → Cursor → Prop
 abbrev Tree := Value 1

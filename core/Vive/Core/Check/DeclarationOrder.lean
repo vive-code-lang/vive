@@ -20,9 +20,9 @@ def dependencyLevels (records : List Record) : Option (Array Nat) :=
   let ids := Std.HashMap.ofList ((records.map (·.name)).zipIdx)
   ControlFlow.Levels.solve (fun i => rows[i]!.fields.flatMap (fun f => recordDeps f.ty)) (fun n => ids[n]?) rows.size
 
-def fieldInstances (records : Std.HashMap String Record) (caller : String) (edges : List TypeGrowth.Edge) (t : Ty) :=
+def fieldInstances (records : String → Option Record) (caller : String) (edges : List TypeGrowth.Edge) (t : Ty) :=
   t.foldNamed (fun es name args =>
-    TypeGrowth.add es caller name ((records[name]?.map Record.params).getD []) args) edges
+    TypeGrowth.add es caller name (((records name).map Record.params).getD []) args) edges
 
 private def recordGrowthError (names : Std.HashMap String Record) (e : TypeGrowth.Edge) : String := Id.run do
   let detail := TypeGrowth.why e
@@ -87,7 +87,7 @@ private theorem byLevel_perm (records : List Record) (rank : Array Nat) :
 
 /-- Acyclic declarations need only the direct dependency analysis. An
 ownership cycle also requires bounded layout and specialization growth. -/
-def orderRecords (records : List Record) (names : Std.HashMap String Record) : Result (List Record) := do
+def orderRecords (records : List Record) (names : String → Option Record) : Result (List Record) := do
   let rank ← if let some rank := dependencyLevels records then pure rank else do
     let rank ← Inline.levels records
     let edges := records.foldl (fun acc r =>

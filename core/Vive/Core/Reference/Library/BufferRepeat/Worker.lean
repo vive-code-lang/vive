@@ -3,7 +3,8 @@ import Vive.Core.Reference.Library.BufferRepeat.Loop
 
 /-! The result of one allocation request fixes the complete
     public return. Success constructs a dense buffer with exact
-    length, capacity and contents for an arbitrary seed. -/
+    length, capacity and contents. The specialized word assignment
+    requires a word seed. -/
 namespace Vive.Core.Reference.Library.BufferRepeat
 variable {n : UInt64} {v : Value} {dst : Option Value} {m : Memory} {policy : RunPolicy} {p : Checked}
 
@@ -20,13 +21,14 @@ private theorem enough (h : n ≠ 0) : 0 < n.toNat := by
   have diff : n.toNat ≠ 0 := fun e => h (UInt64.toNat_inj.mp e)
   omega
 
-theorem Worker.started (w : Worker q) (positive : n ≠ 0) :
+theorem Worker.started (w : Worker q wordCopy) (fit : Seed wordCopy v) (positive : n ≠ 0) :
     run p policy q m (fuel+3) 1 (active n v 0 {}) = run p policy q m fuel 4 (active n v 1 {}) := by
   rw [Library.step (w.site 1) zero]
   simp only [beq_iff_eq,positive,↓reduceIte]
-  rw [succeeds (w.site 2) seed,succeeds (w.site 3) (place (enough positive))]
+  rw [succeeds (w.site 2) (seed fit),succeeds (w.site 3) (place (enough positive))]
 
-theorem Worker.exec (w : Worker q) (req : Reference.request policy m n.toNat = (ok,after)) :
+theorem Worker.exec (w : Worker q wordCopy) (fit : Seed wordCopy v)
+    (req : Reference.request policy m n.toNat = (ok,after)) :
     ∃ r, Machine.exec p policy (cost ok n) (Machine.frame q (args dst n v)) [] m =
       .ok (.returned ok (slots (result dst ok n v) n v none r),after) := by
   change ∃ r, run p policy q m _ 0 (entrySlots q (args dst n v)) = _
@@ -53,17 +55,18 @@ theorem Worker.exec (w : Worker q) (req : Reference.request policy m n.toNat = (
       simp only [cost,empty,↓reduceIte]
       rw [succeeds (w.site 0) (allocate req)]
       simp only [↓reduceIte]
-      rw [w.started empty]
+      rw [w.started fit empty]
       exact ran
 
-theorem Worker.returns (w : Worker q) (req : Reference.request policy m n.toNat = (ok,after)) :
+theorem Worker.returns (w : Worker q wordCopy) (fit : Seed wordCopy v)
+    (req : Reference.request policy m n.toNat = (ok,after)) :
     Returns p policy (cost ok n) (Machine.frame q (args dst n v)) m ok (args (result dst ok n v) n v) after := by
-  obtain ⟨r,ran⟩ := w.exec req
+  obtain ⟨r,ran⟩ := w.exec fit req
   exact ⟨_,ran,local_args⟩
 
-theorem Worker.bounded (w : Worker q) :
+theorem Worker.bounded (w : Worker q wordCopy) (fit : Seed wordCopy v) :
     let reply := Reference.request policy m n.toNat
     Returns p policy 391 (Machine.frame q (args dst n v)) m reply.1 (args (result dst reply.1 n v) n v) reply.2 :=
-  (w.returns rfl).extend (cost_bound ..)
+  (w.returns fit rfl).extend (cost_bound ..)
 
 end Vive.Core.Reference.Library.BufferRepeat

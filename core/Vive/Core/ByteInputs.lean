@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.ByteInputs.Forwarding
 
 namespace Vive.Core.ByteInputs
@@ -15,7 +16,7 @@ def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
     | _ => true)
 
 def rules (proc : CheckedProc) : Rules :=
-  let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if inputAt proc s i then some i else none
+  let inputs := Analysis.Indexed.filterMap proc.decl.args fun i s => if inputAt proc s i then some i else none
   if inputs.isEmpty then [] else collectInputs inputs proc.code
 
 def prepare (p : Checked) : Summaries := p.procs.map fun proc => (proc.decl.name,rules proc)

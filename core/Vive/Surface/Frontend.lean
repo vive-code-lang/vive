@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.ModuleGraph.Capture
+import Vive.Surface.NameSupply
 import Vive.Surface.Resolve
 import Vive.Surface.Profiles.FailureScopes
 import Vive.Surface.Pipeline
@@ -75,6 +76,12 @@ def physical (p : Frontend) (targets : Std.HashMap String String := {}) :
   let linked := p.linked
   let reserved := p.provider.elim {} fun api => api.procedures
   let mut used := Std.HashSet.ofList reserved.keys
+  -- The root emits its place declarations alongside lowered value functions,
+  -- including procedures that no value function calls.
+  if let some frame := graph.frames[graph.root]? then
+    for d in frame.unit.declarations do
+      if let some proc := d.procedure then used := used.insert proc.name
+  for (_,target) in targets do used := used.insert target
   for (name,origin) in linked.origins do
     if origin.moduleName == graph.root then used := used.insert name
   let mut authoredNames : AuthoredNames := {}
@@ -89,10 +96,9 @@ def physical (p : Frontend) (targets : Std.HashMap String String := {}) :
     let mut symbol := name
     let localMember := origin.moduleName == graph.root
     if !localMember || f.templateOrigin.isSome || reserved.contains name then
-      repeat
-        symbol := s!"surface_link_{serial}"
-        serial := serial+1
-        unless used.contains symbol do break
+      let (i,fresh) := NameSupply.first used.contains "surface_link_" serial
+      symbol := fresh
+      serial := i+1
       used := used.insert symbol
     if !localMember || symbol != origin.name then
       authoredNames := authoredNames.insert symbol (origin.path, origin.name)

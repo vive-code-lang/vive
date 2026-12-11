@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.OperandTypes
-import ViveProofs.CoreSyntax.Decode.Words
+import Vive.Core.Check.Operands
+import ViveProofs.CoreSyntax.Header.Clauses
 import ViveProofs.CoreSyntax.Physical.Word
 import ViveProofs.CoreSyntax.Argument
 
@@ -9,7 +9,7 @@ import ViveProofs.CoreSyntax.Argument
     a checked literal or a named word in that list. -/
 namespace ViveProofs.CoreSyntax.SystemOp
 open Vive.Core
-open Check (OperandScope resolveOp)
+open Check (OperandScope)
 
 def names (d : Proc) := d.slots.map (·.name)
 

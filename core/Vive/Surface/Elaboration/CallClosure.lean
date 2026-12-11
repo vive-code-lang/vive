@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Vive.Analysis.Unseen
 
 namespace Vive.Surface.Elaboration.CallClosure
 
@@ -9,24 +9,6 @@ abbrev Names := Std.HashSet String
 /-- Visit a procedure, pushing its successors onto the current stack
     and collecting references to entries of the next graph. -/
 abbrev Visit (α : Type) := α → List String → Names → Except String (List String × Names)
-
-private def unseen (index : Index α) (seen : Names) :=
-  index.keys.filter fun name => !seen.contains name
-
-private theorem fewer (index : Index α) (seen : Names) (name : String)
-    (known : index[name]? = some v) (fresh : ¬seen.contains name) :
-    (unseen index (seen.insert name)).length < (unseen index seen).length := by
-  let keep := fun k => !(name == k)
-  have has : index[name]?.isSome := by simp [known]
-  have mem : name ∈ index := by simpa using has
-  have h : name ∈ unseen index seen := by simp [unseen,Std.HashMap.mem_keys,mem,fresh]
-  have eq : unseen index (seen.insert name) = (unseen index seen).filter keep := by
-    simp [unseen,keep,List.filter_filter,Std.HashSet.contains_insert,Bool.not_or]
-  rw [eq]
-  refine Nat.lt_of_le_of_ne (List.length_filter_le ..) ?_
-  intro same
-  have := List.length_filter_eq_length_iff.mp same name h
-  simp [keep] at this
 
 /-- Each distinct procedure is inspected once, including in a recursive
     group. A new visit decreases the number of unvisited indexed
@@ -44,9 +26,11 @@ def walk (index : Index α) (visit : Visit α) (seen : Names) (pending : List St
         match visit v rest roots with
         | .error e => .error e
         | .ok (next, out) => walk index visit (seen.insert name) next out
-termination_by ((unseen index seen).length,pending.length)
+termination_by ((Analysis.unseen index.keys seen).length,pending.length)
 decreasing_by
   · exact Prod.Lex.right _ (by simp)
-  · exact Prod.Lex.left _ _ (fewer index seen name _known (by assumption))
+  · have mem : name ∈ index.keys := by
+      simp [Std.HashMap.mem_keys,Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,_known]
+    exact Prod.Lex.left _ _ (Analysis.unseen_insert_lt mem (by assumption))
 
 end Vive.Surface.Elaboration.CallClosure

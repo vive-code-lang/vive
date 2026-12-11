@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Module.Frame
+import Vive.Surface.Frame.Heads
 import ViveProofs.Grammar.ParserTokens
 import ViveProofs.Grammar.Keywords
 import ViveProofs.Grammar.Layout
@@ -22,7 +22,7 @@ inductive Profile where
     productions in Surface S0. -/
 def Profile.ofText (text : String) : Profile :=
   if Vive.Surface.Frame.isModule text then .mixed
-  else if Vive.Source.isSurface text then .value
+  else if Vive.Surface.Preamble.value text then .value
   else .logical
 
 def Profile.lex (profile : Profile) (path text : String) (firstLine : Nat := 1) : Except String (Array Token) :=

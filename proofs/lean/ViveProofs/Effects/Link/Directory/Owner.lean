@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Link.Directory.Names
+import ViveProofs.Text.Qualified
 
 /-! The retrieved resolver scope belongs to the original
     unit when module names are distinct. The qualification
@@ -47,12 +48,22 @@ theorem location (state : Matches s u) (ok : member (Names.collect g) s t = .ok 
     locate u t.text = (owner.unit.parsed.name.text,n) := by
   unfold member at ok
   unfold locate
-  split at ok
-  · rename_i parts
+  cases found : Vive.Identifier.qualified t.text with
+  | none =>
+    have parts : t.text.splitOn "." = [t.text] := (Text.splitOn_one _ '.').mpr ⟨rfl,Text.unqualified_iff.mp found⟩
+    simp only [found] at ok
     rw [parts]
     cases Except.ok.inj ok
     rw [state.unit]
-  · rename_i alias key_ parts
+  | some parts =>
+    obtain ⟨alias,key_⟩ := parts
+    simp only [found] at ok
+    split at ok <;> try contradiction
+    rename_i plain
+    simp only [pure_bind] at ok
+    obtain ⟨full,tail⟩ := Text.qualified_iff.mp found
+    have parts : t.text.splitOn "." = [alias,key_] := (Text.splitOn_two _ '.').mpr
+      ⟨by simp [full],(Text.contains_false ..).mp (Bool.eq_false_iff.mpr plain),tail⟩
     rw [parts]
     dsimp only
     rw [←state.labels,Std.HashMap.contains_eq_isSome_getElem?]
@@ -72,6 +83,5 @@ theorem location (state : Matches s u) (ok : member (Names.collect g) s t = .ok 
     split at ok <;> try contradiction
     cases Except.ok.inj ok
     rw [label,←state.imports,Std.HashMap.getD_eq_getD_getElem?,dst,Option.getD_some]
-  · contradiction
 
 end ViveProofs.Effects.Link.Directory

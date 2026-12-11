@@ -10,13 +10,12 @@ namespace ViveProofs.Parser.Frames.Interfaces
 open Vive.Surface (Parse Cursor Token)
 open Vive.Surface.Frame hiding name Declaration
 open Vive.Source (Declaration Line)
-open Declarations (name_iff names_iff Separated)
 open Operands (Operand)
 open Data (declarationLine)
 
 inductive Parameters (s : Cursor) : List String → Cursor → Prop
   | absent (no : (token s).text ≠ "<") : Parameters s [] s
-  | names (op : (token s).text = "<") (params : Separated Declarations.Name (advance s) xs u)
+  | names (op : (token s).text = "<") (params : Separated LocatedName (advance s) xs u)
       (cl : (token u).text = ">") : Parameters s (xs.map (·.text)) (advance u)
 
 theorem parameters_iff : Reads Interface.parameters s vals t ↔ Parameters s vals t := by
@@ -45,12 +44,12 @@ theorem Kind.span (h : Kind s k t) : Span s t := by
   · exact .refl
 
 def Assignment (file : Option String) (s : Cursor) (value : Line) (t : Cursor) :=
-  ∃ k u, Kind s k u ∧ ∃ name v, Declarations.Name u name v ∧ (token v).text = "=" ∧
+  ∃ k u, Kind s k u ∧ ∃ name v, LocatedName u name v ∧ (token v).text = "=" ∧
     ∃ target, Operand [";","}"] (advance v) target t ∧ declarationLine file name [k,name.text,target] = value
 
 theorem assignment_iff : Reads (Interface.assignment file) s value t ↔ Assignment file s value t := by
   by_cases b : (token s).text = "type" <;>
-    simp [b,Interface.assignment,Assignment,Kind,accept_bind,←name_iff,Operands.operand_iff,and_assoc,exists_and_left]
+    simp [b,Interface.assignment,Assignment,Kind,accept_bind,←locatedName_iff,Operands.operand_iff,and_assoc,exists_and_left]
 
 theorem Assignment.span (h : Assignment file s x t) : Span s t := by
   obtain ⟨_,_,kind,_,_,name,_,_,target,_⟩ := h
@@ -70,11 +69,11 @@ theorem Implementation.span (h : Implementation file s d t) : Span s t := by
   exact (((params.span.trans n.span.1).trans .advance).trans ty.span).trans (rows.span (fun x => x.span))
 
 def Alternative (file : Option String) (s : Cursor) (value : Line) (t : Cursor) :=
-  ∃ n u, Declarations.Name s n u ∧ (token u).text = ":" ∧
+  ∃ n u, LocatedName s n u ∧ (token u).text = ":" ∧
     ∃ ty, Operand [",",";","}"] (advance u) ty t ∧ declarationLine file n [n.text,ty] = value
 
 theorem alternative_iff : Reads (Interface.alternative file) s line t ↔ Alternative file s line t := by
-  simp [Alternative,Interface.alternative,←name_iff,Operands.operand_iff,and_assoc,exists_and_left]
+  simp [Alternative,Interface.alternative,←locatedName_iff,Operands.operand_iff,and_assoc,exists_and_left]
 
 theorem Alternative.span (h : Alternative file s x t) : Span s t := by
   obtain ⟨_,_,n,_,_,ty,_⟩ := h
@@ -93,12 +92,12 @@ theorem Cases.span (h : Cases file s vals t) : Span s t := by
   · exact .advance
 
 def NamedDynamic (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
-  ∃ n u, Declarations.Name s n u ∧ (token u).text = "=" ∧
+  ∃ n u, LocatedName s n u ∧ (token u).text = "=" ∧
     ∃ ty v, Operand ["{",";"] (advance u) ty v ∧ ∃ rows, Cases file v rows t ∧
       Interface.dynamicDeclarations file vis n ty rows = ds
 
 theorem namedDynamic_iff : Reads (Interface.namedDynamic file vis) s ds t ↔ NamedDynamic file vis s ds t := by
-  simp [NamedDynamic,Interface.namedDynamic,←name_iff,Operands.operand_iff,cases_iff,and_assoc,exists_and_left]
+  simp [NamedDynamic,Interface.namedDynamic,←locatedName_iff,Operands.operand_iff,cases_iff,and_assoc,exists_and_left]
 
 theorem NamedDynamic.span (h : NamedDynamic file vis s ds t) : Span s t := by
   obtain ⟨_,_,n,_,_,_,ty,_,rows,_⟩ := h

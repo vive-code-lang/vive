@@ -6,7 +6,7 @@ namespace Birth
 
 open System (Row)
 open Table (Flow)
-open Scheduler (Activation World Task)
+open Scheduler (Activation World Task epoch)
 open Interleaving (hit)
 open FrameOccupancy.Composition (source_slot reserve_step)
 variable {p : Checked} {ss us : Slots} {rs ts : Array Row} {i j y n : Nat}

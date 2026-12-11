@@ -2,7 +2,6 @@
 import ViveProofs.CoreSyntax.StorageOp.Sparse.Resolution
 import ViveProofs.CoreSyntax.StorageOp.Sparse.Lexical
 import ViveProofs.CoreSyntax.StorageOp.Routing
-import ViveProofs.CoreSyntax.StorageOp.Nominals
 import ViveProofs.CoreSyntax.Ebnf.StorageOp.Catalog
 
 /-! The slots namespace in the top-level instruction resolver
@@ -26,11 +25,5 @@ theorem syntax_iff (r : Ebnf.StorageOp.Link g) (tag : Prefix "slots." k) (names 
   rw [checked_iff tag]
   have rule := r.category (ws := k::args) (show slotOps ∈ sections by simp [sections,moreOps])
   exact ⟨fun h => ⟨rule.mpr (lexical names data h),h⟩,And.right⟩
-
-theorem frontend_iff (r : Ebnf.StorageOp.Link g) (linked : Vive.Frontend.declarations ms = .ok out)
-    (tag : Prefix "slots." k) (names : Names s) :
-    resolveOp out.program s (k::args) = .ok op ↔ Ebnf.Accepts g (.ref "storage-slot-op") (k::args) ∧
-      Meaning out.program.records s (k::args) op :=
-  syntax_iff r tag names (fields linked)
 
 end ViveProofs.CoreSyntax.StorageOp.Sparse

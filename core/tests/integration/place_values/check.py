@@ -45,6 +45,11 @@ def main():
         for enabled, expected in [(1, 43), (0, 91)]:
             dest = U(91)
             assert discarded(42, enabled, c.byref(dest)) == bool(enabled) and dest.value == expected
+        classified = native(root, 'classified', U)
+        for offset, value in ((0, 0), (1, 2), (2, None)):
+            dest = U(91)
+            assert classified(offset, c.byref(dest)) == (value is not None)
+            assert dest.value == (91 if value is None else value)
         held = native(root, 'held', U, U)
         whole = native(root, 'whole_then_field', U)
         borrowed = native(root, 'read_held_field', U)
@@ -55,15 +60,20 @@ def main():
         policy = HERE/'policy.vive'
         distinct = native(root, 'distinct', U, U, source=policy)
         stored_keys = native(root, 'stored_keys', U, U, source=policy)
-        copied = native(root, 'copy_rows', U, source=HERE/'copy_elements.vive')
+        copies = HERE/'copy_elements.vive'
+        copied = native(root, 'copy_rows', U, source=copies)
+        repeated = native(root, 'last_repeated', U, U, source=copies)
         result = U()
+        assert repeated(5, 2**64 - 1, c.byref(result)) and result.value == 2**64 - 1
         view = (c.POINTER(BYTE), c.c_size_t)
         assembled = native(root, 'assembled', *view, *view, U)
         prefixes = native(root, 'prefixes', U, U)
         grid = native(root, 'read_grid', U, U, U)
         pick = native(root, 'read_row', U)
-        report = json.loads(run(TOOLS / 'vive', 'coverage', SOURCE, 'read_row'))
-        assert report['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
+        for source, entry in ((SOURCE, 'read_row'), (copies, 'last_repeated')):
+            report = json.loads(run(TOOLS / 'vive', 'coverage', source, entry))
+            proof = report['exports'][0]['proofs']['sourceFramed']
+            assert proof['status'] == 'proved', proof['firstUnsupported']
         for n, expected in ((1, 7), (2, 2)):
             assert pick(n, c.byref(result)) and result.value == expected
             assert json.loads(run(TOOLS / 'vive', 'run', SOURCE, 'read_row', str(n)))['result'] == expected

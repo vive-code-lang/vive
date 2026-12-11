@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Receipts
 import Vive.Core.Reference.Provider.Invocation
-import Vive.Memory
+import Vive.Memory.Runtime
 
 /-! An invocation tree extracted from a completed scheduled worker.
     Calls use the actual prepared inputs and returned slots. Nested

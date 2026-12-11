@@ -29,10 +29,10 @@ theorem named (m : .named n ts ∈ terms t) : n ∈ recordDeps t := by
 termination_by sizeOf t
 decreasing_by exact Typing.Nominals.smaller h
 
-abbrev Records := Std.HashMap String Record
+abbrev Records := String → Option Record
 
 private def own (ns : Records) (caller : String) :=
-  Typing.Nominals.onNamed fun es n args => TypeGrowth.add es caller n ((ns[n]?.map Record.params).getD []) args
+  Typing.Nominals.onNamed fun es n args => TypeGrowth.add es caller n (((ns n).map Record.params).getD []) args
 
 private theorem instances (ns caller es t) :
     fieldInstances ns caller es t = (terms t).foldl (own ns caller) es :=
@@ -64,7 +64,7 @@ private theorem keeps (ns caller) (t : Ty) (es) : es ⊆ fieldInstances ns calle
   exact accumulate (fun u _ => retained ns caller u) es
 
 theorem supplies (ns caller) (site : .named n args ∈ terms t) (es) :
-    TypeGrowth.Supplies (fieldInstances ns caller es t) caller n ((ns[n]?.map Record.params).getD []) args := by
+    TypeGrowth.Supplies (fieldInstances ns caller es t) caller n (((ns n).map Record.params).getD []) args := by
   intro e h
   rw [instances]
   exact cover (fun u _ => retained ns caller u) site (fun _ => TypeGrowth.supplies _ _ _ _ _ h) es
@@ -76,7 +76,7 @@ private theorem swap {xs : List α} {ys : List β} (mem : (x,y) ∈ xs.zip ys) :
   induction xs generalizing ys <;> cases ys <;> simp_all
   rcases mem with ⟨rfl,rfl⟩ | later <;> simp_all
 
-def Named (rs : List Record) (ns : Records) := ∀ n, ns[n]? = findDecl? rs Record.name n
+def Named (rs : List Record) (ns : Records) := ∀ n, ns n = findDecl? rs Record.name n
 
 theorem covered (names : Named rs ns) : Typing.Nominals.dependencies rs ⊆ edges rs ns := by
   intro e m
@@ -158,10 +158,10 @@ end NominalGrowth
 
 theorem records_ranked (ok : checkRecords p = .ok sorted) :
     ∃ r, Typing.Nominals.Ranked p.records r ∧ Typing.Nominals.Ranked sorted r := by
-  have unique := records_distinct ok
-  obtain ⟨_,_,rest⟩ := Result.bind_ok ok
+  obtain ⟨_,checked,rest⟩ := Result.bind_ok ok
+  obtain ⟨unique,rfl⟩ := Analysis.NameIndex.checked_iff.mp checked
   obtain ⟨_,_,order_⟩ := Result.bind_ok rest
-  obtain ⟨r,ranked⟩ := NominalGrowth.ordered unique (indexed_findDecl? unique) order_
+  obtain ⟨r,ranked⟩ := NominalGrowth.ordered unique (fun n => (findDecl?_eq _ _ n).symm) order_
   exact ⟨r,ranked,NominalGrowth.perm ranked unique (orderRecords_perm order_).symm⟩
 
 theorem records_admitted (ok : checkDeclarations p locals recheck = .ok rs) : Typing.Nominals.Admitted rs := by

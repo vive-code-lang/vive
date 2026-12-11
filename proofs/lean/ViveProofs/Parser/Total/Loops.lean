@@ -74,7 +74,7 @@ theorem After.reference (term : Terminal base.tokens) : After base Vive.Surface.
   resolve tail
 
 theorem After.payloads (term : Terminal base.tokens) : After base Vive.Surface.Parser.patternPayloads := by
-  unfold Vive.Surface.Parser.patternPayloads
+  unfold Vive.Surface.Parser.patternPayloads Vive.Surface.Parser.commaList
   resolve
 
 theorem After.typeRef (term : Terminal base.tokens) : After base Vive.Surface.typeRef := by

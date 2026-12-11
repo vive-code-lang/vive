@@ -4,6 +4,7 @@ import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Reference.Typing.Simple
 import Vive.Core.Disposal.Specialization
+import Vive.Core.Loans.Shared
 
 /-! Host records carry the borrowed product declared by the provider.
     An inline byte decoder uses its full object descriptor. -/

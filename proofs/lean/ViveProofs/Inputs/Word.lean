@@ -14,9 +14,9 @@ private theorem actual (args : List Nat) :
   cases eq
   exact h j (List.mk_mem_zipIdx_iff_getElem?.mp m)
 
-private theorem step (xs : WordSlots) (op : Instr) :
-    Ready p (wordStep xs op) i ↔ Ready p xs i ∧ Kind.word.permits p i op := by
-  unfold wordStep
+private theorem retained (xs : WordSlots) (op : Instr) :
+    Ready p (retainWords xs op) i ↔ Ready p xs i ∧ Kind.word.permits p i op := by
+  unfold retainWords
   split
   · rename_i name ts args w yes no
     rw [call,actual]
@@ -30,11 +30,20 @@ private theorem step (xs : WordSlots) (op : Instr) :
     · assumption
   · rw [Kind.permits.eq_4] <;> first | assumption | simp
 
+private theorem step (xs : WordSlots) (op : Instr) :
+    Ready p (wordStep xs op) i ↔
+      (Ready p xs i ∧ addressed? op ≠ some i) ∧ Kind.word.permits p i op := by
+  unfold wordStep
+  cases addressed? op <;> simp [disabled,retained,eq_comm,and_comm,and_left_comm,and_assoc]
+
 private theorem process (xs : WordSlots) (code : List Instr) :
-    Ready p (code.foldl wordStep xs) i ↔ Ready p xs i ∧ ∀ ins ∈ code, Kind.word.permits p i ins := by
+    Ready p (code.foldl wordStep xs) i ↔
+      (Ready p xs i ∧ AddressFree code i) ∧ ∀ ins ∈ code, Kind.word.permits p i ins := by
+  unfold AddressFree
   induction code generalizing xs with
   | nil => simp
-  | cons ins rest ih => rw [List.foldl_cons,ih,step,List.forall_mem_cons,and_assoc]
+  | cons ins rest ih =>
+    simp only [List.foldl_cons,ih,step,List.forall_mem_cons,and_comm,and_left_comm,and_assoc]
 
 private theorem empty {xs : WordSlots} (no : xs.all Option.isNone) : ¬Ready p xs i := by
   rintro ⟨vs,hit,_⟩

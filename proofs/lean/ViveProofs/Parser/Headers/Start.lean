@@ -41,9 +41,10 @@ theorem Generic.bound (h : Generic ts i d j) (here : i < ts.size) : j < ts.size 
 def word (ts : Array Token) (i : Nat) := ts[i]?.map (·.text)
 
 theorem name_index (ts : Array Token) : nameIndex ts =
-    if word ts 0 = some "private" ∨ word ts 0 = some "policy" then 2 else 1 := by
+    if (word ts 0 = some "private" ∨ word ts 0 = some "policy" ∨ word ts 0 = some "pub") ∧
+        word ts 1 = some "fn" then 2 else 1 := by
   unfold nameIndex word
-  cases ts[0]? <;> simp
+  cases ts[0]? <;> cases ts[1]? <;> simp
 
 def Start (ts : Array Token) (i : Nat) :=
   let first := nameIndex ts + 1
