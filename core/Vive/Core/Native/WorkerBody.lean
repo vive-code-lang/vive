@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.Loops.Columns
 import Vive.Core.BufferRepeat
 import Vive.Core.Native.Debug
 import Vive.Core.Native.LoopFma
