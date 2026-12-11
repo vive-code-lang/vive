@@ -163,3 +163,6 @@ band uses the third and tenth ordered ratios out of twelve; it describes
 one host and module, not a guarantee for editor workloads. The two arms
 use different native entry points; their end-to-end difference cannot be
 attributed solely to parsing.
+
+The [compiled run and raw samples](../../../../benchmarks/results/2026-12-11-surface-compiled-edit/README.md)
+show complete report agreement, but neither edit state met that threshold.

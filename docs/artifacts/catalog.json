@@ -1,4 +1,13 @@
 {
+  "surface-compiled-edit": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-compiled-edit-20261211.tar.gz",
+      "source_revision": "5a2aaa63c35d8e9bb27e6ceda9fc380f5bea6320",
+      "directory": "surface/tests/editing/diagnostic-islands",
+      "bytes": 5289
+    }
+  ],
   "surface-diagnostic-snapshot": [
     {
       "tag": "evidence-2026-11-05",
