@@ -130,31 +130,35 @@ private def addExit (old : Option State) (value : State) : Option State :=
 /-- Contract deterministic local steps. Entry stays at index zero, all
     return sites with the same exit coincide, and local cycles stay cycles. -/
 private def compact (nodes : Array Node) : Array Node := Id.run do
-  let mut entry := Array.replicate nodes.size none
-  let mut exits : Array (Option Nat) := #[none,none]
-  for start in [:nodes.size] do
-    let mut here := start
-    let mut trail := []
-    while entry[here]!.isNone do
-      entry := entry.set! here (some here)
-      match nodes[here]! with
-      | .next [dst] =>
-        trail := here :: trail
-        here := dst
-      | .ret ok =>
-        let dest := exits[ok.toNat]!.getD here
-        entry := entry.set! here (some dest)
-        exits := exits.set! ok.toNat (some dest)
-      | _ => break
-    for i in trail do entry := entry.set! i entry[here]!
-  let mut index := Array.replicate nodes.size none
+  -- Compact indices are strictly below the number of original nodes.
+  let unseen := nodes.size
+  let mut entry := Array.replicate nodes.size unseen
+  let mut exits := #[unseen,unseen]
   let mut body := #[]
-  for target in entry do
-    let i := target.get!
-    if index[i]!.isNone then
-      index := index.set! i (some body.size)
-      body := body.push nodes[i]!
-  return body.map (Node.rename id fun pc => index[entry[pc]!.get!]!.get!)
+  for start in [:nodes.size] do
+    if entry[start]! != unseen then continue
+    let fresh := body.size
+    let mut here := start
+    while entry[here]! == unseen do
+      entry := entry.set! here fresh
+      match nodes[here]! with
+      | .next [dst] => here := dst
+      | .ret ok =>
+        let prior := exits[ok.toNat]!
+        if prior == unseen then exits := exits.set! ok.toNat fresh
+        else entry := entry.set! here prior
+      | _ => break
+    -- Keep the reserved index at a new endpoint or cycle. Only paths
+    -- ending at an earlier endpoint need to redirect their local steps.
+    let dest := entry[here]!
+    if dest == fresh then body := body.push nodes[here]!
+    else
+      let mut pc := start
+      while pc != here do
+        entry := entry.set! pc dest
+        let .next [dst] := nodes[pc]! | unreachable!
+        pc := dst
+  return body.map (Node.rename id fun pc => entry[pc]!)
 
 private def Program.sites (p : Program) (pc : Nat) : List Nat :=
   if let some j := p.joins[pc]? then [j.leftPC,j.rightYes]
