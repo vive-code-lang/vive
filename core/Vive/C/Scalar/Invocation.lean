@@ -45,7 +45,7 @@ def wordTemporary (ts : Tokens) : Option (CType × Place × Tokens) := do
     | "uint32_t" => some CType.u32
     | "uint64_t" => some CType.u64
     | _ => none
-  let (.load (.outer p), .symbol "}" :: .symbol ")" :: tail) ← head (2*ts.length+1) {} ts | none
+  let (.load (.outer p), .symbol "}" :: .symbol ")" :: tail) ← operand {} ts | none
   return (carrier,p,tail)
 
 def callHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (String × List α × Tokens)

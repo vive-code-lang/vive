@@ -132,23 +132,25 @@ def event (w : Resources) (who : Actor) (e : Event) : Result (List (Bool × Reso
 
 /-- The silent closure contains every finite caller-local path, including
     paths through cycles. Stopping at a visible action preserves its order. -/
-def quiet (m : Network C) (at_ : C) : Result (List C) :=
-  match m.head at_ with
+abbrev Action.quiet : Action C → Result (List C)
   | .silent [] => .error "a local path has no continuation"
   | .silent xs => .ok xs
   | .unknown why => .error why
   | _ => .ok []
 
-def boundary (m : Network C) (at_ : C) : Option (Cursor C) :=
-  match m.head at_ with
+abbrev Action.boundary (at_ : C) : Action C → Option (Cursor C)
   | .silent .. | .unknown .. => none
   | _ => some (.run at_)
 
+def quiet (m : Network C) (at_ : C) := (m.head at_).quiet
+
+def boundary (m : Network C) (at_ : C) := (m.head at_).boundary at_
+
 variable {C : Type} [DecidableEq C] [Hashable C]
 
-def frontier (m : Network C) (at_ : C) : Result (List (Cursor C)) := do
-  let reachable ← Analysis.Reachable.reachableFromRoots [at_] (quiet m)
-  return reachable.filterMap (boundary m)
+def frontier (m : Network C) (at_ : C) : Result (List (Cursor C)) :=
+  Analysis.Reachable.collectFromRoots [at_] (fun b => (b,m.head b)) (fun r => r.2.quiet)
+    (fun r => (r.2.boundary r.1).toList)
 
 def spawn (w : World C) (who : Actor) (pc left right : C) : World C :=
   let parent := update w who (.join pc)
