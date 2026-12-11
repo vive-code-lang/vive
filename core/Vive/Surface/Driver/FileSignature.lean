@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.AuthoredFrames
 import Vive.Surface.Driver.FrameInput
-import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Driver.ScalarSignature
 
 namespace Vive.Surface.Driver
@@ -29,7 +28,7 @@ private def fileSignatures (files : Source.Files) (only : Option String) (fronte
   let forms := visibleTemplates imports path only ++ visibleTemplates groups path (only.map Logical.publicKey)
   let values := (frontend?.map fun p => scalarSignatureInfos {toFrontend := p} only).getD #[]
   let authored := AuthoredFrames.ofFiles files frontend? path scope
-  let types := sourceTypeNames scope
+  let types := fileTypeNames files scope
   let infos ← match only with
     | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c types
     | some target => do

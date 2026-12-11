@@ -347,6 +347,34 @@ fn observe(x:word) -> y:word = x.read()?
     ]):
         assert values[2]["uri"] == doc("fresh")["uri"], values[2]
 
+    # Three nominal Rows, two aliases and one type known only through a field.
+    local = "fn add(a:Row, b:source.Row) -> word = a.x +% b.item.x;"
+    caller = "pub fn sum(c:Row, d:q.Row) -> word = add(c,d)? +% source.last(d.item,d.item)?;"
+    files = {
+        "leaf": "pub struct Row { x:word; }",
+        "box": "import leaf as l;\npub record Row { item:l.Row; }\npub fn last(a b:l.Row) -> word = b.x;",
+        "main": f"import box as source; import box as q;\npub record Row {{ x:word; }}\n{local}\n{caller}",
+    }
+    for name, body in files.items():
+        (project / (name + ".vive")).write_text(f"module {name};\n{body}\n")
+    manifest.write_text('[package]\nname="rows"\nversion="1"\n' + "".join(
+        f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in files))
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("main"),
+        ask(2, "hover", "main", 4, caller.index("add")),
+        ask(3, "hover", "main", 3, local.index(".Row") + 1),
+        ask(4, "signatureHelp", "main", 4, caller.rindex("d.item")),
+        ask(5, "definition", "main", 3, local.rindex("x")),
+        ask(6, "completion", "main", 4, caller.index("add")),
+        message("shutdown", id=7), message("exit"),
+    ]):
+        assert values[2]["contents"]["value"] == "add(a: Row, b: q.Row) -> word", values[2]
+        assert values[3]["contents"]["value"] == "record q.Row item:leaf.Row", values[3]
+        assert values[4]["signatures"][0]["label"] == "source.last(a: leaf.Row, b: leaf.Row) -> word", values[4]
+        assert values[5]["uri"] == doc("leaf")["uri"], values[5]
+        labels = {v["label"] for v in values[6]}
+        assert {"source.Row", "q.Row"} <= labels and "leaf.Row" not in labels, labels
+
     # Lowering replaces the child inputs with one owner and two bounds each.
     manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')
     public = "fn choose(edit left right:mutslice<word>) -> count:word = right.len"
