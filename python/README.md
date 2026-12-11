@@ -398,7 +398,10 @@ For a package, `vive.export_package("packet", "raw-package")` writes the
 units reachable from the manifest exports and `package.h`. Repeating
 the call removes obsolete files marked as generated. Read the C
 filenames from `units` and the required runtime filenames from `runtime`. Both
-export APIs report the transitive inputs in `sources`. C generation needs
+export APIs report the transitive inputs in `sources`. For packages,
+this includes the paths used to reach each manifest and its resolved path.
+If `packet/` or a dependency is a symlink, switching to another checkout
+triggers a [live rebuild](#rebuild-on-edits-with-ninja). C generation needs
 source for every reachable worker. A dependency available only as a
 prebuilt object can participate in a native library build.
 

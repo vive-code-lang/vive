@@ -193,7 +193,7 @@ def exercise(work):
     src = work / "index.vive"
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
-    stage_native(work, package, src)
+    stage_native(work, package, trial, src)
     check_standalone(work)
     check_std_import(work / "example project")
     channel_layouts(work)
@@ -480,7 +480,7 @@ fn run callback
     assert events == [1, 2]
 
 
-def stage_native(work, package, src):
+def stage_native(work, package, trial, src):
     bundle = work / "staged"
 
     def stage(name, source, *args):
@@ -555,7 +555,7 @@ target_compile_features(consumer PRIVATE c_std_11 cxx_std_20)
 target_compile_options(consumer PRIVATE -fno-fast-math -ffp-contract=off)
 if(VIVE_MODULE)
   include("${VIVE_MODULE}")
-  vive_generate("../packet" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
+  vive_generate("../active" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
   vive_generate("../rows.vive" "${CMAKE_CURRENT_SOURCE_DIR}/rows" convert=vive_convert)
 endif()
 foreach(group packet map rows ieee objects data)
@@ -594,6 +594,8 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
         subprocess.run([directory / "consumer", *args], check=True)
 
     env = dict(os.environ, XDG_CACHE_HOME=str(work))
+    active = work / "active"
+    active.symlink_to(package)
     build = work / "build"
     configure(build, "-G", "Ninja", f"-DVIVE_MODULE={vive.cmake}", f"-DPython3_EXECUTABLE={sys.executable}")
     run(build)
@@ -631,6 +633,14 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     selected.symlink_to(upward)
     run(build, "edited")
     override.unlink()
+    run(build, "edited")
+
+    # Both manifests are older than the build. Only the project link changes.
+    active.unlink()
+    active.symlink_to(trial)
+    run(build)
+    active.unlink()
+    active.symlink_to(package)
     run(build, "edited")
 
     bundle = bundle.rename(work / "native sources")
