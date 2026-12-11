@@ -106,10 +106,10 @@ so the token-origin result does not extend to every logical selector.
   source spelling (VC-012, VC-018).
 - If an [optimizer snapshot](../migration.md#refresh-a-saved-optimizer-case)
   reports a changed frame or instruction template, keep the original.
-  This can affect `rank_idct`, bit masks and CRC32 workers. Also
-  refresh draft 490 captures of `nameof(Kind, i)` with a runtime tag,
-  even if replay accepts them. A saved block can read a wider offset
-  than the rebuilt name table holds and refuse a valid tag. Run
+  This can affect `rank_idct`, bit masks and CRC32 workers. A runtime
+  `nameof(Kind, i)` with equally spaced, nonconsecutive tags can
+  also need fewer slots. For consecutive tags, spelling offsets
+  remain eight bytes wide. Run
   `./dev opt refresh FILE.vir --out NEW.vir`, then reapply any
   block edits to the new file and replay it (VC-019).
 - In [wait analysis](../../core/std/sync.md), `coverage --waits`
@@ -11073,3 +11073,5 @@ Interface review at `12a8eded5c82c8b29c2bb36e27339444db4ee3b5`: Reviewed VC-001,
 Interface review at `c5a555af1fc07a9c177a09f238bf620364a42eec`: Reviewed VC-009 and VC-013. Native link plans include implicit releases when protecting enclosing control scopes. Ordinary cleanup keeps its effect-free exit path.
 
 Interface review at `5b54cc6de4267a390b1e92d80f81709b233f1de0`: Reviewed draft 491 source, slot access and package changes across the compiler, interface readers, runtime headers, proof modules and their independent clients.
+
+Interface review at `caea8723c6df46b5be1aca2260d70bd88c0aac60`: Reviewed VC-001 and VC-019. Consecutive code names retain word offsets. Strided tags use compact offsets. The spelling proof, saved frames, three benchmark proof clients, the library reader and the independent diagnostic comparison now use the reviewed compiler interfaces.
