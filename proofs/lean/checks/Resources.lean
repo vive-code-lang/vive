@@ -76,6 +76,17 @@ run_cmd
     let ds := unit.definitions.map (·.replace before after_)
     if (Compiler.Rendered.Releases.validate l { unit with definitions := ds }).isOk then
       throwError "accepted an altered destructor call or successor"
+  -- The final profile alone selects an altered callee.
+  let branch := "#if !VIVE_OBSERVE && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__) && defined(VV_BIG_WORD)"
+  let change (line : String) :=
+    let other := line.replace "vv_drop_1(" "vv_drop_2("
+    if line != other then
+      String.intercalate "\n" [branch,other,"#else",line,"#endif"]
+    else line
+  let ds := unit.definitions.map fun raw => String.intercalate "\n" ((raw.splitOn "\n").map change)
+  let .error why := Compiler.Rendered.Releases.validate l { unit with definitions := ds }
+      | throwError "missed a conditional destructor change"
+  unless why.reason.startsWith "ordinary/speed/swap:" do throwError "{why.reason}"
 
 run_cmd
   let source ← Compiler.load "../../core/tests/integration/objects/packets.vive"

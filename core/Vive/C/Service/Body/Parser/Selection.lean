@@ -18,11 +18,17 @@ private def quoted : List String → Option Tokens
     return xs ++ [.symbol field] ++ (← quoted args)
   | _ => none
 
-def original (profile : Vive.C.Service.Profile) (text : String) : Option String := do
+def sourceLines (text : String) : Option (List String) := do
   let hint := "#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif"
   let src ← Scalar.Lexer.functionSource (text.replace hint "")
-  let lines ← profile.preprocess src
+  Preprocessor.sourceLines src
+
+def fromLines (profile : Profile) (src : Option (List String)) : Option String := do
+  let lines ← profile.preprocessLines (← src)
   return String.intercalate "\n" lines
+
+def original (profile : Profile) (text : String) : Option String :=
+  fromLines profile (sourceLines text)
 
 def tokens (raw : String) := quoted (raw.splitOn "\"")
 
