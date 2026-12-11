@@ -28,6 +28,16 @@ def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bi
   let codes ← if Identifier.valid name && (env.getD name name).front != '[' then books.get else pure {}
   return Family.Scope.inRows codes env
 
+/-- Bind the selector in the enclosing scope. The selected row then
+    shadows that scope in its body, including braced-only names. -/
+def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
+    (env : Substitution.Bindings) : Except String Family := do
+  let (b,c) ← Pass.finish (Family.loopHead true false) {path,tokens}
+  let ts := selectionTokens env tokens c.pos
+  let scope ← selectionScope books env ts[c.pos]!.text
+  let (rows,_) ← Pass.finish (Family.selection (some scope) b.tuple b.fields.size <* expect "<eof>") {c with tokens := ts}
+  return b.family rows
+
 inductive Action
   | binding (name value : String)
   | rows (selection : Family) (test : Option Bool)
@@ -51,12 +61,7 @@ def read (path line : String) (number : Nat) (env : Substitution.Bindings)
     let _ ← Pass.finish (expect "<eof>") c
     let enabled ← StaticWord.otherwise path tokens[0]!.toSite previous
     return .rows (whenEnabled enabled) none
-  | "for" =>
-    let (_,c) ← Pass.finish (Family.binders true <* expect "in") c
-    let ts := selectionTokens env tokens c.pos
-    let scope ← selectionScope books env ts[c.pos]!.text
-    let (f,_) ← Pass.finish (familyHeader (some scope) <* expect "<eof>") {path,tokens := ts}
-    return .rows f none
+  | "for" => return .rows (← loop books path tokens env) none
   | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"
 
 end FamilyDirective

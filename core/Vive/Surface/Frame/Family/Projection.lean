@@ -61,11 +61,8 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
   return {next with stop := rows.size}
 
 def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :
-    Except String Family := do
-  let template := rowTemplate ts
-  let tokens := template.map fun t =>
-    if t.text.contains '{' then {t with text := Substitution.text t.text env} else t
-  return (← Pass.finish (familyHeader (some (Family.Scope.inRows codes env)) <* Surface.expect "<eof>") {path,tokens}).1
+    Except String Family :=
+  FamilyDirective.loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env
 
 def select (codes : Codes) (path : String) (row : ExpandedRow) (env : Substitution.Bindings) :
     Except String Family := do

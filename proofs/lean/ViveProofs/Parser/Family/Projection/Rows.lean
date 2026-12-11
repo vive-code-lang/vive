@@ -9,28 +9,14 @@ namespace ViveProofs.Parser.Family.Projection
 open Vive.Surface Vive.Surface.Frame Vive.Surface.Frame.CodeProjection
 open Vive.Core.Result (bind_ok)
 
-/-- The header reads a complete selector after substituting its outer bindings. -/
+/-- Projected rows use the same staged selector as assembly fragments. -/
 def Selected (codes : Codes) (path : String) (row : ExpandedRow)
     (env : Substitution.Bindings) (f : Family) :=
-  ∃ ts t, lexFrame path row.text row.origin.number = .ok ts ∧
-    Header (some {codes, collection := fun k => env.getD k k}) {path,tokens := (rowTemplate ts).map (fun x =>
-      if x.text.contains '{' then {x with text := Substitution.text x.text env} else x)} f t ∧
-    (token t).text = "<eof>"
-
-private theorem selected (h : select codes path row env = .ok f) : Selected codes path row env f := by
-  unfold select selectTokens at h
-  obtain ⟨ts,scan,h⟩ := bind_ok h
-  obtain ⟨⟨g,u⟩,done,h⟩ := bind_ok h
-  cases h
-  obtain ⟨t,read,eof,_⟩ := end_check.mp done
-  exact ⟨ts,t,scan,header_iff.mp read,eof⟩
+  ∃ ts, lexFrame path row.text row.origin.number = .ok ts ∧
+    Staged.Loop (Thunk.pure (.ok codes)) path (rowTemplate ts) env f
 
 theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path row env f := by
-  refine ⟨selected,?_⟩
-  rintro ⟨ts,t,scan,header_,eof⟩
-  have done := end_check.mpr ⟨t,header_iff.mpr header_,eof,rfl⟩
-  simp only [select,selectTokens,Vive.Surface.Frame.Family.Scope.inRows,scan,bind,Except.bind,done]
-  rfl
+  simp only [select,selectTokens,Selected,Layout.bind_result,Staged.loop_iff]
 
 /-- The selected header includes all physical rows of a multiline loop.
     A condition or binding sees the same preceding codebooks as a loop. -/
@@ -58,7 +44,7 @@ private theorem choice (h : action codes path lines r env prev = .ok d) (live : 
     obtain ⟨f,parsed,h⟩ := bind_ok h
     cases h
     exact .loop sel capture
-      (selected (by simpa only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] using parsed))
+      (selected_iff.mp (by simpa only [select,scanned_iff.mpr (capture.scan live),bind,Except.bind] using parsed))
   next other =>
     simp only [pure_bind] at h
     split at h

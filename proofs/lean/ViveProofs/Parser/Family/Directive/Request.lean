@@ -14,24 +14,6 @@ open Vive.Surface.Frame.FamilyDirective
 open Frame.Substitution (Bindings)
 open Frame.DeclarationFamily (BookSource)
 
-def Delimited (spec : Cursor → α → Cursor → Prop) (word : String) (start : Cursor) (v : α) (stop : Cursor) :=
-  ∃ t, spec start v t ∧ (token t).text = word ∧ advance t = stop
-
-private theorem delimited_iff {p : Parse α} (read : ∀ c v t, Reads p c v t ↔ spec c v t) :
-    Pass.finish (p <* expect word) s = .ok (v,t) ↔ Delimited spec word s v t := by
-  rw [finish_iff]
-  change Reads (p >>= fun x => expect word >>= fun _ => pure x) s v t ↔ _
-  simp [read,Delimited,and_assoc,exists_and_left]
-  constructor
-  · rintro ⟨_,u,name,assign,last,rfl⟩; exact ⟨u,name,assign,last⟩
-  · rintro ⟨u,name,assign,last⟩; exact ⟨v,u,name,assign,last,rfl⟩
-
-private theorem take_head : Pass.finish (Frame.Family.binders true <* expect "in") c = .ok (head,t) ↔
-    Delimited (Head true) "in" c head t := delimited_iff fun _ _ _ => head_iff
-
-private theorem take_family : Pass.finish (Frame.familyHeader (some scope) <* expect "<eof>") c = .ok (f,t) ↔
-    Delimited (Header (some scope)) "<eof>" c f t := delimited_iff fun _ _ _ => header_iff
-
 def Supply (books : BookSource) (env : Bindings) (name : String) (codes : Frame.Codes) :=
   if Vive.Identifier.valid name && (env.getD name name).front != '[' then books.get = .ok codes else codes = {}
 
@@ -39,6 +21,24 @@ theorem selectionScope_iff : selectionScope books env name = .ok scope ↔
     ∃ codes, Supply books env name codes ∧ Frame.Family.Scope.inRows codes env = scope := by
   unfold Supply selectionScope
   split <;> simp [Layout.bind_result,pure,Except.pure]
+
+/-- The binder belongs to the authored prefix. Only the selector at the
+    returned cursor sees the enclosing row's parameter values. -/
+def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings) (f : Frame.Family) :=
+  ∃ b t codes rows last, LoopHead true false {path,tokens:=ts} b t ∧
+    Supply books env (selectionTokens env ts t.pos)[t.pos]!.text codes ∧
+    SelectRows (some (Frame.Family.Scope.inRows codes env)) b.tuple b.fields.size
+      {t with tokens:=selectionTokens env ts t.pos} rows last ∧ (token last).text = "<eof>" ∧ b.family rows = f
+
+theorem loop_iff : Frame.FamilyDirective.loop books path ts env = .ok f ↔ Loop books path ts env f := by
+  unfold Frame.FamilyDirective.loop Loop
+  simp only [Layout.bind_result,Prod.exists,selectionScope_iff,end_check,selectRows_iff]
+  simp only [finish_iff,loopHead_iff,pure,Except.pure,Except.ok.injEq,exists_and_left]
+  constructor
+  · rintro ⟨b,t,head,_,⟨codes,ok,rfl⟩,rows,_,⟨u,tail,eof,_⟩,eq⟩
+    exact ⟨b,t,head,codes,ok,rows,u,tail,eof,eq⟩
+  · rintro ⟨b,t,head,codes,ok,rows,u,tail,eof,eq⟩
+    exact ⟨b,t,head,_,⟨codes,ok,rfl⟩,rows,_,⟨u,tail,eof,rfl⟩,eq⟩
 
 def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action) : Prop :=
   let start : Cursor := {path,tokens:=ts,pos:=2}
@@ -52,10 +52,7 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
       Action.rows (whenEnabled (n != 0)) (some (n != 0)) = d
   | "else" =>
     (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Action.rows (whenEnabled b) none = d
-  | "for" =>
-    ∃ head t codes f last, Delimited (Head true) "in" start head t ∧ Supply books env (selectionTokens env ts t.pos)[t.pos]!.text codes ∧
-      Delimited (Header (some (Frame.Family.Scope.inRows codes env))) "<eof>"
-        {path,tokens:=selectionTokens env ts t.pos} f last ∧ Action.rows f none = d
+  | "for" => ∃ f, Loop books path ts env f ∧ Action.rows f none = d
   | _ => False
 
 def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action) : Prop :=
@@ -72,14 +69,9 @@ theorem read_iff {d : Action} :
   intro _
   unfold Starts
   split
-  all_goals simp only [Layout.bind_result,Prod.exists,selectionScope_iff,Layout.Static.binder_iff,take_head,take_family,
+  all_goals simp only [Layout.bind_result,Prod.exists,Layout.Static.binder_iff,loop_iff,
     Layout.Static.binding_iff,Layout.Static.named_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
   all_goals simp_all only [exists_and_left]
-  · simp [Layout.Static.otherwise_iff,finish_iff]
-  constructor
-  · rintro ⟨head,t,has,_,⟨codes,ok,rfl⟩,family⟩
-    exact ⟨head,t,has,codes,ok,family⟩
-  · rintro ⟨head,t,has,codes,ok,family⟩
-    exact ⟨head,t,has,_,⟨codes,ok,rfl⟩,family⟩
+  simp [Layout.Static.otherwise_iff,finish_iff]
 
 end ViveProofs.Parser.Family.Staged

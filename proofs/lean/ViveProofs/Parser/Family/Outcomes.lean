@@ -292,7 +292,7 @@ theorem ends (scope) (splice := false) : Ends (Frame.familyHeader scope splice) 
     unfold Frame.Family.binders
     resolve params, index
   have items (tuple) (n) := selection scope tuple n term
-  unfold Frame.familyHeader
+  unfold Frame.familyHeader Frame.Family.loopHead
   resolve bounds, items
 
 end ViveProofs.Parser.Family

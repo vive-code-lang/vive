@@ -2013,10 +2013,14 @@ For example, `static for {field} in Limits` followed by
 each selected member. The [field operations](../SYNTAX.md#visit-and-copy-record-fields)
 use braced loop parameters to preserve names supplied by the caller.
 
-In a logical body, an inner static loop reads its list or declaration
-in the enclosing scope. Within its indented body, a braced parameter
-shadows only the braced spelling of an outer parameter with the same
-name. Dedenting past the inner loop restores the enclosing scope.
+An inner static loop reads its selector in the enclosing scope.
+This also applies in declaration families, generated tables, code
+families and assembly fragments. In `static for {n} in ..{n}`,
+the outer `{n}` supplies the limit. Within the body, the braced
+binder shadows only the braced spelling. Dedenting restores the
+outer binding. A literal list can refer to outer parameters.
+Cells read from a named collection keep their selected values even
+if a member shares an outer parameter’s name.
 
 An unmarked family or fragment parameter substitutes its argument at each
 use. Enclose an expression in parentheses to supply it as one argument,

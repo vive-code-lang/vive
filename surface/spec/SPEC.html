@@ -1665,10 +1665,14 @@ and procedure bodies. Each row still has the full declared width.</p>
 <code>target.{field} = field</code> assigns the caller's value named <code>field</code> to
 each selected member. The <a href="../SYNTAX.md#visit-and-copy-record-fields">field operations</a>
 use braced loop parameters to preserve names supplied by the caller.</p>
-<p>In a logical body, an inner static loop reads its list or declaration
-in the enclosing scope. Within its indented body, a braced parameter
-shadows only the braced spelling of an outer parameter with the same
-name. Dedenting past the inner loop restores the enclosing scope.</p>
+<p>An inner static loop reads its selector in the enclosing scope.
+This also applies in declaration families, generated tables, code
+families and assembly fragments. In <code>static for {n} in ..{n}</code>,
+the outer <code>{n}</code> supplies the limit. Within the body, the braced
+binder shadows only the braced spelling. Dedenting restores the
+outer binding. A literal list can refer to outer parameters.
+Cells read from a named collection keep their selected values even
+if a member shares an outer parameter’s name.</p>
 <p>An unmarked family or fragment parameter substitutes its argument at each
 use. Enclose an expression in parentheses to supply it as one argument,
 as in <code>expand Set dst (next(edit counter)?)</code>. Substitution preserves the

@@ -710,6 +710,12 @@ package header. It can bind the name or [the name and columns](#attach-attribute
 Each row generates ordinary declarations. The incoming arithmetic mode
 resumes after the loop.
 
+Within a generated table or declaration family, a nested loop reads
+its selector before binding new names. If the outer `n` is 3,
+`static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
+body. Bare `n` still means 3. Members of a named collection keep
+their spelling even when a template parameter has the same name.
+
 To share a projection, write `static codes Name` in a file reachable
 through imports. Declarations can use its rows if the provider has no
 import path back to the consumer. Mutually importing files still share

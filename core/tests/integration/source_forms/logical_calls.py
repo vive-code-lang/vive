@@ -608,6 +608,23 @@ fn caller(edit dst:mutbytes, enabled pos) -> value count status
     assert list(data) == [1, 1, 1]
 
 
+def check_nested_static_rows(work):
+    fn = export(work, """static codes Level =
+  static for n in [3]
+    static for {n} in ..{n}
+      Item{n}={n}
+    static for value in [n]
+      Count=value
+family Reads Count
+  static for member in Level
+    fn score_{member} -> out:word = Count
+instantiate Reads 7
+fn caller -> item count score:word
+  return Level::Item2, Level::Count, score_Count()?
+""", [])
+    assert observe(fn) == (2, 3, 7)
+
+
 def check_named_literal_rows(work):
     rows = work / 'rows.vive'
     rows.write_text("""static table Measures
@@ -5098,7 +5115,7 @@ def main():
     # A loaded library may outlive its test. Give each caller.so a distinct path.
     for check in (
         check_call_assignment, check_indexed_call_assignment, check_wide_call, check_consumed_argument,
-        check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_mixed_template_input, check_template_forwarding,
+        check_nested_static_rows, check_named_literal_rows, check_fragment_inputs, check_grouped_input, check_mixed_template_input, check_template_forwarding,
         check_protected_forwarding, check_fragment_owners, check_layout_queries,
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_direct_fragments, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
