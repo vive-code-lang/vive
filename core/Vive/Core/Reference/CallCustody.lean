@@ -1,6 +1,6 @@
 import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Reference.Machine
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Preparation
 import Vive.Core.Range.Restoration
 import Vive.Memory.Spans
 

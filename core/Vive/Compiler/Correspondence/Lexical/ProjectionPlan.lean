@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Supply
 import Vive.Compiler.Correspondence.Lexical.Publication
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Preparation
 
 /-! Describe the argument at each position of a windowed call. A
     direct argument supplies its original value. A byte window

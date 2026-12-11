@@ -2,6 +2,7 @@
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Provider.ABI
 import Vive.Core.Reference.Interleaving.Memory
+import Vive.Core.Reference.Preparation
 
 /-! A provider can write arbitrary fields inside its scoped mutable inputs.
     This is a contract on host behavior, not a claim about arbitrary C. -/

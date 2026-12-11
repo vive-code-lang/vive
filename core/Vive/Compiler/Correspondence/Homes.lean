@@ -5,6 +5,7 @@ import Vive.Core.RangeReference
 import Vive.Core.Reference.Provider.History
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Correspondence.Reads
+import Vive.Core.Reference.Preparation
 
 /-! A scalar copy can have several storage homes. Recover equality from
     executed copies and their write footprints, independently of SSA names. -/

@@ -2,6 +2,7 @@ import Vive.Core.WordInputs
 import Vive.Core.ScalarInputs.Plan
 import Vive.Core.ScalarInputs.Preservation
 import Vive.Core.SlotUseReference
+import Vive.Core.Reference.Preparation
 
 namespace Vive.Core.ScalarInputs
 open Reference
