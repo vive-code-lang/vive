@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Statement.Render
 import Vive.Core.BufferRepeat
-import Vive.Core.Native.Assembly
 import Vive.Core.Native.BoundWorker
-import Vive.Core.Native.ForeignWorker
 import Vive.Core.Native.LinkedChoice
 import Vive.Core.Native.Region.Emit
 import Vive.Core.Native.Tabulation
 import Vive.Core.Native.WorkerBlocks
+import Vive.Core.Native.WorkerLeaf
 import Vive.Core.Native.WorkerSelection
 import Vive.Core.SlotUse.DiscardedDivResults
 
@@ -87,8 +86,7 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : TableReader)
         e.place n ++ " <= " ++ e.place owner ++ ".len"
       ["  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"]
     else []
-  let mut definitions := (region.map fun r => e.sourceHelper r.definitions).toArray
-  for body in w.bodies do
+  let definitions ← w.bodies.mapM fun body => do
     let frame := variantFrame body.variant e
     let signature := match body.variant with
       | .ordinary => prototype
@@ -102,14 +100,15 @@ def WorkerPlan.emitWorker (w : WorkerPlan) (read : TableReader)
     let entry := frame.zeroRepeat?.toList ++ region.toList.flatMap (fun r => r.dispatch frame) ++
       (if body.variant == .ordinary then dispatch else [])
     let text ← frame.emitBody read code sites plans body signature entry
-    definitions := definitions.push (if body.variant == .finite then
-        "#if " ++ Target.finiteFma ++ "\n" ++ text ++ "\n#endif"
-      else text)
-    if body.variant == .checked then
-      let wrapper := [prototype ++ " {"] ++ dispatch ++
-        ["  return " ++ call "_checked" (e.checkedInputs.getD []) ++ ";", "}"]
-      definitions := definitions.push (e.sourceHelper (String.intercalate "\n" wrapper))
-  return String.intercalate "\n\n" definitions.toList
+    return match body.variant with
+      | .finite => "#if " ++ Target.finiteFma ++ "\n" ++ text ++ "\n#endif"
+      | .checked =>
+        let wrapper := [prototype ++ " {"] ++ dispatch ++
+          ["  return " ++ call "_checked" (e.checkedInputs.getD []) ++ ";", "}"]
+        text ++ "\n\n" ++ e.sourceHelper (String.intercalate "\n" wrapper)
+      | _ => text
+  let helpers := (region.map fun r => e.sourceHelper r.definitions).toList
+  return String.intercalate "\n\n" (helpers ++ definitions)
 
 /-- The callback settles its row and all extra arguments on a fault.
     Reconstruct just the owner's hole, then use its normal disposer. -/
@@ -202,36 +201,9 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
     [e.sourceHelper (C.function prototype [.text s!"  return {target}_reserved({actuals});"])]
   body ++ "\n\n" ++ String.intercalate "\n\n" (activation :: ordinary)
 
-def WorkerPlan.emit (w : WorkerPlan) (read : TableReader)
-    (prototype : String) (sites : List Parallel.Site) (direct : String → Bool := fun _ => false) :
-    Result String := do
+def WorkerPlan.emitInstructions (w : WorkerPlan) (read : TableReader)
+    (prototype : String) (sites : List Parallel.Site) : Result String := do
   let e := w.toEmitter
-  if let some (.linked w) := e.proc.decl.nativeLeaf then
-    let worker := workerLink w.toLinkedWorker e.fpEnvironment
-    if direct e.proc.decl.name then
-      if e.bound.forwarding?.isSome then return BoundWorker.invoke e worker prototype e.bound.fixed
-      let link := directWorker worker e.layout e.proc.decl.args e.valueInputs true
-      return "extern " ++ link.prototype ++ ";\n" ++ C.function prototype
-        [.text ("  return " ++ link.symbol ++ "(" ++ String.intercalate ", " link.operands ++ ");")]
-    let slots := List.range e.proc.decl.args.length
-    let args := slots.map fun i => (if e.valueInputs.contains i then "(void *)&a" else "(void *)a") ++ toString i
-    let args := (if worker.banks then "banks" else "NULL") :: args
-    let (decl,target) := match e.layout.imports? with
-      | some impl => ("", impl.symbol ++ ".call_" ++ worker.symbol)
-      | none => (s!"struct vive_row;\nextern int {worker.symbol}({workerParams slots.length});\n",worker.symbol)
-    return decl ++ C.function prototype [.text ("  return " ++ target ++ "(" ++ String.intercalate ", " args ++ ");")]
-  if let some (.ambient op) := e.proc.decl.nativeLeaf then
-    return ← ambientBody e.admittedFP op (e.toModule.symbol e.proc.decl.name) prototype
-      (fun i => if e.valueInputs.contains i then s!"a{i}" else s!"(*a{i})")
-  if let some (.assembly variants) := e.proc.decl.nativeLeaf then
-    return e.assemblyBody prototype variants
-  if let some (.region address extent) := e.proc.decl.nativeLeaf then
-    return ← e.regionBody prototype address extent
-  if let some symbol := e.proc.decl.foreignSymbol then
-    return e.foreignBody prototype symbol e.graph.records
-  if !e.debugInfo.any (·.stepping) then
-    if let some body ← e.residentBody? prototype then return e.sourceHelper body
-    if let some body := e.linkedChoice? prototype direct then return body
   let w := {w with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let privateBanks := e.frames.privateBanks[e.proc.decl.name]?
@@ -239,6 +211,16 @@ def WorkerPlan.emit (w : WorkerPlan) (read : TableReader)
   let body ← w.emitWorker read (if privateBanks.isSome then w.prototype .ordinary "_body" else prototype)
     code sites region
   return privateBanks.elim body (e.activation prototype body)
+
+def WorkerPlan.emit (w : WorkerPlan) (read : TableReader)
+    (prototype : String) (sites : List Parallel.Site) (direct : String → Bool := fun _ => false) :
+    Result String := do
+  let e := w.toEmitter
+  if let some leaf := e.proc.decl.nativeLeaf then return ← e.leafBody prototype direct leaf
+  if !e.debugInfo.any (·.stepping) then
+    if let some body ← e.residentBody? prototype then return e.sourceHelper body
+    if let some body := e.linkedChoice? prototype direct then return body
+  w.emitInstructions read prototype sites
 
 private def WorkerPlan.declarations (w : WorkerPlan) (prototype : String) : List String :=
   let ordinary := (prototype :: w.toEmitter.reserved?.toList).map (· ++ ";")

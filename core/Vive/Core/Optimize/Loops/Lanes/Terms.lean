@@ -175,10 +175,25 @@ def Body.singleStore? (b : Body) : Option (Span × Value) := do
   | .term i => used.set! i demand
   | _ => used
 
+/-- Both liveness and word width start from tests, reductions and live
+    registers. The stored layout determines which bits a field observes. -/
+def Body.rootTerms (body : Body) (tests : Array Test) (reductions : Array Reduction)
+    (writes : Array (Nat × Value)) (stored : ByteLayout → Bool := fun _ => true) : Array Bool := Id.run do
+  let mark := Value.markTerm true
+  let mut roots := Array.replicate body.terms.size false
+  for out in body.stores do
+    for (dst,v) in out.fields do
+      if stored dst.layout then roots := mark roots v
+  for t in tests do roots := mark (mark roots t.left) t.right
+  for r in reductions do roots := mark roots r.value
+  for (_,v) in writes do roots := mark roots v
+  return roots
+
 /-- Close roots over their operands and floating effects. A substituted
     term, such as a packed carry, supplies a value without its operands. -/
-def Body.liveTerms (body : Body) (roots : List Value) (observeFP := true) (substitute : Option Nat := none) : Array Bool := Id.run do
-  let mut used := roots.foldl (Value.markTerm true) (Array.replicate body.terms.size false)
+def Body.closeTerms (body : Body) (roots : Array Bool) (observeFP := true)
+    (substitute : Option Nat := none) : Array Bool := Id.run do
+  let mut used := roots
   -- In a full lap, arithmetic can set flags even when its result is dead.
   -- During preflight, only the operands of the tests are live.
   for n in [:used.size] do
@@ -187,6 +202,9 @@ def Body.liveTerms (body : Body) (roots : List Value) (observeFP := true) (subst
     if used[i]! && substitute != some i then
       used := body.terms[i]!.operands.foldl (Value.markTerm true) used
   return used
+
+def Body.liveTerms (body : Body) (roots : List Value) (observeFP := true) (substitute : Option Nat := none) :=
+  body.closeTerms (roots.foldl (Value.markTerm true) (Array.replicate body.terms.size false)) observeFP substitute
 
 /-- The first live read of a record and the columns used in each byte order. -/
 structure RecordReads where
