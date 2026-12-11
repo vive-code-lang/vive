@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Opt.Request
 import Vive.Compiler.Opt.Selection
 import Vive.JsonInput
@@ -185,6 +186,8 @@ def Snapshot.link (s : Snapshot) : Result Snapshot.Linked := do
   let graph ← source.reachable s.root
   return ⟨source,graph,graph.procs.toArray.map frameOf⟩
 
+deriving instance DecidableEq for ResidentCall
+
 def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Result Checked := do
   let graph := linked.graph
   unless frames.map (·.name) == linked.frames.map (·.name) do
@@ -200,12 +203,12 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
       return ← frame.declaration frame p
     return p.decl
   let result ← Core.check {records := graph.records,procs}
-  unless reprStr graph.residentEdits == reprStr result.residentEdits do
+  unless graph.residentEdits = result.residentEdits do
     throw "resident call admission depends on linked declarations; edit the module and use opt refresh"
   for p in graph.procs do
     unless edits.contains p.decl.name do
       let other ← result.procedure p.decl.name
-      unless reprStr p.code == reprStr other.code do
+      unless p.code = other.code do
         throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
   return result
 
