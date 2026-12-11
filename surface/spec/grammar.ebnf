@@ -366,7 +366,8 @@ procedure-inputs = parenthesized-inputs | input-list ;
 logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
 (* A single bare name denotes a declared place first, then a builtin
-   or capitalized type, otherwise a named output. A leading colon forces a type. *)
+   or capitalized type, otherwise a named output. A dotted path names
+   an exact input group member or a type. A leading colon forces a type. *)
 logical-exits = "->", ( logical-result-type | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
 logical-result-type = ":", frame-word
@@ -376,7 +377,7 @@ named-outputs = logical-output, { [ "," ], logical-output }
               | required-output, { required-output }, logical-output, "=", signed-integer ;
 required-output = logical-output, "," | output-names, ":", plain-frame-word ;
 logical-output = output-names, [ ":", plain-frame-word ] ;
-output-names = [ "?" ], CORE-NAME, { CORE-NAME } ;
+output-names = [ "?" ], place-path, { place-path } ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | "&", CORE-NAME | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = place-selection, [ ":", frame-word ] ;
@@ -385,7 +386,7 @@ place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
             | "..", CORE-NAME, ":", CORE-NAME ;
-logical-error = CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
+logical-error = place-path, { place-path }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;

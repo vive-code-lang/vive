@@ -148,13 +148,16 @@ theorem Candidate.call (h : Candidate s stop) :
   exact ⟨by omega,b,c⟩
 
 def nameAt (root : Token) (s : Cursor) (stop : Nat) :=
-  {root with text := root.text ++ String.join (words s.tokens s.pos stop)}
+  let args := ((s.tokens.toList.drop s.pos).take (stop-s.pos)).map (·.callee.text)
+  {root.callee with text := root.callee.text ++ String.join args}
 
-/-- A successful lookahead attaches each original token spelling to the
-    root. When the lookahead fails, the expression begins at the root
-    and the next operator remains available to the infix grammar. -/
+def plainName (root : Token) (s : Cursor) :=
+  if s.logicalFrame && (token s).text == "(" then root.callee else root
+
+/-- A call uses its authored name and explicit type arguments. A place
+    keeps its slot identity and leaves any following infix operator unread. -/
 inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
-  | same (absent : ¬∃ stop, Candidate s stop) : Applied root s root s
+  | same (absent : ¬∃ stop, Candidate s stop) : Applied root s (plainName root s) s
   | typed (args : Candidate s stop) : Applied root s (nameAt root s stop) {s with pos := stop}
 
 def find (s : Cursor) :=
@@ -167,15 +170,16 @@ theorem find_iff : find s = some stop ↔ Candidate s stop := by
 private theorem implementation :
     applicationName root s =
       match find s with
-      | none => .ok root s
+      | none => .ok (plainName root s) s
       | some stop => .ok (nameAt root s stop) {s with pos := stop} := by
-  simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,find]
+  simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,find,plainName]
   cases flag : s.logicalFrame <;> by_cases first : (token s).text = "<"
   all_goals simp [first]
   all_goals try rfl
+  all_goals try {by_cases call : (token s).text = "(" <;> simp [call] <;> rfl}
   cases r : angleEnd s.tokens (s.pos+1) 1
   · rfl
-  · simp [nameAt,words,Array.toList_extract,List.extract]
+  · simp [nameAt,Array.toList_extract,List.extract]
     rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by

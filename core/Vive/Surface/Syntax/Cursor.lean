@@ -219,11 +219,14 @@ termination_by tokens.size - pos
     operator for the expression reader. -/
 def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
-  if !c.logicalFrame || (← peek).text != "<" then return root
+  let next := (← peek).text
+  if !c.logicalFrame then return root
+  if next != "<" then return if next == "(" then root.callee else root
   let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
-  let words := (c.tokens.extract c.pos pos).toList.map (·.text)
+  let words := (c.tokens.extract c.pos pos).toList.map (·.callee.text)
   set {c with pos}
-  return {root with text := root.text ++ String.join words}
+  let name := root.callee
+  return {name with text := name.text ++ String.join words}
 
 @[inline] def Parser.recordCall (name : Token) : Parse Unit := do
   if let some calls := (← get).collectedCalls then

@@ -212,6 +212,34 @@ fn observe_limits n:word -> word
     assert refused.returncode and b"conflicting failure type for 'count'" in refused.stderr
 
 
+def returned_group_members(work):
+    source = work / 'offers.vive'
+    source.write_text("""signature Offer(take box:buffer<word>)
+signature Pair(..left:Offer, ..right:Offer)
+private fn choose(..pair:Pair, n:word) -> pair.left.box ! pair.right.box
+  if !n
+    drop(pair.left.box)
+    fail
+  drop(pair.right.box)
+fn pick(n:word) -> size:word
+  let first second:buffer<word>
+  buffer.init first 7 ?
+  if !try buffer.init(second,11)
+    drop first
+    fail
+  if try choose(move first,move second,n)
+    size = first.capacity
+    drop first
+  else
+    size = second.capacity
+    drop second
+""")
+    run_cases(source, 'pick', work, [(1, 7), (0, 11)])
+    source.write_text(source.read_text().replace('take box', 'edit box'))
+    rejected = subprocess.run([BIN/'vive', 'check', source], capture_output=True)
+    assert rejected.returncode and b"success result 'pair.left.box'" in rejected.stderr
+
+
 def input_defaults(work):
     source = work / 'stride.vive'
     source.write_text("""signature Input x:word step:word=7
@@ -602,6 +630,7 @@ def main():
         typed_inputs(work)
         emitted_method(work)
         refusal_groups(work)
+        returned_group_members(work)
         input_defaults(work)
         named_families(work)
         imported_split(work)

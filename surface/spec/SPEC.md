@@ -114,6 +114,12 @@ In an ordinary value body, a field expression such as `p.a` uses the local value
 
 In a manifest value module, a public nominal type can use its registered module name or package-qualified module name in a signature, a local annotation or a `Result` payload. An explicit import alias takes precedence. A private function can use its own module name to qualify a local private type. A registered type reference does not import a callable. [Annotation agreement](../../proofs/lean/ViveProofs/Effects/Package/Types/Locations.lean)
 
+In a logical body with `..p:Group`, a type or callee can also have
+the same spelling as a group member. For example, `p.next(p.next)`
+calls the imported procedure with the input named `p.next`. An
+explicit type annotation names the imported type. A loan origin after
+`@` still identifies the input.
+
 In a forward with named arguments, the shared header gives each label its position. The implementation can rename its formals, including by swapping two names. The bound expression and its loan origin still occupy the corresponding header position. For `leaf(first:N,last:N)` implemented as `leaf(last,first) { return last; }`, a forward binding `first:3` returns 3 for any accepted second argument. [Forwarded labels](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Labels.lean)
 
 A repeated shared prototype constrains the positional contract. Its parameter names belong to the prototype. The implementation binds its body with its own names regardless of declaration order. In a paired package the physical worker must agree with the resolved logical header on ordered nominal types, access modes, the result and explicit parent origins. Public labels must be unique. An omitted parent can be inferred. [Prototypes](../../proofs/lean/ViveProofs/Effects/Package/Prototypes.lean) · [Paired contract](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Paired.lean)
@@ -184,6 +190,13 @@ A private logical procedure can start with `private` and its name. For instance,
 A logical procedure can return one anonymous value. Write `fn identity n:word -> word = n`, or use `fn identity n => n` when `places: word` supplies the type. An indented body can follow either header. An explicit refusal clause can follow a written result type. An expression call receives the value. A frame call supplies its destination by position, as in `if try identity(.., answer)`. That destination is vacant on entry and live only on success.
 
 For a single bare name after `->`, a parameter or named place default takes precedence. Otherwise a builtin type such as `word` or a name starting with an uppercase letter such as `Row` denotes an anonymous result type. Other bare names denote output places. A compound type such as `Box<T>`, `u8[]` or `&Row@src` is anonymous. A list of outputs always names places. Write `-> :Type` or, after parenthesized inputs, `): Type` to force a type, including a lowercase alias. Write `-> bytes:word` to keep an output named `bytes` whose type is `word`. These distinctions apply before nominal type resolution. [Pixel encoder](../../core/examples/byte_pixels.vive)
+
+A dotted exit place MUST name an exact input group member. A taken
+member returned on either exit keeps its physical input slot. For
+example, `-> pair.left.box ! pair.right.box` returns the left owner on
+success and the right owner on refusal. A single `-> m.Item` denotes
+a qualified type if no such member exists. Write `-> :m.Item` to force
+the type in either case. [Returned buffers](../../core/tests/integration/source_forms/frame_places.py)
 
 With several named results, the last outermost line may supply the
 values in order. A comma after the first expression begins a tuple.
@@ -430,6 +443,10 @@ A private helper reads the same preceding signatures as a fully typed
 procedure. After `signature edit: saved:word`, a private header
 `remember(value, saved)` declares an edited word for `saved`. A physical
 caller can determine the missing type of `value` (VC-004, VC-012).
+A logical call can omit a trailing defaulted input. A parameter written
+`limit:word=7` supplies its declared type to the component. A parameter
+written `limit=7` still needs its type from a declaration or a caller
+that supplies the argument.
 
 The private-call extension accepts a separate body containing bare direct
 parenthesized call statements, optionally followed by `?`. A call such as
@@ -3105,7 +3122,8 @@ procedure-inputs = parenthesized-inputs | input-list ;
 logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
 (* A single bare name denotes a declared place first, then a builtin
-   or capitalized type, otherwise a named output. A leading colon forces a type. *)
+   or capitalized type, otherwise a named output. A dotted path names
+   an exact input group member or a type. A leading colon forces a type. *)
 logical-exits = "->", ( logical-result-type | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
 logical-result-type = ":", frame-word
@@ -3115,7 +3133,7 @@ named-outputs = logical-output, { [ "," ], logical-output }
               | required-output, { required-output }, logical-output, "=", signed-integer ;
 required-output = logical-output, "," | output-names, ":", plain-frame-word ;
 logical-output = output-names, [ ":", plain-frame-word ] ;
-output-names = [ "?" ], CORE-NAME, { CORE-NAME } ;
+output-names = [ "?" ], place-path, { place-path } ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
 logical-input = logical-group | "&", CORE-NAME | [ "edit" | "take" | "val" ], opened-input ;
 opened-input = place-selection, [ ":", frame-word ] ;
@@ -3124,7 +3142,7 @@ place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
             | "..", CORE-NAME, ":", CORE-NAME ;
-logical-error = CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
+logical-error = place-path, { place-path }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;

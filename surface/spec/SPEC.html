@@ -113,6 +113,11 @@ pub fn payload&lt;T&gt;(row:ref&lt;Row&lt;T&gt;&gt;) -&gt; item:ref&lt;T&gt;@row
 <p>An explicit import alias resolves a qualified name before the enclosing module’s name. In <code>module relay</code> with <code>import lib as relay</code>, <code>relay.id</code> selects <code>lib</code>’s public <code>id</code>, and an unqualified <code>id</code> selects the local declaration. Public forwarding uses the same lookup. <a href="../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean">Qualifier resolution</a></p>
 <p>In an ordinary value body, a field expression such as <code>p.a</code> uses the local value <code>p</code>. A qualified call such as <code>p.next(p.a)</code> selects the imported function even when the local record and the import alias share a name. An import alone does not introduce a value. <a href="../../core/tests/integration/packages/scoped_imports.py">Package example</a></p>
 <p>In a manifest value module, a public nominal type can use its registered module name or package-qualified module name in a signature, a local annotation or a <code>Result</code> payload. An explicit import alias takes precedence. A private function can use its own module name to qualify a local private type. A registered type reference does not import a callable. <a href="../../proofs/lean/ViveProofs/Effects/Package/Types/Locations.lean">Annotation agreement</a></p>
+<p>In a logical body with <code>..p:Group</code>, a type or callee can also have
+the same spelling as a group member. For example, <code>p.next(p.next)</code>
+calls the imported procedure with the input named <code>p.next</code>. An
+explicit type annotation names the imported type. A loan origin after
+<code>@</code> still identifies the input.</p>
 <p>In a forward with named arguments, the shared header gives each label its position. The implementation can rename its formals, including by swapping two names. The bound expression and its loan origin still occupy the corresponding header position. For <code>leaf(first:N,last:N)</code> implemented as <code>leaf(last,first) { return last; }</code>, a forward binding <code>first:3</code> returns 3 for any accepted second argument. <a href="../../proofs/lean/ViveProofs/Inference/Package/Implementation/Labels.lean">Forwarded labels</a></p>
 <p>A repeated shared prototype constrains the positional contract. Its parameter names belong to the prototype. The implementation binds its body with its own names regardless of declaration order. In a paired package the physical worker must agree with the resolved logical header on ordered nominal types, access modes, the result and explicit parent origins. Public labels must be unique. An omitted parent can be inferred. <a href="../../proofs/lean/ViveProofs/Effects/Package/Prototypes.lean">Prototypes</a> · <a href="../../proofs/lean/ViveProofs/Inference/Package/Implementation/Paired.lean">Paired contract</a></p>
 <p>Package publication keeps the defining origin of each reachable qualified type. A consumer resolves a signature using its producer’s bindings, including through forwarding and archive loading. A locally declared nominal with the same spelling and bounds remains a distinct type. When a local <code>Bytes</code> or <code>Words</code> declaration shadows a forwarded builtin view, its header can use the exact producer origin, such as <code>owner@1/a.Bytes</code>. <a href="../../proofs/lean/ViveProofs/Inference/Package/Nominal/Bindings.lean">Published types</a> · <a href="../../proofs/lean/ViveProofs/Effects/Package/Types/Builtin.lean">Builtin views</a></p>
@@ -162,6 +167,12 @@ that omit it when those callers are rebuilt.</p>
 <p>A private logical procedure can start with <code>private</code> and its name. For instance, <code>private identity n =&gt; n</code> declares the same procedure as <code>private fn identity n =&gt; n</code>. Use the explicit <code>fn</code> if the name starts with a declaration keyword such as <code>table</code>, or with a quoted token. The same rule applies in braced modules.</p>
 <p>A logical procedure can return one anonymous value. Write <code>fn identity n:word -&gt; word = n</code>, or use <code>fn identity n =&gt; n</code> when <code>places: word</code> supplies the type. An indented body can follow either header. An explicit refusal clause can follow a written result type. An expression call receives the value. A frame call supplies its destination by position, as in <code>if try identity(.., answer)</code>. That destination is vacant on entry and live only on success.</p>
 <p>For a single bare name after <code>-&gt;</code>, a parameter or named place default takes precedence. Otherwise a builtin type such as <code>word</code> or a name starting with an uppercase letter such as <code>Row</code> denotes an anonymous result type. Other bare names denote output places. A compound type such as <code>Box&lt;T&gt;</code>, <code>u8[]</code> or <code>&amp;Row@src</code> is anonymous. A list of outputs always names places. Write <code>-&gt; :Type</code> or, after parenthesized inputs, <code>): Type</code> to force a type, including a lowercase alias. Write <code>-&gt; bytes:word</code> to keep an output named <code>bytes</code> whose type is <code>word</code>. These distinctions apply before nominal type resolution. <a href="../../core/examples/byte_pixels.vive">Pixel encoder</a></p>
+<p>A dotted exit place MUST name an exact input group member. A taken
+member returned on either exit keeps its physical input slot. For
+example, <code>-&gt; pair.left.box ! pair.right.box</code> returns the left owner on
+success and the right owner on refusal. A single <code>-&gt; m.Item</code> denotes
+a qualified type if no such member exists. Write <code>-&gt; :m.Item</code> to force
+the type in either case. <a href="../../core/tests/integration/source_forms/frame_places.py">Returned buffers</a></p>
 <p>With several named results, the last outermost line may supply the
 values in order. A comma after the first expression begins a tuple.
 For instance, <code>fn window pos size -&gt; start stop</code> can end with
@@ -369,7 +380,11 @@ exactly <code>word</code>; exact conflicting contracts or unresolved cells MUST 
 <p>A private helper reads the same preceding signatures as a fully typed
 procedure. After <code>signature edit: saved:word</code>, a private header
 <code>remember(value, saved)</code> declares an edited word for <code>saved</code>. A physical
-caller can determine the missing type of <code>value</code> (VC-004, VC-012).</p>
+caller can determine the missing type of <code>value</code> (VC-004, VC-012).
+A logical call can omit a trailing defaulted input. A parameter written
+<code>limit:word=7</code> supplies its declared type to the component. A parameter
+written <code>limit=7</code> still needs its type from a declaration or a caller
+that supplies the argument.</p>
 <p>The private-call extension accepts a separate body containing bare direct
 parenthesized call statements, optionally followed by <code>?</code>. A call such as
 <code>within(x cap)?</code> can separate plain formal names with spaces. Each actual MUST be a
@@ -2690,7 +2705,8 @@ procedure-inputs = parenthesized-inputs | input-list ;
 logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
                   | parenthesized-inputs, &quot;:&quot;, frame-word, [ logical-refusal ] ;
 (* A single bare name denotes a declared place first, then a builtin
-   or capitalized type, otherwise a named output. A leading colon forces a type. *)
+   or capitalized type, otherwise a named output. A dotted path names
+   an exact input group member or a type. A leading colon forces a type. *)
 logical-exits = &quot;-&gt;&quot;, ( logical-result-type | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
 logical-result-type = &quot;:&quot;, frame-word
@@ -2700,7 +2716,7 @@ named-outputs = logical-output, { [ &quot;,&quot; ], logical-output }
               | required-output, { required-output }, logical-output, &quot;=&quot;, signed-integer ;
 required-output = logical-output, &quot;,&quot; | output-names, &quot;:&quot;, plain-frame-word ;
 logical-output = output-names, [ &quot;:&quot;, plain-frame-word ] ;
-output-names = [ &quot;?&quot; ], CORE-NAME, { CORE-NAME } ;
+output-names = [ &quot;?&quot; ], place-path, { place-path } ;
 logical-refusal = &quot;!&quot;, logical-error, { [ &quot;,&quot; ], logical-error } ;
 logical-input = logical-group | &quot;&amp;&quot;, CORE-NAME | [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ], opened-input ;
 opened-input = place-selection, [ &quot;:&quot;, frame-word ] ;
@@ -2709,7 +2725,7 @@ place-selector = &quot;(&quot;, ( &quot;..&quot; | CORE-NAME, { CORE-NAME } ), &
 opened-place = &quot;..&quot;, CORE-NAME | selected-place ;
 named-input = logical-input | [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ], &quot;..&quot;, CORE-NAME
             | &quot;..&quot;, CORE-NAME, &quot;:&quot;, CORE-NAME ;
-logical-error = CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ] ;
+logical-error = place-path, { place-path }, [ &quot;:&quot;, frame-word ] ;
 logical-frame-states = &quot;(&quot;, frame-states, &quot;)&quot;, [ &quot;-&gt;&quot;, frame-states ], [ &quot;!&quot;, frame-states ] ;
 frame-states = frame-state, { &quot;,&quot;, frame-state } ;
 frame-state = &quot;%&quot;, CORE-NAME, [ &quot;.&quot;, CORE-NAME ] ;

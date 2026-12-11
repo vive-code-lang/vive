@@ -686,11 +686,27 @@ fn Parcel(x:word) -> n:word = x
 fn project(tone:word) -> n:word
   let p:tone.Parcel = tone.Parcel(tone)
   return p.n
+signature Shape(take Parcel:word, lane_shift:word)
+private fn keep(..tone:Shape) -> tone.Parcel
+  return
+private fn wrap(..tone:Shape) -> :tone.Parcel
+  n = move tone.Parcel
+  let p:tone.Parcel = tone.Parcel(n)
+  if try tone.lane_shift(tone.lane_shift,k)
+    return tone.Parcel(p.n +% k)
+  fail
+fn same_path(n:word) -> word
+  x = n
+  if !try keep(move x,n)
+    fail
+  box := wrap(move x,n)?
+  return box.n
 """, "tones")
     (reader / "arguments.vive").write_text("pub signature Relay value:word\n")
     manifest = reader / "vive.toml"
     manifest.write_text(manifest.read_text() + '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
     invoke(reader)
+    assert invoke(reader, "run", "--entry", "reader.same_path", "--inputs", "11")["result"] == 22
 
 
 def conversion_input(work):

@@ -158,8 +158,8 @@ namespace InputGroup
 /-- Match just the parameter prefix. Remaining record fields, views and
     methods are handled by the ordinary selector parser. -/
 def member? (groups : Source.InputGroups) (ts : Array Token) (i : Nat) (key : String) :
-    Option (String × Nat) :=
-  if let some name := groups.members[key]? then some (name,i)
+    Option (String × String × Nat) :=
+  if let some name := groups.members[key]? then some (name,key,i)
   else if _h : i+1 < ts.size then
     if ts[i]!.text == "." then member? groups ts (i+2) (key ++ "." ++ ts[i+1]!.text) else none
   else none
@@ -204,11 +204,12 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
     let prev := if i == 0 then "" else ts[i-1]!.text
     if ![".","::"].contains prev then
       if groups.widths.contains t.text && !operandLabelAt ts i then
-        if let some (name,stop) := member? groups ts (i+1) t.text then
-          let value := {t with text := name, width := ts[stop-1]!.endColumn - t.column}
+        if let some (name,key,stop) := member? groups ts (i+1) t.text then
+          let role := if ts[stop]?.any (·.text == ".") then t.role else .groupInput key
+          let value := {t with text := name, role, width := t.widthThrough ts[stop-1]!}
           return ← write path scopes ts (max stop (i+1)) (out.push value)
-        -- An override label names a parameter of the callee.
-        unless prev == ".." || ts[i+1].text == ":" do
+        -- An unmatched qualifier can name an import in this scope.
+        unless prev == ".." || [":","."].contains ts[i+1].text do
           failAt path t.toSite "S_SIGNATURE" s!"select or forward an input of '{t.text}'"
       if let some p := groups.paths[t.text]? then
         let name := ".".intercalate p
