@@ -238,6 +238,8 @@ def check_archive_reuse(project, cache):
     # Remarks bypass the library fast path and compare the inputs to the link.
     args = ["build", str(project), "--cache", str(cache), "--emit-dir", str(project / "remarks")]
     for reverse in (False, True):
+        # Revisit the dependency graph without changing the workers being linked.
+        (project / "lib.vive").write_text(f"# reverse {reverse}\n")
         with patch.object(admission, "ThreadPoolExecutor", Readers), redirect_stdout(StringIO()) as output:
             assert package_driver.main(args) == 0
     assert not json.loads(output.getvalue())["linked"]
@@ -303,7 +305,8 @@ def helper_objects(work):
         invoke(pkg, cache, "pack", "-o", pkg.with_suffix(".vpkg"))
     diamond = work/"helper-diamond"
     diamond.mkdir()
-    (diamond/"vive.toml").write_text('[package]\nname="diamond"\nversion="1"\nsources=[]\n[dependencies]\n'
+    (diamond / "lib.vive").touch()
+    (diamond/"vive.toml").write_text('[package]\nname="diamond"\nversion="1"\n[dependencies]\n'
                                      'single={artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
                                      '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
     observe(diamond, "distributed-objects", (11, 9), work/"diamond-cache")
