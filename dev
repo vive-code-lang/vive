@@ -172,8 +172,8 @@ def run_command(args, parser, resolved, env):
         run(command, Path.cwd())
         return
     if args.command == 'package':
-        run([resolved, 'build', 'packageCore'], CORE)
-        run([sys.executable, str(CORE/'tools/packages/build.py'), *args.args])
+        run([resolved, 'build', 'packageCore'], CORE, stdout=sys.stderr)
+        run([sys.executable, CORE/'tools/packages/build.py', *args.args], Path.cwd())
         return
     if args.command == 'check':
         common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
