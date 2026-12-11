@@ -18,7 +18,7 @@ structure Selection where
 structure Root where
   program : Checked
   name : String
-  concrete : Thunk (Result (Checked × List (ProcInstance × String))) :=
+  concrete : Thunk (Result NamedGraph) :=
     Thunk.mk fun _ => program.reachableNamed name
 
 def Root.select (entry : Root) (worker : Option String := none) : Result Selection := do

@@ -49,6 +49,16 @@ def Test.read (c : RunOptions) : Test → Bool
   | .flag i => i.read c
   | .deny k => c.deny == some k
 
+/-- A global allocation failure refuses every bank independently of its key. -/
+def Test.needed (c : RunOptions) : Test → Bool
+  | .flag _ => true
+  | .deny _ => c.allocation
+
+/-- A denial question asks whether this bank is refused. -/
+def Test.response (c : RunOptions) : Test → Bool
+  | .flag i => i.read c
+  | .deny key => !c.allocation || (Test.deny key).read c
+
 structure Domain where
   value : RunOptions := {}
   fixed : Flag → Bool := fun _ => false
@@ -72,26 +82,32 @@ theorem initially (c : RunOptions) : ({} : Domain).has c := by simp [has,permitt
 
 def fixedAt (s : Domain) : Test → Bool
   | .flag i => s.fixed i
-  | .deny k => s.value.deny.isSome || decide (k ∈ s.except)
+  | .deny k => (!s.value.allocation && s.fixed .allocation) || (s.value.deny.isSome || decide (k ∈ s.except))
 
-def uniform (s : Domain) (k : Test) := ∀ c, s.has c → k.read c = k.read s.value
+/-- A decision must agree throughout the domain if any launch consults it. -/
+def uniform (s : Domain) (k : Test) :=
+  ∀ c d, s.has c → s.has d → k.needed c → k.read c = k.read d
 
 variable {s t : Domain}
 
 theorem resolved (yes : s.fixedAt k) : s.uniform k := by
-  rintro c ⟨flags,deny⟩
+  rintro c d ⟨left,lc⟩ ⟨right,rd⟩ enabled
   cases k with
-  | flag i => exact flags _ yes
+  | flag i => exact (left i yes).trans (right i yes).symm
   | deny key =>
+    rcases Bool.or_eq_true_iff.mp yes with disabled | known
+    · obtain ⟨off,fixed⟩ := Bool.and_eq_true_iff.mp disabled
+      have on : s.value.allocation = true := (left .allocation fixed).symm.trans enabled
+      simp [on] at off
     simp only [Test.read]
     cases h : s.value.deny with
     | some v =>
-      simp only [h,permitted] at deny
-      rw [deny]
+      simp only [h,permitted] at lc rd
+      rw [lc,rd]
     | none =>
-      simp only [h,permitted] at deny
-      have known : key ∈ s.except := by simpa [fixedAt,h] using yes
-      simp [deny _ known]
+      simp only [h,permitted] at lc rd
+      have member : key ∈ s.except := by simpa [h] using known
+      rw [beq_eq_false_iff_ne.mpr (lc _ member),beq_eq_false_iff_ne.mpr (rd _ member)]
 
 def pick (s : Domain) (k : Test) (b : Bool) : Domain :=
   match k with
@@ -119,7 +135,8 @@ theorem choice (s : Domain) (unset : s.fixedAt k = false) (b) :
       · subst j; simpa using eq
       · simpa [h] using all j (by simpa [h] using seen)
   | deny key =>
-    have none_ : s.value.deny = none ∧ key ∉ s.except := by simpa [fixedAt] using unset
+    have none_ : s.value.deny = none ∧ key ∉ s.except := by
+      simpa using (Bool.or_eq_false_iff.mp unset).2
     cases b
     · simp only [has,pick,Bool.false_eq_true,↓reduceIte,Test.read,none_.1,permitted,Std.HashSet.mem_insert,beq_iff_eq,beq_eq_false_iff_ne]
       constructor
@@ -140,7 +157,7 @@ theorem choice (s : Domain) (unset : s.fixedAt k = false) (b) :
 def Refines (sub s : Domain) := ∀ c, sub.has c → s.has c
 
 theorem uniform.sub (ok : s.uniform k) (smaller : Refines t s) : t.uniform k :=
-  fun c fits => (ok c (smaller c fits)).trans (ok _ (smaller _ t.contains)).symm
+  fun c d hc hd => ok c d (smaller c hc) (smaller d hd)
 
 end Domain
 end Vive.Compiler.Service.Launch

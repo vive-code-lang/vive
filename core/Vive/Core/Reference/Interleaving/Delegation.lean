@@ -23,7 +23,7 @@ private theorem image {i : Nat} {result : Slots} (prepared : prepareCall s xs ws
     s[i]! = some v ∨ ∃ j, (i,j) ∈ xs.zipIdx ∧ result[j]! = some v := by
   rcases published (pick := Prod.fst) (put := fun pair => (restoreParents parents result)[pair.2]!) atSlot
     with untouched | ⟨⟨a,j⟩,pair,rfl,written⟩
-  · rw [Ownership.move_at] at untouched
+  · rw [moveArgs_value] at untouched
     split at untouched <;> first | contradiction | exact .inl untouched
   rcases published (pick := Prod.fst) (put := fun pair => some (.byteView pair.2)) written
     with child | ⟨⟨k,parent⟩,saved,rfl,value⟩

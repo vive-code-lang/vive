@@ -13,6 +13,7 @@ def prepare (graph : Core.Checked) (trusted : List String := []) (options : Core
 
 def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := do
   let ⟨root,grants,l⟩ := request
+  let providers ← Core.Native.checkForeignSymbols l "main" true
   let libs := Std.Native.link grants l.protocolOps
   let args := root.decl.args.zipIdx
   let count := args.length
@@ -43,7 +44,7 @@ def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := 
     libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"") ++
     ["#include \"vive_service.h\"", Core.Native.exportHeader l.fpEnvironment]
   let unit ← l.render (wrappers := [String.intercalate "\n" main])
-  return {unit with declarations := includes ++ unit.declarations}
+  return {unit with declarations := includes ++ unit.declarations ++ Core.Native.foreignPrototypes providers}
 
 def executable (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result C.TranslationUnit := do
   (← prepare graph trusted options).render

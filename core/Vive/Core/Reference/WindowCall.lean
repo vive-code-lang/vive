@@ -9,7 +9,7 @@ import Vive.ScopedTraversal
 namespace Vive.Core.Reference
 
 def windowArgs (s : Slots) (args : List Nat) (position : Nat) (child : ByteView) : Slots :=
-  (args.map (fun i => s[i]!)).toArray.set! position (some (.byteView child))
+  (gatherArgs s args).set! position (some (.byteView child))
 
 theorem prepare_single (view : readByteView s args[w.position]! = .ok parent)
     (start : readArg s w.start = .ok first) (count : readArg s w.count = .ok width) :
@@ -27,15 +27,15 @@ theorem prepare_single (view : readByteView s args[w.position]! = .ok parent)
 theorem windowArgs_child {args : List Nat} (inside : position < args.length) :
     (entrySlots p (windowArgs s args position child))[position]? = some (some (.byteView child)) := by
   have valid : position < (windowArgs s args position child).size := by simp [windowArgs,inside]
-  rw [entrySlots,Array.getElem?_append_left valid]
+  rw [entrySlots_arg valid]
   simp [windowArgs,inside]
 
 theorem windowArgs_other {args : List Nat} (source : args[i]? = some j) (other : position ≠ i) :
     (entrySlots p (windowArgs s args position child))[i]? = some s[j]! := by
   have valid : i < (windowArgs s args position child).size := by
     simpa [windowArgs] using (List.getElem?_eq_some_iff.mp source).1
-  rw [entrySlots,Array.getElem?_append_left valid]
-  simp [windowArgs,other,List.getElem?_map,source]
+  rw [entrySlots_arg valid]
+  simp [windowArgs,other,gatherArgs_slot source]
 
 def ByteView.cell (parent : ByteView) (i : Nat) : ByteView := ⟨parent.region,parent.start+i,1⟩
 

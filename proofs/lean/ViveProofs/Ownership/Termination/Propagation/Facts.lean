@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Termination.Returned
+import Vive.Core.Reference.FrameOccupancy.Facts
 
 /-!
 # Partial knowledge of a serial frame

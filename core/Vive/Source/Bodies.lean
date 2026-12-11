@@ -130,6 +130,7 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
     let some imports := fileGroup? row
       | Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX"
           (if lineTokens row.slice matches "pub" :: "import" :: _ then "expected a file path after 'pub import'"
+           else if lineTokens row.slice matches "providers" :: _ then "expected provider files after 'providers'"
            else "expected one or more file names or relative paths after 'imports'")
     let group := imports.map (fun dep => ({header := ⟨dep.line, ["import",dep.name], ctx.file, 1⟩} : Declaration))
     return (state.append group,{})

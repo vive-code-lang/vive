@@ -156,4 +156,5 @@ python3 examples/host_owned/check_rust_names.py
 The first loads the generated C library and calls each colliding method. The
 second compiles Rust callers that use keyword and shadowed names. Each exits
 zero on success. [Core host admission](../../spec/SPEC.md#vc-013) ·
-[API selection and worker generation](../../Vive/Core/HostOwnedExport.lean)
+[API selection](../../Vive/Core/Native/HostOwning/Admission.lean) ·
+[Entry generation](../../Vive/Core/HostOwnedExport.lean)

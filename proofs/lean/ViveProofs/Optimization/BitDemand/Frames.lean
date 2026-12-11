@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.BitDemand.Alignment
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
 
 /-! Transfer the demanded bits through ordered call arguments, suspended locals, and restoration of shared window parents. -/
 namespace ViveProofs.Optimization.BitDemand

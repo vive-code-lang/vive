@@ -29,7 +29,8 @@ theorem signatures_eq (ds : List Proc) (unique : (ds.map Proc.name).Nodup) (n : 
   cases ds.find? (fun d => d.name == n) <;> simp [Option.orElse]
 
 private theorem boundary_signature (d : Proc) : signature (Admission.callBoundary d) = signature d := by
-  simp only [signature,Admission.boundary_args,List.map_toArray,List.map_map]
+  apply Array.toList_inj.mp
+  simp only [signature_toList,Admission.boundary_args,List.map_map]
   rfl
 
 theorem bound (distinct : (raw.procs.map Proc.name).Nodup) (binding : Admission.Binds raw p)

@@ -310,6 +310,7 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.inspectOperand_scope","Framed.Condition.Evaluation.interpreted","Framed.Condition.Leaf.Run.original",
         "Framed.Condition.Answers.join_iff","Framed.Condition.Leaf.Run.tested",
         "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
+        "Framed.InvocationPlan.Targets.child",
         "Framed.Body.Properties.argument_prefix","Framed.InvocationPlan.Timeline.arrived",
         "Framed.InvocationPlan.Staged.order","Framed.InvocationPlan.Staged.visits",
         "Framed.InvocationPlan.Timeline.issued","Framed.InvocationPlan.Issued.fields","Framed.InvocationPlan.Issued.reference",

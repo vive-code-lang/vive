@@ -43,7 +43,7 @@ def parameterMode : HeaderPart → Parse String
   | .inputs => do
     if ← Surface.accept "?" then return "out"
     let next := (← Surface.peekAt 1).text
-    if (Identifier.valid next || next == "..") && ["edit","take","val"].contains (← Surface.peek).text then
+    if (Identifier.valid next || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
       return (← Surface.take).text
     return ""
 
@@ -76,7 +76,8 @@ def annotation (stop : List String) : Parse (Option String) := do
 /-- A role carries its input mode when both its type and mode come
     from the declaration. A written type supplies a fresh role. -/
 def inputMode (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) :=
-  if (part matches .inputs) && mode.isEmpty && ty.isNone && defaults.editInputs.contains n then "edit" else mode
+  if mode == "view" then ""
+  else if (part matches .inputs) && mode.isEmpty && ty.isNone && defaults.editInputs.contains n then "edit" else mode
 
 def inheritedOpening (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) :=
   if (part matches .inputs) && ty.isNone && mode != "out" then defaults.inputOpenings[n]? else none
@@ -168,12 +169,12 @@ def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val
     The first group is always required. A tuple expression after the
     equals sign is the ordinary inline body. -/
 def resultInitializer (s : Cursor) :=
-  (Direct.afterDefault? s.tokens s.pos).any (["<eof>","!","="].contains ·)
+  (Direct.afterDefault? s.tokens s.pos).any (("!" :: headerEnd).contains ·)
 
 @[inline] def integerDefault? : Parse (Option (Token × Int)) := do
   unless ← Surface.accept "=" do return none
   let site ← Surface.peek
-  return some (site,← Parser.signedNumber)
+  return some (site,← Parser.declaredInteger)
 
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
   unless (part matches .inputs) || ((part matches .suffix _) && resultInitializer (← get)) do return ps

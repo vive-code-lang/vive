@@ -12,9 +12,9 @@ import Vive.Core.Reference.FrameOccupancy.Composition.Frames
 import Vive.Core.Check.Flow
 import Vive.Analysis.Reachable
 
-/-! Check a pair of worker tables. Reachability in the target chooses the
-sites at which we require a pairing. Each worker has a projection of its
-private locals, and a call requires the actual operands to be visible. -/
+/-! Check a pair of worker tables. Pair the sites reachable in the target
+unless the source analysis proves them unreachable. Each worker has a
+projection of its private locals. Calls require visible actual operands. -/
 
 namespace Vive.Compiler.Optimization
 open Core Reference Visibility Correspondence
@@ -25,20 +25,17 @@ structure Information where
   tags : Option (Thunk (Option (Array (Option Tags.Table))))
   intervals : Thunk (Option (Array (Option Intervals.Row)))
   rows : Thunk Composition.Rows
-  copies : Thunk (Option (Array (Option WordFlow.State)))
+  values : Thunk (Option (Array (Option WordFlow.State)))
   loans : Thunk (Option (Array (Option Loans.Facts)))
-  cells : Thunk (Option (Array (Option Cells.Facts)))
 
 def Information.track (a : CheckedProc) (kept : Thunk CallFrame.Plan) (seed : Homes.Facts) (rows : Thunk Composition.Rows)
     (tags : Option (Thunk (Option (Array (Option Tags.Table))))) : Information :=
-  let cells := Cells.table kept a
   let loans := Loans.table kept a
   { tags
     intervals := Thunk.mk fun _ => Intervals.infer kept a seed
     rows
-    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells loans
-    loans
-    cells }
+    values := Thunk.mk fun _ => WordFlow.infer kept a seed loans
+    loans }
 
 /-- Share the analyses across all sites of a procedure. Force one only
 when a proposed rewrite needs its result. -/
@@ -53,10 +50,10 @@ def Information.site (f : Information) (records : List Record) (proc : Proc) (pc
   shape := Thunk.mk fun _ => match f.tags with
     | none => Composition.factsAt records proc f.rows.get pc
     | some table => Tags.shape (Flow.row table.get pc) proc.slots.length
-  copies := Thunk.mk fun _ => (Flow.row f.copies.get pc).words
-  fieldWords := Thunk.mk fun _ => (Flow.row f.copies.get pc).fields
+  copies := Thunk.mk fun _ => (Flow.row f.values.get pc).words
+  fieldWords := Thunk.mk fun _ => (Flow.row f.values.get pc).fields
   loans := Thunk.mk fun _ => Flow.row f.loans.get pc
-  cells := Thunk.mk fun _ => Flow.row f.cells.get pc
+  cells := Thunk.mk fun _ => (Flow.row f.values.get pc).cells
   intervals := Thunk.mk fun _ => Flow.row f.intervals.get pc
 
 def shapes (source : Scope) (p : Checked) (a : CheckedProc) (pc : Nat) (seed : Homes.Facts := []) :=
@@ -124,9 +121,14 @@ inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (wo
 def publishes (hints : ExitHints) (proc : CheckedProc) (m : Hidden) (ok : Bool) :=
   accepts hints proc ok && m.all (proc.decl.args.length ≤ ·)
 
+def Possible (source : Scope) (p : Checked) (a : CheckedProc) (seed : Homes.Facts) (pc : Nat) :=
+  Flow.mayVisit (WordFlow.infer (preserved p source.mode) a seed) pc = true
+
 abbrev Valid (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (positions : Positions)
     (a b : CheckedProc) (pc : Nat) :=
-  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p a workers (positions pc) positions (sites source p a seed) pc i j
+  Possible source p a seed pc →
+    ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧
+      Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p a workers (positions pc) positions (sites source p a seed) pc i j
 
 structure Body (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (a b : CheckedProc) where
   positions : Positions

@@ -37,8 +37,8 @@ structure ClonePlan where
   keyName : Keys.Kind → Ty → String
 
 abbrev ClonePlan.build (p : Checked) (named : List (ProcInstance × String))
-    (keyName : Keys.Kind → Ty → String) : ClonePlan :=
-  { procedure := p.instanceReader.procedure, dispatch := p.selectMethod, symbols := .build named, keyName }
+    (keyName : Keys.Kind → Ty → String) (lookup : SourceLookup p := .indexed p) : ClonePlan :=
+  { procedure := lookup.val, dispatch := p.selectMethod, symbols := .build named, keyName }
 
 -- An explicit source edge still needs a label after unreachable blocks
 -- are dropped. Infallible edges can share the success label.

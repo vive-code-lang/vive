@@ -3,6 +3,7 @@ import Vive.Source.Module.Reader
 import Vive.Compiler.Correspondence.Specialization
 import ViveProofs.Diagnostics.Scan
 import Vive.Core.Check.Capabilities
+import Vive.Core.Result.Attach
 
 /-! For an explicit fault, check which original declaration owns the
     instruction and which physical line of the captured input contains it.
@@ -94,15 +95,16 @@ abbrev Origins (files : Source.Files) (v : Selection.Validation (Selection.stand
 
 /-- Tie each reachable explicit fault in this selection to its declaration
     in the captured module. Report the first unsupported provenance. -/
+def inspectOrigins (files : Source.Files) (v : Selection.Validation (Selection.standalone input) input graph named root)
+    (parsed : {modules // files.modules = .ok modules}) : Result (PLift (Origins files v)) :=
+  let read := fun target pc (_ : CheckedProc) i => do
+    let origin ← checkOrigin files parsed.val parsed.property input named target pc i
+    return (⟨⟨origin⟩⟩ : PLift (Nonempty (Origin files input named target pc i)))
+  inspect graph v.meaning read (graph.procs.any Capabilities.usesSchedule)
+
 def checkOrigins (files : Source.Files) (v : Selection.Validation (Selection.standalone input) input graph named root) :
-    Result (PLift (Origins files v)) := do
-  match h : files.modules with
-  | .error e => throw e
-  | .ok modules =>
-    let read := fun target pc (_ : CheckedProc) i => do
-      let origin ← checkOrigin files modules h input named target pc i
-      return (⟨⟨origin⟩⟩ : PLift (Nonempty (Origin files input named target pc i)))
-    inspect graph v.meaning read (graph.procs.any Capabilities.usesSchedule)
+    Result (PLift (Origins files v)) :=
+  Result.attach files.modules >>= inspectOrigins files v
 
 /-- In a scheduled graph the check covers every fault PC. Find the
     matching point in the directional correspondence and its original

@@ -8,7 +8,7 @@ variable {ss : Slots}
 
 private theorem erased (xs : List Nat) : Retains ss (moveArgs ss xs) := by
   intro i
-  rw [Ownership.move_at]
+  rw [moveArgs_value]
   split <;> first | exact .same _ | simp [Grows]
 
 private theorem returned (ran : returnOctets ss m i root edit = .ok (value,mem)) : Grows ss[root]! (some value) := by

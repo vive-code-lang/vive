@@ -40,22 +40,14 @@ private theorem unchanged : Extended d d := ⟨rfl,rfl,rfl,[],by simp,free_nil�
 private theorem staged (done : StagedResults.expand d = .ok r) (clean : Free d.args) : Extended d r := by
   cases StagedResults.origin done with
   | unchanged => exact unchanged
-  | staged results members _ _ =>
+  | staged =>
     refine ⟨rfl,rfl,rfl,_,rfl,(free_map _).mpr ?_⟩
-    exact fun x h => clean x (members h)
+    exact fun x h => clean x (StagedResults.selected_args h)
 
 private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (clean : Free d.args) : Extended d r := by
-  obtain ⟨⟨_,_⟩,loop,done⟩ := bind_ok done
-  cases done
-  refine ⟨rfl,rfl,rfl,_,rfl,?_⟩
-  apply forIn_inv loop (fun st => Free st.1.toList) free_nil
-  intro n _ old _ prev run
-  split at run <;> try contradiction
-  rename_i arg found
-  split at run <;> try contradiction
-  cases run
-  simp only [Array.push_toList,free_append,free_cons,free_nil,and_true]
-  exact ⟨prev,clean arg (List.mem_of_find?_eq_some found)⟩
+  obtain ⟨args,_,live,rfl⟩ := ValueInputs.copy_origin done
+  refine ⟨rfl,rfl,rfl,_,rfl,(free_map _).mpr ?_⟩
+  exact fun s mem => clean s (live s mem).member
 
 theorem copy (done : ValueInputs.copyInputs d names = .ok r) (clean : Clean d) : Clean r :=
   (copied done clean.1).clean clean

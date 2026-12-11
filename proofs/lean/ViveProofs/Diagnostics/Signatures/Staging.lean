@@ -1,39 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.StagedResults.Origin
 import ViveProofs.Diagnostics.Signatures.Origin
 
 /-! Staged successful results are published by moves before the original return. -/
 namespace ViveProofs.Diagnostics.Signatures
 open Vive.Core Check
 
-open ControlFlow
-open SourceRows (All loop loop')
-
-private abbrev State := MProd (Array Line) (Array Nat)
-
 theorem staged (ok : StagedResults.expand d = .ok out) : Retains d out := by
-  simp only [StagedResults.expand,pure_bind,Std.Range.forIn'_eq_forIn'_range'] at ok
-  split at ok <;> try {cases Except.ok.inj ok; exact Retains.refl _}
-  rcases selected ok with ok | ok <;> try {cases Except.ok.inj ok; exact Retains.refl _}
-  rcases selected ok with ok | ok <;> try contradiction
-  rcases selected ok with ok | ok <;> try contradiction
-  rcases selected ok with ok | ok <;> try contradiction
-  obtain ⟨state,run,done⟩ := Result.bind_ok ok
-  have rows := loop' (fun v : State => All (Positioned d) v.1) run All.empty (by
-    rintro i h ⟨body,starts⟩ prior
-    unfold Result.Ensures
-    intro out step
-    dsimp only at step
-    split at step
-    · obtain ⟨written,moves,step⟩ := Result.bind_ok step
-      have kept := loop (All (Positioned d)) moves prior (by
-        intro result _ state before
-        rw [Result.ensures_pure]
-        exact All.push.mpr ⟨before,.new (.inr ⟨i,_,getElem?_pos _ _ _,rfl⟩) (by simp [Ordinary,Line.words,Vive.Source.Instruction.words])⟩)
-      cases Except.ok.inj step
-      exact All.push.mpr ⟨kept,.same (Array.getElem_mem _)⟩
-    · cases Except.ok.inj step
-      exact All.push.mpr ⟨prior,.same (Array.getElem_mem _)⟩)
-  cases Except.ok.inj done
-  exact ⟨⟨rfl,rfl,rfl⟩,rows⟩
+  cases StagedResults.origin ok with
+  | unchanged => exact Retains.refl _
+  | staged =>
+    refine ⟨⟨rfl,rfl,rfl⟩,?_⟩
+    intro row mem
+    obtain ⟨original,hit,block⟩ := List.mem_flatMap.mp (Array.mem_toArray.mp mem)
+    have source := Array.mem_toList.mp (List.mem_of_mem_drop hit)
+    unfold StagedResults.publish at block
+    split at block
+    · rcases List.mem_append.mp block with copied|last
+      · obtain ⟨s,_,rfl⟩ := List.mem_map.mp copied
+        exact .new (Position.row (line := original) source) (by simp [Ordinary,StagedResults.move,Line.words,Vive.Source.Instruction.words])
+      · exact (List.mem_singleton.mp last).symm ▸ .same source
+    · exact (List.mem_singleton.mp block).symm ▸ .same source
 
 end ViveProofs.Diagnostics.Signatures

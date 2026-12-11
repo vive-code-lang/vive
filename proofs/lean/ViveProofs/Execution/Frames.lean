@@ -71,7 +71,7 @@ theorem FrameStack.parked {root : CheckedProc} (stacked : FrameStack source p po
     rcases List.mem_cons.mp member with rfl | earlier
     · refine ⟨_, _, caller.active, fun i => ?_⟩
       simp only [CallInventory.value_eq_join]
-      exact CallCustody.saved_slot _ _ i
+      exact moveArgs_join _ _ i
     · exact ih k earlier
 
 private theorem savedFrames (cert : Certificate source p name hosted)

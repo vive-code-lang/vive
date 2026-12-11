@@ -8,6 +8,7 @@ open Vive.Surface Vive.Surface.Elaboration
 
 local instance : Inference.Expressions.Steps (fun q z => Change q z False) := by
   constructor
+  case defaultType => intros; exact Change.fixed rfl rfl
   case branches => intro α; exact branches_no_scope
   case generate => exact generate_records
   all_goals intros

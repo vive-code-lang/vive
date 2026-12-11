@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Projection
 import Vive.Surface.Provider.Model
-import Vive.Surface.Provider.Errors
+import Vive.Surface.CoreRejection
 
 namespace Vive.Surface.Provider
 
@@ -11,7 +11,7 @@ def Catalog.capture (file : System.FilePath) (others : List System.FilePath)
   let (files,public) ← Core.Declarations.readPublic (file :: others) session? supplied
   match public.get with
   | .ok interface => return (Catalog.ofInterface interface,files)
-  | .error why => throw <| IO.userError (rejection file why).compress
+  | .error why => throw <| IO.userError (CoreRejection.declarations file why).compress
 
 def Catalog.load (file : System.FilePath) (others : List System.FilePath := [])
     (session? : Option Core.Declarations.Session := none) : IO Catalog :=

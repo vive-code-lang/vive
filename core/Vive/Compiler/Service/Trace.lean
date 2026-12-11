@@ -69,7 +69,7 @@ private def loop {g : RunOptions → Result Stock} {goal : RunOptions → α} (a
       let query := selected w.memory (pick i) node
       resolve s query.tests fun next smaller known =>
         have refined : Refines next domain := fun cfg ok => sub cfg (smaller cfg ok)
-        if steady : (query matches .fixed | .channel | .publication) && Waiting.allSelectable (unchanged next w) node then
+        if steady : (query matches .fixed | .channel) && Waiting.allSelectable (unchanged next w) node then
           finish next (.ok (node,w)) refined (fun cfg ok =>
             (valid cfg (smaller cfg ok)).trans (stationary (Bool.and_eq_true_iff.mp steady).2 ok _))
         else match ran : Scheduler.step p next.value (policy next.value admitted) (pick i) w node with

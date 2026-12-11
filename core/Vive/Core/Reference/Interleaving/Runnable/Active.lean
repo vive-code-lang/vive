@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Host
+import Vive.Core.Reference.Interleaving.Invocation
 import Vive.Core.Reference.Interleaving.Runnable.Grants
 
 /-! Separate the next active instruction's data and authority requirements.
@@ -31,13 +31,13 @@ variable {a : Activation} {w : World}
 private theorem returned (auth : ActiveGrants p cfg w a)
     (site : a.frame.proc.code[a.frame.pc]? = some (.ret ok)) :
     (Scheduler.active p cfg policy a w).isOk := by
+  simp only [Scheduler.active,hit site]
   cases stack : a.stack with
-  | nil => simp only [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,stack]; rfl
+  | nil => rw [ReturnStep.runs site (.returned stack)]; rfl
   | cons head rest =>
-    obtain ⟨saved,_,save,join⟩ := auth.ret site (by simp [stack])
+    obtain ⟨_,_,save,join⟩ := auth.ret site (by simp [stack])
     obtain ⟨_,merge⟩ := result join
-    simp only [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,stack,
-      save,merge,bind,Except.bind,pure,Except.pure]
+    rw [ReturnStep.runs site (.resumed stack save merge)]
     rfl
 
 private theorem call (auth : ActiveGrants p cfg w a)
@@ -46,24 +46,28 @@ private theorem call (auth : ActiveGrants p cfg w a)
     (prep : prepareCall a.frame.slots xs ws = .ok (some (actual,parents))) :
     (Scheduler.active p cfg policy a w).isOk := by
   obtain ⟨⟨_,_⟩,cut⟩ := result (auth.call site prep found plain)
-  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,prep,found,plain,cut,
-    Machine.frame,bind,Except.bind,pure,Except.pure,Except.isOk,Except.toBool]
+  simp only [Scheduler.active,hit site]
+  rw [CallStep.runs site (.entered prep found plain cut)]
+  rfl
 
 private theorem refused (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (prep : prepareCall a.frame.slots xs ws = .ok none) :
     (Scheduler.active p cfg policy a w).isOk := by
-  have nonempty : ws.isEmpty = false := by simpa using refusedWindow prep
-  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,prep,nonempty,
-    bind,Except.bind,pure,Except.pure,Except.isOk,Except.toBool]
+  simp only [Scheduler.active,hit site]
+  rw [CallStep.runs site (.refused prep)]
+  rfl
 
 private theorem fork (auth : ActiveGrants p cfg w a)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
     (gate : Parallel.site a.frame.proc a.frame.pc = .ok k)
     (lf : Machine.findProc p k.left.name = .ok l) (rf : Machine.findProc p k.right.name = .ok r) :
     (Scheduler.active p cfg policy a w).isOk := by
-  obtain ⟨⟨_,_⟩,cut⟩ := result (auth.fork gate lf rf)
-  simp only [Scheduler.active,hit site,gate,lf,rf,Machine.frame,cut,bind,Except.bind,pure,Except.pure]
-  split <;> rfl
+  cases on : launches policy a with
+  | false => rw [LaunchStep.runs (hit site) (.denied on)]; rfl
+  | true =>
+    obtain ⟨⟨_,_⟩,cut⟩ := result (auth.fork gate lf rf)
+    rw [LaunchStep.runs (hit site) (.started on gate lf rf cut)]
+    rfl
 
 private theorem primitive (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (plain : op ≠ .joinStart) (ran : runOp policy a.frame.slots w.memory op = .ok out) :
@@ -76,36 +80,19 @@ private theorem primitive (site : a.frame.proc.code[a.frame.pc]? = some (.step o
 
 private theorem ordinary (ok : (Scheduler.active p cfg policy a w).isOk) :
     (Hosted.advance driver p cfg policy a (w,host)).isOk := by
-  unfold Hosted.advance Hosted.observe
-  split
-  · rfl
-  · rename_i err; rw [err] at ok; contradiction
+  obtain ⟨⟨_,_⟩,ran⟩ := result ok
+  rw [Hosted.Invocation.ordinary ran]
+  rfl
 
 private theorem external_ (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (prep : prepareCall a.frame.slots xs ws = .ok (some (actual,parents)))
     (target : Machine.findProc p name = .ok f) (native : f.decl.nativeLeaf.isSome)
     (reply : (driver f.decl actual w.memory host).isOk) :
     (Hosted.advance driver p cfg policy a (w,host)).isOk := by
-  unfold Hosted.advance Hosted.observe
-  split
-  · rfl
-  · split
-    · rename_i here
-      cases site.symm.trans here
-      split
-      · rename_i got leaf
-        cases prep.symm.trans got
-        cases target.symm.trans leaf
-        split
-        · split
-          · rename_i failed; rw [failed] at reply; contradiction
-          · rfl
-          · rfl
-        · rename_i empty; rw [empty] at native; contradiction
-      · rename_i impossible
-        exact (impossible _ _ _ prep target).elim
-    · rename_i impossible
-      exact (impossible _ _ _ _ _ _ site).elim
+  obtain ⟨_,leaf⟩ := Option.isSome_iff_exists.mp native
+  obtain ⟨_,ran⟩ := result reply
+  rw [Hosted.Invocation.advanced site prep target leaf,ran]
+  rfl
 
 private theorem advance (auth : ActiveGrants p cfg w a)
     (site : a.frame.proc.code[a.frame.pc]? = some instr)

@@ -92,7 +92,7 @@ def intrinsicAvailable (name : String) : Compile Bool := do
     (s.shapes.lookup? (s.calls.nominals.resolve name)).isNone
 
 def intrinsicReflection (t : Token) : Compile Bool :=
-  if t.text == "nameof" || t.text == "maskof" then intrinsicAvailable t.text else pure false
+  if Callables.reflectionBuiltin t.text then intrinsicAvailable t.text else pure false
 
 def staticFloat (t : Token) : Compile Bool := do
   unless t.text == "static" do return false

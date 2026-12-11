@@ -89,8 +89,7 @@ def variable? (form : PointerForm) : TokenReader Variable
 def functionHeadWith {α : Type} (read : TokenReader α) : Tokens → Option (String × List α × Tokens)
   | .name id :: .symbol "(" :: rest => do
     guard (Lexer.identifier id)
-    if let .name "void" :: .symbol ")" :: tail := rest then return (id, [], tail)
-    let (params, tail) ← TokenReader.parameters read rest
+    let (params, tail) ← TokenReader.formals read rest
     return (id, params, tail)
   | _ => none
 
@@ -99,6 +98,22 @@ def functionHead (form : PointerForm) := functionHeadWith (variable? form)
 def boolSignature (form : PointerForm) : Tokens → Option (String × List Variable × Tokens)
   | .name "bool" :: rest => functionHead form rest
   | _ => none
+
+/-- Read the first complete external boolean prototype for the given
+    symbol. The name prefix selects candidate rows before tokenization. -/
+def findPrototype (texts : List String) (symbol : Tokens) (read : TokenReader α) : Option α :=
+  let name := if let .name id :: _ := symbol then id.toSubstring else "".toSubstring
+  let start := .name "extern" :: .name "bool" :: symbol
+  texts.findSome? fun text =>
+    let candidates := Source.Rows.collectWith text (fun row => do
+      let rest ← row.slice.dropPrefix? "extern bool ".toSubstring
+      let _ ← (rest.dropWhile Lexer.spaces).dropPrefix? name
+      return row.slice) {} #[]
+    candidates.findSome? fun line => do
+      let ts ← Lexer.tokenize line.toString
+      let .symbol "(" :: args ← ts.dropPrefix? start | none
+      let (params,[.symbol ";"]) ← read args | none
+      return params
 
 /-- Read uninitialized locals up to the first other statement. -/
 def localDeclsWith (binding : TokenReader α) := TokenReader.many fun ts => do

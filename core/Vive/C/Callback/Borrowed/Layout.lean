@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Borrowed.Operand
+import Vive.C.Callback.Image
 
 /-! Validate both sets of worker parameters against the parsed reference aliases and the public C prototype. The receiver points to a struct with a leading word. The weighted profile also receives a referenced row and a slice of uint64_t elements. -/
 namespace Vive.C.Callback.Borrowed

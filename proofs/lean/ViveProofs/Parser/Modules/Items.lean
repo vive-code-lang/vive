@@ -1,28 +1,28 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Modules.Imports
-import ViveProofs.Grammar.Lexer.Place
+import ViveProofs.Grammar.Lexer.Mixed
 
 /-! One source order for both kinds of declarations. The published
     values and retained place entries are its two projections. Their
     names are claimed together, beginning with the built-in Bool. -/
 namespace ViveProofs.Parser.Modules
 open Vive.Surface (Cursor Token Decl ModuleRole)
-open Vive.Surface.Frame (Entry Pending placeDeclaration hasValueTypes)
+open Vive.Surface.Frame (Entry Pending RecordChoices recordChoices)
 open Vive.Surface.Parser (itemStep readItems)
 open Frames.Entries (Batch)
 open Declarations (Series Updates Claims completeBodies item_iff item_complete namesOf)
 open Std (HashSet)
 
-def place (mixed scalar : Bool) (s : Cursor) := mixed = true ∧ Grammar.Lexer.Place s.tokens s.pos scalar
+def place (mixed : Bool) (records : Thunk RecordChoices) (s : Cursor) := mixed = true ∧ Grammar.Lexer.MixedPlace s.tokens s.pos records.get
 
-inductive Item (file : Option String) (path : String) (role : ModuleRole) (mixed scalar : Bool)
+inductive Item (file : Option String) (path : String) (role : ModuleRole) (mixed : Bool) (records : Thunk RecordChoices)
     (s : Cursor) : Event Decl → Cursor → Prop
-  | value (ordinary : ¬place mixed scalar s) (read : Declarations.Item completeBodies path role s d t) :
-      Item file path role mixed scalar s ⟨some d,[]⟩ t
-  | entries (physical : place mixed scalar s) (read : Batch file true s xs t) :
-      Item file path role mixed scalar s ⟨none,xs⟩ t
+  | value (ordinary : ¬place mixed records s) (read : Declarations.Item completeBodies path role s d t) :
+      Item file path role mixed records s ⟨some d,[]⟩ t
+  | entries (physical : place mixed records s) (read : Batch file true s xs t) :
+      Item file path role mixed records s ⟨none,xs⟩ t
 
-theorem Item.span (h : Item file path role mixed scalar s event t) (ok : Context s) : Span s t := by
+theorem Item.span (h : Item file path role mixed records s event t) (ok : Context s) : Span s t := by
   cases h with
   | value _ read => exact read.completeSpan ok.ordinary ok.marked
   | entries _ read => exact read.span
@@ -64,12 +64,12 @@ theorem distinct_iff : (∃ used, Claims {"Bool"} (allNames xs) used) ↔ Distin
   · rintro ⟨_,h⟩; cases h with | cons _ rest => exact ⟨_,rest⟩
 
 private theorem itemExpanded (ok : Ready file p s) :
-    Reads (itemStep path role mixed scalar (p,seen)) s (v,q,used) t ↔
-      (place mixed scalar s ∧ ∃ xs, Batch file true s xs t ∧ v = none ∧
+    Reads (itemStep path role mixed records (p,seen)) s (v,q,used) t ↔
+      (place mixed records s ∧ ∃ xs, Batch file true s xs t ∧ v = none ∧
         p.addEntries xs = q ∧ Claims seen (placeNames xs) used) ∨
-      (¬place mixed scalar s ∧ ∃ d, Declarations.Item completeBodies path role s d t ∧
+      (¬place mixed records s ∧ ∃ d, Declarations.Item completeBodies path role s d t ∧
         v = some d ∧ p = q ∧ Claims seen (namesOf d) used) := by
-  simp [itemStep,place,←Grammar.Lexer.placeDeclaration_iff,reads_ite,Prod.exists,place_iff ok.2.marked,ok.1,item_iff,
+  simp [itemStep,place,←Grammar.Lexer.placeItem_iff,reads_ite,Prod.exists,place_iff ok.2.marked,ok.1,item_iff,
     item_complete ok.2.ordinary ok.2.marked,and_assoc,exists_and_left]
   constructor
   · rintro (⟨yes,here,⟨_,tree,out,claim⟩,rfl⟩ | ⟨no,_,read,_,claim,rfl,out,rfl⟩)
@@ -79,8 +79,8 @@ private theorem itemExpanded (ok : Ready file p s) :
     · exact .inl ⟨yes,here,⟨_,tree,out,claim⟩,rfl⟩
     · exact .inr ⟨no,_,read,_,claim,rfl,out,rfl⟩
 
-theorem itemStep_iff (ok : Ready file a.1 s) : Reads (itemStep path role mixed scalar a) s (v,b) t ↔
-    ∃ event, Item file path role mixed scalar s event t ∧ event.value = v ∧ update a event b := by
+theorem itemStep_iff (ok : Ready file a.1 s) : Reads (itemStep path role mixed records a) s (v,b) t ↔
+    ∃ event, Item file path role mixed records s event t ∧ event.value = v ∧ update a event b := by
   obtain ⟨p,seen⟩ := a
   obtain ⟨q,used⟩ := b
   rw [itemExpanded ok]
@@ -93,8 +93,8 @@ theorem itemStep_iff (ok : Ready file a.1 s) : Reads (itemStep path role mixed s
     | entries yes read => exact .inl ⟨yes,_,read,rfl,out,claims⟩
     | value no read => exact .inr ⟨no,_,read,rfl,out,by simpa [names,placeNames] using claims⟩
 
-private theorem itemInterpretation : Interpretation (fun s => (token s).text != "<eof>") (itemStep path role mixed scalar)
-    (fun q => Ready file q.1) (Item file path role mixed scalar) Event.value update := by
+private theorem itemInterpretation : Interpretation (fun s => (token s).text != "<eof>") (itemStep path role mixed records)
+    (fun q => Ready file q.1) (Item file path role mixed records) Event.value update := by
   constructor
   · intro _ _ _ _ _ ok _
     exact itemStep_iff ok
@@ -103,17 +103,17 @@ private theorem itemInterpretation : Interpretation (fun s => (token s).text != 
     rw [←eq]
     exact ⟨(Frames.Entries.files ..).1.trans ready.1,next⟩
 
-abbrev Items file path role mixed scalar := Series (fun s => (token s).text ≠ "<eof>") (Item file path role mixed scalar)
+abbrev Items file path role mixed records := Series (fun s => (token s).text ≠ "<eof>") (Item file path role mixed records)
 
 def Defined (file : Option String) (path : String) (role : ModuleRole) (mixed : Bool)
     (initial : Pending) (s : Cursor) (ds : Array Decl) (final : Pending) (t : Cursor) :=
-  ∃ events, Items file path role mixed (mixed && hasValueTypes s.tokens) s events t ∧ values events = ds.toList ∧
+  ∃ events, Items file path role mixed (Thunk.mk fun _ => recordChoices s.tokens) s events t ∧ values events = ds.toList ∧
     initial.addEntries (places events) = final ∧ Distinct events
 
 theorem defined_iff (ok : Ready file p s) : Reads (readItems path role mixed p) s (ds,q) t ↔
     Defined file path role mixed p s ds q t := by
   have read := itemInterpretation (file := file) (path := path) (role := role) (mixed := mixed)
-    (scalar := mixed && hasValueTypes s.tokens)
+    (records := Thunk.mk fun _ => recordChoices s.tokens)
   have trace (us) := trace_iff (a := (p,({"Bool"} : HashSet String))) (out := ds) (b := (q,us)) (s := s) (t := t)
     (more := (·.text != "<eof>")) read ok
   simp [readItems,Prod.exists,and_assoc,exists_and_left]
@@ -128,7 +128,7 @@ theorem defined_iff (ok : Ready file p s) : Reads (readItems path role mixed p) 
     obtain ⟨_,claims⟩ := distinct_iff.mpr unique
     exact ⟨_,_,tree,values,out,claims⟩
 
-theorem Items.span (h : Items file path role mixed scalar s xs t) (ok : Context s) : Span s t := by
+theorem Items.span (h : Items file path role mixed records s xs t) (ok : Context s) : Span s t := by
   induction h with
   | stop => exact .refl
   | next _ read _ ih =>

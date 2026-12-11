@@ -47,7 +47,7 @@ fn drain<T> take heap -> drain ! heap
     inner := vector_drain(move cells, 0, cells.len)?
     pack drain inner
 
-fn drain_len<T> drain:&HeapDrain<T> -> count = vector_drain_len(edit drain.inner)?
+fn drain_len<T> drain:&HeapDrain<T> -> count = vector_drain_len(&drain.inner)?
 
 static for step _ in IterSteps
   fn drain_{step}<T> edit drain -> item
@@ -156,7 +156,7 @@ fn peek_mut<T> take heap -> guard ! heap
   guard heap.cells.len
   pack guard heap
 
-fn peek_mut_get<T> edit guard:&HeapPeekMut<T> -> item:&T = peek(edit guard.heap)?
+fn peek_mut_get<T> edit guard:&HeapPeekMut<T> -> item:&T = peek(&guard.heap)?
 
 fn peek_mut_release<T> take guard -> heap ! guard
   unpack guard heap

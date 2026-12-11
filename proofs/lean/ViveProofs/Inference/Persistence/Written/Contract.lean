@@ -27,19 +27,22 @@ structure Matches (env : TypeEnv) (w : Work) (g : Headers.Ground) : Prop where
 theorem Matches.count (h : Matches env w g) : g.params.length = w.function.params.size := by
   simpa [declaredNames] using congrArg List.length h.labels
 
+theorem Matches.labeled (h : Matches env w g) (i) (b : i < w.function.params.size)
+    (ty : g.params[i]?.map Prod.snd = some t) : g.params[i]? = some (w.function.params[i].name.text, t) := by
+  have l : i < g.params.length := h.count.symm ▸ b
+  have name := congrArg (fun ns : List String => ns[i]?) h.labels
+  simp [declaredNames, b, l] at name
+  simp [l] at ty
+  rw [List.getElem?_eq_getElem l]
+  exact congrArg some (Prod.ext name ty)
+
 theorem Matches.input (h : Matches env w g) (i) (b : i < w.function.params.size)
     (wrote : w.function.params[i].type = some ref) :
     g.params[i]? = some (w.function.params[i].name.text,paramType env ref w.function.params[i].mode) := by
-  have c := h.count
-  have l : i < g.params.length := by omega
-  let x := w.function.params[i]
-  have ty := h.slots i (paramType env ref x.mode) (by
-    simp [Headers.annotations,Headers.source,Headers.sourceParameter,List.getElem?_append,b,wrote,x])
-  have name := congrArg (fun ns : List String => ns[i]?) h.labels
-  simp [declaredNames,b,l] at name
-  simp [List.getElem?_append,l] at ty
-  rw [List.getElem?_eq_getElem l]
-  exact congrArg some (Prod.ext name ty)
+  have l : i < g.params.length := h.count.symm ▸ b
+  have ty := h.slots i (paramType env ref w.function.params[i].mode) (by
+    simp [Headers.annotations, Headers.source, Headers.sourceParameter, List.getElem?_append, b, wrote])
+  exact h.labeled i b (by simpa [List.getElem?_append, l] using ty)
 
 theorem Matches.result (h : Matches env w g) (r : sourceResult env w = some t) : g.result = t := by
   have hit := h.slots w.function.params.size t (by simp [Headers.annotations,Headers.source,r])

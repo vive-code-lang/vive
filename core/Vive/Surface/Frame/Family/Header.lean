@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Family.Range
-import Vive.Surface.Frame.Origins
+import Vive.Surface.Frame.Substitution
 
 /-! A static loop binds names or tuples from literals and visible declarations. -/
 namespace Vive.Surface.Frame
@@ -95,29 +95,37 @@ def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
 
 /-- A table cell can refer to a captured input or a forwarded place.
     Substitute marked spans from right to left so offsets remain valid. -/
-private def argumentCell (site : RowOrigin) (key : String) : String :=
-  match site.caller[key]? with
-  | none => key
-  | some value =>
-    match site.fragment.bind (fun f => f.keys.find? key) with
-    | none => value
-    | some local_ =>
-      let marks := local_.marks.mergeSort fun a b => a.1 >= b.1
-      marks.foldl (fun s (offset,mark) =>
-        let name := mark.member?.getD (privateSymbol ((s.drop offset).take mark.width))
-        s.take offset ++ name ++ s.drop (offset + mark.width)) value
+private def argumentCell (site : RowOrigin) (key value : String) : String :=
+  match site.fragment.bind (fun f => f.keys.find? key) with
+  | none => value
+  | some local_ =>
+    let marks := local_.marks.mergeSort fun a b => a.1 >= b.1
+    marks.foldl (fun s (offset,mark) =>
+      let name := mark.member?.getD (privateSymbol ((s.drop offset).take mark.width))
+      s.take offset ++ name ++ s.drop (offset + mark.width)) value
+
+/-- Resolve the caller's private places once per selection. An argument
+    naming a local static binding carries the value of that binding. -/
+def Scope.bindings (s : Scope) (selector : Token) : Substitution.Bindings :=
+  let env := s.rowBindings.get
+  match s.sites[selector.line-1]? with
+  | none => env
+  | some site =>
+    site.caller.fold (init := env) fun out key value =>
+      let name := argumentCell site key value
+      out.insert key (env.getD name name)
+
+def contextualCell (env : Substitution.Bindings) (cell : String) :=
+  if pathCell cell || cell.contains ':' then Substitution.text cell env
+  else env.getD cell cell
 
 /-- Symbolic table cells see the arguments of this source row followed
     by its static bindings. Code members and record fields keep their names. -/
 def Scope.contextualRows (s : Scope) (selector : Token) (rows : Array (Array String)) :=
   let key := s.collection selector.text
   if key.front == '[' || (s.codes.namedRows? key).isSome then
-    let env := s.rowBindings.get
-    let caller := s.sites[selector.line-1]?.filter fun site => !site.caller.isEmpty
-    if env.isEmpty && caller.isNone then rows else
-      rows.map fun row => row.map fun cell =>
-        let value := caller.elim cell (fun site => argumentCell site cell)
-        env.getD value value
+    let env := s.bindings selector
+    if env.isEmpty then rows else rows.map fun row => row.map (contextualCell env)
   else rows
 
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
