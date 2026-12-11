@@ -28,7 +28,8 @@ def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings
   ∃ b t codes rows last, LoopHead true false {path,tokens:=ts} b t ∧
     Supply books env (selectionTokens env ts t.pos)[t.pos]!.text codes ∧
     SelectRows (some (Frame.Family.Scope.inRows codes env)) b.tuple b.fields.size
-      {t with tokens:=selectionTokens env ts t.pos} rows last ∧ (token last).text = "<eof>" ∧ b.family rows = f
+      {t with tokens:=selectionTokens env ts t.pos} rows last ∧ (token last).text = "<eof>" ∧
+    b.family (contextualRows (Frame.Family.Scope.inRows codes env) env (selectionTokens env ts t.pos)[t.pos]!.text rows) = f
 
 theorem loop_iff : Frame.FamilyDirective.loop books path ts env = .ok f ↔ Loop books path ts env f := by
   unfold Frame.FamilyDirective.loop Loop

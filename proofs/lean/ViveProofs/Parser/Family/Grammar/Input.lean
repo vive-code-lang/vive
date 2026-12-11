@@ -71,6 +71,30 @@ private theorem notIndexed {word : String} (atom : word = "<eof>" ∨ Lexeme mod
   have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first
   exact n.excludes (by unfold Lexical.Subsequent Lexical.Initial; decide) mark
 
+open Grammar.Lexer in
+private theorem openingBracket (h : Lexeme mode ('[' :: tail)) : tail = [] := by
+  cases h with
+  | name n => exact ((by unfold Grammar.Lexical.Initial; decide : ¬Grammar.Lexical.Initial '[') n.1).elim
+  | number n => exact ((by decide : ¬Digit false '[') n.first).elim
+  | quoted _ q _ => exact ((by decide : ¬Quote '[') q).elim
+  | punctuation p =>
+    cases p with
+    | one => rfl
+    | two hit => exact ((by decide +kernel : ∀ pair ∈ doubles, pair.1 ≠ '[') _ hit rfl).elim
+    | three hit => exact ((by decide : ¬shift '[') hit).elim
+
+private theorem notList {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
+    ¬(word.front = '[' ∧ word.back = ']') := by
+  rintro ⟨left,right⟩
+  rcases atom with rfl | atom
+  · contradiction
+  rcases word with ⟨_ | ⟨c,cs⟩⟩
+  · contradiction
+  change c = '[' at left
+  subst c
+  obtain rfl := openingBracket atom
+  contradiction
+
 structure Atom (t : Token) : Prop where
   separate : ¬Frame.Family.indexedCell t.text
   name : Frame.Family.indexSymbol t.text → Vive.Identifier.valid t.text
@@ -110,9 +134,10 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
     | error e => rw [r] at ok; contradiction
     | ok bs => exact (Lexical.byte_string_iff _).mpr ⟨_,lf,Grammar.ByteLiterals.decode_iff.mp r⟩
   · intro num
-    rcases num with digit | codepoint
+    rcases num with (digit | codepoint) | list_
     · exact Applications.Numbers.located got _ mem digit
     · rw [unbound atom] at codepoint; contradiction
+    · exact (notList atom list_).elim
 
 end Form
 

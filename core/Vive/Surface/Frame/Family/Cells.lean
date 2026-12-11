@@ -66,8 +66,9 @@ def value (bare := false) : Parse String := do
     return t.text
   if placeCell t.text then
     qualified (← referenceFields t.text) bare
-  else if t.text.front.isDigit || (Codes.qualified? t.text).isSome then
-    -- An enclosing static row may forward an already qualified code.
+  else if t.text.front.isDigit || (Codes.qualified? t.text).isSome ||
+      (t.text.front == '[' && t.text.back == ']') then
+    -- A single substituted token can carry a complete provider list or qualified code.
     return t.text
   else syntaxError t "expected a symbol, integer, or byte literal"
 
