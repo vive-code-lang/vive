@@ -49,6 +49,9 @@ tracks that relation through later instructions in the caller.
 Each natural loop and its children occupy a contiguous interval of
 instruction ranks, even if the source places a body before its header.
 All regions of the worker share one array mapping instructions to ranks.
+[Discovery](../Vive/Core/Optimize/Loops/Info.lean) records SSA arguments
+on entries, backedges and exits. An edge between blocks of the same
+innermost loop needs this record only when it reaches the header.
 [Loop facts](../Vive/Core/Optimize/Loops/Facts.lean) use that interval
 to find memory accesses and comparisons already resolved in the worker.
 The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first

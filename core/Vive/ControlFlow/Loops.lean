@@ -3,14 +3,12 @@ import Vive.ControlFlow
 
 namespace Vive.ControlFlow
 
-/-- Immediate dominators and preorder intervals of their tree. Only reachable
-    nodes have nonempty intervals. -/
-structure Dominance where
-  immediate : Array Nat
+/-- Reachable nodes have a nonempty preorder interval in the dominator tree. -/
+private structure Dominance where
   first : Array Nat
   stop : Array Nat
 
-@[inline] def Dominance.dominates (d : Dominance) (a b : Nat) : Bool :=
+@[inline] private def Dominance.dominates (d : Dominance) (a b : Nat) : Bool :=
   d.first[a]! ≤ d.first[b]! && d.first[b]! < d.stop[a]!
 
 private def dominance (edges : Array (List Nat)) (layout : Layout edges) (preds : Array (List Nat)) : Dominance := Id.run do
@@ -32,7 +30,7 @@ private def dominance (edges : Array (List Nat)) (layout : Layout edges) (preds 
       first := first.set! b next
       next := next + 1
       stack := children[b]!.foldl (fun s c => (c, false) :: s) ((b, true) :: rest)
-  return ⟨idom, first, stop⟩
+  return ⟨first,stop⟩
 
 structure NaturalLoop where
   header : Nat
@@ -121,7 +119,8 @@ def LoopForest.discover (edges : Array (List Nat)) : LoopForest := Id.run do
   let n := edges.size
   let mut links := Array.range n
   let mut owner := Array.replicate n n
-  let mut direct := Array.replicate n (#[] : Array Nat)
+  let mut minima := Array.range n
+  let mut beginAt := Array.replicate n ([] : List Nat)
   let mut parents := Array.replicate edges.size (none : Option Nat)
   let mut children := Array.replicate edges.size (#[] : Array Nat)
   let mut headers := #[]
@@ -130,7 +129,7 @@ def LoopForest.discover (edges : Array (List Nat)) : LoopForest := Id.run do
     if pending.isEmpty then continue
     headers := headers.push head
     owner := owner.set! head head
-    direct := direct.modify head (·.push head)
+    let mut low := head
     while true do
       let b :: rest := pending | break
       pending := rest
@@ -138,22 +137,19 @@ def LoopForest.discover (edges : Array (List Nat)) : LoopForest := Id.run do
       links := compressed
       if block == head then continue
       links := links.set! block head
+      -- A contracted child already knows its earliest original block.
+      low := min low minima[block]!
       if owner[block]! == block then
         parents := parents.set! block (some head)
         children := children.modify head (·.push block)
       else
         owner := owner.set! block head
-        direct := direct.modify head (·.push block)
       pending := preds[block]! ++ pending
+    minima := minima.set! head low
+    beginAt := beginAt.modify low (head :: ·)
   -- Insert each child at its earliest original block. Siblings and their
   -- intervening statements stay in source order, and a nested loop becomes
   -- one contiguous interval even when its original block numbers interleave.
-  let mut minima := Array.range n
-  let mut beginAt := Array.replicate n ([] : List Nat)
-  for h in headers do
-    let low := children[h]!.foldl (fun m c => min m minima[c]!) (direct[h]!.foldl min h)
-    minima := minima.set! h low
-    beginAt := beginAt.modify low (h :: ·)
   let mut units := Array.replicate (n+1) (#[] : Array (Sum Nat Nat))
   for b in [:n] do
     for h in beginAt[b]! do units := units.modify (parents[h]!.getD n) (·.push (.inr h))
