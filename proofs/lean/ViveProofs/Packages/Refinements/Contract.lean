@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Refinements
+import Vive.Compiler.Package.WordContract
 
 namespace ViveProofs.Packages.Refinements
-open Vive.Core Vive.Compiler.Package
+open Vive.Compiler.Package
 
 abbrev Words := Nat → Option UInt64
 def Fits (r : WordContract) (w : UInt64) := r.contains w.toNat w.toNat

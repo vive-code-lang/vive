@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Layout
-import Vive.Compiler.Package.Refinements
+import Vive.Compiler.Package.WordContract
 
 /-! Numeric word contracts for a Surface package boundary. Each active
     constructor contributes its payload constraints and canonical padding.

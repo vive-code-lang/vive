@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Scalar
-import Vive.Compiler.Package.Refinements
+import Vive.Compiler.Package.WordContract
 
 /-! A package exports scalar bounds as unsigned intervals, wrapping
 through zero for signed domains that contain both signs. Guards select

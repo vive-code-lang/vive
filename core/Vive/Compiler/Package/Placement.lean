@@ -2,7 +2,7 @@
 import Vive.Compiler.Package.Workers
 import Vive.Core.TableDomain
 import Vive.Compiler.Package.Imports
-import Vive.Compiler.Package.Refinements
+import Vive.Compiler.Package.WordContract
 import Vive.Core.Native.TableShape
 import Vive.Core.Native.HostABI.Snapshot
 import Vive.Core.Native.HostABI.State

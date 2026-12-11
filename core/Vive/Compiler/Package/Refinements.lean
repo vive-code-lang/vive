@@ -3,46 +3,10 @@ import Vive.Compiler.Package.ABI
 import Vive.ControlFlow.Reachable
 import Vive.Core.SSA.WordFacts
 import Vive.Core.StoredWordPlan
-import Lean.Data.Json.FromToJson
+import Vive.Compiler.Package.WordContract
 
 namespace Vive.Compiler.Package
 open Lean Core
-
-structure WordContract where
-  «when» : String
-  slot : Nat
-  low : Nat
-  high : Nat
-  wraps : Bool
-  guards : List (Nat × Nat)
-  deriving ToJson, FromJson
-
-structure CallContract where
-  name : String
-  site : String
-  ranges : List WordContract
-  split : Bool
-  spawn : Bool
-  deriving FromJson
-
-def WordContract.contains (r : WordContract) (lo hi : Nat) :=
-  if r.wraps then hi ≤ r.high || r.low ≤ lo else r.low ≤ lo && hi ≤ r.high
-
-/-- The host supplies raw words. Check the same interval and active constructor
-    that an admitted Core caller must establish statically. -/
-def WordContract.invalidInput (r : WordContract) : String :=
-  let word := s!"x{r.slot}"
-  let low := s!"{word} < UINT64_C({r.low})"
-  let high := s!"{word} > UINT64_C({r.high})"
-  let test := if r.low == 0 then high else if r.high == StoredWord.wordMax then low
-              else "(" ++ low ++ (if r.wraps then " && " else " || ") ++ high ++ ")"
-  String.intercalate " && " (r.guards.map (fun (i,tag) => s!"x{i} == UINT64_C({tag})") ++ [test])
-
-def WordContract.accepts (r : WordContract) (words : Array (Option UInt64)) : Bool := Id.run do
-  for (i,tag) in r.guards do
-    if words[i]?.join != some tag.toUInt64 then return true
-  let some value := words[r.slot]?.join | return false
-  return r.contains value.toNat value.toNat
 
 namespace Refinement
 
