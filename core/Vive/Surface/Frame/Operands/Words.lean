@@ -60,6 +60,13 @@ def Logical.typedInitializer? (ts : Array Token) (name : Nat) : Option Nat := do
   guard ((← ts[c.pos]?).text == ":=")
   return c.pos
 
+/-- A single captured host value can have a written type. A comma after
+    `view` keeps it a separate destination. -/
+def Logical.viewInitializer? (ts : Array Token) (start : Nat) : Option Nat := do
+  guard ((← ts[start]?).text == "view" && placeName (← ts[start+1]?).text)
+  if (← ts[start+2]?).text == ":=" then return start+2
+  typedInitializer? ts (start+1)
+
 /-- The placement hint follows the procedure name. The name itself may be
     `cold`, including when it introduces type parameters. -/
 def procedureName : Parse (String × Bool) := do

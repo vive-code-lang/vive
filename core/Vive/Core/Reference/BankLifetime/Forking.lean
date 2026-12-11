@@ -14,7 +14,7 @@ theorem exchange {a b c : Table} : Flow (pair a (pair b c)) n (pair b (pair a c)
 
 theorem gather_picked (ss : Slots) (ids : List Nat) : Picked ss ids (gatherArgs ss ids) := by
   intro j i sel
-  have at_ := Range.gather_actual (s := ss) sel
+  have at_ := gatherArgs_slot (s := ss) sel
   simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,Grows.same]
 
 variable {l r : List Nat} {s : Slots} {banks : Array System.Row} {tail : Table}
@@ -34,7 +34,7 @@ theorem forked (base : World) (f g : CheckedProc)
   have one := supplied (w := base) (hidden := []) (saved := s) f left (by simp) (gather_picked s l) (gatherArgs_size ..) (by simp)
   have apart : ∀ i ∈ r, i ∉ l := fun i hi hj => (List.pairwise_append.mp both).2.2 i hj i hi rfl
   have two := supplied (w := lw) (hidden := l) (saved := moveArgs s (l++r)) g right apart (gather_picked s r)
-    (gatherArgs_size ..) (fun i hi => by rw [Ownership.move_at,if_neg hi])
+    (gatherArgs_size ..) (fun i hi => by rw [moveArgs_value,if_neg hi])
   exact ((one.trans (two.right _)).left tail).trans ordered
 
 private theorem ignore_order (s : Slots) (bs : Array System.Row) (l r : List Nat) :

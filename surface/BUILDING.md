@@ -224,7 +224,11 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.
 
+For a [private duty](tests/operations/retire/README.md) or [operation](tests/operations/split/README.md#private-source-forwarding), `emit-core-unit --entry NAME --map FILE` records `surface_NAME` in `core_entry`. Use that name to inspect the generated procedure. It stays private to its module.
+
 For several public procedures, use `emit-core-exports` with a repeated `--entry` and a fresh `--output-dir`. Add `--bundle` to generate one importing Core module. The manifest lists the Core entry names and map files. Each export supports `--calls inline`, `shared` or `auto`. See [call sharing](CALL_SHARING.md) to interpret the selection.
+
+A module can export both value and place procedures. Select a replacement for the bundled providers with `--core-library FILE`. The exported Core refers to the selected files by paths relative to the output directory. A bundle also refers to the original module. Keep these sources available when compiling the exports.
 
 A bundled value module selects its Core providers automatically. Use `--core-library FILE` to select your own provider for the whole group. Keep the provider files in place after emission. The generated Core imports them by relative path, and the manifest records their `provider_revision` separately from the Surface source `revision`.
 
@@ -388,11 +392,17 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 
 The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
 
+If Core refuses a captured frame, the Surface command exits 2 with `status` set to `rejected`. Read `diagnostic.message` and any `source`, `line` or `column` inside `diagnostic`. A Core refusal has code `S_CORE_REJECTED`. The phase is `core-admission` for a checked frame and `core-declarations` for a provider query. In `request` and `serve`, these fields are inside `error`.
+
+If your script used exit 3 and the top-level `message` for frame errors, handle exit 2 and `diagnostic.message` as well. An I/O error during frame capture or a failed tool invocation still reports `tool-error` with exit 3. A session stays open after either failure.
+
 For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `main`. Pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. Other JSON types, including `null`, return `S_ENTRY` for the selector or `S_INPUT` for the arguments.
 
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
+
+The `emit-core`, `emit-core-export`, `emit-core-unit` and `export-group` requests return `mappings` by default. Set `"includeMap":false` to skip collecting them and omit that field. The Core text and selected entry stay the same.
 
 For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
 
@@ -409,7 +419,7 @@ printf '%s\n' '{"operation":"run","path":"surface/spec/examples/sum.vive","entry
 
 For a value-module `measure` request, `lowerNs` includes rendering the callable export and its source map. `coreBytes` gives the UTF-8 size of that export for each round.
 
-In repository tools the Python client reuses a `serve` process and returns the unwrapped result. A rejected source raises `Diagnostic` with its code and location. A failed tool request raises `RuntimeError`. [Protocol](../core/Vive/Surface/Driver/Protocol.lean) · [Tool client](tools/native_frontend.py) · [Checked edits](EDITING.md)
+In repository tools the Python client reuses a `serve` process and returns the unwrapped result. A rejected source raises `Diagnostic`. For a token error, read `code`, `token.source`, `token.line` and `token.column`. File names may contain colons. A failed tool request raises `RuntimeError`. [Protocol](../core/Vive/Surface/Driver/Protocol.lean) · [Tool client](tools/native_frontend.py) · [Checked edits](EDITING.md)
 
 ```python
 from surface.tools.native_frontend import request

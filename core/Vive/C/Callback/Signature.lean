@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Syntax
+import Vive.C.Scalar.Header.Tokens
+import Vive.C.Scalar.Function
 
 /-! Read the actual worker and host signatures. A host declaration has one function pointer followed by its private context. Both sides stage their final result through a word pointer. -/
 namespace Vive.C.Callback
@@ -75,20 +77,17 @@ private def rawList : Read (List FormalType) := do
   guard (self == contextType && result == stageType)
   return args
 
-def prototype (symbol : String) : Read Prototype := do
-  expect ("extern bool " ++ symbol ++ "(bool (*)(")
+private def callbackFormals : Read Prototype := do
+  expect "bool (*)("
   let callback ← rawList
   expect ","
   let inputs ← rawList
-  expect ";"
   return {callback,inputs}
 
 end Parser
 
-def declaration (texts : List String) (symbol : String) : Option Prototype :=
-  texts.findSome? fun text => (text.splitOn "\n").findSome? fun line => do
-    guard (line.startsWith "extern bool ")
-    Parser.complete (Parser.prototype symbol) (← Scalar.Lexer.tokenize line)
+def declaration (texts : List String) (symbol : String) : Option Prototype := do
+  Scalar.Parser.findPrototype texts (← Scalar.Lexer.tokenize symbol) Parser.callbackFormals
 
 def worker (defs : List String) (name : String) : Option Signature :=
   defs.findSome? fun s => (Parser.worker s).filter (·.name == name)

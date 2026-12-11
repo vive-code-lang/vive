@@ -187,8 +187,8 @@ where
 
 /-- During header elaboration, nominal declarations are still open. Unfold
     aliases with the same substitution and binder rules as final admission. -/
-def TypeScope.ofAliases (aliases : List Alias) : Result TypeScope :=
-  ({} : TypeScope).bindAliases aliases
+def TypeScope.ofHeaders (aliases : List Alias) (hosts : List String) : Result TypeScope :=
+  ({hosts := .ofList hosts} : TypeScope).bindAliases aliases
 
 def TypeScope.prepare (aliases : List Alias) (records : RecordArities) (hosts : List String) : Result TypeScope :=
   ({records := some (.ofList records.reverse), hosts := .ofList hosts} : TypeScope).bindAliases aliases

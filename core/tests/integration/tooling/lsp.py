@@ -309,11 +309,14 @@ def session(work):
     print("LSP navigation, completion, UTF-16 edits, dependency refresh and Core diagnostics passed")
 
 
-def provider_session(work):
+def provider_session(work, mixed=False):
     library, leaf, client = [work / (name + ".vive") for name in ("library", "leaf", "client")]
     library.write_text("import leaf.vive\n")
     leaf.write_text("fn read(n:word) -> out:word\n  return n\n")
     source = "module client; domain N=0..0; read(n:N)->Result[N,N]; pub run(n:N)->Result[N,N]{return read(n);}"
+
+    if mixed:
+        source += " pub fn pass(x:word) -> n:word = x;"
 
     def opened(file, text):
         return message("textDocument/didOpen", dict(textDocument=dict(
@@ -344,3 +347,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive editor ") as tmp:
         session(Path(tmp).resolve())
         provider_session(Path(tmp).resolve())
+        provider_session(Path(tmp).resolve(), mixed=True)

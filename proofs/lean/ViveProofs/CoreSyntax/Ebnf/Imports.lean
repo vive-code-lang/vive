@@ -29,9 +29,9 @@ def parameter := literal "proc" ⋅ token "NAME"
 def qualified := token "MODULE" ⋅ Rule.optional qualifier
 def target := Rule.alt (ref "library") (.alt filename (.alt parameter qualified))
 def file := Rule.alt (token "NAME") (token "PATH")
-def grouped := literal "imports" ⋅ file ⋅ .many file
-def public_ := literal "pub" ⋅ Rule.alt (literal "import" ⋅ token "PATH") grouped
-def command := Rule.alt (literal "import" ⋅ target) (.alt grouped public_) ⋅ token "NL"
+def grouped (key : String) := literal key ⋅ file ⋅ .many file
+def public_ := literal "pub" ⋅ Rule.alt (literal "import" ⋅ token "PATH") (grouped "imports")
+def command := Rule.alt (literal "import" ⋅ target) (.alt (grouped "imports") (.alt (grouped "providers") public_)) ⋅ token "NL"
 
 def Ruleset (g : Rules) := g.lookup "library" = some library ∧ g.lookup "import-line" = some command
 
@@ -83,7 +83,7 @@ theorem target_iff (r : Ruleset g) : Accepts g target ws ↔ Import.Line ("impor
 private theorem file_iff : Accepts g file ws ↔ ∃ w, ws = [w] ∧ (Header.Name w ∨ Import.Path w) := by
   simp only [file,choice,name_iff,path_iff,and_or_left,exists_or]
 
-private theorem files_iff : Accepts g grouped ws ↔ ∃ names, ws = "imports" :: names ∧ Import.GroupNames names := by
+private theorem files_iff : Accepts g (grouped key) ws ↔ ∃ names, ws = key :: names ∧ Import.GroupNames names := by
   have repeated (xs) : Accepts g (.many file) xs ↔ ∀ x ∈ xs, Header.Name x ∨ Import.Path x := by
     rw [series (emit := fun x => [x]) (P := fun x => Header.Name x ∨ Import.Path x)
       (fun ts => file_iff.trans (by simp only [and_comm]))]
@@ -99,18 +99,20 @@ private theorem files_iff : Accepts g grouped ws ↔ ∃ names, ws = "imports" :
       obtain ⟨head,tail⟩ := List.forall_mem_cons.mp valid.2
       exact ⟨_,rfl,[a],rest,rfl,⟨a,rfl,head⟩,tail⟩
 
-private theorem group_iff : (Accepts g grouped ws ∨ Accepts g public_ ws) ↔ ∃ line ds, Import.Group line ws ds := by
+private theorem group_iff : (Accepts g (grouped "imports") ws ∨ Accepts g (grouped "providers") ws ∨ Accepts g public_ ws) ↔ ∃ line ds, Import.Group line ws ds := by
   simp only [choice,files_iff,public_,keyword,path_iff]
   constructor
-  · rintro (⟨_,rfl,h⟩ | ⟨_,rfl,⟨_,rfl,_,rfl,h⟩ | ⟨_,rfl,h⟩⟩)
+  · rintro (⟨_,rfl,h⟩ | ⟨_,rfl,h⟩ | ⟨_,rfl,⟨_,rfl,_,rfl,h⟩ | ⟨_,rfl,h⟩⟩)
     · exact ⟨0,_,.plain h⟩
+    · exact ⟨0,_,.provider h⟩
     · exact ⟨0,_,.file h⟩
     · exact ⟨0,_,.public_ h⟩
   · rintro ⟨_,_,h⟩
     cases h with
     | plain ok => exact .inl ⟨_,rfl,ok⟩
-    | file ok => exact .inr ⟨_,rfl,.inl ⟨_,rfl,_,rfl,ok⟩⟩
-    | public_ ok => exact .inr ⟨_,rfl,.inr ⟨_,rfl,ok⟩⟩
+    | provider ok => exact .inr (.inl ⟨_,rfl,ok⟩)
+    | file ok => exact .inr (.inr ⟨_,rfl,.inl ⟨_,rfl,_,rfl,ok⟩⟩)
+    | public_ ok => exact .inr (.inr ⟨_,rfl,.inr ⟨_,rfl,ok⟩⟩)
 
 theorem line_iff (r : Ruleset g) :
     Accepts g (ref "import-line") ts ↔ ∃ ws, Import.Directive ws ∧ ts = ws ++ ["\n"] := by

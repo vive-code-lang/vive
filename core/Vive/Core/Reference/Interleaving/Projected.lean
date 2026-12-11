@@ -199,7 +199,7 @@ theorem execute {c : Certificate p name} (ready : Arguments p c.proc.decl args m
       Confined (authorized ⟨c.proc.decl,args⟩) m out.memory := by
   have observed := Schedule.executed ran
   let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
-  let boot := Scheduler.privateBanks {protocols := g.shared,memory := m} (System.initial args.size).toArray c.proc.decl.locals.length
+  let boot := Scheduler.rootBanks c.proc args g m
   change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.proc args boot.1) boot.2 ticks =
     .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
   obtain ⟨ticks,last,w,done,same⟩ := observed

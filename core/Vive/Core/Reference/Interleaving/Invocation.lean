@@ -36,12 +36,11 @@ private theorem declines (site : a.frame.proc.code[a.frame.pc]? = some (.step (.
     Option.isSome_some,if_true,bind,Except.bind,pure,Except.pure]
   exact ⟨_,rfl⟩
 
-theorem selected (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
+theorem advanced (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall a.frame.slots xs ws = .ok (some (values,parents)))
     (found : Machine.findProc p name = .ok child) (native : child.decl.nativeLeaf = some leaf) :
-    Hosted.select d p cfg policy admit a (w,host) =
+    Hosted.advance d p cfg policy a (w,host) =
       (d child.decl values w.memory host).map (applied (resume a w xs parents y n)) := by
-  simp only [Hosted.step,Scheduler.visit,Hosted.select,site,Bool.false_and,Bool.false_eq_true,if_false]
   obtain ⟨_,stopped⟩ := declines (cfg := cfg) (policy := policy) (w := w) site prepared found native
   unfold Hosted.advance Hosted.observe
   split
@@ -58,5 +57,12 @@ theorem selected (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call nam
       · rename_i empty; rw [empty] at native; contradiction
     · rename_i impossible; exact (impossible _ _ _ prepared found).elim
   · rename_i impossible; exact (impossible _ _ _ _ _ _ site).elim
+theorem selected (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
+    (prepared : prepareCall a.frame.slots xs ws = .ok (some (values,parents)))
+    (found : Machine.findProc p name = .ok child) (native : child.decl.nativeLeaf = some leaf) :
+    Hosted.select d p cfg policy admit a (w,host) =
+      (d child.decl values w.memory host).map (applied (resume a w xs parents y n)) := by
+  simp only [Hosted.select,site]
+  exact advanced site prepared found native
 
 end Vive.Core.Reference.Interleaving.Hosted.Invocation

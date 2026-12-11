@@ -1,3 +1,4 @@
+import Vive.Compiler.Load
 import Vive.Compiler.Native
 import Vive.Compiler.Reference
 import Vive.Arena

@@ -48,6 +48,42 @@ pub fn plus(x:word) -> n:word = enabled()? +% x;
     assert json.loads(restored) == {'status':'ok','result':83}
 
 
+def typed_path_scopes(work):
+    for name, delta, field in [('low', 2, 'a'), ('high', 7, 'b')]:
+        (work / f'{name}.vive').write_text(
+            f'module {name};\npub record Cell {{ {field}:word; }}\n'
+            f'pub fn value(x:word) -> y:word = x +% {delta};\n')
+    (work / 'bridge.vive').write_text('imports low\n')
+    (work / 'other.vive').write_text('pub imports low\n')
+    (work / 'plain.vive').write_text('record Cell b:word\nfn value(x:word) -> word = x\n')
+    app = work / 'client.vive'
+    app.write_text('imports bridge other\nfn via(x:word) -> word = value(x)?\n')
+    run_native_and_reference(work, app, 'via', [(1, 3)])
+    app.write_text('imports low\nprivate fn value(x:word) -> word = x +% 50\n'
+                   'fn shadow(x:word) -> word = value(x)?\n')
+    run_native_and_reference(work, app, 'shadow', [(1, 51)])
+
+    for paths in ['low high', 'high low', 'bridge high', 'low plain']:
+        app.write_text(f'imports {paths}\nfn pick(x:word) -> word = value(x)?\n')
+        error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert error.returncode and "ambiguous procedure 'value'" in error.stderr, error
+    app.write_text('imports bridge high\nimport low as l\n'
+                   'fn choose(x:word) -> word = l.value(x)?\n')
+    run_native_and_reference(work, app, 'choose', [(1, 3)])
+
+    read = 'fn read_cell(item:Cell) -> word = item.b\n'
+    for paths in ['low high', 'high low']:
+        app.write_text(f'imports {paths}\n' + read)
+        error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert error.returncode and 'Cell' in error.stderr, error
+    for scope, body in [('imports low\nprivate record Cell b:word\n', read),
+                        ('imports low plain\n', read),
+                        ('imports low\nimport high as h\nprivate type Cell = h.Cell\n', read),
+                        ('imports low high\nimport high as h\n', read.replace('Cell', 'h.Cell'))]:
+        app.write_text(scope + body)
+        subprocess.run([BIN / 'vive', 'check', app], check=True, capture_output=True)
+
+
 def value_imports(work):
     for name, increment in [('alpha', 2), ('beta', 7)]:
         (work / f'{name}.vive').write_text(f"""module {name};
@@ -160,6 +196,32 @@ end
     subprocess.run([BIN / 'vive', 'check', app], check=True)
 
 
+def selected_providers(work):
+    surface = CORE.parent / 'surface/vive'
+    mixed = HERE / 'selected.vive'
+    value = work / 'value.vive'
+    value.write_text(mixed.read_text().split('pub fn')[0])
+    provider = work / 'refusal #1.vive'
+    provider.write_bytes((HERE / 'refuse.vive').read_bytes())
+    for client in (value, mixed):
+        run = [surface, 'run', client, '--entry', 'valid', '--inputs', '["hex:c3a9"]']
+        assert json.loads(subprocess.check_output(run))['value'] is True
+        override = subprocess.check_output([*run, '--core-library', provider])
+        assert json.loads(override)['value'] is False
+
+    moved = work / 'moved' / 'explicit.vive'
+    subprocess.run([surface, 'emit-core-export', mixed, '--entry', 'present',
+                    '--export-name', 'selected', '--output', moved,
+                    '--core-library', provider], check=True)
+    run_native_and_reference(work, moved, 'selected', [(4, 4)])
+    capture = work / 'selected.vir'
+    subprocess.run([BIN / 'vive', 'opt', 'repro', moved, 'selected', '--out', capture], check=True)
+    provider.unlink()
+    replay = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
+                                      'selected', '--emit', 'reference', '--', '4'])
+    assert json.loads(replay) == {'status':'ok','result':4}
+
+
 def run_native_and_reference(work, source, entry, cases):
     c = work / (entry + '.c')
     c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', source, entry, 'vive_probe']))
@@ -256,6 +318,8 @@ if __name__ == '__main__':
         work = Path(directory).resolve()
         lexical_imports(work)
         value_imports(work)
+        selected_providers(work)
+        typed_path_scopes(work)
         imported_marker_names(work)
         ordinary(work)
         iteration(work)

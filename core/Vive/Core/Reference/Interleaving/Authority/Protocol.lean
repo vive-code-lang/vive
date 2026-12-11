@@ -11,8 +11,7 @@ open Standard (Ctx Territory Local)
 
 open Runtime.Service (RunOptions)
 
-def event (cfg : RunOptions) : Standard.Event :=
-  ((cfg.allocation,cfg.channelIO),1,⟨some ⟨cfg.deliver,cfg.ack⟩,cfg.cancel⟩)
+export Runtime.Service.RunOptions (event)
 
 /-- Resolve the one register operand needed before calling a protocol. -/
 def resolve (slots : Slots) : Vive.Std.Operation → Result Standard.Op

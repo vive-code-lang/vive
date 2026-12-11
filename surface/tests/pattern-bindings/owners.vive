@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module storage;
+import std.vector as v;
+
+sum Item { Empty, Retry(v.Count), Full(v.Count,v.Vector) }
+
+make(n:v.Count) -> Item {
+  if n == 0 return Empty();
+  if n == 1 return Retry(n);
+  Ok(vec) := v.init(n) else return Empty();
+  return Full(n,vec);
+}
+
+pub run(n:v.Count) -> v.Count {
+  item := make(n);
+  Full(count,vec) := item else return 0;
+  _ := v.release(vec);
+  return count;
+}

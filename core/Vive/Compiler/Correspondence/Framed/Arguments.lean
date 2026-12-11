@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
-import Vive.Compiler.Correspondence.Frame.Contract
+import Vive.Compiler.Correspondence.Framed.ChildForward
 import Vive.Compiler.Correspondence.Framed.Outputs
 import Vive.Compiler.Correspondence.Framed.Protection
 import Vive.Compiler.Correspondence.Framed.Staging
@@ -67,7 +67,9 @@ def Invocation.operation (i : Invocation) : Op := .call i.name i.types i.args i.
 def localTarget (src : Frame.Source) (site : LayoutSite) (name : String) : Result String :=
   match src.slice? with
   | none => .ok name
-  | some projection => (projection.callee site name).map Proc.name
+  | some projection => do
+    if let some d := ChildForward.worker? projection name then return d.name
+    (projection.callee site name).map Proc.name
 
 /-- Resolve the lexical call, including inferred parameters and
     method bindings, using the positions in its typed frame. -/
@@ -83,8 +85,24 @@ def namedCall (symbol : String) (src : Frame.Source) (p : Frame.Order.Program) (
 
 def resolved (plan : InvocationPlan) := namedCall plan.symbol
 
+def childWindow? (plan : InvocationPlan) (s : Frame.Script) :=
+  plan.arguments.inputs.head?.bind fun x => s.childBounds? s.frame x.actual
+
+abbrev Transfers (plan : InvocationPlan) (src : Frame.Source) (s : Frame.Script) (i : Invocation) :=
+  (ChildForward.selected? src plan.symbol).isSome = true →
+    (plan.childWindow? s).map (fun w => [0,w.first,w.count]) = some (i.args.take 3)
+
 abbrev Targets (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) :=
-  (plan.resolved src p i).toOption = some (Invocation.operation i)
+  (plan.resolved src p i).toOption = some (Invocation.operation i) ∧ plan.Transfers src p.script i
+
+theorem Targets.child {plan : InvocationPlan} (has : plan.Targets src p inv)
+    (forwarded : ChildForward.selected? src plan.symbol = some d) :
+    ∃ x w, plan.arguments.inputs.head? = some x ∧ p.script.childBounds? p.script.frame x.actual = some w ∧
+      inv.args.take 3 = [0,w.first,w.count] := by
+  have check := has.2 (by simp [forwarded])
+  obtain ⟨w,window,equal⟩ := Option.map_eq_some'.mp check
+  obtain ⟨x,head,found⟩ := Option.bind_eq_some.mp window
+  exact ⟨x,w,head,found,equal.symm⟩
 
 theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) :
     ∃ name spelled target callee types, src.invocation plan.symbol = .ok (name,spelled) ∧
@@ -96,8 +114,9 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
       Check.resolveCall {records := p.context.linked.records,procs := p.script.scope.procs} methods frame callee types
         (Invocation.actuals inv) = .ok (Invocation.operation inv) := by
   have ok : plan.resolved src p inv = .ok (Invocation.operation inv) := by
-    cases eq : plan.resolved src p inv <;> simp [Targets,eq,Except.toOption] at has
-    simp [has]
+    have target := has.1
+    cases eq : plan.resolved src p inv <;> simp [eq,Except.toOption] at target
+    simp [target]
   obtain ⟨⟨name,spelled⟩,origin,h⟩ := Result.bind_ok ok
   obtain ⟨target,bound,h⟩ := Result.bind_ok h
   obtain ⟨callee,found,h⟩ := Result.bind_ok h

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Float
 import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.Logical.Terminal
 import Vive.Surface.Frame.State
@@ -208,7 +209,8 @@ private def hasOneResult (c : Callable) :=
   if let some m := c.frame.logical then m.success.length == 1 else c.successResults.length == 1
 
 private def builtinValue (shapes : RecordShapes) (calls : Callables) (target : String) :=
-  Callables.wordBuiltin target || (constructorType? shapes calls target none).isSome ||
+  Callables.reservedValue target || (Source.FloatIntrinsic.ofName? target).isSome ||
+  (constructorType? shapes calls target none).isSome ||
   (Id.run (shapes.numericConstructor? (pure ∘ calls.contains) target)).isSome ||
   (shapes.bitConstructor? calls target).isSome
 

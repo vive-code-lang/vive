@@ -65,6 +65,7 @@ theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.to
   obtain ⟨ts,read,header⟩ := bind_ok h.1
   obtain ⟨tokens,lex,next_⟩ := bind_ok read
   cases next_
+  obtain ⟨_,_,header⟩ := bind_ok header
   obtain ⟨h,reader,wrap⟩ := bind_ok header
   have parsed := Parser.Headers.parseTokens_iff.mp reader
   have scan := Grammar.Lexer.lexMixed_ok_iff.mp lex

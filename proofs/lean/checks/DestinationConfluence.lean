@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Source.Module
 import ViveProofs.HostEntry.Schedules
 
 /-! In the contest either worker may win the sole reservation. The

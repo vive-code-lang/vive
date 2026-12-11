@@ -16,13 +16,19 @@ def access (pc : Nat) (ins : Instr) : Option Demand := do
 private structure Projection extends Slice where
   complete : Bool
 
+private def Demand.needsSlice (u : Demand) (deps : SSA.Dependencies) : Bool :=
+  match u.high, u.low with
+  | .extent i, .extent j => deps.observes i || deps.observes j
+  | .extent i, _ => deps.observes i
+  | _, _ => true
+
 /-- Trace queried indices, extents, guards and join arguments through the
     checked SSA body. The certificate is stated over its frame allocation. -/
 private def slice (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Array Demand) : Option Projection := Id.run do
+  unless uses.any (·.needsSlice dependencies) do return none
   let mut extents : Std.HashSet Nat := {}
   let mut words : Std.HashSet Nat := {}
   let mut roots := []
-  let mut scalarGoal := false
   for u in uses do
     for v in [u.low,u.high] do
       match v with
@@ -31,8 +37,6 @@ private def slice (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Ar
         if let some root := SSA.dependencyAt p.graph u.pc i then roots := root :: roots
       | .extent i => extents := extents.insert i
       | _ => pure ()
-    unless u.high matches .extent _ do scalarGoal := true
-  unless scalarGoal || dependencies.observes extents do return none
   let (tracked,complete) := dependencies.slice extents roots words (Analysis.factLimit - extents.size)
   return some ⟨⟨tracked,extents,p.graph.values⟩,complete⟩
 
@@ -93,9 +97,9 @@ private def Answers.remember (s : Answers p) (c : Certificate p) (u : Demand) : 
         exact ⟨c,bound⟩
       · exact s.certified _ _ _ _ found⟩
 
-private def demandSlices (p : CheckedProc) (uses : Array Demand) : Array DemandSlice := Id.run do
+private def demandSlices (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Array Demand) :
+    Array DemandSlice := Id.run do
   if uses.isEmpty then return #[]
-  let dependencies := SSA.Dependencies.build p.graph
   let mut pending := [uses]
   let mut slices := #[]
   let mut seen : Std.HashSet (Array Nat × Array Nat × List Nat) := {}
@@ -150,8 +154,9 @@ private def Certificate.observeExtents (c : Certificate p) (unseen : Std.HashSet
 /-- For a fixed set of query sites, remember the strongest answer from
     every slice tracking each pair. A missing or narrower answer then
     needs no replay. The dense certificate is discarded after each slice. -/
-private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : Bool := false) : Plan p := Id.run do
-  let slices := demandSlices p uses
+private def relational (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Array Demand)
+    (closedDemands : Bool) : Plan p := Id.run do
+  let slices := demandSlices p dependencies uses
   if slices.isEmpty then return {}
   if h : slices.size = 1 then return solve p slices[0]
   let mut unobserved : Std.HashSet Nat := {}
@@ -219,22 +224,31 @@ private def localFacts (p : CheckedProc) (uses : Array Demand) : Plan p := Id.ru
     return {certificates := [⟨basis,compact,closed⟩],projectedEdges := edges, visits := graph.size}
   return {}
 
+/-- Small batches already fit the endpoint budget. Dependencies added
+    later can still cause a split. -/
+private def endpointsFit (uses : Array Demand) : Bool := Id.run do
+  if 2 * uses.size ≤ Analysis.factLimit then return true
+  let mut endpoints : Std.HashSet Value := {}
+  for u in uses do
+    endpoints := endpoints.insert u.high |>.insert u.low
+    if endpoints.size > Analysis.factLimit then return false
+  return true
+
 private def analyzeDemands (p : CheckedProc) (uses : Array Demand) (closedDemands : Bool) : Plan p := Id.run do
   if uses.isEmpty then return {}
-  let endpoints := uses.foldl (fun (set : Std.HashSet Value) u => set.insert u.high |>.insert u.low) {}
-  if endpoints.size ≤ Analysis.factLimit then return relational p uses closedDemands
-  let direct := localFacts p uses
-  if direct.certificates.isEmpty then return relational p uses closedDemands
-  let missing := uses.filter fun u => !direct.proves u
-  if missing.size == uses.size then return relational p uses closedDemands
   let dependencies := SSA.Dependencies.build p.graph
+  if endpointsFit uses then return relational p dependencies uses closedDemands
+  let direct := localFacts p uses
+  if direct.certificates.isEmpty then return relational p dependencies uses closedDemands
+  let missing := uses.filter fun u => !direct.proves u
+  if missing.size == uses.size then return relational p dependencies uses closedDemands
   let unobserved := missing.foldl (fun (set : Std.HashSet Nat) u => match u.high with
-    | .extent i => if !dependencies.observes (({} : Std.HashSet Nat).insert i) then set.insert i else set
+    | .extent i => if !dependencies.observes i then set.insert i else set
     | _ => set) {}
   let remaining := missing.filter fun u => match u.high with
     | .extent i => !unobserved.contains i | _ => true
-  let rest := relational p remaining (closedDemands := true)
-  let original := Thunk.mk fun _ => demandSlices p uses
+  let rest := relational p dependencies remaining (closedDemands := true)
+  let original := Thunk.mk fun _ => demandSlices p dependencies uses
   return {
     certificates := direct.certificates ++ rest.certificates
     projectedEdges := direct.projectedEdges + rest.projectedEdges

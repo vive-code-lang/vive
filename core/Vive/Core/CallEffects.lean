@@ -11,8 +11,9 @@ namespace Vive.Core
 
 def CallPolicy.instanceEdges (p : Checked) (instances : List ProcInstance) : Result (List (ProcInstance × ProcInstance)) :=
   let index := p.proceduresByName
+  let methods := p.methodReader instances.length
   instances.foldlM (fun edges inst => do
-    let calls ← p.indexedCallees index inst
+    let calls ← p.indexedCallees index inst methods.select
     return calls.foldl (fun acc callee => (inst,callee) :: acc) edges) []
 
 def CallPolicy.decisions (p : Checked) (instances : List ProcInstance) (direct : List String) :

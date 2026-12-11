@@ -79,7 +79,7 @@ def functionWith (parameter : Tokens → Option (α × Tokens)) (text : String) 
   return (result,name,params,ts)
 
 def decline : Option ResultType → Tokens → Option Tokens
-  | none, .name "return" :: .name "false" :: .symbol ";" :: rest => some rest
+  | none, ts => falseReturn ts
   | some d, .name "return" :: .symbol "(" :: .name "struct" :: .name tag :: .symbol ")" ::
       .symbol "{" :: .number 0 :: .symbol "}" :: .symbol ";" :: rest => do
     guard (d.tag == tag)
@@ -102,14 +102,9 @@ private def footprint (names : List String) : Tokens → Option (RangeTest × To
     return (.apart i j,rest)
   | _ => none
 
-private def ranges (names : List String) : Nat → Tokens → List RangeTest × Tokens
-  | k+1, ts@(.name "if" :: .symbol "(" :: rest) =>
-    match footprint names rest with
-    | some (test, .symbol ")" :: .symbol ")" :: .name "return" :: .name "false" :: .symbol ";" :: tail) =>
-      let (checks,tail) := ranges names k tail
-      (test :: checks,tail)
-    | _ => ([],ts)
-  | _,ts => ([],ts)
+private def ranges (names : List String) := refusals fun ts => do
+  let (test,.symbol ")" :: rest) ← footprint names ts | none
+  return (test,rest)
 
 structure Call where
   staged : List Variable
@@ -118,7 +113,7 @@ structure Call where
   status : StatusTest
 
 def caller (ts : Tokens) : Option (Call × Tokens) := do
-  let (staged,.name "if" :: .symbol "(" :: ts) := localDecls ts | none
+  let (staged,ts) ← stagedCall ts
   let (status,ts) := match ts with
     | .symbol "!" :: rest => (StatusTest.nonzero,rest)
     | _ => (.one,ts)
@@ -133,12 +128,6 @@ def caller (ts : Tokens) : Option (Call × Tokens) := do
 def Call.supplied (c : Call) (inputs : List String) :=
   c.actuals.map Actual.place == (inputs ++ c.staged.map Variable.name).map Place.name &&
     (c.actuals.drop inputs.length).all Actual.pointer
-
-private def stores : List (Variable × Variable) → Tokens → Bool
-  | [], [.name "return",.name "true",.symbol ";",.symbol "}"] => true
-  | (out,tmp) :: rows, .symbol "*" :: .name ptr :: .symbol "=" :: .name src :: .symbol ";" :: rest =>
-    ptr == out.name && src == tmp.name && stores rows rest
-  | _,_ => false
 
 private def fields : List (Variable × Variable) → Tokens → Bool
   | [], [.symbol "}", .symbol ";", .symbol "}"] => true
@@ -169,7 +158,7 @@ def body (decl : Option ResultType) (name : String) (params : List Variable) (ts
   let inputs := xs.map Variable.name
   let outputs := ys.map Variable.name
   let (tests,ts) := if decl.isNone then checks {names := inputs} ts else ([],ts)
-  let (regions,ts) := if decl.isNone then ranges outputs ts.length ts else ([],ts)
+  let (regions,ts) := if decl.isNone then ranges outputs ts else ([],ts)
   let (call,ts) ← caller ts
   let vars := call.staged
   guard (vars.length == ys.length && (xs ++ ys ++ vars).all (·.ty == .u64))

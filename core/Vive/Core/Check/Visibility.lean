@@ -201,14 +201,9 @@ private def Original (p : Program) (hs : List Proc) (es : List SliceInterface) (
 
 private theorem original (done : ExclusiveSlices.lower p hs es name retain = .ok (q,ws,authored,rs)) :
     Original p hs es q authored := by
-  simp only [ExclusiveSlices.lower,pure_bind] at done
-  split at done
-  · obtain ⟨_,first,done⟩ := bind_ok done
-    obtain ⟨_,attach,done⟩ := bind_ok done
-    repeat' obtain ⟨_,_,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    exact ⟨_,first,attach⟩
-  · cases done; rfl
+  cases ExclusiveSlices.emission done with
+  | unchanged => rfl
+  | expanded _ _ first attach => exact ⟨_,first,attach⟩
 
 variable {p : Program} {deps : Imports} {bound : BoundBodies} {concrete : Bool} {memo : Option Memo}
 

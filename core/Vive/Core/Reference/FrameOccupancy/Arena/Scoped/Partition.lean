@@ -28,7 +28,7 @@ theorem launch {fork : Parallel.Site} (l : Route d lp.decl fork.left.slots []) (
     apply List.map_congr_left
     intro i hit
     have away : i ∉ fork.left.slots := fun h => (List.pairwise_append.mp fork.separate).2.2 _ h _ hit rfl
-    simp [move_at,away]
+    simp [moveArgs_value,away]
   rw [l.entered lc (prepare_empty _ _) lf]
   rw [←copied] at rf
   rw [r.entered (rc.move fork.left.slots) (prepare_empty _ _) rf]

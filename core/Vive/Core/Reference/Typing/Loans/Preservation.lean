@@ -84,7 +84,7 @@ theorem Rule.parent (rule : Rule g f op) (d : Independent g op) (ran : runOp pol
 private theorem packed {s : Slots} {ids : List Nat} (distinct : (dest :: ids).Nodup) (mem : i ∈ ids) :
     ((moveArgs s ids).set! dest value)[i]! = none := by
   have diff : dest ≠ i := by rintro rfl; exact (List.nodup_cons.mp distinct).1 mem
-  rw [Ownership.set_other _ _ diff,Ownership.move_at,if_pos mem]
+  rw [Ownership.set_other _ _ diff,moveArgs_value,if_pos mem]
 
 theorem removed (shape : Shape g op) (h : Captures op i ∨ Closes op i)
     (ran : runOp policy s m op = .ok out) : out.slots[i]! = none := by
@@ -93,10 +93,10 @@ theorem removed (shape : Shape g op) (h : Captures op i ∨ Closes op i)
     all_goals obtain ⟨_,_,done⟩ := Result.bind_ok ran; cases done
     all_goals first
       | exact packed shape.1 capture
-      | cases capture; exact (Ownership.move_at s [_] _).trans (if_pos (by simp))
+      | cases capture; exact (moveArgs_value s [_] _).trans (if_pos (by simp))
   cases op <;> try contradiction
   cases Except.ok.inj ran
-  exact (Ownership.move_at s _ i).trans (if_pos close)
+  exact (moveArgs_value s _ i).trans (if_pos close)
 
 theorem Links.inherited (links : Links g f s) (rule : Rule g f op) (d : Independent g op)
     (ran : runOp policy s m op = .ok out) (old : ¬Issues op i) : Link g (result g f op true) out.slots i := by

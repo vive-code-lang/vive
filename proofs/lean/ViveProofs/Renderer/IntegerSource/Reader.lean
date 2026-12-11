@@ -76,7 +76,7 @@ theorem branch_overflow (op_ : builtin? id_ = some op)
 theorem action_assign (d : expression ctx input = some (.load dst,.symbol "=" :: rhs))
     (r : expression ctx rhs = some (x,.symbol ";" :: rest)) : action ctx input = some (.assign dst x,rest) := by
   rw [action]
-  · simp [object,d,r]
+  · simp [action.assign,object,d,r]
   · intro _ eq
     rw [eq,if_call] at d
     contradiction
@@ -103,7 +103,7 @@ theorem two_names (a b : String) (ts : Tokens) : action ctx (.name a :: .name b 
       rfl
   change action ctx input = _
   rw [action]
-  · simp only [object,expr]
+  · simp only [action.assign,object,expr]
     cases got : primary ctx input with
     | none => rfl
     | some result =>

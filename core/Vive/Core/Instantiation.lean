@@ -6,10 +6,11 @@ import Vive.Core.TypeGrowth.Calls
 namespace Vive.Core
 
 /-- The selected direct callees of one concrete method instance. -/
-def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findProc?) : Result (List ProcInstance) := do
+def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findProc?)
+    (select := p.selectCallees) : Result (List ProcInstance) := do
   let some d := find inst.name | throw s!"unknown procedure '{inst.name}'"
   let callees ← d.calleesAt inst.types
-  (p.selectCallees callees).mapError (p.methodError d inst.types)
+  (select callees).mapError (p.methodError d inst.types)
 
 /-- An abstract readonly parameter can become scalar at a concrete instance. -/
 def Checked.needsLogicalInstances (p : Checked) : Bool :=
@@ -27,7 +28,8 @@ def Checked.needsLogicalInstances (p : Checked) : Bool :=
   let roots := p.procs.filterMap fun q =>
     if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
   let reader := p.instanceReader
-  ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst reader.find?)
+  let methods := p.methodReader roots.length
+  ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst reader.find? methods.select)
 
 /-- A receiver implementation can contribute a growing arc. Match the
     same candidate calls used for admission. -/

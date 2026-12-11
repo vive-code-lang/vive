@@ -20,7 +20,7 @@ theorem Products.lookup (h : Products c g) (found : findRecord c.program n = .ok
 
 theorem retaining (s : Live) (i : Nat) :
     SlotState.orderedParents s.size s[i]!.parents = (List.range s.size).filter (s[i]?.getD .vacant).parents.contains := by
-  simp only [orderedParents_eq,getElem!_def]
+  simp only [orderedParents_eq,List.append_nil,getElem!_def]
   cases s[i]? <;> rfl
 
 @[simp] theorem fill_mark (s : Live) (v : Bool) (xs : List Nat) :

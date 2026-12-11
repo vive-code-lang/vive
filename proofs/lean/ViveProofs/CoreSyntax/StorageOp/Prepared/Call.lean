@@ -8,7 +8,7 @@ import Vive.Core.Check.Elaboration.CallStages
     of a loan or a change of its roots keeps the original name. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Prepared
 open Vive.Core Check.Elaboration
-open Result (bind_ok forIn_inv)
+open Result (bind_ok)
 
 private theorem modified (h : Allocated b) (i : Nat) (f : Slot → Slot) (kept : ∀ s, (f s).name = s.name) :
     Allocated (b.modify i f kept) := by
@@ -21,7 +21,6 @@ private theorem loan (elements : Bool) (j : Nat) : Spelling (if elements then s!
   · right; reserved_word "element"
   · right; reserved_word "octet"
 
-set_option maxHeartbeats 800000 in
 theorem call (fields : FieldsNamed p.records) (start : Allocated b)
     (hit : prepareCall p scope methods d visible b site pc inv results = .ok out) :
     Allocated out := by
@@ -37,27 +36,25 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
   obtain ⟨ops,_,rest⟩ := bind_ok rest
   obtain ⟨types,_,rest⟩ := bind_ok rest
   obtain ⟨filled,second,rest⟩ := bind_ok rest
-  simp only [materializeArgs,bind_pure] at second
   have inner : Allocated filled.builder := by
-    apply forIn_inv second (fun st => Allocated st.builder) left
-    rintro ⟨⟨operand,formal⟩,pos⟩ _ args _ prior ok
-    dsimp only [CallArgs.push] at ok prior
-    repeat' first
-      | cases Except.ok.inj ok
-        first
-        | exact prior
-        | exact modified prior _ _ _
-        | simp only [Allocated]
-          split
-          · apply Inventory.push (Inventory.push prior (loan true _)); right; reserved_word "slice"
-          · apply Inventory.push prior; right; reserved_word "slice"
-        | apply Inventory.push prior
-          first
-          | exact loan _ _
-          | right; reserved_word "unused"
-      | obtain ⟨_,_,ok⟩ := bind_ok ok
-      | split at ok
-      | contradiction
+    apply materialize_keeps second (fun st => Allocated st.builder) left
+    intro args pos op mode prior
+    cases op
+    case' place => cases mode
+    all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
+    case range =>
+      simp only [Allocated]
+      split
+      · apply Inventory.push (Inventory.push prior (loan true _)); right; reserved_word "slice"
+      · apply Inventory.push prior; right; reserved_word "slice"
+    case discard | shadow => apply Inventory.push prior; right; reserved_word "unused"
+    case direct => exact prior
+    case loan =>
+      split
+      · apply Inventory.push prior; exact loan _ _
+      split
+      · exact modified prior _ _ _
+      · exact prior
   obtain ⟨finalB,third,rest⟩ := bind_ok rest
   have final := rebindResults_keeps third Allocated inner (fun _ _ _ h => modified h _ _ _)
   obtain ⟨op,_,done⟩ := bind_ok rest
