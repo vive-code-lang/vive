@@ -29,8 +29,9 @@ private def one (silent : Quiet o) (ports : Ports) (next : Local o p q end_) : L
     | .error _ => none
     | .ok callee =>
       if plain : callee.decl.nativeLeaf.isNone ∧ r.covers args.length then
-        let left ← next y (r.yes.restore s args)
-        let right ← next n (r.no.restore s args)
+        let frame := ReplyFrame.prepare s args
+        let left ← next y (frame.receive r.yes)
+        let right ← next n (frame.receive r.no)
         return .call here found (by simpa using plain.1) plain.2 (fun | true => left | false => right)
       none
   | some (.step (.cmp _ a b) y n) =>
