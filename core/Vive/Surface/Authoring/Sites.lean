@@ -7,13 +7,14 @@ namespace Vive.Surface.Authoring
 open Lean
 
 private structure Binding where
+  type? : Option Ty
+  ref : Json
   ordinal : Nat
-  ty? : Option Ty
-  view : Json
+  deriving Inhabited
 
--- Within one function walk each lexical declaration has a distinct ordinal.
+-- Reported declarations have distinct ordinals within a function.
 private instance : BEq Binding := ⟨fun a b => a.ordinal == b.ordinal⟩
-private instance : ToJson Binding := ⟨Binding.view⟩
+private instance : ToJson Binding := ⟨Binding.ref⟩
 
 private structure Env where
   names : Std.HashMap String Binding := {}
@@ -59,23 +60,18 @@ private structure Index where
   selection : Selection
   expected : Array Binding := #[]
 
-private def bindName (ix : Index) (env : Env) (t : Token) (mode : Option String := none)
-    (ty : Option Ty := none) : StateM SiteState (Env × Binding) := do
-  let s ← get
+private def declare (ix : Index) (env : Env) (t : Token) (mode : Option String := none)
+    (ty : Option Ty := none) : StateM SiteState Env := do
   let nativeType := ty <|> ix.checked.bindings[t.toSite.key]?
+  if ix.selection matches .calls .. then
+    return {env with names := env.names.insert t.text ⟨nativeType,.null,0⟩}
+  let s ← get
   let ordinal := s.bindings.size
-  let (view,visible) := match ix.selection with
-    | .calls _ => (Json.null,env.visible)
-    | .sites _ =>
-      let view := Json.mkObj [("function",ix.fn),("ordinal",toJson ordinal),("name_span",headSpan t),
-        ("name",toJson t.text),("type",toJson (nativeType.map Ty.spelling)),("mode",toJson mode)]
-      (view,env.visible.setObjVal! t.text view)
-  let ref : Binding := ⟨ordinal,nativeType,view⟩
-  set {s with refs := s.refs.insert t.toSite.key ref, bindings := s.bindings.push ref}
-  return (⟨env.names.insert t.text ref,visible⟩,ref)
-
-private def declare (ix : Index) (env : Env) (t : Token) : StateM SiteState Env := do
-  return (← bindName ix env t).1
+  let ref := Json.mkObj [("function",ix.fn),("ordinal",toJson ordinal),("name_span",headSpan t),
+    ("name",toJson t.text),("type",toJson (nativeType.map Ty.spelling)),("mode",toJson mode)]
+  let binding : Binding := ⟨nativeType,ref,ordinal⟩
+  set {s with refs := s.refs.insert t.toSite.key binding, bindings := s.bindings.push binding}
+  return ⟨env.names.insert t.text binding,env.visible.setObjVal! t.text ref⟩
 
 private def declareFields (ix : Index) (env : Env) (names : Array Token) : StateM SiteState Env :=
   names.foldlM (fun scope n => if n.text == "_" then pure scope else declare ix scope n) env
@@ -142,7 +138,7 @@ private def noteStatement (ix : Index) (env : Env) (loop : Loop) (st : Stmt) :
           shadows := (duty.source.text,toJson visible)::shadows
           unless refs.contains visible do refs := refs.push visible
     for r in refs do
-      if let some ty := r.ty? then names := names.push ty
+      if let some ty := r.type? then names := names.push ty
     let mut domains := []
     for ty in names do
       if let some domain := ix.types.domain ty then
@@ -186,9 +182,8 @@ private def indexFunction (ix : Index) (decl : FunctionDecl) (body : Array Stmt)
     let mut env := {}
     let mut expected := #[]
     for p in decl.params, (_,ty) in ix.checked.params do
-      let (next,ref) ← bindName ix env p.name (if p.mode == .value then none else some p.mode.spelling) (some ty)
-      env := next
-      if p.mode != .take && ix.types.isLinear ty then expected := expected.push ref
+      env ← declare ix env p.name (if p.mode == .value then none else some p.mode.spelling) (some ty)
+      if p.mode != .take && ix.types.isLinear ty then expected := expected.push (env.names.get! p.name.text)
     indexBlock {ix with expected := expected.reverse} body env {}
   return (init.run {}).2
 
@@ -200,7 +195,7 @@ def callScopes (checked : CheckedFunction) (targets : Std.HashSet String) :
   let .statements body := fn.body | return {}
   let ix : Index := {fn := .null, checked, heads := {}, plan := none, types := {}, selection := .calls targets}
   return (indexFunction ix fn body).callScopes.map fun _ env => env.names.toList.filterMap fun (name,b) =>
-    b.ty?.map (name,·)
+    b.type?.map (name,·)
 
 /-- The source index uses the declarations before name qualification and the checked ownership plan.
     It exposes no independently mutable compiler object or generated cleanup-node identity. -/
