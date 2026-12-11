@@ -394,10 +394,12 @@ fn observe(x:word) -> y:word = x.read()?
     # Three nominal Rows, two aliases and one type known only through a field.
     local = "fn add(a:Row, b:source.Row) -> word = a.x +% b.item.x;"
     caller = "pub fn sum(c:Row, d:q.Row) -> word = add(c,d)? +% source.last(d.item,d.item)?;"
+    nested = "pub fn read(box:&q.Wrap<q.Row>) -> word = box.body.item.x;"
     files = {
         "leaf": "pub struct Row { x:word; }",
-        "box": "import leaf as l;\npub record Row { item:l.Row; }\npub fn last(a b:l.Row) -> word = b.x;",
-        "main": f"import box as source; import box as q;\npub record Row {{ x:word; }}\n{local}\n{caller}",
+        "box": "import leaf as l;\npub record Row { item:l.Row; }\npub fn last(a b:l.Row) -> word = b.x;\n"
+               "pub record Wrap<T> { body:T; }",
+        "main": f"import box as source; import box as q;\npub record Row {{ x:word; }}\n{local}\n{caller}\n{nested}",
     }
     for name, body in files.items():
         (project / (name + ".vive")).write_text(f"module {name};\n{body}\n")
@@ -410,7 +412,10 @@ fn observe(x:word) -> y:word = x.read()?
         ask(4, "signatureHelp", "main", 4, caller.rindex("d.item")),
         ask(5, "definition", "main", 3, local.rindex("x")),
         ask(6, "completion", "main", 4, caller.index("add")),
-        message("shutdown", id=7), message("exit"),
+        ask(7, "hover", "main", 5, nested.index(".body") + 1),
+        ask(8, "completion", "main", 5, nested.index(".body") + 1),
+        ask(9, "definition", "main", 5, nested.rindex("x")),
+        message("shutdown", id=10), message("exit"),
     ]):
         assert values[2]["contents"]["value"] == "add(a: Row, b: q.Row) -> word", values[2]
         assert values[3]["contents"]["value"] == "record q.Row item:leaf.Row", values[3]
@@ -418,6 +423,9 @@ fn observe(x:word) -> y:word = x.read()?
         assert values[5]["uri"] == doc("leaf")["uri"], values[5]
         labels = {v["label"] for v in values[6]}
         assert {"source.Row", "q.Row"} <= labels and "leaf.Row" not in labels, labels
+        assert values[7]["contents"]["value"] == "body: q.Row", values[7]
+        assert [(v["label"], v["detail"]) for v in values[8]] == [("box.body", "body: q.Row")], values[8]
+        assert values[9] == values[5], values[9]
 
     # Lowering replaces the child inputs with one owner and two bounds each.
     manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')

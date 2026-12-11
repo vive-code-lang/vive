@@ -72,7 +72,7 @@ In the [B-tree library](../../core/std/btree.vive), use **Go to Definition** on 
 
 If you import `box as q` and `q.Row` has a field of type `leaf.Row`, hover shows `leaf.Row` even when only `box` imports `leaf`. You can follow that field to its definition. Import `leaf` in the current file to use its type name in an annotation or see it in completion.
 
-In a procedure, type `input.` on a `bytes` parameter for `len` and `stride`. If `record Box<T> data:T` holds a buffer, typing `box.data.` on a `&Box<buffer<u8>>` offers `len` and `capacity`. A variant offers `tag` when its cases are visible.
+In a procedure, type `input.` on a `bytes` parameter for `len` and `stride`. If `record Box<T> data:T` holds a buffer, typing `box.data.` on a `&Box<buffer<u8>>` offers `len` and `capacity`. Hover shows `data: buffer<u8>`. If `data` holds a record, you can follow its fields to their declarations. A variant offers `tag` when its cases are visible.
 
 A mutable child offers `len`. In `fn choose(edit left right:mutslice<word>) -> count:word = right.len`, **Go to Definition** on `right` selects the second child. Hover shows `right: mutslice<word>` in a standalone file or a package.
 
