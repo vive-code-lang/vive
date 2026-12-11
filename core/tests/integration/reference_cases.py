@@ -51,21 +51,44 @@ class Call:
     after: bytes | None = None
 
 
+def observe_calls(source, calls, core):
+    command, data = positional_calls(source, calls)
+    rows = subprocess.check_output(command, input=data, cwd=core).splitlines()
+    return [json.loads(row) for row in rows]
+
+
 def check_calls(source, calls, core):
     """Check typed scalar results and any caller-owned byte image."""
-    command, data = positional_calls(source, ((c.name, c.args) for c in calls))
-    rows = subprocess.check_output(command, input=data, cwd=core).splitlines()
-    for call, row in zip(calls, rows, strict=True):
+    rows = observe_calls(source, ((c.name, c.args) for c in calls), core)
+    for call, got in zip(calls, rows, strict=True):
         expected = {"status": "err" if call.result is None else "ok", "result": call.result}
         if call.after is not None:
             expected["mutableBytes"] = [list(call.after)]
-        got = json.loads(row)
         assert got == expected, (call.name, call.args, expected, got)
 
 
 def check_reference(source, frames, records, core, lake="lake"):
     records.write_text("".join(f.record() + "\n" for f in frames))
     subprocess.run([*reader(lake), "frames", source, records], cwd=core, check=True)
+
+
+class ByteView:
+    """Keep a native pointer and length, their backing storage and guards together."""
+
+    def __init__(self, data, left, right, *, null_empty=False):
+        self.left, self.right = left, right
+        raw = left + data + right
+        self.buffer = ct.create_string_buffer(raw, len(raw))
+        pointer = None if not data and null_empty else ct.byref(self.buffer, len(left))
+        self.args = (pointer, len(data))
+
+    def check(self, expected, context):
+        wanted = self.left + expected + self.right
+        actual = self.buffer.raw
+        if actual != wanted:
+            for offset, (got, want) in enumerate(zip_longest(actual, wanted), start=-len(self.left)):
+                if got != want:
+                    raise AssertionError(f"{context} byte {offset} expected {want}, got {got}")
 
 
 def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False):
@@ -76,11 +99,8 @@ def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False
         call = getattr(image, prefix + f.name)
         call.argtypes = [ct.c_void_p, ct.c_size_t] * len(inputs) + [ct.c_uint64] * len(f.words)
         call.restype = ct.c_bool
-        buffers = [ct.create_string_buffer(left + data + right) for data in inputs]
-        args = []
-        for data, buf in zip(inputs, buffers):
-            addr = None if null_empty and not data else ct.byref(buf, len(left))
-            args.extend((addr, len(data)))
+        views = [ByteView(data, left, right + b"\0", null_empty=null_empty) for data in inputs]
+        args = [arg for view in views for arg in view.args]
         args.extend(f.words)
         word = ct.c_uint64(0xfeed)
         if f.name in with_output:
@@ -91,11 +111,5 @@ def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False
         assert ok == f.ok, f"{context} expected ok={f.ok}, got {ok}"
         expected_word = 0xfeed if f.result is None else f.result
         assert word.value == expected_word, f"{context} expected word {expected_word}, got {word.value}"
-        for view, (buf, expected) in enumerate(zip(buffers, (*f.reads, f.after))):
-            actual = buf.raw
-            wanted = left + expected + right + b"\0"
-            if actual == wanted:
-                continue
-            for offset, (got, want) in enumerate(zip_longest(actual, wanted), start=-len(left)):
-                if got != want:
-                    raise AssertionError(f"{context} view {view} byte {offset} expected {want}, got {got}")
+        for i, (view, expected) in enumerate(zip(views, (*f.reads, f.after))):
+            view.check(expected, f"{context} view {i}")

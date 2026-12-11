@@ -123,6 +123,7 @@ SUITES = {
     ],
     'core-differential': [
         *LINKED_CALLS, python('differential/check.py', 'nativeC', REFERENCE_CASES),
+        python('portable_sha/check.py', 'nativeC', REFERENCE_CASES),
         *(python(CORE / 'bench/foreign' / view / 'check.py', 'nativeC', args=('--cc', os.getenv('CC', 'clang')))
           for view in ('readonly-view', 'writable-view')),
     ],

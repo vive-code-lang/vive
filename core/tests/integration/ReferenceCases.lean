@@ -60,6 +60,13 @@ private def positionalCalls (program : Checked) : IO Unit := do
     entries := next
     let call ← IO.ofExcept (Vive.Compiler.HostCall.prepare program name inputs)
     let report ← IO.ofExcept (entry.runObserved (call.arguments.map (·.input)))
+    let views := call.arguments.filter (fun arg => arg.byteRegion.isSome)
+    unless report.2.size == views.length do
+      throw (IO.userError s!"{name}: expected {views.length} byte regions, got {report.2.size}")
+    for view in views, got in report.2 do
+      if let .bytes before false := view.value then
+        unless before.data == got.data do
+          throw (IO.userError s!"{name}: read-only {view.name} changed: {regionDifference #[got] #[before]}")
     IO.println (Lean.toJson (← IO.ofExcept (call.observe report))).compress
 
 def main : List String → IO Unit
