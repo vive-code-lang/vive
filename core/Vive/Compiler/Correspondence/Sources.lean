@@ -43,6 +43,7 @@ private def frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
     let declarations := m.declarations.filter (·.words.head? == some "frame")
     if declarations.isEmpty then none else some {m with declarations}
   let mut bindings := {}
+  let mut families := []
   let mut fields := []
   let mut hosts := []
   let mut aliases := []
@@ -58,10 +59,22 @@ private def frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
       | "host" :: n :: _ => hosts := n :: hosts
       | "type" :: _ => aliases := (← parseAlias d.header.location d.words) :: aliases
       | _ => pure ()
-      if let some f := d.procedure then bindings := bindings.insert (file,f.name) f.frame
-  let types := if hosts.isEmpty then none else some (Thunk.mk fun _ =>
-    TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts)
-  return ⟨schemas,tables.declarations,bindings,fields,types,variants,Thunk.mk fun _ => tables.names.providers modules⟩
+      if let some f := d.procedure then
+        bindings := bindings.insert (file,f.name) f.frame
+        if f.name.contains ':' then
+          let sig ← declaredProc f.name
+          if sig.floatFamily then
+            if let some (name,_) := (tables.names.resolve file sig.name).bind floatInstance? then
+              families := (name,file,d.header.location,f) :: families
+  let scope := Thunk.mk fun _ => TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts
+  let types := if hosts.isEmpty then none else some scope
+  let headers ← families.mapM fun (name,file,loc,f) => do
+    let d ← Frontend.Header.read (← scope.get).resolve [] loc file f.name true f.frame
+    return {d with name}
+  return {
+    schemas,literals := tables.declarations,bindings,fields,types,privateVariants := variants
+    providers := Thunk.mk fun _ => tables.names.providers modules
+    families := headers}
 
 private abbrev ValueTable := Std.HashMap String Expression.Source
 

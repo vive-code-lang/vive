@@ -346,6 +346,12 @@ The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store
 that uses the destination of the move for both the index and the value.
 
+A private `product<T:float>` can appear twice in the selected graph.
+`sourceProgram` binds its original signature to each requested precision,
+whether the call spells `product<f32>(x, y)?` or infers the precision
+from the operands. Its `workers.framed` count includes both bodies
+when the entry reaches both binary32 and binary64 implementations.
+
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
 with `fp.of_word`, then restore the sign. This order also handles the

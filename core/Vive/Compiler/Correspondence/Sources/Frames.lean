@@ -18,12 +18,14 @@ structure Layouts where
   types : Option (Thunk (Result TypeScope))
   privateVariants : Std.HashMap String (List (List String))
   providers : Thunk (Result (Std.HashMap String Proc))
+  families : List Proc := []
 
 def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
   let layouts ← schemas.get
   let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
-  let s := {s with literals := layouts.literals,byteFields := layouts.fields,environment := {s.environment with calls}}
+  let s := {s with literals := layouts.literals,byteFields := layouts.fields,
+                   families := layouts.families,environment := {s.environment with calls}}
   unless s.signature.entry.any (· matches .group _) ||
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
   let s := {s with layouts := layouts.schemas}
@@ -71,6 +73,10 @@ def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (target : Pro
     if mayLift target source then scopes := source :: scopes
   scopes.findSomeM? fun s => do lifted file target (← bindLayouts layouts file s)
 
+def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
+  if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
+  else []
+
 def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (unit : Surface.Frame.Pending)
     (file : String) (target : Proc) (types : Surface.Frame.TypeNames) (resolve : String → Option String) :
     Result (Option Authored) :=
@@ -78,7 +84,9 @@ def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameIn
     let some f := d.procedure | return none
     let sig ← declaredProc f.name
     let some body := unit.bodies[(d.header.number,d.header.column)]? | return none
-    return some (sig.name,{signature := f.frame,body,types,resolve,params := sig.params,declaration := d,environment})
+    return some (sig.name,{
+      signature := f.frame,body,types,resolve,params := sig.params
+      inst := familyTypes sig target,declaration := d,environment})
 
 namespace LogicalSource
 
@@ -177,6 +185,7 @@ def candidate (doc : Document) (target : Proc) (resolve : String → Option Stri
   let logical ← h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨body,logical⟩,types,resolve,params := sig.params
+    inst := familyTypes sig target
     expansion := doc.snapshot.expansion
     declaration := h.declaration,environment
     defaults := scope.defaults,imports := scope.imports}

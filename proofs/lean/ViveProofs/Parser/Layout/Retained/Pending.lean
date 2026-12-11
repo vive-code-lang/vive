@@ -62,7 +62,9 @@ theorem registered (ok : frameSource schemas env unit file target types resolve 
     split at hit
     · rename_i body stored
       cases hit
-      let src : Frame.Source := {signature := p.frame,body,types,resolve,params := sig.params,declaration := decl,environment := env}
+      let src : Frame.Source := {
+        signature := p.frame,body,types,resolve,params := sig.params
+        inst := familyTypes sig target,declaration := decl,environment := env}
       have valid : Raw unit src := by
         refine ⟨⟨mem,stored,rfl,rfl,p,sig,proc_,declared,rfl,fun _ => rfl⟩,?_⟩
         intro d h
