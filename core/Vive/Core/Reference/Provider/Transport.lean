@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.CallCustody
 import Vive.Core.Reference.Provider.Admission
 import Vive.Core.Reference.Provider.Frame
 import Vive.Core.Reference.Provider.Memory
@@ -24,7 +23,7 @@ theorem Contract.transport {i j : Nat} {f : Machine.Frame} (host : Contract shap
     Exchange shape elem f.slots[i]! out.ok (resume f xs parents yes no out).slots[i]! := by
   have entry := prepare_value prepared whole arg
   refine ⟨entry,?_,fun _ hit => Analysis.ListCounts.unique_position once hit arg,?_⟩
-  · rw [CallInventory.value_eq_join, CallCustody.saved_slot, if_pos (List.mem_of_getElem? arg)]
+  · rw [moveArgs_value,if_pos (List.mem_of_getElem? arg)]
   have last := (Analysis.ListCounts.Last.of_once once arg).2
   rw [← entry, CallInventory.value_eq_join (resume ..).slots,resume_whole prepared arg last inside whole]
   change Exchange shape elem actual[j]! out.ok out.slots[j]!

@@ -49,7 +49,7 @@ def Valid (p : Program) (ctx : Session g σ) (h : Handoff σ) :=
 
 theorem left (h : Handoff σ) (i : Nat) :
     h.save.caller.slots[i]! = if i ∈ h.cells then none else h.site.slots[i]! :=
-  Reference.Ownership.move_at h.site.slots h.cells i
+  Reference.moveArgs_value h.site.slots h.cells i
 
 theorem available {args : List Nat} (live : Active p ctx a) (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z))
     (prep : prepareCall a.slots args ws = .ok (some (actual,parents))) :

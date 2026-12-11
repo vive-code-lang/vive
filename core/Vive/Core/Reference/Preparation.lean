@@ -238,6 +238,27 @@ theorem prepare_projection (done : prepareCall s args windows = .ok (some (actua
     (actual[j]? = some s[i]! ∨ ∃ v, (j,v) ∈ parents) ∧ ∀ v, (j,v) ∈ parents → some (.byteView v) = s[i]! :=
   (projected_call done (List.mem_zipIdx_iff_getElem?.mp pair)).1
 
+/-- A successful call prepares a whole non-byte-view argument without replacing
+    its value. This still holds when other formals narrow or repeat byte views. -/
+theorem prepare_whole (prepared : prepareCall s args windows = .ok (some (actual, parents)))
+    (position : args[j]? = some i) (held : s[i]! = some v)
+    (whole : ∀ view, v ≠ .byteView view) :
+    (entrySlots callee actual)[j]? = some (some v) ∧ ∀ view, (j,view) ∉ parents := by
+  obtain ⟨projected, original⟩ := prepare_projection prepared (List.mem_zipIdx_iff_getElem?.mpr position)
+  have uncaptured : ∀ view, (j,view) ∉ parents := by
+    intro view member
+    have eq := original view member
+    rw [held] at eq
+    exact whole view (Option.some.inj eq).symm
+  refine ⟨?_, uncaptured⟩
+  have inside : j < actual.size := by
+    rw [prepare_size prepared]
+    exact (List.getElem?_eq_some_iff.mp position).1
+  rw [entrySlots_arg inside]
+  rcases projected with unchanged | ⟨view, saved⟩
+  · simpa [held] using unchanged
+  · exact False.elim (uncaptured view saved)
+
 /-- A live byte argument in the actual callee frame belongs to the caller's original
     region and cannot address bytes before or past that caller's view. -/
 theorem prepare_byte_view {s actual : Slots} {args : List Nat} {windows : List CallWindow}

@@ -14,13 +14,7 @@ theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
 
 theorem moved_other (slots : Slots) (args : List Nat) (j : Nat) (outside : j ∉ args) :
     (moveArgs slots args)[j]? = slots[j]? := by
-  induction args generalizing slots with
-  | nil => rfl
-  | cons a rest ih =>
-    simp only [List.mem_cons,not_or] at outside
-    change (moveArgs (slots.set! a none) rest)[j]? = slots[j]?
-    rw [ih _ outside.2]
-    simp [Array.set!_eq_setIfInBounds, Ne.symm outside.1]
+  simp [moveArgs_slot,outside]
 
 theorem assigned_other (slots : Array β) (pairs : List (Nat × α)) (value : α → β)
     (outside : ∀ p ∈ pairs, p.1 ≠ j) :

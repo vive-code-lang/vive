@@ -44,6 +44,32 @@ theorem moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s
   args.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size _ _ => by
     simpa [Array.set!_eq_setIfInBounds] using size
 
+/-- Suspending a frame clears exactly the slots passed to the worker. -/
+theorem moveArgs_slot (s : Slots) (args : List Nat) (i : Nat) :
+    (moveArgs s args)[i]? = s[i]?.map (fun v => if i ∈ args then none else v) := by
+  induction args generalizing s with
+  | nil => simp [moveArgs]
+  | cons j rest ih =>
+    change (moveArgs (s.set! j none) rest)[i]? = _
+    rw [ih]
+    by_cases same : j = i
+    · subst j
+      by_cases inside : i < s.size
+      · simp [Array.set!_eq_setIfInBounds,inside]
+      · rw [Array.getElem?_eq_none (by simpa using Nat.le_of_not_gt inside),Array.getElem?_eq_none (Nat.le_of_not_gt inside)]
+        rfl
+    · simp [Array.set!_eq_setIfInBounds,same,Ne.symm same]
+
+theorem moveArgs_value (s : Slots) (args : List Nat) (i : Nat) :
+    (moveArgs s args)[i]! = if i ∈ args then none else s[i]! := by
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,moveArgs_slot]
+  cases s[i]? <;> simp [show (default : Option Value) = none from rfl]
+
+theorem moveArgs_join (s : Slots) (args : List Nat) (i : Nat) :
+    (moveArgs s args)[i]?.join = if i ∈ args then none else s[i]?.join := by
+  rw [moveArgs_slot]
+  cases s[i]? <;> simp
+
 theorem restoreArgs_size [Inhabited α] (s : Array α) (args : List Nat) (returned : Array α) :
     (restoreArgs s args returned).size = s.size :=
   args.zipIdx.foldlRecOn (motive := fun t : Array α => t.size = s.size) _ rfl fun _ size pair _ => by
