@@ -32,7 +32,7 @@ private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPl
       -- reach an owner left in the caller. Forget every actual on this edge.
       else if args.all (fun i => slots[i]!.ty.isScalar || slots[i]!.ty == .owner) then frame args
       else .unknown
-    | .bank _ | .move .. | .object (.write ..) | .byteStore .. | .copyFromSlice .. => .unknown
+    | .bank _ | .object (.write ..) | .byteStore .. | .copyFromSlice .. => .unknown
     | .set d _ | .countZeros _ d _ | .bin _ d .. | .clear d | .alloc d _ | .fromWords d _
     | .openSpan d .. | .openSlice d .. | .octetFind d .. | .reserve d _ | .shrinkTo d _
     | .protocol (.recvWord _ d) => if ok then .write d else .unchanged
