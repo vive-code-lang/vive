@@ -55,8 +55,8 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
-Lane candidates, affine schedules and regional effect checks share the
-slot array built for each worker’s loop facts.
+Loop facts, entry checks and schedule validation share a slot array
+for each worker. Lane and affine candidates also use it during selection.
 The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
 the array lists exactly the slots from the checked declaration. The
 [proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
@@ -759,8 +759,10 @@ written by a loop. For a selected path, the planner also tracks which
 scalars are read before their first write. An instruction that reads
 and replaces the same slot still needs its incoming value.
 
-The planner shares the backing table across pairs of views and
-consecutive candidates that request the same slots in the same order.
+[Backing analysis](../Vive/Core/Optimize/Loops/Backing.lean)
+reads the same indexed declaration as the effect checks. The planner
+shares its result across pairs of views and consecutive candidates
+that request the same slots in the same order.
 Each candidate checks separation at its own entry. For a proposed change
 of order, the [schedule](../Vive/Core/Optimize/Loops/Affine/Schedule.lean)
 constructs an integer conflict system for each pair of accesses to the

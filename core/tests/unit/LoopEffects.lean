@@ -121,7 +121,7 @@ private def joinedWindows : Bool := Id.run do
     .step (.cmp .eq (.reg 1) (.lit 0)) 3 4,
     .step (.move 2 4) 5 5, .step (.move 3 4) 5 5,
     .step (.len 1 4) 6 6, .ret true, .ret false] [span "a",span "b",span "choice"]
-  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p #[2,3,4]
+  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p.slotTable #[2,3,4]
   return b.separationAt 2 false 2 3 == .proved &&
     b.at? 5 4 == some ⟨.formal 0,none,some 4,{}⟩ &&
     (b.at? 7 4).isNone
@@ -137,7 +137,7 @@ private def rowWindows : Bool := Id.run do
     .step (.openWindow ⟨4,3,.lit 2,.lit 4,none⟩) 2 5,
     .step (.openWindow ⟨5,3,.lit 6,.lit 4,some ⟨.lit (0-2),.lit 3,.reg 2⟩⟩) 3 4,
     .ret true, .ret false, .ret false] [view "parent",view "fixed",view "row"]
-  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p #[1,4,5]
+  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p.slotTable #[1,4,5]
   return b.at? 3 4 == some ⟨.formal 0,some 13,some 4,{}⟩ &&
     b.at? 3 5 == some ⟨.formal 0,none,some 4,{}⟩ &&
     b.separationAt 3 true 4 5 == .guard 4 5 &&
