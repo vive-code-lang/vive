@@ -4,6 +4,7 @@ import Vive.Source.LocalNames
 import Vive.Source.Blocks
 import Vive.Source.FileNames
 import Vive.Surface.Frame.ColumnTypes
+import Vive.Surface.Frame.Family.Arithmetic
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Module
