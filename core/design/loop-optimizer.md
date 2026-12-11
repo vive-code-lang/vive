@@ -1310,10 +1310,12 @@ specialized calls. The estimate of execution work omits moves and
 jumps. Each site contributes to its innermost loop, then each child
 loop adds its total to its parent.
 
-The [selection](../Vive/Core/Optimize/Loops/Selection.lean) keeps a
-[quote](../Vive/Core/Optimize/Loops/Cost.lean) for each offer. The
-renderer reads the quoted minimum trip count for the chosen offer or
-its fallback. A known trip count needs no guard.
+The [selector](../Vive/Core/Optimize/Loops/Select.lean) prices each
+offer once per worker variant. Size and speed use the same growth
+budget and [quotes](../Vive/Core/Optimize/Loops/Cost.lean) to choose
+disjoint regions. The renderer reads the quoted minimum trip count
+for the [selected offer](../Vive/Core/Optimize/Loops/Selection.lean)
+or its fallback. A known trip count needs no guard.
 
 The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map

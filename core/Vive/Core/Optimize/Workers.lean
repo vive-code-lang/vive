@@ -23,11 +23,11 @@ def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
      finiteCaller := finite.callers.find? (·.name == name), finiteRow := finite.rows.find? (·.name == name)}
 
 private def Frame.profileSelections (e : Frame) (offers : Array (Loops.Offer e.proc e.storedWords)) (v : WorkerVariant) :=
-  let policy := e.loops.policy
-  ([.size,.speed] : List Loops.Goal).map fun t =>
-    (t, if e.loopLowering then Loops.choose e.loops.info.ranks t offers
-      (Loops.Worker.available e.toProcedure v.mode e.banked) policy.prices policy.growthBytes
-      (some e.loops.sourceInstructions) policy.histories else {})
+  let goals : List Loops.Goal := [.size,.speed]
+  if !e.loopLowering || offers.isEmpty then goals.map fun t => (t,{})
+  else
+    let priced := Loops.Selector.prepare e.loops.info.ranks offers e.loops.policy e.loops.sourceInstructions
+    goals.map fun t => (t,priced.choose t (Loops.Worker.available e.toProcedure v.mode e.banked))
 
 /-- Frame-sensitive selection is performed once before prototypes, helper
     declarations, diagnostics and worker bodies consume the same choices. -/
