@@ -11,21 +11,28 @@ namespace Vive.Core.Declarations
 
 open Requirements (Use Table)
 
+/-- Spellings that resolve to the given procedure in the requesting module. -/
+structure LocalNames where
+  origin : String
+  names : Std.HashMap String String
+
 structure RequirementView where
   methods : MethodTable
   rows : Table
   procedures : Std.HashMap String Proc
   records : List Record
-  origin : Option String
+  caller : Option LocalNames
 
 private def RequirementView.visibleType (v : RequirementView) (t : Ty) : Bool :=
   !t.anyTerm fun
-    | .named n _ => (v.records.find? (·.name == n)).any (fun r => r.isPrivate && v.origin != some r.origin)
+    | .named n _ => (v.records.find? (·.name == n)).any (fun r => r.isPrivate && !v.caller.any (·.origin == r.origin))
     | _ => false
 
 private def RequirementView.visible (v : RequirementView) (app : ProcInstance) : Bool :=
-  v.procedures[app.name]?.any (fun p => !p.isPrivate || v.origin == some p.origin) &&
-    app.types.all v.visibleType
+  let callable := match v.caller with
+    | some local_ => local_.names.contains app.name
+    | none => v.procedures[app.name]?.any (!·.isPrivate)
+  callable && app.types.all v.visibleType
 
 private def forward (site duty : Use) (bindings : List (String × Ty)) : Use :=
   {site with goal := duty.goal.subst bindings
@@ -88,11 +95,11 @@ private def RequirementView.publish (v : RequirementView) (root : ProcInstance) 
       | .disposeOnFault app ty => v.visible app && v.visibleType ty
   if accessible then u else {u with selectedBody := some root}
 
-def RequirementView.forProcedure (v : RequirementView) (name : String) (d : Proc) : List Use := Id.run do
+private def RequirementView.duties (v : RequirementView) (d : Proc) : List Use := Id.run do
   let uses := (v.rows[d.name]?.getD []).reverse
   -- The inference graph has already reduced ordinary type properties.
   if uses.all (fun u => u.selectedBody.isNone && u.goal matches .property ..) then return uses
-  let root := ProcInstance.mk name (d.params.map Ty.var)
+  let root := ProcInstance.mk d.name (d.params.map Ty.var)
   let expanded := ((uses.mapM (v.expand root [])).run' {}).flatten
   let drops := expanded.filterMap fun u => match u.selectedBody, u.goal with
     | none, .property .dispose t => some t | _, _ => none
@@ -105,5 +112,11 @@ def RequirementView.forProcedure (v : RequirementView) (name : String) (d : Proc
     | none, .disposeOnFault app t => if drops.contains t || safe.contains app then none else some (v.publish root u)
     | _, _ => some (v.publish root u)
   return (rows.foldl Use.insertReported []).reverse
+
+def RequirementView.forProcedure (v : RequirementView) (d : Proc) : List Use :=
+  let row := v.duties d
+  match v.caller with
+  | none => row
+  | some local_ => row.map (·.rename fun n => local_.names[n]?.getD n)
 
 end Vive.Core.Declarations

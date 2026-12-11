@@ -384,11 +384,6 @@ def access (vars : Vars) (guard : Option Expr) (t : Transfer) (s : Slots) (m : H
     let byte := (← value get val).toUInt8
     return ⟨t.success,s,← view.store? m i byte⟩
 
-def Packed.arg (t : Packed) (get : Scalar.Lookup) (offset : UInt64) : Option (Option UInt64) :=
-  match t.action with
-  | .load _ => some none
-  | .store x => (value (locals get offset none) x).map some
-
 def Packed.apply (t : Packed) (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap)
     (offset : UInt64) (arg : Option UInt64) : Option Frame := do
   match t.action with

@@ -244,7 +244,9 @@ When the lexical scope matches the graph environment,
 [`Matched.bytes`](../Vive/Core/Check/OperandTypes/Bytes.lean) proves the
 slot bounds and operand types of that result. For other ordinary
 instructions, [`Matched.ordinary`](../Vive/Core/Check/OperandTypes/Ordinary.lean)
-selects the proof for the corresponding reader. Synthetic loan endings,
-bank commands and library protocols also need a successful flow step.
+selects the proof for the corresponding reader. Elaboration can also
+introduce [loan and synchronization commands](../Vive/Core/Check/Resolve/Generated.lean)
+whose opcodes contain spaces. Loan endings, bank commands and library
+protocols need a successful flow step.
 [`Resolved.check`](../Vive/Core/Check/OperandTypes/Reached.lean) combines
 that step with the bounds established during resolution.
