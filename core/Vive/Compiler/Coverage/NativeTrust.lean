@@ -16,8 +16,9 @@ private def nativeLeaf (q : CheckedProc) : Option Value := do
     | .ambient _ => ("ambient",none) | .region .. => ("region",none)
   let obligations := match leaf with
     | .linked _ => [("grants",encode q.providerGrants)]
-    | .region addr size => [("addressField",encode addr),("extentField",encode size),
-        ("grants",encode q.providerGrants)]
+    | .region op =>
+      let (address,extent) := op.fields
+      [("addressField",encode address),("extentField",encode extent),("grants",encode q.providerGrants)]
     | .external _ | .indirect _ =>
       [("threadSafe",encode q.decl.threadSafeForeign),("noescape",encode q.decl.foreignMode.borrowsBytes)]
     | _ => []

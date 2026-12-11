@@ -24,7 +24,7 @@ def editsInput (d : Proc) (s : Slot) : Bool :=
 def retainedInput (d : Proc) (i : Nat) : Bool :=
   (d.nativeLeaf.isSome && (match d.nativeLeaf with
     | some (.linked w) => w.retained.contains i
-    | some (.region "edit" "-") => d.requiredReadOnly.contains i
+    | some (.region .edit) => d.requiredReadOnly.contains i
     | _ => true)) &&
     (d.args[i]?).any fun s => !editsInput d s && s.live && s.ty.isScalar && d.liveOnExit true s && d.liveOnExit false s
 
