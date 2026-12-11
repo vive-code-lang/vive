@@ -101,6 +101,52 @@ fn caller(high low:word) -> a b c:word
         bad.write_text(source.replace("box := make(..)?", "box := .(.(..), 7)"))
         self.assert_rejected([VIVE, "check", bad], "needs an expected record type")
 
+    def test_qualified_variant(self):
+        source = """variant Maybe<T> = Empty | Some value:T derive copy forget
+variant Count = Some n:word | Empty derive copy forget
+type Tiny = Maybe<u8>
+
+fn caller(n:word) -> value a b:word
+  big := Maybe.Some(n)
+  other := Count.Some(n)
+  vacant := Maybe.Empty<u8>()
+  on fail return big.tag, other.tag, vacant.tag
+  tiny:Tiny := Maybe.Some(n)?
+  match tiny
+    Empty => fail
+    Some(x) => return word(x), big.tag, other.tag
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 255) == (255, 1, 0)
+        assert observe(fn, 256) == (1, 0, 0)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        for case, reason in [("Empty()", "cannot infer 'T' for 'Maybe'"),
+                             ("Missing()", "unknown Maybe alternative 'Missing'")]:
+            bad.write_text(source.replace("Maybe.Empty<u8>()", "Maybe." + case))
+            self.assert_rejected([VIVE, "check", bad], reason)
+
+        # The alias preserves the loan. Maybe.Empty still calls the receiver.
+        fn = self.export("""variant Maybe<T> = Empty | Some value:T derive copy forget
+struct Receiver base:word
+sealed variant Held anchored Receiver = Present field:ref<word>
+type View = Held
+private fn hold(p:&Receiver) -> item:View@p
+  return Held.Present(&p.base)
+private fn Empty(self:&Receiver) -> n:word
+  return self.base
+fn caller(n:word) -> x y z:word
+  Maybe := Receiver(n)
+  item := hold(&Maybe)?
+  match item
+    Present(..) =>
+      ref.word(y, field)
+      return Maybe.Empty()? +% 3, y, 0
+""", [WORD])
+        assert observe(fn, 4) == (7, 4, 0)
+        self.check_framed()
+
     def test_inferred_record(self):
         source = """struct Pair<T> left right:T
 type Row<U> = Pair<U>

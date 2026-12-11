@@ -1451,7 +1451,17 @@ from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.
 
-A named generic record constructor can infer its type arguments. With
+Use a bare case name when the expected type supplies the variant.
+A qualified case such as `Offset.Shift(first, last)` also names the
+family and can introduce a local with `:=`. The family uses the same
+visible type names and aliases as an annotation. The matching destination
+supplies any required borrow origin, even through an alias. Callable names and
+record constructors keep their ordinary precedence. A qualifier grants
+no access to private or sealed constructors. `Offset::Shift` reads
+the case's ordinal. Explicit type arguments follow the case name, as
+in `Offset.Reset<u16>()`.
+
+Named records and qualified cases can infer their type arguments. With
 `struct Pair<T> left right:T` and `n:u16`, `p := Pair(7, n)` creates
 a `Pair<u16>`. The constructor uses explicit type arguments when
 present. Otherwise a declared destination can determine the type,

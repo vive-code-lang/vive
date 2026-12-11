@@ -941,8 +941,12 @@ A variant gives each case a zero-based ordinal. In the
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
 
-The destination type selects the variant. As with a record, append `?` to
-check each integer field before evaluating the next one.
+Use the case name when the destination selects the variant. To infer a
+fresh local's type, name the family too, as in `t := Token.Letter(n)?`.
+Append `?` to check each integer field before evaluating the next one.
+For `variant Maybe<T> = Empty | Some value:T`, `m := Maybe.Some(n)`
+infers `T` from `n`. For an empty case, write `m:Maybe<u16> := Empty()`
+or `m := Maybe.Empty<u16>()`.
 
 ```vive
 variant Token = End | Letter byte:u8

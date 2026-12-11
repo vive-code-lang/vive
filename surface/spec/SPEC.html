@@ -1209,7 +1209,16 @@ For example, <code>fn bounds(low high:word) -&gt; span:Span = .(..)</code> fills
 from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.</p>
-<p>A named generic record constructor can infer its type arguments. With
+<p>Use a bare case name when the expected type supplies the variant.
+A qualified case such as <code>Offset.Shift(first, last)</code> also names the
+family and can introduce a local with <code>:=</code>. The family uses the same
+visible type names and aliases as an annotation. The matching destination
+supplies any required borrow origin, even through an alias. Callable names and
+record constructors keep their ordinary precedence. A qualifier grants
+no access to private or sealed constructors. <code>Offset::Shift</code> reads
+the case's ordinal. Explicit type arguments follow the case name, as
+in <code>Offset.Reset&lt;u16&gt;()</code>.</p>
+<p>Named records and qualified cases can infer their type arguments. With
 <code>struct Pair&lt;T&gt; left right:T</code> and <code>n:u16</code>, <code>p := Pair(7, n)</code> creates
 a <code>Pair&lt;u16&gt;</code>. The constructor uses explicit type arguments when
 present. Otherwise a declared destination can determine the type,

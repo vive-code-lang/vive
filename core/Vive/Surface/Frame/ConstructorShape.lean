@@ -26,8 +26,19 @@ structure NamedConstructor where
   args : List String
   tag : Option String
 
-/-- A variant tag gets its family from the expected type. A named record
-    constructor can supply its own type when binding a fresh local. -/
+/-- A family qualifier identifies the declaration of a tag. As on a
+    qualified call, explicit type arguments follow the complete name. -/
+private def qualifiedCase? (shapes : RecordShapes) (types : TypeNames) (name : String) :
+    Option (String × NamedConstructor) := do
+  let (owner,tag,specialization) ← qualifiedMember? name
+  let ty := types.annotation (owner ++ specialization)
+  let .ok (family,args) := shapes.application ty | none
+  let shape ← shapes.lookup? family
+  guard (shape.layout matches .variant _)
+  return (ty,⟨family,shape,args,some tag⟩)
+
+/-- A bare tag or contextual constructor uses the destination's type.
+    A named record or qualified case can introduce a fresh local. -/
 private def namedConstructor? (shapes : RecordShapes) (types : TypeNames) (name : String)
     (expected : Option String) : Option (String × NamedConstructor) := do
   if let some ty := expected then
@@ -36,26 +47,29 @@ private def namedConstructor? (shapes : RecordShapes) (types : TypeNames) (name 
         if (shape.case? name).isSome then return (ty,⟨record,shape,args,some name⟩)
         if shape.isRecord && (name == "." || types.resolve name == record) then
           return (ty,⟨record,shape,args,none⟩)
-  let name := types.resolve name
-  let .ok (record,args) := shapes.application name | none
-  let shape ← shapes.lookup? record
-  guard shape.isRecord
-  return (name,⟨record,shape,args,none⟩)
+  let ty := types.annotation name
+  if let .ok (record,args) := shapes.application ty then
+    if let some shape := shapes.lookup? record then
+      if shape.isRecord then return (ty,⟨record,shape,args,none⟩)
+  qualifiedCase? shapes types name
 
 inductive ConstructorFields where
   | named (record : NamedConstructor)
   | elements (count : Nat) (ty : String)
 
 def NamedConstructor.needsInference (c : NamedConstructor) :=
-  c.args.isEmpty && !c.shape.parameters.isEmpty && c.tag.isNone
+  c.args.isEmpty && !c.shape.parameters.isEmpty
 
-/-- Aliases can rename a record and reorder its parameters. The destination
+/-- Aliases can rename a family and reorder its parameters. The destination
     supplies arguments only for a complete match of the underlying type. -/
 private def NamedConstructor.contextArgs? (c : NamedConstructor) (calls : Callables)
-    (expected : String) : Option (List String) := do
-  let scope ← (← calls.aliasScope).get.toOption
-  let formal ← (scope.resolveApp [] c.name (c.shape.parameters.map Core.Ty.var)).toOption
-  let bindings ← formal.receiverBindings? (← calls.storageType? expected)
+    (ty expected : String) : Option (List String) := do
+  let target ← calls.storageType? expected
+  if !c.needsInference then
+    guard (calls.storageType? ty == some target)
+    return c.args
+  let formal ← (calls.typeScope.resolveApp [] c.name (c.shape.parameters.map Core.Ty.var)).toOption
+  let bindings ← formal.receiverBindings? target
   c.shape.parameters.mapM fun p => (bindings.lookup p).map Core.Ty.spelling
 
 /-- A place has a declared type before evaluation. Other operands can
@@ -134,9 +148,9 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
     (expected : Option String) : Option (String × ConstructorFields) := do
   if name != "[]" then
     if let some (ty, record) := namedConstructor? shapes calls.nominals name expected then
-      if record.needsInference then
-        if let some target := expected then
-          if let some args := record.contextArgs? calls target then
+      if let some target := expected then
+        if ty != target && (record.needsInference || record.tag.isSome || record.shape.anchored) then
+          if let some args := record.contextArgs? calls ty target then
             return (target, .named {record with args})
       return (ty, .named record)
     guard (name == ".")

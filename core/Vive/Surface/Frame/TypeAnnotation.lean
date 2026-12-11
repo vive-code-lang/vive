@@ -14,6 +14,15 @@ def qualifiedApplication (target : String) : Except String (String × List Strin
   let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
   return (name,args)
 
+/-- The last dot before the type arguments separates a member from its
+    qualifier. Keep any package name and type arguments intact. -/
+@[inline] def qualifiedMember? (target : String) : Option (String × String × String) := do
+  guard (target.contains '.')
+  let stem := target.takeWhile (· != '<')
+  let member := (stem.toSubstring.takeRightWhile (· != '.')).toString
+  guard (member != stem && !member.isEmpty)
+  return (stem.dropRight (member.length + 1),member,target.drop stem.length)
+
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
   if (Core.decimalInt? ty).isSome then return ty
   if let some actual := bindings.lookup ty then return actual
