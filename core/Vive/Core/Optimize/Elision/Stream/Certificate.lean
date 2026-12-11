@@ -13,7 +13,13 @@ structure Equation where
   now : Form
   initial : Form
   stride : Int
-  deriving DecidableEq, Inhabited
+  deriving Inhabited
+
+/-- Unchanged edges forward the same equation through the trace. -/
+instance : DecidableEq Equation := fun a b =>
+  withPtrEqDecEq a b fun _ =>
+    decidable_of_iff (a.stride = b.stride ∧ a.now = b.now ∧ a.initial = b.initial)
+      (by cases a; cases b; simp [and_assoc,and_comm,and_left_comm])
 
 def equation (now initial : Form) (stride : Int) : Equation :=
   ⟨{now with offset := 0},{initial with offset := (initial.offset - now.offset) % 2^64},stride⟩

@@ -283,6 +283,9 @@ edge. The [search](../Vive/Core/Optimize/Elision/Flow.lean) proposes a table of 
 The [checker](../Vive/Core/Optimize/Elision/Certificate.lean) tests the table against
 the [address effects](../Vive/Core/Optimize/Elision/Address.lean) and
 [instruction rules](../Vive/Core/Optimize/Elision/Rule.lean).
+At a call, a slot can appear in more than one argument position. The
+[call index proof](../Vive/Core/Optimize/CallIndexProof.lean) shows that
+the write list keeps each occurrence in a position the callee may replace.
 The [reduction proof](../Vive/Core/Optimize/Elision/RuleProof.lean)
 justifies subtracting a rule from a required inequality.
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
