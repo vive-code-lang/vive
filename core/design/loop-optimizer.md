@@ -2121,6 +2121,16 @@ From the repository root, `./dev check loops --test core/tests/integration/typed
 | Predicates, masks and conditional writes | [map_masks.py](../tests/integration/typed_lanes/map_masks.py) |
 | Cell windows, record stores and planar rows | [map_windows.py](../tests/integration/typed_lanes/map_windows.py) |
 
+To check plan selection and execution on the modeled machine, run
+`./dev check loops --test core/tests/integration/loop_plans/Replay.lean`.
+The driver builds one [Lean executable](../tests/integration/loop_plans/Replay.lean)
+and runs six clients. Pass a single client path, such as
+`core/tests/integration/loop_plans/Reference.lean`, to isolate its cases.
+To supply a different packet, multiview or affine fixture, run
+`lake exe loopPlans maps FILE`, `lake exe loopPlans reference FILE` or
+`lake exe loopPlans affine FILE` in `core/`. The fixture must still
+satisfy the selected client’s expectations.
+
 Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 
 Measure the cost that matters to the change. The [range-planning harness](../../benchmarks/studies/core/range_planning/README.md) separates discovery, analysis, selection, rendering and complete Core export. Clang or rustc compilation has its own clock. The [native suite](../../benchmarks/README.md) measures execution of generated code. For original measurements and controls, see [loop unification](../../benchmarks/results/2026-11-03-unified-loops/README.md) and [typed maps and transfers](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md).

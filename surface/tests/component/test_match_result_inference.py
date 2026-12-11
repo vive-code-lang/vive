@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, load
 from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,12 +20,7 @@ class MatchResultInference(CoreTestCase):
         fingerprint = hashlib.sha256(json.dumps(
             api, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         self.assertEqual(checked.api(entry), dict(api, fingerprint=fingerprint))
-        for mode in ('inline', 'shared'):
-            core, mapping = export(checked, entry, calls=mode)
-            self.assertTrue(mapping)
-            path = directory / (label + '-' + entry + '-' + mode + '.vive')
-            path.write_text(core)
-            self.core_admits(path)
+        self.check_exports(checked, directory, f'{label}-{entry}', entry=entry)
 
     def test_record_annotation_only_variants_keep_selected_APIs_and_Core(self):
         selected = json.loads((PACKET / 'API-SELECTION.json').read_text())['entries']

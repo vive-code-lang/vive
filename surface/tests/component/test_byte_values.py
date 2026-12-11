@@ -7,23 +7,21 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_mutable_bytes as mutable_tests
+from surface.tests.fixtures.byte_views import SourceOnlyBytes, mutable_interface
 from surface.tools import context
 
 HERE = Path(__file__).resolve().parents[1] / 'libraries/byte-values'
 
 
 def interface():
-    data = deepcopy(mutable_tests.interface())
+    data = mutable_interface()
     proc = deepcopy(next(p for p in data['procedures'] if p['name'] == 'write_then_refuse'))
     proc['name'] = 'write_zero_error'
     data['procedures'].append(proc)
     return data
 
 
-class ByteValues(unittest.TestCase):
-    setUp = mutable_tests.MutableBytes.setUp
-
+class ByteValues(SourceOnlyBytes):
     @classmethod
     def setUpClass(cls):
         cls.apis = json.loads((HERE / 'APIS.json').read_text())['entries']

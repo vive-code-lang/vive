@@ -10,7 +10,8 @@ import tempfile
 import time
 
 from native_build_inputs import (
-    LinkerInputs, compiler_environment, current, driver_inputs, linker_environment, read_dependencies, remember, stamp,
+    LinkerInputs, capture_inputs, compiler_environment, current, driver_inputs, linker_environment,
+    read_dependencies, remember, replace_if_changed, stamp,
 )
 
 
@@ -37,13 +38,12 @@ def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None
         with stdout(fresh) if stdout else nullcontext() as stream:
             subprocess.run(command(fresh), cwd=cwd, env={**os.environ, "TMPDIR": staging},
                            stdout=stream, check=True)
-        inputs = [cwd / executable, *(cwd / p for p in dependencies(fresh))]
-        if not output.exists() or fresh.read_bytes() != output.read_bytes():
-            fresh.replace(output)
-    if responses is None:
-        receipt.unlink(missing_ok=True)
-    else:
-        remember(receipt, recipe, inputs + responses, [output], started)
+        inputs = None
+        if responses is not None:
+            paths = [cwd / executable, *(cwd / p for p in dependencies(fresh)), *responses]
+            inputs = capture_inputs(paths, started)
+        replace_if_changed(output, fresh)
+    remember(receipt, recipe, inputs, [output])
     return True
 
 

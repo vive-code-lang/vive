@@ -9,7 +9,7 @@ import unittest
 
 from surface.tests.native import Diagnostic, check, export, load
 from surface.tests.structured_support import count_nodes
-from surface.tests.component.test_helper_windows import checked as checked_bytes
+from surface.tests.fixtures.byte_views import checked_bytes
 from surface.tests.unit.test_count_iteration import source_group, host_library
 
 ROOT = Path(__file__).resolve().parents[3]

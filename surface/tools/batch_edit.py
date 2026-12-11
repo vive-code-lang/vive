@@ -51,7 +51,7 @@ class Program:
         self.public = defaultdict(list)
         self.spans = {}
         self.contracts = {}
-        self.calls = defaultdict(set)
+        self.calls = {}
         self.interfaces = {}
         for row in report['procedures']:
             file = relative(row['file'])
@@ -62,18 +62,12 @@ class Program:
             key = file + '::' + name
             self.symbols[row['symbol']] = key
             self.rows[key].append(row)
-            if row['contract']['public']:
+            if row['public']:
                 self.public[row['name']].append(row)
             if span:
                 self.spans[key] = span
         for key, rows in self.rows.items():
-            contracts = []
-            for row in rows:
-                contract = row['contract']
-                if contract not in contracts:
-                    contracts.append(contract)
-                self.calls[key].update(self.symbols.get(s, s) for s in row['calls'])
-            self.contracts[key] = contracts[0] if len(contracts) == 1 else {'instances': contracts}
+            self.calls[key] = {self.symbols.get(s, s) for row in rows for s in row['calls']}
         for row in report['interfaces']:
             key = relative(row['file']) + '::' + row['range']['name']
             if row['target'] in self.symbols:
@@ -83,6 +77,20 @@ class Program:
         self.names = defaultdict(list)
         for key in self.spans:
             self.names[key.partition('::')[2]].append(key)
+
+    def read_contracts(self, proc, keys=None):
+        """Include every specialization of each authored definition in the revision."""
+        names = None
+        if keys is not None:
+            selected = {self.interfaces.get(key, key) for key in keys}
+            needed = selected | {c for key in selected for c in self.calls[key]}
+            names = [row['symbol'] for key in needed for row in self.rows.get(key, ())]
+        grouped = defaultdict(list)
+        for symbol, contract in exchange(proc, names):
+            instances = grouped[self.symbols[symbol]]
+            if contract not in instances:
+                instances.append(contract)
+        self.contracts = {k: cs[0] if len(cs) == 1 else {'instances': cs} for k, cs in grouped.items()}
 
     def select(self, name):
         if name in self.spans:
@@ -123,17 +131,19 @@ class Project:
         self.inputs = [editor.describe(p) for p in self.packages]
 
     @contextmanager
-    def check(self, texts=None):
+    def check(self, texts=None, *, inspect=False):
         overlay = [(str((self.directory / name).resolve()), text) for name, text in (texts or {}).items()]
         request = dict(file=str(self.path), packages=self.inputs, texts=overlay)
         with subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, encoding='utf-8') as proc:
             try:
-                report = exchange(proc, request)
+                program = Program(self.directory, exchange(proc, request))
+                if not inspect:
+                    program.read_contracts(proc)
             except Rejected as e:
                 e.details['phase'] = 'current' if texts is None else 'proposed'
                 raise
-            yield Program(self.directory, report), proc
+            yield program, proc
             proc.stdin.close()
             if code := proc.wait():
                 raise RuntimeError(f'editor exited with status {code}')
@@ -173,11 +183,13 @@ class Project:
 def inspect(path, selectors=(), features=()):
     with edit.edit_lock():
         project = Project(path, features, coverage=False)
-        with project.check() as (current, _):
+        with project.check(inspect=True) as (current, proc):
+            keys = [current.select(name) for name in selectors]
+            if keys:
+                current.read_contracts(proc, keys)
             project.verify(current)
             if not selectors:
                 return dict(entries=sorted(current.spans), files=sorted(current.texts))
-            keys = [current.select(name) for name in selectors]
             return dict(edits={key: dict(expect=current.revision(key)) for key in keys})
 
 
@@ -340,7 +352,7 @@ def evidence(project, before, after, targets, moves, checks, proc, *, coverage):
     tests = [dict(package=pkg, test=name, entry=entry)
              for (pkg, kind, name), entry in current.items() if kind == 'test' and entry in affected]
     roots = [r['symbol'] for k in sorted(affected) for r in after.rows.get(k, ())
-             if r['contract']['public'] or k in targets] if coverage else []
+             if r['public'] or k in targets] if coverage else []
     trials = [(after.entry(case['entry']), [str(i) for i in case.get('inputs', [])]) for case in checks]
     observations = exchange(proc, dict(proofs=roots, checks=trials))
     results = []

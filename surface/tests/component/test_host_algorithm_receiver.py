@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.tests.ordering_fixture import provider_interface
+from surface.tests.fixtures.ordering import provider_interface
 
 e = import_module('surface.tests.host-ordering.algorithm.evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_algorithm')
@@ -20,14 +20,8 @@ OBJECTS = {name: format(i + 3, '040x') for i, name in enumerate(e.DEPENDENCIES)}
 
 
 def interface(item=None):
-    result = provider_interface(OLD['host_schema'])
-    if item:
-        result['procedures'].append(dict(name='surface_export', params=[], keyParams=[], orderParams=[], formals=[
-            dict(name='order', ty={'kind': 'host-record', 'name': 'Order'}, entry=True, ok=True, err=True, valueInput=True, loanFrom=None),
-            dict(name='index', ty={'kind': 'host-record', 'name': 'Index'}, entry=True, ok=True, err=True, valueInput=True, loanFrom=None),
-            dict(name='tag', ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None),
-            dict(name='payload', ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None)]))
-    return result
+    roles = [('order', 'Order'), ('index', 'Index')] if item else None
+    return provider_interface(OLD['host_schema'], roles)
 
 
 def transcript():

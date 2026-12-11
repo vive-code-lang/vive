@@ -1,4 +1,4 @@
-"""Run the marked shell examples in Vive's maintained Markdown guides."""
+"""Check Vive programs and run shell examples marked in the Markdown guides."""
 import argparse
 import json
 import os
@@ -13,7 +13,7 @@ from documentation import ROOT, documentation_sources
 
 
 FENCE = FencedBlockPreprocessor.FENCED_BLOCK_RE
-MARKER = re.compile(r'^<!-- vive:run(?: exit=(\d+))? -->[ \t]*$', re.MULTILINE)
+MARKER = re.compile(r'^<!-- vive:(run|check)(?: exit=(\d+))? -->[ \t]*$', re.MULTILINE)
 
 
 def markers(source):
@@ -31,14 +31,20 @@ def comparable(output, language):
     return output
 
 
-def run_example(source, expected_status, env):
-    command = FENCE.match(source)
-    if not command or command['lang'] != 'sh':
-        raise ValueError('expected a fenced sh block after <!-- vive:run -->')
-    expected = FENCE.match(source[command.end():].lstrip())
+def run_example(source, action, expected_status, env):
+    block = FENCE.match(source)
+    language = 'vive' if action == 'check' else 'sh'
+    if not block or block['lang'] != language:
+        raise ValueError(f'expected a fenced {language} block after <!-- vive:{action} -->')
+    if action == 'check':
+        with tempfile.NamedTemporaryFile(dir=env['TMPDIR'], suffix='.vive', delete=False) as file:
+            file.write(block['code'].encode())
+        command = ['./vive', 'check', file.name]
+    else:
+        command = ['sh', '-ec', block['code']]
+    expected = FENCE.match(source[block.end():].lstrip())
     result = subprocess.run(
-        ['sh', '-ec', command['code']], cwd=ROOT, env=env, text=True,
-        stdout=subprocess.PIPE,
+        command, cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE,
     )
     if result.returncode != expected_status:
         raise ValueError(
@@ -61,7 +67,7 @@ def check_guide(path):
             line = source.count('\n', 0, marker.start()) + 1
             location = f'{os.path.relpath(path, ROOT)}:{line}'
             try:
-                run_example(source[marker.end():].lstrip(), int(marker[1] or 0), env)
+                run_example(source[marker.end():].lstrip(), marker[1], int(marker[2] or 0), env)
             except ValueError as error:
                 raise SystemExit(f'{location}: {error}') from error
             count += 1

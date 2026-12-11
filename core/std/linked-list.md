@@ -15,7 +15,10 @@ unsigned ID type for the link and both endpoints. You can still pass a
 word to `AppendSlot`. If it does not fit the link's ID type, the append
 refuses before either neighbor changes.
 
+<!-- vive:check -->
 ```vive
+imports std/slot_links
+
 struct Cell queued:SlotLink held:SlotLinkOf<u8>
 
 fn example()
@@ -87,9 +90,9 @@ store cannot grow. Remove the payload before recycling its ID.
 To use a pool ID with slot links, lend the initialized rows past the anchor.
 In the borrowed suffix, the link at index `k - 1` belongs to pool row `k`.
 
+<!-- vive:check -->
 ```vive
-import std/slot_pool.vive
-import std/slot_links.vive
+imports std/slot_pool std/slot_links
 
 struct Row next:u8 queued:SlotLinkOf<u8>
 instantiate SlotPool Row u8 slot

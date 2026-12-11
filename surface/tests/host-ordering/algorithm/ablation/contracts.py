@@ -80,15 +80,18 @@ def _git(*args):
     return process.stdout
 
 
-@lru_cache(maxsize=64)
 def _frozen(path, revision=None):
     require(path in FREEZES, 'unregistered ablation input')
-    revision = revision or FREEZES[path]
+    return _read_blob(path, revision or FREEZES[path])
+
+
+@lru_cache(maxsize=64)
+def _read_blob(path, revision):
     require(re.fullmatch('[0-9a-f]{40}', revision) is not None, 'mutable freeze revision')
     row = _git('ls-tree', revision, '--', path).decode('utf-8')
     match = re.fullmatch(r'100644 blob ([0-9a-f]{40})\t' + re.escape(path) + r'\n', row)
     require(match is not None, 'frozen input is not an exact regular 0644 Git blob')
-    return match[1], _git('show', revision + ':' + path).decode('utf-8')
+    return match[1], _git('cat-file', 'blob', match[1]).decode('utf-8')
 
 
 def frozen_text(path, revision=None):

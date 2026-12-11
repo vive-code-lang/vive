@@ -1,5 +1,15 @@
-"""Source transformations shared by independent order tests."""
+"""Load authored source fixtures and transform declaration order."""
+from importlib.util import module_from_spec, spec_from_file_location
+
 from surface.tests.native import parse
+
+
+def load_fixture(name, path):
+    """Load a packet's source generator without adding its directory to sys.path."""
+    spec = spec_from_file_location(name, path)
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def reverse_functions(source):

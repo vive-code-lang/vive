@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from surface.tests.native import Diagnostic, Provider, check, declarations, export, load, request
-from surface.tests.component.test_helper_windows import checked as checked_bytes
+from surface.tests.fixtures.byte_views import checked_bytes
 
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/numeric/bitwise'
 

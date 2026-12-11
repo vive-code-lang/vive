@@ -5,14 +5,19 @@ import Vive.Core.IR.CaseFields
 import Vive.Editor.Properties
 import Vive.Identifier.Qualified
 import Vive.Model.Encoding
-import Vive.Source.Signature.Types
 
 /-! Local completions use the checked places and exit obligations
     at the marker. They do not need to load or inspect other workers. -/
 namespace Vive.Editor.Holes
 open Core
 
+/-- Resolved operations the lexical scope runs after writing a payload. -/
+structure Closing where
+  yes : Array Op := #[]
+  no : Array Op := #[]
+
 structure Frame where
+  src : Program
   worker : CheckedProc
   pc : Nat
   body : Proc
@@ -23,27 +28,28 @@ structure Frame where
   labels : Std.HashMap String String
   places : Option Check.Places
   loans : Check.PlaceLoans
-  logical? : Option Source.LogicalCall
+  closing : Closing
   exits : Option Bool
   destinations : List Nat
+
+def Frame.transfer (f : Frame) (op : Op) : Result (Check.Live × Check.Live) := do
+  let scope : Check.TransferScope := {program := f.src, decl := f.body, slot := fun i => f.slots[i]!}
+  if let some ps := f.places then Check.checkPlaceAccess scope f.pc ps f.live f.loans op
+  Check.transfer scope f.pc (SlotState.hasLoan f.live) f.live op
 
 def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result Unit := do
   let some ok := exit? | return ()
   let expected := if ok then f.body.capabilities.yes else f.body.capabilities.no
   unless Standard.rules.fits f.held.model expected.model do throw "protocol grants do not match this exit"
+  let actions := if ok then f.closing.yes else f.closing.no
   let mut live := live
-  -- The logical return clears taken scalars on the edge that consumes them.
-  if let some logical := f.logical? then
-    for n in logical.consumed do
-      let i ← Check.slotIndex f.body n
-      let slot := f.body.slots[i]!
-      if slot.ty.isScalar && !f.body.liveOnExit ok slot then live := live.set! i .vacant
-  Check.checkReturn f.body live ok
-
-def Frame.transfer (f : Frame) (src : Program) (op : Op) : Result (Check.Live × Check.Live) := do
-  let scope : Check.TransferScope := {program := src, decl := f.body, slot := fun i => f.slots[i]!}
-  if let some ps := f.places then Check.checkPlaceAccess scope f.pc ps f.live f.loans op
-  Check.transfer scope f.pc (SlotState.hasLoan f.live) f.live op
+  unless actions.isEmpty do
+    let mut loans := Check.PlaceLoans.ofState f.places f.slots live
+    for op in actions do
+      let (next,_) ← ({f with live,loans} : Frame).transfer op
+      loans := loans.after f.places f.slots live next op
+      live := next
+  Check.checkReturn f.body live ok f.src.records
 
 /-- The first literal supplies the default for a tuple component. -/
 def integerLiterals (lo hi : Int) : List Int :=
@@ -59,16 +65,16 @@ private def scalarLiterals (dst : Nat) (ty : Ty) : List (String × Op) := Id.run
   if ty == .boolean then return [("false",.scalar dst (.boolSet false)),("true",.scalar dst (.boolSet true))]
   return []
 
-def Frame.write? (f : Frame) (src : Program) (dst : Nat) (op : Op) : Option Check.Live := do
+def Frame.write? (f : Frame) (dst : Nat) (op : Op) : Option Check.Live := do
   guard (!f.worker.decl.requiredReadOnly.contains dst)
-  (f.transfer src op).toOption.map Prod.fst
+  (f.transfer op).toOption.map Prod.fst
 
-private def literalTuple? (src : Program) (f : Frame) : Option String := do
+private def literalTuple? (f : Frame) : Option String := do
   let mut live := f.live
   let mut values := #[]
   for dst in f.destinations do
     let (text,op) ← (scalarLiterals dst f.slots[dst]!.ty).head?
-    live ← ({f with live} : Frame).write? src dst op
+    live ← ({f with live} : Frame).write? dst op
     values := values.push text
   let first ← values[0]?
   guard (f.finish live f.exits).isOk
@@ -77,12 +83,12 @@ private def literalTuple? (src : Program) (f : Frame) : Option String := do
 
 /-- Check each transfer. Several ways of producing a scalar can
     leave the same frame, so their exit check has the same answer. -/
-private def Frame.accept (f : Frame) (src : Program) (dst : Nat)
+private def Frame.accept (f : Frame) (dst : Nat)
     (options : Array (String × Option Op)) : Array String := Id.run do
   let mut previous : Option (Check.Live × Bool) := none
   let mut chosen := #[]
   for (text,op) in options do
-    let some state := op.elim (some f.live) (f.write? src dst) | continue
+    let some state := op.elim (some f.live) (f.write? dst) | continue
     if f.exits.isSome then
       let accepted := if let some (_,ok) := previous.filter (·.1 == state) then ok
         else (f.finish state f.exits).isOk
@@ -106,7 +112,7 @@ private def Frame.accept (f : Frame) (src : Program) (dst : Nat)
 
 /-- Packing consumes every field. Stage scalar reads in fresh slots so
     only explicit moves consume the original inputs. -/
-private def Frame.construct? (f : Frame) (src : Program) (dst : Nat)
+private def Frame.construct? (f : Frame) (dst : Nat)
     (tag : Option (String × Nat)) (fields : List Field) : Option String := do
   let mut copies : Array Slot := #[]
   let mut reads : Array Op := #[]
@@ -141,31 +147,31 @@ private def Frame.construct? (f : Frame) (src : Program) (dst : Nat)
     let body := {f.body with locals := f.body.locals ++ copies.toList}
     frame := {f with body, slots := f.slots ++ copies, live := f.live ++ Array.replicate copies.size SlotState.vacant}
     for read in reads do
-      let (live,_) ← (frame.transfer src read).toOption
+      let (live,_) ← (frame.transfer read).toOption
       frame := {frame with live}
   let op := match tag with
     | none => Op.pack dst operands.toList
     | some (_,i) => Op.inject dst i operands.toList
-  let live ← frame.write? src dst op
+  let live ← frame.write? dst op
   guard (f.finish live f.exits).isOk
   if forward > 1 then written := (written.extract 0 (written.size - forward)).push ".."
   return tag.elim "." Prod.fst ++ "(" ++ String.intercalate ", " written.toList ++ ")"
 
-private def Frame.constructors (f : Frame) (src : Program) (dst : Nat) (ty : Ty) : Array String := Id.run do
+private def Frame.constructors (f : Frame) (dst : Nat) (ty : Ty) : Array String := Id.run do
   let .named name args := ty | return #[]
-  let some record := src.records.find? (·.name == name) | return #[]
+  let some record := f.src.records.find? (·.name == name) | return #[]
   unless record.canOpenAt f.body.layoutSite do return #[]
   if record.cases.isEmpty then
-    return (f.construct? src dst none (record.fieldsAt args)).toArray
+    return (f.construct? dst none (record.fieldsAt args)).toArray
   let mut results := #[]
   for ((tag,arm),i) in (record.casesAt args).zipIdx do
     let fields := arm.map Prod.fst
-    if let some text := f.construct? src dst (some (tag,i)) fields then
+    if let some text := f.construct? dst (some (tag,i)) fields then
       results := results.push text
   return results
 
-def Frame.simple (f : Frame) (src : Program) : Array String := Id.run do
-  let [dst] := f.destinations | return (literalTuple? src f).toArray
+def Frame.simple (f : Frame) : Array String := Id.run do
+  let [dst] := f.destinations | return (literalTuple? f).toArray
   let target := f.slots[dst]!
   let mut options := #[]
   let mut members := #[]
@@ -174,7 +180,7 @@ def Frame.simple (f : Frame) (src : Program) : Array String := Id.run do
     else ("&" ++ name,some (.borrow dst i path))
   let projects := target.ty.isScalar || (target.ty matches .ref _)
   let operands := Thunk.mk fun _ => Check.OperandScope.ofProc f.body
-  let properties : PropertyScope := ⟨src.records,f.body.origin⟩
+  let properties : PropertyScope := ⟨f.src.records,f.body.origin⟩
   for (n,i) in f.available do
     let s := f.slots[i]!
     if i == dst && f.exits.isSome then options := options.push (n,none)
@@ -184,17 +190,17 @@ def Frame.simple (f : Frame) (src : Program) : Array String := Id.run do
       options := options.push ("move " ++ n,some (.move i dst))
     if target.ty == .word then
       for property in properties.names s.ty do
-        if let .ok op := Check.resolveReferenceOp src operands.get ["read.place",target.name,s.name,property] then
+        if let .ok op := Check.resolveReferenceOp f.src operands.get ["read.place",target.name,s.name,property] then
           members := members.push (n ++ "." ++ property,some op)
     if projects then
       let .named name args := s.ty.referent | continue
-      let some record := src.records.find? (·.name == name) | continue
+      let some record := f.src.records.find? (·.name == name) | continue
       for field in record.fieldsAt args do
         if field.ty != target.ty.referent then continue
-        let .ok (path,_) := FieldProjection.resolve src.records f.body.layoutSite s.ty [field.name] | continue
+        let .ok (path,_) := FieldProjection.resolve f.src.records f.body.layoutSite s.ty [field.name] | continue
         members := members.push (project (n ++ "." ++ field.name) i path)
   for (text,op) in scalarLiterals dst target.ty do
     options := options.push (text,some op)
-  return f.accept src dst (options ++ members) ++ f.constructors src dst target.ty
+  return f.accept dst (options ++ members) ++ f.constructors dst target.ty
 
 end Vive.Editor.Holes

@@ -4,7 +4,7 @@ import unittest
 
 from surface.tests.native import Diagnostic, check
 from surface.tests.owned_wrapper_cases import WrapperCase, at, emitted, expression_types, product
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.fixtures.collection_provider import provider
 
 PACKET = Path(__file__).resolve().parents[1] / 'records/owned-wrappers/returns'
 

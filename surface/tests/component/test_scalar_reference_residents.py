@@ -28,14 +28,6 @@ class ScalarReferenceResidents(ProviderTestCase):
             shutil.copy2(PACKET/treatment/'application.vive', root/'application.vive')
             yield root
 
-    def emit_Core(self, checked, label):
-        for mode in ('inline','shared'):
-            core, mapping = export(checked, 'run', calls=mode)
-            self.assertTrue(mapping)
-            target = self.directory/(label+'-'+mode+'.vive')
-            target.write_text(core)
-            self.core_admits(target)
-
     def test_genuine_plan_get_API_scalar_snapshots_and_reordered_actuals_admit_Core(self):
         frozen = load(PACKET/'candidate/std/hashmap.vive', self.library)
         original = load(PACKET/'control/std/hashmap.vive', self.library)
@@ -88,7 +80,7 @@ class ScalarReferenceResidents(ProviderTestCase):
                 checked = load(root/'application.vive', self.library)
                 if expected is None: expected = checked.api('run')
                 else: self.assertEqual(checked.api('run'), expected)
-                self.emit_Core(checked, treatment)
+                self.check_exports(checked, self.directory, treatment)
         with self.tree() as root:
             vendor = root/'std/hashmap.vive'
             source = vendor.read_text()
@@ -104,7 +96,7 @@ class ScalarReferenceResidents(ProviderTestCase):
             self.assertEqual(reordered['wordViews'], [1])
             self.assertEqual(reordered['ownerViews'], [0])
             self.assertEqual(reordered['resident']['parentInput'], 1)
-            self.emit_Core(checked, 'reordered')
+            self.check_exports(checked, self.directory, 'reordered')
 
     def test_numeric_modes_one_reference_and_parent_only_output_origins_stay_checked(self):
         with self.tree() as root:
