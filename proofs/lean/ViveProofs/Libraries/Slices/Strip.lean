@@ -45,7 +45,7 @@ theorem run (g : Worker rs p q ty) (valid : v.Valid g.edge.key) (ok : pat.Valid 
       (Edge.args v pat side (result v pat side yes)) m := by
     let s := ((Bank.empty.set 0 v.slot).set 1 pat.slot).put 2 side.tag
     let b := g.body
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start b (s := s) (n := 8) ?_ rfl
     refine At.call g.test (b.site 0) (·.put 4 (StructuralKeys.bit yes)) ran rfl (by exact Nat.le_refl 4)
       (restore_set (by simp) rfl) ?_

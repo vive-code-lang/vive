@@ -74,7 +74,7 @@ private fn next_chunk edit bounds:ChunkBounds back -> start size
 private fn visit_prefix<P,T>(edit selected:mutslice<T>, suffix:mutslice<T>, edit state)
   visit_mut_chunk selected state ?
 
-private fn visit_tail<P,T> prefix:mutslice<T> edit tail:mutslice<T> edit size edit state
+private fn visit_tail<P,T> prefix:mutslice<T> edit tail:mutslice<T> edit size state
   split.call(visit_prefix<P,T>, tail, size, state) ?
 
 fn slice_visit_mut_range<P,T> edit data val start size edit state

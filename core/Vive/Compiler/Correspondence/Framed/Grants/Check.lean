@@ -149,7 +149,7 @@ def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
   | .ok (pos,dst) =>
     let some issued := supply p.graph q slot path dst | throw s!"missing carrier of '{x.actual}' at {dst}"
     let method := issued.access
-    let ⟨window,req⟩ ← extent p q inv.pc (cutStride q slot dst method) (interval? e x) (delivered p.script method request)
+    let ⟨window,req⟩ ← extent sites.checks inv.pc (cutStride q slot dst method) (interval? e x) (delivered p.script method request)
     if scope : issued.scoped inv pos window ∧ projected p q plan.arguments.scope e x slot dst method then
       if form : Suitable inv ∧ Lexical p plan.arguments.scope e x ∧ accepts method window pos inv then
         return ⟨slot,path,pos,dst,issued,window,nested.down,form.1,form.2.1,source,scope.2,Invocation.position h,req,scope.1,form.2.2⟩

@@ -40,22 +40,10 @@ private theorem activity (here : Resolved p a.frame a.stack)
   | ordinary actual => exact active here actual
   | waiting | returned => exact .active here
 
-private theorem map_ok {x : Result α} {f : α → β} (h : x.map f = .ok y) :
-    ∃ z, x = .ok z ∧ f z = y := by
-  cases x with
-  | error => contradiction
-  | ok z => exact ⟨z,rfl,Except.ok.inj h⟩
-
 theorem driven_preserves {d : Hosted.Driver σ} :
     Preserves p (fun state : World × σ => state.1.memory) (driven d p cfg policy f tick) := by
   rintro a ⟨w,s⟩ t ⟨v,h⟩ here ran
-  unfold driven Hosted.select at ran
-  split at ran <;> split at ran
-  all_goals first
-    | obtain ⟨⟨_,_⟩,step,eq⟩ := map_ok ran
-      cases eq
-      exact active here step
-    | obtain ⟨⟨_,result⟩,_,rfl⟩ := map_ok ran
-      exact activity here result
+  obtain ⟨_,event⟩ := (Hosted.select_step ran).activity
+  exact activity here event
 
 end ViveProofs.Scheduling.Fault

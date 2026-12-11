@@ -39,20 +39,22 @@ def unique : List State → List State
   unfold unique
   split <;> simp [Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
 
-/-- Reuse the deduplication table to recognize a frontier contained
-    in its productive successors, regardless of iteration order. -/
-inductive Frontier (before moves : List State) where
+/-- Reuse the deduplication table to compare the new states with
+    both the current frontier and an earlier one, in any order. -/
+inductive Frontier (current earlier moves : List State) where
   | next (states : List State) (same : states = unique moves)
-  | persistent (covered : before ⊆ moves)
+  | persistent (covered : current ⊆ moves ∨ earlier ⊆ moves)
 
-def Frontier.build (before : List State) : (moves : List State) → Frontier before moves
+def Frontier.build (current earlier : List State) : (moves : List State) → Frontier current earlier moves
   | [] => .next [] rfl
-  | [s] => if repeated : before ⊆ [s] then .persistent repeated else .next [s] rfl
+  | [s] =>
+    if repeated : current ⊆ [s] ∨ earlier ⊆ [s] then .persistent repeated else .next [s] rfl
   | a::b::rest =>
     let set := Std.HashSet.ofList (a::b::rest)
-    if repeated : before.all set.contains then
-      .persistent (fun _ mem => by
-        simpa [set,Std.HashSet.contains_ofList] using List.all_eq_true.mp repeated _ mem)
+    if repeated : current.all set.contains || earlier.all set.contains then
+      have sub {xs : List State} (covered : xs.all set.contains) : xs ⊆ a::b::rest := fun _ mem => by
+        simpa [set,Std.HashSet.contains_ofList] using List.all_eq_true.mp covered _ mem
+      .persistent ((Bool.or_eq_true_iff.mp repeated).imp sub sub)
     else .next set.toList rfl
 
 end Vive.C.Service.Body.Scheduling

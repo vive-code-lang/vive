@@ -29,7 +29,7 @@ private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Fol
   | .index p site idx fields => do
     let some ⟨base,known⟩ ← p.bind | return none
     let shapes := (← read).source.environment.shapes
-    let some (kind, elem) := shapes.indexed? base.ty | return none
+    let some (kind, elem) := (← read).calls.indexedElement? shapes base.ty | return none
     let names := fields.reverse.map Token.text
     let some ty ← liftM (shapes.residentField? elem names (← read).calls.byteProperty) | return none
     let content := (← read).calls.elementKind kind elem

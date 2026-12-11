@@ -16,8 +16,8 @@ theorem ordinaryVisit (step : Scheduler.step p cfg policy tick w t = .ok (next,v
   | active a =>
     change Scheduler.active p cfg policy a w = _ at step
     change select driver p cfg policy (fun _ => true) a (w,host) = _
-    simp only [select,Bool.not_true,Bool.and_false,Bool.false_eq_true,if_false,advance,observe]
-    split <;> simp_all [Except.map]
+    rw [select_permitted (fun _ _ _ _ => rfl)]
+    exact Invocation.ordinary step
   | returned => cases step; rfl
   | joining a site cut l r il ir =>
     cases join_step step with

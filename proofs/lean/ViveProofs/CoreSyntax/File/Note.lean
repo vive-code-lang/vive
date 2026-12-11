@@ -11,20 +11,19 @@ open Vive.Source.Bodies (Context State directive afterNote)
 open Vive.Source.Rows (Cursor Row)
 open Vive.Surface.Lexer (noteRows?)
 
-private theorem classified : directive headers r cur enabled = some (.note n) ↔
+private theorem classified : directive headers prepared r cur enabled = some (.note n) ↔
     cur = none ∧ enabled = true ∧ noteRows? r.slice = some n := by
   constructor
   · intro h
     unfold directive at h
     cases cur <;> simp only [Id.run,pure_bind] at h
-    all_goals repeat' first | contradiction | split at h
-    all_goals cases h
+    all_goals repeat' first | split at h | cases h
     exact ⟨rfl,by assumption,by assumption⟩
   · rintro ⟨rfl,rfl,found⟩
     simp [directive,found,Id.run]
 
 theorem note_iff (h : Authored text r) :
-    directive headers r cur enabled = some (.note n) ↔ cur = none ∧ enabled = true ∧ Comments.Note text r n := by
+    directive headers prepared r cur enabled = some (.note n) ↔ cur = none ∧ enabled = true ∧ Comments.Note text r n := by
   rw [classified,Comments.note_iff h]
 
 def endOf (first : Cursor) (rows : List Row) := rows.foldl (fun _ r => r.after) first

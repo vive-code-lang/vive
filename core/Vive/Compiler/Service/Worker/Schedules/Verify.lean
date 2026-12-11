@@ -114,9 +114,13 @@ private def checked (w : Wrapper.Image c.unit c.workers model.observe)
     obtain ⟨s,ran,witness⟩ := cost_ok success
     exact ⟨answer,val,s,ran,witness.mono (by simpa [h] using room mem)⟩⟩
 
+def check (w : Wrapper.Image c.unit c.workers model.observe) (profile : Profile) (how : Starts) :
+    Result (Certificate c model profile how) :=
+  checked w (samples c.graph model.defs w.body model.observe profile how)
+
 def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (profile : Profile := {}) (how : Starts := true) : Result (Certificate c model profile how) := do
   let w ← Wrapper.read c.unit c.workers model.observe
-  checked w (samples c.graph model.defs w.body model.observe profile how)
+  check w profile how
 
 /-- Response and history checks share every layer the strict probe
     accepts. Resume both at the frontier it rejected. A failed
@@ -135,7 +139,7 @@ private def combined (w : Wrapper.Image c.unit c.workers model.observe) (watch :
 def inspect (w : Wrapper.Image c.unit c.workers model.observe) (query : Inspection model.defs w.body α) :
     Result (Certificate c model .fine .either) × α :=
   match query with
-  | .ready x => (checked w (samples c.graph model.defs w.body model.observe .fine .either),x)
+  | .ready x => (check w .fine .either,x)
   | .pending watch answer =>
     let rows := combined w watch
     (checked w (rows.map Prod.fst),answer Worker.fuel (decideWithin (rows.map Prod.snd)))

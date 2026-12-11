@@ -41,8 +41,7 @@ private def Instance.symbol (i : Instance) := i.worker.proc.decl.name
 private def Instance.display (i : Instance) := (i.source.map ProcInstance.spelling).getD i.symbol
 
 private def Instance.matchesName (i : Instance) (n : String) :=
-  let named := fun (s : ProcInstance) => n == s.name || n == s.spelling
-  n == i.symbol || i.source.any named || i.linked.any named
+  n == i.symbol || i.source.any (Opt.matchesInstance n) || i.linked.any (Opt.matchesInstance n)
 
 private def Instance.json (i : Instance) :=
   object [("symbol",encode i.symbol), ("source",encode (i.source.map (·.name))),
@@ -56,11 +55,10 @@ private def instances (input : Opt.Root) (r : Request) (policy : PolicyFile) (op
   checkForeignOrigins graph r.trusted
   let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy options
   let plan := entry.lowering.planWorkers (PreparedTables.empty.words entry.lowering.graph) (fun _ => none)
-  let origins := Std.HashMap.ofList (renamed.map Prod.swap)
-  let originals := input.program.proceduresByName
+  let origin := input.origins renamed
   return plan.workers.map fun w =>
     let name := (w.callContext.map (·.source)).getD w.proc.decl.name
-    let linked := origins[name]? <|> originals[name]?.map fun _ => ⟨name,[]⟩
+    let linked := origin.get name
     let source := linked.map fun i => {i with name := w.proc.decl.sourceName}
     ⟨w,source,linked⟩
 

@@ -162,7 +162,7 @@ theorem readArg (d : Patch) (s : Slots) (i : Nat) (a : Arg) :
     · exact Visibility.reg (by simp [eq])
 
 theorem unwind (d : Patch) (s : Slots) (i : Nat) (m : Memory) :
-    (d.slots i s).foldr Visibility.dispose m = s.foldr Visibility.dispose m := by
+    releaseSlots (d.slots i s) m = releaseSlots s m := by
   apply Visibility.project_unwind
   intro j v _ _
   funext mem

@@ -1,80 +1,88 @@
-"""Compare portable SHA block and stream updates with checked reference execution, including partial mutations on refusal."""
+"""Compare portable SHA compression and stream updates, including mutations on refusal."""
 import argparse
-import ctypes
+from concurrent.futures import ThreadPoolExecutor
+import ctypes as ct
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import ByteView, observe_calls
 
 
-def native_entries(tmp, file, worker, compiler, cc):
-    symbol = "vive_" + worker
-    unit = file.with_suffix(".c")
-    with unit.open("w") as output:
-        subprocess.run([compiler, "export", file, worker, symbol], cwd=CORE, stdout=output, check=True)
-    for opt in ("-O2", "-Os"):
-        image = tmp / (file.stem + opt + ".so")
-        subprocess.run([cc, opt, "-std=c11", "-shared", "-fPIC", "-I", CORE / "runtime", unit, "-o", image], check=True)
-        yield opt, getattr(ctypes.CDLL(str(image)), symbol)
+def blocks(family):
+    sizes = {
+        "sha1": [0, 1, 16, 20, 27, 28, 63, 91, 92, 93, 127, 257],
+        "sha256": [0, 1, 16, 31, 32, 63, 95, 103, 104, 105, 127, 257],
+    }
+    for seed in (0, 71):
+        for size in sizes[family]:
+            yield (bytes((seed + 17 * i) % 256 for i in range(size)),)
 
 
-def check_variant(tmp, name, source, worker, compiler, cc, family):
-    file = tmp / (name + ".vive")
-    source += f"\nproc run_block in data:mutbytes ok = err =\n  call {worker} data ?\n  return ok\nend\n"
-    file.write_text(source)
-    reference = subprocess.check_output(
-        ["lake", "env", "lean", "--run", HERE / "Reference.lean", file, family], cwd=CORE, text=True
-    ).splitlines()
-    for opt, invoke in native_entries(tmp, file, "run_block", compiler, cc):
-        invoke.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
-        invoke.restype = ctypes.c_bool
-        for row in reference:
-            seed, count, ok, result = row.split(" ", 3)
-            size = int(count)
-            before = bytes((int(seed) + 17*i) % 256 for i in range(size))
-            data = bytearray(b"\xa7" * 9 + before + b"\xa7" * 8)
-            buf = (ctypes.c_ubyte * len(data)).from_buffer(data)
-            observed = invoke(ctypes.byref(buf, 9), size)
-            after = bytes(map(int, result.split(","))) if result else b""
-            assert observed == (ok == "true") and data == b"\xa7"*9 + after + b"\xa7"*8, (name, opt, seed, size)
+def updates():
+    for size, count, length in [
+        (103, 0, 128), (104, 0, 63), (104, 0, 64), (104, 0, 128),
+        (105, 0, 193), (137, 13, 193), (104, 63, 129), (104, 0x1fffffffffffffff, 1),
+    ]:
+        context = bytearray((17 * i + 23) % 256 for i in range(size))
+        context[32:40] = count.to_bytes(8, "big")
+        yield bytes(context), bytes((29 * i + 7) % 256 for i in range(length))
 
 
-def check_stream(tmp, name, source, compiler, cc):
-    file = tmp / (name + ".vive")
-    file.write_text(source)
-    worker = "sha256_update"
-    rows = subprocess.check_output(
-        ["lake", "env", "lean", "--run", HERE / "StreamReference.lean", file, worker], cwd=CORE, text=True
-    ).splitlines()
-    for opt, invoke in native_entries(tmp, file, worker, compiler, cc):
-        invoke.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t]
-        invoke.restype = ctypes.c_bool
-        for row in rows:
-            size, count, length, ok, output = row.split(" ")
-            size, count, length = map(int, (size, count, length))
-            initial = bytearray((17*i + 23) % 256 for i in range(size))
-            initial[32:40] = count.to_bytes(8, "big")
-            input_bytes = bytes((29*i + 7) % 256 for i in range(length))
-            data = bytearray(b"\xa7"*9 + initial + b"\xa7"*8)
-            inputs = bytearray(b"\x61"*5 + input_bytes + b"\x61"*7)
-            dst = (ctypes.c_ubyte * len(data)).from_buffer(data)
-            src = (ctypes.c_ubyte * len(inputs)).from_buffer(inputs)
-            result = invoke(ctypes.byref(dst, 9), size, ctypes.byref(src, 5), length)
-            expected = bytes(map(int, output.split(",")))
-            assert result == (ok == "true") and data == b"\xa7"*9 + expected + b"\xa7"*8, (name, opt, row)
-            assert inputs == b"\x61"*5 + input_bytes + b"\x61"*7
-    return tuple(rows)
+def reference(file, worker, frames):
+    calls = ((worker, ["hex:" + arg.hex() for arg in args]) for args in frames)
+    rows = observe_calls(file, calls, CORE)
+    expected = []
+    for row in rows:
+        output, = row["mutableBytes"]
+        expected.append((row["status"], bytes(output)))
+    return tuple(expected)
+
+
+def check_native(unit, symbol, frames, expected, cc, opt):
+    image = unit.with_name(unit.stem + opt + ".so")
+    subprocess.run([cc, opt, "-std=c11", "-shared", "-fPIC", "-I", CORE / "runtime", unit, "-o", image], check=True)
+    invoke = getattr(ct.CDLL(str(image)), symbol)
+    # The writable context and optional read-only input have different alignment and guard bytes.
+    pads = [(b"\xa7" * 9, b"\xa7" * 8), (b"\x61" * 5, b"\x61" * 7)]
+    invoke.argtypes = [ct.c_void_p, ct.c_size_t] * len(frames[0])
+    invoke.restype = ct.c_bool
+    for index, (args, (status, output)) in enumerate(zip(frames, expected, strict=True)):
+        case = f"{unit.stem} {opt} frame {index}"
+        views = [ByteView(data, *pad) for data, pad in zip(args, pads)]
+        ok = invoke(*(arg for view in views for arg in view.args))
+        assert status == ("ok" if ok else "err"), case
+        for i, (view, after) in enumerate(zip(views, (output, *args[1:]))):
+            view.check(after, f"{case} view {i}")
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
-    parser.add_argument("--cc", default="clang")
+    parser.add_argument("--cc", default=os.getenv("CC", "clang"))
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="vive-sha-frames-") as name:
+    compiler = args.native_c.resolve()
+    with tempfile.TemporaryDirectory(prefix="vive-sha-frames-") as name, ThreadPoolExecutor() as pool:
+        jobs = []
+
+        def schedule(file, worker, frames):
+            # Both readers finish before the next edit to sha_stream.vive.
+            # Each C build sees only its own unit and recorded expectations.
+            expected = reference(file, worker, frames)
+            unit = file.with_suffix(".c")
+            symbol = "vive_" + worker
+            with unit.open("w") as output:
+                subprocess.run([compiler, "export", file, worker, symbol], cwd=CORE, stdout=output, check=True)
+            for opt in ("-O2", "-Os"):
+                jobs.append(pool.submit(check_native, unit, symbol, frames, expected, args.cc, opt))
+            return expected
+
         root = Path(name)
         directory = root / HERE.relative_to(CORE)
         directory.mkdir(parents=True)
@@ -82,20 +90,27 @@ def main():
         shutil.copytree(CORE / "std", root / "std")
         source = (HERE / "contexts.vive").read_text()
         for family in ("sha1", "sha256"):
-            check_variant(directory, family, source, family + "_compress_portable",
-                          args.native_c.resolve(), args.cc, family)
+            file = directory / (family + ".vive")
+            file.write_text(source + "\nproc run_block in data:mutbytes ok = err =\n"
+                            f"  call {family}_compress_portable data ?\n  return ok\nend\n")
+            schedule(file, "run_block", list(blocks(family)))
 
         stream = root / "std/sha_stream.vive"
-        family = stream.read_text()
+        template = stream.read_text()
         reset = "    pos = blockAt\n"
+        frames = list(updates())
         traces = []
         for variant, body in (
-            ("stream", family),
-            ("shifted-reset", family.replace(reset, "    pos = blockAt + 1\n", 1)),
-            ("observable-write", family.replace(reset, reset + "    context.u32be[countAt] = 235\n", 1)),
+            ("stream", template),
+            ("shifted-reset", template.replace(reset, "    pos = blockAt + 1\n", 1)),
+            ("observable-write", template.replace(reset, reset + "    context.u32be[countAt] = 235\n", 1)),
         ):
             stream.write_text(body)
-            traces.append(check_stream(directory, variant, source, args.native_c.resolve(), args.cc))
+            file = directory / (variant + ".vive")
+            file.write_text(source)
+            traces.append(schedule(file, "sha256_update", frames))
+        for job in jobs:
+            job.result()
         if len(set(traces)) != 3:
             raise ValueError("the stream controls must produce distinct observed frame states")
     print("Both portable compressions matched all 48 reference frames at -O2 and -Os.")

@@ -73,8 +73,6 @@ abbrev Valid (x : Snapshot) (p : Frame.Order.Program) (q : CheckedProc) (last : 
   x.first ≤ x.ready ∧ (x.entry last).Available p q ∧ (x.deliver last).Available p q ∧
     (x.copied = x.ready ∨ x.prior.Available p q ∧ x.still.Available p q)
 
-instance : Decidable (x.Valid p q last) := by unfold Valid; infer_instance
-
 private theorem saved_at {r : Lifetime} (ok : r.Available p q)
     (mark : Capture.Record p q policy initial out events r.stop seen) :
     Projected p q policy initial r.start (seen r.start).slots (seen r.start).events ∧

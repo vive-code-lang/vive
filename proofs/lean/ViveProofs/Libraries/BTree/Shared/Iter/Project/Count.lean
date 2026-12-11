@@ -30,7 +30,7 @@ theorem worker (g : Layout p q) (v : Arena) (x : Interval) (s : Paths) :
     ∃ cost, Returns p pol cost (Machine.frame q (args v x s none)) m true (args v x s (reg x.length)) m := by
   obtain ⟨_,run_⟩ := Iter.Count.worker (p:=p) (m:=m) (pol:=pol) g.inner.down v x s
   let val := Iter.image v x s
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (ref v.object)).set 1 (some (wrap val))) ?_ rfl
   refine Records.unpack (g.body.site 0) [val] rfl ?_
   refine At.call g.target (g.body.site 1) (·.set 2 (reg x.length)) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
@@ -60,7 +60,7 @@ theorem worker (g : Layout p q) (ready : Ready v x s) :
   let val := Iter.image v x s
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s none)) m t.isSome
       (args v x s ((Iter.result v x t).map wrap)) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=5) (s:=(Bank.empty.set 0 (ref v.object)).set 1 (some (wrap val))) ?_ rfl
     refine Records.unpack (g.body.site 0) [val] rfl ?_
     refine At.call g.target (g.body.site 1) (·.set 4 (Iter.result v x t)) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_

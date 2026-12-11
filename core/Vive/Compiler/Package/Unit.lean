@@ -51,6 +51,9 @@ structure Unit where
   residents : List (String × ResidentCall)
   records : List Record
 
+/-- Complete normalized declarations belonging to the persisted frames. -/
+abbrev RecordTerms := List (String × String)
+
 /-- Callers depend on positional formals. Source origins and local binder spellings
     still belong to the checked definition and its diagnostics. -/
 def clientSignature (d : Proc) : Proc := Id.run do

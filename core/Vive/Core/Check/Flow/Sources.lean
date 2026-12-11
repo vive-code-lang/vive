@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Creation
+import Vive.Core.Check.Flow.Access
 
 /-! Declared positions and immediate lenders of primitive writes.
     Their coverage is checked in the incoming source frame. -/
@@ -29,12 +30,15 @@ theorem moves (p : Parents c g) (backed : Backed g (.move a b)) :
   intros
   rename_i run_
   cases eq : (c.slot b).origins
-  · simp [Ensures,Obligations,p.none_ _ eq]
+  · dsimp only [Obligations]
+    simp [Ensures,p.none_ _ eq]
   rw [eq] at run_
   obtain ⟨roots,hit,run_⟩ := bind_ok run_
   have actual := p.named b _ _ eq hit
   have known := backed roots (by simp [actual])
-  have duty : Obligations g s (.move a b) ↔ s[a]? = some (.loan roots) := by simp [Obligations,actual]
+  have duty : Obligations g s (.move a b) ↔ s[a]? = some (.loan roots) := by
+    dsimp only [Obligations]
+    simp [actual]
   cases roots
   case' exact _ field => cases field
   all_goals try contradiction
@@ -50,25 +54,16 @@ theorem duties (p : Parents c g) (backed : Backed g op) (simple : AccessFacts.si
   rintro a b rfl
   exact moves p backed
 
-private theorem written (mem : (.write,i) ∈ (Typing.operands op).1) :
-    (i,SlotState.live) ∈ Typing.changes op (fun _ => .live) .vacant := by
-  rw [Typing.changes_roles,List.mem_filterMap]
-  exact ⟨(.write,i),mem,rfl⟩
-
-private theorem one {i j : Nat} (mem : (i,SlotState.live) ∈ [(j,SlotState.live)]) : i = j :=
-  (Prod.mk.inj (List.mem_singleton.mp mem)).1
-
 private theorem supported (backed : ∀ r ∈ (g.roots dst).toList, src ∈ r.roots) : From g s dst (.exact src none) := by
   intro r at_ j orig
   cases List.mem_singleton.mp orig
   exact CoveredBy.named (g.windowHomes.named (backed _ at_))
 
-set_option maxHeartbeats 0 in
 theorem sources (p : Parents c g) (simple : direct op) (backed : Backed g op)
     (ok : transfer c pc blocked s op = .ok out) : Sources g s op := by
   rintro ⟨role,i⟩ mem write root src
   cases role <;> try contradiction
-  have dest := written mem
+  have dest := Typing.write_edit mem
   have origin := Option.mem_toList.mp src
   clear mem write src
   cases op
@@ -76,11 +71,11 @@ theorem sources (p : Parents c g) (simple : direct op) (backed : Backed g op)
   case' openWindow w => cases w
   case' borrow _ _ path => obtain ⟨edit,_⟩ := path; cases edit
   all_goals try contradiction
-  all_goals simp only [writeRoots,loanSource] at origin
+  all_goals dsimp only [writeRoots,loanSource] at origin
   all_goals try contradiction
   case' openWindow => rw [Typing.changes_window] at dest
   case' host.table => rw [Typing.changes_table] at dest
-  all_goals have eq := one dest
+  all_goals have eq := Typing.single_write dest
   all_goals subst i
   case' host.table | host.shareBytes => simp only [transfer,HostView.Operation.destination,bind_assoc] at ok
   case' host.get =>

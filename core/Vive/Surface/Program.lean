@@ -22,7 +22,7 @@ namespace Program
 structure LoadOptions extends Frontend.Options where
   providers : List FilePath := []
   providerInterface : Option Lean.Json := none
-  /-- Only editor checks read open buffers in place of provider files. -/
+  /-- Source overrides keyed by the resolved physical path. -/
   providerBuffers : Std.HashMap String String := {}
   source : Option String := none
   files : Std.HashMap String String := {}

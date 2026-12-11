@@ -31,7 +31,7 @@ theorem call {a : Location σ} (site : a.proc.code[a.pc]? = some (.step (.call n
     (prep : prepareCall a.slots args ws = .ok (some (xs,parents)))
     (found : Machine.findProc g name = .ok q) (family : Family p g)
     (run : Remaining ctx fuel a cause n k) : Choice p ctx a fuel cause n k := by
-  let saved := Provider.save a.frame args parents y z
+  let saved := a.frame.save args parents y z
   cases leaf : q.decl.nativeLeaf with
   | some fn =>
     rcases Interrupts.native run site prep found leaf with ⟨none_,rfl,rfl,rfl⟩ | ⟨out,next,j,reply,lt,rest⟩

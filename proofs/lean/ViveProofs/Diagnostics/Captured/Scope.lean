@@ -64,18 +64,25 @@ theorem named (ok : Files.bindFileNames start = .ok out) : Named start out := (i
 private theorem choice {cond : Prop} [Decidable cond] {l r : Except String α}
     (ok : (if cond then l else r) = .ok v) : l = .ok v ∨ r = .ok v := by split at ok <;> simp [ok]
 
+/-- Header binding preserves the resolved lexical inputs, including
+    when a package supplies code families and retains editor inputs. -/
+theorem bound_headers (ok : Files.bindHeaders start focus calls symbol types codes templates retain = .ok out) :
+    out.names = start.names ∧ out.texts = start.texts ∧
+      out.frames = start.frames ∧ out.surfaceModules = start.surfaceModules := by
+  unfold Files.bindHeaders at ok
+  rcases choice ok with done | ok
+  · cases Except.ok.inj done; exact ⟨rfl,rfl,rfl,rfl⟩
+  repeat' obtain ⟨_,_,ok⟩ := bind_ok ok
+  cases Except.ok.inj ok
+  exact ⟨rfl,rfl,rfl,rfl⟩
+
 theorem bound_scope (ok : Files.bindFrameImports start focus calls symbol types = .ok out) :
     ∃ linked, start.bindFileNames = .ok linked ∧ out.names = linked.names ∧ out.texts = start.texts ∧
       out.frames = linked.frames ∧ out.surfaceModules = linked.surfaceModules := by
   unfold Files.bindFrameImports at ok
   obtain ⟨linked,names,ok⟩ := bind_ok ok
-  have kept := (named names).1
-  refine ⟨linked,names,?_⟩
-  rcases choice ok with done | ok
-  · cases Except.ok.inj done; exact ⟨rfl,kept,rfl,rfl⟩
-  repeat' obtain ⟨_,_,ok⟩ := bind_ok ok
-  cases Except.ok.inj ok
-  exact ⟨rfl,kept,rfl,rfl⟩
+  obtain ⟨symbols,text,frames,modules⟩ := bound_headers ok
+  exact ⟨linked,names,symbols,text.trans (named names).1,frames,modules⟩
 
 theorem bound (ok : Files.bindFrameImports start focus calls symbol types = .ok out) : out.texts = start.texts := by
   obtain ⟨_,_,_,same,_⟩ := bound_scope ok

@@ -169,7 +169,10 @@ private def callShape? (cursor : Cursor) : Option CallShape := Id.run do
         depth := 1
         if !ts[i+1]?.any (·.text == ")") then shape := {shape with arity := 1}
       continue
-    if depth == 1 then shape := shape.read ts i t
+    if depth == 1 then
+      if t == "," && cursor.separatedMode (i-1) && ["(",",",":"].contains ts[i-2]!.text then
+        shape := {shape with marked := true}
+      else shape := shape.read ts i t
     if t == "(" || t == "[" then depth := depth+1
     else if t == ")" || t == "]" then
       depth := depth-1

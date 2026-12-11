@@ -84,7 +84,7 @@ variable {v pat : View} {side : Edge} (g : Worker rs p q ty) (valid : v.Valid g.
 private theorem absent (no : ¬side.Matches g.key v pat) (out : Prefix (args v pat side (word 0)) (packed 12 (Bank.put s 3 0))) :
     At p pol q 12 19 m s (goal v pat side g.key m) := by
   refine At.write (g.body.site 19) 3 0 ?_ ?_
-  · simp [runOp,readArg,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  · simp [runOp,readArg,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   exact At.finish (g.body.site 20) (args v pat side (word 0)) out ⟨false,rfl,rfl,rfl,by simp [no]⟩
 
 include valid ready in

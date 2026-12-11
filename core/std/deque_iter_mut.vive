@@ -8,7 +8,7 @@ places: word
 
 namespace deque
 
-fn range_mut<T> take deq:Deque<T> val start val stop -> iter:DequeIterMut<T> ! deq
+fn range_mut<T> take deq:Deque<T> val start stop -> iter:DequeIterMut<T> ! deq
   guard start <= stop
   len deq n?
   guard stop <= n
@@ -59,7 +59,7 @@ static for step reverse in IterSteps
 
 namespace deque_iter_mut
 
-fn put<T> take held take item -> iter ! held item
+fn put<T> take held item -> iter ! held item
   let deq:Deque<T>
   with move held as ..
     deque_close .. ?

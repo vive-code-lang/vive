@@ -32,7 +32,7 @@ def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field 
   let origins ← scope.names.resolve declared
   let homes := WindowHomes.ofSlots scope.slot scope.program.records
   unless (src :: otherSources).all (homes.accepts slot.ty.isWindow s origins.roots) do
-    throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" declared.roots}'"
+    throw (wrongOrigin slot declared)
   -- Preserve the *immediate* descriptor while it is live. The declared
   -- root establishes where this result may escape, but lending through
   -- a temporary must also suspend the temporary until its last use.

@@ -63,7 +63,7 @@ boundaries = "test_score"
 ./vive build demo
 ```
 
-Expect `boundaries: exit 0`. `./vive run demo --bin scores` **exits 16**. Binary and test entries are public with no inputs. Return nothing (exit 0) or a word 0..255. Larger returns and refusal exit 1. Tests may call private helpers.
+Expect `boundaries: exit 0`. `./vive run demo --bin scores` **exits 16**. Binary and test entries are public with no inputs. Return nothing (exit 0) or a word 0..255. Refusal or larger values exit 1.
 
 ### Keep the grammars separate
 
@@ -110,7 +110,7 @@ fn settle(val balance, amount) -> left short
 
 ### Spell the types and modes once
 
-- `fn f(a b:word, edit row:Row, val step:u8)` groups adjacent names by type and mode. Types end groups, e.g. `fn mix(x:u8 y:word)`. Header parentheses are optional. Keep commas between expressions.
+- `fn f(a b:word, edit row:Row, val step:u8)` groups adjacent names by type and mode. Types end groups, e.g. `fn mix(x:u8 y:word)`. Header parentheses are optional. Separate complex expressions with commas.
 - One built-in, capitalized or compound type gives an unnamed result, e.g. `-> word`, `-> Row`, `-> &Row@src`. A declared place like `left.item` wins. Force any type, even lowercase, with `): T` or `-> :T`. Under `places: word`, `=>` returns a word, `-> size` names it size, `-> bytes:word` names it bytes.
 - In `-> hi lo:u8 count:word ! count tag code:u8`, count stays word on both exits. Both fresh pairs are u8. A comma ends a group.
 - `places row:Row done:bool` sets file defaults. For headers alone use `signature: row:Row` or `signature edit: row:Row`. Explicit types and modes win.
@@ -243,7 +243,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `invoke parse src y else bad` | Jump to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
 
-A **result call** supplies live inputs. A **frame call** supplies parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try read(x, value: n, code: why)`, omitted live inputs take defaults.
+A **result call** supplies live inputs. A **frame call** supplies parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try read(..g, value: n, code: why)`, group g supplies its inputs. Omitted inputs take defaults.
 
 `bounds.vive`
 
@@ -368,7 +368,7 @@ fn measure(dx dy:word): word
 
 | Need | Spelling |
 | --- | --- |
-| Construct in field order | `Point(2, 7)` or `p:Point := .(2 7)` |
+| Construct in field order | `p:Point := .(2 7)` or `ps := [Point(2 7), .(3 8)]` |
 | Fill matching names | `Point(..)`, `Point(..src, y: 1)` |
 | Fill remaining fields with checked zeroes | `Region(..0)`, `cells:Point[4] := ..0` |
 | Copy selected fields | `x y := ..p` or `x := p.x` |
@@ -1123,7 +1123,7 @@ Groups flatten in order. `source.origin` selects one place, `..source` three. `b
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
 
-Trailing read or `val` integers can default to literals. For `fn f(x:word, a b:u8=1)`, `f(x, b: 9)?` uses the default 1 for a. `f(x, .., b: 9)?` prefers the caller’s a. Keep named arguments in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. Positional physical calls supply every slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
+Trailing read or `val` integers allow defaults, including `u8.max`. For `fn f(x:word, a b:u8=1)`, `f(x, b: 9)?` uses the default 1 for a. `f(x, .., b: 9)?` prefers the caller’s a. Keep named arguments in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. Positional physical calls supply every slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
 Call `fn Run_size(r:Run) -> word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
@@ -1302,12 +1302,12 @@ fn cost(src:bytes): word
 fn allowed(state:word): word
   match state as Status
     New => return Op::Read.mask
-    Active => return maskof(Op, Read, Write, Flush)
+    Active => return maskof(Op Read Write Flush)
     Done => return 0
     _ => fail
 ```
 
-Codes increment from zero or an assigned value. Integer columns take `u8 u16 u32 word` or `u64`. `Op::Flush.weight` is 8. `Op.weight[i]` checks bounds. If a local shadows Op use `Op_weight[i]`. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. `codes: Status` enables `::Done`, `codes: Status::*` bare names. Below 64 the mask is `1 << code`. `maskof(Op, Read, Write: writable)` adds Write conditionally. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
+Codes increment from zero or an assigned value. Integer columns take `u8 u16 u32 word` or `u64`. `Op::Flush.weight` is 8. `Op.weight[i]` checks bounds. If a local shadows Op use `Op_weight[i]`. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. `codes: Status` enables `::Done`, `codes: Status::*` bare names. Below 64, `maskof(Op Read Write: writable)` adds Write conditionally. Static masks require constant conditions. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
 
 `palette.vive`
 
@@ -1547,7 +1547,7 @@ pub distance(a b:N) -> N {
 }
 ```
 
-Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Use `v:Choice := Both(pair);` or `v := Choice.Both(pair);`. Imported sums take the qualifier, e.g. `r.Choice.Both(pair)`. Scalar generics use `larger[T](a b:T) -> T => if a > b then a else b;`. `T.min` and `T.max` use the caller’s interval. Private helpers infer copyable types. Annotate ambiguous constructors, predicate operands and byte or word views. After `import std.vector as v;`, `size(view xs) => v.len(xs);` infers both types.
+Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Use `v:Choice := Both(pair);` or `v := Choice.Both(pair);`. Imported sums take the qualifier, e.g. `r.Choice.Both(pair)`. Scalar generics use `larger[T](a b:T) -> T => if a > b then a else b;`. `T.min` and `T.max` use the caller’s interval. Bounds allow limits, e.g. `domain NonZero = 1..word.max;`. Private helpers infer copyable types. Annotate ambiguous constructors, predicate operands and byte or word views. After `import std.vector as v;`, `size(view xs) => v.len(xs);` infers both types.
 
 ## 14. Borrow data and bind operations in value modules
 
@@ -1582,9 +1582,9 @@ pub flip(edit data:Bytes) -> Word {
 ```
 
 - Declare `view data:Bytes`, `edit data:Bytes` or `view data:Words`. Pass `data` directly. `return data[i];` checks the index and element against the result domain. `n:Count := data.len;` checks length against Count. Cast before arithmetic.
-- `start + 2 > n` can trap at the largest start. Test `start > n || n - start < 2` first. Only the needed Boolean operand runs. Validate before narrowing or indexing if a bad input must yield Err.
+- `start + 2 > n` can trap at the largest start. Test `start > n || n - start < 2` first. Validate before narrowing or indexing to return Err.
 - `data[first..past]` borrows up to the exclusive end through the call. A bad window can trap before the callee returns Err. Keep the descriptor live on both exits. Earlier stores can survive failure.
-- `./vive run wire.vive --entry pair --inputs hex:1234 0` returns `{"status":"ok","value":{"tag":"Ok","payload":[4660]}}`. Short reads give `Err` with status `ok`. Inspect `mutableBytes` even on a trap. Run `./vive emit-core-export wire.vive --entry pair -o pair_core.vive` then `./vive check pair_core.vive`.
+- `./vive run wire.vive --entry pair --inputs hex:1234 0` returns `{"status":"ok","value":{"tag":"Ok","payload":[4660]}}`. Short reads give `Err` with status `ok`. Inspect `mutableBytes` even on a trap. For emitted Core see §16.
 
 ### Import a nominal type with its operations
 
@@ -1607,9 +1607,9 @@ pub adjusted(raw:u.Volume) -> u.Volume {
 }
 ```
 
-`./vive run ledger/use.vive --entry adjusted --inputs 7` gives 14. Use the import alias. Redeclaring the same name and range in the client creates a different type.
+`./vive run ledger/use.vive --entry adjusted --inputs 7` gives 14. Use the import alias. Redeclaration creates a distinct type.
 
-`import std.order as o;` gives `o.min(a,b)`, `o.max(a,b)`, `o.within(x,lo,hi)` in your domain. `std.*` imports use bundled providers. A local copy wins and may need a provider. `--core-library FILE` replaces the entire provider selection. In packages keep dotted imports and select `std = { modules = ["std.order"] }` under `[dependencies]` (§9).
+`import std.order as o;` gives `o.min(a,b)`, `o.max(a,b)`, `o.within(x,lo,hi)` in your domain. Local files take precedence. `--core-library FILE` or an indented file’s `providers bounds detail/rows` replaces all bundled providers. In packages keep dotted imports and select `std = { modules = ["std.order"] }` under `[dependencies]` (§9).
 
 ### Match an opaque resource to its finalizer
 
@@ -1666,7 +1666,7 @@ The result is 3. `open` calls `create_permit`. Success obligates the caller to c
 | 2, false | 2, explicit close failed | 2 |
 | 2, true | 3, original error retained | 2, cleanup error replaces it |
 
-In **value functions** bind a Result with `using keep h := acquire(args);` or `using replace h := acquire(args);`. Failure unwinds newest first. On success consume or transfer each. Pass names to `take`. Finalizers consume on both exits with matching errors. Handle returned custody.
+In **value functions** write `using keep h := acquire(args);` or `using replace h := acquire(args);`. Acquisition errors match the enclosing Result. Only `replace` requires matching finalizer errors. Failure unwinds newest first. Finalizers consume on both exits. Consume or transfer each owner on success. Pass names to `take` and handle returned custody.
 
 ### Give validated data a type
 

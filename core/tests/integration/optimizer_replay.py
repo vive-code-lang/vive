@@ -161,6 +161,23 @@ def loan_snapshot(tmp):
     assert 'frame disagrees' in opt('replay', snap, 'pair_run', fail=True)
 
 
+def imported_workers(tmp):
+    src = CORE/'tests/integration/tooling/middle.vive'
+    saved = tmp/'import.vir'
+    opt('repro', src, 'calculate', '--out', saved)
+    frames = json.loads(saved.read_text())['frames']
+    add = next(b['instruction'] for f in frames for b in f['blocks'] if b['instruction'].startswith('add '))
+    opt('edit', saved, '--proc', 'increment', '--at', add, '--replace', add.removesuffix('7') + '11', '--out', saved)
+    run = json.loads(opt('probe', saved, '--', '3'))
+    assert run['match'] and run['native']['result'] == 14
+
+    src = CORE/'tests/integration/typed_modules/consumer.vive'
+    inspect = ('inspect', src, 'exercise', '--through', 'input', '--proc')
+    chosen = json.loads(opt(*inspect, 'init<owner>', '--json'))
+    choices = opt(*inspect, 'init', fail=True)
+    assert 'init<owner>' in choices and chosen['worker'] in choices
+
+
 def linked_edit(tmp):
     src, dep = tmp/'input.vive', tmp/'read.vive'
     dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
@@ -203,6 +220,7 @@ def main():
         tmp = Path(directory)
         loan_snapshot(tmp)
         bundled_value_snapshot(tmp)
+        imported_workers(tmp)
         linked_edit(tmp)
         edit_anonymous_result(tmp)
         edit_call_policy(tmp)

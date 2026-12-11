@@ -26,7 +26,7 @@ theorem worker (body : Body q code 0) (t : Tape) (a i : Nat) (fit : t.path.size 
     ∃ cost, Returns p pol cost (Machine.frame q (args t a i)) m true (args (t.push a i) a i) m := by
   let s := (((Bank.empty.set 0 t.path.slot).set 1 (reg t.used)).set 2 (reg a)).set 3 (reg i)
   let output := t.path.write t.used a
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (n:=4) (s:=s) ?_ rfl
   refine Indices.store (body.site 0) t.path (i:=t.used) (j:=a) rfl rfl rfl (by omega) (by omega) ?_
   refine At.compute (body.site 1) 1 (inc t.used) rfl ?_

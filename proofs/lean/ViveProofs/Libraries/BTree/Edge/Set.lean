@@ -33,7 +33,7 @@ def args (v : Arena) (out : Option Value) := #[ref v.set,out]
 theorem worker (g : Layout p q last) (v : Arena) (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v none)) m (rank v last).isSome (args v (key v last)) m := by
   obtain ⟨_,choose⟩ := SelectKey.worker (m:=m) (pol:=pol) g.inner v last valid
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let s := Bank.empty.set 0 (ref v.set)
   refine Produces.start g.body (n:=4) (s:=s) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_

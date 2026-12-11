@@ -78,11 +78,8 @@ namespace Saves
 export SavedFrames (empty push)
 end Saves
 
-private def unwind (m : Memory) (k : Continuation) :=
-  k.caller.slots.foldr (fun s acc => s.elim acc (fun v => release v acc)) m
-
 private theorem Saves.unwind_eq (s : Saves rename names ks ls fixedNativeNames) (mem : Memory) :
-    ks.foldl unwind mem = ls.foldl unwind mem := by
+    Machine.unwindStack ks mem = Machine.unwindStack ls mem := by
   induction s generalizing mem with
   | empty => rfl
   | push h _ ih => cases h; exact ih _
@@ -115,8 +112,8 @@ theorem advance_related (valid : Valid p q rename names fixedNativeNames)
       | fault =>
         simp only [instruction] at fetched
         simp only [advance, ins, fetched]
-        change Steps rename names (.ok (.stop (.fault _) (ks.foldl unwind _)))
-          (.ok (.stop (.fault _) (ls.foldl unwind _))) fixedNativeNames
+        change Steps rename names (.ok (.stop (.fault _) (Machine.unwindStack ks _)))
+          (.ok (.stop (.fault _) (Machine.unwindStack ls _))) fixedNativeNames
         rw [saved.unwind_eq]
         exact .fault
       | jump dst =>

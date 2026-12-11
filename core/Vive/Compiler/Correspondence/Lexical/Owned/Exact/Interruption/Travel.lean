@@ -59,13 +59,13 @@ theorem worker {a : Location σ} (site : a.proc.code[a.pc]? = some (.step (.call
     (prep : prepareCall a.slots args ws = .ok (some (xs,parents)))
     (found : Machine.findProc g name = .ok q) (local_ : q.decl.nativeLeaf.isSome = false)
     (issue : Interrupted g ctx.policy ctx.oracle (Machine.frame q xs) [] a.mem a.host cause n k) :
-    Ended ctx a cause (cause.settle [Provider.save a.frame args parents y z] n) k :=
+    Ended ctx a cause (cause.settle [a.frame.save args parents y z] n) k :=
   Interrupted.next (.ordinary (Marked.stepCall site prep found local_)) (issue.under [_])
 
 private theorem reply {a : Location σ} (site : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z))
     (prep : prepareCall a.slots args ws = .ok (some (xs,parents)))
     (answered : Response ctx name xs a.mem a.host bit out b state body)
-    (tail : Interrupted g ctx.policy ctx.oracle (ParallelReturn.resumeCaller (Provider.save a.frame args parents y z) bit out)
+    (tail : Interrupted g ctx.policy ctx.oracle ((a.frame.save args parents y z).resume bit out)
       [] b state cause n k) : Ended ctx a cause n k := by
   cases answered with
   | worker found local_ run =>

@@ -8,7 +8,7 @@
     { "include": "#core-header" },
     { "include": "#assembly" },
     {
-      "begin": "^\\s*(?:(pub)\\s+)?(imports)(?=\\s)",
+      "begin": "^\\s*(?:(pub)\\s+(?=imports\\s))?(imports|providers)(?=\\s)",
       "beginCaptures": {
         "1": { "name": "storage.modifier.vive" },
         "2": { "name": "keyword.control.import.vive" }
@@ -16,7 +16,8 @@
       "end": "$",
       "patterns": [
         { "include": "#comments" },
-        { "match": "[A-Za-z_][A-Za-z0-9_-]*", "name": "entity.name.namespace.vive" }
+        { "match": "(?:[A-Za-z0-9_.-]|/(?![/*]))+", "name": "entity.name.namespace.vive" },
+        { "include": "#values" }
       ]
     },
     {

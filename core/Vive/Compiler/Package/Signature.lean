@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Load
-import Vive.Surface.Package.Reexports
+import Vive.Compiler.Package.Scope
 import Vive.Surface.Package.Signature
 import Vive.Surface.Driver.FrameSignature
 
@@ -17,18 +16,6 @@ structure SignatureRequest where
   frames : Option (Array Source.Declaration) := none
   deriving FromJson
 
-/-- Stored frames use canonical worker types. Recover source names from
-    the admitted nominal bindings, preserving nested types and place anchors. -/
-private def frameTypes (scope : Surface.Package.Scope) (here : Surface.Package.Interface) :
-    Surface.Frame.TypeNames := Id.run do
-  let mut types : Surface.Frame.TypeBindings := {}
-  for (_,m) in scope.modules do
-    let qualifier := if m.origin == here.origin then ""
-      else if (scope.binding? here m.name).toOption.any (·.origin == m.origin) then m.name ++ "."
-      else Surface.Package.reexportQualifier scope here m ++ "."
-    for (name,symbol) in m.nominals do types := types.insert symbol (qualifier ++ name)
-  return {bindings := types}
-
 /-- Use published source names for physical members. Logical functions and
     required schemes already have their own signatures and visibility rules. -/
 private def SignatureRequest.frameInfos (r : SignatureRequest) (modules : List Surface.Package.Interface) :
@@ -40,7 +27,7 @@ private def SignatureRequest.frameInfos (r : SignatureRequest) (modules : List S
   let mut names : Std.HashMap String (String × Surface.Frame.TypeNames) := {}
   for m in own do
     if m.core.isEmpty then continue
-    let types := frameTypes scope m
+    let types := Surface.Package.frameTypeNames scope m
     for (name,symbol) in m.core do
       if m.frameOnly name then
         names := names.insert symbol (m.name ++ "." ++ name,types)

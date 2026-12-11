@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Surface.Ownership.Carriers
 import Vive.Surface.Lowering.Emit
 
@@ -59,24 +60,31 @@ def parentView (s : Site) (src carrier : String) : Emit (String × Bool) := do
   emit s ["ref.local",child,src]
   return (child,true)
 
+/-- The view lists follow Source argument order. Test them in Core slot
+    order without changing when individual loans open or close. -/
+private def viewSlots (ids : Array Nat) : {has : Nat → Bool // has = ids.contains} :=
+  ⟨Analysis.withMembers ids.size ids.toList id,by funext n; simp [Analysis.withMembers]⟩
+
 def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
     (yes no : String) : Emit (Array String × Array String) := do
   -- Index authored inputs once by their physical formal. Allocate loans
   -- before any dependent output slot so its anchor names the exact view.
   let mut inputs := Array.replicate p.formals.size none
   for i in p.inputs, value in values do inputs := inputs.set! i (some value)
+  let ownerView := (viewSlots p.ownerViews).val
   let mut opened := #[]
   for (formal,i) in p.formals.zipIdx do
-    unless p.ownerViews.contains i do continue
+    unless ownerView i do continue
     let (view,localView) ← parentView s inputs[i]!.get! formal.ty.spelling
     inputs := inputs.set! i (some view)
     if localView then opened := opened.push view
   let copied := p.copiedWord
+  let wordView := (viewSlots p.wordViews).val
   let mut homes := #[]
   let mut wordViews : Array (String × String) := #[]
   for (f,i) in p.formals.zipIdx do
     if let some src := inputs[i]! then
-      if p.wordViews.contains i then
+      if wordView i then
         unless f.ty == .ref .word && f.entry && f.ok && f.err && !Provider.hasLoan f do
           problem s "S_LIBRARY" "invalid checked scalar word reference adapter"
         let home ← copyWord s src

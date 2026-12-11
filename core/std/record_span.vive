@@ -50,7 +50,7 @@ private fn exchange edit data val base width i j
   left = width
   swap_bytes(..)?
 
-fn span_swap edit data edit span val i j
+fn span_swap edit data span val i j
   with edit span as ..
     guard i < count, j < count
     if i != j
@@ -58,14 +58,14 @@ fn span_swap edit data edit span val i j
 
 # Row construction checks a whole window. Its byte offsets are relative to the
 # row, and its lifetime is tied to the caller's original descriptor.
-fn span_row edit data edit span val i -> row:bytes
+fn span_row edit data span val i -> row:bytes
   lt i span.count ?
   set width span.width
   at = i * width
   add at at span.base
   bytes.window row data at width ?
 
-fn span_u32le edit data edit span val i field -> value
+fn span_u32le edit data span val i field -> value
   let row:bytes
   span_row .. ?
   value = row.u32le[field]

@@ -41,7 +41,7 @@ theorem dropPath (site : q.code[pc]? = some (.step (.drop i) y z))
     (next_ : At p pol q n y (retire t.path m) (Bank.set u i none) P) : At p pol q n pc m u P := by
   refine At.advance site (ok:=true) ?_ next_
   simp [runOp,read,path,Cursor.image,Tape.value,release,retire,Indices.size,bind,pure,Except.bind,Except.pure,
-    Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    packed_set,-Array.set!_eq_setIfInBounds]
 
 /-- Request a traversal stack for each width in order. On either exit,
     retire the issued paths in reverse order. -/

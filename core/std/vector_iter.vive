@@ -19,7 +19,7 @@ fn vector_iter_clone<T> vec edit iter -> copy:VectorIter<T>@vec
     lo, hi = first, end
     pack copy lo hi
 
-private fn vector_iter_step<T> edit vec edit iter, reverse:word -> item
+private fn vector_iter_step<T> edit vec iter, reverse:word -> item
   with edit iter as first end
     guard first < end
     index = end -% 1
