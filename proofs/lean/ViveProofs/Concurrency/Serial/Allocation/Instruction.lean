@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Launch
+import Vive.Core.Reference.Interleaving.CallStep
 import ViveProofs.Concurrency.Serial.Allocation.Entry
 
 /-! Track bank freshness through actual calls, forks and saved
@@ -25,23 +25,17 @@ private theorem stayed (ok : member ∈ p.procs) (here : Clear member pc) (stack
   exact ⟨by rw [h₁]; exact ok, by rw [h₁,h₂]; exact here.cursor, by rw [h₃]; exact stack⟩
 
 private theorem invoke (fit : shape p) (h : Current p a) (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts ids ws) y n))
-    (prepared : prepareCall a.frame.slots ids ws = .ok (some (args,parents))) (found : Machine.findProc p name = .ok child)
-    (ordinary : child.decl.nativeLeaf.isSome = false) (ran : Scheduler.active p {} policy a w = .ok (t,z)) : State p t := by
+    (ran : Scheduler.active p {} policy a w = .ok (t,z)) : State p t := by
   have info := permit.call (shape.at fit h.member site).2
-  have start := Resolved.call info.2 found
-  simp only [Scheduler.active,Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,prepared,found,ordinary,
-    List.length_cons,Nat.add_one_ne_self,beq_iff_eq,Bool.and_eq_true,and_false,Bool.false_eq_true,if_false,bind,Except.bind,pure,Except.pure] at ran
-  cases part : Scheduler.partition (Capabilities.callCut a.frame.proc a.frame.pc child.decl) a.held <;>
-    simp only [Machine.frame,part] at ran
-  · contradiction
-  rename_i pair
-  obtain ⟨_,_⟩ := pair
-  cases ran
-  refine Current.enter found start rfl rfl rfl (gatherArgs_size ..) ?_
-  intro k old
-  rcases List.mem_cons.mp old with rfl | saved
-  · exact ⟨h.member,info.1⟩
-  · exact h.stack k saved
+  simp only [Scheduler.active,hit site] at ran
+  cases Interleaving.frame_call site ran with
+  | refused _ => exact ⟨h.member,info.1.2.cursor,h.stack⟩
+  | entered _ found _ _ =>
+    refine Current.enter found (Resolved.call info.2 found) rfl rfl rfl (gatherArgs_size ..) ?_
+    intro k old
+    rcases List.mem_cons.mp old with rfl | saved
+    · exact ⟨h.member,info.1⟩
+    · exact h.stack k saved
 
 private theorem launch (fit : shape p) (h : Current p a) (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
     (ran : Scheduler.active p {} policy a w = .ok (t,z)) : State p t := by
@@ -104,15 +98,12 @@ private theorem direct (fit : shape p) (h : Current p a) (ins : a.frame.proc.cod
     have caller := h.stack k (by simp [st])
     exact stayed caller.1 (by split <;> first | exact caller.2.1 | exact caller.2.2)
       (fun next member => h.stack next (by rw [st]; exact List.mem_cons_of_mem _ member)) same
-  | refused site =>
-    exact stayed h.member (permit.edges (shape.at fit h.member site).2).2 h.stack same
+  | refused site _ | call site _ _ _ => exact invoke fit h site ran
   | op site _ =>
     rcases (shape.fetch fit h.member site).2 with allowed | setup
     · have edge := permit.edges allowed
       exact stayed h.member (by split <;> first | exact edge.1 | exact edge.2) h.stack same
     · exact primed h site setup ran
-  | call site prepared found regular =>
-    exact invoke fit h site prepared (by simp [Machine.findProc,Checked.findProc?_eq,found,pure,Except.pure]) regular ran
 
 theorem Current.moves (fit : shape p) (h : Current p a) (ran : Scheduler.active p {} policy a w = .ok (t,z)) : State p t := by
   have ins := getElem?_pos a.frame.proc.code a.frame.pc h.cursor.inside
