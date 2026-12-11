@@ -372,11 +372,15 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
     return dst
   if let #[result] := published then
     let dst := destinations[0]?
-    if let some (ty,promotion) ← callee.resultPromotion? (← get).shapes placeType result dst expected then
+    if let some (ty,conversion) ← callee.resultConversion? (← get).shapes placeType result dst expected then
       let out ← dst.elim (freshSlot ty) pure
-      match promotion with
+      match conversion with
       | .integer domain => integerInto t.toSite (some domain) out result
       | .boolWord => emit t.toSite ["bool-word",out,result]
+      | .requiresCast actual =>
+        let place := if out == anonymousResult then "The result" else s!"'{out}'"
+        syntaxP <| parseError t "S_TYPE"
+          s!"{place} expects {ty}. '{t.text}' returns {actual}. Use {ty}(value) to check the conversion."
       return #[out]
   if destinations.isEmpty then return published
   for (src,dst) in published.zip destinations do publishResult t.toSite dst src

@@ -905,6 +905,11 @@ evaluate one initializer in the enclosing scope and bind <code>a</code> to its
 value. Each remaining name receives a copy of <code>a</code>. The initializer
 must supply one value, and its type must permit copying. An explicit
 <code>let</code> can declare additional groups after a comma.</p>
+<p>An integer call result can widen to a declared type that admits every
+value of the result's domain. To narrow a <code>word</code> to a <code>u32</code>, use
+<code>x y:u32 := u32(read(n)?)?</code>. The call and checked conversion each
+run once. On refusal neither local is initialized.
+<a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">Typed call example</a></p>
 <p>In a logical procedure, <code>a b := p(x)?</code> binds both results in the
 current lexical scope. In <code>a b := u16(x), u32(y)</code>, the expressions
 supply the types. They evaluate from left to right with the enclosing

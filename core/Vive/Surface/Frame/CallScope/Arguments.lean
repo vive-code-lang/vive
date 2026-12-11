@@ -46,17 +46,19 @@ def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.r
   let missing := c.inputs.length - count
   return (defaultSuffix missing defaults).map fun (_,n) => defaultLiteral site n
 
-/-- A total conversion of the delivered result at the caller. -/
-inductive Promotion
+/-- A delivered scalar can widen automatically. With a concrete
+    destination, narrowing needs a checked conversion in the source. -/
+inductive ResultConversion
   | integer (domain : Core.IntDomain)
   | boolWord
+  | requiresCast (actual : String)
 
 /-- Use the types of the resolved places. A type parameter can have the
     same spelling as an alias in the caller. A taken input or an output
     returned on refusal keeps its declared place on both exits. -/
-@[inline] def resultPromotion? {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
+@[inline] def resultConversion? {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
     (typeOf : String → m (Option String)) (src : String) (dst hint : Option String) :
-    m (Option (String × Promotion)) := do
+    m (Option (String × ResultConversion)) := do
   if dst == some src then return none
   let some exits := c.frame.logical | return none
   let [n] := exits.success | return none
@@ -65,7 +67,14 @@ inductive Promotion
   let some actual ← typeOf src | return none
   if actual == target then return none
   if shapes.boolean actual && shapes.isWord target then return some (target, .boolWord)
-  return (shapes.widening? actual target).map fun domain => (target, .integer domain)
+  match shapes.integerFit (some actual) (some target) with
+  | .identity => return none
+  | .wider domain => return some (target, .integer domain)
+  | .checked =>
+    -- A hint may come from an enclosing checked conversion.
+    if dst.isSome && shapes.isInteger actual && shapes.isInteger target then
+      return some (target, .requiresCast actual)
+    return none
 
 end Callable
 
