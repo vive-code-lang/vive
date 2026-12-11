@@ -1362,6 +1362,12 @@ alternatives and rejects duplicates.
 
 ### Share a signature across procedures
 
+Use `: Name` for the whole local signature, including the exits.
+Declare type parameters on the signature or on the procedure.
+For example, `signature Echo<T> x:T -> T` lets you write
+`fn echo cold: Echo = x`. The procedure inherits `<T>` and keeps
+its placement hint.
+
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give
 ordinary functions and interface methods the same inputs.
 For example, a worker needs two queues and a counter. Define the common

@@ -81,7 +81,8 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   let ordinary := Frame.Logical.header path (some path) line text signatures defaults
   if ordinary.isOk && !collectTyped then return none
   let tokens := (← Frame.Logical.prepareHeader path (← lexFrame path text line)).tokens
-  if tokens[3]?.any (fun t => [":","%"].contains t.text) || tokens[4]?.any (·.text == "%") then
+  let start := Frame.Logical.argumentStart tokens
+  if tokens[start]?.any (fun t => [":","%"].contains t.text) || tokens[start+1]?.any (·.text == "%") then
     return none
   let tokens ← Frame.Logical.InputGroup.expand path signatures defaults tokens
   let parsed := Pass.finish (inputs defaults) {path,tokens}
