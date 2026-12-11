@@ -2,7 +2,7 @@
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Bodies
-import Vive.Surface.Frame.Dimensions
+import Vive.Source.Headers.Dimensions
 import Vive.Surface.Frame.VariantCodes
 
 /-! Bind a module's declarations in source order before elaborating
@@ -252,96 +252,6 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
       calls := calls.declare name c ctx.exportedOnly
     shapes ← importShape shapes d
   return ({s with calls,shapes},ds)
-
-/-- Each pair brackets one symbolic count, excluding the closing bracket. -/
-def dimensionUses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat) := Id.run do
-  let mut arrays := []
-  let mut uses := #[]
-  for i in [:ts.size] do
-    match ts[i]!.text with
-    | "<" => arrays := (ts[i-1]!.text == "array") :: arrays
-    | ">" => arrays := arrays.drop 1
-    | ">>" => arrays := arrays.drop 2
-    | "," | "[" =>
-      let suffix := ts[i]!.text == "["
-      if (if suffix then i >= suffixEnd else arrays.head? != some true) then continue
-      if let some stop := Frame.Dimension.stop? ts (i+1) suffix then
-        uses := uses.push (i+1,stop)
-    | _ => pure ()
-  return uses
-
-/-- Indexed headers keep their physical source interval even when
-    a catalog supplies its first row of fields on the header. -/
-structure HeaderRow extends Row where
-  within : slice.startPos.byteIdx ≤ slice.str.utf8ByteSize
-  ends : slice.stopPos.byteIdx = lineEnd slice.str slice.startPos.byteIdx
-  owned : LocalNames.OwnedTypes := {}
-
-def HeaderRow.qualify (r : HeaderRow) := r.owned.name r.number
-
-instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl,{}⟩⟩
-
-structure Dimensions where
-  owned : LocalNames.OwnedTypes := {}
-  counts : Array (Array Token) := #[]
-  localCases : Array HeaderRow := #[]
-  groups : Array HeaderRow := #[]
-
-private def scan (src : String) (requests : Bool)
-    (expanded : Option (Unit → Option Dimensions) := none) : Dimensions := Id.run do
-  let mut replacement := expanded
-  let mut info : Dimensions := {}
-  let mut cursor : Cursor := {}
-  let mut body := false
-  let hidden := Thunk.mk fun _ => Comments.hidden src
-  while live : cursor.byte < src.utf8ByteSize do
-    let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl,{}⟩
-    cursor := r.toRow.after
-    let inside := procedureRow body r.slice
-    if inside != body && !hidden.get.contains r.number then body := inside
-    if !r.slice.front.isWhitespace then
-      if (LocalNames.typeNamespace? r.slice).isSome then
-        info := {info with owned := LocalNames.owned src hidden.get}
-      if !body && (RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
-        info := {info with groups := info.groups.push r}
-      if Frame.variantHead r.slice then
-        if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
-        else info := {info with groups := info.groups.push r}
-    if !requests then continue
-    if let some read := replacement then
-      if Frame.FamilyDirective.applies r.slice ||
-          Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
-        if let some dims := read () then return dims
-        replacement := none
-    let text := r.slice.dropWhile fun c => c != '<' && c != '['
-    if text.isEmpty then continue
-    -- Skip rows without the delimiters in order before asking the lexer.
-    let slot := (text.dropWhile (· != '<')).dropWhile (· != ',')
-    let mark := fun (s : Substring) => s.dropWhile (fun c => !":.+-*/%(".contains c)
-    unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do continue
-    let .ok ts := lexFrame "" r.slice.toString r.number | continue
-    for (i,stop) in dimensionUses ts do
-      info := {info with counts := info.counts.push (ts.extract i stop)}
-  if info.owned.start == 0 then return info
-  let attach := fun (r : HeaderRow) => {r with owned := info.owned}
-  return {info with groups := info.groups.map attach, localCases := info.localCases.map attach}
-
-/-- Once a directive selects the expanded source, its rows replace the entire input. -/
-def dimensions (src : String) (expanded : Unit → Option String) :=
-  scan src true (some fun _ => (expanded ()).map (fun text => scan text true))
-
-def groups (src : String) := (scan src false).groups
-
-def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
-  let mut out := #[]
-  let mut start := 0
-  -- An index in an inline expression uses its lexical values.
-  let headerEnd := (Frame.Logical.bodyMarker? ts (results := true)).getD ts.size
-  for (i,stop) in dimensionUses ts headerEnd do
-    let some value := env.bindings[Frame.Dimension.key (ts.extract i stop)]? | continue
-    out := (out ++ ts.extract start i).push {ts[i]! with text := value}
-    start := stop
-  return if start == 0 then ts else out ++ ts.extract start ts.size
 
 def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
   let ts ← lexFrame ctx.path r.slice.toString r.number

@@ -1344,7 +1344,7 @@ end
 
 fn blue() -&gt; tag:word = Color::Blue
 </code></pre>
-<p>The header starts at the left margin. Give one or more names on each member line and terminate the family with <code>end</code> on a line of its own at the left margin. Blank lines and <code>#</code> comments contribute no names. Family and member names use ASCII letters or underscore initially and ASCII letters, digits or underscore afterward. Members must be distinct within their family. Family names and requested C macro names must be distinct across the linked declarations.</p>
+<p>In the block form, the header and the closing <code>end</code> each occupy a line at the left margin. Give one or more names on each member line. Indentation is optional. Even at the left margin, a member line such as <code>pub signature Blue</code> declares three names. Blank lines and <code>#</code> comments contribute no names. Family and member names use ASCII letters or underscore initially and ASCII letters, digits or underscore afterward. Members must be distinct within their family. Family names and requested C macro names must be distinct across the linked declarations.</p>
 <p>Use <code>Color::Blue</code> in an indented procedure, a grouped match arm or a family argument. The two colons select the integer value. A single dot in <code>row.Blue</code> selects a field. The stored value uses the enclosing field’s declared representation. Appending members preserves the earlier values. Reordering can change implicit values seen by callers and stored records.</p>
 <p>At the left margin, <code>codes: Color, Status</code> selects code families for
 later logical procedure bodies in the same file, including inline
