@@ -1,46 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Captured
+import Vive.Compiler.Correspondence.Framed.FieldLayout
 
 /-! Following a borrowed field by its declared name. Each step uses
     the declaration's instantiated layout and visible field ordinal,
     and selects the value at that ordinal in the current record. -/
 namespace Vive.Compiler.Correspondence.Framed.FieldLoan
 open Core Reference
-
-def Declared (rs : List Record) (origin : LayoutSite) (ty : Ty) (key : String) (i : Nat) (next : Ty) :=
-  ∃ tag args r f, ty = .named tag args ∧ findDecl? rs Record.name tag = some r ∧
-    r.cases.isEmpty = true ∧ r.isHostOwned = false ∧ r.canReadFieldAt origin key = true ∧
-    (r.fieldsAt args).findIdx? (·.name == key) = some i ∧
-    (r.fieldsAt args)[i]? = some f ∧ f.name = key ∧ f.ty = next
-
-theorem Declared.lookup (member : Declared rs origin ty key i next) :
-    FieldProjection.field rs origin ty key = .ok (i,next) := by
-  obtain ⟨tag,args,r,field,rfl,found,plain,local_,open_,position,at_,_,rfl⟩ := member
-  obtain ⟨bound,eq⟩ := List.getElem?_eq_some_iff.mp at_
-  simp [FieldProjection.field,found,plain,local_,open_,position,bound,eq]; rfl
-
-theorem Declared.of_lookup (found : FieldProjection.field rs origin ty key = .ok (i,next)) :
-    Declared rs origin ty key i next := by
-  unfold FieldProjection.field at found
-  split at found
-  · rename_i tag args
-    split at found
-    · rename_i r hit
-      by_cases plain : r.cases.isEmpty = true
-      case neg => simp [plain] at found; contradiction
-      by_cases host : r.isHostOwned = false
-      case neg => simp [plain,host] at found; contradiction
-      by_cases visible : r.canReadFieldAt origin key = true
-      case neg => simp [plain,host,visible] at found; contradiction
-      cases index : (r.fieldsAt args).findIdx? (·.name == key) with
-      | none => simp [plain,host,visible,index] at found
-      | some j =>
-        obtain ⟨bound,name,_⟩ := List.findIdx?_eq_some_iff_getElem.mp index
-        simp [plain,host,visible,index,bound] at found
-        cases found
-        exact ⟨tag,args,r,_,rfl,hit,plain,host,visible,index,List.getElem?_eq_getElem bound,by simpa using name,rfl⟩
-    · contradiction
-  · contradiction
 
 inductive Selects (rs : List Record) (origin : LayoutSite) : Ty → List String → Reference.Value → Reference.Value → Prop
   | root : Selects rs origin ty [] leaf leaf
@@ -51,25 +17,15 @@ inductive Selects (rs : List Record) (origin : LayoutSite) : Ty → List String 
 section
 variable {fields : List String} {slot : Nat} {value root : Reference.Value} {path : Core.PlacePath}
 
-private def step (rs : List Record) (origin : LayoutSite) : List Nat × Ty → String → Result (List Nat × Ty) :=
-  fun (indices,t) f => do
-    let (i,child) ← FieldProjection.field rs origin t f
-    return (i::indices,child)
-
-private theorem Selects.ordinal (found : Selects rs origin ty fields root value) (prev : List Nat) :
-    ∃ route child, fields.foldlM (step rs origin) (prev,ty) = .ok (route.reverse ++ prev,child) ∧
-      readFields root route = .ok value := by
-  induction found generalizing prev with
-  | root => exact ⟨[],_,rfl,rfl⟩
+private theorem Selects.layout (found : Selects rs origin ty fields root value) :
+    ∃ route child, Layout rs origin ty fields route child ∧ readFields root route = .ok value := by
+  induction found with
+  | root => exact ⟨[],_,.root,rfl⟩
   | @field ty key i child values item rest selected member entry tail_ ih =>
-    obtain ⟨suffix,t,next,h⟩ := ih (i::prev)
-    refine ⟨i::suffix,t,?_,?_⟩
-    · simp [List.foldlM_cons,step,member.lookup,List.reverse_cons,List.append_assoc]
-      exact next
-    · simp [readFields,List.foldlM_cons,entry]
-      exact h
-
-def owner (ty : Ty) : Bool × Ty := match ty with | .ref t => (true,t) | t => (false,t)
+    obtain ⟨suffix,t,path,read⟩ := ih
+    refine ⟨i::suffix,t,.field member path,?_⟩
+    simp [readFields,List.foldlM_cons,entry]
+    exact read
 
 def Reads (rs : List Record) (origin : LayoutSite) (ty : Ty) (fields : List String)
     (state : Slots) (slot : Nat) (value : Reference.Value) :=
@@ -79,19 +35,10 @@ def Reads (rs : List Record) (origin : LayoutSite) (ty : Ty) (fields : List Stri
 private theorem resolve (found : Selects rs origin (owner ty).2 fields root value) :
     ∃ path child, FieldProjection.resolve rs origin ty fields = .ok (path,child) ∧
       path.indirect = (owner ty).1 ∧ readFields root path.fieldsRev.reverse = .ok value := by
-  obtain ⟨route,t,indices,selected⟩ := found.ordinal []
-  rw [List.append_nil] at indices
-  refine ⟨⟨(owner ty).1,route.reverse⟩,t,?_,rfl,by simpa using selected⟩
-  unfold FieldProjection.resolve
-  change (do
-    let (indirect,t) := owner ty
-    let (steps,t) ← fields.foldlM (step rs origin) ([],t)
-    return (Core.PlacePath.mk indirect steps,t)) = .ok _
-  generalize h : owner ty = pair at *
-  rcases pair with ⟨indirect,t⟩
-  dsimp only at indices ⊢
-  rw [indices]
-  rfl
+  obtain ⟨route,t,layout,read⟩ := found.layout
+  refine ⟨⟨(owner ty).1,route.reverse⟩,t,?_,rfl,by simpa using read⟩
+  apply Layout.resolve _ rfl
+  simpa using layout
 
 def inputPath (p : Frame.Order.Program) (root : Nat) (fields : List String) : Result Core.PlacePath :=
   if fields.isEmpty then .ok {} else
@@ -118,36 +65,6 @@ theorem InRecord.read (found : InRecord p s slot fields value) (layout : inputPa
     subst path
     rw [readPlace,indirect,get]
     exact done
-
-inductive Layout (rs : List Record) (origin : LayoutSite) : Ty → List String → List Nat → Ty → Prop
-  | root : Layout rs origin ty [] [] ty
-  | field (member : Declared rs origin ty key i child) (tail_ : Layout rs origin child keys js t) :
-      Layout rs origin ty (key::keys) (i::js) t
-
-private theorem layout (h : fields.foldlM (step rs origin) (prev,ty) = .ok (indices,t)) :
-    ∃ route, indices = route.reverse ++ prev ∧ Layout rs origin ty fields route t := by
-  induction fields generalizing prev ty with
-  | nil => cases h; exact ⟨[],rfl,.root⟩
-  | cons k ks ih =>
-    rw [List.foldlM_cons] at h
-    obtain ⟨_,head,tail_⟩ := Result.bind_ok h
-    obtain ⟨⟨i,c⟩,hit,eq⟩ := Result.bind_ok head
-    cases eq
-    obtain ⟨route,key,rest⟩ := ih tail_
-    exact ⟨i::route,by simpa [List.append_assoc] using key,.field (Declared.of_lookup hit) rest⟩
-
-theorem Layout.of_resolve (h : FieldProjection.resolve rs origin ty fields = .ok (path,t)) :
-    path.indirect = (owner ty).1 ∧ Layout rs origin (owner ty).2 fields path.fieldsRev.reverse t := by
-  change (do
-    let (indirect,t) := owner ty
-    let (steps,t) ← fields.foldlM (step rs origin) ([],t)
-    return (Core.PlacePath.mk indirect steps,t)) = .ok _ at h
-  generalize hb : owner ty = pair at *
-  rcases pair with ⟨indirect,base⟩
-  obtain ⟨⟨route,t⟩,hit,eq⟩ := Result.bind_ok h
-  cases eq
-  obtain ⟨js,rfl,keys⟩ := layout hit
-  exact ⟨rfl,by simpa using keys⟩
 
 theorem Layout.selects (path : Layout rs origin ty fields route t) (get : readFields root route = .ok value) :
     Selects rs origin ty fields root value := by

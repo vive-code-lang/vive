@@ -5,6 +5,7 @@ import Vive.Core.Check.Integer
 import Vive.Core.Check.Resolve.Storage
 import Vive.Core.Check.Resolve.Word
 import Vive.Core.Check.Resolve.Scalar
+import Vive.Core.Check.Resolve.Generated
 import Vive.Core.Check.Resolve.Data
 import Vive.Core.Check.Resolve.Bytes
 import Vive.Core.Check.Resolve.References
@@ -23,7 +24,9 @@ namespace Vive.Core.Check
   | some .reference => resolveReferenceOp p d words
   | some .buffer => resolveCompactOp p.records d words
   | some .slot => resolveStorageOp p.records d words
-  | _ => resolveDataOp p d words
+  | some .data => resolveDataOp p d words
+  | none => resolveGeneratedOp p.records d words
+  | _ => malformedInstruction words
 
 def resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   match Vive.Source.StorageOp.group? (words.headD ""), words with
