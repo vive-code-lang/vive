@@ -103,7 +103,7 @@ def indexProviders (s : Callables) : Callables :=
 /-- Compare the providers of this spelling through the same aliases as
     an ordinary call. The first live input must match the actual receiver. -/
 private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : String) : Except String (Option String) := do
-  let stem := (method.splitOn "<").head!
+  let stem := Source.Targets.name method
   let mut found := none
   for (name,owner) in s.memberSpellings (.provider stem) (some receiver) do
     let some c := s.find? name | continue

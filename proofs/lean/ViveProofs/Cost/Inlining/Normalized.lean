@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Cost.Inlining.Frames
-import ViveProofs.Text.Split
+import ViveProofs.Text.Trim
 
 /-! The planner only selects names obtained by normalizing a physical target, regardless of unused declarations. -/
 namespace ViveProofs.Cost.Inlining
@@ -15,7 +15,7 @@ private theorem takes (xs : List Char) : (xs.takeWhile (· != '<')).takeWhile (�
 
 theorem normal (x : String) : Source.Targets.name (Source.Targets.name x) = Source.Targets.name x := by
   have eq (s : String) : Source.Targets.name s = String.mk (s.toList.takeWhile (· != '<')) :=
-    Text.splitOn_head s '<'
+    Text.takeWhile s _
   rw [eq,eq x]; exact congrArg String.mk (takes _)
 
 theorem referred (use_ : n ∈ Source.Targets.names words) : Source.Targets.name n = n := by

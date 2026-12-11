@@ -38,13 +38,13 @@ private theorem clear {xs : List Char} (clean : '<' ∉ xs) : ∀ c ∈ xs, (c !
   simp only [bne_iff_ne]
   exact fun e => clean (e ▸ m)
 
-private theorem takeAtom (clean : '<' ∉ (s : String).toList) : s.takeWhile (· != '<') = s := by
+theorem takeAtom (clean : '<' ∉ (s : String).toList) : s.takeWhile (· != '<') = s := by
   rw [Text.takeWhile]
   have h := List.takeWhile_append_of_pos (l₂ := []) (p := (· != '<')) (clear clean)
   simp only [List.append_nil,List.takeWhile_nil] at h
   exact congrArg String.mk h
 
-private theorem takeHead (spelling : (s : String).toList = head ++ '<' :: tail) (clean : '<' ∉ head) :
+theorem takeHead (spelling : (s : String).toList = head ++ '<' :: tail) (clean : '<' ∉ head) :
     s.takeWhile (· != '<') = String.mk head := by
   rw [Text.takeWhile,spelling,List.takeWhile_append_of_pos (clear clean)]
   simp

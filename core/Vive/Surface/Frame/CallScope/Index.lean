@@ -89,16 +89,17 @@ namespace Callables
 /-- A client can name an opaque type returned by an imported function even
     when the producer keeps its representation private. -/
 def withType (s : Callables) (d : Source.Declaration) : Callables := Id.run do
+  let declared := TypeNames.declared? d
   let s := match d.emptyValue? with
     | none => s
     | some (raw,fields) =>
-      let name := (TypeNames.declared? d).getD ((raw.splitOn "<").head!)
+      let name := declared.getD (Source.Targets.name raw)
       let localFills := match Source.recordModifiers d.words with
         | (_,_, "record" :: _ :: members) =>
           if fields.isEmpty && (Source.recordMembers members).disposer.isNone then name :: s.localFills else s.localFills
         | _ => s.localFills
       {s with emptyOwners := s.emptyOwners.insert name, localFills}
-  let some name := TypeNames.declared? d | return s
+  let some name := declared | return s
   let origins := s.typeOrigins.getD name []
   -- Sibling binary imports may carry the same transitive type header.
   if origins.any (fun h => h.file == d.header.file && h.number == d.header.number && h.words == d.words) then return s
@@ -151,7 +152,7 @@ def missingImport? (s : Callables) (name : String) : Option String := do
 
 def localTarget? (s : Callables) (name : String) : Option String := do
   if s.localTargets.selected.isEmpty then none else
-    let stem := (name.splitOn "<").head!
+    let stem := Source.Targets.name name
     let target ← s.localTargets.selected[stem]?
     return target ++ name.drop stem.length
 
@@ -203,7 +204,7 @@ def get! (s : Callables) (name : String) := (s.find? name).get!
 def hidden? (s : Callables) (name : String) := (s.package.bind fun pkg => pkg.hidden name) <|> s.hidden[name]?
 
 def privateReason? (s : Callables) (name : String) : Option String := do
-  let stem := (name.splitOn "<").head!
+  let stem := Source.Targets.name name
   if (s.peerCalls[stem]?).any Option.isNone && !s.contains stem then return Source.ambiguousPeerMessage stem
   if let some reason := s.missingImport? stem then return reason
   let origin ← s.hidden? stem
@@ -216,7 +217,7 @@ def privateReason? (s : Callables) (name : String) : Option String := do
 
 def memberTarget? (s : Callables) (name : String) : Option String := do
   if name.contains '.' then
-    let stem := (name.splitOn "<").head!
+    let stem := Source.Targets.name name
     let parts := stem.splitOn "."
     let member := parts.getLast!
     let flat := String.intercalate "." parts.dropLast ++ "_" ++ member
@@ -273,7 +274,7 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     let types := d.body.toList.filterMap fun l => match l.words with
       | ["type",n,t] => some (n,t)
       | _ => none
-    let key := if params.isEmpty then receiver else (receiver.splitOn "<").head!
+    let key := if params.isEmpty then receiver else Source.Targets.name receiver
     return {s with associated := s.associated.insert (.group name key) (.named types params)}
   | ["dynamic",spec,receiver] | ["record",receiver,"dynamic",spec] =>
     let .ok (name,args) := qualifiedApplication spec | return s
