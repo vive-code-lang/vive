@@ -7,6 +7,7 @@ import Vive.Compiler.Correspondence.Tasks.Ordinary.Certificate
 import Vive.Compiler.Coverage.Input
 import Vive.Compiler.ValueABI
 import Vive.Core.Reference.Host
+import Vive.Core.Typing
 
 open Vive Core Compiler.Correspondence
 
@@ -404,7 +405,7 @@ fn probe() -> out:word
   static for row in Row
     static if Row::{row}.action in Action::[Keep Save]
       static let value = (if Row::{row}.action in 4..=8 then Action::Keep else 1 / 0)
-      static let spelling = nameof(Action, value)
+      static spelling := nameof(Action, value)
       out = Action::{spelling}
   return out"
   let mixedRows := (filtered.replace "action:u8<Action>=Skip" "action:u8<Action>=Skip cost:u8 scale:u8=1").replace
@@ -425,7 +426,7 @@ fn probe() -> out:word
     static let small = k < T.bit_width / 8
     static if !small
       missing()
-    static let k = if small then 2 * k + 1 else 1 / 0
+    static k := if small then 2 * k + 1 else 1 / 0
     static if small
       static let k = 0 -% 1
       out = k
@@ -437,7 +438,8 @@ fn probe() -> out:word
     if (Source.parse bad).isOk then throw (IO.userError "accepted invalid static initializer")
   let declarationLoop := "family Rows(items)
   static for name value in items
-    fn name() -> out:word = value
+    static {answer} := value
+    fn name() -> out:word = {answer}
 instantiate Rows([(probe, 7)])"
   let selected := "static\tfor(n,v) in [ /* rows
 ] inside comment

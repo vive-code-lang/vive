@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ScalarInputs.Forwarding
-import Vive.Analysis.Flow
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.Fold
 
 namespace Vive.Core.CallFrame
 
@@ -69,8 +68,7 @@ def intact (code : Array Instr) (ok : Bool) (at_ : Nat × Bool) : Bool :=
 
 def checks (lookup : Bodies) (plan : Plan) (key : Claim) : Bool :=
   (lookup key.1).any fun code =>
-    (reachableFromRoots [(0,true)] (edges code plan key.2.1)).toOption.any
-      (·.all (intact code key.2.2))
+    allFromRoots [(0,true)] (edges code plan key.2.1) (intact code key.2.2)
 
 def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup plan)
 
@@ -165,5 +163,19 @@ theorem settled (ok : closed lookup (drain lookup back plan todo queued)) :
 
 def discovery (lookup : Bodies) (needs : List Formal) :=
   reachableFromRoots needs fun k => .ok (children lookup k)
+
+def inferFrom (lookup : Bodies) (needs : List Formal) : Plan :=
+  if needs.isEmpty then {} else
+  let work := (discovery lookup needs).toOption.getD []
+  let claims := work.flatMap exits
+  let plan := Std.HashSet.ofList claims
+  drain lookup (parents lookup work) plan claims plan
+
+def infer (p : Checked) : Plan :=
+  inferFrom (bodies p) (p.procs.flatMap fun q => demands q.code)
+
+/-- Admission cache keys include only outcomes used at these call sites. -/
+def projected (plan : Plan) (needs : List Formal) : List Claim :=
+  needs.flatMap fun (name,i) => [(name,i,true),(name,i,false)].filter plan.contains
 
 end Vive.Core.CallFrame

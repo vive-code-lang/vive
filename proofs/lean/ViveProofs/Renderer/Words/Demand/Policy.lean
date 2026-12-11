@@ -64,16 +64,8 @@ theorem planned (ran : Optimizer.run graph root fresh policy options ctx = .ok r
   obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
   cases done
   dsimp only at member
-  split at member
-  next =>
-    obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp member
-    obtain ⟨_,_,rfl⟩ := List.mem_map.mp fromPlan
-    exact selection _ _ _
-  next =>
-    obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
-    obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp fromWorker
-    obtain ⟨_,_,rfl⟩ := List.mem_map.mp fromPlan
-    exact selection _ _ _
+  obtain ⟨_,_,rfl⟩ := List.mem_map.mp member
+  exact selection _ _ _
 
 theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : f ∈ l.workerFrames) : Chosen (l.emitter f).toProcedure := by

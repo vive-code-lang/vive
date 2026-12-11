@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Package.Nominal.Graph
-import Vive.Surface.Package.Interface
+import Vive.Surface.Package.Archive.Header
 
 /-! The producer pins exactly the qualified names that occur in
     the transitive closure of its published signatures and types. -/

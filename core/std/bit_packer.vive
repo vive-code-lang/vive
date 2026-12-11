@@ -2,7 +2,7 @@
 
 # The accumulator owns up to 31 pending low bits and the index of the next
 # whole output word. Finishing or cancelling consumes it.
-resource LEBitWriter next:word cache:word held:word
+resource LEBitWriter next cache held:word
 
 places: word
 
@@ -44,7 +44,7 @@ fn append edit dst:mutbytes edit writer, width value
 
 # Emit the final one to four octets with zero high padding. Refusal preserves
 # the writer and leaves every byte untouched so a caller can retry.
-fn finish edit dst:mutbytes take writer -> bytes ! writer
+fn finish edit dst:mutbytes take writer -> bytes:word ! writer
   with move writer as ..
     guard held <= 31
     size = dst.len

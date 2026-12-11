@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.PackedPredicate
-import Vive.Core.Optimize.Patterns
+import Vive.Core.Optimize.PrefixScan
 import Vive.C.Statement
 
 namespace Vive.Core.Native.Scan

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Concurrency.Entry
 import ViveProofs.Concurrency.Blocking
 import ViveProofs.Concurrency.Blocking.Delegation.Origins
 import ViveProofs.Concurrency.Blocking.Delegation.Service
@@ -31,19 +32,11 @@ def certify (p : Checked) (name : String) (base : Contracts := Proc.providerEffe
   return ⟨names,plan⟩
 
 def Verified (files : Vive.Source.Files) (name : String) (base : Contracts := Proc.providerEffect) :=
-  ∃ program p deps, Vive.Compiler.fromFiles files = .ok program ∧
-    program.prepareRoots name = .ok (p,deps) ∧ Nonempty (Certificate p name base)
+  ForEntry files name fun p => Nonempty (Certificate p name base)
 
 def certifyFiles (files : Vive.Source.Files) (name : String) (base : Contracts := Proc.providerEffect) :
     Result (PLift (Verified files name base)) :=
-  match loaded : Vive.Compiler.fromFiles files with
-  | .error why => .error why
-  | .ok program =>
-    match roots : program.prepareRoots name with
-    | .error why => .error why
-    | .ok (p,deps) => do
-      let cert ← certify p name base
-      return ⟨program,p,deps,loaded,roots,⟨cert⟩⟩
+  certifyEntry files name fun p => certify p name base
 end Delegation
 
 end ViveProofs.Concurrency.Blocking

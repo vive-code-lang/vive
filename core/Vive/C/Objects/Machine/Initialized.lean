@@ -26,7 +26,7 @@ def Initialized.parseWith (defs : Support) (text : String) : Option Initialized 
     (fun _ ts => initializers ts.length ts) (fun ts => Parser.packet ts) text (fun _ => some ts)
   let values := List.replicate w.locals.length none ++ ls.map Prod.snd
   let w := {w with locals := w.locals ++ ls.map Prod.fst}
-  guard (decide ((w.vars.map Variable.name).Nodup ∧ (w.blocks.map Prod.fst).Nodup))
+  guard (allDistinct (w.vars.map Variable.name))
   return ⟨build defs false w,values⟩
 
 def Initialized.find (u : TranslationUnit) (name : String) :=

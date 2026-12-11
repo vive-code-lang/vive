@@ -36,10 +36,11 @@ replay and matched costs are qualified at `f6d33b76`; the modest ~2% result
 leaves the full checked default in place. Both modes preserve the frozen
 transaction, peer and native resource histories.
 
-The editor interprets Core’s declaration command by default. Use
-`--core-query compiled` to run the declaration executable. Both modes refresh
-their dependencies under the query lock and use the selected engine for the
-final recheck. See the [compiled workflow study](../../../authoring/provider-edits/COMPILED.md)
+The editor reads the provider through the Surface frontend by default.
+Setting `--lake PATH` or `LAKE` selects the interpreted reader. Use
+`--core-query interpreted` or `--core-query compiled` to choose a separate
+Lake reader explicitly. Every engine reloads the provider for the final
+recheck. See the [compiled workflow study](../../../authoring/provider-edits/COMPILED.md)
 for the comparison at `2ff9ccb2`.
 
 Read the [frozen contract](CONTRACT.md) for concurrent-writer, compiler-version,

@@ -15,10 +15,10 @@ def case(name, args, result):
     return dict(entry=name, inputs=args, expect=dict(status=status, result=result))
 
 
-def rejected(path, plan, code):
+def rejected(path, code, *plans, **options):
     before = {p: p.read_bytes() for p in path.parent.rglob('*.vive')}
     try:
-        batch.apply(path, plan)
+        batch.apply(path, *plans, **options)
     except batch.Rejected as e:
         assert code == e.code, (e.code, e.details)
         assert all(p.read_bytes() == data for p, data in before.items())
@@ -33,16 +33,17 @@ def scalar(directory):
     helper.write_text('module helper; pub domain N = 0..255; pub step(x:N) -> N { return x; }')
     plan = batch.inspect(root, ['step', 'go'])
     plan['edits']['helper.vive::step']['declaration'] = 'pub step(x:N, y:N) -> N { return x + y; }'
-    failure = rejected(root, plan, 'E_ADMISSION')
+    failure = rejected(root, 'E_ADMISSION', plan)
     assert failure['phase'] == 'proposed' and failure['diagnostic']['source'].endswith('main.vive')
     # A concurrent private declaration also renumbers the imported Core workers.
     helper.write_text(helper.read_text().replace('pub step', 'aside(x:N) -> N { return step(x); }\npub step'))
     plan['edits']['main.vive::go']['body'] = '{ return helper.step(x, 2); }'
-    failure = rejected(root, plan, 'E_ADMISSION')
+    failure = rejected(root, 'E_ADMISSION', plan)
     assert failure['diagnostic']['source'].endswith('helper.vive')
     helper.write_text(helper.read_text().replace('return step(x)', 'return x'))
     plan['checks'] = [case('go', [3], 6)]
-    failure = rejected(root, plan, 'E_REFERENCE')
+    failure = rejected(root, 'E_REFERENCE', plan, coverage=False)
+    assert failure['proofs'] is None
     assert failure['tests']['reference'][0]['actual']['result'] == 5
     plan['checks'] = [case('go', [3], 5)]
     first, second = [{k: change} for k, change in plan['edits'].items()]
@@ -50,10 +51,10 @@ def scalar(directory):
     assert 'aside' in helper.read_text()
     assert result['affected_callers'] == ['main.vive::go']
     assert 'value' in result['changed_contracts']['helper.vive::step']
-    assert 'body' in rejected(root, plan, 'E_STALE')['conflicts'][0]['changed']
+    assert 'body' in rejected(root, 'E_STALE', plan)['conflicts'][0]['changed']
     plan = batch.inspect(root, ['go'])
     plan['edits']['main.vive::go']['body'] = '{ return x; } injected() -> helper.N { return 1; }'
-    rejected(root, plan, 'E_ENTRY')
+    rejected(root, 'E_ENTRY', plan)
 
 
 def logical_bodies(directory):
@@ -96,13 +97,19 @@ def movement(directory):
     a.write_text('arithmetic wrapping\nfn plus(val x:word) -> y:word\n  return x + 1\n')
     b.write_text('fn less(val x:word) -> y:word = x - 1\n')
     (directory/'c.vive').write_text('import a.vive\nimport b.vive\nfn go() -> y:word = plus(0xffffffffffffffff)?\n')
-    plan = batch.inspect(manifest, ['plus', 'less'])
-    plan['edits']['a.vive::plus']['move_to'] = 'b.vive'
-    plan['edits']['b.vive::less']['move_to'] = 'a.vive'
-    plan['checks'] = [case('go', [], 0), case('less', [0], None)]
+    snapshot = batch.inspect(manifest, ['plus', 'less'])
+    checks = dict(edits={}, checks=[case('plus', [2**64-2], 2**64-1)])
+    current = batch.apply(manifest, snapshot, checks, preview=True)
+    assert current['tests']['reference'][0]['actual']['result'] == str(2**64-1)
+    assert not current['files']
+    moves = dict(edits={'a.vive::plus': {'move_to': 'b.vive'}, 'b.vive::less': {'move_to': 'a.vive'}},
+                 checks=[case('go', [], 0), case('less', [0], None)])
+    rejected(manifest, 'E_ARGUMENT', moves)
+    rejected(manifest, 'E_CONFLICT', snapshot, moves, dict(edits={'a.vive::plus': {'delete': True}}))
+    rejected(manifest, 'E_CONFLICT', snapshot, dict(edits={'a.vive::plus': {'expect': None}}))
     old = (a.read_bytes(), b.read_bytes())
     a.write_bytes(old[0].replace(b'wrapping', b'checked'))
-    assert 'arithmetic' in rejected(manifest, plan, 'E_STALE')['conflicts'][0]['changed']
+    assert 'arithmetic' in rejected(manifest, 'E_STALE', snapshot, moves)['conflicts'][0]['changed']
     a.write_bytes(old[0])
     replace = edit.os.replace
 
@@ -113,20 +120,20 @@ def movement(directory):
 
     with patch.object(edit.os, 'replace', fail_second):
         try:
-            batch.apply(manifest, plan)
+            batch.apply(manifest, moves, snapshot)
         except OSError as e:
             assert str(e) == 'cannot replace b'
         else:
             raise AssertionError('expected failed publication')
     assert old == (a.read_bytes(), b.read_bytes())
-    result = batch.apply(manifest, plan)
+    result = batch.apply(manifest, snapshot, moves)
     assert not result['changed_contracts']
     assert result['tests']['native']['affected'][0]['test'] == 'overflow'
     assert result['proofs']['go']['proofs']['referenceFrame']['status'] == 'proved'
     assert all(row['passed'] for row in result['tests']['reference'])
     removal = batch.inspect(manifest, ['go'])
     removal['edits']['c.vive::go']['delete'] = True
-    assert rejected(manifest, removal, 'E_ENTRY')['targets'] == [('math@1', 'test', 'overflow')]
+    assert rejected(manifest, 'E_ENTRY', removal)['targets'] == [('math@1', 'test', 'overflow')]
 
 
 def packages(directory):

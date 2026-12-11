@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.ResidentEdit.Source
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 namespace Vive.Compiler.Correspondence.ResidentEdit
 open JsonOutput (Value encode)

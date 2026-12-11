@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Storage
+import Vive.Surface.Frame.CallScope.Methods
 
 /-! A logical call separates evaluation of its live inputs from binding
     its destinations. An edit or a transfer names storage. A plain
@@ -63,7 +64,7 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
   return signature.map fun c => resolved ctx s t target c (some receiver)
 
 def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := do
-  if t.text == "." then return none
+  if Surface.Frame.contextualConstructor t.text then return none
   let ctx ← read
   if t.indexedMethod?.isSome then return ← member? ctx t first
   let name := resolveTarget ctx t.text
@@ -104,7 +105,7 @@ def numeral (t : Token) (n : Nat) : Term :=
   let e := Expr.literal t n
   scalar e fun dst => do
     let ty := (← dst.mapM floatPlace?).join
-    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
+    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst
     put t.toSite dst (toString n)
 
 /-- Each inferred position chooses its own authored operand or the
@@ -148,9 +149,13 @@ def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCa
     (fun i term => {i with term}) Input.fromPlace key mode lookup
 
 def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  if c.inputGroups.widths.isEmpty then return given
+  let form := Surface.Frame.argumentForm given Input.term
+  if form matches .positional then return given
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
+  if form matches .named then
+    return ← c.signature.namedInputs c.target.toSite fields given Input.term
+      (fun a term => {a with term}) (fun e => Input.fromPlace e "")
   Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode c.lookup
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
@@ -211,11 +216,11 @@ abbrev Context.editsStorage (ctx : Context) (s : Environment) := ctx.indexEffect
 
 abbrev selection := selectionWith Context.indexEffects
 
-private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
+def Input.pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.readAs none expected
   if ty == "word" then return ← boolWord term.term.site (← produce)
   if ← floating ty then
-    if (Surface.Frame.decimalAtom? term.term).isSome || decimals (← read) term.term then
+    if (Surface.Frame.decimalAtom? term.term).isSome || contextualFloat (← read) term.term then
       return ← term.readAs (some (← temporary ty))
   if !(term.term matches .name _) && ((← read).source.environment.shapes.boolean ty || (← fixed ty)) then
     return ← term.readAs (some (← temporary ty))
@@ -250,7 +255,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else pass arg (scope.shapes.inputType arg.term f hint) hint
+    else arg.pass (scope.shapes.inputType arg.term f hint) hint
   let actual ← typeOf value
   let generic := actual.any (← read).calls.abstractInput
   let ty := f.type <|> actual

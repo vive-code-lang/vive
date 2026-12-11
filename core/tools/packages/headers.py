@@ -5,7 +5,8 @@ from pathlib import Path
 import struct
 from urllib.parse import quote
 
-from manifest import SDK_ROOT
+from .images import code_rows
+from .manifest import SDK_ROOT
 
 
 def code_number(n):
@@ -31,20 +32,6 @@ def code_attribute(ty, value):
             return ("-" if number < 0 else "") + ("HUGE_VALF" if single else "HUGE_VAL")
         return number.hex() + ("f" if single else "")
     return code_number(int(value))
-
-
-def code_rows(body, *, names_only=False):
-    head = body[0]["words"]
-    if head[0] == "columns" and any(":" in field for field in head[1:]):
-        types = [field.split(":")[1] for field in head[1:]]
-        for n, row in enumerate(body[1:]):
-            name, *values = row["words"]
-            attrs = () if names_only else [code_attribute(ty, v) for ty, v in zip(types, values, strict=True)]
-            yield name, code_number(n), *attrs
-    else:
-        for i, member in enumerate(name for row in body for name in row["words"]):
-            name, _, ordinal = member.partition("=")
-            yield name, code_number(int(ordinal) if ordinal else i)
 
 
 CODE_PROJECTIONS = b"""\
@@ -164,7 +151,8 @@ def code_macros(headers):
                 continue
             if not tables:
                 yield CODE_PROJECTIONS
-            rows = list(code_rows(declaration["body"]))
+            rows = [(name, code_number(index), *(code_attribute(ty, v) for ty, v in attrs))
+                    for name, index, attrs in code_rows(declaration["body"])]
             if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
                 yield b"#include <math.h>\n"
             yield row_macro(words[3], rows)

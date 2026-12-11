@@ -26,8 +26,8 @@ theorem projects {e : Expr} (ctx : Context env allowed q) (ground_ : Grounded e)
   simp [ctx.layout.residents]
   exact read
 
-theorem projected_read {e : Expr} (ready : Ready q) (ty : Ty) (hit : (q.store.typeOf i).1 = some ty) :
-    ∃ y, projected e i q = .ok i y ∧ Change q y [] ∧ ∀ σ, Model q.store σ → Model y.store σ := by
+theorem projected_read {e : Expr} (expected : Option Var) (ready : Ready q) (ty : Ty) (hit : (q.store.typeOf i).1 = some ty) :
+    ∃ y, projected e expected i q = .ok i y ∧ Change q y [] ∧ ∀ σ, Model q.store σ → Model y.store σ := by
   let msg := "unresolved numeric contract; add an annotation"
   obtain ⟨y,ok,step,preserve⟩ := determined ready hit e.site msg
   refine ⟨y,?_,step,preserve⟩
@@ -42,11 +42,11 @@ theorem project_core (ctx : Context env allowed q) (ground_ : Grounded e)
     Defines variableRead q (world q) (typing env (.field e n) q.path) (expressionCore (.field e n) expected q) := by
   let val := Expr.field e n
   let spec := typing env val q.path
-  have next : Defines variableRead q (world q) (spec.then (Rule.value Prod.snd)) ((place val >>= projected val) q) := by
+  have next : Defines variableRead q (world q) (spec.then (Rule.value Prod.snd)) ((place val >>= projected val expected) q) := by
     apply Defines.bind ctx.captures term
     intro i z cs h
     obtain ⟨ty,hit⟩ := known_result h (.field ground_) ctx.uniform
-    obtain ⟨y,ok,step,preserve⟩ := projected_read (e := val) h.state.ready ty hit
+    obtain ⟨y,ok,step,preserve⟩ := projected_read (e := val) expected h.state.ready ty hit
     rw [ok]
     exact defines_value step preserve (Nat.lt_of_lt_of_le h.result step.size) (fun _ => rfl)
   rw [expressionCore.eq_def]

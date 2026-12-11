@@ -20,10 +20,6 @@ theorem helper {cfg : Fields p root} {im : Image p root sym unit cfg extraRule} 
   rw [eq,WordHelpers.references_iff]
   exact uses
 
-private theorem stored {i : Nat} (bound : i < s.size) (n : UInt64) :
-    readArg (s.set! i (some (.word n))) (.reg i) = .ok n := by
-  simp [readArg,liveAt,Array.set!_eq_setIfInBounds,bound,bind,pure,Except.bind,Except.pure]
-
 private theorem fitting {plan : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start) (permits : storableWith rows plan vars pc i)
     (trace : StagedPath p policy q start pc s) (hit : readArg s (.reg i) = .ok n) : C.Views.Fits vars i n := by
   intro low
@@ -121,7 +117,7 @@ theorem scalarStores (correct : Accurate rows p policy q start) (typed : Core.Ty
   | copied plan perm bind_ value_ =>
     obtain ⟨x,read,eq⟩ := Result.bind_ok ran
     cases eq
-    have fit := fitting correct perm (history.op site ran) (stored (state.inside (number_bound bind_)) x)
+    have fit := fitting correct perm (history.op site ran) (readArg_set_word_self (state.inside (number_bound bind_)) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
     exact ⟨assignedWithin state bind_ fit (converted term),exactWrite bind_ (converted term) fit⟩
   | @moved yes dst target src val no plan perm bind_ value_ ty =>
@@ -132,14 +128,14 @@ theorem scalarStores (correct : Accurate rows p policy q start) (typed : Core.Ty
     simp [runOp,live,bind,Except.bind,pure,Except.pure] at ran
     cases ran
     have cleared := state.clear src
-    have fit := fitting correct perm trace (stored (cleared.inside (number_bound bind_)) x)
+    have fit := fitting correct perm trace (readArg_set_word_self (cleared.inside (number_bound bind_)) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
     exact ⟨assignedWithin cleared bind_ fit (converted term),exactWrite bind_ (converted term) fit⟩
   | assigned w plan permits expr bind_ =>
     obtain ⟨dst,form,rfl⟩ := w
     obtain ⟨n,got⟩ := Words.formula_reads_of (formulaReadable typed here form site)
     have written := Words.formula_run (policy := policy) (m := m) (dst := dst) got
-    have fit := fitting correct permits (history.op site written) (stored (state.inside (number_bound bind_)) n)
+    have fit := fitting correct permits (history.op site written) (readArg_set_word_self (state.inside (number_bound bind_)) n)
     obtain ⟨v,read,eq,full⟩ := computedWithin state norm (fun plan => plan.upper_on_visit seen) expr got
     rw [written] at ran
     cases ran

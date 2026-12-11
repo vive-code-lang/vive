@@ -5,13 +5,14 @@ import os
 from queue import Empty, LifoQueue
 import subprocess
 
-from manifest import encode
+from .manifest import encode
 
 
-def execute(argv, *, stdin=None):
-    run = subprocess.run(argv, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+def execute(argv, *, stdin=None, stdout=None, env=None):
+    run = subprocess.run(argv, stdin=stdin, stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE,
+                         env=env, text=True)
     if run.returncode:
-        raise ValueError(run.stderr.strip() or run.stdout.strip() or f"{argv[0]} failed")
+        raise ValueError(run.stderr.strip() or (run.stdout or "").strip() or f"{argv[0]} failed")
 
 
 @contextmanager

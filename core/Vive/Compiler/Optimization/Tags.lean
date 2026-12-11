@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.StorageFlow
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Facts
 
 /-! Track word values and vacancies using only successful writes and
 slots retained across operations. A word that might be vacant is inert

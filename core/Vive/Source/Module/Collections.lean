@@ -176,38 +176,46 @@ def Files.declarationCodes (files : Files) (external : Surface.Frame.Codes) (fil
     (index : Thunk DeclarationScopes := Thunk.mk fun _ => files.declarationIndex external) : Surface.Frame.Codes :=
   files.importCodes external file (index.map Prod.fst) (index.map fun i => i.2.get.getD file {})
 
-abbrev ExpandedTexts := List ((String × String) × Surface.Frame.Codes × Thunk (Except String (Option Surface.Frame.Expansion)))
+/-- Keep the authored text and the imported rows that produced its
+    expansion together. An expansion error is reported by the header reader. -/
+structure ExpandedSource where
+  file : String
+  source : String
+  codes : Surface.Frame.Codes
+  expansion : Thunk (Except String (Option Surface.Frame.Expansion))
+
+def ExpandedSource.expansion? (s : ExpandedSource) := s.expansion.get.toOption.join
 
 /-- Share each physical input's expansion between the dimension and header passes. -/
-def Files.expansions (files : Files) (available : FamilyMap) (external : Surface.Frame.Codes := {})
-    (templates : Surface.Frame.DeclarationFamilies := {})
-    (published := files.templateProviders templates available) : ExpandedTexts :=
-  let index := Thunk.mk fun _ => files.declarationIndex external templates available published
-  files.texts.map fun (file,src) =>
-    let imported := files.declarationCodes external file index
-    ((file,src), imported, Thunk.mk fun _ => expandFrame (some file) src (files.importedFamilies available file templates published) imported)
+def Files.expansions (files : Files) (templates : String → Surface.Frame.TemplateScope)
+    (imported : String → Surface.Frame.Codes) : List ExpandedSource :=
+  files.texts.map fun (file,source) =>
+    let codes := imported file
+    let expansion := Thunk.mk fun _ => expandFrame (some file) source (templates file) codes
+    {file,source,codes,expansion}
 
 /-- Index only the code families named as dimensions. Ordinary signatures
     can then use the same lexical type bindings as imported constructors. -/
-def Files.dimensions (files : Files) (sources : ExpandedTexts)
+def Files.dimensions (files : Files) (sources : List ExpandedSource)
     (external : Surface.Frame.Codes := {}) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
   let mut providers := #[]
   let mut requests := #[]
   let mut families : Std.HashSet String := {}
-  for ((file,src),_,expanded) in sources do
-    let dims := Headers.dimensions src fun _ => expanded.get.toOption.join.map (·.source)
-    if !dims.groups.isEmpty || (files.declaredModule? file).isSome then providers := providers.push (file,dims.groups,expanded)
+  for input in sources do
+    let dims := Headers.dimensions input.source fun _ => input.expansion?.map (·.source)
+    if !dims.groups.isEmpty || (files.declaredModule? input.file).isSome then
+      providers := providers.push (input,dims.groups)
     if dims.counts.isEmpty then continue
     for ts in dims.counts do
       families := Surface.Frame.Dimension.families ts families (fun n => dims.owned.names.getD n n)
-    requests := requests.push (file,dims)
+    requests := requests.push (input.file,dims)
   if requests.isEmpty then return {}
   let mut index : DeclarationIndex := {}
-  for (file,rows,expanded) in providers do
+  for (input,rows) in providers do
     let mut groups := rows
     if rows.any (fun r => staticCodes r.slice && (lineTokens r.slice)[2]?.any (families.contains ∘ r.qualify)) then
-      if let .ok (some e) := expanded.get then groups := Headers.groups e.source
-    index := index.add file (files.earlyProvider file groups families.contains)
+      if let some e := input.expansion? then groups := Headers.groups e.source
+    index := index.add input.file (files.earlyProvider input.file groups families.contains)
   let mut result := {}
   for (file,dims) in requests do
     let paths := Thunk.mk fun _ => reachableFiles files.dependencies file

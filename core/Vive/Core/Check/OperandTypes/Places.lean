@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Fields
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.References
 
 namespace Vive.Core.Check.OperandScope
 open Result

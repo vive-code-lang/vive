@@ -1,11 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.WordFacts
-import Vive.Core.Optimize.Elision.Stream
+import Vive.Core.Optimize.Loops.Ordered.Guards
 
 namespace Vive.Core.Loops.Arithmetic
-
-private def top := UInt64.size - 1
 
 /-- A mathematical upper bound `scale * parameter + bias`. A wrapping
     unsigned sum or product is at most its mathematical value. Coefficients
@@ -26,7 +24,7 @@ private def Upper.combine (op : Bin) (a b : Upper) : Option Upper := do
       guard (a.scale == 0 || b.scale == 0)
       some (a.scale*b.bias + b.scale*a.bias,a.bias*b.bias)
     | _ => none
-  guard (scale ≤ top && bias ≤ top)
+  guard (scale ≤ wordMax && bias ≤ wordMax)
   return ⟨parameter,scale,bias⟩
 
 private abbrev Memo := Std.HashMap SSA.Value (Option Upper)
@@ -55,7 +53,7 @@ private partial def project (p : CheckedProc) (r : Region) (w : SSA.Word) :
       | .step (.bin .band _ _ (.literal n)) .. | .step (.bin .band _ (.literal n) _) .. =>
         return some {bias := n.toNat}
       | .step (.bin .shr _ _ (.literal n)) .. =>
-        return some {bias := top >>> (n.toNat % 64)}
+        return some {bias := wordMax >>> (n.toNat % 64)}
       | .step (.bin .shl _ a (.literal n)) .. =>
         let some x ← read a | return none
         return x.combine .mul {bias := 1 <<< (n.toNat % 64)}
@@ -76,9 +74,9 @@ private structure Growth where
 
 /-- Every external entry supplies a seed. Join all backedges by taking
     the componentwise maximum of their nonnegative transfer functions. -/
-private def growth (defs : Definitions p) (r : Region) (v : SSA.Value) :
+private def growth (p : CheckedProc) (r : Region) (v : SSA.Value) :
     StateM Memo (Option Growth) := do
-  let some param := defs.joins[v]? | return none
+  let some param := p.graph.parameter? v | return none
   let mut g : Growth := {}
   for (edge,src) in param.incoming do
     if let .from pc _ := edge then
@@ -96,8 +94,8 @@ private def growth (defs : Definitions p) (r : Region) (v : SSA.Value) :
     nonzero value, so it takes at most a word's worth of iterations. -/
 private def Growth.visits (g : Growth) (bound : Nat) : Nat := Id.run do
   if g.seed > bound then return 0
-  if g.scale == 0 then return if g.bias ≤ bound then top else 1
-  if g.scale*g.seed + g.bias ≤ g.seed then return top
+  if g.scale == 0 then return if g.bias ≤ bound then wordMax else 1
+  if g.scale*g.seed + g.bias ≤ g.seed then return wordMax
   if g.scale == 1 then return (bound-g.seed)/g.bias+1
   let mut x := g.seed
   let mut visits := 0
@@ -107,20 +105,6 @@ private def Growth.visits (g : Growth) (bound : Nat) : Nat := Id.run do
   return visits
 
 open Optimizer.Elision.Stream (Fitted)
-
-structure Plan where
-  tests : Std.HashSet Nat := {}
-  maxLaps : Nat := UInt64.size-1
-  facts : Std.HashMap Nat Fitted := {}
-  deriving Inhabited
-
-def Plan.bounded (a : Plan) : Bool := a.maxLaps < top
-
-def Plan.highZero (a : Plan) (pc : Nat) : Bool :=
-  a.facts[pc]?.any (·.kind == .high)
-
-def Plan.taken (a : Plan) (pc : Nat) : Bool :=
-  a.tests.contains pc || a.facts[pc]?.any (·.kind != .high)
 
 /-- Recover a constant factor applied to a slot during this lap. Before
     entry, the stored product itself is already an invariant. -/
@@ -189,46 +173,51 @@ def select (defs : Definitions p) (r : Region) (spans : Array Span) : Plan := Id
     let some u := x.combine test.op y | continue
     let some v := u.parameter | continue
     if !growths.contains v then
-      let (g,m) := (growth defs r v).run memo
+      let (g,m) := (growth p r v).run memo
       growths := growths.insert v g
       memo := m
     let some g := growths[v]?.join | continue
-    let laps := if u.scale == 0 then top else g.visits ((top-u.bias)/u.scale)
+    let laps := if u.scale == 0 then wordMax else g.visits ((wordMax-u.bias)/u.scale)
     if laps > 1 then
       out := {out with tests := out.tests.insert pc, maxLaps := min out.maxLaps laps}
   return out
 
+private def translatedBase? (p : CheckedProc) (r : Region) (counter : SSA.Value) (i b : SSA.Word) :
+    Option (Arg × Int × Int) := do
+  let .use cursor := i | none
+  let (index,step) := factor p r cursor
+  guard (index == counter)
+  let .use start := b | none
+  let (base,scale) := factor p r start
+  match base with
+  | .param pc _ | .result pc .. => guard (!r.contains pc)
+  | .input _ => pure ()
+  | _ => none
+  return (← headerArg? p r base,scale,step)
+
+private def unscaled (s : Span) := s.scale == 1 && s.step == 1
+
+private def translatedAt? (p : CheckedProc) (r : Region) (counter : SSA.Value) (pc : Nat)
+    (a : Optimizer.Access) : Option Span := do
+  let (sum,unit) ← index? p r pc a
+  let .result defPC _ true := sum | none
+  let .step (.bin .add _ x y) .. := p.graph.sites[defPC]!.instruction | none
+  let (base,scale,step) ← translatedBase? p r counter x y <|> translatedBase? p r counter y x
+  guard (unit > 0 && scale > 0 && step > 0)
+  let s : Span := ⟨pc,a.owner,a.width,base,scale*unit,0,step*unit⟩
+  guard (s.scale < (UInt64.size : Int) && (unscaled s || s.step == (a.width : Int)))
+  return s
+
 /-- Recover `(base * scale + lap * step) * unit` for a zero-based cursor. -/
 def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
     Array Span := Id.run do
-  unless !t.postTest && t.phase == 0 && t.step == 1 && t.relation == .less do return #[]
+  unless t.UnitAscent do return #[]
   let some recu := f.recurrences.find? (·.home == t.counter) | return #[]
   unless recu.initial.all (·.2 == .literal 0) do return #[]
-  let base? : SSA.Word → SSA.Word → Option (Arg × Int × Int) := fun i b => do
-    let .use cursor := i | none
-    let (index,step) := factor p r cursor
-    guard (index == recu.value)
-    let .use start := b | none
-    let (base,scale) := factor p r start
-    match base with
-    | .param pc _ | .result pc .. => guard (!r.contains pc)
-    | .input _ => pure ()
-    | _ => none
-    return (← headerArg? p r base,scale,step)
-  let unscaled := fun (s : Span) => s.scale == 1 && s.step == 1
-  let address? := fun pc (a : Optimizer.Access) => do
-    let (sum,unit) ← index? p r pc a
-    let .result defPC _ true := sum | none
-    let .step (.bin .add _ x y) .. := p.graph.sites[defPC]!.instruction | none
-    let (base,scale,step) ← base? x y <|> base? y x
-    guard (unit > 0 && scale > 0 && step > 0)
-    let s : Span := ⟨pc,a.owner,a.width,base,scale*unit,0,step*unit⟩
-    guard (s.scale < (UInt64.size : Int) && (unscaled s || s.step == (a.width : Int)))
-    return s
   -- Version scaled streams together. A remaining indexed refusal in the
   -- hot lap can prevent native vectorization of the longer version.
   let (out,complete) := f.foldAccesses ((#[] : Array Span), true) fun (out,complete) pc a known =>
-    if known then (out,complete) else match address? pc a with
+    if known then (out,complete) else match translatedAt? p r recu.value pc a with
     | some hit => (out.push hit,complete)
     | none => (out,false)
   if complete then return out

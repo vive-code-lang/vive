@@ -93,11 +93,8 @@ inductive Op where
   | store (owner refSlot : Nat) (value : System.Arg)
   deriving Repr
 
-private def frame (types : List (Option Right)) (arms : Option System.Ctx × Option System.Ctx) :=
-  (arms.1.map (·,types), arms.2.map (·,types))
-
 private def checkedBase (op : System.Op) (t : Ctx) :=
-  (System.checkOp op t.1).map (frame t.2)
+  (System.checkOp op t.1).map (mapArms (·, t.2))
 
 def checkOp (t : Ctx) : Op → Option (Option Ctx × Option Ctx)
   | .sys op => checkedBase op t
@@ -184,9 +181,6 @@ private theorem bind_kind {s : Slots} {slot : Nat} {t : Right}
     | none => simp [slotTypes, hs] at h
     | some v => exact ⟨v, by simp [hs], by simpa [slotTypes, hs] using h⟩
 
-private theorem frame_pick (k : List (Option Right)) (arms : Option System.Ctx × Option System.Ctx)
-    (b : Bool) : pick (frame k arms) b = (pick arms b).map (·, k) := by cases b <;> rfl
-
 /-- A guarded operation calls the actual System primitive at the captured word
     offset. Failed identity/authority tests leave both memory and references intact. -/
 theorem guarded_store (s : State) (owner slot : Nat) (value : System.Arg) (e : Bool) :
@@ -213,7 +207,7 @@ private theorem base_sound (sys : Laws System.rules System.runtime System.model)
   cases base : System.checkOp op t.1 with
   | none => simp [checkedBase,base] at ok
   | some outs =>
-    have eq : frame t.2 outs = arms := by simpa [checkedBase,base] using ok
+    have eq : mapArms (·, t.2) outs = arms := by simpa [checkedBase,base] using ok
     subst arms
     rcases sys.primitive (d := d.2) (g := ()) (e := env) base rep.2.1 trivial with wait | ⟨b,z,_,u,raw,arm,typed,_,_⟩
     · cases hx : System.exec op s.rows env <;> simp [System.runtime,hx] at wait
@@ -223,20 +217,20 @@ private theorem base_sound (sys : Laws System.rules System.runtime System.model)
         obtain ⟨b',z'⟩ := pair
         simp [System.runtime,hx] at raw
         obtain ⟨rfl,rfl⟩ := raw
-        exact ⟨b', {s with rows := z'}, (u,t.2), by simp [liftBase,hx], by simp [frame_pick,arm],
+        exact ⟨b', {s with rows := z'}, (u,t.2), by simp [liftBase,hx], by simp [pick_mapArms,arm],
           rep.1, typed, rep.2.2⟩
 
 private theorem load_false {t : Ctx} (ok : checkedBase (.load dst owner (.lit v)) t = some arms) :
     pick arms false = some t := by
   simp only [checkedBase, System.checkOp] at ok
-  split at ok <;> simp [frame] at ok
+  split at ok <;> simp [mapArms] at ok
   subst arms
   rfl
 
 private theorem store_false {t : Ctx} (ok : checkedBase (.store owner (.lit v) arg) t = some arms) :
     pick arms false = some t := by
   simp only [checkedBase, System.checkOp] at ok
-  split at ok <;> simp [frame] at ok
+  split at ok <;> simp [mapArms] at ok
   subst arms
   rfl
 

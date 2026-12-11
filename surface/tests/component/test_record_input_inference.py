@@ -166,18 +166,13 @@ class RecordInputInference(unittest.TestCase):
                 self.assert_refused(identity)
 
 
-    def test_informed_assignment_alone_cannot_invent_private_entry_contract(self):
+    def test_closed_record_replacement_infers_a_private_parameter(self):
         baseline = fixture(self.case('P02-scalar-inferred'))
         altered = dict(baseline)
         altered['source.vive'] += (
             '\nassignment_only(value)->Count { value=Pair(0,false); return 0; }\n')
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(altered):
-                pass
-        self.assertEqual(caught.exception.code, 'S_INFERENCE')
-        # Existing echo has an exact Pair contract from calls/explicit return,
-        # so reassigning its local parameter remains an admitted snapshot.
-        with self.checked(baseline) as checked:
+        with self.checked(altered) as checked:
+            self.assertEqual(canonical_input(checked, 'assignment_only'), 'Pair')
             self.assertEqual(canonical_input(checked, 'echo'), 'Pair')
             export(checked, 'run')
             export(checked, 'run', calls='shared')

@@ -1,7 +1,8 @@
 """Inspect, preview or apply definition edits against the current checked program."""
 import argparse
 from collections import defaultdict
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -13,7 +14,8 @@ from surface.tools import edit
 from surface.tools.json_wire import encode
 
 
-BINARY = edit.ROOT / 'core/.lake/build/bin/viveCoverage'
+def reader(coverage):
+    return 'viveCoverage' if coverage else 'viveEdit'
 
 
 class Rejected(edit.EditError):
@@ -28,27 +30,31 @@ def exchange(process, data):
     line = process.stdout.readline()
     if not line:
         raise RuntimeError(f'editor closed its response stream (exit {process.wait()})')
-    row = json.loads(line)
+    row = json.loads(line, parse_int=lambda number: encode(int(number)))
     if 'diagnostic' in row:
         raise Rejected('E_ADMISSION', 'program did not pass admission', **row)
-    return encode(row)
+    return row
 
 
 class Program:
     """Keep compiler symbols inside one snapshot. Source selectors survive reordering."""
 
     def __init__(self, directory, report):
-        self.directory = directory
-        self.texts = {self.relative(p): text for p, text in report['files'].items()}
+        @cache
+        def relative(file):
+            return os.path.relpath(file, directory) if os.path.isabs(file) else file
+
+        self.texts = {relative(p): text for p, text in report['files'].items()}
         self.paths = {Path(p): Path(p).resolve() for p in report['paths']}
         self.symbols = {}
         self.rows = defaultdict(list)
+        self.public = defaultdict(list)
         self.spans = {}
         self.contracts = {}
         self.calls = defaultdict(set)
         self.interfaces = {}
         for row in report['procedures']:
-            file = self.relative(row['file'])
+            file = relative(row['file'])
             span = row['range']
             name = span['name'] if span else row['name']
             if span and row['name'].endswith('_' + name):
@@ -56,6 +62,8 @@ class Program:
             key = file + '::' + name
             self.symbols[row['symbol']] = key
             self.rows[key].append(row)
+            if row['contract']['public']:
+                self.public[row['name']].append(row)
             if span:
                 self.spans[key] = span
         for key, rows in self.rows.items():
@@ -67,26 +75,26 @@ class Program:
                 self.calls[key].update(self.symbols.get(s, s) for s in row['calls'])
             self.contracts[key] = contracts[0] if len(contracts) == 1 else {'instances': contracts}
         for row in report['interfaces']:
-            key = self.relative(row['file']) + '::' + row['range']['name']
+            key = relative(row['file']) + '::' + row['range']['name']
             if row['target'] in self.symbols:
                 self.spans[key] = row['range']
                 self.interfaces[key] = self.symbols[row['target']]
 
-    def relative(self, file):
-        return os.path.relpath(file, self.directory) if os.path.isabs(file) else file
+        self.names = defaultdict(list)
+        for key in self.spans:
+            self.names[key.partition('::')[2]].append(key)
 
     def select(self, name):
         if name in self.spans:
             return name
-        matches = [k for k in self.spans if k.endswith('::' + name)]
+        matches = self.names.get(name, ())
         if len(matches) != 1:
             raise Rejected('E_ENTRY', f'select one authored declaration for {name}', matches=sorted(matches))
         return matches[0]
 
     def entry(self, name):
         key = self.interfaces.get(name, name)
-        rows = self.rows.get(key) or [
-            r for group in self.rows.values() for r in group if r['name'] == name and r['contract']['public']]
+        rows = self.rows.get(key) or self.public.get(name, ())
         if len(rows) != 1:
             raise Rejected('E_ENTRY', f'select one procedure for {name}')
         return rows[0]['symbol']
@@ -96,7 +104,7 @@ class Program:
 
     def revision(self, key):
         span = self.spans[key]
-        text = self.texts[key.split('::')[0]]
+        text = self.texts[key.partition('::')[0]]
         target = self.interfaces.get(key, key)
         return dict(header=text[span['start']:span['body']], body=text[span['body']:span['stop']],
                     contract=self.contracts[target], calls={c: self.contracts.get(c) for c in sorted(self.calls[target])},
@@ -104,7 +112,10 @@ class Program:
 
 
 class Project:
-    def __init__(self, path, features):
+    def __init__(self, path, features, coverage):
+        self.command = [edit.ROOT / 'core/.lake/build/bin' / reader(coverage)]
+        if coverage:
+            self.command.append('--edit-index')
         self.path = path.resolve(strict=True)
         self.directory = self.path if self.path.is_dir() else self.path.parent
         self.packages = [] if self.path.suffix == '.vive' else editor.resolve(self.path, features)
@@ -115,7 +126,7 @@ class Project:
     def check(self, texts=None):
         overlay = [(str((self.directory / name).resolve()), text) for name, text in (texts or {}).items()]
         request = dict(file=str(self.path), packages=self.inputs, texts=overlay)
-        with subprocess.Popen([BINARY, '--edit-index'], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        with subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               text=True, encoding='utf-8') as proc:
             try:
                 report = exchange(proc, request)
@@ -140,10 +151,14 @@ class Project:
                 raise Rejected('E_STALE', f'source changed during validation: {file}')
 
     def targets(self, program):
-        public = {r['symbol']: key for key, rows in program.rows.items()
-                  for r in rows if r['contract']['public']}
-        qualified = {(r['origin'].partition('/')[0], r['name']): key
-                     for key, rows in program.rows.items() for r in rows if r['contract']['public']}
+        if not self.packages:
+            return {}
+        public, qualified = {}, {}
+        for name, rows in program.public.items():
+            for row in rows:
+                key = program.symbols[row['symbol']]
+                public[row['symbol']] = key
+                qualified[row['origin'].partition('/')[0], name] = key
         targets = {}
         for p in self.packages:
             for field, names in [('test', p.tests.items()), ('bin', p.binaries.items()),
@@ -157,7 +172,7 @@ class Project:
 
 def inspect(path, selectors=(), features=()):
     with edit.edit_lock():
-        project = Project(path, features)
+        project = Project(path, features, coverage=False)
         with project.check() as (current, _):
             project.verify(current)
             if not selectors:
@@ -170,20 +185,17 @@ def propose(program, edits):
     patches = defaultdict(list)
     targets, moves = {}, {}
     conflicts = []
-    for key, change in edits.items():
+    for key, (expected, change) in edits.items():
         file, _, name = key.partition('::')
         if file not in program.texts or not name:
             raise Rejected('E_ENTRY', f'select a loaded file and declaration: {key}')
         old = program.revision(key) if key in program.spans else None
-        if type(change) is not dict or 'expect' not in change or not isinstance(change['expect'], (dict, type(None))):
-            raise Rejected('E_ARGUMENT', f'{key} needs an expected revision')
-        if change['expect'] != old:
-            expected = change['expect']
+        if expected != old:
             fields = ['presence'] if expected is None or old is None else [
                 k for k in sorted(old.keys() | expected.keys()) if old.get(k) != expected.get(k)]
             conflicts.append(dict(entry=key, changed=fields, current=old))
             continue
-        actions = change.keys() - {'expect'}
+        actions = change.keys()
         if not actions:
             continue
         if old is None:
@@ -293,19 +305,33 @@ def impact(before, after, targets, moves):
 
 
 def combine(plans):
-    edits, checks = {}, []
+    """Pair each inspected revision with at most one distinct set of operations."""
+    revisions, changes, checks = {}, {}, []
     for plan in plans:
         if type(plan) is not dict or type(plan.get('edits')) is not dict or plan.keys() - {'edits', 'checks'}:
             raise Rejected('E_ARGUMENT', 'expected edits by selector and optional Reference checks')
-        for key, change in plan['edits'].items():
-            if key in edits and change != edits[key]:
+        for key, row in plan['edits'].items():
+            if type(row) is not dict:
+                raise Rejected('E_ARGUMENT', f'expected an edit object for {key}')
+            operations = row.copy()
+            if 'expect' in operations:
+                expected = operations.pop('expect')
+                if revisions.setdefault(key, expected) != expected:
+                    raise Rejected('E_CONFLICT', f'conflicting revisions for {key}')
+            current = changes.setdefault(key, {})
+            if current and operations and current != operations:
                 raise Rejected('E_CONFLICT', f'conflicting edits for {key}')
-            edits[key] = change
+            current.update(operations)
         checks.extend(plan.get('checks', ()))
+    edits = {}
+    for key, operations in changes.items():
+        if key not in revisions or not isinstance(revisions[key], (dict, type(None))):
+            raise Rejected('E_ARGUMENT', f'{key} needs an expected revision')
+        edits[key] = (revisions[key], operations)
     return edits, encode(checks)
 
 
-def evidence(project, before, after, targets, moves, checks, proc):
+def evidence(project, before, after, targets, moves, checks, proc, *, coverage):
     changes, bindings, callers, affected = impact(before, after, targets, moves)
     previous, current = project.targets(before), project.targets(after)
     missing = sorted(previous.keys() - current.keys())
@@ -314,15 +340,15 @@ def evidence(project, before, after, targets, moves, checks, proc):
     tests = [dict(package=pkg, test=name, entry=entry)
              for (pkg, kind, name), entry in current.items() if kind == 'test' and entry in affected]
     roots = [r['symbol'] for k in sorted(affected) for r in after.rows.get(k, ())
-             if r['contract']['public'] or k in targets]
+             if r['contract']['public'] or k in targets] if coverage else []
     trials = [(after.entry(case['entry']), [str(i) for i in case.get('inputs', [])]) for case in checks]
     observations = exchange(proc, dict(proofs=roots, checks=trials))
     results = []
     for case, observed in zip(checks, observations['checks'], strict=True):
         matches = json.dumps(observed, sort_keys=True) == json.dumps(case['expect'], sort_keys=True)
         results.append(dict(case, actual=observed, passed=matches and 'error' not in observed))
-    proofs = {s: dict(selector=after.symbols[s], **r.get('exports', [r])[0])
-              for s, r in observations['proofs'].items()}
+    proofs = {name: dict(selector=after.symbols[name], **row)
+              for name, row in observations['proofs'].items()} if coverage else None
     modes = {k: after.arithmetic(k) for k in targets if k in after.spans and after.arithmetic(k)}
     result = dict(checked=dict(files=sorted(after.texts), procedures=len(after.symbols)),
                   changed_contracts=changes, changed_calls=bindings, affected_callers=callers,
@@ -333,20 +359,25 @@ def evidence(project, before, after, targets, moves, checks, proc):
     return result
 
 
-def apply(path, *plans, preview=False, features=()):
+def apply(path, *plans, preview=False, features=(), coverage=True):
     edits, checks = combine(plans)
     with edit.edit_lock():
-        project = Project(path, features)
-        with project.check() as (before, _):
-            updated, targets, moves = propose(before, edits)
+        project = Project(path, features, coverage=coverage)
         files = {}
-        for name, text in updated.items():
-            file = project.directory / name
-            old, info = edit.read_source(file)
-            files[file] = (old, text.encode(), info)
-        with project.check(before.texts | updated) as (after, proc):
+        with ExitStack() as compiler:
+            before, proc = compiler.enter_context(project.check())
+            updated, targets, moves = propose(before, edits)
+            after = before
+            if updated:
+                # Only one compiler needs to keep a checked program alive at a time.
+                compiler.close()
+                for name, text in updated.items():
+                    file = project.directory / name
+                    old, info = edit.read_source(file)
+                    files[file] = (old, text.encode(), info)
+                after, proc = compiler.enter_context(project.check(before.texts | updated))
             verify_definitions(before, after, targets, moves)
-            result = evidence(project, before, after, targets, moves, checks, proc)
+            result = evidence(project, before, after, targets, moves, checks, proc, coverage=coverage)
 
         def verify():
             project.verify(before)
@@ -361,21 +392,30 @@ def apply(path, *plans, preview=False, features=()):
         return dict(status='preview' if preview else 'applied', files=sorted(updated), **result)
 
 
-def main(argv=None):
+def options(argv):
     parser = argparse.ArgumentParser(prog='./dev edit', description=__doc__)
     parser.add_argument('action', choices=('inspect', 'preview', 'apply'))
     parser.add_argument('root', type=Path, help='entry .vive file, package directory or vive.toml')
     parser.add_argument('args', nargs='*', metavar='SELECTOR|PLAN')
     parser.add_argument('--feature', action='append', default=[])
+    parser.add_argument('--no-coverage', action='store_false', dest='coverage',
+                        help='omit per-procedure proof reports during preview or apply')
     args = parser.parse_intermixed_args(argv)
+    if args.action == 'inspect':
+        args.coverage = False
+    elif not args.args:
+        parser.error('provide one or more plans, or - for stdin')
+    return args
+
+
+def execute(args):
     try:
         if args.action == 'inspect':
             result = inspect(args.root, args.args, args.feature)
         else:
-            if not args.args:
-                parser.error('provide one or more plans, or - for stdin')
             plans = [json.loads(sys.stdin.read() if arg == '-' else Path(arg).read_text()) for arg in args.args]
-            result = apply(args.root, *plans, preview=args.action == 'preview', features=args.feature)
+            result = apply(args.root, *plans, preview=args.action == 'preview',
+                           features=args.feature, coverage=args.coverage)
         print(json.dumps(result, ensure_ascii=False, separators=(',', ':')))
         return 0
     except edit.EditError as error:
@@ -388,6 +428,10 @@ def main(argv=None):
         return 3
     print(json.dumps(result, ensure_ascii=False), file=sys.stderr)
     return 2
+
+
+def main(argv=None):
+    return execute(options(argv))
 
 
 if __name__ == '__main__':

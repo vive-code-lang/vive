@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Expression.Framed
 import Vive.Compiler.ProofReport.Fields
-import Vive.Compiler.Correspondence.Framed
+import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.ResidentEdit.Report
 import Vive.Compiler.Correspondence.SlicePair.Report
-import Vive.Compiler.Correspondence.Whole
+import Vive.Compiler.Correspondence.Reader
 import Vive.Compiler.Correspondence.Iteration.Report
 import Vive.Compiler.Correspondence.Tables.Report
 import Vive.Compiler.Correspondence.Move
@@ -121,7 +122,7 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     Its unbounded loop relation is independent of the generated commands. -/
 private def lexical (catalog : Catalog) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector))
-    (types : ProofReport.TypeProof graph q.decl.name) : Value :=
+    (types : Typing.CheckResult graph q.decl.name) : Value :=
   let equivalent := fun theorems claims assumptions =>
     ProofReport.withField (proved theorems claims assumptions) "direction" (encode "equivalence")
   match proof with
@@ -394,12 +395,6 @@ private def framed {v : Selection.Validation src linked graph named root}
     | .error e => unsupported entry e
   return [("sourceFramed",status)]
 
-structure Reader where
-  packageInput : Bool
-  catalog : Catalog
-  src : Selection.Inputs
-  input : Checked
-
 def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (checks : ProofReport.EntryChecks graph q.decl.name)
     (packet := Lexical.packetCheck reader.catalog graph named q.decl.name) : List (String × Value) := Id.run do
@@ -423,15 +418,6 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
       let extra := if scheduled then some (schedule q.decl cert) else none
       return framed cert q.decl ++ report_ (selected packageInput) (whole cert) true extra ++ Iteration.report cert ++ ResidentEdit.report cert ++ SlicePair.report cert
 
-def report (files : Option Source.Files) (input : Checked) : Reader :=
-  let catalog := match files with
-    | some f => fileCatalog f input
-    | none => Catalog.ofProgram input fun _ => .ok none
-  ⟨false,catalog,Selection.standalone input,input⟩
-
-def reportPackage (units : List Package.Unit) (sources : List Package.Admitted) (input : Checked) : Reader :=
-  ⟨true,packageCatalog sources input units,Selection.packages units,input⟩
-
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do
   let q ← before.procedure entry
   match Move.certify before after rename entry with
@@ -454,12 +440,6 @@ private theorem framed_skip {v : Selection.Validation src linked graph named roo
     (cert : Whole.Certificate catalog v) (d : Proc) : (framed cert d).lookup "sourceProgram" = none := by
   simp only [framed]
   split <;> (first | rfl | split <;> rfl)
-
-/-- The validation performed for the sourceProgram claim. -/
-def Reader.ProgramValidated (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc) : Prop :=
-  (q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone) ∧
-  ∃ v, Selection.validate r.src r.input graph named q.decl.name = .ok v ∧
-  ∃ cert, Whole.certify r.catalog v = .ok cert
 
 theorem Reader.program_verdict (r : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (checks : ProofReport.EntryChecks graph q.decl.name) (tail : List (String × Value))

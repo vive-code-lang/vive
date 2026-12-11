@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.IterationProof
 import Vive.C.Scalar.Ordered.Guard
-import Vive.Core.Optimize.Loops.Iteration
 import ViveProofs.Renderer.Words.Algebra
 
 /-! C's conditional converts the inactive int literal zero to uint64_t.

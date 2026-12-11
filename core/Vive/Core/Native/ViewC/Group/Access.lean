@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Intervals
 import Vive.Core.Native.ViewC.Group.Routing
-import Vive.Core.RangeBounds
+import Vive.Core.Range.Select
 import Vive.Core.Optimize.Elision
+import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.Optimize.Elision.Retention
 
 /-! Recover omitted tests at the exact access of the selected graph.
@@ -41,10 +43,10 @@ def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q
     localSites := Thunk.mk fun _ =>
       let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.get.inputs q
       let sites := q.code.toList.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc
-      let regions := (Loops.discover q).regions
-      let hints := if regions.isEmpty then {} else
-        let defs := Loops.Definitions.build q
-        Elision.hintsOf (regions.map (defs.facts ·))
+      let info := Loops.discover q
+      let hints := if info.regions.isEmpty then {} else
+        let defs := Loops.Definitions.build q (.standalone q) info
+        Elision.hintsOf (info.regions.map (defs.facts ·))
       Elision.selectSites q frames {} hints sites.toArray
     groups := Thunk.mk fun _ => FixedGroups.Preflight.analyze q
     ranges := Thunk.mk fun _ => Range.select q

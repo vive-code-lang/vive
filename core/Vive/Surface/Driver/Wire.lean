@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.InputArity
 import Lean.Data.Json
 import Vive.Surface.Types
 import Vive.Surface.Operations.Diagnostics
@@ -28,8 +29,15 @@ private def safeInteger : Int := 2^53-1
 def integerJson (number : Int) : Json :=
   if -safeInteger ≤ number && number ≤ safeInteger then toJson number else .str (toString number)
 
-private def inputError (path : String) (site : Site) (message : String) : Except String α :=
+def inputError (path : String) (site : Site) (message : String) : Except String α :=
   failAt path site "S_INPUT" message
+
+def inputResult (path : String) (site : Site) : Except String α → Except String α
+  | .ok value => .ok value
+  | .error reason => inputError path site reason
+
+def wrongInputCount (fn : CheckedFunction) (given : Nat) : Except String α :=
+  inputError fn.path fn.decl.name.toSite (inputArityError fn.decl.name.text (fn.params.toList.map Prod.fst) given)
 
 /-- Decode a canonical integer before choosing the carrier from the declared type. -/
 def inputInteger? (v : Json) : Option Int := do
@@ -62,8 +70,7 @@ def bindWord (types : TypeEnv) (path : String) (s : Site) (ty : Ty) (v : Json) :
 
 def boundWords (types : TypeEnv) (fn : CheckedFunction) (args : Array Json) : Except String (Array UInt64) := do
   let s := fn.decl.name.toSite
-  if args.size != fn.params.size then
-    inputError fn.path s s!"entry needs {fn.params.size} input values"
+  if args.size != fn.params.size then wrongInputCount fn args.size
   let values ← (fn.params.zip args).mapM fun ((_,ty),v) => bindWord types fn.path s ty v
   unless types.isScalar fn.result do
     failAt fn.path s "S_UNSUPPORTED" "standalone execution requires a scalar result; use emit-core-export for a structured boundary"

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Pipeline
+import Vive.Surface.Pipeline.Lower
 
 /-! The physical layout of a source body carries exactly its
     selected symbol and visibility. A later row with the same

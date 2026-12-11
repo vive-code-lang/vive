@@ -1,51 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Ordered.Body
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.WordPath
 
 namespace Vive.Core.Loops.Ordered
-
-inductive FillInput where
-  | byte (value : Arg)
-  | field (layout : ByteLayout) (value : Arg)
-  deriving BEq, Inhabited
-
-def FillInput.patternBytes := 16
-def FillInput.copiesPerBlock := 8
-def FillInput.blockBytes := patternBytes * copiesPerBlock
-
-inductive Transfer where
-  | copy (source : Span)
-  | fill (input : FillInput)
-  deriving Inhabited
-
-inductive Destination where
-  | view (span : Span)
-  | append (buffer : Nat)
-  deriving Inhabited
-
-def Destination.width : Destination → Nat
-  | .view s => s.width
-  | .append _ => 1
-
-inductive Remainder where
-  | lastLap
-  | done
-  | lastOffset (slots : List Nat)
-  | copied (layout : ByteLayout) (slots : List Nat)
-  deriving BEq, Inhabited
-
-/-- A contiguous copy leaves its final loaded value at the last destination,
-    even when overlapping ranges propagate earlier writes. -/
-structure Bulk where
-  transfer : Transfer
-  destination : Destination
-  advances : List (Nat × Int)
-  remainder : Remainder
-  disjoint : Bool := false
-  deriving Inhabited
-
-def Bulk.complete (b : Bulk) : Bool := !(b.remainder matches .lastLap)
 
 private inductive Origin where
   | entry (arg : Arg) | loaded (pc : Nat) | computed (pc : Nat) | vacant
@@ -74,12 +33,6 @@ private def Lap.value (lap : Lap) : Arg → Origin
 
 private def Lap.write (lap : Lap) (dst : Nat) (value : Origin) : Lap :=
   {lap with written := lap.written.insert dst, values := lap.values.set! dst value}
-
-/-- A load zero-extends the encoded field. Keep its identity through
-    a conversion only when every possible loaded value survives. -/
-def preservesLoad (layout : ByteLayout) (src : IntRep) (dst : IntDomain) : Bool :=
-  let hi : Int := layout.maxValue.toNat
-  hi ≤ src.upper && dst.lo ≤ 0 && hi ≤ dst.hi
 
 private def Lap.cast (s : Lap) (d : Nat) (a : Arg) (src : IntRep) (dst : IntDomain) : Option Lap := do
   let some (pc,layout) := s.read | none
@@ -177,13 +130,6 @@ def bulk? (p : CheckedProc) (r : Region) (f : Facts p) (trip : Trip) (spans : Ar
       .copied layout rest
     else .lastLap
   return ⟨transfer,destination,advances,remainder,false⟩
-
-/-- Appending uses unused capacity beyond the live extent. Only independent
-    allocation origins can discharge its overlap guard statically. -/
-def Bulk.appendPair? (b : Bulk) : Option (Nat × Nat) := do
-  let .copy source := b.transfer | none
-  let .append dest := b.destination | none
-  return (source.view,dest)
 
 def Bulk.withBackings (b : Bulk) (origins : Backings p) (header : Nat) : Bulk := Id.run do
   let some (src,dst) := b.appendPair? | return b

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface.Declaration
+import Vive.Surface.Frame.CallScope.Index
 
 /-! An interface introduces ordinary logical methods. Their first parameter
     selects an implementation and the remaining parameters name its associated

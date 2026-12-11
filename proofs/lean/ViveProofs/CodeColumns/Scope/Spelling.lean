@@ -26,6 +26,9 @@ private theorem before (h : Name k) : '<' ∉ k.toList := h.excludes (by
 
 private theorem noColon (w : WordWidth) : ':' ∉ (type_ w).toList := by cases w <;> decide
 private theorem noOpen (w : WordWidth) : '<' ∉ (type_ w).toList := by cases w <;> decide
+private theorem storageName (w : WordWidth) : WordWidth.storageName (type_ w) = type_ w := by
+  cases w <;> decide
+
 private theorem unsigned (w : WordWidth) : (type_ w).startsWith "u" := by
   apply (Text.startsWith_iff ..).mpr
   exact ⟨(suffix w).toList,rfl⟩
@@ -58,11 +61,11 @@ theorem annotated (w : WordWidth) (family : Name f) (mask := false) :
     (Text.splitOn_two _ '<').mpr ⟨by simp [spec],noOpen w,by simp; exact less⟩
   have end_ : (familyName f mask ++ ">").endsWith ">" :=
     (Text.endsWith_iff ..).mpr ⟨(familyName f mask).toList,by simp⟩
-  simp [storage,split_,end_,unsigned,cut,familyRole_name family mask,(name_iff _).mpr family]
+  simp [storage,split_,storageName,end_,unsigned,cut,familyRole_name family mask,(name_iff _).mpr family]
 
 theorem basic (w : WordWidth) : storage (type_ w) = (type_ w,none) := by
   have split_ : (type_ w).splitOn "<" = [type_ w] := (Text.splitOn_one _ '<').mpr ⟨rfl,noOpen w⟩
-  simp [storage,split_]
+  simp [storage,split_,storageName]
 
 theorem normalized (col : Name k) (family : Name f) (mask := false) :
     Assign (named k w f mask) (ordinary k w,some (f,mask)) := by

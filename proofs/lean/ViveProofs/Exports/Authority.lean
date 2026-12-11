@@ -17,28 +17,24 @@ open Vive.Core
 open Vive.Compiler.Rendered (Request)
 open Vive.Compiler.Rendered.Authority
 
-private theorem leaves (p : CheckedProc) : leaf p ⊆ trusted ↔ LeafGrants trusted p := by
-  unfold leaf LeafGrants
+private theorem origin (p : CheckedProc) : p.providerGrants ⊆ trusted ↔
+    (∀ s, p.decl.foreignSymbol = some s → p.decl.origin ∈ trusted) ∧ LeafGrants trusted p := by
+  unfold CheckedProc.providerGrants Proc.foreignSymbol LeafGrants
   cases p.decl.nativeLeaf with
   | none => simp
   | some t => cases t <;> simp [List.Subset] <;> rfl
 
-private theorem origin (p : CheckedProc) : origins p ⊆ trusted ↔
-    (∀ s, p.decl.foreignSymbol = some s → p.decl.origin ∈ trusted) ∧ LeafGrants trusted p := by
-  simp only [←leaves,origins]
-  cases p.decl.foreignSymbol <;> simp [List.Subset]
-
 private theorem storage_iff (p : Checked) : StorageGrants trusted p ↔
     ∃ names, storage p = .ok names ∧ names ⊆ trusted := by
-  unfold StorageGrants storage
+  unfold StorageGrants storage Checked.storageProviders
   cases found : StorageProvider.required? p.records with
-  | none => simp [pure,Except.pure]
+  | none => simp [pure,Except.pure,Except.map,StorageProvider.hostOrigins]
   | some select =>
     cases taken : select (p.procs.flatMap fun q => q.decl.slots.map (·.ty)) with
-    | error why => simp [taken,bind,Except.bind]
+    | error why => simp [taken,Except.map]
     | ok pairs =>
       simp only [Option.some.injEq,forall_eq',taken,Except.ok.injEq,exists_eq_left',pure_bind]
-      simp [pure,Except.pure,bind,Except.bind]
+      simp [Except.map]
       constructor
       · intro h s mem
         obtain ⟨r,a,got,host,rfl⟩ := hostOrigins_iff.mp mem
@@ -46,10 +42,12 @@ private theorem storage_iff (p : Checked) : StorageGrants trusted p ↔
       · exact fun h r a got host => h (hostOrigins_iff.mpr ⟨r,a,got,host,rfl⟩)
 
 private theorem collected (procs : List CheckedProc) (names : List String) :
-    (procs.flatMap origins ++ names).eraseDups ⊆ trusted ↔ (∀ q ∈ procs, origins q ⊆ trusted) ∧ names ⊆ trusted := by
+    (procs.flatMap CheckedProc.providerGrants ++ names).eraseDups ⊆ trusted ↔
+      (∀ q ∈ procs, q.providerGrants ⊆ trusted) ∧ names ⊆ trusted := by
   constructor
   · intro h
-    have kept : procs.flatMap origins ++ names ⊆ trusted := fun x hx => h ((Packages.mem_eraseDups ..).mpr hx)
+    have kept : procs.flatMap CheckedProc.providerGrants ++ names ⊆ trusted :=
+      fun x hx => h ((Packages.mem_eraseDups ..).mpr hx)
     exact ⟨fun _ hq _ hx => kept (List.mem_append_left _ (List.mem_flatMap.mpr ⟨_,hq,hx⟩)),
       fun _ hx => kept (List.mem_append_right _ hx)⟩
   · rintro ⟨foreign_,policy⟩ x hx

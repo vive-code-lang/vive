@@ -18,18 +18,18 @@ Open the [sum program](spec/examples/sum.vive). Its public function `sum_to(n: C
 ./vive api surface/spec/examples/sum.vive --entry sum_to
 ```
 
-`check` lowers the module and reports one checked Core procedure. `api` shows the public function’s parameter, result and numeric domains. To evaluate the function, supply its arguments in declaration order as a JSON array.
+`check` lowers the module and reports one checked Core procedure. `api` shows the public function’s parameter, result and numeric domains. To evaluate the function, supply its arguments in declaration order.
 
 <!-- vive:run -->
 ```sh
-./vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[20]'
+./vive run surface/spec/examples/sum.vive --entry sum_to --inputs 20
 ```
 
 ```json
 {"value":210,"status":"ok"}
 ```
 
-Try `[10]` to get 55. With `[21]`, the input exceeds `Count`, so the program returns `{"status":"trap"}` and the command exits with status 1. To change the calculation in your own file, follow [Your first program](../docs/first-program.md). For a native executable or a C function that accepts a new count on every call, continue with [Build and export](BUILDING.md).
+Try `10` to get 55. With `21`, the input exceeds `Count`, so the program returns `{"status":"trap"}` and the command exits with status 1. To change the calculation in your own file, follow [Your first program](../docs/first-program.md). For a native executable or a C function that accepts a new count on every call, continue with [Build and export](BUILDING.md).
 
 ## Find how to call a procedure
 
@@ -40,6 +40,9 @@ Use `signature` in the file where you are writing the call. It reports the decla
 ```
 
 In [this example](../core/tests/integration/source_forms/logical_calls.vive), `low, high = pair(x)` binds the results in their declared order. The explicit form `invoke pair(low, x, high) else refused` passes the places in frame order and branches to `refused` on failure. See [querying a file or package](BUILDING.md#inspect-a-call) for imports and generic procedures.
+
+To read the checked body and its callees in a checkout, use
+[`./vive context FILE --entry NAME --dependencies`](EDITING.md#selected-function-context).
 
 ## Choose a guide
 

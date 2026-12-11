@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Policy
 import Vive.Compiler.Correspondence.Marked.Validation
-import Vive.Compiler.Correspondence.Expression
-import Vive.Compiler.Correspondence.Selection
+import Vive.Compiler.Correspondence.Expression.Source
+import Vive.Compiler.Correspondence.Selection.Instances
 
 /-!
 # Reading a prefix of marked Surface acquisitions
