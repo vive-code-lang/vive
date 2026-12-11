@@ -426,7 +426,10 @@ file. A group accepts sibling names and relative paths, each with an
 optional `.vive` suffix. It has the same visibility and order as the
 individual file imports. `imports channel` loads `channel.vive`.
 Use `import` for a protocol or module alias. Write file groups outside
-templates.
+templates. A physical file path can use double quotes and JSON string
+escapes in line-based or braced source. For example, write
+`import "my files/rows.vive"` on its own line, or end the same import
+with a semicolon inside a brace module.
 
 A line-based caller can use `import alpha as left` and `import beta as right`
 when both modules export a value function named `value`. The

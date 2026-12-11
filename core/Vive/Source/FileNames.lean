@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Paths
+import Vive.Source.PathLiteral
 import Vive.Source.Procedure
 import Vive.Source.Comments
 import Vive.Source.Targets
@@ -25,23 +26,23 @@ def FileImport.parse? (line : Nat) : List String → Option FileImport
 def FileImport.group? (line : Nat) (public_ : Bool) (names : List String) : Option (Array FileImport) :=
   if !names.isEmpty && names.all (fun n => Identifier.valid n true || FileImport.isPath n) then
     some (names.toArray.map fun n =>
-      let path := if n.endsWith ".vive" then n else n ++ ".vive"
+      let path := PathLiteral.fileName n
       ⟨path,none,line,public_⟩)
   else none
 
 /-- Discovery and declaration lowering agree on the files in a source row.
     Each dependency keeps its defining path when the caller re-exports it. -/
-def fileGroup? (r : Rows.Row) : Option (Array FileImport) :=
-  match lineTokens r.slice with
+def fileGroup? (r : Rows.Row) : Option (Array FileImport) := do
+  match ← (PathLiteral.read (lineTokens r.slice)).toOption with
   | "imports" :: names => FileImport.group? r.number false names
   | "pub" :: "imports" :: names => FileImport.group? r.number true names
   | ["pub","import",name] => (FileImport.parse? r.number ["import",name]).map fun dep =>
     #[{dep with public_ := true}]
   | _ => none
 
-def FileImport.fromRow (r : Rows.Row) : Option FileImport :=
+def FileImport.fromRow (r : Rows.Row) : Option FileImport := do
   if (r.slice.trimLeft.dropPrefix? "import".toSubstring).isSome then
-    FileImport.parse? r.number (lineTokens r.slice)
+    FileImport.parse? r.number (← (PathLiteral.read (lineTokens r.slice)).toOption)
   else none
 
 def FileImport.batch? (r : Rows.Row) : Option (Array FileImport) :=

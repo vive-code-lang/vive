@@ -151,6 +151,8 @@ Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub
 
 ### Importing files, modules and procedures
 
+If a file path contains spaces, parentheses or a comment marker, put it in double quotes. For example, write `import "my files/rows.vive"` or `imports bounds "my files/rows.vive"`. The path uses JSON string escapes, as it does in a brace module.
+
 At the left margin, `imports bounds detail/rows` expands to `import bounds.vive` and `import detail/rows.vive` in that order. Each member is a sibling file name or a relative path. The `.vive` suffix is optional on each member. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, `imports channel` loads `channel.vive`, and `import channel` selects the built-in protocol.
 
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)

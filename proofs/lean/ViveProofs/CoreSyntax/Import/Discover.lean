@@ -16,13 +16,29 @@ theorem fromRow_iff (src : Authored text r) (visible : ¬Comments.Masked text r.
   constructor
   · intro hit
     split at hit
-    · exact ⟨visible,_,(src.words _).mp rfl,(form_iff _).mp hit⟩
+    · cases read : Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) with
+      | error _ => simp [read,Except.toOption] at hit
+      | ok ws =>
+        simp only [read,Except.toOption,bind,Option.bind] at hit
+        exact ⟨visible,_,(src.words _).mp rfl,ws,read,(form_iff _).mp hit⟩
     · cases hit
   · intro w
     rw [if_pos (w.prefix src)]
-    obtain ⟨_,ws,lex,form⟩ := w
-    rw [(src.words ws).mpr lex]
+    obtain ⟨_,ws,lex,_,read,form⟩ := w
+    rw [(src.words ws).mpr lex,read]
     exact (form_iff _).mpr form
+
+/-- A quoted file name contributes the decoded path on its original row. -/
+theorem quoted_file (src : Authored text r) (visible : ¬Comments.Masked text r.number)
+    (lex : Unicode.Sentence r.slice.toString.toList ["import",raw])
+    (start : raw.startsWith "\"") (json : (Lean.Json.parse raw).bind Lean.Json.getStr? = .ok name)
+    (valid : Path name) : FileImport.fromRow r = some ⟨name,none,r.number,false⟩ := by
+  apply (fromRow_iff src visible).mpr
+  refine ⟨visible,_,lex,["import",name],?_,.direct valid⟩
+  change Vive.Source.PathLiteral.quoted raw = .ok name at json
+  simp [Vive.Source.PathLiteral.read,Vive.Source.PathLiteral.operand,start,json,
+    Except.mapError,bind,Except.bind,pure,Except.pure]
+  rfl
 
 inductive Select (read : α → β → Prop) : List α → List β → Prop where
   | nil : Select read [] []
@@ -60,20 +76,22 @@ private theorem select_iff (pick : α → Option β) (read : α → β → Prop)
 
 def Grouped (text : String) (r : Row) (deps : List FileImport) :=
   ¬Comments.Masked text r.number ∧ fileGroupDirective r.slice ∧
-  ∃ ws, Unicode.Sentence r.slice.toString.toList ws ∧ Group r.number ws deps
+  ∃ ws, Unicode.Sentence r.slice.toString.toList ws ∧ WrittenGroup r.number ws deps
 
 def Batch (text : String) (r : Row) (deps : List FileImport) :=
   (∃ d, Written text r d ∧ deps = [d]) ∨ Grouped text r deps
 
 theorem Batch.number (h : Batch text r deps) (mem : d ∈ deps) : d.line = r.number := by
-  rcases h with ⟨single,h,rfl⟩ | ⟨_,_,_,_,group⟩
+  rcases h with ⟨single,h,rfl⟩ | ⟨_,_,_,_,_,_,group⟩
   · rw [List.mem_singleton.mp mem]; exact h.number
   · exact group.number mem
 
 private theorem disjoint (src : Authored text r) (s : Written text r d) (g : Grouped text r deps) : False := by
-  obtain ⟨_,ws,lex,shape⟩ := s
-  obtain ⟨_,_,_,group,form⟩ := g
-  have eq := ((src.words _).mpr lex).symm.trans ((src.words _).mpr group)
+  obtain ⟨_,_,lex,_,read,shape⟩ := s
+  obtain ⟨_,_,_,group,_,other,form⟩ := g
+  rw [←(src.words _).mpr lex] at read
+  rw [←(src.words _).mpr group] at other
+  have eq := Except.ok.inj (read.symm.trans other)
   cases shape <;> cases form <;> simp at eq
 
 def pick (text : String) (r : Row) :=

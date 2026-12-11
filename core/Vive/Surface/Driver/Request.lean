@@ -64,7 +64,7 @@ private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let to := (← outputDir r).getD (← IO.currentDir)
   let imports ← p.providerFiles.mapM fun file => do
     let abs ← if ← file.pathExists then IO.FS.realPath file else pure file
-    return "import " ++ Program.relativeImport abs to
+    return "import " ++ Source.PathLiteral.render (Program.relativeImport abs to)
   let (body,rows) ← IO.ofExcept <| match p.operations with
     | some ops => Operations.Unit.emit <$> ops.member entry
     | none => do

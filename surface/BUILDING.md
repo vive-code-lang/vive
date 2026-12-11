@@ -269,7 +269,7 @@ out=$(mktemp -d)
 ./vive check "$out/direct.vive"
 ```
 
-The first command checks `triple` against the provider declaration. The final command checks the emitted client and its calls. Keep the output in place while checking it because its provider imports are relative to the destination. To exercise the result in a host, follow the [multi-output example](tests/libraries/multi-output/admission/CANDIDATE.md) and [test guide](TESTING.md).
+The first command checks `triple` against the provider declaration. The final command checks the emitted client and its calls. Keep the output in place while checking it because its provider imports are relative to the destination. The compiler quotes paths containing spaces or comment markers, as in `import "my files/provider.vive"`. To exercise the result in a host, follow the [multi-output example](tests/libraries/multi-output/admission/CANDIDATE.md) and [test guide](TESTING.md).
 
 ## Compose resource and value modules
 

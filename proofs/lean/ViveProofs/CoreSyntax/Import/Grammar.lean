@@ -42,11 +42,55 @@ theorem form_iff (line : Nat) : FileImport.parse? line ws = some dep ↔ Form li
 
 theorem Form.number (h : Form n ws dep) : dep.line = n := by cases h <;> rfl
 
+/-- The line grammar preserves quote delimiters. Decode path positions before
+    testing the import form, retaining the original words as lexical evidence. -/
+def Decoded (raw : List String) (shape : List String → Prop) :=
+  ∃ words, Vive.Source.PathLiteral.read raw = .ok words ∧ shape words
+
+open Vive.Source.PathLiteral in
+private theorem operands_plain {names : List String} (h : ∀ w ∈ names, ¬w.startsWith "\"") :
+    names.mapM (operand true) = .ok names := by
+  induction names with
+  | nil => rfl
+  | cons name names ih =>
+    simp only [List.forall_mem_cons] at h
+    simp [List.mapM_cons,operand,h.1,ih h.2,bind,Except.bind,pure,Except.pure]
+
+open Vive.Source.PathLiteral in
+/-- Without a quoted path, the original token grammar applies unchanged. -/
+theorem read_plain {raw : List String} (h : ∀ w ∈ raw, ¬w.startsWith "\"") : read raw = .ok raw := by
+  unfold Vive.Source.PathLiteral.read
+  split
+  · simp only [List.forall_mem_cons] at h
+    rw [read_plain h.2]; rfl
+  · simp only [List.forall_mem_cons] at h
+    simp [operand,h.2.1,pure,Except.pure]; rfl
+  · simp only [List.forall_mem_cons] at h
+    rw [operands_plain h.2]; rfl
+  · rfl
+termination_by raw.length
+
+private theorem mapped {f : α → List String} {result : Except String α}
+    (ok : f <$> result = .ok words) : ∃ a, f a = words := by
+  cases result with
+  | error _ => cases ok
+  | ok a => exact ⟨a,Except.ok.inj ok⟩
+
+theorem decoded_head (ok : Vive.Source.PathLiteral.read raw = .ok words) :
+    raw.head? = words.head? := by
+  unfold Vive.Source.PathLiteral.read at ok
+  split at ok
+  · obtain ⟨_,rfl⟩ := mapped ok; rfl
+  · obtain ⟨_,rfl⟩ := mapped ok; rfl
+  · obtain ⟨_,rfl⟩ := mapped ok; rfl
+  · cases ok; rfl
+
 def Written (text : String) (r : Row) (dep : FileImport) :=
-  ¬Comments.Masked text r.number ∧ ∃ ws, Sentence r.slice.toString.toList ws ∧ Form r.number ws dep
+  ¬Comments.Masked text r.number ∧ ∃ ws, Sentence r.slice.toString.toList ws ∧
+    Decoded ws (fun words => Form r.number words dep)
 
 theorem Written.number (h : Written text r dep) : dep.line = r.number := by
-  obtain ⟨_,_,_,form⟩ := h
+  obtain ⟨_,_,_,_,_,form⟩ := h
   exact form.number
 
 private theorem spelling (lex : Sentence src ws) (hit : ws.head? = some "import") :
@@ -80,8 +124,8 @@ theorem Written.prefix (h : Written text r dep) (a : Authored text r) :
     unfold window
     have end_ : r.slice.stopPos.byteIdx = r.slice.startPos.byteIdx + width r.slice.toString.toList := a.width
     rw [←end_,←a.source]
-  obtain ⟨_,ws,lex,form⟩ := h
-  have first : ws.head? = some "import" := by cases form <;> rfl
+  obtain ⟨_,ws,lex,_,read,form⟩ := h
+  have first : ws.head? = some "import" := by rw [decoded_head read]; cases form <;> rfl
   have ok := prefixed at_ (spelling lex first)
   rwa [eq] at ok
 

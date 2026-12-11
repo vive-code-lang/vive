@@ -72,6 +72,7 @@ inductive Directive where
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
   | logical
   | fileGroup
+  | quotedImport
 
 def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
@@ -85,6 +86,7 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
       if let some count := Surface.Lexer.noteRows? slice then return some (.note count)
     if RowHead.begins slice ["arithmetic"] then return some .arithmetic
     if fileGroupDirective slice then return some .fileGroup
+    if (RowHead.after? slice.trimLeft "import").any (·.front == '"') then return some .quotedImport
     if RowHead.begins slice ["import","proc"] then return some .metadata
     if isNamespace slice then return some .namespace_
     if isPlaceDeclaration slice then return some .places
@@ -191,6 +193,11 @@ def Context.step (ctx : Context) (row : Rows.Row) (state : State) : Step := do
            else "expected one or more file names or relative paths after 'imports'")
     let group := imports.map (fun dep => ({header := ⟨dep.line, ["import",dep.name], ctx.file, 1⟩} : Declaration))
     return (state.append group,{})
+  | some .quotedImport =>
+    ctx.requirePlain row.number row.number
+    match PathLiteral.read (lineTokens row.slice) with
+    | .error reason => Surface.failAt ctx.path (Surface.Site.atPosition row.number 1) "S_SYNTAX" reason
+    | .ok words => return (state.append #[{header := ⟨row.number,words,ctx.file,1⟩}],{})
   | none =>
     ctx.requirePlain row.number row.number
     let blocks ← state.blocks.read ctx.calls.nominals ctx.file row

@@ -152,16 +152,16 @@ theorem parameter_iff (r : Ruleset g) :
 /-- A lexically named dependency reported by file discovery has
     the import-line derivation at its exact physical row. -/
 theorem discovered (r : Ruleset g) (hit : d ∈ Vive.Source.fileImports text none) (name : Import.Target d) :
-    ∃ row words, (Vive.Source.Rows.all text)[d.line-1]? = some row ∧ ¬Comments.Masked text row.number ∧
-      Unicode.Sentence row.slice.toString.toList words ∧
+    ∃ row raw words, (Vive.Source.Rows.all text)[d.line-1]? = some row ∧ ¬Comments.Masked text row.number ∧
+      Unicode.Sentence row.slice.toString.toList raw ∧ Vive.Source.PathLiteral.read raw = .ok words ∧
       (Import.Form row.number words d ∨ ∃ ds, Import.Group row.number words ds ∧ d ∈ ds) ∧
       Accepts g (ref "import-line") (words ++ ["\n"]) := by
   obtain ⟨row,at_,_,ds,read,mem⟩ := (Import.member_iff text).mp hit
-  rcases read with ⟨dep,⟨active,ws,lex,shape⟩,rfl⟩ | ⟨active,_,ws,lex,group⟩
+  rcases read with ⟨dep,⟨active,_,lex,_,decoded,shape⟩,rfl⟩ | ⟨active,_,_,lex,_,decoded,group⟩
   · have eq := List.mem_singleton.mp mem
     subst dep
-    exact ⟨_,_,at_,active,lex,.inl shape,(dependency_iff r ((Import.form_iff _).mpr shape)).mpr name⟩
-  · refine ⟨_,_,at_,active,lex,.inr ⟨ds,group,mem⟩,(physical_iff r).mpr ?_⟩
+    exact ⟨_,_,_,at_,active,lex,decoded,.inl shape,(dependency_iff r ((Import.form_iff _).mpr shape)).mpr name⟩
+  · refine ⟨_,_,_,at_,active,lex,decoded,.inr ⟨ds,group,mem⟩,(physical_iff r).mpr ?_⟩
     exact .inr ⟨_,_,group⟩
 
 end Imports
