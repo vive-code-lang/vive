@@ -12,22 +12,6 @@ def repeated : Op → Bool
   | .bank .cleanup | .endLoans .. | .inject .. | .caseOf .. | .pack .. | .unpack .. | .call .. => true
   | _ => false
 
-local macro "moved" : tactic => `(tactic|
-  repeat' first
-    | exact identical
-    | exact failed
-    | apply out
-    | apply with_result; intro _ _
-    | exact Edited.refl
-    | apply Edited.mark
-    | apply Edited.put
-    | exact borrowed_ordinary (by assumption)
-    | rfl
-    | split
-    | solve | simp only [touches_scalar,touches_table,touches_fromWords,touches_window,beq_self_eq_true]
-    | simp [touches,refreshAll,Operation.foldOperands,Operation.traverse,changed])
-
-set_option maxHeartbeats 0 in
 theorem simple (free : repeated op = false) :
     Ensures (Both c op s) (transfer c pc held s op) := by
   cases op
@@ -35,7 +19,18 @@ theorem simple (free : repeated op = false) :
   all_goals try contradiction
   all_goals dsimp only [transfer]
   all_goals try apply unchanged
-  all_goals moved
+  all_goals repeat' first
+    | apply after_check
+    | exact identical
+    | exact failed
+    | apply out
+    | apply with_result; intro _ _
+    | split
+  all_goals repeat' first | exact Edited.refl | apply Edited.mark | apply Edited.put
+  all_goals first
+    | rfl
+    | exact borrowed_ordinary (by assumption)
+    | solve | simp only [touches_scalar,touches_table,touches_fromWords,touches_window,beq_self_eq_true]
+    | simp [touches,refreshAll,Operation.foldOperands,Operation.traverse,changed]
 
 end Vive.Core.Check.Flow.Edits
-

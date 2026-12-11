@@ -26,12 +26,12 @@ def unary (shared : Bool) := if shared then StructuralKeys.single else Structura
 def pair (shared : Bool) := if shared then IndexedSort.pair else StructuralKeys.Owned.triple
 def fold (shared : Bool) (k : Plan) (r : Input k) : Requirement :=
   ⟨unary shared r.value r.state,r.mem,r.policy,
-    StructuralKeys.Owned.output true (unary shared r.value (k.fold r.value r.state)) r.mem⟩
+    Post.exact true (unary shared r.value (k.fold r.value r.state)) r.mem⟩
 def args (shared : Bool) (op : Relation) (r : Pair k) : Slots :=
   if !shared && op == .equality then StructuralKeys.Owned.both r.value r.other else pair shared r.value r.other r.state
 def relates (shared : Bool) (op : Relation) (k : Plan) (r : Pair k) : Requirement :=
   let post := if !shared && op == .equality then
-    StructuralKeys.Owned.output (k.same r.value r.other) (StructuralKeys.Owned.both r.value r.other) r.mem
+    Post.exact (k.same r.value r.other) (StructuralKeys.Owned.both r.value r.other) r.mem
     else fun ok fields t =>
       ∃ v, ok = true ∧ fields = pair shared r.value r.other v ∧ t = r.mem ∧ StructuralKeys.Answer op k r.value r.other v
   ⟨args shared op r,r.mem,r.policy,post⟩

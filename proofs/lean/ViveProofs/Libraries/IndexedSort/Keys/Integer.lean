@@ -5,7 +5,7 @@ import ViveProofs.Libraries.IndexedSort.Keys.Order
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
-open ViveProofs.Objects (Window)
+open ViveProofs.Objects.Window (Loaded)
 open Vive.Compiler.Correspondence
 
 namespace Keys.Integer
@@ -30,7 +30,7 @@ inductive Plain : Value → Prop
   | word (n) : Plain (.word n)
   | octet (n) : Plain (.octet n)
 
-theorem loaded (h : Window.Loaded (.scalar (.integer d)) x) : Plain x := by
+theorem loaded (h : Loaded (.scalar (.integer d)) x) : Plain x := by
   obtain ⟨bs,off,h⟩ := h
   rw [Objects.Scalar.read] at h
   let z := d.rep.decode (Objects.Scalar.gather (Objects.Scalar.width (.integer d)) bs off)

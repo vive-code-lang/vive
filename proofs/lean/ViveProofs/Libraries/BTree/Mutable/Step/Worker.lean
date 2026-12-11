@@ -38,7 +38,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
       rw [len,dec]
     let vals := #[none,word (dir b),some (ticketOf v y out i),some (v.value i)]
     have full : ∃ n, Returns p pol n (Machine.frame q (input v x s b)) m true vals m := by
-      apply StructuralKeys.Owned.returns
+      apply Produces.returns
       refine Produces.start g.body (n:=23) (s:=start v x s b) ?_ (initial v x s b)
       refine Records.unpack (g.body.site 0) (fields v.object v x s) rfl ?_
       refine Records.unpack (g.body.site 1) (pathFields v x s) rfl ?_
@@ -62,7 +62,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     exact ⟨cost,out,by simpa [useful,h,result] using run_,held,shift⟩
   · have z : (Range.ticket v x false).toUInt64 = 0 := by simp [Range.ticket,Interval.pick,h]
     have full : ∃ n, Returns p pol n (Machine.frame q (input v x s b)) m false (input v x s b) m := by
-      apply StructuralKeys.Owned.returns
+      apply Produces.returns
       refine Produces.start g.body (n:=23) (s:=start v x s b) ?_ (initial v x s b)
       refine Records.unpack (g.body.site 0) (fields v.object v x s) rfl ?_
       refine Records.unpack (g.body.site 1) (pathFields v x s) rfl ?_

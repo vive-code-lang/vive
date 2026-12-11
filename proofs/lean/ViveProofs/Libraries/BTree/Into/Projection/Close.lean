@@ -22,7 +22,7 @@ def code : List Instr :=
 
 theorem worker (g : Body q code 0) (item : Value) :
     ∃ fuel, Returns p pol fuel (Machine.frame q #[some (wrap item),none]) m true #[none,some item] m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g (n:=2) (s:=Bank.empty.set 0 (some (wrap item))) ?_ rfl
   refine Records.unpack (g.site 0) [item] rfl ?_
   exact At.finish (g.site 1) #[none,some item] rfl ⟨rfl,rfl,rfl⟩
@@ -46,7 +46,7 @@ theorem worker (g : Layout p q) (ok : Consuming v s x) :
       #[(Empty.finish v s x).map wrap] (Empty.result v x m) := by
   obtain ⟨_,ran⟩ := Empty.worker (p:=p) (pol:=pol) (m:=m) g.inner.down ok
   let val := value v s x
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some (wrap val))) ?_ rfl
   refine Records.unpack (g.body.site 0) [val] rfl ?_
   refine At.call g.target (g.body.site 1) (·.set 1 (Empty.finish v s x)) ran rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
@@ -74,7 +74,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) (ok : Consuming v s x) :
     ∃ fuel, Returns p pol fuel (Machine.frame q #[some (image v s x)]) m true #[none] (Drop.finish v x m) := by
   obtain ⟨_,ran⟩ := Drop.worker (m:=m) (pol:=pol) g.inner fit ok
   let val := value v s x
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some (wrap val))) ?_ rfl
   refine Records.unpack (g.body.site 0) [val] rfl ?_
   refine At.call g.target (g.body.site 1) (·.set 1 none) ran rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
