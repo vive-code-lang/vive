@@ -117,6 +117,19 @@ def large_draft(path):
 
 
 def local_places(path):
+    path.write_text("""places: word
+fn score(n) => ??body
+fn delta(x:i16, flag:word): i16
+  if flag
+    x:i16 := ??seed
+    return x
+  return x
+""")
+    body, seed = query(path)
+    assert body["exit"] == "ok" and set(options(body)) == {"0", "n"}
+    assert seed["expected"] == [dict(name="x", type="i16", origins=[])] and "x" in options(seed)
+    assert not query(path, body="n", seed="x")
+
     path.write_text("""fn test(flag:word,x:word) -> y:word
   if flag
     let x:bool = ??shadow
