@@ -126,8 +126,7 @@ private theorem unpack (ok : problemAt loc action = .ok value) : action = .ok va
   cases action <;> cases ok; rfl
 
 private theorem initial (ds : List Proc) (imports : MethodTable) :
-    let defaults := ds.filterMap fun d =>
-      if d.isMethod && (imports.lookup d.name).isNone then some (d.name,{hasDefault := false}) else none
+    let defaults := Methods.localSignatures ds imports
     Account p scope imports [] (imports ++ defaults) := by
   intro defaults
   refine ⟨?_,by simp,fun n i => ?_⟩
