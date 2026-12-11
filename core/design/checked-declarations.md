@@ -96,12 +96,13 @@ illustrate why a frontend needs both bits when generating cleanup.
 | `cursor_destroy` | live | vacant | vacant | The handle has been consumed. Retrying would reuse it. |
 | `cursor_try_destroy` | live | vacant | live | Keep the handle for retry, transfer or cleanup. |
 
-To build these bits, the checker indexes the names on each exit and
-visits the formals in declaration order. SSA uses the same lookup
-when building a call signature or finding the slots that an exit reads.
-This keeps a wide signature from searching both name lists per slot.
-The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
-with membership in the authored list.
+The checker visits the formals in declaration order and tests each name
+against both [exit masks](../Vive/Core/IR/ExitMasks.lean). For a few
+queries, it searches the lists directly. For many, it builds a set for
+each exit. The [membership proof](../Vive/Analysis/Membership.lean)
+shows that both lookups agree. [SSA](../Vive/Core/SSA/Signatures.lean)
+uses the same masks to build call signatures and select the slots an
+exit reads.
 
 For the physical slot's type, the
 [signature reader](../Vive/Source/Signature/ResultTypes.lean) gives an
