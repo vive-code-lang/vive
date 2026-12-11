@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Graph
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.InstructionStep
 
 namespace ViveProofs.Packages.Codec
 open Lean (fromJson? toJson)
@@ -36,15 +36,8 @@ theorem advance_image (p : Checked) (policy : RunPolicy) (f : Frame) (ks : List 
     | jump n => simp only [advance,site,i]; rfl
     | ret ok => simp only [advance,site,i]; cases ks <;> rfl
     | step op y z =>
-      have ordinary :
-          ((do let e ← runOp policy f.slots m op
-               return Next.next {current f with pc := if e.ok then y else z, slots := e.slots} (ks.map saved) e.mem) : Result Next) =
-          ((do let e ← runOp policy f.slots m op
-               return Next.next {f with pc := if e.ok then y else z, slots := e.slots} ks e.mem) : Result Next).map next := by
-        cases runOp policy f.slots m op <;> rfl
-      cases op <;> try simpa only [advance,site,i] using ordinary
-      case call n ts args ws =>
-        simp only [advance,site,i,lookup,show (current f).slots = f.slots from rfl]
+      rcases call_or_primitive op with ⟨n,ts,args,ws,rfl⟩ | ordinary
+      · simp only [advance,site,i,lookup,show (current f).slots = f.slots from rfl]
         cases prepareCall f.slots args ws with
         | error => rfl
         | ok input =>
@@ -57,6 +50,9 @@ theorem advance_image (p : Checked) (policy : RunPolicy) (f : Frame) (ks : List 
             | ok q =>
               simp only [Except.map,bind,Except.bind,show (worker q).decl.nativeLeaf = q.decl.nativeLeaf from rfl]
               split <;> rfl
+      · rw [advance_primitive ((site f).trans i) ordinary, advance_primitive i ordinary,
+          show (current f).slots = f.slots from rfl]
+        cases runOp policy f.slots m op <;> rfl
 
 theorem exec_image (p : Checked) (policy : RunPolicy) (fuel : Nat) (f : Frame) (ks : List Continuation) (m : Memory) :
     exec (graph p) policy fuel (current f) (ks.map saved) m = exec p policy fuel f ks m := by

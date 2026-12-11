@@ -24,12 +24,15 @@ def forwardPlaces (site : Token) (args fields : List α) (spelling : α → Stri
 
 def missingForwardedPlace (key : String) := s!"no visible place '{key}' to forward"
 
-private def requireVisible (site : Token) (key : String) : Compile Unit := do
-  unless (← get).cursor.hasPlace key do problem site (missingForwardedPlace key)
-
-def requireRole (site : Token) (key : String) (live : Bool) : Compile Unit :=
+/-- A result can acquire a fresh name. A live input needs a visible
+    place or a default supplied by its declaration. -/
+def forwardRole (site : Token) (key : String) (live : Bool)
+    (place : String → α) (fallback? : String → Option α) : Compile α :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
-  else if live then requireVisible site key else pure ()
+  else do
+    if live && !(← get).cursor.hasPlace key then
+      (fallback? key).elim (problem site (missingForwardedPlace key)) pure
+    else pure (place key)
 
 /-- Physical forwarding can introduce vacant destinations in a logical fn.
     A live input must be visible even when an internal slot has its name. -/
@@ -37,10 +40,8 @@ def forwardActuals (site : Token) (args : List String) (fields : List β)
     (key : β → String) (live : β → Bool) : Compile (List String) :=
   expandRangeM site args fields (· == "..") fun _ omitted => do
     let physical := (← get).logical.isNone
-    omitted.mapM fun field => do
-      let n := key field
-      requireRole site n (physical || live field)
-      return n
+    omitted.mapM fun field =>
+      forwardRole site (key field) (physical || live field) id (fun _ => none)
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)
@@ -57,23 +58,6 @@ def namedRange (site : Token) (args : List α) (fields : List β)
       afterRange := isRange arg
       positional := positional.push arg
   expandRangeM site positional.toList fields isRange fun gap omitted => fill gap omitted labels.toList
-
-/-- Append operands in formal order. A matching override takes the place of
-    the default, so its supply action is skipped. -/
-@[specialize] def selectOverrides [Monad m] (key : β → String) (supply : β → String → m α)
-    (extra : Token → m (Array α)) : List β → List (Token × α) → Array α → m (Array α)
-  | [], [], out => pure out
-  | [], (label,_)::_, _ => extra label
-  | f::fs, labels, out =>
-    let k := key f
-    let named := match labels with
-      | (label,value)::more => if label.text == k then some (value,more) else none
-      | [] => none
-    if let some (value,more) := named then
-      selectOverrides key supply extra fs more (out.push value)
-    else do
-      let value ← supply f k
-      selectOverrides key supply extra fs labels (out.push value)
 
 def placeOverrides (omitted : List β) (overrides : List (Token × α))
     (key : β → String) (supply : β → Compile α) : Compile (List α) := do

@@ -11,11 +11,8 @@ private def FileInput.owned (input : FileInput) : CheckedProc → Bool :=
   | _ => ownedByFile input.root
 
 private def FileInput.resolve (input : FileInput) (name : String) : Result String := do
-  if input.evidence matches .standalone _ then
-    let q ← input.program.procedure name
-    unless input.owned q || publicEntry input.evidence (some input.root) q do
-      throw s!"procedure '{name}' is outside the public interface of '{input.root}'"
-    return name
+  if let .standalone files? := input.evidence then
+    return ← fileMember input.program files? input.root name
   let selector := if input.evidence matches .package .. then Entries.packageSelector input.root
     else Proc.name
   Entries.select (input.program.procs.filter input.owned) input.root name selector
@@ -43,17 +40,15 @@ private def FileInput.external (input : FileInput) (name : String) (passes : Lis
 inductive Query where
   | exports
   | entries
-  | typing
+  | check (query : CheckQuery)
   | procedure (name : String)
-  | waits (name : String)
   | external (name : String) (without : List String)
 
 def FileInput.query (input : FileInput) : Query → Result JsonOutput.Value
   | .exports => report input.program none (some input.root) input.evidence
   | .entries => inventory input.program input.owned input.evidence
-  | .typing => pure (declaredTyping input.program)
+  | .check query => query.run input.program input.resolve
   | .procedure name => do report input.program (some (← input.resolve name)) none input.evidence
-  | .waits name => do waits input.program (← input.resolve name)
   | .external name passes => input.external name passes
 
 end Vive.Compiler.Coverage

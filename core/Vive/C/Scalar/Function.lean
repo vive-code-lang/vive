@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Parser
+import Vive.C.Scalar.Execution
+import Vive.C.Scalar.TokenReader
 
 /-! Shared syntax of scalar function definitions. The attribute grammar
     admits the compiler's target clone and inlining annotations. The
@@ -60,17 +61,24 @@ inductive PointerForm where
   | valueOnly | restricted | ordinary
   deriving DecidableEq
 
-def variable? (form : PointerForm) : Tokens → Option (Variable × Tokens)
+/-- Restricted declarations allow an optional qualifier after the star. -/
+def pointer : PointerForm → Tokens → Bool × Tokens
+  | .restricted, .symbol "*" :: .name "restrict" :: rest
+  | .restricted, .symbol "*" :: .name "VV_RESTRICT" :: rest => (true,rest)
+  | .restricted, .symbol "*" :: rest | .ordinary, .symbol "*" :: rest => (true,rest)
+  | _, ts => (false,ts)
+
+def declarator (form : PointerForm) : TokenReader (String × Bool) := fun ts => do
+  let (ptr,rest) := pointer form ts
+  let .name id :: rest := rest | none
+  guard (Lexer.identifier id)
+  return ((id,ptr),rest)
+
+def variable? (form : PointerForm) : TokenReader Variable
   | .name ty :: rest => do
     let t ← CType.parse? ty
-    let (pointer, tail) := match form, rest with
-      | .restricted, .symbol "*" :: .name "restrict" :: tail
-      | .restricted, .symbol "*" :: .name "VV_RESTRICT" :: tail => (true, tail)
-      | .restricted, .symbol "*" :: tail | .ordinary, .symbol "*" :: tail => (true, tail)
-      | _, _ => (false, rest)
-    let .name id :: tail := tail | none
-    guard (Lexer.identifier id)
-    return (⟨t, id, pointer⟩, tail)
+    let ((id,ptr),tail) ← declarator form rest
+    return (⟨t,id,ptr⟩,tail)
   | _ => none
 
 /-- Parse the name and parameters after the storage class. -/
@@ -88,16 +96,19 @@ def boolSignature (form : PointerForm) : Tokens → Option (String × List Varia
   | .name "bool" :: rest => functionHead form rest
   | _ => none
 
-private def locals : Nat → Tokens → List Variable × Tokens
-  | 0, ts => ([], ts)
-  | n+1, ts =>
-    match variable? .valueOnly ts with
-    | some (v, .symbol ";" :: tail) =>
-      let (decls, tail) := locals n tail
-      (v :: decls, tail)
-    | _ => ([], ts)
+/-- Read uninitialized locals up to the first other statement. -/
+def localDeclsWith (binding : TokenReader α) := TokenReader.many fun ts => do
+  let (v,.symbol ";" :: rest) ← binding ts | none
+  return (v,rest)
 
-def localDecls (ts : Tokens) := locals ts.length ts
+def localDecls := localDeclsWith (variable? .valueOnly)
+
+/-- The typed declaration grammar for a worker. A mixed worker can
+    reuse the same lexer, entry and labeled block reader. -/
+structure Declarations (V : Type) where
+  signature : Tokens → Option (String × List V × Tokens)
+  locals : Tokens → List V × Tokens
+  name : V → String
 
 end Parser
 end Vive.C.Scalar

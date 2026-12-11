@@ -126,7 +126,7 @@
       "source": "readonly_body",
       "exit": 1,
       "diagnostic": [
-        "logical input 'byte' requires edit"
+        "input 'byte' requires edit"
       ]
     },
     {

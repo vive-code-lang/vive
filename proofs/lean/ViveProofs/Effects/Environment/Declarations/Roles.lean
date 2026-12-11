@@ -16,11 +16,10 @@ private theorem hold {f : TypeEnv → α → TypeEnv} (step : ∀ e x, roles (f 
   | cons _ _ ih => rw [List.foldl_cons,ih,step]
 
 theorem fixed (ok : compute start_ gs = .ok out) : roles out = roles start_ := by
-  have words (e) (n) : roles (word e n) = roles e := by unfold word; split <;> rfl
   have names (e) (v) : roles (declare e v) = roles e := by cases v <;> rfl
   have fields (e) (v) : roles (install e v) = roles e := by cases v <;> rfl
   have claim (e) (g) : roles (announce e g) = roles e := hold names g.values e
-  have forms (e) (g) : roles (fill e g) = roles e := (hold fields ..).trans (hold words ..)
+  have forms (e) (g) : roles (fill e g) = roles e := hold fields g.values e
   unfold compute at ok
   dsimp only at ok
   cases hit : Layout.layoutValues (populate start_ gs) <;> rw [hit] at ok

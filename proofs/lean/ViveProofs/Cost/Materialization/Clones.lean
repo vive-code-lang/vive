@@ -47,7 +47,7 @@ private theorem rows {p : Checked} (run : p.instancesFrom seeds = .ok all) (m : 
   exact ⟨_,rfl⟩
 
 theorem copy (ok : check raw = .ok p) (run : p.instancesFrom seeds = .ok all) (names : Symbols all named) (m : i ∈ all) :
-    ∃ d, clone p named at_ i name key = .ok d := by
+    ∃ d, clone (.build p named key) at_ i name = .ok d := by
   obtain ⟨q,read,_⟩ := ((covers run).resolved _ m).1
   simp only [clone,procedure_iff.mpr read,bind,Except.bind]
   by_cases native : q.decl.nativeLeaf.isSome
@@ -58,14 +58,14 @@ theorem copy (ok : check raw = .ok p) (run : p.instancesFrom seeds = .ok all) (n
     obtain ⟨n,ts⟩ := h
     have leaf : ¬q.LocalBody := by simp [CheckedProc.LocalBody,Option.isSome_iff_ne_none.mp native]
     obtain ⟨t,s,hit,lookup⟩ := call run names m read (.inr ⟨leaf,cb⟩)
-    simp only [Option.mapM,hit,lookup,bind,Except.bind,pure,Except.pure]
+    simp only [Option.mapM,hit,InstanceNames.lookup_build,lookup,bind,Except.bind,pure,Except.pure]
     exact ⟨_,rfl⟩
   simp only [if_neg native,pure,Except.pure]
   cases q.decl.byteMap <;> try exact ⟨_,rfl⟩
   obtain ⟨selected,found⟩ := rows run m read
   rw [found]
   let bs := q.decl.params.zip i.types
-  let emit := reifyInstruction p named key (ValueInputs.bodyScope q.decl) bs
+  let emit := reifyInstruction (.build p named key) (ValueInputs.bodyScope q.decl) bs
   let locals := q.decl.locals.map (fun s=>{s with ty := s.ty.subst bs})
   obtain ⟨⟨_,_,_⟩,made⟩ : ∃ out, clone.visit q.decl bs emit selected locals [] #[] = .ok out :=
     body (fun _ _ use _ _ => reifies (inputs ok run names m read found use))
@@ -84,7 +84,7 @@ private theorem symbol {xs : List (ProcInstance × String)} (hit : i ∈ xs.map 
     exact ⟨s,by simp [List.lookup,beq_eq_false_iff_ne.mpr same,ok]⟩
 
 theorem copies {named : List (ProcInstance × String)} (ok : check raw = .ok p) (run : p.instancesFrom seeds = .ok all) (keys : named.map Prod.fst = all) :
-    ∃ ps, named.mapM (fun (i,s) => clone p named name i s key) = .ok ps := by
+    ∃ ps, named.mapM (fun (i,s) => clone (.build p named key) name i s) = .ok ps := by
   have names : Symbols all named := fun _ h=>symbol (by rwa [keys])
   apply Packages.mapM_exists.mpr
   rintro ⟨i,sym⟩ m

@@ -1,14 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Service.Worker.Schedules.Options
 import Vive.Compiler.Service.Worker.Schedules.Solo
 
 /-!
 # All-order checking at the emitted service boundary
 
-For every launch configuration the search follows all successful-start
-schedules of the parsed C definitions. Quiescent outcomes must agree
-with the public source observation. The maximum of the finite profile
-budgets suffices for the stock native selector.
+For every launch configuration the search covers the selected creation
+policy. Ordinary quiescent outcomes must agree with the public source
+observation. The maximum of the finite profile budgets suffices for
+the stock native selector.
 -/
 namespace Vive.Compiler.Service.Worker.Schedules
 
@@ -27,17 +28,18 @@ def test (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode : B
 
 def samples (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode := true) (profile : Profile := {}) (how : Starts := true) :
     Profiles {} (test g defs main mode profile (how := how)) [] :=
-  Worker.cases g mode {} (fun scope out _ seen =>
-    match out with
-    | .error msg => Profiles.single scope (.error msg,none) (fun cfg ok => by
-      have ref : Worker.source g cfg mode = _ := seen cfg ok
-      rw [test,ref]
-      rfl)
-    | .ok answer => costs how defs main answer Worker.fuel profile scope fun part value sub done =>
-        Profiles.single part (.ok answer,value) (fun cfg ok => by
-          have ref : Worker.source g cfg mode = _ := seen cfg (sub cfg ok)
-          rw [test,ref]
-          exact congrArg (Except.ok answer, ·) (done cfg ok))) []
+  beforeResponse how defs main Worker.fuel profile {} (fun domain resume =>
+    Worker.cases g mode domain (fun scope out refined seen =>
+      match out with
+      | .error msg => Profiles.single scope (.error msg,none) (fun cfg ok => by
+        have ref : Worker.source g cfg mode = _ := seen cfg ok
+        rw [test,ref]
+        rfl)
+      | .ok answer => resume scope refined answer fun part value sub done =>
+          Profiles.single part (.ok answer,value) (fun cfg ok => by
+            have ref : Worker.source g cfg mode = _ := seen cfg (sub cfg ok)
+            rw [test,ref]
+            exact congrArg (Except.ok answer, ·) (done cfg ok)))) []
 
 def maximum : List (Sample (α × Option Nat)) → Nat
   | [] => 0

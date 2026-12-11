@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Region.Entry
+import Vive.Compiler.Rendered.Views.Arithmetic
+import ViveProofs.Exports.Authority
 import ViveProofs.Renderer.Views.Region.Loop
-import ViveProofs.Renderer.Views.Providers.Arithmetic
 
 /-!
 # The arithmetic helper in an actual authorized C export

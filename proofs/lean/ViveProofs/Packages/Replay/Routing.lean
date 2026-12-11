@@ -33,8 +33,8 @@ omit h in
 private theorem reify {p q : Checked} {ins : Instr}
     (same : ∀ n ts args windows yes no, ins = .step (.call n ts args windows) yes no →
       p.selectMethod (ProcInstance.ofCall n ts binds) = q.selectMethod (ProcInstance.ofCall n ts binds)) :
-    reifyInstruction p named key decl binds locals line ins following =
-      reifyInstruction q named key decl binds locals line ins following := by
+    reifyInstruction (.build p named key) decl binds locals line ins following =
+      reifyInstruction (.build q named key) decl binds locals line ins following := by
   cases ins <;> try rfl
   rename_i op y n
   cases op <;> try rfl
@@ -59,7 +59,7 @@ private theorem visit {f g : Emit}
     simp only [head,tail]
 
 theorem clone (cover : Instances.Covers p roots all) (within : Within all reads) (m : i ∈ all) :
-    KeyLower.clone p named names i symbol key = KeyLower.clone q named names i symbol key := by
+    KeyLower.clone (.build p named key) names i symbol = KeyLower.clone (.build q named key) names i symbol := by
   obtain ⟨body,find,_⟩ := (cover.resolved i m).1
   have source : p.procedure i.name = .ok body := by rw [Checked.procedure,find]; rfl
   let bindings := body.decl.params.zip i.types
@@ -69,8 +69,8 @@ theorem clone (cover : Instances.Covers p roots all) (within : Within all reads)
     exact ⟨body,find,n,ts,call,rfl⟩
   let d := ValueInputs.bodyScope body.decl
   have emitted (rows : List (Instr × Nat)) (ok : body.reachable = .ok rows) :
-      KeyLower.clone.visit body.decl bindings (reifyInstruction p named key d bindings) rows =
-        KeyLower.clone.visit body.decl bindings (reifyInstruction q named key d bindings) rows := by
+      KeyLower.clone.visit body.decl bindings (reifyInstruction (.build p named key) d bindings) rows =
+        KeyLower.clone.visit body.decl bindings (reifyInstruction (.build q named key) d bindings) rows := by
     apply visit
     intro ins pc hit locals line rest
     obtain ⟨local_,reached,read⟩ := (CheckedProc.reachable_iff ok).mp hit
@@ -78,6 +78,7 @@ theorem clone (cover : Instances.Covers p roots all) (within : Within all reads)
     rintro name ts args ws y n rfl
     exact choose name ts (.inl ⟨local_,pc,args,ws,y,n,reached,read⟩)
   unfold KeyLower.clone
+  dsimp only
   rw [←h.find (within i m),source]
   simp only [bind,Except.bind]
   by_cases foreign : body.decl.nativeLeaf.isSome

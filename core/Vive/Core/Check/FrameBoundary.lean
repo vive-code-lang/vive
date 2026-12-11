@@ -43,7 +43,7 @@ def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : S
 
 /-- Local positions that must be vacant on either return, in declaration order. -/
 def Check.returnLocals (d : Proc) : List Nat :=
-  Analysis.Indexed.filterMap d.locals fun (slot,j) =>
+  Analysis.Indexed.filterMap d.locals fun j slot =>
     if slot.canForget || slot.byteSource.isSome then none else some j
 
 structure Check.ReturnPlan where

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Hosted
+import Vive.Core.Reference.Interleaving.HostReader
+import Vive.Core.Reference.ParallelReturn
 import Vive.Analysis.Reachable
 
 namespace Vive.Core.Reference.Interleaving.Hosted
@@ -33,18 +34,13 @@ private theorem workersAt (body : Registered p names q) (site : Parallel.site q 
     simpa only [start,site,Except.toOption,Option.elim_some] using worker
   exact ⟨arm (by simp),arm (by simp)⟩
 
-private def children (p : Checked) (name : String) : Result (List String) := do
-  let some q := p.findProc? name | throw s!"missing worker '{name}'"
-  return q.code.toList.filterMap fun
-    | .step (.call child ..) .. => some child
-    | _ => none
-
-def unwind (frame : Composition.Certificate source p name true) : Except Failure (Unwind source p name) := do
+def unwind (frame : Composition.Certificate source p name true) : Certification.Result (Unwind source p name) := do
   let root ← check frame true
-  match done : Analysis.Reachable.reachableFromRoots (roots p root.frame.names) (children p) with
+  let children n := (Composition.callees p n).mapError fun _ => s!"missing worker '{n}'"
+  match done : Analysis.Reachable.reachableFromRoots (roots p root.frame.names) children with
   | .error reason => throw ⟨name,none,reason⟩
   | .ok workers =>
-    let valid ← controlFor p name workers false
+    let valid ← controlFor p workers false
     have all {w} (seed : w ∈ roots p root.frame.names) : w ∈ workers :=
       ((Analysis.Reachable.reachableFromRoots_exact done).2.1 w).mpr (.root seed)
     return { toCertificate := root, workers, checked := valid.down,

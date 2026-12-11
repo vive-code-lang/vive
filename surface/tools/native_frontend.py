@@ -85,3 +85,11 @@ class Frontend:
 _default = Frontend()
 atexit.register(_default.close)
 request = _default.request
+
+
+def entry_path(source, directory):
+    """Resolve a command spelling in its caller's project, including bundled entries."""
+    path = directory / source
+    if str(source).startswith(('std.', 'std/')) and not path.is_file():
+        return Path(request('entry-path', path=source, directory=directory))
+    return path

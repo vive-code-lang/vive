@@ -33,35 +33,35 @@ private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) : Emit V
     emit s ["xor",a,x,if add then r else y]
     emit s ["xor",b,if add then y else x,r]
     emit s ["and",a,a,b]
-    emit s ["lt",a,toString (2^63),"else",← refusal]
+    emit s ["lt",a,toString (2^63),"else",← refusal s]
   | .mul =>
     let high ← slot; let sg ← slot; let correction ← slot
     emit s ["mul",r,x,y]; emit s ["mulhi",high,x,y]
     for (a,b) in [(x,y),(y,x)] do
       emit s ["sar",sg,a,"63","64"]; emit s ["and",correction,sg,b]
       emit s ["sub",high,high,correction]
-    emit s ["sar",sg,r,"63","64"]; emit s ["eq",high,sg,"else",← refusal]
+    emit s ["sar",sg,r,"63","64"]; emit s ["eq",high,sg,"else",← refusal s]
   | .div | .rem =>
     let (sx,mx) ← magnitude s x
     let (sy,my) ← magnitude s y
     let q ← slot; let m ← slot
-    emit s ["divmod",q,m,mx,my,"else",← refusal]
+    emit s ["divmod",q,m,mx,my,"else",← refusal s]
     let quotient := op == .div
     let mut sg := sx
     if quotient then
       sg ← slot
       let bound ← slot
       emit s ["xor",sg,sx,sy]; emit s ["or",bound,sg,toString (2^63-1)]
-      emit s ["le",q,bound,"else",← refusal]
+      emit s ["le",q,bound,"else",← refusal s]
     emit s ["xor",r,if quotient then q else m,sg]
     emit s ["sub",r,r,sg]
   | .shiftL | .shiftR =>
-    emit s ["le",y,"63","else",← refusal]
+    emit s ["le",y,"63","else",← refusal s]
     if op == .shiftR then emit s ["sar",r,x,y,"64"]
     else
       let recovered ← slot
       emit s ["shl",r,x,y]; emit s ["sar",recovered,r,y,"64"]
-      emit s ["eq",recovered,x,"else",← refusal]
+      emit s ["eq",recovered,x,"else",← refusal s]
   | .band | .xor | .bor => emit s [op.wordOpcode,r,x,y]
   | _ => problem s "S_TYPE" "invalid signed arithmetic operation"
   return {operand := r}
@@ -71,12 +71,6 @@ private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) : Emit V
 private def stableOperand (operand : String) : Emit Bool := do
   return !(← get).mutableHomes.contains operand
 
-def forwardFacts (dest source : String) : Emit Unit := do
-  let b ← get
-  if let some v := b.differences[source]? then modify fun a => {a with differences := a.differences.insert dest v}
-  if let some v := b.quotients[source]? then modify fun a => {a with quotients := a.quotients.insert dest v}
-  if let some v := b.products[source]? then modify fun a => {a with products := a.products.insert dest v}
-
 def unsignedArithmetic (s : Site) (op : IntegerOp) (left right : Value) : Emit Value := do
   let x := left.operand
   let y := right.operand
@@ -85,29 +79,31 @@ def unsignedArithmetic (s : Site) (op : IntegerOp) (left right : Value) : Emit V
   if op matches .div | .rem then
     let unused ← slot
     let (q,m) := if op == .div then (r,unused) else (unused,r)
-    emit s [op.wordOpcode,q,m,x,y,"else",← refusal]
+    emit s [op.wordOpcode,q,m,x,y,"else",← refusal s]
     if op == .div && (← stableOperand y) then
       let cap := ⟨left.upper,(← get).differences[x]?⟩
       modify fun b => {b with quotients := b.quotients.insert r ⟨y,cap⟩}
     return {operand := r, upper := if op == .rem then min left.upper (right.upper-1) else left.upper}
   if op == .sub then
-    if right.upper > left.lower && !(← get).bounds.ordered.contains (y,x) then emit s ["le",y,x,"else",← refusal]
+    if right.upper > left.lower && !(← get).bounds.ordered.contains (y,x) then emit s ["le",y,x,"else",← refusal s]
     if ← stableOperand y then modify fun b => {b with differences := b.differences.insert r (y,left.upper)}
   if op matches .shiftL | .shiftR then
-    if right.upper ≥ 64 then emit s ["le",y,"63","else",← refusal]
+    if right.upper ≥ 64 then emit s ["le",y,"63","else",← refusal s]
     if op == .shiftL && left.upper > limit >>> min right.upper 63 then
       let bound ← slot
       emit s ["shr",bound,toString limit,y]
-      emit s ["le",x,bound,"else",← refusal]
+      emit s ["le",x,bound,"else",← refusal s]
   emit s [op.wordOpcode,r,x,y]
-  let b ← get
-  let cap := if op matches .mul | .wrapMul then b.bounds.capacity? x y else none
+  let bounds := (← get).bounds
+  let cap := if op matches .mul | .wrapMul then bounds.capacity? x y else none
   if let some known := cap then modify fun b => {b with products := b.products.insert r known}
-  let fitsSum := fun prod base => (b.products[prod]?.bind (·.base)).any (·.1 == base)
-  if op == .add && left.upper+right.upper > limit && !fitsSum x y && !fitsSum y x then emit s ["le",x,r,"else",← refusal]
+  if op == .add && left.upper+right.upper > limit then
+    let products := (← get).products
+    let fits := fun prod base => (products[prod]?.bind (·.base)).any (·.1 == base)
+    unless fits x y || fits y x do emit s ["le",x,r,"else",← refusal s]
   if op == .mul && left.upper*right.upper > limit && cap.isNone then
     let top ← slot
-    emit s ["mulhi",top,x,y]; emit s ["eq",top,"0","else",← refusal]
+    emit s ["mulhi",top,x,y]; emit s ["eq",top,"0","else",← refusal s]
   let upper := match op with
     | .band => min left.upper right.upper
     | .shiftR | .wrapShiftR => left.upper >>> (right.literal.getD 0 % 64)

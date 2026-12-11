@@ -51,6 +51,10 @@ theorem Shapes.resolve (h : Shapes a b) : a.resolve = b.resolve := by
   unfold TypeEnv.resolve TypeEnv.asType TypeEnv.declared
   rw [h.domains,h.records,h.variants,h.resources]
 
+theorem Shapes.domain (h : Shapes a b) : a.domain = b.domain := by
+  unfold TypeEnv.domain TypeEnv.declared
+  rw [h.domains,h.records,h.variants,h.resources]
+
 theorem Shapes.schemes (h : Shapes a b) : Driver.schemeRoots a = Driver.schemeRoots b := by
   unfold Driver.schemeRoots
   rw [h.resolve]

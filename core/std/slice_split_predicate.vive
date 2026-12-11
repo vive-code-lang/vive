@@ -8,11 +8,8 @@ private record SplitProbe<T,D> anchored slice<T> bounds:SplitBounds index back:w
 
 places: word
 
-places it:SliceSplit<T,D>@data
-places scan:SplitScan<T,D>@data
-places needle:ref<T>
-places data:slice<T>
-places part:slice<T>@data
+places it:SliceSplit<T,D>@data scan:SplitScan<T,D>@data
+places needle:ref<T> data:slice<T> part:slice<T>@data
 
 private fn split_open<T,D> edit data, limit rev cap -> it
   let bounds:SplitBounds
@@ -137,14 +134,14 @@ private fn split_equal_part<T,D> edit data edit it edit needle, other -> part
   ref.eq matched resident needle
   drop(resident)
   guard matched == 0 else leave_window
-  pos += 1
+  pos++
   goto front
   leave_window:
   drop(window)
   goto finish
   tail:
   guard first < pos else finish
-  pos -= 1
+  pos--
   slice.get resident data pos else refused
   ref.eq matched resident needle
   drop(resident)

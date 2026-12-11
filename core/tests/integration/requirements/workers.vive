@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn inspect<T>(value:ref<T>) -> out:word
+  out = 1
+
+private fn hidden<T>(value:ref<T>) -> out:word
+  out = 2
+
+fn pair<T>(x y:ref<T>) -> out:word
+  parallel inspect(x, a) | hidden(y, b) ?
+  out = a +% b

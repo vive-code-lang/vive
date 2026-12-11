@@ -28,7 +28,7 @@ def Selected (file : Option String) (vis : String) (mobile : Bool) (s : Cursor) 
   if op = "fn" then Logical file marks s entry t
   else if op = "extern" then Logical file (if vis == "pub" then ["pub"] else []) s entry t
   else if op = "proc" then physical file marks s entry t
-  else if op ∈ ["record","struct","packed","resource","variant","type"] ∧ (token s 1).text ≠ "(" then nominal file marks s entry t
+  else if op ∈ ["struct","packed","type","record","variant","resource","host"] ∧ (token s 1).text ≠ "(" then nominal file marks s entry t
   else Directive file (if op ∈ ["import","bind"] then [] else marks) s entry t
 
 theorem selected_iff (h : Terminated s.tokens) :
@@ -42,7 +42,7 @@ theorem selected_iff (h : Terminated s.tokens) :
   by_cases proc : (token s).text = "proc"
   · have live := h.at (by simp [proc])
     simp [proc,physical,procedure_iff live,and_assoc,exists_and_left]
-  by_cases group : (token s).text ∈ ["record","struct","packed","resource","variant","type"] <;>
+  by_cases group : (token s).text ∈ ["struct","packed","type","record","variant","resource","host"] <;>
     by_cases args : (token s 1).text = "(" <;>
     simp only [List.mem_cons,List.not_mem_nil,or_false] at group <;>
     simp [fn,ext,proc,group,args,reads_ite,nominal,Nominals.decl_iff,directive_iff,and_assoc,exists_and_left]

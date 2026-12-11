@@ -6,13 +6,18 @@ import Vive.Core.IR.ControlFlow
 
 namespace Vive.Core.SSA
 
+/-- A window can refuse before entering the callee. -/
+abbrev preflight? : IR.Instruction (Operation α β) → Option Nat
+  | .step (.call _ _ _ (_ :: _)) _ no => some no
+  | _ => none
+
 /-- A failed window preflight and a refused callee carry different SSA values,
     even when their continuations share a block. -/
 @[inline] def successors (ins : Core.Instr) : List (Nat × Exit) :=
   let ordinary := ins.edges .success fun _ ok => if ok then .success else .refusal
-  match ins with
-  | .step (.call _ _ _ (_ :: _)) _ no => ordinary ++ [(no, .preflight)]
-  | _ => ordinary
+  match preflight? ins with
+  | some no => ordinary ++ [(no,.preflight)]
+  | none => ordinary
 
 /-- A place has stable identity under borrowing, moves and fault cleanup. -/
 structure Place where
@@ -149,14 +154,20 @@ structure Graph extends Body where
   flow_eq : flow.get = ProcFlow.ofCode frame
   joins_eq : joins.get = Parameter.Index.build sites.size parameters
 
-def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
+/-- Keep an existing allocation when lowering these sites provably gives
+    the same frame. Both graph constructors share the deferred indices. -/
+abbrev Graph.allocated (sites : Array Site) (frame : Array Core.Instr)
+    (lowered : frame = sites.map Site.lower) (heads : Array Nat) (params : Array Parameter)
     (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph :=
-  let frame := sites.map Site.lower
   let size := sites.size
   { sites, heads, parameters := params, values, calls, fixedInputs
-    frame, frame_eq := rfl
+    frame, frame_eq := lowered
     flow := Thunk.mk fun _ => ProcFlow.ofCode frame, flow_eq := rfl
     joins := Thunk.mk fun _ => Parameter.Index.build size params, joins_eq := rfl }
+
+def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
+    (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph :=
+  Graph.allocated sites (sites.map Site.lower) rfl heads params values calls fixedInputs
 
 /-- Block parameters in reverse construction order. -/
 def Graph.parametersAt (g : Graph) (pc : Nat) : List Parameter :=

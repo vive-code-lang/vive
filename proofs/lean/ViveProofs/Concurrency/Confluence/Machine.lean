@@ -26,13 +26,6 @@ def replace (m : Memory) : Next → Next
 private theorem body_replace (v : Next) : body (replace m v) = body v := by cases v <;> rfl
 private theorem memory_replace (v : Next) : memory (replace m v) = m := by cases v <;> rfl
 
-private theorem useOp (site : f.proc.code[f.pc]? = some (.step op y n)) (admit : primitive op)
-    (raw : runOp policy f.slots m op = .ok val) :
-    Machine.advance p policy f stack m =
-      .ok (.next {f with slots := val.slots,pc := if val.ok then y else n} stack val.mem) := by
-  simp [Machine.advance,site,bind,Except.bind,pure,Except.pure]
-  split <;> simp_all [primitive,plain]
-
 theorem lifted {f : Machine.Frame} (ok : f.proc.code[f.pc]?.any basic)
     (move : Machine.advance p policy f stack m = .ok u) (other : Memory) :
     Machine.advance p policy f stack other = .ok (replace (apply other (Thread.write ⟨f,stack⟩)) u) := by
@@ -47,9 +40,9 @@ theorem lifted {f : Machine.Frame} (ok : f.proc.code[f.pc]?.any basic)
       found,plain,bind,Except.bind,pure,Except.pure,Machine.frame]
   | @op op y n out site raw =>
     have yes : primitive op := by
-      simp only [site,Option.any_some,basic] at ok
+      simp only [site,Option.any_some] at ok
       cases op <;> first | exact ok | contradiction
-    have done := useOp (p := p) (stack := stack) site yes (transport yes raw other)
+    have done := Machine.advance_of_runOp (p := p) (stack := stack) site (transport yes raw other)
     simpa only [Thread.write,site,bind,Option.bind,replace] using done
 
 theorem machine (ok : f.proc.code[f.pc]?.any basic)

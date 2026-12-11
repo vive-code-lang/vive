@@ -35,7 +35,7 @@ def packedDeclaration (name : String) (entries : List String) : Result (PackedNa
   let mut fields : PackedFields := {}
   for entry in entries do
     let (key,field) ← PackedField.parse entry
-    if fields.contains key then throw s!"duplicate field in packed layout '{name}'"
+    if fields.contains key then throw s!"duplicate field '{key}' in packed layout '{name}'"
     fields := fields.insert key field
   return (id,fields)
 

@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.tests.native import export, load
+from surface.tests.native import export, load, request
 from surface.tools import context, edit
 from surface.tools.core_interface import ProviderSource
 from surface.tests.fixtures.providers import owner_interface as interface
@@ -118,10 +118,40 @@ class ContextFormats(unittest.TestCase):
             self.assertEqual(functions['go']['calls'], ['add', 'helper.vive::plus'])
             self.assertEqual(functions['add']['body'], '= x + 3')
             self.assertEqual(functions['helper.vive::add']['body'], '= x + 1')
+            self.assertEqual(context.inspect(path, 'plus')['entry'], 'helper.vive::plus')
             helper = context.inspect(path, 'helper.vive::add')
             self.assertEqual(helper['callers'], ['helper.vive::plus'])
             self.assertEqual(helper['revision'], result['revision'])
             self.assertEqual(context.inspect(path, 'go', output_format='source')['files'], sources)
+
+    def test_standard_module_and_provider_keep_distinct_body_queries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            def inspect(path, name):
+                output = subprocess.check_output([ROOT/'vive', 'context', path, '--entry', name], cwd=directory)
+                return json.loads(output)['functions'][name]
+            self.assertIn('lower_bound', inspect('std.search', 'lower')['calls'])
+            self.assertIn('search_bound', inspect('std/search.vive', 'lower_bound')['calls'])
+            local = Path(directory)/'std/search.vive'
+            local.parent.mkdir()
+            local.write_text('module std.search; pub lower(x:Bool)->Bool {return x;}')
+            self.assertEqual(inspect('std.search', 'lower')['result'], 'Bool')
+
+    def test_visible_alias_selects_the_same_body_as_the_reported_callee(self):
+        framed = {
+            'entry.vive': 'module entry; import units as u; pub fn run(n:word) -> r:word = u.inc(n)?;',
+            'units.vive': 'module units; pub fn inc(n:word) -> r:word = n + 1;',
+        }
+        mixed = {**FILES, 'entry.vive': FILES['entry.vive'] + 'pub fn copy(n:word) -> r:word = n;'}
+        bridge = {**framed, 'entry.vive': 'module entry; import units as u; pub run(n:Word)->Word {return u.inc(n);}'}
+        for files in (FILES, framed, mixed, bridge):
+            with tempfile.TemporaryDirectory() as directory:
+                path = write_files(Path(directory), files)
+                caller = context.inspect(path, 'run', expand=['u.inc'])
+                callee, = caller['functions']['run']['calls']
+                selected = context.inspect(path, 'u.inc')
+                self.assertEqual(selected['entry'], callee)
+                self.assertEqual(selected['functions'][callee], caller['functions'][callee])
+                self.assertEqual(selected['callers'], ['run'])
 
     def test_parallel_call_reports_logical_ownership_and_both_exits(self):
         result = context.inspect(ROOT/'core/std/tests/sync/results.vive', 'outcomes', expand=['arm'])
@@ -130,6 +160,31 @@ class ContextFormats(unittest.TestCase):
         self.assertEqual(arm['parameters'][0], ['job', 'Job', 'take'])
         self.assertEqual(arm['success'], [['ok', 'Accepted']])
         self.assertEqual(arm['failure'], [['error', 'Rejected']])
+
+    def test_frame_nominals_use_caller_aliases_and_keep_the_lender(self):
+        path = ROOT/'core/tests/integration/typed_modules/reader.vive'
+        signature, = request('signature', path=path, entry='db.read_hit')['signatures']
+        types = [p['type'] for p in signature['parameters']]
+        self.assertEqual(types, ['ref<db.Index<T>>', 'db.Hit<T>@map'])
+        selected = context.inspect(path, 'db.read_hit')
+        row = selected['functions'][selected['entry']]
+        self.assertEqual([p[1] for p in row['parameters']], types)
+        self.assertEqual(row['success'][0], ['value', 'ref<T>@map'])
+
+    def test_dependencies_cross_value_and_place_calls_in_both_directions(self):
+        path = ROOT/'core/tests/integration/typed_modules/mixed.vive'
+        result = context.inspect(path, 'test', dependencies=True)
+        self.assertEqual(result['omitted_functions'], 0)
+        self.assertEqual(result['functions']['test']['calls'], ['round'])
+        value = result['functions']['round']
+        self.assertEqual((value['result'], value['calls']), ('Temp', ['next']))
+        self.assertEqual(result['domains']['Temp'], [0, 9])
+        self.assertIn('x +% 1', result['functions']['next']['body'])
+        selected = context.inspect(path, 'round')
+        self.assertEqual(selected['callers'], ['test'])
+        self.assertEqual(selected['functions']['round'], value)
+        self.assertEqual(selected['boundaries']['core_admission'], 'checked')
+        self.assertEqual(selected['revision'], result['revision'])
 
     def test_value_selection_still_checks_frame_bodies(self):
         with tempfile.TemporaryDirectory() as directory:

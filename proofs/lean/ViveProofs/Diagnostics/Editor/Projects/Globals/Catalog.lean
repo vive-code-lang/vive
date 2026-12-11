@@ -55,7 +55,7 @@ private theorem valid {units : Units} (src : Listed r a docs units) (old : All r
   have entry := Registration.logical included (Array.mem_toList.mp h) doc_ owner
   repeat' first | exact good | exact good.inserted entry | split
 
-theorem catalog (r : SourceRequest) (a : Admitted) (docs : Map) : All r a docs (Project.catalog r a docs) := by
+theorem catalog (r : SourceRequest) (a : Admitted) (docs : Map) : All r a docs (Project.catalog r a docs).symbols := by
   unfold Project.catalog
   index_loops
   generalize names : (forIn a.sources.scope.modules.toList _ _ : Id TypeNames) = types

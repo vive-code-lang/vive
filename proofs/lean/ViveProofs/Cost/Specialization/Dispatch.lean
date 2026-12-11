@@ -17,7 +17,7 @@ private theorem no_vars (h : Typing.Formed lookup [] slot t) (w) : Vive.Core.Typ
   induction h generalizing w <;> simp_all [Vive.Core.TypeGrowth.variables,List.flatMap_eq_nil_iff]
 
 theorem formed_ground (h : Typing.Formed lookup [] slot t) : isGround t :=
-  List.isEmpty_iff.mpr (no_vars h false)
+  (ground_iff t false).mpr (no_vars h false)
 
 def Literal : Binding → Prop
   | .tuple ts _ => ∀ t ∈ ts, isGround t
@@ -159,7 +159,7 @@ private theorem unblocked {p : Checked} (keys : GroundKeys p.methods)
 private theorem offers {p : Checked} (keys : GroundKeys p.methods)
     (picked : p.methods.select (ProcInstance.ofCall key (s::ts) env) = .ok dest) (more : dest ∉ exacts p)
     (used : (bindingsFor p.methods key).receivers ≠ [] ∨ (bindingsFor p.methods key).families ≠ []) :
-    alternatives p (key,s::ts) =
+    alternatives (routes p) (key,s::ts) =
       (bindingsFor p.methods key).families.map (family s) ++ (bindingsFor p.methods key).receivers.filterMap (receiver s ts) := by
   simp [alternatives,retained used,unblocked keys picked more]
 

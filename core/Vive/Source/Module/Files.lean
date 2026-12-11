@@ -20,8 +20,8 @@ structure ReaderInputs where
 structure Files where
   texts : Texts := []
   dependencies : Std.HashMap String (List String) := {}
-  /-- Requested paths that resolved to a different physical source or implementation. -/
-  aliases : Array String := #[]
+  /-- Redirected physical requests paired with their selected source or implementation. -/
+  aliases : Array (String × String) := #[]
   /-- All physical imports name sibling files directly. -/
   localImports : Bool := true
   /-- A logical Surface import closure elaborates into its owning physical Core module. -/
@@ -52,16 +52,28 @@ def Files.sourceTexts (files : Files) : Texts := Id.run do
         seen := seen.insert path
   return files.texts ++ extra.reverse
 
+private def Files.lexicalPaths (files : Files) (root : String) : Array (String × String) := Id.run do
+  let some capture := files.surfaceCaptures[root]? | return #[]
+  let dir := (System.FilePath.mk root).parent.getD "."
+  return capture.logicalFiles.map fun (label,path) => ((dir / label).toString, path)
+
+/-- Keep exact texts and redirected imports together when checking freshness.
+    An import can switch between two files already in the captured texts. -/
+def Files.sourceSnapshot (files : Files) : Texts × Array (String × String) := Id.run do
+  let mut aliases := files.aliases
+  unless files.lexicalTexts.isEmpty do
+    for (root,_) in files.texts do
+      for (logical,path) in files.lexicalPaths root do
+        if logical != path then aliases := aliases.push (logical,path)
+  return (files.sourceTexts,aliases)
+
 /-- Rebuild tracking includes symlink names as well as their current physical destinations. -/
 def Files.sourcePaths (files : Files) : Array String := Id.run do
-  let mut paths := files.aliases
+  let mut paths := files.aliases.map Prod.fst
   for (root,_) in files.texts do
     paths := paths.push root
-    let some capture := files.surfaceCaptures[root]? | continue
-    let dir := (System.FilePath.mk root).parent.getD "."
-    for (label,path) in capture.logicalFiles do
+    for (logical,path) in files.lexicalPaths root do
       paths := paths.push path
-      let logical := (dir / label).toString
       if logical != path then paths := paths.push logical
   return paths
 
@@ -87,7 +99,7 @@ private structure ModuleNames where
     exposes its original symbols throughout the file closure. If callers
     use only aliases, give the provider a namespace independent of the alias. -/
 private def Files.moduleNames (files : Files) (imports : ImportBindings) :
-    Except String (Std.HashMap String ModuleNames) := do
+    Std.HashMap String ModuleNames := Id.run do
   let mut aliasesOnly : Std.HashMap String Bool := {}
   for (_,rows) in imports do
     for (decl,dep) in rows do
@@ -96,7 +108,7 @@ private def Files.moduleNames (files : Files) (imports : ImportBindings) :
   for (file,src) in files.texts do
     let some qualified := aliasesOnly[file]? | continue
     let some unit := files.declaredModule? file | continue
-    let name ← Surface.Frame.moduleName file src
+    let name := Surface.Frame.moduleName file src
     let owner := if file == files.texts.head!.1 then none else
       match files.frames[file]? with
       | some p => p.sourceModule
@@ -111,7 +123,7 @@ def Files.bindFileNames (files : Files) : Except String Files := do
   if !files.names.isEmpty || (files.frames.isEmpty && files.surfaceModules.isEmpty) || files.dependencies.isEmpty then
     return files
   let imports := files.moduleImports
-  let providers ← files.moduleNames imports
+  let providers := files.moduleNames imports
   let exported := fun file => (providers[file]?).filter (·.qualified)
   let mut linked := files
   for (file,rows) in imports do

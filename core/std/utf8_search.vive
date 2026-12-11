@@ -35,7 +35,7 @@ private fn maximal_suffix text view val n reverse greater -> cut period
     goto release
     replace:
     left = right
-    right += 1
+    right++
     offset, p = 0, 1
     goto release
   if step == p
@@ -66,14 +66,14 @@ private fn search_factor pattern needle val n reverse -> cut shift memory
     right = search_byte(edit pattern, edit needle, n, reverse, j)?
     guard left == right else long
     drop left, right
-    i += 1
+    i++
   cut, shift = split, period
   memory = n - period
   return
   long:
   cut = split
   shift = max(split, tail)
-  shift += 1
+  shift++
   memory = 0
 
 # The 64-bit filter may have collisions. A clear bit proves the byte is
@@ -85,7 +85,7 @@ private fn search_byte_set pattern needle val n -> bits
     value &= 63
     set_bits |= 1 << value
     drop(value)
-    i += 1
+    i++
   bits = set_bits
 
 # A match must contain the first pattern byte and every other pattern byte
@@ -105,7 +105,7 @@ private fn first_possible text view pattern needle val size n reverse -> pos
   other = search_byte(edit pattern, edit needle, n, ..)?
   if other == first
     drop(other)
-    index -= 1
+    index--
     goto distinct
   at = utf8_str_find_byte(.., other, reverse)?
   rank = size - 1 - at
@@ -171,7 +171,7 @@ private fn literal_search text view pattern needle val reverse -> result
   drop(trial)
   fail
   next_candidate:
-  pos += 1
+  pos++
   guard pos <= last
   cut, shift, saved = search_factor(..)?
   step = pos
@@ -199,7 +199,7 @@ private fn literal_search text view pattern needle val reverse -> result
   b = search_byte(edit pattern, edit needle, n, reverse, i)?
   if a == b
     drop a, b
-    i += 1
+    i++
     goto right
   drop a, b
   pos += i - cut + 1
@@ -209,7 +209,7 @@ private fn literal_search text view pattern needle val reverse -> result
   i = cut
   left:
   guard memory < i else found
-  i -= 1
+  i--
   at = pos + i
   a = search_byte(.., at)?
   b = search_byte(edit pattern, edit needle, n, reverse, i)?
@@ -240,7 +240,7 @@ fn short_edge text view val width key reverse -> index
   sample = read_short_word(.., start, count)?
   left = sample >> (extra << 3)
   shift = 8 - width << 3
-  right = sample & (0xffffffffffffffff >> shift)
+  right = sample & (word.max >> shift)
   select.nz near reverse right left
   if near == key
     select.nz offset reverse extra 0

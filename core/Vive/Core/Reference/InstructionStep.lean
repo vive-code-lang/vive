@@ -4,6 +4,32 @@ import Vive.Core.Reference.Machine
 namespace Vive.Core.Reference
 open Machine
 
+theorem Machine.call_or_primitive (op : Op) :
+    (∃ name types args windows, op = .call name types args windows) ∨
+    (∀ name types args windows, op ≠ .call name types args windows) := by
+  by_cases call : ∃ name types args windows, op = .call name types args windows
+  · exact .inl call
+  · exact .inr (fun _ _ _ _ eq => call ⟨_,_,_,_,eq⟩)
+
+/-- Non-call steps run the primitive operation without changing the continuation stack. -/
+theorem Machine.advance_primitive (site : f.proc.code[f.pc]? = some (.step op yes no))
+    (ordinary : ∀ name types args windows, op ≠ .call name types args windows) :
+    advance p policy f stack m = (do
+      let e ← runOp policy f.slots m op
+      return .next ⟨f.proc,if e.ok then yes else no,e.slots⟩ stack e.mem) := by
+  simp only [advance,site]
+  rfl
+
+/-- Successful primitive execution already excludes calls, which advance through a separate frame. -/
+theorem Machine.advance_of_runOp (site : q.code[pc]? = some (.step op yes no))
+    (ran : runOp policy s m op = .ok e) :
+    advance p policy ⟨q,pc,s⟩ stack m = .ok (.next ⟨q,if e.ok then yes else no,e.slots⟩ stack e.mem) := by
+  have ordinary : ∀ name types args windows, op ≠ .call name types args windows := by
+    rintro _ _ _ _ rfl
+    contradiction
+  rw [advance_primitive (f := ⟨q,pc,s⟩) site ordinary,ran]
+  rfl
+
 /-- The control-flow observations of an ordinary instruction. The two
     histories share this case split over the interpreter, including its
     continuation layout and checked window preflight. -/
@@ -50,17 +76,8 @@ theorem InstructionStep.observed (ran : advance p policy f stack m = .ok out) :
       cases stack <;> simp [advance,found,pure,Except.pure] at ran <;> subst out <;>
         exact .ret found
     | step op yes no =>
-      have ordinary : (do
-            let e ← runOp policy f.slots m op
-            pure (Next.next {f with pc := if e.ok then yes else no, slots := e.slots} stack e.mem)) =
-              .ok out → InstructionStep p policy f stack m out := by
-        intro step
-        obtain ⟨e,raw,done⟩ := Result.bind_ok step
-        cases done
-        exact .op found raw
-      cases op <;> try exact ordinary (by simpa [advance,found] using ran)
-      case call name types args windows =>
-        cases prepared : prepareCall f.slots args windows with
+      rcases call_or_primitive op with ⟨name,types,args,windows,rfl⟩ | ordinary
+      · cases prepared : prepareCall f.slots args windows with
         | error => simp [advance,found,prepared,bind,Except.bind] at ran
         | ok result =>
           cases result with
@@ -80,5 +97,9 @@ theorem InstructionStep.observed (ran : advance p policy f stack m = .ok out) :
                 subst out
                 exact .call found prepared resolved foreign
               · simp [advance,found,prepared,findProc,resolved,foreign,bind,Except.bind,throw] at ran
+      · rw [advance_primitive found ordinary] at ran
+        obtain ⟨e,raw,done⟩ := Result.bind_ok ran
+        cases done
+        exact .op found raw
 
 end Vive.Core.Reference

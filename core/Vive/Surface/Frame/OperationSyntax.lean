@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Operands.Words
 import Vive.Source.LayoutQuery
-import Vive.Core.IR.Lanes
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Core.IR.ResourceEffect
 
 /-! Call prefixes and primitive destination types shared by the source readers. -/

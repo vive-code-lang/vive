@@ -81,7 +81,7 @@ theorem Profile.scans (h : Profile q ds rules) (valid : Bounded q.store.forest.n
   intro d mem
   obtain ⟨i,b,rfl⟩ := Array.getElem_of_mem mem
   let w : PrivateInputs.Agenda := {watch := {},todo := [i],scheduled := #[]}
-  let z := Watching.start (context q) w i [] rfl
+  let z := PrivateInputs.startScan (context q) w i [] rfl
   exact (Module.visits h z rfl (Nat.le_refl _) valid rfl i b).scope
 
 theorem Profile.exact (h : Profile q ds rules) (bound : Bounded q.store.forest.nodes)

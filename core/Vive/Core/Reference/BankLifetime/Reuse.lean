@@ -2,7 +2,7 @@
 import Vive.Core.Reference.BankLifetime.Issuance
 
 namespace Vive.Core.Reference.BankLifetime
-open Scheduler (Activation World)
+open Scheduler (Activation World epoch)
 open System (Row Word)
 open References (View)
 open Interleaving (hit)

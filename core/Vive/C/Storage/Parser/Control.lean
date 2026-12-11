@@ -14,8 +14,8 @@ namespace Vive.C.Storage.Parser
 open Scalar (Tokens)
 open Control (Statement)
 
-private def declarators (ty : Ty) (ro : Bool) : Nat → Read (Statement α)
-  | k+1,.name id :: ts => do
+private def declarators (ty : Ty) (ro : Bool) : Fuel → Read (Statement α)
+  | .more next,.name id :: ts => do
     guard (Scalar.Lexer.identifier id)
     let (value,ts) ← match ts with
       | .symbol "=" :: rest => do
@@ -30,7 +30,7 @@ private def declarators (ty : Ty) (ro : Bool) : Nat → Read (Statement α)
         | .named _,rs => some rs
         | .ptr ..,.symbol "*" :: rs => some rs
         | _,_ => none
-      let (tail,rest) ← declarators ty ro k rest
+      let (tail,rest) ← declarators ty ro (next ()) rest
       return (.seq decl tail,rest)
     | _ => none
   | _,_ => none
@@ -43,7 +43,7 @@ private def declaration : Read (Statement α) := fun ts => do
       return (.declare ⟨name,.ptr .u8 true,none,true,some data⟩,rest)
   let (t,tail) ← ctype ts
   let ro := ts.head? == some (.name "const") && (t matches .named _)
-  declarators t ro tail.length tail
+  declarators t ro (.length tail) tail
 
 private def simple : Read (Statement α)
   | .symbol ";" :: rest => some (.nil,rest)
@@ -60,16 +60,8 @@ private def simple : Read (Statement α)
 private def advance : Read (Statement α)
   | .symbol ")" :: tail => some (.nil,tail)
   | ts => do
-    let (lhs,ts) ← expression ts
-    if let .symbol ")" :: tail := ts then return (.act (.discard lhs),tail)
-    let .symbol op :: tail := ts | none
-    let (rhs,.symbol ")" :: rest) ← expression tail | none
-    let update ← match op with
-      | "=" => some (Action.assign lhs rhs)
-      | "+=" => some (Action.modify .add lhs rhs)
-      | "-=" => some (Action.modify .sub lhs rhs)
-      | _ => none
-    return (.act update,rest)
+    let (a,tail) ← expressionAction ")" ts
+    return (.act a,tail)
 
 private def condition : Read (Option Term)
   | .symbol ";" :: tail => some (none,tail)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Views.Worker.Parser
 import Vive.Core.Native.ViewC.Public
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Reference.WorkerExecution

@@ -26,26 +26,28 @@ private def floatOp : String → Option (String × IEEE.Binary)
   | _ => none
 
 /-- A closed expression rounds each literal and each operation at the
-    destination precision. No branch reads a place or invokes a call. -/
-private def decimalBits (p : IEEE.Precision) : Expr → Option (IEEE.Raw p)
+    destination precision without reading a place or invoking a procedure. -/
+private def decimalBits (ctx : Context) (p : IEEE.Precision) : Expr → Option (IEEE.Raw p)
   | .name n | .literal n _ => if n.isBase10 then some (IEEE.ofDecimal p n.text) else none
-  | .unary t x => if t.text == "-" then (decimalBits p x).map (IEEE.negate p) else none
+  | .unary t x => if t.text == "-" then (decimalBits ctx p x).map (IEEE.negate p) else none
   | .binary t x y => do
     let (_,op) ← floatOp t.text
-    return op.apply p (← decimalBits p x) (← decimalBits p y)
+    return op.apply p (← decimalBits ctx p x) (← decimalBits ctx p y)
+  | .call t ⟨args⟩ => do
+    let op ← floatIntrinsic? ctx (resolveTarget ctx t.text)
+    match op, args with
+    | .sqrt, [x] => return IEEE.sqrt p (← decimalBits ctx p x)
+    | .fma, [a,b,c] => return IEEE.fma p (← decimalBits ctx p a) (← decimalBits ctx p b) (← decimalBits ctx p c)
+    | _,_ => none
   | _ => none
 
 def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
   let slot ← result dst "f64"
   let some precision := (← typeOf slot).bind (← read).source.environment.shapes.floatPrecision?
     | throw "decimal requires a floating place"
-  let some bits := decimalBits precision e | throw "expected a closed decimal expression"
+  let some bits := decimalBits (← read) precision e | throw "expected a closed decimal expression"
   effect site "fp.from_bits" [slot, toString bits.toNat]
   return slot
-
-def negative? : Expr → Option String
-  | .unary sign (.literal _ n) => if sign.text == "-" then some ("-" ++ toString n) else none
-  | _ => none
 
 private def intOp (wrapping : Bool) : String → Option String
   | "+" => some (if wrapping then "int.wrap_add" else "int.add")

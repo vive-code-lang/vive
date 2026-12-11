@@ -11,7 +11,7 @@ namespace Vive.Core.Check
 
 /-- Destruction order for whole owners, including projected homes. -/
 @[inline] def ownerOrder (d : Proc) (slots : Array Slot) : List Nat :=
-  let owners := Analysis.Indexed.filterMapRev d.slots fun (slot,i) =>
+  let owners := Analysis.Indexed.filterMapRev d.slots fun i slot =>
     if slot.ty.owns then some i else none
   if slots.any (·.placeHome.isSome) then
     let addresses := Slot.addresses slots
@@ -65,7 +65,7 @@ private def collectForgets (rows : Array (Option Snapshot)) : List (Nat × Ty) :
   return forgets.toList
 
 def conditions (d : Proc) :=
-  Analysis.Indexed.filterMap d.slots fun (s,i) =>
+  Analysis.Indexed.filterMap d.slots fun i s =>
     if (s.ty matches .var _) || s.derivedForget.any (!·.isEmpty) then some (i,s.ty) else none
 
 def capture (arity : Nat) (code : Array Instr) (conditional : List (Nat × Ty))

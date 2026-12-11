@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Source
+import Vive.Surface.Frame.Scalar
 import Vive.Surface.Lexer
 import Vive.IEEE.Decimal
 
@@ -41,12 +42,11 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
     let family := raw.dropRight 4
     unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
     return 0
-  let some n ← Core.wordLiteral? raw | throw "expected a code or word literal"
-  return n.toNat
-
-/-- A byte in a compiled header or a literal escape occupies two digits. -/
-def appendHexByte (out : String) (b : UInt8) : String :=
-  (out.push (b.toNat / 16).digitChar).push (b.toNat % 16).digitChar
+  if let some n ← Core.wordLiteral? raw then return n.toNat
+  match integerMember? raw with
+  | some (.ofNat n) => return n
+  | some (.negSucc _) => throw s!"'{raw}' is negative in an unsigned column"
+  | none => throw "expected a code, word literal or integer-valued scalar member"
 
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
@@ -57,7 +57,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
   let .unsigned width := col.encoding | do
     let data ← (readBytes raw).mapError atRow
     -- A compiled header carries exact bytes, independent of the host's string escapes.
-    return data.foldl appendHexByte ""
+    return data.foldl Core.ByteLiterals.appendHexByte ""
   let value ← (resolveNumber codes raw).mapError atRow
   unless value < 2^width.bits do throw (atRow s!"'{raw}' does not fit u{width.bits}")
   return toString value
@@ -120,7 +120,8 @@ def projectedPiece (codes : Codes) (token : String) : Except String String := do
   if token.startsWith ".." && token != ".." then return ← joinedColumn codes (token.drop 2)
   if token.front == '"' then return token
   let some key := CodeLabel.joined? token codes | return token
-  let .column table := key.read | return token
+  let .column col := key.read | return token
+  let table := col.table
   let some group := codes.group? key.family | throw s!"unknown code family '{key.family}'"
   let index ← group.value key.family key.member
   let some attrs := group.attributes | throw s!"missing column '{table}'"

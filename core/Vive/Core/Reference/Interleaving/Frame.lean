@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ReferenceFacts
+import Vive.Core.Reference.Operations
 import Vive.Core.Reference.Interleaving.Memory
 import Vive.Core.Reference.Interleaving.Values
 
@@ -68,9 +69,9 @@ private def fieldKind (records : List Record) : Ty → List Nat → Option Scala
   | _, _ => none
 
 private def projected (q : CheckedProc) : List (List Nat) :=
-  (q.code.toList.filterMap fun
+  (q.code.filterMap fun
     | .step (.scalar _ (.project _ ⟨true,fields⟩)) .. => some fields
-    | _ => none).eraseDups
+    | _ => none).toList.eraseDups
 
 private def singleField (records : List Record) : Ty → Bool
   | .array n _ => n == 1
@@ -78,9 +79,9 @@ private def singleField (records : List Record) : Ty → Bool
     !r.isHostOwned && !r.isHostView && r.cases.isEmpty && (r.fields matches [_])
   | _ => false
 
-def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) : Cell :=
+def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
   if let some t := Scalar.ofType ty then .scalar t else
-  let fields t := paths.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
+  let fields t := paths.get.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
   match ty with
   | .bytes => .bytes i false
   | .mutbytes => .bytes i true
@@ -90,8 +91,10 @@ def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) :
   | _ => if singleField records ty then .boxed i else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
-  let paths := if q.code.any (· matches .step (.call ..) .. | .step .joinStart ..) then
-    ((q :: p.procs).flatMap projected).eraseDups else projected q
+  -- Only live references and slices need projection paths. Share their scan.
+  let paths := Thunk.mk fun _ =>
+    if q.code.any (· matches .step (.call ..) .. | .step .joinStart ..) then
+      ((q :: p.procs).flatMap projected).eraseDups else projected q
   q.decl.args.zipIdx.toArray.map fun (s,i) => if s.live then kind p.records paths s.ty i else .empty
 
 theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].ty.isBorrowed = true) :
@@ -116,7 +119,7 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true) :
   rw [getElem!_pos q.decl.slots i (by simp [Proc.slots];omega)]
   simp only [Proc.slots,List.getElem_append_left arg]
   split at grant <;> try contradiction
-  have fromKind {paths : List (List Nat)} {ty : Ty} (w : kind p.records paths ty i = .bytes i true) :
+  have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records paths ty i = .bytes i true) :
       (ty == .mutbytes) = true := by
     cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> split at w <;> cases w
   exact fromKind grant

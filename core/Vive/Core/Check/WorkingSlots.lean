@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Parameters
 import Vive.Core.Check.SlotType
 import Vive.Core.ValueInputs
 import Vive.Core.Check.SlotDeclarations
@@ -14,7 +13,7 @@ def checkWorkingNames (d : Proc) : Result Unit := do
   unless ValueInputs.validStaging d do
     throw "staged result conflicts with a retained value parameter"
   let working := ValueInputs.workingNames d
-  unique "slot name in procedure body" working
+  Identifier.distinct "slot name in procedure body" working
   let roots := d.slots.flatMap Slot.roots
   if roots.isEmpty then return
   let declared := d.slots.map (·.name)
@@ -26,7 +25,7 @@ def checkWorkingNames (d : Proc) : Result Unit := do
     are in scope for name and origin lookup. -/
 def checkIssued (p : Program) (d : Proc) (added : List Slot) : Result Unit := do
   if added.isEmpty then return
-  unique "slot name" (d.slots.map (·.name))
+  Identifier.distinct "slot name" (d.slots.map (·.name))
   checkWorkingNames d
   checkPositions p d added
   checkInitialLocals p d added

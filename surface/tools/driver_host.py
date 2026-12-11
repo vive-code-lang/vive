@@ -25,7 +25,8 @@ def main(argv):
             from surface.tools.export_groups import main as exports
             return exports(rest)
         parser = argparse.ArgumentParser(prog=f'vive {cmd}')
-        parser.add_argument('source', type=Path)
+        # Keep an explicit ./ until Core resolves the command spelling.
+        parser.add_argument('source')
         parser.add_argument('--core-query', choices=('interpreted', 'compiled'))
         parser.add_argument('--lake')
         if cmd == 'core-api':
@@ -49,6 +50,10 @@ def main(argv):
         opts, unused = parser.parse_known_args(rest)
         if unused:
             flag = unused[0]
+            if flag == '--export-name':
+                raise ValueError('--export-name is supported only by emit-core-export or build-lib')
+            if flag == '--calls':
+                raise ValueError('use --calls with emit-core-export, emit-core-exports or build-lib')
             if flag in ('--entries', '--link-layout'):
                 raise ValueError(f'{flag} requires build-lib')
             if flag in ('--select', '--within'):

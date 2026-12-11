@@ -18,7 +18,8 @@ def lookup (registry : Registry) (name : String) := registry.find? (·.name == n
 
 namespace Parser
 
-private def fields (ordinal : Nat) : Tokens → Option (List Field × Tokens)
+private def fields (ordinal : Nat) (tokens : Tokens) : Option (List Field × Tokens) :=
+  match tokens with
   | .name "union" :: .symbol "{" :: .name ty :: .name primary :: .symbol ";" ::
     .name alt :: .name alias :: .symbol ";" :: .symbol "}" :: .symbol ";" :: rest => do
     guard (ty == alt && primary == "f" ++ toString ordinal && alias.startsWith "field_")
@@ -27,17 +28,19 @@ private def fields (ordinal : Nat) : Tokens → Option (List Field × Tokens)
   | .name ty :: .name name :: .symbol ";" :: rest => do
     let (fs,ts) ← fields (ordinal+1) rest
     return (⟨ty,.named name⟩ :: fs,ts)
-  | ts => some ([],ts)
+  | _ => some ([],tokens)
 
-def align : Tokens → Nat × Tokens
+def align (tokens : Tokens) : Nat × Tokens :=
+  match tokens with
   | .name "__attribute__" :: .symbol "(" :: .symbol "(" :: .name "aligned" :: .symbol "(" ::
     .number n :: .symbol ")" :: .symbol ")" :: .symbol ")" :: rest => (n,rest)
-  | ts => (1,ts)
+  | _ => (1,tokens)
 
-private def record : Tokens → Option (List Field × Tokens)
+private def record (tokens : Tokens) : Option (List Field × Tokens) :=
+  match tokens with
   | .name "unsigned" :: .name "char" :: .name "unused" :: .symbol ";" :: rest => some ([],rest)
-  | ts => do
-    let (fs,rest) ← fields 0 ts
+  | _ => do
+    let (fs,rest) ← fields 0 tokens
     guard (!fs.isEmpty)
     return (fs,rest)
 

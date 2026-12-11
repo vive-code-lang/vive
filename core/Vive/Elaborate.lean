@@ -49,14 +49,20 @@ private def edges (r : Rules T Op Cut) (procs : Array (SourceProc T Op Cut)) (pi
     (f : SourceProc T Op Cut) (pc : Nat) (t : T) (i : Instr Op Cut) :
     Except Error (List (Nat × T)) := do
   let err := fun msg => Error.mk pid (some pc) msg false
-  let getProc := fun n => (procs[n]?).elim (.error (err s!"unknown procedure {n}")) Except.ok
-  let split := fun k => (r.split k t).elim (.error (err "cannot partition the live slots at this call or fork")) Except.ok
-  let join := fun k a b => (r.join k a b).elim (.error (err "cannot join the returned slots")) Except.ok
-  let bs := [true, false]
+  let getProc := fun n => match procs[n]? with
+    | some cal => .ok cal
+    | none => .error (err s!"unknown procedure {n}")
+  let split := fun k => match r.split k t with
+    | some parts => .ok parts
+    | none => .error (err "cannot partition the live slots at this call or fork")
+  let join := fun k a b => match r.join k a b with
+    | some out => .ok out
+    | none => .error (err "cannot join the returned slots")
   match i with
   | .prim op yes no =>
     let some outs := r.prim op t | throw ⟨pid, some pc, "primitive requires different input slots or permissions", true⟩
-    return bs.filterMap fun b => (Language.pick outs b).map (fun u => (Language.pick (yes,no) b, u))
+    let refused := outs.2.elim [] (fun u => [(no,u)])
+    return outs.1.elim refused (fun u => (yes,u) :: refused)
   | .jump label => return [(label, t)]
   | .branch yes no => return [(yes, t), (no, t)]
   | .ret b =>
@@ -64,23 +70,22 @@ private def edges (r : Rules T Op Cut) (procs : Array (SourceProc T Op Cut)) (pi
   | .tail n =>
     let cal ← getProc n
     if !r.fits t cal.entry then throw (err "tail call disagrees with callee entry")
-    if !bs.all (fun b => r.fits (Language.pick cal.exits b) (Language.pick f.exits b)) then
+    if !Language.both (fun b => r.fits (Language.pick cal.exits b) (Language.pick f.exits b)) then
       throw (err "tail call disagrees with caller exits")
     return []
   | .call k n yes no =>
     let (arg, frame) ← split k
     let cal ← getProc n
     if !r.fits arg cal.entry then throw (err "call arguments disagree with callee entry")
-    bs.mapM fun b => do
-      return (Language.pick (yes,no) b, ← join k (Language.pick cal.exits b) frame)
+    return [(yes, ← join k cal.exits.1 frame), (no, ← join k cal.exits.2 frame)]
   | .fork k l rr yes no =>
     let (x,y) ← split k
     let a ← getProc l
     let b ← getProc rr
     if !r.fits x a.entry || !r.fits y b.entry then throw (err "fork arguments disagree with child entries")
     let mut result := []
-    for bl in bs do
-      for br in bs do
+    for bl in [true, false] do
+      for br in [true, false] do
         let out ← join k (Language.pick a.exits bl) (Language.pick b.exits br)
         result := (Language.pick (yes,no) (bl && br), out) :: result
     return result

@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Entries
 import Vive.Core.Optimize.CallPlan
 import Vive.Core.Optimize.Prune
-import Vive.Core.Instantiation
+import Vive.Core.Instantiation.Reader
 import Vive.Core.Parallel.Site
 import Vive.Analysis.Flow.Solver
 import Vive.Analysis.SavedSlots

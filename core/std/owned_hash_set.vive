@@ -19,15 +19,9 @@ fn set_init<K> ?set:HashSet<K> reserve -> set
 
 places left right set:HashSet<K>
 signature Reader edit set:&HashSet<K>
-places iter:HashSetAlgebra<K>
-places cursor:HashSetCursor<K>
-places drain:HashSetDrain<K>
-places scan:HashSetFilter<K>
-places probe:HashSetProbe<K>
-places item key stored:K
-places meta:owner
-places query:ref<K>
-places cells:slots<K>
+places iter:HashSetAlgebra<K> cursor:HashSetCursor<K>
+places drain:HashSetDrain<K> scan:HashSetFilter<K> probe:HashSetProbe<K>
+places item key stored:K meta:owner query:ref<K> cells:slots<K>
 
 fn set_len<K>(&set) -> n = set.cells.len
 
@@ -45,7 +39,7 @@ private fn set_zero_heads(edit meta, mask)
   i = 0
   while i < dirs
     meta[i] = 0
-    i += 1
+    i++
 
 fn set_clear<K>(edit set)
   unpack set ..
@@ -122,7 +116,7 @@ private fn set_rehash<K> cold(edit cells, edit meta, edit mask top free, val nex
         owner.store nextmeta head link else invalid_directory
         at = dirs + i
         owner.store nextmeta at prev else invalid_directory
-        i += 1
+        i++
       drop(meta)
       move nextmeta meta
       mask = newmask
@@ -147,8 +141,8 @@ private fn set_rehash<K> cold(edit cells, edit meta, edit mask top free, val nex
         owner.store nextmeta head link ?
         at = dirs + out
         owner.store nextmeta at prev ?
-        out += 1
-      i += 1
+        out++
+      i++
     slots.release_empty cells ?
     drop(meta)
     move fresh cells
@@ -221,7 +215,7 @@ fn set_insert<K> edit set take item -> inserted ! item
     pred = hash & mask
     owner.load follow meta pred ?
   i = top
-  top += 1
+  top++
   at = mask + 1 + i
   put:
   owner.store meta at follow ?
@@ -331,7 +325,7 @@ fn cursor_next<K> take cursor -> visit:HashSetVisit<K> ! cursor
   scan:
   if i < top
     pos = i
-    i += 1
+    i++
     slots.take cells pos key else scan
     pack set ..
     pack cursor set i
@@ -372,7 +366,7 @@ fn filter_next<K> take scan -> probe ! scan
   guard bucket < dirs else exhausted
   owner.load link meta pred else broken
   if link == 0
-    bucket += 1
+    bucket++
     pred = bucket
     goto seek
   slot = link - 1

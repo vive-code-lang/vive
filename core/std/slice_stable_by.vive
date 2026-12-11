@@ -2,12 +2,9 @@ imports swap slice_child_order stable_sort
 
 places: word
 
-places plan:CachedPlan
-places keys:Vector<KeyValue<word,CacheUnit>>
-places child:mutslice<T>
-places p:owner
-places policy:ref<P>
-places data:slice<T>
+places plan:CachedPlan keys:Vector<KeyValue<word,CacheUnit>>
+places child:mutslice<T> p:owner
+places policy:ref<P> data:slice<T>
 
 # Binary-search a sorted run relative to one pivot in the original child.
 # An upper bound retains earlier equal residents on the left of the merge.
@@ -115,7 +112,7 @@ private fn run_end<P,T> edit data edit policy val first end -> stop backward
     if order != 2
       drop(order)
       forward:
-      i += 1
+      i++
       guard i < end else ascending
       prior = i - 1
       slice_view_order_code_at .. prior i order ?
@@ -124,7 +121,7 @@ private fn run_end<P,T> edit data edit policy val first end -> stop backward
       goto forward
     drop(order)
     reverse:
-    i += 1
+    i++
     guard i < end else descending
     prior = i - 1
     slice_view_order_code_at .. prior i order ?
@@ -156,15 +153,15 @@ private fn merge_indices<P,T> edit data edit policy edit src dst:owner val first
     left = src[i]?
     write_left:
     dst[out] = left
-    out += 1
-    i += 1
+    out++
+    i++
     goto next
   guard j < end else done
   right = src[j]?
   write_right:
   dst[out] = right
-  out += 1
-  j += 1
+  out++
+  j++
   goto next
   done:
 
@@ -174,15 +171,15 @@ private fn run_indices edit p val first end backward
   while i < end
     select.eq source backward 1 other i
     p[i] = source
-    i += 1
-    other -= 1
+    i++
+    other--
 
 private fn index_plan<P,T> edit data edit policy edit p q:owner val n
   let temp:owner
   i = 0
   while i < n
     p[i] = i
-    i += 1
+    i++
   width = 1
   pass:
   first = 0
@@ -275,8 +272,8 @@ private record CachedPlan direction:word permutation:owner
 
 # Compute each key at most once. Callers with a mandatory key can supply a
 # settlement method that consumes it on either ordinary exit.
-method cache_key<P,T,K:ord> in policy:ref<P> item:ref<T> key?:K ok = key err =
-method settle_cached_key<P,K:ord> in policy:ref<P> key:K ok policy err policy
+method cache_key<P,T,K:ord>(policy:ref<P> item:ref<T> key?:K) ok = key err =
+method settle_cached_key<P,K:ord>(policy:ref<P> key:K) ok policy err policy
 
 # A projection refusal leaves the collected prefix in keys. A refused insert
 # also returns the single new pair that was never placed in the buffer.
@@ -290,7 +287,7 @@ private fn cache_project_all<P,T,K:ord> edit data edit policy edit keys:Vector<K
     pack(unit)
     pack pending key unit
     buffer.put keys pending ?
-    i += 1
+    i++
   complete = 1
   return
   failed_item:
@@ -429,7 +426,7 @@ private fn indices edit keys -> p
     differing = key ^ seed
     drop(key)
     variation |= differing
-    i += 1
+    i++
   src, dst, shift = 0, n, 0
   while shift < 64
     digit = variation >> shift & 255
@@ -438,7 +435,7 @@ private fn indices edit keys -> p
       repeat
         bucket = bins + digit
         owner.store p bucket 0 ?
-        digit += 1
+        digit++
       until digit >= 256
       i = 0
       while i < n
@@ -448,16 +445,16 @@ private fn indices edit keys -> p
         digit &= 255
         bucket = bins + digit
         owner.load count p bucket ?
-        count += 1
+        count++
         owner.store p bucket count ?
-        i += 1
+        i++
       prefix = digit = 0
       repeat
         bucket = bins + digit
         owner.load count p bucket ?
         owner.store p bucket prefix ?
         prefix += count
-        digit += 1
+        digit++
       until digit >= 256
       i = 0
       while i < n
@@ -471,9 +468,9 @@ private fn indices edit keys -> p
         owner.load prefix p bucket ?
         at = dst + prefix
         owner.store p at index ?
-        prefix += 1
+        prefix++
         owner.store p bucket prefix ?
-        i += 1
+        i++
       at, dst = dst, src
       src = at
     shift += 8
@@ -483,7 +480,7 @@ private fn indices edit keys -> p
       at = src + i
       owner.load index p at ?
       owner.store p i index ?
-      i += 1
+      i++
   return
   release:
   drop(p)
@@ -502,7 +499,7 @@ private fn run edit keys val first n -> stop reverse
   advance:
   previous = key
   drop(key)
-  stop += 1
+  stop++
   guard stop < n else done
   at keys stop key else refused
   if !reverse
@@ -537,13 +534,13 @@ private fn merge_word_runs edit keys val middle n left_reverse right_reverse -> 
         goto take_left
       drop a, b
     owner.store p at right else failed
-    j += 1
+    j++
     goto stored
     take_left:
     owner.store p at left else failed
-    i += 1
+    i++
     stored:
-    at += 1
+    at++
   return
   failed:
   drop(p)

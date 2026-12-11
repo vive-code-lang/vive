@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Check.CallTyping.Storage
 
 /-! Trace an invocation through literal binding, placement of actuals,
@@ -30,33 +29,27 @@ theorem materialize (ok : Ready p scope ms d visible b)
     (run : prepareCall p scope ms d visible b site pc inv names = .ok out) : Ready p scope ms d visible out := by
   unfold prepareCall at run
   obtain ⟨spec,src,edge⟩ := inv
-  obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected run
+  obtain ⟨⟨key,spelled⟩,_,rest⟩ := Result.bind_ok run
   obtain ⟨f,read,rest⟩ := bind_ok rest
   obtain ⟨tokens,arity,rest⟩ := bind_ok rest
   obtain ⟨⟨firstB,bound⟩,first,rest⟩ := bind_ok rest
   have outer : Preserves b firstB := by
-    apply forIn_inv first (fun st => Preserves b st.1) (.refl _)
-    rintro ⟨token,formal⟩ _ ⟨st,n⟩ _ prior h
-    dsimp only at h
-    split at h
-    · cases h; exact prior
-    · obtain ⟨⟨lit,t⟩,val,h⟩ := bind_ok h
-      obtain ⟨⟨places,name⟩,used,h⟩ := bind_ok h
-      cases h
-      exact prior.trans ((preserved_literal val).trans (preserved_actual used))
+    apply bindNames_keeps first (Preserves b) (.refl _)
+    exact fun prior used place => prior.trans ((preserved_literal used).trans (preserved_actual place))
   obtain ⟨ops,spelling,rest⟩ := bind_ok rest
   have current := ok.move outer
-  simp only [Frames.scope_eq] at spelling
+  simp only [Frames.operands,Frames.actual_eq] at spelling
   have mapped : (bound.toList.zipIdx).mapM (spell (firstB.frame visible)) = .ok ops := spelling
   have pending := inputs mapped
   rw [current.1.frame] at pending
   obtain ⟨ts,_,rest⟩ := bind_ok rest
-  obtain ⟨⟨xs,second,loans,drops,labels⟩,loop,rest⟩ := bind_ok rest
-  let start : Work := ⟨#[],firstB,{},#[],#[]⟩
+  obtain ⟨filled,loop,rest⟩ := bind_ok rest
+  simp only [materializeArgs,bind_pure] at loop
+  let start : CallArgs := {builder := firstB}
   have init : Working firstB start := ⟨rfl,rfl,.initial _⟩
-  have done := fill (Working firstB) (fun st => st.2.1.slots.size) MProd.fst init pending loop (by
-    rintro op s pos ⟨args,work,descs,ds,ns⟩ step ⟨g,t,u⟩ valid h
-    dsimp only at h g t u
+  have done := fill (Working firstB) (fun st => st.builder.slots.size) CallArgs.actuals init pending loop (by
+    rintro op s pos args step ⟨g,t,u⟩ valid h
+    dsimp only [CallArgs.push] at h g t u
     cases op with
     | discard =>
       try simp only at h
@@ -67,7 +60,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
       have available := valid.1
       have located := valid.2
       have original : i < firstB.slots.size := by simpa [Homes.frame] using available.1
-      have index : i < work.slots.size := Nat.lt_of_lt_of_le original u.temps.size
+      have index : i < args.builder.slots.size := Nat.lt_of_lt_of_le original u.temps.size
       try simp only at h
       split at h
       · cases h
@@ -100,38 +93,28 @@ theorem materialize (ok : Ready p scope ms d visible b)
       · cases h
         exact ⟨_,_,rfl,⟨g,t,u⟩,Nat.le_refl _,rfl,carry index available located⟩)
   obtain ⟨st,_,args,eq,seq,in_⟩ := done
-  change xs.toList = args at eq
+  change filled.actuals.toList = args at eq
   subst args
   obtain ⟨last,third,rest⟩ := bind_ok rest
-  have annotated : last.originalArity = second.originalArity ∧
-      Homes.frame last.slots = Homes.frame second.slots ∧ last.calls = second.calls := by
-    apply forIn_inv third (fun x => x.originalArity = second.originalArity ∧
-      Homes.frame x.slots = Homes.frame second.slots ∧ x.calls = second.calls) ⟨rfl,rfl,rfl⟩
-    intro n _ work _ prev h
-    dsimp only at h
-    split at h
-    · obtain ⟨i,_,h⟩ := bind_ok h
-      cases h
-      exact ⟨prev.1,(Homes.updated work.slots i _).trans prev.2.1,prev.2.2⟩
-    · cases h; exact prev
+  have annotated : last.originalArity = filled.builder.originalArity ∧
+      Homes.frame last.slots = Homes.frame filled.builder.slots ∧ last.calls = filled.builder.calls := by
+    apply rebindResults_keeps third (fun x => x.originalArity = filled.builder.originalArity ∧
+      Homes.frame x.slots = Homes.frame filled.builder.slots ∧ x.calls = filled.builder.calls) ⟨rfl,rfl,rfl⟩
+    exact fun st i origins prior => ⟨prior.1,(Homes.updated st.slots i origins).trans prior.2.1,prior.2.2⟩
   have grown : Preserves firstB last := st.preserves.trans (unchanged annotated.1 annotated.2.1 annotated.2.2)
   obtain ⟨op,checked,final_⟩ := bind_ok rest
-  rw [resolveCall_direct] at checked
-  let raw := finalFrame visible firstB last
-  have cells : Homes.cells raw = Homes.frame last.slots := final_cells current.1 grown.1
-  have limits : ∀ a ∈ xs.toList, Bounds (Homes.cells raw) a := by
+  rw [Frames.read_eq] at checked
+  let raw := last.frame visible
+  have cells : Homes.cells raw = Homes.frame last.slots := (current.1.extend grown.1).frame
+  have limits : ∀ a ∈ filled.actuals.toList, Bounds (Homes.cells raw) a := by
     rw [cells,annotated.2.1]
     intro a m
     exact (in_ a m).bounds st.preserves.1.2 (by simp [Homes.frame])
-  obtain ⟨origin,params⟩ := final_caller visible firstB last
+  obtain ⟨origin,params⟩ := last.frame_header visible
   have issued : Issued p scope ms d visible (Homes.frame last.slots) op :=
     .mk read seq limits origin params (by simp [cells]) checked
   have good := current.move grown
-  dsimp only at final_
-  repeat' first
-    | cases Except.ok.inj final_; exact holds good issued rfl rfl rfl
-    | obtain ⟨_,_,final_⟩ := bind_ok final_
-    | split at final_
-    | contradiction
+  cases Except.ok.inj final_
+  exact holds good issued rfl rfl rfl
 
 end Vive.Core.Check.CallTyping

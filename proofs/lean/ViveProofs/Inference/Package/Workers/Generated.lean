@@ -22,14 +22,14 @@ theorem has_statements (w : Worker env ts log k n f) : StatementBody f := by
   rw [closed]
   exact ⟨_,body,rfl,rfl⟩
 
-theorem home (w : Worker env (Templates.schemes units) log k n f) : Home units f.path := by
+theorem home (w : Worker env (Templates.schemes env units) log k n f) : Home units f.path := by
   obtain ⟨⟨p,u⟩,mem,d,_,_,hit⟩ := Templates.source_of_scheme w.found
   obtain ⟨⟨fn,b⟩,_,eq⟩ := Option.map_eq_some.mp hit
   rw [w.path,←eq]
   exact ⟨u,mem⟩
 
 def Requests (required : RequiredUnits) (p : Pipeline) (first : Problem) (s : Instances) (q : Problem) (log : List Occurrence) :=
-  Report p.units (workList p.units) (Templates.schemes p.units) required.names first s q log p.checked.functions
+  Report p.units (workList p.units) (Templates.schemes first.env p.units) required.names first s q log p.checked.functions
 
 theorem checked_units (pass : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
     p.units = units := by
@@ -42,16 +42,16 @@ theorem checked_units (pass : Pipeline.checkUnits units imports provider pub ext
 
 theorem requests {req : RequiredUnits} (pass : Pipeline.checkUnits units imports provider req.names ext one refusal params = .ok p) :
     ∃ first s q log, Requests req p first s q log := by
-  obtain ⟨_,checker,s,q,log,_,_,report⟩ := Templates.checkUnits_instances pass
+  obtain ⟨_,checker,s,q,log,_,init,report⟩ := Templates.checkUnits_instances pass
   refine ⟨checker.problem,s,q,log,?_⟩
-  rwa [Requests,checked_units pass]
+  rwa [Requests,checked_units pass,(Headers.prepared init).env]
 
 structure Job (p : Pipeline) (first : Problem) (s : Instances) (q : Problem) (log : List Occurrence)
     (call : TemplateCall) (a : Ty) (n : String) (f : CheckedFunction) : Prop where
   solved : Argument q call a
   key : s.names[Templates.key call a]? = some n
   position : p.checked.functions[(workList p.units).size + Templates.suffix n]? = some f
-  worker : Worker first.env (Templates.schemes p.units) log (Templates.key call a) n f
+  worker : Worker first.env (Templates.schemes first.env p.units) log (Templates.key call a) n f
 
 theorem Requests.job (h : Requests req p first s q log) (mem : call ∈ q.templateCalls) :
     ∃ a n f, Job p first s q log call a n f := by

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.System.State
 import Vive.Core.Reference.Interleaving.Runnable.Alignment
-import Vive.Core.Reference.FrameOccupancy.Ready.Operands
+import Vive.Core.Reference.Interleaving.Runnable.Operands
 
 /-! Bank operations see physical words and owners from the current
     frame. Empty scratch, invalid indices and rejected views all have
@@ -12,19 +12,9 @@ open FrameOccupancy.Composition
 
 variable {a : Activation} {w : World}
 
-def BankOperands (row : Facts) : IR.Bank → Prop
-  | .save bank word => bank < row.size ∧ WordOperand row word
-  | .restore dst bank => dst < row.size ∧ bank < row.size
-  | .copy d off s start count => row[d]!.fits .owner ∧ row[s]!.fits .owner ∧
-      WordOperand row off ∧ WordOperand row start ∧ WordOperand row count
-  | .views slot _ => row[slot]!.fits .owner
-  | .cleanup => True
-
-instance (row op) : Decidable (BankOperands row op) := by cases op <;> unfold BankOperands <;> infer_instance
-
 private theorem physical_bound (seen : Matches rs args row a.frame.slots) (size : Aligned a) (bound : i < row.size) :
     i < (physical a.frame.slots a.banks).length := by
-  simpa only [physical,List.length_map,List.length_zipIdx,Array.length_toList,←size.1,←seen.size] using bound
+  simpa only [Scheduler.physical_length,←size.1,←seen.size] using bound
 
 private theorem word (seen : Matches rs args row a.frame.slots) (size : Aligned a) (valid : WordOperand row arg) :
     ∃ n, arg.eval (physical a.frame.slots a.banks) = some n := by
@@ -36,9 +26,8 @@ private theorem word (seen : Matches rs args row a.frame.slots) (size : Aligned 
     | @word n =>
       have bound := physical_bound seen size (seen.size.symm ▸ Ownership.inFrame v)
       refine ⟨n,?_⟩
-      rw [IR.Arg.eval,System.getWord?,getElem?_pos (physical a.frame.slots a.banks) i bound]
-      simp only [physical,List.getElem_map,
-        List.getElem_zipIdx,Nat.zero_add,v,bind,Option.bind]
+      rw [IR.Arg.eval,System.getWord?,Scheduler.physical_at,v,getElem?_pos a.banks i (by simpa using bound)]
+      rfl
 
 private theorem owner {i : Nat} (seen : Matches rs args row a.frame.slots) (size : Aligned a) (valid : row[i]!.fits .owner) :
     ∃ token xs r epoch, a.frame.slots[i]! = some (.owner token xs) ∧
@@ -49,8 +38,6 @@ private theorem owner {i : Nat} (seen : Matches rs args row a.frame.slots) (size
   have idx := getElem?_pos (physical a.frame.slots a.banks) i bound
   obtain ⟨_,ok⟩ := Hosted.physical_owner v idx
   exact ⟨_,_,_,_,v,idx,ok⟩
-
-private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
 
 private theorem put {s : System.State} (bound : dst < s.length) :
     (System.putWord s dst x).toArray[dst]!.val = .word x := by

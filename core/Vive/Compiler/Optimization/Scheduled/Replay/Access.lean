@@ -50,15 +50,13 @@ private theorem retains (x : ExactAccess) : Banks.changes proc rows (InlineAcces
   obtain ⟨_,_,fmt,act⟩ := x
   cases act <;> cases fmt <;> rfl
 
-private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
-
-private theorem recovered (rows : Rows) (args : List Nat) : Banks.reassign rows args (Banks.child rows args) = rows := by
-  unfold Banks.reassign
+private theorem recovered (rows : Rows) (args : List Nat) : restoreArgs rows args (gatherArgs rows args) = rows := by
+  unfold restoreArgs
   apply List.foldlRecOn (motive := fun x => x = rows) _ _ rfl
   intro _ eq x mem
   obtain ⟨i,j⟩ := x
   have hit := List.mem_zipIdx_iff_getElem?.mp mem
-  have value : (Banks.child rows args)[j]! = rows[i]! := by simp [Banks.child,hit]
+  have value : (gatherArgs rows args)[j]! = rows[i]! := by simp [gatherArgs,hit]
   simp only [eq,value]
   by_cases inside : i < rows.size
   · simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside,getElem!_pos rows i inside]
@@ -85,13 +83,13 @@ theorem Access.expand {a : Context} (witness : Access p a.proc pc name xs op)
     Burst p cfg policy i 3 (.active (atFrame a pc slots held rows)) w
       (.active (atFrame a (if e.ok then y else n) e.slots held rows)) {w with memory := e.mem} := by
   let proc := witness.proc
-  let start := entrySlots proc (Banks.actuals slots xs)
+  let start := entrySlots proc (gatherArgs slots xs)
   have mirror : Transport.Mirrors xs slots start := Transport.entry slots xs proc
   obtain ⟨v,exec,out⟩ := InlineAccess.apply mirror witness.mapped (size.symm ▸ witness.publication) op_
   let tail := a.proc.decl.body[pc]!.tailCall
   obtain ⟨left,right,both,ready,restore,final_⟩ := cycle held tail
   let worker := a.call proc pc slots xs y n plainCut right rows tail
-  let inside := Banks.child rows xs
+  let inside := gatherArgs rows xs
   let dst := if v.ok then witness.yes else witness.no
   have entry_ : Banks.tick p cfg policy i (state a pc slots held rows w) = state worker 0 start left inside w := by
     rw [Banks.call_tick pc_ witness.found witness.local_]

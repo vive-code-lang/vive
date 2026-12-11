@@ -7,9 +7,7 @@ private record SliceChunksExact<T> anchored slice<T> front stop width remainder 
 
 places: word
 
-places iter:SliceChunksExact<T>@data
-places data:slice<T>
-places view:slice<T>@data
+places iter:SliceChunksExact<T>@data data:slice<T> view:slice<T>@data
 
 private fn chunks_new<T> edit data, width reverse -> iter:SliceChunks<T>@data
   stop = data.len

@@ -14,25 +14,25 @@ open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
 
 namespace Pass
-open Vive.Source.Comments (templateRows)
-open CoreSyntax.Comments (Input Masked rows_iff hidden_rows)
+open Vive.Source.Comments (templateRows templateMask)
+open CoreSyntax.Comments (Input Protected rows_iff template_mask)
 
 structure Document (path text : String) (deps : TemplateScope) (p : Prepared)
     (lines : Array String) (events : List Event) (last : State) (codes : Vive.Surface.Frame.Codes := {}) : Prop where
   input : Input text lines
   scope : Scope.Layers path text deps p.families
   hidden : p.hidden = (templateRows text).2
-  walk : Walk path lines (Masked text) p.families {books := {codes}} events last
+  walk : Walk path lines (Protected text) p.families {books := {codes}} events last
   eof : last.pos = lines.size
   expanded : p.expanded = last.expanded
   emitted : p.rows = last.output.rows
   collections : p.books = last.collections path
 
-private theorem mask (text : String) : Collection.Mask (templateRows text).2 (Masked text) := fun _ => hidden_rows
+private theorem mask (text : String) : Collection.Mask (templateMask (templateRows text)) (Protected text) := fun _ => template_mask
 
 private theorem prepare_eq : prepare path text deps codes = (do
     let fs ← Scope.prepare path text deps
-    let t ← run path (templateRows text).1 (templateRows text).2 fs {books := {codes}}
+    let t ← run path (templateRows text).1 (templateMask (templateRows text)) fs {books := {codes}}
     return ⟨fs,(templateRows text).2,t.expanded,t.output.rows,t.collections path⟩) := rfl
 
 theorem Document.prepare (h : Document path text deps p lines es last codes) :
@@ -70,7 +70,7 @@ theorem Document.origin_iff {k : Nat} (h : Document path text deps p lines es la
   rw [←Output.position_iff,←h.rows,Array.getElem?_toList]
 
 theorem Document.event (h : Document path text deps p lines es last codes) (mem : e ∈ es) :
-    ∃ s t, s.pos < lines.size ∧ Step path lines (Masked text) p.families s e t := by
+    ∃ s t, s.pos < lines.size ∧ Step path lines (Protected text) p.families s e t := by
   obtain ⟨a,b,eq⟩ := List.append_of_mem mem
   obtain ⟨s,t,_,live,step,_⟩ := h.walk.cut eq
   exact ⟨s,t,live,step⟩

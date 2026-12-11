@@ -47,7 +47,7 @@ theorem suffixed (ok : Stop p tail) : suffix (.count (n+1)) scope p x tail = som
       change (!(op == "?" && p ≤ 1) && !(infix? op).any (p ≤ ·.1)) = true at ok
       obtain ⟨notCond,last⟩ := Bool.and_eq_true_iff.mp ok
       have no : ¬ (op == "?" && p ≤ 1) := by intro eq; rw [eq] at notCond; contradiction
-      rw [Fuel.count,suffix,if_neg no]
+      rw [Fuel.count,suffix,suffixWith,if_neg no]
       cases got : infix? op with
       | none => rfl
       | some rule =>
@@ -66,7 +66,7 @@ private theorem simple (valid : Valid name_) (free : scope.tables.lookup name_ =
   have ordinary : macroType? name_ = none := by
     unfold macroType?
     split <;> first | rfl | exact (bad (by decide)).elim
-  rw [primary]
+  rw [primary,primaryWith]
   · simp [ordinary,valid.ok,guard,free,scalar]
   all_goals intros; subst name_; exact bad (by decide)
 
@@ -121,7 +121,7 @@ theorem constant_head (i n : Nat) (ts : Tokens) :
 
 theorem maximum (after : Standalone ts) : head (.count (n+1)) scope (.name "UINT8_MAX" :: ts) =
     some (.literal .int 255,ts) := by
-  rw [bare after,primary]
+  rw [bare after,primary,primaryWith]
 
 theorem negate (inner : head (.count n) scope ts = some (x,rest)) :
     head (.count (n+1)) scope (.symbol "!" :: ts) = some (.unary .logicalNot x,rest) := by
@@ -130,7 +130,7 @@ theorem negate (inner : head (.count n) scope ts = some (x,rest)) :
 theorem infixed (rule : infix? op = some (power,f)) (notCond : op ≠ "?") (available : p ≤ power)
     (next : Vive.C.Scalar.Parser.read (.count n) scope (power+1) ts = some (y,rest)) :
     suffix (.count (n+1)) scope p x (.symbol op :: ts) = suffix (.count n) scope p (f x y) rest := by
-  rw [Fuel.count,suffix]
+  rw [Fuel.count,suffix,suffixWith]
   simp [notCond,rule,Nat.not_lt.mpr available,next]
 
 theorem signed_head (i n : Nat) (ts : Tokens) :
@@ -149,7 +149,7 @@ theorem negative (inner : head (.count n) scope ts = some (x,rest)) :
 theorem conditional (yes : Vive.C.Scalar.Parser.read (.count n) scope 1 ts = some (x, .symbol ":" :: other))
     (no : Vive.C.Scalar.Parser.read (.count n) scope 1 other = some (y,rest)) :
     suffix (.count (n+1)) scope 1 c (.symbol "?" :: ts) = some (.cond c x y, rest) := by
-  rw [Fuel.count,suffix]
+  rw [Fuel.count,suffix,suffixWith]
   simp [yes,no]
 
 end ViveProofs.Renderer.Operands

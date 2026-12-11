@@ -73,7 +73,7 @@ theorem Update.linked {s : Snapshot} (current : placed s.texts key) (m) :
 
 theorem parsed (run : Returned (Snapshot.parseImports path base text tab) s (out,imports,values) t)
     (present : (path.toString,text) ∈ base.texts) : Update base out ∧ (values.isSome → rich text) := by
-  simp only [Snapshot.parseImports,proceed] at run
+  simp only [Snapshot.parseImports,Snapshot.withFrame,Snapshot.withImports,proceed] at run
   split at run
   · rename_i enabled
     have current : placed base.texts path.toString := ⟨text,present,(Bool.and_eq_true_iff.mp enabled).2⟩

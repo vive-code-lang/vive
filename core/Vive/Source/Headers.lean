@@ -2,9 +2,14 @@
 import Vive.Source.FrameInterface
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
-import Vive.Source.Bodies
+import Vive.Source.Bodies.Dispatch
 import Vive.Source.Headers.Dimensions
+import Vive.Source.NumericTables
+import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.Family.LiteralTable
+import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Nominal
 import Vive.Surface.Frame.VariantCodes
 
 /-! Bind a module's declarations in source order before elaborating
@@ -114,7 +119,7 @@ def productHead (row : Substring) : Bool := Id.run do
   if RowHead.begins r ["variant"] || RowHead.begins r ["sealed","variant"] then
     let words := lineTokens r
     return words.any Frame.TypeNames.hasNotation || (words.dropWhile (· != "derive")).contains "zero"
-  unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
+  unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] || RowHead.begins r ["host"] do return false
   let _ :: _ :: tail := lineTokens r | return false
   if tail.any (fun w => w.contains '=' || Frame.TypeNames.hasNotation w) then return true
   let members := recordMembers tail

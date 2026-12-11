@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Effects.Identity
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Restrictions
+import Vive.Core.CallEffects.Sources
+import Vive.Core.Instantiation.Callees
 import Vive.Core.Parallel.Site
 
 namespace Vive.Core.Effects
