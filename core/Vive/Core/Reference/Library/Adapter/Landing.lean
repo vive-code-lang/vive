@@ -25,18 +25,4 @@ structure Landing (e : World I W V) (p : Checked) (q : CheckedProc) (f : I → M
       exact path.leads x⟩
   else none
 
-structure Completion (e : World I W V) (p : Checked) (f : I → Machine.Frame) (start : Nat)
-    (ok : Bool) (out : Template W V) (after : Nat) where
-  cost : Cost
-  runs : ∀ x, Returns p (e x).policy (cost.bound (e x).units) (f x) ((e x).memory start)
-    ok ((e x).slots out) ((e x).memory after)
-
-@[nospecialize] def Summary.finish? [DecidableEq W] [DecidableEq V] (path : Summary e p f start) (ok : Bool)
-    (out : Template W V) (m := 0) : Option (Completion e p f start ok out m) :=
-  if h : path.ok = ok ∧ path.final = m ∧ path.out.toList.take out.size = out.toList then
-    some ⟨path.cost,fun x => by
-      obtain ⟨slots,ran,full⟩ := path.returns x
-      exact ⟨slots,by rwa [h.1,h.2.1] at ran,(e x).truncate h.2.2 full⟩⟩
-  else none
-
 end Vive.Core.Reference.Library.Adapter
