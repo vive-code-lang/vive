@@ -2,7 +2,8 @@
 
 namespace Vive.Compiler.Coverage
 
-def usage := "vive coverage FILE [PROCEDURE [--waits | --without PASS ...] | --typing | --entries] [--core-library PROVIDER] [--host-types METADATA]"
+def usage := "vive coverage FILE [PROCEDURE [--waits | --without PASS ...] | --typing | --entries] [--core-library PROVIDER] [--host-types METADATA]" ++
+  "\n       vive coverage PROJECT [PROCEDURE [--waits] | --typing | --entries] [--feature NAME]..."
 
 /-- Keep the certificate readers out of ordinary compiler builds. -/
 def launch (args : List String) : IO UInt32 := do
