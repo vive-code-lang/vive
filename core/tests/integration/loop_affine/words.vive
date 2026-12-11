@@ -2,7 +2,6 @@
 defaults word wrapping
 
 fragment Permute(src, dst, layout, width, value)
-  value = 0
   for row in 0..19
     for col in 0..15
       value = src.{layout}[168 * col + width * row + 1]
@@ -13,5 +12,6 @@ static for name layout width in [permute_u8 u8 1, permute_u16be u16be 2, permute
     expand Permute(src, dst, layout, width, value)
 
 fn permute_last src:bytes edit dst:mutbytes =>
+  value = 0
   Permute(src, dst, u64be, 8, value)
   value
