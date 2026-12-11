@@ -1450,6 +1450,8 @@ view and index for each cell in declaration order. In `read_at(..left)`,
 each operand comes from the member with the corresponding name, using
 the called parameter's access mode. Named overrides work here too. With
 several ranges, write `difference(..x, ..y)` to supply each complete group.
+If the remaining inputs have defaults, you can leave them out. The same
+rule applies to trailing fields in a record constructor.
 A further bare `..` can fill the remaining operands. Qualified groups
 can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
 

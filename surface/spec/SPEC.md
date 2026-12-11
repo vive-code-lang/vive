@@ -281,7 +281,9 @@ order. A same-named group in the caller affects the operand expression
 only. The label identifies the callee's member. After a source group,
 `score(..first, ..second, right.x: c)?` and
 `score(..first, ..second, x: c)?` both replace the first member of
-the second group.
+the second group. After several source groups expand, any omitted
+trailing inputs or record fields must have declared defaults. A
+same-named local does not replace those defaults.
 [Qualified inputs](../../core/tests/integration/source_forms/frame_places.py)
 
 In a borrow annotation,
