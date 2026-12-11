@@ -9,37 +9,33 @@ import Vive.Surface.Driver.Module
 namespace Vive.Surface.Authoring
 open Lean
 
-private def sources (p : Program) : Sources := Id.run do
-  let mut docs := {}
-  let mut declarations : Std.HashMap (String × String) Decl := {}
-  for u in p.graph.modules do
-    docs := docs.insert u.label (Document.ofString u.source)
-    for d in u.parsed.declarations do
-      let members := match d.value with | .projection ms _ => ms | _ => #[d.name]
-      for n in members do declarations := declarations.insert (u.label,n.text) d
-  let mut origins := {}
-  for (name,origin) in p.linked.origins.toList do
-    if let some d := declarations[(origin.label,origin.name)]? then
-      origins := origins.insert name ⟨origin.label,origin.public,d⟩
-  if p.operations.isSome then
-    for ((file,name),d) in declarations.toList do origins := origins.insert name ⟨file,d.isPublic,d⟩
-  return ⟨p.graph.root,docs,origins,p.graph.modules.size>1⟩
+private def sources (p : Program) (names : Resolve.Names) : Sources :=
+  let documents := Std.HashMap.ofList <| p.graph.modules.toList.map fun u =>
+    (u.label,Thunk.mk fun _ => Document.ofString u.source)
+  let origin? : String → Option Origin := fun name => do
+    if p.operations.isSome then
+      let root := names.modules.get! names.root
+      let decl ← root.declarations[name]?
+      return ⟨root.unit.label,decl.isPublic,decl⟩
+    let origin ← p.linked.origins[name]?
+    let decl ← (names.modules.get! origin.moduleName).declarations[origin.name]?
+    return ⟨origin.label,origin.public,decl⟩
+  ⟨p.graph.root,fun file => documents[file]?.map Thunk.get,origin?,p.graph.modules.size>1⟩
 
 private def enabled (obj : Json) (key : String) := (obj.getObjValAs? Bool key).toOption.getD false
 
 /-- Keep selectors from earlier replies stable. A caller can also use
     a visible import alias exactly as it appears in the source. -/
-private def valueSelector (p : Program) : String → String :=
-  let names := Thunk.mk fun _ => Resolve.Names.collect p.graph
-  fun name => Id.run do
-    if p.linked.origins.contains name || !name.contains '.' then return name
-    let ns := names.get
-    let scope := ns.modules.get! ns.root
-    let .ok (owner,n,some _) := Resolve.member ns scope ((Site.atPosition 1 1).token name) | return name
-    return ns.canonical owner.unit.parsed.name.text n false
+private def valueSelector (p : Program) (names : Thunk Resolve.Names) (name : String) : String := Id.run do
+  if p.linked.origins.contains name || !name.contains '.' then return name
+  let ns := names.get
+  let scope := ns.modules.get! ns.root
+  let .ok (owner,n,some _) := Resolve.member ns scope ((Site.atPosition 1 1).token name) | return name
+  return ns.canonical owner.unit.parsed.name.text n false
 
 private def selectContext (p : Program) (obj : Json) : Except String Json := do
-  let selector := valueSelector p
+  let names := Thunk.mk fun _ => Resolve.Names.collect p.graph
+  let selector := valueSelector p names
   let entry := selector (← obj.getObjValAs? String "entry")
   let expand := ((obj.getObjValAs? (Array String) "expand").toOption.getD #[]).map selector
   let details := enabled obj "context"
@@ -51,7 +47,7 @@ private def selectContext (p : Program) (obj : Json) : Except String Json := do
   let mut answer := Json.mkObj [("profile",toJson profile),("source_profile",toJson sourceProfile)]
   if let some authority := Ownership.scopeAuthority p then answer := answer.setObjVal! "authority" authority
   unless details do return answer
-  let docs := sources p
+  let docs := sources p names.get
   let mut fullFacts := Json.mkObj []
   if let some ops := p.operations then
     let desc ← operationContext docs ops entry expand
