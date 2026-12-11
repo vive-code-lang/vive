@@ -141,15 +141,21 @@ theorem uses (h : Compatible p q code) (mem : ins ∈ code) :
       let x := (index p).get! key
       let z := (index q).get! key
       have args_ : x.args.map formal = z.args.map formal := by rw [←normalized x,←normalized z,same]
-      have found (name : String) : x.args.findIdx? (·.name == name) = z.args.findIdx? (·.name == name) := by
-        have e := congrArg (List.findIdx? (fun s : Slot => s.name == name)) args_
-        rw [List.findIdx?_map,List.findIdx?_map] at e
-        exact e
+      have lookup (slots : List Slot) (name : String) :
+          (((slots.map formal).zip args).find? (·.1.name == name)).map Prod.snd =
+            ((slots.zip args).find? (·.1.name == name)).map Prod.snd := by
+        rw [List.zip_map_left,List.find?_map,Option.map_map]
+        rfl
+      have found (name : String) :
+          ((x.args.zip args).find? (·.1.name == name)).map Prod.snd =
+            ((z.args.zip args).find? (·.1.name == name)).map Prod.snd := by
+        rw [←lookup x.args,←lookup z.args,args_]
       unfold x z at found args_
       have yes_ := congrArg Proc.yes same
       have no_ := congrArg Proc.no same
       simp only [frame_yes,frame_no] at yes_ no_
-      simp only [Check.LoanLiveness.uses,Proc.liveOnExit,yes_,no_,found,Id.run,bind_pure]
+      simp only [Check.LoanLiveness.uses,Proc.withExitMasks,Proc.withExitMask,Vive.Analysis.withMembers,
+        Vive.Analysis.NameIndex.withFirst,Vive.Analysis.NameIndex.first,yes_,no_,found,Id.run,bind_pure]
       apply zipped args_
       intro ⟨arg,i⟩ z
       rfl

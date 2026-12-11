@@ -147,11 +147,7 @@ private def ambientSummary (op : AmbientOp) : CallSummary :=
 private def unchangedPartitions (slots : Array Slot) (inputs : InputPlan) (p : CheckedProc) (live : Array Nat)
     (rows : Array EffectTransfer) (keptScalar : String → Nat → Bool) (candidates : BitMask) : BitMask := Id.run do
   unless candidates != 0 && slots.any (fun s => s.placeHome.any fun h => candidates.contains h.1) do return 0
-  -- Parents precede children. Only the root matters here, even for deep paths.
-  let mut roots := Array.emptyWithCapacity slots.size
-  for s in slots do
-    let i := match s.placeHome with | some (parent,_) => roots[parent]! | none => roots.size
-    roots := roots.push i
+  let roots := Slot.indexHomes slots id fun roots parent _ => roots[parent]!
   let root := fun i : Nat => roots[i]!
   let mut opened := 0
   let mut changed := 0
