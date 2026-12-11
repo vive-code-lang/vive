@@ -8,6 +8,20 @@ namespace Vive.Core
 
 open Check
 
+/-- The argument builder preserves every actual slot, in order, once the
+    call resolver has checked its arity. This is independent of substitution. -/
+theorem ByteRanges.callArguments_slots {indices : List Nat} {formals : List Slot} (bindings : List (String × Ty))
+    (arity : indices.length = formals.length) :
+    (callArguments indices formals bindings).map Prod.fst = indices := by
+  induction indices generalizing formals with
+  | nil => rfl
+  | cons i rest ih =>
+    cases formals with
+    | nil => simp at arity
+    | cons f fs =>
+      simp only [List.length_cons, Nat.succ.injEq] at arity
+      simpa [callArguments] using congrArg (List.cons i) (ih arity)
+
 /-- The concrete invocation checker grants only the formal's permission, and
     an owning or exclusive whole-view formal cannot share a repeated actual. -/
 theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
