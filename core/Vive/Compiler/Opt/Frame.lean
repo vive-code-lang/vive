@@ -49,8 +49,8 @@ private def slotsOf (d : Proc) : List FrameSlot := Id.run do
 
 private abbrev Names := Std.HashMap String String
 
-private def printNames (d : Proc) (slots : List FrameSlot) : Names :=
-  .ofList ((ValueInputs.workingNames d).zip (slots.map (·.name)))
+private def printNames (working : List String) (slots : List FrameSlot) : Names :=
+  .ofList (working.zip (slots.map (·.name)))
 
 /-- Use the resolved callee even for calls written with a generic or local
     name. Keep operands as tokens so an unchanged template can restore
@@ -81,7 +81,8 @@ private def blockOf (p : CheckedProc) (names : Names) (pc : Nat) (ins : Instr) :
 
 def Frame.ofProc (p : CheckedProc) : Frame :=
   let slots := slotsOf p.decl
-  ⟨p.decl.name,slots,p.code.mapIdx (blockOf p (printNames p.decl slots))⟩
+  let names := printNames (ValueInputs.workingNames p.decl) slots
+  ⟨p.decl.name,slots,p.code.mapIdx (blockOf p names)⟩
 
 private def wordsOf (text : String) : Result (List String) := do
   let rows := ((text.splitOn "\n").map Source.instructionTokens).filter (!·.isEmpty)
@@ -128,7 +129,8 @@ private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line)
 def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
   unless p.decl.byteMap.isNone && p.decl.childWindows.isEmpty && p.decl.nativeLeaf.isNone && p.decl.body.all (fun l => l.grantCut.isNone && !l.totalFork) do
     throw s!"{f.name}: edit this compiler-issued frame through its linked declaration"
-  let print := printNames p.decl original.slots
+  let working := ValueInputs.bodyScope p.decl
+  let print := printNames (working.slots.map (·.name)) original.slots
   let read := Std.HashMap.ofList ((original.slots.map (·.name)).zip (p.decl.slots.map (·.name)))
   let mut body := #[]
   let mut labels := []
@@ -148,7 +150,11 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
         | _, _ => pure (old.location, ← wordsOf b.instruction, false)
     let line ← readLine p.decl read location words
     for item in ← b.lines f.name pc line infallible do body := body.push item
-  return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
+  -- The blocks already include entry copies and result publication.
+  -- Keep the physical formal's role so cleanup still retains value inputs.
+  let args := List.zipWith (fun (slot visible : Slot) => {slot with binding := visible.binding})
+    p.decl.args working.args
+  return {p.decl with args, body, labels := labels.reverse, valueInputs := [], stagedResults := []}
 
 private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=
   if issued == saved then true else

@@ -215,6 +215,15 @@ def edit_borrowed_comparison(tmp):
     assert run['match'] and run['native']['status'] == 'err'
 
 
+def edit_banked_worker(tmp):
+    saved = tmp/'banks.vir'
+    opt('repro', CORE/'tests/integration/linked_calls/banks.vive', 'main', '--out', saved)
+    opt('edit', saved, '--at', 'add right right 1', '--replace', 'add right right 5', '--out', saved)
+    # Cleanup in erase must preserve the caller's 30 while remember's bank holds 33.
+    run = json.loads(opt('probe', saved))
+    assert run['match'] and run['native']['result'] == [33, 35]
+
+
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -416,6 +425,7 @@ def main():
         edit_call_policy(tmp)
         edit_control_flow(tmp)
         edit_borrowed_comparison(tmp)
+        edit_banked_worker(tmp)
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)

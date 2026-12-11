@@ -22,7 +22,7 @@ private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO
 private def observation (entry : Root) (r : Request) : IO (Optimizer.Options → IO String) := do
   let p := entry.program
   if r.emit == "c" || r.stage == "c" then
-    return fun options => IO.ofExcept (cSource p {r with options})
+    return fun options => IO.ofExcept ((cExport p {r with options}).map (·.code))
   if r.emit == "reference" then
     let result ← IO.ofExcept do
       if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
