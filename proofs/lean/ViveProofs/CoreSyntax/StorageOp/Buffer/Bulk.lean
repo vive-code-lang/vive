@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.BufferOps
 import ViveProofs.CoreSyntax.StorageOp.Buffer.Resolution
 
 /-! Bulk transfers require duplication of each copied element.

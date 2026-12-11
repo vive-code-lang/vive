@@ -103,6 +103,22 @@ theorem choice : Accepts g (.alt a b) ws ↔ Accepts g a ws ∨ Accepts g b ws :
     · exact .left a
     · exact .right b
 
+def alternatives : (ws : List String) → ws ≠ [] → Rule
+  | [], h => (h rfl).elim
+  | [x], _ => .literal x
+  | x::y::ys, _ => .alt (.literal x) (alternatives (y::ys) (by simp))
+
+theorem alternatives_iff {names : List String} {nonempty : names ≠ []} :
+    Accepts g (alternatives names nonempty) ws ↔ ∃ n ∈ names, ws = [n] := by
+  induction names with
+  | nil => contradiction
+  | cons x xs ih =>
+    cases xs with
+    | nil => simp [alternatives,literal_iff]
+    | cons y ys =>
+      rw [alternatives,choice,ih,literal_iff]
+      simp
+
 theorem sequence : Accepts g (.seq a b) ws ↔ ∃ xs ys, ws = xs ++ ys ∧ Accepts g a xs ∧ Accepts g b ys := by
   constructor
   · intro h; cases h with | seq x y => exact ⟨_,_,rfl,x,y⟩
