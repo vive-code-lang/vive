@@ -1,0 +1,113 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Interface
+import Vive.JsonOutput
+
+/-! JSON representation shared by declaration queries and saved provider interfaces. -/
+namespace Vive.Core.Declarations
+
+open JsonOutput (Value Encode encode object)
+
+partial def typeJson (t : Ty) : Value := Id.run do
+  let unary (name : String) (arg : Ty) :=
+    object [("kind", encode name), ("element", typeJson arg)]
+  match t with
+  | .host (.record name) => return object [("kind", .string "host-record"), ("name", encode name)]
+  | .host (.slice elem) => return unary "host-slice" (.host elem.type)
+  | .host h => return object [("kind", encode h.spelling)]
+  | .var name => return object [("kind", .string "parameter"), ("name", encode name)]
+  | .named "mutslice" [e] => return unary "mutslice" e
+  | .named name args => return object [("kind", .string "nominal"), ("name", encode name),
+      ("arguments", .array (args.map typeJson))]
+  | .view w e => return unary (if w then "mutview" else "view") e
+  | .array n e => return object [("kind", .string "array"), ("count", encode n), ("element", typeJson e)]
+  | .arrayPrefix n e => return object [("kind", .string "arrayPrefix"), ("count", encode n), ("element", typeJson e)]
+  | .buf e => return unary "buffer" e
+  | .slots e => return unary "slots" e
+  | .destinations e => return unary "destinations" e
+  | .destination e => return unary "destination" e
+  | .cell e => return unary "cell" e
+  | .compact e => return unary "compact" e
+  | .ref e => return unary "ref" e
+  | .slice e => return unary "slice" e
+  | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .packedBytes .. =>
+    return object [("kind", encode t.spelling)]
+
+private instance : Encode Ty := ⟨typeJson⟩
+
+private def optional [Encode α] (name : String) (value : Option α) : List (String × Value) :=
+  value.toList.map fun v => (name, encode v)
+
+instance : Encode Formal := ⟨fun f => object <|
+  [("name", encode f.name), ("ty", encode f.ty), ("entry", encode f.entry),
+   ("ok", encode f.ok), ("err", encode f.err), ("loanFrom", encode f.loanFrom)] ++
+  optional "loanFromAny" f.loanFromAny? ++ optional "pairedFrom" f.pairedFrom? ++
+  optional "valueInput" f.valueInput?⟩
+
+def requirement (explain : Bool) (use : Requirements.Use) : Value :=
+  let fields := match use.selectedBody with
+    | some app => [("kind", encode "selectedCall"), ("procedure", encode app.name), ("types", encode app.types)]
+    | none => match use.goal with
+      | .property kind t => [("kind", encode kind.name), ("type", encode t)]
+      | .bytePlain t => [("kind", encode "bytePlain"), ("type", encode t)]
+      | .binding name ts => [("kind", encode "binding"), ("method", encode name), ("types", encode ts)]
+      | .restricted app policy =>
+        let bound := match policy with
+          | .deadlockFree => [("kind", encode "deadlockFree")]
+          | .allows ps => [("kind", encode "permitted"),("permissions",encode (ps.map Effects.Permit.spelling))]
+        bound ++ [("procedure",encode app.name),("types",encode app.types)]
+      | .isolated app => [("kind", encode "isolated"), ("procedure", encode app.name), ("types", encode app.types)]
+      | .workerSafe app => [("kind", encode "workerSafe"), ("procedure", encode app.name), ("types", encode app.types)]
+      | .sharedBank app i => [("kind", encode "sharedBank"), ("procedure", encode app.name),
+          ("types", encode app.types), ("position", encode i)]
+      | .disposeOnFault app t => [("kind", encode "dispose"), ("type", encode t),
+          ("ifFault", object [("procedure", encode app.name), ("types", encode app.types)])]
+  object (fields ++ (if explain then [("operation", encode use.origin.describe), ("location", encode use.location)] else []))
+
+instance : Encode ReceiverBinding := ⟨fun b => object
+  [("receiver", encode b.receiver), ("keyParams", encode b.keyParams), ("orderParams", encode b.orderParams)]⟩
+
+instance : Encode Procedure := ⟨fun p => object <|
+  [("name", encode p.name), ("params", encode p.params), ("keyParams", encode p.keyParams),
+   ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
+  optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
+  (if p.deadlockFree then [("deadlockFree",encode true)] else []) ++
+  optional "methodBindings" p.methodBindings? ++
+  optional "interface" (p.interfaceMember?.map fun m =>
+    object [("name",encode m.protocol),("method",encode m.name),("associated",encode (p.params.drop 1))]) ++
+  optional "methodFamilies" p.methodFamilies? ++
+  optional "methodReceiverBindings" p.methodReceiverBindings? ++
+  (if p.defaultOverrides.isEmpty then [] else [("defaultOverrides", encode p.defaultOverrides)]) ++
+  (if p.requirements.isEmpty then [] else [("requirements", .array (p.requirements.map (requirement p.explainRequirements)))])⟩
+
+instance : Encode ReadableField := ⟨fun f => object [("name", encode f.name), ("ty", encode f.ty)]⟩
+
+instance : Encode StorageAllocator := ⟨fun a =>
+  object [("allocate", encode a.allocate), ("release", encode a.release)]⟩
+
+instance : Encode Nominal := ⟨fun n => object <|
+  [("name", encode n.name), ("params", encode n.params), ("resource", encode n.resource),
+   ("hostOwned", encode n.hostOwned), ("anchor", encode n.anchor),
+   ("constructible", encode n.constructible), ("fields", encode n.fields)] ++
+  (if n.reprC then [("repr",encode "C")] else []) ++ optional "alignment" n.alignment ++
+  optional "allocator" n.allocator ++ optional "disposer" n.disposer ++
+  (if n.openMethods.isEmpty then [] else [("openMethods",encode n.openMethods)]) ++
+  (if n.hostView then [("hostView", encode true)] else []) ++
+  (if n.alternatives.isEmpty then [] else [("alternatives",.array (n.alternatives.map fun (tag,ts) =>
+    object [("name",encode tag),("payload",encode ts)]))]) ++
+  (if n.uses.isEmpty then [] else [("derives",encode n.uses)]) ++
+  optional "anchorView" n.anchorView? ++ optional "anchorField" n.anchorField? ++
+  optional "pairedRoots" n.pairedRoots? ++ optional "pairedFields" n.pairedFields?⟩
+
+instance : Encode ByteField := ⟨fun f => object
+  [("name", encode f.name), ("offsetBytes", encode f.offset.toNat), ("widthBytes", encode f.layout.bytes),
+   ("byteOrder", encode (if f.layout == .u8 then none else some (if f.layout.bigEndian then "big" else "little"))),
+   ("layout", encode f.layout.spelling)]⟩
+
+instance : Encode ByteFields := ⟨fun layout => object
+  [("name", encode layout.name), ("sizeBytes", encode layout.extent.toNat), ("fields", encode layout.fields)]⟩
+
+instance : Encode Interface := ⟨fun i => object <|
+  [("procedures", encode i.procedures), ("nominals", encode i.nominals)] ++
+    (if i.byteLayouts.isEmpty then [] else [("byteLayouts", encode i.byteLayouts)])⟩
+
+end Vive.Core.Declarations

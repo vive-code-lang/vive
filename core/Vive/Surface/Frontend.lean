@@ -3,7 +3,7 @@ import Vive.Surface.Resolve
 import Vive.Surface.Profiles.FailureScopes
 import Vive.Surface.Pipeline
 import Vive.Surface.Operations
-import Vive.Surface.Provider.Json
+import Vive.Surface.Provider.Options
 import Vive.Surface.Ownership.TerminalTails
 
 namespace Vive.Surface
