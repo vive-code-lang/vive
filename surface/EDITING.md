@@ -222,7 +222,7 @@ The response reports `core_admission: not-run`. Follow the edit with an [executi
 | --- | --- |
 | One file without imports | Git blob identity of the exact bytes |
 | Module with imports | Loaded relative paths and exact Surface texts, including private bodies and unused imports |
-| Explicit `--core-library` | Surface sources plus the ordered canonical paths and exact texts of the loaded Core provider files |
+| Explicit `--core-library` | Surface sources plus the ordered canonical paths and exact texts of all loaded provider files, including Surface imports linked into one Core module |
 
 A private helper can change behavior while its public signature stays the same. Inspect again when a covered source changes. The revision excludes the toolchain, foreign implementations and tests.
 

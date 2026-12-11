@@ -6,15 +6,15 @@ Use the [module map](#module-map) to find the owner of a change and the [test ma
 
 ## Choose the entry point
 
-The filename extension is shared across several tools. Run checkout commands from the repository root unless a row gives another directory.
+Run checkout commands from the repository root. The [command dispatcher](../python/vive/commands.py) selects the same file and package operations in a checkout and in the installed wheel.
 
 | What you have | Start here | What runs |
 | --- | --- | --- |
-| A standalone Surface module | `./surface/vive check FILE` | The [Surface driver](../surface/BUILDING.md) checks the module and its imports. |
-| A Core file, possibly with framed Surface bodies | `lake exe vive check FILE` in `core/` | The [Core loader](../core/Vive/Compiler/Load.lean) links declarations and checks their frames. Give a path relative to `core/`. |
-| A project with a `vive.toml` | `./vive package check DIRECTORY` | The [package driver](../core/design/packages.md) resolves dependencies and implementation choices. `./vive check DIRECTORY` selects this driver too. |
+| Surface or Core source | `./vive check FILE` | The [file loader](../core/Vive/Compiler/Load.lean) lowers and links the declarations and checks their frames. |
+| A Surface module or a client with an explicit library | `./vive surface check FILE [--core-library LIB]` | The [Surface driver](../surface/BUILDING.md) reports the profile and whether it checked the lowered graph. |
+| A project with a `vive.toml` | `./vive check DIRECTORY` | The [package driver](../core/design/packages.md) resolves dependencies and implementation choices. |
 | A C or C++ project consuming a Vive package through an installed wheel | `python -m vive.stage PACKAGE OUTPUT` | The [Python distribution](../python/README.md) stages generated C, headers and runtime sources for the host build. |
-| An arithmetic experiment in `examples/domains/` | `./vive check examples/domains/kernel.vive` | The root command selects the independent [Python numeric frontend](../experiments/compiler.py) for a standalone file. |
+| An arithmetic experiment in `examples/domains/` | `./vive numeric check examples/domains/kernel.vive` | The independent [Python numeric frontend](../experiments/compiler.py) checks the experiment. |
 
 ## Follow one result from source to native code
 
