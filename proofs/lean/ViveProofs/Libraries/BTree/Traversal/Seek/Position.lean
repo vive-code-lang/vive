@@ -48,7 +48,7 @@ theorem push (site : q.code[pc]? = some (.step (.call w.run_.push.name [] [11,12
     PC p pol q pc m b P := by
   obtain ⟨_,ran⟩ := Push.worker (p:=p) (pol:=pol) (m:=m) w.run_.add s a j fit room
   exact At.call w.run_.push site (fun u => (u.set 11 (s.push a j).path.slot).set 12 (reg (s.push a j).used)) ran input
-    (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) output) more
+    (restore_pair output) more
 
 include w end_ in
 theorem leaf (marker : t.child 0 = 0) (stop : ∀ i, i ≤ t.count → t.left i = t.right i) :

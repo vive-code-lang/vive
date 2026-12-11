@@ -270,7 +270,7 @@ theorem run (ready : v.ready m) (limit : hi ≤ v.n) (inside : lo < hi) :
     refine At.bin (g.partition.site 5) (v.advance lo ((last+1-lo)/2)) rfl ?_
     obtain ⟨fuel,_,_,_,call_,idx,rfl,rfl,rfl,median⟩ := Pivot.run (x := lo) (y := mid) g a ready valid (by omega) (by omega)
     refine At.call g.h.pivot (g.partition.site 6) (fun b => b.set 5 (idx.bind fun j => reg (v.pos j)))
-      call_ rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
+      call_ rfl (restore_set rfl) ?_
     cases idx with
     | none =>
       exact At.finish (g.partition.site 40) (args v lo (last+1) none) rfl ⟨lo,by simp,none,rfl,rfl,ready,.same,median⟩

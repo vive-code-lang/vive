@@ -33,7 +33,7 @@ theorem lift {out : Option Value} (v : Arena) (get : Target p) (w : Body q (code
   refine Produces.start w (n:=6) (s:=init) ?_ rfl
   refine At.borrow (w.site 0) v.object rfl ?_
   refine Records.unpack (w.site 1) [s] rfl ?_
-  refine At.call get (w.site 2) (·.set 4 out) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call get (w.site 2) (·.set 4 out) run_ rfl (restore_set rfl) ?_
   cases out with
   | none =>
     refine Records.pack (w.site 6) [s] rfl ?_

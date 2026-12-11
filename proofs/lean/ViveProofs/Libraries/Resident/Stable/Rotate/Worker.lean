@@ -60,9 +60,9 @@ private theorem flip (s : Bank) :
     rw [t3,t2,t1,← triple l r]
     rfl
   have moves := ((e1.extend (Nat.le_refl _) r).trans (e2.extend l (Nat.le_refl _))).trans e3
-  refine At.call g.rev (g.body.site 5) (·.set 0 (w.root xs)) one rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
-  refine At.call g.rev (g.body.site 6) (·.set 0 (w.root ys)) two rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
-  refine At.call g.rev (g.body.site 7) (·.set 0 (w.root zs)) three rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_
+  refine At.call g.rev (g.body.site 5) (·.set 0 (w.root xs)) one rfl (restore_set rfl) ?_
+  refine At.call g.rev (g.body.site 6) (·.set 0 (w.root ys)) two rfl (restore_set rfl) ?_
+  refine At.call g.rev (g.body.site 7) (·.set 0 (w.root zs)) three rfl (restore_set rfl) ?_
   exact At.finish (g.body.site 8) (args w zs lo mid hi) rfl ⟨zs,rfl,rfl,rfl,v3,moves,order⟩
 
 theorem worker : ∃ fuel ys, Returns p pol fuel (Machine.frame q (args w data lo mid hi)) m true (args w ys lo mid hi) m ∧

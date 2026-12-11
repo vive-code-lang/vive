@@ -44,7 +44,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     refine Records.unpack (g.body.site 0) [Range.image v x s,.word x.length.toUInt64] rfl ?_
     refine At.set (g.body.site 1) (dir b) rfl ?_
     refine At.call g.target (g.body.site 2) (fun t => (t.set 5 (some u)).set 3 val) run_ rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     by_cases live : x.live
     · simp only [useful,live,decide_true,↓reduceIte]
       have pos : 1 ≤ x.length := by unfold Interval.live Interval.length at *; omega

@@ -30,7 +30,7 @@ theorem Take.spent (g : Take.Layout p q) (h : Prepared v 0 s i) (stop : v.n ≤ 
     let b := ((Bank.empty.set 0 (Shared.loan v)).set 1 (own v i s)).set 2 (reg (count_ v i))
     refine Produces.start g.body (n:=5) (s:=b) ?_ rfl
     refine At.set (g.body.site 0) 1 rfl ?_
-    refine At.call g.get (g.body.site 1) (·.set 1 (own v i t)) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    refine At.call g.get (g.body.site 1) (·.set 1 (own v i t)) ran rfl (restore_set rfl) ?_
     exact At.finish (g.body.site 4) (Take.args v i t none) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,ran⟩ := proof
   exact ⟨cost,t,ran,ok,same⟩

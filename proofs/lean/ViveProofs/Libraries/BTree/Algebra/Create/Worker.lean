@@ -50,9 +50,9 @@ theorem worker (t : Trees) (k : Kind) (g : Layout p q t.a.projection) :
   obtain ⟨_,plan,c,h⟩ := Strategy.worker (m:=m) (pol:=pol) t g.planJob k
   have proof : Produces p pol (Machine.frame q (args t k none)) m (post t k pol m) := by
     refine Produces.start g.body (n:=11) (s:=base t k) ?_ rfl
-    refine At.call g.size (g.body.site 0) (·.set 7 (reg t.a.n)) a rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-    refine At.call g.size (g.body.site 1) (·.set 8 (reg t.b.n)) b rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-    refine At.call g.plan (g.body.site 2) (·.put 6 plan.word) c rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    refine At.call g.size (g.body.site 0) (·.set 7 (reg t.a.n)) a rfl (restore_set rfl) ?_
+    refine At.call g.size (g.body.site 1) (·.set 8 (reg t.b.n)) b rfl (restore_set rfl) ?_
+    refine At.call g.plan (g.body.site 2) (·.put 6 plan.word) c rfl (restore_set rfl) ?_
     exact activate g plan (grants t k g plan h)
   obtain ⟨n,_,_,mem,ran,out,rfl,rfl,h⟩ := proof
   exact ⟨n,out,mem,ran,h⟩
@@ -77,7 +77,7 @@ theorem worker (t : Trees) (k : Kind) (g : Layout p q k t.a.projection) :
     apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)) ?_ rfl
     refine At.set (g.body.site 0) k.number rfl ?_
-    refine At.call g.target (g.body.site 1) (·.set 2 (out.map (State.value t))) run_ rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    refine At.call g.target (g.body.site 1) (·.set 2 (out.map (State.value t))) run_ rfl (restore_set rfl) ?_
     cases out with
     | none => exact At.finish (g.body.site 3) (args t none) rfl ⟨rfl,rfl,rfl⟩
     | some c => exact At.finish (g.body.site 2) (args t (some c)) rfl ⟨rfl,rfl,rfl⟩

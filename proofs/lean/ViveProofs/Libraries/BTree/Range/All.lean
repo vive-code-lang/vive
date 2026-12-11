@@ -54,14 +54,14 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
     refine Produces.start g.body (n:=8) (s:=init) ?_ rfl
     refine At.set (g.body.site 0) 0 rfl ?_
     refine At.call g.target (g.body.site 1) (fun u => (u.set 2 (front.map Tape.value)).set 4 (stored v 0 0 front)) get rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     cases front with
     | none => exact At.finish (g.body.site 7) (args v none) rfl ⟨none,rfl,rfl,miss low⟩
     | some s =>
       obtain ⟨_,back,mem,run_,high⟩ := Start.worker (m:=mid) (pol:=pol) g.start_ v 1 tree
       refine At.set (g.body.site 2) 1 rfl ?_
       refine At.call g.target (g.body.site 3) (fun u => (u.set 3 (back.map Tape.value)).set 6 (stored v 1 v.n back)) run_ rfl
-        (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+        (restore_pair rfl) ?_
       cases back with
       | none =>
         refine drop (g.body.site 6) s rfl ?_

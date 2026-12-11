@@ -56,14 +56,14 @@ private theorem call (g : OrderReader rs p q ty) (x y : Value) (present : Keys.P
   · intro zero
     rw [if_pos zero] at arranged
     rw [arranged.1,arranged.2] at ran
-    refine At.call g.refs (g.body.site 4) (·.set 3 (tag (some r))) ran rfl (by exact Nat.le_refl 3)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.refs (g.body.site 4) (·.set 3 (tag (some r))) ran rfl
+      (restore_set rfl) ?_
     exact At.finish (g.body.site 5) (callback policy x y (some r)) rfl ⟨rfl,rfl,rfl⟩
   · intro reverse
     rw [if_neg reverse] at arranged
     rw [arranged.1,arranged.2] at ran
-    refine At.call g.refs (g.body.site 6) (·.set 3 (tag (some r))) ran rfl (by exact Nat.le_refl 3)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.refs (g.body.site 6) (·.set 3 (tag (some r))) ran rfl
+      (restore_set rfl) ?_
     exact At.finish (g.body.site 7) (callback policy x y (some r)) rfl ⟨rfl,rfl,rfl⟩
 
 theorem OrderReader.policy (g : OrderReader rs p q ty) {w : Window} (field : Keys.Present w.policy g.idx)

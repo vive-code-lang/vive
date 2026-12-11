@@ -56,10 +56,10 @@ theorem worker (g : Layout p q) (fit : Fits v z) (sized : Reuse.sized v) :
     apply Produces.returns
     refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some v.object)) ?_ rfl
     refine At.call g.first (g.body.site 0) (fun u => (u.set 0 none).set 1 a) first rfl
-      (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
-    refine At.call g.drain (g.body.site 1) (·.set 1 b) next rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
+      (restore_pair rfl) ?_
+    refine At.call g.drain (g.body.site 1) (·.set 1 b) next rfl (restore_set rfl) ?_
     refine At.call g.last (g.body.site 2) (fun u => (u.set 1 none).set 0 c) last rfl
-      (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     exact At.finish (g.body.site 3) #[c] rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨fuel,ran⟩ := result
   exact ⟨fuel,out,ran,ok⟩

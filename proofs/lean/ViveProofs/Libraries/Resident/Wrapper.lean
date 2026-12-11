@@ -30,8 +30,8 @@ theorem wrap {w : Window} (callee : Target p) (body : Body q (naturalBody callee
   · unfold Window.policyRef
     rw [pol_]
     rfl
-  refine At.call callee (body.site 2) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 4)
-    (restore_set (by simp) rfl) ?_
+  refine At.call callee (body.site 2) (·.set 0 (w.root ys)) ran rfl
+    (restore_set rfl) ?_
   cases ok with
   | false =>
     refine At.clear (body.site 8) 4 rfl ?_

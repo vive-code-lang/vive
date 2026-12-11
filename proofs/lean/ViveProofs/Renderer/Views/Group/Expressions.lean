@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ViewC.Group.Scalars
 import ViveProofs.Renderer.Views.Group.Facts
 import ViveProofs.Renderer.Words.Step
 import ViveProofs.Renderer.Low.Reduced
-import ViveProofs.Renderer.WordHelpers
 
 /-! Operand lookup at wide and narrow physical homes. A generated
     right-hand side has the specified result after conversion to
@@ -12,6 +12,24 @@ open Vive Vive.Core Reference Native ViewC.Group
 open C.Views (Vars Block)
 open ScalarC.Workers (Formula)
 variable {vars : Vars} {pc : Nat} {s : Slots} {c : C.Views.Slots} {m : Memory}
+
+private theorem inputs (form : Formula) :
+    (Core.Typing.operands (form.source dst)).2 = form.args.reverse.flatMap Typed.registers := by
+  cases form with
+  | word x | zeros _ x => cases x <;> rfl
+  | binary _ x y => cases x <;> cases y <;> rfl
+  | select _ x y a b => cases x <;> cases y <;> cases a <;> cases b <;> rfl
+
+theorem formulaReadable (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
+    (form : Formula) (site : q.code[pc]? = some (.step (form.source dst) y n)) : Words.Readable s form := by
+  obtain ⟨types,req⟩ := Typed.local_operands typed here.position.reached site
+  have args := Typed.wordArgs types req (by cases form <;> rfl)
+  rw [Typed.WordArgs,inputs] at args
+  have held := (here.physical.retire (form.source dst)).forget.facts (args := #[])
+  intro x mem
+  apply held.word
+  apply Typed.word_registers.mp
+  exact fun j hj => args j (List.mem_flatMap.mpr ⟨x,List.mem_reverse.mpr mem,hj⟩)
 
 theorem operandSource (ok : (homes vars).arg a = some e) : ViewC.reads vars a e := by
   cases a with

@@ -41,8 +41,8 @@ theorem invoke (g : Keyed op code_ locals rs p caller ty)
     (received : ∀ r, ([x,y,z].map fun i => (packed n (s.put z r))[i]!).toArray = pair a b r)
     (next : ∀ r, Answer op g.key a b r → At p pol q n resume m (s.put z r) P) : At p pol q n pc m s P := by
   obtain ⟨_,r,run_,answer⟩ := g.relates pol m a b left right
-  exact At.call g.helper site (·.put z r) run_ passed (by exact Nat.le_refl 3)
-    (restore_set (by simp) (received r)) (next r answer)
+  exact At.call g.helper site (·.put z r) run_ passed
+    (restore_set (received r)) (next r answer)
 
 end Keyed
 

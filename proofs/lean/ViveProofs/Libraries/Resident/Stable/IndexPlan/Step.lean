@@ -26,7 +26,7 @@ private theorem combine (s : Bank) : PC p pol q 15 m (cut w src dst width k s) (
   obtain ⟨cost,ok,ys,ran,post⟩ := Merge.worker (pol := pol) (m := m) (dst := dst) g.merge
     ⟨g.valid,Edge.upper,Nat.le_trans Edge.upper u,pair⟩ (Nat.le_trans Edge.upper v) g.comparison
   have updated := buffers.change (.refl src) post.changed.toSame
-  refine At.call g.target (g.body.site 15) (·.set 3 ys.slot) ran rfl (by exact Nat.le_refl 7) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 15) (·.set 3 ys.slot) ran rfl (restore_set rfl) ?_
   cases ok with
   | false =>
     exact At.finish (g.body.site 26) (args w src ys) rfl ⟨src,ys,rfl,rfl,updated,by simp,post.refused⟩

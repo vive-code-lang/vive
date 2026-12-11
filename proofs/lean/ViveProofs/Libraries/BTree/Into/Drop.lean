@@ -48,8 +48,8 @@ theorem worker (g : Layout p q) (fit : Fits v z) (ok : Consuming v s x) :
   apply Produces.returns
   refine Produces.start g.body (n:=8) (s:=Bank.empty.set 0 (some (value v s x))) ?_ rfl
   refine At.call g.drain (g.body.site 0) (·.set 0 (some (value v out y))) ran rfl
-    (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
-  refine At.call g.free (g.body.site 1) (·.set 0 none) last rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
+  refine At.call g.free (g.body.site 1) (·.set 0 none) last rfl (restore_set rfl) ?_
   exact At.finish (g.body.site 7) #[none] rfl ⟨rfl,rfl,rfl⟩
 
 end Drop

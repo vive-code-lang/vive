@@ -61,7 +61,7 @@ theorem worker (w : Layout p q) (v : Arena) (s : Tape) (r : UInt64) (k init : Na
       have no := Current.spent ready sel
       have here : Prepared v r s k := ⟨bound,by simpa [after,sel] using ready⟩
       obtain ⟨_,done⟩ := Advance.empty (pol:=pol) (m:=m) w.next_ g s no (reg 0)
-      refine At.call w.step (w.body.site 2) id done rfl (by exact Nat.le_refl 5) (restore_keep rfl) ?_
+      refine At.call w.step (w.body.site 2) id done rfl (restore_keep rfl) ?_
       refine At.compute (w.body.site 5) 3 (show (0 : UInt64)=(handleAt v r k).toUInt64 by simp [handleAt,sel]) rfl ?_
       exact At.rebase (pack w v s here (.refl _)) rfl
     | some i =>
@@ -72,7 +72,7 @@ theorem worker (w : Layout p q) (v : Arena) (s : Tape) (r : UInt64) (k init : Na
       have here : Prepared v r out k := ⟨bound,by simpa [after,sel] using next_⟩
       have inc_ : (v.slot i).toUInt64 + 1 = (handleAt v r k).toUInt64 := by simp [handleAt,sel,handle]
       refine At.call w.step (w.body.site 2) (fun b => ((b.set 4 out.path.slot).set 5 (reg out.used)).set 6 (reg (v.slot i)))
-        done rfl (by exact Nat.le_refl 5) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+        done rfl (Resident.restore_three rfl) ?_
       refine At.bin (w.body.site 3) inc_ rfl (At.jump (w.body.site 4) ?_)
       exact At.rebase (pack w v s here changed.toSame) rfl
   obtain ⟨n,_,_,_,proof,out,rfl,rfl,rfl,post⟩ := ran

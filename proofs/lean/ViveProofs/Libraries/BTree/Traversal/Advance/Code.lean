@@ -91,14 +91,14 @@ theorem descend (t : Tape) (post : x.Pending t) (u : Bank) : PC p pol q x m 17 (
     refine At.bin (w.body.site 20) (add ptr x.child) rfl ?_
     refine g.v.load (w.body.site 21) (x.node.links x.limit_) (show g.v.cell _ = child from rfl) rfl rfl ?_
     refine At.call w.descend (w.body.site 22) (fun u => (u.set 1 out.path.slot).set 2 (reg out.used)) ran rfl
-      (by exact Nat.le_refl 5) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     exact At.rebase (done w x out (x.nextRank ▸ ready) (post.edit.trans edit)) rfl
 
 theorem push (keep : x.cont) (u : Bank) : PC p pol q x m 16 (pending x u) := by
   let t := s.pop.push x.addr x.following
   obtain ⟨_,ran⟩ := Push.worker (m:=m) (pol:=pol) (p:=p) w.place s.pop x.addr x.following x.ready.fits x.enough
   refine At.call w.push (w.body.site 16) (fun u => (u.set 1 t.path.slot).set 2 (reg t.used)) ran rfl
-    (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   exact At.rebase (descend w x t (x.push keep)) rfl
 
 end Advance

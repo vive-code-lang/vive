@@ -11,38 +11,52 @@ open OperandScope (Copies)
 variable {g : Env} {i : Nat}
 
 theorem direct_or_product (plain : Plain.localOp op) : direct op ∨ Product.composite op := by
-  unfold direct Edits.repeated
-  split <;> first | contradiction | exact .inl rfl | exact .inr rfl
+  cases op
+  case' bank inner => cases inner
+  all_goals first | contradiction | exact .inl rfl | exact .inr rfl
 
 private theorem rooted (h : direct op) : writeRoots g op i = loanSource op (g.ty i) := by
-  unfold writeRoots
-  split <;> first | contradiction | rfl
+  cases op <;> first | rfl | contradiction
 
 private theorem ordinary (h : direct op) (child : noChild g.caller op) : writeState g op i =
     (loanSource op (g.ty i)).elim ((g.roots i).elim .live .loan) (issued g i) := by
-  simp only [writeState,Id.run,pure,bind,rooted h]
-  cases loanSource op (g.ty i) <;> split <;> try rfl
-  all_goals simp only [noChild] at child
-  all_goals rw [child]; split <;> rfl
+  have home : (if let some src := writeRoots g op i then issued g i src else (g.roots i).elim .live .loan) =
+      (loanSource op (g.ty i)).elim ((g.roots i).elim .live .loan) (issued g i) := by
+    rw [rooted h]
+    cases loanSource op (g.ty i) <;> rfl
+  cases op
+  case openSlice =>
+    dsimp only [writeState,Id.run]
+    dsimp only [noChild] at child
+    rw [child]; split <;> exact home
+  all_goals exact home
 
 private theorem created (src : Source g) (one : direct op) (types : HasOperands g op) (copies : Copies g op)
     (child : noChild g.caller op) (write : (.write,i) ∈ (operands op).1) :
     creates g op i = writeState g op i := by
   rw [ordinary one child]
   have here := write_edit write
-  unfold creates
-  split
-  · rfl
-  · delta_facts at here
+  have loaned (free : ∀ a d, op ≠ .move a d) :
+      (loanSource op (g.ty i)).elim .live (borrowed g i) =
+      (loanSource op (g.ty i)).elim ((g.roots i).elim .live .loan) (issued g i) := by
+    cases loan : loanSource op (g.ty i)
+    · rw [unrooted src one types.1 copies free write loan]
+      rfl
+    exact borrowed_eq types.1 write loan
+  cases op
+  case' destination inner => cases inner
+  case move => rfl
+  case destination.claim =>
+    delta_facts at here
     subst i
-    simp [loanSource,issued,ticket src types]
-  · delta_facts at here
+    dsimp only [creates,loanSource]
+    simp [issued,ticket src types]
+  case openSpan =>
+    delta_facts at here
     subst i
-    simp [loanSource,issued,span src types.1]
-  cases loan : loanSource op (g.ty i)
-  · rw [unrooted src one types.1 copies (by assumption) write loan]
-    rfl
-  exact borrowed_eq types.1 write loan
+    dsimp only [creates,loanSource]
+    simp [issued,span src types.1]
+  all_goals exact loaned (by intro _ _ bad; cases bad)
 
 private theorem same_changes {xs : List α} {f h : α → Option β} (eq : ∀ a ∈ xs, f a = h a) :
     xs.filterMap f = xs.filterMap h := by

@@ -48,7 +48,7 @@ theorem worker (g : Layout p q) (v : Arena) (pos : Value) :
   apply Produces.returns
   refine Produces.start g.body (n:=5) (s:=a) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
-  refine At.call g.count (g.body.site 1) (·.set 3 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call g.count (g.body.site 1) (·.set 3 (reg v.n)) len rfl (restore_set rfl) ?_
   refine At.clear (g.body.site 4) 4 rfl ?_
   refine Records.pack (g.body.site 2) [v.object,pos,.word v.n.toUInt64] rfl ?_
   exact At.finish (g.body.site 3) #[none,none,some (output v pos)] rfl ⟨rfl,rfl,rfl⟩

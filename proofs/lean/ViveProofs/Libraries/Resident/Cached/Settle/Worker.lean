@@ -45,7 +45,7 @@ private theorem loop (xs : Storage) (ready : Ready projection xs) (m : Memory) (
   refine take (g.body.site 1) (cap := cap) (xs := ys) (item := pair k) rfl ?_
   refine At.advance (g.body.site 2) (ok := true) (t := unpacked) (after := m) rfl ?_
   refine Natural.dropPolicy (g.body.site 3) rfl ?_
-  refine At.call g.method_ (g.body.site 4) (·.set 3 none) call rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call g.method_ (g.body.site 4) (·.set 3 none) call rfl (restore_set rfl) ?_
   cases answer with
   | true => rw [Bool.and_true] at tail; exact tail
   | false =>

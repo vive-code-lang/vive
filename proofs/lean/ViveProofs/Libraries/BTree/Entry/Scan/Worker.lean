@@ -33,8 +33,8 @@ theorem worker (range : Window x l h) (pos : Nat) (old : UInt64) :
     obtain ⟨_,r,cmp,tag⟩ := RankKey.worker (pol:=pol) (m:=m) g.pickJob x.ready prime old 0
     refine At.bin (g.body.site 4) (add a t.count) rfl ?_
     refine At.set (g.body.site 5) 0 rfl ?_
-    refine At.call g.pick (g.body.site 6) (fun z => (z.put 5 hit).put 8 r) cmp rfl (by exact Nat.le_refl 6)
-      (restore_pair (by simp) (by simp) rfl) ?_
+    refine At.call g.pick (g.body.site 6) (fun z => (z.put 5 hit).put 8 r) cmp rfl
+      (restore_pair rfl) ?_
     refine At.eq (g.body.site 7) r rfl ?_ ?_
     · intro yes
       have no : Choice x t false t.count hit := .child (Nat.le_refl _) (range.upperChild live (yes ▸ tag))

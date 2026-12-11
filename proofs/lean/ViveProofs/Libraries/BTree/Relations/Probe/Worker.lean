@@ -64,8 +64,8 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (w : Bool) :
   have proof : Produces p pol (Machine.frame q (args t w 0 none)) m (spec t pol w m) := by
     refine Produces.start g.body (n:=10) (s:=base t w 0 Bank.empty) ?_ rfl
     refine At.set (g.body.site 0) 0 rfl ?_
-    refine At.call g.start_ (g.body.site 1) (·.set 5 (out.map (path t.a 0))) ran rfl (by exact Nat.le_refl 3)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.start_ (g.body.site 1) (·.set 5 (out.map (path t.a 0))) ran rfl
+      (restore_set rfl) ?_
     cases out with
     | none =>
       exact At.finish (g.body.site 17) (args t w 0 none) rfl ⟨0,none,rfl,rfl,decided_none,.denied (Range.rejected got)⟩

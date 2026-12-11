@@ -53,8 +53,8 @@ theorem run (g : Engine p) (accepts : g.Accepts v) (valid : v.Valid xs) (limit :
     refine At.bin (body.site 4) (half (j := last+1-lo) (by omega)) rfl ?_
     refine At.bin (body.site 5) (add lo ((last+1-lo)/2)) rfl ?_
     obtain ⟨_,_,_,_,ran,pos,rfl,rfl,rfl,median⟩ := Pivot.run (x := lo) (y := mid) g accepts valid bound (by omega) (by omega)
-    refine At.call g.pivot (body.site 6) (·.set 8 (pos.bind reg)) ran rfl (by exact Nat.le_refl 8)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.pivot (body.site 6) (·.set 8 (pos.bind reg)) ran rfl
+      (restore_set rfl) ?_
     cases pos with
     | none =>
       exact At.finish (body.site 9) (args v xs lo (last+1) none) rfl ⟨xs,none,rfl,rfl,rfl,valid,.same,median⟩
@@ -63,8 +63,8 @@ theorem run (g : Engine p) (accepts : g.Accepts v) (valid : v.Valid xs) (limit :
       have range : Within lo (last+1) k := ⟨by omega,by omega⟩
       obtain ⟨_,_,_,_,step,post⟩ := PartitionAt.run g accepts valid limit range
       obtain ⟨ys,b,rfl,rfl,rfl,done⟩ := splitAt post
-      refine At.call g.partitionAt (body.site 7) (update v ys b 6 7) step rfl (by exact Nat.le_refl 9)
-        (restore_three (by simp) (by simp) (by simp) rfl) ?_
+      refine At.call g.partitionAt (body.site 7) (update v ys b 6 7) step rfl
+        (restore_three rfl) ?_
       cases b with
       | none => exact At.finish (body.site 9) (args v ys lo (last+1) none) rfl ⟨ys,none,rfl,rfl,rfl,done⟩
       | some b => exact At.finish (body.site 8) (args v ys lo (last+1) (some b)) rfl ⟨ys,some b,rfl,rfl,rfl,done⟩

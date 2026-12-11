@@ -44,14 +44,14 @@ theorem worker :
     refine Produces.start g.body (n:=12) (s:=base t w 0 0 Bank.empty) ?_ rfl
     refine At.set (g.body.site 0) 0 rfl ?_
     refine At.call g.start_ (g.body.site 1) (·.set 6 (l.map (path a 0))) first_ rfl
-      (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+      (restore_set rfl) ?_
     cases l with
     | none =>
       exact At.finish (g.body.site 32) (args t w 0 0 none) rfl ⟨0,0,none,rfl,rfl,decided_none,.denied (Range.rejected claim)⟩
     | some u =>
       obtain ⟨_,r,last,second,added⟩ := Cursor.Open.start (pol:=pol) (m:=mid) g.start_Job b 0 t.right
       refine At.call g.start_ (g.body.site 2) (·.set 7 (r.map (path b 0))) second rfl
-        (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+        (restore_set rfl) ?_
       cases r with
       | none =>
         refine dropPath (g.body.site 31) a 0 u rfl ?_

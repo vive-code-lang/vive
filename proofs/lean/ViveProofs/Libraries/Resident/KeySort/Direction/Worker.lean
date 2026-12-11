@@ -20,7 +20,7 @@ private theorem scan (b : Bool) (k : Nat) (pos : 1 < k) (top : k ≤ v.n) : Goes
   · intro inside
     obtain ⟨_,r,ran,rank⟩ := Compare.worker (pol := pol) (m := m) (v := v) g.work (show k-1 < v.n by omega) inside (s 3)
     refine At.bin sites.prior (word_sub (show 1 ≤ k by omega)) rfl ?_
-    refine At.call g.cmp sites.call (·.put 3 r) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    refine At.call g.cmp sites.call (·.put 3 r) ran rfl (restore_set rfl) ?_
     refine sites.split (r := r) rfl ?_ ?_
     · intro yes
       refine At.bin sites.inc_ (inc k) rfl (At.jump sites.jump_ ?_)
@@ -50,7 +50,7 @@ theorem worker : ∃ cost tag, Returns p pol cost (Machine.frame q (args v none)
         have first : Run v b 1 := .short (Nat.le_refl _)
         exact scan g b 2 (by decide) pair_ (first.next ((match_iff rank).mp yes))
       refine At.set (g.body.site 4) 1 rfl ?_
-      refine At.call g.cmp (g.body.site 5) (·.put 3 r) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+      refine At.call g.cmp (g.body.site 5) (·.put 3 r) ran rfl (restore_set rfl) ?_
       refine At.set (g.body.site 6) 2 rfl ?_
       refine At.eq (g.body.site 7) r rfl ?_ ?_
       · intro yes; exact At.rebase (initial true yes) rfl

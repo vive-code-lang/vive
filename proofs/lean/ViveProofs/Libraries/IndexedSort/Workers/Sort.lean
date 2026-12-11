@@ -80,8 +80,8 @@ include a whole large ready in
     declined comparison, a late refusal or a handoff to introsort. -/
 theorem run (b : Bank) : PC g pol 21 m (state v b) (ResultView v m) := by
   obtain ⟨fuel,st,t,ran,live,allow,probe⟩ := g.insertRange a v.band ready (View.safeFirst whole) true
-  refine At.call g.h.insertion (g.sort.site 21) (·.set 10 st.signal) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.h.insertion (g.sort.site 21) (·.set 10 st.signal) ran rfl
+    (restore_set rfl) ?_
   cases st with
   | refused => exact At.finish (g.sort.site 31) v.input rfl ⟨rfl,live,fun _ => allow rfl,.refused large probe.edits.moves⟩
   | complete =>
@@ -104,8 +104,8 @@ variable {v : View α} (g : Kernel p q) (a : Access p pol g.h v) (whole : v.whol
 include a whole ready in
 private theorem short (b : Bank) : PC g pol 5 m (state v b) (ResultView v m) := by
   obtain ⟨fuel,st,t,ran,live,allow,probe⟩ := g.insertRange a v.band ready (View.safeFirst whole) false
-  refine At.call g.h.insertion (g.sort.site 5) (·.set 3 st.signal) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.h.insertion (g.sort.site 5) (·.set 3 st.signal) ran rfl
+    (restore_set rfl) ?_
   cases st with
   | complete => exact At.finish (g.sort.site 6) v.input rfl ⟨rfl,live,by simp,.success probe.edits.moves (probe.sorted rfl).all⟩
   | stopped => have := probe.stopped rfl; contradiction
@@ -121,7 +121,7 @@ private theorem inspect (large : 1 < v.n) (b : Bank) :
     PC g pol 7 m (state v b) (ResultView v m) := by
   obtain ⟨fuel,_,_,_,ran,way,rfl,rfl,rfl,order⟩ := Direction.run g a ready whole (by omega)
   refine At.call g.h.direction (g.sort.site 7) (fun s => s.set 4 (way.bind (word ∘ Direction.code))) ran rfl
-    (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
   cases way with
   | none => exact At.finish (g.sort.site 31) v.input rfl ⟨rfl,ready,fun _ => order,.refused large .same⟩
   | some code =>
@@ -141,7 +141,7 @@ private theorem inspect (large : 1 < v.n) (b : Bank) :
 include a whole ready in
 private theorem enter (b : Bank) : PC g pol 4 m (state v b) (ResultView v m) := by
   obtain ⟨fuel,ran⟩ := Credit.small (pol := pol) (m := m) (i := v.pos v.n) g v.limit
-  refine At.call g.h.leaf (g.sort.site 4) id ran rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
+  refine At.call g.h.leaf (g.sort.site 4) id ran rfl (restore_keep rfl) ?_
   by_cases few : v.pos v.n ≤ 16
   · rw [decide_eq_true few,if_pos rfl]
     exact short g a whole ready b

@@ -70,7 +70,7 @@ theorem worker (g : Layout p q) (v : Arena) :
   apply Produces.returns
   refine Produces.start g.body (n:=5) (s:=b) ?_ rfl
   refine At.call g.target (g.body.site 0) (·.set 2 (some (fresh_ m).value)) ran rfl
-    (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
   refine At.set (g.body.site 1) 0 rfl (At.set (g.body.site 2) 0 rfl ?_)
   refine At.advance (g.body.site 3) (ok:=true) (t:=b.set 1 out) (after:=identity m) rfl ?_
   exact At.finish (g.body.site 4) (args v out) rfl ⟨rfl,rfl,rfl⟩

@@ -73,8 +73,8 @@ theorem leaf (g : Layout p q) (a : g.engine.Accepts v) (ready : v.Valid data) (b
     (safe : lo+1 < UInt64.size) (b : Bank) :
     PC g pol 25 m (state v data c d lo hi b) (result v c lo hi data m) := by
   obtain ⟨fuel,st,t,ran,live,allow,inserted⟩ := Insertion.pass g.engine a band.order band.limit safe ready false
-  refine At.call g.engine.insertion (g.quick_.site 25) (fun b => (b.set 0 (v.root t)).set 9 st.signal) ran rfl (by exact Nat.le_refl 8)
-    (restore_pair (by simp) (by simp) rfl) ?_
+  refine At.call g.engine.insertion (g.quick_.site 25) (fun b => (b.set 0 (v.root t)).set 9 st.signal) ran rfl
+    (restore_pair rfl) ?_
   cases st with
   | refused => exact refused g live (allow rfl) inserted.edits rfl
   | stopped => have := inserted.stopped rfl; contradiction
@@ -195,8 +195,8 @@ private theorem divide (go : Loop g pol v m d) (ready : v.Valid data) (band : Bo
     (nonempty : lo < hi) (safe : lo+1 < UInt64.size) (b : Bank) :
     PC g pol 11 m (state v data c d lo hi b) (result v c lo hi data m) := by
   obtain ⟨fuel,_,_,_,ran,t,bounds,rfl,rfl,rfl,live,edits,split⟩ := Partition.run g.engine a ready band.limit nonempty
-  refine At.call g.engine.partition (g.quick_.site 11) (Partition.update v t bounds 7 8) ran rfl (by exact Nat.le_refl 8)
-    (restore_three (by simp) (by simp) (by simp) rfl) ?_
+  refine At.call g.engine.partition (g.quick_.site 11) (Partition.update v t bounds 7 8) ran rfl
+    (restore_three rfl) ?_
   cases bounds with
   | none => exact refused g live split edits rfl
   | some pair =>
@@ -213,7 +213,7 @@ private theorem start (ready : v.Valid data) (band : Bounds v lo hi) (safe : lo+
   have bound := v.sized
   have hi_ := band.limit
   obtain ⟨fuel,ran⟩ := Credit.threshold (pol := pol) (m := m) (i := hi-lo) g.engine.tuning (by omega)
-  refine At.call g.engine.tuning.leaf (g.quick_.site 8) id ran rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
+  refine At.call g.engine.tuning.leaf (g.quick_.site 8) id ran rfl (restore_keep rfl) ?_
   by_cases size : hi-lo ≤ 16
   · rw [decide_eq_true size,if_pos rfl]
     exact At.rebase (leaf g a ready band safe) rfl

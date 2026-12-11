@@ -18,8 +18,8 @@ def initial (w : Window) (lo hi : Nat) (s : Bank) := (state w lo hi (lo+1) s).se
 private theorem classify (pair : lo+1 < hi) (s : Bank) :
     PC p pol q 4 m (initial w lo hi s) (result w lo hi m) := by
   obtain ⟨_,r,ran,rank⟩ := cmp pol m w.initial valid lo (lo+1) (by omega) (by omega)
-  refine At.call g.cmp (g.body.site 4) (·.set 6 (r.map Value.word)) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (g.body.site 4) (·.set 6 (r.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases r with
   | none => exact deny g rank rfl
   | some r =>

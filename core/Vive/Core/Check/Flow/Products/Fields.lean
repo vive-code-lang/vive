@@ -53,8 +53,9 @@ theorem Matched.inspect_out (h : Matched c g) (ran : transfer c pc blocked s (.c
     simp only [if_true,List.append_nil,Typing.group_apply]
     exact congrArg (·,s) post
   refine field_sources (ids:=ids) (xs:=[]) ?_ (by simp) (by simp)
-  intro i hit
-  simpa [Supplied,Typing.writeRoots,Typing.loanSource] using each_ i hit
+  intro i hit root origin
+  cases List.mem_singleton.mp origin
+  exact each_ i hit
 
 theorem fill_write {w : Nat → SlotState} {P : Nat → Prop}
     {step : Nat → Live → Result (ForInStep Live)} {base out : Live}

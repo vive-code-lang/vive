@@ -33,7 +33,7 @@ theorem worker (g : Layout p q) (v : Arena) (x : Interval) (s : Paths) :
   apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (ref v.object)).set 1 (some (wrap val))) ?_ rfl
   refine Records.unpack (g.body.site 0) [val] rfl ?_
-  refine At.call g.target (g.body.site 1) (·.set 2 (reg x.length)) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call g.target (g.body.site 1) (·.set 2 (reg x.length)) run_ rfl (restore_set rfl) ?_
   refine Records.pack (g.body.site 2) [val] rfl ?_
   exact At.finish (g.body.site 3) (args v x s (reg x.length)) rfl ⟨rfl,rfl,rfl⟩
 
@@ -63,7 +63,7 @@ theorem worker (g : Layout p q) (ready : Ready v x s) :
     apply Produces.returns
     refine Produces.start g.body (n:=5) (s:=(Bank.empty.set 0 (ref v.object)).set 1 (some (wrap val))) ?_ rfl
     refine Records.unpack (g.body.site 0) [val] rfl ?_
-    refine At.call g.target (g.body.site 1) (·.set 4 (Iter.result v x t)) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.call g.target (g.body.site 1) (·.set 4 (Iter.result v x t)) run_ rfl (restore_set rfl) ?_
     cases t with
     | none =>
       refine Records.pack (g.body.site 5) [val] rfl ?_

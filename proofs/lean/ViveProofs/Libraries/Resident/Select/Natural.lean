@@ -56,8 +56,8 @@ private theorem wrap (g : Default rs p q ty) (pol_ : w.policy = defaultPolicy)
   · unfold Window.policyRef
     rw [pol_]
     rfl
-  refine At.call g.worker (g.body.site 3) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.worker (g.body.site 3) (·.set 0 (w.root ys)) ran rfl
+    (restore_set rfl) ?_
   cases ok with
   | false =>
     refine At.clear (g.body.site 9) 5 rfl ?_
