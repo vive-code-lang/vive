@@ -1,10 +1,15 @@
 # Migrate a Vive program from draft 490
 
+Before upgrading, save the procedure signatures your callers use with
+`./surface/vive signature FILE --entry NAME` in the draft 490 checkout.
+After upgrading, run `./vive signature FILE --entry NAME`.
+Compare the names and types in `parameters`, `success` and `failure`.
+A procedure can return the same numbers and still lose a result name.
+
 If your build uses compiled packages, [repack the dependencies](#rebuild-compiled-package-dependencies)
 first. For the arithmetic control, [update the command](#update-commands-and-dependencies).
-Run `./vive check FILE` or `./vive test DIR` with the new compiler.
-Compare the affected names, values and exits below even if the program
-still compiles.
+Run `./vive check FILE` or `./vive test DIR`. Exercise both exits even
+if the program still compiles.
 For earlier releases, review the [edition changes](spec/CHANGES.md).
 
 [Source changes](#source-changes-to-check) ·
@@ -35,17 +40,18 @@ select the imported type of the same name.
 
 | Intent under `places: word` | Draft 490 | Write now |
 | --- | --- | --- |
+| Keep an output called `word` | `-> word` | `-> word:word` |
 | Keep a word count called `bytes` | `-> bytes` | `-> bytes:word` |
 | Keep an output called `Plan` | `-> Plan` | `-> Plan:word` |
 | Name a count `size` | `-> size` | `-> size` |
 | Return one unnamed `Plan` | `-> :Plan` | `-> Plan` or `-> :Plan` |
 | Force a lowercase type alias | `-> :count` | `-> :count` |
 
-`fn count(n) -> word = n` can give the same answer even though its output
-has lost the name `word`. Use `-> word:word` to retain the name, or `-> :T`
-to force a type when `T` also names a place.
-Check `success` and `failure` in `./vive signature FILE --entry NAME` before
-relying on named arguments or forwarding. With the old [bit writer](../core/std/bit_packer.vive)
+For `fn count(n) -> word = n` under `places: word`, `success[0].name`
+changes from `"word"` to `""`. Use `-> word:word` to preserve that
+name for forwarding. To force a type when `T` also names a place, write `-> :T`.
+
+With the old [bit writer](../core/std/bit_packer.vive)
 header, the checker reports an unnamed `bytes` result at `return next` and
 suggests `-> bytes:word`. Write `-> bytes:word ! writer` to return the count
 on success and the writer on refusal. For a borrowed result, `-> bytes@src`
@@ -74,6 +80,10 @@ old types, write `! tag:word, code:u8` or `! tag, code:u8`.
 A place already declared by name keeps its type. In
 `-> count:word ! count tag code:u8`, `count` is a word on both exits.
 Use `! count tag, code:u8` to keep `tag` a word too.
+
+Check the success name and the refusal types independently. Under
+`places: word`, change `-> word ! tag code:u8` to
+`-> word:word ! tag:word, code:u8` to preserve both.
 
 ### Name an input called `view`
 
