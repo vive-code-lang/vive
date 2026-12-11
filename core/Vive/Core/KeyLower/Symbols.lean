@@ -2,6 +2,7 @@
 import Vive.Core.TypeLabel
 import Vive.Core.IR.ProcInstance
 import Vive.Core.Keys.Kind
+import Vive.Analysis.Associations
 
 namespace Vive.Core.KeyLower
 

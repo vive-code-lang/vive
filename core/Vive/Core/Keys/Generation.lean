@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Keys.Kind
 import Vive.Analysis.ResultOrder
+import Vive.Core.IR.Declarations
 
 /-! Specialize library templates and derive ordinary instructions
     for concrete key traversals. The caller supplies the library. -/
@@ -67,7 +68,7 @@ def includeHelpers (lib : Program) (seen : List (Template lib)) (pending : List 
     includeHelpers lib (proc :: seen) (callees proc.val ++ rest)
 partial_fixpoint
 
-def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc := Id.run do
+def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let hashing := kind == .hash
   let testing := kind == .equal
   let operands := if hashing then ["key"] else ["left","right"]
@@ -79,12 +80,12 @@ def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc :=
   let borrow := (views.zip operands).map fun (dst,src) => ["ref.local",dst,src]
   let body := borrow ++ (if testing then [["set",result,"1"]] else []) ++
     [call (name read ty) (views ++ [result]) "refused"] ++ (if testing then [["eq",result,"1","else","refused"]] else [])
-  return fromBlocks (name kind ty) "" args locals (args.map (·.name))
+  fromBlocks (name kind ty) "" args locals (args.map (·.name))
     [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
 /-- Folding observes sign-extended bits. Signed order becomes unsigned
     word order after flipping the top bit of each extended value. -/
-def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty → String) : Proc := Id.run do
+def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty → String) : Proc :=
   let ty := Ty.integer d
   let folding := kind == .foldRef
   let operands := if folding then ["key"] else ["left","right"]
@@ -97,11 +98,11 @@ def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty → Strin
   let finish := if folding then [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]]
     else if kind == .compareRef then [["value.cmp","out","leftBits","rightBits"]]
     else [["select.eq","out","leftBits","rightBits","1","0"]]
-  return fromBlocks (name kind ty) "" args locals (args.map (·.name))
+  fromBlocks (name kind ty) "" args locals (args.map (·.name))
     [("entry",read ++ finish ++ [["return","ok"]])]
 
 def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
-    (name : Kind → Ty → String) : Proc := Id.run do
+    (name : Kind → Ty → String) : Proc :=
   let folding := kind == .foldRef
   let operands := if folding then ["key"] else ["left","right"]
   let result := if folding then "state" else "order"
@@ -113,7 +114,7 @@ def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     let places := operands.map fun n => n ++ "." ++ field.name
     call (name kind field.ty) (places ++ [result]) "done" ::
       (if folding then [] else [["eq",result,"1","else","done"]])
-  return fromBlocks (name kind ty) r.origin args [] (args.map (·.name))
+  fromBlocks (name kind ty) r.origin args [] (args.map (·.name))
     [("entry",lines),("done",[["return","ok"]])]
 
 /-- Construct the requested worker and identify its direct library callees. -/
