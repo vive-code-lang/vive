@@ -5,7 +5,7 @@ namespace Vive.Core.Reference.BankLifetime
 namespace Birth
 
 open System (Row)
-open Scheduler (World privateBanks)
+open Scheduler (World privateBanks epoch)
 open Table (Flow)
 open FrameOccupancy.Composition (Inputs)
 variable {i : Nat} {p : Checked} {q : CheckedProc} {w : World} {rs : Array Row} {args : Slots}

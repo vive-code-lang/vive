@@ -43,14 +43,27 @@ def privateBanks (world : World) (args : Array System.Row) (n : Nat) :=
   (args ++ ((List.range n).map (fun i => System.Row.empty (world.nextBank+i))).toArray,
    {world with nextBank := world.nextBank+n})
 
+def epoch (row : System.Row) := match row.val with
+  | .owner age _ => age
+  | _ => 0
+
+/-- Combine the bank's allocation history with the current physical value. -/
+def overlay (r : System.Row) : Option Value → System.Row
+  | some (.word x) => {r with val := .word x}
+  | some (.owner _ xs) => {r with val := .owner (epoch r) xs}
+  | _ => {r with val := .vacant}
+
 def physical (slots : Slots) (banks : Array System.Row) : System.State :=
-  banks.toList.zipIdx.map fun (bank,i) =>
-    match slots[i]! with
-    | some (.word w) => {bank with val := .word w}
-    | some (.owner _ cells) =>
-      let epoch := match bank.val with | .owner epoch _ => epoch | _ => 0
-      {bank with val := .owner epoch cells}
-    | _ => {bank with val := .vacant}
+  List.ofFn fun i : Fin banks.size => overlay banks[i.val] slots[i.val]!
+
+@[simp] theorem physical_length (s : Slots) (banks : Array System.Row) :
+    (physical s banks).length = banks.size := by simp [physical]
+
+theorem physical_at (s : Slots) (banks : Array System.Row) (i : Nat) :
+    (physical s banks)[i]? = banks[i]?.map (overlay · s[i]!) := by
+  by_cases h : i < banks.size
+  · simp [physical,List.getElem?_ofFn,h]
+  · simp [physical,List.getElem?_ofFn,h,getElem?_neg banks i h]
 
 def runBank (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world : World)
     (op : IR.Bank) (yes no : Nat) : Frontend.Result (Task × World) := do
