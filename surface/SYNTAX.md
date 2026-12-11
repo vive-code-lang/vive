@@ -1889,6 +1889,12 @@ Groups also accept relative paths, as in `pub imports detail/steps shapes`.
 The `.vive` suffix is optional on each file. The standalone
 [job scan](../core/examples/collect_once.vive) uses `imports std/bitmap`.
 
+For a named Surface module, use an alias to select its public procedures
+and value functions. If two modules publish `value`, import one with
+`import alpha as left` and the other with `import beta as right`. Call
+`left.value(x)?` or `right.value(x)?` from a line-based body.
+[Example with both calls](../core/tests/integration/typed_modules/check.py)
+
 You can publish families and fragments the same way. A local or directly
 imported template takes precedence. If two public paths lead to the same
 definition, you can use it once by name. If they lead to different definitions

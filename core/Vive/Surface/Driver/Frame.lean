@@ -42,13 +42,15 @@ private def forward (target : Source.Declaration) (alias : String) : Source.Decl
     body := #[{target.header with content := ["tail", proc.name]}]
     procedure := some {proc with name := alias} }
 
-/-- The loader records physical edges in reverse import order. Use its
-    selected files, including bundled libraries and local overrides. -/
-private def relocated (m : Source.Module) (out : FilePath) : Array Source.Declaration := Id.run do
-  let mut ds := m.declarations
+/-- Re-admission needs both the selected file and any explicit qualifier
+    that gave its public procedures their module identity. -/
+private def relocated (i : Input) (out : FilePath) : Array Source.Declaration := Id.run do
+  let (file,src) := i.files.texts.head!
+  let mut ds := i.root.declarations
   let imports := ds.zipIdx.filter fun (d,_) => (Source.FileImport.parse? d.header.number d.words).isSome
-  for (d,index) in imports, path in m.dependencies.reverse do
-    let header := {d.header with content := ["import",Program.relativeImport path out]}
+  for (d,index) in imports, (dep,path) in i.files.importsAt file src do
+    let alias := dep.alias.elim [] fun name => ["as",name]
+    let header := {d.header with content := ["import",Program.relativeImport path out] ++ alias}
     ds := ds.set! index {d with header}
   return ds
 
@@ -60,7 +62,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let alias := alias.getD name
   if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
     failAt (i.root.file.getD "<source>") (Site.atPosition root.header.number 1) "S_DUPLICATE" s!"export name {alias} is already in the module"
-  let declarations := relocated i.root out
+  let declarations := relocated i out
   if let some args := bound then
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
     let mut inner := "_frame_main"
