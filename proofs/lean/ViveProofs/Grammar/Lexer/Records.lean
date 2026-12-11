@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Lexer.Place
+import ViveProofs.Grammar.Lexer.Boundaries
 
 /-! Evidence for a value layout. A local declaration can refer to
     the record, or one of its fields can name a local value type.
     Type, expression and payload positions determine which names count. -/
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Token)
-open Vive.Surface.Frame (TypeSite DataNames dataNames sumTags knownTags? inferredBinding usesType recordHead hasValueTypes)
+open Vive.Surface.Frame (TypeSite DataNames addDataName valueHeads sumTags knownTags? inferredBinding usesType recordHead hasValueTypes)
 
 def CandidateRecord (ts : Array Token) (i : Nat) :=
   spelling ts i = "record" ∧ RecordHead ts i (hasValueTypes ts) CoreType
@@ -18,78 +18,62 @@ private theorem record_test (ts : Array Token) (i : Nat) :
   by_cases record : spelling ts i = "record" <;>
     simp [recordHead,CandidateRecord,RecordHead,RecordMarkers,fields_iff _ _ reserved_iff,look,record]
 
-def DeclaredValue (ts : Array Token) (i : Nat) :=
-  ¬CandidateRecord ts i ∧ ¬CoreType (spelling ts (i+1)) ∧
-    (spelling ts i ∈ ["record","domain"] ∨ (spelling ts i = "sum" ∧
-      Vive.Surface.validName (spelling ts (i+1)) ∧ spelling ts (i+2) = "{"))
+def RecordAt (ts : Array Token) (start : Nat) := CandidateRecord ts (keywordAt ts start)
 
-def Label (ts : Array Token) (kind : Nat → Prop) (start : Nat) (name : String) :=
-  ∃ j, start ≤ j ∧ j+1 < ts.size ∧ kind j ∧ spelling ts (j+1) = name
+def DeclaredValue (ts : Array Token) (start : Nat) :=
+  let j := keywordAt ts start
+  ¬RecordAt ts start ∧ ¬CoreType (spelling ts (j+1)) ∧
+    (spelling ts j = "record" ∨ ValueTypeHead ts start)
 
-def RecordLabel (ts : Array Token) := Label ts (CandidateRecord ts) 0
-def ValueLabel (ts : Array Token) := Label ts (DeclaredValue ts) 0
+def Label (ts : Array Token) (kind : Nat → Prop) (name : String) :=
+  ∃ i, Head ts i ∧ kind i ∧ spelling ts (keywordAt ts i+1) = name
 
-private theorem suffix_step (size i : Nat) (hit : Nat → Prop) :
-    (∃ j, i ≤ j ∧ j+1 < size ∧ hit j) ↔
-      i+1 < size ∧ (hit i ∨ ∃ j, i+1 ≤ j ∧ j+1 < size ∧ hit j) := by
-  constructor
-  · rintro ⟨j,later,inside,hit⟩
-    refine ⟨by omega,?_⟩
-    by_cases eq : i = j
-    · exact .inl (eq ▸ hit)
-    · exact .inr ⟨j,by omega,inside,hit⟩
-  · rintro ⟨inside,hit | ⟨j,later,live,hit⟩⟩
-    · exact ⟨i,by omega,inside,hit⟩
-    · exact ⟨j,by omega,live,hit⟩
+def RecordLabel (ts : Array Token) := Label ts (RecordAt ts)
+def ValueLabel (ts : Array Token) := Label ts (DeclaredValue ts)
 
-private theorem label_step (ts : Array Token) (kind : Nat → Prop) (i : Nat) (name : String) :
-    Label ts kind i name ↔ i+1 < ts.size ∧
-      ((kind i ∧ spelling ts (i+1) = name) ∨ Label ts kind (i+1) name) :=
-  suffix_step ts.size i _
+private theorem added (ts : Array Token) (i : Nat) (seen : DataNames) (name : String) :
+    let hit := spelling ts (keywordAt ts i+1) = name
+    let out := addDataName ts (hasValueTypes ts) seen i
+    (out.records.contains name ↔ seen.records.contains name ∨ (RecordAt ts i ∧ hit)) ∧
+    (out.values.contains name ↔ seen.values.contains name ∨ (DeclaredValue ts i ∧ hit)) := by
+  have look (j) : (ts[j]?.map (·.text)).getD "" = spelling ts j := rfl
+  simp only [addDataName,head_eq,←spelling_bang,look]
+  by_cases record : RecordAt ts i
+  · have value : ¬DeclaredValue ts i := fun h => h.1 record
+    rw [if_pos ((record_test ts _).mpr record)]
+    simp [record,value,Std.HashSet.contains_insert,or_comm]
+  · rw [if_neg (mt (record_test ts _).mp record)]
+    have test : ((spelling ts (keywordAt ts i) == "record" || Vive.Surface.Frame.valueTypeHead ts i) &&
+        !Vive.Core.reservedTypeName (spelling ts (keywordAt ts i+1))) ↔ DeclaredValue ts i := by
+      simp only [DeclaredValue,record,not_false_eq_true,true_and,Bool.and_eq_true,Bool.or_eq_true,
+        beq_iff_eq,valueTypeHead_iff,Bool.not_eq_true',←Bool.not_eq_true,reserved_iff,and_comm]
+    by_cases value : DeclaredValue ts i
+    · rw [if_pos (test.mpr value)]
+      simp [record,value,Std.HashSet.contains_insert,or_comm]
+    · rw [if_neg (mt test.mp value)]
+      simp [record,value]
 
-private theorem value_test (no : ¬CandidateRecord ts i) :
-    ((spelling ts i == "record" || spelling ts i == "domain" ||
-      (Vive.Surface.startsSum (spelling ts i) (spelling ts (i+1)) && ts[i+2]?.any (·.text == "{"))) &&
-      !Vive.Core.reservedTypeName (spelling ts (i+1))) ↔ DeclaredValue ts i := by
-  have brace : ts[i+2]?.any (·.text == "{") ↔ spelling ts (i+2) = "{" := by
-    unfold spelling
-    cases ts[i+2]? <;> simp
-  simp only [DeclaredValue,Vive.Surface.startsSum,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,
-    Bool.not_eq_true',←Bool.not_eq_true,reserved_iff,brace]
-  simp [no,and_comm,and_assoc,or_assoc]
+private theorem labels (ordinary : ValueModule ts) (set : DataNames → Std.HashSet String) (kind : Nat → Prop)
+    (each : ∀ seen i, (set (addDataName ts (hasValueTypes ts) seen i)).contains name ↔
+      (set seen).contains name ∨ kind i ∧ spelling ts (keywordAt ts i+1) = name)
+    (empty : set {} = {}) :
+    (set ((valueHeads ts).foldl (addDataName ts (hasValueTypes ts)) {})).contains name ↔ Label ts kind name := by
+  have all (xs : List Nat) (seen : DataNames) :
+      (set (xs.foldl (addDataName ts (hasValueTypes ts)) seen)).contains name ↔
+        (set seen).contains name ∨ ∃ i ∈ xs, kind i ∧ spelling ts (keywordAt ts i+1) = name := by
+    induction xs generalizing seen with
+    | nil => simp
+    | cons i xs ih => rw [List.foldl_cons,ih,each]; simp [or_assoc]
+  rw [←Array.foldl_toList,all]
+  simp [Label,empty,valueHeads_iff,ordinary]
 
-private theorem labels (ts : Array Token) (i : Nat) (seen : DataNames) (name : String) :
-    let out := dataNames ts (hasValueTypes ts) i seen
-    (out.records.contains name ↔ seen.records.contains name ∨ Label ts (CandidateRecord ts) i name) ∧
-    (out.values.contains name ↔ seen.values.contains name ∨ Label ts (DeclaredValue ts) i name) := by
-  rw [dataNames, label_step ts (CandidateRecord ts), label_step ts (DeclaredValue ts)]
-  split
-  · rename_i inside
-    have first : i < ts.size := by omega
-    rw [←spelling_at first,←spelling_at inside]
-    dsimp only
-    by_cases record : CandidateRecord ts i
-    · have value : ¬DeclaredValue ts i := fun h => h.1 record
-      rw [if_pos ((record_test ts i).mpr record)]
-      simp only [(labels ts (i+1) _ name).1, (labels ts (i+1) _ name).2]
-      simp [inside,record,value,Std.HashSet.contains_insert,or_assoc,or_left_comm]
-    · rw [if_neg (mt (record_test ts i).mp record)]
-      by_cases value : DeclaredValue ts i
-      · rw [if_pos ((value_test record).mpr value)]
-        simp only [(labels ts (i+1) _ name).1, (labels ts (i+1) _ name).2]
-        simp [inside,record,value,Std.HashSet.contains_insert,or_assoc,or_left_comm]
-      · rw [if_neg (mt (value_test record).mp value)]
-        simpa [inside,record,value] using labels ts (i+1) seen name
-  · simp [*]
-termination_by ts.size - i
+theorem recordNames_iff (ordinary : ValueModule ts) (name : String) :
+    ((valueHeads ts).foldl (addDataName ts (hasValueTypes ts)) {}).records.contains name ↔ RecordLabel ts name :=
+  labels ordinary DataNames.records _ (fun seen i => (added ts i seen name).1) rfl
 
-theorem recordNames_iff (name : String) :
-    (dataNames ts (hasValueTypes ts)).records.contains name ↔ RecordLabel ts name := by
-  simpa [RecordLabel] using (labels ts 0 {} name).1
-
-theorem valueNames_iff (name : String) :
-    (dataNames ts (hasValueTypes ts)).values.contains name ↔ ValueLabel ts name := by
-  simpa [ValueLabel] using (labels ts 0 {} name).2
+theorem valueNames_iff (ordinary : ValueModule ts) (name : String) :
+    ((valueHeads ts).foldl (addDataName ts (hasValueTypes ts)) {}).values.contains name ↔ ValueLabel ts name :=
+  labels ordinary DataNames.values _ (fun seen i => (added ts i seen name).2) rfl
 
 def tagDepth (ts : Array Token) : Nat → Nat
   | 0 => 0
