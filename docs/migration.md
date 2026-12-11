@@ -682,7 +682,6 @@ Keep the spelling on the left when it expresses your intent.
 
 | Task | Existing form | Alternative |
 | --- | --- | --- |
-| Bind a static code mask | `static let bits = Role::Busy.mask \| Role::Ready.mask` | `static bits := maskof(Role Busy Ready)` |
 | Declare a fresh local | `let count:u32 = 3` | `count:u32 := 3` |
 | Scope a fresh owner | `using row:T = acquire()?` | `using row:T := acquire()?` |
 | Group case fields | `Shift first:word last:word` | `Shift first last:word` |
@@ -698,6 +697,9 @@ Keep the spelling on the left when it expresses your intent.
 | Bind a variant’s declared fields | `Shift(first, last) => ...` | `Shift(..) => ...` |
 | Construct a variant | `let a:Action = Keep()` | `a := Action.Keep()` |
 | Read a returned integer reference into a word result | `r := right_of(&p)?` then `return r` | `return right_of(&p)?` |
+
+For a static code mask, `static bits := maskof(Role Busy Ready)`
+replaces `static let bits = Role::Busy.mask | Role::Ready.mask`.
 
 A plain `fn` stays public in an indented file. You can also write
 `pub fn`. Braced modules still require `pub` on exported names.
