@@ -305,7 +305,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       discard <| callInputPlace? t callee f a.site arg mode
       let projected := (root matches .window ..) || (← heldDescriptor? root).isSome || (← byteProjection? root).isSome
       let name ← if projected then
-        eval.value (if mode == "edit" then .unary (a.site.token "edit") root else root)
+        eval.valuePlace (if mode == "edit" then .unary (a.site.token "edit") root else root)
       else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput then pure path else do
         let place ← resolvePlace (site.token "[") root
         captureUse place.root (callee.mode f)
@@ -524,7 +524,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
     let mut arg := arg
     if let .resident (.window root _ first count) := arg then
       if (← heldDescriptor? root).isSome then
-        arg := .window (← eval.value root) first count
+        arg := .window (← eval.valuePlace root) first count
         if mayEdit root then saved := {}
     let actual ← match arg with
       | .place name | .window name .. => do

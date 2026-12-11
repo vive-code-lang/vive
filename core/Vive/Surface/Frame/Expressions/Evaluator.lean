@@ -186,6 +186,13 @@ private def selectFrom (slot : Expr) : Expr → Expr
   | .window base site start count => .window (selectFrom slot base) site start count
   | _ => slot
 
+/-- A literal byte argument needs a descriptor when later selectors
+    refer to its extent or address. Reuse any existing result place. -/
+def Evaluator.valuePlace (eval : Evaluator) (e : Expr) : Compile String := do
+  let value ← eval.value e
+  if value.startsWith "\"" then return ← assignSlot e.site (some (← freshSlot "bytes")) value
+  return value
+
 /-- Lower the producer once, at its usual operand position. Every
     subsequent projection reads the slot supplied on success. -/
 def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Expr) : Compile Expr := do
@@ -198,7 +205,7 @@ def Evaluator.selectProducer (eval : Evaluator) (e : Expr) (source : Expr × Exp
     | some call => do
       let #[result] ← eval.callResults call (some #[.temporary]) | problem call.target "expected one result in this position"
       pure result
-    | none => eval.value producer
+    | none => eval.valuePlace producer
   return selectFrom (.name (producer.site.token slot)) e
 
 def Evaluator.prepareSelection (eval : Evaluator) (e : Expr) : Compile Expr :=

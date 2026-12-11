@@ -84,6 +84,11 @@ def TableRead.valueType (item : TableRead) : String :=
   | .floating p => p.spelling
   | .word | .rows _ => "word"
 
+/-- An indexed byte column lends an immutable view of the selected row. -/
+@[inline] def readsByteColumn {m} [Monad m] (lookup : Expr → m (Option TableRead)) (e : Expr) : m Bool := do
+  let .index base .. := e | return false
+  return (← lookup base).any fun item => item.kind matches .bytes _
+
 /-- Qualifiers select exactly one vocabulary. Keep that spelling in the
     column cache even when two owners produce the same underscored name. -/
 def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)

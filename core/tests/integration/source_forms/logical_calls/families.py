@@ -451,17 +451,18 @@ codes DeviceBook_code columns text:bytes
 types Device: Book
 codes: Book::*
 places: word
+private fn byte_length(data:bytes): word = data.len
 private fn step(edit n) -> index
   index = n
   n +%= 1
 fn caller(i) -> first second last
   n := i
   DeviceBook := "ab"
-  fixed := Red.code_text
-  guard fixed.len == 2 && Book.bits[i] == 4
-  left := Book.code_text[step(edit n)?]
-  right := DeviceBook_code.text[i]
-  return left.len, right.len, n + DeviceBook.u8[i]
+  guard Red.code_text.u16le[..][0] == 65
+  guard byte_length(nameof(Book, Red)[1..])? == 2
+  guard Book.bits[i] == 4
+  left := byte_length(Book.code_text[step(edit n)?][..])?
+  return left, DeviceBook_code.text[i].len, n + DeviceBook.u8[i]
 """, [WORD])
         assert observe(fn, 0) == (2, 3, 98)
         assert observe(fn, 1) == (1, 0, 100)

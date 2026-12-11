@@ -74,13 +74,14 @@ def CarrierOf (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (p : Fram
 def source (scope : PlaceScope) (e : Surface.Expr) (i : NamedInput) (grant : Grant) (p : Frame.Order.Program)
     (q : CheckedProc) (stop slot : Nat) (path : Core.PlacePath) : Result (PLift (CarrierOf scope e i p q stop slot path)) := do
   if direct : (lexicalPath? p scope e).isNone then
-    if (producer? (parent e)).isSome then
+    let literal := literalSource (parent e) grant
+    if !literal && (producer? (parent e)).isSome then
       let r ← received e i p q stop slot path
       return ⟨fun _ => .inl ⟨r⟩⟩
     -- A descriptor lookup records its index in the cell read. The grant
     -- keeps its result from that opening through the invocation.
     let descriptor := grant.indices.isEmpty && (parent e matches .index ..)
-    if descriptor || (fullMember? e i).isSome || Surface.Frame.clipped (parent e) || (rawSequence? p scope e).isSome then
+    if literal || descriptor || (fullMember? e i).isSome || Surface.Frame.clipped (parent e) || (rawSequence? p scope e).isSome then
       let r ← opened e i p q stop slot path
       return ⟨fun _ => .inr (.inl ⟨r⟩)⟩
     let x ← readPath scope e i grant

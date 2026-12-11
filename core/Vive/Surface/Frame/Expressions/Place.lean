@@ -138,11 +138,9 @@ def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat) := do
 def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
   let calls := (← get).calls
   if let some ty ← fieldType? e then return calls.storageType? ty
+  if ← readsByteColumn indexedTable? e then return some .bytes
   let some path ← indexedPath? e | return none
   return calls.storageType? path.ty
-
-def heldDescriptor? (e : Expr) : Compile (Option Core.Ty) :=
-  return ← (← get).calls.heldDescriptor? declaredByteType? e
 
 def packedMember? (base : Expr) (tag : Token) (source : Option String := none) :
     Compile (Option (Expr × Core.PackedField)) := do
@@ -170,7 +168,13 @@ def byteProjection? (e : Expr) (source : Option String := none) : Compile (Optio
   let some (root,role) ← (← get).calls.byteField? declaredByteType? base field.text source | return none
   return (role.view? edit).map (root,·)
 
+def heldDescriptor? (e : Expr) : Compile (Option Core.Ty) := do
+  if let some (src,ty) ← byteProjection? e then
+    if ← readsByteColumn indexedTable? src then return some ty
+  (← get).calls.heldDescriptor? declaredByteType? e
+
 def byteExtent? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
+  if ← readsByteColumn indexedTable? e then return some (e,.bytes)
   if e matches .window .. then return ← (← get).calls.byteReceiver? declaredByteType? e
   byteProjection? e
 

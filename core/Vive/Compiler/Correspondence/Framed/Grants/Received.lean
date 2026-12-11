@@ -83,12 +83,22 @@ theorem Received.delivered (r : Received e i p worker.proc stop slot path)
   rw [Custody.read_select,rest.retained r.kept] at got
   rwa [Custody.read_select]
 
+/-- A spelling or column read opens its own literal window. A declared
+    procedure called nameof supplies a producer receipt instead. -/
+def literalSource (e : Surface.Expr) (grant : Grant) : Bool :=
+  match (Surface.Frame.fieldPath e).1 with
+  | .index (.name _) .. | .index (.field (.name _) _) .. => grant.indices.isEmpty
+  | .call {text := "nameof",..} _ => grant.producer?.isNone
+  | _ => false
+
 /-- A complete indexed member ends with a projection. A nested cut
     instead uses the opening just before its outer coordinates. -/
 def openingForm (e : Surface.Expr) (i : NamedInput) (op : Op) :=
   match fullMember? e i, op with
   | some fields, .object (.project _ _ _ pr) => pr.path == fields
   | none, .host (.get ..) => (parent e matches .index ..)
+  | none, .openWindow _ =>
+    Surface.Frame.clipped (parent e) || i.grant?.any (literalSource (parent e))
   | none, .object (.view _ _ _ _ ⟨_,.toBytes⟩) =>
     Surface.Frame.clipped (parent e) || (parent e matches .field ..)
   | none, _ => Surface.Frame.clipped (parent e)
