@@ -1,4 +1,4 @@
-"""Store package headers, checked frames and optional bodies independently."""
+"""Store module interfaces, physical headers, checked frames and bodies independently."""
 from collections import Counter
 from threading import Lock
 
@@ -137,15 +137,28 @@ class Images:
                 self.store.save_if_changed("body", key, encode(body))
             members.append(head)
         header = dict(image, members=members)
+        logical = header.pop("logical", {})
         self.store.save("header", pkg.key, encode(header))
+        self.store.save("logical", pkg.key, encode(logical))
         with self.lock:
-            self.units[pkg.key] = header
+            self.units[pkg.key] = dict(image, members=members)
             self.paths.pop(pkg.key, None)
 
     def header(self, pkg):
         if pkg.key not in self.units:
-            self.units[pkg.key] = self.store.json("header", pkg.key)
+            header = self.store.json("header", pkg.key)
+            if logical := self.store.json("logical", pkg.key):
+                header["logical"] = logical
+            self.units[pkg.key] = header
         return self.units[pkg.key]
+
+    def logical_interfaces(self, packages):
+        """Read imported names without decoding every dependency's physical workers."""
+        modules = {}
+        for pkg in packages:
+            header = self.units.get(pkg.key)
+            modules.update(header.get("logical", {}) if header is not None else self.store.json("logical", pkg.key))
+        return modules
 
     def encoded_body(self, key):
         return self.store.get("body", key)
