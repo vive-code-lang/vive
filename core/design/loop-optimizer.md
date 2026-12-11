@@ -1359,6 +1359,12 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 | `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
+The [cursor proof](../Vive/Core/Optimize/Loops/LapProof.lean) uses
+`Advance.atEdge` to describe every outcome leading to the next site
+on a copied lap. A refused byte load leaves its destination unchanged.
+If success reaches the same site, the destination may hold the loaded
+byte, so the planner cannot count on it staying unchanged.
+
 The [finite FMA planner](../Vive/Core/Optimize/FiniteFma.lean)
 decodes each shared eight-lane helper once. The first matching call
 sets the caller's two input views and loop bound. Only calls with
