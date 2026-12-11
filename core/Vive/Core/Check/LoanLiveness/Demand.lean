@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.BitClosure
+import Vive.Analysis.Indexed.Array
 import Vive.Core.DeferredIndex
 import Vive.Core.IR.ControlFlow
 import Vive.Core.Check.SlotNames
@@ -29,11 +30,13 @@ namespace Positions
 abbrev Arrival := Nat × Nat
 abbrev Table := Array (Option Nat)
 
-def select (slots : Array Slot) (tracked : BitMask) := slots.toList.zipIdx.foldl (fun bits (s,i) =>
-  if tracked.contains i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits) 0
+def select (slots : Array Slot) (tracked : BitMask) :=
+  Analysis.Indexed.foldlArray slots 0 fun bits i s =>
+    if tracked.contains i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits
 
-def entry (d : Proc) (positions : BitMask) := d.args.zipIdx.foldl (fun bits (s,i) =>
-  if s.live && positions.contains i then bits ||| bit i else bits) 0
+def entry (d : Proc) (positions : BitMask) :=
+  Analysis.Indexed.foldl d.args 0 fun bits i s =>
+    if s.live && positions.contains i then bits ||| bit i else bits
 
 structure Projection where
   can : Op → Bool
