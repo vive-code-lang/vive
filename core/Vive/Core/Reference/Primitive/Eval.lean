@@ -432,7 +432,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "reference: key derivation was not lowered"
   | .call .. => throw "reference: call requires a continuation"
 
--- Generate scalar equations once for all the proofs that unfold this evaluator.
-attribute [local simp] scalarResult
+-- Generate equations once in this module for every proof that unfolds the interpreter.
+attribute [local simp] scalarResult runOp
 
 end Vive.Core.Reference
