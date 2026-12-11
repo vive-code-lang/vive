@@ -82,16 +82,17 @@ theorem alloc_tick (site : a.proc.code[pc]? = some (.step op y n)) (kind : Alloc
       | ok e =>
         simp [run,issue,state,atFrame,bind,Except.bind,pure,Except.pure,Except.toOption]
 
-theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step op y n))
-    (after : b.proc.code[pc]? = some (.step op y n)) (left_ : Allocates a.proc.decl op d fresh)
-    (right_ : Allocates b.proc.decl op d fresh) : Move env p q cfg policy i j a b pc s held ls rs w := by
+theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step src y n))
+    (after : b.proc.code[pc]? = some (.step op y n)) (left_ : Allocates a.proc.decl src d fresh)
+    (right_ : Allocates b.proc.decl op d fresh)
+    (inputs : runOp policy s w.memory src = runOp policy s w.memory op) : Move env p q cfg policy i j a b pc s held ls rs w := by
   have failed : n ∈ Instr.successors (.step op y n) := by cases right_ <;> exact .tail _ (.head _)
   have local_ : directRoute env (.step op y n) := by cases right_ <;> rfl
   have clean (to_ : Nat) : dirty env b.proc full (.step op y n) to_ = full := by cases right_ <;> rfl
   have may : MayDeny op := by cases right_ <;> constructor
   have eq := read_key (d := d) h.same
   left
-  rw [alloc_tick before left_,alloc_tick after right_,eq]
+  rw [alloc_tick before left_,alloc_tick after right_,eq,inputs]
   split
   · have seen := h.seen.next after failed local_
     rw [clean] at seen

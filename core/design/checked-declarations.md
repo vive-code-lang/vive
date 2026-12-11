@@ -881,6 +881,15 @@ state. This includes memory after a fault unwinds the caller stack. The
 [source theorem](../../proofs/lean/ViveProofs/Optimization/Graph.lean)
 extends the result through validated source expansion.
 
+For scheduled collection runs, `selectedExecution` can use the
+[bank reader](../Vive/Compiler/Optimization/Banks/Plan.lean).
+An allocation size can become a constant if both operands read the
+same word. The destination, denial decision and both successors must
+agree. Copying a range preserves the bank identities and saved words.
+Moving between two empty stacks leaves both empty. Try
+`./dev coverage core/bench/collections/vector.vive main` or the
+[map example](../bench/collections/map.vive).
+
 The [validator](../Vive/Compiler/Optimization.lean) first aligns
 reachable actions. For [substitutions and constant folding](../Vive/Compiler/Optimization/Words.lean),
 it relates registers holding the same value at the reached source instruction.

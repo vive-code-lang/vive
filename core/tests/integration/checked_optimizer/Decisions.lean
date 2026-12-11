@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Compiler.Optimization.Banks.Plan
 import Vive.Compiler.Optimization.Lowering
 import Vive.Core.KeyLower
 import Vive.Core.Optimize.ImportBody
@@ -84,6 +85,20 @@ fn copied_word(x n:word) -> :word
   for root in ["copied_sample","copied_word"] do
     certified (← IO.ofExcept (lowerKeys aliases root)) root
 
+open Vive.Compiler.Optimization in
+private def collections (dir : System.FilePath) : IO Unit := do
+  for file in ["vector.vive","map.vive"] do
+    let src ← Vive.Compiler.load (dir / file)
+    let g ← IO.ofExcept (lowerKeys src "main")
+    let out ← IO.ofExcept (beforeLayout g "main")
+    let accepted := fun q => (Banks.inspect g q "main" (selectedChoices out)).isSome
+    unless accepted out.graph do throw (IO.userError s!"unproved scheduled allocation in {file}")
+    let bigger := out.graph.procs.map fun p => p.withCode (p.code.map fun
+      | .step (.alloc d (.lit count)) y n => .step (.alloc d (.lit (count + 1))) y n
+      | i => i)
+    if accepted {out.graph with procs := bigger} then
+      throw (IO.userError s!"accepted a different allocation size in {file}")
+
 private def importCalls (graph : Checked) (name : String) : Checked :=
   let sources := Optimizer.ImportBody.Sources.build graph (Std.HashMap.ofList <| graph.procs.map fun q => (q.decl.name,q))
   let procs := graph.procs.map fun q => if q.decl.name == name then (Optimizer.ImportBody.atCalls sources q).1 else q
@@ -117,6 +132,7 @@ private def predicates (source : Checked) : IO Unit := do
 def BoundsTests.decisions (path : String) : IO Unit := do
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
   arrayTaps ((System.FilePath.mk path).withFileName "../typed_lanes/maps.vive")
+  collections ((System.FilePath.mk path).withFileName "../../../bench/collections")
   let source ← Vive.Compiler.load path
   predicates source
   for name in ["reloaded_copy", "stored_zero", "retained_refusal"] do

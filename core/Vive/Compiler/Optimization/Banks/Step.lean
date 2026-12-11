@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Banks.Cleanup
+import Vive.Compiler.Optimization.Banks.Copy
 import Vive.Compiler.Optimization.Banks.Allocation
 import Vive.Compiler.Optimization.Banks.Protocol
 import Vive.Compiler.Optimization.Banks.Exchange
@@ -111,6 +112,22 @@ theorem choose (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.
     · exact .head _
   exact .next (h.keep (h.seen.next after edge) rfl (.scheduled after .choice) rfl rfl)
 
+private theorem transferCopy {start : Arg} (h : Match env policy a.proc b.proc pc full s ls rs)
+    (before : a.proc.code[pc]? = some (.step (.bank (.copy d off src start len)) y n))
+    (after : b.proc.code[pc]? = some (.step (.bank (.copy d off src start len)) y n))
+    (dst : d < a.proc.decl.slots.length) (source : src < a.proc.decl.slots.length) :
+    Move env p q cfg policy i j a b pc s held ls rs w := by
+  left
+  rw [copy_tick before (h.bank dst) (h.bank source) h.banks,
+      copy_tick after (h.other dst) (h.other source) h.size]
+  cases raw : copied s d off src start len with
+  | none => exact .error
+  | some out =>
+    have event := copied_event (decl := b.proc.decl) raw
+    have next : (if out.isSome then y else n) ∈ Instr.successors (.step (.bank (.copy d off src start len)) y n) := by
+      cases out.isSome <;> first | exact .head _ | exact .tail _ (.head _)
+    exact .next (h.keep (h.seen.next after next) event.size (.scheduled after event) (copy_keys d out) (copy_keys d out))
+
 theorem action (before : a.proc.code[pc]? = some src) (after : b.proc.code[pc]? = some dst)
     (checked : Rule env a.proc b.proc pc full src dst) (nonreturn : ∀ ok, src ≠ .ret ok)
     (h : Match env policy a.proc b.proc pc full s ls rs) : Move env p q cfg policy i j a b pc s held ls rs w := by
@@ -119,11 +136,17 @@ theorem action (before : a.proc.code[pc]? = some src) (after : b.proc.code[pc]? 
   · exact (nonreturn _ rfl).elim
   · subst dst; left; rw [jump_tick before,jump_tick after]; exact .next (h.keep (h.seen.next after (.head _)) rfl (.jump after) rfl rfl)
   · subst dst; exact choose h before after
-  · subst dst; exact allocate h before after .alloc .alloc
-  · subst dst; exact allocate h before after .words .words
+  · unfold Allocation at checked
+    split at checked <;> try contradiction
+    obtain ⟨rfl,rfl,rfl,count⟩ := checked
+    apply allocate h before after .alloc .alloc
+    simp only [runOp,Correspondence.Frame.Homes.same_read count h.history.words]
+  · subst dst; exact allocate h before after .words .words rfl
   · subst dst; exact exchange h before after
   · obtain ⟨rfl,l,r⟩ := checked
-    exact allocate h before after (.reserve l) (.reserve r)
+    exact allocate h before after (.reserve l) (.reserve r) rfl
+  · obtain ⟨rfl,d,src⟩ := checked
+    exact transferCopy h before after d src
   · obtain ⟨rfl,layout⟩ := checked
     exact together h layout before after
   · obtain ⟨width,paired|same⟩ := checked
