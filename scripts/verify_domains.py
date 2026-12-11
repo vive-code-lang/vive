@@ -2,20 +2,50 @@
 """Differential native/Wasm numeric-domain fixtures; no application parity claim."""
 import ctypes
 import json
-import os
 from pathlib import Path
 import random
-import resource
-import signal
 import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'experiments'))
 from compiler import build_program, compile_source
+from numeric_checks import check_wasm, must_trap, wasm_fixture
 
 
 def quotient(a,b):return (abs(a)//abs(b))*(-1 if (a<0)!=(b<0) else 1)
+
+
+def check_native(path, contracts, rows):
+    library = ctypes.CDLL(str(Path(path).resolve()))
+    functions = {}
+    for contract in contracts:
+        name = contract['name']
+        symbol = 'bl_fn_' + name
+        if not contract['public']:
+            if hasattr(library, symbol):
+                raise AssertionError(f'{path} leaked private export {symbol}')
+            continue
+        fn = getattr(library, symbol)
+        fn.argtypes = [ctypes.c_longlong] * len(contract['parameters'])
+        fn.restype = ctypes.c_bool if contract['result'] == 'bool' else ctypes.c_longlong
+        functions[name] = fn
+
+    checks, trapped = 0, set()
+    for row in rows:
+        fn = functions[row['function']]
+        args = row['arguments']
+        if row['trap']:
+            # Wasm checks every trap. Native samples each entry with and without a negative operand.
+            group = (row['function'], any(a < 0 for a in args))
+            if group not in trapped:
+                must_trap(fn, *args)
+                trapped.add(group)
+        else:
+            actual = fn(*args)
+            assert actual == row['expected'], (path, row, actual)
+            checks += 1
+    return checks, len(trapped)
 
 
 def main():
@@ -57,45 +87,27 @@ pub fn boundary(n:Small)->bool{return n<100;}
     counters=[dict(function='merge',arguments=[a,b],expected=((a+b+(1<<63))%(1<<64))-(1<<63),trap=False) for a in values for b in values]
     fixtures=[('operations',operations,cases),('kernel',ROOT/'examples/domains/kernel.vive',kernels),('channel',ROOT/'examples/domains/channel.vive',channels),('counter',ROOT/'examples/domains/counter.vive',counters)]
     programs = {name: compile_source(path.read_text()) for name, path, _ in fixtures}
-    artifacts=[];native_checks=0;native_traps=0;wasm_checks=0
-    for profile in ['dev','size','speed']:
-        for name,path,rows in fixtures:
+    artifacts, wasm_fixtures = [], []
+    native_checks = native_traps = wasm_checks = 0
+    for profile in ['dev', 'size', 'speed']:
+        for name, path, rows in fixtures:
             program = programs[name]
-            manifest = program.manifest
-            types={f['name']:f['result'] for f in manifest['functions']}
+            contracts = program.manifest['functions']
             native = build_program(program, 'native', profile, out/f'{name}-{profile}.so')
-            library=ctypes.CDLL(str(Path(native['artifact']).resolve()))
-            for function in manifest['functions']:
-                if function['public']:continue
-                try:getattr(library,'bl_fn_'+function['name'])
-                except AttributeError:pass
-                else:raise AssertionError('Private native export leaked: '+function['name'])
-            trapped=set()
-            for row in rows:
-                fn=getattr(library,'bl_fn_'+row['function']);fn.argtypes=[ctypes.c_longlong]*len(row['arguments']);fn.restype=ctypes.c_bool if types[row['function']]=='bool' else ctypes.c_longlong
-                if row['trap']:
-                    # Wasm checks every invalid case; native samples both signs and function boundaries.
-                    group=(row['function'],1 if any(a<0 for a in row['arguments']) else 0)
-                    if group in trapped:continue
-                    trapped.add(group)
-                    pid=os.fork()
-                    if pid==0:
-                        resource.setrlimit(resource.RLIMIT_CORE,(0,0));fn(*row['arguments']);os._exit(21)
-                    _,status=os.waitpid(pid,0)
-                    assert os.WIFSIGNALED(status) and os.WTERMSIG(status) in (signal.SIGILL,signal.SIGTRAP),(name,profile,row,status)
-                    native_traps+=1
-                else:
-                    actual=fn(*row['arguments']);assert actual==row['expected'],(name,profile,row,actual);native_checks+=1
+            checks, traps = check_native(native['artifact'], contracts, rows)
+            native_checks += checks
+            native_traps += traps
+
             wasm = build_program(program, 'wasm', profile, out/f'{name}-{profile}.wasm')
-            data=out/f'{name}-{profile}.json'
-            js='''const fs=require('fs');(async()=>{const {instance}=await WebAssembly.instantiate(fs.readFileSync(process.argv[1]));const rows=JSON.parse(fs.readFileSync(process.argv[2]));for(const r of rows){let trapped=false,actual;try{actual=instance.exports['bl_fn_'+r.function](...r.arguments.map(x=>BigInt(x)))}catch(e){if(!(e instanceof WebAssembly.RuntimeError))throw e;trapped=true}if(trapped!==r.trap)throw Error('wrong trap '+JSON.stringify(r));if(!trapped&&String(actual)!==String(typeof r.expected==='boolean'?Number(r.expected):r.expected))throw Error('wrong result '+JSON.stringify(r)+' '+actual)}const roots=Object.keys(instance.exports).filter(k=>typeof instance.exports[k]==='function').sort();if(JSON.stringify(roots)!==JSON.stringify(JSON.parse(process.argv[3]).sort()))throw Error('private export leak '+roots)})().catch(e=>{console.error(e);process.exit(1)});'''
-            # JSON numbers lose signed-64 boundaries; encode all integer payloads as decimal strings.
-            serialized=[dict(r,arguments=[str(a) for a in r['arguments']],expected=str(r['expected']) if type(r['expected']) is int else r['expected']) for r in rows]
-            data.write_text(json.dumps(serialized))
-            executed=subprocess.run(['node','-e',js,str(wasm['artifact']),str(data),json.dumps(['bl_fn_'+f['name'] for f in manifest['functions'] if f['public']])],capture_output=True,text=True,timeout=30)
-            assert executed.returncode==0,(name,profile,executed.stderr[:2000])
-            wasm_checks+=len(rows)
-            artifacts.append(dict(fixture=name,profile=profile,native_bytes=native['bytes'],wasm_bytes=wasm['bytes'],interface_fingerprint=manifest['interface_fingerprint'],source_path=str(path.relative_to(ROOT))))
+            cases = ((r['function'], r['arguments'], None if r['trap'] else r['expected']) for r in rows)
+            exports = [f['name'] for f in contracts if f['public']]
+            wasm_fixtures.append(wasm_fixture(wasm['artifact'], cases, exports))
+            wasm_checks += len(rows)
+            artifacts.append(dict(fixture=name, profile=profile, native_bytes=native['bytes'],
+                                  wasm_bytes=wasm['bytes'],
+                                  interface_fingerprint=program.manifest['interface_fingerprint'],
+                                  source_path=str(path.relative_to(ROOT))))
+    check_wasm(out, wasm_fixtures, timeout=30)
     git_base=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     report=dict(git_base=git_base,scope='Numeric-domain frontend milestone: Linux shared libraries and bare Wasm; no automatic narrow storage, full compiler or database parity claim',native_valid_checks=native_checks,native_sampled_traps=native_traps,wasm_all_case_checks=wasm_checks,profiles=['dev','size','speed'],artifacts=artifacts,semantics=['checked domain arithmetic and signed division/remainder','intermediate overflow preserved','validated incoming ABI values and explicit narrowing','short circuit','full-range explicit wrapping','private helpers excluded from default exports'])
     (ROOT/'docs/vive/results/domain-frontend.json').write_text(json.dumps(report,indent=2)+'\n')
