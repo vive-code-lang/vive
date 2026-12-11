@@ -26,7 +26,7 @@ theorem Take.spent (g : Take.Layout p q) (h : Prepared v 0 s i) (stop : v.n ≤ 
       Prepared v 0 out i ∧ s.path.Same out.path := by
   obtain ⟨_,t,ran,ok,same⟩ := Key.spent (m:=m) (pol:=pol) g.getJob h stop
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (Take.args v i s none)) m false (Take.args v i t none) m := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     let b := ((Bank.empty.set 0 (Shared.loan v)).set 1 (own v i s)).set 2 (reg (count_ v i))
     refine Produces.start g.body (n:=5) (s:=b) ?_ rfl
     refine At.write (g.body.site 0) 4 1 rfl ?_

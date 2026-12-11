@@ -36,7 +36,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) :
   let a := Range.image v x s
   let i := x.length.toUInt64
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s none)) m out.isSome (args v x s out) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=(Bank.empty.set 0 (ref v.object)).set 1 (some (Iter.image v x s))) ?_ rfl
     refine Records.unpack (g.body.site 0) [a,.word i] rfl ?_
     refine At.call g.target (g.body.site 1) (·.set 3 (Range.result v x out)) run_ rfl (by exact Nat.le_refl 3)

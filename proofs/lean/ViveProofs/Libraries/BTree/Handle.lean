@@ -16,7 +16,7 @@ def args (v : Arena) (out root : Option Value) := #[ref v.object,out,root]
 
 theorem worker (b : Body q code 0) (v : Arena) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v none none)) m true (args v (ref v.table) (reg v.root)) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start b (n:=3) (s:=Bank.empty.set 0 (ref v.object)) ?_ rfl
   refine At.borrow (b.site 0) v.table rfl ?_
   refine At.write (b.site 1) 2 v.root.toUInt64 rfl ?_
@@ -45,7 +45,7 @@ def args (v : Arena) (i : Nat) (out : Option Value) := #[ref v.object,reg (handl
 
 theorem worker {v : Arena} (b : Body q code 2) (low : i < v.n) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v i none)) m true (args v i (ref (v.pair i))) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let s := (Bank.empty.set 0 (ref v.object)).set 1 (reg (handle v.toStore i))
   refine Produces.start b (n:=5) (s:=s) ?_ rfl
   refine At.compute (b.site 0) 3 (dec (v.slot i)) rfl ?_

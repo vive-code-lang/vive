@@ -17,7 +17,7 @@ theorem drop (site : q.code[pc]? = some (.step (.drop i) y z))
     (s : Tape) (read : liveAt (packed n u) i = .ok s.value)
     (next_ : At p pol q n y (retire s.path m) (Bank.set u i none) P) : At p pol q n pc m u P := by
   refine At.advance site (ok:=true) ?_ next_
-  simp [runOp,read,Tape.value,release,retire,Indices.size,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,read,Tape.value,release,retire,Indices.size,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 def Issued (pol : RunPolicy) (m : Memory) (n : Nat) (s : Tape) (out : Memory) :=
   Path.Granted pol m n (some (fresh m n)) out ∧ (fresh m n).Same s.path

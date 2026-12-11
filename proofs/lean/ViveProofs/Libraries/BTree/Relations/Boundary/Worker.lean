@@ -73,7 +73,7 @@ private theorem forget (site : q.code[pc]? = some (.step (.drop i) y z)) (val : 
     (read : liveAt (packed n u) i = .ok (.word val))
     (next_ : At p pol q n y m (Bank.set u i none) P) : At p pol q n pc m u P := by
   refine At.advance site (ok:=true) ?_ next_
-  simp [runOp,read,release,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,read,release,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 def bank (t : Trees) (w : Bool) := ((Bank.empty.set 0 (ref t.a.object)).set 1 (ref t.b.object)).put 2 (number w)
 def start (t : Trees) (w : Bool) := ((bank t w).put 5 0).put 6 1

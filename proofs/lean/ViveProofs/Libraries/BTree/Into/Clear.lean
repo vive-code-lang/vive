@@ -54,7 +54,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) :
   obtain ⟨_,into⟩ := Open.worker (p:=p) (m:=mem) (pol:=pol) g.open_ v fit.path
   obtain ⟨_,done⟩ := Drop.worker (m:=mem) (pol:=pol) g.drop_ fit Consuming.init
   let s := Bank.empty.set 0 (some v.object)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=s) ?_ rfl
   refine At.write (g.body.site 0) 3 0 rfl ?_
   refine At.call g.fresh (g.body.site 1) (·.set 1 empty_) ctor rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_

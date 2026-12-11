@@ -162,15 +162,6 @@ theorem Kernel.run : Produces p pol (Machine.frame q v.input) m (ResultView v m)
   refine At.compute (g.sort.site 3) 2 (View.zero whole).symm rfl ?_
   exact At.rebase (enter g a whole ready) rfl
 
-/-- Any completed run, regardless of fuel, observes the proved outcome. -/
-theorem Produces.observed (h : Produces p pol f m P)
-    (actual : Machine.exec p pol fuel f [] m = .ok (stop,t)) :
-    ∃ ok out slots, stop = .returned ok slots ∧ Prefix out slots ∧ P ok out t := by
-  obtain ⟨n,ok,out,last,⟨slots,run_,pref⟩,post⟩ := h
-  have eq := (Library.more actual (Nat.le_max_left fuel n)).symm.trans (Library.more run_ (Nat.le_max_right fuel n))
-  obtain ⟨res,rfl⟩ := Prod.mk.inj (Except.ok.inj eq)
-  exact ⟨ok,out,slots,res,pref,post⟩
-
 end
 
 end ViveProofs.Libraries.IndexedSort

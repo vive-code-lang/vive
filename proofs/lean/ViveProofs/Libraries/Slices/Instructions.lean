@@ -13,7 +13,7 @@ theorem lengthFrom (site : q.code[pc]? = some (.step (.len dst src) y z))
   refine At.write site dst _ ?_ rest
   have size : v.first+v.n-v.first = v.n := by omega
   cases origin <;>
-    simp [runOp,readLength,input,View.value,View.range,View.array,size,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,readLength,input,View.value,View.range,View.array,size,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem length (site : q.code[pc]? = some (.step (.len dst src) y z))
     (input : liveAt (packed n s) src = .ok v.value)
@@ -28,7 +28,7 @@ theorem lookup (site : q.code[pc]? = some (.step (.borrowCell dst src index) y z
   by_cases inside : i < v.n
   · refine At.advance site (ok := true) ?_ (found inside)
     simp [runOp,input,value,UInt64.toNat_ofNat_of_lt' bounded,View.value,View.range,get,inside,ref,bind,pure,
-      Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+      Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · refine At.advance site (ok := false) ?_ (miss (by omega))
     simp [runOp,input,value,UInt64.toNat_ofNat_of_lt' bounded,View.value,View.range,get,inside,bind,pure,Except.bind,Except.pure]
 
@@ -59,7 +59,7 @@ theorem projectFrom (site : q.code[pc]? = some (.step (.openSlice dst src start 
   by_cases bound : i+k ≤ v.n
   · rw [if_pos bound] at op
     refine At.advance site (ok := true) ?_ (pass bound)
-    simpa only [changeSlot,Keys.packed_set] using op
+    simpa only [changeSlot,packed_set] using op
   · rw [if_neg bound] at op
     exact At.advance site (ok := false) op (fail (by omega))
 

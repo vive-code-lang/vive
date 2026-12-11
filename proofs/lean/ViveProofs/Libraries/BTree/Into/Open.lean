@@ -38,7 +38,7 @@ def final_ (v : Arena) :=
 
 theorem worker (body : Body q code 12) (v : Arena) (fit : v.links.size < UInt64.size) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (inputs v)) m true (outputs v) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let init := Bank.empty.set 0 (some v.object)
   refine Produces.start body (n:=14) (s:=init) ?_ ?_
   · refine Records.unpack (body.site 0) (match v.object with | .record vs => vs | _ => []) rfl ?_
@@ -56,7 +56,7 @@ end Open
 theorem length (body : Body q Length.code 1) (v : Arena) (s : Cursor) (x : Interval) :
     ∃ fuel, Returns p pol fuel (Machine.frame q #[ref (value v s x),none]) m true
       #[ref (value v s x),reg x.length] m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (n:=3) (s:=Bank.empty.set 0 (ref (value v s x))) ?_ rfl
   refine At.borrow (body.site 0) (.indexed x.length s.cells) rfl ?_
   refine At.write (body.site 1) 1 x.length.toUInt64 rfl ?_

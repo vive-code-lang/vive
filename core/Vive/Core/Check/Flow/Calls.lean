@@ -29,11 +29,10 @@ private theorem ordinaryLoan : Ensures Bare (callLoan c s available d args i for
     | apply with_result; intro _ _
     | split
 
-set_option maxHeartbeats 2000000 in
 theorem call : Ensures (Both c (.call name ts args windows) s) (transfer c pc held s (.call name ts args windows)) := by
   let op : Op := .call name ts args windows
   dsimp only [transfer]
-  apply with_result; intro _ _
+  apply after_check
   apply with_result; intro callee _
   apply through (mid := Aligned c op s)
   · apply loop (show Aligned c op s ⟨s,s⟩ from ⟨.refl,.refl⟩)
@@ -46,6 +45,7 @@ theorem call : Ensures (Both c (.call name ts args windows) s) (transfer c pc he
       | exact ordinaryLoan
       | apply branch
       | apply through (mid := Bare)
+      | apply after_check
       | apply with_result
       | intro _
       | assumption

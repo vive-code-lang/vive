@@ -37,7 +37,7 @@ def args (v : Arena) (s : Cursor) (x : Interval) := #[some (value v s x),none]
 def out (v : Arena) (s : Cursor) := #[none,some (image v s)]
 def result (v : Arena) (s : Cursor) (x : Interval) := if x.live then args v s x else out v s
 abbrev PC (p : Checked) (q : CheckedProc) (pol : RunPolicy) (v : Arena) (s : Cursor) (m : Memory) (pc : Nat) (t : Bank) :=
-  At p pol q 14 pc m t (StructuralKeys.Owned.output true (out v s) m)
+  At p pol q 14 pc m t (Post.exact true (out v s) m)
 
 def storage (s : Cursor) (xs : Indices) (root : Nat) (u : Bank) :=
   let init := ((u.set 0 none).set 1 none).set 2 xs.slot

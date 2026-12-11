@@ -31,7 +31,7 @@ theorem worker (g : Layout p q b) (ok : Ready v x s) :
   have result : ∃ cost, Returns p pol cost (Machine.frame q (args v x s)) m (useful x) (nextOut v x s b out) m := by
     let item := ticketOf v (x.next b) out (x.rank b)
     let val := v.value (x.rank b)
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=a) ?_ rfl
     refine At.write (g.body.site 0) 3 (dir b) rfl ?_
     by_cases h : x.live <;> simp only [useful,h,decide_true,decide_false,Mutable.Step.result,nextOut,if_true,if_false] at ran ⊢

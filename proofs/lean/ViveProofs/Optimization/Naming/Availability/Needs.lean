@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Optimization.Naming.Availability.Windows
+import Vive.Core.Typing.Traversal
 import Vive.Core.Check.Flow.Variadic
 
 /-! All authority-bearing inputs of a successful source transfer are occupied. -/
 namespace ViveProofs.Optimization.Naming.Availability
-open Vive.Core SSA SSA.Builder
+open Vive.Core
 open Vive.Core.Typing Check.Flow.AccessFacts
 
 def Requested : IR.Role → Prop
@@ -51,21 +51,16 @@ theorem opened (ok : Check.transfer c pc (SlotState.hasLoan f) f (.unpack src fi
 private theorem register {w : Arg} (ok : Check.Flow.AccessFacts.Word f w) :
     ∀ i ∈ Traversal.registers w, Present f i true := by cases w <;> simp_all [Traversal.registers,Check.Flow.AccessFacts.Word]
 
-set_option maxHeartbeats 1500000 in
-theorem checked (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Needs f op := by
-  by_cases regular : simple op
-  · have good := Check.Flow.AccessFacts.primitive (pc:=pc) (c:=c) (s:=f) regular
-    unfold Result.Ensures at good
-    exact queried (good _ ok)
-  unfold simple at regular
-  split at regular <;> first
-    | contradiction
-    | exact queried (grouped_unpartitioned rfl trivial ok)
-    | exact queried (call ok)
-    | exact packed ok
-    | exact opened ok
-    | skip
-  case neg.h_1 v i edit | neg.h_2 i v _ _ edit =>
+private theorem checkedSpecial (special : ¬simple op)
+    (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Needs f op := by
+  cases op
+  case' object x | bank x => cases x
+  all_goals try exact (special rfl).elim
+  case fromWords | caseOf | inject => exact queried (grouped_unpartitioned rfl trivial ok)
+  case call => exact queried (call ok)
+  case pack => exact packed ok
+  case unpack => exact opened ok
+  case returnOctets v i edit | object.restore i v _ _ edit =>
     simp only [Check.transfer] at ok
     split at ok <;> try contradiction
     rename_i match_
@@ -82,7 +77,7 @@ theorem checked (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) 
     simp only [Check.transfer] at ok
     obtain ⟨_,action,_⟩ := Result.bind_ok ok
     obtain ⟨_,tested,rest⟩ := Result.bind_ok action
-  case neg.h_10 =>
+  case reverseRange =>
     obtain ⟨_,_,more⟩ := Result.bind_ok rest
     obtain ⟨_,x,more⟩ := Result.bind_ok more
     obtain ⟨_,y,_⟩ := Result.bind_ok more
@@ -92,5 +87,12 @@ theorem checked (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) 
     first | exact required present_ | skip
   obtain ⟨_,index_,_⟩ := Result.bind_ok rest
   exact ⟨required present_,register (word index_)⟩
+
+theorem checked (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) : Needs f op := by
+  by_cases regular : simple op
+  · have good := Check.Flow.AccessFacts.primitive (pc:=pc) (c:=c) (s:=f) regular
+    unfold Result.Ensures at good
+    exact queried (good _ ok)
+  · exact checkedSpecial regular ok
 
 end ViveProofs.Optimization.Naming.Availability

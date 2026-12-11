@@ -40,7 +40,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
   let val := Range.pair v x b
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m (useful x) (args v y out b val) m := by
     let init := ((Bank.empty.set 0 (ref v.object)).set 1 (some (wrap (Iter.image v x s)))).put 2 (dir b)
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=6) (s:=init) ?_ rfl
     refine At.write (g.body.site 0) 5 (dir b) rfl ?_
     refine Records.unpack (g.body.site 1) [Iter.image v x s] rfl ?_
@@ -80,7 +80,7 @@ theorem worker (g : Layout p q value b) (ok : Ready v x s) :
   let u := wrap (Iter.image v y out)
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s none)) m (useful x) (args v y out (selected value v x b)) m := by
     let init := (Bank.empty.set 0 (ref v.object)).set 1 (some (wrap (Iter.image v x s)))
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=5) (s:=init) ?_ rfl
     refine At.write (g.body.site 0) 4 (dir b) rfl ?_
     refine At.call g.target (g.body.site 1) (fun t => (t.set 1 (some u)).set 3 (pair v x b)) run_ rfl

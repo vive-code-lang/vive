@@ -68,7 +68,7 @@ theorem worker (g : Layout p q) (v : Arena) (x : Interval) (s : Paths) :
     ∃ cost, Returns p pol cost (Machine.frame q (args v x s none)) m true (args v x s (reg x.length)) m := by
   obtain ⟨_,run_⟩ := Iter.Count.worker (p:=p) (m:=m) (pol:=pol) g.inner.down v x s
   let val := Iter.image v x s
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=5) (s:=(Bank.empty.set 0 (loan v)).set 1 (some (wrap val))) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
   refine Records.unpack (g.body.site 1) [val] rfl ?_
