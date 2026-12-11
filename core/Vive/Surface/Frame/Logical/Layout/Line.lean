@@ -49,8 +49,25 @@ def word (line : Array Token) (i : Nat) (text : String) := line[i]?.any (·.text
 def functionHead (line : Array Token) (i : Nat) :=
   word line i "fn" || (word line i "move" && word line (i+1) "fn")
 
+/-- A place or call named `fn` ends at the next declaration. A lexical
+    function has a body and may group bare parameters or results. -/
+def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
+  unless functionHead ts start do return false
+  let first := if word ts start "move" then start+2 else start+1
+  let mut grouped := ts[first]?.any fun t => Identifier.valid t.text || ["..","&","?"].contains t.text
+  let mut depth := 0
+  for i in [first:ts.size] do
+    let key := ts[i]!.text
+    if depth == 0 then
+      if [";", "}"].contains key || (key == "," && !grouped) then return false
+      if ["{", "=", "=>"].contains key then return true
+      if key == "->" || key == "!" then grouped := true
+    if key == "(" || key == "[" then depth := depth + 1
+    if key == ")" || key == "]" then depth := depth - 1
+  return false
+
 def functionBinding (line : Array Token) (eq : Nat) :=
-  word line eq "=" && functionHead line (eq+1)
+  word line eq "=" && functionBody line (eq+1)
 
 def arrow (line : Array Token) : Option Nat :=
   if word line 1 "=>" then some 1

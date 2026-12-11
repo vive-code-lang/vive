@@ -3455,6 +3455,7 @@ The caller's own `read` stays in scope in the caller's block.
 A stored closure can use `task:Read := fn` followed by an indented body.
 It can capture a private local even if the caller has a place with the
 same name. [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
+Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.
 For more examples, see the [binary search](../core/std/partition_point.vive)
