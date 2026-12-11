@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Declared.Working.Inputs
+import Vive.Core.Check.Declared.Working.Bindings
+import Vive.Core.Check.PlaceOperands
 import ViveProofs.Execution.Specialization.Scope
 import ViveProofs.Text.Prefix
+import ViveProofs.Text.Split
 
 /-! A private input or staged result retains its public binding. The parenthesized physical bindings are outside field-path syntax. -/
 namespace ViveProofs.Execution.Specialization
@@ -25,7 +27,7 @@ private theorem invalid {name : String} (h : name.toList.head? = some '(') : Viv
 private theorem prefix_ {name : String} (h : name.toList.head? = some '(') :
     (name.splitOn ".").head!.toList.head? = some '(' := by
   have eq : (name.splitOn ".").head! = String.mk (name.toList.takeWhile (· != '.')) :=
-    Text.Delimited.initial ((Text.splitOn_iff name '.').mp rfl)
+    Text.splitOn_head name '.'
   rw [eq]
   obtain ⟨_,start⟩ := List.head?_eq_some_iff.mp h
   rw [start]

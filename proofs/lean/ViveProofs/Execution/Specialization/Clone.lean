@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.Working.Published
-import ViveProofs.Execution.Specialization.Scope
+import ViveProofs.Execution.Specialization.Reified
+import ViveProofs.Typing.Producer.Clones
 import ViveProofs.Execution.Specialization.Issued
 import ViveProofs.Typing.Producer.Operands
 
@@ -49,6 +50,15 @@ private theorem commands {q : CheckedProc} (source : Reifiable q) (reach : q.rea
   obtain ⟨_,_,_,_,_,_,_,_,_,run,inc⟩ := site
   obtain ⟨tokens,cmp⟩ := source bs op
   exact reified tokens cmp run (List.mem_of_getElem? inc)
+
+theorem mapped_layout {d to_ : Proc} (a : to_.args = d.args.map (concrete bs)) (b : to_.locals = d.locals.map (concrete bs) ++ fresh)
+    (v : to_.valueInputs = d.valueInputs) (s : to_.stagedResults = d.stagedResults) :
+    (layout d).map (mapped bs) <+: layout to_ := by
+  unfold layout
+  rw [a,b,v,s]
+  refine ⟨fresh.map (private_ d.valueInputs d.stagedResults),?_⟩
+  simp only [List.map_append,List.map_map,Function.comp_def,List.append_assoc]
+  rfl
 
 private theorem complete {d : Proc} {q : CheckedProc} (source : Reifiable q) (reach : q.reachable = .ok live)
     (args : d.args = q.decl.args.map (concrete bs)) (values : d.valueInputs = q.decl.valueInputs)
