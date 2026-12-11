@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Syntax.Variants
+import Vive.Core.Syntax.Alternatives
 
 /-! A standalone vertical bar separates adjacent variant or
     interface arms. Packed words retain embedded bars. -/
