@@ -29,7 +29,8 @@ def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : Lis
 def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let known := Std.HashMap.ofList (p.declared.map fun x => (x.name,x))
   let errors := p.failure.filterMap (failureParameter defaults known p.outputs)
-  let added := (p.outputs ++ errors).filter fun q => !known.contains q.name
+  let errorOnly := errors.filter fun x => !p.outputs.any (·.name == x.name)
+  let added := (p.outputs ++ errorOnly).filter fun q => !known.contains q.name
   ⟨known,p.declared,p.declared.filter (·.mode != "out"),p.outputs,errors,added,p.failure.map Prod.fst⟩
 
 namespace Schema
@@ -43,7 +44,9 @@ def successFits (s : Schema) (x : Parameter) :=
   | some p => ["out","take"].contains p.mode && x.ty == p.ty
   | none => true
 
-def failureFits (s : Schema) (x : Parameter) := !(s.known[x.name]?.any (·.ty != x.ty))
+def failureFits (s : Schema) (x : Parameter) :=
+  !(s.known[x.name]?.any (·.ty != x.ty)) &&
+    !s.outputs.any (fun y => y.name == x.name && y.ty != x.ty)
 
 @[specialize] def each (site : Token) (xs : List α) (ok : α → Bool) (problem : α → String) : Parse Unit := do
   if let some x := xs.find? (!ok ·) then Surface.syntaxError site (problem x)

@@ -190,11 +190,16 @@ must handle refusal or delay initializing `left`. The
 [package edit test](../core/tests/integration/packages/plan_values.py)
 shows how changing the dependency affects a cached caller.
 
-With either input spelling, write `-> low high:u8 count:word` for two
-bytes and a word. Use `! count code:u8 limit:word` to return the same
-count, a byte and a word on refusal. Each failure name denotes its own
-place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
-after a type annotation.
+Write `-> low high:u8 count:word ! count tag code:u8` for two bytes
+and a word on success. Refusal returns the same word `count` and two new
+bytes, `tag` and `code`. Earlier declared names keep their types on
+refusal. Under `places: word`, write `! tag, code:u8` if a fresh `tag`
+should take the default word type.
+
+Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
+is required. Both words default to one. A type, default, field selection
+or signature splice ends an input group. Keep a comma to end an untyped
+group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
 
 ### Give success results a default
 
