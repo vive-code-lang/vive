@@ -2,7 +2,7 @@ import Vive.Core.WordDemand
 import Vive.Core.StoredWordBounds
 import Vive.Core.LowWordBounds
 import Vive.Core.FieldSlice
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.WordDemand
 open Reference
@@ -33,11 +33,8 @@ theorem reads_of_valid (h : valid mask bounds pc (.step op yes no)) :
   | some uses => exact ⟨uses,rfl,List.all_eq_true.mp (by simpa [chosen] using h)⟩
 
 theorem Certificate.reads_at (c : Certificate p bounds) (atPC : p.code[pc]? = some (.step op yes no)) :
-    ∃ uses, reads op = some uses ∧ ∀ use ∈ uses, permitted c.mask bounds pc use = true := by
-  obtain ⟨h,eq⟩ := Array.getElem?_eq_some_iff.mp atPC
-  have ok := List.all_eq_true.mp c.checked pc (List.mem_range.mpr h)
-  apply reads_of_valid
-  simpa [getElem!_pos p.code pc h,eq] using ok
+    ∃ uses, reads op = some uses ∧ ∀ use ∈ uses, permitted c.mask bounds pc use = true :=
+  reads_of_valid (c.checked atPC)
 
 private theorem normalized {x : UInt64} (fit : x.toNat < 2^32) : x.toUInt32.toUInt64 = x := by
   apply UInt64.toNat_inj.mp
@@ -76,15 +73,8 @@ theorem project_read (mask : Mask) (read : readArg s a = .ok x) :
   cases a with
   | lit k => simpa [readArg,operand] using read
   | reg i =>
-    cases h : s[i]? with
-    | none => simp [readArg,liveAt,h,bind,Except.bind,throw,MonadExceptOf.throw] at read
-    | some v =>
-      cases v with
-      | none => simp [readArg,liveAt,h,bind,Except.bind,throw,MonadExceptOf.throw] at read
-      | some v =>
-        cases v <;> simp [readArg,liveAt,h,bind,pure,Except.bind,Except.pure,throw,MonadExceptOf.throw] at read
-        subst x
-        simp [project,projectCell,readArg,liveAt,h,operand,bind,pure,Except.bind,Except.pure]
+    apply readArg_reg_iff.mpr
+    simp [project,projectCell,operand,readArg_reg_iff.mp read]
 
 theorem project_set (mask : Mask) (s : Slots) (i : Nat) (v : Option Value) :
     project mask (s.set! i v) = (project mask s).set! i (projectCell mask i v) := by

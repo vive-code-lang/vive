@@ -1,15 +1,12 @@
-import slice_chunks_mut.vive
-import slice_edit.vive
+imports slice_chunks_mut slice_edit
 
-private record SliceTakeBounds first:word end:word
+private record SliceTakeBounds first end:word
 resource SliceTakeMut<T> data:buffer<T> bounds:SliceTakeBounds
 private variant SliceOneSided = To stop:word | Through last:word | From first:word
 
 places: word
 
-places range:SliceOneSided
-places cursor:SliceTakeMut<T>
-places data:buffer<T>
+places range:SliceOneSided cursor:SliceTakeMut<T> data:buffer<T>
 
 static for (operation, Kind) in [(slice_range_to, To), (slice_range_to_inclusive, Through), (slice_range_from, From)]
   fn operation val at -> range

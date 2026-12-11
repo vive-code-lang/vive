@@ -90,14 +90,15 @@ private def frameContext (input : Driver.FrameRequest.Input) (files : CapturedSo
 
 /-- The selected bodies and file list come from the same admission, including
     a value-only entry file that imports a place procedure. -/
-private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions) : IO Json := do
+private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions)
+    (session? : Option Provider.Session) : IO Json := do
   let text ← Driver.stringField obj "source"
   let q ← IO.ofExcept (query obj)
   let source ← Driver.FileInput.read path options (some text)
   let select := do
     if let .modules graph := source then
       if graph.frames.isEmpty then
-        let prog ← Program.ofGraph graph options
+        let prog ← Program.ofGraph graph options session?
         return (selectContext prog obj q,CapturedSources.ofGraph prog.graph)
     let input ← Driver.FrameRequest.load path source obj
     let files := input.sources
@@ -108,7 +109,7 @@ private def snapshotContext (path : String) (obj : Json) (options : Program.Load
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
-def request (operation : String) (obj : Json) : IO Json := do
+def request (operation : String) (obj : Json) (session? : Option Provider.Session := none) : IO Json := do
   if operation == "authoring-operations" then
     let provider ← IO.ofExcept <| Provider.Catalog.ofJson (← IO.ofExcept <| obj.getObjVal? "providerInterface")
     for name in (← IO.ofExcept <| obj.getObjValAs? (Array String) "entries") do
@@ -117,11 +118,11 @@ def request (operation : String) (obj : Json) : IO Json := do
   if operation != "authoring-context" && operation != "authoring-sites" then return ← parseRequest operation obj
   let path ← Driver.stringField obj "path"
   let options ← IO.ofExcept (Driver.moduleOptions obj)
-  if enabled obj "snapshot" then return ← snapshotContext path obj options
+  if enabled obj "snapshot" then return ← snapshotContext path obj options session?
   let prog ← if let some topology := Driver.field? obj "capture" then do
     let captured ← IO.ofExcept <| fromJson? topology
-    Program.ofGraph (← IO.ofExcept <| ModuleGraph.restore captured options.files) options
-  else Program.loadWith path options
+    Program.ofGraph (← IO.ofExcept <| ModuleGraph.restore captured options.files) options session?
+  else Program.loadWith path options (session? := session?)
   if operation == "authoring-sites" then
     let unit := prog.graph.modules[0]!
     let mut names := {}

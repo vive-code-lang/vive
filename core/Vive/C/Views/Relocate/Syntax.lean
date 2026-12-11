@@ -23,7 +23,7 @@ structure Plan where
   deriving Repr, DecidableEq
 
 def readPlace (ts : Tokens) : Option (Place × Tokens) := do
-  let (.load (.outer x),rest) ← Scalar.Parser.head (2*ts.length+1) {} ts | none
+  let (.load (.outer x),rest) ← Scalar.Parser.operand {} ts | none
   return (x,rest)
 
 private def limit (ts : Tokens) : Option (Place × UInt64 × Tokens) := do

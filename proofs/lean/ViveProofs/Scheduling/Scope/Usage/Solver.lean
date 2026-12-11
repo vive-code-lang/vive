@@ -68,14 +68,7 @@ attribute [usage_steps] Still.pure Still.get Still.lift Checks.failed Checks.err
 
 @[usage_steps] theorem bind_still (t v i p) : Still (Elaboration.bind t v i p) false := by
   unfold Elaboration.bind
-  refine Checks.before (track_still _) ?_
-  intro _
-  constructor
-  intro q x z h
-  cases x
-  simp [ViveProofs.Parser.reads_ite,atSite_failed,and_assoc,exists_eq_left',exists_and_left] at h
-  obtain ⟨_,rfl⟩ := h
-  exact .changes rfl rfl
+  preserve
 
 @[usage_steps] theorem consumes (name : Token) : Checks (take name.text) (awaitObservation name) keep := by
   constructor

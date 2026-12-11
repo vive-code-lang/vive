@@ -1,6 +1,6 @@
 module std.bytes;
-pub domain Count=0..18446744073709551615;
-pub domain Byte=0..255;
+pub domain Count = word;
+pub domain Byte = u8;
 
 pub fill(edit input:Bytes,value:Byte)->Count {
   n:=Count(input.len);
@@ -13,30 +13,30 @@ pub reverse(edit input:Bytes)->Count {
   first:Count:=0;
   last:=n;
   while first<last {
-    last=last-1;
+    last -= 1;
     if first<last {
       saved:=Byte(input[first]);
       input[first]=Byte(input[last]);
       input[last]=saved;
     }
-    first=first+1;
+    first += 1;
   }
   return n;
 }
 
 pub sum Comparison { Ok(Bool), Err }
 pub sum Ordering { Ok(Count), Err }
-byte_equal(view left:Bytes,view right:Bytes)->Comparison;
-byte_compare(view left:Bytes,view right:Bytes)->Ordering;
+byte_equal(view left right:Bytes)->Comparison;
+byte_compare(view left right:Bytes)->Ordering;
 
-pub equal(view a:Bytes,view b:Bytes)->Bool {
+pub equal(view a b:Bytes)->Bool {
   match byte_equal(a,b) {
     Err => { return false; }
     Ok(found) => { return found; }
   }
 }
 
-pub compare(view a:Bytes,view b:Bytes)->Count {
+pub compare(view a b:Bytes)->Count {
   match byte_compare(a,b) {
     Err => { return 9; }
     Ok(code) => { return code; }

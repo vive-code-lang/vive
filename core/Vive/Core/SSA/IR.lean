@@ -88,6 +88,23 @@ def Site.lower (site : Site) : Core.Instr := match site.instruction with
   | .ret ok => .ret ok
   | .fault => .fault
 
+/-- A parameter is addressed by name during value analysis and by
+    destination block during parallel transfer. Both views share it. -/
+structure Parameter.Index where
+  byValue : Std.HashMap Value Parameter := {}
+  byBlock : Array (List Parameter) := #[]
+
+@[inline] def Parameter.Index.insert (index : Index) (p : Parameter) : Index :=
+  let ⟨names,blocks⟩ := index
+  let blocks := match p.value with
+    | .param pc _ => blocks.modify pc (p :: ·)
+    | _ => blocks
+  ⟨names.insert p.value p,blocks⟩
+
+def Parameter.Index.build (size : Nat) (params : Array Parameter) : Index :=
+  if params.isEmpty then {}
+  else params.foldl insert {byBlock := Array.replicate size []}
+
 structure Formal where
   input : Bool
   success : Bool
@@ -117,7 +134,7 @@ structure Body where
   heads : Array Nat
   parameters : Array Parameter
   values : Values
-  parametersAt : Array (List Parameter)
+  joins : Thunk Parameter.Index
   calls : Signatures
   fixedInputs : Array Bool
 
@@ -130,14 +147,23 @@ structure Graph extends Body where
   frame_eq : frame = sites.map Site.lower
   flow : Thunk (Result ProcFlow)
   flow_eq : flow.get = ProcFlow.ofCode frame
+  joins_eq : joins.get = Parameter.Index.build sites.size parameters
 
 def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
-    (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph := Id.run do
-  let mut atBlock := Array.replicate sites.size []
-  for p in params do
-    if let .param pc _ := p.value then atBlock := atBlock.modify pc (p :: ·)
+    (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph :=
   let frame := sites.map Site.lower
-  return ⟨⟨sites,heads,params,values,atBlock,calls,fixedInputs⟩,frame,rfl,Thunk.mk fun _ => ProcFlow.ofCode frame,rfl⟩
+  let size := sites.size
+  { sites, heads, parameters := params, values, calls, fixedInputs
+    frame, frame_eq := rfl
+    flow := Thunk.mk fun _ => ProcFlow.ofCode frame, flow_eq := rfl
+    joins := Thunk.mk fun _ => Parameter.Index.build size params, joins_eq := rfl }
+
+/-- Block parameters in reverse construction order. -/
+def Graph.parametersAt (g : Graph) (pc : Nat) : List Parameter :=
+  g.joins.get.byBlock[pc]?.getD []
+
+def Graph.parameter? (g : Graph) (v : Value) : Option Parameter :=
+  g.joins.get.byValue[v]?
 
 def Graph.withCalls (g : Graph) (calls : Signatures) : Graph := {g with calls}
 

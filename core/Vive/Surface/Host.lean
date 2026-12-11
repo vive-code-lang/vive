@@ -1,11 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider.Model
-import Vive.Surface.Types
 import Vive.Surface.Host.Path
 
 namespace Vive.Surface.Host
-
-abbrev Schemas := Std.HashMap String (Array (String × Ty))
 
 def sourceType : Core.Ty → Except String Ty
   | .word => pure .rawWord
@@ -24,10 +21,8 @@ def schemas (catalog : Provider.Catalog) (roots : Array String) : Except String 
     let root := pending.head!
     pending := pending.tail
     if result.contains root then continue
-    let n ← match catalog.nominals[root]?, catalog.nominalErrors[root]? with
-      | some decl,_ => pure decl
-      | _,some why => throw s!"{root}: {why}"
-      | _,_ => throw s!"missing checked public host schema: {root}"
+    let some decl := catalog.nominals[root]? | throw s!"missing checked public host schema: {root}"
+    let n ← decl.read root
     unless n.hostView do throw s!"{root}: requires the exact checked hostView marker"
     unless n.constructible && !n.resource && !n.hostOwned && n.params.isEmpty &&
         n.anchor.isNone && n.anchorView?.isNone && n.anchorField?.isNone &&
@@ -42,13 +37,5 @@ def schemas (catalog : Provider.Catalog) (roots : Array String) : Except String 
       fields := fields.push (f.name,ty)
     result := result.insert root fields
   return result
-
-def resolve (env : Schemas) (locals : String → Option Ty) (expr : Expr) : Except String (Option Path) :=
-  resolveWith lookupField locals expr
-where
-  lookupField record member := do
-    let some fields := env[record]? | throw s!"missing checked host schema for {record}"
-    let some (_,ty) := fields.find? (fun f => f.1 == member) | throw s!"unknown host field {record}.{member}"
-    return ty
 
 end Vive.Surface.Host

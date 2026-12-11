@@ -61,7 +61,7 @@ private theorem definition (h : Definition completeBodies fn s out t) (ctx : Inp
   | statements _ _ form =>
     refine ⟨decl.1,?_⟩
     intro _ eq;cases eq
-    exact (block_ form ctx).2
+    exact (authored form ctx).2
 
 private theorem procedure (read : Procedure completeBodies pub role s fn t) (ctx : Input ts s) : Form ts fn := by
   obtain ⟨_,binders,_,sig,body⟩ := read

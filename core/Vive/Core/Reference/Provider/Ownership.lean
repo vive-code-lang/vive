@@ -2,7 +2,7 @@
 import Vive.Core.Reference.Provider.Admission
 import Vive.Core.Reference.Provider.Frame
 import Vive.Core.Reference.Provider.Memory
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.FrameProof
 
 namespace Vive.Core.Reference.Provider
 open FrameOccupancy.Composition

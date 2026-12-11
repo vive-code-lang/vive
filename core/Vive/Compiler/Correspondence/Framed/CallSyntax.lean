@@ -2,7 +2,8 @@
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Names
-import Vive.Compiler.Correspondence.Lifetimes
+import Vive.Compiler.Correspondence.Script
+import Vive.Surface.Frame.CallScope.Views
 
 /-! Logical calls supply the live formals in order. The two literal
     lists either agree directly or are joined by place forwarding. -/

@@ -13,6 +13,20 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_concise_body_returns_the_selected_imported_outcome(self):
+        source = """module entry;
+        import units as u;
+        twice(x) => x+x;
+        pub run(n:u.N) -> u.N => match u.bump(n) {
+            Ok(next) => twice(next);
+            Err(_) => 0;
+        };"""
+        for n, expected in [(2, {'status': 'ok', 'value': 6}), (3, {'status': 'trap'}),
+                            (7, {'status': 'ok', 'value': 0})]:
+            with self.subTest(n=n):
+                result = request('run', path=HERE/'fixtures/entry.vive', source=source, entry='run', inputs=[n])
+                self.assertEqual(result['observation'], expected)
+
     def test_logical_signature_suggests_a_call_with_an_exact_default(self):
         fields = dict(path='defaults.vive',
                       source='private fn step(x:word, n:word=0x123456789abcdef) -> y:word = x ^ n\n')
@@ -23,6 +37,20 @@ class Modules(unittest.TestCase):
         fields['source'] += f'fn go(x:word) -> y:word\n  {call}\n'
         result = request('run', **fields, entry='go', inputs=[1])
         self.assertEqual(result['observation']['value'], mask ^ 1)
+
+    def test_conditional_operand_checks_both_arms_and_runs_one(self):
+        source = """module entry; import units as u;
+        pub run(n d:u.N) -> u.N => n + (if d == 0 then 1 else 1/d);"""
+        path = HERE / 'fixtures/entry.vive'
+        for inputs, expected in [([6, 0], {'status': 'ok', 'value': 7}),
+                                 ([6, 2], {'status': 'ok', 'value': 6}),
+                                 ([7, 0], {'status': 'trap'})]:
+            with self.subTest(inputs=inputs):
+                result = request('run', path=path, source=source, entry='run', inputs=inputs)
+                self.assertEqual(result['observation'], expected)
+        with self.assertRaises(Diagnostic) as caught:
+            request('check', path=path, source=source.replace('then 1', 'then u.E(1)'))
+        self.assertEqual(caught.exception.code, 'S_TYPE')
 
     def test_mixed_signatures_preserve_value_contracts_and_logical_calls(self):
         path = HERE.parents[2] / 'core/tests/integration/typed_modules/mixed.vive'
@@ -99,6 +127,20 @@ pub main() -> Bool {
             captured = Graph(outer, outer.read_bytes())
             providers = Graph(entry, entry.read_bytes()).inferred_providers
             self.assertLessEqual(set(providers), {path for path, _ in captured.files.values()})
+
+    def test_named_and_file_imports_capture_distinct_bundled_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / 'valid.vive'
+            entry.write_text('import std.utf8 as u\nimport std/utf8.vive\n'
+                             'fn valid() -> result:word = u.valid("é")?\n')
+            captured = Graph(entry, entry.read_bytes())
+            self.assertTrue(captured.unchanged())
+            self.assertEqual({path.parent.parent.name for path, _ in captured.files.values()
+                              if path.name == 'utf8.vive'}, {'surface', 'core'})
+            local = entry.parent / 'std/utf8.vive'
+            local.parent.mkdir()
+            local.write_text('module std.utf8; pub valid(view src:Bytes)->Bool { return false; }')
+            self.assertFalse(captured.unchanged())
 
     def test_physical_library_override_invalidates_a_transitive_capture(self):
         with tempfile.TemporaryDirectory() as directory:

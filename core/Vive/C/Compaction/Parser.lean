@@ -10,7 +10,7 @@ open Scalar (Tokens Place Expr)
 open Scalar.Header (consume)
 
 def place (ts : Tokens) : Option (Place × Tokens) := do
-  let (.load (.outer p),ts) ← Scalar.Parser.head (2*ts.length+1) {} ts | none
+  let (.load (.outer p),ts) ← Scalar.Parser.operand {} ts | none
   return (p,ts)
 
 private def expression := Scalar.Parser.expression {}

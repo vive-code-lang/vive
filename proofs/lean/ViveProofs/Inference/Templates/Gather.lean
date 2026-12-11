@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Templates.Headers
 
-/-! The template table can be described from written headers
-    without a type environment. The environment checks admissibility
-    and visibility. After collection each valid candidate contributes
-    its authored plan under its declaration name. -/
+/-! The table preserves each written binder and resolves fixed
+    types in the declaration's lexical environment. No body
+    evaluation or call-site inference enters the plan. -/
 
 namespace ViveProofs.Inference.Templates
 
@@ -12,23 +11,23 @@ open Vive.Surface Vive.Surface.Elaboration
 
 open ViveProofs.Surface.Rewrite (bind_ok pure_ok)
 
-def add (path : String) (m : Table) (d : Decl) : Table :=
-  match described path d with
+def add (env : TypeEnv) (path : String) (m : Table) (d : Decl) : Table :=
+  match described env path d with
   | some t => m.insert d.name.text t
   | none => m
 
-def group (m : Table) (unit : Input) := unit.2.declarations.foldl (add unit.1) m
+def group (env : TypeEnv) (m : Table) (unit : Input) := unit.2.declarations.foldl (add env unit.1) m
 
-def schemes (units : Array Input) := units.foldl group {}
+def schemes (env : TypeEnv) (units : Array Input) := units.foldl (group env) {}
 
 def LegalUnit (env : TypeEnv) (pub : Visible) (unit : Input) := ∀ d ∈ unit.2.declarations, Legal env pub d
 def LegalGroup (units : Array Input) (env : TypeEnv) (pub : Visible) := ∀ unit ∈ units, LegalUnit env pub unit
 
 private theorem register_iff (env pub path table d out) :
-    Elaboration.Templates.register env pub path table d = .ok out ↔ Legal env pub d ∧ out = add path table d := by
+    Elaboration.Templates.register env pub path table d = .ok out ↔ Legal env pub d ∧ out = add env path table d := by
   simp only [Elaboration.Templates.register, bind_ok, header_iff, add]
   simp only [and_assoc, exists_and_left, exists_eq_left]
-  cases described path d <;> simp [pure, Except.pure, eq_comm]
+  cases described env path d <;> simp [pure, Except.pure, eq_comm]
 
 private theorem fold_iff {act : β → α → Except String β} {add : β → α → β} {check : α → Prop}
     (step : ∀ s x t, act s x = .ok t ↔ check x ∧ t = add s x) (xs : Array α) (s t : β) :
@@ -42,29 +41,31 @@ private theorem fold_iff {act : β → α → Except String β} {add : β → α
   simpa [Array.foldlM_toList, Array.foldl_toList] using walk xs.toList s
 
 theorem headers_iff (units : Array Input) (env : TypeEnv) (pub : Visible) (ts : Table) :
-    Elaboration.Templates.headers units env pub = .ok ts ↔ LegalGroup units env pub ∧ ts = schemes units := by
+    Elaboration.Templates.headers units env pub = .ok ts ↔ LegalGroup units env pub ∧ ts = schemes env units := by
   unfold Elaboration.Templates.headers LegalGroup schemes
   apply fold_iff
   rintro table ⟨path, m⟩ out
   exact fold_iff (register_iff env pub path) m.declarations table out
 
 theorem collect_headers (ok : Elaboration.Templates.collect units env pub = .ok ts) :
-    LegalGroup units env pub ∧ ts = schemes units := by
+    LegalGroup units env pub ∧ ts = schemes env units := by
   unfold Elaboration.Templates.collect at ok
   obtain ⟨table, read, ok⟩ := bind_ok.mp ok
   repeat' first
     | (cases Except.ok.inj ok; exact (headers_iff ..).mp read)
     | obtain ⟨_, _, ok⟩ := bind_ok.mp ok
 
-def Written (units : Array Input) (key : String) (t : NumericTemplate) :=
-  ∃ u ∈ units, ∃ d ∈ u.2.declarations, d.name.text = key ∧ described u.1 d = some t
+def Written (env : TypeEnv) (units : Array Input) (key : String) (t : NumericTemplate) :=
+  ∃ u ∈ units, ∃ d ∈ u.2.declarations, d.name.text = key ∧ described env u.1 d = some t
 
-def Declared (units : Array Input) (key : String) := ∃ t, Written units key t
+private def Supplied (d : Decl) (key : String) :=
+  d.name.text = key ∧ (candidate d).isSome = true
 
-private def Supplied (path : String) (d : Decl) (key : String) := d.name.text = key ∧ (described path d).isSome = true
+def Declared (units : Array Input) (key : String) :=
+  ∃ u ∈ units, ∃ d ∈ u.2.declarations, Supplied d key
 
-private theorem insert_mem (path) (m : Table) (d key) : key ∈ add path m d ↔ key ∈ m ∨ Supplied path d key := by
-  cases val : described path d <;> simp [add, val, Supplied, Std.HashMap.mem_insert, or_comm]
+private theorem insert_mem (path) (m : Table) (d key) : key ∈ add env path m d ↔ key ∈ m ∨ Supplied d key := by
+  cases val : candidate d <;> simp [add,described,val,Supplied,Std.HashMap.mem_insert,or_comm]
 
 private theorem ever {op : β → α → β} {after : β → Prop} {source : α → Prop}
     (h : ∀ t x, after (op t x) ↔ after t ∨ source x) (xs : Array α) (m : β) :
@@ -75,23 +76,17 @@ private theorem ever {op : β → α → β} {after : β → Prop} {source : α 
     | cons x xs ih => simp [ih, h, or_assoc]
   simpa [Array.foldl_toList] using walk xs.toList m
 
-theorem declared_iff (units : Array Input) (key : String) : key ∈ schemes units ↔ Declared units key := by
-  let fromUnit (u : Input) := ∃ d ∈ u.2.declarations, Supplied u.1 d key
-  have unit (t : Table) (u : Input) : key ∈ group t u ↔ key ∈ t ∨ fromUnit u :=
+theorem declared_iff (env : TypeEnv) (units : Array Input) (key : String) :
+    key ∈ schemes env units ↔ Declared units key := by
+  let fromUnit (u : Input) := ∃ d ∈ u.2.declarations, Supplied d key
+  have unit (t : Table) (u : Input) : key ∈ group env t u ↔ key ∈ t ∨ fromUnit u :=
     ever (after := (key ∈ ·)) (fun t x => insert_mem u.1 t x key) _ _
   have all := ever (after := (key ∈ ·)) unit units {}
-  simp only [Std.HashMap.not_mem_empty, false_or] at all
-  rw [schemes, all]
-  constructor
-  · rintro ⟨u, mem, d, hit, eq, some⟩
-    obtain ⟨t, read⟩ := Option.isSome_iff_exists.mp some
-    exact ⟨t, u, mem, d, hit, eq, read⟩
-  · rintro ⟨t, u, mem, d, hit, eq, read⟩
-    exact ⟨u, mem, d, hit, eq, by simp [read]⟩
+  simpa [schemes,Declared,fromUnit] using all
 
-theorem source_of_scheme (hit : (schemes units)[key]? = some t) : Written units key t := by
-  let prop (m : Table) := m[key]? = some t → Written units key t
-  suffices prop (schemes units) from this hit
+theorem source_of_scheme (hit : (schemes env units)[key]? = some t) : Written env units key t := by
+  let prop (m : Table) := m[key]? = some t → Written env units key t
+  suffices prop (schemes env units) from this hit
   unfold schemes
   rw [← Array.foldl_toList]
   apply List.foldlRecOn (motive := prop)
@@ -103,26 +98,29 @@ theorem source_of_scheme (hit : (schemes units)[key]? = some t) : Written units 
   · exact prior
   intro m before d member read
   unfold add at read
-  cases val : described u.1 d <;> rw [val] at read
+  cases val : described env u.1 d <;> rw [val] at read
   · exact before read
   simp only [Std.HashMap.getElem?_insert, beq_iff_eq] at read
   split at read
   · exact ⟨u, Array.mem_toList.mp mem, d, Array.mem_toList.mp member, by assumption, val.trans read⟩
   · exact before read
 
-def Distinct (units : Array Input) := ∀ name t u, Written units name t → Written units name u → t = u
+def Distinct (env : TypeEnv) (units : Array Input) := ∀ name t u, Written env units name t → Written env units name u → t = u
 
-theorem lookup (distinct : Distinct units) (key : String) (t : NumericTemplate) :
-    (schemes units)[key]? = some t ↔ Written units key t := by
+theorem lookup (distinct : Distinct env units) (key : String) (t : NumericTemplate) :
+    (schemes env units)[key]? = some t ↔ Written env units key t := by
   refine ⟨source_of_scheme, fun h => ?_⟩
-  have mem := (declared_iff units key).mpr ⟨t, h⟩
-  have has : (schemes units)[key]?.isSome := by simpa using mem
+  have source : Declared units key := by
+    obtain ⟨u,here,d,hit,n,plan⟩ := h
+    exact ⟨u,here,d,hit,n,by simpa [described] using congrArg Option.isSome plan⟩
+  have mem := (declared_iff env units key).mpr source
+  have has : (schemes env units)[key]?.isSome := by simpa using mem
   obtain ⟨s, val⟩ := Option.isSome_iff_exists.mp has
   rw [val, distinct key s t (source_of_scheme val) h]
 
 def Authored (units : Array Input) (env : TypeEnv) (pub : Visible) (key : String) (t : NumericTemplate) :=
   ∃ u ∈ units, ∃ d ∈ u.2.declarations, d.name.text = key ∧
-    ∃ fn b, d.value = .function fn ∧ Valid env pub d fn b ∧ t = plan u.1 d fn b
+    ∃ fn b, d.value = .function fn ∧ Valid env pub d fn b ∧ t = plan env u.1 d fn b
 
 theorem collected (ok : Elaboration.Templates.collect units env pub = .ok ts) (hit : ts[key]? = some t) :
     Authored units env pub key t := by

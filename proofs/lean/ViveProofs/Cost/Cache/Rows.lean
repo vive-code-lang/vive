@@ -85,7 +85,7 @@ theorem transparent (h : Genuine c saved body) :
     (c.cached (packageMemo identity saved f) d body).map report =
       (c.cached (packageMemo identity {} f) d body).map report := by
   cases body with
-  | error msg => rfl
+  | error msg => simp only [Bodies.cached,bind,Except.bind]
   | ok b => rw [examine,examine,refinement h]
 
 def rows (c : Bodies) (locals : List Proc) (memo : Memo) :=

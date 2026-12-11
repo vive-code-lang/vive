@@ -22,7 +22,7 @@ structure Uses where
 
 open BitMask (bit)
 
-def without (set removed : Nat) := set ^^^ (set &&& removed)
+export Vive.BitMask (without)
 
 private def Edge.after (e : Edge) (bits : Nat) : Nat :=
   without bits e.written ||| e.live
@@ -30,7 +30,7 @@ private def Edge.after (e : Edge) (bits : Nat) : Nat :=
 private def Edge.define (e : Edge) (i : Nat) (live : Bool) : Edge :=
   ⟨e.written ||| bit i, if live then e.live ||| bit i else e.live⟩
 
-def maskOf (indices : List Nat) := indices.foldl (fun b i => b ||| bit i) 0
+abbrev maskOf := BitMask.ofList
 
 def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : Instr → Uses
   | .ret ok => {read := d.args.zipIdx.foldl (fun bits (s,i) =>
@@ -293,31 +293,6 @@ def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (
   let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents children)
   {slots,locals,mask,lenders,canRefuse,info,live,first}
 
-private abbrev loanIds (bits : Nat) (ids : List Nat) := ids.filter bits.testBit
-
-/-- Extract each word once instead of shifting an arbitrary-precision mask per slot. -/
-private def byWord (bits : BitMask) (ids : List Nat) :=
-  let n := bits.log2/64 + 1
-  if bits < 2^64 || (ids.drop n).isEmpty then ids.filter bits.contains else
-    let words := Array.ofFn fun k : Fin n => (bits >>> (64*k.val)).toUInt64
-    ids.filter fun i =>
-      if h : i/64 < words.size then BitMask.wordContains words[i/64] (i%64) else bits.contains i
-
-@[csimp] private theorem loanIds_eq : loanIds = byWord := by
-  funext bits ids
-  simp only [byWord]
-  split
-  · rfl
-  unfold loanIds
-  congr 1
-  funext i
-  split
-  · rw [BitMask.wordContains_nat _ (show i%64 < 64 by omega),Array.getElem_ofFn]
-    change bits.testBit i = ((bits >>> (64*(i/64))) % 2^64).testBit (i%64)
-    rw [Nat.testBit_mod_two_pow,Nat.testBit_shiftRight]
-    simp [show i%64 < 64 by omega,show 64*(i/64) + i%64 = i by omega]
-  · rfl
-
 /-- Prepend a release at the end of the current graph, pointing to
     the previous destination. A returned descriptor points to
     the lifetime end or a previously inserted return. -/
@@ -325,7 +300,7 @@ def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
     (ops : Array Instr) (lines : Array Line) : Nat × Array Instr × Array Line :=
   let ends := p.mask &&& without (e.after p.live[pc]!) p.live[dst]!
   if ends == 0 then (dst,ops,lines) else
-    let loans := loanIds ends p.locals
+    let loans := BitMask.select ends p.locals
     let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (p.slots[·]!.name) : Line}
     let next := (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
     if p.lenders.isEmpty then next else

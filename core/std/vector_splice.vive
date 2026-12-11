@@ -1,9 +1,8 @@
-import vector_into_iter.vive
-import vector_transfer.vive
+imports vector_into_iter vector_transfer
 
 # The removed interval always fits in one drain. A larger donor can hold all
 # displaced owners. An empty donor or a suffix needs only the original drain.
-resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut:word install:word
+resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut install:word
 
 places: word
 
@@ -39,7 +38,7 @@ fn splice<T> take vec:Vector<T> val first val stop take replacement:Vector<T> ->
   buffer.exchange vec index item else put
   keep:
   compact.keep donor item else keep
-  index = index +% 1
+  index +%= 1
   goto overlap
   extras:
   compact.next donor item else seal

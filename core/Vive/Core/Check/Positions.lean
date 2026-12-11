@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.FrameBoundary
-import Vive.Core.Check.Operands
+import Vive.Core.Check.Lookup
+import Vive.Core.ScopedRecords
 import Vive.Core.Check.PlaceState
 
 /-! Check the loans retained by slots, aggregate fields and call arguments. -/

@@ -30,7 +30,7 @@ def target():
 
 def compiler(flags, link, dev):
     sys.path.insert(0, str(ROOT))
-    from benchmarks.build import lake_for
+    from scripts.lean_tools import lake_for
     lake = lake_for(CORE, None)
     lean = Path(subprocess.check_output([lake, "env", "lean", "--print-prefix"],
                                         cwd=CORE, text=True).strip())
@@ -91,7 +91,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
             w.write(path, "vive/surface/std/" + path.name)
         for pattern in ("runtime/*.[ch]", "std/*.vive", "std/native/*.vive", "std/vive.toml",
                         "packages/*/vive.toml", "packages/*/**/*.vive", "packages/*/**/*.h",
-                        "tools/packages/*.py", "tools/native_build_inputs.py"):
+                        "tools/__init__.py", "tools/packages/*.py", "tools/native_build_inputs.py"):
             for path in sorted(CORE.glob(pattern)):
                 w.write(path, "vive/" + str(path.relative_to(CORE)))
         for path in ("LICENSE", "NOTICE"):

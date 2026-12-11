@@ -43,6 +43,8 @@ def reject(work, source, reason):
 
 
 def closures(work):
+    compare(work, HERE / "private.vive", "capture", [((12,), 42)])
+    compare(work, HERE / "private.vive", "ordinary", [((23,), 47)])
     fixture = HERE / "closure.vive"
     compare(work, fixture, "sum", [((1, 2), 45), ((2**64 - 1, 3), 37)])
     compare(work, fixture, "run_job", [((42,), 42)])

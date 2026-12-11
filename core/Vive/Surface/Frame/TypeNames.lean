@@ -107,7 +107,7 @@ def expandNotation (ty : String) : String := Id.run do
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
   guard (["type","record","variant","resource","host"].contains kind)
-  return (name.splitOn "<").head!
+  return Source.Targets.name name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
   if s.prefixes.isEmpty then {s with bindings := s.bindings.erase name}
@@ -153,7 +153,7 @@ def annotation (env : TypeNames) (ty : String) :=
 
 def call (env : TypeNames) (target : String) : String :=
   if (env.isEmpty && !hasNotation target) || !target.contains '<' then target else
-  let name := (target.splitOn "<").head!
+  let name := Source.Targets.name target
   name ++ env.annotation (target.drop name.length)
 
 /-- Substitute a slot's type annotation. A protocol marker carries its
@@ -236,7 +236,7 @@ def declaration (env : TypeNames) (d : Source.Declaration)
   let words := d.header.words
   if let some p := d.procedure then
     let types := env.shadow p.name
-    let (before,after) := words.span (· != "in")
+    let (before,after) := words.span (fun w => w != "in" && w != "(")
     let slot := match resolved with
       | none => types.procedureSlot
       | some names => fun w => if names.contains (w.takeWhile (· != ':')) then w else types.procedureSlot w

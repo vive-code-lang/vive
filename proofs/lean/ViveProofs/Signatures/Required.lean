@@ -81,6 +81,7 @@ theorem required (pass : Interface.readRequired m row = .ok out) : ∃ d payload
   have eq : d.name.text = name := by simpa using wrong
   subst name
   simp only [beq_self_eq_true, ↓reduceIte, pure_bind] at h
+  obtain ⟨_,_,h⟩ := bind_ok h
   have shape := single hd
   obtain ⟨owner,fresh,payload,make,update⟩ := collected shape h
   obtain ⟨isolated, checked⟩ := source_checked make

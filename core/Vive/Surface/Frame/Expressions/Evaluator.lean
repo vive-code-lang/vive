@@ -56,7 +56,7 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
       let place ← resolve (".".intercalate (base.text :: fields))
       if let some (.array ..) := (← placeType place).bind (← get).calls.comparableSequence? then
         return place
-  let explicit ← decimalOnly e
+  let explicit ← contextualFloat e
   if explicit || (decimalAtom? e).isSome then
     let ty := (← dest.mapM floatType?).join
     if explicit then
@@ -84,11 +84,12 @@ def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := 
     return (l,← eval.word rhs none (← placeType l))
   return (l,← input rhs lhs)
 
-def Evaluator.operands (eval : Evaluator) (args : Array Expr) : Compile (Array String) := Observe.group do
+def Evaluator.operands (eval : Evaluator) (args : Array Expr)
+    (operand : Expr → Compile String := eval.wordInput) : Compile (Array String) := Observe.group do
   let last ← lastInputEdit args id
   let mut values := #[]
   for arg in args do
-    values := values.push (← hold arg (← eval.wordInput arg) (values.size < last))
+    values := values.push (← hold arg (← operand arg) (values.size < last))
   return values
 
 /-- Set members are literals. The subject is the only expression that
@@ -225,7 +226,7 @@ def Evaluator.input (eval : Evaluator) (e : Expr) (ty : Option String) (expected
   if let some t := ty then
     if let some path ← sharedSequence? e t eval.coordinateInput then return path
     if ← isFloatType t then
-      if (decimalAtom? e).isSome || (← decimalOnly e) then return ← eval.value e (some (← freshSlot t))
+      if (decimalAtom? e).isSome || (← contextualFloat e) then return ← eval.value e (some (← freshSlot t))
     if !(e matches .name _) && ((← get).shapes.boolean t || (← isFixedInteger t)) then
       return ← eval.value e (some (← freshSlot t))
   eval.value e none expected

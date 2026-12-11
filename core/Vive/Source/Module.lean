@@ -22,7 +22,15 @@ def Snapshot.resolve (input : Snapshot) (choices : Implementations)
   let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested)) pure
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
   if requested == selected then return (input, selected)
-  return ({input with aliases := input.aliases.push requested.toString}, selected)
+  return ({input with aliases := input.aliases.push (requested.toString,selected.toString)}, selected)
+
+private def moduleRoot (dir : System.FilePath) (owner : Option String) : System.FilePath := Id.run do
+  let mut root := dir
+  if let some mod := owner then
+    for part in (mod.splitOn ".").reverse.drop 1 do
+      if root.fileName != some part then break
+      root := root.parent.getD "."
+  return root
 
 /-- The library label and requested path before any bundled fallback.
     Dotted names resolve from the module root, paths from beside the caller. -/
@@ -30,13 +38,20 @@ def importPath (path : System.FilePath) (owner : Option String) (name : String) 
     String × System.FilePath := Id.run do
   let dir := path.parent.getD "."
   if FileImport.isPath name then return (name,dir / name)
-  let mut root := dir
-  if let some mod := owner then
-    for part in (mod.splitOn ".").reverse.drop 1 do
-      if root.fileName != some part then break
-      root := root.parent.getD "."
   let label := name.replace "." "/" ++ ".vive"
-  return (label,root / label)
+  return (label,moduleRoot dir owner / label)
+
+/-- Copying sibling modules can still require their shared namespace directories. -/
+def Files.moduleRoots (files : Files) : Array String := Id.run do
+  if files.localImports || files.frames.isEmpty then return #[]
+  let mut roots := #[]
+  for (file,_) in files.texts do
+    let some owner := files.frames[file]?.bind (·.sourceModule) | continue
+    unless files.dependencies.contains file do continue
+    let dir := (System.FilePath.mk file).parent.getD "."
+    let root := moduleRoot dir (some owner)
+    if dir != root && !roots.contains root.toString then roots := roots.push root.toString
+  return roots
 
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with
@@ -87,7 +102,7 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   let mut input := initial
   for dep in imports do
     let request := importPath path (frame.bind (·.sourceModule)) dep.name
-    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied
+    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied (!FileImport.isPath dep.name)
     let atLine := some s!"{path}:{dep.line}"
     let (resolved,child) ← input.resolve choices request.2 atLine bundled
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
@@ -145,17 +160,15 @@ def declarationHeaders (sources : Texts) (choices : Implementations)
   let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots supplied choices
   let files ← IO.ofExcept files.bindFileNames
   let families ← IO.ofExcept files.availableFamilies
-  let publicImports := Thunk.mk fun _ => files.publicImports
-  let published := files.templateProviders templates families publicImports
-  let sources' := files.expansions families {} templates published
-  let paths := files.texts.map fun (file,_) => (file,Thunk.mk fun _ => reachableFiles files.dependencies file)
-  let types := files.headerTypes (files.nominalScope sources' paths) {} (fun _ => {}) (files.dimensions sources' {})
-  let bindings ← IO.ofExcept (files.headerScopes sources' types templates publicImports)
-  let index := Thunk.mk fun _ => files.declarationIndex {} templates families published
+  let plan ← IO.ofExcept (files.planHeaders families (files.texts.map Prod.fst) templates)
+  let expanded := Std.HashMap.ofList (plan.sources.map fun input => (input.file,input))
   let mut result := {}
   for (file,src) in sources do
-    let imports := files.importedFamilies families file templates published
-    let h ← IO.ofExcept (prepareFrame src (some file) imports true {inputs? := (bindings file).inputs?} (codes := files.declarationCodes {} file index))
+    let bindings : HeaderBindings := {inputs? := (plan.bindings file).inputs?}
+    -- Masking a manifest import can change the text used for discovery.
+    let h ← IO.ofExcept <| match expanded[file]?.filter (·.source == src) with
+      | some input => input.headers true bindings
+      | none => prepareFrame src (some file) (plan.templates file) true bindings (plan.codes file)
     result := result.insert file h.scope.calls
   return result
 

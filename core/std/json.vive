@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ascii.vive
-import utf8.vive
+imports ascii utf8
 
 places: word
-places src:bytes
-places dst:mutbytes
+places src:bytes dst:mutbytes
 namespace json
 
 # Include both quotation marks. Validate before publishing the first byte.

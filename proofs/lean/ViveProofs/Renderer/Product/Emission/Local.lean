@@ -34,8 +34,8 @@ private theorem member (rule : WordProduct.field? field captured = some x) :
   cases n with
   | zero => contradiction
   | succ n =>
-    change head (n+1) localScope (.name "product" :: .symbol "." :: .name field :: rest) = _
-    rw [head,Vive.C.Scalar.Parser.primary]
+    change head (.count (n+1)) localScope (.name "product" :: .symbol "." :: .name field :: rest) = _
+    rw [Vive.C.Fuel.count,head,Vive.C.Scalar.Parser.primary]
     have slot : Vive.C.Scalar.Parser.lookup localScope "product" = .temp 0 := rfl
     simp only [identifier,slot]
     change (WordProduct.field? field captured).bind _ = _

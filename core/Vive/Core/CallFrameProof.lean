@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Preservation
-import Vive.Core.Reference.Refusal
+import Vive.Core.CallFrame.Outcomes
 import Vive.Core.Reference.Provider.History
 import Vive.Core.ScalarForwarding
 
@@ -44,14 +44,6 @@ inductive Step (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) :
   | call (atPC : proc.code[pc]? = some (.step (.call name types args ws) yes no))
       (ok : Bool) (same : ∀ i, keeps plan i ok (.call name types args ws) = true → after[i]? = s[i]?) :
       Step plan proc policy pc s (if ok then yes else no) after
-
-theorem ordinary (ran : runOp policy s m op = .ok out) : out.ok = true ∨ CallFrame.canRefuse op :=
-  (runOp_outcome ran).imp_right allowed
-
-theorem denied (h : MayDeny op) : CallFrame.canRefuse op := by cases h <;> rfl
-
-theorem scheduled (event : Provider.Observed d op s ok t) : ok = true ∨ CallFrame.canRefuse op := by
-  cases event <;> first | exact .inl rfl | exact .inr rfl
 
 private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc slots) (i : Nat) :
     ∃ held, Path proc.code plan i (pc,held) ∧ (held = true → slots[i]? = start[i]?) := by

@@ -32,7 +32,7 @@ def callField (ts : Tokens) : Option (FieldCall × Tokens) := do
 private def branches : Nat → Tokens → Option (List Arm × Tokens)
   | _, .symbol "}" :: tail => some ([],tail)
   | n+1, .name "case" :: .number tag :: .symbol ":" :: ts => do
-    let (calls,ts) := Destructors.actions callField ts.length ts
+    let (calls,ts) := Scalar.TokenReader.many callField ts
     let ts ← consume "break;" ts
     let (rest,tail) ← branches n ts
     return (⟨tag,calls⟩ :: rest,tail)

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
+import Vive.Analysis.NameIndex
 
 /-! Public procedure admission shared by the reference machine and native bindings. -/
 namespace Vive.Core
@@ -24,13 +25,11 @@ def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (
 /-- Index a wide exit once before testing the candidate results. Short results
     can consult the authored mask without allocating a table. -/
 @[inline] def Proc.withHostExit (d : Proc) (ok : Bool) (width : Nat) (read : (Slot → Bool) → α) : α :=
-  if width ≤ 32 then read (d.liveOnExit ok) else
-    let names := d.exitNames ok
-    read (fun s => names.contains s.name)
+  Analysis.NameIndex.withMembers width (if ok then d.yes else d.no) fun live =>
+    read (fun s => live s.name)
 
 theorem Proc.withHostExit_eq (d : Proc) (ok : Bool) (width : Nat) (read : (Slot → Bool) → α) :
-    d.withHostExit ok width read = read (d.liveOnExit ok) := by
-  simp [withHostExit]
+    d.withHostExit ok width read = read (d.liveOnExit ok) := rfl
 
 /-- The C status ABI publishes results on success. -/
 def Proc.hostSuccessResults (d : Proc) (objects := false) : Result (List (Slot × Nat)) := do

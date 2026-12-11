@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Inference
 import Vive.Core.Requirements.Permissions
+import Vive.Core.Result.Lists
 
 /-! Local and transitive structural duties of a successful inference.
     A retained slot needs a disposer for a faulting call. An abstract
@@ -23,7 +24,7 @@ def Property.duty : Property → Duty
 @[simp] theorem Property.duty_property (k : Property) : k.duty.property = k := by cases k <;> rfl
 @[simp] theorem duty_round (k : Duty) : k.property.duty = k := by cases k <;> rfl
 
-def settles (ctx : Context) (caller : String) (app : Application) : Bool :=
+def settles (ctx : Context) (caller : String) (app : ProcInstance) : Bool :=
   match ctx.faults.callEffect app.name app.types with
   | .safe => false
   | .excluded => true
@@ -68,13 +69,13 @@ theorem prepared_all (ok : prep ctx q = .ok row) (used : u ∈ localUses ctx q) 
   cases Except.ok.inj report
   change ctx.workers.elim (.ok []) (fun _ => Parallel.requirements ctx.program q) = .ok parallel at had
   simp only [localUses,read_,had,got,Except.toOption,Option.getD_some] at used
-  obtain ⟨fs,h,yes⟩ := mapM_member reduced used
+  obtain ⟨fs,h,yes⟩ := Result.mapM_keeps reduced used
   exact ⟨fs,yes,fun _ m => List.mem_flatten.mpr ⟨_,h,m⟩⟩
 
 theorem propagated_duty (ran : Call.forward c ctx f = .ok fs) (member : pred ∈ c.actuals f.use.goal)
     (checked_ : immediate ctx c.caller pred = some v) : Valid ctx.program.records v.1 v.2 := by
   obtain ⟨_,ok,_⟩ := Result.bind_ok ran
-  obtain ⟨_,_,reduced⟩ := mapM_member ok member
+  obtain ⟨_,_,reduced⟩ := Result.mapM_keeps ok member
   exact checked_duty reduced checked_
 
 namespace Inference
@@ -92,7 +93,7 @@ def duties := p.procs.flatMap r.localDuties ++ r.facts.flatMap r.forwarded
 
 theorem at_source (proc : q ∈ p.procs) (used : u ∈ localUses r.ctx q)
     (claim : immediate r.ctx q.decl.name u.goal = some v) : Valid p.records v.1 v.2 := by
-  obtain ⟨_,_,prepared_⟩ := mapM_member r.prepared proc
+  obtain ⟨_,_,prepared_⟩ := Result.mapM_keeps r.prepared proc
   obtain ⟨_,done,_⟩ := prepared_all prepared_ used
   exact checked_duty done claim
 

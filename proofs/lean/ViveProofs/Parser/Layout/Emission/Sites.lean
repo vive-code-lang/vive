@@ -21,12 +21,9 @@ theorem ordinary_sites (src : Sites p ts.toList) : Sites p (ordinary ts) := by
   simp only [ordinary]
   split
   · rename_i cond
-    have n := cond.1
+    have n := cond.1.1
     have a := src.item (i:=0) (by omega)
-    have b := src.item (i:=operatorIndex ts) (by omega)
-    have c := src.item (i:=operatorIndex ts+1) (by omega)
-    have last := src.last (by omega)
-    simp only [Sites.append,Sites.cons,Sites.stamp,a,b,c,last,src.extract,Sites.nil,and_self]
+    simp only [Sites.cons,a,src.extract,and_self]
   · exact src
 
 theorem Tokens.sites (h : Tokens ts form out) (fit : Bounded ts form) (src : Sites p ts.toList) (ne : 0 < ts.size) :

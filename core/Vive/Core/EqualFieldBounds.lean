@@ -1,17 +1,9 @@
 import Vive.Core.Optimize.EqualFields
+import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.Machine
 
 namespace Vive.Core.EqualFields
-open Reference
-
-/-- A certified complete read advances without a refusal or memory change. -/
-theorem run_field (descriptor : readByteView s source = .ok view) (cursor : readArg s idx = .ok i)
-    (fits : i.toNat + layout.bytes ≤ view.length) :
-    runOp policy s m (.byteLoad dst source idx layout) =
-      .ok ⟨true,s.set! dst (some (.word (view.wordAt m i.toNat layout))),m⟩ := by
-  simp [runOp,descriptor,cursor,Nat.not_lt.mpr fits,bind,pure,Except.bind,Except.pure]
-
-open Reference.Machine
+open Reference Reference.Machine
 
 /-- Executing the two selected reads preserves memory and the caller stack.
     Both original destination slots hold their corresponding field at compare. -/

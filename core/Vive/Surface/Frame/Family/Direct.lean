@@ -53,18 +53,20 @@ def binding? (ts : Array Token) (params : List String) : Option Permit := Id.run
     let head := (ts[i]?.map (·.text)).getD ""
     head == name || head == "{" || params.contains head ||
       (ts[i+1]?.any (·.text == "{") && name.startsWith head)
-  unless word 0 "let" do return none
+  let fresh := ts[1]?.any (fun t => t.text == ":" || t.text == ":=")
+  unless fresh || word 0 "let" do return none
   let next := fun i => Logical.Calls.through (ts.size-1) (Logical.Calls.adjacent ts) (i+1)
-  let target := next 0
+  let target := if fresh then 0 else next 0
   unless ts[target]?.any (fun t => t.text == "{" || Identifier.valid t.text) do return none
   for k in [target+1:ts.size-1] do
-    unless ts[k]!.text == "=" do continue
+    unless ts[k]!.text == (if fresh then ":=" else "=") do continue
     if Logical.Layout.Line.functionBinding ts k || word (k+1) "fn" ||
         (word (k+1) "move" && word (next (k+1)) "fn") then return some (word target)
   return none
 
 structure Block where
-  pad : Nat
+  /-- Minimum column at which this scope remains active. -/
+  margin : Nat
   level : Nat
   params : List String
 
@@ -80,18 +82,28 @@ def Scope.row (s : Scope) (pad : Nat) (ts : Array Token) : Scope := Id.run do
   if ts.isEmpty then return s
   let depth := ts.foldl (fun d t => depthAfter d t.text) s.depth
   if s.depth > 0 then return {s with depth}
-  let parents := s.parents.dropWhile (·.pad >= pad)
+  let parents := s.parents.dropWhile (·.margin > pad)
   let top := parents.head?.getD ⟨0,0,[]⟩
   let mut params := top.params
+  let mut margin := pad+1
   if Logical.Calls.loopHead ts[0]! ts[1]? then
-    for t in ts.extract 2 (Logical.Calls.afterBinderAt ts 0) do
-      if Identifier.valid t.text then params := t.text::params
+    let names := ts.extract 2 (Logical.Calls.afterBinderAt ts 0)
+    for i in [:names.size] do
+      let key := names[i]!.text
+      if Identifier.valid key && (i == 0 || names[i-1]!.text != "{") then params := key::params
+  else if ts[0]!.text == "static" && ts.size > 1 && FamilyDirective.operation ts 0 == "let" then
+    let (pos,_) := FamilyDirective.bindingHead ts 0
+    if let some key := ts[pos]? then
+      if Identifier.valid key.text then
+        -- A bare binding applies to following siblings until the next outdent.
+        margin := pad
+        params := key.text::params
   -- Of the static directives, only `for` opens a lexical block.
   let splice := ts[0]!.text == "static" && !ts[1]?.any (·.text == "for")
   let child := if splice then top.level else top.level+1
   let mut bindings := s.bindings.dropWhile (·.1 > top.level)
   if let some name := binding? ts top.params then bindings := (top.level,name)::bindings
-  return ⟨⟨pad,child,params⟩::parents,bindings,depth⟩
+  return ⟨⟨margin,child,params⟩::parents,bindings,depth⟩
 
 def Scope.shadows (s : Scope) (name : String) :=
   s.bindings.any (·.2 name) || s.parents.head?.any (·.params.contains name)

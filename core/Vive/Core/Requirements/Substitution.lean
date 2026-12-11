@@ -36,7 +36,7 @@ private theorem order (typed : FieldsTyped rs r) (size : args.length = r.params.
 
 private theorem allowed (a : ThreadAccess) (rs : List Record) (name : String) (xs ys : List Ty) :
     (a.step rs (.named name xs)).isSome = (a.step rs (.named name ys)).isSome := by
-  cases lookup : findDecl? rs Record.name name <;> simp [ThreadAccess.step,lookup,guard,failure]
+  cases lookup : findDecl? rs Record.name name <;> simp [ThreadAccess.step,ThreadAccess.stepWith,lookup,guard,failure]
   repeat' first | rfl | split
 
 private theorem when_ (p : Prop) [Decidable p] (f : Unit → Option α) :

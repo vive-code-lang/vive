@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.Optimize.PatternSteps
 import Vive.Core.Optimize.ResultTables.Widths
 
 /-! A run of equality tests on one word can select a row of constants.
@@ -42,12 +42,6 @@ structure Entry where
   miss : Nat
   deriving Inhabited
 
-/-- Count ordinary incoming edges. A second edge or the worker entry
-    ends a private path. Its first shared instruction is a continuation. -/
-private def incoming (q : CheckedProc) :=
-  let counts := (Array.replicate q.code.size 0).setIfInBounds 0 1
-  q.code.foldl (fun ns i => i.successors.foldl (fun ns pc => ns.modify pc (· + 1)) ns) counts
-
 private inductive Access where
   | single
   | terminal (finish : Nat) (write : Writes)
@@ -58,7 +52,7 @@ private inductive Access where
     Intern that complete result once. A longer shared body stays at
     its original label. -/
 private def access (q : CheckedProc) : Array Access :=
-  (incoming q).mapIdx fun pc count =>
+  q.incomingCounts.mapIdx fun pc count =>
     if count == 1 then .single else
     match q.code[pc]! with
     | .step (.set dst (.lit value)) next _ =>

@@ -80,6 +80,11 @@ def session(work):
     ask(9, "definition", "middle", 3, col)
     calls.append(message("textDocument/didClose", {"textDocument": doc("arithmetic")}))
     ask(10, "definition", "middle", 3, col)
+    open_file("arithmetic")
+    open_file("another", "module another; import arithmetic as math;\n"
+              "pub again(x:math.Word) -> math.Word { return math.increment(x); }")
+    ask(40, "references", "arithmetic", 0, 7, context={"includeDeclaration": False})
+    ask(41, "definition", "middle", 1, 7)
     physical = "raw:7: α"
     open_file(physical, "proc f in output?:word ok output err -\n  return ok\nend\n")
     change(physical, 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
@@ -138,6 +143,9 @@ def session(work):
     ask(28, "signatureHelp", "counter", 6, len("  z := count(edit acc, step "))
     ask(29, "signatureHelp", "counter", 7, len("  invoke count(.. limit: "))
     ask(30, "hover", "counter", 1, 3)
+    rate = "fn probe(x) => rate(x, fee: 5)?"
+    open_file("rates", "defaults word wrapping\nfn rate(x, base fee=2) => x + base + fee\n" + rate)
+    ask(36, "signatureHelp", "rates", 2, rate.index("5"))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -195,6 +203,9 @@ def session(work):
     item, = values[8]
     assert item["label"] == "a.increment" and item["textEdit"]["range"]["start"] == at(3, col - 2), item
     assert values[9] is None and values[10] == values[2], values
+    assert values[41] == {**doc("arithmetic"), "range": {"start": at(0, 7), "end": at(0, 17)}}
+    uses = {(r["uri"], r["range"]["start"]["line"]) for r in values[40]}
+    assert (doc("middle")["uri"], 3) in uses and (doc("another")["uri"], 1) in uses, uses
     assert values[15]["source"].strip() == "set output 17"
     assert not values[15]["trials"][0]["admitted"] and "output" in values[15]["trials"][0]["reason"]
     assert values[16] == {**doc("caller"), "range": {"start": at(3, 6), "end": at(3, 8)}}, values[16]
@@ -218,6 +229,7 @@ def session(work):
         assert values[id]["activeParameter"] == 2, values[id]
         inputs = values[id]["signatures"][0]["parameters"]
         assert len(inputs) == 3 and inputs[0]["label"].startswith("edit acc"), inputs
+    assert values[36]["activeParameter"] == 2, values[36]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]

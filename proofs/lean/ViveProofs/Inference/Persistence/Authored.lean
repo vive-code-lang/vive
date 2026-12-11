@@ -36,7 +36,7 @@ structure Authored (units : Array (String × ParsedModule)) (env : TypeEnv) (w :
   path : f.path = w.path
   body : BodyResult env f
   params : f.params.toList.map Prod.fst = declaredNames w
-  keeps : ∀ answer, Headers.Supplies (workList units) env (Inference.Templates.schemes units) answer → Keeps answer f
+  keeps : ∀ answer, Headers.Supplies (workList units) env (Inference.Templates.schemes env units) answer → Keeps answer f
 
 theorem checkPrepared_authored (ok : checkPrepared units env ext pub = .ok out) (unique : Headers.UniqueNames (workList units))
     (mem : w ∈ workList units) (orig : Original w.decl.name.text) : ∃ f ∈ out.functions, Authored units env w f := by

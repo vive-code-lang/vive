@@ -24,9 +24,12 @@ structure Libraries where
   core : FilePath
   surface : FilePath
 
-/-- Checkout binaries live in core/.lake/build/bin. An installed compiler
-    lives in libexec/vive/bin with both libraries in the same distribution. -/
+/-- An interpreter or a private build can supply a checkout-style library tree.
+    Otherwise find the bundled sources beside the compiler installation. -/
 def libraries : IO Libraries := do
+  if let some dir ← IO.getEnv "VIVE_LIBRARY_ROOT" then
+    let root ← IO.FS.realPath dir
+    return ⟨root / "core",root / "surface"⟩
   let build := ((← IO.appDir).parent.getD ".").parent.getD "."
   let core := build.parent.getD "."
   let root := if build.fileName == some ".lake" then core.parent.getD "." else core
@@ -101,13 +104,6 @@ def load (path : FilePath) (source : Option String := none) (files : Std.HashMap
   let graph ← IO.ofExcept (← (Traversal.collect reader (entry.fileName.getD entry.toString)).run)
   return {graph with requested}
 
-def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩
-
-open scoped Traversal in
-/-- Replay the same graph and admission rules using the canonical inputs captured on the host. -/
-def restore (c : ModuleCapture) (documents : Std.HashMap String String) : Except String ModuleGraph :=
-  Traversal.collect (Traversal.captured c documents) c.entry
-
 /-- Recheck bytes and link destinations for the disk-backed portion of the capture. -/
 def unchanged (g : ModuleGraph) : IO Bool := do
   if g.disk.isEmpty then return true
@@ -126,9 +122,5 @@ def unchanged (g : ModuleGraph) : IO Bool := do
         seen := seen.insert path
     return true
   catch _ => return false
-
-def single (file text : String) (parsed : ParsedModule) : ModuleGraph :=
-  let label := (FilePath.mk file).fileName.getD file
-  {root := parsed.name.text, modules := #[⟨file,label,text,parsed⟩], logicalFiles := #[(label,file)]}
 
 end Vive.Surface.ModuleGraph

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.Emit
 
 /-! A continuation remembers the last active cleanup. New actions
     unwind in reverse order until they reach that identity. -/

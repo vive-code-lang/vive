@@ -17,11 +17,13 @@ inductive Query where
   | bank (key : Key)
   | channel
   | transaction
+  /-- May block without consulting a launch option. -/
+  | publication
   deriving DecidableEq, Inhabited
 
 def restrict (q : Query) (c : RunOptions) : RunOptions :=
   match q with
-  | .fixed => {}
+  | .fixed | .publication => {}
   | .branch => {branch := c.branch}
   | .allocator => {allocation := c.allocation}
   | .bank key => {allocation := c.allocation, deny := if c.deny = some key then some key else none}
@@ -35,7 +37,7 @@ def policy (cfg : RunOptions) (admit := true) : RunPolicy :=
 
 def protocol : Operation → Query
   | .channel _ | .sendWord .. | .recvWord .. => .channel
-  | .publication _ => .fixed
+  | .publication _ => .publication
   | .transaction _ => .transaction
 
 private def need : Policy.Question → Query

@@ -2,7 +2,7 @@
 
 Use `./vive build` to turn a call with known inputs into a standalone executable. To supply arguments at runtime, build a package or export a callable function. The examples below follow [the same sum function](spec/examples/sum.vive) through all three representations, from Surface source to checked Core to native code.
 
-Run the [Surface quick start](README.md#start-here) first. All commands here start at the repository root after `./dev build`. Native builds need a C compiler and linker. For a prebuilt compiler, see the [Python wheel](../python/README.md). For deployment, see the [CPU target matrix](../docs/spec/CPU.md#supported-targets).
+Run the [Surface quick start](README.md#start-here) first. All commands here start at the repository root after `./dev build`. Native builds need a C compiler and linker. Run `./vive build-lib --help`, `./vive core-api --help` or `./vive emit-core-exports --help` for the checkout commands’ options. For a prebuilt compiler, see the [Python wheel](../python/README.md). For deployment, see the [CPU target matrix](../docs/spec/CPU.md#supported-targets).
 
 Use the generated owner when a host method
 [takes](../core/design/packages.md#transfer-a-mobile-value-to-a-host-method)
@@ -30,7 +30,7 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 
 Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. A [package call](../core/design/packages.md#build-and-run-an-application) accepts the same flags and reports `result`.
 
-With positional arguments, `run FILE NAME INTEGER...` runs the Core procedure. Read `status` and `result` even when the command exits 0. Omit the name to run Core's `main`.
+`run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
 For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
 
@@ -58,7 +58,7 @@ For a value function, pass decimal integers and `true` or `false`. Type large in
 {"status":"ok","value":"-9223372036854775807"}
 ```
 
-Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function with a scalar result can borrow these inputs. This [word-span function](std/words.vive) returns their sum.
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
 
 <!-- vive:run -->
 ```sh
@@ -83,6 +83,8 @@ The same input forms work for framed procedures. This [procedure](../core/spec/e
 ```
 
 Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+
+If a typed call has the wrong number of inputs, `S_INPUT` lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
 
 ## Read a record or tagged result
 
@@ -113,7 +115,7 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 
 ## Build a fixed-input executable
 
-`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Calling the binary again repeats the same calculation.
+`run` executes a checked call in Core Reference without creating temporary files. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Its parent directory must exist. The compiler stages the build there and replaces the destination only on success. Calling the binary again repeats the same calculation. File imports keep their original targets even if the project directory contains spaces.
 
 <!-- vive:run -->
 ```sh
@@ -171,6 +173,8 @@ Bundled value modules select their Core providers automatically. The builder sta
 
 The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
 
+Staging preserves the directory prefixes used by dotted imports, even when the provider and its dependencies all share one folder. A provider can also import bundled modules. The builder copies those sources into a private installation for checking and native emission. You can point the tools at a different trusted checkout by setting `VIVE_LIBRARY_ROOT` to the directory containing `surface/std` and `core/std`. Local imports still take precedence.
+
 Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
 
 ## Export runtime inputs
@@ -223,6 +227,10 @@ why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
 A [result default](SYNTAX.md#give-success-results-a-default) shortens a
 `return` inside the body. The caller still receives every success role.
 
+For a physical module, `api` includes the entry slots and both exit clauses
+of each public procedure and method. Equivalent grouped and individually
+typed slots contribute the same frame to the fingerprint.
+
 To inspect a library directly, use the spelling from the import. A
 local `std/search.vive` in the working directory takes precedence.
 With the bundled libraries, these commands select the value function
@@ -234,7 +242,15 @@ over `Words` and the Core procedure over a `span`, respectively.
 ./vive signature std/search.vive --entry lower_bound
 ```
 
-Omit `--entry` to see the procedures in `signatures` and any visible
+`check`, `run` and `export` use the same lookup. For example, the
+bundled `bits_expand_msb8` returns `1` when only the high bit is set.
+
+<!-- vive:run -->
+```sh
+./vive run std/bit_unpack.vive bits_expand_msb8 128
+```
+
+Omit `--entry` from `signature` to see the procedures in `signatures` and any visible
 published input groups, declaration families and fragments in `templates`. You can
 query a library before instantiating anything.
 
@@ -316,6 +332,19 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
+
+For `run` and `build`, set `observationOnly` to return the observation without generated Core text or mappings. A plain command uses this option unless you ask for a source map.
+
+<!-- vive:run -->
+```sh
+printf '%s\n' '{"operation":"run","path":"surface/spec/examples/sum.vive","entry":"sum_to","inputs":[11],"observationOnly":true}' | ./vive request
+```
+
+```json
+{"result":{"observation":{"status":"ok","value":66}}}
+```
+
+For a value-module `measure` request, `lowerNs` includes rendering the callable export and its source map. `coreBytes` gives the UTF-8 size of that export for each round.
 
 In repository tools the Python client reuses a `serve` process and returns the unwrapped result. A rejected source raises `Diagnostic` with its code and location. A failed tool request raises `RuntimeError`. [Protocol](../core/Vive/Surface/Driver/Protocol.lean) · [Tool client](tools/native_frontend.py) · [Checked edits](EDITING.md)
 

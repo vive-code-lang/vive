@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Reference.Typing.Loans.Links
 
 /-! A declared origin of a returned reference or slice identifies a

@@ -29,10 +29,10 @@ def Column.parseEncoding (site : Line) (ty : String) : Except String Encoding :=
   | "bytes" => pure .bytes
   | "f32" => pure (.floating .binary32)
   | "f64" => pure (.floating .binary64)
-  | _ => do
-    let some bits := ty.dropPrefix? "u" | site.problem "expected an unsigned width, f32, f64 or bytes"
-    let w ← (Core.IR.WordWidth.parseBits bits.toString).mapError (site.location ++ ": " ++ ·)
-    pure (.unsigned w)
+  | _ =>
+    match Core.IR.WordWidth.ofName? ty with
+    | some w => .ok (.unsigned w)
+    | none => site.problem s!"unknown column type '{ty}'; expected u8, u16, u32, u64, word, f32, f64 or bytes"
 
 def familyRole (name : String) : String × Bool :=
   if name.endsWith ".mask" then (name.dropRight 5,true) else (name,false)
@@ -41,11 +41,12 @@ def familyRole (name : String) : String × Bool :=
 def storage (ty : String) : String × Option (String × Bool) :=
   match ty.splitOn "<" with
   | [width,tail] =>
+    let width := Core.IR.WordWidth.storageName width
     let role := familyRole (tail.dropRight 1)
     if width.startsWith "u" && tail.endsWith ">" && Identifier.valid role.1 then
       (width,some role)
     else (ty,none)
-  | _ => (ty,none)
+  | _ => (Core.IR.WordWidth.storageName ty,none)
 
 def Column.read (family : String) (site : Line) (field : String) : Except String Column := do
   let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"

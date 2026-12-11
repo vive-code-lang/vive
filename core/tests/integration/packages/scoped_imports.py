@@ -4,7 +4,8 @@ from zipfile import ZipFile
 import json
 import shutil
 import subprocess
-import tempfile
+
+from check import run_groups
 
 HERE = Path(__file__).resolve().parent
 METHODS = HERE.parents[2] / "bench/static-methods"
@@ -36,11 +37,23 @@ def invoke(pkg, action="check", *args, cache="cache", error=None):
 def sibling_files(work):
     body = "fn client(x:word) -> y:word = next(read(x)?)?\n"
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
-    # A member named imports can stand at the left margin, even when
-    # a family emits it or the file infers a private helper's type.
-    (pkg / "channel.vive").write_text("""codes Plain
-imports Next
+    # Code names and instruction labels can spell directives at the left margin.
+    (pkg / "channel.vive").write_text("""codes Width = echo
+codes Aliased =
+  import Missing as Name
+codes Plain
+codes Width
+imports Next echo
+pub signature Phantom
+family Example
+  expand Missing
 end
+pub signature Input x:word
+static codes Copy =
+  static for member in Width
+    member
+fn size() -> n:word = Copy.len
+fn same x:array<word,Width.len> -> y:array<word,1> = x
 family Aliases(K)
   codes K
   imports Next
@@ -49,8 +62,8 @@ instantiate Aliases(Action)
 private fn echo(x) -> value:word
   return x
 proc read in x:word out?:word ok = out err =
-  call echo x out -> yes no
-yes: return ok
+  call echo x out -> signature no
+signature: return ok
 no: return err
 end
 """)
@@ -58,6 +71,7 @@ end
     source = "fn next(x:word) -> y:word = x +% 1\n"
     provider.write_text(source)
     expected = invoke(pkg)["checked"]
+    assert invoke(pkg, "run", "--entry", "size")["result"] == 1
     client = pkg / "lib.vive"
     client.write_text("# Local providers\nimports channel next-row # order matters\n" + body)
     assert invoke(pkg, cache="cold")["checked"] == expected
@@ -809,6 +823,14 @@ fn close(take c:Count)
 """)
     invoke(app, error="Pass 'move c'")
 
+    # A bare type parameter offers a method on every receiver, even when
+    # another provider uses a closed type.
+    generic = "namespace fallback for T\nfn step<T>(c:T) -> :word = 31\nnamespace\n"
+    probe = package(work, "fallback", generic + "fn stage(x:word) -> n:word = x.step()?\n", "counted")
+    assert invoke(probe, *args)["result"] == 31
+    (probe / "lib.vive").write_text(generic + source)
+    invoke(probe, error="ambiguous method 'step'")
+
 
 def qualified_receivers(work):
     service = package(work, "measures", """type Count = word
@@ -885,6 +907,42 @@ end
         changed = invoke(pkg)
         assert ("caller@1" in changed["admitted_packages"]) == (side == "Right"), changed
     assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 8
+
+
+def shared_numeric_predicate(work):
+    """The same nominal specialization is private in both calling units."""
+    pkg = package(work, "compare", """module order;
+pub domain Digit = 0..9;
+pub less[T](a:T,b:T)->Bool { return a<b; }
+pub below(a:Digit,b:Digit)->Bool { return less(a,b); }
+""", module="order")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="range"\nsurface=["range.vive"]\n')
+    (pkg / "range.vive").write_text("""module range;
+import order as o;
+pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
+""")
+    run = ("run", "--entry", "range.inside", "--inputs")
+    assert invoke(pkg, *run, "4")["result"] == 1
+    assert invoke(pkg, *run, "2")["result"] == 0
+
+
+def physical_import_qualifiers(work):
+    """Qualified package paths resolve locally and two targets cannot share an alias."""
+    pkg = package(work, "ports", "fn value(): word = 7\n")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="low"\ncore=["lib.vive"]\n'
+                       '[[module]]\nname="high"\ncore=["high.vive"]\n'
+                       '[[module]]\nname="reader"\ncore=["reader.vive"]\n')
+    (pkg / "high.vive").write_text("fn value(): word = 42\n")
+    caller = pkg / "reader.vive"
+    body = "fn get(): word = p.value()?\n"
+    caller.write_text("import ports.low as p\n" + body)
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
+    (pkg / "disk.vive").write_text("module disk; pub fn value(): word { return 17; }")
+    for target in ("low", "disk.vive"):
+        caller.write_text(f"import {target} as p\nimport high as p\n" + body)
+        invoke(pkg, error="ambiguous import qualifier 'p'")
 
 
 def logical_ambiguity(work):
@@ -999,36 +1057,14 @@ end
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
-        sibling_files(Path(d))
-        layout_imports(Path(d))
-        layout_peer(Path(d))
-        callable_peer(Path(d))
-        layout_origins(Path(d))
-        public_imports(Path(d))
-        public_templates(Path(d))
-        fragment_lookups(Path(d))
-        private_constructor_lookup(Path(d))
-        public_signatures(Path(d))
-        first_publication(Path(d))
-        table_dependencies(Path(d))
-        typed_empty(Path(d))
-        child_fields(Path(d))
-        opened_types(Path(d))
-        type_namespaces(Path(d))
-        opened_families(Path(d))
-        opened_calls(Path(d))
-        explicit_selections(Path(d))
-        packed_diamond(Path(d))
-        receiver_calls(Path(d))
-        receiver_namespaces(Path(d))
-        qualified_receivers(Path(d))
-        projected_inputs(Path(d))
-        conversion_input(Path(d))
-        scope(Path(d))
-        logical_ambiguity(Path(d))
-        policy_diamond(Path(d))
-        open_receiver(Path(d))
-        private_fault(Path(d))
-        export_promises(Path(d))
+    run_groups(
+        (sibling_files, layout_imports, layout_peer, callable_peer, layout_origins, public_imports),
+        (public_templates, fragment_lookups, private_constructor_lookup, public_signatures,
+         first_publication, table_dependencies),
+        (typed_empty, child_fields, opened_types, type_namespaces, opened_families),
+        (opened_calls, explicit_selections, packed_diamond, receiver_calls, receiver_namespaces,
+         qualified_receivers, projected_inputs, conversion_input),
+        (scope, shared_numeric_predicate, physical_import_qualifiers, logical_ambiguity,
+         policy_diamond, open_receiver, private_fault, export_promises),
+    )
     print("Scoped aliases, missing calls and specialized policy edits passed.")

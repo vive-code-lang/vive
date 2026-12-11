@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+interface Read
+  fn get(self:ref<Self>) -> value:word
+
+fragment ReadBack dst src local ..
+  saved:word := src
+  task:Read := fn
+    return saved
+  using task
+  dst = task.get()?
+
+fn capture(n:word) -> result:word
+  saved := 10
+  task := 20
+  expand ReadBack observed n
+  return saved +% task +% observed
+
+private fn fn(x:word) -> n:word = x +% 1
+fn ordinary(fn:word) -> result:word
+  value:word := fn
+  let called = fn(value)?, saved:word = value
+  return called +% saved

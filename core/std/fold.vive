@@ -12,7 +12,7 @@ family ViewFold name Item State combine width=0
       return seed
     private fn name values:view<Item>, val seed:State -> :State
       values.len == width => {name}_chunk(values[..width], seed)?
-      let pos:word = 0
+      pos:word := 0
       while values.len - pos >= width
         seed = {name}_chunk(values[pos,width], seed)?
         pos += width

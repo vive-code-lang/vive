@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Programs
-import Vive.Compiler.Correspondence.Expression
+import Vive.Compiler.Correspondence.Expression.Actions
 
 /-! A word operator in an authored expression denotes the established
     arithmetic action sequence. We name its intermediate values in

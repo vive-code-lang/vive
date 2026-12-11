@@ -27,13 +27,14 @@ def provider? (file source : String) (types : Frame.TypeNames) (expansion : Opti
   let localNames ← LocalNames.read (some file) source hidden types
   let types := types.insertMany localNames.types
   let ctx : Headers.Context := {file := some file,types,hidden,locate := id,exportedOnly := true}
-  let pull := fun (r : Rows.Row) (directives : List (Bool × Array Token)) => do
+  let select := fun (rows : Array (Bool × Rows.Row)) (r : Rows.Row) =>
     let places := Bodies.isPlaceDeclaration r.slice
-    unless !hidden.contains r.number && (places || Bodies.isSignatureDeclaration r.slice) do return (directives,{})
-    return ((places,← ctx.tokens r)::directives,{})
-  let directives := (← Rows.foldM source pull {} []).reverse.toArray
+    if places || Bodies.isSignatureDeclaration r.slice then rows.push (places,r) else rows
+  let mut directives := #[]
   let mut names : Frame.DeclarationFamilies := {}
-  for (_,ts) in directives do
+  for (places,r) in Rows.foldHeaders source hidden select #[] do
+    let ts ← ctx.tokens r
+    directives := directives.push (places,ts)
     unless ts[0]!.text == "pub" do continue
     let decl := ts[0]!
     let site := (expansion.bind (·.site? decl.line)).getD {number := decl.line}

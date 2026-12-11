@@ -77,7 +77,7 @@ def selection (sel : LiteralBranches.Select q y n form) (fn : Cmp) (a b : Arg) :
 def selected (sel : LiteralBranches.Select q y n) (fn : Cmp) (a b : Arg) : Instr :=
   .step (selection sel fn a b) sel.onTrue.finish sel.onTrue.finish
 
-private theorem last (hop : LiteralBranches.Hop q pc finish) :
+private theorem last (hop : CheckedProc.DirectOrJump q pc finish) :
     Segment p policy ⟨q,pc,s⟩ ks m ⟨q,finish,s⟩ ks m := by
   cases hop with
   | stay => exact .nil

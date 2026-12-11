@@ -40,14 +40,12 @@ private def inventory? (p : CheckedProc) (lookup? : Op → Option Nat := fun _ =
     let ins := p.code[pc]
     for dst in Instr.successors ins do edges := edges.modify dst (· + 1)
     let .step op .. := ins | continue
-    guard (!(op matches .bank .. | .protocol .. | .choice | .joinStart))
+    guard (!op.implicitFrame)
     let result := lookup? op
     let visit := fun (xs : Array Usage) role i =>
       let role := if result == some i then .write else role
       xs.modify i (·.visit pc role (op matches .borrowCell ..))
-    usage := op.foldOperands usage visit (fun xs arg => match arg with
-      | .reg i => visit xs .read i
-      | .lit _ => xs)
+    usage := SlotUse.fold op usage visit
   return ⟨usage,edges⟩
 
 private def scalarRead? (p : CheckedProc) (uses : Uses) (ptr pc : Nat) : Option (Nat × Nat) := do
@@ -109,11 +107,11 @@ private def Plan.add (plan : Plan) (pc : Nat) (edit : Edit := {}) :=
     cell. Every earlier update must precede the destination's live range. -/
 private def Plan.withCell? (start : Plan) (cell : Cell) (uses : Uses) (live : Thunk (Array Nat)) : Option Plan := do
   if cell.reads.isEmpty then return cell.writes.foldl (fun out w => out.add w.1) start
-  let conflicts := cell.writes.foldl (fun mask (pc,_) => mask ||| live.get[pc]!) 0
+  let conflicts : BitMask := cell.writes.foldl (fun mask (pc,_) => mask ||| live.get[pc]!) 0
   let (_,home) ← cell.reads.find? fun (_,dst) =>
     let use := uses.slots[dst]!
-    use.privateSlot && use.writes == 1 && !conflicts.testBit dst
-  let bit := 1 <<< home
+    use.privateSlot && use.writes == 1 && !conflicts.contains dst
+  let bit := BitMask.bit home
   let mut plan := {start with homes := start.homes ||| bit}
   for (pc,dst) in cell.reads do
     let op := if dst == home then none else some (Op.readPlace dst home plan.elem {})
@@ -169,7 +167,7 @@ private def needed (code : Array Instr) (plans : List Plan) : Array Nat :=
   backwardBits code fun pc live =>
     let after := (Instr.successors code[pc]!).foldl (fun r i => r ||| live[i]!) 0
     let e := edits.getD pc {}
-    e.reads ||| (after ^^^ (after &&& e.writes))
+    e.reads ||| BitMask.without after e.writes
 
 /-- One source PC can initialize one live cell. Other reads must follow an
     update on every path. Keep the array when several defaults are observed. -/

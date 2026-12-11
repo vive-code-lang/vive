@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Disposal.Issued
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.ProcInstance
 
@@ -91,7 +92,7 @@ theorem reached_default_disposal {program : Program} {raw : Checked}
           some (proc,original) → proc.decl.slots[i]? = some slot →
         ∃ (symbol : String) (copy : CheckedProc),
           raw.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-          calls raw.methods (nameInstances raw instances) bindings (.step (.call callee types args windows) yes no) =
+          calls raw.methods (.ofList (nameInstances raw instances)) bindings (.step (.call callee types args windows) yes no) =
             .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
           ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
             safe.callRestrictions visits .noFault = .ok faulty →
@@ -120,7 +121,7 @@ theorem reached_call_dispatch {p : Checked} (enumerated : p.methodInstances = .o
       cases actual
     | ok cs =>
       simpa only [Checked.methodCallees,body,sites,result,Bind.bind,Except.bind,Except.mapError] using actual
-  obtain ⟨child,found,dispatch⟩ := Requirements.mapM_member (by simpa [Checked.selectCallees,active] using selected :
+  obtain ⟨child,found,dispatch⟩ := Result.mapM_keeps (by simpa [Checked.selectCallees,active] using selected :
     requests.mapM p.selectMethod = .ok children) member
   cases bounds : p.checkMethodBounds request target with
   | error e => simp [Checked.selectMethod,choice,bounds,Bind.bind,Except.bind] at dispatch
@@ -147,7 +148,7 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
       raw.selectMethod request = .ok impl ∧ raw.checkMethodBounds request impl = .ok () ∧
       raw.methodInstances = .ok instances ∧ impl ∈ instances ∧ SafetyImage raw safe visits ∧
       prepare raw instances sources = .ok (safe,visits,origins) ∧
-      calls raw.methods (nameInstances raw instances) bindings (.step (.call callee types args windows) yes no) =
+      calls raw.methods (.ofList (nameInstances raw instances)) bindings (.step (.call callee types args windows) yes no) =
         .step (.call symbol [] args windows) yes no ∧
       ∀ {proc : CheckedProc} {original : Proc},
         (raw.procs.zip sources).find? (fun pair => pair.1.decl.name == target) = some (proc,original) →
@@ -178,10 +179,11 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
     List.any_eq_true.mpr ⟨(callee,implementations),registered,by simp [available]⟩
   obtain ⟨sources,instances,safe,visits,origins,image,enumerated,prepared,_⟩ := checked_prepared_path accepted enabled path
   have choice : raw.methods.select ⟨callee,actualTypes bindings types⟩ = .ok ⟨target,(actualTypes bindings types).tail⟩ := by
-    simp [MethodTable.select,row,miss,receiver,pure] <;> rfl
+    simp [MethodTable.select,ProcedureBindings.choose,row,miss,receiver,pure] <;> rfl
   obtain ⟨dispatch,bounds,called⟩ := reached_call_dispatch enumerated active path parentBody sites member choice
   obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := raw) called forwarded
-  obtain ⟨_,rewrite⟩ := receiver_call (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver alias
+  obtain ⟨_,rewrite⟩ := receiver_call (named := .ofList (nameInstances raw instances))
+    (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver alias
   refine ⟨sources,instances,safe,visits,origins,symbol,dispatch,bounds,enumerated,called,image,prepared,rewrite,?_⟩
   intro proc original source
   have covered : ((⟨target,(actualTypes bindings types).tail⟩ : ProcInstance),symbol) ∈ nameInstances raw instances := by

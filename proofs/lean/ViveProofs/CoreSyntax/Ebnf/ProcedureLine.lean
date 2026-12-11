@@ -76,8 +76,8 @@ private theorem modifiers (link : MethodRules g) (p : ProcedureLine) :
     Grouped g (.seq (.optional (.literal "cold")) (.seq (.optional (.literal "deadlock_free"))
       (ref "storage-signature"))) (before p) ↔ Grouped g (ref "storage-signature") p.args.groups := by
   rcases p with ⟨_,_,cold,free,s⟩
-  cases cold <;> cases free <;> simp [before,Header.modifiers,Segments.groups,
-    Grouped.modifier,Grouped.reference link.signature_,signature,Grouped.word]
+  cases cold <;> cases free <;> cases kind : s.grouped <;> simp [before,Header.modifiers,Segments.groups,kind,
+    Grouped.modifier,Grouped.reference link.signature_,signature,Grouped.choice,Grouped.reassoc,Grouped.word]
 
 theorem header_form (link : MethodRules g) (p : ProcedureLine) :
     Grouped g (ref "storage-header") ([p.name] :: before p) ↔ Generic p.name ∧ ∃ f, p.args.Forms f := by

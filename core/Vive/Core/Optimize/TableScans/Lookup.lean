@@ -23,4 +23,14 @@ def lookup? (p : CheckedProc) : Option (Lookup p) := do
   | none => return ⟨table,ordinary,yes,no,load,hit,miss⟩
   | some _ => none
 
+/-- Fold a pure in-place table read when the caller already knows its
+    input. Refusal preserves the slot, just as the checked lookup does. -/
+def constantRead? (p : CheckedProc) (table : WordTable) (pc : Nat)
+    (args : List Nat) (yes no : Nat) : Option Instr := do
+  let [dst] := args | none
+  let .literal index ← p.graph.valueAt? pc dst | none
+  return match table.words[index.toNat]? with
+    | some value => .step (.set dst (.lit value)) yes yes
+    | none => .jump no
+
 end Vive.Core.TableScans

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Origins.Block
 import ViveProofs.Inference.Origins.Binding
-import Vive.Surface.Elaboration
+import Vive.Surface.Elaboration.Bodies
 
 /-! The function entry records each formal parameter and initializes lexical visibility in declaration order. -/
 namespace ViveProofs.Inference.Origins

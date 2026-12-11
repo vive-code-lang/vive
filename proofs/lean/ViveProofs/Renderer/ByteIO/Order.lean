@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.ByteIO
+import Vive.Core.FieldSlice
 
 /-! The relation between a fixed-width unsigned integer and its
     physical representation as a sequence of octets. -/

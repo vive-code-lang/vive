@@ -24,37 +24,36 @@ def main(argv):
         if cmd == 'emit-core-exports':
             from surface.tools.export_groups import main as exports
             return exports(rest)
-        parser = argparse.ArgumentParser(prog=f'surface/vive {cmd}')
+        parser = argparse.ArgumentParser(prog=f'vive {cmd}')
         parser.add_argument('source', type=Path)
-        parser.add_argument('--entry')
-        parser.add_argument('--entries', nargs='+')
-        parser.add_argument('-o', '--output', type=Path)
-        parser.add_argument('--export-name')
-        parser.add_argument('--calls', choices=('inline','shared','auto'), default='inline')
-        parser.add_argument('--within', action='store_true')
-        parser.add_argument('--select', action='append')
-        parser.add_argument('--inputs', default='[]')
-        parser.add_argument('--opt', choices=('0','2','s'),default='2')
-        parser.add_argument('--map',dest='source_map',type=Path)
-        parser.add_argument('--link-layout',choices=('compact',))
-        parser.add_argument('--core-library',type=Path)
-        parser.add_argument('--core-query',choices=('interpreted','compiled'))
+        parser.add_argument('--core-query', choices=('interpreted', 'compiled'))
         parser.add_argument('--lake')
-        opts = parser.parse_args(rest)
-        if opts.link_layout is not None and cmd != 'build-lib':
-            raise ValueError('--link-layout requires build-lib')
-        if opts.entries is not None and cmd != 'build-lib':
-            raise ValueError('--entries requires build-lib')
-        if opts.select is not None and cmd != 'core-api':
-            raise ValueError('--select requires core-api')
-        if opts.export_name is not None and cmd != 'build-lib':
-            raise ValueError('--export-name is supported only by emit-core-export or build-lib')
         if cmd == 'core-api':
             from surface.tools.core_api import run
+            parser.add_argument('--within', action='store_true')
+            parser.add_argument('--select', metavar='NAME', action='append', help='repeat to select more declarations')
         elif cmd == 'build-lib':
             from surface.tools.native_library import run
+            parser.add_argument('--entry')
+            parser.add_argument('--entries', nargs='+')
+            parser.add_argument('-o', '--output', metavar='DIR', type=Path, help='new library directory (required)')
+            parser.add_argument('--export-name')
+            parser.add_argument('--calls', choices=('inline', 'shared', 'auto'), default='inline')
+            parser.add_argument('--opt', choices=('0', '2', 's'), default='2')
+            parser.add_argument('--link-layout', choices=('compact',))
+            parser.add_argument('--core-library', type=Path)
+            parser.add_argument('--inputs', default='[]', help=argparse.SUPPRESS)
+            parser.add_argument('--map', dest='source_map', type=Path, help=argparse.SUPPRESS)
         else:
             raise ValueError(f'unknown host operation {cmd}')
+        opts, unused = parser.parse_known_args(rest)
+        if unused:
+            flag = unused[0]
+            if flag in ('--entries', '--link-layout'):
+                raise ValueError(f'{flag} requires build-lib')
+            if flag in ('--select', '--within'):
+                raise ValueError(f'{flag} requires core-api')
+            raise ValueError(f'{cmd} does not accept {flag}')
         return run(opts)
     except (Diagnostic, CoreSourceRejected) as error:
         print(json.dumps({'status':'rejected','diagnostic':error.record()}), file=sys.stderr)

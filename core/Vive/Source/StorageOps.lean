@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashSet.Lemmas
+import Vive.Analysis.NameIndex
 
 /-! Operand roles of typed storage instructions. The first word
     chooses a family. Byte-field access and optional arguments
@@ -18,10 +18,27 @@ structure Family where
 
 def Family.verbs (f : Family) := f.name::f.others
 
+inductive Group where
+  | word | integer | lane | float | data | reference | byte | array | buffer | slot
+  deriving DecidableEq
+
 structure Section where
-  label : String
+  group : Group
   first : Family
   more : List Family
+
+def Section.label (s : Section) : String :=
+  match s.group with
+  | .word => "storage-word-op"
+  | .integer => "storage-integer-op"
+  | .lane => "storage-lane-op"
+  | .float => "storage-float-op"
+  | .data => "storage-data-op"
+  | .reference => "storage-reference-op"
+  | .byte => "storage-byte-op"
+  | .array => "storage-array-op"
+  | .buffer => "storage-buffer-op"
+  | .slot => "storage-slot-op"
 
 def Section.families (s : Section) := s.first :: s.more
 
@@ -29,7 +46,7 @@ def family (name : String) (verbs : List String) (args : List Role) (extra : Opt
   ⟨name,verbs,args,extra⟩
 
 def wordOps : Section where
-  label := "storage-word-op"
+  group := .word
   first := family "set" [] [.place,.word]
   more := [
     family "clz" ["ctz"] [.place,.word],
@@ -42,7 +59,7 @@ def wordOps : Section where
     family "select.eq" ["select.lt","select.le"] [.place,.word,.word,.word,.word]]
 
 def integerOps : Section where
-  label := "storage-integer-op"
+  group := .integer
   first := family "int.set" ["int.cast","int.bits","int.neg"] [.place,.integer]
   more := [
     family "int.add" ["int.sub","int.mul","int.div","int.rem"] [.place,.integer,.integer],
@@ -52,7 +69,7 @@ def integerOps : Section where
     family "int.eq" ["int.lt","int.le"] [.place,.integer,.integer]]
 
 def laneOps : Section where
-  label := "storage-lane-op"
+  group := .lane
   first := family "lane.splat" ["lane.widen_lo","lane.widen_hi","lane.reduce_add"] [.place,.word,.lane]
   more := [
     family "lane.add" ["lane.sub","lane.mul","lane.add_sat","lane.sub_sat"]
@@ -61,7 +78,7 @@ def laneOps : Section where
     family "lane.shl" ["lane.shr","lane.pack","lane.dot"] [.place,.word,.word,.lane]]
 
 def floatOps : Section where
-  label := "storage-float-op"
+  group := .float
   first := family "fp.from_bits" ["fp.of_word"] [.place,.word]
   more := [
     family "fp.bits" ["fp.convert","fp.neg","fp.sqrt"] [.place,.place],
@@ -69,7 +86,7 @@ def floatOps : Section where
     family "fp.fma" [] [.place,.place,.place,.place]]
 
 def dataOps : Section where
-  label := "storage-data-op"
+  group := .data
   first := family "clear" ["release","drop"] [.place]
   more := [
     family "move" ["dup"] [.place,.place],
@@ -87,7 +104,7 @@ def dataOps : Section where
     family "get" [] [.place,.place,.word]]
 
 def referenceOps : Section where
-  label := "storage-reference-op"
+  group := .reference
   first := family "borrow.place" ["read.place"] [.place,.place] (some .name)
   more := [
     family "ref.local" ["ref.u8","ref.word","ref.len","ref.hash"] [.place,.place],
@@ -98,7 +115,7 @@ def referenceOps : Section where
     family "cell.borrow" [] [.place,.place,.word]]
 
 def byteOps : Section where
-  label := "storage-byte-op"
+  group := .byte
   first := family "alloc" ["grow","owner.new","owner.grow"] [.place,.word]
   more := [
     family "owner.from" [] [.place] (some .word),
@@ -114,7 +131,7 @@ def byteOps : Section where
     family "bytes.equal" [] [.place,.place,.place]]
 
 def arrayOps : Section where
-  label := "storage-array-op"
+  group := .array
   first := family "view.open" ["view.int_bytes","slice.open"] [.place,.place,.word,.word]
   more := [
     family "view.project" [] [.place,.place,.word] (some .name),
@@ -129,7 +146,7 @@ def arrayOps : Section where
     family "slice.reverse" [] [.place]]
 
 def bufferOps : Section where
-  label := "storage-buffer-op"
+  group := .buffer
   first := family "buffer.init" ["buffer.reserve","buffer.shrink_to"] [.place,.word]
   more := [
     family "buffer.len" ["buffer.capacity","buffer.put","buffer.take","buffer.from_cell","buffer.extend_from_slice"]
@@ -145,7 +162,7 @@ def bufferOps : Section where
     family "compact.next" ["compact.next_back","compact.keep"] [.place,.place]]
 
 def slotOps : Section where
-  label := "storage-slot-op"
+  group := .slot
   first := family "slots.prepare" ["slots.init","slots.reserve","slots.has"] [.place,.word]
   more := [
     family "slots.claim" ["slots.mask","slots.borrow"] [.place,.place,.word],
@@ -162,12 +179,28 @@ def moreOps := [integerOps,laneOps,floatOps,dataOps,referenceOps,byteOps,arrayOp
 
 def sections := wordOps :: moreOps
 
-private def verbs : Thunk (Std.HashSet String) := Thunk.mk fun _ =>
-  Std.HashSet.ofList (sections.flatMap fun s => s.families.flatMap (·.verbs))
+private def entries : List (String × Group) :=
+  sections.flatMap fun s => s.families.flatMap fun f => f.verbs.map (·,s.group)
 
-def isVerb (key : String) : Bool := verbs.get.contains key
+private def verbs : Analysis.NameIndex (Option (String × Group)) := .first Prod.fst entries
+
+/-- The parser and resolver use the same index. Multiple arities of a
+    verb belong to the same grammar section. -/
+def group? (key : String) : Option Group := (verbs.get key).map Prod.snd
+
+theorem group_mem (hit : group? key = some group) :
+    ∃ s ∈ sections, s.group = group ∧ ∃ f ∈ s.families, key ∈ f.verbs := by
+  unfold group? verbs Analysis.NameIndex.first at hit
+  obtain ⟨row,found,rfl⟩ := Option.map_eq_some'.mp hit
+  have named := List.find?_some found
+  have mem := List.mem_of_find?_eq_some found
+  simp only [entries,List.mem_flatMap,List.mem_map] at mem
+  obtain ⟨s,hs,f,hf,k,hk,rfl⟩ := mem
+  exact ⟨s,hs,rfl,f,hf,eq_of_beq named ▸ hk⟩
+
+def isVerb (key : String) : Bool := (group? key).isSome
 
 theorem isVerb_iff : isVerb key ↔ ∃ s ∈ sections, ∃ f ∈ s.families, key ∈ f.verbs := by
-  simp only [isVerb, verbs, Thunk.get, Thunk.mk, Std.HashSet.contains_ofList, List.contains_iff_mem, List.mem_flatMap]
+  simp [isVerb, group?, verbs, Analysis.NameIndex.first, entries]
 
 end Vive.Source.StorageOp

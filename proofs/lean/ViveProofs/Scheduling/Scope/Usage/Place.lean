@@ -7,7 +7,7 @@ open Vive.Surface
 open Vive.Surface.Elaboration
 open scoped ViveProofs.Scheduling.Scope.Usage
 
-@[usage_steps] theorem projected_still (e v) : Still (projected e v) keep := by
+@[usage_steps] theorem projected_still (e expected v) : Still (projected e expected v) keep := by
   unfold projected
   preserve
 

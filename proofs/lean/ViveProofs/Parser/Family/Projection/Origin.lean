@@ -14,7 +14,7 @@ open Vive.Surface.Frame.CodeProjection (indent members)
 open Vive.Surface.Frame.FamilyPass (original)
 namespace Projection
 
-def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyAssembly.Directive → Prop
+def Preserves (P : Env → Prop) (env : Env) : Vive.Surface.Frame.FamilyDirective.Action → Prop
   | .binding key value => P (env.insert key value)
   | .rows f _ => ∀ vs ∈ f.rows.toList, P (env.insertMany (Vive.Surface.Frame.Substitution.columns f.names vs))
 

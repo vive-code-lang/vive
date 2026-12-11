@@ -41,14 +41,40 @@ theorem scope (i : Index) (p : Position) (key : String) :
   rw [←Array.foldl_toList]
   exact names _ _
 
-
-/-- Cursor lookup and completion agree, including shadowed bindings. -/
+/-- Single-name lookup agrees with the complete lexical scope. -/
 theorem visible_eq_scope (i : Index) (p : Position) : i.visible? p = ((i.scope p)[·]?) := by
   funext key
   rw [scope]
   unfold Index.visible? latest applicable
   rw [Array.findRev?_eq_find?_reverse,←Array.find?_toList,Array.toList_reverse]
   simp only [Bool.and_comm]
+
+/-- Reference lookup can narrow a word's shadowing candidates once
+    for all its occurrences. This preserves the cursor's answer. -/
+theorem visible_withLocalNames (i : Index) (names : Std.HashSet String) (hit : names.contains key) :
+    (i.withLocalNames names).visible? p key = i.visible? p key := by
+  simp only [Index.withLocalNames,Index.visible?,Array.findRev?_eq_find?_reverse,←Array.filter_reverse,Array.find?_filter]
+  congr 4
+  funext b
+  by_cases same : b.symbol.name = key <;> simp [same,hit]
+
+/-- With no local of this name, declaration lookup at a call site
+    preserves the global even when the enclosing scope contains slots. -/
+theorem token_global (i : Index) (p : Position) (key : String)
+    (no : latest p key i.locals.toList = none) (found : i.globals[key]? = some s) :
+    i.tokenScope p t key ((i.scope p)[·]?) key = some s := by
+  have selected : (i.scope p)[key]? = some s := by rw [scope,no,found];rfl
+  have absent : i.locals.toList.reverse.find? (applicable p key) = none := Option.map_eq_none.mp no
+  have empty : i.locals.findRev? (fun b =>
+      b.symbol.kind == .function && b.symbol.name == key && contains b.scope p) = none := by
+    rw [Array.findRev?_eq_find?_reverse,←Array.find?_toList,Array.toList_reverse,List.find?_eq_none]
+    intro b mem hit
+    apply (List.find?_eq_none.mp absent b mem)
+    simp only [Bool.and_eq_true] at hit
+    simp [applicable,hit.1.2,hit.2]
+  simp only [Index.tokenScope,selected,Index.callee?,empty,found]
+  simp [Option.filter]
+  split <;> simp
 
 end Navigation
 

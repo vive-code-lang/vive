@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Headers
+import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax
 
 namespace Vive.Surface.Parser
@@ -97,11 +98,13 @@ def typeParameters (role : ModuleRole) : Parse (Array Token) := do
     parseError (← peek) "S_UNSUPPORTED" "numeric template headers require exactly one type parameter"
   return #[binder]
 
+def opensBody (t : Token) := t.text == "{" || t.text == "=>"
+
 def resultContract (isPublic : Bool) (role : ModuleRole) (binders : Array Token) (params : Array ParamDecl) :
     Parse (Option TypeRef) := do
   if ← accept "->" then return some (← typeRef)
   unless !isPublic && role != .interface && binders.isEmpty &&
-      params.all (fun p => p.mode == .value) && (← peek).text == "{" do
+      params.all (fun p => p.mode == .value) && opensBody (← peek) do
     parseError (← peek) "S_UNSUPPORTED" "an explicit return contract is required"
   return none
 
@@ -110,10 +113,10 @@ def checkTemplate (binders : Array Token) (params : Array ParamDecl) (result : O
   if let some p := params.find? (fun p => p.mode != .value || p.type.isNone) then
     parseError p.name "S_UNSUPPORTED" "numeric template parameters require explicit contracts and value access"
   unless (match result with
-    | some (.named ty) => ty.text == binder.text || ty.text == "Bool"
+    | some (.named ty) => ty.text == binder.text || Intrinsic.boolean ty.text
     | _ => false) do
     parseError binder "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
-  unless (← peek).text == "{" do
+  unless opensBody (← peek) do
     parseError (← peek) "S_UNSUPPORTED" "numeric template headers require an ordinary body without effects or provider binding"
 
 def signature (isPublic : Bool) (role : ModuleRole) (binders : Array Token) : Parse FunctionDecl := do
@@ -133,6 +136,14 @@ def providerArgs : Parse (Array Token) := do
   expect "]"
   return args
 
+/-- Both body forms retain their authored endpoints for diagnostics and edits. -/
+def valueBody : Parse (Array Stmt) := do
+  let head ← peek
+  unless head.text == "=>" do return ← block
+  discard take
+  let stmt ← returned head expression
+  return #[← locatedStatement head stmt]
+
 def definition (f : FunctionDecl) : Parse FunctionDecl := do
   if ← accept "=" then
     let target ← identifier
@@ -141,7 +152,7 @@ def definition (f : FunctionDecl) : Parse FunctionDecl := do
     return {f with body := .provider target args}
   if ← accept ";" then return f
   let opening ← peek
-  let statements ← block
+  let statements ← valueBody
   let c ← get
   return {f with body := .statements statements,bodySpan := some (opening,c.tokens[c.pos-1]!)}
 
