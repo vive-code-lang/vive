@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
+import Vive.Analysis.NameIndex
 import Vive.Identifier.Fresh
 import Vive.Core.SSA.Build
 import Vive.Core.Instantiation.Callees
@@ -12,6 +14,7 @@ import Vive.Core.TypeBindings
 namespace Vive.Core.AdmissionInstances
 
 private abbrev Names := List (ProcInstance × String)
+abbrev Aliases := Analysis.Associations ProcInstance String
 
 def freshName (used : Std.HashSet String) (name : String) : String :=
   Identifier.fresh used.inner '\'' name
@@ -33,7 +36,7 @@ def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.ru
 def actualTypes (bindings : List (String × Ty)) (types : List Ty) :=
   if bindings.isEmpty then types else types.map (·.subst bindings)
 
-def calls (methods : MethodTable) (named : Names) (bindings : List (String × Ty))
+def calls (methods : MethodTable) (named : Aliases) (bindings : List (String × Ty))
     (ins : Instr) (symbolic := false) : Instr := match ins with
   | .step (.call callee types args windows) yes no =>
     let types := actualTypes bindings types
@@ -88,19 +91,20 @@ theorem receiver_call (row : methods.lookup callee = some implementations)
 
 structure Dispatch where
   methods : MethodTable
-  names : Names
+  names : Aliases
   signatures : SSA.Signatures
 
 /-- All bodies in the safety graph see the same checked declarations, including
-    callbacks from other packages. Each instance has its concrete formal types. -/
-def dispatchFor (p : Checked) (named : Names) : Dispatch := Id.run do
+    callbacks from other packages. Each instance has its concrete formal types.
+    Keep the alias index outside the loop that renames visited instances. -/
+@[noinline] def dispatchFor (p : Checked) (named : Names) : Dispatch := Id.run do
   let source := p.proceduresByName
   let mut sigs := SSA.signatures (p.procs.map (·.decl))
   for (inst, symbol) in named do
     if let some q := source[inst.name]? then
       let bindings := q.decl.params.zip inst.types
       sigs := sigs.insert symbol (SSA.signature q.decl (·.subst bindings))
-  return ⟨p.methods, named, sigs⟩
+  return ⟨p.methods, .ofList named, sigs⟩
 
 def Dispatch.unchanged (d : Dispatch) (previous : SSA.Signatures) : Instr → Bool
   | .step (.call name types ..) .. =>
@@ -136,11 +140,14 @@ def instantiate (dispatch : Dispatch) (proc : CheckedProc)
   let implicitForgets := proc.implicitForgets.map fun (pc, ty) => (pc, ty.subst bindings)
   bindCalls dispatch bindings {proc with decl, implicitForgets}
 
-/-- Source and checked bodies stay in the same order when the additional views are issued. -/
-def view (dispatch : Dispatch) (bodies : List (CheckedProc × Proc))
+/-- Keep each generic body paired with its original declaration. -/
+abbrev bodyIndex (p : Checked) (sources : List Proc) :=
+  Analysis.NameIndex.first (·.1.decl.name) (p.procs.zip sources)
+
+def view (dispatch : Dispatch) (bodies : Analysis.NameIndex (Option (CheckedProc × Proc)))
     (row : ProcInstance × String) : Result (CheckedProc × Proc) := do
   let (inst,symbol) := row
-  let some (proc,source) := bodies.find? (fun pair => pair.1.decl.name == inst.name)
+  let some (proc,source) := bodies.get inst.name
     | throw s!"unknown procedure '{inst.name}'"
   return (instantiate dispatch proc inst symbol,source)
 
@@ -152,10 +159,11 @@ def prepare (p : Checked) (instances : List ProcInstance) (sources : List Proc) 
   let named := nameInstances p instances
   if named.isEmpty then return (p, instances, sources)
   let dispatch := dispatchFor p named
-  let additional ← named.mapM (view dispatch (p.procs.zip sources))
+  let bodies := bodyIndex p sources
+  let additional ← named.mapM (view dispatch bodies)
   let original := p.procs.map (bindCalls dispatch [])
   let (procs, origins) := additional.unzip
-  let concrete := instances.map fun inst => (named.lookup inst).elim inst fun name => ⟨name, []⟩
+  let concrete := instances.map fun inst => (dispatch.names.lookup inst).elim inst fun name => ⟨name, []⟩
   return ({p with procs := original ++ procs}, concrete, sources ++ origins)
 
 end Vive.Core.AdmissionInstances

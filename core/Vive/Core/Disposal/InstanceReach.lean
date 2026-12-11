@@ -91,7 +91,7 @@ theorem reached_default_disposal {program : Program} {raw : Checked}
           some (proc,original) → proc.decl.slots[i]? = some slot →
         ∃ (symbol : String) (copy : CheckedProc),
           raw.selectMethod (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
-          calls raw.methods (nameInstances raw instances) bindings (.step (.call callee types args windows) yes no) =
+          calls raw.methods (.ofList (nameInstances raw instances)) bindings (.step (.call callee types args windows) yes no) =
             .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
           ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
             safe.callRestrictions visits .noFault = .ok faulty →
@@ -147,7 +147,7 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
       raw.selectMethod request = .ok impl ∧ raw.checkMethodBounds request impl = .ok () ∧
       raw.methodInstances = .ok instances ∧ impl ∈ instances ∧ SafetyImage raw safe visits ∧
       prepare raw instances sources = .ok (safe,visits,origins) ∧
-      calls raw.methods (nameInstances raw instances) bindings (.step (.call callee types args windows) yes no) =
+      calls raw.methods (.ofList (nameInstances raw instances)) bindings (.step (.call callee types args windows) yes no) =
         .step (.call symbol [] args windows) yes no ∧
       ∀ {proc : CheckedProc} {original : Proc},
         (raw.procs.zip sources).find? (fun pair => pair.1.decl.name == target) = some (proc,original) →
@@ -181,7 +181,8 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
     simp [MethodTable.select,row,miss,receiver,pure] <;> rfl
   obtain ⟨dispatch,bounds,called⟩ := reached_call_dispatch enumerated active path parentBody sites member choice
   obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := raw) called forwarded
-  obtain ⟨_,rewrite⟩ := receiver_call (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver alias
+  obtain ⟨_,rewrite⟩ := receiver_call (named := .ofList (nameInstances raw instances))
+    (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver alias
   refine ⟨sources,instances,safe,visits,origins,symbol,dispatch,bounds,enumerated,called,image,prepared,rewrite,?_⟩
   intro proc original source
   have covered : ((⟨target,(actualTypes bindings types).tail⟩ : ProcInstance),symbol) ∈ nameInstances raw instances := by
