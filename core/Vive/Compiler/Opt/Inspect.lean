@@ -45,9 +45,11 @@ private def accessReports (w : Procedure) (trace : Optimizer.Inspection w.proc)
 
 private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
   let p := w.proc
-  let table : StoredWord.Plan p := w.storedWords.orElse fun _ => StoredWord.analyze p true
+  let sites := pcs.getD (List.range p.code.size)
+  let table : StoredWord.Plan p := w.storedWords.orElse fun _ =>
+    if sites.any (fun pc => p.code[pc]! matches .step (.cmp ..) ..) then StoredWord.analyze p true else none
   let mut rows := #[]
-  for pc in pcs.getD (List.range p.code.size) do
+  for pc in sites do
     let .step (.cmp cmp x y) .. := p.code[pc]! | continue
     let operand := fun (a : Arg) => Id.run do
       let upper := table.upper? pc a
@@ -78,12 +80,15 @@ def Root.boundDecisions (entry : Root) (r : Request) : Result (List BoundDecisio
   let slot := SSA.slotName w.proc.decl.slots.toArray
   return sites.map fun (_,q) => decision w slot q
 
-/-- A mapped probe already has the checked root. Collect its word decisions
-    without formatting SSA or retaining access histories. -/
-def Root.guardDecisions (entry : Root) (r : Request) : Result Json := do
-  let s ← entry.select r.worker
+private def Selection.guards (s : Selection) (r : Request) : Result (CheckedProc × Option (List Nat) × Json) := do
   let w ← s.plan r false
-  return wordGuards w (← selected w.proc r.site)
+  let pcs ← selected w.proc r.site
+  return (w.proc,pcs,wordGuards w pcs)
+
+/-- Mapped probes use the same guard decisions without formatting SSA. -/
+def Root.guardDecisions (entry : Root) (r : Request) : Result Json := do
+  let (_,_,solver) ← (← entry.select r.worker).guards r
+  return solver
 
 def Selection.inspect (s : Selection) (r : Request) : Result Report := do
   let base := s.report r.stage
@@ -97,6 +102,9 @@ def Selection.inspect (s : Selection) (r : Request) : Result Report := do
     let plan ← throughCalls s.graph s.root true r.options context
     let p ← plan.called.graph.procedure s.worker
     return base p (← selected p r.site)
+  if r.stage == "guards" then
+    let (p,pcs,solver) ← s.guards r
+    return {base p pcs with solver}
   let w ← s.plan r true
   let some t := w.inspection | throw "missing optimizer inspection"
   if r.stage == "frontier" then
@@ -108,7 +116,6 @@ def Selection.inspect (s : Selection) (r : Request) : Result Report := do
     return {base w.proc pcs with frontier? := some frontier}
   let pcs ← selected w.proc r.site
   let result := base w.proc pcs
-  if r.stage == "guards" then return {result with solver := wordGuards w pcs}
   let solver := Json.mkObj [("certificates",toJson (t.differences.certificates.length + t.differences.replayCount)),
     ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)]
   return {result with solver, accesses := accessReports w t pcs}
