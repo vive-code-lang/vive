@@ -26,8 +26,8 @@ private theorem resolved (source : Source base site) (start : All (Source base) 
   simp only [List.length_nil,List.length_reverse,length] at zero
   rw [input,List.length_eq_zero_iff.mp zero]
 
-private theorem relocated (cmd dst root : String) (suffix : List String) (site : Line) :
-    Follows site {site with content := [cmd,dst,root] ++ suffix} :=
+private theorem relocated (cmd dst : String) (suffix : List String) (site : Line) :
+    Follows site {site with content := cmd :: dst :: suffix} :=
   .new ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩
 
 private theorem resolvePlaces (source : Source base site) (start : All (Source base) b.before)
