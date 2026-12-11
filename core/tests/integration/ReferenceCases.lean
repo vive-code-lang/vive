@@ -1,5 +1,6 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.HostCall.Command
 import Vive.Compiler.Load
-import Vive.Core.Run
 
 open Vive.Core
 
@@ -17,9 +18,7 @@ private def regionDifference (actual expected : Array ByteArray) : String := Id.
         return s!"view {i} byte {j} expected {want[j]!}, got {got[j]!}"
   return s!"expected {expected.size} views, got {actual.size}"
 
-def main (args : List String) : IO Unit := do
-  let [source,records] := args | throw (IO.userError "expected source and cases")
-  let program ← Vive.Compiler.load source
+private def checkFrames (program : Checked) (records : String) : IO Unit := do
   let mut entries : Std.HashMap String HostEntry := {}
   let mut count := 0
   for line in (← IO.FS.readFile records).splitOn "\n" do
@@ -43,3 +42,16 @@ def main (args : List String) : IO Unit := do
       throw (IO.userError s!"byte frame {count}: {name} {words} {regionDifference regions expected}")
     count := count + 1
   IO.println s!"Reference matched {count} expected outcomes and byte regions."
+
+private def positionalCalls (program : Checked) : IO Unit := do
+  let stdin ← IO.getStdin
+  repeat
+    let line ← stdin.getLine
+    if line.isEmpty then break
+    let args ← IO.ofExcept ((Lean.Json.parse line).bind (Lean.fromJson? (α := List String)))
+    IO.println (← IO.ofExcept (Vive.Compiler.HostCall.runEntry program args))
+
+def main : List String → IO Unit
+  | ["frames", source, records] => do checkFrames (← Vive.Compiler.load source) records
+  | ["calls", source] => do positionalCalls (← Vive.Compiler.load source)
+  | _ => throw (IO.userError "expected frames SOURCE CASES or calls SOURCE")

@@ -1,7 +1,8 @@
-"""Run the same expected byte frames through Reference and generated C."""
+"""Run typed host calls and compare expected byte frames in Reference and C."""
 import ctypes as ct
 from dataclasses import dataclass
 from itertools import zip_longest
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -31,11 +32,20 @@ class Frame:
         return " ".join((self.name, reads, encode(self.dst), words, status, encode(self.after)))
 
 
+def reader(lake="lake"):
+    executable = os.environ.get("VIVE_TEST_REFERENCE_CASES")
+    return [executable] if executable else [lake, "env", "lean", "--run", Path(__file__).with_name("ReferenceCases.lean")]
+
+
+def positional_calls(source, calls):
+    """Prepare a reader and its stdin, one procedure and its arguments per line."""
+    lines = (json.dumps([name, *map(str, args)]) for name, args in calls)
+    return [*reader(), "calls", source], "".join(line + "\n" for line in lines).encode()
+
+
 def check_reference(source, frames, records, core, lake="lake"):
     records.write_text("".join(f.record() + "\n" for f in frames))
-    reader = os.environ.get("VIVE_TEST_BYTE_FRAMES")
-    command = [reader] if reader else [lake, "env", "lean", "--run", Path(__file__).with_name("ByteFrames.lean")]
-    subprocess.run([*command, source, records], cwd=core, check=True)
+    subprocess.run([*reader(lake), "frames", source, records], cwd=core, check=True)
 
 
 def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False):

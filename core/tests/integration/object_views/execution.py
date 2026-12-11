@@ -12,7 +12,7 @@ import tempfile
 from check import CORE, NATIVE, SOURCE, VIVE
 
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.byte_frames import Frame, check_reference
+from core.tests.integration.reference_cases import Frame, check_reference
 
 ptr, size_t, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
 
