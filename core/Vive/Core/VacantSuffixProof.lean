@@ -1,3 +1,4 @@
+import Vive.Core.CallFrame
 import Vive.Core.CallFrameProof
 import Vive.Core.VacantSuffix
 
