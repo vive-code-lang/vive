@@ -35,7 +35,10 @@ def unique (items : List Json) : Json :=
   .arr ((Std.TreeMap.ofList (items.map fun x => (x.compress,x))).toList.map Prod.snd).toArray
 
 def requirement (u : Core.Requirements.Use) : Json :=
-  let pred := toJson u.goal
+  let pred := match u.goal with
+    | .binding call =>
+        Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
+    | goal => toJson goal
   u.selectedBody.elim pred (fun app => Json.mkObj [("goal",pred),("when",toJson app)])
 
 def needs (m : Member) : List Json :=

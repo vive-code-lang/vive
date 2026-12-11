@@ -566,11 +566,9 @@ For grouped parameters, `frame` now uses the same paths as
 shows `previous.origin:word` in the frame. Update scripts that
 expected generated names beginning with `vvarg_`.
 
-A generic method binding in `./vive package interface DIR` now uses
-`binding.call.name` and `binding.call.types`. Update scripts and any
-`requires` list saved from `./vive package contract DIR`. Move
-`binding.method` to `binding.call.name` and `binding.types` to
-`binding.call.types`, keeping their values.
+When reading generic requirements from `./vive package interface DIR`, use
+`binding.call.name` in place of `binding.method` and `binding.call.types`
+in place of `binding.types`.
 
 In `./vive package interface DIR`, procedure records no longer store `logicalCall.edits`.
 Physical slots in `args` carry their bindings, but their names can
@@ -578,8 +576,9 @@ be numbers. To get the source names, run
 `./vive package signature DIR --entry NAME` and select the
 `parameters` with `mode` equal to `edit`.
 
-`./vive package contract DIR` still reports `frame.logical.edits` for
-logical procedures. Keep this list in saved `frame` promises.
+For saved `./vive package contract DIR` promises, keep
+`binding.method` and `binding.types` in `requires`. Logical
+procedures still report `frame.logical.edits`.
 
 ### Regenerate C callers of emitted Core
 

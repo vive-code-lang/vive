@@ -3925,6 +3925,8 @@ Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees in
 
 Here a new generic requirement or the loss of either guarantee fails admission, even if current clients never instantiate the affected type. A replacement can relax requirements or add guarantees. `readOnly` lists scalar positions that accept read-only actuals. `bankWrites`, `trust` and `effects` set upper bounds. Unknown effects cannot satisfy an empty bound. `frame` pins input slots, loan origins, exit obligations and logical calling conventions. [Numeric schemes](../../surface/design/package-numeric-schemes.md) publish logical signatures and domain requirements and check each concrete instantiation.
 
+In `requires`, `binding.method` names a required method and `binding.types` lists its type arguments. If the requirement depends on selecting a default body, `when` identifies that application and `goal` contains the requirement.
+
 For a logical `fn`, `frame.logical.edits` lists the edit inputs in declaration order. Pinning `frame` preserves those permissions even if the body leaves every input unchanged.
 
 Omitted fields retain inferred behavior. The editor and compiler enforce the same promises. Editing only the contract triggers admission for that package. To review a proposed change that violates the old promise, run `contract` again. This query infers the root’s current properties while enforcing dependency contracts. Actual admitted properties govern ordinary calls and object-only imports.
