@@ -1,4 +1,5 @@
-import Vive.Core.Native.Instructions
+import Vive.Core.Native.Operands
+import Vive.Core.CByteIO
 import Vive.Core.Optimize.RecordValidation
 
 namespace Vive.Core.Native
@@ -11,12 +12,12 @@ private def Emitter.recordReturn (e : Emitter) (words : List Nat) (exit : Termin
   let stores := writes.map fun (i,_) => s!"{e.place i} = value_{i};"
   "{ " ++ String.intercalate " " (values ++ stores ++ [s!"return {exit.ok};"]) ++ " }"
 
-def recordScalar (pc : Nat) := Instructions.label pc ++ "_record_scalar"
+def recordScalar (pc : Nat) := C.label pc ++ "_record_scalar"
 
 private def Emitter.recordOp (e : Emitter) : RecordValidation.RowOp → String
   | .copy dst a => s!"{e.place dst} = {e.arg a};"
   | .binary op dst a b =>
-    let value := Instructions.binExpr e.layout.namePrefix op (e.arg a) (e.arg b)
+    let value := C.binary op (e.arg a) (e.arg b) e.layout.namePrefix
     s!"{e.place dst} = {value};"
   | .read dst _ offset layout _ =>
     String.intercalate "\n" (["{"] ++ readElement layout s!"row + UINT64_C({offset})" ++

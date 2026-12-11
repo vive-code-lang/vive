@@ -14,7 +14,7 @@ private def affineStep (e : Emitter) (cleanups : List (List Nat)) (sites : Guard
   -- Neighbor fusion in the scalar emitter may jump to a subsequent PC.
   -- Each projected point already records its complete operation sequence.
   if let .bin fn dst x y := op then
-    return e.atPC pc (.text (e.place dst ++ " = " ++ Instructions.binExpr e.layout.namePrefix fn (e.arg x) (e.arg y) ++ ";"))
+    return e.atPC pc (.text (e.place dst ++ " = " ++ C.binary fn (e.arg x) (e.arg y) e.layout.namePrefix ++ ";"))
   let next := s!"aff_next_{entry}_{pc}"
   let text ← Instructions.emitOp e cleanups pc op yes no .ordinary sites[pc]?
   return e.atPC pc (text.retarget (C.label yes) next ++ "\n" ++ Statement.mark next ++ " ;")

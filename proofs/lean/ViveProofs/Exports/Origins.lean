@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Except
-import Vive.Core.Foreign
+import Vive.Core.Foreign.Origins
 
 /-! Host grants required by the native exporter. The obligations follow
     the declaration origin or the transitive grants of a linked worker. -/

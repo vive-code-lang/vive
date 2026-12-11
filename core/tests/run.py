@@ -20,7 +20,7 @@ PROOFS = [
 
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
-    'core-formal': (['Vive', 'viveLsp', 'vive', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
+    'core-formal': (['Vive', 'viveLsp', 'vive', 'viveCoverage', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
         (ROOT / 'scripts/check_lean.py', '--with-core'),
         *PROOFS, CORE / 'std/tests/sync/Arena.lean', 'tooling/programs.py', 'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean',
         'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'integers/Rendered.lean', 'foreign_callback/Ownership.lean',
@@ -36,7 +36,7 @@ SUITES = {
         *((CORE / 'bench/foreign' / view / 'check.py', '--cc', os.getenv('CC', 'clang'))
           for view in ('readonly-view', 'writable-view')),
     ]),
-    'core-tooling': (['nativeC', 'packageCore', 'viveLsp', 'vive', '+unit.CoreTyping', '+unit.ReferenceOwnership'], [
+    'core-tooling': (['nativeC', 'packageCore', 'viveLsp', 'vive', 'viveCoverage', '+unit.CoreTyping', '+unit.ReferenceOwnership'], [
         'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean', 'tooling/Linking.lean', 'tooling/NativeTransfers.lean',
         'tooling/inspection.py', 'tooling/edits.py', 'tooling/holes.py',
         'tooling/debug.py', 'tooling/package_debug.py', 'tooling/lsp.py', 'tooling/project_lsp.py',
@@ -47,7 +47,7 @@ SUITES = {
     'core-byte-integration': (['nativeC', 'declarations', 'Vive.Core.Optimize.ElisionProof'], [
         'fixed_byte_reads.py', 'named_byte_fields.py', 'checked_optimizer/Elision.lean',
     ]),
-    'core-source-forms': (['vive', 'nativeC', 'surfaceCompiler', 'packageCore', '+unit.SurfaceInference'], [
+    'core-source-forms': (['vive', 'viveCoverage', 'nativeC', 'surfaceCompiler', 'packageCore', '+unit.SurfaceInference'], [
         'typed_modules/check.py', 'typed_modules/packages.py', 'callable/check.py', 'callable/packages.py',
         'integers/check.py', 'objects/check.py', 'object_views/check.py', 'object_providers/check.py',
         'foreign_callback/check.py', 'open_interface/check.py', 'allocators/check.py',
@@ -58,7 +58,7 @@ SUITES = {
         'foreign_callback/Ownership.lean', 'host_views.py', 'host_storage/check.py',
         'host_text/check.py', 'scan_views.py', 'initialization/check.py',
     ]),
-    'core-linked-calls': (['vive', 'nativeC', 'declarations', 'Vive.Core.Destination.Steps', 'Vive.Deadlock.Effects'], [
+    'core-linked-calls': (['vive', 'viveCoverage', 'nativeC', 'declarations', 'Vive.Core.Destination.Steps', 'Vive.Deadlock.Effects'], [
         CORE / 'std/tests/sync/Projection.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),
         'linked_calls.py', 'requirements/check.py', 'place_values/check.py', CORE / 'std/tests/sync/check.py',
     ]),
