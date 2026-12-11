@@ -2253,7 +2253,7 @@ crosses as a pointer and an element count. A byte or text view crosses as a
 pointer and a byte count. Host record fields follow declaration order and
 their names derive from Core field names. The caller supplies live, correctly
 typed backing for all nested descriptors throughout the call.
-<a href="../Vive/Core/IR/Declarations.lean">Entry admission</a> · <a href="../Vive/Core/Native/HostABI.lean">Wrapper generation</a> · <a href="../tests/integration/checked_optimizer/hosts.vive">Mixed host and storage example</a></p>
+<a href="../Vive/Core/HostEntry.lean">Entry admission</a> · <a href="../Vive/Core/Native/HostABI.lean">Wrapper generation</a> · <a href="../tests/integration/checked_optimizer/hosts.vive">Mixed host and storage example</a></p>
 <p>The wrapper symbol MUST be an ASCII C identifier beginning with <code>vive_</code>.
 Banked wrappers and copied-owner wrappers must also avoid runtime symbols
 such as <code>vive_allocation_policy</code>. Choose the exported C name independently
@@ -2679,7 +2679,7 @@ reachable leaf that requires host authority. This includes external and
 indirect providers and ambient operations, even with an explicit module
 grant. For a granted C provider, the <a href="#returning-a-c-struct">Rust value-root companion</a>
 exposes an unsafe call.
-<a href="../Vive/Core/Native/BorrowedABI.lean">Binding admission and results</a> · <a href="../Vive/Core/IR/Declarations.lean">Host authority</a> · <a href="examples/host.vive">Host example</a></p>
+<a href="../Vive/Core/Native/BorrowedABI.lean">Binding admission and results</a> · <a href="../Vive/Core/HostEntry.lean">Host authority</a> · <a href="examples/host.vive">Host example</a></p>
 <p>Host types are <code>word</code>, <code>bool</code>, <code>str</code>, a declared record name, <code>slice.Record</code> or <code>slice.str</code>. The latter renders a borrowed slice of Rust <code>String</code>; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are <code>field dst src Record.member</code>, <code>len</code>, checked <code>get</code>, <code>str-eq</code>, <code>bool-eq</code>, <code>bool-xor</code>, <code>bool-word</code>, <code>bool-set</code>, admitted scalar operations and local control flow.</p>
 <p>A reachable host record produces a <code>Host</code> trait with lifetime-bound accessors. A provider supplies the declared projections and Rust checks the borrow lifetimes. The independent scheduler theorem applies to its represented operations. Native layout, host accessors and native compilers have separate trust assumptions.</p>
 <p>The C compiler and generated FFI are part of the native trust boundary. Compile and link the worker for the Rust caller's target. The Rust borrow checker enforces the public lifetimes.</p>

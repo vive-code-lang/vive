@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Word
 import Vive.Core.Optimize.Entries
-import Vive.Core.Foreign
-import Vive.Core.Native.HostABI
+import Vive.Core.Foreign.Profile
+import Vive.Core.Native.HostABI.Interface
 import Vive.Core.Native.Prepare
 
 namespace Vive.Core.Native

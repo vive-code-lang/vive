@@ -196,6 +196,11 @@ whether the selected edits preserve the checked program.
 
 ## Check proof coverage
 
+Use `./dev coverage` to build and run the proof reader for the current checkout.
+If you call `core/.lake/build/bin/vive coverage` directly, build both tools with
+`./dev build vive viveCoverage` after changing the compiler. The separate reader
+keeps proof dependencies out of routine `vive` builds.
+
 With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
 
 From the repository root, query one named [deque operation](../std/owned_deque.vive).
@@ -872,18 +877,18 @@ checks cursor exits, error payloads, returned loans, shadowing, visible
 fields, source snapshots and rejection of an invalid imported private body.
 
 The [visibility theorems](../bench/declarations/Visibility.lean) characterize
-the [access rules](../Vive/Core/IR/Declarations.lean) for every module and
+the [access rules](../Vive/Core/IR/Record.lean) for every module and
 for an external caller. Host ownership rules out both operations.
 `localOpen` requires an empty method table. Only the declaring module
 may open a private record or resource. `localRead` grants permission when
 the caller may open the record or the field is explicitly readable.
 
-To check the deque edits and proof verdicts above, build both query tools
+To check the deque edits and proof verdicts above, build the query tools
 and run the [tooling regression](../tests/integration/tooling/inspection.py)
 from `core/`.
 
 ```sh
-lake build vive viveLsp
+lake build vive viveCoverage viveLsp
 python3 tests/integration/tooling/inspection.py
 ```
 

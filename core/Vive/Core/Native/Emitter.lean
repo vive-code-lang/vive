@@ -5,6 +5,7 @@ import Vive.Core.Optimize.RecordFields.Transfers
 import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Optimize.Initialization.Prefix
 import Vive.Core.Optimize.ResultTables
+import Vive.Core.Native.Arguments
 import Vive.Core.Native.Module
 import Vive.Core.Native.ByteTable
 import Vive.Core.Optimize.FixedScalars
@@ -12,19 +13,6 @@ import Vive.Core.Optimize.Workers
 
 /-! Inputs used to render a specialized C worker. -/
 namespace Vive.Core.Native
-
-/-- A descriptor issued for a call needs an address only for that call.
-    User-opened windows may be reused. A fork needs stable storage through
-    the join, beyond the expression that initializes the child frame. -/
-def callViews (q : CheckedProc) : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => Id.run do
-  let mut views := {}
-  for ins in q.code do
-    match ins with
-    | .step (.host (.shareBytes i _)) .. | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. =>
-      views := views.insert i
-    | .step .joinStart .. => return {}
-    | _ => pure ()
-  return views
 
 /-- A worker can prepare one private argument frame per repeated call.
     Forwarders carry the frame to the linked call in their second entry. -/

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Ordered.Plan
 import Vive.Core.Optimize.Elision.Stream
-import Vive.Core.Optimize.EffectSummary
 
 /-! Propose, check and select schedules for loops that preserve the scalar order. -/
 namespace Vive.Core.Loops.Ordered

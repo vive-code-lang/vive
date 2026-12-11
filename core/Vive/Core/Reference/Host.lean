@@ -1,3 +1,4 @@
+import Vive.Core.HostEntry
 import Vive.Core.SSA.Build
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Scheduler

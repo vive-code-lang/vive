@@ -5,8 +5,8 @@ import Vive.Core.Typing.Operands
 import Vive.Core.Reference.ByteOrigin
 
 namespace Vive.Core.Reference.ObjectCodec
-open FrameOccupancy.Composition (Certificate Inputs Failure)
-open Interleaving hiding Failure
+open FrameOccupancy.Composition (Certificate Inputs)
+open Interleaving
 open ByteOrigin (Spans stride)
 variable {p : Checked} {q : CheckedProc} {f : Machine.Frame} {m : Memory} {s : ObjectShape}
 local instance : ByteOrigin.Measure := ByteOrigin.Measure.bytes
@@ -28,7 +28,7 @@ def format (p : Checked) (q : CheckedProc) : Instr → Bool
     types in the lowered instructions. -/
 def formats (p : Checked) := p.procs.all (fun q => q.code.all (format p q))
 
-def checkFormats (p : Checked) : Except Failure (PLift (formats p = true)) := do
+def checkFormats (p : Checked) : Certification.Result (PLift (formats p = true)) := do
   if h : formats p then return ⟨h⟩
   for q in p.procs do
     for pc in [:q.code.size] do
@@ -40,7 +40,7 @@ structure Plan (p : Checked) : Prop where
   views : ByteOrigin.PhysicalPlan p
   layouts : formats p
 
-def certify (p : Checked) : Except Failure (PLift (Plan p)) := do
+def certify (p : Checked) : Certification.Result (PLift (Plan p)) := do
   let views ← ByteOrigin.certifyPhysical p
   let layouts ← checkFormats p
   return ⟨⟨views.down, layouts.down⟩⟩

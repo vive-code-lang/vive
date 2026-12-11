@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Instructions
-import Vive.Core.Tabulate
+import Vive.Core.Native.Integer
+import Vive.Core.Native.Literals
+import Vive.Core.TableCheck
+import Vive.Core.TableReader
 import Vive.Core.TableDomain
 
 namespace Vive.Core.Native
@@ -59,7 +61,7 @@ def RowImage.definition (image : RowImage) (m : Module) (proc : Proc) (tableWord
   let cells ← tableWords name spec
   let symbol := image.symbol name
   let data ← match image.width? with
-    | some width => pure (Instructions.tableDeclaration cells width (some symbol))
+    | some width => pure (tableDeclaration cells width (some symbol))
     | none => rows m.layout m.graph.records proc.args[1]!.ty symbol cells image.count
   return if image.internal then "static " ++ data else image.declaration name (image.ctype m.layout proc) ++ "\n" ++ data
 
@@ -85,7 +87,7 @@ def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List S
     return [e.tablePrefix (image.target e) (image.symbol name) image.count]
   let words ← tableWords name spec
   let (decl,target) ← match spec.width with
-    | some width => pure (Instructions.tableDeclaration words width,e.place 0)
+    | some width => pure (tableDeclaration words width,e.place 0)
     | none => do
       let decl ← rows e.layout e.graph.records e.proc.decl.args[1]!.ty "table" words spec.count
       pure ("static " ++ decl, target)

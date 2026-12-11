@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Bounds
+import Std.Data.HashMap.Lemmas
+import Vive.Analysis.LoopGuard
 
 namespace Vive.Core.Loops
 
@@ -42,40 +43,11 @@ def Projection.ofPCs (first : Nat) (members : Array Nat) : Option { r : Projecti
 @[inline] def Projection.position? (r : Projection) (pc : Nat) := r.positions[pc]?
 @[inline] def Projection.contains (r : Projection) (pc : Nat) := r.positions.contains pc
 
-def Projection.graph (r : Projection) (source : Analysis.Bounds.Graph) : Analysis.Bounds.Graph :=
-  r.pcs.map fun pc => (source[pc]?.getD []).filterMap fun (dst,effect) =>
-    (r.position? dst).map (·, effect)
+theorem Projection.position_hit (r : Projection) (atPC : r.position? pc = some i) :
+    r.pcs[i]? = some pc := r.indexed pc i atPC
 
-theorem Projection.project (r : Projection) (fromPC : r.position? pc = some i)
-    (toPC : r.position? dst = some j) (step : Analysis.Bounds.Step g pc x dst y) :
-    Analysis.Bounds.Step (r.graph g) i x j y := by
-  obtain ⟨effect,member,taken⟩ := step
-  refine ⟨effect,?_,taken⟩
-  have original := r.indexed pc i fromPC
-  simpa [Projection.graph, Array.getElem?_map, original] using
-    (List.mem_filterMap.mpr ⟨(dst,effect),member,by simp [toPC]⟩ :
-      (j,effect) ∈ (g[pc]?.getD []).filterMap (fun (d,e) => (r.position? d).map (·,e)))
+theorem Projection.position_first (r : Projection) : r.position? r.first = some 0 := r.entry
 
-/-- A version's entry assumptions hold only until execution leaves that copy. -/
-inductive Projection.Path (r : Projection) (g : Analysis.Bounds.Graph) (initial : System.State) :
-    Nat → System.State → Prop where
-  | enter : Path r g initial r.first initial
-  | next : Path r g initial pc x → r.position? dst = some j →
-      Analysis.Bounds.Step g pc x dst y → Path r g initial dst y
-
-theorem Projection.Path.visit (path : Projection.Path r g initial pc x) :
-    ∃ i, r.position? pc = some i ∧ Analysis.Visit (Analysis.Bounds.Step (r.graph g)) initial i x := by
-  induction path with
-  | enter => exact ⟨0,r.entry,.entry⟩
-  | next _ dest step ih =>
-    obtain ⟨i,src,visit⟩ := ih
-    exact ⟨_,dest,.next visit (r.project src dest step)⟩
-
-/-- Guarded entries and internal copies keep the original PC as their label
-    within the chosen label space. -/
-def Projection.target (r : Projection) (header size : Nat) (gate hot : Bool) (pc dst : Nat) :=
-  let space := if hot then (if dst == header || r.contains dst then 1 else 0)
-               else if dst == header && pc != header && !r.contains pc then (if gate then 2 else 1) else 0
-  space * size + dst
+def Projection.target (r : Projection) := Analysis.LoopVersion.target r.contains
 
 end Vive.Core.Loops

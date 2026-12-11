@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-#include "vive_core.h"
+#include "vive_abi.h"
+#include <stdlib.h>
 #include <pthread.h>
 #include <stdatomic.h>
 
