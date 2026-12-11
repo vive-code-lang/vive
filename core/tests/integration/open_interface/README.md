@@ -51,9 +51,10 @@ bool ok = vive_run(&reader, (const uint8_t *)"abc", 3, &result);
 ```
 
 The table and its methods share one C translation unit. A foreign provider
-cannot reuse the table symbol, its `_view`, `_state` or `_type` aliases, its
-`_bind` function or a generated method or bridge name. Choose another table
-symbol or provider name if they overlap.
+cannot reuse the table symbol, the `VV_PLUGIN_` header guard for that symbol,
+the `_view`, `_state` or `_type` aliases, the `_bind` function or a generated
+method or bridge name. Choose another table symbol or provider name if they
+overlap.
 
 Include `vive_run.abi.h` and `vive_scale.abi.h` at file scope. For a dynamically loaded plugin, the [client](host.c) constructs the view with the table returned by `dlsym`.
 
