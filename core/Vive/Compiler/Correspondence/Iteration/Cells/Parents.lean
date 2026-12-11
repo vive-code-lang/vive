@@ -28,14 +28,8 @@ private theorem workerKeeps (found : g.findProc? name = some q) (local_ : q.decl
     (called : args[pos]? = some slot) (kept : constant q pos) : out[pos]! = before[slot]! := by
   obtain ⟨values,_,_,_,end_,prep,hist,_,rfl⟩ := reply.worker found local_
   change prepareCall before args ws = .ok (some (values,_)) at prep
-  have original : pos < values.size := (prepare_size prep).symm ▸ (List.getElem?_eq_some_iff.mp called).1
-  have bound : pos < end_.size := by rw [hist.frame_size,entrySlots,Array.size_append]; omega
   obtain ⟨_,path⟩ := traced hist
-  have held := fixed kept path
-  rw [entrySlots_arg original] at held
-  obtain ⟨prior,same⟩ := prepare_projection prep (List.mem_zipIdx_iff_getElem?.mpr called)
-  apply Provider.restored _ _ _ bound _ same
-  exact prior.imp_left (fun caller => by rw [CallInventory.value_eq_join,held,caller]; rfl)
+  exact restore_formal prep called (fixed kept path)
 
 def retains (graph : Checked) (root : Nat) (op : Op) : Bool :=
   Homes.stable op root || match op with

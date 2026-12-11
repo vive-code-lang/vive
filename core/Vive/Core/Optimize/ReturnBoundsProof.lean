@@ -3,6 +3,7 @@ import Vive.Core.Reference.Primitive
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Difference.Reference
 import Vive.Core.Optimize.Elision.Provider
+import Vive.Core.ByteInputsProof
 import Std.Data.TreeMap.Lemmas
 
 namespace Vive.Core.ReturnBounds
@@ -303,10 +304,10 @@ theorem retained_call (evidence : InputEvidence prog inputs)
     (child : History prog policy q (entrySlots q values) ret returned)
     (outside : i ∉ inputs.writes name args) :
     (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
-  apply ScalarInputs.restoreArgs_preserves_slot
+  apply Range.restore_preserves_slot
   intro j pair
   have kept := InputPlan.outside outside pair
-  exact ByteInputs.restores_formal prepared pair child (evidence.holds kept found child)
+  exact restore_formal prepared (List.mem_zipIdx_iff_getElem?.mp pair) (evidence.holds kept found child)
 
 def Includes (sup sub : Calls) : Prop := ∀ name b f, f ∈ sub name b → f ∈ sup name b
 

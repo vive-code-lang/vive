@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Grants.Delivery
 import Vive.Compiler.Correspondence.Framed.Windows.Prepare
-import Vive.Core.Reference.WindowCall
+import Vive.Core.Reference.Preparation
 
 /-! Each prepared formal receives the complete issued descriptor or
     the requested interval of that descriptor. Slice intervals are

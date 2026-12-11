@@ -3,7 +3,7 @@ import Vive.Core.Optimize.CallIndexProof
 import Vive.Core.Optimize.Elision.Retention
 import Vive.Core.Reference.Provider.Prefix
 import Vive.Core.CallFrameProof
-import Vive.Core.ByteInputsProof
+import Vive.Core.Reference.Preparation
 
 namespace Vive.Core.Reference.Provider
 
@@ -74,7 +74,8 @@ theorem entered_arg (prepared : prepareCall s args ws = .ok (some (actual,parent
 private theorem returns (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (kept : ∀ j, (i,j) ∈ args.zipIdx → returned[j]? = actual[j]?) :
     (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? :=
-  ScalarInputs.restoreArgs_preserves_slot _ _ _ fun j pair => ByteInputs.restores_input prepared pair (kept j pair)
+  Range.restore_preserves_slot _ _ _ fun j pair =>
+    restore_input prepared (List.mem_zipIdx_iff_getElem?.mp pair) (kept j pair)
 
 theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees supplied) : Held p inputs supplied := by
   refine ⟨grant,?_⟩

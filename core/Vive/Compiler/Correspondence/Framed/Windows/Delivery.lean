@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Windows.Prepare
-import Vive.Core.Reference.WindowCall
+import Vive.Core.Reference.Preparation
 
 /-! Connect the prepared window to the actual local worker and its
     reply. A bounds refusal is an ordinary successor of the caller,

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Transfers.Return
+import Vive.Core.Reference.Provider.ABI
 import Vive.Core.CallFrameProof
 import Vive.Analysis.Reachable
 
@@ -102,18 +103,12 @@ theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (cover : i ∈ xs → actual.size ≤ returned.size ∧ ∀ j : Nat, (i,j) ∈ xs.zipIdx →
       (∀ w ∈ ws, w.position ≠ j) → returned[j]! = actual[j]!) :
     (restoreArgs (moveArgs s xs) xs (restoreParents parents returned))[i]? = s[i]? := by
-  by_cases h : i ∈ xs
-  · obtain ⟨room,held⟩ := cover h
-    by_cases inside : i < s.size
-    · obtain ⟨j,pos⟩ := List.mem_iff_getElem?.mp h
-      rw [getElem?_pos s i inside,←getElem!_pos s i inside]
-      apply ByteInputs.call_restore (by rwa [moveArgs_size]) ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr pos,rfl⟩
-      rintro ⟨k,n⟩ at_ same
-      change k = i at same
-      subst k
-      exact restoration prepared room at_ (held n at_)
-    · rw [getElem?_neg s i inside,getElem?_neg _ i (by simpa [restoreArgs_size,moveArgs_size] using inside)]
-  · exact Range.call_other _ _ _ _ h
+  apply Range.restore_preserves_slot
+  intro j pair
+  have arg := List.mem_zipIdx_iff_getElem?.mp pair
+  obtain ⟨room,held⟩ := cover (List.mem_of_getElem? arg)
+  have bound : j < actual.size := by rw [prepare_size prepared]; exact (List.getElem?_eq_some_iff.mp arg).1
+  exact restore_retained prepared arg (Nat.lt_of_lt_of_le bound room) (held j pair)
 
 private theorem input_eq {actual returned : Slots} (inside : i < actual.size) (eq : returned[i]? = (entrySlots q actual)[i]?) :
     returned[i]! = actual[i]! := by
