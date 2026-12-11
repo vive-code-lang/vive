@@ -1,7 +1,7 @@
 import Vive.Compiler.Load
 import Vive.Core.Run
 import Vive.Core.WordDemand
-import Vive.Core.WordNarrow
+import Vive.Core.WordNarrow.Plan
 
 open Vive.Core
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.Live
+import Vive.Core.Requirements.Structural
 
 /-! Join two arrival states at a control-flow site. Equal slots preserve
     their identity; different read loans retain their possible parents. -/

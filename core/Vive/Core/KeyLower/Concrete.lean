@@ -1,5 +1,5 @@
 import Vive.Core.Check
-import Vive.Core.TypeLabel
+import Vive.Core.KeyLower.Symbols
 import Vive.Core.KeyProcedures
 import Vive.Core.KeyLower.Clone
 
@@ -15,24 +15,6 @@ structure ConcreteImage where
   privateNames : _root_.Std.HashSet String
   excludedFaults : _root_.Std.HashSet String
   keyName : Keys.Kind → Ty → String
-
-/-- The shortest underscore extension outside the entry's namespace. -/
-@[irreducible] def freshPrefix (entry : String) : String :=
-  let stem := "__vive_"
-  if entry.startsWith stem then
-    let suffix := entry.toList.drop stem.length
-    stem ++ String.mk ('_' :: suffix.takeWhile (· == '_'))
-  else stem
-
-/-- An independent link of a caller reaches only a subset of the key types.
-    Give the same operation on the same type the same name in either image. -/
-def keySymbol (entry : String) : Keys.Kind → Ty → String :=
-  let stem := freshPrefix entry
-  fun kind t => stem ++ "key_" ++ Identifier.sequence [kind.name, Naming.typeLabel t]
-
-def helperSymbol (entry : String) : String → String :=
-  let stem := freshPrefix entry ++ "lib_"
-  fun n => stem ++ n
 
 /-- A checked call may select a private worker from another module. Make
     its concrete name linkable until pruning restores visibility. Indirect
