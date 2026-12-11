@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Packages.Resolution
+import ViveProofs.Packages.Resolution.Priority
 import ViveProofs.Packages.Resolution.Catalog
 
 /-! For every request, the linker's concrete selector realizes the
