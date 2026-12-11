@@ -36,7 +36,7 @@ private def row (read : TokenReader α) : TokenReader (String × α) := fun ts =
 /-- The empty labeled statement ends one lap. The next label after
     the scoped loop stays in the token stream as its fallback. -/
 def Lap.parse (read : TokenReader α) : TokenReader (Lap α) := fun ts => do
-  let ts ← inline <| Scalar.Header.consume "for (uint64_t lap = 0; lap < laps; ++lap) {" ts
+  let ts ← Scalar.Header.consume "for (uint64_t lap = 0; lap < laps; ++lap) {" ts
   let (head,ts) ← Scalar.Parser.jump ts
   let (rows,.name next :: .symbol ":" :: .symbol ";" :: ts) := TokenReader.many (row read) ts | none
   let (changes,.symbol "}" :: ts) := TokenReader.many increment ts | none

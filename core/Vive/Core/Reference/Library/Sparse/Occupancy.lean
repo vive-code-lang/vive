@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Updating a sparse slot changes its total occupancy by the
     difference between the incoming and displaced counts. -/

@@ -65,7 +65,8 @@ def byteCell (t : Token) (s : Site) (col : ByteColumn) (index : String) (dest : 
   borrow s dst pos pool
 
 def findFamily (book : Token) : Compile CodeGroup := do
-  let some g := (← get).codes.group? book.text | problem book s!"unknown code family '{book.text}'"
+  let codes := (← get).codes
+  let some g := codes.group? book.text | problem book (codes.unknownFamily book.text)
   return g
 
 def memberValue (family : String) (group : CodeGroup) (key : Token) (mask := false) : Compile Nat :=

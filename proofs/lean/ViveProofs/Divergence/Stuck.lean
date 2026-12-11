@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Divergence.Matching
-import ViveProofs.Surface
+import ViveProofs.Surface.Traces
 import Vive.Core.Reference.Provider.Interruption
 import ViveProofs.Diagnostics.Linking.Frames
 

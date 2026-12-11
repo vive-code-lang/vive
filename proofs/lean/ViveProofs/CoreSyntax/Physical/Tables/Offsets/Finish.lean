@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Blocks
 import ViveProofs.CoreSyntax.Physical.Tables.Offsets.Build
 
 /-! The closing marker replaces an offset declaration by its

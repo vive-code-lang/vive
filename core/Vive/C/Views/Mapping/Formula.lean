@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Mapping.Method
 import Vive.C.Scalar.WordExpressions
-import Vive.Core.SSA.WordFacts.Definitions
+import Vive.Core.SSA.WordFacts.Domain
 
 /-! Recognize scalar word expressions in a packed kernel. Constants
     and initialized slots supply the operands. Return the exact
@@ -25,10 +25,10 @@ def Input.read : Expr → Option Input
   | _ => none
 
 inductive Operation where
-  | full (op : Core.Bin)
+  | full (op : Core.IR.Bin)
   | lowMask
 
-def Operation.bin : Operation → Core.Bin
+def Operation.bin : Operation → Core.IR.Bin
   | .full f => f
   | .lowMask => .band
 
@@ -50,7 +50,7 @@ def Formula.term : Formula → Expr
   | .read x => x.term
   | .binary op x y => op.term x.term y.term
 
-private def operation : Scalar.Binary → Option Core.Bin
+private def operation : Scalar.Binary → Option Core.IR.Bin
   | .add => some .add | .sub => some .sub | .mul => some .mul
   | .band => some .band | .bor => some .bor | .xor => some .xor
   | _ => none

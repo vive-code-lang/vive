@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Scope.Local
-import Vive.Source.Module
+import Vive.Source.Module.Files
 
 /-! The source loader discovers templates in captured files whose
     physical rows include a definition keyword. When paths repeat,

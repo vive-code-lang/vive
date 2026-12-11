@@ -47,7 +47,7 @@ private theorem drain_subset : k ∈ drain lookup back plan todo queued → k �
 
 /-- No successful claim can arise outside the discovered forwarding graph. -/
 theorem inferFrom_reached (hit : k ∈ inferFrom lookup needs) : Demanded lookup needs (formal k) := by
-  unfold inferFrom at hit
+  simp only [inferFrom,discoveryIndex_eq] at hit
   split at hit
   · simp at hit
   have found := drain_subset hit
@@ -73,7 +73,7 @@ theorem inferFrom_greatest_reached (discovery_ : discovery lookup needs = .ok wo
     obtain ⟨_,ok,subs⟩ := more _ h
     cases Except.ok.inj ok
     exact subs
-  simp only [inferFrom,nonempty,Bool.false_eq_true,↓reduceIte,discovery_,Except.toOption,Option.getD_some]
+  simp only [inferFrom,discoveryIndex_eq,nonempty,Bool.false_eq_true,↓reduceIte,discovery_,Except.toOption,Option.getD_some]
   exact drain_greatest valid closed_ initial _ ((exact_ _).mpr asked) contains
 
 theorem inferFrom_greatest (discovery_ : discovery lookup needs = .ok work) (asked : formal k ∈ needs)

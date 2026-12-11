@@ -14,14 +14,17 @@ def Instr.atCall? (bindings : List (String × Ty)) (pick : ProcInstance → Nat 
 def CheckedProc.firstCall? (q : CheckedProc) (types : List Ty) (pick : ProcInstance → Nat → Option α) : Option α :=
   (q.firstReachable? (Instr.atCall? (q.decl.params.zip types) pick)).toOption.join
 
+def CheckedProc.callLocation (q : CheckedProc) (pc : Option Nat) : String :=
+  let row := pc.bind (q.decl.body[·]?)
+  (row.map (·.location)).getD q.decl.location
+
 /-- On refusal, visit calls in the same PC order as `callSites`. Successful
     instantiations need only the cached requests. -/
 def Checked.methodError (p : Checked) (q : CheckedProc) (types : List Ty) (why : String) : String :=
   let caller := ProcInstance.mk q.decl.sourceName types
   let site := q.firstCall? types fun request pc =>
     if (p.selectMethod request).isOk then none else some (request,pc)
-  let row := site.bind fun (_,pc) => q.decl.body[pc]?
-  let location := (row.map (·.location)).getD q.decl.location
+  let location := q.callLocation (site.map Prod.snd)
   let missing : Option ProcInstance := do
     let (request,_) ← site
     guard (!(p.methods.select request).isOk)

@@ -2,6 +2,7 @@
 import Vive.Compiler.Rendered.Emitted
 import Vive.Compiler.Rendered.Decisions
 import Vive.Compiler.Optimization.Lowering
+import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Body
 
 /-!

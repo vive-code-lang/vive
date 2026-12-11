@@ -28,7 +28,7 @@ import std.words
 fn sum(src:span) -> result:word = words.total(src)?
 ```
 
-The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search.vive` to call Core procedures directly.
+The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search` to call Core procedures directly. The suffix `.vive` is optional on paths containing a slash.
 
 ## Choose a module and provider
 

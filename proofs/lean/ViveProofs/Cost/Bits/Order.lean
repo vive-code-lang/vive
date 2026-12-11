@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Finite height of sets of bit positions. The budget is their width
     even when an integer encoding is larger than a machine word. -/

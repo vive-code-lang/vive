@@ -17,6 +17,17 @@ private theorem carry (h : Contract p wait text eff) (args : q.args = p.args) (y
     simp only [Identity,Fresh,yes,no]
     exact id
 
+private theorem provider_names (frame : Vive.Source.Signature) :
+    (Vive.Frontend.providerFrame resolve leaf frame).formals.map Formal.name = frame.formals.map Formal.name := by
+  unfold Vive.Frontend.providerFrame
+  split <;> try rfl
+  simp only [Id.run,pure,Id.instMonad]
+  generalize eq : frame.entry.span _ = pair
+  obtain ⟨pre,slots⟩ := pair
+  have source := (cut_iff.mp eq).source
+  repeat' first | rfl | split
+  simp_all [Vive.Source.Signature.formals,List.filterMap_append]
+
 namespace Typed
 variable (typed : Typed v f d b p)
 include typed
@@ -27,7 +38,7 @@ theorem name : Types.Declaration b.procedure.name ⟨p.name,p.params,p.keyParams
 
 theorem parameters : p.args.map (·.name) = b.procedure.frame.formals.map Formal.name := by
   obtain ⟨_,_,c,_,_,_,_,_,_,rfl⟩ := typed
-  exact (entry_names _ _).trans c.formals.1
+  exact ((entry_names _ _).trans c.formals.1).trans (provider_names _)
 
 /-- Both exits retain the provider's declared results after any
     receiver origin is supplied to the indirect worker. -/

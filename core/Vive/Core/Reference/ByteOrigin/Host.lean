@@ -119,6 +119,6 @@ theorem Routed.object {repr : ObjectShape.Layout} (width : 0 < repr.size)
   intro v seen
   cases seen
   have bound : child.length ≤ child.length * repr.size := by simpa using Nat.mul_le_mul_left child.length width
-  exact ⟨parent,Present.here (readView read),⟨region,lower,by simp only [extent_one]; omega⟩⟩
+  exact ⟨parent,Present.here (readByteView_iff.mp read),⟨region,lower,by simp only [extent_one]; omega⟩⟩
 
 end Vive.Core.Reference.ByteOrigin

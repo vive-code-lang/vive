@@ -42,9 +42,9 @@ structure Plan (p : Checked) (q : CheckedProc) where
   next : Landing (env (phase := .more)) p q (layout.here q .more) 0 layout.pc (layout.state step previous) 0
   last : Completion (env (phase := .finish)) p (layout.here q .finish) 0 true (output step) 0
 
-private def plan? (p : Checked) (q : CheckedProc) (l : Layout) : Option (Plan p q) := do
+private def plan? (p : Checked) (q : CheckedProc) (l : Layout)
+    (enter : Adapter.Segment (env (phase := .start)) p q (entry env q input) 0 l.pc) : Option (Plan p q) := do
   let zero ← (reader p .skip).summarize? q input 0
-  let enter ← (reader p .start).prelude? q l.pc input
   let body := l.state current count
   let next ← (reader p .more).segment? q l.pc l.pc body (again := true)
   let step ← next.out.number? (.reg l.wordAt)
@@ -58,7 +58,7 @@ def select? (p : Checked) (q : CheckedProc) : Option (Plan p q) := do
       if let some enter := (reader p .start).prelude? q pc input then
         for slot in [:enter.out.size] do
           if enter.out[slot]! = .word current then
-            if let some plan := plan? p q ⟨enter.out.size,pc,slot,counter⟩ then return plan
+            if let some plan := plan? p q ⟨enter.out.size,pc,slot,counter⟩ enter then return plan
   none
 
 end Vive.Core.Reference.Library.TaskGroup.Repeated

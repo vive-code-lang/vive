@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
 import Vive.Source.Syntax
-import Vive.Compiler.Package.MaskDeltas
 import Vive.Core.Requirements.Uses
 import Vive.Core.Optimize.CallSummary
 
@@ -10,6 +9,10 @@ import Vive.Core.Optimize.CallSummary
     opens a body. Source and editable VIR always go through admission. -/
 namespace Vive.Compiler.Package
 open Core
+
+/-- One occupancy mask per instruction in the checked frame. -/
+def FrameMasks := Array Nat
+  deriving Inhabited
 
 structure Body where
   decl : Proc

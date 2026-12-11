@@ -21,6 +21,16 @@ refused: return err
 end
 '''
 
+# Sorting by start encounters b and c first. The source diagnostic should name a and d.
+OVERLAPS = '''private proc use in a:mutbytes b:mutbytes c:mutbytes d:mutbytes ok = err =
+  return ok
+end
+proc caller in buf:mutbytes ok = err =
+  call use buf[8,2] buf[0,2] buf[1,2] buf[9,2] ?
+  return ok
+end
+'''
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=CORE/'.lake/build/bin')
@@ -45,6 +55,7 @@ def main():
         source = src.read_text(); invalid = tmp/'invalid.vive'
         for text, reason in [
             (UNSAFE, 'window preflight and call refusal'),
+            (OVERLAPS, 'cannot prove buf[8,2] and buf[9,2] disjoint'),
             ((HERE/'split-at.vive').read_text().replace('buf[width,width] width ?', 'buf[0,width] width ?', 1),
              'cannot prove buf[0,width] and buf[0,width] disjoint'),
             *((source.replace('call lengths src[a,n] dst[b,m]', 'call lengths ' + views), 'duplicate slot in call')

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Policy.Binding.Redirect
+import ViveProofs.Diagnostics.SourceRows.Origin
 
 /-! In a program with parallel providers, each original worker
     remains in the inventory. A call at a join can refer to a

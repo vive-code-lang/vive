@@ -5,18 +5,12 @@ import Vive.Core.Reference.CallCustody
 namespace Vive.Core.Reference.SlotTransfer
 variable {s : Slots} {i j : Nat}
 
-def actuals (s : Slots) (xs : List Nat) : Slots := (xs.map (s[·]!)).toArray
-
-theorem prepare : prepareCall s xs [] = .ok (some (actuals s xs,[])) := rfl
-
-@[simp] theorem actuals_size (s : Slots) (xs : List Nat) : (actuals s xs).size = xs.length := by simp [actuals]
-
 theorem actuals_slot {xs : List Nat} (pos : xs[j]? = some i) (inside : i < s.size) :
-    (actuals s xs)[j]? = s[i]? := by
-  simp [actuals,List.getElem?_map,pos,inside,getElem!_pos s i inside]
+    (gatherArgs s xs)[j]? = s[i]? := by
+  rw [Range.gather_actual pos,getElem!_pos s i inside,getElem?_pos s i inside]
 
 theorem entered_slot {xs : List Nat} {q : CheckedProc} (pos : xs[j]? = some i) (inside : i < s.size) :
-    (entrySlots q (actuals s xs))[j]? = s[i]? := by
+    (entrySlots q (gatherArgs s xs))[j]? = s[i]? := by
   rw [entrySlots,Array.getElem?_append_left (by simpa using (List.getElem?_eq_some_iff.mp pos).1)]
   exact actuals_slot pos inside
 

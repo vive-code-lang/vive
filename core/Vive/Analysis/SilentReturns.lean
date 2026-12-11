@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Std.Data.DHashMap.Basic
 
 namespace Vive.Analysis.SilentReturns
 

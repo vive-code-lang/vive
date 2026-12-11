@@ -59,25 +59,28 @@ private def combine (unset : s.fixedAt k = false) (yes : Profiles (s.pick k true
     · obtain ⟨x,hx,eq⟩ := yes.covers cfg input
       exact ⟨x,no.kept x hx,eq⟩
 
-@[macro_inline] private def ask (s : Domain) (k : Test)
-    (done : ∀ t, Refines t s → t.uniform k → Build t f) : Build s f := fun prior =>
+/-- Combine two inhabited subdomains when a launch decision is open.
+    The consumer chooses whether to collect rows or check a proposition. -/
+abbrev Split (F : Domain → Type) :=
+  ∀ (s : Domain) (k : Test), s.fixedAt k = false → (∀ b, F (s.pick k b)) → F s
+
+@[macro_inline] private def ask (both : Split F) (s : Domain) (k : Test)
+    (done : ∀ t, Refines t s → t.uniform k → F t) : F s :=
   if h : s.fixedAt k = false then
-    let yes := done (s.pick k true) (picked h).1 (picked h).2 prior
-    let no := done (s.pick k false) (picked h).1 (picked h).2 yes.values
-    combine h yes no
-  else done s (fun _ x => x) (Domain.resolved (by simpa using h)) prior
+    both s k h fun b => done (s.pick k b) (picked h).1 (picked h).2
+  else done s (fun _ x => x) (Domain.resolved (by simpa using h))
 
 abbrev Ready (s : Domain) (tests : List Test) := ∀ k ∈ tests, s.uniform k
 
 theorem Domain.ready (known : tests.all s.fixedAt) : Ready s tests :=
   fun k hit => Domain.resolved (List.all_eq_true.mp known k hit)
 
-private def partition (s : Domain) (tests : List Test)
-    (done : ∀ t, Refines t s → Ready t tests → Build t f) : Build s f :=
+@[specialize] private def partition (both : Split F) (s : Domain) (tests : List Test)
+    (done : ∀ t, Refines t s → Ready t tests → F t) : F s :=
   match tests with
   | [] => done s (fun _ x => x) (by simp [Ready])
-  | k :: ks => ask s k fun r sub head =>
-    partition r ks fun t small rest =>
+  | k :: ks => ask both s k fun r sub head =>
+    partition both r ks fun t small rest =>
       done t (fun c m => sub c (small c m)) (by
         intro i mem
         rcases List.mem_cons.mp mem with rfl | hi
@@ -86,10 +89,16 @@ private def partition (s : Domain) (tests : List Test)
 
 /-- Continue in the current domain when every field is known. This is
 the path taken on successive iterations of a deterministic loop. -/
-@[macro_inline] def resolve (s : Domain) (tests : List Test)
-    (done : ∀ t, Refines t s → Ready t tests → Build t f) : Build s f :=
+@[macro_inline] def divide (both : Split F) (s : Domain) (tests : List Test)
+    (done : ∀ t, Refines t s → Ready t tests → F t) : F s :=
   if known : tests.all s.fixedAt then
     done s (fun _ x => x) (Domain.ready known)
-  else partition s tests done
+  else partition both s tests done
+
+@[macro_inline] def resolve (s : Domain) (tests : List Test)
+    (done : ∀ t, Refines t s → Ready t tests → Build t f) : Build s f :=
+  divide (F := fun t => Build t f) (fun _ _ unset visit prior =>
+    let yes := visit true prior
+    combine unset yes (visit false yes.values)) s tests done
 
 end Vive.Compiler.Service.Launch

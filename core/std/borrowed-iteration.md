@@ -165,7 +165,7 @@ A scoped type such as `VectorIter<T>@vec` names a particular view, including whe
 
 The checker verifies the association statically. Generated code passes the view alongside the position, without storing an anchor pointer inside the iterator. The declaration query reports the anchor type and the formal’s `loanFrom` view. An owning host export rejects a freestanding scoped position because it needs a live Vive view. The host fixture exercises a word-only position and an exportable control with its anchor removed. [Checker](../Vive/Core/Check.lean) · [Declaration query](../design/checked-declarations.md) · [Host export check](../bench/scoped-records/check_host.py)
 
-A read of one mutable child can stay live while you edit its disjoint sibling. If the write overlaps the read, the diagnostic names the borrowed child and the view holding the loan. [Clone into a disjoint child](../bench/clone-from-slice/README.md#clone-directly-into-a-mutable-child)
+A read of one mutable child can stay live while you edit its disjoint sibling. If the write overlaps the read, the diagnostic names the borrowed child and the view holding the loan. The final parentheses identify your procedure, the label or instruction number, and the operation Vive checked. [Clone into a disjoint child](../bench/clone-from-slice/README.md#clone-directly-into-a-mutable-child)
 
 ## Checking the implementations
 

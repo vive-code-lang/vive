@@ -94,14 +94,14 @@ theorem Realizes.read (h : Realizes g f s) (live : Holds f i true) :
 
 theorem Realizes.byteRegion (h : Realizes g f s) (kind : layout g.records (g.ty i) = .bytes)
     (read : readByteView s i = .ok v) : Resources.admits v.region := by
-  have value := (h.slot i).typed _ (view_slot read)
+  have value := (h.slot i).typed _ (readByteView_iff.mp read)
   rw [kind] at value
   cases value
   assumption
 
 theorem Realizes.textRegion (h : Realizes g f s) (kind : g.ty i = .host .text)
     (read : readByteView s i = .ok v) : Resources.text v := by
-  have value := (h.slot i).typed _ (view_slot read)
+  have value := (h.slot i).typed _ (readByteView_iff.mp read)
   rw [kind] at value
   cases value
   assumption

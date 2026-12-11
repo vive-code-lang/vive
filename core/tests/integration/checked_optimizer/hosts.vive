@@ -137,3 +137,13 @@ fn fill_cells edit dst:mutbytes source:bytes count:word
   bits = source.LE64[0]
   for i in ..count
     dst.LE64[i] = bits
+
+type Label = str
+type Items<T> = T[]
+type Price = word
+host Quote labels:Items<Label> price:Price
+
+fn price(val quote:Quote, val i:word, val label:Label): word
+  labels:Items<Label> := quote.labels
+  guard label == labels[i]
+  return quote.price

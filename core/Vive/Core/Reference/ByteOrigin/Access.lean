@@ -17,7 +17,7 @@ theorem element (backed : Interleaving.valid m (scale v size)) (fit : i < v.leng
 theorem Spans.region (proof : Spans p f m) (site : f.proc.code[f.pc]? = some (.step op y n))
     (mem : i ∈ uses op) (read : readByteView f.slots i = .ok v) (width : stride p f.proc i = size) :
     Interleaving.valid m (scale v size) := by
-  simpa only [span, width, extent_scale] using proof.valid site i mem v (Present.here (readView read))
+  simpa only [span, width, extent_scale] using proof.valid site i mem v (Present.here (readByteView_iff.mp read))
 
 /-- A new descriptor stays within its parent, measured in bytes on both sides. -/
 theorem Spans.objectView (proof : Spans p f m)

@@ -35,6 +35,21 @@ def Effect (n : ExclusiveSlices.Names) (children : List Child) (src out : Line) 
     measure children k dst rest src out
   | _ => out = src
 
+inductive Kind where
+  | fill | view | exchange | swap | reverse
+  deriving DecidableEq
+
+def Kind.verb : Kind → String
+  | .fill => "buffer.repeat"
+  | .view => "slice.view"
+  | .exchange => "slice.exchange"
+  | .swap => "slice.swap"
+  | .reverse => "slice.reverse"
+
 def calls := ["call","edit.call","split.call","ranges.call"]
+
+def verbs := [Kind.fill,Kind.view,Kind.exchange,Kind.swap,Kind.reverse].map Kind.verb
+
+def Inert (ln : Line) := ln.words.headD "" ∉ calls ∧ ln.words.headD "" ∉ verbs
 
 end ViveProofs.CoreSyntax.StorageOp.Early

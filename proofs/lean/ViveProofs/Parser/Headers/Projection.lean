@@ -2,9 +2,8 @@
 import ViveProofs.Parser.Headers.Permissions
 
 /-! The logical call contract projected onto a Core signature.
-    Edit and consumption claims are the named source markers in
-    declaration order. Unmarked input names select the read-only
-    formal positions in the checked Core frame. -/
+    An edit binds its physical slot, and a take names the consumed
+    input. Unmarked inputs select read-only formal positions. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface.Frame (PlaceTypes)
 open Vive.Surface.Frame.Logical (Parameter Ports Schema)
@@ -14,7 +13,7 @@ def namesWith (xs : List Parameter) (mode : String) :=
   (xs.filter (·.mode == mode)).map Parameter.name
 
 def contract (p : Ports) : LogicalCall :=
-  {edits := namesWith p.declared "edit", consumed := namesWith p.declared "take",
+  {consumed := namesWith p.declared "take",
    defaults? := Schema.inputDefaults? p.declared,
    inputPaths? := Schema.inputPaths? (p.declared.filter (·.mode != "out")),
    success := p.outputs.map Parameter.name, failure := p.failure.map Prod.fst}
@@ -31,7 +30,7 @@ private theorem filter_mark (xs : List Parameter) (mark : String) (live : mark �
 theorem logical_contract (p : Ports) (d : PlaceTypes) (frame : Signature) :
     ((p.schema d).enrich frame).logical = some (contract p) := by
   simp only [Schema.enrich,Schema.taken,Ports.schema,contract,namesWith]
-  rw [filter_mark _ _ (by decide),filter_mark _ _ (by decide)]
+  rw [filter_mark _ _ (by decide)]
 
 theorem input_marker (p : Ports) (d : PlaceTypes) (n : String) :
     n ∈ ((p.schema d).inputs.filter (·.mode.isEmpty)).map Parameter.name ↔
@@ -54,7 +53,15 @@ private theorem slot_mode (h : Schema.slot s x vacant = .slot f) :
     f.name = x.name ∧ (f.mode = .read ↔ vacant = false ∧ x.mode.isEmpty) := by
   unfold Schema.slot at h
   cases h
-  cases vacant <;> cases empty : x.mode.isEmpty <;> simp [empty] <;> split <;> simp
+  cases vacant <;> cases empty : x.mode.isEmpty <;>
+    by_cases val : x.mode = "val" <;> by_cases edit : x.mode = "edit" <;> simp [empty,val,edit]
+
+theorem edit_slot (h : Schema.slot s x vacant = .slot f) : f.mode = .edit ↔ x.mode = "edit" := by
+  unfold Schema.slot at h
+  cases h
+  by_cases edit : x.mode = "edit"
+  · simp [edit,show "edit".isEmpty = false by decide]
+  · by_cases val : x.mode = "val" <;> cases empty : x.mode.isEmpty <;> cases vacant <;> simp [val,empty,edit]
 
 private theorem input_access {p : Ports} (valid : Legal (p.schema d)) (member : f ∈ (p.schema d).frame.formals) :
     f.mode = .read ↔ ∃ x ∈ p.declared, x.mode.isEmpty ∧ x.name = f.name := by

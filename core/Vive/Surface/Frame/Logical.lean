@@ -203,7 +203,7 @@ def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Toke
     let t := ts[i]
     let prev := if i == 0 then "" else ts[i-1]!.text
     if ![".","::"].contains prev then
-      if groups.widths.contains t.text then
+      if groups.widths.contains t.text && !operandLabelAt ts i then
         if let some (name,stop) := member? groups ts (i+1) t.text then
           let value := {t with text := name, width := ts[stop-1]!.endColumn - t.column}
           return ← write path scopes ts (max stop (i+1)) (out.push value)
@@ -231,7 +231,7 @@ end InputGroup
 def prepareBody (path : String) (tokens : Array Token) (tables : Family.Scope) (names : List CodeSelection) (h : Header := default) :
     Except String ScopedBody := do
   let (groups,scopedBody) ← CodeScope.read path tokens tables.codes names
-  let expanded ← Static.prepare tables path (placeCalls scopedBody)
+  let expanded ← Static.expandWithQueries tables path (placeCalls scopedBody)
   let rules ← ResultRules.expand path expanded.tokens
   let qualified ← CodeScope.resolve path groups (← InputGroup.bind path h (selectPaths rules))
   let result ← normalizeBody path (← Layout.read path (markedInputs qualified) tables.codes)
