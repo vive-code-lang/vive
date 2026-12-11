@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.SelectStep
 import Vive.Core.Reference.Interleaving.Waiting.Network.Visit
 
 /-! A native reply follows its declared branch. A provider delay
@@ -29,22 +30,10 @@ private theorem activity {w : World} {a : Activation} (live : Ready plan id w.pr
 
 private theorem selects :
     Observes plan id cfg (Suspends driver) (fun x : World × σ => x.1.protocols) (Hosted.select driver p cfg policy permit) := by
-  rintro a ⟨w,h⟩ d q t ⟨v,after⟩ live move
-  unfold Hosted.select at move
-  have either {test : Bool} {l r x : Result (Scheduler.Task × World × σ)}
-      (ok : (if test then l else r) = x) : l = x ∨ r = x := by
-    split at ok <;> first | exact .inl ok | exact .inr ok
-  rcases either move with ran | ran
-  · cases step : Scheduler.active p cfg {policy with admitParallel := false} a w <;> simp [step,Except.map] at ran
-    obtain ⟨eq,next,_⟩ := ran
-    rw [←eq,←next]
-    exact ordinaryVisit live step
-  · unfold Hosted.advance at ran
-    cases step : Hosted.observe driver p cfg policy a w h <;> simp [step,Except.map] at ran
-    rename_i result
-    obtain ⟨_,act⟩ := result
-    cases ran
-    exact activity live act
+  rintro a ⟨w,h⟩ d q t ⟨v,after⟩ live ran
+  cases Hosted.select_step ran with
+  | refused site optional _ => exact ordinaryVisit live (Hosted.refusedFork (policy := policy) site optional)
+  | advanced _ event => exact activity live event
 
 theorem hosted {w : World × σ} (ready : Ready plan id w.1.protocols d q t) (live : ongoing t)
     (ran : Hosted.step driver p cfg policy tick w t allow = .ok (u,v)) :
