@@ -54,26 +54,36 @@ private def payload (arg : Input) (ty : String) (checked : Bool) : Read String :
   discard <| arg.payload out checked
   retainField arg.term.site ty out
 
+def recordItems (site : Site) (args : List Input) (ty : String) (record : Surface.Frame.NamedConstructor) :
+    Read (String × List (Input × String)) := do
+  let ctx ← read
+  let s ← get
+  let expand := fun fields defaults => do
+    let target := Surface.Frame.constructorCall? defaults
+    let args ← liftM (Input.constructorOperands site defaults fields args)
+    let args ← liftM (Input.grouped (inputGroups ctx) target args fields (·.1) (fun _ _ => "") (visibleInput s))
+    let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
+      let field ← liftM <| Input.inferred s.scope.fieldNames (sourceFields ctx s) args gap.term.site target (visibleInput s)
+      liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "") true) Input.spelling)
+      else pure args
+    unless fields.length = args.length do throw "wrong number of constructor fields"
+    pure args
+  let shapes := ctx.source.environment.shapes
+  let lookup := fun n => shapes.placeType? s.types (s.scope.names.place n)
+  record.prepare ty ctx.calls expand (fun arg => shapes.placeEvidence lookup arg.term) (·.typeHint true)
+
 def construct (site : Site) (key : String) (args : List Input)
     (expected dst : Option String) (checked := false) : Read String := do
   let expected := (← dst.mapM typeOf).join <|> expected
   let some (ty, layout) ← constructorType? key expected | throw s!"unknown value constructor '{key}'"
-  let (tag, items) ← match layout with
-    | .named tag =>
-      let (fields,defaults) ← liftM ((← read).source.environment.shapes.constructorFields ty tag)
-      let target := Surface.Frame.constructorCall? defaults
-      let args ← liftM (Input.constructorOperands site defaults fields args)
-      let args ← liftM (Input.grouped (inputGroups (← read)) target args fields (·.1) (fun _ _ => "") (visibleInput (← get)))
-      let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
-        let field ← liftM <| Input.inferred (← get).scope.fieldNames (sourceFields (← read) (← get)) args gap.term.site target (visibleInput (← get))
-        liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "") true) Input.spelling)
-        else pure args
-      unless fields.length = args.length do throw "wrong number of constructor fields"
-      pure (tag, args.zip (fields.map Prod.snd))
+  let (ty, tag, items) ← match layout with
+    | .named record =>
+      let (ty,items) ← recordItems site args ty record
+      pure (ty,record.tag,items)
     | .elements n elem =>
       unless args.length = n ∧ args.all (fun x => !Surface.Frame.rangeArgument x.term) do
         throw "expected one positional expression for each array element"
-      pure (none, args.map (·, elem))
+      pure (ty,none, args.map (·, elem))
   let places ← stageOperands <| items.mapM fun (arg, element) => payload arg element checked
   let moves := items.any fun (arg,_) => (Surface.Frame.movedField? arg.term).isSome
   let target := Surface.Frame.constructorDestination? ty expected dst moves

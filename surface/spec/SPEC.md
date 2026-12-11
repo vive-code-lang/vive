@@ -1451,6 +1451,21 @@ from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.
 
+A named generic record constructor can infer its type arguments. With
+`struct Pair<T> left right:T` and `n:u16`, `p := Pair(7, n)` creates
+a `Pair<u16>`. The constructor uses explicit type arguments when
+present. Otherwise a declared destination can determine the type,
+including through a transparent alias. Without that context, Vive
+expands field names, ranges and defaults, then matches declared places
+to their field types by the same structural rule as a generic call.
+For parameters still undetermined, it uses the ordinary types of the
+remaining field expressions. For example, `Pair(7, 8)` infers
+`Pair<word>`. Repeated bindings must agree. If a parameter is absent
+from all fields or the types conflict, supply the full type list or
+declare the destination type. Inference evaluates no field and leaves
+transfers and refusals unchanged.
+[Examples and refusals](../../core/tests/integration/source_forms/logical_calls/constructors.py)
+
 For a destination of type `T[n]`, `[v0, v1, ...]` and `.(v0, v1, ...)`
 take exactly `n` positional expressions, in increasing index order. A
 nested field, parameter, result or concrete alias can supply the

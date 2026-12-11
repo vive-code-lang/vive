@@ -816,8 +816,13 @@ operand immediately after the range replaces that field's read. Put
 multiple overrides in declaration order.
 
 When a result, field or argument already declares the record type,
-write `.(…)` to use that type. Keep the name when the constructor
-supplies the type, as in `row := Sample<word>(17, .., 2)`.
+write `.(…)` to use that type. To bind a fresh local, keep the name.
+With `low` and `high` both declared `u16`, `row := Sample(17, .., 2)`
+creates a `Sample<u16>`. A typed place can also determine a literal's
+type in another field. If the places leave a parameter open, Vive uses
+the ordinary types of the remaining expressions. Specify the type
+arguments when they conflict or a parameter has no field.
+
 Add `?` to check integer fields against their declared ranges.
 
 ```vive
