@@ -1,18 +1,15 @@
 # A bounded split has no reverse-next operation. These markers carry no data.
 private record SplitBothEnds
 private record SplitAtMost
-private record SplitBounds first:word end:word left:word reverse:word capped:word
+private record SplitBounds first end left reverse capped:word
 private record SliceSplit<T,D> anchored slice<T> bounds:SplitBounds
-private record SplitScan<T,D> anchored slice<T> bounds:SplitBounds position:word back:word matched:word
-private record SplitProbe<T,D> anchored slice<T> bounds:SplitBounds index:word back:word
+private record SplitScan<T,D> anchored slice<T> bounds:SplitBounds position back matched:word
+private record SplitProbe<T,D> anchored slice<T> bounds:SplitBounds index back:word
 
 places: word
 
-places it:SliceSplit<T,D>@data
-places scan:SplitScan<T,D>@data
-places needle:ref<T>
-places data:slice<T>
-places part:slice<T>@data
+places it:SliceSplit<T,D>@data scan:SplitScan<T,D>@data
+places needle:ref<T> data:slice<T> part:slice<T>@data
 
 private fn split_open<T,D> edit data, limit rev cap -> it
   let bounds:SplitBounds

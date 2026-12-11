@@ -31,6 +31,18 @@ def check():
     assert {(u["procedure"], u["types"][0]["name"], u["position"]) for u in duties
             if u["kind"] == "sharedBank"} == {("deliver", "T", 1), ("deliver", "T", 2)}
 
+    # Worker names in requirements must resolve to the same visible declaration.
+    def calls(row):
+        return {(u["kind"], u["procedure"]) for u in row["requirements"] if "procedure" in u}
+
+    for within, hidden in [(False, ("selectedCall", "pair")), (True, ("workerSafe", "hidden"))]:
+        pair = declarations(HERE / "workers.vive", within=within)["pair"]
+        assert calls(pair) == {("workerSafe", "inspect"), hidden}
+
+    local = declarations(HERE / "shadow.vive", within=True)
+    assert calls(local["local_pair"]) == {("workerSafe", "inspect")}
+    assert calls(local["pair"]) == {("selectedCall", "pair")}
+
     # Only the stored parameter needs a C representation. Label is phantom.
     layout = declarations(HERE.parent / "objects/packets.vive", within=True)
     pattern, = layout["plain_rows"]["requirements"]
@@ -72,6 +84,16 @@ def check():
         bad.write_text(source.read_text().replace("call even unused v n h", "call even v unused n h"))
         failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)
         assert failure.returncode == 1 and "call 'even': 'Ticket' does not satisfy the key bound" in failure.stderr
+
+        # A mutable child lowers to an adapter. Name the operation the caller can edit.
+        bad.write_text("""places child:mutslice<T>
+private fn visit<T,K> edit child
+  return
+fn caller<T> edit child
+  visit(..)?
+""")
+        failure = subprocess.run([BIN / "vive", "check", bad], text=True, capture_output=True)
+        assert failure.returncode == 1 and "'visit'" in failure.stderr and "'K'" in failure.stderr
 
         # A fixed signature bound also applies to the concrete fallback body when
         # a different tuple has an override and the call went through an open wrapper.

@@ -1,0 +1,16 @@
+interface Read
+  type Item
+  fn item [deadlock_free](self:ref<Self>) -> value:ref<Item>@self
+
+record Cell<T> payload:T
+
+fn payload<U>(x:ref<Cell<U>>) -> value:ref<U>@x = &x.payload
+
+impl<T> Read for Cell<T>
+  type Item = T
+  item = payload
+
+fn helper(x:ref<Cell<word>>) -> value:ref<word>@x = &x.payload
+fn special(x:ref<Cell<word>>) -> value:ref<word>@x = helper(x)?
+
+bind payload<word> special

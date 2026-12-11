@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.CallInputs
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
 
-private def stageFields (build : Read (List String)) : Read (List String) := do
+def stageOperands (build : Read α) : Read α := do
   let enclosing := (← get).scope
   let operands ← build
   modify fun s => {s with scope.closing := enclosing.closing, scope.rescue := enclosing.rescue,
@@ -36,14 +36,13 @@ def zero (s : Site) (layout : Surface.Frame.ZeroShape) (dst : Option String := n
     let again ← label
     effect s "array.begin" [cursor]
     mark s again
-    discard <| stageFields do
+    stageOperands do
       discard <| retainField s storage cursor
       let item ← retainField s child.ty (← zero s child)
       effect s "prefix.put" [cursor,item] .propagate
-      return []
     effect s "array.close" [out,cursor] (.otherwise again)
   | .record _ members =>
-    let fields ← stageFields <| members.mapM fun child => do
+    let fields ← stageOperands <| members.mapM fun child => do
       retainField s child.ty (← zero s child)
     effect s "pack" (out :: fields)
   return out
@@ -75,7 +74,7 @@ def construct (site : Site) (key : String) (args : List Input)
       unless args.length = n ∧ args.all (fun x => !Surface.Frame.rangeArgument x.term) do
         throw "expected one positional expression for each array element"
       pure (none, args.map (·, elem))
-  let places ← stageFields <| items.mapM fun (arg, element) => payload arg element (checked && tag.isNone)
+  let places ← stageOperands <| items.mapM fun (arg, element) => payload arg element checked
   let moves := items.any fun (arg,_) => (Surface.Frame.movedField? arg.term).isSome
   let target := Surface.Frame.constructorDestination? ty expected dst moves
   let x ← target.elim (temporary ty) pure

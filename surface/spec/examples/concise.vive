@@ -1,0 +1,6 @@
+module concise;
+domain N = 0..10;
+
+twice(n) => n+n;
+pub run(n:N) -> N => twice(n);
+pub quotient(n d:N) -> N => if d == 0 then n else n/d;

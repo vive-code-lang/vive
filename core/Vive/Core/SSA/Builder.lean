@@ -1,94 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
 import Vive.Core.SSA.IR
-import Vive.Core.SSA.Search
+import Vive.Core.SSA.Index
 import Vive.Core.ValueInputs
-import Vive.ControlFlow
+import Vive.ControlFlow.Reachable
 
 /-! Index the definitions and predecessor edges used to name frame values. -/
 namespace Vive.Core.SSA.Builder
-
-inductive Definition where
-  | value (v : Value)
-  | copy (source : Nat)
-  deriving Inhabited
-
-structure SlotEffect where
-  read : Bool := false
-  yes : Option Definition := none
-  no : Option Definition := none
-
-private abbrev Changes := List (Nat × Definition)
-
-private abbrev effectsOf (reads : List Nat) (yes no : Changes) (i : Nat) : SlotEffect :=
-  ⟨reads.contains i, yes.lookup i, no.lookup i⟩
-
-private abbrev Slots (reads : List Nat) (yes no : Changes) :=
-  {table : Std.HashMap Nat SlotEffect // ∀ i, table.getD i {} = effectsOf reads yes no i}
-
-private theorem contains_insert (reads : List Nat) (i j : Nat) :
-    (reads.insert i).contains j = (i == j || reads.contains j) := by
-  exact Bool.eq_iff_iff.mpr (by simp [List.mem_insert_iff,eq_comm (a:=j) (b:=i)])
-
-private def Slots.read (s : Slots reads yes no) (i : Nat) : Slots (reads.insert i) yes no :=
-  ⟨s.val.insert i {s.val.getD i {} with read := true}, by
-    intro j
-    simp only [Std.HashMap.getD_insert,s.property,effectsOf,contains_insert]
-    by_cases h : i = j
-    · subst j; simp
-    · simp [h]⟩
-
-private def Slots.write (s : Slots reads yes no) (ok : Bool) (i : Nat) (v : Definition) :
-    Slots reads (if ok then (i,v)::yes else yes) (if ok then no else (i,v)::no) :=
-  let entry := s.val.getD i {}
-  ⟨s.val.insert i (if ok then {entry with yes := some v} else {entry with no := some v}), by
-    intro j
-    simp only [Std.HashMap.getD_insert,entry,s.property,effectsOf]
-    by_cases h : i = j
-    · subst j; cases ok <;> simp
-    · have h' : (j == i) = false := by simp [Ne.symm h]
-      cases ok <;> simp [h,h',List.lookup_cons]⟩
-
-structure SiteEffects where
-  reads : List Nat := []
-  success : List (Nat × Definition) := []
-  refusal : List (Nat × Definition) := []
-  private slots : Option (Slots reads success refusal) := none
-  deriving Inhabited
-
-private def wide (arity : Nat) : Bool := arity ≥ 64
-
-/-- Wide calls query the same slots for read insertion, reaching definitions
-    and operand binding. Short instructions keep their ordered lists alone. -/
-def SiteEffects.start (width : Nat) : SiteEffects :=
-  { slots := if wide width then some ⟨.emptyWithCapacity width, by simp [effectsOf]⟩ else none }
-
-abbrev SiteEffects.withSlot (s : SiteEffects) (i : Nat) (f : SlotEffect → α) := f (effectsOf s.reads s.success s.refusal i)
-
-@[inline] private def indexedSlot (s : SiteEffects) (i : Nat) (f : SlotEffect → α) :=
-  match s.slots with
-  | none => s.withSlot i f
-  | some t => f (t.val.getD i {})
-
-@[csimp] private theorem slot_eq : @SiteEffects.withSlot = @indexedSlot := by
-  funext α s i f
-  unfold indexedSlot
-  cases s.slots with
-  | none => rfl
-  | some t => exact congrArg f (t.property i).symm
-
-def SiteEffects.read (s : SiteEffects) (i : Nat) :=
-  {s with reads := if s.withSlot i (·.read) then s.reads else i :: s.reads, slots := s.slots.map (Slots.read · i)}
-
-def SiteEffects.write (s : SiteEffects) (ok : Bool) (i : Nat) (v : Definition) :=
-  if ok then {s with success := (i,v) :: s.success, slots := s.slots.map (Slots.write · true i v)}
-  else {s with refusal := (i,v) :: s.refusal, slots := s.slots.map (Slots.write · false i v)}
-
-def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
-  match exit with
-  | .success => s.withSlot i (·.yes)
-  | .refusal => s.withSlot i (·.no)
-  | .preflight => none
 
 /-- Size, alignment and view stride can change when a generic body is
     specialized. Only an explicit word assignment promises a stable literal. -/
@@ -104,7 +21,7 @@ private structure Retained where
 private abbrev retain (_width : Nat) (positions : List Nat) : Retained := ⟨positions.contains⟩
 
 private def retainedSet (width : Nat) (positions : List Nat) : Retained :=
-  if wide width && !positions.tail.isEmpty then
+  if SiteEffects.wide width && !positions.tail.isEmpty then
     let set := Std.HashSet.ofList positions
     ⟨set.contains⟩
   else retain width positions
@@ -115,6 +32,17 @@ private def retainedSet (width : Nat) (positions : List Nat) : Retained :=
   split
   · exact congrArg Retained.mk (funext fun _ => Std.HashSet.contains_ofList.symm)
   · rfl
+
+/-- Shared references and retained inputs keep their names. Other actuals
+    publish a result or become vacant on each exit. -/
+def SiteEffects.argument (effects : SiteEffects) (pc i : Nat) (f : Formal) (preserved : Bool) :=
+  if preserved then
+    if f.input then effects.read i else effects
+  else
+    let result := fun (ok : Bool) =>
+      let live := f.occupied (if ok then .success else .refusal)
+      Definition.value (if live then .result pc i ok else .vacant)
+    effects.define i f.input (result true) (result false)
 
 def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     (returns : List Nat) (cleanup : Thunk (List Nat)) (calls : Signatures) (retained : String → List Nat) : SiteEffects := Id.run do
@@ -127,11 +55,7 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     let mut effects := SiteEffects.start formals.size
     for (i,j) in args.zipIdx do
       let f := formals[j]!
-      if f.input then effects := effects.read i
-      unless f.sharedReference || kept.contains j do
-        for ok in [true,false] do
-          let live := f.occupied (if ok then .success else .refusal)
-          effects := effects.write ok i (.value (if live then .result pc i ok else .vacant))
+      effects := effects.argument pc i f (f.sharedReference || kept.contains j)
     for win in windows do
       for a in [win.start,win.count] do
         if let .reg i := a then effects := effects.read i
@@ -143,7 +67,7 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     | _ => .value (.result pc i true)
   -- Primitive operands write only the success edge and never need a table.
   let read := fun (s : SiteEffects) i => inline ({s with slots := none}.read i)
-  let write := fun (s : SiteEffects) i v => inline ({s with slots := none}.write true i v)
+  let write := fun (s : SiteEffects) i v => {s with success := (i,v)::s.success, slots := none}
   let slot := fun (s : SiteEffects) role i => match role with
     | .read | .address => read s i
     | .write => write s i (value i)
@@ -155,15 +79,6 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     | .reg i => read s i
     | .lit _ => s
   return op.foldOperands {} slot word
-
-structure CFG where
-  entry : Array Bool
-  fixedInputs : Array Bool
-  effects : Array SiteEffects
-  predecessors : Array (List Edge)
-  sharedIncoming : Array Edge
-  heads : Array Nat
-  writes : Array (Array (Nat × Definition))
 
 /-- Entry slots whose names survive every indexed write. -/
 def unchangedInputs (entry : Array Bool) (effects : Array SiteEffects) : Array Bool := Id.run do
@@ -214,10 +129,6 @@ def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array Si
   let incoming := sharedEdges code.size preds effects
   return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
 
-/-- Find the last write before a use, within its own basic block. -/
-def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) :=
-  latest? cfg.writes[slot]! head pc
-
 def returned (d : Proc) : Core.Instr → List Nat :=
   let formals := d.args.zipIdx
   let onExit := fun ok => Thunk.mk fun _ =>
@@ -228,10 +139,7 @@ def returned (d : Proc) : Core.Instr → List Nat :=
   fun
     | .ret true => onSuccess.get | .ret false => onRefusal.get | _ => []
 
-def cleanup (d : Proc) :=
-  let slots := d.slots.toArray
-  Thunk.mk fun _ => slots.toList.zipIdx.filterMap fun (s,i) =>
-    if (s.ty == .word || s.ty == .owner) && !ValueInputs.retained d i then some i else none
+def cleanup (d : Proc) := Thunk.mk fun _ => ValueInputs.cleanup d
 
 def active (code : Array Core.Instr) :=
   (Vive.ControlFlow.reachable code.size fun pc =>

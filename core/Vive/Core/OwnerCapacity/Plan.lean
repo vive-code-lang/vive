@@ -1,5 +1,5 @@
 import Vive.Core.OwnerHeaders.Effects
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Solver
 
 /-! Track the minimum capacity of live owners across a procedure. -/
 namespace Vive.Core.OwnerCapacity

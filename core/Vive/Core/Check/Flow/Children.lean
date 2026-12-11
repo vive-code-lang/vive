@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Effects
 import Vive.Core.Check.Flow.Lending
 
 /-! A slice opened over the declared register bounds receives a
@@ -19,7 +20,6 @@ theorem Parents.slice (parent : Parents c g) (windows : c.decl.childWindows = g.
       s.setIfInBounds dst (Typing.writeState g (.openSlice dst src first count) dst) := by
     cases first <;> cases count <;> rfl
   simp only [transfer,bind_assoc,pure_bind,raw,same] at ran
-  obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨_,_,ran⟩ := bind_ok ran

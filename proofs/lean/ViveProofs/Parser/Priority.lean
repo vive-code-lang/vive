@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import ViveProofs.Parser.Cursor
 import ViveProofs.Grammar.Lexer.Locations
 
@@ -27,6 +28,17 @@ theorem priority_mem (h : 0 < priority name) : (name, priority name) ∈ precede
     have same := List.find?_some eq
     cases beq_iff_eq.mp same
     simpa only [priority, eq, Option.map_some, Option.getD_some] using List.mem_of_find?_eq_some eq
+
+theorem numeric_iff : (IntegerOp.parse? word).isSome ↔ 5 ≤ priority word := by
+  constructor
+  · intro hit
+    unfold IntegerOp.parse? at hit
+    split at hit <;> try decide +kernel
+    unfold IntegerOp.shift? at hit
+    split at hit <;> first | decide +kernel | contradiction
+  · intro h
+    have all : ∀ row ∈ precedences, 5 ≤ row.2 → (IntegerOp.parse? row.1).isSome := by decide +kernel
+    exact all _ (priority_mem (by omega)) h
 
 theorem priority_iff (h : 0 < p) : priority name = p ↔ (name,p) ∈ precedences := by
   constructor

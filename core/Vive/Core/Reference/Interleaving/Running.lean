@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Worker
-import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.Scheduler.Execution
 import Vive.Core.Reference.ParallelReturn
+import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.Reference.Interleaving
 open Scheduler (Activation World Task)

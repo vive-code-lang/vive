@@ -38,24 +38,14 @@ theorem issued_policy {p : Checked} (read_ : p.callRestrictions [] .noFault = .o
   obtain ⟨ok,calls,got,free⟩ := closed q h outside
   have local_ : q.LocalBody := by simpa [body,CheckedProc.LocalBody] using declared
   have atPC := visit q h pc local_ active (Array.getElem?_eq_some_iff.mp read).choose
-  have allowed := CallPolicy.allows_site local_ atPC read ok
-  cases ins with
-  | fault => exact Bool.false_ne_true ((explicit_ q h pc active read).symm.trans allowed)
-  | ret _ | jump _ => contradiction
-  | step op y n =>
-    cases op with
-    | call name ts args ws =>
-      have used : q.Invokes name ts := .inl ⟨local_,pc,args,ws,y,n,atPC,read⟩
-      have no := free _ ((CheckedProc.callSites_iff got).mpr used)
-      simp [Instr.faultArgsWith,←Std.HashSet.mem_iff_contains,no] at fault
-    | _ =>
-      try contradiction
-      all_goals simp [CallPolicy.allowed,Instr.faultArgs,Instr.faultArgsWith] at allowed fault
-      all_goals contradiction
+  have actual (isFault : ins = .fault) := explicit_ q h pc active (isFault ▸ read)
+  obtain ⟨_,_,invoked,excluded⟩ := CallPolicy.faulting_callee ok local_ atPC read actual fault
+  exact free _ ((CheckedProc.callSites_iff got).mpr invoked) (Std.HashSet.mem_iff_contains.mpr excluded)
 
 theorem named_policy {p : Checked} (reported : p.faultingProcs = .ok names)
     (visit : Visits p n) (cb : Callbacks p) (explicit_ : VisibleFaults p n) :
     Faults.Policy p n (.ofList names) := by
+  rw [Checked.faultingProcs_eq] at reported
   obtain ⟨r,issued,done⟩ := Result.bind_ok reported
   cases Except.ok.inj done
   rw [←(Checked.restrictions_closed issued).1]
@@ -64,8 +54,7 @@ theorem named_policy {p : Checked} (reported : p.faultingProcs = .ok names)
 theorem Inference.report (r : Inference p [] seeds table) :
     p.faultingProcs = .ok r.faults.names ∧ r.faults.blocked = .ofList r.faults.names := by
   refine ⟨?_,(Checked.restrictions_closed r.effects).1⟩
-  unfold Checked.faultingProcs
-  rw [r.effects]; rfl
+  rw [Checked.faultingProcs_eq,r.effects]; rfl
 
 /-- The least active fault set justifies all retained-slot disposals.
     Active instructions need only be feasible; syntactically present

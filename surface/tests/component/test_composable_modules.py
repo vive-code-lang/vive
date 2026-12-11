@@ -154,6 +154,24 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
                     files={path.name: changed})
         self.assertEqual(caught.exception.code, 'S_RESOURCE')
 
+    def test_underscore_owner_survives_payload_wildcards(self):
+        path = HERE / 'resident.vive'
+        options = dict(path=str(path), provider=str(HERE / 'resident-provider.vive'),
+                       source=path.read_text().replace('other', '_'))
+        sites = request('authoring-sites', entry='run', **options)
+        self.assertIn('_', [binding['name'] for binding in sites['bindings']])
+        for value, expected in [(217, 222), (7, 0)]:
+            result = request('run', entry='get', inputs=[11, value, 11], **options)
+            self.assertEqual(result['observation'], {'status': 'ok', 'value': expected})
+
+    def test_loop_index_shadows_a_consumed_owner(self):
+        path = HERE / 'resident.vive'
+        source = path.read_text().replace('return Ok(result);',
+            'for other in 0..N(2) { if other == 1 { return Ok(Absent()); } } return Ok(result);')
+        result = request('run', path=str(path), provider=str(HERE / 'resident-provider.vive'),
+                         source=source, entry='get', inputs=[11, 217, 11])
+        self.assertEqual(result['observation'], {'status': 'ok', 'value': 1})
+
     def test_host_index_call_can_transfer_an_owner_before_get(self):
         def record(name, *fields):
             return dict(kind='record', name=name, fields=fields)

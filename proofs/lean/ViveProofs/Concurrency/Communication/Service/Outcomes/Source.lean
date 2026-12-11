@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Communication.Service.Outcomes.Collect
 import Vive.Compiler.Service.Worker.Outcomes.Source
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.Interleaving.Authority.Check
 import Vive.Core.Reference.Interleaving.Authority.Service
 import ViveProofs.Concurrency.Confluence.Graph
@@ -31,22 +31,20 @@ def Valid (x : Source p) := ∀ vals cfg admitted, Permission ((monitor x vals a
 def conditions (x : Source p) : Result (PLift (Valid x)) := do
   let g := p.declineAssembly
   let auth ← (Authority.certify g).mapError reprStr
-  let scope ← (Hosted.certify (Vive.Compiler.Inspect.declarations g) g "main").mapError reprStr
+  let scope ← (Hosted.certify g.declarations g "main").mapError reprStr
   let entry := Authority.entry_spec x.entry
   have root : x.root = scope.proc := Option.some.inj (entry.root.symm.trans scope.resolved)
-  have grant := (Waiting.Network.entry_inputs x.entry).1
-  have typed := (Waiting.Network.entry_inputs x.entry).2
   return ⟨by
     intro vals cfg admitted
     constructor <;> rintro t w ⟨ts,run⟩
     · exact ⟨_,_,_,_,(Authority.after_schedule auth entry.member entry.fresh (Launch.memory g)
         (Launch.args x.root) 17 run).1⟩
     · have issued : x.start = Runnable.boot scope.proc (Launch.args scope.proc) (Launch.memory g) := by
-        simp only [Source.start,Wrapper.initial,grant,root]
+        simp only [Source.start,Launch.initial,entry.issued,root]
         rfl
       change Schedule.run g cfg (Launch.policy cfg admitted) x.start.1 x.start.2 ts = .ok (t,w) at run
       rw [issued] at run
-      exact Interference.Full.safe (Routing.activeTree (Confluence.visits (scope := scope) (root ▸ typed) run))⟩
+      exact Interference.Full.safe (Routing.activeTree (Confluence.visits (scope := scope) (root ▸ entry.inputs) run))⟩
 
 theorem receipt {x : Source p} (ok : Valid x) (seen : check (monitor x vals admitted) cfg fuel [x.start])
     (ran : x.run cfg ticks admitted = .ok (.returned s h b,w)) :

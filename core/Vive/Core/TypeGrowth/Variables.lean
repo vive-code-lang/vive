@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.IR.TypeTraversal
 
 namespace Vive.Core.TypeGrowth
 
@@ -10,6 +10,6 @@ def variables (t : Ty) (wrapped := false) : List (String × Bool) :=
   | .named _ args => args.flatMap (fun a => variables a true)
   | _ => []
 
-def isGround (t : Ty) : Bool := (variables t).isEmpty
+def isGround (t : Ty) : Bool := !t.anyTerm (fun u => u matches .var _)
 
 end Vive.Core.TypeGrowth

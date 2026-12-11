@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
 import Vive.Core.Foreign.Parameters
-import Vive.Core.Instantiation.Callees
+import Vive.Core.IR.BodyFlow
+import Vive.Core.IR.ProcInstance
 
 /-! Apply link names to a checked graph while retaining every allocated
     operand, including those in unreachable calls. -/

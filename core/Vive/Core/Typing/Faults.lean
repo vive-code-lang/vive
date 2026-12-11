@@ -54,7 +54,7 @@ private def Closed (p : Checked) (n : Notes) (s : Set) :=
 private def Subset (a b : Set) := ∀ n ∈ a, n ∈ b
 
 private def solve (causes : List Cause) : Except Failure Set :=
-  ((dependents (edges causes) (seeds causes)).mapError (Failure.mk "" none)).map Std.HashSet.ofList
+  ((dependents (edges causes) (seeds causes)).mapError (Certification.Failure.mk "" none)).map Std.HashSet.ofList
 
 def collect (p : Checked) (n : Notes) := solve (Contracts.roots p n start site)
 

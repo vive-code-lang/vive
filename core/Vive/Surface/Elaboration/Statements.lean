@@ -10,10 +10,9 @@ def annotated (t : Token) : Solve Ty := do
   let n := t.text
   let ty := env.annotation n
   if (← get).binder? == some ty then return ty
-  let allowed := fun (n : String) => n == "Bool" || env.declared n
   match ty with
-  | .named k => unless allowed k do atSite t.toSite "S_TYPE" s!"unknown type {k}"
-  | .result (.named a) (.named b) => unless allowed a && allowed b do atSite t.toSite "S_TYPE" s!"unknown Result payload of {n}"
+  | .named k => unless env.known k do atSite t.toSite "S_TYPE" s!"unknown type {k}"
+  | .result (.named a) (.named b) => unless env.known a && env.known b do atSite t.toSite "S_TYPE" s!"unknown Result payload of {n}"
   | _ => pure ()
   return ty
 

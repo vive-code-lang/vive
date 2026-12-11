@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.C.RuntimeHeader
 import ViveProofs.ABI.Resources.Threaded.Public
 import Vive.C.Compaction.Header.Reader
 import Vive.C.Exchange.Locator
@@ -11,7 +12,7 @@ open Vive Core
 open ViveProofs.ABI.Resources
 
 run_cmd
-  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
   unless C.Exchange.sparseHas header do throwError "unrecognized sparse membership helper"
   unless (C.Compaction.Header.inspect? header).isSome do throwError "unrecognized cursor measure or slice opening"
   unless C.Resources.Runs.checked header do throwError "unrecognized slot occupancy helpers"

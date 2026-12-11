@@ -22,8 +22,12 @@ def callers (f : Files) (focus : Option String) (seed : Callables) :=
   f.texts.filterMap fun (file,src) =>
     if values || focus == some file || f.frames.contains file || Vive.Source.needsFrameImports src values then some file else none
 
+private def expansions (f : Files) (env : FamilyMap) :=
+  let index := Thunk.mk fun _ => f.declarationIndex {} {} env
+  f.expansions (fun path => f.importedFamilies env path) (fun path => f.declarationCodes {} path index)
+
 def plans (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : Except String Vive.Source.HeaderScopes :=
-  let sources := f.expansions env
+  let sources := expansions f env
   let scopes := (callers f focus seed).map fun path => (path,Thunk.mk fun _ => Vive.Source.reachableFiles f.dependencies path)
   let types := f.headerTypes (f.nominalScope sources scopes) seed base (f.dimensions sources {})
   f.headerScopes sources types {} (Thunk.mk fun _ => f.publicImports)
@@ -88,12 +92,12 @@ private theorem skip {f : Files} (declared : f.declaredModule? file = some m) (c
 
 private theorem completed {f : Files} (loaded : f.availableFamilies = .ok env)
     (built : Vive.Source.bindStatements env (fun file => f.importedFamilies env file) imports
-      (f.headerDrafts (f.expansions env) scopes) = .ok cache) :
+      (f.headerDrafts (expansions f env) scopes) = .ok cache) :
     Cached f env (choose f env scopes imports) cache := by
   unfold Vive.Source.bindStatements at built
   obtain ⟨cache,read,equation⟩ := bind_ok built
   cases Except.ok.inj equation
-  simp only [Files.headerDrafts,Files.expansions,List.forIn_map] at read
+  simp only [Files.headerDrafts,expansions,Files.expansions,List.forIn_map] at read
   intro key val
   have run := Scope.iterate read (pick:=Candidate f env (choose f env scopes imports) key)
     (lookup:=fun s v => s[key]? = some v) (v:=val) (by
@@ -118,6 +122,37 @@ private theorem completed {f : Files} (loaded : f.availableFamilies = .ok env)
         exact ⟨_,rfl,fun _ => skip kind frames⟩)
   exact run.trans (Scope.Search.no_initial (by simp [Scope.Empty]))
 
+private theorem provided {files : Files}
+    (read : files.readProviders calls symbol env (files.headerDrafts (expansions files env) scopes) = .ok p) :
+    Provides files env p.headers := by
+  unfold Files.readProviders at read
+  obtain ⟨pub,rows,h⟩ := bind_ok read
+  cases Except.ok.inj h
+  intro key
+  simp only [Files.headerDrafts,expansions,Files.expansions,List.foldlM_map] at rows
+  have setup := assign rows (name:=Prod.fst) (key:=key) (want:=env.getD key {})
+    (seen:=fun s => s.headers[key]?.map FrameInterface.families) (by
+      rintro ⟨file,src⟩ s after_ step
+      dsimp only at step
+      obtain ⟨_,_,step⟩ := bind_ok step
+      cases Except.ok.inj step
+      exact assigned (project:=FrameInterface.families) (value:=fun k => env.getD k {}) rfl)
+  simpa using setup
+
+private theorem imports_visible {files : Files} {plan : Vive.Source.HeaderPlan} {p : Vive.Source.HeaderProviders}
+    (providers : Provides files env p.headers) (loaded : files.availableFamilies = .ok env)
+    (public_ : plan.published = files.publishedTemplates env) :
+    Visible files (plan.scopes.map Prod.fst) (p.imports files plan seed) := by
+  intro key
+  unfold Vive.Source.HeaderProviders.imports
+  dsimp only
+  apply assignPure (items:=plan.scopes) (name:=Prod.fst) (key:=key) (start:={})
+    (seen:=fun table : Scope.Headers => table[key]?.map view) (by simp)
+  rintro ⟨file,paths⟩ table
+  apply assigned (project:=view) (value:=Scope.Visible files)
+  rw [public_]
+  exact imported (providers.aligned loaded) loaded
+
 theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol types = .ok result) :
     ∃ f, start.bindFileNames = .ok f ∧
       ((callers f focus seed = [] ∧ result = f) ∨
@@ -136,48 +171,26 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
     refine .inr ⟨mt List.isEmpty_iff.mpr any_,?_⟩
     obtain ⟨_,_,h⟩ := bind_ok h
     obtain ⟨env,loaded,h⟩ := bind_ok h
-    obtain ⟨scopes,plan,h⟩ := bind_ok h
+    obtain ⟨prepared,build,h⟩ := bind_ok h
+    unfold Files.planHeaders at build
+    obtain ⟨scopes,plan,ready⟩ := bind_ok build
+    cases Except.ok.inj ready
     change plans linked env focus seed types = .ok scopes at plan
-    obtain ⟨state,read,h⟩ := bind_ok h
-    simp only [Files.headerDrafts,Files.expansions,List.forIn_map] at read
-    have providers : Provides linked env state.2.1 := by
-      intro key
-      have setup := assign read (name:=Prod.fst) (key:=key) (want:=env.getD key {})
-        (seen:=fun s => s.2.1[key]?.map FrameInterface.families) (by
-          rintro ⟨file,src⟩ ⟨codes,views,calls,shapes⟩ after_ step
-          dsimp only at step
-          obtain ⟨_,_,step⟩ := bind_ok step
-          cases Except.ok.inj step
-          exact ⟨_,rfl,assigned (project:=FrameInterface.families) (value:=fun k => env.getD k {}) rfl⟩)
-      simpa using setup
-    obtain ⟨codes,views,calls,shapes⟩ := state
-    obtain ⟨_,_,h⟩ := bind_ok h
-    obtain ⟨shapeMap,_,h⟩ := bind_ok h
-    obtain ⟨out,visit,h⟩ := bind_ok h
-    have visible : Visible linked (callers linked focus seed) out := by
-      intro key
-      have setup := assign visit (name:=Prod.fst) (key:=key) (want:=Scope.Visible linked key)
-        (seen:=fun table => table[key]?.map view) (by
-          rintro ⟨file,paths⟩ table after_ step
-          dsimp only at step
-          cases Except.ok.inj step
-          refine ⟨_,rfl,assigned (project:=view) (value:=Scope.Visible linked) ?_⟩
-          split <;> exact imported (providers.aligned loaded) loaded)
-      let keys := callers linked focus seed
+    obtain ⟨p,read,h⟩ := bind_ok h
+    obtain ⟨frames,finished,h⟩ := bind_ok h
+    cases Except.ok.inj h
+    refine ⟨env,loaded,?_,?_⟩
+    · unfold bindings
+      rw [plan]
+      exact completed loaded finished
+    · let keys := callers linked focus seed
       let bindPath := fun file => (file,Thunk.mk fun _ => Vive.Source.reachableFiles linked.dependencies file)
       have proj : (keys.map bindPath).map Prod.fst = keys := by
         rw [List.map_map]
         exact List.map_id keys
-      change _ = (if key ∈ (keys.map bindPath).map Prod.fst then _ else _) at setup
-      rw [proj] at setup
-      simpa using setup
-    obtain ⟨frames,finished,h⟩ := bind_ok h
-    cases Except.ok.inj h
-    refine ⟨env,loaded,?_,visible⟩
-    change Cached linked env (bindings linked env focus seed types out) frames
-    unfold bindings
-    rw [plan]
-    exact completed loaded finished
+      change Visible linked keys _
+      rw [←proj]
+      exact imports_visible (provided read) loaded rfl
 
 end Loader
 

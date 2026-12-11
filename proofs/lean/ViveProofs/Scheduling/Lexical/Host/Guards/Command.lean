@@ -5,24 +5,24 @@ import ViveProofs.HostEntry.Budget.Host
 namespace ViveProofs.Scheduling.Lexical.Host.Guards
 
 open Vive.Core
-open Vive.Compiler.Opt (ProbeABI)
+open Vive.Compiler (HostCall)
 open Vive.Compiler.Package (runReference WordContract)
 open ViveProofs.Scheduling.Admission (Origin)
 open ViveProofs.HostEntry.Budget (Exact exhausted)
 
-private def json (abi : ProbeABI) (out : RunReport × Array ByteArray) := (abi.observe out).map Lean.toJson
+private def json (abi : HostCall) (out : RunReport × Array ByteArray) := (abi.observe out).map Lean.toJson
 
 variable {α : Type} [Origin α] [Layout.Interface α] {src : α}
 
 /-- Evaluate the declared package interface with the argument and
     result codecs of the public command. Invalid nominal inputs
     produce an ordinary refusal with the original mutable bytes. -/
-def interpret (src : α) (name : String) (abi : ProbeABI) (n : Nat) : Option Lean.Json :=
+def interpret (src : α) (name : String) (abi : HostCall) (n : Nat) : Option Lean.Json :=
   if permits src name (inputs abi) then
     (Layout.interpret src name (inputs abi) n).bind fun out => (json abi out).toOption
   else some abi.refused
 
-variable (c : Verified src p name ranges) (prep : ProbeABI.prepare p {root := name,inputs := args} = .ok abi)
+variable (c : Verified src p name ranges) (prep : HostCall.prepare p name args = .ok abi)
 
 include c prep in
 private theorem reference (n : Nat) :
@@ -35,7 +35,7 @@ private theorem reference (n : Nat) :
   cases permits src name (inputs abi)
   · rfl
   · change abi.reference p name n = _
-    unfold ProbeABI.reference ProbeABI.observeReference inputs
+    unfold HostCall.reference HostCall.observeReference inputs
     cases runHostObserved p name (abi.arguments.map (·.input)) n <;> rfl
 
 include c prep in
@@ -89,7 +89,7 @@ include c in
     interpreter. -/
 theorem reference_iff :
     (∃ k, runReference p name args ranges k = .ok output) ↔
-      ∃ abi n, ProbeABI.prepare p {root := name,inputs := args} = .ok abi ∧ interpret src name abi n = some output := by
+      ∃ abi n, HostCall.prepare p name args = .ok abi ∧ interpret src name abi n = some output := by
   constructor
   · rintro ⟨k,done⟩
     obtain ⟨abi,ready,_⟩ := Result.bind_ok done

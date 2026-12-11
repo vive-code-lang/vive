@@ -1,30 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Interface
-import Vive.Surface.Driver.SignatureJson
+import Vive.Surface.Package.Archive
+import Vive.Surface.Driver.ValueParameter
 
 namespace Vive.Surface.Package
 open Lean
 
-private def signatureMode : ParamMode -> String
-  | .value => "val" | .view => "read" | .edit => "edit" | .take => "take"
-
 def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
     (result : TypeRef) (binders : Array Token := #[]) (effects : Array Token := #[]) :
     Driver.SignatureInfo := Id.run do
-  let qualifier := (m.name.splitOn ".").getLast!
+  let qualifier := Identifier.short m.name
   let target := qualifier ++ "." ++ name.text
   let arguments := String.intercalate ", " (params.toList.map (fun p => p.name.text))
-  let package := (m.package.splitOn "@").head!
   return {
     name := m.name ++ "." ++ name.text
     kind := "function", scope := "package", public_ := true
     file := m.origin, line := name.line, column := name.column
     typeParams := binders.toList.map (fun t => t.text)
     effects := effects.toList.map (fun t => t.text)
-    parameters := params.toList.map (fun p =>
-      (p.name.text,p.type.get!.spelling ++ (p.origin.map ("@" ++ ·.text)).getD "",signatureMode p.mode))
+    parameters := params.toList.map Driver.SignatureParameter.declared
     success := [("result",result.spelling)]
-    calls := [("import","import " ++ package ++ "." ++ m.name ++ " as " ++ qualifier ++ ";"),
+    calls := [("import","import " ++ m.qualifiedName ++ " as " ++ qualifier ++ ";"),
       ("expression",target ++ "(" ++ arguments ++ ")")]
   }
 

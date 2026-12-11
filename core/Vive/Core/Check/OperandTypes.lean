@@ -11,25 +11,30 @@ namespace Vive.Core.Check.OperandScope
 
 open Result
 
-private theorem searched (ns : List String) (n : String) (k : Nat) :
-    (ns.zipIdx k).lookup n = if n ∈ ns then some (k+ns.idxOf n) else none := by
-  induction ns generalizing k with
+private theorem lookup (xs : List String) (i : Nat) (w : String) :
+    (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by
+  induction xs generalizing i with
   | nil => simp
   | cons x xs ih =>
-    by_cases eq : x = n
-    · simp [eq,List.lookup]
-    simp [List.lookup,List.idxOf_cons,beq_eq_false_iff_ne.mpr eq,beq_eq_false_iff_ne.mpr (Ne.symm eq),Ne.symm eq,ih,Nat.add_assoc,Nat.add_comm,Nat.add_left_comm]
+    rw [List.zipIdx_cons,List.lookup,ih,List.findIdx?_cons]
+    by_cases h : x = w
+    · simp [h]
+    · cases xs.findIdx? (· == w) <;> simp [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr (Ne.symm h)] <;> omega
 
 theorem index_lookup (d : Proc) (name : String) :
-    (ofProc d).index name = ((d.slots.map (·.name)).zipIdx.lookup name).elim (.error s!"unknown slot '{name}'") pure := by
-  change (SlotNames.add (d.slots.map (·.name)).zipIdx {})[name]?.elim _ _ = _
+    (ofProc d).index name = requireSlot name ((d.slots.map (·.name)).zipIdx.lookup name) := by
+  change requireSlot name (SlotNames.add (d.slots.map (·.name)).zipIdx {})[name]? = _
   rw [SlotNames.first]
+  simp
+
+theorem index_eq (d : Proc) (name : String) :
+    (ofProc d).index name = slotIndex d name := by
+  rw [index_lookup,lookup,slotIndex_names]
   simp
 
 theorem index_iff (d : Proc) (name : String) (i : Nat) :
     (ofProc d).index name = .ok i ↔ slotIndex d name = .ok i := by
-  rw [index_lookup,searched,slotIndex_iff]
-  split <;> simp_all [pure,Except.pure,eq_comm]
+  rw [index_eq]
 
 theorem located (d : Proc) (found : (ofProc d).index name = .ok i) : ∃ slot, d.slots[i]? = some slot ∧ slot.name = name := by
   rw [index_lookup] at found
@@ -127,6 +132,15 @@ theorem operands (shape : Typing.Shape g op) (ok : Indices g op) : Typing.HasOpe
       case reg => exact ⟨a,List.forall_mem_cons.mpr ⟨ok.2,b⟩⟩
   exact ⟨shape,ready.1,fun i hi => ⟨(ready.2 i hi).1,.inr (ready.2 i hi).2⟩⟩
 
+/-- The fold conjoins one bound per slot or word. Discharge those
+    witnesses first and leave the operation's shape as the only goal. -/
+macro "operandShape" : tactic => `(tactic| (
+  apply operands
+  case ok =>
+    repeat' apply And.intro
+    all_goals first | assumption | exact True.intro
+))
+
 theorem through {run : Result α} {next_ : α → Result β} (checked : Ensures Q run) (after : ∀ i, Q i → Ensures P (next_ i)) :
     Ensures P (run >>= next_) := by
   unfold Ensures at checked
@@ -147,12 +161,11 @@ theorem Matched.checkedLoan (m : Matched d g) : Ensures (fun i => Typed g i t) (
 theorem Matched.checkedRef (m : Matched d g) : Ensures (fun i => Typed g i (.ref t)) (d.ref n t) := by
   unfold Ensures; exact fun _ h => m.ref h
 
-macro "resolvedTerm" h:ident : tactic => `(tactic|
-  first
-  | apply through (Matched.checkedWord $h); intro _ _
-  | apply through (Matched.checkedTyped $h); rintro _ ⟨_,_⟩
-  | apply through (Matched.checkedLoan $h); rintro _ ⟨_,_⟩
-  | apply through (Matched.checkedRef $h); rintro _ ⟨_,_⟩
-  | apply through (Matched.checkedIndex $h); rintro _ ⟨_,_⟩)
+theorem Matched.checksType (m : Matched d g) : Ensures (fun _ => g.ty i = t) (expectTy (d.slot i) t) := by
+  unfold Ensures; exact fun _ h => m.expected h
+
+theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
+  simp only [Check.refElem,m.ty]
+  split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
 
 end Vive.Core.Check.OperandScope

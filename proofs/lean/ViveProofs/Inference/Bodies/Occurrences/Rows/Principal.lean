@@ -10,7 +10,6 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 
 open Headers (Schema LegalHeaders)
 open Declarations (Typing)
-open Checking (Scalars)
 open Finalization (plan)
 
 def Joint (s : Schema) (ws : Array Work) (world_ : World) (ds : List Demand) :=
@@ -69,14 +68,14 @@ theorem principal (h : ResultFor s ws ext out) : ∃ ds, Principal s ws ext (Out
     rw [(h.types.table v).mp t] at b
     exact ⟨r,b,ok⟩
 
-theorem principal_iff (form : Finalization.Profile src env r) (scalar : Scalars env) (views : ViewInputs (workList src) r) (v : World) :
+theorem principal_iff (form : Finalization.Profile src env r) (views : ViewInputs (workList src) r) (v : World) :
     (∃ out, checkPrepared src env ext pub = .ok out ∧ Output.ofEnv out.types = v) ↔
       ∃ ds, Principal (plan src env) (workList src) ext v ds := by
   constructor
   · rintro ⟨out,ok,rfl⟩
     exact principal (verified form ok)
   · rintro ⟨ds,p⟩
-    obtain ⟨out,ok⟩ := (prepare_iff (pub := pub) form scalar views).mpr p.accepts
+    obtain ⟨out,ok⟩ := (prepare_iff (pub := pub) form views).mpr p.accepts
     exact ⟨out,ok,p.typed.mp (((verified form ok).types.table _).mpr rfl)⟩
 
 end ViveProofs.Inference.Bodies.Occurrences.Rows

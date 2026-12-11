@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Wrapper.Shape
 import Vive.Compiler.Service.Wrapper.Worker
-import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
+import Vive.Compiler.Service.Product
+import Vive.Certification.Traversal
 
 /-!
 # The parsed C caller and the structured service report
@@ -17,13 +18,6 @@ open Core
 open Runtime.Service (RunOptions)
 open C.Service (Response Report Finished)
 variable {worker : C.Service.Implementation} {p : Checked} {c : Product p ts opts} {cfg : RunOptions}
-
-/-- The unobserved wrapper publishes the Boolean exit as its process
-code. The observed wrapper publishes the entire structured report.
-A terminal fault uses the native failure exit in both modes. -/
-def expected (observe : Bool) : Result String → Result Response
-  | .ok text => (Report.decode text).map (Response.ordinary observe)
-  | .error _ => .ok .failure
 
 def Works (parsed : C.Service.Wrapper) (mode : Bool) (t : Completion) :=
   ∃ x, expected mode t.text = .ok x ∧ (parsed.finish t.worker).map Finished.answer = .ok x
@@ -52,7 +46,7 @@ private def each (w : C.Service.Wrapper) (mode : Bool) : (t : Option Completion)
 def mode (c : Product p ts opts) (observe : Bool) (results : Launch.Profiles {} (completed c.workers.lowering.graph) []) :
     Result (Verified c observe) := do
   let image ← read c.unit c.workers observe
-  let all ← Reference.Ownership.Arena.each (P := fun x => works image.body observe x.2) (fun x => each image.body observe x.2) results.values
+  let all ← Certification.all (P := fun x => works image.body observe x.2) (fun x => each image.body observe x.2) results.values
   return ⟨image,fun cfg t h => by
     obtain ⟨x,mem,eq⟩ := results.complete cfg
     have ok := all.down x mem

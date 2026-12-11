@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Objects
 import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Typing.Objects
@@ -9,22 +10,6 @@ open Ownership
 
 section
 variable {resources : Resources}
-
-/-- Match the concrete decoder layout to the complete nested value type.
-    An offset must exist for every product field. -/
-private def representation (rs : List Record) (obj : ObjectShape) (expected : Layout) : Bool :=
-  match obj,expected with
-  | .scalar t,k => layout rs t == k
-  | .array n e,.product ts => n == ts.length && ts.all (fun t => representation rs e (layout rs t))
-  | .product _ fs,.product ts =>
-    fs.length == ts.length && fs.length ≤ obj.layout.offsets.length &&
-      (fs.attach.zip ts).all (fun (f,t) => representation rs f.val (layout rs t))
-  | _,_ => false
-termination_by sizeOf obj
-decreasing_by
-  · simp; omega
-  · have := List.sizeOf_lt_of_mem f.property
-    simp; omega
 
 private theorem represents (ok : ObjectShape.describes rs obj t) : representation rs obj (layout rs t) := by
   rw [ObjectShape.describes.eq_def] at ok
@@ -232,52 +217,6 @@ private theorem region_update (regions : out.mem = {m with regions := out.mem.re
   refine ⟨Nat.le_refl _,fun a => ?_⟩
   simp only [same]
   cases a <;> rfl
-
-def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
-  | .object (.lend dst ..) =>
-    if disposable rs a[dst]! then some {yes := a.set! dst .bytes} else none
-  | .object (.restore dst _ n t edit) =>
-    let target := layout rs (n.sourceType t)
-    let shape := n.element t
-    if !edit then some {yes := a}
-    else if a[dst]!.fits target ∧ shape.describes rs t ∧ shape.plain then some {yes := a.set! dst (Fact.store target)}
-    else none
-  | .object (.beginPrefix dst n) => do
-    let .arrayPrefix _ t := typed dst | none
-    if disposable rs a[dst]! then return { yes := a.set! dst (.data (.arrayPrefix n t)) }
-    none
-  | .object (.openPrefix dst src n) => do
-    let .arrayPrefix _ t := typed dst | none
-    if src ≠ dst ∧ disposable rs a[dst]! ∧ a[src]!.fits (layout rs (.array n t)) then
-      return { yes := (a.set! src .vacant).set! dst (.data (.arrayPrefix n t)) }
-    none
-  | .object (.closePrefix dst src n) => do
-    let some (.arrayPrefix size t) := a[src]!.kind | none
-    if src ≠ dst ∧ disposable rs a[dst]! ∧ size = n then
-      return ⟨(a.set! src .vacant).set! dst (.data (layout rs (.array n t))),some a⟩
-    none
-  | .object (.pushPrefix home item n) => do
-    let .data (.arrayPrefix size t) := a[home]! | none
-    if home ≠ item ∧ a[item]!.fits (layout rs t) ∧ size = n then return ⟨a.set! item .vacant,some a⟩
-    none
-  | .object (.popPrefix home item) => do
-    let .data (.arrayPrefix _ t) := a[home]! | none
-    if home ≠ item ∧ disposable rs a[item]! then return ⟨a.set! item (Fact.store (layout rs t)),some a⟩
-    none
-  | .object (.fill dst src n) => do
-    let .product ts := typed dst | none
-    if disposable rs a[dst]! ∧ disposable rs a[src]! ∧ n = ts.length ∧
-        ∀ t ∈ ts, a[src]!.fits (layout rs t) then return {yes := a.set! dst (.data (.product ts))}
-    none
-  | .object (.view dst ..) | .object (.project dst ..) =>
-    if disposable rs a[dst]! then some ⟨a.set! dst .bytes,some a⟩ else none
-  | .object (.read dst _ _ shape) =>
-    let target := typed dst
-    if disposable rs a[dst]! ∧ disposable rs (Fact.store target) ∧ representation rs shape target then
-      some ⟨a.set! dst (Fact.store target),some a⟩
-    else none
-  | .object (.write ..) => some ⟨a,some a⟩
-  | _ => none
 
 end
 

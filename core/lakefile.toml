@@ -1,6 +1,6 @@
 name = "vive"
 version = "0.1.0"
-defaultTargets = ["Vive", "vive", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
+defaultTargets = ["Vive", "vive", "viveCoverage", "nativeC", "nativeOwn", "packageCore", "surfaceCompiler"]
 
 [[require]]
 name = "viveSourceIO"
@@ -14,6 +14,11 @@ text = true
 [[input_file]]
 name = "structuralKeys"
 path = "std/structural_keys.vive"
+text = true
+
+[[input_file]]
+name = "splitmix64"
+path = "std/splitmix64.vive"
 text = true
 
 [[input_file]]
@@ -36,6 +41,11 @@ name = "ieeeBits"
 path = "std/ieee_bits.vive"
 text = true
 
+[[input_file]]
+name = "ieeeFormats"
+path = "std/ieee_formats.vive"
+text = true
+
 [[lean_lib]]
 name = "Vive"
 # Build every compiler module and its proof dependencies in the library.
@@ -47,11 +57,11 @@ needs = ["codeLookup"]
 
 [[lean_lib]]
 name = "ViveKeySource"
-needs = ["structuralKeys"]
+needs = ["structuralKeys", "splitmix64"]
 
 [[lean_lib]]
 name = "ViveScanSources"
-needs = ["byteScans", "byteSearch", "wordByteLanes", "ieeeBits"]
+needs = ["byteScans", "byteSearch", "wordByteLanes", "ieeeBits", "ieeeFormats"]
 
 [[lean_lib]]
 name = "ScannerControl"
@@ -63,6 +73,20 @@ roots = ["scanner.Rendering"]
 name = "surfaceProofs"
 srcDir = "tests/integration"
 root = "tooling.SourceTyping"
+
+# Compile the large replay clients against the same objects as viveCoverage.
+# The work happens in imported modules. Skip optimizing the fixture drivers.
+[[lean_exe]]
+name = "renderedIntegers"
+srcDir = "tests/integration"
+root = "integers.Rendered"
+moreLeancArgs = ["-O0"]
+
+[[lean_exe]]
+name = "surfacePrograms"
+srcDir = "tests/integration"
+root = "tooling.SurfacePrograms"
+moreLeancArgs = ["-O0"]
 
 # Standalone proof-model controls used by their respective benchmark suites.
 [[lean_exe]]
@@ -85,22 +109,36 @@ name = "hostC"
 srcDir = "bench"
 root = "host.HostMain"
 
+# Lean 4.19 selects full compiler startup even for Lean.Data.Json. The six
+# overrides use PythonMain's runtime startup for commands that need only Lean's data and file APIs.
 [[lean_exe]]
 name = "vive"
 root = "FrontendMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
+
+[[lean_exe]]
+name = "viveEdit"
+root = "EditMain"
+
+[[lean_exe]]
+name = "viveCoverage"
+root = "CoverageMain"
 
 [[lean_exe]]
 name = "nativeC"
 root = "NativeMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "nativeOwn"
 root = "HostOwnMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "declarations"
 srcDir = "tools"
 root = "CompiledDeclarations"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "wordNarrowReference"
@@ -121,6 +159,7 @@ root = "BufferReference"
 [[lean_exe]]
 name = "packageCore"
 root = "PackageMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "surfaceFrontendClock"
@@ -130,12 +169,27 @@ root = "FrontendClock"
 [[lean_exe]]
 name = "surfaceCompiler"
 root = "SurfaceMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_lib]]
 name = "CoreUnits"
 srcDir = "tests"
 roots = ["unit"]
 globs = ["unit.+"]
+
+# The runner builds +<client>:deps together, then executes each client afresh.
+[[lean_lib]]
+name = "CoreClients"
+globs = ["tests.integration.+", "std.tests.+"]
+
+[[lean_lib]]
+name = "CoreExampleChecks"
+roots = [
+  "bench.declarations.Visibility",
+  "bench.concurrency.«network-effects».Cases",
+  "bench.optimizer.«fixed-byte-bounds».Reference",
+  "examples.«check-service»", "examples.«check-interleaving»",
+]
 
 [[lean_exe]]
 name = "viveLsp"

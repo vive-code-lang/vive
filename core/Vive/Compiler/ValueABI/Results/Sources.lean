@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Results
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Catalog
 
 /-! Recover layout hints from the retained Surface declarations.
 The contracts and the public result proof are checked independently

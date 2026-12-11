@@ -1,7 +1,21 @@
 """Portable interfaces and opt-in checked bodies beside target-specific native objects."""
+from collections import defaultdict
+from dataclasses import dataclass
 from io import BytesIO
 import json
+from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
+
+
+@dataclass(frozen=True, slots=True)
+class ArchivedWorker:
+    archive: Path
+    target: dict
+    spec: dict
+
+    @property
+    def calls(self):
+        return self.spec["calls"]
 
 
 def metadata(path):
@@ -16,7 +30,7 @@ def read(path):
     with ZipFile(path) as archive:
         info = json.loads(archive.read("package.json"))
         image = json.loads(archive.read("interface.json"))
-        names = archive.namelist()
+        names = set(archive.namelist())
         summaries = json.loads(archive.read("optimization.json")) if "optimization.json" in names else {}
         for i, m in enumerate(image["members"]):
             key = f"bodies/{i}.json"
@@ -25,11 +39,14 @@ def read(path):
         return info, image
 
 
-def assemble(pkg, images, objects, body_names, summaries, target, sources, data, source_members, cleanup):
+def assemble(project, objects, body_names, *, summaries, target, sources, data, source_members):
+    pkg = project.packages[-1]
+    images = [project.images.header(p) for p in project.packages]
     unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
     for image in images:
         for field in unit:
-            unit[field].extend(image[field])
+            if field != "members":
+                unit[field].extend(image[field])
     if templates := [t for image in images for t in (image.get("templates") or ())]:
         unit["templates"] = templates
     if data.versions:
@@ -39,24 +56,22 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources, data,
         unit["logical"] = logical
         unit["clientSignatures"] = {n:s for image in images for n,s in image.get("clientSignatures",{}).items()}
         unit["entryRanges"] = {n:r for image in images for n,r in image.get("entryRanges",{}).items()}
-    parts, effects, body_files = [], {}, {}
-    for i, member in enumerate(unit["members"]):
-        item = dict(member)
-        body = item.pop("body")
-        effect = item.pop("effects")
-        symbol = item["abi"]["symbol"]
-        if effect is not None:
+    effects, body_keys = {}, {}
+    members = (row for p in project.packages for row in project.images.members(p))
+    for i, (member, key) in enumerate(members):
+        effect = member.pop("effects")
+        symbol = member["abi"]["symbol"]
+        if summaries and effect is not None:
             effects[symbol] = effect
         # Generic definitions and initializers can be requested at new types
         # or during compile-time execution in a downstream package.
-        d = item["signature"]
+        d = member["signature"]
         required = symbol not in objects or d["params"] or d.get("tabulate") or d.get("byteMap")
-        if body is not None and (required or "*" in body_names or d["name"] in body_names):
-            body_files[f"bodies/{i}.json"] = body
-        parts.append(item)
-    unit["members"] = parts
-    info = dict(format="vive-core-package-1",name=pkg.name, version=pkg.version, features=list(pkg.features), target=target, revision=sources[-1]["revision"],
-                sources=sources, objects={})
+        if key and (required or "*" in body_names or d["name"] in body_names):
+            body_keys[i] = key
+        unit["members"].append(member)
+    info = dict(format="vive-core-package-1", name=pkg.name, version=pkg.version, features=list(pkg.features),
+                target=target, revision=sources[-1]["revision"], sources=sources, objects={})
     if source_members:
         info["sourceMembers"] = source_members
     buf = BytesIO()
@@ -66,14 +81,17 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources, data,
         put("interface.json", unit)
         if summaries:
             put("optimization.json", effects)
-        for path, body in body_files.items():
-            put(path, body)
-        for i, (symbol, (payload, deps, runtime)) in enumerate(sorted(objects.items())):
+        # Admission stores checked bodies as JSON. Read only the selected
+        # definitions and transfer their encoding without another parse.
+        for i, key in body_keys.items():
+            archive.writestr(f"bodies/{i}.json", project.images.encoded_body(key))
+        for i, (symbol, (payload, spec)) in enumerate(sorted(objects.items())):
             path = f"objects/{i}.o"
-            info["objects"][symbol] = dict(path=path, calls=deps, runtime=runtime)
+            record = dict(path=path, calls=spec["calls"], runtime=spec["runtime"])
             for key in ("threadedCleanup", "controlScope"):
-                if cleanup[symbol].get(key):
-                    info["objects"][symbol][key] = True
+                if spec.get(key):
+                    record[key] = True
+            info["objects"][symbol] = record
             archive.writestr(path, payload)
         if data.versions:
             info["data"] = data.declarations
@@ -83,11 +101,29 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources, data,
     return buf.getvalue()
 
 
-def object_bytes(path, record):
-    with ZipFile(path) as archive:
-        return archive.read(record["path"])
+def payloads(path, entries):
+    """Stream selected records through a single ZIP directory read."""
+    if entries:
+        with ZipFile(path) as archive:
+            for name, member in entries.items():
+                yield name, archive.read(member)
 
 
-def data_bytes(path, name):
-    with ZipFile(path) as archive:
-        return archive.read("data/" + name)
+def objects(linked):
+    archives = defaultdict(dict)
+    for name, worker in linked.items():
+        archives[worker.archive][name] = worker.spec["path"]
+    for path, entries in archives.items():
+        yield from payloads(path, entries)
+
+
+def install(installed, package):
+    """Accept one copy of a shared worker only when both providers agree."""
+    target, rows = package.archive["target"], package.archive["objects"]
+    shared = {n: installed[n] for n in rows if n in installed}
+    if shared:
+        with ZipFile(package.path) as archive:
+            for name, payload in objects(shared):
+                if shared[name].target != target or payload != archive.read(rows[name]["path"]):
+                    raise ValueError(f"conflicting prebuilt workers for {name}")
+    installed.update((n, ArchivedWorker(package.path, target, row)) for n, row in rows.items())

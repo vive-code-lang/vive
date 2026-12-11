@@ -10,13 +10,28 @@ From the repository root on Linux, use the [built developer tools](../../../BUIL
 scratch=$(mktemp -d)
 ./surface/vive build-lib surface/tests/build/library-provider-group/source.vive \
   --entries run raw \
-  --core-library surface/tests/build/library-provider/provider/root.vive --core-query compiled --output "$scratch/lib"
+  --core-library surface/tests/build/library-provider/provider/root.vive --output "$scratch/lib"
 cc -std=c11 -I"$scratch/lib" surface/tests/build/library-provider-group/consumer.c \
   "$scratch/lib/libvive.so" -o "$scratch/caller"
 "$scratch/caller"
 ```
 
 The [caller](consumer.c) exits zero when its assertions pass. A failing assertion returns its source line. Inspect `ok` before reading a payload. The manifest records the selected entry mapping. See the [packaging guide](../../../BUILDING.md) and [distribution notices](../../../../docs/licensing.md#generated-libraries-and-binary-packages) for application builds.
+
+## Build with bundled providers
+
+The [text module](bundled.vive) imports the bundled `std.utf8` and
+`std.bytes` libraries. Their Core providers are selected together.
+The [C caller](bundled.c) checks a complete and a truncated UTF-8 sequence
+and compares two byte slices of equal and unequal lengths.
+
+```sh
+scratch=$(mktemp -d)
+example=surface/tests/build/library-provider-group
+./surface/vive build-lib "$example/bundled.vive" --entries valid equal --output "$scratch/lib"
+cc -std=c11 -I"$scratch/lib" "$example/bundled.c" "$scratch/lib/libvive.so" -o "$scratch/caller"
+"$scratch/caller"
+```
 
 ## Review the recorded Linux run
 

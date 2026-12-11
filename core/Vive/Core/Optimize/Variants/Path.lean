@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow
 import Vive.Core.Optimize.Variants.Effect
 
 /-! At a visited PC the solved mask contains the runtime tag. -/

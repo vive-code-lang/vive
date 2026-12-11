@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Inventory
+import Vive.Core.Result.Lists
 
 /-! Each claim in a full or compact coverage report is issued for a
     particular selected graph. The source-program verdict is the result
@@ -70,20 +71,6 @@ theorem IssuedClaims.concrete (h : IssuedClaims p e d brief output i) (known : (
     p.rootReader.select d.name = .ok (h.graph,h.named) := by
   simpa only [entryGraph,known,↓reduceIte] using h.selected
 
-private theorem mapM_at {f : α → Result β} {xs : List α} {n : Nat}
-    (run : xs.mapM f = .ok ys) (requested : xs[n]? = some x) :
-    ∃ y, ys[n]? = some y ∧ f x = .ok y := by
-  induction xs generalizing ys n with
-  | nil => simp at requested
-  | cons a as_ ih =>
-    rw [List.mapM_cons] at run
-    obtain ⟨b,first,run⟩ := Result.bind_ok run
-    obtain ⟨bs,rest,run⟩ := Result.bind_ok run
-    cases Except.ok.inj run
-    cases n with
-    | zero => cases Option.some.inj requested; exact ⟨b,rfl,first⟩
-    | succ n => exact ih (ys := bs) (n := n) rest requested
-
 private theorem exported (rows : List Value) (i : Nat) (mem : rows[i]? = some row) (key : String) :
     claimAt? (object [("exports",encode rows)]) i key = rowClaim? row key := by
   change ((rows.map id)[i]?).bind (fun r => rowClaim? r key) = _
@@ -93,7 +80,7 @@ theorem entries_issued (done : entries p roots evidence brief = .ok output) (req
     Nonempty (IssuedClaims p evidence q.decl brief output i) := by
   obtain ⟨rows,run,done⟩ := Result.bind_ok done
   cases Except.ok.inj done
-  obtain ⟨row,mem,produced⟩ := mapM_at run requested
+  obtain ⟨row,mem,produced⟩ := Result.mapM_target run requested
   obtain ⟨⟨g,named⟩,selected,produced⟩ := Result.bind_ok produced
   obtain ⟨target,found,produced⟩ := Result.bind_ok produced
   obtain ⟨claims,read,produced⟩ := Result.bind_ok produced

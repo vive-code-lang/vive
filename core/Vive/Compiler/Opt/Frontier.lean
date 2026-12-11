@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SSA.Arguments
 import Vive.Core.Difference.Plan
 import Lean.Data.Json
 
@@ -147,7 +148,7 @@ def descriptorFrontier (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.De
     let exit := if edge.any (fun (_,ok) => !ok) then SSA.Exit.refusal else SSA.Exit.success
     let lowBefore := index.bind fun v => match v with
       | .param pc _ => if pc == q.pc then
-          ((p.graph.edgeArguments (.from src exit)).lookup v).bind scalarIndex else some v
+          (p.graph.edgeArgument? (.from src exit) v).bind scalarIndex else some v
       | _ => some v
     let indexSource := match lowBefore with
       | some (.result pc _ _) => sourceAt p pc

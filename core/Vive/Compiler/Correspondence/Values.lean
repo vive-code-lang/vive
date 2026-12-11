@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Control
-import Vive.Surface.Body
+import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Surface.Annotation
 
 /-! Reconstruct the typed lexical commands before placement or selection.
@@ -13,11 +13,6 @@ structure Body where
   frame : Frame.Source
   lines : Array Vive.Source.Line
   observed : Surface.Frame.Observed
-
-def lower (c : Expression.Source) : Result (Surface.ProcedureLayout × Surface.CompiledBody) := do
-  let some layout := c.layouts[c.fn.decl.name.text]? | throw "missing value signature"
-  let body ← Surface.compileBody c.fn.path c.types c.fn layout c.layouts c.providers none c.operands (observe := true)
-  return (layout,body)
 
 /-- Only the checked Surface declaration, lexical names and ABI determine
     the typed body. Generated adapters belong to the same elaboration. -/

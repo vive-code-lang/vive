@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Integer
+import Vive.C.Scalar.Types
 
 /-!
 # Scalar integer values of the native C target
@@ -15,31 +15,9 @@ at division, shift, or arithmetic records undefined behavior.
 
 namespace Vive.C.Scalar
 
-inductive CType where
-  | fixed (rep : Core.IntRep)
-  | wide | uwide | boolean
-  deriving DecidableEq, Repr
+attribute [local csimp] Core.shiftPowers_eq
 
 namespace CType
-
-abbrev int : CType := .fixed ⟨true,.u32⟩
-abbrev i64 : CType := .fixed ⟨true,.u64⟩
-abbrev u64 : CType := .fixed ⟨false,.u64⟩
-
-/-- Value width for integer conversion and promotion. -/
-def bits : CType → Nat
-  | .fixed r => r.bits
-  | .wide | .uwide => 128
-  | .boolean => 1
-
-def signed : CType → Bool
-  | .fixed r => r.signed
-  | .wide => true
-  | .uwide | .boolean => false
-
-def lower (t : CType) : Int := if t.signed then -(2 ^ (t.bits - 1)) else 0
-def upper (t : CType) : Int := 2 ^ (if t.signed then t.bits - 1 else t.bits) - 1
-abbrev Fits (t : CType) (n : Int) := t.lower ≤ n ∧ n ≤ t.upper
 
 def pattern (t : CType) (n : Int) := (n % 2 ^ t.bits).toNat
 

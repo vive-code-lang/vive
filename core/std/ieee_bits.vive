@@ -5,8 +5,8 @@ places: word
 
 # An all-ones exponent denotes infinity or NaN. Ignore bits above the encoding.
 static for F I fraction in IEEEFormats
-  static let infinity = I.msb_mask - (1 << fraction)
-  static let quiet = infinity | (1 << (fraction - 1))
+  static infinity := I.msb_mask - (1 << fraction)
+  static quiet := infinity | (1 << (fraction - 1))
   fn {F}_bits_is_finite bits -> yes
     exponent = bits & infinity
     select.eq yes exponent infinity 0 1
@@ -24,7 +24,7 @@ static for F I fraction in IEEEFormats
   # Ordinary ties keep the entire right word. With flush, a subnormal
   # or zero winner becomes its sign bit after the comparison.
   fn {F}_bits_extremum(x y minimum, flush=0) -> value
-    static let normal = 1 << fraction
+    static normal := 1 << fraction
     expand SelectFloatExtremum value x y I.msb_mask I.bit_mask I minimum
     ax ay mag = each [x y value] & I.max
     if flush && mag < normal then value &= I.msb_mask

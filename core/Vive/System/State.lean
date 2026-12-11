@@ -1,6 +1,19 @@
 import Vive.SystemOps
+import Vive.SystemBank
+import Vive.Language
 
 namespace Vive.System
+
+/-- Territories consist of bank names. Fresh allocations in either child use
+epochs in its own banks. Splitting does not duplicate the issuer of any identity. -/
+def Family (_ : Cut) (d left right : List Nat) : Prop := d.Perm (left ++ right) ∧ d.Nodup
+
+def model : Language.Model (List Nat) Ctx State Cut Unit where
+  rep d t x _ := Rep d t x
+  world _ := True
+  family := Family
+  acts _ _ _ := True
+  tolerates _ _ _ := True
 
 theorem Rep.rowAccounted (h : Rep d t x) {i : Nat} (hx : x[i]? = some row) : Accounted row :=
   h.accounted row (List.mem_of_getElem? hx)

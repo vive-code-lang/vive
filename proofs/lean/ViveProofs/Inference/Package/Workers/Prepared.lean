@@ -110,8 +110,7 @@ theorem Arrived.available (e : Arrived i t out m d.name.text d payload u p) (h :
   obtain ⟨decl,f,b,one,c,key,_⟩ := e.1.resolved.contract
   have seen : ∃ x ∈ p.checked.numericSchemes, x.decl.name.text = memberName m.package m.name d.name.text := by
     rw [scheme_name pass.pipeline]
-    exact ⟨Std.HashSet.mem_iff_contains.mpr e.1.bound,Templates.plan (RequiredUnits.path m d.name.text i.occupied) decl f b,_,hit,decl,by simp [one],key,
-      by simp [Templates.described,c.candidate]⟩
+    exact ⟨Std.HashSet.mem_iff_contains.mpr e.1.bound,_,hit,decl,by simp [one],key,by simp [c.candidate]⟩
   obtain ⟨x,found,name⟩ := seen
   exact ⟨x,found,name,pass.independent x found⟩
 

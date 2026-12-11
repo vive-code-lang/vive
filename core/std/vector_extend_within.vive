@@ -1,12 +1,11 @@
 import owned_vector.vive
 
 # Stop is fixed at entry. Appending never makes a new element part of the source.
-resource VectorExtendWithin<T> vec:Vector<T> next:word stop:word
+resource VectorExtendWithin<T> vec:Vector<T> next stop:word
 
 places: word
 
-places vec:Vector<T>
-places edit:VectorExtendWithin<T>
+places vec:Vector<T> edit:VectorExtendWithin<T>
 
 namespace vector_extend
 

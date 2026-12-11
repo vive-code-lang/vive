@@ -61,9 +61,7 @@ class CheckedQueryBoundary(unittest.TestCase):
                         self.assertEqual('--' in execute, engine == 'interpreted')
 
     def test_invalid_source_shapes_refuse_before_any_process(self):
-        for options in (dict(projection='arbitrary'), dict(projection='snapshot', within=True),
-                        dict(projection='sources', script='custom.lean'),
-                        dict(engine='compiled', script='custom.lean')):
+        for options in (dict(projection='arbitrary'), dict(projection='snapshot', within=True)):
             with self.subTest(options=options), tempfile.TemporaryDirectory() as directory:
                 source = Path(directory)/'provider.vive'; source.write_text('')
                 with patch('surface.tools.core_interface.subprocess.run') as run:

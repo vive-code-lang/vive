@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.ABI
 import Vive.Compiler.Package.Workers
-import Vive.Core.Foreign
+import Vive.Core.Foreign.Origins
 import Vive.Core.KeyLower
 
 /-! Assign archive identities to the selected concrete workers. A

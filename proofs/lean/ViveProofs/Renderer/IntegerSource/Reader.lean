@@ -7,14 +7,15 @@ import ViveProofs.Text.Suffix
     builtin, the expression reader cannot accept it as a function call. -/
 namespace ViveProofs.Renderer.IntegerSource
 open Vive.Core
+open Vive.C (Fuel)
 
 open Vive.C.Scalar (Token Tokens CType Expr Object Action)
 open Vive.C.Scalar.Parser
 
 variable {ctx : Scope}
 
-private theorem drop_expression (ts : Tokens) (no : ∀ k, head k ctx ts = none) : expression ctx ts = none := by
-  rw [expression,Vive.C.Scalar.Parser.read,no]
+private theorem drop_expression (ts : Tokens) (no : ∀ k, head (.count k) ctx ts = none) : expression ctx ts = none := by
+  rw [expression,Fuel.tokens,Fuel.count,Vive.C.Scalar.Parser.read,no]
   rfl
 
 private theorem if_call (rest : Tokens) : expression ctx (.name "if" :: .symbol "(" :: rest) = none := by
@@ -42,12 +43,12 @@ private theorem no_helper (ok : builtin? name_ = some op) : Vive.C.Scalar.WordHe
   rfl
 
 private theorem builtin_primary (ok : builtin? id_ = some op) (rest : Tokens) :
-    head (k+1) ctx (.name id_ :: .symbol "(" :: rest) =
+    head (.count (k+1)) ctx (.name id_ :: .symbol "(" :: rest) =
       (primary ctx (.name id_ :: .symbol "(" :: rest) >>= pure) := by
   obtain ⟨_,_,m,_⟩ := ctx
   have skip_ := no_helper ok
   rcases forms ok with rfl|rfl|rfl
-  all_goals rw [head,readCall,skip_] <;> first | cases m <;> rfl | simp
+  all_goals rw [Fuel.count,head,readCall,skip_] <;> first | cases m <;> rfl | simp
 
 private theorem builtin_call (ok : builtin? id_ = some op) (rest : Tokens) :
     expression ctx (.name id_ :: .symbol "(" :: rest) = none := by
@@ -63,7 +64,7 @@ private theorem builtin_call (ok : builtin? id_ = some op) (rest : Tokens) :
   | zero => rfl
   | succ k =>
     rw [builtin_primary ok,bind_pure]
-    rcases forms ok with rfl|rfl|rfl <;> simp [primary,bad,guard]
+    rcases forms ok with rfl|rfl|rfl <;> simp [primary,macroType?,bad,guard]
 
 theorem branch_test (h : expression ctx input = some (x,.symbol ")" :: next))
     (j : jump next = some (label,rest)) : branch ctx input = some (.branch x label,rest) := by
@@ -100,11 +101,11 @@ private theorem primary_tail (t : primary ctx (.name a :: .name b :: ts) = some 
 
 theorem two_names (a b : String) (ts : Tokens) : action ctx (.name a :: .name b :: ts) = none := by
   let input := Token.name a :: .name b :: ts
-  have base : head (2*input.length) ctx input = primary ctx input := by
+  have base : head (.count (2*input.length)) ctx input = primary ctx input := by
     rw [show 2*input.length = (2*input.length-1)+1 by simp [input]; omega]
-    rw [head] <;> simp [input]
+    rw [Fuel.count,head] <;> simp [input]
   have expr : expression ctx input = primary ctx input := by
-    rw [expression,Vive.C.Scalar.Parser.read,base]
+    rw [expression,Fuel.tokens,Fuel.count,Vive.C.Scalar.Parser.read,base]
     cases got : primary ctx input with
     | none => rfl
     | some result =>

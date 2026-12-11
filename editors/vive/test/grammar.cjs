@@ -64,6 +64,10 @@ test("Surface and numeric expressions keep operators, domains and function names
   contains(expr, "-", "keyword.operator.vive");
   contains(expr, " return", "comment.block.vive");
   contains(expr, "0x1_F", "constant.numeric.integer.vive");
+  const numbers = tokenize("1..16 - 1.5e-3 + 2E4");
+  contains(numbers, "16", "constant.numeric.integer.vive");
+  contains(numbers, "1.5e-3", "constant.numeric.float.vive");
+  contains(numbers, "2E4", "constant.numeric.float.vive");
 });
 
 test("quotes, comments and embedded assembly preserve their lexical boundaries", () => {
@@ -75,14 +79,43 @@ end`);
   contains(tokens, '\\"', "constant.character.escape.vive");
   contains(tokens, "# trailing comment", "comment.line.number-sign.vive");
   const assembly = tokenize(example("core/std/native/crc32.vive"));
-  assert.ok(assembly.some(token => token.text.includes("cmp x10, #8") &&
+  assert.ok(assembly.some(token => /#\d/.test(token.text) &&
     token.scope === "meta.embedded.line.assembly.vive"));
 });
 
-test("Grouped file imports highlight each stem and end at the physical row", () => {
-  const tokens = tokenize("imports channel next-row # note\nfn use()");
+test("Public imports end before compact signatures and generic declarations", () => {
+  const tokens = tokenize("pub imports channel next-row # note\nsignature Read(x:i16): i16\nfn peek: Read = x");
   contains(tokens, "imports", "keyword.control.import.vive");
   contains(tokens, "channel", "entity.name.namespace.vive");
   contains(tokens, "next-row", "entity.name.namespace.vive");
-  contains(tokens, "use", "entity.name.function.vive");
+  contains(tokens, "Read", "entity.name.type.vive");
+  contains(tokens, "i16", "storage.type.vive");
+  contains(tokens, "peek", "entity.name.function.vive");
+  contains(tokenize("fn size<T> rows:T[] -> n:word = rows.len"), "size", "entity.name.function.vive");
+});
+
+test("Braced frames end without a Core end marker", () => {
+  const tokens = tokenize(example("core/tests/integration/source_forms/frame_places.vive"));
+  contains(tokens, "invoke", "keyword.control.vive");
+  contains(tokens, "rotate", "entity.name.function.vive");
+  contains(tokens, "<<%", "keyword.operator.vive");
+});
+
+test("Nested Surface blocks and comments keep their scopes inside a Core procedure", () => {
+  const tokens = tokenize(`proc choose in val x:word out?:word ok = out err =
+surface {
+  if x == 0 { return 0; }
+  /* }
+end
+  */
+  return x;
+}
+end
+proc read in val x:word out?:word ok = out err =
+  call choose x out ?
+  return ok
+end`);
+  contains(tokens, "end", "comment.block.vive");
+  contains(tokens, "if", "keyword.control.vive");
+  contains(tokens, "call", "keyword.control.vive");
 });

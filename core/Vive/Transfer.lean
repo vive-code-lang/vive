@@ -1,3 +1,4 @@
+import Vive.Analysis.ListCounts
 import Vive.Resource
 import Vive.Concurrent
 
@@ -111,16 +112,6 @@ private theorem detach_sound (indices : List Nat) (s : Slots Owner)
           simpa [← policy] using List.mem_of_getElem? h
         · exact (List.mem_or_eq_of_mem_set (policies r tail)).resolve_right (by simp)
 
-private theorem count_nodup [DecidableEq α] {xs : List α} (h : xs.Nodup) (v : α) :
-    xs.count v = if v ∈ xs then 1 else 0 := by
-  induction xs with
-  | nil => simp
-  | cons a xs ih =>
-    obtain ⟨absent, nodup⟩ := List.nodup_cons.mp h
-    by_cases eq : a = v
-    · subst a; simp [List.count_cons, absent, ih nodup]
-    · simp [List.count_cons, eq, Ne.symm eq, ih nodup]
-
 private theorem checked_rename [DecidableEq α] [DecidableEq β] (f : α → β)
     (inj : ∀ {x y}, f x = f y → x = y) (own : List α) (ops : List (Concurrent.Op α)) :
     Concurrent.accepts (own.map f) (ops.map (Concurrent.Op.relabel f)) = Concurrent.accepts own ops := by
@@ -176,7 +167,7 @@ theorem workers_valid {ids : List Nat} {jobs : Jobs n} (len : ids.length = n)
     Concurrent.Valid (fun r => decide (r ∈ ids)) (workers ids jobs) := by
   refine ⟨⟨fun r => if r ∈ ids then some (.task 0) else none, ?_, ?_⟩, ?_, by simp [workers]⟩
   · intro r p
-    have h := count_nodup unique r
+    have h := Analysis.ListCounts.count unique r
     by_cases member : r ∈ ids <;> by_cases place : p = .task 0 <;>
       simp [workers, h, member, place, eq_comm]
   · intro r
@@ -263,7 +254,7 @@ theorem exact_custody {g : Group} (good : Valid g) :
   · intro r p
     cases p with
     | parent =>
-      simp only [Group.inventory, count_nodup parents]
+      simp only [Group.inventory, Analysis.ListCounts.count parents]
       by_cases h : r ∈ retained g.parent <;> cases hr : remote r <;> simp [holder, h, hr]
     | concurrent place =>
       simp only [Group.inventory, rep r place]
@@ -285,7 +276,7 @@ private theorem finished_perm {g : Group} (good : Valid g)
   have nd := (List.pairwise_append.mp (good.split.nodup_iff.mpr List.nodup_range)).1
   apply List.perm_iff_count.mpr
   intro r
-  rw [count_nodup nd]
+  rw [Analysis.ListCounts.count nd]
   by_cases captured : r ∈ g.args
   · have pos := List.count_pos_iff.mpr (allDone r captured)
     have maxOne := Concurrent.count_le_one good.workers r .finished

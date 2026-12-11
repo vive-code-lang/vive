@@ -12,19 +12,26 @@ namespace Loader
 open Std (HashMap)
 open Scope (Headers Aligned Imported)
 
-theorem assign {items : List α} {f : α → σ → Except String (ForInStep σ)} {name : α → String}
+theorem assign {items : List α} {f : σ → α → Except String σ} {name : α → String}
     {seen : σ → Option β} {want : β} {key : String}
-    (done : forIn items start f = .ok result)
-    (set : ∀ x s u, f x s = .ok u → ∃ t, u = .yield t ∧ seen t = if name x = key then some want else seen s) :
+    (done : items.foldlM f start = .ok result)
+    (set : ∀ x s t, f s x = .ok t → seen t = if name x = key then some want else seen s) :
     seen result = if key ∈ items.map name then some want else seen start := by
   induction items generalizing start with
   | nil => cases done; simp
   | cons x xs ih =>
-    rw [List.forIn_cons] at done
+    rw [List.foldlM_cons] at done
     obtain ⟨_,one,rest⟩ := bind_ok done
-    obtain ⟨next,rfl,write⟩ := set _ _ _ one
-    rw [ih rest,write,List.map_cons]
+    rw [ih rest,set _ _ _ one,List.map_cons]
     by_cases a : name x = key <;> by_cases b : key ∈ xs.map name <;> simp_all [eq_comm]
+
+theorem assignPure {items : List α} {f : σ → α → σ} {name : α → String}
+    {seen : σ → Option β} {want : β} {key : String} (empty : seen start = none)
+    (set : ∀ x s, seen (f s x) = if name x = key then some want else seen s) :
+    seen (items.foldl f start) = if key ∈ items.map name then some want else none := by
+  have ok := List.foldlM_pure (m:=Except String) (l:=items) (b:=start) (f:=f)
+  rw [←empty]
+  exact assign ok (by intro x s t eq; cases Except.ok.inj eq; exact set x s)
 
 theorem assigned {m : HashMap String α} {key file : String} {project : α → β} {value : String → β}
     (installed : project x = value file) :

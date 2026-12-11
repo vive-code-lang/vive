@@ -91,18 +91,18 @@ fragment RoundSignificand raw:word drop:word result local half odd
 # Finite integral encodings round to a normal number, signed zero or infinity.
 fragment NarrowIntegral source target raw:word result local ..
   static for I fraction in IEEE_{target}
-    static let tbias = (1 << (I.bit_width - fraction - 2)) - 1
-    static let shift = source.fraction_bits - fraction
+    static tbias := (1 << (I.bit_width - fraction - 2)) - 1
+    static shift := source.fraction_bits - fraction
     static if shift == 0
       result = raw
     static if shift && source.exponent_bias == tbias
       expand RoundSignificand raw shift result
     static if source.exponent_bias > tbias
-      static let base = (source.exponent_bias - tbias) << source.fraction_bits
-      static let limit = (source.exponent_bias + tbias + 1) << source.fraction_bits
-      static let top = source.bit_width - 1
-      static let mask = (1 << top) - 1
-      static let sign = I.bit_width - 1
+      static base := (source.exponent_bias - tbias) << source.fraction_bits
+      static limit := (source.exponent_bias + tbias + 1) << source.fraction_bits
+      static top := source.bit_width - 1
+      static mask := (1 << top) - 1
+      static sign := I.bit_width - 1
       magnitude = min(max(raw & mask, base), limit) -% base
       high = raw.bits[top] << sign
       expand RoundSignificand magnitude shift rounded
@@ -111,7 +111,7 @@ fragment NarrowIntegral source target raw:word result local ..
 # Align the hidden one with bit 63. A normal magnitude then needs
 # a single right shift to extract its whole part.
 fragment AlignSignificand format bits aligned local padding
-  static let padding = 63 - format.fraction_bits
+  static padding := 63 - format.fraction_bits
   aligned = (bits <<% padding) | u64.msb_mask
 
 # Truncate a binary float to a two's-complement word. For a magnitude
@@ -133,8 +133,8 @@ fragment TruncateFloatWord format bits negative exp nan value local sign fractio
 # Both roundings accept negative inputs only in (-1, 0].
 static for convert up in [f64_ceil_u64 1, f64_trunc_u64 0]
   fn convert x:f64 -> result:word
-    static let one = 0x3ff0000000000000
-    static let last = f64.exponent_bias + 63
+    static one := 0x3ff0000000000000
+    static last := f64.exponent_bias + 63
     bits = x.bits
     if bits < one
       bits == 0 => 0

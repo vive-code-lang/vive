@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import ViveProofs.Surface.Layout.Order.Index
 
 /-! Remaining edges count occurrences whose child lacks a layout.
@@ -58,29 +59,11 @@ theorem missing_insert (fresh : n ∉ ls) (ks : List String) (v) :
       simp [eq,b] at ih ⊢
       omega
 
-theorem once_iff (xs : List String) : xs.Nodup ↔ ∀ k, xs.count k ≤ 1 := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    rw [List.nodup_cons,ih]
-    constructor
-    · rintro ⟨no,rest⟩ k
-      by_cases eq : x = k
-      · subst k; simp [List.count_eq_zero.mpr no]
-      · simpa [List.count_cons,eq] using rest k
-    · intro all
-      have head := all x
-      rw [List.count_cons_self] at head
-      refine ⟨List.count_eq_zero.mp (by omega),?_⟩
-      intro k
-      have one := all k
-      rw [List.count_cons] at one
-      omega
+theorem once_iff (xs : List String) : xs.Nodup ↔ ∀ k, xs.count k ≤ 1 :=
+  Vive.Analysis.ListCounts.nodup_iff
 
-theorem count_one {xs : List String} (unique : xs.Nodup) (mem : k ∈ xs) : xs.count k = 1 := by
-  have := (once_iff xs).mp unique k
-  have := List.count_pos_iff.mpr mem
-  omega
+theorem count_one {xs : List String} (unique : xs.Nodup) (mem : k ∈ xs) : xs.count k = 1 :=
+  Vive.Analysis.ListCounts.count_one unique mem
 
 def Distinct (e : TypeEnv) := (names e).Nodup
 

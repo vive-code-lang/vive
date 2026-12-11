@@ -1,3 +1,4 @@
+import Vive.Compiler.Load
 import Vive.Compiler.Scheduler
 import Vive.Core.Reference.Machine
 import Vive.Standard

@@ -17,7 +17,7 @@ inductive WordRelation where
   | equal | different | less | atMost | greater | atLeast
   deriving DecidableEq, Inhabited
 
-def Cmp.edge : Cmp → Bool → WordRelation
+@[inline] def Cmp.edge : Cmp → Bool → WordRelation
   | .eq, true => .equal | .eq, false => .different
   | .lt, true => .less | .lt, false => .atLeast
   | .le, true => .atMost | .le, false => .greater
@@ -34,12 +34,16 @@ def holds : WordRelation → Nat → Nat → Prop
   | .less, a, b => a < b | .greater, a, b => b < a
   | .atMost, a, b => a ≤ b | .atLeast, a, b => b ≤ a
 
+/-- Lower and upper operands, when this edge gives a strict order. -/
+@[inline] def strictOperands? (r : WordRelation) (a b : α) : Option (α × α) :=
+  match r with
+  | .less => some (a,b)
+  | .greater => some (b,a)
+  | _ => none
+
 def impliesLE : WordRelation → Bool
   | .equal | .less | .atMost => true
   | _ => false
-
-theorem le_of_edge {r : WordRelation} (edge : r.holds a b) (ordered : r.impliesLE = true) :
-    a ≤ b := by cases r <;> simp_all [holds,impliesLE] <;> omega
 
 def lowerBound : WordRelation → Nat → Nat
   | .equal, k | .atLeast, k => k
@@ -52,22 +56,10 @@ def upperBound : WordRelation → Nat → Nat
   | .less, k => k-1
   | _, _ => UInt64.size-1
 
-theorem flip_sound {r : WordRelation} (h : r.holds a b) : r.flip.holds b a := by
-  cases r <;> simp_all [holds,flip] <;> omega
-
-theorem lower_sound {r : WordRelation} (h : r.holds a b) : r.lowerBound b ≤ a := by
-  cases r <;> cases b <;> simp_all [holds,lowerBound] <;> omega
-
-theorem upper_sound {r : WordRelation} (h : r.holds a b) (word : a < UInt64.size) :
-    a ≤ r.upperBound b := by
-  change a < 18446744073709551616 at word
-  cases r <;> simp_all [holds,upperBound] <;> omega
-
 end WordRelation
 
-theorem Cmp.edge_sound (cmp : Cmp) (a b : UInt64) : (cmp.edge (cmp.eval a b)).holds a.toNat b.toNat := by
-  cases taken : cmp.eval a b <;> cases cmp <;>
-    simp_all [Cmp.eval,Cmp.edge,WordRelation.holds,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,
-      ← UInt64.toNat_inj] <;> omega
+/-- Candidate relation before the taken edge is known. -/
+@[inline] def Cmp.strictCandidate? (fn : Cmp) (a b : α) :=
+  (fn.edge true).strictOperands? a b <|> (fn.edge false).strictOperands? a b
 
 end Vive.Core.IR

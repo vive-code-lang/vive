@@ -1,16 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.FiniteFma
-import Vive.Core.Optimize.Pipeline
+import Vive.Core.Optimize.Program
 import Vive.Core.Optimize.LinearByteFold
 import Vive.Core.Optimize.Loops.Observed
-import Vive.Core.Optimize.Loops.Select
+import Vive.Core.Optimize.Loops.Selection
 
 namespace Vive.Core.Loops.Worker
 
 /-- A worker can be specialized for finite inputs only when the callers that
     issue the guarded call and the callee that executes it use the same ABI. -/
 def finite (graph : Checked) (workers : List Optimizer.Procedure) (inputs : InputPlan) (supported : Bool)
-    (eligible : String → Bool) : FiniteFma.Plan := Id.run do
+    (eligible : Optimizer.Procedure → Bool) : FiniteFma.Plan := Id.run do
   unless supported do return {}
   let byName := Std.HashMap.ofList (workers.map fun w => (w.proc.decl.name, w))
   let headers := fun name => (byName[name]?).elim #[] (fun w => w.loops.info.regions.map (·.header))
@@ -22,12 +22,7 @@ def finite (graph : Checked) (workers : List Optimizer.Procedure) (inputs : Inpu
       let .reg limit := t.limit | none
       guard ((w.proc.decl.args[limit]?).any fun s => s.ty == .word && s.live)
       return limit
-  let candidates := FiniteFma.build graph inputs headers enclosing
-  let rows := candidates.rows.filter fun row => eligible row.name
-  let callers := candidates.callers.filterMap fun caller =>
-    let calls := caller.calls.filter fun (_, name) => rows.any (·.name == name)
-    if calls.isEmpty then none else some {caller with calls}
-  return ⟨rows, callers⟩
+  return FiniteFma.build graph inputs headers enclosing fun name => byName[name]?.any eligible
 
 /-- These alternatives depend on a worker's visible outputs or its specialized
     call context. All other alternatives come directly from the checked body. -/
@@ -56,9 +51,9 @@ def available (w : Optimizer.Procedure) (mode : Optimizer.Body) (banked : Bool)
   | .ordered _ | .affine _ | .lanes _ | .splitLanes _ | .callLanes .. | .channels _ => !banked
   | _ => true
 
-def folds (graph : Checked) (effects : EffectPlan) (p : CheckedProc) (info : Info p)
-    (read : LinearByteFold.ReadTable) (prepared : LinearByteFold.PreparedKernels) (readFits : Nat → Bool) (derive : Bool) :=
+def folds (effects : EffectPlan) (p : CheckedProc) (info : Info p)
+    (tables : LinearByteFold.LocalTables) (readFits : Nat → Bool) (derive : Bool) :=
   let live := LinearByteFold.Transition.liveness p readFits
-  info.regions.toList.filterMap fun r => LinearByteFold.planAt? graph effects read prepared p info r live derive
+  info.regions.toList.filterMap fun r => LinearByteFold.planAt? effects tables p info r live derive
 
 end Vive.Core.Loops.Worker

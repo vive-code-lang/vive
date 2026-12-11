@@ -80,11 +80,6 @@ def ModuleFacts.function? (u : ModuleFacts) (n : String) : Option FunctionFacts 
 
 def ModuleFacts.fail (u : ModuleFacts) (s : Site) (code msg : String) : Except String α := failAt u.path s code msg
 
-def ModuleFacts.roots (u : ModuleFacts) (name : String) (f : FunctionFacts) :=
-  f.fn.params.filter fun p => p.type.any fun t => match t with
-    | .named n => n.text == name && !u.declared.contains name
-    | _ => false
-
 def FunctionFacts.defined (f : FunctionFacts) := f.fn.body matches .statements ..
 
 structure Graph where

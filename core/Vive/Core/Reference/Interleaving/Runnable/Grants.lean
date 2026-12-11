@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.Scheduler.Execution
 
 /-! The data and protocol proofs meet at the operations the scheduler
     performs on its grants. These obligations concern the current task,
     including a pair of workers ready to return to a parked caller. -/
 namespace Vive.Core.Reference.Interleaving.Runnable
 open Scheduler (Task World Activation)
+
+def grants (q : CheckedProc) := Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
 
 structure ActiveGrants (p : Checked) (cfg : Runtime.Service.RunOptions) (w : World) (a : Activation) : Prop where
   call : ∀ {name ts xs ws y n child actual parents},

@@ -1,4 +1,5 @@
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.Load
+import Vive.Compiler.Opt.Request
 import Vive.JsonInput
 
 namespace Vive.Compiler.Opt
@@ -34,10 +35,6 @@ structure ModuleImage where
   lines : Array String
   surface : Option Surface.ModuleCapture := none
   deriving FromJson, ToJson, Inhabited
-
-structure ProbeCase extends ProbeInput where
-  failure : Option ProbeFailure := none
-  deriving FromJson, ToJson
 
 /-- Linked declarations authenticate frame layouts and compiler-issued operations.
     The editable graph contains executable instructions and both ordinary exits. -/
@@ -247,11 +244,10 @@ def Snapshot.edit (s : Snapshot) (r : Request) (replacement : String) : Result S
   let some i := s.frames.findIdx? (·.name == name) | throw s!"unknown concrete worker {name}"
   let blocks := s.frames[i]!.blocks
   let some site := r.site | throw "select an instruction with --at"
-  let selected := fun (pc : Nat) =>
-    if let some index := site.toNat? then index == pc else
-      let b := blocks[pc]!
-      (b.instruction.splitOn site).length > 1 || b.template.any (fun n => selectedSite p n r.site)
-  let [pc] := (List.range blocks.size).filter selected
+  let selected := selectSites blocks.size site fun pc =>
+    let b := blocks[pc]!
+    (b.instruction.splitOn site).length > 1 || b.template.any (matchesSource p site)
+  let [pc] := selected
     | throw "edit needs exactly one saved block; use --at PC or a unique source selector"
   return {s with frames := s.frames.modify i fun f => {f with blocks := f.blocks.modify pc fun b => {b with instruction := replacement}}}
 

@@ -20,7 +20,7 @@ private theorem fold_fixed {f : α → β → α} {xs : Array β} {a : α} (fixe
     | cons y ys ih => rw [List.foldl_cons,h y (.head _)]; exact ih (fun _ k => h _ (.tail _ k))
   simpa using step xs.toList (by simpa)
 
-theorem Monomorphic.empty (h : Monomorphic units) : schemes units = {} := by
+theorem Monomorphic.empty (h : Monomorphic units) : schemes env units = {} := by
   unfold schemes
   apply fold_fixed
   intro u hit

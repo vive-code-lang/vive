@@ -52,7 +52,7 @@ fragment RadixPasses length index left right columns change local .. bit distanc
     while change
       ctz shift change
       mask = (change >> shift) & 255
-      let bins:word[256] = ..0
+      bins:word[256] := ..0
       static for direction, src dst in [left right, right left]
         if side == direction
           static for scatter in [0 1]

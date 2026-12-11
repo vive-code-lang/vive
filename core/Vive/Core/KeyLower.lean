@@ -1,4 +1,4 @@
-import Vive.Core.Check
+import Vive.Core.KeyLower.Concrete
 import Vive.Core.KeyLower.Requests
 
 /-! Resolve finite generic instances and derive key operations before either
@@ -7,10 +7,6 @@ import Vive.Core.KeyLower.Requests
 namespace Vive.Core
 
 open KeyLower (keyOperand? concreteInstances sourceGraph?)
-
-def ProcInstance.spelling (i : ProcInstance) : String :=
-  if i.types.isEmpty then i.name else
-    i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
 
 /-- Keep the workers reached after deriving key operations. Restore the
     lexical visibility of their source declarations. -/

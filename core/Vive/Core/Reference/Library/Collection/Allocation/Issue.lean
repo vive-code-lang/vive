@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Collection.Window
-import Vive.Core.Reference.ReleaseProof
+import Vive.Core.Reference.Destruction.Inventory
 
 /-! A successful word-owner creation receives the next fresh identity.
     The trace determines the serial number and the memory presented

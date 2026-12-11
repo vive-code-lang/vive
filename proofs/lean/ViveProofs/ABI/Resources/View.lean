@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Resources.Values
-import Vive.Core.Reference.ReleaseProof
+import Vive.Core.Reference.Destruction.Inventory
 
 /-! Physical reservations and the logical values they retain. A cursor
 may have arbitrary stale cells between its kept prefix and unread

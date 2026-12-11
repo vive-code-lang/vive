@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Propagation
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Graph
 
 /-! Forward inference of an optional fact. At each PC the flat domain
     progresses from unreached to a known fact to reached with no fact.

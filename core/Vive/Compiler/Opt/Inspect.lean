@@ -1,4 +1,6 @@
-import Vive.Compiler.LoopReport
+import Vive.Compiler.Opt.Request
+import Vive.Core.Optimize.Pipeline
+import Vive.HostView.ABI
 import Vive.Core.SSA.Print
 import Vive.Compiler.Opt.Evidence
 import Vive.Compiler.Opt.Frontier
@@ -7,129 +9,45 @@ namespace Vive.Compiler.Opt
 open Core Lean
 open Core.Optimizer
 
-/-- Portable probe settings. Host executables and native trust grants remain local. -/
-structure ProbeInput where
-  inputs : List String := []
-  expected : Option Json := none
-  disabled : List String := []
-  loopProfile : Option String := none
-  deriving FromJson, ToJson, BEq
+private def selected (p : CheckedProc) (site : Option String) : Result (Option (List Nat)) := do
+  let some sel := site | return none
+  let pcs := selectSites p.code.size sel (matchesSource p sel)
+  if pcs.isEmpty then throw s!"no instruction matches {sel} in {p.decl.name}"
+  return some pcs
 
-structure Request extends ProbeInput where
-  root : String
-  worker : Option String := none
-  stage : String := "bounds"
-  site : Option String := none
-  options : Optimizer.Options := {}
-  output : Option System.FilePath := none
-  saveC : Option System.FilePath := none
-  saveCase : Option System.FilePath := none
-  json : Bool := false
-  emit : String := "ssa"
-  replacement : Option String := none
-  oracle : Option String := none
-  policy : Loops.PolicyFile := {}
-  runtime : Option String := none
-  nativeFlags : List String := []
-  trusted : List String := []
-  predicate : String := "kept"
+private def accessSites (p : CheckedProc) (pcs : Option (List Nat)) : List (Access × GapPlan.Demand) :=
+  (pcs.getD (List.range p.code.size)).filterMap fun pc => do
+    let a ← Access.atInstr p.code[pc]!
+    return (a,GapPlan.Demand.indexed pc a.owner a.index a.width)
 
-def stages := ["input","borrows","constants","accesses","calls","bounds","guards","frontier","loops","c"]
+/-- The first producer on the ordinary worker's decision path. -/
+private def decision (w : Procedure) (slot : Nat → String) (q : GapPlan.Demand) : BoundDecision :=
+  let proved := w.inBounds q.pc
+  let producer := if proved then w.bounds[q.pc]!.producer else "checked fallback"
+  ⟨q.pc,w.proc.decl.body[q.pc]!.location,proved,producer,relation slot ⟨q.low,q.high,q.width⟩⟩
 
-def parse (r : Request) : List String → Result Request
-  | [] => pure r
-  | "--proc" :: w :: rest => parse {r with worker := some w} rest
-  | "--through" :: s :: rest => do
-    unless stages.contains s do throw s!"unknown stage '{s}'"
-    parse {r with stage := s} rest
-  | "--without" :: p :: rest => do
-    parse {r with options := ← r.options.disable p, disabled := r.disabled.insert p} rest
-  | "--expect" :: s :: rest => do
-    parse {r with expected := ← fromJson? (← Json.parse s)} rest
-  | "--use-module" :: src :: impl :: rest =>
-    parse {r with nativeFlags := r.nativeFlags ++ ["--use-module",src,impl]} rest
-  | flag@"--trust-asm-module" :: path :: rest | flag@"--trust-region-module" :: path :: rest
-  | flag@"--trust-foreign-module" :: path :: rest =>
-    parse {r with nativeFlags := r.nativeFlags ++ [flag,path]} rest
-  | "--runtime" :: path :: rest => parse {r with runtime := some path} rest
-  | "--replace" :: op :: rest => parse {r with replacement := some op} rest
-  | "--oracle" :: exe :: rest => parse {r with oracle := some exe} rest
-  | "--at" :: a :: rest => parse {r with site := some a} rest
-  | "--save-c" :: p :: rest => parse {r with saveC := some p} rest
-  | "--save-case" :: p :: rest => parse {r with saveCase := some p} rest
-  | "--out" :: p :: rest => parse {r with output := some p} rest
-  | "--emit" :: e :: rest => do
-    unless ["ssa","c","bounds","reference"].contains e do throw "expected --emit ssa, bounds, c or reference"
-    parse {r with emit := e} rest
-  | "--keep" :: p :: rest => do
-    unless ["proved","kept","mismatch"].contains p do throw "expected --keep proved, kept or mismatch"
-    parse {r with predicate := p} rest
-  | "--json" :: rest => parse {r with json := true} rest
-  | "--" :: args => pure {r with inputs := args}
-  | other => throw s!"unexpected option {other.head!}"
-
-def selectedSite (p : CheckedProc) (pc : Nat) (atSite : Option String) := atSite.all fun sel =>
-  if let some n := sel.toNat? then n == pc else
-    (p.decl.body[pc]?).any fun line => line.location == sel || ((String.intercalate " " line.words).splitOn sel).length > 1
-
-def cSource (p : Checked) (r : Request) : Result String := do
-  let emit ← prepareExports p r.trusted (policy := r.policy) (options := r.options)
-  return (← emit r.root "vive_probe" .external).code
-
-private def facts (p : CheckedProc) (g : GapPlan.Plan p) (q : GapPlan.Demand) :=
-  (g.certificatesFor q.high q.low).flatMap fun c =>
-    (c.states.atPC q.pc).toList.flatMap fun f =>
-      let name := GapPlan.atNames (c.basis.atPC q.pc)
-      let toHigh := f.gaps.filter (·.high == name q.high)
-      (toHigh ++ f.gaps.filter (fun e => e.low == name q.low && toHigh.any (·.low == e.high))).map fun e =>
-        s!"{endpoint p e.low} + {e.width} <= {endpoint p e.high}"
-
-/-- Name the first producer on the actual ordinary-worker decision path. -/
-def decisions (w : Optimizer.Procedure) (sel : Option String) : List Json := Id.run do
-  let some trace := w.inspection | return []
+private def accessReports (w : Procedure) (trace : Optimizer.Inspection w.proc)
+    (pcs : Option (List Nat)) : List AccessReport := Id.run do
   let p := w.proc
+  let sites := accessSites p pcs
+  if sites.isEmpty then return []
+  let slot := SSA.slotName p.decl.slots.toArray
   let mut preds := Array.replicate p.code.size []
   for h : i in [:p.code.size] do
     for dst in p.code[i].successors do preds := preds.modify dst (i :: ·)
-  let mut rows := #[]
-  for h : pc in [:p.code.size] do
-    let some a := Access.atInstr p.code[pc] | continue
-    unless selectedSite p pc sel do continue
-    let q := GapPlan.Demand.indexed pc a.owner a.index a.width
-    let inBounds := w.inBounds pc
+  return sites.map fun (a,q) =>
+    let pc := q.pc
     let proof := w.bounds[pc]!
-    let producer := if inBounds then proof.producer else "checked fallback"
-    let line := p.decl.body[pc]!
-    let evidence := if sel.isSome then facts p trace.differences q else []
     let (history,groups) :=
-      if sel.isNone then ([],[])
-      else if proof matches .simplified then (accessEvidence p trace.frames trace.accesses preds pc a,[])
-      else Opt.evidence p trace.differences q
-    let incoming := preds[pc]!.eraseDups
-    rows := rows.push <| Json.mkObj [("pc",toJson pc),("location",toJson line.location),
-      ("source",toJson (String.intercalate " " line.words)),("proved",toJson inBounds),
-      ("guarded",toJson (w.inBounds pc .guarded)),("full",toJson (w.inBounds pc .full)),
-      ("producer",toJson producer),("availableProof",toJson proof.producer),("required",toJson s!"{endpoint p q.low} + {q.width} <= {endpoint p q.high}"),
-      ("evidence",toJson history),("certifiedGroups",toJson groups),
-      ("facts",toJson evidence.eraseDups),("predecessors",toJson incoming)]
-  return rows.toList
-
-def concreteWorker (source : Checked) (r : Request) : Result (Checked × String × List (String × String)) := do
-  let (graph,names) ← source.reachableNamed r.root
-  let name := r.worker.getD r.root
-  let resolved ← if (graph.findProc? name).isSome then pure name else
-    match names.filter (fun (i,_) => i.spelling == name || i.name == name) with
-    | [(_,symbol)] => pure symbol
-    | [] => pure name
-    | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => i.spelling))
-  return (graph,resolved,names.map fun (i,n) => (i.spelling,n))
-
-private structure FPSite where
-  procedure : String
-  location : String
-  operation : String
-  pc : Option Nat
-  deriving ToJson
+      if pcs.isNone then ([],[])
+      else if proof matches .simplified then (accessEvidence p slot trace.frames trace.accesses preds pc a,[])
+      else evidence p slot trace.differences q
+    { toBoundDecision := decision w slot q
+      source := String.intercalate " " p.decl.body[pc]!.words
+      guarded := w.inBounds pc .guarded, full := w.inBounds pc .full
+      availableProof := proof.producer, evidence := history, certifiedGroups := groups
+      facts := if pcs.isSome then (facts slot trace.differences q).eraseDups else []
+      predecessors := preds[pc]!.eraseDups }
 
 /-- A shortest path to reachable strict arithmetic in the selected graph.
     Reverse paths share their tails. Only the returned path is serialized. -/
@@ -164,16 +82,15 @@ private def defaultFPPath (g : Checked) (root : String) : Result (List FPSite) :
       | _ => pure ()
   return []
 
-private def wordGuards (w : Procedure) (r : Request) := Id.run do
+private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
   let p := w.proc
   let table : StoredWord.Plan p := w.storedWords.orElse fun _ => StoredWord.analyze p true
   let mut rows := #[]
-  for pc in [:p.code.size] do
-    let some (.step (.cmp cmp x y) ..) := p.code[pc]? | continue
-    unless selectedSite p pc r.site do continue
+  for pc in pcs.getD (List.range p.code.size) do
+    let .step (.cmp cmp x y) .. := p.code[pc]! | continue
     let operand := fun (a : Arg) => Id.run do
       let upper := table.upper? pc a
-      let origins := match r.site,a,table,upper with
+      let origins := match pcs,a,table,upper with
         | some _,.reg slot,some cert,some cap =>
           if cap < StoredWord.wordMax then boundOrigins p cert pc slot cap else []
         | _,_,_,_ => []
@@ -183,68 +100,63 @@ private def wordGuards (w : Procedure) (r : Request) := Id.run do
       ("left",operand x),("right",operand y),("decision",toJson (w.wordDecision? pc cmp x y))]
   return Json.mkObj [("boundsAvailableInProduction",toJson w.storedWords.isSome),("guards",toJson rows)]
 
-def report (source : Checked) (r : Request) : Result Json := do
-  let (graph,resolved,instances) ← concreteWorker source r
-  let ctx : EffectContext := {isCallback := (HostView.ABI.direct none).isCallback}
-  let stage := r.stage
-  let (p,rows,stats) ← if let some boundary := RewriteStage.parse? stage then do
-    let input ← graph.procedure resolved
-    let retained := Optimizer.retainedInputs graph
-    let p ← rewriteThrough input retained (EffectPlan.build graph retained ctx) r.options boundary
-    pure (p,[],Json.null)
-  else if stage == "calls" then do
-    let plan ← throughCalls graph r.root true r.options ctx
-    pure (← plan.called.graph.procedure resolved,[],Json.null)
-  else do
-    let plan ← Optimizer.run graph r.root (ctx := ctx) (policy := r.policy) (options := {r.options with observeBounds := some resolved})
-    let some w := plan.procedures.find? (·.proc.decl.name == resolved) | throw s!"unknown reachable worker '{resolved}'"
-    let some t := w.inspection | throw "missing optimizer inspection"
-    if stage == "guards" then pure (w.proc,[],wordGuards w r)
-    else if stage == "frontier" then do
-      let some sel := r.site | throw "frontier inspection requires --at PC|SOURCE"
-      let sites := w.proc.code.toList.zipIdx.filterMap fun (ins,pc) => do
-        guard (selectedSite w.proc pc (some sel))
-        let a ← Access.atInstr ins
-        guard (a.kind == .bytes)
-        return GapPlan.Demand.indexed pc a.owner a.index a.width
-      let [q] := sites | throw "frontier inspection requires exactly one typed byte access"
-      let frontier := (descriptorFrontier w.proc t.differences q).setObjVal! "ordinaryProved" (toJson (w.inBounds q.pc))
-      pure (w.proc,[],frontier)
-    else
-      pure (w.proc,decisions w r.site,Json.mkObj [("certificates",toJson (t.differences.certificates.length + t.differences.replayCount)),
-      ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)])
-  let selected := (List.range p.code.size).filter fun pc => selectedSite p pc r.site
-  if r.site.isSome && selected.isEmpty then throw s!"no instruction matches {r.site.get!} in {resolved}"
-  let ir := p.graph.format p.decl
-  let ir := if r.site.isNone then ir else String.intercalate "\n" <|
-    (ir.splitOn "\n").filter fun line => selected.any fun pc => line.startsWith s!"  [{pc}]"
-  let fp ← if r.json && stage == "input" then
-    pure [("default_fp_path", toJson (← defaultFPPath graph resolved))] else pure []
-  return Json.mkObj (fp ++ [("stage",toJson stage),("worker",toJson resolved),("ssa",toJson ir),
-    ("accesses",toJson rows),("solver",if stage == "frontier" then Json.null else stats),
-    ("instances",toJson instances)] ++
-    (if stage == "frontier" then [("frontier",stats)] else []))
+private def context : EffectContext := {isCallback := (HostView.ABI.direct none).isCallback}
 
-def display (j : Json) (r : Request) : Result String := do
-  if r.json then return j.pretty
-  let ir ← j.getObjValAs? String "ssa"
-  let rows ← j.getObjValAs? (List Json) "accesses"
-  let mut lines := #[ir]
-  if r.stage == "guards" then lines := lines.push (← j.getObjVal? "solver").pretty
-  if r.stage == "frontier" then lines := lines.push (← j.getObjVal? "frontier").pretty
-  if r.stage == "bounds" then
-    lines := lines.push s!"solver {(← j.getObjVal? "solver").compress}"
-    for row in rows do
-      lines := lines ++ #[s!"[{← row.getObjValAs? Nat "pc"}] {← row.getObjValAs? String "location"}  {← row.getObjValAs? String "required"}  {← row.getObjValAs? String "producer"}",
-        "  available: " ++ String.intercalate ", " (← row.getObjValAs? (List String) "facts")]
-      if r.site.isSome && !(← row.getObjValAs? Bool "proved") then
-        let groups ← row.getObjValAs? (List Json) "certifiedGroups"
-        if groups.isEmpty then
-          lines := lines.push (if r.options.differenceBounds then "  no certified group covers this relation" else "  difference-bounds disabled")
-        for g in groups do
-          lines := lines.push s!"  guaranteed gap {(← g.getObjVal? "gap").compress}, incoming {(← g.getObjVal? "incoming").compress}"
-      for e in ← row.getObjValAs? (List Json) "evidence" do
-        lines := lines.push s!"  {← e.getObjValAs? String "effect"} on {← e.getObjValAs? String "edge"} [{← e.getObjValAs? Nat "pc"}] {← e.getObjValAs? String "source"}: {← e.getObjValAs? String "relation"}"
-  return String.intercalate "\n" lines.toList
+private def worker (graph : Checked) (name : String) (r : Request) (trace : Bool) : Result Procedure := do
+  let options := {r.options with observeBounds := if trace then some name else none}
+  let some w ← Optimizer.runWorker? graph r.root name r.policy options context
+    | throw s!"unknown reachable worker '{name}'"
+  return w
+
+/-- Reduction needs the same bounds decisions as inspection, without
+    constructing predecessor histories, SSA text or JSON. -/
+def boundDecisions (source : Checked) (r : Request) : Result (List BoundDecision) := do
+  let (graph,name,_) ← concreteWorker source r
+  let w ← worker graph name r false
+  let sites := accessSites w.proc (← selected w.proc r.site)
+  let slot := SSA.slotName w.proc.decl.slots.toArray
+  return sites.map fun (_,q) => decision w slot q
+
+private def rewritten (graph : Checked) (name : String) (r : Request) (stage : RewriteStage) : Result CheckedProc := do
+  let input ← graph.procedure name
+  if stage == .input then return input
+  let retained := Optimizer.retainedInputs graph
+  rewriteThrough input retained (EffectPlan.build graph retained context) r.options stage
+
+def inspect (source : Checked) (r : Request) : Result Report := do
+  let (graph,name,instances) ← concreteWorker source r
+  let base := fun (p : CheckedProc) (pcs : Option (List Nat)) =>
+    let ssa := match pcs with
+      | some sites => p.graph.formatSites p.decl sites
+      | none => p.graph.format p.decl
+    {stage := r.stage, worker := name, instances, ssa : Report}
+  if let some stage := RewriteStage.parse? r.stage then
+    let p ← rewritten graph name r stage
+    let result := base p (← selected p r.site)
+    if r.json && stage == .input then
+      return {result with default_fp_path? := some (← defaultFPPath graph name)}
+    return result
+  if r.stage == "calls" then
+    let plan ← throughCalls graph r.root true r.options context
+    let p ← plan.called.graph.procedure name
+    return base p (← selected p r.site)
+  let w ← worker graph name r true
+  let some t := w.inspection | throw "missing optimizer inspection"
+  if r.stage == "frontier" then
+    let some sel := r.site | throw "frontier inspection requires --at PC|SOURCE"
+    let pcs := some (selectSites w.proc.code.size sel (matchesSource w.proc sel))
+    let [(_,q)] := (accessSites w.proc pcs).filter (·.1.kind == .bytes)
+      | throw "frontier inspection requires exactly one typed byte access"
+    let frontier := (descriptorFrontier w.proc t.differences q).setObjVal! "ordinaryProved" (toJson (w.inBounds q.pc))
+    return {base w.proc pcs with frontier? := some frontier}
+  let pcs ← selected w.proc r.site
+  let result := base w.proc pcs
+  if r.stage == "guards" then return {result with solver := wordGuards w pcs}
+  let solver := Json.mkObj [("certificates",toJson (t.differences.certificates.length + t.differences.replayCount)),
+    ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)]
+  return {result with solver, accesses := accessReports w t pcs}
+
+def report (source : Checked) (r : Request) : Result Json :=
+  toJson <$> inspect source r
 
 end Vive.Compiler.Opt

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.C.RuntimeHeader
 import Vive.Compiler.Service.Worker.Schedules
 import Vive.C.Service.Runtime
 import ViveProofs.Concurrency.Communication.Service
@@ -124,7 +125,7 @@ run_cmd
   let publication ← IO.FS.readFile "../../core/runtime/publication.h"
   let header ← IO.FS.readFile "../../core/runtime/runtime.h"
   let body ← IO.FS.readFile "../../core/runtime/runtime.c"
-  let owners ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let owners ← Vive.C.RuntimeHeader.read "../../core/runtime"
   discard <| IO.ofExcept (Vive.C.Service.Runtime.Receipts.certify ⟨⟨header,body⟩,owners⟩)
   for mode in [false,true] do
     discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)

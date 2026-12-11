@@ -1,0 +1,279 @@
+"""Resolve manifest exports and worker placement against checked package headers."""
+from collections import Counter
+from dataclasses import dataclass, replace
+from functools import cached_property
+
+from . import c_abi
+from .images import code_rows
+from .manifest import exported_member
+
+
+@dataclass
+class Exports:
+    """Public names, physical entry points and their C ABI adapters."""
+    symbols: dict[str, str]
+    roots: list[dict]
+    inline: set[str]
+    signatures: str | None
+    raw: dict[str, str]
+    adapters: dict[str, list[c_abi.Entry]]
+
+    @cached_property
+    def declarations(self):
+        return c_abi.declarations(self.adapters)
+
+    def public_symbols(self, units, rows, data):
+        """Include companions needed by inline, prepared and bound host calls."""
+        yield from self.raw
+        yield from data.versions
+        yield from data.owner_tables
+        yield from (e["symbol"] for e in self.roots)
+        yield from ("vv_link_" + e["symbol"] for e in self.roots
+                    if e["headerInline"] and units[e["symbol"]]["states"])
+        yield from rows
+        yield from ("vv_site_" + e["symbol"] for e in self.roots if e["callSite"])
+        for e in self.roots:
+            if e["boundCall"] is not None:
+                yield "vv_bind_" + e["symbol"]
+                yield "vv_run_" + e["symbol"]
+
+    def mark_exclusive_frames(self, workers, project):
+        """Use the complete source index, even when the next plan selects a slice."""
+        local = {e["name"] for e in workers.roots if e["localBodies"]}
+        hosts = Counter(e["name"] for e in self.roots)
+        roots = {e["name"] for e in self.roots if e["boundCall"] and not e["headerInline"] and
+                 (e["localBodies"] or e["name"] in local) and hosts[e["name"]] == 1}
+        if not roots:
+            return
+        roots.difference_update(project.callees())
+        for names in workers.separate.values():
+            roots.difference_update(names)
+        for e in self.roots:
+            if e["name"] in roots:
+                e["frameOnly"] = True
+
+
+@dataclass
+class Workers:
+    """Placement requests rebased from source locations to worker symbols."""
+    roots: list[dict]
+    separate: dict[str, list[str]]
+    inline: set[str]
+    inline_in: dict[str, set[str]]
+    together: list[list[str]]
+
+    def local_definitions(self, members, units):
+        """Select per recipe, even when several hosts share one physical object."""
+        if not self.inline and not self.inline_in:
+            return []
+        requests = []
+        for name in members:
+            entry = units[name]
+            root = entry["root"]
+            scoped = self.inline_in.get(root, ())
+            if not self.inline and not scoped:
+                continue
+            bodies = {n for n in entry["uses"]["bodies"]
+                      if n in scoped or (n != root and n in self.inline)}
+            if bodies:
+                requests.append((name, sorted(bodies)))
+        return requests
+
+
+def expand_exports(root, images):
+    """Select procedures from checked root catalogs, before planning any native units."""
+    wanted = {name.partition("::*")[0] for name in root.exports if "::*" in name}
+    if not wanted:
+        return root
+    image = images.header(root)
+    public = {m["signature"]["name"] for m in image["members"] if not m["signature"]["isPrivate"]}
+    catalogs = {}
+    for module in image["headers"]:
+        for decl in module["declarations"]:
+            words = decl["header"]["words"]
+            if words[0] == "codes" and words[1] in wanted:
+                catalogs[words[1]] = [row[0] for row in code_rows(decl["body"])]
+    if missing := wanted - catalogs.keys():
+        raise ValueError(f"{root.path}: unknown export catalog {min(missing)!r}")
+    exports, expanded = {}, {}
+    for name, symbol in root.exports.items():
+        family, select, suffix = name.partition("::*")
+        if select:
+            prefix = symbol.removesuffix(name)
+            names = (key + suffix for key in catalogs[family])
+            batch = [(n, prefix + n) for n in names if not suffix or n in public]
+            expanded[symbol] = [s for _, s in batch]
+        else:
+            batch = [(name, symbol)]
+        for n, s in batch:
+            if n in exports:
+                raise ValueError(f"{root.path}: duplicate exported procedure {n!r}")
+            exports[n] = s
+    placement = {k: [name for s in getattr(root, k) for name in expanded.get(s, (s,))]
+                 for k in ("inline", "local", "call_sites", "bound_calls")}
+    return replace(root, exports=exports, **placement)
+
+
+def resolve_reborrows(exports, headers):
+    """Use public carrier positions on both sides of a separately compiled call."""
+    pending = {e["name"] for e in exports if e["boundCall"]}
+    if not pending:
+        return
+    positions = {}
+    # Resolve the last (nearest) declaration first and stop once all
+    # carriers are accounted for. Most belong to the exporting package.
+    for image in headers:
+        for member in image["members"]:
+            sig = member["signature"]
+            name = sig["name"]
+            if name not in pending:
+                continue
+            labels = image.get("entryNames", {}).get(name)
+            if labels is None:
+                source = dict(sig["sourceSlots"])
+                labels = [source.get(s["name"], s["name"]) for s in sig["args"]]
+            positions[name] = {label: i for i, label in enumerate(labels) if sig["args"][i]["live"]}
+        pending.difference_update(positions)
+        if not pending:
+            break
+    for e in exports:
+        if names := e["boundCall"]:
+            inputs = positions[e["name"]]
+            if unknown := set(names) - inputs.keys():
+                raise ValueError(f"{e['symbol']}: unknown reborrow input {min(unknown)!r}")
+            e["boundCall"] = sorted({inputs[name] for name in names})
+
+
+def worker_entry(member, *, local=True):
+    return dict(name=member["signature"]["name"], symbol=member["abi"]["symbol"], host=False,
+                localBodies=local, callSite=False, boundCall=None, headerInline=False, entryRanges=[])
+
+
+def resolve_workers(root, images, local, inline, packages):
+    """Resolve file and worker boundaries against this build's physical sources."""
+    shared = {key for key in root.separate if "#" in key}
+    sources = {root.identity + "/" + path: [] for path in root.separate if "#" not in path}
+    units = local | shared
+    scoped = {key: [n if "#" in n else key.partition("#")[0] + "#" + n for n in names]
+              for key, names in root.inline_in.items()}
+    grouped = {key for group in root.together for key in group}
+    local_keys = units | inline | scoped.keys() | grouped
+    callees = {target for names in scoped.values() for target in names}
+    selectors = local_keys | callees
+    if not selectors and not sources:
+        return Workers([], {}, set(), {}, [])
+    found = {}
+
+    def resolve(pkg, wanted):
+        for member in images.header(pkg)["members"]:
+            sig = member["signature"]
+            if sig["origin"] in sources:
+                sources[sig["origin"]].append(sig["name"])
+            if not wanted:
+                continue
+            path = sig["origin"].removeprefix(root.identity + "/")
+            key = path + "#" + (sig["sourceName"] or sig["name"])
+            if key not in wanted:
+                continue
+            if key in found or sig["params"] or sig["isMethod"] or sig["nativeLeaf"]:
+                raise ValueError(f"{root.path}: native placement needs one concrete procedure for {key}")
+            found[key] = worker_entry(member)
+
+    resolve(root, selectors)
+    # A scoped hint can name a worker in a dependency by its complete
+    # origin. The root and placement boundaries still resolve locally.
+    imported = callees - local_keys - found.keys()
+    providers = {key.partition("/")[0] for key in imported}
+    for pkg in packages:
+        if pkg.identity in providers:
+            resolve(pkg, imported)
+    if missing := selectors - found.keys():
+        key = min(missing)
+        for option, keys in (("inline_in", scoped.keys() | callees), ("inline", inline), ("separate", shared), ("local", local), ("together", grouped)):
+            if key in keys:
+                raise ValueError(f"{root.path}: unknown native.{option} worker {key}")
+    for origin, names in sources.items():
+        if not names:
+            raise ValueError(f"{root.path}: unknown native.separate source {origin}")
+        names.sort()
+    # The planner sees rebased worker symbols. The cache also needs the
+    # corresponding logical name if a body moves between source files.
+    for key in sorted(shared):
+        worker = found[key]
+        sources[worker["symbol"]] = [worker["name"]]
+
+    def symbols(keys):
+        return {found[k]["symbol"] for k in keys}
+
+    by_root = {found[k]["symbol"]: symbols(names) for k, names in scoped.items()}
+    together = [[found[k]["symbol"] for k in group] for group in root.together]
+    return Workers([found[key] for key in sorted(units)], sources, symbols(inline), by_root, together)
+
+
+def archive_relocations(packages, images, installed):
+    """Select checked adapters referenced but deliberately left out of native archives."""
+    missing = {n for worker in installed.values() for n in worker.calls} - installed.keys()
+    if not missing:
+        return []
+    return [worker_entry(m) for pkg in packages for m in images.header(pkg)["members"]
+            if m["abi"]["symbol"] in missing]
+
+
+def split_selectors(names):
+    workers = {name for name in names if "#" in name}
+    return set(names) - workers, workers
+
+
+def select(args, packages, images, installed, data):
+    """Resolve the host and worker roots for a program, library or archive."""
+    root = expand_exports(packages[-1], images)
+    entries = {args.program: "vive_program"} if args.program else root.exports
+    local, local_workers = split_selectors(root.local)
+    inline, inline_workers = split_selectors(root.inline)
+    if args.program or args.action == "pack":
+        local_workers.clear()
+    workers = resolve_workers(root, images, local_workers, inline_workers, packages)
+    workers.roots.extend(archive_relocations(packages, images, installed))
+    if args.profile != "release":
+        workers.inline.clear()
+        workers.inline_in.clear()
+    if args.program or args.action in ("pack", "loops") or args.profile != "release":
+        workers.together.clear()
+
+    public = set(root.exports.values())
+    call_sites = set(root.call_sites)
+    bound_calls = {symbol: [] for symbol in root.bound_calls}
+    for option, symbols in (("inline", inline), ("local", local), ("call_sites", call_sites),
+                            ("bound_calls", set(bound_calls)), ("reborrow", set(root.reborrow))):
+        if unknown := symbols - public:
+            raise ValueError(f"{root.path}: unknown native.{option} export {min(unknown)}")
+    bound_calls.update(root.reborrow)
+    exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": [],
+                "callSite": not args.program and symbol in call_sites,
+                "boundCall": None if args.program else bound_calls.get(symbol),
+                "headerInline": not args.program and symbol in inline,
+                "localBodies": not args.program and symbol in local}
+               for name, symbol in sorted(entries.items())]
+    if root.modules:
+        header = images.header(root)
+        for export in exports:
+            export["name"] = exported_member(root, header, export["name"])
+            export["entryRanges"] = header.get("entryRanges", {}).get(export["name"], [])
+    if args.action == "pack":
+        exports = [worker_entry(m, local=False) for m in images.header(root)["members"]
+                   if not m["signature"]["isPrivate"] and not m["signature"]["params"] and not m["signature"]["isMethod"]]
+    resolve_reborrows(exports, (images.header(p) for p in reversed(packages)))
+    if not exports and not data.versions and args.action != "pack":
+        raise ValueError(f"{root.path} needs [exports] mapping Core procedures to public C symbols")
+    symbols = {e["symbol"] for e in exports}
+    if len(symbols) != len(exports):
+        raise ValueError("duplicate host export symbol")
+    if overlap := data.versions.keys() & symbols:
+        raise ValueError(f"data and procedure share the symbol {min(overlap)!r}")
+    library = not args.program and args.action in ("build", "emit")
+    table = root.signatures if library else None
+    if table and (table in data.versions or table in public):
+        raise ValueError(f"native.signatures needs a distinct symbol, got {table!r}")
+    raw = root.c_abi if library else {}
+    adapters = c_abi.entries(raw, entries.values(), {*data.versions, table})
+    return Exports(entries, exports, inline, table, raw, adapters), workers

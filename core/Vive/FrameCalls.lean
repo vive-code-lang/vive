@@ -1,4 +1,4 @@
-import Vive.Language
+import Vive.Language.Program
 
 namespace Vive.FrameCalls
 

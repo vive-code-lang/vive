@@ -1,24 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.Naming.Dynamic.Inputs
-import ViveProofs.Optimization.Parameters.Overrides
 import Vive.Core.SSA.Saved
 
 /-! Every simplifier alias preserves the symbolic location of its source value. -/
 namespace ViveProofs.Optimization.Naming.Dynamic
 open Vive.Core SSA SSA.Builder
 open Substitution (Derives Explains)
-open ViveProofs.Optimization.Parameters (Overrides.map)
 
 theorem simplify (initial : Substitution) (ps : Array Parameter) : Explains initial ps (initial.simplify ps) := by
   unfold Substitution.simplify
   split
   · exact fun _ _ h => .seed h
-  let state := initial.sweep ps
-  intro k v h
-  change (state.val.map (fun _ w => state.val.resolve w))[k]? = some v at h
-  rw [ViveProofs.Optimization.Parameters.Overrides.map] at h
-  obtain ⟨w,previous,rfl⟩ := Option.map_eq_some'.mp h
-  exact (state.property _ _ previous).trans (state.property.resolve w)
+  exact (initial.sweep ps).compress.property
 
 def Redirect {cfg : CFG} (path : Routes cfg) (src dst : Value) :=
   ∀ {pos i}, Symbol path pos i src → Symbol path pos i dst
@@ -40,7 +33,7 @@ private theorem uniform_key {path : Routes cfg} (layout : Layout cfg) (src : Sup
     intro e arc
     obtain ⟨k,mem,picked,_⟩ := look e arc
     rw [picked,←eq]
-    exact uniform _ norm _ one mem
+    exact common one mem
   rw [eq]
   intro pos index prior
   exact .redirect prior current
@@ -50,7 +43,7 @@ private theorem shared_key {path : Routes cfg} (layout : Layout cfg) (src : Supp
     Redirect path p.value q.value := by
   obtain ⟨i,l,from_⟩ := supplied (path:=path) layout src norm
   obtain ⟨j,r,to_⟩ := supplied (path:=path) layout dst norm
-  have pc : p.block = q.block := by simpa only [column_pc] using congrArg Prod.fst same
+  have pc : p.block = q.block := by simpa only [column_pc] using congrArg Parameter.Column.block same
   rw [←pc] at r to_
   rw [←same] at to_
   have col : Names path p.block i (.param p.block j) :=

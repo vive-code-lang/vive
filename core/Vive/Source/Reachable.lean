@@ -49,12 +49,17 @@ end Reachable
 def reachableFiles (deps : Reachable.Imports) (file : String) : Reachable.Paths :=
   Reachable.visit deps {} [file]
 
+structure ImportPaths where
+  direct : Reachable.Paths
+  reachable : Thunk Reachable.Paths
+
+def ImportPaths.contains (imports : ImportPaths) (path : String) : Bool :=
+  imports.direct.contains path || imports.reachable.get.contains path
+
 /-- Answer a batch of import queries for one file. The common direct case
     avoids walking the graph. A transitive walk lasts for one batch. -/
-def importsFor (deps : Reachable.Imports) (file : String) : String → Bool :=
-  let direct := Std.HashSet.ofList (deps.getD file [])
-  let rest := Thunk.mk fun _ => reachableFiles deps file
-  fun path => direct.contains path || rest.get.contains path
+def importsFor (deps : Reachable.Imports) (file : String) : ImportPaths :=
+  ⟨.ofList (deps.getD file []), Thunk.mk fun _ => reachableFiles deps file⟩
 
 /-- Components have dependency-first indices. Every index from first to self
     is reachable. Earlier reachable indices, if any, start at low. -/

@@ -93,6 +93,25 @@ class FullWordDomains(unittest.TestCase):
                     if entry in ['product','zero_after']:self.assertIn('mulhi ',core)
                     if entry in ['add','cancellation','inferred']:self.assertIn('add ',core)
 
+    def test_product_bound_follows_immutable_aliases(self):
+        source = f"""module bounds;
+            pub domain Word=0..{U};
+            pub work(base:Word,n:Word,scale:Word)->Word {{
+                delta := {U} - base;
+                available := delta;
+                q := available / scale;
+                bound := q;
+                if n > bound {{ return 0; }}
+                p := n * scale;
+                product := p;
+                return base + product;
+            }}"""
+        core, _ = export(check(source), 'work', calls='shared')
+        self.assertNotIn('mulhi ', core)
+        mutated = source.replace('bound := q;', f'bound := q; bound = {U};')
+        core, _ = export(check(mutated), 'work', calls='shared')
+        self.assertIn('mulhi ', core)
+
     def test_frozen_refusal_categories_preserve_constant_intermediate_failures(self):
         for row in self.cases['refused']:
             with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:

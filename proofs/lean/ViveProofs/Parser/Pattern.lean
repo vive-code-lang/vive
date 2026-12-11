@@ -66,7 +66,7 @@ theorem payloads_iff : Reads patternPayloads s names t ↔ Payloads s names t :=
     | names left nonempty first rest right => exact .inl ⟨left,nonempty,first,_,_,rest,right,rfl,rfl⟩
 
 def InBlock (s : Cursor) : Prop :=
-  (token s).text ∉ ["}", "<eof>", "module", "import", "pub", "domain", "sum", "resource"] ∧
+  (token s).text ∉ ["}", "<eof>", "module", "import", "pub", "domain", "resource"] ∧
   ¬ ((token s).text = "core" ∧ (token s 1).text = "{")
 
 theorem closes : Reads (closeBlock opening) s true t ↔ (token s).text = "}" ∧ advance s = t := by

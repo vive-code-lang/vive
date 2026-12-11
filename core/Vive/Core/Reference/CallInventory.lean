@@ -1,5 +1,6 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.CallCustody
-import Vive.Core.Reference.ReleaseProof
+import Vive.Core.Reference.Destruction.Inventory
 
 /-! Where the owning inventory of each caller slot goes when a procedure is entered. -/
 namespace Vive.Core.Reference.CallInventory
@@ -18,10 +19,6 @@ structure Partition (select : Inventory → Prop) (before entered saved : Slots)
 
 private theorem joined {x : Option (Option Value)} : x.join = some v ↔ x = some (some v) := by
   cases x <;> simp
-
-theorem value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
-  rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
-  cases s[i]? <;> rfl
 
 private theorem whole_of_selected {select : Inventory → Prop} (account : Holds v t)
     (selected : select t) (empty : ¬select {}) :

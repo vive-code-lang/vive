@@ -7,29 +7,29 @@ import ViveProofs.Parser.Family.Collection.Lookup
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (DeclarationFamilies DeclarationFamily declarationFamilies)
 open Vive.Surface.Frame.Collection (State)
-open Vive.Source.Comments (templateRows)
-open CoreSyntax.Comments (Input Masked rows_iff hidden_rows)
+open Vive.Source.Comments (templateRows templateMask)
+open CoreSyntax.Comments (Input Protected rows_iff template_mask)
 open Total (Result)
 
 namespace Collection
 
 structure Document (path source : String) (lines : Array String) (entries : List Entry) (last : State) : Prop where
   input : Input source lines
-  walk : Walk path lines (Masked source) {} entries last
+  walk : Walk path lines (Protected source) {} entries last
   eof : last.pos = lines.size
 
 def Collected (path source : String) (out : DeclarationFamilies) :=
   ∃ lines entries last, Document path source lines entries last ∧ last.families = out
 
 theorem Document.run (h : Document path source lines entries last) : declarationFamilies path source = .ok last.families := by
-  change Vive.Surface.Frame.Collection.run path (templateRows source).1 (templateRows source).2 {} = _
+  change Vive.Surface.Frame.Collection.run path (templateRows source).1 (templateMask (templateRows source)) {} = _
   rw [rows_iff.mpr h.input]
-  exact h.walk.read (Nat.le_of_eq h.eof.symm) (fun _ => hidden_rows)
+  exact h.walk.read (Nat.le_of_eq h.eof.symm) (fun _ => template_mask)
 
 theorem collected_iff : declarationFamilies path source = .ok fs ↔ Collected path source fs := by
   constructor
   · intro read
-    have mask : Mask (templateRows source).2 (Masked source) := fun _ => hidden_rows
+    have mask : Mask (templateMask (templateRows source)) (Protected source) := fun _ => template_mask
     have bound : ({} : State).pos ≤ (templateRows source).1.size := Nat.zero_le _
     obtain ⟨es,last,h,stop,eq⟩ := (run_iff mask bound).mp read
     exact ⟨_,es,last,⟨rows_iff.mp rfl,h,stop⟩,eq⟩

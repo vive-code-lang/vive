@@ -95,6 +95,11 @@ theorem retained (h : Legal (p.schema d)) (mem : y ∈ p.declared) (live : y.mod
 theorem failure_type (h : Legal (p.schema d)) (err : (x.name,some ty) ∈ p.failure) (initial : x ∈ p.declared) : ty = x.ty := by
   let place : Parameter := {name := x.name,ty}
   have output : place ∈ (p.schema d).errors := List.mem_filterMap.mpr ⟨_,err,rfl⟩
-  exact (h.error _ output x (original h initial)).symm
+  exact ((h.error _ output).1 x (original h initial)).symm
+
+theorem shared_type (h : Legal (p.schema d)) (err : (x.name,some ty) ∈ p.failure) (ok : x ∈ p.outputs) : ty = x.ty := by
+  let place : Parameter := {name := x.name,ty}
+  have output : place ∈ (p.schema d).errors := List.mem_filterMap.mpr ⟨_,err,rfl⟩
+  exact ((h.error _ output).2 x ok rfl).symm
 
 end ViveProofs.Parser.Headers

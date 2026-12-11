@@ -15,11 +15,11 @@ def order (l : ByteLayout) := if l.bigEndian then Endian.Format.big else .little
 def window (v : ByteView) (offset : Nat) (layout : ByteLayout) :=
   {v with start:=v.start+offset,length:=layout.bytes}
 theorem range (x : UInt64) (l : ByteLayout) : x ≤ l.maxValue ↔ x.toNat < Endian.radix l.bytes := by
-  have cap : l.maxValue.toNat+1=Endian.radix l.bytes := by cases l <;> decide
+  have cap : l.maxValue.toNat + 1 = Endian.radix l.bytes := l.maxValue_octets
   rw [UInt64.le_iff_toNat_le,←cap]; omega
 theorem covered (h : Bytes.Backed m v) (i : Nat) (fit : i + l.bytes ≤ v.length) :
     valid m (window v i l) := by
-  have pos : 0 < l.bytes := by cases l <;> decide
+  have pos := l.width.1
   obtain ⟨inside,bound,live⟩ := h.nonempty (i:=i) (by omega)
   refine ⟨inside,?_,live⟩
   change v.start+i+l.bytes ≤ m.regions[v.region]!.size
@@ -32,7 +32,7 @@ private theorem significance (l : ByteLayout) (k : Nat) :
     l.shiftAt k=Endian.bits (Endian.index (order l) l.bytes k) := by
   cases l <;> rfl
 theorem digit (l : ByteLayout) (x : UInt64) (hit : k < l.bytes) : lane l x k=encoded l x k := by
-  have bound : l.bytes ≤ 8 := by cases l <;> decide
+  have bound := l.width.2
   rw [lane,significance,←Bytes.Lanes.asShift x (Nat.lt_of_lt_of_le (Endian.inside _ hit) bound)]; rfl
 theorem extracted (v : ByteView) (m : Memory) (i : Nat) (l : ByteLayout) (k : Nat) (hit : k < l.bytes) :
     encoded l (v.wordAt m i l) k = Bytes.byte m (window v i l) k := by

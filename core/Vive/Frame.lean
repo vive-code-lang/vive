@@ -7,48 +7,6 @@ namespace Vive.Frame
 
 open Language
 
-inductive Cut (C : Type) where
-  | left
-  | right
-  | inner (cut : C)
-  deriving DecidableEq, Repr
-
-private def splitAt (split : C → A → Option (A × A)) : Cut C → Option A →
-    Option (Option A × Option A)
-  | .left, x => some (x, none)
-  | .right, x => some (none, x)
-  | .inner _, none => some (none, none)
-  | .inner k, some x => (split k x).map fun (l,r) => (some l,some r)
-
-private def joinAt (join : C → A → A → Option A) : Cut C → Option A → Option A →
-    Option (Option A)
-  | .left, x, none => some x
-  | .right, none, x => some x
-  | .inner _, none, none => some none
-  | .inner k, some x, some y => (join k x y).map some
-  | _, _, _ => none
-
-private def arms (v : Option T × Option T) : Option (Option T) × Option (Option T) :=
-  (v.1.map some,v.2.map some)
-
-def rules (r : Rules T Op C) : Rules (Option T) Op (Cut C) where
-  prim op t := t.bind fun t => (r.prim op t).map arms
-  split := splitAt r.split
-  join := joinAt r.join
-  fits
-    | none, none => true
-    | some s, some t => r.fits s t
-    | _, _ => false
-
-private def effect : Effect X G → Effect (Option X) G
-  | .wait => .wait
-  | .next b x g => .next b (some x) g
-
-def runtime (rt : Runtime X Op C E G) : Runtime (Option X) Op (Cut C) E G where
-  prim op x g e := x.bind fun x => (rt.prim op x g e).map effect
-  split := splitAt rt.split
-  join := joinAt rt.join
-
 inductive Rep (m : Model D T X C G) (g : G) : Option D → Option T → Option X → Prop where
   | empty : Rep m g none none none
   | held : m.rep d t x g → Rep m g (some d) (some t) (some x)
@@ -85,9 +43,6 @@ private theorem tolerates_refl (m : Model D T X C G) (d : Option D) (g : G) : to
   cases d with
   | none => trivial
   | some => exact Or.inl rfl
-
-private theorem pick_arms (v : Option T × Option T) (b : Bool) :
-    pick (arms v) b = (pick v b).map some := by cases b <;> rfl
 
 theorem laws (law : Laws r rt m) : Laws (rules r) (runtime rt) (model m) where
   widen := by
@@ -147,11 +102,11 @@ theorem laws (law : Laws r rt m) : Laws (rules r) (runtime rt) (model m) where
       cases rule : r.prim op t with
       | none => simp [rules,rule] at checked
       | some source =>
-        have eq : arms source = outs := by simpa [rules,rule] using checked
+        have eq : mapArms some source = outs := by simpa [rules,rule] using checked
         subst outs
         rcases law.primitive (e := e) rule valid world with wait | ⟨b,y,h,u,raw,arm,ok,good,changed⟩
-        · exact Or.inl (by simp [runtime,wait,effect])
-        · exact Or.inr ⟨b,some y,h,some u,by simp [runtime,raw,effect],by simp [pick_arms,arm],
+        · exact Or.inl (by simp [runtime,wait,mapEffect])
+        · exact Or.inr ⟨b,some y,h,some u,by simp [runtime,raw,mapEffect],by simp [pick_mapArms,arm],
             .held ok,good,changed⟩
   partition := by
     intro k d t l v x g checked rep world
@@ -213,17 +168,7 @@ theorem linked_absence (a : Laws r rt m) {r' : Rules U B K} {rt' : Runtime Y B K
     (typed : Typed (Link.rules (rules r) r') (Link.model (model m) m') p (none,side) g outs s)
     (world : (Link.model (model m) m').world g)
     (ran : run (Link.runtime (runtime rt) rt') (erase p) s g es = some (t,h)) : g.1 = h.1 := by
-  have linked := Link.laws (laws a) b
-  induction es generalizing g s with
-  | nil => cases ran; rfl
-  | cons e es ih =>
-    obtain ⟨u,j,one,ty,good⟩ := prefixes linked ok typed world [e]
-    cases raw : step (Link.runtime (runtime rt) rt') (erase p) e s g with
-    | none => simp [run,raw] at one
-    | some pair =>
-      obtain ⟨s',g'⟩ := pair
-      obtain ⟨rfl,rfl⟩ : s' = u ∧ g' = j := by simpa [run,raw] using one
-      have held : g.1 = g'.1 := (step_acts linked ok typed world raw).1
-      exact held.trans (ih ty good (by simpa [run,raw] using ran))
+  exact run_preserves (Link.laws (laws a) b) ok typed world ran
+    (P := fun j => g.1 = j.1) rfl (fun same act => same.trans act.1)
 
 end Vive.Frame
