@@ -406,7 +406,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   return (target,lines)
 
 def render? (frame : LaneFrame p) (admittedFP : Bool) (replay : Nat → Array String)
-    (check : ConversionCheck) (share := false) : Option (String × String) := do
+    (check : ConversionCheck) (share := false) : Option (String × Array String) := do
   let plan := frame.plan
   let lanes := mapLanes plan
   let size := extent lanes
@@ -423,7 +423,7 @@ def render? (frame : LaneFrame p) (admittedFP : Bool) (replay : Nat → Array St
     lines := lines.push s!"    VV_IEEE_PACK({size}, {offsets});"
   lines := lines.push "    do {" ++ body
   for i in plan.cursors do lines := lines.push s!"      {frame.place i} += {size};"
-  return (target, String.intercalate "\n" ((lines ++ #[s!"      lane_count -= {size};",
-    "    } while (lane_count >= " ++ size ++ ");", "  }"]).toList))
+  return (target, lines ++ #[s!"      lane_count -= {size};",
+    "    } while (lane_count >= " ++ size ++ ");", "  }"])
 
 end Vive.Core.Native.PackedLanes

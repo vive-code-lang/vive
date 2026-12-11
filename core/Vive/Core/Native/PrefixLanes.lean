@@ -72,8 +72,9 @@ private def vector? (plan : Plan p) (arg : Arg → String) (place : Nat → Stri
   let seed ← scanWord arg (.input scan.slot)
   let key ← scanWord arg input
   let result ← scanWord arg stored
-  for (node,i) in plan.body.terms.toList.zipIdx do
+  for h : i in [:plan.body.terms.size] do
     unless used[i]! do continue
+    let node := plan.body.terms[i]
     if let .read span := node then
       load := load ++ #[s!"        V lv{i};",s!"        (memcpy)(&lv{i}, {address span}, sizeof(V));"]
       if span.descending then

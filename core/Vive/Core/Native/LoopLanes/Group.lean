@@ -208,7 +208,7 @@ def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × Fl
   -- Narrower temporaries can force a smaller vector or a scalar loop.
   let minBits := if effects.staged then 32 else 8
   if validating || casts then lines := lines.push s!"      uint{minBits}_t lane_ok = 1;"
-  for (i,_) in writes do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
+  for (i,_) in writes do lines := lines.push s!"      uint64_t last{i} = 0;"
   for r in plan.reductions do
     if let some (bits,.pack _) := mask then
       lines := lines.push s!"      uint8_t flags[{bits}];"
@@ -229,8 +229,9 @@ def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × Fl
     let mut terms := #[]
     let (live, folded) := SignedLanes.projections exprs plan cap used ws
     let widths := if fitted then laneWidths plan outputs used folded else #[]
-    for (node,i) in plan.body.terms.toList.zipIdx do
+    for h : i in [:plan.body.terms.size] do
       unless live[i]! do continue
+      let node := plan.body.terms[i]
       if let .fromInt32 _ signed x := node then
         if plan.checkConversion node then
           let value := exprs.value plan x
@@ -264,7 +265,7 @@ def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × Fl
   let final (ws : Array (Nat × Value)) := ws.map fun (i,v) =>
     s!"        last{i} = {exprs.value plan v};"
   let mut publish := #[]
-  for (i,_) in writes do publish := publish ++ #[s!"      {place i} = last{i};"]
+  for (i,_) in writes do publish := publish.push s!"      {place i} = last{i};"
   for r in plan.reductions do
     if let some (_,.zero) := mask then
       publish := publish.push s!"      {place r.slot} = 0;"
@@ -272,7 +273,7 @@ def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × Fl
     if let some (bits,_) := mask then
       publish := publish ++ #[s!"      uint{bits}_t part{r.slot};",
         s!"      VV_PACK_FLAGS({bits}, flags, part{r.slot});"]
-    publish := publish ++ #[s!"      {place r.slot} = {combine r.op (arg (.reg r.slot)) (s!"part{r.slot}")};"]
+    publish := publish.push s!"      {place r.slot} = {combine r.op (arg (.reg r.slot)) (s!"part{r.slot}")};"
   let stream := if fitted && mask.isNone then plan.packedWord? else none
   let (saved,regular) := if stream.isSome then (writes, #[]) else match captureOver? with
     | none => (#[],writes)
@@ -303,7 +304,8 @@ def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × Fl
   -- Give each its own observation instead of an operand spanning every lane.
   let rows := if plan.tables.isEmpty then effects.observe.size else 1
   let observed := fun (i : Nat) => if i == 0 then "observed" else s!"observed{i}"
-  for (term,i) in effects.observe.toList.zipIdx do
+  for h : i in [:effects.observe.size] do
+    let term := effects.observe[i]
     payload := payload.push (if fitted then s!"        VV_IEEE_OBSERVE(lv{term});"
       else s!"        {observed (i / rows)}.bits[{i % rows}][lane] = lv{term};")
   for t in tests do payload := payload.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
@@ -336,7 +338,7 @@ def group? (frame : LaneFrame p) (schedule : Grouping) (mask : Option (Nat × Fl
     else if mask.isNone then
       payload := payload.push s!"        part{r.slot} = {combine r.op (s!"part{r.slot}") (exprs.value plan r.value)};"
   payload := payload ++ final regular
-  payload := payload ++ #["      }"]
+  payload := payload.push "      }"
   let completeGroups := fitted && schedule.period.isNone && move.isNone && !paired &&
     (schedule.tableTail || castGroups plan frame.admittedByteLoans)
   let mapped := if completeGroups then

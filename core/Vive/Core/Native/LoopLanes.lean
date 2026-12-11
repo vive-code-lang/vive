@@ -60,7 +60,8 @@ private def ordered (e : Emitter) (plan : Plan e.proc)
   let idx := arg (.reg plan.counter)
   let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
-  let block := fun (body : Array String) => String.intercalate "\n" ("{" :: (body.push "}").toList)
+  let block := fun (body : Array String) =>
+    body.foldl (fun text line => text ++ "\n" ++ line) "{" ++ "\n}"
   let distance := fun (limit : String) => s!"  uint64_t lane_count = {idx} < {limit} ? {limit} - {idx} : 0;"
   let coverage := plan.mapExtent
   let paired := plan.paired?
@@ -173,9 +174,9 @@ private def ordered (e : Emitter) (plan : Plan e.proc)
       -- Some casts require an explicit vector operation. On other
       -- targets fall through to the original checked loop.
       if body?.isNone then
-        return block (#["#if " ++ target] ++ lines ++ #[packed, "#endif"])
+        return block ((#["#if " ++ target] ++ lines ++ packed).push "#endif")
       fallback := !fitted
-      lines := lines ++ #["#if " ++ target, packed, if fallback then "#else" else "#endif"]
+      lines := (lines.push ("#if " ++ target) ++ packed).push (if fallback then "#else" else "#endif")
   let some body := body? | return "{}"
   if let some period := schedule.period then
     lines := lines.push s!"  lane_count -= lane_count % {period};"
