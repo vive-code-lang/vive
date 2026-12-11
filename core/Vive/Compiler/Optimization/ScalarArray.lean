@@ -71,7 +71,7 @@ structure Facts extends Row where
 private def empty : Facts := ⟨⟨[],[]⟩,[]⟩
 
 private def join (x y : Facts) : Facts :=
-  let hidden := x.hidden ++ y.hidden.filter (!x.hidden.contains ·)
+  let hidden := Flow.joinSlots x.hidden y.hidden
   let bindings := x.bindings.filter y.bindings.contains
   ⟨⟨hidden,bindings⟩,x.copies.filter y.copies.contains⟩
 
@@ -109,7 +109,7 @@ private def forwards (a b : CheckedProc) : Bool := Id.run do
 def infer (a b : CheckedProc) (ordinaryEdges : Nat → Hidden → List (Nat × Hidden)) : Option Table := do
   let forward := forwards a b
   let width := b.decl.slotCount
-  let rows ← Analysis.forward b.code.size empty join fun pc facts => Id.run do
+  let rows ← Flow.propose b.code.size empty join fun pc facts => Id.run do
     let i := a.code[pc]?.getD .fault
     let j := b.code[pc]!
     if let .step (.call _ _ args _) .. := j then

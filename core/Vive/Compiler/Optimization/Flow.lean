@@ -46,6 +46,16 @@ theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives pla
 def Valid (holds : α → Slots → Prop) (q : CheckedProc) (fs : α) (s : Slots) :=
   s.size = q.decl.slots.length ∧ holds fs s
 
+/-- A slot marked by either incoming edge remains marked at the join. -/
+def joinSlots (s t : List Nat) := s ++ t.filter (!s.contains ·)
+
+/-- Propose a relation between frames. Its reader checks the initial
+    relation and each transition. Source reachability still uses
+    `Analysis.forward` and its independent closure proof. -/
+@[inline] def propose [BEq α] (size : Nat) (seed : α) (join : α → α → α)
+    (advance : Nat → α → List (Nat × α)) :=
+  (Analysis.iterate size seed (fun _ _ => join) advance).2
+
 def row [EmptyCollection α] (facts : Option (Array (Option α))) (pc : Nat) :=
   (facts.bind fun table => table[pc]?.join).getD ∅
 
