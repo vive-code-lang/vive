@@ -148,7 +148,7 @@ fn delta(x:i16, flag:word): i16
   return x
 """)
     body, seed = query(path)
-    assert body["exit"] == "ok" and set(options(body)) == {"0", "n"}
+    assert body["exit"] == "ok" and set(options(body)) == {"0", "1", "n"}
     assert seed["expected"] == [dict(name="x", type="i16", origins=[])] and "x" in options(seed)
     assert not query(path, body="n", seed="x")
 
@@ -219,7 +219,7 @@ fn choose(x:word) -> y:word = ??here
     pos = at(3, draft.splitlines()[3].index("??"))
     ask = message("textDocument/completion", dict(textDocument=doc, position=pos), 2)
     choices = session(doc, draft, [ask])[2]["result"]
-    assert {c["label"] for c in choices} == {"0", "x", "ready(x)?"}
+    assert {c["label"] for c in choices} == {"0", "1", "x", "ready(x)?"}
     assert all(c["textEdit"]["range"]["start"] == pos for c in choices)
 
 

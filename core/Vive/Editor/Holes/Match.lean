@@ -75,17 +75,19 @@ private def Frame.transfer (f : Frame) (ctx : Context) (op : Op) : Result (Check
   if let some ps := f.places then Check.checkPlaceAccess scope f.pc ps f.live f.loans op
   Check.transfer scope f.pc (SlotState.hasLoan f.live) f.live op
 
-private def nearestZero (lo hi : Int) := max lo (min hi 0)
+/-- The first literal supplies the default for a tuple component. -/
+private def integerLiterals (lo hi : Int) : List Int :=
+  if lo ≤ 0 && 1 ≤ hi then [0,1] else [max lo (min hi 0)]
 
-private def scalarLiteral? (dst : Nat) (ty : Ty) : Option (String × Op) := do
+private def scalarLiterals (dst : Nat) (ty : Ty) : List (String × Op) := Id.run do
   if let some d := ty.intDomain? then
-    let n := nearestZero d.lo d.hi
-    let op := if ty == .word then Op.set dst (.lit 0)
-      else .scalar dst (.integer ⟨.set,d.rep,d⟩ (.lit (intWord n)) (.lit 0))
-    return (toString n,op)
-  if let .fp p := ty then return ("0.0",.scalar dst (.fromBits p (.lit 0)))
-  if ty == .boolean then return ("false",.scalar dst (.boolSet false))
-  none
+    return (integerLiterals d.lo d.hi).map fun n =>
+      let op := if ty == .word then Op.set dst (.lit (intWord n))
+        else .scalar dst (.integer ⟨.set,d.rep,d⟩ (.lit (intWord n)) (.lit 0))
+      (toString n,op)
+  if let .fp p := ty then return [("0.0",.scalar dst (.fromBits p (.lit 0)))]
+  if ty == .boolean then return [("false",.scalar dst (.boolSet false)),("true",.scalar dst (.boolSet true))]
+  return []
 
 private def Frame.write? (f : Frame) (ctx : Context) (dst : Nat) (op : Op) : Option Check.Live := do
   guard (!f.worker.decl.requiredReadOnly.contains dst)
@@ -95,7 +97,7 @@ private def literalTuple? (ctx : Context) (f : Frame) : Option Suggestion := do
   let mut live := f.live
   let mut values := #[]
   for dst in f.destinations do
-    let (text,op) ← scalarLiteral? dst f.slots[dst]!.ty
+    let (text,op) ← (scalarLiterals dst f.slots[dst]!.ty).head?
     live ← ({f with live} : Frame).write? ctx dst op
     values := values.push text
   let first ← values[0]?
@@ -123,9 +125,7 @@ private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
   let [dst] := f.destinations | return (literalTuple? ctx f).toList
   let target := f.slots[dst]!
   let mut options := #[]
-  if target.ty == .boolean then
-    options := options.push ("true",some (Op.scalar dst (.boolSet true)))
-  if let some (text,op) := scalarLiteral? dst target.ty then options := options.push (text,some op)
+  let mut members := #[]
   let project (name : String) (i : Nat) (path : PlacePath) : String × Option Op :=
     if target.ty.isScalar then (name,some (Op.readPlace dst i target.ty path))
     else ("&" ++ name,some (.borrow dst i path))
@@ -142,15 +142,17 @@ private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
     if target.ty == .word then
       for property in properties.names s.ty do
         if let .ok op := Check.resolveOp ctx.src operands.get ["read.place",target.name,s.name,property] then
-          options := options.push (n ++ "." ++ property,some op)
+          members := members.push (n ++ "." ++ property,some op)
     if projects then
       let .named name args := s.ty.referent | continue
       let some record := ctx.src.records.find? (·.name == name) | continue
       for field in record.fieldsAt args do
         if field.ty != target.ty.referent then continue
         let .ok (path,_) := FieldProjection.resolve ctx.src.records f.body.layoutSite s.ty [field.name] | continue
-        options := options.push (project (n ++ "." ++ field.name) i path)
-  return f.accept ctx dst options
+        members := members.push (project (n ++ "." ++ field.name) i path)
+  for (text,op) in scalarLiterals dst target.ty do
+    options := options.push (text,some op)
+  return f.accept ctx dst (options ++ members)
 
 /-- Try the named input first. Without a named match, a second
     admissible input makes the selection ambiguous. -/
@@ -320,7 +322,7 @@ def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Va
   let vars := visible.mergeSort (·.1 < ·.1)
   let mut names := vars.filterMap fun (n,t) => if t == spelling then some n else none
   if spelling == "Bool" then names := names ++ ["false","true"]
-  if let some (lo,hi) := range? then names := names ++ [toString (nearestZero lo hi)]
+  if let some (lo,hi) := range? then names := names ++ (integerLiterals lo hi).map toString
   let mut options : Array Suggestion := names.toArray.map fun text => {text}
   for c in ctx.peers do
     let some v := c.value? | continue
