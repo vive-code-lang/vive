@@ -14,8 +14,9 @@ open Surface (Decl Token UnitSource)
 private def argumentLabels (s : Surface.Driver.SignatureInfo) : List String :=
   if let some frame := s.frame then frame.entry else
     let implicit := if s.kind == "logical" then "read" else "val"
-    s.parameters.map fun (n,ty,mode) =>
-      (if mode == implicit then "" else mode ++ " ") ++ n ++ ": " ++ ty
+    s.parameters.map fun p =>
+      let mode := if p.mode == implicit then "" else p.mode ++ " "
+      mode ++ p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
 
 def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
   let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," s.typeParams ++ ">"
