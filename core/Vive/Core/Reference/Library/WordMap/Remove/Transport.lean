@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.WorkerExecution
 import Vive.Core.Reference.Library.WordMap.Remove.Conformance
 
 /-! A pair-returning binding hands off exactly the original map and a

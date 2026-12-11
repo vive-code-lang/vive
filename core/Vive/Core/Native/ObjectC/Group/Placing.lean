@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Routing
-import Vive.Core.Reference.WorkerExecution
 
 namespace Vive.Core.Native.ObjectC.Group
 open Reference
