@@ -116,7 +116,7 @@ private def group (graph : Checked) (l : Native.Lowering) (root : String)
 def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String)
     (product : Thunk (Result (Rendered.Emitted l))) : Value := Id.run do
   if let some report := renderedObjectWorker? graph l root product then return report
-  if let some report := renderedFloating? graph l root then return report
+  if let some report := renderedFloating? graph l root product then return report
   if let some report := renderedAggregate? graph l root product (Thunk.mk fun _ => providers l) then return report
   let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then

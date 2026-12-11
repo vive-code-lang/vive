@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Request
+import Vive.Compiler.Rendered.Emitted
 
 namespace Vive.Compiler.Coverage
 open Core
@@ -21,6 +22,14 @@ def products (input graph : Checked) (root : String) (options : Optimizer.Option
     lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (boundary := .host) (options := options)
     publicLowering := Thunk.mk fun _ => (request.prepare graph root).map (·.lowering)
     external := Thunk.mk fun _ => request.emit input root }
+
+/-- Checks of the private workers share one rendering of the prepared lowering. -/
+structure WorkerProduct where
+  lowering : Native.Lowering
+  emitted : Thunk (Result (Rendered.Emitted lowering)) := Thunk.mk fun _ => Rendered.Emitted.read lowering
+
+def Products.workers (units : Products) : Result WorkerProduct :=
+  units.lowering.get.map fun l => {lowering := l}
 
 /-- Before an explicit provider grant, the private unit can still expose
     method bodies and the selected provider prototypes. -/
