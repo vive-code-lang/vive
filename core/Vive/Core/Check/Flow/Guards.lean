@@ -80,8 +80,9 @@ private theorem selected {i root : Nat} {xs : List Nat} {loan : Bool}
   cases loan <;> simpa [group] using pick
 
 private theorem octets {ty : Ty} (lends : ty.lendsOctets t) (edit : t.isExclusiveView) : t = Ty.mutbytes := by
-  unfold Ty.lendsOctets at lends
-  split at lends <;> first | contradiction | rfl
+  rcases Ty.octet_view lends with ⟨rfl,_⟩ | ⟨mutable_,_⟩
+  · contradiction
+  exact mutable_
 
 private theorem window {t : Ty} (bytes : t.isByteView) (edit : t.isExclusiveView) : t.byteCarrier = Ty.mutbytes := by
   cases t <;> first | contradiction | rfl | skip

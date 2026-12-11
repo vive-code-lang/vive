@@ -31,16 +31,16 @@ theorem chooseSide (part : Split w.order key lo l r hi (w.read xs)) (b : Bank) :
     · intro goRight
       have next := more c r hi budget xs live ⟨by omega,max⟩ limit fits (by omega)
       refine At.set (body.site 27) r.toUInt64 rfl ?_
-      refine At.drop (body.site 28) l.toUInt64 rfl rfl ?_
-      refine At.drop (body.site 29) r.toUInt64 rfl rfl (At.jump (body.site 30) ?_)
+      refine At.drop (body.site 28) l.toUInt64 rfl ?_
+      refine At.drop (body.site 29) r.toUInt64 rfl (At.jump (body.site 30) ?_)
       apply At.weaken (At.rebase next rfl)
       rintro ok out t ⟨ys,fields,mem,valid,permit,ranked⟩
       exact ⟨ys,fields,mem,valid,permit,Selection.right part ranked⟩
   · intro goLeft
     have next := more c lo l budget xs live ⟨min,goLeft⟩ (by omega) fits (by omega)
     refine At.set (body.site 25) l.toUInt64 rfl (At.jump (body.site 26) ?_)
-    refine At.drop (body.site 28) l.toUInt64 rfl rfl ?_
-    refine At.drop (body.site 29) r.toUInt64 rfl rfl (At.jump (body.site 30) ?_)
+    refine At.drop (body.site 28) l.toUInt64 rfl ?_
+    refine At.drop (body.site 29) r.toUInt64 rfl (At.jump (body.site 30) ?_)
     apply At.weaken (At.rebase next rfl)
     rintro ok out t ⟨ys,fields,mem,valid,permit,ranked⟩
     exact ⟨ys,fields,mem,valid,permit,Selection.left part ranked⟩
@@ -77,7 +77,7 @@ theorem splitAt (center_ : Within lo hi pivot) (b : Bank) :
   | none => exact refused g valid split edits rfl
   | some bounds =>
     obtain ⟨l,r⟩ := bounds
-    refine At.drop (g.body.site 22) last.toUInt64 rfl rfl (before ?_ edits)
+    refine At.drop (g.body.site 22) last.toUInt64 rfl (before ?_ edits)
     exact At.rebase (chooseSide (budget := 0) more valid in_ limit (by decide) split) rfl
 
 end Search

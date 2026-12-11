@@ -82,8 +82,8 @@ instance [DecidableEq Instr] : Decidable (Sites q name loan i pc cleanup refused
 private def borrowed (x : Value) (r : UInt64) (i loan : Nat) := (bank x r).set loan (ref (Keys.Field x i))
 
 private theorem send (bound : 2 ≤ loan) (room : loan < n+2) (x : Value) (r : UInt64) (i : Nat) :
-    ([loan,1].map fun j => (packed (n+2) (borrowed x r i loan))[j]!).toArray = single (Keys.Field x i) r := by
-  simp only [List.map_cons,List.map_nil,packed_at room,packed_at (show 1 < n+2 by omega)]
+    gatherArgs (packed (n+2) (borrowed x r i loan)) [loan,1] = single (Keys.Field x i) r := by
+  simp only [gatherArgs,List.map_cons,List.map_nil,packed_at room,packed_at (show 1 < n+2 by omega)]
   simp [borrowed,Bank.set,show loan ≠ 1 by omega,bank,Bank.put,single]
 
 private theorem changed (bound : 2 ≤ loan) (x : Value) (r t : UInt64) (i : Nat) :

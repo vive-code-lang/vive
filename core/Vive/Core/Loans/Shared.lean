@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Loans.Homes
 import Vive.Core.IR.Object.Proof
+import Vive.Core.Loans.Octets
 
 /-! Permissions of octet projections through shared storage. -/
 namespace Vive.Core.WindowHomes
@@ -11,8 +12,9 @@ theorem sharedStep_loan (source target : Ty) (sx : sharedStep source) (tx : shar
   (issue : source.lendsOctets target ∨ (source.elementLoan? target records).isSome) :
     source.sharesOctets target := by
   rcases issue with issue | issue
-  · unfold Ty.lendsOctets at issue
-    split at issue <;> first | contradiction | rfl
+  · rcases Ty.octet_view issue with ⟨_,shared⟩ | ⟨rfl,_⟩
+    · exact shared
+    contradiction
   obtain ⟨⟨n,t⟩,typed⟩ := Option.isSome_iff_exists.mp issue
   have dst := (Ty.elementLoan_spec typed).2.1
   unfold sharedStep at tx

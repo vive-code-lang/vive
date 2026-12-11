@@ -28,7 +28,8 @@ theorem Parents.slice (parent : Parents c g) (windows : c.decl.childWindows = g.
   cases root : (g.roots dst).isNone <;> cases child : ChildLoans.window? g.caller src first count
   all_goals
     simp only [root,Bool.false_eq_true,↓reduceIte,child,bind_assoc,pure_bind] at ran
-    simp only [Typing.writeState,root,Bool.false_eq_true,↓reduceIte,child,Typing.writeRoots,Typing.loanSource,Id.run,pure,bind]
+    dsimp only [Typing.writeState,Typing.writeRoots,Typing.loanSource,Id.run,pure,bind]
+    simp only [root,Bool.false_eq_true,↓reduceIte,child]
     try exact Prod.mk.inj (Except.ok.inj ran).symm
   all_goals
     obtain ⟨v,loan,done⟩ := bind_ok ran

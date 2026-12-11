@@ -26,7 +26,7 @@ private theorem middle (s : Bank) : PC p pol t 7 m (state w xs lo mid hi s) (res
     refine At.eq (g.body.site 9) code rfl ?_ ?_
     · intro lt
       have lower := Bound.high (up := true) post (by simp [Bound.passed,lt])
-      refine At.drop (g.body.site 10) code rfl rfl ?_
+      refine At.drop (g.body.site 10) code rfl ?_
       exact At.rebase (out_of_order g more cmp h l r lower) rfl
     · intro le
       exact done (g.body.site 36) rfl (.yes h.valid .same (h.facing.enough (post.left.mp le)))

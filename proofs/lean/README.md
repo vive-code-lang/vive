@@ -192,13 +192,15 @@ In [`IndexedSort.Target`](ViveProofs/Libraries/IndexedSort/Target.lean), `Post.e
 
 Use [`IndexedSort.Model.Rank`](ViveProofs/Libraries/IndexedSort/Model/Rank.lean) for order laws and [`IndexedSort.Comparator`](ViveProofs/Libraries/IndexedSort/Comparator.lean) to prove a checked comparison worker implements an order. Both modules are independent of the sorting algorithms. [`Objects.Decoding`](ViveProofs/Objects/Decoding.lean) defines `Window.Loaded` and the field offsets for product layouts.
 
-[`IndexedSort.Execution`](ViveProofs/Libraries/IndexedSort/Execution.lean) includes `packed_index`, `packed_at` and `packed_set` for reading and updating a register bank. For word assignments and binary operations, `At.set` and `At.bin` infer the destination from the checked instruction and prove the frame update from the operand reads.
+[`IndexedSort.Execution`](ViveProofs/Libraries/IndexedSort/Execution.lean) includes `packed_index`, `packed_at` and `packed_set` for reading and updating a register bank. `At.set`, `At.bin`, `At.drop` and `At.selectEq` infer which register changes from the checked instruction and use `packed_set` to prove the frame update. When adapting an `At.drop` or `At.selectEq` proof, keep the operand reads and omit the separate proof of erasing or setting the register.
 
-After the argument proof, `At.call` takes one `Restoration` proof. Use `restore_keep passed` if the arguments return unchanged. With `restore_set received` or `restore_pair received`, `received` shows that the returned fields match the edited frame. The helpers use `simp` to prove membership in fixed argument lists. For a computed list, supply any needed membership proofs after `received`. For a general edit, `restore_bank returned other` also needs agreement outside the argument list.
+After the argument proof, `At.call` takes one `Restoration` proof. Use `restore_keep passed` if the arguments return unchanged. For one or two updates, use `restore_set received` or `restore_pair received`. Here `received` proves `Reference.gatherArgs after args = fields` for the edited frame `after`. The helpers use `simp` to prove membership in fixed argument lists. For a computed list, supply any needed membership proofs after `received`. For a general edit, `restore_bank returned other` also needs agreement outside the argument list.
 
 For an existing call proof, omit the separate field count. Given `h : Restoration before args fields after`, `h.covered` shows that each argument has a returned field and `h.resumed` gives the frame equality. If you already proved both, pass `⟨covered, resumed⟩`.
 
 [`Resident.Policy`](ViveProofs/Libraries/Resident/Policy.lean) specifies comparison callbacks. [`Resident.Natural`](ViveProofs/Libraries/Resident/Natural.lean) proves a checked structural comparator satisfies that policy.
+
+For structural comparison and equality, import [`StructuralKeys.Reader.Relations`](ViveProofs/Libraries/StructuralKeys/Reader/Relations.lean) and use `relate`. If you need `inspect` or `Witness`, import [`StructuralKeys.Reader`](ViveProofs/Libraries/StructuralKeys/Reader.lean) directly. It also checks folding and hashing.
 
 To replay a few modules through the kernel, name them from the checkout root.
 

@@ -66,7 +66,7 @@ private theorem step (ready : v.Valid xs) (scanned : dst ≤ i) (low : i < hi)
   | false =>
     exact At.finish (body.site 19) (args v ys lo hi none) rfl ⟨ys,none,rfl,rfl,rfl,live,deny,.failed low sorted.edits⟩
   | true =>
-    refine At.drop (body.site 10) 1 rfl rfl ?_
+    refine At.drop (body.site 10) 1 rfl ?_
     refine At.bin (body.site 11) (half (j := n) (by omega)) rfl ?_
     refine At.bin (body.site 12) (add i (n/2)) rfl ?_
     refine e.exchange (body.site 13) live (i := dst) (j := i+n/2) (by omega) (by omega) rfl (fun _ => rfl) ?_

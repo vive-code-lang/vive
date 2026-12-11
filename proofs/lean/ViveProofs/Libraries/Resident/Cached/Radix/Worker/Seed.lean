@@ -40,7 +40,7 @@ private theorem fill (i : Nat) (le : i ≤ v.n) (t : Indices) (same : orig.Same 
     refine Indices.store (g.body.site 10) t (j:=i) rfl rfl rfl room fit ?_
     refine g.keyAt.call key (g.body.site 11) (init:=s 2) lt rfl rfl ?_
     refine At.write (g.body.site 12) 10 (val ^^^ words v 0) rfl ?_
-    refine At.drop (g.body.site 13) val rfl rfl ?_
+    refine At.drop (g.body.site 13) val rfl ?_
     refine At.write (g.body.site 14) 9 (variation (words v) (i+1)) rfl ?_
     refine At.bin (g.body.site 15) (inc i) rfl (At.jump (g.body.site 16) ?_)
     exact At.rebase (fill (i+1) lt next_ (same.trans ⟨rfl,Indices.size_write⟩) (Indices.size_write.trans bound) placed) rfl

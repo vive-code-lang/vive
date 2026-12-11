@@ -67,7 +67,7 @@ structure Restoration (before : Slots) (args : List Nat) (fields after : Slots) 
 
 theorem At.call (target : Target p) (site : q.code[pc]? = some (.step (.call target.name [] args []) yes no))
     (edit : Bank → Bank) (ran : Returns p pol cost (Machine.frame target.proc values) m ok fields after)
-    (passed : (args.map fun i => (packed n s)[i]!).toArray = values)
+    (passed : gatherArgs (packed n s) args = values)
     (reply : Restoration (packed n s) args fields (packed n (edit s)))
     (rest : At p pol q n (if ok then yes else no) after (edit s) P) : At p pol q n pc m s P := by
   obtain ⟨fuel,good,out,final_,next,post⟩ := rest
@@ -108,20 +108,6 @@ theorem At.eq (site : q.code[pc]? = some (.step (.cmp .eq x (.lit k)) yes no)) (
   apply branch site (r = k) _ pass fail
   simp [runOp,read,bind,pure,Except.bind,Except.pure,IR.Cmp.eval,show readArg (packed n s) (.lit k) = .ok k from rfl]
   exact Bool.eq_iff_iff.mpr (by simp)
-
-theorem At.selectEq (site : q.code[pc]? = some (.step (.select .eq dst x (.lit k) a b) next no))
-    (r yesValue noValue : UInt64) (read : readArg (packed n s) x = .ok r)
-    (takeYes : readArg (packed n s) a = .ok yesValue) (takeNo : readArg (packed n s) b = .ok noValue)
-    (set : ∀ w, (packed n s).set! dst (word w) = packed n (s.put dst w))
-    (pass : r = k → At p pol q n next m (s.put dst yesValue) P)
-    (fail : r ≠ k → At p pol q n next m (s.put dst noValue) P) : At p pol q n pc m s P := by
-  by_cases h : r = k
-  · refine write site dst yesValue ?_ (pass h)
-    simp [runOp,IR.Cmp.eval,read,h,takeYes,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
-      show readArg (packed n s) (.lit k) = .ok k from rfl]
-  · refine write site dst noValue ?_ (fail h)
-    simp [runOp,IR.Cmp.eval,read,h,takeNo,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
-      show readArg (packed n s) (.lit k) = .ok k from rfl]
 
 theorem At.zero (site : q.code[pc]? = some (.step (.cmp .eq x (.lit 0)) yes no)) (r : UInt64)
     (read : readArg (packed n s) x = .ok r)
@@ -167,17 +153,17 @@ theorem packed_set (s : Bank) (i : Nat) (v) : (packed n s).set! i v = packed n (
 /-- A caller bank after a call is determined by the returned actuals
     and the values at all positions omitted from the argument list. -/
 theorem restore_bank {s t : Bank} {args : List Nat}
-    (returned : (args.map fun i => (packed n t)[i]!).toArray = fields)
+    (returned : gatherArgs (packed n t) args = fields)
     (other : ∀ i, i ∉ args → s i = t i) :
     Restoration (packed n s) args fields (packed n t) := by
-  refine ⟨by simp [←returned],?_⟩
+  refine ⟨by simp only [←returned,gatherArgs_size,Nat.le_refl],?_⟩
   rw [←returned,Range.restore_moved]
   apply Range.restore_gathered (by simp)
   intro i inside away
   have bound : i < n := by simpa using inside
   rw [packed_get _ bound,packed_get _ bound,other i away]
 
-theorem restore_keep {args : List Nat} (passed : (args.map fun i => (packed n s)[i]!).toArray = fields) :
+theorem restore_keep {args : List Nat} (passed : gatherArgs (packed n s) args = fields) :
     Restoration (packed n s) args fields (packed n s) :=
   restore_bank passed fun _ _ => rfl
 
@@ -186,25 +172,37 @@ theorem Bank.set_away {args : List Nat} (member : i ∈ args) (absent : j ∉ ar
   if_neg (fun (same : i = j) => absent (same ▸ member))
 
 theorem restore_set {args : List Nat}
-    (received : (args.map fun i => (packed n (s.set j v))[i]!).toArray = fields)
+    (received : gatherArgs (packed n (s.set j v)) args = fields)
     (member : j ∈ args := by simp) :
     Restoration (packed n s) args fields (packed n (s.set j v)) :=
   restore_bank received fun i absent => by
     simp only [Bank.set_away member absent]
 
 theorem restore_pair {s : Bank} {args : List Nat}
-    (received : (args.map fun k => (packed n ((s.set i first).set j second))[k]!).toArray = fields)
+    (received : gatherArgs (packed n ((s.set i first).set j second)) args = fields)
     (a : i ∈ args := by simp) (b : j ∈ args := by simp) :
     Restoration (packed n s) args fields (packed n ((s.set i first).set j second)) :=
   restore_bank received fun k absent => by
     simp only [Bank.set_away a absent,Bank.set_away b absent]
 
+theorem At.selectEq (site : q.code[pc]? = some (.step (.select .eq dst x (.lit k) a b) next no))
+    (r yesValue noValue : UInt64) (read : readArg (packed n s) x = .ok r)
+    (takeYes : readArg (packed n s) a = .ok yesValue) (takeNo : readArg (packed n s) b = .ok noValue)
+    (pass : r = k → At p pol q n next m (s.put dst yesValue) P)
+    (fail : r ≠ k → At p pol q n next m (s.put dst noValue) P) : At p pol q n pc m s P := by
+  by_cases h : r = k
+  · refine write site dst yesValue ?_ (pass h)
+    simp [runOp,IR.Cmp.eval,read,h,takeYes,packed_set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
+      show readArg (packed n s) (.lit k) = .ok k from rfl]
+  · refine write site dst noValue ?_ (fail h)
+    simp [runOp,IR.Cmp.eval,read,h,takeNo,packed_set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
+      show readArg (packed n s) (.lit k) = .ok k from rfl]
+
 theorem At.drop (site : q.code[pc]? = some (.step (.drop i) yes no)) (r : UInt64)
     (value : liveAt (packed n s) i = .ok (.word r))
-    (erase : (packed n s).set! i none = packed n (s.set i none))
     (next : At p pol q n yes m (s.set i none) P) : At p pol q n pc m s P := by
   apply clear site i _ next
-  simp [runOp,value,erase,-Array.set!_eq_setIfInBounds,release,bind,Except.bind,pure,Except.pure]
+  simp [runOp,value,packed_set,-Array.set!_eq_setIfInBounds,release,bind,Except.bind,pure,Except.pure]
 
 theorem At.set (site : q.code[pc]? = some (.step (.set dst arg) yes no))
     (v : UInt64) (read : readArg (packed n s) arg = .ok v)

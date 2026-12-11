@@ -76,7 +76,7 @@ theorem ascending {j : Nat} (pos : j+1 ≤ v.n) (sort : Sorted v.order (v.read m
         refine At.set (g.direction.site 26) 2 rfl ?_
         exact At.finish (g.direction.site 27) (args v (some .mixed)) rfl ⟨some .mixed,rfl,rfl,rfl,True.intro⟩
       · intro same
-        refine At.drop (g.direction.site 10) rank rfl rfl ?_
+        refine At.drop (g.direction.site 10) rank rfl ?_
         exact At.rebase (ascending inside (sort.step (cmp.left same))) rfl
     · exact fun deny => refused g deny rfl
   · intro stop
@@ -101,7 +101,7 @@ theorem descending {j : Nat} (pos : j+1 ≤ v.n) (sort : Sorted v.order.flip (v.
         refine At.set (g.direction.site 26) 2 rfl ?_
         exact At.finish (g.direction.site 27) (args v (some .mixed)) rfl ⟨some .mixed,rfl,rfl,rfl,True.intro⟩
       · intro same
-        refine At.drop (g.direction.site 16) rank rfl rfl ?_
+        refine At.drop (g.direction.site 16) rank rfl ?_
         exact At.rebase (descending inside (sort.step (cmp.right same))) rfl
     · exact fun deny => refused g deny rfl
   · intro stop
@@ -125,15 +125,15 @@ private theorem undecided {j : Nat} (pos : j+1 ≤ v.n)
       refine At.eq (g.direction.site 6) rank rfl ?_ ?_
       · intro same
         obtain ⟨low,high⟩ := cmp.equal same
-        refine At.drop (g.direction.site 7) rank rfl rfl (At.jump (g.direction.site 8) ?_)
+        refine At.drop (g.direction.site 7) rank rfl (At.jump (g.direction.site 8) ?_)
         exact At.rebase (undecided inside (up.step low) (down.step high)) rfl
       · intro _
         refine At.zero (g.direction.site 9) rank rfl ?_ ?_
         · intro lower
-          refine At.drop (g.direction.site 10) rank rfl rfl ?_
+          refine At.drop (g.direction.site 10) rank rfl ?_
           exact At.rebase (ascending g a ready inside (up.step (cmp.lower lower))) rfl
         · intro higher
-          refine At.drop (g.direction.site 16) rank rfl rfl ?_
+          refine At.drop (g.direction.site 16) rank rfl ?_
           exact At.rebase (descending g a ready inside (down.step (cmp.right higher))) rfl
     · exact fun deny => refused g deny rfl
   · intro stop

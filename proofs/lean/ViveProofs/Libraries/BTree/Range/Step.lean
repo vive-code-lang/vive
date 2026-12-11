@@ -9,8 +9,8 @@ namespace Range
 
 open Traversal
 
-theorem restore_four
-    (received : (args.map fun t => (packed n ((((Bank.set s i v).set j w).set k x).set l y))[t]!).toArray = out)
+theorem restore_four {out : Slots} {args : List Nat} {i j k l n : Nat} {s : Bank} {v w x y : Option Value}
+    (received : gatherArgs (packed n ((((Bank.set s i v).set j w).set k x).set l y)) args = out)
     (a : i ∈ args := by simp) (b : j ∈ args := by simp) (c : k ∈ args := by simp)
     (d : l ∈ args := by simp) :
     Restoration (packed n s) args out (packed n ((((Bank.set s i v).set j w).set k x).set l y)) :=

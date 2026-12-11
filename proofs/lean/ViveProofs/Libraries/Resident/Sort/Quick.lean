@@ -55,8 +55,8 @@ theorem Loop.invoke (go : Loop g pol v m d) (ready : v.Valid data) (band : Bound
 include go in
 theorem resume (ready : v.Valid data) (band : Bounds v lo hi) (safe : lo+1 < UInt64.size) (b : Bank) :
     PC g pol 22 m (sides v data c d lo l r hi b) (result v c lo hi data m) := by
-  refine At.drop (g.quick_.site 22) l.toUInt64 rfl rfl ?_
-  refine At.drop (g.quick_.site 23) r.toUInt64 rfl rfl (At.jump (g.quick_.site 24) ?_)
+  refine At.drop (g.quick_.site 22) l.toUInt64 rfl ?_
+  refine At.drop (g.quick_.site 23) r.toUInt64 rfl (At.jump (g.quick_.site 24) ?_)
   exact At.rebase (go _ _ _ _ ready band safe) rfl
 
 theorem refused (g : Layout p q) (ready : v.Valid t) (deny : v.mayRefuse) (edits : Edits lo hi (v.read data) (v.read t))

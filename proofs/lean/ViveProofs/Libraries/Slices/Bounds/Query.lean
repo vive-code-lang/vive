@@ -101,7 +101,7 @@ theorem run (g : Worker rs p q ty) (valid : v.Valid g.key) (ready : g.key.Ready 
       refine At.set (b.site 4) 1 rfl ?_
       refine g.bound.worker.invoke (b.site 5) (valid i inside) ready rfl (fun _ => rfl) ?_
       intro r answer
-      refine At.selectEq (b.site 6) r 1 0 rfl rfl rfl (fun _ => rfl) ?_ ?_
+      refine At.selectEq (b.site 6) r 1 0 rfl rfl rfl ?_ ?_
       · intro eq
         have same : g.key.same (v.read i) x := answer.tied.mp eq
         refine Resident.dropRef (b.site 7) (v.read i) rfl ?_

@@ -22,7 +22,7 @@ private theorem advance (k : Nat) (low : first < k) (lt : k < v.n) (back : Bool)
   have room := Nat.lt_of_le_of_lt (show k+1 ≤ v.n from lt) v.limit
   have width : min (first+2) v.n ≤ k+1 := by omega
   refine At.set (g.body.site 9) (words v k) rfl ?_
-  refine At.drop (g.body.site 10) (words v k) rfl rfl ?_
+  refine At.drop (g.body.site 10) (words v k) rfl ?_
   refine At.bin (g.body.site 11) (inc k) rfl ?_
   refine At.lt (g.body.site 12) room v.limit rfl rfl ?_ ?_
   · intro active
