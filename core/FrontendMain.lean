@@ -1,6 +1,7 @@
 import Vive.Compiler.Reference
 import Vive.Compiler.Opt.Command
 import Vive.Compiler.Coverage.File
+import Vive.Compiler.Inspect
 import Vive.Core.SSA.Print
 
 open Vive

@@ -111,7 +111,7 @@ def certifyAt (q : CheckedProc) (w : Worker) (pcs : List Nat) : Result {c : Cert
     let mask := WordDemand.localMask q (wideSlots q w)
     if ok : (List.range q.code.size).all (fun pc => WordDemand.valid mask plan pc q.code[pc]!) then
       let need : WordDemand.Certificate q plan := ⟨mask,⟨_,rfl⟩,ok⟩
-      let points ← Workers.each (checkPoint plan need.mask w pcs) pcs
+      let points ← Certification.all (checkPoint plan need.mask w pcs) pcs
       return ⟨⟨plan,need,rfl,h.1,pcs,h.2.1,h.2.2,points.down⟩,rfl⟩
     throw "cannot justify discarded high bits at every read"
   throw "unsupported C slot layout or entry label"
