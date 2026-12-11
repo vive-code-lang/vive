@@ -159,6 +159,10 @@ fn take_data(take box:Box) -> out:owner ! box
     assert opened["places"]["data"] == opened["places"]["box.data"]
     assert list(options(opened)) == ["move data"]
     assert not query(path, take="move data")
+    path.write_text(path.read_text().replace("return ??take", "??take"))
+    step, = query(path)
+    assert list(options(step)) == ["return move data", "fail"]
+    assert not query(path, take="fail")
 
     pair = "private record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)
@@ -170,6 +174,29 @@ fn take_data(take box:Box) -> out:owner ! box
     path.write_text("import pair.vive\n" + make)
     hole, = query(path)
     assert not options(hole)
+
+
+def scoped_exits(path):
+    path.write_text("""record Pair x y:word
+fn first(edit p:Pair) -> n:word
+  with edit p as ..
+    return ??field
+fn read(take a:owner, edit p:Pair) -> n:word ! a
+  drop(a)
+  return first(edit p)?
+""")
+    hole, = query(path)
+    assert "x" in options(hole)
+    assert not query(path, field="x")
+
+    path.write_text("""fn size(take x:owner) -> n:word
+  using x
+  using loan := &x
+  return ??count
+""")
+    hole, = query(path)
+    assert "x.len" in options(hole)
+    assert not query(path, count="x.len")
 
 
 def large_draft(path):
@@ -320,6 +347,7 @@ if __name__ == "__main__":
         split(path)
         calls(path)
         constructors(path)
+        scoped_exits(path)
         large_draft(path)
         local_places(path)
         scalar(path)

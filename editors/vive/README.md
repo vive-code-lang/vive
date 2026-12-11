@@ -128,6 +128,8 @@ Completions list matching locals, moves and loans first, followed by literals, m
 
 For a record or variant result, the server tries a constructor using visible inputs. It matches a field by name or unambiguous type, reads scalars and moves owners. For example, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. When destructuring a record, suggestions prefer the local field binding. Private fields stay private across imports.
 
+At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
+
 The server matches call arguments by name, origin or unambiguous type and reports their bindings and effects. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
 
 If your signature includes `..left:Row`, completions can use inputs such as `left.offset` and `left.data.len`. The `places` table links qualified names to checked slots. When the caller provides the callee’s grouped inputs under the same names, a suggestion such as `size(..)?` forwards them.

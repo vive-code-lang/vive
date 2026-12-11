@@ -133,6 +133,7 @@ structure State where
   conditionSlot : Option String := none
   bindings : Std.HashMap String String := {}
   labelPlaces : List (String × List (String × String)) := []
+  labelCleanup : List (String × Source.LabelCleanup) := []
   types : Std.HashMap String String := {}
   scope : Std.HashSet String := {}
   nested : Bool := false
