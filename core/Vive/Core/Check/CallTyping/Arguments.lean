@@ -126,11 +126,17 @@ theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat}
     List.any_eq_true.mpr ⟨w, hw, by simp [equal, atRoot, held]⟩
   simp [checkPositionWindows, Proc.projectsPosition_eq, conflict] at ok
 
+/-- A projected call must pass both the pairwise permission test and each slot's type check. -/
+theorem checkWindowArgs_iff (d : Proc) (args : List WindowActual) (read : Ordinals d) :
+    checkWindowArgs d args read = .ok () ↔
+      args.Pairwise (fun a b => a.compatible b = true) ∧
+      args.forM (fun a => checkCallType d a.slot a.formal read) = .ok () := by
+  rw [← WindowSeparation.conflict_none_iff]
+  cases h : WindowSeparation.conflict args <;> simp [checkWindowArgs,h,bind,Except.bind,pure,Except.pure]
+
 theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
-    (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
-  cases h : WindowSeparation.conflict args with
-  | none => exact WindowSeparation.separated h
-  | some clash => simp [checkWindowArgs,h,bind,Except.bind] at ok
+    (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) :=
+  ((checkWindowArgs_iff d args (.direct d)).mp ok).1
 
 /-- An owning or reference actual stays unique even in a windowed call. -/
 theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}

@@ -102,7 +102,7 @@ arithmetic checked
 static for kind value _ in SequenceEnds
   fn list_push_{kind}<T> edit list take item ! item
     front = value
-    invoke list_push_end list item front ?
+    list_push_end .. ?
 
 # Unlink a live node and thread its handle into the free chain. The caller
 # transfers the element separately when it is still in the arena.
@@ -371,7 +371,7 @@ fn list_contains<K:key> edit list:LinkedList<K> edit query:K -> found
     fail
 
 fn list_len_ref<T>(list:ref<LinkedList<T>>) -> len
-  return list_len<T>(list)?
+  return list_len(list)?
 
 fn list_is_empty<T>(list:ref<LinkedList<T>>) -> empty
   list_len_ref list count?

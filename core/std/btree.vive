@@ -19,7 +19,7 @@ private fn tree_alloc<K,V> val cap -> tree:BTreeMap<K,V>
   let nodes links:owner, entries:slots<KeyValue<K,V>>
   words = root = top_node = 0
   if cap
-    invoke tree_words cap words ?
+    tree_words .. ?
     root, top_node = 20, 40
   owner.new nodes words ?
   using on fail nodes
@@ -46,7 +46,7 @@ namespace btree
 fn len<K,V>(&tree) -> size = tree.entries.len
 
 fn read_len<K,V>(&tree) -> size
-  return len<K,V>(tree)?
+  return len(tree)?
 
 fn is_empty<K,V>(&tree) -> empty
   read_len tree n?
@@ -474,7 +474,7 @@ fn btree_remove_entry<K,V> edit tree edit query -> item
       found = 1
     else
       found = 0
-    invoke tree_shrink_root .. ?
+    tree_shrink_root .. ?
     guard found != 0
     take:
     owner.store links slot free ?
@@ -503,7 +503,7 @@ private fn pop_end<K,V> edit tree, last -> item
     guard entries.len != 0
     slot = 0
     invoke tree_extreme nodes root last free_node slot ?
-    invoke tree_shrink_root .. ?
+    tree_shrink_root .. ?
     owner.store links slot free ?
     free = slot + 1
     slots.take entries slot item ?
@@ -1380,7 +1380,7 @@ static for (kind, variant) in [(from, lower), (to, upper)]
   fn btree_range_mut_{kind}<K,V> take tree edit variant:ref<K> strict -> iter:BTreeIterMut<K,V,BTreePairs,BTreeBounded> ! tree
     let view:ref<BTreeMap<K,V>>, range:BTreeRange<K,V>@view, position:TreeMutPosition
     ref.local view tree
-    invoke btree_range_{kind}<K,V>(view, variant, strict, range) else bad_view
+    btree_range_{kind}(view, variant, strict, range) else bad_view
     tree_mut_positions view range position else bad_view
     drop(view)
     tree_mut_attach tree position iter?
@@ -1722,7 +1722,7 @@ namespace btree
 
 fn retain<K,V>(take tree) -> scan ! tree
   let cur head removed
-  invoke btree_cursor_start .. ?
+  btree_cursor_start .. ?
   removed = head = 0
   pack scan cur ..
 

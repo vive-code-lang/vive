@@ -77,8 +77,8 @@ private fn pair_mask edit part val pos left right -> mask
   x = part.u64be[pos]
   next = pos + 1
   y = part.u64be[next]
-  invoke word_byte_equal_lanes x left a ?
-  invoke word_byte_equal_lanes y right b ?
+  word_byte_equal_lanes x left a ?
+  word_byte_equal_lanes y right b ?
   mask = a & b
 
 # A candidate must contain both octets. Search for the leading one in the
@@ -128,7 +128,7 @@ private fn pair_position edit part val first second reverse -> at
       drop(mask)
       used += 8
       goto scan
-    invoke word_byte_matching_lane mask reverse lane ?
+    word_byte_matching_lane .. ?
     return pos + lane
   guard remaining != 0
   pos = remaining - 1

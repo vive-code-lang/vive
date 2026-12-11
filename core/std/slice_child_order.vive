@@ -8,7 +8,7 @@ fn slice_view_order_code_at<P,T> edit data:slice<T> edit policy:ref<P> val a b -
   if try slice.get(right, data, b)
     if try invoke compare_by(policy, left, right, compared)
       drop right, left
-      invoke order_code compared order ?
+      order_code compared order ?
       return
     drop(right)
   drop(left)

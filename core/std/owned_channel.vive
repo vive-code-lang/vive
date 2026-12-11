@@ -70,13 +70,13 @@ fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
 fn wire_send<Tag,Element,Tail> take tx:WireSender<WireStep<Tag,Element,Tail>> take data:buffer<Element> wait -> next:WireSender<Tail> ! tx data
   let id
   with move tx as ..
-    invoke channel_send_raw id data wait ?
+    channel_send_raw .. ?
     pack next id
 
 fn wire_receive<Tag,Element,Tail> take rx:WireReceiver<WireStep<Tag,Element,Tail>> wait -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
   let id
   with move rx as ..
-    invoke channel_receive_raw id data wait ?
+    channel_receive_raw .. ?
     pack next id
 
 static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
@@ -94,7 +94,7 @@ static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
 fn wire_offer<L,R> take rx:WireReceiver<WireChoice<L,R>> wait -> offered:WireOffered<L,R> ! rx
   let id right
   with move rx as ..
-    invoke channel_offer_raw id right wait ?
+    channel_offer_raw .. ?
     pack offered ..
 
 # Both exits consume the offer. The chosen continuation owns the same receiving endpoint.

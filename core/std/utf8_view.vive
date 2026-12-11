@@ -311,7 +311,7 @@ fn char_indices_next: char_indices_next_signature
       code = code << 6 | byte
       pos += 1
       tails -= 1
-    invoke utf8_scalar_from_word code scalar ?
+    utf8_scalar_from_word code scalar ?
     index = front - start
     front = pos
 
@@ -322,7 +322,7 @@ fn char_indices_next_back: char_indices_next_signature
     pos = back - 1
     string_byte text pos byte?
     if byte < 128
-      invoke utf8_scalar_from_word byte scalar ?
+      utf8_scalar_from_word byte scalar ?
       goto finish
     shift = acc = 0
     goto classify
@@ -340,7 +340,7 @@ fn char_indices_next_back: char_indices_next_signature
     lead byte high tails?
     high <<= shift
     acc |= high
-    invoke utf8_scalar_from_word acc scalar ?
+    utf8_scalar_from_word acc scalar ?
     finish:
     index = pos - start
     back = pos
@@ -372,7 +372,7 @@ fn encode_next edit text edit iter:Utf16Encoding@text -> unit:Utf16Unit
   pack chars base ..
   utf8_chars_next .. else empty
   unpack chars base ..
-  invoke utf8_scalar_value scalar value else exhausted
+  utf8_scalar_value .. else exhausted
   drop(scalar)
   guard value >= 65536 else emit
   value -%= 65536
@@ -520,7 +520,7 @@ private fn ascii_cached_edge edit text val lo hi reverse spaces edit cache:Ascii
     if aligned != base
       utf8_string_prefix_word text aligned block else held
       drop(mask)
-      invoke word_ascii_space_lanes block mask else empty_cache
+      word_ascii_space_lanes block mask else empty_cache
       drop(block)
       base = aligned
     lane = pos & 7
@@ -674,7 +674,7 @@ private fn feed edit text val start count reverse -> offset
   base = start +% rest
   select.nz base reverse base start
   word = utf8_string_prefix_word(.., base)?
-  invoke word_byte_equal_lanes word 0x0a0a0a0a0a0a0a0a mask ?
+  word_byte_equal_lanes word 0x0a0a0a0a0a0a0a0a mask ?
   if !reverse
     clz lane mask
     lane >>= 3
@@ -771,7 +771,7 @@ private fn space_edge edit text val lo hi reverse spaces -> edge
     utf8_char_indices_next .. -> decoded, held
   utf8_char_indices_next_back .. -> decoded, held
   decoded:
-  invoke utf8_scalar_is_whitespace scalar space else held_scalar
+  utf8_scalar_is_whitespace scalar space else held_scalar
   drop scalar, index
   unpack chars base ..
   select.nz next reverse back front
@@ -824,8 +824,8 @@ private fn trim_edge: trim_edge_signature
   pos = stop -% 8
   select.nz pos reverse pos first
   block = utf8_string_prefix_word(.., pos)?
-  invoke word_ascii_space_lanes block white ?
-  invoke word_byte_equal_lanes block 0x0b0b0b0b0b0b0b0b vertical ?
+  word_ascii_space_lanes block white ?
+  word_byte_equal_lanes block 0x0b0b0b0b0b0b0b0b vertical ?
   drop(block)
   white |= vertical
   drop(vertical)
@@ -865,7 +865,7 @@ static for (operation, value, flag) in [(utf8_str_trim_start, 1, 0), (utf8_str_t
 
 static for (kind, variant) in [(left, start), (right, end)]
   fn utf8_str_trim_{kind}: str_trim_signature
-    invoke utf8_str_trim_{variant}(text, view, part) ?
+    utf8_str_trim_{variant}(text, view, part)?
 
 private record Utf8Whitespace anchored Utf8String front back:word
 

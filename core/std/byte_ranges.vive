@@ -75,7 +75,7 @@ private fn fill_view data value
 # bytes untouched. The implementation does not read the existing contents.
 fn fill(edit data, first count value)
   guard value <= 255
-  invoke fill_view data[first,count] value ?
+  fill_view data[first,count] value ?
 
 # Fill a view by repeating its initialized prefix, including a final partial copy.
 fn repeat_prefix(edit data, prefix)
