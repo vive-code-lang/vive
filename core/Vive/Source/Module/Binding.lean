@@ -193,7 +193,7 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
   -- every public method has a stable declaration.
   let calls := providers.calls.bindAliases
   let associated := pending.foldl (fun acc (names,groups) =>
-    Surface.Frame.Interface.index (names.calls calls) groups acc) calls.associated
+    Surface.Frame.Interface.index (names.interfaces calls) groups acc) calls.associated
   return {providers with calls := {calls with associated}}
 
 /-- Public aliases can name types that the defining file's header pass

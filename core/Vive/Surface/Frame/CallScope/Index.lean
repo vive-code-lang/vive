@@ -373,14 +373,25 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
         then s.members.add target c else s.members
       {s with shared := s.shared.insert target c, members}) scope
 
+/-- Published implementations already have a declaration key. Keep lexical
+    hints for local groups that could not be published, including private ones. -/
+private def localBindings (s : Callables) (groups : Associations) : Associations :=
+  if s.associated.isEmpty then groups else
+  groups.entries.fold (fun (out : Associations) key types => Id.run do
+    if let .group name receiver := key then
+      if let some c := s.firstMember? name then
+        if out.entries.contains (c.memberKey receiver) then return out
+    return out.insert key types) s.associated
+
 def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else
     {s with aliases := declarations.aliases, hostNames := declarations.hostNames}.bindAliases
   let members := s.members.withLocals declarations.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
   let emptyOwners := declarations.localFills.foldl Std.HashSet.erase (s.emptyOwners.union declarations.emptyOwners)
-  {s with own := declarations.own, emptyOwners, bindings := declarations.bindings, members,nominals,localTargets := declarations.localTargets,
-          associated := s.associated.combine declarations.associated}
+  let s := {s with own := declarations.own, emptyOwners, bindings := declarations.bindings, members,nominals,
+                   localTargets := declarations.localTargets}
+  {s with associated := s.localBindings declarations.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
   let grants := s.peerCalls.toList.filterMap fun (n,c) =>

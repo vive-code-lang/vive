@@ -149,11 +149,13 @@ def inModule (names : FileNames) (unit : Module) : FileNames :=
       | none => ns
       | some p => ns.shadow (Targets.name p.name)) names
 
+private def bindAlias (s calls : Surface.Frame.Callables) (n sym : String) :=
+  match s.shared[sym]? with
+  | none => calls
+  | some c => {calls with shared := calls.shared.insert n c, members := calls.members.add n c}
+
 def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Callables :=
-  let bind := fun (calls : Surface.Frame.Callables) n sym =>
-    match s.shared[sym]? with
-    | none => calls
-    | some c => {calls with shared := calls.shared.insert n c, members := calls.members.add n c}
+  let bind := bindAlias s
   let scope := {s with nominals := names.types, hidden := s.hidden.insertMany names.privateSites}
   -- Plain files already publish short names in the shared index. A typed
   -- provider cannot silently replace a visible procedure from one of them.
@@ -168,6 +170,13 @@ def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Call
         {calls with fileScope, shared := calls.shared.erase n}
     | .ambiguous .. => {calls with shared := calls.shared.erase n}) scope
   names.procedures.fold bind opened
+
+/-- Named imports can look up a member through the local aliases without
+    copying the shared index. Open imports can also hide ambiguous names. -/
+def interfaces (names : FileNames) (s : Surface.Frame.Callables) : String → Option Surface.Frame.Callable :=
+  if !names.opened.isEmpty then (names.calls s).firstMember? else
+  let aliases := names.procedures.fold (bindAlias s) {}
+  fun name => aliases.firstMember? name <|> s.firstMember? name
 
 def link (names : FileNames) (unit : Module) : Module := Id.run do
   let scope := names.inModule unit

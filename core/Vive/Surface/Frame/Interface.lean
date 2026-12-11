@@ -42,11 +42,11 @@ def contract (calls : Callables) (site : Source.Line) (name : String) : Except S
 
 /-- Associate each member with its defining module. These are storage and
     dispatch hints. Elaboration checks the contract at the implementation site. -/
-def index (calls : Callables) (entries shared : Associations) : Associations := Id.run do
+def index (resolve : String → Option Callable) (entries shared : Associations) : Associations := Id.run do
   let mut shared := shared
   for (key,types) in entries.entries do
     let .group name receiver := key | continue
-    let some first := calls.firstMember? name | continue
+    let some first := resolve name | continue
     let id := first.frame.member.get!
     for member in id.siblings do
       shared := shared.insert (.method first.modulePath id.protocol member receiver) types

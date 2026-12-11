@@ -142,7 +142,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       let calls := directory.frameScope ctx env.calls
       if let some frame := files.frames[path]? then
         let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
-        associated := Surface.Frame.Interface.index (calls.withLocals own.calls) own.calls.associated associated
+        associated := Surface.Frame.Interface.index (calls.withLocals own.calls).firstMember? own.calls.associated associated
       frameImports := frameImports.insert path {env with calls,shapes := visibleShapes shapes env.shapes}
   if !associated.isEmpty then
     frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}
