@@ -1,3 +1,4 @@
+import Vive.Core.ExclusiveSlices.Children
 import Vive.Core.SourceScope
 import Vive.Core.ValueInputs
 import Vive.Source.Call
@@ -7,12 +8,6 @@ import Vive.Core.FieldProjection
 
 /-! Lower an exclusive-slice instruction using its child views and generated worker names. -/
 namespace Vive.Core.ExclusiveSlices
-
-def element? : Ty → Option Ty
-  | .named "mutslice" [t] => some t
-  | _ => none
-
-def children (d : Proc) := d.args.takeWhile fun s => (element? s.ty).isSome
 
 structure Child where
   name : String
