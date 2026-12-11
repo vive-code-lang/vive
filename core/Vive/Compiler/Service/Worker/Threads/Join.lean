@@ -17,30 +17,30 @@ namespace Vive.Compiler.Service.Worker.Threads
 open C.Service.Body.Scheduling
 open C.Service.Body.Scheduling.Threads.Join
 
-variable {c : Product p trusted opts} {m : Backend}
+variable {defs : C.Service.Body.Definitions} {main : C.Service.Wrapper}
 
-theorem Certificate.explicit (proof : Certificate c m) :
-    (∃ book, Process m.defs cfg proof.body pick k s book) ↔ Starting.run m.defs cfg proof.body pick k = some s :=
+theorem Certificate.explicit (proof : Certificate defs main texts) :
+    (∃ book, Process defs cfg main pick k s book) ↔ Starting.run defs cfg main pick k = some s :=
   exact_ (proof.history cfg).choose_spec
 
-theorem Certificate.delivered (proof : Certificate c m) :
-    Delivered m.defs cfg proof.body pick n w ↔ (driver m.defs pick .effect).worker cfg proof.body.input n = some w :=
+theorem Certificate.delivered (proof : Certificate defs main texts) :
+    Delivered defs cfg main pick n w ↔ (driver defs pick .effect).worker cfg main.input n = some w :=
   returns (proof.history cfg).choose_spec
 
-theorem Certificate.parked (proof : Certificate c m) (run : Process m.defs cfg proof.body pick k s book) :
+theorem Certificate.parked (proof : Certificate defs main texts) (run : Process defs cfg main pick k s book) :
     Proper book s := run.proper (rules (proof.history cfg).choose_spec)
 
-theorem Certificate.joined (proof : Certificate c m) (run : Process m.defs cfg proof.body pick k s book)
+theorem Certificate.joined (proof : Certificate defs main texts) (run : Process defs cfg main pick k s book)
     (done_ : s.1 = .done code local_) (path : Path) :
     (book path).waiting = none ∧ (book path).created = (book path).calls ∧ (book path).calls = (book path).returns :=
   run.allJoined (rules (proof.history cfg).choose_spec) done_ path
 
-theorem Certificate.aborts (proof : Certificate c m) :
-    Aborted m.defs cfg proof.body pick n s path h kind ↔ Starting.run m.defs cfg proof.body pick n = some s ∧ AtFault kind s path h :=
+theorem Certificate.aborts (proof : Certificate defs main texts) :
+    Aborted defs cfg main pick n s path h kind ↔ Starting.run defs cfg main pick n = some s ∧ AtFault kind s path h :=
   abort_iff (proof.history cfg).choose_spec
 
-theorem Certificate.abortOrigin (proof : Certificate c m) (bad : Aborted m.defs cfg proof.body pick n s path h kind) :
-    C.Service.Body.Parser.Pthreads.Describes proof.texts h.saved.parent.frame.fn h.saved.parent.frame.next h.saved.site := by
+theorem Certificate.abortOrigin (proof : Certificate defs main texts) (bad : Aborted defs cfg main pick n s path h kind) :
+    C.Service.Body.Parser.Pthreads.Describes texts h.saved.parent.frame.fn h.saved.parent.frame.next h.saved.site := by
   obtain ⟨here,fault⟩ := proof.aborts.mp bad
   obtain ⟨_,_,start,log⟩ := proof.records cfg pick n
   cases Option.some.inj (start.symm.trans here)
