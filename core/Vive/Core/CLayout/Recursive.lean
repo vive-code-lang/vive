@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed.Tables
 import Vive.ControlFlow
 import Vive.Core.CLayout.Types
 
@@ -72,14 +73,14 @@ structure Plan where
 
 def plans (p : Checked) (l : Layout) (dropTypes : List Ty) : Result (List Plan) := do
   if !l.recursiveDrops then return []
-  let ids := Std.HashMap.ofList l.types.zipIdx
+  let ids := Analysis.Indexed.positions l.types id
   let graph := l.types.toArray.map fun t => (children p t).filterMap (ids[·]?)
   let mut component := Array.replicate graph.size 0
   for (members,k) in (Vive.ControlFlow.components? graph).get!.zipIdx do
     for i in members do component := component.set! i k
   let stores := dropTypes.filter fun t => (store t).any fun (_,e) =>
     (ids[t]?).any fun i => (ids[e]?).any fun j => component[i]! == component[j]!
-  let index := Std.HashMap.ofList stores.zipIdx
+  let index := Analysis.Indexed.positions stores id
   let group := fun t => component[ids[t]!]!
   let mut returns : Array (Array (Nat × Nat)) := Array.replicate stores.length #[]
   let mut result : Array Plan := #[]
