@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import time
 
-from native_build_inputs import current, locked, publish_if_changed, remember, watched_inputs
+from native_build_inputs import capture_inputs, current, locked, publish_if_changed, remember
 
 
 def _export(native, directory, key, command, args, source=None, local=None, destinations=None, cwd=None):
@@ -48,6 +48,7 @@ def _export(native, directory, key, command, args, source=None, local=None, dest
                 subprocess.run([*cmd, source, stage, *args], cwd=cwd, check=True)
 
             metadata = json.loads(interface.read_bytes())
+            inputs = capture_inputs([program], started, sources=metadata['sources'])
             previous = json.loads(manifest.read_bytes()) if manifest.exists() else {"exports": []}
             prior = {name for root in previous["exports"] for name in root["files"]}
             files = {}
@@ -61,11 +62,8 @@ def _export(native, directory, key, command, args, source=None, local=None, dest
                 publish_if_changed(directory / name, (stage / original).read_bytes())
             publish_if_changed(manifest, json.dumps(metadata).encode() + b'\n')
 
-        inputs = [program, *watched_inputs(metadata['sources'])]
-        if profile:
-            inputs.append(cwd / profile)
         products = [manifest, *(directory / name for name in files.values())]
-        remember(receipt, recipe, inputs, products, started, bindings=metadata['sources'])
+        remember(receipt, recipe, inputs, products)
         return metadata
 
 
