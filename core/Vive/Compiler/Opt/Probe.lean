@@ -43,8 +43,7 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
     (·.worker) <$> IO.ofExcept (entry.select r.worker)
     else pure entry.name
   let (unit,worker) ← IO.ofExcept <| entry.cExport r fun lowering unit =>
-    let chosen := if guards then lowering.workerFrames.find? (·.proc.decl.name == name) else none
-    (unit,chosen.map (·.toProcedure))
+    (unit,if guards then lowering.worker? name else none)
   let code := unit.code
   let exportTime ← IO.monoNanosNow
   if let some path := r.saveC then IO.FS.writeFile path code

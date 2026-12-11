@@ -58,6 +58,14 @@ theorem prepared_inventory (ran : Lowering.prepare graph entry names observe fre
         have here := run_issued optimized (Workers.frames_member member)
         simpa only [same] using here
 
+/-- With the same call boundary and pass settings, individual inspection
+    selects the optimizer procedure retained by native preparation. -/
+theorem prepared_lookup (ran : Lowering.prepare graph entry names observe true boundary layout inputs policy opts separate imports abi = .ok l)
+    (name : String) :
+    runWorker? graph entry name policy opts (boundary.context imports abi) = .ok (l.worker? name) := by
+  obtain ⟨pr,optimized,_,_,inventory⟩ := prepared_inventory ran
+  simp only [runWorker?_eq, optimized, Except.map, ← inventory, List.find?_map, Function.comp_def, Lowering.worker?]
+
 theorem prepared_workers (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts (boundary.context imports abi) = .ok pr ∧
       l.graph = pr.graph ∧ Provenance l entry (boundary.context imports abi) ∧
