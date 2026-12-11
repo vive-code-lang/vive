@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Index
 import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.CallRole
 import Vive.Surface.Frame.Logical.Inputs
-import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Driver.ScalarSignature
 
 namespace Vive.Editor
@@ -73,28 +73,44 @@ private def Document.argumentSites? (d : Document) (p : Position) (site : OpenCa
 private def ArgumentSites.labels (a : ArgumentSites) : List String :=
   a.args.toList.filterMap fun (_,arg) => (Surface.Frame.namedArgument? arg).map (·.1.text)
 
+private def Index.inputGroupsAt (i : Index) (p : Position) : Source.InputGroups := Id.run do
+  for (name,s) in i.globals do
+    unless s.kind == .function && contains s.range p && s.location.any (·.uri == i.doc.uri) do continue
+    if let some inputs := (i.calls.find? name).bind (·.frame.logical) then return inputs.inputGroups
+  return {}
+
 open Surface in
-/-- A forwarded operand can cover several formals. Highlight the first. -/
-private def ArgumentSites.parameter? (a : ArgumentSites) (p : Position) (site : OpenCall)
-    (fields : List Source.Formal) (names : Std.HashMap String String) : Option Nat := do
-  let ⟨cursor,args⟩ := a
-  let (point,active) ← args.findRev? fun pair => pair.1 ≤ p
+/-- Track the selected operand through source-group and range expansion.
+    A group can cover several formals. Highlight the first it supplies. -/
+private def ArgumentSites.parameter? (a : ArgumentSites) (i : Index) (p : Position) (site : OpenCall)
+    (fields : List Source.Formal) (target : Option Source.LogicalCall) : Option Nat := do
+  let (_,active) ← a.args.findRev? fun pair => pair.1 ≤ p
+  let mark := fun (e : Expr) => (e.site.key == active.site.key,e)
+  let args := a.args.toList.map fun (_,e) => mark e
+  let args := if args.any (fun arg => Frame.operandRange? arg.2 matches some (.fields ..)) then
+      let expanded := Frame.groupArguments (i.inputGroupsAt p) target args fields Prod.snd
+        (fun (selected,_) e => (selected,e)) (fun e _ => mark e) (·.name) (fun _ _ => "") (fun _ => none)
+      expanded.toOption.getD args
+    else args
+  let (_,active) ← args.find? Prod.fst
+  let names := Frame.inputLabels target
   let key := fun (f : Source.Formal) => Frame.inputLabel names f.name
   if let some (label,_) := Frame.namedArgument? active then
     return ← fields.findIdx? (fun f => key f == label.text)
-  if !args.any (fun arg => Frame.rangeArgument arg.2) then return ← args.findIdx? (·.1 == point)
-  let named := fun (arg : Position × Surface.Expr) => (Frame.namedArgument? arg.2).map fun (t,_) => (t,arg)
-  let expand := Frame.namedRange site.paren args.toList fields (fun arg => Frame.rangeArgument arg.2) named
+  if !(Frame.argumentForm args Prod.snd matches .forwarded) then return ← args.findIdx? Prod.fst
+  let named := fun (arg : Bool × Expr) => (Frame.namedArgument? arg.2).map fun (t,_) => (t,arg)
+  let expand := Frame.namedRange site.paren args fields (fun arg => Frame.rangeArgument arg.2) named
     fun gap omitted labels => Frame.placeOverrides omitted labels key (fun _ => pure gap)
-  let (mapped,_) ← (expand.finish {cursor,signature := default,file := none}).toOption
-  mapped.findIdx? (·.1 == point)
+  let (mapped,_) ← (expand.finish {cursor := a.cursor,signature := default,file := none}).toOption
+  mapped.findIdx? Prod.fst
 
 def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
   let site ← i.doc.openCall p
   let at_ := i.doc.start site.callee
   let mut s ← i.callee? at_ site.name <|> previous.bind (·.callee? at_ site.name)
   let mut active := site.argument
-  let calls := if i.error.isSome then (previous.getD i).calls else i.calls
+  let checked := if i.error.isSome then previous.getD i else i
+  let calls := checked.calls
   let key := if s.name == site.name then s.target else site.name
   if let some c := calls.find? key then
     let sites := i.doc.argumentSites? p site
@@ -104,8 +120,7 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
       s := s.signature {info with kind := "physical"}
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then
-      let names := Surface.Frame.inputLabels c.frame.logical
-      active := (sites.bind (·.parameter? p site fields names)).getD active
+      active := (sites.bind (·.parameter? checked p site fields c.frame.logical)).getD active
   let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
   let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]
   return Json.mkObj [("signatures",toJson #[sig]),("activeSignature",toJson 0),
