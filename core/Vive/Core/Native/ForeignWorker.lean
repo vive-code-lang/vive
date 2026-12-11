@@ -17,7 +17,7 @@ private def pointerType (base : String) (ro : Bool) :=
   (if ro then "const " else "") ++ base ++ " *"
 
 private def nativeValueType : Ty → String
-  | .fp p => (IEEE.InputKind.fp p).cType
+  | .fp p => p.cType
   | t => objectName t
 
 /-- Pair the native type with its operand so named and addressed calls
@@ -53,7 +53,7 @@ private def functionType (fn : Foreign.CType) (mode : Foreign.CResult)
 private def storeValue (ty : Ty) (dst temp expr : String) : List String :=
   match ty with
   | .fp p =>
-    [s!"  {(IEEE.InputKind.fp p).cType} {temp} = {expr};", s!"  memcpy(&{dst}, &{temp}, sizeof({dst}));"]
+    [s!"  {p.cType} {temp} = {expr};", s!"  memcpy(&{dst}, &{temp}, sizeof({dst}));"]
   | _ => [s!"  {dst} = {expr};"]
 
 /-- Evaluate the provider once and normalize its result before ordinary exit publication. -/

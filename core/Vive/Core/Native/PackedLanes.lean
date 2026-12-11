@@ -87,9 +87,7 @@ private def scalar (plan : Plan p) (exactWords : Bool) (arg : Arg → String) (o
   | .sqrt p a =>
     let root := if p == .binary32 then "vv_ieee_lane_sqrt" else "vv_ieee_lane_sqrt64"
     some (bits p s!"{root}({f p a})")
-  | .binary p op a b =>
-    let symbol := match op with | .add => "+" | .sub => "-" | .mul => "*" | .div => "/"
-    some (bits p s!"({f p a} {symbol} {f p b})")
+  | .binary p op a b => some (bits p s!"({f p a} {op.symbol} {f p b})")
   | .fma p a b c => some (bits p s!"__builtin_elementwise_fma({f p a}, {f p b}, {f p c})")
   | _ => none
 

@@ -182,7 +182,7 @@ python3 bench/ieee/check.py --work "$work"
 
 ## Executable reference
 
-The ordinary interpreter decodes finite values to an integer significand and a power of two, computes the exact intermediate, then rounds once. It chooses a canonical quiet NaN for arithmetic. Lean proves that each permitted scalar step preserves memory and unrelated slots and that bit-only operations have a unique result. The C compiler, native instructions and host controls remain trusted. [Arithmetic evaluator](../../Vive/IEEE.lean) · [Scalar step proofs](../../Vive/Core/ScalarReference.lean) · [Square-root proof](../../Vive/IEEE/Sqrt.lean) · [Decoded scale](../../Vive/IEEE/SqrtBounds.lean)
+The ordinary interpreter decodes finite values to an integer significand and a power of two, computes the exact intermediate, then rounds once. It chooses a canonical quiet NaN for arithmetic. Lean proves that each permitted scalar step preserves memory and unrelated slots and that bit-only operations have a unique result. The C compiler, native instructions and host controls remain trusted. [Bit layout](../../Vive/IEEE/Bits.lean) · [Rounding](../../Vive/IEEE/Encoding.lean) · [Arithmetic evaluator](../../Vive/IEEE.lean) · [Scalar step proofs](../../Vive/Core/ScalarReference.lean) · [Square-root proof](../../Vive/IEEE/Sqrt.lean) · [Decoded scale](../../Vive/IEEE/SqrtBounds.lean)
 
 The independent scalar probe compares its Lean evaluator and a C probe with Berkeley SoftFloat. The retained x86-64 and Apple arm64 runs used 29,944 inputs. Arithmetic quiet-NaN payloads may differ, while transport and sign changes require exact bits. Each report identifies the host and counts the differences. [x86-64](results-x86.json) · [Apple arm64](results-arm64.json)
 
