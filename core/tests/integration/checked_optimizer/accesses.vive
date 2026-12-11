@@ -638,3 +638,14 @@ low: set out x
 high: set out y
   return ok
 end
+
+private proc paired_headers in a:bytes b:bytes index:word out?:word ok = out err =
+  locals size:word zero:word first:word second:word
+  bytes.len size a
+  le 8 size ?
+  set zero 0
+  call header_word a zero first ?
+  call header_word b index second ?
+  add out first second
+  return ok
+end
