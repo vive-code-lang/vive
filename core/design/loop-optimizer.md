@@ -329,6 +329,8 @@ shows this has the same result as visiting the full list in order, even
 when a failed attempt changes the search state. For an access proved by
 this search, `vive opt inspect FILE ROOT --at PC` follows the first
 alternative that the recorded facts justify on each incoming edge.
+When a source selector matches several accesses, their traces reuse
+the same instruction effects.
 
 Suppose `src[j]` succeeded. That tells us the view contains at least
 one byte. It gives no upper bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
