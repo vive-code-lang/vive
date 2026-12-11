@@ -41,9 +41,16 @@ def main():
         run([os.environ.get("RUSTC", "rustc"), "--edition=2021", "--test", CORE / "tools/rust_views.rs",
              "-o", probe_test], check=True)
         run([probe_test], check=True)
-        with (out / "members.rs").open("w") as binding:
-            run([CORE / "tools/rust_host.py", "export", FIXTURES / "members.vive", "inspect",
-                 "--host", "super::MemberHost", "--members", FIXTURES / "members.txt"], stdout=binding, check=True)
+        members = out / "members.txt"
+        mapped = [CORE / "tools/rust_host.py", "export-many", "--lib-dir", out, "--library", "mapped",
+                  FIXTURES / "members.vive", "inspect", out / "members.rs",
+                  "--host", "super::MemberHost", "--members", members]
+        fields = (FIXTURES / "members.txt").read_text()
+        members.write_text(fields.replace("Row.label name", "Row.label previous_name"))
+        run(mapped, check=True)
+        # Only the mapping changes. The Rust driver has the renamed field.
+        members.write_text(fields)
+        run(mapped, check=True)
         compile_c = [cc, "-std=c11", "-pthread", "-I", runtime, "-I", FIXTURES]
         check_projection(binary / "nativeC", out, compile_c)
         check_invalidation(binary / "nativeC", out)
