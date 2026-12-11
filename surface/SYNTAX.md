@@ -499,6 +499,11 @@ With `fn first<T>(a b:T) -> value:T = a`, write
 of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
 The compiler reads the types first and evaluates arguments in order.
 
+An inferred arithmetic local keeps the chosen width. With `item:u16`
+and `fn second<T>(a b:T) -> value:T = b`, `v := second(9, item)? +% 1`
+binds a `u16`. Write `v:word := second(9, item)? +% 1` to widen the
+sum before later arithmetic. The first addition still uses `u16`.
+
 If `sample` is an `i16`, `pick := if enabled then sample else -1`
 infers `i16`. With a floating arm, a decimal literal takes that arm's
 precision. Only the selected arm runs. Integer arms with nonnegative

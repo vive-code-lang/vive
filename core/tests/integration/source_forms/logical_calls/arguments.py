@@ -253,6 +253,18 @@ fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("a: 9,", "a: 65536,"))
         self.assert_rejected([VIVE, "check", bad], "outside u16")
 
+    def test_generic_result_width(self):
+        fn = self.export("""private fn second<T>(a b:T) -> value:T = b
+fn caller(n:word) -> narrow wide original:word
+  item := u16(n)?
+  u := second(9, item)? +% 1
+  w:word := second(9, item)? +% 1
+  return word(u +% 1), w +% 1, word(item)
+""", [WORD])
+        assert observe(fn, 65534) == (0, 65536, 65534)
+        assert observe(fn, 65535) == (1, 1, 65535)
+        self.check_framed()
+
     def test_generic_order(self):
         fn = self.export("""private fn first<A,T>(owner:A, n y:T) -> value:T = n
 private fn keep<A,T>(owner:A, edit n:T, next:T) -> saved:T

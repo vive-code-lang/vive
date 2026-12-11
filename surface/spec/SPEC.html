@@ -546,6 +546,13 @@ receiving domain, even in the unselected arm of a conditional. Only the selected
 arm evaluates. Reading a type does not evaluate an index, acquire a loan
 or transfer a value. Inputs still evaluate in source order. The checker
 verifies the complete call with the actual types and modes.</p>
+<p>The same specialization determines the result type in an arithmetic
+expression. With <code>fn second&lt;T&gt;(a b:T) -&gt; value:T = b</code> and
+<code>item:u16</code>, <code>v := second(9, item)? +% 1</code> binds a <code>u16</code>. If
+<code>item</code> is 65,534, <code>v</code> is 65,535 and <code>v +% 1</code> is zero. Declaring
+<code>v:word := second(9, item)? +% 1</code> widens the result of the
+<code>u16</code> addition. Then <code>v +% 1</code> yields 65,536.
+<a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Width and wrapping example</a></p>
 <p>A consuming input can take a computed value. For example, <code>xs[i]</code>
 reads a copy under the ordinary indexed access rules and transfers
 that copy. It leaves <code>xs[i]</code> in place. Passing an existing local or

@@ -632,6 +632,14 @@ arm evaluates. Reading a type does not evaluate an index, acquire a loan
 or transfer a value. Inputs still evaluate in source order. The checker
 verifies the complete call with the actual types and modes.
 
+The same specialization determines the result type in an arithmetic
+expression. With `fn second<T>(a b:T) -> value:T = b` and
+`item:u16`, `v := second(9, item)? +% 1` binds a `u16`. If
+`item` is 65,534, `v` is 65,535 and `v +% 1` is zero. Declaring
+`v:word := second(9, item)? +% 1` widens the result of the
+`u16` addition. Then `v +% 1` yields 65,536.
+[Width and wrapping example](../../core/tests/integration/source_forms/logical_calls/arguments.py)
+
 A consuming input can take a computed value. For example, `xs[i]`
 reads a copy under the ordinary indexed access rules and transfers
 that copy. It leaves `xs[i]` in place. Passing an existing local or
