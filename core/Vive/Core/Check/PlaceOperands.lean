@@ -70,7 +70,7 @@ def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
     partition operations. Only an unbound path needs elaboration. -/
 private def unboundPath? (d : Proc) (token : String) : Option (String × List String) := do
   let path ← FieldProjection.path? token
-  guard (!d.slots.any (·.name == token))
+  guard (!(FieldProjection.declaredSlot? d token).isSome)
   return path
 
 /-- A read-only sequence operand keeps its original storage as the lender. -/
@@ -207,7 +207,7 @@ def finish (d : Proc) (b : Builder) (lines : Array Line) : Expansion := Id.run d
     let mut tail := fields
     for component in fields do
       let child := base ++ "." ++ component
-      unless b.slots.any (·.name == child) do break
+      unless b.positions.val.contains child do break
       base := child
       tail := tail.drop 1
     return {l with content := [op,name,base] ++ tail}
