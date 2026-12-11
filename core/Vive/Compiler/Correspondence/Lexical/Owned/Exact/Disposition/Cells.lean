@@ -65,12 +65,12 @@ private theorem ignored {a : Location σ} (live : Active p ctx a)
   exact live.running.reached.harmless v held inert
 
 theorem remaining {a : Location σ} (live : Active p ctx a) (args : List Nat) (m : Memory) :
-    ParallelReturn.unwind [Provider.save a.frame args parents y z] m =
+    ParallelReturn.unwind [a.frame.save args parents y z] m =
       release ((cells g ctx.notes a.proc a.pc args).filterMap (a.slots[·]!)) m := by
   obtain ⟨_,active⟩ := live.running.reached.active
   have width : a.slots.size = a.proc.decl.slots.length := by
     simpa [Typing.env] using active.physical.size.trans active.physical.width
-  change release (Destruction.unwindValues [(Provider.save a.frame args parents y z).caller]) m = _
+  change release (Destruction.unwindValues [(a.frame.save args parents y z).caller]) m = _
   simp only [Destruction.unwindValues,List.flatMap_cons,List.flatMap_nil,List.append_nil]
   change release (((moveArgs a.slots args).toList.filterMap id).reverse) m = _
   rw [values,moveArgs_size,width]

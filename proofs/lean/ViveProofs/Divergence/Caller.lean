@@ -14,14 +14,13 @@ namespace ViveProofs.Divergence
 open Vive.Core Reference
 
 open Machine
-open ParallelReturn (resumeCaller)
 variable {p : Checked} {policy : RunPolicy} {oracle : Provider.Oracle σ}
 
 def Configuration.under (s : Configuration σ) (saved : Machine.Continuation) (ks : List Machine.Continuation) :=
   {s with stack := s.stack ++ saved :: ks}
 
 def resume (saved : Machine.Continuation) (ks : List Machine.Continuation) (bit : Bool) (out : Slots) (m : Memory)
-    (h : σ) : Configuration σ := ⟨resumeCaller saved bit out,ks,m,h⟩
+    (h : σ) : Configuration σ := ⟨saved.resume bit out,ks,m,h⟩
 
 theorem Continues.under (step : Continues p policy oracle a b) (saved : Machine.Continuation) (ks : List Machine.Continuation) :
     Continues p policy oracle (a.under saved ks) (b.under saved ks) := Provider.Step.under step saved ks

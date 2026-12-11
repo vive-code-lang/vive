@@ -42,9 +42,7 @@ inductive InstructionStep (p : Checked) (policy : RunPolicy) (f : Frame)
   | ret (site : f.proc.code[f.pc]? = some (.ret ok)) :
       InstructionStep p policy f stack m (match stack with
         | [] => .stop (.returned ok f.slots) m
-        | k :: rest => .next { k.caller with
-            pc := if ok then k.yes else k.no
-            slots := restoreArgs k.caller.slots k.args (restoreParents k.parents f.slots) } rest m)
+        | k :: rest => .next (k.resume ok f.slots) rest m)
   | op (site : f.proc.code[f.pc]? = some (.step op yes no)) (raw : runOp policy f.slots m op = .ok out) :
       InstructionStep p policy f stack m
         (.next { f with pc := if out.ok then yes else no, slots := out.slots } stack out.mem)
@@ -56,7 +54,7 @@ inductive InstructionStep (p : Checked) (policy : RunPolicy) (f : Frame)
       (found : p.procs.find? (·.decl.name == name) = some callee)
       (ordinary : callee.decl.nativeLeaf.isSome = false) :
       InstructionStep p policy f stack m
-        (.next (frame callee actual) (⟨{f with slots := moveArgs f.slots args},args,parents,yes,no⟩ :: stack) m)
+        (.next (frame callee actual) (f.save args parents yes no :: stack) m)
 
 theorem InstructionStep.observed (ran : advance p policy f stack m = .ok out) :
     InstructionStep p policy f stack m out := by

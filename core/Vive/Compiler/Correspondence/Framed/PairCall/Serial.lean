@@ -32,7 +32,7 @@ structure Arrival (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Provi
   behavior : ∀ result mem final,
     Provider.Execution p.graph policy oracle (frameOf entry.proc start) ks start.mem start.host result mem final ↔
       ∃ reply mid observed, SlicePair.Behavior p.graph call.selected.handler input (w.kind r) call.n oracle at_.host reply mid observed ∧
-        Provider.Continues p.graph policy oracle (Provider.save (frameOf entry.proc at_) call.args [] call.yes call.no) ks reply mid observed result mem final
+        Provider.Continues p.graph policy oracle ((frameOf entry.proc at_).save call.args [] call.yes call.no) ks reply mid observed result mem final
 
 variable {entry root : Entry σ} {current : Visit σ}
 

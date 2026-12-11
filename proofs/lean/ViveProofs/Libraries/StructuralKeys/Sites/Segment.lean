@@ -25,7 +25,7 @@ theorem continues (s : Segment p pol f stack mem g tail after) :
 
 theorem under (run_ : exec p pol fuel f stack m = .ok (.returned ok slots,after))
     (saved : Continuation) (tail : List Continuation) :
-    Segment p pol f (stack ++ saved :: tail) m (resumeCaller saved ok slots) tail after := by
+    Segment p pol f (stack ++ saved :: tail) m (saved.resume ok slots) tail after := by
   induction fuel generalizing f stack m with
   | zero => contradiction
   | succ n ih =>

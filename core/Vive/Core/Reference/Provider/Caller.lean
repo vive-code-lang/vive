@@ -10,7 +10,7 @@ import Vive.Core.Reference.WorkerExecution
 namespace Vive.Core.Reference.Provider
 
 open Machine
-open ParallelReturn (withCaller resumeCaller unwind advance_with_caller)
+open ParallelReturn (withCaller unwind advance_with_caller)
 
 theorem Step.under (step : Step p policy oracle f stack m host n k) (saved : Continuation) (tail : List Continuation) :
     Step p policy oracle f (stack ++ saved :: tail) m host (withCaller saved tail n) k := by
@@ -41,7 +41,7 @@ def Continues (p : Checked) (policy : RunPolicy) (oracle : Oracle σ) (saved : C
     (tail : List Continuation) (answer : Stop) (m : Memory) (host : σ)
     (result : Stop) (mem : Memory) (final : σ) : Prop :=
   match answer with
-  | .returned ok slots => Execution p policy oracle (resumeCaller saved ok slots) tail m host result mem final
+  | .returned ok slots => Execution p policy oracle (saved.resume ok slots) tail m host result mem final
   | .fault why => result = .fault why ∧ mem = unwind (saved :: tail) m ∧ final = host
 
 theorem Execution.under (first : Execution p policy oracle f stack m host answer mid k)

@@ -17,7 +17,7 @@ inductive Aligned (g : Checked) : Frame → List Continuation → Frame → List
   | same : Aligned g f ks f ks
   | here (selected : g.findProc? name = some proc) (fits : Fits g cs ks)
       (diff : Changes g name pc cs s t) : Aligned g ⟨proc,pc,s⟩ ks ⟨proc,pc,t⟩ ks
-  | parked (exit : ∀ ok out, Aligned g (resumeCaller left ok out) ks (resumeCaller right ok out) ks)
+  | parked (exit : ∀ ok out, Aligned g (left.resume ok out) ks (right.resume ok out) ks)
       (release : ∀ m, unwind (left :: ks) m = unwind (right :: ks) m) :
       Aligned g f (inner ++ left :: ks) f (inner ++ right :: ks)
 
@@ -59,7 +59,7 @@ theorem Together.flip (ab : Together (Matching g) a b) : Together (Matching g) b
   | ok h => exact .ok h.flip
 
 theorem Matching.parked
-    (exit : ∀ ok out, Aligned g (resumeCaller left ok out) ks (resumeCaller right ok out) ks)
+    (exit : ∀ ok out, Aligned g (left.resume ok out) ks (right.resume ok out) ks)
     (release : ∀ m, unwind (left :: ks) m = unwind (right :: ks) m) (x : Next) :
     Matching g (withCaller left ks x) (withCaller right ks x) := by
   cases x with
@@ -82,11 +82,11 @@ variable {p : Site} {d : Patch} {q : CheckedProc}
 
 theorem parked (selected : g.findProc? p.name = some q) (fits : Fits g p.stack ks)
     (ok : d.Permitted g (.pass [p.goto y,p.goto n])) (visible : ∀ i ∈ args, p.visible i) :
-    Aligned g f (Provider.save ⟨q,p.pc,s⟩ args parents y n :: ks)
-      f (Provider.save ⟨q,p.pc,d.slots p.owner s⟩ args parents y n :: ks) := by
+    Aligned g f (Machine.Frame.save ⟨q,p.pc,s⟩ args parents y n :: ks)
+      f (Machine.Frame.save ⟨q,p.pc,d.slots p.owner s⟩ args parents y n :: ks) := by
   apply Aligned.parked (inner := [])
   · intro b out
-    simp only [resumeCaller,Provider.save]
+    simp only [Machine.Continuation.resume,Machine.Frame.save]
     apply Aligned.here selected fits
     rw [show moveArgs (d.slots p.owner s) args = d.slots p.owner (moveArgs s args) from Visibility.move.symm]
     rw [show restoreArgs (d.slots p.owner (moveArgs s args)) args (restoreParents parents out) =
@@ -95,7 +95,7 @@ theorem parked (selected : g.findProc? p.name = some q) (fits : Fits g p.stack k
     exact .patch (ok.yesNo b)
   · intro m
     rw [unwind_head,unwind_head]
-    simp only [Provider.save]
+    simp only [Machine.Frame.save]
     rw [show moveArgs (d.slots p.owner s) args = d.slots p.owner (moveArgs s args) from Visibility.move.symm,d.unwind]
 
 inductive CallPath (g : Checked) (p : Site) (d : Patch)

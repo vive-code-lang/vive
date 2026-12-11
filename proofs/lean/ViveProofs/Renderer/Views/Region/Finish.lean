@@ -32,7 +32,6 @@ variable {p : Checked} {q : CheckedProc} {policy : RunPolicy} {unit : C.Translat
 private theorem leaving {pc : Nat} (fetch : q.code[pc]? = some (.ret ok)) :
     Machine.advance p policy ⟨q,pc,s⟩ ks m = .ok (stacked ks (.stop (.returned ok s) m)) := by
   cases ks <;> simp [Machine.advance,fetch,stacked,pure,Except.pure]
-  rfl
 
 variable (t : CheckedBody f r) (typed : Core.Typing.WellTyped p root notes)
   (cur : Current im notes policy scope m f origin 0 (entrySlots f.proc args) c loc mode)

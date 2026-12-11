@@ -14,7 +14,7 @@ unbounded predicates agree with `Execution` and `Prefix`.
 namespace Vive.Core.Reference.Provider
 
 open Machine
-open ParallelReturn (resumeCaller withCaller unwind)
+open ParallelReturn (withCaller unwind)
 
 variable {p : Checked} {policy : RunPolicy} {oracle : Oracle σ}
 

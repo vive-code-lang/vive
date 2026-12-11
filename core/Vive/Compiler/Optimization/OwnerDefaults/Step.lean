@@ -9,7 +9,7 @@ open Core Reference Machine ParallelReturn
 variable {p : Site} {d : Patch} {q : CheckedProc} {g : Checked}
 
 theorem returning (fits : Fits g p.stack ks) (resume_ : resume p b = some dest) (safe : d.SafeAt g dest) :
-    ∃ k rest, ks = k :: rest ∧ Aligned g (resumeCaller k b s) rest (resumeCaller k b (d.slots p.owner s)) rest := by
+    ∃ k rest, ks = k :: rest ∧ Aligned g (k.resume b s) rest (k.resume b (d.slots p.owner s)) rest := by
   rcases p with ⟨name,pc,i,cs⟩
   cases fits with
   | root => contradiction
@@ -64,7 +64,7 @@ private theorem call_transfer (selected : g.findProc? p.name = some q) (fits : F
         rcases pair with ⟨values,parents⟩
         have bound : j < values.size := by rw [prepare_size prep]; exact (List.getElem?_eq_some_iff.mp pos).1
         simp only [lookup,bind,Except.bind,Except.map,Option.map_some,ordinary,Option.isSome_none,
-          Bool.false_eq_true,↓reduceIte,frame,saved]
+          Bool.false_eq_true,↓reduceIte,frame,Machine.Frame.save,saved]
         refine .ok (.next (.here resolved (.call selected fits) ?_))
         change Changes g name 0 _ (entrySlots target values) (entrySlots target (d.slots j values))
         rw [d.entered bound]

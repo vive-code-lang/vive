@@ -12,7 +12,7 @@ actual caller resumed with that reply.
 namespace Vive.Core.Reference.Provider
 
 open Machine
-open ParallelReturn (resumeCaller withCaller unwind)
+open ParallelReturn (withCaller unwind)
 
 variable {p : Checked} {policy : RunPolicy} {oracle : Oracle σ}
 
@@ -43,7 +43,7 @@ def Resumed (p : Checked) (policy : RunPolicy) (oracle : Oracle σ) (fuel : Nat)
     (f : Frame) (ks : List Continuation) (m : Memory) (h : σ) (saved : Continuation) (tail : List Continuation)
     (cause : Incident) (n : Memory) (k : σ) :=
   ∃ ok out mem host shorter, Execution p policy oracle f ks m h (.returned ok out) mem host ∧
-    shorter < fuel ∧ Interrupts p policy oracle shorter (resumeCaller saved ok out) tail mem host cause n k
+    shorter < fuel ∧ Interrupts p policy oracle shorter (saved.resume ok out) tail mem host cause n k
 
 private theorem splitCaller (run : Interrupts p policy oracle fuel f ls m h cause n k)
     (edge : ls = ks ++ saved :: tail) :

@@ -96,8 +96,7 @@ theorem Saved.unwind_eq (s : Saved source p workers n arity params permitted ks 
 def resume (stack : List Continuation) (ok : Bool) (s : Slots) (mem : Memory) : Next :=
   match stack with
   | [] => .stop (.returned ok s) mem
-  | k :: ks => .next {k.caller with pc := if ok then k.yes else k.no,
-                                    slots := restoreArgs k.caller.slots k.args (restoreParents k.parents s)} ks mem
+  | k :: ks => .next (k.resume ok s) ks mem
 
 theorem Saved.resume_eq (saved : Saved source p workers n arity params permitted ks ls)
     (reached : permitted ok = true) (equal : PrefixEqual arity s t) (size : s.size = t.size) :
@@ -105,7 +104,7 @@ theorem Saved.resume_eq (saved : Saved source p workers n arity params permitted
   cases saved with
   | nil => exact .done (seen equal)
   | cons body local_ agree visible targets _ tail =>
-    dsimp only [resume]
+    dsimp only [resume,Continuation.resume]
     obtain ⟨same,visit,wider⟩ := targets ok reached
     rw [same]
     exact .next (.pair body local_ visit ((agree.restore visible (equal.parents size _)).widen wider) tail)

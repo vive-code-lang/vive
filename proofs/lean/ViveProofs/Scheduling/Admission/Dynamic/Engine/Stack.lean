@@ -7,7 +7,7 @@ open Vive.Core Reference
 
 open Machine (Frame Continuation Next)
 open Provider.Replay (Request request?)
-open ParallelReturn (withCaller resumeCaller advance_with_caller)
+open ParallelReturn (withCaller advance_with_caller)
 open ViveProofs.Concurrency.Serial (Known)
 variable {e : Engine σ} {p : Checked} {pol : RunPolicy} {f : Frame}
 

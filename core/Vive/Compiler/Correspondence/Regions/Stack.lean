@@ -7,10 +7,6 @@ import Vive.Compiler.Correspondence.Regions.Reference
 namespace Vive.Compiler.Correspondence.Region.Reference
 open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
-def resumed (k : Continuation) (ok : Bool) (s : Slots) : Frame :=
-  { k.caller with pc := if ok then k.yes else k.no
-                  slots := restoreArgs k.caller.slots k.args (restoreParents k.parents s) }
-
 def unwound (ks : List Continuation) (mem : Memory) := ks.foldl (fun m k => k.caller.slots.foldr (fun slot mem => slot.elim mem (fun v => release v mem)) m) mem
 
 def stacked (outer : List Continuation) : Next → Next
@@ -19,7 +15,7 @@ def stacked (outer : List Continuation) : Next → Next
   | .stop (.returned ok s) m =>
     match outer with
     | [] => .stop (.returned ok s) m
-    | k::tail => .next (resumed k ok s) tail m
+    | k::tail => .next (k.resume ok s) tail m
 
 private theorem bind_map (r : Result α) (f g : α → Result Next)
     (h : ∀ a, f a = (g a).map (stacked outer)) :

@@ -11,8 +11,7 @@ abbrev Oracle (State : Type) := NativeLeaf → Slots → Memory → State → Ef
 
 def resume (f : Machine.Frame) (args : List Nat) (parents : List (Nat × ByteView))
     (yes no : Nat) (out : Effect) : Machine.Frame :=
-  { f with pc := if out.ok then yes else no
-           slots := restoreArgs (moveArgs f.slots args) args (restoreParents parents out.slots) }
+  (f.save args parents yes no).resume out.ok out.slots
 
 /-- Preflight must finish before a provider can observe its arguments. -/
 inductive Call (p : Checked) (oracle : Oracle σ) (f : Machine.Frame)

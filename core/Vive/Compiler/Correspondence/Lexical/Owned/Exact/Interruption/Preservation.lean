@@ -71,11 +71,11 @@ private theorem dispose (vs : List Value) (each : ∀ v ∈ vs, ∀ m, Reference
 
 private theorem same {a : Location σ} (inert : InertContexts p g ctx.notes) (live : Active p ctx a)
     (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z)) (potential : name ∈ Typing.Faults.potential g)
-    (m : Memory) : ParallelReturn.unwind [Provider.save a.frame args parents y z] m = m := by
+    (m : Memory) : ParallelReturn.unwind [a.frame.save args parents y z] m = m := by
   apply dispose
   intro v hit
   apply savedValue inert live fetch potential
-  simpa [Destruction.unwindValues,Provider.save,Location.frame] using hit
+  simpa [Destruction.unwindValues,Machine.Frame.save,Location.frame] using hit
 
 private theorem At.inert (cut : At p ctx a origin ks) (live : Active p ctx a) (inert : InertContexts p g ctx.notes)
     (cause : origin.cause = .fault why) : origin.final ks = origin.mem := by

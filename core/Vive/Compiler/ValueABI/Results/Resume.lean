@@ -49,7 +49,7 @@ to that caller with strictly less fuel. -/
 private theorem under_caller (run : exec g pol fuel f (localStack ++ [continuation]) m =
     .ok (.returned status slots,final)) :
     ∃ ok out j mid, j < fuel ∧ exec g pol fuel f localStack m = .ok (.returned ok out,mid) ∧
-      exec g pol j (ParallelReturn.resumeCaller continuation ok out) [] mid = .ok (.returned status slots,final) := by
+      exec g pol j (continuation.resume ok out) [] mid = .ok (.returned status slots,final) := by
   induction fuel generalizing f localStack m with
   | zero => cases run
   | succ fuel ih =>

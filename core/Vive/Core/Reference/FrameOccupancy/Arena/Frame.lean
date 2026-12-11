@@ -63,15 +63,11 @@ theorem FrameOK.refused (here : FrameOK c args f)
     · rw [prepare_empty] at pre; cases pre
     · exact ⟨_,body,point.extend (policy := {}) (.windowRefused site) (point.matched.weaken (bad rfl)) rfl⟩
 
-def resumed (f : Frame) (xs : List Nat) (parents : List (Nat × ByteView)) (yes no : Nat)
-    (ok : Bool) (returned : Slots) : Frame :=
-  {f with pc := if ok then yes else no, slots := restoreArgs (moveArgs f.slots xs) xs (restoreParents parents returned)}
-
 theorem FrameOK.called (here : FrameOK c args f) (site : f.proc.code[f.pc]? = some (.step (.call n ts xs ws) yes no))
     (found : findProc p n = .ok child) (pre : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
     n ∈ c.names ∧ Capture p.records child.decl f.slots xs actual parents ∧
     ∀ ok returned, (.ret ok ∈ child.code ∨ child.decl.nativeLeaf.isSome) →
-      Outputs p.records child.decl actual ok returned → FrameOK c args (resumed f xs parents yes no ok returned) := by
+      Outputs p.records child.decl actual ok returned → FrameOK c args ((f.save xs parents yes no).resume ok returned) := by
   obtain ⟨_,body,point⟩ := here
   obtain ⟨rule,safe⟩ := point.atSite body site
   have name_ : n ∈ c.names := by
@@ -82,8 +78,8 @@ theorem FrameOK.called (here : FrameOK c args f) (site : f.proc.code[f.pc]? = so
   intro ok values branch output
   have same := rule.resumed point.matched found pre output branch
   refine ⟨_,body,point.extend (policy := {}) (.call site ok _) ?_ ?_⟩
-  · simpa only [resumed,apply_ite] using same
-  · simp only [resumed,restoreArgs_size,moveArgs_size]
+  · simpa only [Machine.Frame.save,Continuation.resume,apply_ite] using same
+  · simp only [Machine.Frame.save,Continuation.resume,restoreArgs_size,moveArgs_size]
 
 theorem edge {c : Facts} (observed : Edges.observed rs args out edges)
     (yes : Refines edges.yes a) (no : ∀ b ∈ edges.no, Refines b c) :
@@ -132,7 +128,7 @@ inductive Saved (c : Certificate src p entry) (root : CheckedProc) (inputs : Slo
   | push (outer : Saved c root inputs parent.proc args stack) (before : FrameOK c args parent)
       (cap : Capture p.records child.decl parent.slots xs actual parents)
       (resume : ∀ ok returned, (.ret ok ∈ child.code ∨ child.decl.nativeLeaf.isSome) →
-        Outputs p.records child.decl actual ok returned → FrameOK c args (resumed parent xs parents y z ok returned)) :
+        Outputs p.records child.decl actual ok returned → FrameOK c args ((parent.save xs parents y z).resume ok returned)) :
       Saved c root inputs child actual (⟨{parent with slots := moveArgs parent.slots xs},xs,parents,y,z⟩::stack)
 
 def Current (c : Certificate src p entry) (root : CheckedProc) (inputs : Slots)

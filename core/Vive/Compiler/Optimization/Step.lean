@@ -142,7 +142,7 @@ private theorem Active.invocation (table : ∀ w ∈ workers, Covered source p q
     have can := allows_native (ok := out.ok) (ws := src.ws) left native
     have go := valid.route out.ok can
     dsimp only [Arm.dest] at go
-    dsimp only [Provider.resume]
+    dsimp only [Provider.resume,Machine.Frame.save,Machine.Continuation.resume]
     rw [go]
     exact .pair body local_ (reached.branch l r can)
       (((agree.move _).restore valid.actual (fun _ _ => rfl)).widen (valid.next _)) saved

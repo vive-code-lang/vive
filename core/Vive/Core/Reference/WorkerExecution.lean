@@ -5,17 +5,12 @@ import Vive.Core.Reference.Destruction.Unwind
 namespace Vive.Core.Reference.ParallelReturn
 open Machine
 
-abbrev resumeCaller (saved : Continuation) (ok : Bool) (returned : Slots) : Frame :=
-  { saved.caller with
-    pc := if ok then saved.yes else saved.no
-    slots := restoreArgs saved.caller.slots saved.args (restoreParents saved.parents returned) }
-
 abbrev unwind (stack : List Continuation) (mem : Memory) : Memory :=
   (Destruction.unwindValues (stack.map (·.caller))).foldl (fun m value => release value m) mem
 
 abbrev withCaller (saved : Continuation) (tail : List Continuation) : Next → Next
   | .next g stack mem => .next g (stack ++ saved :: tail) mem
-  | .stop (.returned ok slots) mem => .next (resumeCaller saved ok slots) tail mem
+  | .stop (.returned ok slots) mem => .next (saved.resume ok slots) tail mem
   | .stop (.fault why) mem => .stop (.fault why) (unwind (saved :: tail) mem)
 
 /-- A saved caller affects the step that returns into it, or a fault
@@ -33,7 +28,7 @@ theorem advance_with_caller (p : Checked) (policy : RunPolicy) (f : Frame) (stac
       exact Destruction.fault_with_callers _ _ _ stack (saved :: tail) mem found
         (by simp [advance,found,pure,Except.pure])
     | jump dst => simp [advance,found,pure,Except.pure,Except.map,withCaller]
-    | ret ok => cases stack <;> simp [advance,found,pure,Except.pure,Except.map,withCaller,resumeCaller]
+    | ret ok => cases stack <;> simp [advance,found,pure,Except.pure,Except.map,withCaller,Machine.Continuation.resume]
     | step op yes no =>
       let direct (stack : List Continuation) (ins : Op) : Result Next := do
         let e ← runOp policy f.slots mem ins
@@ -67,7 +62,7 @@ private theorem exec_with_caller (p : Checked) (policy : RunPolicy) (fuel : Nat)
     match outcome with
     | .returned ok slots => ∃ unused < fuel, ∀ extra,
         exec p policy (fuel + extra) f (localStack ++ saved :: tail) mem =
-          exec p policy (unused + extra) (resumeCaller saved ok slots) tail after
+          exec p policy (unused + extra) (saved.resume ok slots) tail after
     | .fault why => exec p policy fuel f (localStack ++ saved :: tail) mem =
         .ok (.fault why, unwind (saved :: tail) after) := by
   induction fuel generalizing f localStack mem with
@@ -145,7 +140,7 @@ theorem prepared_call_exec (caller : Frame)
   | returned tag slots =>
     obtain ⟨unused,bound,resume⟩ := complete
     refine ⟨unused,bound,fun extra => ?_⟩
-    simpa [Nat.succ_add,exec,start,saved,resumeCaller,bind,Except.bind] using resume extra
+    simpa [Nat.succ_add,exec,start,saved,Machine.Continuation.resume,bind,Except.bind] using resume extra
   | fault why => simpa [exec,start,saved,unwind,bind,Except.bind] using complete
 
 /-- A whole-argument call embeds the complete ordinary callee execution in the caller. -/
