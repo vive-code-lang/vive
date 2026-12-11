@@ -148,6 +148,10 @@ declaration order. The [native planner](../Vive/Core/Native/Arguments.lean)
 uses the same counting rule to give repeated scalars distinct addresses
 when passing them by pointer. `slotCounts_eq` proves that the table
 counts every occurrence, including arguments passed by value.
+For a linked call, [`Argument.plainValue_iff`](../Vive/Core/Native/Transfers/Layout.lean)
+shows that a whole slot of the exact formal type passes unchanged as a value
+precisely when the callee requests a value. Borrowing an exclusive view
+as a shared one changes the type and requires a separate descriptor.
 
 The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
