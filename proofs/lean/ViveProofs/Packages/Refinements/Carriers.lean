@@ -59,7 +59,7 @@ theorem Domain.full {q : CheckedProc} (bounded : Domain rules q.decl.name edge s
   rename_i w
   have val : words s r.slot = some w := by
     rw [gets,has_iff]
-    rw [slot_eq_join] at here
+    rw [CallInventory.value_eq_join] at here
     cases h : s[r.slot]? <;> simp [h] at here
     rw [here]
   rw [admitted]

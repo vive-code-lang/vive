@@ -109,7 +109,7 @@ def certifyAt (q : CheckedProc) (w : Worker) (pcs : List Nat) : Result {c : Cert
   if h : Workers.Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     let plan := StoredWord.analyze q true
     let mask := WordDemand.localMask q (wideSlots q w)
-    if ok : (List.range q.code.size).all (fun pc => WordDemand.valid mask plan pc q.code[pc]!) then
+    if ok : WordDemand.ValidMask mask plan then
       let need : WordDemand.Certificate q plan := ⟨mask,⟨_,rfl⟩,ok⟩
       let points ← Certification.all (checkPoint plan need.mask w pcs) pcs
       return ⟨⟨plan,need,rfl,h.1,pcs,h.2.1,h.2.2,points.down⟩,rfl⟩

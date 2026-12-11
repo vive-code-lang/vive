@@ -99,6 +99,21 @@ private def definition (entry : Proc) (embedded : Bool) (signature : String) : S
   -- A separately linked worker owns dispatch in its own translation unit.
   if embedded || (entry.nativeLeaf matches some (.linked _)) then signature else specialize signature
 
+/-- Admission and storage shared by an entry and its prepared companions. -/
+structure FrameOptions where
+  protectCancellation : Bool
+  invalidInputs : List String := []
+  reborrow : List Nat := []
+  sharedFrame : Bool := false
+  storageDeclared : Bool := false
+
+structure WrapperOptions extends FrameOptions where
+  form : Form := .ordinary
+  embedded : Bool := false
+  byValue : Bool := false
+  workspace : Bool := false
+  cleanupFP : Bool := false
+
 structure Wrapper extends Interface where
   code : String
   typeExtents : List TypeExtent := []
@@ -138,9 +153,11 @@ def copiedFinish (call : String) (protect mayFault banked workspace : Bool) (dis
 /-- The copied-owner ABI lends a private word buffer to the procedure and
     publishes its word only on success. Either ordinary exit returns custody. -/
 def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
-    (protect mayFault ieee embedded byValue workspace : Bool) (frames : Frames) : Result Wrapper := do
+    (options : WrapperOptions) (mayFault ieee : Bool) (frames : Frames) : Result Wrapper := do
+  let workspace := options.workspace
+  let embedded := options.embedded
   let banked := frames.banked entry.name
-  if byValue then throw "copied-buffer exports publish one word through a result pointer"
+  if options.byValue then throw "copied-buffer exports publish one word through a result pointer"
   entry.checkHostEntry (entry.args.take 2)
   let owner :: result :: scratch := entry.args | throw "buffer export needs an owner and a vacant word result"
   unless entry.params.isEmpty && owner.live && owner.ty == .owner && !result.live && result.ty == .word &&
@@ -156,7 +173,7 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
   let actuals := bankArgs ++ args.map (fun (_,i) => s!"&x{i}")
   let invoke := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
   let dispose := if banked then frames.dispose entry.name "rows" 0 args.length else []
-  let finish := copiedFinish invoke protect mayFault banked workspace dispose
+  let finish := copiedFinish invoke options.protectCancellation mayFault banked workspace dispose
   let lines := ["  if (!result || (count && !data)) return false;"] ++
     (if ieee then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ bankInit ++
     args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};")
@@ -216,9 +233,9 @@ def frameBinding (m : Module) (entry : Proc) (part := BoundPart.whole) : StateBi
 
 /-- Emit the host checks and publish the results after a successful call. -/
 def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
-    (protectCancellation embedded byValue : Bool) (workspace := false)
-    (invalidInputs : List String := []) (form : Form := .ordinary) (reborrow : List Nat := [])
-    (sharedFrame storageDeclared := false) (cleanupFP := false) : Result Wrapper := do
+    (options : WrapperOptions) : Result Wrapper := do
+  let {toFrameOptions, form, embedded, byValue, workspace, cleanupFP} := options
+  let {protectCancellation, invalidInputs, reborrow, sharedFrame, storageDeclared} := toFrameOptions
   let layout := module.layout
   let target := module.symbol proc.decl.name
   let mayFault := module.faulty.contains proc.decl.name
@@ -229,7 +246,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
       throw "workspace input requires a stable owner header and ordinary exits"
-    return ← copiedBuffer layout entry symbol target protectCancellation mayFault module.entryFP embedded byValue workspace module.frames
+    return ← copiedBuffer layout entry symbol target options mayFault module.entryFP module.frames
   if workspace then throw "workspace export requires a copied owner input"
   let outputs ← entry.hostSuccessResults true
   let args := entry.args.zipIdx
@@ -357,15 +374,13 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
 /-- A companion shares the standard admission, invocation and publication
     rules. Only flat address ranges can be reused across calls. -/
 def companion (form : Form) (m : Module) (proc : CheckedProc) (symbol : String)
-    (protectCancellation : Bool) (invalidInputs : List String) (reborrow : List Nat := [])
-    (sharedFrame storageDeclared := false) : Result (String × String) := do
+    (options : FrameOptions) : Result (String × String) := do
   if proc.decl.args.any (fun s => (s.ty matches .owner | .host _) ||
       (form == .site && s.ty == .slice .bytes)) then
     let reason := if form == .site then "a call site requires flat borrowed inputs"
       else "a bound call cannot retain a copied owner or host view"
     throw s!"{symbol}: {reason}"
-  let w ← exportWrapper m proc symbol protectCancellation false false
-    (invalidInputs := invalidInputs) (form := form) (reborrow := reborrow) (sharedFrame := sharedFrame) (storageDeclared := storageDeclared)
+  let w ← exportWrapper m proc symbol {toFrameOptions := options, form}
   return (w.code, w.publicHeader)
 
 end Vive.Core.Native.HostABI

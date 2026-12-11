@@ -6,9 +6,7 @@ private record InclusiveProbe<T> anchored slice<T> first end cut back:word
 
 places: word
 
-places scan:InclusiveScan<T>@data
-places it:InclusiveSplit<T>@data
-places data:slice<T>
+places scan:InclusiveScan<T>@data it:InclusiveSplit<T>@data data:slice<T>
 
 fn slice_split_inclusive<T> edit data -> it
   first = 0

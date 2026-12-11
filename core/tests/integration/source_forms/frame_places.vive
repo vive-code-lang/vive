@@ -23,7 +23,7 @@ done:
   return ok(x -% out);
 }
 
-proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
+proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
   if x == 0 {
     return err(low = 7);
   }

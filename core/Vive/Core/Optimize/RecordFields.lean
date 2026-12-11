@@ -3,9 +3,6 @@ import Vive.Core.Optimize.RecordFields.Transfer
 
 namespace Vive.Core.RecordFields
 
-/-- Each selected nominal root owns an ordered list of disjoint locals. -/
-abbrev Mapping := Std.HashMap Nat (List Nat)
-
 def products (program : Checked) : Thunk (Std.HashSet String) := Thunk.mk fun _ =>
   program.records.foldl (fun names r =>
     if r.cases.isEmpty && !r.isResource && !r.isHostOwned && r.anchor.isNone && r.pairedFields.isNone then

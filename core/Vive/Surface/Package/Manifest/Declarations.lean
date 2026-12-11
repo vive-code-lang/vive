@@ -30,8 +30,7 @@ def nominals (m : Interface) (frame : Frame.Pending) : Frame.TypeBindings :=
     | some n => names.insert n (if frame.ordinary then memberName m.package m.name n else n)
     | none => names) m.nominals
 
-def mixed (m : Interface) (filename path text : String) : Result Incoming := do
-  let ⟨values,frame⟩ ← readModuleParts filename text (some path) .implementation
+def mixed (m : Interface) (filename text : String) (values : ParsedModule) (frame : Frame.Pending) : Result Incoming := do
   let parsed := if values.declarations.isEmpty then none else some values
   let owner ← parsed.elim (pure m) fun u => m.collect u filename true text
   unless values.name.text == m.name do throw s!"{filename}: expected module {m.name}, found {values.name.text}"
@@ -40,8 +39,8 @@ def mixed (m : Interface) (filename path text : String) : Result Incoming := do
   return ⟨{updated with nominals := nominals updated frame},⟨filename,m.name,text,parsed,frame,[]⟩,some env.calls⟩
 
 def surface (m : Interface) (filename path text : String) : Result Incoming := do
-  if Frame.isModule text then return ← mixed m filename path text
-  let unit ← parseModule filename text .implementation
+  let (unit,frame?) ← readModuleFile filename text path .implementation
+  if let some frame := frame? then return ← mixed m filename text unit frame
   let updated ← m.collect unit filename true text
   return ⟨updated,⟨filename,m.name,text,unit,none,[]⟩,none⟩
 

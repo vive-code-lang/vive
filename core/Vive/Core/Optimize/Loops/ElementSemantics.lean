@@ -3,7 +3,7 @@ import Vive.Core.Reference.Machine
 import Vive.Core.Optimize.Loops.Elements
 import Vive.Core.ByteLayout
 import Vive.Core.CopyBytes.Fields
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.Loops
 open Reference Reference.Machine

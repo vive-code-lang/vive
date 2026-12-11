@@ -1,24 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.FiniteFma.Plan
 import Vive.Core.Optimize.FmaGroups
 import Vive.Core.Optimize.WordUpdate
 import Vive.Core.Optimize.Inputs
 
 namespace Vive.Core.FiniteFma
-
-/-- The source loop advances both byte cursors by one group before decreasing
-    its remaining count. The floats follow the byte offsets in the helper,
-    independently of the order of its formal parameters. -/
-structure Row where
-  name : String
-  head : Nat
-  back : Nat
-  finish : Nat
-  left : Nat
-  right : Nat
-  first : Nat
-  second : Nat
-  count : Nat
-  accumulators : List Nat
 
 private def cursor? (windows : List CallWindow) (pos : Nat) : Option Nat := do
   let w ← windows.find? (·.position == pos)
@@ -91,17 +77,6 @@ def row? (p : Checked) (f : CheckedProc) (head : Nat) : Option Row := do
   let r ← groupRegisters? p call
   let back ← back? f head count call.next r
   return ⟨f.decl.name,head,back,finish,r.left,r.right,r.first,r.second,count,r.accs⟩
-
-structure Caller where
-  name : String
-  left : Nat
-  right : Nat
-  bound : Nat
-  calls : List (Nat × String)
-
-structure Plan where
-  rows : List Row := []
-  callers : List Caller := []
 
 private def byteInput (f : CheckedProc) (inputs : InputPlan) (i : Nat) : Bool :=
   (f.decl.args[i]?).any (fun slot => slot.ty.byteCarrier == .bytes && slot.live) &&

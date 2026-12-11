@@ -50,6 +50,32 @@ def active (g : Granularity) (defs : Definitions) (started : Bool) (a : Active) 
   | none => .fixed none
   | some b => label g defs started a b
 
+/-- A creation decision is read only by the fork at the end of a label. -/
+def creation? (g : Granularity) (b : Block) : Option Fork :=
+  match g, b.before with
+  | .effect, _::_ => none
+  | _, _ => match b.last with
+    | .fork site => some site
+    | _ => none
+
+private theorem frozen_fork (hit : freeze a op = some (.fork site)) : op = .fork site := by
+  unfold freeze at hit
+  split at hit
+  · simp only [bind,Option.bind,pure] at hit
+    split at hit <;> simp at hit
+  · exact Option.some.inj hit
+
+theorem label_same_start (no : creation? g b = none) :
+    label g defs start a b = label g defs other a b := by
+  unfold label creation? at *
+  split <;> try rfl
+  split <;> try rfl
+  unfold transferAt
+  split <;> try rfl
+  rename_i site hit
+  have fork := frozen_fork hit
+  simp_all
+
 private theorem last_wait {defs : Definitions}
     (h : (transferAt g defs before a op).run cfg = some .still) :
     (transferAt g defs after a op).run cfg = some .still := by

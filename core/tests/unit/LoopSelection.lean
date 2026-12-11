@@ -56,6 +56,14 @@ private def direct : Cost := { batch with
 #guard direct.quote.breakEven == some 6
 #guard ({direct with trips := some 5}.quote.score == 0) && ({direct with trips := some 6}.quote.score > 0)
 
+-- Two schedules at the same entry keep distinct guards. A schedule
+-- with a known trip needs none, even when its quoted break-even is positive.
+private def sameEntry := choose #[0] .speed #[
+  { (offer 0 (.ordered default) [0] 0) with cost := batch },
+  { (offer 0 folded [0] 0) with cost := direct },
+  { (offer 0 folded [0] 0) with cost := {batch with trips := some 8} }]
+#guard sameEntry.minimumTrips 0 == 6 && sameEntry.minimumTripsFor 0 == 8 && sameEntry.minimumTripsFor 2 == 0
+
 -- Failed speculation and the actually replayed prefix have different costs.
 -- The first trace commits 32 groups. The second refuses in its first lap
 -- every time, so the grouped candidate loses even with the same entry count.

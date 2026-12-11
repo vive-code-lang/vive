@@ -29,7 +29,7 @@ def hasMode (s : Cursor) := (Name (token s 1).text false ∨ (token s 1).text = 
 def mode (part : HeaderPart) (s : Cursor) (m : String) (t : Cursor) : Prop :=
   match part with
   | .places | .roles => m = "" ∧ t = s
-  | .results | .suffix => m = "" ∧ t = if (token s).text = "?" then advance s else s
+  | .results _ | .suffix _ => m = "" ∧ t = if (token s).text = "?" then advance s else s
   | .inputs =>
     if (token s).text = "?" then m = "out" ∧ t = advance s
     else (hasMode s ∧ m = (token s).text ∧ t = advance s) ∨ (¬hasMode s ∧ m = "" ∧ t = s)
@@ -107,17 +107,18 @@ theorem Annotation.span (h : Annotation stop s ty t) : Span s t := by
   | inferred => exact .refl
   | given _ read => exact Span.advance.trans read.span
 
-def lookup (defaults : PlaceTypes) (supplied : Option String) (n : String) := supplied <|> (defaults.named[n]? <|> defaults.defaultType)
+def lookup (part : HeaderPart) (defaults : PlaceTypes) (supplied : Option String) (n : String) :=
+  supplied <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType)
 
 inductive Typed (part : HeaderPart) (defaults : PlaceTypes) (m : String) (supplied : Option String) : List String → List Parameter → Prop
   | nil : Typed part defaults m supplied [] []
-  | field (found : lookup defaults supplied n = some ty) (rest : Typed part defaults m supplied ns xs) :
+  | field (found : lookup part defaults supplied n = some ty) (rest : Typed part defaults m supplied ns xs) :
       Typed part defaults m supplied (n :: ns) (⟨[],n,ty,inputMode part defaults m supplied n,inheritedOpening part defaults m supplied n,none,false⟩ :: xs)
 
 theorem parameter_iff : Reads (parameter part defaults m ann n) s p t ↔
-    ∃ ty, lookup defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false⟩ ∧ s = t := by
+    ∃ ty, lookup part defaults ann n = some ty ∧ p = ⟨[],n,ty,inputMode part defaults m ann n,inheritedOpening part defaults m ann n,none,false⟩ ∧ s = t := by
   unfold parameter lookup PlaceTypes.lookup
-  cases ann <|> (defaults.named[n]? <|> defaults.defaultType) <;> simp [eq_comm]
+  cases ann <|> part.declaredType? n <|> (defaults.named[n]? <|> defaults.defaultType) <;> simp [eq_comm]
 
 theorem typed_iff {ns : List String} : Reads (ns.mapM (parameter part defaults m ann)) s ps t ↔ Typed part defaults m ann ns ps ∧ s = t := by
   induction ns generalizing s ps with
@@ -134,7 +135,7 @@ theorem Typed.names (h : Typed part defaults m ann ns ps) : ps.map Parameter.nam
   induction h <;> simp_all
 
 theorem Typed.fields (h : Typed part defaults m ann ns ps) (x : Parameter) (mem : x ∈ ps) :
-    x.mode = inputMode part defaults m ann x.name ∧ lookup defaults ann x.name = some x.ty := by
+    x.mode = inputMode part defaults m ann x.name ∧ lookup part defaults ann x.name = some x.ty := by
   induction h with
   | nil => simp at mem
   | field ty _ ih =>

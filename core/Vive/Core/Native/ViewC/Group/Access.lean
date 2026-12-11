@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Intervals
 import Vive.Core.Native.ViewC.Group.Routing
 import Vive.Core.Range.Select
 import Vive.Core.Optimize.Elision
+import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.Optimize.Elision.Retention
 
 /-! Recover omitted tests at the exact access of the selected graph.

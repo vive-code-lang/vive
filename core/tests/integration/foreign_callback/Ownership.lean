@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Reference.Library.VisitLines
-import Vive.Editor.Project
+import Vive.Editor.Project.Linked
 import Vive.Compiler.Load
 import Vive.Compiler.Rendered.Callbacks.Lines
 import Vive.Compiler.Rendered.Callbacks.Borrowed
@@ -27,10 +27,7 @@ private def service : IO Checked := do
   unless res.exitCode == 0 do throw <| IO.userError res.stderr
   let specs : Array Editor.PackageInput ← IO.ofExcept ((Lean.Json.parse res.stdout).bind Lean.fromJson?)
   let project ← Editor.Project.refresh {packages := specs} {} none
-  let units ← specs.toList.mapM fun spec => do
-    let a ← IO.ofExcept (project.images.get! spec.request.identity)
-    return a.unit
-  let prog ← IO.ofExcept (Compiler.Package.link units)
+  let prog := (← IO.ofExcept project.link).checked
   let root ← bySource prog "service.main"
   -- Check the journal on its own and then through the parallel service.
   let commit ← bySource prog "commit"

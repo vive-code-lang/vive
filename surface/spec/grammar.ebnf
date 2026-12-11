@@ -99,11 +99,12 @@ numeric-row = numeric-cell, { numeric-cell }, NEWLINE ;
 (* A ratio occupies one floating data cell. Both operands are whole
    decimal numerals adjoining "/" and the denominator is positive. *)
 ratio-cell = [ "-" ], INT, "/", INT ;
-numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell ;
+scalar-member = code-name, ".", code-name ;
+numeric-cell = [ "-" ], ( INT | FLOAT ) | ratio-cell | scalar-member ;
 code-entries = code-entry, { code-entry } ;
 code-entry = ( code-member | code-group ), { [ code-name, ":" ], ( code-attribute | byte-parts ) }, NEWLINE | INDENT, code-entries, DEDENT ;
 code-group = "(", code-member, { code-member }, ")" ;
-code-attribute = code-number | code-name | "-", INT | [ "-" ], FLOAT | ratio-cell | BYTE-STRING ;
+code-attribute = code-number | code-name | scalar-member | "-", INT | [ "-" ], FLOAT | ratio-cell | BYTE-STRING ;
 (* Parenthesized parts form one cell of a bytes column after substitution. *)
 byte-parts = "(", byte-part, { byte-part }, ")" ;
 byte-part = BYTE-STRING | ".." ;
@@ -122,7 +123,7 @@ family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
 signature-declaration = "signature", ( [ "edit" ], ":", typed-role, { [ "," ], typed-role }
-                                  | place-name, ( logical-signature | grouped-signature ) ) ;
+                                  | place-name, logical-signature ) ;
 typed-role = typed-names | place-selection, ":", frame-word ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
@@ -200,7 +201,7 @@ alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
 resource-decl = "resource", IDENT, [ parameters ], [ "using", IDENT ], ";" ;
-field = [ "pub" ], IDENT, ":", type, ";" ;
+field = [ "pub" ], IDENT, { IDENT }, ":", type, ";" ;
 sum-decl = "sum", IDENT, [ parameters ], "{", variant, { ",", variant }, [ "," ], "}" ;
 variant = IDENT, [ "(", type, { ",", type }, ")" ] ;
 parameters = "[", parameter-type, { ",", parameter-type }, "]" ;
@@ -289,12 +290,14 @@ frame-declaration = braced-declaration | [ "private" | "policy" ], ( frame-proce
 frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
 frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
                   "ok", frame-arguments, "err", frame-arguments, frame-block ;
-frame-formal = [ "val" ], frame-word ;
+frame-formal = [ "val" ], ( frame-word | frame-slot, { frame-slot }, ":", frame-word ) ;
+frame-slot = CORE-NAME, [ "?" ] ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
-(* In a logical procedure, name the trailing places of a complete frame
-   or override positions immediately after a forwarded range. *)
+(* In a logical procedure, name trailing operands in declaration order
+   or override positions immediately after a forwarded range.
+   A skipped input needs a declared default or a forwarded place. *)
 frame-argument = [ CORE-NAME, ":" ], ( frame-operand | logical-value ) | ".." | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
@@ -318,9 +321,9 @@ frame-statement = logical-statement | frame-exit | frame-conditional | frame-gua
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 (* After "private" alone the name begins with an identifier outside the declaration keywords. *)
 logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
-logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", frame-word ], [ progress ],
+logical-procedure = ( logical-introducer | "pub", "fn" ), frame-word, [ "cold" ], [ "open", "in", frame-word ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
-                    ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
+                    ( ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 assignment-destination = destination-names | frame-place, { ",", frame-place } ;
@@ -346,22 +349,20 @@ code-imports = code-import, { [ "," ], code-import } ;
 code-import = code-name, [ ":", ":", "*" ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
 assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),
-                  ( logical-signature | grouped-signature | ":", CORE-NAME ) ;
+                  ( logical-signature | ":", CORE-NAME ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", ( CORE-NAME, [ CORE-NAME ] | ( "edit" | "initialize" ), "via", frame-word ) ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
+                   ( logical-signature | ":", CORE-NAME ), "=", provider-target ;
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &role or to end an untyped group. *)
-logical-signature = ( "(", [ logical-input, { [ "," ], logical-input } ], ")"
-                    | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
-                    | logical-exits ;
 input-defaults = default-group, { [ "," ], default-group } ;
 default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", signed-integer ;
-parenthesized-inputs = "(", ( [ named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] ] | input-defaults ), ")" ;
-procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
-grouped-signature = procedure-inputs, [ logical-exits ]
+input-list = named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] | input-defaults ;
+parenthesized-inputs = "(", [ input-list ], ")" ;
+procedure-inputs = parenthesized-inputs | input-list ;
+logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
 (* A single bare name denotes a declared place first, then a builtin
    or capitalized type, otherwise a named output. A leading colon forces a type. *)
@@ -562,8 +563,9 @@ dimension = dimension-term, { ( "+" | "-" ), dimension-term } ;
 dimension-term = dimension-atom, { ( "*" | "/" | "%" ), dimension-atom } ;
 dimension-atom = INT | code-value | code-name, ".", "len" | "(", dimension, ")" ;
 object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
-place-type = integer-type | range-type | array-type | object-view | "&", place-type
-           | ( place-path | family-name ), [ "<", place-type, { ",", place-type }, ">" ] ;
+place-type = "&", place-type | place-type-base, { "[", [ dimension ], "]" } ;
+place-type-base = integer-type | range-type | array-type | object-view
+                | ( place-path | family-name ), [ "<", place-type, { ",", place-type }, ">" ] ;
 place-path = CORE-NAME, { ".", CORE-NAME } ;
 place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
 place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
@@ -577,7 +579,8 @@ empty-field = CORE-NAME, ":", ( signed-integer | CORE-NAME, ".", CORE-NAME ) ;
 place-field = CORE-NAME, ":", place-type ;
 struct-header = [ "mobile" ], "struct", place-name, [ "align", INT ] ;
 record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-NAME, CORE-NAME ]
-              | "resource", place-name, record-layout, [ anchor ] ;
+              | "resource", place-name, record-layout, [ anchor ]
+              | "host", CORE-NAME ;
 (* GROUP-NAME is an unquoted identifier excluding read, order, repr, align, allocator, anchored, paired, vtable and derive.
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 selected-field = CORE-NAME, "(", ( "*" | GROUP-TAIL, { GROUP-TAIL } ), ")", ":", place-type ;
@@ -605,7 +608,7 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl | signature-declaration, ";" ;
-braced-signature = logical-signature | grouped-signature | ":", CORE-NAME ;
+braced-signature = logical-signature | ":", CORE-NAME ;
 braced-function = logical-introducer, place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"

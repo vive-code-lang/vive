@@ -65,7 +65,7 @@ theorem Parser.unique {text : String} {w : Worker} (h : Parser.parseWorker text 
     subst w
     obtain ⟨_,read,eq⟩ := Option.map_eq_some'.mp known
     rw [← eq]
-    exact (of_decide_eq_true (Option.filter_eq_some.mp read).2).1
+    exact (Scalar.Parser.uniqueWith read).1
   | none =>
     simp only [known] at h
     obtain ⟨v,hit,rfl⟩ := Option.map_eq_some'.mp h

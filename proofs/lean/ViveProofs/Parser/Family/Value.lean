@@ -128,7 +128,9 @@ theorem Qualified.span (q : Qualified bare stem s v t) : Span s t := by
   · exact q.span
 
 def Quoted (word : String) := word.startsWith "\""
-def NumericOrBound (word : String) := word.front.isDigit ∨ (Frame.Codes.qualified? word).isSome
+def NumericOrBound (word : String) :=
+  (word.front.isDigit ∨ (Frame.Codes.qualified? word).isSome) ∨
+    (word.front = '[' ∧ word.back = ']') ∨ (word.front = '(' ∧ word.back = ')')
 
 def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text
@@ -149,7 +151,7 @@ theorem value_iff : Reads (Frame.Family.value bare) s v t ↔ Value s v t bare :
       constructor
       · rintro ⟨_,u,⟨xs,f,rfl⟩,member⟩; exact ⟨xs,u,f,member⟩
       · rintro ⟨xs,u,f,member⟩; exact ⟨_,u,⟨xs,f,rfl⟩,member⟩
-    · simp [id,reads_ite]
+    · simp [id,reads_ite,Frame.Family.groupCell]
 
 theorem Value.span (v : Value s word t bare) : Span s t ∧ s.pos < t.pos := by
   simp only [Value] at v

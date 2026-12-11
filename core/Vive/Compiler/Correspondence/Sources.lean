@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Sources.Frames
 import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Compiler.Package.Load
+import Vive.Core.Check.Arguments
 import Vive.Core.Requirements.Structural
 
 /-! Restore source catalogs from file closures, bound providers and
@@ -43,6 +44,7 @@ private def frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
     let declarations := m.declarations.filter (·.words.head? == some "frame")
     if declarations.isEmpty then none else some {m with declarations}
   let mut bindings := {}
+  let mut families := []
   let mut fields := []
   let mut hosts := []
   let mut aliases := []
@@ -58,10 +60,22 @@ private def frameLayouts (p : Checked) (tables : Tables.Pool) (modules : List So
       | "host" :: n :: _ => hosts := n :: hosts
       | "type" :: _ => aliases := (← parseAlias d.header.location d.words) :: aliases
       | _ => pure ()
-      if let some f := d.procedure then bindings := bindings.insert (file,f.name) f.frame
-  let types := if hosts.isEmpty then none else some (Thunk.mk fun _ =>
-    TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts)
-  return ⟨schemas,tables.declarations,bindings,fields,types,variants,Thunk.mk fun _ => tables.names.providers modules⟩
+      if let some f := d.procedure then
+        bindings := bindings.insert (file,f.name) f.frame
+        if f.name.contains ':' then
+          let sig ← declaredProc f.name
+          if sig.floatFamily then
+            if let some (name,_) := (tables.names.resolve file sig.name).bind floatInstance? then
+              families := (name,file,d.header.location,f) :: families
+  let scope := Thunk.mk fun _ => TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts
+  let types := if hosts.isEmpty then none else some scope
+  let headers ← families.mapM fun (name,file,loc,f) => do
+    let d ← Frontend.Header.read (← scope.get).resolve [] loc file f.name true f.frame
+    return {d with name}
+  return {
+    schemas,literals := tables.declarations,bindings,fields,types,privateVariants := variants
+    providers := Thunk.mk fun _ => tables.names.providers modules
+    families := headers}
 
 private abbrev ValueTable := Std.HashMap String Expression.Source
 
@@ -125,10 +139,10 @@ def directSource (doc : LogicalSource.Document) (target : Proc)
     let sig ← declaredProc p.name
     let tokens := Surface.Frame.Logical.privateTokens captured.sites tokens
     let source : Frame.Source := {
-      signature := p.frame,body := {tokens},params := sig.params
+      signature := p.frame,body := {tokens},params := sig.params,inst := familyTypes sig target
       expansion := captured.expansion
       declaration := d,types := captured.names.types,environment := {env with shapes},imports,resolve}
-    return some (sig.name,source)
+    return (sig.name,source)
   if let some body := selected then return some body
   if blocks.values.isEmpty then return none
   let bodies ← Surface.mapFramedValues file unit.declarations blocks.values env.calls
@@ -198,7 +212,11 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     if !p.procs.any (fun q => !q.decl.childWindows.isEmpty) then return {}
     Slices.index (← Frontend.declarations (← modules.get)).program
   let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files names file
-  let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files names file
+  let pending := indexDocuments files.frames.toList fun file unit =>
+    let imports := files.frameImports.getD file {}
+    let env := (Source.FrameInterface.ofModule unit.unit).map imports.includeProvider
+    let values := Thunk.mk fun _ => mixedSources files names file
+    (FrameEntries.of unit,env,values)
   let docs := indexDocuments files.texts fun file text =>
     let prepared := files.preparedFrames.getD file {}
     if prepared.headers.isEmpty && !Source.hasEmbedded text then none else
@@ -215,11 +233,9 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
       if let some module := values[origin]? then
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
-      if let some unit := files.frames[origin]? then
-        let imports := files.frameImports.getD origin {}
-        let env := imports.includeProvider (← Source.FrameInterface.ofModule unit.unit)
-        if let some source ← frameSource layouts env unit origin target scope.types resolve then return some source
-        let some module := mixed[origin]? | missing
+      if let some doc := pending[origin]? then
+        let (entries,env,module) := doc.get
+        if let some source ← frameSource layouts (← env) entries origin target scope.types resolve then return some source
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let some doc := docs[origin]?.bind Thunk.get | return none
@@ -250,6 +266,7 @@ structure PackageSources where
   admitted : Package.Admitted
   children : Thunk (Result Slices.Index)
   documents : Std.HashMap String (Thunk LogicalSource.Document)
+  frames : List (String × Thunk FrameEntries)
 
 def packageSource (layouts : Thunk (Result Layouts)) (unit : PackageSources) (q : CheckedProc)
     (target : Proc) (resolve : String → Option String) : Result (Option Authored) := do
@@ -266,15 +283,13 @@ def packageSource (layouts : Thunk (Result Layouts)) (unit : PackageSources) (q 
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
   let values := valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
   if let some c := values.lookup target.name then return some (.value c)
-  for file in index.units do
-    let some unit := file.framed | continue
-    let some info := a.sources.infos.find? (·.disk == file.disk) | continue
+  unit.frames.findSomeM? fun (disk,frames) => do
+    let some info := a.sources.infos.find? (·.disk == disk) | return none
     let ctx ← info.names a.sources.scope
-    if q.decl.origin != ctx.owner.package ++ "/" ++ file.disk then continue
-    let ctx := {ctx with privateNames := a.sources.privateNames.getD file.disk {}}
-    let some definition ← frameSource layouts env unit q.decl.origin target ctx.typeNames (inModule ctx) | missing
+    if q.decl.origin != ctx.owner.package ++ "/" ++ disk then return none
+    let ctx := {ctx with privateNames := a.sources.privateNames.getD disk {}}
+    let some definition ← frameSource layouts env frames.get q.decl.origin target ctx.typeNames (inModule ctx) | missing
     return some definition
-  return none
 
 private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
   let some (identity,deps) := a.sliceImports? | return {}
@@ -285,7 +300,9 @@ private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
 def PackageSources.of (layouts : Thunk (Result Layouts)) (a : Package.Admitted) : PackageSources :=
   let docs := indexDocuments a.sources.direct.toList fun file =>
     LogicalSource.prepare layouts (a.sources.lexical.getD file {}) file
-  ⟨a,Thunk.mk fun _ => packageSlices a,docs⟩
+  let frames := a.sources.index?.elim [] fun index => index.units.toList.filterMap fun file =>
+    file.framed.map fun unit => (file.disk, Thunk.mk fun _ => FrameEntries.of unit)
+  ⟨a,Thunk.mk fun _ => packageSlices a,docs,frames⟩
 
 def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=

@@ -15,8 +15,8 @@ pub run(view input:Words,index:Index)->Value {
 `Value` in the return contract supplies the checks in `Value(input[index])`.
 On `[7,256]`, index 0 returns 7 and index 1 traps. An absent position
 also traps. Other elements are never scanned. Use a full unsigned domain
-to accept every word. For an unannotated local, name the domain at the read,
-as in `n := Index(input.len);`. [Checked reads](../../../../spec/SPEC.md#s-library-018)
+to accept every word. A local can get its domain from a later use. If
+none determines it, write `n:Index := input.len;`. [Checked reads](../../../../spec/SPEC.md#s-library-018)
 
 Helpers may read their incoming roots, including checked children received
 through existing window calls. Coordinates are relative to the helper's span;

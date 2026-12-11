@@ -64,6 +64,13 @@ private theorem suffix_or_plain (s : String) :
     · refine .inr ⟨String.mk (c :: q.toList),n,?_,plain⟩
       exact congrArg (fun s : String => String.mk (c :: s.toList)) eq
 
+theorem unqualified_iff : qualified s = none ↔ '.' ∉ s.toList := by
+  refine ⟨?_,unqualified⟩
+  intro hit
+  rcases suffix_or_plain s with plain | ⟨_,_,rfl,plain⟩
+  · exact plain
+  · rw [qualified_join plain] at hit; cases hit
+
 theorem qualified_iff : qualified s = some (q,n) ↔ s = q ++ "." ++ n ∧ '.' ∉ n.toList := by
   constructor
   · intro found

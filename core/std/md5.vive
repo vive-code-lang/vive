@@ -23,8 +23,7 @@ end
 
 places: word
 
-places src:bytes
-places dst:mutbytes
+places src:bytes dst:mutbytes
 
 # Process an input block directly from its byte view. All four chaining
 # words are reduced to 32 bits; the rotate combines disjoint bit ranges.

@@ -8,7 +8,7 @@ namespace Vive.Surface.Frame
 /-- Backticks quote one symbol, including punctuation in an external name.
     Double quotes denote a byte literal and are retained for Core. -/
 def symbolText (t : Token) : String :=
-  if t.text.startsWith "`" then t.text.drop 1 |>.dropRight 1 else t.text
+  if t.text.front == '`' then (t.text.drop 1).dropRight 1 else t.text
 
 def parseName : Parse Token := do
   let t ← Surface.take

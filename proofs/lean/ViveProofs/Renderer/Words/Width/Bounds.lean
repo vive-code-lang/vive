@@ -27,18 +27,9 @@ theorem planned (ran : Optimizer.run graph root fresh policy options ctx = .ok r
   obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
   cases done
   dsimp only at member
-  split at member
-  next =>
-    obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp member
-    obtain ⟨_,_,rfl⟩ := List.mem_map.mp fromPlan
-    intro i use_
-    exact picked use_
-  next =>
-    obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
-    obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp fromWorker
-    obtain ⟨_,_,rfl⟩ := List.mem_map.mp fromPlan
-    intro i use_
-    exact picked use_
+  obtain ⟨_,_,rfl⟩ := List.mem_map.mp member
+  intro i use_
+  exact picked use_
 
 theorem prepared (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l)
     (member : f ∈ l.workerFrames) : Scoped l.graph (l.emitter f).toProcedure := by

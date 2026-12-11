@@ -1,4 +1,4 @@
-import Vive.Model.Scheduler
+import Vive.System.Primitive
 import Vive.Analysis.CallEffects
 import Vive.Analysis.Flow
 
@@ -680,7 +680,7 @@ private def outgoing (block : Block) : List (Nat × Effect) :=
   | .prim _ yes no | .fork _ _ _ yes no => [(yes, .unknown), (no, .unknown)]
   | .tail _ | .ret _ => []
 
-abbrev Graph := Array (List (Nat × Effect))
+abbrev Graph := FlowGraph Effect
 
 def graph (f : Proc Standard.Ctx Standard.Op Standard.Cut) : Graph := f.blocks.toArray.map outgoing
 
@@ -691,11 +691,7 @@ private theorem system_outcome (ctx : Standard.Ctx) (checked : checkOp op ctx.1.
   cases Option.some.inj (ran.symm.trans raw)
   cases b <;> simp [pick] at arm <;> simp [outgoing, checked, arm, pick]
 
-private def transfer (used : Nat → Arg → Bool) (graph : Graph) (pc : Nat) (facts : Facts) : List (Nat × Facts) :=
-  (graph[pc]?.getD []).map fun (dst, effect) => (dst, (effect.transfer used facts).take factLimit)
-
-def Step (graph : Graph) (pc : Nat) (x : State) (dst : Nat) (y : State) : Prop :=
-  ∃ effect, (dst, effect) ∈ graph[pc]?.getD [] ∧ effect.permits x y
+abbrev Step (graph : Graph) := FlowGraph.Step graph Effect.permits
 
 /-- A raw execution from a represented block state follows an edge in the
 analysis, even when the same label receives success and failure outcomes. -/
@@ -732,7 +728,9 @@ private def accesses (graph : Graph) : _root_.Std.HashSet (Nat × Arg) := Id.run
 
 def solve (graph : Graph) (entry : Facts) :=
   let seen := accesses graph
-  forward graph.size entry join (transfer (fun s i => seen.contains (s,i)) graph)
+  let used := fun s i => seen.contains (s,i)
+  forward graph.size entry join (FlowGraph.transfer graph fun _ effect facts =>
+    (effect.transfer used facts).take factLimit)
 
 /-- Every reachable guard admitted by the fixed point is in bounds, including
 on every trip around a loop and after every possible call result. -/
@@ -740,12 +738,8 @@ theorem inBounds_on_visit {graph : Graph} (solved : solve graph entry = some a)
     (initialOK : Holds entry startState) (trace : Visit (Step graph) startState pc x)
     (atBlock : (a[pc]?).join = some facts) (admitted : proves facts s i last = true) :
     InBounds x s i last := by
-  obtain ⟨found, atPC, valid⟩ := facts_on_visit solved initialOK
-    (fun equal valid => beq_iff_eq.mp equal ▸ join_right valid)
-    (fun {pc old x dst y} valid ⟨effect, mem, taken⟩ =>
-      ⟨(effect.transfer _ old).take factLimit, List.mem_map.mpr ⟨(dst,effect), mem, rfl⟩,
-       fun f h => effect.sound valid taken f (List.mem_of_mem_take h)⟩)
-    trace
+  obtain ⟨found, atPC, valid⟩ := FlowGraph.onVisit solved initialOK join_right
+    (fun valid taken f h => Effect.sound _ valid taken f (List.mem_of_mem_take h)) trace
   obtain rfl := Option.some.inj (atPC.symm.trans atBlock)
   exact proves_inBounds admitted valid
 

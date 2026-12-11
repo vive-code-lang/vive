@@ -97,7 +97,7 @@ theorem observed_iff {env : TypeEnv} (scalar : env.isScalar ty) (raw : Observes 
 /-- The returned JSON and the accepted input have exactly the same representation
     when the entry returns the bound word under the same scalar type. -/
 theorem roundTrip {env : TypeEnv} (scalar : env.isScalar ty) (raw : Observes obj w) :
-    observed env ty obj = .ok (success v) ↔ bindWord env path site ty v = .ok w :=
+    observed env ty obj = .ok (success v) ↔ bindWord env path site name ty v = .ok w :=
   (observed_iff scalar raw).trans (bindWord_iff ..).symm
 
 end ViveProofs.Wire

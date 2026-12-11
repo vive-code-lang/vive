@@ -6,9 +6,7 @@ private variant SliceOneSided = To stop:word | Through last:word | From first:wo
 
 places: word
 
-places range:SliceOneSided
-places cursor:SliceTakeMut<T>
-places data:buffer<T>
+places range:SliceOneSided cursor:SliceTakeMut<T> data:buffer<T>
 
 static for (operation, Kind) in [(slice_range_to, To), (slice_range_to_inclusive, Through), (slice_range_from, From)]
   fn operation val at -> range

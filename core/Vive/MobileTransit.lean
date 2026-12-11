@@ -121,18 +121,9 @@ private theorem Segment.trans (left : Segment g mid) (right : Segment mid h) : S
 private theorem run_segment (checked : Language.check (rules n) p = true)
     (typed : Typed (rules n) (model bank n) p d g outs m) (good : Valid bank n g)
     (ran : Language.run runtime (Language.erase p) m g turns = some (last, h)) : Segment g h := by
-  induction turns generalizing g m with
-  | nil => cases ran; exact segment_of_edge (edge_refl _)
-  | cons u us ih =>
-    obtain ⟨next, mid, started, cert, valid⟩ :=
-      Language.prefixes (laws bank n) checked typed good [u]
-    have one : Language.step runtime (Language.erase p) u m g = some (next, mid) := by
-      cases hs : Language.step runtime (Language.erase p) u m g with
-      | none => simp [Language.run, hs] at started
-      | some pair => cases pair; simpa [Language.run, hs] using started
-    have edge := (Language.step_acts (transit_laws bank n) checked (track typed) good one).2
-    have tail := ih cert valid (by simpa [Language.run, one] using ran)
-    exact (segment_of_edge edge).trans tail
+  exact Language.run_preserves (transit_laws bank n) checked (track typed) good ran
+    (P := Segment g) (segment_of_edge (edge_refl g))
+    (fun prior act => prior.trans (segment_of_edge act.2))
 
 /-- All control trees and finite turn sequences preserve the entire pending
     row. Custody phases only advance, so the queue cannot empty and then
