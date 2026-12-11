@@ -20,6 +20,21 @@ def edgeName : Edge → String
   | .entry => "entry"
   | .from pc e => s!"^{pc}.{match e with | .success => "ok" | .refusal => "err" | .preflight => "preflight"}"
 
+private def binaryText (op : Bin) (a b : String) : String :=
+  let binary := fun (name : String) => s!"{name} {a} {b}"
+  match op with
+  | .add => binary "add" | .sub => binary "sub" | .mul => binary "mul"
+  | .band => binary "and" | .bor => binary "or" | .xor => binary "xor"
+  | .shl => binary "shl" | .shr => binary "shr" | .mulHi => binary "mulhi"
+  | .order => binary "order"
+  | .ashr width => s!"sar {a} {b} {width.bits}"
+  | .lanes lane width =>
+    let args := if lane.unary then a else s!"{a} {b}"
+    s!"{lane.spelling} {args} {width.bits}"
+
+private def comparison : Cmp → String
+  | .eq => "eq" | .lt => "lt" | .le => "le"
+
 private def operationText (slot : Nat → String) (op : Operation Binding Word) : String := Id.run do
   let name := valueName slot
   let binding := fun role b => match b with
@@ -45,8 +60,8 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
     let place := path.fieldsRev.foldr (fun n parent => s!"{parent}.{n}") base
     let action := if op matches .borrow .. then "borrow" else "read"
     return s!"{dst} = {action} {place}"
-  | .bin f d a b => return s!"{d} = {(reprStr f).splitOn "." |>.getLast!} {a} {b}"
-  | .cmp f a b => return s!"{(reprStr f).splitOn "." |>.getLast!} {a} {b}"
+  | .bin f d a b => return s!"{d} = {binaryText f a b}"
+  | .cmp f a b => return s!"{comparison f} {a} {b}"
   | .len d a => return s!"{d} = len {a}"
   | .byteLoad d a i l => return s!"{d} = bytes.read {a} {i} ({l.bytes} bytes)"
   | .call f _ args windows => return "call " ++ f ++ " (" ++ String.intercalate ", " args ++ ")" ++

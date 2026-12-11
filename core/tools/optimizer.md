@@ -93,6 +93,16 @@ private, locally indexed tables.
 
 Use `--at` with a program counter (PC), source location or instruction fragment. Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
 
+To see the packed operations in a [sum of absolute differences](../tests/integration/source_forms/packed_words.vive), select their shared prefix.
+
+```sh
+./dev opt inspect core/tests/integration/source_forms/packed_words.vive main --through input --at lane.
+```
+
+The two matching SSA instructions are `lane.absdiff` and `lane.reduce_add`. The second consumes the result of the first. Both end in `8`, the lane width in bits. For a signed right shift, `sar` shows the value, shift count and bit width in that order.
+
+To inspect a helper that writes into a caller's buffer, select its worker.
+
 ```sh
 ./dev opt inspect core/tests/integration/typed_lanes/maps.vive scatter --proc put_record --json
 ```
