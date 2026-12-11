@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Statement
+import Vive.Core.Native.Edges
 import Vive.Core.CByteIO
 import Vive.Core.Optimize.BitDemand
 
@@ -47,9 +47,8 @@ private def short? (view : String) (layout : ByteLayout) (i : Index) : Option St
     some (view ++ ".len < " ++ width ++ " || offset > " ++ view ++ ".len - " ++ width)
 
 private def completed (test : List String) (code : String) (yes no : Nat) : Statement :=
-  let success := code ++ " " ++ go yes
-  if test.isEmpty then success else
-    "if (!(" ++ String.intercalate " && " test ++ ")) " ++ go no ++ " " ++ success
+  let edges : Edges := ⟨yes,no⟩
+  if test.isEmpty then edges.success code else edges.guarded (String.intercalate " && " test) code
 
 def read (dst view : String) (i : Index) (f : BitDemand.Footprint) (octets : Bool) (yes no : Nat) : Statement := Id.run do
   let layout := f.logical

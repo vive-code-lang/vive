@@ -71,7 +71,7 @@ theorem selected (h : single e dst f x y yes) :
         .ok (v.statement e f dst x y yes) := by
   cases step_ : e.debugInfo.any (·.stepping)
   · obtain ⟨pair,rotation⟩ := h.resolve_left (by simp [step_])
-    unfold Instructions.emitOp
+    unfold Instructions.emitOp Emitter.wordBinary
     simp only [step_,Bool.false_eq_true,↓reduceIte,pair,rotation]
     cases low : e.narrowBinary pc dst f x y
     · simp only [low,Bool.false_eq_true,↓reduceIte]
@@ -85,7 +85,7 @@ theorem selected (h : single e dst f x y yes) :
           · refine ⟨.literal k,⟨rfl,rfl,i,take,rfl⟩,?_⟩
             by_cases within : k.toNat % 64 < 32 <;>
               simp only [WordNarrow.shift?,WordNarrow.Selection.contains_iff_mem,take,within,↓reduceIte,Form.statement,Emission.line,
-                Form.spelling,cut,raw,Vive.C.word,String.append_assoc] <;> rfl
+                Form.spelling,cut,raw,Vive.C.word,Edges.assign,Edges.success,String.append_assoc] <;> rfl
           · refine ⟨.scalar,True.intro,?_⟩
             simp only [WordNarrow.shift?,WordNarrow.Selection.contains_iff_mem,take,↓reduceIte]; rfl
       | reg i =>
