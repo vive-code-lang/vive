@@ -94,8 +94,8 @@ private def explicitType : Nat → String → String
       if width.isEmpty then return "slice<" ++ item ++ ">"
       return "array<" ++ item ++ "," ++ width ++ ">"
     let head := ty.takeWhile (· != '<')
-    if head == ty || !ty.endsWith ">" then return ty
-    let .ok args := Core.TypeExpr.arguments ((ty.drop (head.length + 1)).dropRight 1) | return ty
+    if head == ty then return ty
+    let .ok args := Core.TypeExpr.applicationArgs ty head | return ty
     return head ++ "<" ++ String.intercalate "," (args.map (explicitType fuel)) ++ ">"
 
 /-- A result origin belongs to the outermost loan. -/

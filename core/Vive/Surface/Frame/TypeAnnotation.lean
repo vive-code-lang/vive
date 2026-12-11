@@ -11,8 +11,8 @@ def unanchored (ty : String) := ty.takeWhile (· != '@')
     the type arguments follow Core's nominal application grammar. -/
 def qualifiedApplication (target : String) : Except String (String × List String) := do
   let name := target.takeWhile (· != '<')
-  let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
-  return (name,args)
+  if name == target then return (name, [])
+  return (name, ← Core.TypeExpr.applicationArgs target.trimRight name)
 
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
   if (Core.decimalInt? ty).isSome then return ty
