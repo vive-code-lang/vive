@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
 import Vive.Surface.Concurrency.Admission
 import Vive.Surface.Lowering.Calls
 import Vive.Surface.Lowering.Numeric
@@ -81,7 +82,7 @@ private def helper (site : Site) (name : String) (inputs outputs : List String)
     (instructions : List (List String)) : Emit Unit := do
   let path := (← read).path
   let line := fun words => ({number := site.line, content := .text words, file := some path, column := site.column} : Source.Line)
-  let signature := ["in"] ++ inputs ++ outputs.map (· ++ "?:word") ++ ["ok","="] ++ outputs ++ ["err","="]
+  let signature := Source.Signature.words (inputs ++ outputs.map (· ++ "?:word")) ("=" :: outputs) ["="]
   let frame ← liftM <| Source.Signature.parse signature
   addHelper {header := line (["private","proc",name] ++ signature), procedure := some ⟨name,frame,false⟩,
              body := (instructions.map line).toArray}

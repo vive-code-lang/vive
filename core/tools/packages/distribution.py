@@ -1,4 +1,5 @@
 """Portable interfaces and opt-in checked bodies beside target-specific native objects."""
+from collections import defaultdict
 from io import BytesIO
 import json
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -16,7 +17,7 @@ def read(path):
     with ZipFile(path) as archive:
         info = json.loads(archive.read("package.json"))
         image = json.loads(archive.read("interface.json"))
-        names = archive.namelist()
+        names = set(archive.namelist())
         summaries = json.loads(archive.read("optimization.json")) if "optimization.json" in names else {}
         for i, m in enumerate(image["members"]):
             key = f"bodies/{i}.json"
@@ -83,11 +84,29 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources, data,
     return buf.getvalue()
 
 
-def object_bytes(path, record):
-    with ZipFile(path) as archive:
-        return archive.read(record["path"])
+def payloads(path, entries):
+    """Stream selected records through a single ZIP directory read."""
+    if entries:
+        with ZipFile(path) as archive:
+            for name, member in entries.items():
+                yield name, archive.read(member)
 
 
-def data_bytes(path, name):
-    with ZipFile(path) as archive:
-        return archive.read("data/" + name)
+def objects(linked):
+    archives = defaultdict(dict)
+    for name, (path, _, record) in linked.items():
+        archives[path][name] = record["path"]
+    for path, entries in archives.items():
+        yield from payloads(path, entries)
+
+
+def install(installed, package):
+    """Accept one copy of a shared worker only when both providers agree."""
+    target, rows = package.archive["target"], package.archive["objects"]
+    shared = {n: installed[n] for n in rows if n in installed}
+    if shared:
+        with ZipFile(package.path) as archive:
+            for name, payload in objects(shared):
+                if shared[name][1] != target or payload != archive.read(rows[name]["path"]):
+                    raise ValueError(f"conflicting prebuilt workers for {name}")
+    installed.update((n, (package.path, target, row)) for n, row in rows.items())

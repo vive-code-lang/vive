@@ -1,0 +1,187 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.HostABI.Interface
+import Vive.Core.Native.HostABI.Publication
+import Vive.Core.Native.HostABI.Snapshot
+import Vive.Core.Native.HostABI.State
+
+/-! Plan the parameters, carriers and admission checks of a host frame. -/
+namespace Vive.Core.Native.HostABI
+
+/-- Only caller storage can back a result. Return the input windows
+    whose C++ adapters must also refuse a temporary owning container. -/
+private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
+    (owned : Std.HashSet Ty) : Result (Std.HashSet Nat) := do
+  let loans := d.args.filter fun s => !s.live && s.ty.isLoan
+  if loans.isEmpty then return {}
+  let live := Std.HashSet.ofList d.yes
+  let lenders := Std.HashMap.ofList <| d.args.zipIdx.filterMap fun (s,i) =>
+    if s.live && live.contains s.name then some (s.name, (s,i)) else none
+  let mut windows : Std.HashSet Nat := {}
+  for s in loans do
+    if byValue || isState s.ty || s.ty == .slice .bytes then
+      throw "a native loan result needs the status ABI and a C object element"
+    if let .view _ elem := s.ty then
+      unless (← ObjectShape.allBitsValid records elem) do
+        throw s!"borrowed result '{s.name}' requires unrestricted elements"
+    let missing := s!"borrowed result '{s.name}' needs a retained host lender"
+    if s.roots.isEmpty then throw missing
+    for root in s.roots do
+      let some (parent,i) := lenders[root]? | throw missing
+      if s.ty.isWindow then
+        if parent.ty.isWindow then windows := windows.insert i
+        else unless Object.edited parent && owned.contains parent.ty && (parent.ty matches .named ..) do throw missing
+      else if parent.ty matches .slice _ then windows := windows.insert i
+      else unless parent.ty matches .ref _ | .slots _ | .buf _ do throw missing
+  return windows
+
+private def hostInput? (s : Slot) (i : Nat) : Option Input :=
+  if !s.live then none
+  else if s.ty == .boolean then some (.boolean i)
+  else if let .host kind := s.ty then some (.host i kind)
+  else if s.ty == .span then some (.span i)
+  else if s.ty.isByteView then some (.bytes i s.ty.isExclusiveView)
+  else if isState s.ty then some (.object i s.ty)
+  else if let some (ty, writable) := Object.address? s then some (.address i ty writable)
+  else some (.object i s.ty)
+
+private def Input.parameter (layout : Layout) (hidden owned : Std.HashSet Ty) (windows : Std.HashSet Nat) : Input → Parameter
+  | .boolean i => .single "bool " s!"x{i}"
+  | .host i (.record name) => .single (layout.ctype (.host (.record name))) s!"x{i}"
+  | .host i .text => .range "const uint8_t" i true
+  | .host i (.slice elem) =>
+    .range ("const " ++ HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?) i
+  | .address i e w =>
+    if !layout.isPublicObject e then Snapshot.parameter e (owned.contains e) (!w) s!"x{i}"
+    else .pointer ((if w then "" else "const ") ++ layout.ctype e ++ " *") s!"x{i}"
+  | .object i (.view w e) => .range ((if w then "" else "const ") ++ layout.ctype e) i false (windows.contains i)
+  | .object i (.slice e) => .range ("const " ++ layout.ctype e) i false (windows.contains i)
+  | .object i ty =>
+    if isState ty then stateParameter hidden ty i
+    else if owned.contains ty then
+      .consumed (Snapshot.carrier ty true ++ " *") ("vv_val_" ++ Snapshot.label ty) s!"x{i}"
+    else .single (layout.ctype ty ++ " ") s!"x{i}"
+  | .span i => .range "const uint64_t" i
+  | .bytes i w => .range (if w then "uint8_t" else "const uint8_t") i true (windows.contains i)
+
+private def Lane.window (layout : Layout) (lane : Lane) (elem : Ty) : Parameter :=
+  let name := if lane.carrier.isExclusiveView then "mutview" else "view"
+  .wrapped (layout.ctype lane.carrier ++ " *") s!"::vive::borrowed::{name}<{layout.ctype elem}>" lane.name
+
+private def Lane.parameter (layout : Layout) (owned : Std.HashSet Ty) (lane : Lane) : Parameter :=
+  match lane.carrier with
+  | .view _ elem => lane.window layout elem
+  | .bytes | .mutbytes | .packedBytes .. => lane.window layout .octet
+  | .slice elem => .wrapped "vv_slice *" s!"::vive::borrowed::slice<{layout.ctype elem}>" lane.name
+  | .ref elem =>
+    if owned.contains elem then
+      .wrapped (Snapshot.reader elem ++ " *") ("vv_ref_" ++ Snapshot.label elem) lane.name
+    else .pointer s!"const {layout.ctype elem} **" lane.name
+  | ty =>
+    if layout.isPublicObject ty then .pointer (layout.ctype ty ++ " *") lane.name
+    else Snapshot.parameter ty (owned.contains ty) false lane.name
+
+def hasDescriptor (ty : Ty) : Bool :=
+  ty.isMemoryView || ty matches .view .. | .slice _ | .host .text | .host (.slice _)
+
+/-- The linker supplies positions common to the declaration and its worker.
+    A table of byte rows also depends on the addresses inside it. -/
+private def scopedInputs (args : List (Slot × Nat)) (layout : Layout) (hidden owned : Std.HashSet Ty)
+    (indices : List Nat) : Result (Std.HashSet String) := do
+  -- A binding can remember a carrier address, but each handoff is a new call.
+  let mut loans := Std.HashSet.ofList (args.filterMap fun (s,i) =>
+    if Snapshot.take layout s then some s!"x{i}" else none)
+  if indices.isEmpty then return loans
+  let slots := args.toArray
+  for i in indices do
+    let some (slot,_) := slots[i]? | throw s!"unknown reborrow position {i}"
+    let some input := hostInput? slot i | throw s!"cannot reborrow output '{slot.name}'"
+    let arg := input.parameter layout hidden owned {}
+    if (arg matches .single ..) || slot.ty == .slice .bytes then
+      throw s!"reborrow position {i} requires a flat borrowed input"
+    loans := loans.insert arg.field
+  return loans
+
+/-- The same slot order governs the public ABI, caller storage checks
+    and arguments forwarded by a prepared frame. -/
+structure Arguments where
+  inputs : List Input
+  parameters : List Parameter
+  destinations : List Parameter
+  views : List (Slot × Nat)
+  loans : Std.HashSet String
+  owned : Std.HashSet Ty
+  snapshots : List Ty
+  objects : List Object.Declaration
+  rustObjects : List String
+  needsHostTypes : Bool
+  refinements : List String
+  dispatchInputs : Std.HashSet String
+
+/-- Check lenders and opaque storage before projecting the host signature. -/
+def Arguments.prepare (graph : Checked) (layout : Layout) (entry : Proc)
+    (publication : Publication) (form : Form) (reborrow : List Nat) : Result Arguments := do
+  let args := entry.args.zipIdx
+  let byValue := publication.resultType.isSome
+  let states := stateSlots entry
+  for (s,_) in states do checkState graph entry s byValue
+  let residents := states.filterMap fun (s,_) => match s.ty.referent with
+    | .buf elem => some elem
+    | _ => none
+  let opaqueElems := residents.eraseDups.filter (!ObjectShape.plainElement graph.records ·)
+  let hidden := Std.HashSet.ofList (opaqueElems.map Ty.buf)
+  let exposed := if hidden.isEmpty then args else args.filter fun (s,_) => !hidden.contains s.ty.referent
+  let snaps := (exposed.filterMap fun (s,_) => Snapshot.type? layout s).eraseDups
+  let owned := Std.HashSet.ofList (snaps.filter (!Foreign.admitsSnapshot graph.records ·))
+  let windows ← checkLenders graph.records entry byValue owned
+  let (objects,rustObjects) ← Snapshot.objects graph layout entry owned byValue snaps exposed
+  let objects := objects ++ (opaqueDeclarations opaqueElems).map fun text => { text }
+  let inputs := args.filterMap fun (s,i) => hostInput? s i
+  let views := args.filter fun (s,_) =>
+    s.live && (s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty || Object.edited s ||
+      owned.contains s.ty || isState s.ty)
+  let loans ← scopedInputs args layout hidden owned reborrow
+  let parameters := inputs.map (Input.parameter layout hidden owned windows)
+  let destinations := publication.pointers.map (Lane.parameter layout owned)
+  let failure := publication.decline
+  let checksBySlot ← args.mapM fun (s,i) => do
+    if isState s.ty then return []
+    if s.live then
+      if let some t := Snapshot.type? layout s then
+        if Snapshot.reads owned s then
+          return [s!"  if ({Snapshot.wrongDomain layout t s!"x{i}"}) return {failure};"]
+        if owned.contains t then return [s!"  if (x{i}->drop != {layout.dropName t}) return {failure};"]
+        return Snapshot.inputChecks layout graph t i failure
+    let checks ← Object.inputChecks layout graph s i failure
+    if form.prepared && !checks.isEmpty && !loans.contains s!"x{i}" then
+      if let .slice elem := s.ty then
+        let ty := layout.ctype elem
+        return [s!"  const {ty} *p{i} = (const {ty} *)frame->x{i}.data;",
+                s!"  size_t n{i} = frame->x{i}.len;"] ++ checks
+    return checks
+  let vacancies := publication.pointers.filterMap fun lane =>
+    if owned.contains lane.carrier then some s!"  if ({lane.name}->drop) return {failure};" else none
+  -- The dispatch half loads only the frame fields needed to check the call.
+  let dispatchInputs := if form == .bound .dispatch then
+      Std.HashSet.ofList <| (args.zip checksBySlot).filterMap fun ((s,i),checks) =>
+        if isState s.ty || !checks.isEmpty then some s!"x{i}" else none
+    else {}
+  let needsHostTypes := !states.isEmpty || publication.lanes.any (·.formal.ty.isLoan) ||
+    inputs.any (· matches .host .. | .object _ (.slice .bytes))
+  return { inputs, parameters, destinations, views, loans, owned, snapshots := snaps,
+           objects, rustObjects, needsHostTypes, refinements := checksBySlot.flatten ++ vacancies, dispatchInputs }
+
+def Arguments.snapshotStates (a : Arguments) (layout : Layout) :=
+  String.join (a.snapshots.map fun t => Snapshot.state layout t (a.owned.contains t))
+
+/-- Bound inputs keep a descriptor in the frame. A reborrowed input
+    gets its descriptor from the current invocation instead. -/
+def Arguments.descriptors (a : Arguments) (layout : Layout) (reborrowed : Bool) : List String :=
+  a.views.filterMap fun (s,i) => do
+    guard (hasDescriptor s.ty && (a.loans.contains s!"x{i}" == reborrowed))
+    let cast := match s.ty with
+      | .view true _ => "(uint8_t *)"
+      | .view false _ => "(const uint8_t *)"
+      | _ => ""
+    return "  " ++ layout.ctype s.ty ++ s!" x{i} = " ++ "{ " ++ s!"{cast}p{i}, n{i}" ++ " };"
+
+end Vive.Core.Native.HostABI

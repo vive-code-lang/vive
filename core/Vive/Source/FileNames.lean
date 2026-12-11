@@ -3,7 +3,7 @@ import Vive.Source.Paths
 import Vive.Source.Procedure
 import Vive.Source.Comments
 import Vive.Source.Targets
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.CallScope.Index
 
 namespace Vive.Source
 

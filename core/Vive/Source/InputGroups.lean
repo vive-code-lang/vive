@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers
-import Vive.Surface.Frame.Family.Named
 import Vive.ControlFlow.Forest
 
 /-! Public input groups use declaration family visibility and archive slots.

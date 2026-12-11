@@ -21,6 +21,7 @@ import Vive.Interface
 import Vive.Io
 import Vive.Pipeline
 import Vive.Protocol
+import Vive.ProtocolLibrary
 import Vive.Publish
 import Vive.Reactor
 import Vive.ResourceExamples
@@ -58,6 +59,7 @@ import Vive.Standard
 import Vive.SystemCounters
 import Vive.Channels.Examples
 import Vive.ViewOrder
+import Vive.NativeViews.Proof
 import Vive.ActivationExamples
 import Vive.Socket
 import Vive.Model.Service

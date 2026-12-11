@@ -1,6 +1,6 @@
 # Surface standard modules
 
-Use these value modules for calculations on numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. In a standalone Surface program, `import std.order as o;` loads `std/order.vive` under the entry file’s directory. Copy the module you need there. For a package, the `std = { modules = [...] }` dependency selects the installed library in `core/std`. That library includes generic collections, typed text, tasks and OS operations. [Package imports](../../core/design/packages.md) · [Typed library index](../../core/std/README.md)
+Use these value modules for calculations on numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. The checkout and wheel include these modules. A standalone value import such as `import std.order as o;` uses the bundled module unless the project supplies `std/order.vive` under the entry file’s directory. For a package, the `std = { modules = [...] }` dependency selects the installed library in `core/std`. That library includes generic collections, typed text, tasks and OS operations. [Package imports](../../core/design/packages.md) · [Typed library index](../../core/std/README.md)
 
 ## Import a value module
 
@@ -10,22 +10,20 @@ After [building the compiler](../README.md#start-here), run the client from the 
 
 <!-- vive:run -->
 ```sh
-project=$(mktemp -d)
-mkdir "$project/std"
-cp surface/std/order.vive "$project/std/"
-cp surface/tests/stdlib/order/client.vive "$project/client.vive"
-./surface/vive run "$project/client.vive" --entry run_max --inputs '[3,8]'
+./surface/vive run surface/tests/stdlib/order/client.vive --entry run_max --inputs '[3,8]'
 ```
 
 ```json
 {"value":8,"status":"ok"}
 ```
 
-To try a different module, copy its source into the same `std/` directory and change the import in your client. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+To try a different module, change the import in your client. If you keep a local copy, it must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
 
 ## Choose a module and provider
 
-Some modules declare procedures implemented by a Core source file called a *provider*. Pass the file in the last column to `--core-library` when checking, inspecting or compiling the client. The checker resolves every declaration in an imported module, even when the entry calls just one function. A dash means the module supplies all its own definitions.
+Some modules declare procedures implemented by a Core source file called a *provider*. A bundled value module selects the provider in the last column. If you import several modules, the compiler checks their providers together. Use `vive check FILE` to check the linked program, or `vive api FILE` to inspect the public Surface contract. A dash means the module supplies all its own definitions.
+
+A project copy of a value module does not select a provider by name. Use `--core-library FILE` to choose a provider explicitly. This replaces the entire inferred selection. The file and its imports must supply every required procedure, even if your entry calls just one.
 
 | Task | Surface module | Core provider |
 | --- | --- | --- |
@@ -53,17 +51,13 @@ The [byte client](../tests/stdlib/bytes/client.vive) calls `b.reverse(input[firs
 <!-- vive:run -->
 ```sh
 project=$(mktemp -d)
-mkdir "$project/std"
-cp surface/std/bytes.vive "$project/std/"
-cp surface/tests/stdlib/bytes/client.vive "$project/byte_client.vive"
-provider=core/std/byte_order.vive
-./surface/vive api "$project/byte_client.vive" --core-library "$provider" --entry window_reverse
-./surface/vive emit-core-export "$project/byte_client.vive" --core-library "$provider" \
-  --entry window_reverse --output "$project/reverse.vive"
+client=surface/tests/stdlib/bytes/client.vive
+./surface/vive api "$client" --entry window_reverse
+./surface/vive emit-core-export "$client" --entry window_reverse --output "$project/reverse.vive"
 core/.lake/build/bin/vive check "$project/reverse.vive"
 ```
 
-The API describes the `edit` parameter. Core checks the emitted procedures and their imports. To call the result from C, follow the [native export guide](../BUILDING.md#export-runtime-inputs). If Surface reports `S_LIBRARY` for a missing prototype, check the provider against the table. In this example `std.bytes` declares the comparison procedures in `byte_order.vive`, so the provider is required even for `window_reverse`.
+The API describes the `edit` parameter. The emitted file imports the checked `byte_order.vive` provider relative to the output directory. Core checks the procedures and their imports. To call the result from C, follow the [native export guide](../BUILDING.md#export-runtime-inputs).
 
 ## Compare values and process borrowed inputs
 

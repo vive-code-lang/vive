@@ -13,16 +13,17 @@ import shutil
 import subprocess
 import sys
 
-from .core_declarations import select_declarations, validate_interface
+from .core_declarations import validate_interface
+from .native_frontend import request
 
 CORE = Path(__file__).resolve().parents[2] / 'core'
 
 
 @dataclass(frozen=True)
 class ProviderSource:
-    """A source identity paired with the checked Core declaration projection."""
+    """A provider path with an optional externally checked declaration projection."""
     entry: Path
-    interface: dict
+    interface: dict | None = None
 
 
 class CoreSourceRejected(RuntimeError):
@@ -41,8 +42,11 @@ class CoreSourceRejected(RuntimeError):
 
 
 @contextmanager
-def query_batch():
-    """Keep the declarations toolchain stable while issuing related projections."""
+def query_batch(*, engine='interpreted'):
+    """Share external tool preparation. The frontend owns its request stream."""
+    if engine == 'surface':
+        yield None
+        return
     cache = CORE / '.lake'
     cache.mkdir(exist_ok=True)
     with (cache / 'surface-query.lock').open('a') as lock:
@@ -82,38 +86,42 @@ class _Queries:
             raise RuntimeError('Core declaration query returned malformed JSON') from error
 
 
-def read_projection(source, *, within=False, lake=None, engine='interpreted', script=None,
-                    dependency='Vive.Core.Declarations', projection='interface', batch=None):
-    """Read fresh Core facts using the dependencies of this projection."""
-    if engine not in ('interpreted', 'compiled'):
-        raise ValueError('Core declaration engine must be interpreted or compiled')
+def provider_engine(engine, lake):
+    """Use the running frontend unless the caller selected a separate Lake query."""
+    return engine or ('interpreted' if lake or os.environ.get('LAKE') else 'surface')
+
+
+def read_projection(source, *additional, within=False, lake=None, engine='interpreted',
+                    projection='interface', batch=None):
+    """Read current Core facts in the frontend or refresh the selected external tool."""
+    if engine not in ('surface', 'interpreted', 'compiled'):
+        raise ValueError(f'unknown Core declaration engine {engine!r}')
     if projection not in ('interface', 'snapshot', 'sources'):
         raise ValueError('Core query projection must be interface, snapshot or sources')
-    if projection != 'interface' and (within or script is not None):
-        raise ValueError('source projections require the public Core query route')
+    if projection != 'interface' and within:
+        raise ValueError('--within requires the interface projection')
     source = Path(source).resolve(strict=True)
+    roots = [Path(root).resolve(strict=True) for root in additional]
+    if engine == 'surface':
+        return request('provider-' + projection, path=source, additionalRoots=roots, within=within)
     executable = lake or os.environ.get('LAKE') or shutil.which('lake')
     resolved = shutil.which(str(executable)) if executable else None
     if not resolved:
         raise RuntimeError('Core declaration query requires pinned Lake; use --lake or LAKE')
     # Keep a Lake shim's basename: resolving an elan symlink invokes elan itself.
     executable = Path(resolved).absolute()
-    if script is not None and (within or engine != 'interpreted'):
-        raise ValueError('a source query script requires the ordinary interpreted route')
-    script = Path(script) if script is not None else CORE / 'tools/declarations.lean'
-    if not script.is_file():
-        raise RuntimeError('Core checked declaration query is unavailable in this checkout')
-    arguments = [executable, 'env', 'lean', '--run', script]
-    flag = '--within' if within else '--'+projection if projection != 'interface' else None
-    if flag:
-        arguments += ['--', flag]
-    arguments.append(source)
     if engine == 'compiled':
         dependency = 'declarations'
         arguments = [CORE / '.lake/build/bin/declarations']
-        if flag:
-            arguments.append(flag)
-        arguments.append(source)
+    else:
+        dependency = 'Vive.Core.Declarations'
+        arguments = [executable, 'env', 'lean', '--run', CORE / 'tools/declarations.lean', '--']
+    if within:
+        arguments.append('--within')
+    elif projection != 'interface':
+        arguments.append('--' + projection)
+    arguments.append(source)
+    arguments.extend(roots)
     if batch is not None:
         return batch.read(executable, dependency, arguments, source)
     with query_batch() as queries:

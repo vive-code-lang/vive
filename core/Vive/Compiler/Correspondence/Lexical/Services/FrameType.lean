@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Encoding
 import Vive.Compiler.Correspondence.Lexical.Services.Body
 
 /-! Interpret an ordinary supplied call through its declared inputs and

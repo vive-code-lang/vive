@@ -34,7 +34,7 @@ def Input.number (x other : Input) (dst : Option String) : Read String := do
       let place ← name (".".intercalate fields)
       if let some (.array ..) := (← typeOf place).bind (← read).calls.comparableSequence? then
         return place
-  let explicit := decimals (← read) x.term
+  let explicit := contextualFloat (← read) x.term
   if explicit || (Surface.Frame.decimalAtom? x.term).isSome then
     let target := (← dst.mapM floatPlace?).join
     if explicit then
@@ -58,13 +58,13 @@ def Input.pair (a b : Input) (dst : Option String := none) (compared := false)
   consumes [held]
   return (held.saved, y)
 
-def inputWords (xs : List Input) : Read (List String) := do
+def inputValues (xs : List Input) (operand : Input → Read String := Input.wordInput) : Read (List String) := do
   let ctx ← read
   let mut remaining := xs.countP fun x => ctx.editsInput x.term
   let mut reads := #[]
   for x in xs do
     if ctx.editsInput x.term then remaining := remaining - 1
-    reads := reads.push (← hold x.term (← x.wordInput) (remaining != 0))
+    reads := reads.push (← hold x.term (← operand x) (remaining != 0))
   consumes reads.toList
   return reads.toList.map (·.saved)
 

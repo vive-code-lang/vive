@@ -1,7 +1,7 @@
 # Use Vive from Python
 
-Use the `vive-compiler` wheel to check Core files, build packages that combine
-Surface and Core, or generate C for a host application. The distribution
+Use the `vive-compiler` wheel to run a standalone program, build packages
+that combine Surface and Core, or generate C for a host application. The distribution
 installs the `vive` Python module, a compiler executable, the Core standard
 library and the native runtime. Checking and C generation work offline with
 the wheel alone. To compile a native library, install Clang and a linker.
@@ -44,6 +44,42 @@ python -m vive --version
 The version includes the Git commit used to build the wheel. The installed
 `vive` command and `python -m vive` accept the same arguments. Use
 `python -m vive package --help` for the [package commands](../core/design/packages.md).
+
+## Run a standalone program
+
+Save this Surface module as `choice.vive`.
+
+```vive
+module choice;
+domain Count = 0..100;
+pub choose(first: Bool, x: Count, y: Count) -> Count {
+    if first { return x; }
+    return y;
+}
+```
+
+Use `--entry` and pass the values in declaration order after `--inputs`.
+
+```sh
+vive check choice.vive
+vive run choice.vive --entry choose --inputs false 34 52
+```
+
+The call returns `{"status":"ok","value":52}`. To compile an executable with
+those inputs fixed, run the following commands. The executable reports `52`
+in `rows[0].word`.
+
+```sh
+vive build choice.vive --entry choose --inputs false 34 52 -o choice
+./choice
+```
+
+`vive run choice.vive choose 0 34 52` calls the lowered Core procedure
+directly. Its integer result appears in `result`. Omit the procedure and
+arguments to run `main`. Use `vive surface check FILE` to see the source
+profile and `vive ssa FILE PROCEDURE` to inspect the checked graph.
+[Surface build and export](../surface/BUILDING.md) covers call and input
+forms. Run `vive --help` for commands available in the wheel.
 
 ## Look up a call
 
@@ -616,6 +652,10 @@ to `python -m vive.stage`. The depfile targets `OUTPUT/sources.cmake` and
 belongs on the generator machine. Declare the generated C and headers as
 additional outputs and use `restat = 1`.
 
+Adding a local `std/` file can replace a bundled import. CMake watches
+for that file. A depfile watches its nearest existing directory until
+the file exists, so adding other entries there can also trigger staging.
+
 ## Build and test the wheel
 
 From the repository root in a clean checkout, install the
@@ -639,9 +679,12 @@ runs the test outside the checkout on each native host before uploading the
 artifact. The three platform wheels share a Git version and include the
 Vive and Lean license notices.
 
-The wheel build uses `core/.lake/wheel` for the compiler. Generated programs
-use their package's build profile and C toolchain. For local iteration on
-uncommitted edits, add `-Cdev=true` to `pip wheel`. This skips compression
-and gives each build a unique version containing its base commit. Retain
-the edits to reproduce it. Use a clean, committed revision for release
-builds and distribute binaries through the [artifact workflow](../docs/artifacts/README.md).
+For local iteration, add `-Cdev=true` to `pip wheel`. Lake reuses the
+checkout’s compiled modules in `core/.lake/build` and rebuilds those affected
+by edits. The development wheel skips compression and gets a unique version
+containing its base commit. Keep your edits to reproduce it.
+
+Release wheels use a separate size-optimized build in `core/.lake/wheel`.
+Both kinds of wheel compile programs with the package’s build profile and C
+toolchain. Build releases from a clean, committed revision and distribute
+binaries through the [artifact workflow](../docs/artifacts/README.md).

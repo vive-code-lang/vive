@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Forms
 import Vive.Compiler.Correspondence.Framed.Branches
+import Vive.Surface.Frame.PlaceBinding
 
 /-! A half-open range reads the first endpoint before evaluating the
     second. Its visible binder is a fresh lexical place. A continue

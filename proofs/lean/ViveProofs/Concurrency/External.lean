@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Concurrency.External.Receipt
 import ViveProofs.Concurrency.External.Observed
 import ViveProofs.Concurrency.External.Custody
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 
 /-! # Local progress at foreign calls from a source entry
 
@@ -48,7 +50,7 @@ def certifyFiles (files : Vive.Source.Files) (name : String) : Result (PLift (Ve
     match roots : program.prepareRoots name with
     | .error why => .error why
     | .ok (p,deps) => do
-      let plan ← certify (Vive.Compiler.Inspect.declarations p) p name
+      let plan ← certify p.declarations p name
       return ⟨program,p,deps,loaded,roots,⟨plan⟩⟩
 
 end ViveProofs.Concurrency.External

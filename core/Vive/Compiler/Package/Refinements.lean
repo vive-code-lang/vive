@@ -1,48 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.ABI
 import Vive.ControlFlow.Reachable
 import Vive.Core.SSA.WordFacts
 import Vive.Core.StoredWordPlan
-import Lean.Data.Json.FromToJson
+import Vive.Compiler.Package.WordContract
 
 namespace Vive.Compiler.Package
 open Lean Core
-
-structure WordContract where
-  «when» : String
-  slot : Nat
-  low : Nat
-  high : Nat
-  wraps : Bool
-  guards : List (Nat × Nat)
-  deriving ToJson, FromJson
-
-structure CallContract where
-  name : String
-  site : String
-  ranges : List WordContract
-  split : Bool
-  spawn : Bool
-  deriving FromJson
-
-def WordContract.contains (r : WordContract) (lo hi : Nat) :=
-  if r.wraps then hi ≤ r.high || r.low ≤ lo else r.low ≤ lo && hi ≤ r.high
-
-/-- The host supplies raw words. Check the same interval and active constructor
-    that an admitted Core caller must establish statically. -/
-def WordContract.invalidInput (r : WordContract) : String :=
-  let word := s!"x{r.slot}"
-  let low := s!"{word} < UINT64_C({r.low})"
-  let high := s!"{word} > UINT64_C({r.high})"
-  let test := if r.low == 0 then high else if r.high == StoredWord.wordMax then low
-              else "(" ++ low ++ (if r.wraps then " && " else " || ") ++ high ++ ")"
-  String.intercalate " && " (r.guards.map (fun (i,tag) => s!"x{i} == UINT64_C({tag})") ++ [test])
-
-def WordContract.accepts (r : WordContract) (words : Array (Option UInt64)) : Bool := Id.run do
-  for (i,tag) in r.guards do
-    if words[i]?.join != some tag.toUInt64 then return true
-  let some value := words[r.slot]?.join | return false
-  return r.contains value.toNat value.toNat
 
 namespace Refinement
 
@@ -112,10 +75,10 @@ def query (own : Option CallContract) (n : Nat) (contracts : Contracts) : Instr 
   | _ => none
 
 def enforce (q : CheckedProc) (ctx : SSA.WordFacts.Context) (caps : Thunk (StoredWord.Plan q))
-    (contracts : Contracts) (pc : Nat) (c : CallContract) (edge : String) (actuals : List Nat)
+    (contracts : Contracts) (pc : Nat) (c : CallContract) (edge : String) (actuals : Array Nat)
     (cache : SSA.WordFacts.Cache) (r : WordContract) : Result SSA.WordFacts.Cache := do
   if r.when != edge then return cache
-  let (valid,next) := (prove q ctx caps contracts pc actuals.toArray r).run cache
+  let (valid,next) := (prove q ctx caps contracts pc actuals r).run cache
   if valid then return next
   throw s!"{q.decl.body[pc]!.location}: {c.site}: cannot establish {edge} word {r.slot} in {r.low}..{r.high}; use a checked conversion"
 
@@ -123,7 +86,7 @@ def checkAt (q : CheckedProc) (ctx : SSA.WordFacts.Context) (caps : Thunk (Store
     (contracts : Contracts) (own : Option CallContract) (pc : Nat) (cache : SSA.WordFacts.Cache) : Result SSA.WordFacts.Cache :=
   match query own q.decl.args.length contracts q.code[pc]! with
   | none => .ok cache
-  | some (c,edge,actuals) => c.ranges.foldlM (enforce q ctx caps contracts pc c edge actuals) cache
+  | some (c,edge,actuals) => c.ranges.foldlM (enforce q ctx caps contracts pc c edge actuals.toArray) cache
 
 end Refinement
 
@@ -139,12 +102,8 @@ def checkSplit (q : CheckedProc) (c : CallContract) (ctx : SSA.WordFacts.Context
 
 /-- An unchecked Core producer or consumer must establish the declared domain.
     Optional cross-package optimization summaries supply no admission authority. -/
-def checkRefinements (q : CheckedProc) (contracts : Std.HashMap String CallContract)
-    (authoredCore : Bool) (parallel : Bool) : Result Unit := do
+def checkRefinements (q : CheckedProc) (contracts : Refinement.Contracts) : Result Unit := do
   let own := contracts[q.decl.name]?
-  if let some c := own then
-    if parallel && !c.spawn then throw s!"{q.decl.location}: {c.site} requires a spawn effect"
-  unless authoredCore do return
   let ctx := SSA.WordFacts.contextOf q #[]
   let caps := Thunk.mk fun _ => StoredWord.analyze q true
   let mut cache : SSA.WordFacts.Cache := {}

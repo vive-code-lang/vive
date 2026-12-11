@@ -76,6 +76,7 @@ pub run(n:Number)->Number !{spawn} {
         source = (CASES / 'partition.vive').read_text()
         jobs = [line for line in source.splitlines() if '(spawn jobs' in line]
         reverse = source.replace('\n'.join(jobs), '\n'.join(reversed(jobs)))
+        reverse = reverse.replace('end := Number(data.len);', 'end:Number := data.len;')
         for form, partial in ((source, '71220008'), (reverse, '70223338')):
             rows = [
                 ((0, 1, 3), 'LLLJJJ 71223338 1 0 123'),

@@ -1,10 +1,10 @@
-"""Independent producer word layouts; actual Core/native execution is separate."""
+"""Callable word layouts and typed Reference observations."""
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import bind_inputs, Diagnostic, export, load, Provider
+from surface.tests.native import bind_inputs, Diagnostic, export, load, Provider, request
 
 HERE = Path(__file__).resolve().parents[1] / 'records/native-outcomes'
 
@@ -95,7 +95,23 @@ class NativeRecordOutcomes(unittest.TestCase):
                     input_formals=['v'+str(4+i) for i in range(width)], output_formals=['v0','v1','v2','v3']))
                 export(checked, 'mixed_input'); export(checked, 'mixed_input', calls='shared')
 
-    def test_standalone_compound_json_is_not_admitted(self):
+    def test_typed_run_reads_the_field_after_a_padded_outcome(self):
+        source = """module nested;
+pub domain Count = -128..127;
+pub record Pair { delta:Count; ready:Bool; }
+pub sum Reply { Empty, Value(Pair) }
+pub record State { reply:Reply; count:Count; }
+pub sample(ready:Bool) -> State {
+    if ready { return State(Value(Pair(-2,true)),19); }
+    return State(Empty(),19);
+}
+"""
+        for ready, reply in [(True, {"tag": "Value", "payload": [{"delta": -2, "ready": True}]}),
+                             (False, {"tag": "Empty", "payload": []})]:
+            run = request("run", path="nested.vive", source=source, entry="sample", inputs=[ready])
+            self.assertEqual(run["observation"], {"status": "ok", "value": {"reply": reply, "count": 19}})
+
+    def test_fixed_input_emission_requires_a_scalar_result(self):
         checked = load(HERE / 'source.vive')
         for entry in self.packet['entry_layouts']:
             with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:

@@ -17,6 +17,11 @@ def string? (obj : Json) (name : String) := (field? obj name).bind (·.getStr?.t
 
 def stringField (obj : Json) (name : String) : IO String := IO.ofExcept (obj.getObjValAs? String name)
 
+def typeJson : Ty → Json
+  | .result ok err => json [("Result",.arr #[typeJson ok,typeJson err])]
+  | .host n => json [("host",n)]
+  | ty => toJson ty.spelling
+
 private def safeInteger : Int := 2^53-1
 
 /-- Surface uses decimal strings for values outside the JSON safe integer range. -/

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Results.Flow
 import Vive.Compiler.Correspondence.Lexical.Layout
 
@@ -34,10 +35,9 @@ def block (r : Replies) (d : Shape) (ctx : Context) : (b : Block) → Result (PL
     return ⟨(Valid.select c y.down n.down).andThen b.down⟩
   | .inspect _ v arms bs tail => do
     let arg ← expression r d ctx v
-    let ps ← verifyAll (fun i => block r d (locals arms ctx arg.range i) (bs i)) (List.finRange arms.size)
+    let ps ← Certification.indices fun i => block r d (locals arms ctx arg.range i) (bs i)
     let b ← block r d ctx tail
-    have all : ∀ i, Valid r d (locals arms ctx arg.range i) (bs i).run := fun i => ps.down i (List.mem_ofFn.mpr ⟨i,rfl⟩)
-    return ⟨(Valid.branches arg all).andThen b.down⟩
+    return ⟨(Valid.branches arg ps.down).andThen b.down⟩
   | .loop _ test body tail => do
     let c ← expression r d ctx test
     let a ← block r d ctx body

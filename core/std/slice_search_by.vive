@@ -1,5 +1,5 @@
-private record SliceSearch<T> anchored slice<T> base:word remaining:word found:word
-private record SearchProbe<T> anchored slice<T> base:word middle:word remaining:word
+private record SliceSearch<T> anchored slice<T> base remaining found:word
+private record SearchProbe<T> anchored slice<T> base middle remaining:word
 
 places: word
 

@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Predicates
 import Vive.Compiler.Correspondence.Framed.Captured
 import Vive.Compiler.Correspondence.Framed.Conditions
+import Vive.Surface.Bounds
 
 /-! Interpret each word test in a condition by the unsigned relation
     written in its source expression. A scalar in condition position

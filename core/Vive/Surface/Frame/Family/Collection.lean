@@ -40,14 +40,16 @@ def targets (row : String) : Array String := Id.run do
   if head == "for" then
     return ((Pass.finish traversal c).toOption.map Prod.fst).getD #[]
   if head == "static" then
-    if second == "let" then return #[word (start+2)]
+    if FamilyDirective.operation ts start == "let" then
+      return #[word (FamilyDirective.bindingHead ts start).1]
     if Logical.Calls.loopHead ts[start]! ts[start+1]? then
       let .ok (b,_) := Pass.finish (Family.binders true <* Surface.expect "in") { c with pos := start+2 } | return #[]
       return b.names
     return #[]
   if head == "using" then
-    let pos := if second == "on" && word (start+2) == "fail" then start+3 else start+1
+    let pos := Logical.Layout.Line.usingName ts start
     return if ["=",":=",":"].contains (word (pos+1)) then #[word pos] else #[]
+  if (Logical.typedInitializer? ts start).isSome then return #[head]
   if head == "place" then return if word (start+2) == "=" then #[second] else #[]
   if head != "let" && Logical.Calls.reserved.contains head then return #[]
   let first := if head == "let" then start+1 else start

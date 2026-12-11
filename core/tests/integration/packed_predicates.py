@@ -11,15 +11,15 @@ def check_packed(core, out):
     wrap = (1 << 64) - 1
     source = Path(__file__).with_name("packed_predicates.vive")
 
+    subprocess.run([core / ".lake/build/bin/nativeC", "export-many", source, out,
+                    "--public-prefix", "vive_predicate_"], check=True)
+    library = out / "packed.so"
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-fPIC", "-shared",
+                    "-I", core / "runtime", *sorted(out.glob("vive_predicate_*.c")), "-o", library], check=True)
+    packed = ctypes.CDLL(str(library))
+
     def load(name, inputs, outputs):
-        c = out / (name + ".c")
-        lib = out / (name + ".so")
-        with c.open("w") as file:
-            subprocess.run([core / ".lake/build/bin/nativeC", "export", source, name, "vive_probe"],
-                           check=True, stdout=file)
-        subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-fPIC", "-shared",
-                        "-I", core / "runtime", c, "-o", lib], check=True)
-        fn = ctypes.CDLL(str(lib)).vive_probe
+        fn = getattr(packed, "vive_predicate_" + name)
         fn.restype = ctypes.c_bool
         fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t] + [word] * inputs + [ctypes.POINTER(word)] * outputs
         return fn

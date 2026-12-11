@@ -2,7 +2,7 @@
 import Vive.Core.IR.Bank
 import Vive.Core.IR.Grants
 import Vive.Std.Operations
-import Vive.Std.Model
+import Vive.Std.Rules
 
 namespace Vive.Core.IR
 

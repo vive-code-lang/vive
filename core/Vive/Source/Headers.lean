@@ -1,32 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.FrameInterface
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Bodies
 import Vive.Source.Headers.Dimensions
+import Vive.Surface.Frame.Family.LiteralTable
 import Vive.Surface.Frame.VariantCodes
 
 /-! Bind a module's declarations in source order before elaborating
     bodies. The lexical scope changes at each header. The body pass
     uses two caches keyed by the original header line number. -/
 namespace Vive.Source
-
-/-- Public declarations in this file and the scope for names imported here.
-    Keep them separate so local declarations take effect in source order. -/
-structure InputTemplates where
-  own : Surface.Frame.DeclarationFamilies := {}
-  imports : Surface.Frame.TemplateScope := {}
-
-def InputTemplates.lookup (s : InputTemplates) : Surface.Frame.InputLookup := fun name =>
-  if name.startsWith ".." then ((s.own[name]?).bind (·.inputs?)).map Except.ok else
-  let key := Surface.Frame.Logical.publicKey name
-  match s.imports.lookup? key with
-  | some row => some <| row.inputs?.elim (.error s!"unresolved signature '{name}' from '{row.file}'") .ok
-  | none =>
-    match s.imports.published.providers key with
-    | a :: b :: _ => some (.error s!"ambiguous signature '{name}' from '{a.file}' and '{b.file}'")
-    | _ => none
-
-def InputTemplates.reader (s : InputTemplates) : Surface.Frame.InputScope := {inherited? := some s.lookup}
 
 /-- Lexical names available before a file's first header. -/
 structure HeaderBindings where

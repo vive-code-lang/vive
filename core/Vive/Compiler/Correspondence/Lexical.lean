@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Correctness
-import Vive.Compiler.Correspondence.Values
+import Vive.Compiler.Correspondence.Values.Lowering
 
 /-! Read the resolved lexical body and validate it against the selected
     worker. Positions suggested by lowering guide the search. The

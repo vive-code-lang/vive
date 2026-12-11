@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.C.Views.Preheader.Model
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Occupancy
@@ -99,12 +100,8 @@ structure Ready (f : Member p texts) (pc : Nat) (g : Guard) : Prop where
   count : valid f pc g.count
   after : ∀ c ∈ g.after, prepared f pc c
 
-private def all? {r : α → Prop} (check : ∀ e, Option (PLift (r e))) : (es : List α) → Option (PLift (∀ x ∈ es, r x))
-  | [] => some ⟨by simp⟩
-  | e::tail => do return ⟨List.forall_mem_cons.mpr ⟨(← check e).down,(← all? check tail).down⟩⟩
-
 def ready? (g : Guard) : Option (PLift (Ready f pc g)) := do
   if fresh : f.worker.vars.all (·.name != "laps") then
-    return ⟨fresh,(← all? (test? f pc false) g.before).down,(← count? f pc g.count).down,(← all? (after? f pc) g.after).down⟩
+    return ⟨fresh,(← Certification.all (test? f pc false) g.before).down,(← count? f pc g.count).down,(← Certification.all (after? f pc) g.after).down⟩
   none
 end Vive.Core.Native.ViewC.Group.Preheader

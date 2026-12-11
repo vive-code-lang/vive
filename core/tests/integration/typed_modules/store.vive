@@ -82,7 +82,7 @@ empty:
 
 fn bump(edit revision:word) {
   guard revision != 0;
-  revision = revision +% 1;
+  revision +%= 1;
 }
 
 fn edit_item(edit item:Item<owner>) -> revision:word {

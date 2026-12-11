@@ -2,6 +2,7 @@
 import Vive.Core.Native.ObjectC.Managed.Pair
 import Vive.C.Objects.Managed.Export
 import Vive.Compiler.Rendered.Objects
+import Vive.Compiler.Rendered.Emitted
 
 namespace Vive.Compiler.Rendered.ObjectStorage
 open Core
@@ -48,8 +49,8 @@ private def validation {a : C.Service.Body.Definitions → Type} (test : ∀ ds,
 def profiles (root : String) (u : C.TranslationUnit) {a : C.Service.Body.Definitions → Type}
     (test : ∀ ds,Result (a ds)) : Result (Profiles u a) := do
   let base ← test (C.Objects.Managed.parse u ordinary)
-  let visit (cfg : Profile) := (validation test base cfg).mapError (fun e => Reference.FrameOccupancy.Composition.Failure.mk root none e)
-  let proof ← (Native.ObjectC.visit visit Profile.all).mapError (·.reason)
+  let visit (cfg : Profile) := (validation test base cfg).mapError (fun e => Certification.Failure.mk root none e)
+  let proof ← (Certification.all visit Profile.all).mapError (·.reason)
   return ⟨base,fun cfg => proof.down cfg cfg.listed⟩
 
 def inspect (p : Checked) (root : String) (u : C.TranslationUnit) (sym : String) (xs : List UInt64) (fuel := 100000) :

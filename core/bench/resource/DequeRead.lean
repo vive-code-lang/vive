@@ -1,17 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check
-import Vive.Frontend
+import Vive.Compiler.Load
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
 
 open Vive.Core Vive.Core.Reference
 
-private def load (supplied : Vive.Source.Texts := []) : IO (Program × Checked) := do
-  let source ← IO.ofExcept (Vive.Frontend.fromFiles (← Vive.Source.load "std/owned_deque.vive" supplied))
-  return (source.program, ← IO.ofExcept (check source.program))
+private def load (supplied : Vive.Source.Texts := []) : IO Checked := do
+  IO.ofExcept (Vive.Compiler.fromFiles (← Vive.Source.load "std/owned_deque.vive" supplied))
 
-private def requireFrame (source : Program) (p : Checked) (name : String) : IO Unit := do
-  let cert ← IO.ofExcept ((FrameOccupancy.Composition.certify source p name).mapError reprStr)
+private def requireFrame (p : Checked) (name : String) : IO Unit := do
+  let cert ← IO.ofExcept ((FrameOccupancy.Composition.certify p.declarations p name).mapError reprStr)
   IO.println s!"{name} frame and origin proof across {cert.names}"
 
 private def probe (p : Checked) (name : String) (q : DequeRead.Ring) (i : UInt64)
@@ -27,9 +26,9 @@ private def probe (p : Checked) (name : String) (q : DequeRead.Ring) (i : UInt64
   IO.println s!"{name} index {i} returned {repr id}"
 
 def main : IO Unit := do
-  let (source,p) ← load
+  let p ← load
   for name in ["deque_get","deque_front","deque_back","deque_pop_front","deque_pop_back"] do
-    requireFrame source p name
+    requireFrame p name
   for (name,kind) in [("deque_get",DequeRead.Read.get),("deque_front",.front)] do
     let some cert := DequeRead.certify? p name | throw (IO.userError s!"{name}: no resident proof")
     unless cert.kind == kind do throw (IO.userError s!"{name}: wrong read operation")
@@ -60,10 +59,10 @@ def main : IO Unit := do
 
   -- Re-admit a broken helper. It keeps the right root and occupancy
   -- but selects another resident in that root.
-  let file ← IO.FS.realPath "std/owned_deque.vive"
+  let file ← IO.FS.realPath "std/deque_storage.vive"
   let text ← IO.FS.readFile file
-  let (badSource,bad) ← load [(file.toString,text.replace "pos -= cap" "pos = 1")]
-  requireFrame badSource bad "deque_get"
+  let bad ← load [(file.toString,text.replace "pos -%= cap" "pos = 1")]
+  requireFrame bad "deque_get"
   probe bad "deque_get" q 1 (some 73)
   unless (DequeRead.certify? bad "deque_get").isNone && (DequeRead.certify? bad "deque_front").isNone do
     throw (IO.userError "wrong resident survived the exact read certificate")

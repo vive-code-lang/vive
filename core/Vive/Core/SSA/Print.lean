@@ -3,6 +3,11 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.SSA
 
+def slotName (slots : Array Slot) (i : Nat) : String :=
+  match slots[i]? with
+  | some slot => slot.name
+  | none => toString i
+
 def valueName (slot : Nat → String) : Value → String
   | .input i => "%" ++ slot i
   | .result pc i ok => s!"%{slot i}.{pc}.{if ok then "ok" else "err"}"
@@ -53,7 +58,7 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
     failed proof or emitted branch can be traced to the same instruction. -/
 def Graph.format (g : Graph) (decl : Proc) : String := Id.run do
   let slots := decl.slots.toArray
-  let slot := fun i => (slots[i]?).elim (toString i) (·.name)
+  let slot := slotName slots
   let name := valueName slot
   let mut params : Std.HashMap Nat (List String) := {}
   for p in g.parameters do

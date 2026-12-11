@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Expression
+import Vive.Core.Optimize.Loops.Lanes.Terms
 
 namespace Vive.Core.Loops.Lanes
 
@@ -45,7 +45,7 @@ def Body.wordStore? (body : Body) : Option (Span × Value) := do
   let (span,cell) ← body.singleStore?
   let .binary .band a b ← body.node? cell | none
   let mask := Value.literal span.layout.maxValue
-  let field ← if b == mask then some a else if a == mask then some b else none
+  let field ← mask.other? a b
   let .binary .shr word pos ← body.node? field | none
   guard (body.wordPosition span pos)
   return (span,word)

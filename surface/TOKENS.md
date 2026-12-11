@@ -25,6 +25,48 @@ typical shared success. Cost per acceptance captures expensive repairs and
 unsuccessful work across the cohort. Zero accepted tasks or incomplete usage
 makes that cost undefined. Report the known subtotal and the missing receipt.
 
+## Compare source across revisions
+
+Run the [source counter](authoring/source_tokens.py) from the repository root
+with the [authoring dependencies](authoring/requirements.txt) installed. For
+example, compare the standard libraries at the last two commits.
+
+```sh
+python3 surface/authoring/source_tokens.py HEAD~1 HEAD core/std surface/std --exclude core/std/tests
+```
+
+Choose files or directories to include, or omit them to count all regular
+`.vive` files. The command reads both commits without changing the checkout.
+It tokenizes each complete file separately, including comments and imports,
+with `cl100k_base` and `o200k_base`.
+
+To measure a syntax change, use `--omit-comments`. To separate fixed data
+from program logic, also name the literal tables to exclude. For example,
+compare the SHA-512 implementation with and without its round constants.
+
+```sh
+python3 surface/authoring/source_tokens.py HEAD~1 HEAD core/std/sha512_rounds.vive --omit-comments
+python3 surface/authoring/source_tokens.py HEAD~1 HEAD core/std/sha512_rounds.vive --omit-comments --omit-tables sha512_constant
+```
+
+The [lexical filter](authoring/source_text.py) removes `#` and `//` line
+comments and non-nested `/* … */` blocks. It preserves quoted strings,
+backtick operands and ordinary blank lines. It treats rows starting with a
+single `|` and rows indented under `instructions` or `asm fragment` as
+literal assembly, preserving operands such as `#32`. It normalizes line
+endings and drops rows containing only a comment. Table
+exclusion matches a top-level `table NAME TYPE` through `end`, including
+private and policy tables. It keeps the declaration and `end`. Check
+`omitted_tables` for the number matched on each side. Generated tables
+and inline literals remain in the count.
+
+In the JSON report, `matched` totals the paths present in both commits.
+`changed` gives both counts for each edited file. Moves appear in `added`
+and `removed`. Count any new helpers required by the same task and examine
+each increase. Check both versions against the same expected behavior before
+attributing a size difference to the language. This comparison measures
+authored source and excludes model usage.
+
 ## Generation and repair results
 
 In the public scalar pilots, `claude-opus-5-5` at max effort solved all six

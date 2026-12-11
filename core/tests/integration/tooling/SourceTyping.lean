@@ -1,6 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Load
+import Vive.Core.KeyLower
+import Vive.Core.Typing.Rules
 import Vive.Surface.Annotation.Decision
-import Vive.Compiler.Correspondence
+import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Whole
 
 /-! Optional inventory. Run from core/ so the default root is the checkout.
     Included files contain a brace-module header. Admission uses the ordinary

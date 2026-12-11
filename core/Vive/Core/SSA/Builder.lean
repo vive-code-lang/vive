@@ -1,94 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
 import Vive.Core.SSA.IR
-import Vive.Core.SSA.Search
+import Vive.Core.SSA.Index
 import Vive.Core.ValueInputs
-import Vive.ControlFlow
+import Vive.ControlFlow.Reachable
 
 /-! Index the definitions and predecessor edges used to name frame values. -/
 namespace Vive.Core.SSA.Builder
-
-inductive Definition where
-  | value (v : Value)
-  | copy (source : Nat)
-  deriving Inhabited
-
-structure SlotEffect where
-  read : Bool := false
-  yes : Option Definition := none
-  no : Option Definition := none
-
-private abbrev Changes := List (Nat × Definition)
-
-private abbrev effectsOf (reads : List Nat) (yes no : Changes) (i : Nat) : SlotEffect :=
-  ⟨reads.contains i, yes.lookup i, no.lookup i⟩
-
-private abbrev Slots (reads : List Nat) (yes no : Changes) :=
-  {table : Std.HashMap Nat SlotEffect // ∀ i, table.getD i {} = effectsOf reads yes no i}
-
-private theorem contains_insert (reads : List Nat) (i j : Nat) :
-    (reads.insert i).contains j = (i == j || reads.contains j) := by
-  exact Bool.eq_iff_iff.mpr (by simp [List.mem_insert_iff,eq_comm (a:=j) (b:=i)])
-
-private def Slots.read (s : Slots reads yes no) (i : Nat) : Slots (reads.insert i) yes no :=
-  ⟨s.val.insert i {s.val.getD i {} with read := true}, by
-    intro j
-    simp only [Std.HashMap.getD_insert,s.property,effectsOf,contains_insert]
-    by_cases h : i = j
-    · subst j; simp
-    · simp [h]⟩
-
-private def Slots.write (s : Slots reads yes no) (ok : Bool) (i : Nat) (v : Definition) :
-    Slots reads (if ok then (i,v)::yes else yes) (if ok then no else (i,v)::no) :=
-  let entry := s.val.getD i {}
-  ⟨s.val.insert i (if ok then {entry with yes := some v} else {entry with no := some v}), by
-    intro j
-    simp only [Std.HashMap.getD_insert,entry,s.property,effectsOf]
-    by_cases h : i = j
-    · subst j; cases ok <;> simp
-    · have h' : (j == i) = false := by simp [Ne.symm h]
-      cases ok <;> simp [h,h',List.lookup_cons]⟩
-
-structure SiteEffects where
-  reads : List Nat := []
-  success : List (Nat × Definition) := []
-  refusal : List (Nat × Definition) := []
-  private slots : Option (Slots reads success refusal) := none
-  deriving Inhabited
-
-private def wide (arity : Nat) : Bool := arity ≥ 64
-
-/-- Wide calls query the same slots for read insertion, reaching definitions
-    and operand binding. Short instructions keep their ordered lists alone. -/
-def SiteEffects.start (width : Nat) : SiteEffects :=
-  { slots := if wide width then some ⟨.emptyWithCapacity width, by simp [effectsOf]⟩ else none }
-
-abbrev SiteEffects.withSlot (s : SiteEffects) (i : Nat) (f : SlotEffect → α) := f (effectsOf s.reads s.success s.refusal i)
-
-@[inline] private def indexedSlot (s : SiteEffects) (i : Nat) (f : SlotEffect → α) :=
-  match s.slots with
-  | none => s.withSlot i f
-  | some t => f (t.val.getD i {})
-
-@[csimp] private theorem slot_eq : @SiteEffects.withSlot = @indexedSlot := by
-  funext α s i f
-  unfold indexedSlot
-  cases s.slots with
-  | none => rfl
-  | some t => exact congrArg f (t.property i).symm
-
-def SiteEffects.read (s : SiteEffects) (i : Nat) :=
-  {s with reads := if s.withSlot i (·.read) then s.reads else i :: s.reads, slots := s.slots.map (Slots.read · i)}
-
-def SiteEffects.write (s : SiteEffects) (ok : Bool) (i : Nat) (v : Definition) :=
-  if ok then {s with success := (i,v) :: s.success, slots := s.slots.map (Slots.write · true i v)}
-  else {s with refusal := (i,v) :: s.refusal, slots := s.slots.map (Slots.write · false i v)}
-
-def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
-  match exit with
-  | .success => s.withSlot i (·.yes)
-  | .refusal => s.withSlot i (·.no)
-  | .preflight => none
 
 /-- Size, alignment and view stride can change when a generic body is
     specialized. Only an explicit word assignment promises a stable literal. -/
@@ -104,7 +21,7 @@ private structure Retained where
 private abbrev retain (_width : Nat) (positions : List Nat) : Retained := ⟨positions.contains⟩
 
 private def retainedSet (width : Nat) (positions : List Nat) : Retained :=
-  if wide width && !positions.tail.isEmpty then
+  if SiteEffects.wide width && !positions.tail.isEmpty then
     let set := Std.HashSet.ofList positions
     ⟨set.contains⟩
   else retain width positions
@@ -156,15 +73,6 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     | .lit _ => s
   return op.foldOperands {} slot word
 
-structure CFG where
-  entry : Array Bool
-  fixedInputs : Array Bool
-  effects : Array SiteEffects
-  predecessors : Array (List Edge)
-  sharedIncoming : Array Edge
-  heads : Array Nat
-  writes : Array (Array (Nat × Definition))
-
 /-- Entry slots whose names survive every indexed write. -/
 def unchangedInputs (entry : Array Bool) (effects : Array SiteEffects) : Array Bool := Id.run do
   let mut fixed := entry
@@ -213,10 +121,6 @@ def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array Si
   let fixed := unchangedInputs entry effects
   let incoming := sharedEdges code.size preds effects
   return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
-
-/-- Find the last write before a use, within its own basic block. -/
-def CFG.localWrite? (cfg : CFG) (head pc slot : Nat) : Option (Nat × Definition) :=
-  latest? cfg.writes[slot]! head pc
 
 def returned (d : Proc) : Core.Instr → List Nat :=
   let formals := d.args.zipIdx

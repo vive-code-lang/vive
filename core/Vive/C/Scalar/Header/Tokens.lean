@@ -1,14 +1,43 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Header
+import Vive.C.Scalar.Lexer
 
 /-! Select the complete function and check its declaration before
 passing the body tokens to the corresponding statement reader. -/
-namespace Vive.C.Scalar.Header
+namespace Vive.C.Scalar
+
+/-- Consume a complete token prefix in one pass, returning the original suffix. -/
+def Tokens.dropPrefix? : Tokens → Tokens → Option Tokens
+  | ts, [] => some ts
+  | tok :: ts, want :: more => if tok == want then Tokens.dropPrefix? ts more else none
+  | [], _ => none
+
+namespace Header
+
+def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :
+    List String → Option String
+  | [] => if stack.isEmpty then some (String.intercalate "\n" selected.reverse) else none
+  | line :: lines => do
+    if let some b := condition line then return ← preprocessing condition (b :: stack) selected lines
+    match line with
+    | "#else" =>
+      let b :: outer := stack | none
+      preprocessing condition ((!b) :: outer) selected lines
+    | "#endif" =>
+      let _ :: outer := stack | none
+      preprocessing condition outer selected lines
+    | _ =>
+      guard (!line.startsWith "#")
+      preprocessing condition stack (if stack.all id then line :: selected else selected) lines
+
+def source (condition : String → Option Bool) (header name : String) (returnType := "uint64_t") : Option String := do
+  let lines := header.splitOn "\n"
+  let start := s!"static inline {returnType} {name}("
+  let body := lines.dropWhile (!·.startsWith start)
+  let (chunk,closing::_) := body.span (· != "}") | none
+  preprocessing condition [] [] (chunk ++ [closing])
 
 def consume (text : String) (tokens : Tokens) : Option Tokens := do
-  let shape ← Lexer.tokenize text
-  guard (tokens.take shape.length == shape)
-  return tokens.drop shape.length
+  tokens.dropPrefix? (← Lexer.tokenize text)
 
 def complete (text : String) (tokens : Tokens) : Option Unit := do
   let tail ← consume text tokens
@@ -20,4 +49,5 @@ def functionTokens (header name params : String) (returnType := "bool")
   let ts ← Lexer.tokenize text
   consume ("static inline " ++ returnType ++ " " ++ name ++ "(" ++ params ++ ") {") ts
 
-end Vive.C.Scalar.Header
+end Header
+end Vive.C.Scalar

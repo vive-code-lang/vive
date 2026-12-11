@@ -1,5 +1,4 @@
-import owned_vector.vive
-import compaction.vive
+imports owned_vector compaction
 
 # The scan owns the backing. Only the selected interval can supply a visit.
 resource VectorRetain<T> cursor:compact<T> left:word

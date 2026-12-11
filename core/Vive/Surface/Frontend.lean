@@ -3,8 +3,10 @@ import Vive.Surface.ModuleGraph.Capture
 import Vive.Surface.Resolve
 import Vive.Surface.Profiles.FailureScopes
 import Vive.Surface.Pipeline
+import Vive.Surface.Pipeline.Lower
+import Vive.Surface.Profiles
 import Vive.Surface.Operations
-import Vive.Surface.Provider.Json
+import Vive.Surface.Provider.Options
 import Vive.Surface.Ownership.TerminalTails
 
 namespace Vive.Surface
@@ -41,7 +43,7 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
   let operationOptions := Operations.Options.ofWire options.features options.providerOptions
   let ops ← Operations.checkModule entry.label entry.parsed provider operationOptions
   if let some operations := ops then
-    let pipeline : Pipeline := {units, checked := {types := {},functions := #[]}, providers := {}, ownership := #[]}
+    let pipeline : Pipeline := {units, checked := {types := {},functions := #[]}, providers := {}, ownership := {}}
     return {toPipeline := pipeline, graph, linked := default, provider, operations := some operations}
   let mode := if options.profile == some "control" then
     Profiles.Mode.control ((options.providerOptions.getObjValAs? Bool "experimentalByteViews").toOption.getD false)

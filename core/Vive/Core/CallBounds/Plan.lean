@@ -1,8 +1,9 @@
-import Vive.Core.Clamped
+import Vive.Core.Clamped.Plan
 import Std.Data.HashMap.Lemmas
 import Vive.Core.OwnerCapacity.Plan
-import Vive.Core.ReferenceHistory
+import Vive.Core.CallArity
 import Vive.Core.ConservedBounds
+import Vive.Core.Range.Select
 
 namespace Vive.Core.CallBounds
 open Reference

@@ -37,7 +37,7 @@ def sibling_files(work):
     body = "fn client(x:word) -> y:word = next(read(x)?)?\n"
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
     # Code names and instruction labels can spell directives at the left margin.
-    (pkg / "channel.vive").write_text("""codes Width = Only
+    (pkg / "channel.vive").write_text("""codes Width = echo
 codes Plain
 codes Width
 imports Next echo
@@ -445,6 +445,11 @@ fn probe() -> n:word
     for n, token in ((2**64 - 1, "word.max"), (63, "63")):
         (owner / "lib.vive").write_text(body.replace("word.max", token))
         invoke(bridge, "pack", "-o", archive)
+        # Native fault recovery uses the record's empty value. Both archives
+        # must agree when it is introduced or its field defaults change.
+        manifest.write_text(packed)
+        invoke(app, error="duplicate visible declaration type/")
+        invoke(prior, "pack", "-o", work / "prior.vpkg")
         for route in (source, packed):
             manifest.write_text(route)
             assert invoke(app, "run", "--entry", "probe")["result"] == n ^ 8
@@ -454,6 +459,7 @@ fn probe() -> n:word
     (app / "lib.vive").write_text(client)
     (owner / "lib.vive").write_text(plain)
     invoke(bridge, "pack", "-o", archive)
+    invoke(prior, "pack", "-o", work / "prior.vpkg")
     invoke(app, error="provide an initial value")
 
     # This peer can inspect the outer product while its child stays opaque.
@@ -890,6 +896,24 @@ end
     assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 8
 
 
+def shared_numeric_predicate(work):
+    """The same nominal specialization is private in both calling units."""
+    pkg = package(work, "compare", """module order;
+pub domain Digit = 0..9;
+pub less[T](a:T,b:T)->Bool { return a<b; }
+pub below(a:Digit,b:Digit)->Bool { return less(a,b); }
+""", module="order")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="range"\nsurface=["range.vive"]\n')
+    (pkg / "range.vive").write_text("""module range;
+import order as o;
+pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
+""")
+    run = ("run", "--entry", "range.inside", "--inputs")
+    assert invoke(pkg, *run, "4")["result"] == 1
+    assert invoke(pkg, *run, "2")["result"] == 0
+
+
 def logical_ambiguity(work):
     source = "module m; pub f(x:Bool)->Bool { return x; }"
     package(work, "one", source, module="m")
@@ -1029,6 +1053,7 @@ if __name__ == "__main__":
         projected_inputs(Path(d))
         conversion_input(Path(d))
         scope(Path(d))
+        shared_numeric_predicate(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))
         open_receiver(Path(d))

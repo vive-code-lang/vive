@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical
+import Vive.Surface.Frame.Logical.Exits
 import ViveProofs.Parser.Headers.Source
 import ViveProofs.CoreSyntax.Types.Declaration
 
@@ -46,18 +47,28 @@ theorem release_mem (h : Header) (fields : List String) :
   · rintro ⟨⟨x,mem,taken,rfl⟩,no⟩
     exact ⟨x,mem,no,taken,rfl⟩
 
-/-- A change to the written operands requires the successful exit
-    and all of its explicitly required prefix. -/
+/-- Completion requires the success exit and every required value.
+    It appends just enough declared defaults to fill the result list. -/
 theorem completion_requires_success (x : LogicalExits) (ok : Bool) (es : List Vive.Surface.Expr)
     (changed : x.complete ok es ≠ es) :
-    ok = true ∧ es ≠ [] ∧ es.length + x.resultDefaults.length = x.success.length := by
-  cases es with
-  | nil => contradiction
-  | cons e es =>
-    by_cases h : x.canComplete ok (e::es).length
-    · simp only [LogicalExits.canComplete, Bool.and_eq_true, beq_iff_eq] at h
-      exact ⟨h.1.1,by simp,h.2⟩
-    · exact (changed (by rw [LogicalExits.complete,if_neg h])).elim
+    ok = true ∧ es ≠ [] ∧ es.length < x.success.length ∧
+      x.success.length ≤ es.length + x.resultDefaults.length ∧
+      (x.complete ok es).length = x.success.length := by
+  cases ok <;> cases es <;>
+    simp [LogicalExits.complete, LogicalExits.defaultsAfter, Vive.Surface.Frame.defaultSuffix] at changed ⊢
+  obtain ⟨nonempty, enough, used, _⟩ := changed
+  simp [nonempty, enough, Nat.not_le.mpr used]
+  omega
+
+/-- On a nonempty return, the written operands precede the final
+    literals in declaration order. -/
+theorem completion_suffix (x : LogicalExits) (e : Vive.Surface.Expr) (rest : List Vive.Surface.Expr)
+    (enough : x.success.length - (e :: rest).length ≤ x.resultDefaults.length) :
+    x.complete true (e :: rest) = (e :: rest) ++
+      (x.resultDefaults.drop (x.resultDefaults.length - (x.success.length - (e :: rest).length))).map
+        (Vive.Surface.Frame.defaultLiteral e.site) := by
+  simp only [LogicalExits.complete, LogicalExits.defaultsAfter, Vive.Surface.Frame.defaultSuffix, enough, ↓reduceIte]
+  by_cases empty : x.resultDefaults = [] <;> simp [empty]
 
 theorem Exits.clear_success (h : Exits source m q out) :
     n ∈ out.clearSuccess ↔ n ∈ namesWith source.inputs "take" ∧ n ∉ out.success := by

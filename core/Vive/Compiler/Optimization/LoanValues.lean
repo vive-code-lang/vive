@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Optimize.Borrows
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.Operands
 
 /-! A borrowed reference and a projected value both preserve a
 selection from their root. The path must use the matching indirection
