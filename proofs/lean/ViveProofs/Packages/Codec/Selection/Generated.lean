@@ -18,8 +18,8 @@ private theorem mapM_rows (xs : List α) (pick_ : α → Result β) (f : β → 
     cases pick_ x <;> cases xs.mapM pick_ <;> rfl
 
 private theorem clones (tokens : Headers p) (named : List (ProcInstance × String)) :
-    (named.mapM fun (inst,symbol) => clone (graph p) named spare inst symbol key) =
-      (named.mapM fun (inst,symbol) => clone p named spare inst symbol key).map (List.map template) := by
+    (named.mapM fun (inst,symbol) => clone (.build (graph p) named key) spare inst symbol) =
+      (named.mapM fun (inst,symbol) => clone (.build p named key) spare inst symbol).map (List.map template) := by
   rw [←mapM_rows]
   apply congrArg (fun read => named.mapM read)
   funext pair
@@ -56,7 +56,7 @@ theorem expanded (d : Proc) : Admission.expandInput true (template d) = Admissio
     cases h : d.byteMap
     · simp [h] at flags
     · have no : d.floatFamily = false := by simpa using flags.2
-      simp [Admission.expandInput,procedure,h,no]
+      simp [Admission.expandInput,Admission.initialFrame,procedure,h,no]
   · rfl
 
 private theorem inputs (ds : List Proc) :
@@ -92,7 +92,8 @@ theorem generated (tokens : Headers p) (all : List ProcInstance) :
   intro x y equal
   simp only [data,Prod.mk.injEq] at equal
   obtain ⟨checked,named,keys,priv⟩ := equal
-  simp only [ConcreteImage.prune,checked,named,keys,priv]
+  unfold ConcreteImage.named at named
+  simp only [ConcreteImage.prune,ConcreteImage.named,InstanceNames.lookup,checked,named,keys,priv]
 
 theorem lower (tokens : Headers p) (entry : String) : lowerKeys (graph p) entry = lowerKeys p entry := by
   simp only [lowerKeys,concrete,generated tokens]

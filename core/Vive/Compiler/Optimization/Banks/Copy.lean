@@ -8,7 +8,6 @@ saved-word stack even when the input and output ranges overlap. -/
 namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 open Interleaving (hit)
-open BankLifetime (overlay epoch physical_at)
 variable {id : Nat} {fresh : Array UInt64}
 variable {s : Slots} {ls : Rows} {dst src : Nat} {off start n : Arg}
 abbrev Payload := Nat × Array UInt64
@@ -125,7 +124,7 @@ theorem copy_tick (site : a.proc.code[pc]? = some (.step (.bank (.copy dst off s
     | some v =>
       rcases v with ⟨id,cells⟩
       obtain ⟨_,owns,_⟩ := ranges x
-      have inside : dst < (physical s ls).length := by simpa [physical] using d
+      have inside : dst < (physical s ls).length := by simpa using d
       simp [copySlots,copyRows,patched,d,owns,inside,state,atFrame,pure,Except.pure,bind,Except.bind,Except.toOption]
 
 end Vive.Compiler.Optimization.Banks

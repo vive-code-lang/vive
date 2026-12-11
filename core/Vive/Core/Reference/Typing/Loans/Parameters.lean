@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Typing.Loans.Formals
 import Vive.Core.Reference.Typing.Collections
 import Vive.Core.Reference.Typing.Dense
+import Vive.Core.IR.Object.Proof
 
 /-! Typing excludes any replacement, move or disposal of a live borrowed formal. -/
 namespace Vive.Core.Reference.Typed.Loans

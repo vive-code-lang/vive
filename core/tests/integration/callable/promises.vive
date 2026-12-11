@@ -1,16 +1,20 @@
 interface Read
-  type Item
-  fn item [deadlock_free](self:ref<Self>) -> value:ref<Item>@self
+  fn version [deadlock_free](self:&Self, id:word) -> :word
 
-record Cell<T> payload:T
+record Cell<T> version:word payload:T
 
-fn payload<U>(x:ref<Cell<U>>) -> value:ref<U>@x = &x.payload
-
+fn current<U>(x:&Cell<U>, id:word) -> :word = x.version
 impl<T> Read for Cell<T>
-  type Item = T
-  item = payload
+  version = current
 
-fn helper(x:ref<Cell<word>>) -> value:ref<word>@x = &x.payload
-fn special(x:ref<Cell<word>>) -> value:ref<word>@x = helper(x)?
+extern c threadsafe acquire(id:word) = external_lock effect lock.acquire@id
+extern c threadsafe release(id:word) = external_unlock effect lock.release@id
 
-bind payload<word> special
+fn helper(x:&Cell<word>, id:word) -> :word
+  invoke acquire(id)?
+  n = x.version
+  invoke release(id) either
+  return n
+
+fn locked(x:&Cell<word>, id:word) -> :word = helper(x,id)?
+bind current<word> locked

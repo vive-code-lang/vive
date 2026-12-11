@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Signature.Types
+import Vive.Source.Signature.Modes
 import Vive.Source.Clauses
 import Vive.SourceSlots
 
@@ -39,16 +39,16 @@ where
       else scan (if c == '<' then depth+1 else if c == '>' then depth-1 else depth) (w.push c) cs
 
 /-- In parentheses the last name supplies a group's type. A leading
-    `val` applies to the group and each `?` applies only to its own name.
+    mode applies to the group and each `?` applies only to its own name.
     A pending mode means the group still needs an annotation. -/
 def typedFields (pending : Option SlotMode) : List String → Result (List Formal)
   | [] =>
     if pending.isSome then throw "expected a type at the end of the slot group"
     else pure []
   | token :: rest => do
-    if token == "val" then
-      if pending.isSome then throw "expected a typed slot before 'val'"
-      return ← typedFields (some .value) rest
+    if let some mode := SlotMode.marker? token then
+      if pending.isSome then throw s!"expected a typed slot before '{token}'"
+      return ← typedFields (some mode) rest
     let mode := pending.getD .place
     if token.contains ':' then
       let .slot f ← field token mode | throw "use 'in' for frame groups and grants"

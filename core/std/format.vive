@@ -12,7 +12,7 @@ private fn magnitude value sign -> data
   using on fail data
   if sign
     invoke prefix data ?
-  invoke ascii_decimal_suffix data value first ?
+  ascii_decimal_suffix data value first ?
 
 private fn prefix edit dst:mutbytes
   dst[0] = 45

@@ -335,7 +335,9 @@ such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame. In a braced `proc`,
 `(val x y:word, low? high?:word)` passes two words by value and
 reserves two vacant words. Keep the comma between groups and put
-`?` on each vacant slot. [Physical frame example](spec/SPEC.md#physical-frame-procedures)
+`?` on each vacant slot. `read x y:word` requires the procedure and
+its callees to leave both input words unwritten.
+[Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 In a logical call, you can name inputs after any positional inputs.
 Write each name once, in declaration order. With
@@ -1434,7 +1436,9 @@ argument defaults. Use `pub imports queues` to re-export the group.
 For a [packed library](../core/design/packages.md#publish-source-templates),
 list the exporting file under `templates`.
 
-Give each splice a qualifier when a procedure needs two sets of the same inputs.
+If a splice repeats a place already in the header, the diagnostic names
+that place. Omit the extra declaration or give each splice a qualifier
+when a procedure needs two sets of the same inputs.
 
 ```vive
 places: word

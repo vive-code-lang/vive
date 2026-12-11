@@ -32,13 +32,13 @@ fn byte_rows_relation left lwidth lrows lpitch right rwidth rrows rpitch -> kind
   if a <= b
     end = a + lwidth
     guard end <= b else overlap
-    an -= 1
+    an--
     guard an != 0 else interleaved
     a += lpitch
     goto row
   end = b + rwidth
   guard end <= a else overlap
-  bn -= 1
+  bn--
   guard bn != 0 else interleaved
   b += rpitch
   goto row

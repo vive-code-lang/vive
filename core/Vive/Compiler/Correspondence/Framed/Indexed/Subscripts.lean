@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Indexed.Stages
 import Vive.Compiler.Correspondence.Framed.Indexed.Code
 
@@ -52,11 +53,7 @@ def PathRead.positions (x : PathRead) (p : Frame.Order.Program) (q : CheckedProc
     | _,_ => throw "missing lookup result or final position"
 
 def verifyPaths (belongs : PathRead → Prop) (check : ∀ x, Result (PLift (belongs x))) :
-    (xs : List PathRead) → Result (PLift (∀ x ∈ xs, belongs x))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let valid ← (check x).mapError fun e => s!"{x.receiver}: {e}"
-    let rest ← verifyPaths belongs check xs
-    return ⟨List.forall_mem_cons.mpr ⟨valid.down,rest.down⟩⟩
+    (xs : List PathRead) → Result (PLift (∀ x ∈ xs, belongs x)) :=
+  Certification.all fun x => (check x).mapError fun e => s!"{x.receiver}: {e}"
 
 end Vive.Compiler.Correspondence.Framed.Indexed

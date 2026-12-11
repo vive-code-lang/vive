@@ -110,19 +110,19 @@ signature HashedInput ..PoolInput val hash:word
 static for read write intern Input in [get put intern PoolInput, get_hashed put_hashed intern_hashed HashedInput]
   namespace byte_pool for BytePoolIndex
   fn {intern}<P> edit index:BytePoolIndex<P> edit policy:BytePool<P> ..Input take initial:P -> selected:word ! initial
-    invoke byte_index_{intern} .. unused ?
+    byte_index_{intern} .. unused ?
     drop unused
 
   namespace byte_table for ByteTable
   fn {intern}<P> edit ..table:ByteTable<P> ..Input take initial:P -> selected:word ! initial
-    invoke byte_pool_{intern} index pool .. ?
+    byte_pool_{intern} index pool .. ?
 
   fn {read}<P> table ..Input -> value:&P
-    invoke byte_index_{read} index pool .. id ?
+    byte_index_{read} index pool .. id ?
     value = &pool.rows[id].value
 
   fn {write}<P> edit ..table:ByteTable<P> ..Input take initial:P ! initial
-    invoke byte_index_{intern} index pool .. id unused ?
+    byte_index_{intern} index pool .. id unused ?
     match unused
       Published => return
       Retained(rest) =>

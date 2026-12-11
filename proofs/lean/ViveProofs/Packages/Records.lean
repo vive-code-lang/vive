@@ -75,7 +75,7 @@ theorem included (ran : recordsFor p roots = .ok rs) : r ∈ rs ↔ r ∈ p.reco
 
 def roots (r : Recipe) := WorkerRecipe.types (r.bodies ++ r.inlineBodies)
 
-theorem inputs (h : Plans.Certificate p es trusted o obj pub mode sel out l ws hs) (mem : r ∈ out.units) :
+theorem inputs (h : Plans.Certificate p es trusted config out l ws hs) (mem : r ∈ out.units) :
     recordsFor l.workers.graph (roots r) = .ok r.records := by
   cases host : r.host
   · obtain ⟨_,_,_,_,worker⟩ := h.units.internal mem host
@@ -88,8 +88,7 @@ def Includes (l : Placement) (out : LinkPlan) := ∀ r ∈ out.units,
 
 theorem compiled {req : LinkRequest} (ok : req.compile units = .ok out) :
     ∃ p l ws hs, link units = .ok p ∧
-      Plans.Certificate p req.exports req.trusted (req.options units) (.ofList req.objectCalls) (.ofList req.archiveWorkers)
-        req.closed req.selection out l ws hs ∧ Includes l out := by
+      Plans.Certificate p req.exports req.trusted (req.config units) out l ws hs ∧ Includes l out := by
   obtain ⟨p,l,ws,hs,base,h⟩ := Plans.compiled ok
   exact ⟨p,l,ws,hs,base,h,fun _ m => computed.mp (inputs h m)⟩
 

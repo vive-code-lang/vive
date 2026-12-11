@@ -56,7 +56,7 @@ def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
     (matchResults : Std.HashSet String) : Result (Builder × Array Nat) :=
   let visible := ValueInputs.bodyScope d
   let initial := Builder.initial visible
-  let frames : Frames visible := ⟨.fromNames visible initial.slots initial.positions, rfl⟩
+  let frames := Frames.ofScope visible (.fromNames visible initial.slots initial.positions) rfl
   foldLines d.body (initial,#[]) fun (b,starts) pc line => do
     let starts := starts.push b.lines.size
     let b ← problemAt line.location (prepareLine p scope methods d visible matchResults b pc line frames)

@@ -34,15 +34,17 @@ def schedule : Granularity → C.Service.Body.Scheduling.Profile
   | .label => {}
   | .effect => .fine
 
-structure Pair (c : Product p trusted opts) (model : Backend) where
+/-- Each optional history checks the same parsed entry as the order
+certificate. Pthread origins also refer to this selection's exact text. -/
+structure Pair (c : Product p trusted opts) (model : Backend) (texts : List String) where
   order : Orders c model
   effects : Orders c model .fine
   creation : Creation c model .fine
-  threads? : Option (Threads.Certificate c model)
-  channel? : Option (Channel.Certificate c model)
-  transaction? : Option (Transaction.Certificate c model)
+  threads? : Option (PLift (Threads.Certificate model.defs order.image.body texts))
+  channel? : Option (PLift (Channel.Certificate model.defs order.image.body))
+  transaction? : Option (PLift (Transaction.Certificate model.defs order.image.body))
 
-def Pair.use (v : Pair c model) : (kind : Granularity) → Orders c model (schedule kind)
+def Pair.use (v : Pair c model texts) : (kind : Granularity) → Orders c model (schedule kind)
   | .label => v.order
   | .effect => v.effects
 
@@ -50,30 +52,36 @@ private theorem same (lhs rhs : Wrapper.Image c.unit c.workers mode) :
     lhs.text = rhs.text ∧ lhs.body = rhs.body :=
   ⟨(List.cons.inj (lhs.unique.symm.trans rhs.unique)).1,Option.some.inj (lhs.shape.symm.trans rhs.shape)⟩
 
-structure Evidence (c : Product p trusted opts) (target : Profile) extends Pair c (backendFor c.unit target) where
+structure Evidence (c : Product p trusted opts) (target : Profile)
+    extends Pair c (backendFor c.unit target) (select c.unit target).definitions where
   preprocessed : ∀ img : Wrapper.Image c.unit c.workers target.observe, C.Service.Parser.wrapperAt img.text target = .ok img.body
+
+abbrev Selected (c : Product p trusted opts) (key : Selection) :=
+  Pair c (fromSelection c.unit key) key.definitions
 
 /-- Cache the proof by the exact selected declarations, definitions
 and disclosure mode. Equal inputs produce the same parsed workers. -/
-abbrev Cache (c : Product p trusted opts) := List ((key : Selection) × Pair c (fromSelection c.unit key))
+abbrev Cache (c : Product p trusted opts) := List ((key : Selection) × Selected c key)
 
-private def find (key : Selection) : Cache c → Option (Pair c (fromSelection c.unit key))
+private def find (key : Selection) : Cache c → Option (Selected c key)
   | [] => none
   | ⟨origin,proof⟩::more => if h : origin = key then some (h ▸ proof) else find key more
 
 private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache c) :
-    Result (Pair c (fromSelection c.unit key) × Cache c) := do
+    Result (Selected c key × Cache c) := do
   if let some hit := find key cache then return (hit,cache)
   let m := fromSelection c.unit key
   let labels ← Worker.certify c m
   let (effects,creation) ← Worker.withCreation c m .fine
-  let checked := Pair.mk labels effects creation (Threads.collect c m key.definitions) (Channel.collect c m) (Transaction.collect c m)
+  let main := labels.image.body
+  let checked := Pair.mk labels effects creation (Threads.collect m.defs main key.definitions)
+    (Channel.collect m.defs main) (Transaction.collect m.defs main)
   return (checked,⟨key,checked⟩::cache)
 
 private def check (c : Product p trusted opts) (input : Selection.Reader c.unit) (target : Profile) (cache : Cache c) :
     Result (Evidence c target × Cache c) := do
   let (pair,cache) ← cached c (input.read target) cache
-  let orders : Pair c (fromSelection c.unit (select c.unit target)) := input.same target ▸ pair
+  let orders : Selected c (select c.unit target) := input.same target ▸ pair
   match found : C.Service.Parser.wrapperAt orders.order.image.text target with
   | .error msg => throw msg
   | .ok wrapper =>

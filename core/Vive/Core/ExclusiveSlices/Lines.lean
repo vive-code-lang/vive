@@ -40,6 +40,7 @@ inductive EditOwner where
   | child | buffer | cell | slots | view | array (count : Nat) | ownedArray (count : Nat)
   deriving BEq, Hashable
 
+abbrev ChildTargets := Std.HashMap String String
 abbrev EditTargets := Std.HashMap (String × EditOwner) String
 
 def editOwner (records : List Record) (d : Proc) (owner : String) : EditOwner :=
@@ -88,7 +89,7 @@ def forward (get : String → Result Child) (root target : String) (caller calle
   let binding := {inv.binding with operands := some lowered}
   return {line with content := .invoke {inv with target, binding}, effectLimit}
 
-def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets) (n : Names)
+def lowerLine (records : List Record) (scope : ProcedureScope) (ids : ChildTargets) (edits : EditTargets) (n : Names)
     (d : Proc) (spans : List Child) (line : Line) : Result Line := do
   match line.words with
   | "buffer.repeat" :: dst :: count :: seed :: tail =>
@@ -129,7 +130,7 @@ where
     if command != "call" && command != "split.call" && command != "ranges.call" then return line
     let (name,_) ← nameArg target
     let callee ← scope.resolveCall d.layoutSite name
-    let some internal := ids.lookup callee.name | do
+    let some internal := ids[callee.name]? | do
       if command != "call" then throw s!"'{name}' must take two exclusive children"
       return line
     match command, children callee, args with

@@ -106,18 +106,28 @@ The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
-Type inference and permission checks then read the current slot array
-by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
-show that these reads give the same types and call decisions as a
-direct lookup in the declaration. For a whole-slot call the checker counts
+The [lookup proofs](../Vive/Core/Check/OperandTypes.lean) show that this
+index returns the first slot with a given name. A call operand `_` uses
+a visible slot of that name. If none exists, it requests a discarded
+scalar result.
+The argument checker reads the caller's type parameters, lexical owner
+and slot array directly. A call with explicit operands skips the list of
+implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaboration/CallStages.lean)
+show that name, window and ordinal lookup agree with rebuilding the
+declaration from the current frame.
+
+For a whole-slot call the checker counts
 an actual directly when only one formal needs a unique slot. It builds a
-count table only when several formals need uniqueness. `checkCallArgs_eq`
+count table only when several formals need uniqueness.
+[`checkCallArgs_eq`](../Vive/Core/Check/CallTyping/Arguments.lean)
 proves that either path returns the same first error as individual checks in
 declaration order. The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
 exclusive views a shared formal may borrow. For projected arguments, the
-[window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
-successful sweep admits only pairwise compatible operands in source order.
+[window proof](../Vive/Core/Check/CallTyping/Windows.lean) establishes
+`conflict_none_iff`. The sweep succeeds exactly when the operands are
+pairwise compatible in source order. `checkWindowArgs_iff` additionally
+requires each actual slot to satisfy its formal type.
 `conflict_sorted` shows that skipping the sort when starts are already in
 order preserves the result of the full, stable sort and sweep.
 
@@ -250,6 +260,7 @@ Projects, explicit providers, host metadata and full reports use `viveCoverage`.
 If you call `core/.lake/build/bin/vive coverage` directly for those queries,
 build both tools with `./dev build vive viveCoverage` after changing the compiler.
 
+With just the proof reader built, `./vive coverage FILE NAME` runs it directly.
 For a project, pass its directory, manifest or archive. Repeat `--feature NAME`
 to select features when resolving its sources and dependencies.
 
@@ -1001,6 +1012,12 @@ checks the layout after substituting the caller's type arguments.
   array means the source declares the method without a concrete binding.
   In the [ordering example](../bench/static-methods/order.vive), `compare_by`
   publishes two policy types and the implementing `rank` procedures stay private.
+  If an implementation is missing when a generic caller is instantiated, the
+  diagnostic points to the call and names both concrete instances. In the
+  [missing-policy example](../spec/examples/static-missing-policy.vive),
+  `helper<Unbound>` needs a binding for `mix<Unbound>` at line 4.
+  If a generated split or range adapter needs the binding, the diagnostic
+  names the source method and points to its declaration.
 
 An `anchor` names the referent type that a scoped record needs. In the
 [position example](../bench/scoped-records/host-boundary.vive), `HostPosition`

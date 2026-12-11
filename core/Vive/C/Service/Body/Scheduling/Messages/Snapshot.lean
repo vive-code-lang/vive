@@ -27,6 +27,18 @@ def physical (g : Globals) : Queue :=
 
 def view (w : World) := physical (globals w)
 
+/-- The worker stores exactly the information needed to reconstruct
+    the physical queue, including its stale word and journal capacity. -/
+theorem view_eq : view w = view z ↔ w.tx = z.tx ∧ w.pending = z.pending ∧ w.libraries.fifo = z.libraries.fifo := by
+  constructor
+  · intro eq
+    have pending := congrArg (fun q : Queue => if q.full then some q.pending else none) eq
+    refine ⟨congrArg Queue.tx eq,?_,congrArg (fun q : Queue => FIFO.mk q.journal.sent q.received q.rx) eq⟩
+    cases left : w.pending <;> cases right : z.pending <;>
+      simp [view,physical,globals,left,right] at pending ⊢ <;> assumption
+  · rintro ⟨tx,pending,fifo⟩
+    simp only [view,physical,globals,tx,pending,fifo]
+
 def initial (input : Inputs) : Queue :=
   let (tx,rx) := input.channel.getD (false,false)
   {tx,rx}

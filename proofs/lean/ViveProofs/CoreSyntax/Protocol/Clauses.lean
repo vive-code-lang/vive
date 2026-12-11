@@ -50,7 +50,7 @@ private theorem content (h : Header.Contents raw ws) : signs raw = signs ws := b
 private theorem typed_words (h : Header.TypedEntry mode ws fs) : signs ws = [] := by
   induction h with
   | done => rfl
-  | value _ ih => rw [skipped (by decide),ih]
+  | marked key _ ih => cases key <;> rw [skipped (by decide),ih]
   | share _ name _ ih =>
     have off := (name.1.unmarked name.2).1
     simpa [signs,matching,off] using ih
