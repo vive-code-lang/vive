@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.EraseDups
 import Vive.Analysis.Reachable.QueryProof
 import Vive.Core.Requirements.Structural
 
@@ -46,29 +47,6 @@ theorem Ty.collectParams_step {step : Ty → Option ParamStep} {t : Ty} (ok : (t
   refine ⟨cs,defined,fun u h => Ty.collectParams_iff.mpr ?_⟩
   exact admits_iff_finite_solution.mpr ⟨xs,by simp [all u h],closed⟩
 
-private theorem keep_name {n : String} (xs seen : List String) (present : n ∈ xs ∨ n ∈ seen) :
-    n ∈ List.eraseDups.loop xs seen := by
-  induction xs generalizing seen with
-  | nil => simpa [List.eraseDups.loop] using present
-  | cons x xs ih =>
-    simp only [List.eraseDups.loop]
-    cases found : seen.elem x with
-    | true =>
-      have before : x ∈ seen := by simpa using found
-      apply ih
-      rcases present with first | prior
-      · rcases List.mem_cons.mp first with rfl | tail
-        · exact .inr before
-        · exact .inl tail
-      · exact .inr prior
-    | false =>
-      apply ih
-      rcases present with first | prior
-      · rcases List.mem_cons.mp first with rfl | tail
-        · exact .inr List.mem_cons_self
-        · exact .inl tail
-      · exact .inr (List.mem_cons_of_mem _ prior)
-
 /-- Every represented node permits the operation. Any residual requirements
     of that node occur in the root's summary, including along recursive paths. -/
 theorem Ty.collectParams_covers {step : Ty → Option ParamStep} {t u : Ty}
@@ -105,6 +83,6 @@ theorem Ty.collectParams_covers {step : Ty → Option ParamStep} {t u : Ty}
         · intro n hn
           simp [root,ran,Except.toOption] at admitted
           subst deps
-          exact keep_name _ _ (.inl (List.mem_flatMap.mpr ⟨_,present,hn⟩))
+          exact (mem_eraseDups ..).mpr (List.mem_flatMap.mpr ⟨_,present,hn⟩)
 
 end Vive.Core
