@@ -130,7 +130,7 @@ def request (operation : String) (obj : Json) (session? : Option Core.Declaratio
     for (n,org) in prog.linked.origins.toList do
       if unit.label == org.label then names := names.insert org.name n
     return sites unit.parsed prog.checked prog.ownership names (Driver.string? obj "entry")
-      ((Driver.string? obj "sourceName").getD unit.label)
+      ((Driver.string? obj "sourceName").getD unit.label) (obj.getObjValAs? (Nat × Nat) "focus").toOption
   reply (selectContext prog obj (← IO.ofExcept (query obj)))
 
 end Vive.Surface.Authoring

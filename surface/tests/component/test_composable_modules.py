@@ -168,9 +168,13 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
         path = HERE / 'resident.vive'
         source = path.read_text().replace('return Ok(result);',
             'for other in 0..N(2) { if other == 1 { return Ok(Absent()); } } return Ok(result);')
-        result = request('run', path=str(path), provider=str(HERE / 'resident-provider.vive'),
-                         source=source, entry='get', inputs=[11, 217, 11])
+        options = dict(path=str(path), provider=str(HERE / 'resident-provider.vive'), source=source)
+        result = request('run', entry='get', inputs=[11, 217, 11], **options)
         self.assertEqual(result['observation'], {'status': 'ok', 'value': 1})
+        sites = request('authoring-sites', entry='run', **options)
+        inner = next(s for s in sites['statements'] if s['loop'] and s['kind'] == 'return')
+        focus = request('authoring-sites', entry='run', focus=inner['head_span'][:2], **options)
+        self.assertEqual(focus['statements'], [inner])
 
     def test_host_index_call_can_transfer_an_owner_before_get(self):
         def record(name, *fields):

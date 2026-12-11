@@ -68,14 +68,11 @@ def _draft(graph, span, entry, line, column, *, captured, expected, payload):
     if expected is not None and revision != expected:
         raise edit.EditError('E_STALE', 'source or provider changed; inspect again')
 
-    index = graph.authoring_request('authoring-sites', entry, captured, sourceName=root.path.name)
+    index = graph.authoring_request('authoring-sites', entry, captured, focus=(line, column))
     head = root.functions[entry].body_span[0]
     # A conditional expression lowers to a branch at the authored arrow.
     inline = (head.text, head.line, head.column) == ('=>', line, column)
-    selected = [row for row in index['statements']
-                if row['function']['file'] == root.path.name and row['function']['name'] == entry
-                and (inline or row['kind'] == 'return')
-                and row['head_span'][:2] == [line, column]]
+    selected = [row for row in index['statements'] if inline or row['kind'] == 'return']
     if len(selected) != 1:
         raise edit.EditError('E_DRAFT_FOCUS', 'select an exact checked return in the requested root function')
     site = selected[0]

@@ -20,6 +20,7 @@ private def stmtKind : Stmt → String
 private structure SiteState where
   bindings : Array Json := #[]
   statements : Array Json := #[]
+  statementCount : Nat := 0
   refs : SiteMap Json := {}
   callScopes : Std.HashMap String Env := {}
   deriving Inhabited
@@ -30,6 +31,7 @@ private structure Index where
   heads : SiteMap Token
   plan : Option Ownership.FunctionPlan
   types : TypeEnv
+  focus? : Option (Nat × Nat) := none
   expected : Array Json := #[]
   targets : Std.HashSet String := {}
 
@@ -79,10 +81,15 @@ private def noteStatement (ix : Index) (env : Env) (loop : Json) (indexType : Op
     if !ix.targets.isEmpty then return (.null, none)
     let s ← get
     let t := ix.heads.getD (st.site.line,st.site.column) (st.site.token (stmtKind st))
-    let ref := Json.mkObj [("function",ix.fn),("ordinal",toJson s.statements.size),
+    let ref := Json.mkObj [("function",ix.fn),("ordinal",toJson s.statementCount),
                           ("head_span",headSpan t),("kind",toJson (stmtKind st))]
     let live := liveAt ix st.site s
     let owners := live.map fun ls => ls.map (·.1)
+    let s := {s with statementCount := s.statementCount + 1}
+    -- Inner sites still refer to the enclosing loop and its entry owners.
+    if ix.focus?.any (· != t.toSite.key) then
+      set s
+      return (ref,owners)
     let trap := live.map fun ls => ls.map fun (owner,duty) =>
       let action := if duty.retained then some "retain-to-caller" else
         (ix.types.finalizer? duty.ty)
@@ -164,7 +171,8 @@ def callScopes (checked : CheckedFunction) (targets : Std.HashSet String) :
 /-- The source index uses the declarations before name qualification and the checked ownership plan.
     It exposes no independently mutable compiler object or generated cleanup-node identity. -/
 def sites (unit : ParsedModule) (checked : CheckedModule) (plans : Ownership.Plans)
-    (names : Std.HashMap String String) (entry : Option String) (sourceName : String) : Json := Id.run do
+    (names : Std.HashMap String String) (entry : Option String) (sourceName : String)
+    (focus? : Option (Nat × Nat) := none) : Json := Id.run do
   let mut functions := #[]
   let mut bindings := #[]
   let mut statements := #[]
@@ -181,7 +189,8 @@ def sites (unit : ParsedModule) (checked : CheckedModule) (plans : Ownership.Pla
     let name := names.getD d.name.text d.name.text
     let some f := byName[name]? | continue
     let plan := plans[name]?
-    let state := indexFunction {fn := ref, checked := f, heads := unit.statementHeads, plan, types := checked.types} decl (body.getD #[])
+    let ix : Index := {fn := ref, checked := f, heads := unit.statementHeads, plan, types := checked.types, focus?}
+    let state := indexFunction ix decl (body.getD #[])
     bindings := bindings ++ state.bindings
     statements := statements ++ state.statements
   return Json.mkObj [("functions",toJson functions),("bindings",toJson bindings),("statements",toJson statements)]
