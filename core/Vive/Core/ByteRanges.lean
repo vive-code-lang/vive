@@ -52,16 +52,27 @@ theorem no_conflict (ok : compatible a b = true) (left : a.loan.covers e)
     (right : b.loan.covers f) : ¬e.races f :=
   compatible_noRace ((compatible_iff a b).mp ok) left right
 
-private theorem writerPair (a b : View) :
-    ((a.mode == .write || b.mode == .write) → overlap a b = false) ↔
-      a.loan.compatible b.loan := by
-  cases ha : a.mode <;> cases hb : b.mode <;>
-    simp [ha, hb, no_overlap_iff, Loan.compatible, View.loan]
+/-- Checks emitted for result/result, input/result and writer/input pairs. -/
+def ExportChecks (intersects : View → View → Bool) (view : α → View)
+    (args : List α) (outs : List UInt64) : Prop :=
+  guardChecks valid intersects view (fun a => (view a).mode) resultAt args outs
 
-private theorem withResult (v : View) (out : UInt64) :
-    overlap v (resultAt out) = false ↔ (resultAt out).loan.compatible v.loan := by
-  rw [no_overlap_iff]
-  simp [Loan.compatible, resultAt, View.loan, Span.disjoint, or_assoc, or_left_comm, or_comm]
+private theorem exportChecks_iff {test : View → View → Bool}
+    (same : ∀ {a b}, valid a → valid b → test a b = overlap a b)
+    (view : α → View) (args : List α) (outs : List UInt64) :
+    ExportChecks test view args outs ↔ admit (outs.map resultAt ++ args.map view) := by
+  have apart (a b : View) (ha : valid a) (hb : valid b) :
+      test a b = false ↔ a.loan.span.disjoint b.loan.span := by
+    rw [same ha hb, no_overlap_iff]
+  rw [ExportChecks, guardChecks_iff (fun v => v.loan.span) apart, admit_iff]
+  simp only [valid_iff, List.forall_mem_append, List.forall_mem_map, List.pairwise_append,
+    List.pairwise_map, View.loan, resultAt, and_assoc]
+
+/-- The multi-result wrapper checks the result rows, the view rows, and each
+    result against each view. Together these admit exactly the compatible loans. -/
+theorem export_results_iff (view : α → View) (args : List α) (outs : List UInt64) :
+    ExportChecks overlap view args outs ↔ admit (outs.map resultAt ++ args.map view) = true :=
+  exportChecks_iff (fun _ _ => rfl) view args outs
 
 /-- The conditions rendered for a byte-view export accept exactly the calls
     admitted by the memory model, for any number and ordering of arguments. -/
@@ -71,83 +82,16 @@ theorem export_guards_iff (view : α → View) (args : List α) (out : UInt64) :
         (valid (view row.1) = true ∧ overlap (view row.1) (resultAt out) = false) ∧
         ∀ b ∈ row.2, overlap (view row.1) (view b) = false) ↔
       admit (resultAt out :: args.map view) = true := by
-  rw [guardRows_iff (fun a => (view a).mode == .write)
-       (fun a => valid (view a) = true ∧ overlap (view a) (resultAt out) = false)
-       (fun a b => overlap (view a) (view b) = false) args, admit_iff]
-  simp only [valid_iff, withResult, writerPair, List.forall_mem_cons, List.forall_mem_map,
-             List.pairwise_cons, List.pairwise_map, forall_and, and_assoc]
-
-/-- Checks emitted for result/result, input/result and writer/input pairs. -/
-def ExportChecks (intersects : View → View → Bool) (view : α → View)
-    (args : List α) (outs : List UInt64) : Prop :=
-  ((∀ row ∈ guardRows (fun _ => true) outs,
-        valid (resultAt row.1) = true ∧ ∀ b ∈ row.2, intersects (resultAt row.1) (resultAt b) = false) ∧
-     ∀ row ∈ guardRows (fun a => (view a).mode == .write) args,
-        (valid (view row.1) = true ∧ ∀ out ∈ outs, intersects (view row.1) (resultAt out) = false) ∧
-        ∀ b ∈ row.2, intersects (view row.1) (view b) = false)
-
-/-- Every row validates its extent. Changing the overlap test on invalid extents
-    cannot change complete-call admission, even if a pair is visited first. -/
-private theorem exportChecks_transfer {test other : View → View → Bool}
-    (same : ∀ {a b}, valid a = true → valid b = true → test a b = other a b)
-    (ok : ExportChecks test view args outs) : ExportChecks other view args outs := by
-  unfold ExportChecks at ok ⊢
-  rw [guardRows_iff (fun _ => true) (fun o => valid (resultAt o) = true)
-       (fun a b => test (resultAt a) (resultAt b) = false) outs,
-      guardRows_iff (fun a => (view a).mode == .write)
-       (fun a => valid (view a) = true ∧ ∀ o ∈ outs, test (view a) (resultAt o) = false)
-       (fun a b => test (view a) (view b) = false) args] at ok
-  rw [guardRows_iff (fun _ => true) (fun o => valid (resultAt o) = true)
-       (fun a b => other (resultAt a) (resultAt b) = false) outs,
-      guardRows_iff (fun a => (view a).mode == .write)
-       (fun a => valid (view a) = true ∧ ∀ o ∈ outs, other (view a) (resultAt o) = false)
-       (fun a b => other (view a) (view b) = false) args]
-  simp only [forall_and] at ok ⊢
-  obtain ⟨⟨outFit, outPairs⟩, ⟨argFit, cross⟩, argPairs⟩ := ok
-  refine ⟨⟨outFit, outPairs.imp_of_mem ?_⟩, ⟨argFit, ?_⟩, argPairs.imp_of_mem ?_⟩
-  · intro a b ha hb holds active
-    rw [← same (outFit a ha) (outFit b hb)]
-    exact holds active
-  · intro a ha b hb
-    rw [← same (argFit a ha) (outFit b hb)]
-    exact cross a ha b hb
-  · intro a b ha hb holds active
-    rw [← same (argFit a ha) (argFit b hb)]
-    exact holds active
-
-/-- The multi-result wrapper checks the result rows, the view rows, and each
-    result against each view. Together these admit exactly the compatible loans. -/
-theorem export_results_iff (view : α → View) (args : List α) (outs : List UInt64) :
-    ExportChecks overlap view args outs ↔ admit (outs.map resultAt ++ args.map view) = true := by
-  unfold ExportChecks
-  have pair (a b : UInt64) : overlap (resultAt a) (resultAt b) = false ↔
-      (resultAt a).loan.compatible (resultAt b).loan := by
-    simp [no_overlap_iff, Loan.compatible, resultAt, View.loan]
-  rw [guardRows_iff (fun _ => true) (fun o => valid (resultAt o) = true)
-       (fun a b => overlap (resultAt a) (resultAt b) = false) outs,
-      guardRows_iff (fun a => (view a).mode == .write)
-       (fun a => valid (view a) = true ∧ ∀ out ∈ outs, overlap (view a) (resultAt out) = false)
-       (fun a b => overlap (view a) (view b) = false) args, admit_iff]
-  simp only [Bool.true_or, true_implies, pair, valid_iff, withResult, writerPair, List.forall_mem_append,
-             List.forall_mem_map, List.pairwise_append, List.pairwise_map, forall_and]
-  constructor
-  · rintro ⟨⟨oa, op⟩, ⟨va, cross⟩, vp⟩
-    exact ⟨⟨oa, va⟩, op, vp, fun o ho v hv => cross v hv o ho⟩
-  · rintro ⟨⟨oa, va⟩, op, vp, cross⟩
-    exact ⟨⟨oa, op⟩, ⟨va, fun v hv o ho => cross o ho v hv⟩, vp⟩
+  simpa [ExportChecks, guardChecks, guardRows] using export_results_iff view args [out]
 
 /-- Unsigned offset comparisons admit the same inputs and outputs as the loan model. -/
 theorem export_offset_iff (view : α → View) (args : List α) (outs : List UInt64) :
-    ExportChecks overlapOffset view args outs ↔ admit (outs.map resultAt ++ args.map view) = true := by
-  rw [← export_results_iff]
-  exact ⟨exportChecks_transfer (fun ha hb => overlapOffset_eq ha hb),
-         exportChecks_transfer (fun ha hb => (overlapOffset_eq ha hb).symm)⟩
+    ExportChecks overlapOffset view args outs ↔ admit (outs.map resultAt ++ args.map view) = true :=
+  exportChecks_iff overlapOffset_eq view args outs
 
 theorem export_bounds_iff (view : α → View) (args : List α) (outs : List UInt64) :
-    ExportChecks boundsOverlap view args outs ↔ admit (outs.map resultAt ++ args.map view) = true := by
-  rw [← export_results_iff]
-  exact ⟨exportChecks_transfer (fun ha hb => bounds_overlap_eq ha hb),
-         exportChecks_transfer (fun ha hb => (bounds_overlap_eq ha hb).symm)⟩
+    ExportChecks boundsOverlap view args outs ↔ admit (outs.map resultAt ++ args.map view) = true :=
+  exportChecks_iff bounds_overlap_eq view args outs
 
 /-- Nested readers retain the parent's extent. Two such loans may coexist
     even when the original byte view was exclusive. -/
@@ -160,7 +104,7 @@ theorem readOnly_reborrow (v : View) :
     still go through their ordinary checks, including result/result aliases. -/
 theorem empty_view_checks (v : View) (empty : v.size = 0) (outs : List UInt64) :
     ExportChecks overlapOffset id [v] outs ↔ ExportChecks overlapOffset id [] outs := by
-  simp [ExportChecks, guardRows, valid, overlapOffset, empty]
+  simp [ExportChecks, guardChecks, guardRows, valid, overlapOffset, empty]
 
 theorem empty_word_view (base : UInt64) (alignment : Nat) :
     wordView? base 0 alignment = some ⟨base,0,.read⟩ := by
