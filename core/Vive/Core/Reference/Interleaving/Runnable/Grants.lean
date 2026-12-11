@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.Scheduler.Execution
 
 /-! The data and protocol proofs meet at the operations the scheduler
     performs on its grants. These obligations concern the current task,

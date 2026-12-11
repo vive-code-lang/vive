@@ -126,6 +126,13 @@ covers success and refusal.
 | `loops` | Candidate loop implementations, selections and reasons |
 | `c` | Complete C translation unit for the reachable export named `vive_probe` |
 
+The [graph rewrite](../Vive/Core/Optimize/Rewrite.lean) ends at `calls`.
+If a protocol in the original graph would prevent a host call,
+[Reference admission](../Vive/Core/Reference/Callable.lean) checks whether
+that protocol is still reachable after the default rewrite. Reference
+executes the original workers. [Native planning](../Vive/Core/Optimize/Pipeline.lean)
+computes bounds and loop schedules for the retained workers.
+
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
 For an indexed read, the loop report gives the table prefix the keys

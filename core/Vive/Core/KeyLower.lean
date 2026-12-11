@@ -1,4 +1,4 @@
-import Vive.Core.Check
+import Vive.Core.KeyLower.Concrete
 import Vive.Core.KeyLower.Requests
 
 /-! Resolve finite generic instances and derive key operations before either
