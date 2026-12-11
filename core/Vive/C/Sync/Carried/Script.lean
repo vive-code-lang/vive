@@ -4,12 +4,7 @@ import Vive.C.Sync.Carried.Method
 /-! A single script specifies each method’s inline vector actions and raw provider calls. The source performs each action on a typed buffer, and the generated C transmits the corresponding descriptor and whole element. Repeated raw refusals precede the accepted blocking lock. -/
 namespace Vive.C.Sync.Carried
 
-open Callback.Workers (Program Shape Mode Cell Slots Return Term)
-open Lock (Buf Heap Choices)
-open Native (Question)
-open Lock (Buffer Request Reply Event)
-open Core.Reference.Library.SharedCell (Operation)
-open Callback.Workers (Map Algebra Preserves)
+open Lock (Event)
 variable {α β W X : Type}
 inductive Local
   | init (ok : Bool) | put | take | free

@@ -1,17 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Carried.Signature
 import Vive.C.Sync.Carried.Registers
 
 /-! Describe each public method by its live operands and ownership transfers. The C caller may retain stale bits in moved slots, so this description includes its complete private parameter frame as well as the logical operations. Every transfer uses the same one-element backing allocation and its current payload. -/
 namespace Vive.C.Sync.Carried
 
-open Callback.Workers (Program Shape Mode Cell Slots Return Term)
-open Lock (Buf Heap Choices)
-open Native (Question)
-open Lock (Buffer Request Reply Event)
-open Core.Reference.Library.SharedCell (Operation)
-open Callback.Workers (Map Algebra Preserves)
+open Callback.Workers (Map)
+open Lock (Buffer Event Reply Request)
 variable {α β W X : Type}
-open Core.Reference.Library.SharedCell (flag)
 
 structure Values (W α : Type) where
   zero : W

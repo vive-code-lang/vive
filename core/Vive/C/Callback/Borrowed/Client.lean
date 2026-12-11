@@ -9,7 +9,7 @@ open BorrowedCallback (Kind)
 open Views (Descriptor)
 open Workers (Mode Path)
 
-def params (bias : W) (out : Option W := none) : Workers.Slots W V := [.word bias,slot out]
+def params (bias : W) (out : Option W := none) : Workers.Slots W V := [.word bias,Workers.Cell.stage out]
 
 def provided (u : TranslationUnit) (fuel : Nat) (callbacks : Host Pointer) : Workers.Host UInt64 Descriptor :=
   fun sym sig args => do
@@ -68,7 +68,7 @@ omit h room in
 theorem Port.replied (l : Port k u sym s t)
     (got : Callback.invoke u s.worker cb (machine u n) bias [] none = some ⟨events,bias,report none val⟩) :
     provided u n cb s.worker l.names.outer (params bias) = some (leaf s.worker bias val).returned := by
-  simp only [provided,l.image.found,l.linked.host,guard,beq_self_eq_true,decide_true,params,slot,Workers.Cell.word?,
+  simp only [provided,l.image.found,l.linked.host,guard,beq_self_eq_true,decide_true,params,Workers.Cell.stage,Workers.Cell.word?,
     Option.elim_none,Bind.bind,Option.bind]
   change (do
     let x ← Callback.invoke u s.worker cb (machine u n) bias [] none

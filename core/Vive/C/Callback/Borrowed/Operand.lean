@@ -27,7 +27,6 @@ def Bounded : (k : Kind) → Packet k → Prop
   | .read,_ => True
   | .weigh,w => w.data.size < 2^64
 
-def slot (x : Option W) : Cell W V := x.elim .vacant .word
 def buffer (offset size : Nat) : Descriptor := ⟨some ⟨0,offset⟩,size.toUInt64⟩
 def bytes (s : Subarray UInt64) := buffer s.start s.size
 
@@ -42,12 +41,12 @@ def capture : List (Data Pointer) → Option Cells
   | [.value (.item v)] => some [.word (leading v)]
   | [.value (.row key _),.view (.words arr start) count] => do
     guard (count < 2^64 && start+count ≤ arr.size)
-    return [.word key,.bytes (buffer start count),slot ((arr.toSubarray start (start+count))[0]?)]
+    return [.word key,.bytes (buffer start count),Cell.stage ((arr.toSubarray start (start+count))[0]?)]
   | _ => none
 
 def fields : (k : Kind) → Packet k → Cells
   | .read,v => [.word (leading v)]
-  | .weigh,v => [.word v.key,.bytes (bytes v.data),slot v.data[0]?]
+  | .weigh,v => [.word v.key,.bytes (bytes v.data),Cell.stage v.data[0]?]
 
 private theorem restored (s : Subarray UInt64) : s.array.toSubarray s.start (s.start+s.size) = s := by
   cases s with
@@ -64,7 +63,7 @@ theorem captured (h : Bounded k v) : capture (inputs k v) = some (fields k v) :=
   simp only [capture,inputs,fields,h,stop_,decide_true,Bool.true_and,guard,restored]
   rfl
 
-def frame (self : W) (extra : Workers.Slots W V) (out : Option W := none) := Cell.word self :: extra ++ [slot out]
+def frame (self : W) (extra : Workers.Slots W V) (out : Option W := none) := Cell.word self :: extra ++ [Cell.stage out]
 
 def response (answer : Slot) : Report := ⟨.ofBool answer.isSome,answer⟩
 

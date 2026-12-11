@@ -11,9 +11,6 @@ open Scheduled (Note)
 open Atomic (Heap Request Reply)
 open Joined (Sends)
 
-abbrev LiveHead := Head UInt64 Descriptor
-abbrev TestHead := Head Term Nat
-
 structure ReplyAt where
   value : Return UInt64 Descriptor
   note : Note

@@ -55,6 +55,9 @@ def seek (p : Program) (a : Algebra W V) : Nat → Cursor W V → Option (Head W
     | .yielded event => some event
     | .cont next => seek p a n next
 
+def next (p : Program) (alg : Algebra W V) (n : Nat) (q : Question W V) (r : Return W V) :=
+  (q.answer r).bind (seek p alg n)
+
 abbrev cost (p : Program) := Callback.Workers.budget p
 
 def boot (p : Program) (symbol : String) (modes : List Callback.Workers.Mode) (args : Slots W V) :=

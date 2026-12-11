@@ -11,7 +11,6 @@ namespace Vive.C.Sync.Native
 open Callback.Workers (Term Env Map Algebra Leaf)
 open Joined (Command)
 open Scheduled (Note)
-abbrev Descriptor := Views.Descriptor
 
 def first : Term := .cell 0
 def second : Term := .cell 1
