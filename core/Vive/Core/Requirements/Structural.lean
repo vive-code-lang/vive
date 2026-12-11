@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Lookup
+import Vive.Core.IR.Slot
 import Vive.Analysis.Reachable
 
 namespace Vive.Core
