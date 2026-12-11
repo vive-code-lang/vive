@@ -65,7 +65,7 @@ private def unitExport (p : Program) (entry : String) (r : Json) (mapped : Bool)
     | none => do
       let some catalog := p.provider | failAt root.label {line := 1,column := 1} "S_OPERATION" "typed-unit emission requires an admitted Core library"
       Operations.emitDuty p.checked p.providers catalog root.label entry preamble
-  return documentJson entry doc
+  return documentJson (Operations.unitName entry) doc
 
 private def exportGroup (p : Program) (api : Interface) (r : Json) : IO Json := do
   let allowProvider := (r.getObjValAs? Bool "allowProvider").toOption.getD false

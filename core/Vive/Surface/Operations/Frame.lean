@@ -61,6 +61,8 @@ structure OutputLine where
   origin : Token
   deriving Repr, Inhabited
 
+def unitName (entry : String) := "surface_" ++ entry
+
 structure Unit where
   name : Token
   source : String

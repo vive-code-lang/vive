@@ -21,7 +21,7 @@ def emitDuty (m : CheckedModule) (plans : Std.HashMap String Provider.CallPlan)
   unless (dutyInputs m.types sig).isSome do throw <| error_ "select a private one-view/one-duty body"
   unless !fn.decl.isPublic && (fn.decl.value matches .function {body := .statements _,..}) do
     throw <| error_ "select a private one-view/one-duty body"
-  let name := "surface_" ++ entry
+  let name := unitName entry
   if name == "surface_export" || catalog.procedures.contains name then throw <| error_ "private unit name collides with a provider or reserved symbol"
   let layout := { defaultLayout m.types fn name true with checkedInputs := true }
   let ds ← lowerProcedureGroup path m.types fn layout {} plans
