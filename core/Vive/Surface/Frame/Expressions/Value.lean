@@ -272,6 +272,11 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
     return ← assignSlot t.toSite target x
   if let some result ← eval.application? e expected dest checked then return result
   requireVisibleCall {t with text := ← callTarget t.text}
+  let nominal := match qualifiedMember? t.text with
+    | some (owner,_,_) => owner
+    | none => Source.Targets.name t.text
+  if let some reason := (← get).calls.nominals.ambiguity? nominal then
+    syntaxP <| Surface.parseError t "S_TYPE" reason
   let call := {target := t, args, callee := Callable.valueFrame args.size}
   let results ← eval.callResults call (dest.map fun n => #[Destination.place n])
   return results[0]!
