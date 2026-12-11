@@ -69,7 +69,7 @@ theorem assembled_fits (first second : UInt8) (big : Bool) :
   · exact Nat.le_of_lt_succ (Nat.xor_lt_two_pow (high first) (small second))
 
 def putByte (dst : ByteView) (i : Nat) (b : UInt8) (m : Memory) : Memory :=
-  {m with regions := m.regions.set! dst.region (m.regions[dst.region]!.set! (dst.start+i) b)}
+  {m with regions := dst.region.set m.regions (m.regions[dst.region]!.set! (dst.start+i) b)}
 
 /-- A successful byte store in the interpreter carries its full memory effect. -/
 inductive Wrote (dst : ByteView) (pos : Nat) (val : UInt64) (m out : Memory) : Prop
