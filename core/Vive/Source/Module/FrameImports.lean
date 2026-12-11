@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Source.Reachable
 import Vive.Surface.ModuleGraph.Data
 import Vive.Surface.Frame.SharedRecords
@@ -32,7 +33,7 @@ def lexicalData (m : ParsedModule) : Bool :=
 /-- These declarations are checked in the lexical graph. Reopening
     the file as a physical entry would require a nonexistent worker. -/
 def valueData (graph : ModuleGraph) : Reachable.Paths :=
-  let physical := Thunk.mk fun _ => Reachable.visit (parents graph) {} graph.frames.keys
+  let physical := Core.deferredIndex fun _ => Reachable.visit (parents graph) {} graph.frames.keys
   graph.modules.foldl (fun data u =>
     let n := u.parsed.name.text
     if !graph.frames.contains n && lexicalData u.parsed && !physical.get.contains n then data.insert n
