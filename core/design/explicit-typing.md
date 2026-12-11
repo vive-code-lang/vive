@@ -52,7 +52,7 @@ are three ways to start a check.
 | What you have | Lean entry point | What success establishes |
 | --- | --- | --- |
 | A resolved graph, its masks and proposed annotations | [`Typing.check`](../Vive/Core/Typing/Check.lean) | These exact annotations satisfy [`WellTyped`](../Vive/Core/Typing/Rules.lean). |
-| A resolved graph with masks | [`Typing.certify`](../Vive/Core/Typing.lean) | The reader derived contexts from the entries, and the masks agree with them. This is the coverage path. |
+| A resolved graph with masks | [`Typing.certify`](../Vive/Core/Typing/Certificate.lean) | The reader derived contexts from the entries, and the masks agree with them. This is the coverage path. |
 | Allocated instructions, resolved declarations and a plan for preserving inputs | [`Typing.reconstruct`](../Vive/Core/Typing.lean) | There is a choice of masks for which the graph has a derived typing. The result includes the marked graph and its derivation. |
 
 For explicit annotations, `check_iff` gives the exact decision.
@@ -76,7 +76,7 @@ slots, required result origins and the vacancy left by a consumed ticket.
 
 ## Inferring the contexts
 
-The [graph reader](../Vive/Core/Typing.lean) starts from the declarations and
+The [graph reader](../Vive/Core/Typing/Certificate.lean) starts from the declarations and
 allocated instructions. The plan specifies which inputs each callee preserves
 on each exit. `certifyWith_iff` decides whether a derivation exists for a
 supplied plan.
