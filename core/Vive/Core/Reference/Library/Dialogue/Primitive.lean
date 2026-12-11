@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Library.Dialogue.Action
 
 /-! Read a length, allocate result storage, or finish an arena
@@ -18,9 +19,8 @@ private def length_ (hit : s.object? i = some obj) : Action (.len d i) s where
   plain := fun _ _ _ _ h => by cases h
   apply := by
     intro e
-    have same : readLength (e.slots s) i = readLength (e.slots #[.object obj]) 0 := by
-      have h : liveAt (e.slots #[.object obj]) 0 = .ok ((world e).object obj) := rfl
-      simp only [readLength,(world e).held hit,h]
+    have same : readLength (e.slots s) i = readLength (e.slots #[.object obj]) 0 :=
+      readLength_congr ((world e).held hit)
     simp only [Primitive.code,runOp,same]
     cases readLength (e.slots #[.object obj]) 0
     · rfl

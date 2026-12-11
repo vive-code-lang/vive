@@ -137,7 +137,7 @@ private theorem retained_sound (kept : ∀ i, i ∉ writes → t[i]? = s[i]?)
   obtain ⟨mem,unchanged⟩ := List.mem_filter.mp member
   simp [List.contains_iff_mem] at unchanged
   exact valid f mem v n (by simpa [readArg,liveAt,kept _ unchanged.2] using read)
-    (by simpa [readLength,liveAt,kept _ unchanged.1] using len)
+    ((readLength_frame (kept _ unchanged.1)).symm.trans len)
 
 private theorem copy_sound (raw : runOp policy s m (.set dst (.reg src)) = .ok out)
     (valid : Valid row s) : Valid (copy row dst src) out.slots := by
@@ -151,8 +151,8 @@ private theorem copy_sound (raw : runOp policy s m (.set dst (.reg src)) = .ok o
     simp only [Bool.and_eq_true,beq_iff_eq,bne_iff_ne] at match_
     cases found
     intro w n result length
-    have original : readLength s g.view = .ok n := by
-      simpa [readLength,liveAt,Array.set!_eq_setIfInBounds, Ne.symm match_.2] using length
+    have original : readLength s g.view = .ok n :=
+      (readLength_congr (liveAt_set_other (Ne.symm match_.2))).symm.trans length
     have bound := valid g mem v n (by rwa [match_.1]) original
     have le := Range.set_word_le (s := s) dst v
     rw [Range.seen result] at le
@@ -176,9 +176,9 @@ private theorem found_inside (raw : runOp policy s m (.octetFind d v j reverse) 
         simp [result,pure,Except.pure] at done
         cases done
         intro w n read len
-        have original : readLength s v = .ok n := by
-          simpa [readLength,liveAt,Array.set!_eq_setIfInBounds,apart] using len
-        simp [readLength,get,bind,Except.bind,pure,Except.pure] at original
+        have original : readLength s v = .ok n :=
+          (readLength_congr (liveAt_set_other apart)).symm.trans len
+        simp only [readLength_of_slice get, Except.ok.injEq] at original
         have inside := (octetSearch_hit result).1
         have le := Range.set_word_le (s := s) d i.toUInt64
         rw [Array.set!_eq_setIfInBounds] at le
@@ -222,10 +222,10 @@ theorem Fact.map_sound (f : Fact) (mapped : f.map? args = some output) (good : f
   obtain ⟨view,v,index,i,rfl⟩ := mapped
   intro w n read len
   obtain ⟨_,iw,r⟩ := Result.bind_ok read
-  obtain ⟨_,vw,l⟩ := Result.bind_ok len
+  obtain ⟨_,vw,_⟩ := Result.bind_ok len
   apply good w n
   · simpa [readArg,actual_live i _ _ iw,bind,Except.bind] using r
-  · simpa [readLength,actual_live v _ _ vw,bind,Except.bind] using l
+  · exact (readLength_congr ((actual_live v _ _ vw).trans vw.symm)).trans len
 
 /-- A retained formal in this index analysis must have one of the existing
     input certificates. Neither permits guessing from the callee's name. -/

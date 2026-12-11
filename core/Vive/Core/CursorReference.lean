@@ -51,7 +51,7 @@ private theorem project_eq (same : ∀ i ∈ c.slots, t[i]? = s[i]?) : c.project
   have idx := same c.index (by simp [Config.slots])
   have lim := same c.limit (by simp [Config.slots])
   have len := same c.length (by simp [Config.slots])
-  simp [Config.project, sourceLength, cursorState, scalar, readLength, readArg, liveAt, src, cur, idx, lim, len]
+  simp [Config.project, sourceLength, cursorState, scalar, readLength_frame src, readArg, liveAt, cur, idx, lim, len]
 
 private theorem scalar_set (bound : d < s.size) (w : UInt64) :
     scalar (s.set! d (some (.word w))) i = if i = d then w else scalar s i := by
@@ -62,7 +62,7 @@ private theorem scalar_set (bound : d < s.size) (w : UInt64) :
   · simp only [scalar, readArg, liveAt_set_other (Ne.symm same), same, ↓reduceIte]
 
 private theorem source_set_other (away : d ≠ i) : sourceLength (s.set! d v) i = sourceLength s i := by
-  simp only [sourceLength, readLength, liveAt_set_other away]
+  simp only [sourceLength, readLength_congr (liveAt_set_other away)]
 
 private theorem cursor_set_other (away : d ≠ i) : cursorState (s.set! d v) i = cursorState s i := by
   simp only [cursorState, liveAt_set_other away]
@@ -108,36 +108,20 @@ private theorem project_source (unique : c.slots.Nodup) (v : Option Value) :
   simp only [Config.project, cursor_set_other sc, scalar_set_other si,
     scalar_set_other sl, scalar_set_other sn]
 
-private def bufferRead (s : Slots) (i : Nat) : Result (Nat × Array Value) := do
-  match ← liveAt s i with
-  | .buffer cap cells | .reference (.buffer cap cells) => pure (cap, cells)
-  | _ => throw "reference: expected buffer"
+private theorem buffer_length (read : readBuffer s i = .ok (cap, cells)) : sourceLength s i = cells.size := by
+  obtain ⟨v,live,buffer⟩ := Result.bind_ok read
+  unfold sourceLength readLength
+  rw [live]
+  cases v <;> try contradiction
+  case' reference target => cases target <;> try contradiction
+  all_goals cases buffer; rfl
 
-private theorem buffer_length (read : bufferRead s i = .ok (cap, cells)) : sourceLength s i = cells.size := by
-  cases found : liveAt s i with
-  | error => simp [bufferRead, found, bind, Except.bind] at read
-  | ok value =>
-    cases value <;> simp [bufferRead, found, bind, Except.bind, pure, Except.pure] at read
-    case buffer cap' cells' =>
-      obtain ⟨rfl, rfl⟩ := read
-      simp [sourceLength, readLength, found, bind, Except.bind, pure, Except.pure, Except.toOption]
-    case reference target =>
-      cases target <;> simp [bufferRead, found, bind, Except.bind, pure, Except.pure] at read
-      obtain ⟨rfl, rfl⟩ := read
-      simp [sourceLength, readLength, found, bind, Except.bind, pure, Except.pure, Except.toOption]
-
-private def compactRead (s : Slots) (i : Nat) : Result (Nat × Compaction Value) := do
-  let .compact cap state ← liveAt s i | throw "reference: expected compaction cursor"
-  pure (cap, state)
-
-private theorem compact_live (read : compactRead s i = .ok (cap, state)) :
+private theorem compact_live (read : readCompact s i = .ok (cap, state)) :
     liveAt s i = .ok (.compact cap state) := by
-  cases found : liveAt s i with
-  | error => simp [compactRead, found, bind, Except.bind] at read
-  | ok value =>
-    cases value <;> simp [compactRead, found, bind, Except.bind, pure, Except.pure] at read
-    obtain ⟨rfl, rfl⟩ := read
-    rfl
+  obtain ⟨v,live,cursor⟩ := Result.bind_ok read
+  cases v <;> try contradiction
+  cases cursor
+  exact live
 
 private theorem next_read {before after : Compaction Value} {item : Value}
     (taken : before.next = some (item, after)) :
@@ -254,7 +238,6 @@ private theorem opened_permits (unique : c.slots.Nodup) (bound : c.cursor < s.si
     (raw : runOp policy s m (.compactOpen c.cursor c.source (.lit 0)) = .ok out) :
     Event.opened.permits (c.project s) (c.project out.slots) := by
   obtain ⟨⟨cap, cells⟩, read, done⟩ := Result.bind_ok raw
-  change bufferRead s c.source = .ok (cap, cells) at read
   simp [readArg] at done
   cases done
   change Event.opened.permits (c.project s)
@@ -269,7 +252,6 @@ private theorem next_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size
     (raw : runOp policy s m (.compactNext c.cursor dst) = .ok out) :
     (if out.ok then Event.next else Event.keep).permits (c.project s) (c.project out.slots) := by
   obtain ⟨⟨cap, state⟩, read, done⟩ := Result.bind_ok raw
-  change compactRead s c.cursor = .ok (cap, state) at read
   cases taken : state.next with
   | none =>
     simp only [taken, pure, Except.pure] at done
@@ -289,7 +271,6 @@ private theorem keep_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size
     (raw : runOp policy s m (.compactKeep c.cursor src) = .ok out) :
     Event.keep.permits (c.project s) (c.project out.slots) := by
   obtain ⟨⟨cap, state⟩, read, tail⟩ := Result.bind_ok raw
-  change compactRead s c.cursor = .ok (cap, state) at read
   obtain ⟨item, _, done⟩ := Result.bind_ok tail
   cases kept : state.keep item with
   | none =>
@@ -475,9 +456,9 @@ private theorem next_when_inside (view : liveAt s cursor = .ok (.compact cap sta
     | nil => simp [Compaction.extent] at inside
     | cons item rest =>
       refine ⟨item, ⟨kept, holes+1, rest⟩, rfl, ?_⟩
-      have reader : compactRead s cursor = .ok (cap, ⟨kept, holes, item :: rest⟩) := by
-        simp [compactRead, view, bind, Except.bind, pure, Except.pure]
-      change (compactRead s cursor >>= _) = _
+      have reader : readCompact s cursor = .ok (cap, ⟨kept, holes, item :: rest⟩) := by
+        unfold readCompact; rw [view]; rfl
+      change (readCompact s cursor >>= _) = _
       rw [reader]
       rfl
 

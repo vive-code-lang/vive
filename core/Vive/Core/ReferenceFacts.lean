@@ -82,17 +82,29 @@ theorem liveAt_set_self {s : Slots} (bound : i < s.size) (v : Value) : liveAt (s
 theorem liveAt_set_other {s : Slots} (away : d ≠ i) : liveAt (s.set! d v) i = liveAt s i := by
   simp [liveAt, Array.set!_eq_setIfInBounds, away]
 
+/-- A length query observes only the result of reading the named slot. -/
+theorem readLength_congr (same : liveAt s i = liveAt t j) : readLength s i = readLength t j := by
+  unfold readLength
+  rw [same]
+
+theorem readLength_frame {s t : Slots} (same : s[i]? = t[i]?) : readLength s i = readLength t i :=
+  readLength_congr (by unfold liveAt; rw [same])
+
+theorem readLength_of_slice (view : liveAt s i = .ok (.slice cells first stop)) :
+    readLength s i = .ok (stop - first) := by
+  unfold readLength
+  rw [view]
+  rfl
+
 /-- Reading a word storage slot and asking for its length observe the same
     subarray, including a borrowed owner and a span with a nonzero start. -/
 theorem readLength_of_readWords (h : readWords s i = .ok xs) : readLength s i = .ok xs.size := by
-  cases found : liveAt s i with
-  | error => simp [readWords,found,bind,Except.bind] at h
-  | ok v =>
-    cases v <;> simp [readWords,readLength,found,bind,Except.bind,pure,Except.pure] at h ⊢
-    all_goals try (subst xs; simp [Array.toSubarray,Subarray.size])
-    case reference v =>
-      cases v <;> simp [readWords,readLength,found,bind,Except.bind,pure,Except.pure] at h ⊢
-      subst xs; simp [Array.toSubarray,Subarray.size]
+  obtain ⟨v,live,words⟩ := Result.bind_ok h
+  unfold readLength
+  rw [live]
+  cases v <;> try contradiction
+  case' reference v => cases v <;> try contradiction
+  all_goals cases words; dsimp only [bind,Except.bind,pure,Except.pure] <;> simp [Array.toSubarray,Subarray.size]
 
 end Vive.Core.Reference
 
