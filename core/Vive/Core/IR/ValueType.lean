@@ -7,6 +7,9 @@ import Vive.IEEE.Format
 /-! Types shared by the source reader, procedure signatures and checked instructions. -/
 namespace Vive.Core
 
+/-- Concrete floating-point precisions in family specialization order. -/
+def floatFamilyDomain : List IEEE.Precision := [.binary32, .binary64]
+
 inductive Ty where
   | integer (domain : IntDomain)
   | array (count : Nat) (elem : Ty)

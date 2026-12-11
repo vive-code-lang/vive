@@ -166,8 +166,6 @@ def Proc.requiredReadOnlyFor (p : Proc) (args : List Slot) : List Nat :=
         | .named "mutslice" [_] => none
         | _ => some args.length
 
-def floatFamilyDomain : List IEEE.Precision := [.binary32, .binary64]
-
 /-- Source identifiers cannot contain the separator in a concrete private implementation name. -/
 def Proc.floatInstanceName (d : Proc) (precision : IEEE.Precision) : String :=
   d.name ++ "@" ++ precision.spelling
