@@ -257,7 +257,7 @@ def conformance(manifest, lake):
 
 def cpu_conformance(manifest, destination, lake):
     """Run the maintained CPU clients at this revision and retain their actual exit codes."""
-    tools = ['vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'declarations', 'viveLsp']
+    tools = ['vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'declarations', 'viveLsp', 'viveCoverage']
     lake, env = tool_environment(lake)
     subprocess.run([lake, 'build', *tools], cwd=CORE, env=env, check=True)
     report = {**revision(manifest), 'platform': platform.platform()}
