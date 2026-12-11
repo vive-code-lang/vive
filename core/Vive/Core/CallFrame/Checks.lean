@@ -66,9 +66,10 @@ theorem body_of {p : Checked} (found : bodies p n = some code) :
     · contradiction
     · exact ⟨proc,rfl,Option.some.inj found⟩
 
-theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
-    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ f i := by
-  unfold forwards forwardsWith
+theorem forwardsWith_iff {select : String → List Nat → α} {wanted : α → Nat → Bool} :
+    (name,j) ∈ forwardsWith code select wanted ↔ ∃ ts args ws y n i,
+    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ wanted (select name args) i := by
+  unfold forwardsWith
   rw [List.mem_flatMap]
   constructor
   · rintro ⟨ins,site,use⟩
@@ -82,6 +83,10 @@ theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
     · contradiction
   · rintro ⟨ts,args,ws,y,n,i,site,pair,yes⟩
     exact ⟨_,site,List.mem_filterMap.mpr ⟨(i,j),pair,by simp [yes]⟩⟩
+
+theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
+    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ f i :=
+  forwardsWith_iff (select := fun _ _ => f) (wanted := id)
 
 /-- Every fresh demand is a named argument at an actual call site. This
     bounds discovery even for a forged graph or a recursive SCC. -/
