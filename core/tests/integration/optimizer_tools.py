@@ -167,6 +167,20 @@ def word_instructions():
     assert ' = sar ' in shift and shift.rstrip().endswith(' 0 16')
 
 
+def edit_anonymous_result(tmp):
+    source = tmp/'generic.vive'
+    source.write_text('private fn plus<T>(tag:T, x:word): word = x +% 7\n'
+                      'fn main(tag x:word): word = plus(tag,x)?\n')
+    captured, changed = tmp/'generic.vir', tmp/'changed.vir'
+    opt('repro', source, 'main', '--out', captured)
+    frames = json.loads(captured.read_text())['frames']
+    add = next(b['instruction'] for f in frames for b in f['blocks'] if b['instruction'].startswith('add '))
+    opt('edit', captured, '--proc', 'plus<word>', '--at', add,
+        '--replace', add.removesuffix('7') + '11 # new offset', '--out', changed)
+    run = json.loads(opt('probe', changed, '--', '5', '3'))
+    assert run['match'] and run['native']['result'] == 14
+
+
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -364,6 +378,7 @@ def main():
         assert any(x['proved'] for x in reduced['accesses'])
         word_guards(tmp)
         word_instructions()
+        edit_anonymous_result(tmp)
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)

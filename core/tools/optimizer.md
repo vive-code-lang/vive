@@ -241,7 +241,7 @@ A `.vir` contains editable JSON with the linked declarations, module choices, ty
 
 | Change | How to make it |
 | --- | --- |
-| Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Use the saved frame's slot names, including compiler-generated names beginning with `%`. Admission can insert cleanup and renumber PCs. |
+| Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Copy the saved slot names, including `%0` or ``#`result`` for a generated place. Single quotes keep the backtick literal in the shell. Admission can insert cleanup and renumber PCs. |
 | Change control flow | Edit block edges in the JSON, then replay it. |
 | Change a declaration, type, frame layout or capability | Edit the saved module text. Run `./dev opt refresh FILE.vir --out NEW.vir` to regenerate frames. |
 | Preserve a decision | `--keep proved` or `--keep kept` follows one access by source location as PCs change, preserving its inequality and deciding pass. |

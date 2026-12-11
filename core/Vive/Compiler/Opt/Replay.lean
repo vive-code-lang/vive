@@ -108,10 +108,9 @@ private def frameOf (p : CheckedProc) : Frame :=
   ⟨p.decl.name,slots,p.code.mapIdx (blockOf p n)⟩
 
 private def wordsOf (text : String) : Result (List String) := do
-  let parsed ← Source.parse ("proc fragment in dummy:word ok dummy err dummy\n" ++ text ++ "\nend")
-  let [d] := parsed.declarations.toList | throw "expected one instruction"
-  let [line] := d.body.toList | throw "expected one instruction"
-  return line.words
+  let rows := ((text.splitOn "\n").map Source.instructionTokens).filter (!·.isEmpty)
+  let [words] := rows | throw "expected one instruction"
+  return words
 
 private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
   let n := names p.decl
