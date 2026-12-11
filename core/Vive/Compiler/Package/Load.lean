@@ -94,6 +94,24 @@ private def checkModuleContracts (image : Unit) (deps : List Unit)
     unless surface.contains d.name do
       checkRefinements (body.open sigs.get) contracts
 
+/-- Display the source identity of a packaged type on refusal. Only replace
+    complete identifiers belonging to the loaded modules. -/
+private def nominalDiagnostic (scope : Surface.Package.Scope) (message : String) : String := Id.run do
+  let mut names : Std.HashMap String String := {}
+  for (_,m) in scope.modules do
+    for (name,id) in m.nominals do
+      if id == Surface.Package.memberName m.package m.name name then
+        names := names.insert id (m.origin ++ "." ++ name)
+  if names.isEmpty then return message
+  let mut out := ""
+  let mut word := ""
+  for c in message.toList do
+    if c.isAlphanum || c == '_' then word := word.push c
+    else
+      out := (out ++ names.getD word word).push c
+      word := ""
+  return out ++ names.getD word word
+
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : List Unit)
@@ -110,15 +128,16 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   let refine := refineMember surface contracts
   let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩ origins hidden refine
     (editPositions prepared) (r.dataSymbols.getD []) dep source headers summaries
+  let report := nominalDiagnostic prepared.scope
   let result ← match openTables? with
-    | none => IO.ofExcept (withDeclarations modules deps check)
+    | none => IO.ofExcept ((withDeclarations modules deps check).mapError report)
     | some supply => do
       let (dep,source,headers) ← IO.ofExcept (withDeclarations modules deps fun d s h => pure (d,s,h))
       let wanted := (tableImports source.program dep).toOption.getD []
       let dep ← if wanted.isEmpty then pure dep else do
         let more ← supply wanted
         IO.ofExcept (coalesce (deps ++ [⟨[],[],more,[],[],[]⟩]))
-      IO.ofExcept (check dep source headers)
+      IO.ofExcept ((check dep source headers).mapError report)
   unless rules.isEmpty do
     IO.ofExcept (checkModuleContracts result.image deps surface contracts)
   if let some contract := r.contract then
