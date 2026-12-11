@@ -22,7 +22,7 @@ def interpret (src : α) (name : String) (abi : ProbeABI) (n : Nat) : Option Lea
     (Layout.interpret src name (inputs abi) n).bind fun out => (json abi out).toOption
   else some abi.refused
 
-variable (c : Verified src p name ranges) (prep : ProbeABI.prepare p {root := name,inputs := args} = .ok abi)
+variable (c : Verified src p name ranges) (prep : ProbeABI.prepare p name args = .ok abi)
 
 include c prep in
 private theorem reference (n : Nat) :
@@ -89,7 +89,7 @@ include c in
     interpreter. -/
 theorem reference_iff :
     (∃ k, runReference p name args ranges k = .ok output) ↔
-      ∃ abi n, ProbeABI.prepare p {root := name,inputs := args} = .ok abi ∧ interpret src name abi n = some output := by
+      ∃ abi n, ProbeABI.prepare p name args = .ok abi ∧ interpret src name abi n = some output := by
   constructor
   · rintro ⟨k,done⟩
     obtain ⟨abi,ready,_⟩ := Result.bind_ok done

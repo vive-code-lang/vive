@@ -1,4 +1,5 @@
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.Load
+import Vive.Compiler.Opt.Request
 import Vive.JsonInput
 
 namespace Vive.Compiler.Opt
@@ -34,10 +35,6 @@ structure ModuleImage where
   lines : Array String
   surface : Option Surface.ModuleCapture := none
   deriving FromJson, ToJson, Inhabited
-
-structure ProbeCase extends ProbeInput where
-  failure : Option ProbeFailure := none
-  deriving FromJson, ToJson
 
 /-- Linked declarations authenticate frame layouts and compiler-issued operations.
     The editable graph contains executable instructions and both ordinary exits. -/

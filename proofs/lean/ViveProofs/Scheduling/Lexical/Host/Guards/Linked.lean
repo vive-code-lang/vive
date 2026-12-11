@@ -38,7 +38,7 @@ def certifyLinked (sources : List Admitted) (units : Units) (name : String) (ran
     return ⟨input,prepared,v⟩
 
 def Source (sources : List Admitted) (units : Units) (name : String) (args : List String) (output : Lean.Json) :=
-  ∃ input abi n, referenceProgram units = .ok input ∧ ProbeABI.prepare input {root := name,inputs := args} = .ok abi ∧
+  ∃ input abi n, referenceProgram units = .ok input ∧ ProbeABI.prepare input name args = .ok abi ∧
     interpret (packageCatalog sources input units) name abi n = some output
 
 private theorem launch (c : Linked sources units name ranges) (k : Nat) :
