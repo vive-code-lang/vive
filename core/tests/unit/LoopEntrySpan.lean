@@ -50,6 +50,19 @@ private def frame (owner : Bool) : Proc :=
   let some short := propose 0 | return false
   return full.fit.windows.size == 1 && short.fit.windows.isEmpty && short.fit.separate == spans
 
+-- A failed search at the cursor also leaves the wider read checked.
+-- Its success edge then proves a narrower read at the same address.
+#guard Id.run do
+  let code := #[step 0 (.set 6 (.lit 0)), .step (.cmp .lt (.reg 6) (.reg 2)) 2 7,
+    .step (.byteLoad 8 0 (.reg 6) .u16le) 3 8, .step (.byteLoad 8 0 (.reg 6) .u64le) 4 8,
+    .step (.byteLoad 8 0 (.reg 6) .u32le) 5 8, step 5 (.bin .add 6 (.reg 6) (.lit 8)),
+    .jump 1, .ret true, .ret false]
+  let p := CheckedProc.ofCode (frame false) code
+  let pcs := #[2,3,4]
+  return [pcs,pcs.reverse].all fun order =>
+    let sites := Optimizer.Elision.selectSites p .opaque {} {} order
+    pcs.map sites.pcs.contains == #[false,false,true]
+
 -- The two preheaders check different initial offsets. Each overwrites its
 -- length word with the exact subtraction before initializing the loop phi.
 private def windowLoop (scale : Nat) (ordered fitted shrink : Bool) : CheckedProc := Id.run do

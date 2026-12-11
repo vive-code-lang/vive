@@ -225,57 +225,50 @@ private def carry (rows : Rows) (pc : Nat) (incoming : List (Nat × Edge)) (goal
   let local_ := rows.getD pc []
   return if local_.entails g then rows else rows.insert pc (local_.offer g)
 
-/-- After leaving a marked PC backwards, every possible predecessor
-    is strictly earlier. Include edges outside the shortest path. -/
-private def Search.prefixes (c : Search) : Array Bool := Id.run do
-  let mut cuts := #[]
-  let mut last := 0
-  for incoming in c.incoming do
-    for (src,_) in incoming do last := max last src
-    cuts := cuts.push (decide (last < cuts.size))
-  return cuts
-
 private inductive Demand where
   | word | extent | bound
   deriving Ord
 
 private structure Attempt where
   seen : Misses := {}
-  cuts : Array Bool := #[]
   saved : Std.TreeMap (Nat × Demand) Form := {}
   /-- All rows and transient misses added by this attempt are at or above this PC. -/
   first : Nat := 0
 
-/-- Only cache an exact demand when its predecessors have no provisional
-    facts, active headers or transient misses from this attempt. Retain
-    one index, extent and index/extent relation per cut. -/
+/-- Retain one index, extent and index/extent relation per site. A miss
+    can be shared only when no earlier site has provisional facts from
+    this attempt. -/
 private def Attempt.key? (m : Attempt) (pc : Nat) (g : Form) : Option (Nat × Demand) := do
-  guard (pc ≤ m.first && m.cuts[pc]?.getD false)
+  guard (0 < pc && pc ≤ m.first)
   match g.terms with
   | [(.word _,_)] => some (pc,.word)
   | [(.size _,_)] => some (pc,.extent)
   | [(.word _,_),(.size _,_)] => some (pc,.bound)
   | _ => none
 
+/-- Return the largest PC visited, including failed alternatives. A miss
+    can be reused only if the entire predecessor search stayed below its
+    starting PC, where earlier provisional rows cannot affect it. -/
 private partial def derive (c : Search) (active : List (Nat × List Variable)) (rows : Rows)
-    (pc : Nat) (goal : Form) : StateM Attempt (Option Rows) := do
+    (pc : Nat) (goal : Form) : StateM Attempt (Option Rows × Nat) := do
   let known := rows.getD pc []
-  if known.entails goal then return some rows
-  if pc == c.scope.start && !c.scope.entry.entails goal then return none
-  if c.refuted pc goal then return none
+  if known.entails goal then return (some rows,pc)
+  if pc == c.scope.start && !c.scope.entry.entails goal then return (none,pc)
+  if c.refuted pc goal then return (none,pc)
   let key := (pc,goal.terms)
-  if ((← get).seen[key]?).any (goal.offset ≤ ·) then return none
+  if ((← get).seen[key]?).any (goal.offset ≤ ·) then return (none,pc)
   let mut active := active
   if c.headers.contains pc then
     let header := (pc,goal.terms.map Prod.fst)
-    if active.contains header then return none
+    if active.contains header then return (none,pc)
     active := header :: active
   let save? := (← get).key? pc goal
   if pc < (← get).first then modify fun m => {m with first := pc}
   if let some k := save? then
-    if (← get).saved[k]? == some goal then
+    if ((← get).saved[k]?).any (fun missed => goal.offset ≤ missed.offset && goal.terms == missed.terms) then
       modify fun m => {m with seen := m.seen.insert key goal.offset}
-      return none
+      return (none,pc)
+  let mut latest := 0
   let mut found := rows.insert pc (known.offer goal)
   for (src,edge) in c.incoming[pc]! do
     let mut result := none
@@ -283,18 +276,22 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
       let mut trial := some found
       for g in needs do
         let some prior := trial | break
-        trial ← derive c active prior src g
+        let (checked,reached) ← derive c active prior src g
+        latest := max latest reached
+        trial := checked
       if trial.isSome then
         result := trial
         break
     let some next := result | do
       modify fun m => {m with
         seen := m.seen.insert key goal.offset
-        saved := match save? with | some k => m.saved.insert k goal | none => m.saved}
-      return none
+        saved := match save? with
+          | some k => if latest < pc then m.saved.insert k goal else m.saved
+          | none => m.saved}
+      return (none,max pc latest)
     found := next
   if pc != c.scope.start && !goal.terms.isEmpty then found := carry found pc c.incoming[pc]! goal
-  return some found
+  return (some found,max pc latest)
 
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (pcs : Array Nat) (goal : Instr → Option Form := fun i => (Access.atInstr i).map Form.fits) :
@@ -304,13 +301,13 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
   let mut rows : Rows := {}
   -- Share failed roots and bounded misses at closed prefixes. Other
   -- intermediate forms can pair every current index with every earlier one.
-  let cuts := if c.headers.isEmpty || pcs.size == 1 then #[] else c.prefixes
+  let share := pcs.size > 1
   let mut saved := {}
   let mut roots : Misses := {}
   for pc in pcs do
     if let some g := p.code[pc]?.bind goal then
-      let first := if cuts.isEmpty then 0 else pc
-      let (out,m) := (derive c [] rows pc g).run ⟨roots,cuts,saved,first⟩
+      let first := if share then pc else 0
+      let ((out,_),m) := (derive c [] rows pc g).run {seen := roots,saved,first}
       saved := m.saved
       -- A failure adds only this root. A success may change earlier
       -- rows and forget earlier root misses. Keep only unchanged prefixes.
@@ -344,7 +341,7 @@ private def entryRows (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) 
     if inside.contains src then continue
     for g in facts do
       rows ← (e.alternatives g []).findSome? fun needs =>
-        needs.foldlM (fun found h => (derive c [] found src h).run' {}) rows
+        needs.foldlM (fun found h => ((derive c [] found src h).run' {}).1) rows
   return rows
 
 def verifyEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) :
