@@ -203,27 +203,27 @@ private abbrev Misses := Std.TreeMap (Nat × Terms) Int
 private def Row.offer (row : Row) (g : Form) :=
   g :: row.filter fun f => f.terms != g.terms
 
-/-- Keep the tightest direct evidence shared by incoming edges.
-    A later access to the same field can then skip the walk to the
-    first sufficient read. The closure check validates any surplus. -/
-private def carry (rows : Rows) (pc : Nat) (incoming : List (Nat × Edge)) (goal : Form) : Rows := Id.run do
-  let tightest := fun (off : Int) (f : Form) =>
-    if f.offset < off && f.terms == goal.terms then f.offset else off
-  let mut common := none
-  for (src,e) in incoming do
-    let some w := e.writes | return rows
-    unless goal.untouched w do return rows
-    let prior := (rows.getD src []).foldl tightest goal.offset
-    let bound := e.rules.foldl (fun off r =>
-      if r.after.terms.isEmpty && r.after.offset == 0 && r.needs.obvious then
-        tightest off r.before
-      else off) prior
-    if bound == goal.offset then return rows
-    common := some (max (common.getD bound) bound)
-  let some offset := common | return rows
-  let g := {goal with offset}
+/-- Reduction changes the first prerequisite by the same constant as the
+    original demand. A nonnegative literal or a stronger predecessor row
+    can therefore suggest a tighter bound. -/
+private def surplus (rows : Rows) (pc : Nat) : Row → Int
+  | [] => 0
+  | need :: _ =>
+    if need.terms.isEmpty then need.offset else
+    match (rows.getD pc []).find? (·.terms == need.terms) with
+    | some fact => need.offset - fact.offset
+    | none => 0
+
+/-- A tighter offset can change which multipliers apply. Check the
+    proposal against each incoming edge before replacing the row. -/
+private def carry (c : Search) (rows : Rows) (pc : Nat) (goal : Form) (extra : Int) : Rows := Id.run do
+  if extra ≤ 0 then return rows
+  let g := {goal with offset := goal.offset - extra}
   let local_ := rows.getD pc []
-  return if local_.entails g then rows else rows.insert pc (local_.offer g)
+  if local_.entails g then return rows
+  unless c.incoming[pc]!.all (fun (src,e) => decide (e.Justifies (rows.getD src []) (c.hints.getD src []) g)) do
+    return rows
+  return rows.insert pc (local_.offer g)
 
 private inductive Demand where
   | word | extent | bound
@@ -269,6 +269,7 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
       modify fun m => {m with seen := m.seen.insert key goal.offset}
       return (none,pc)
   let mut latest := 0
+  let mut extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
   let mut found := rows.insert pc (known.offer goal)
   for (src,edge) in c.incoming[pc]! do
     let mut result := none
@@ -279,7 +280,10 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
         let (checked,reached) ← derive c active prior src g
         latest := max latest reached
         trial := checked
-      if trial.isSome then
+      if let some more := trial then
+        if extra != some 0 then
+          let room := surplus more src needs
+          extra := some (min room (extra.getD room))
         result := trial
         break
     let some next := result | do
@@ -290,8 +294,7 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
           | none => m.saved}
       return (none,max pc latest)
     found := next
-  if pc != c.scope.start && !goal.terms.isEmpty then found := carry found pc c.incoming[pc]! goal
-  return (some found,max pc latest)
+  return (some (carry c found pc goal (extra.getD 0)),max pc latest)
 
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (pcs : Array Nat) (goal : Instr → Option Form := fun i => (Access.atInstr i).map Form.fits) :

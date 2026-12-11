@@ -64,6 +64,20 @@ private def frame (owner : Bool) : Proc :=
     let sites := Optimizer.Elision.selectSites p .opaque {} {} order
     pcs.map sites.pcs.contains == #[false,false,true]
 
+-- The two incoming checks agree on eight bytes. The first access
+-- can carry that fact forward, but byte eight still needs its check.
+#guard Id.run do
+  let code := #[step 0 (.len 6 0), .step (.cmp .eq (.reg 1) (.lit 0)) 2 3,
+    .step (.cmp .le (.lit 8) (.reg 6)) 4 12, .step (.cmp .le (.lit 16) (.reg 6)) 4 12,
+    step 4 (.set 7 (.lit 0)), .step (.cmp .lt (.reg 7) (.reg 2)) 6 11,
+    .step (.byteLoad 8 0 (.lit 0) .u8) 7 12, .step (.byteLoad 8 0 (.lit 7) .u8) 8 12,
+    .step (.byteLoad 8 0 (.lit 8) .u8) 9 12, step 9 (.bin .add 7 (.reg 7) (.lit 1)),
+    .jump 5, .ret true, .ret false]
+  let p := CheckedProc.ofCode (frame false) code
+  let pcs := #[6,7,8]
+  let sites := Optimizer.Elision.selectSites p .opaque {} {} pcs
+  return pcs.map sites.pcs.contains == #[true,true,false]
+
 -- The two preheaders check different initial offsets. Each overwrites its
 -- length word with the exact subtraction before initializing the loop phi.
 private def windowLoop (scale : Nat) (ordered fitted shrink : Bool) : CheckedProc := Id.run do

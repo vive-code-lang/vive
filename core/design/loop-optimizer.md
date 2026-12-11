@@ -236,11 +236,14 @@ It also stops when subtraction leaves a negative constant and no loop
 hints can alter it. This avoids walking back through the same earlier
 reads for each field.
 
-A successful search keeps the tightest bound shared by all the
-incoming edges. Later demands on the same linear expression reuse
-that bound. The search also remembers failed questions. In a cyclic
-procedure, new proofs clear the failed root questions because a search
-around a loop can depend on a provisional assumption.
+Suppose two paths check for at least 8 and 16 bytes before they
+join. A one-byte read at offset zero leaves at least seven bytes
+to spare on both paths. The solver proposes the stronger eight-byte
+bound and checks it on every incoming edge. Later reads can reuse
+that fact while the extent stays unchanged. Offset 8 still needs
+a check. In a cyclic procedure, new proofs clear failed root
+questions because a search around a loop can depend on a provisional
+assumption.
 
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
 shows that neither shortcut rules out a bound the verifier could justify
