@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Resident.Reader
 import ViveProofs.Libraries.Resident.Cached.Header
 
 namespace ViveProofs.Libraries.Resident.Cached

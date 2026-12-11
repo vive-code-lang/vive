@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Examples.Division
 import Vive.Compiler.Correspondence.Sources.Files
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import Vive.Core.KeyLower
 
 /-! A proof for `surface/spec/examples/checked-division.vive`. Read a captured

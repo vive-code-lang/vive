@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested.Outcome
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested
 open Core Reference
 open Workers (Input)
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 
 structure Value where
   ok : Bool

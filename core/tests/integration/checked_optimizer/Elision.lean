@@ -51,6 +51,15 @@ proc sample in a:slice<u8> needle:u8 out?:word ok = out err =
   slice.read out a i u8 ?
   return ok
 end
+proc copied in a:slice<u8> needle:u8 out?:word ok = out err =
+  locals i:word index:word
+  call seek a needle i ?
+  set index i
+  slice.len i a
+  slice.read out a index u8 ?
+  add out out i
+  return ok
+end
 "
 
 /-- Replay a stale producer proposal after changing just the instruction
@@ -155,19 +164,21 @@ private def guarded (g : Checked) : IO Unit := do
   check (!short.validates defs r) "a one-byte window covered a four-byte field"
   let packed := {candidate with bulk := some ⟨.copy s,.view s,[],.done,false⟩}
   check (packed.approve? p r).isNone "overlapping fields were treated as contiguous bytes"
-  let some plan := (Loops.Affine.select g p info #[f] effects)[0]? | throw (IO.userError "no affine strip")
+  let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
+  let some plan := (projection.select info #[f])[0]? | throw (IO.userError "no affine strip")
   let stage := plan.stages[0]!
   let reduced := {stage with accesses := stage.accesses.map (fun a => {a with width := 1})}
   let .ok changed := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[reduced]} .strip 8
     | throw (IO.userError "no legal strip")
-  check (plan.validates info effects && plan.approve?.isSome && !changed.validates info effects &&
-    changed.approve?.isNone) "affine guard used the wrong field width"
+  let table := defs.slotTable.get
+  check (plan.validates info projection && (plan.approve? table).isSome &&
+    !changed.validates info projection && (changed.approve? table).isNone) "affine guard used the wrong field width"
   let some inc := p.code.findIdx? (fun ins => ins matches .step (.bin .add _ _ (.lit 1)) ..)
     | throw (IO.userError "missing counter update")
   let moved := {stage with actions := .site inc :: stage.body.toList.map Loops.Affine.Action.site}
   let .ok reordered := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[moved]} .strip 8
     | throw (IO.userError "no reorderable strip")
-  check reordered.approve?.isNone "an early increment exceeded the rectangle on its last lap"
+  check (reordered.approve? table).isNone "an early increment exceeded the rectangle on its last lap"
 
 /-- One branch advances by one byte and the other by two. A width gate
     can protect one stride only while the selector stays fixed. -/
@@ -375,7 +386,8 @@ def main : IO Unit := do
   repeatedBounds
   sharedOperands 2
   guarded g
-  let pr ← IO.ofExcept (run g "sample")
-  let some w := pr.procedures.find? (·.proc.decl.name == "sample") | throw (IO.userError "sample")
-  check (w.bounds.contains .returned) "successful reverse search lost its slice-relative index"
+  for entry in ["sample","copied"] do
+    let pr ← IO.ofExcept (run g entry)
+    let some w := pr.procedures.find? (·.proc.decl.name == entry) | throw (IO.userError entry)
+    check (w.bounds.contains .returned) s!"{entry}: successful reverse search lost its slice-relative index"
   IO.println "Stale scalar, incoming, aliased, and guarded bounds claims retained their checks."

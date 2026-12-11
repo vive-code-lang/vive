@@ -54,16 +54,11 @@ theorem value_eq (key : Array UInt8) (pos) :
   rw [List.take_of_length_le small]
 
 theorem read (n) : v.wordAt m pos (layout n) = word (segment m v pos (width n)) := by
-  rw [←size]
-  have one : layout n = .u8 ∨ layout n = .u16be ∨ layout n = .u32be ∨ layout n = .u64be := by
-    unfold layout
-    repeat' first | split | simp
-  rcases one with h|h|h|h <;> rw [h]
-  all_goals
-    simp (disch := decide)
-      [ByteView.wordAt,ByteLayout.shiftAt,ByteLayout.bigEndian,ByteLayout.bytes,
-       Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure,segment,Library.Bytes.byte,word,push,
-       UInt64.shiftLeft_or,←UInt64.shiftLeft_add,Nat.add_assoc]
+  rw [←size,word_load]
+  unfold layout
+  split
+  · simp [ByteLayout.bigEndian,ByteLayout.bytes,segment,List.range']
+  · split <;> first | rfl | split <;> rfl
 
 def Checks (m : Memory) (v : ByteView) (key : Array UInt8) (pos : Nat) :=
   v.wordAt m pos (layout key.size) = value key pos

@@ -3,6 +3,7 @@ import Vive.Source.LineLexer
 import Vive.Source.Rows
 import Vive.Source.Procedure
 import Vive.Source.TableOffsets
+import Vive.SourceSlots
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Frame.RecordShapes
 

@@ -245,8 +245,8 @@ theorem Exchanged.fields {plan : InvocationPlan} {inv : Invocation} {k : Nat}
     (arg : plan.arguments.expanded[k]? = some expr)
     (path_ : Address.Direct p plan k expr (base,keys)) :
     ∃ f pos owner route leaf last, plan.arguments.formals[k]? = some f ∧
-      inv.Argument plan.signature f.name pos leaf ∧ Capture.operand p.script base = .ok (.reg owner) ∧
-      FieldLoan.Opened p owner keys route leaf ∧ Address.Last inv.args leaf last ∧
+      inv.Argument plan.signature f.name pos leaf ∧ Address.ownerSlot p.script base = .ok (.reg owner) ∧
+      FieldLoan.Opened p owner keys route leaf ∧ Analysis.ListCounts.Last inv.args leaf last ∧
       (∀ v, FieldLoan.Follows p current owner keys v ↔ entered[pos]? = some (some v)) ∧
       (∀ v, FieldLoan.Follows p caller owner keys v ↔ returned[last]! = some v) := by
   obtain ⟨f,pos,leaf,formal,⟨actual,⟨owner,stored⟩,_⟩,input,last,used,value⟩ := reply _ _ _ arg path_

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Source.Module
 import ViveProofs.HostEntry.Schedules
 
 /-! In the contest either worker may win the sole reservation. The
@@ -59,3 +60,30 @@ run_cmd
   let files ← Vive.Source.load "../../core/std/tests/sync/destinations.vive"
   discard <| IO.ofExcept (prove files)
   discard <| IO.ofExcept (ViveProofs.HostEntry.Schedules.certifyFiles files "contest" ⟨29,29⟩)
+
+-- After a reservation of two elements succeeds, refusing a request
+-- for one element consumes the only denied attempt. The retry fits.
+-- Starting with one element instead leaves a realizable spinning path.
+private def retry (first : Nat) := s!"proc main in out ok out:word err out:word
+  locals buf:owner
+  set out 7
+  alloc buf {first} else done
+  release buf
+  alloc buf 1 else retry
+  release buf
+  jump done
+retry:
+  alloc buf 2 else spin
+  release buf
+done:
+  return ok
+spin:
+  jump spin
+end"
+
+run_cmd
+  let fits ← IO.ofExcept (Vive.Compiler.fromSource (retry 2))
+  discard <| IO.ofExcept (certify fits "main" [] ⟨24,24⟩)
+  let maySpin ← IO.ofExcept (Vive.Compiler.fromSource (retry 1))
+  if (certify maySpin "main" [] ⟨24,24⟩).isOk then
+    throwError "a one-element capacity with the second attempt denied can reach the loop"

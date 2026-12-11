@@ -29,10 +29,10 @@ structure Worker (graph : Checked) (inputs : InputPlan) extends CallBounds.Worke
   base : Elision.Simple proc graph inputs
 
 def workers (graph : Checked) (inputs : InputPlan) (options : Options) : List (Worker graph inputs) :=
-  let lookup := CallFrame.bodies graph
+  let addresses := Elision.AddressPlan.indexed graph inputs
   (CallBounds.plan graph).map fun w =>
     let observe := options.observeBounds == some w.proc.decl.name
-    ⟨w, Loops.discover w.proc, Elision.start w.proc graph inputs options.accesses ⟨lookup,rfl⟩ observe⟩
+    ⟨w, Loops.discover w.proc, Elision.start w.proc graph inputs options.accesses addresses observe⟩
 
 private def chooseInputs (g : Checked) (root : String) (inputs : InputPlan) (effects : EffectPlan) (options : Options)
     (workers : List (Worker g inputs)) : Loops.Inputs :=
@@ -89,7 +89,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
   let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && ctx.arities.agrees p
   let window := Window.select p
   let storedWords := StoredWord.analyze p
-  let returned := Thunk.mk fun _ => if options.accesses then ReturnBounds.carry p effects.returned inputs else none
+  let returned := Thunk.mk fun _ => if options.accesses then ReturnBounds.forAccesses p effects.returned inputs else none
   let evidence : Elision.Evidence w := {
     graph, inputs, summary := effects, basic := worker.base, returned, window,
     groups := if arity then groups else [], stored := storedWords, extents := ctx.extents }

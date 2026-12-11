@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Regions.Reference
+import Vive.Core.Reference.Span
 import Vive.Core.Reference.Library.Call
 
 /-! Lift a checked callee's functional return into the bounded
     physical span ending at the caller's selected continuation. -/
-namespace Vive.Compiler.Correspondence.Region.Reference
-open Core Core.Reference Machine ParallelReturn
+namespace Vive.Core.Reference.Machine
+open ParallelReturn
 
 theorem Span.returned (done : exec p policy fuel f ks m = .ok (.returned ok slots,after))
     (saved : Continuation) (tail : List Continuation) :
@@ -50,4 +50,4 @@ theorem Span.invoke (w : Library.Worker p proof)
   have prep : prepareCall f.slots args [] = .ok (some (inputs,[])) := by rw [←passed]; rfl
   exact Span.call site prep w.found w.ordinary effect (fun _ pref => pref.restore enough)
 
-end Vive.Compiler.Correspondence.Region.Reference
+end Vive.Core.Reference.Machine

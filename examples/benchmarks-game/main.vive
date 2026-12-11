@@ -14,9 +14,8 @@ places: word
 
 private fn argument() -> n
   invoke os_arg 1 text error ?
-  on fail drop(text)
-  invoke ascii_decimal text 0xffffffffffffffff n ?
-  drop text
+  using text
+  invoke ascii_decimal text word.max n ?
 
 static for run in [binary_trees, fannkuch_redux, fasta, mandelbrot, n_body, pidigits, spectral_norm]
   fn {run}_main()
@@ -30,13 +29,10 @@ static for run in [binary_trees, fannkuch_redux, fasta, mandelbrot, n_body, pidi
 
 static for run in [k_nucleotide, regex_redux, reverse_complement]
   fn {run}_main()
-    invoke read_input data ?
-    on fail drop(data)
+    using data := read_input()?
     invoke os_stdout out error ?
     if try invoke run(out, data)
       invoke os_close out error ?
-      drop data
       return
     invoke os_close out error either
-    drop data
     fail

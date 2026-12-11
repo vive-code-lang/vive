@@ -30,7 +30,6 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
     (cBinding : Option HostView.C.Binding := none)
     (describe : Native.Lowering → List C.Worker := fun _ => []) : Result C.Export := do
-  checkForeignOrigins p trustedModules
   checkNativeOrigins p trustedModules
   let (embedded, inlineRequested) := match placement with
     | .external => (false, false)
@@ -80,16 +79,11 @@ theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : Str
     (emitted : renderExport p proc symbol trusted placement = .ok unit) {leaf : CheckedProc}
     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
     leaf.decl.origin ∈ trusted := by
-  cases grant : checkForeignOrigins specialized trusted with
-  | error message =>
-    unfold renderExport at emitted
-    rw [lowered] at emitted
-    change (checkForeignOrigins specialized trusted >>= _) = .ok unit at emitted
-    rw [grant] at emitted
-    cases emitted
-  | ok value =>
-    cases value
-    exact (checkForeignOrigins_iff specialized trusted).mp grant leaf reachable name binding
+  unfold renderExport at emitted
+  rw [lowered] at emitted
+  change (checkNativeOrigins specialized trusted >>= _) = .ok unit at emitted
+  obtain ⟨_, grant, _⟩ := Result.bind_ok emitted
+  exact (checkForeignOrigins_iff _ _).mp (checkNativeOrigins_foreign grant) leaf reachable name binding
 
 theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)

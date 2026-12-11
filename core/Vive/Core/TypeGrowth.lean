@@ -1,5 +1,5 @@
 import Vive.Analysis.Indexed
-import Vive.ControlFlow
+import Vive.ControlFlow.Forest
 import Vive.Core.TypeGrowth.Variables
 
 /-! Check whether a type variable can return to itself beneath another

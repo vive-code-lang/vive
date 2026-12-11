@@ -26,20 +26,17 @@ private theorem origin (p : CheckedProc) : p.providerGrants ⊆ trusted ↔
 
 private theorem storage_iff (p : Checked) : StorageGrants trusted p ↔
     ∃ names, storage p = .ok names ∧ names ⊆ trusted := by
-  unfold StorageGrants storage Checked.storageProviders
-  cases found : StorageProvider.required? p.records with
-  | none => simp [pure,Except.pure,Except.map,StorageProvider.hostOrigins]
-  | some select =>
-    cases taken : select (p.procs.flatMap fun q => q.decl.slots.map (·.ty)) with
-    | error why => simp [taken,Except.map]
-    | ok pairs =>
-      simp only [Option.some.injEq,forall_eq',taken,Except.ok.injEq,exists_eq_left',pure_bind]
-      simp [Except.map]
-      constructor
-      · intro h s mem
-        obtain ⟨r,a,got,host,rfl⟩ := hostOrigins_iff.mp mem
-        exact h r a got host
-      · exact fun h r a got host => h (hostOrigins_iff.mpr ⟨r,a,got,host,rfl⟩)
+  rw [storageProviders_iff]
+  unfold storage
+  cases p.storageProviders with
+  | error _ => simp [Except.map]
+  | ok pairs =>
+    simp only [Except.map, Except.ok.injEq, exists_eq_left']
+    constructor
+    · intro h s mem
+      obtain ⟨r, a, got, host, rfl⟩ := hostOrigins_iff.mp mem
+      exact h (r, a) got host
+    · exact fun h pair got host => h (hostOrigins_iff.mpr ⟨pair.1, pair.2, got, host, rfl⟩)
 
 private theorem collected (procs : List CheckedProc) (names : List String) :
     (procs.flatMap CheckedProc.providerGrants ++ names).eraseDups ⊆ trusted ↔
@@ -74,7 +71,7 @@ theorem required_iff (p : Checked) (trusted : List String) :
         fun q h => ((origin q).mp (needs q h)).2⟩
 
 theorem grants_iff (found : required p = .ok names) (trusted : List String) :
-    names ⊆ trusted ↔ checkForeignOrigins p trusted = .ok () ∧ checkNativeOrigins p trusted = .ok () := by
+    names ⊆ trusted ↔ checkNativeOrigins p trusted = .ok () := by
   rw [←authorized_iff,required_iff,found]
   simp
 
@@ -83,27 +80,21 @@ variable {r : Request} {input graph : Checked} (v : Preview r input graph root)
 include selected
 
 theorem replay (grants : List String) :
-    (r.withGrants grants).emit input root = (checkForeignOrigins graph grants >>= fun _ =>
-      checkNativeOrigins graph grants >>= fun _ => .ok v.product) := by
+    (r.withGrants grants).emit input root = (checkNativeOrigins graph grants >>= fun _ => .ok v.product) := by
   have made := v.checked
   unfold Request.emit Vive.Compiler.exporter prepareExports at made ⊢
   simp only [Surface.RootSelection.reader_eq,ite_self,pure_bind,selected] at made ⊢
-  change (checkForeignOrigins graph v.names >>= _) = .ok v.product at made
-  obtain ⟨_,_,made⟩ := Result.bind_ok made
-  obtain ⟨_,_,made⟩ := Result.bind_ok made
-  change (checkForeignOrigins graph grants >>= _) = _
-  cases checkForeignOrigins graph grants with
+  change (checkNativeOrigins graph v.names >>= _) = .ok v.product at made
+  obtain ⟨_, _, made⟩ := Result.bind_ok made
+  change (checkNativeOrigins graph grants >>= _) = _
+  cases checkNativeOrigins graph grants with
   | error _ => rfl
-  | ok _ =>
-    change (checkNativeOrigins graph grants >>= _) = _
-    cases checkNativeOrigins graph grants with
-    | error _ => rfl
-    | ok _ => exact made
+  | ok _ => exact made
 
 theorem issues_iff (given : List String) :
     (r.withGrants given).emit input root = .ok product ↔ v.names ⊆ given ∧ v.product = product := by
   rw [replay v selected,grants_iff v.needs]
-  cases checkForeignOrigins graph given <;> cases checkNativeOrigins graph given <;> simp [bind,Except.bind]
+  cases checkNativeOrigins graph given <;> simp [bind,Except.bind]
 
 theorem requested_iff : r.emit input root = .ok product ↔ v.names ⊆ r.options.trusted ∧ v.product = product :=
   issues_iff v selected r.options.trusted

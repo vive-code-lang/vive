@@ -26,6 +26,7 @@ CASES = [
     ("sizes", "change", [0, 61], None),
     ("scale", "scaled", [U, U, U], U),
     ("scale", "scaled", [U, U, 1], None),
+    ("float", "affine", ["1.5", 2, 1], 0x40800000),
     ("float", "from_wire", [0x3f800000], 0x40400000),
     ("float", "from_wire", [2**32], None),
     ("float", "fixed", [0xffffff, 2**64 - 150], 0x00800000),

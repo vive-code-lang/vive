@@ -114,7 +114,9 @@ SUITES = {
         *package_clients('edit_plans.py', 'plan_*.py'),
         python('packages/scoped_imports.py', 'packageCore'),
         python('packages/returned_indices.py', 'packageCore'),
-        python('packages/mixed_check.py', 'packageCore', 'nativeC', 'surfaceCompiler', 'vive'),
+        *package_clients('mixed_check.py', 'interop_*.py'),
+        python('packages/framed_files.py', 'nativeC', 'surfaceCompiler', 'vive',
+               replay=INTEGRATION / 'packages/mixed_check.py'),
         python('packages/mixed_oracle.py', 'packageCore'),
         python(ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packageCore'),
         lean('packages/Effects.lean'),
@@ -141,7 +143,11 @@ SUITES = {
         python('named_byte_fields.py', 'nativeC', 'declarations', imports('named_byte_fields.lean')),
         lean('checked_optimizer/Elision.lean'),
     ],
-    'core-optimizer': [DECISIONS, python('optimizer_tools.py', 'vive', 'nativeC', 'surfaceCompiler')],
+    'core-optimizer': [
+        DECISIONS,
+        python('optimizer_tools.py', 'vive', 'nativeC', 'surfaceCompiler'),
+        python('optimizer_replay.py', 'vive', replay=INTEGRATION / 'optimizer_tools.py'),
+    ],
     'core-source-forms': [
         unit('SurfaceInference'),
         python('typed_modules/check.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore'),

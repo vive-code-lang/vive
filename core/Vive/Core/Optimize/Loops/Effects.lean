@@ -26,8 +26,8 @@ private def RegionEffects.join (a b : RegionEffects) : RegionEffects :=
     innermost loop containing both endpoints. Only edges crossing boundaries
     need to walk up the forest. The final child-first fold shares the results
     across all variations of a loop without constructing member lists. -/
-private def collect (plan : EffectPlan) (p : CheckedProc) (info : Info p) : Array RegionEffects := Id.run do
-  let cursor := plan.atProc p
+private def collect (plan : EffectPlan) (slots : SlotTable p) (info : Info p) : Array RegionEffects := Id.run do
+  let cursor := plan.atProc p slots
   let owners := info.directOwners
   let parents := info.regions.map fun r => (r.parent.map (owners[·]!)).getD info.regions.size
   let mut table := Array.replicate info.regions.size ({} : RegionEffects)
@@ -54,7 +54,7 @@ private def collect (plan : EffectPlan) (p : CheckedProc) (info : Info p) : Arra
 
 /-- Hold the traversal apart from lookup. Otherwise arity expansion can
     reconstruct the entire table for every loop that uses it. -/
-def RegionEffects.analyze (plan : EffectPlan) (p : CheckedProc) (info : Info p) :
-    Thunk (Array RegionEffects) := Thunk.mk fun _ => collect plan p info
+def RegionEffects.analyze (plan : EffectPlan) (slots : SlotTable p) (info : Info p) :
+    Thunk (Array RegionEffects) := Thunk.mk fun _ => collect plan slots info
 
 end Vive.Core.Loops

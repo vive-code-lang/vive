@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Decode
+import ViveProofs.Text.Cursor
 import ViveProofs.Grammar.ByteLiterals.Spelling
 import ViveProofs.Grammar.Lexer.Locations
 
@@ -35,93 +36,116 @@ theorem short_iff : shortEscape c = some b ↔ Short c b := by
   split <;> simp_all [eq_comm]
 
 private theorem append_scalar (bytes : Array UInt8) (c : Char) :
-    (if c.toNat < 128 then bytes.push c.toNat.toUInt8 else (String.singleton c).toUTF8.data.foldl Array.push bytes)
+    (if c.toNat < 128 then bytes.push c.toNat.toUInt8 else (String.utf8EncodeChar c).foldl Array.push bytes)
       = bytes ++ (String.utf8EncodeChar c).toArray := by
   split
   · rename_i small
     have narrow : c.val ≤ 127 := by change c.toNat ≤ 127; omega
     rw [String.utf8EncodeChar, if_pos narrow, Array.push_eq_append_singleton]
     rfl
-  · rw [←Array.foldl_toList, List.foldl_push]
-    simp [String.singleton, String.toUTF8]
+  · exact List.foldl_push ..
 
 private theorem append_byte (out : Array UInt8) (b : UInt8) (rest : List UInt8) :
     out.push b ++ rest.toArray = out ++ (b :: rest).toArray := by
   rw [List.toArray_cons, ←Array.append_assoc, Array.append_singleton]
 
-private theorem Body.run {raw : List Char} (h : Body raw payload) (out : Array UInt8) :
-    decode.read raw out = .ok (out ++ payload.toArray) := by
-  induction h generalizing out with
-  | endMark => rw [decode.read.eq_1]; simp [pure, Except.pure]
+private theorem exhausted {i : String.Pos} (h : Text.Suffix s i.byteIdx []) :
+    s.atEnd i = true := by simp [String.atEnd,h.empty]
+
+private theorem current {i : String.Pos} (h : Text.Suffix s i.byteIdx (c :: cs)) :
+    s.atEnd i = false ∧ s.get i = c := by
+  exact ⟨by simpa [String.atEnd] using h.inside,h.char⟩
+
+private theorem Body.run {raw : List Char} {i : String.Pos} (h : Body raw payload) (at_ : Text.Suffix s i.byteIdx raw)
+    (out : Array UInt8) : decode.read s i out = .ok (out ++ payload.toArray) := by
+  induction h generalizing i out with
+  | endMark =>
+    rw [decode.read.eq_1]
+    simp [current at_,exhausted at_.next_tail,pure,Except.pure]
   | raw mark ordinary _ ih =>
-    rw [decode.read.eq_5 _ _ _ (by intros; contradiction) mark
-      (by intros; contradiction) (by intros; contradiction), append_scalar, ih]
-    simp [Array.append_assoc]
+    rw [decode.read.eq_1]
+    simp [-List.foldl_push,current at_,mark,ordinary,append_scalar,ih at_.next_tail,Array.append_assoc]
   | escaped h _ ih =>
-    have no := h.not_hex
-    rw [decode.read.eq_4 _ _ _ (by intros; contradiction), short_iff.mpr h]
-    dsimp only
-    rw [ih, append_byte]
+    rw [decode.read.eq_1]
+    simp [current at_,current at_.next_tail,h.not_hex,short_iff.mpr h,
+      ih at_.next_tail.next_tail,append_byte]
   | hex hi lo _ ih =>
-    rw [decode.read.eq_3, hex_iff.mpr hi, hex_iff.mpr lo]
-    dsimp only
-    rw [ih, append_byte]
-    rfl
+    rw [decode.read.eq_1]
+    have high := at_.next_tail.next_tail
+    have low := high.next_tail
+    simp [current at_,current at_.next_tail,current high,current low,hex_iff.mpr hi,hex_iff.mpr lo,
+      ih low.next_tail,append_byte,octet]
 
-private theorem none_of (h : ∀ a, x = some a → False) : x = none := by
-  cases x with
-  | none => rfl
-  | some a => exact (h a rfl).elim
-
-private theorem of_read (seen : decode.read raw acc = .ok out) : ∃ bytes, Body raw bytes := by
-  fun_induction decode.read raw acc with
-  | case1 => exact ⟨_, .endMark⟩
-  | case2 tail acc no => rw [decode.read.eq_2 _ _ no] at seen; contradiction
-  | case3 a b rest bytes hi high lo low ih =>
-    rw [decode.read.eq_3, high, low] at seen
-    obtain ⟨_, tail⟩ := ih seen
-    exact ⟨_, .hex (hex_iff.mp high) (hex_iff.mp low) tail⟩
-  | case4 a b rest bytes hi high no =>
-    rw [decode.read.eq_3, high, none_of no] at seen
-    contradiction
-  | case5 a b rest bytes no =>
-    rw [decode.read.eq_3, none_of no] at seen
-    contradiction
-  | case6 c rest bytes notHex b short ih =>
-    rw [decode.read.eq_4 _ _ _ notHex, short] at seen
-    obtain ⟨_, tail⟩ := ih seen
-    exact ⟨_, .escaped (short_iff.mp short) tail⟩
-  | case7 c rest bytes notHex no =>
-    rw [decode.read.eq_4 _ _ _ notHex, none_of no] at seen
-    contradiction
-  | case8 c rest bytes notEnd notMark notHex notEsc _ ih =>
-    rw [decode.read.eq_5 _ _ _ notEnd notMark notHex notEsc] at seen
-    obtain ⟨_, tail⟩ := ih seen
-    have notSlash : c ≠ '\\' := by
-      intro eq
+private theorem of_read {i : String.Pos} (at_ : Text.Suffix s i.byteIdx raw)
+    (seen : decode.read s i acc = .ok out) : ∃ bytes, Body raw bytes := by
+  rw [decode.read.eq_1] at seen
+  cases raw with
+  | nil => simp [exhausted at_] at seen
+  | cons c rest =>
+    have restAt := at_.next_tail
+    if mark : c = '"' then
+      subst c
       cases rest with
-      | nil => cases tail
-      | cons _ _ => exact notEsc _ _ eq rfl
-    exact ⟨_, .raw notMark notSlash tail⟩
-  | case9 => rw [decode.read.eq_6] at seen; contradiction
+      | nil => exact ⟨_,.endMark⟩
+      | cons _ _ => simp [current at_,current restAt] at seen
+    else if slash : c = '\\' then
+      subst c
+      cases rest with
+      | nil => simp [current at_,exhausted restAt] at seen
+      | cons c rest =>
+        have tailAt := restAt.next_tail
+        if long : c = 'x' then
+          subst c
+          cases rest with
+          | nil => simp [current at_,current restAt,exhausted tailAt] at seen
+          | cons a rest =>
+            have lowAt := tailAt.next_tail
+            cases rest with
+            | nil => simp [current at_,current restAt,current tailAt,exhausted lowAt] at seen
+            | cons b rest =>
+              simp [current at_,current restAt,current tailAt,current lowAt] at seen
+              split at seen <;> try contradiction
+              rename_i hi lo high low
+              obtain ⟨_,tail⟩ := of_read lowAt.next_tail seen
+              exact ⟨_,.hex (hex_iff.mp high) (hex_iff.mp low) tail⟩
+        else
+          simp [current at_,current restAt,long] at seen
+          split at seen <;> try contradiction
+          rename_i b short
+          obtain ⟨_,tail⟩ := of_read tailAt seen
+          exact ⟨_,.escaped (short_iff.mp short) tail⟩
+    else
+      simp [current at_,mark,slash] at seen
+      obtain ⟨_,tail⟩ := of_read restAt seen
+      exact ⟨_,.raw mark slash tail⟩
+termination_by raw.length
 
 /-- Production decoding computes exactly the bytes described by the
     scalar and escape rules, with no added terminator. -/
 theorem decode_iff : decode text = .ok bytes ↔ Literal text bytes.toList := by
-  constructor
-  · intro h
-    unfold decode at h
-    split at h
-    · rename_i raw eq
-      obtain ⟨payload, valid⟩ := of_read h
-      rw [valid.run] at h
-      cases Except.ok.inj h
-      exact ⟨raw, eq, by simpa using valid⟩
-    · contradiction
-  · rintro ⟨raw, eq, valid⟩
-    unfold decode
-    rw [eq]
-    simp [valid.run]
+  have start := Text.Suffix.start text
+  unfold Literal
+  cases source : text.toList with
+  | nil =>
+    rw [source] at start
+    have empty : text.front = default := start.get
+    simp [decode,empty]
+  | cons c rest =>
+    rw [source] at start
+    have first : text.front = c := start.char
+    if mark : c = '"' then
+      rw [mark] at first start ⊢
+      have tail : Text.Suffix text 1 rest := start.tail
+      simp only [decode,first,beq_self_eq_true,if_pos,List.cons.injEq,true_and,exists_eq_left']
+      constructor
+      · intro h
+        obtain ⟨payload,valid⟩ := of_read tail h
+        rw [valid.run tail] at h
+        cases Except.ok.inj h
+        simpa using valid
+      · intro valid
+        simp [valid.run tail]
+    else simp [decode,first,mark]
 
 open Vive.Surface (lexMixed Site)
 

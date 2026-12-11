@@ -68,13 +68,9 @@ private def wrapper (header name : String) : Option Bool := do
 
 private def profile (observe : Bool) (line : String) := if line == "#ifdef VV_OBSERVE_OWNERS" then some observe else none
 
-private def layout (observe : Bool) (header : String) : Option Unit := do
-  let tag := "typedef struct vv_owner {"
-  let lines := (header.splitOn "\n").dropWhile (· != tag)
-  let (block,_::_) := lines.span (· != "} vv_owner;") | none
-  let text ← Scalar.Header.preprocessing (profile observe) [] [] block
+private def layout (observe : Bool) (header : String) : Option Unit :=
   let extra := if observe then "bool issued; uint64_t bank, epoch;" else ""
-  complete (tag ++ "uint64_t *data; size_t len;" ++ extra) (← Scalar.Lexer.tokenize text)
+  Scalar.Header.structLayout header "vv_owner" ("uint64_t *data; size_t len;" ++ extra) (profile observe)
 
 private def receipt (observe : Bool) (header : String) : Option Unit := do
   let ts ← functionTokens header "vv_owner_receipt" "vv_owner *owner" "void" (profile observe)

@@ -15,11 +15,11 @@ private def published (d : Proc) := (vacantParams d.args.zipIdx).filter (fun (s,
 def visible (d : Proc) (fields : Projection) := ∀ pair ∈ published d, fields.contains pair.2 = true
 instance : Decidable (visible d fields) := by unfold visible; infer_instance
 
-private theorem integer (p : Projection) (ok : p.contains i) :
-    readInteger (p.project xs) (.reg i) = readInteger xs (.reg i) := by
+private theorem scalar (p : Projection) (ok : p.contains i) :
+    readScalar (p.project xs) i = readScalar xs i := by
   have cell : (p.project xs)[i]?.join = xs[i]?.join := by
     rw [←CallInventory.value_eq_join,←CallInventory.value_eq_join,p.slot,if_pos ok]
-  simp only [readInteger,liveAt,cell]
+  simp only [readScalar,liveAt,cell]
 
 private theorem traverse {f g : α → Result β} {items : List α} (same : ∀ item ∈ items, f item = g item) :
     items.mapM f = items.mapM g := by
@@ -30,8 +30,8 @@ private theorem traverse {f g : α → Result β} {items : List α} (same : ∀ 
 private theorem outputs (ok : visible d p) : resultValues d (p.project xs) = resultValues d xs := by
   unfold resultValues
   have eq (item : Slot × Nat) (hit : item ∈ published d) :
-      (do return (item.1.name, ← readInteger (p.project xs) (.reg item.2))) =
-        (do return (item.1.name, ← readInteger xs (.reg item.2))) := by rw [integer p (ok item hit)]
+      (do return (item.1.name, ← readScalar (p.project xs) item.2)) =
+        (do return (item.1.name, ← readScalar xs item.2)) := by rw [scalar p (ok item hit)]
   exact traverse eq
 
 private theorem status (ok : visible d p) :

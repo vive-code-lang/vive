@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Invocation
+import Vive.C.Scalar.Worker.Calls
 
 namespace Vive.C.Destructors
 open Scalar (Tokens Actual TokenReader)

@@ -29,10 +29,14 @@ private theorem list {f : β → α → StateM Cache (ForInStep α)} (h : ∀ x 
 theorem word (c : Context) (v : Word) : Safe c (wordFacts c v) :=
   fun _ h => (wordFacts_sound c v _ h).1
 
+theorem operand (c : Context) (dst src : Word) : Safe c (BitDemand.operandFacts c dst src) := by
+  unfold BitDemand.operandFacts
+  repeat' first | exact word _ _ | exact pure_ | split
+
 theorem operands (c : Context) (f : Bin) (a b : Word) (need : UInt64) :
-    Safe c (BitDemand.operands (wordFacts c) f a b need) := by
+    Safe c (BitDemand.operands (BitDemand.operandFacts c) f a b need) := by
   unfold BitDemand.operands
-  cases f <;> repeat first | exact pure_ | apply (word _ _).next_; intro _
+  cases f <;> repeat first | exact pure_ | apply (operand _ _ _).next_; intro _
 
 theorem propagates (c : Context) (v : SSA.Value) (d : BitDemand.Demand) : Safe c (BitDemand.propagate c v d) := by
   unfold BitDemand.propagate

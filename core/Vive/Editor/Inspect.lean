@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Project.Linked
+import Vive.Compiler.Coverage.Input
 import Vive.Compiler.Entries
 import Vive.Compiler.Inspect
 import Vive.Core.Declarations
@@ -7,6 +8,23 @@ import Vive.Core.Declarations
 namespace Vive.Editor
 
 open Compiler.Inspect
+
+/-- Admit a value client against the same captured provider for each trial.
+    Only the selected source line changes between independent proposals. -/
+private def inspectClient (files : Source.Files) (client : Surface.ModuleGraph)
+    (entry selector : String) (trials : List String) (shorten : Bool) : Core.Result JsonOutput.Value := do
+  let provider ← Compiler.Coverage.ProviderSource.admit files
+  let input ← provider.bind client
+  let name ← Compiler.Entries.inFile input.program input.root entry
+  let sources := client.modules.toList.map fun u => (u.path,u.source)
+  let site ← point sources input.program name selector
+  let docs := Std.HashMap.ofList sources
+  let admit : String → Core.Result Core.Checked := fun line => do
+    let (path,text) ← site.replaceLine line
+    let changed ← Surface.ModuleGraph.restore client.capture (docs.insert path text)
+    return (← provider.bind changed).program
+  let site := if shorten then Id.run (site.shorten input.program admit) else site
+  return site.report (trials.map fun line => site.trial line (admit line))
 
 /-- Cached headers include inline body tokens. Reuse a header only for edits
     below it, and stop before any later header whose offsets may have moved. -/
@@ -28,7 +46,8 @@ private def identicalCaller (project : Project) (doc : Document) (file : String)
 /-- A package trial reuses the manifest and admits affected importers against
     the proposed line. The server retains its original project and buffers. -/
 def inspect (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
-    (entry selector : String) (trials : List String) (shorten := false) : IO JsonOutput.Value := do
+    (entry selector : String) (trials : List String) (shorten := false)
+    (library? : Option _root_.System.FilePath := none) : IO JsonOutput.Value := do
   if let some project := project then
     let input ← IO.ofExcept project.link
     let graph := input.checked
@@ -51,6 +70,12 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
       let site ← if shorten then site.shorten graph (admit true) else pure site
       let reports ← trials.mapM fun line => do return site.trial line (← admit false line)
       return site.report reports
+  if let some library := library? then
+    if Surface.Preamble.present doc.map.source then
+      let client ← Surface.ModuleGraph.load doc.path (some doc.map.source) texts
+      if client.frames.isEmpty then
+        let files ← Source.load library texts.toList
+        return ← IO.ofExcept (inspectClient files client entry selector trials shorten)
   let files ← Source.load doc.path texts.toList
   let graph ← IO.ofExcept (Compiler.fromFiles files)
   let name ← IO.ofExcept (Compiler.Entries.inFile graph doc.path entry files.surfaceModules[doc.path]?)

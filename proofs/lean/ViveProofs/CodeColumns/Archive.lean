@@ -58,4 +58,25 @@ theorem archive_roundtrip (h : Schema d layout)
       | none => rfl
       | some v => have := (iff_ v).mpr other; rw [idx] at this; contradiction
 
+/-- Reading a normalized header row reconstructs the physical cell
+    and the exact byte count used for its literal view. -/
+theorem Valid.archived_bytes (valid : Valid codes fields row) (at_ : i < fields.size)
+    (bytes : fields[i]!.encoding = .bytes) (doc : Vive.Source.Declaration) :
+    let hex := row.values[i]!
+    ∃ data, Grammar.ByteCells.Literal row.source.words.tail[i]! data ∧
+      byteValue (.compiled doc) fields[i]! i row.header = .ok hex ∧
+      Vive.Core.ByteLiterals.decode (byteToken hex) = .ok data.toArray ∧
+      hex.utf8ByteSize/2 = data.length := by
+  have meaning := valid.cell at_
+  simp only [Meaning,bytes] at meaning
+  obtain ⟨data,read,encoded⟩ := meaning
+  refine ⟨data,read,?_,?_,?_⟩
+  · have live : i < row.values.length := by rw [valid.size]; exact at_
+    have cell : row.header.words[i+1]? = some row.values[i]! := by
+      change (memberName row.source :: row.values)[i+1]? = _
+      simp [getElem?_pos row.values i live,getElem!_pos row.values i live]
+    simp [byteValue,cell,pure,Except.pure]
+  · rw [encoded,byte_token]
+  · rw [encoded,Text.Hex.encoded_size]; omega
+
 end ViveProofs.CodeColumns

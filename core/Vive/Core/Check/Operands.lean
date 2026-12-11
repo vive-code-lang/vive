@@ -76,6 +76,14 @@ theorem located (d : Proc) (found : (ofProc d).index name = .ok i) : ∃ slot, d
 
 def slot (scope : OperandScope) (i : Nat) := scope.slots[i]!
 
+def find? (scope : OperandScope) (name : String) : Option Slot :=
+  scope.names[name]?.map scope.slot
+
+theorem find?_eq (d : Proc) (name : String) :
+    (ofProc d).find? name = d.slots.find? (·.name == name) := by
+  change ((SlotNames.ofSlots d.slots.toArray).val[name]?).map (d.slots.toArray[·]!) = _
+  rw [SlotNames.found_eq,←Array.find?_toList,List.toList_toArray]
+
 def typed (scope : OperandScope) (name : String) (ty : Ty) : Result Nat := do
   let i ← scope.index name
   expectTy (scope.slot i) ty

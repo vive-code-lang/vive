@@ -13,7 +13,7 @@ def choice? (effects : EffectPlan) (table : SlotTable p) (region : Region) (fact
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) .. => true
     | .step (.call _ [] args _) .. => args.any fun i => table.val[i]!.ty.isByteView
     | _ => false)
-  compileChoice? effects table region.header region.members cursors known stored retained admit helperSelected
+  compileChoice? effects table region cursors known stored retained admit helperSelected
 
 private abbrev Key := Nat × UInt64
 

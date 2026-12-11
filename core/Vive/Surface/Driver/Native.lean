@@ -1,15 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Export
+import Vive.Compiler.Check
+import Vive.Source.Module
 import Vive.Compiler.Native
 import Vive.Compiler.Service
 
 namespace Vive.Surface.Driver
 open Lean _root_.System
 
-def productJson (prod : Export.Product) : Json := json <|
-  [("core",toJson prod.text),("mappings",.arr prod.mapping),("core_entry",toJson prod.entry)] ++
-  prod.selection.toList.map (fun x => ("call_selection",x))
+private def mappingJson (row : Export.Mapping) : Json :=
+  let fields := [("core_line",toJson row.coreLine),("line",toJson row.site.line),("column",toJson row.site.column)]
+  json (row.file.elim fields (fun f => ("source",toJson f) :: fields))
+
+def documentJson (entry : String) (d : Export.Document) (selection : Option Json := none) : Json := json <|
+  [("core",toJson d.text),("core_entry",toJson entry)] ++
+  (if d.mapped then [("mappings",.arr (d.mappings.map mappingJson))] else []) ++
+  selection.toList.map (fun x => ("call_selection",x))
+
+def productJson (prod : Export.Product) (mapped := true) : Json :=
+  documentJson prod.entry (prod.write {mapped}) prod.selection
 
 def executionJson (r : Json) (product : Export.Product) (observation : Json) : Json :=
   if (r.getObjValAs? Bool "observationOnly").toOption.getD false then

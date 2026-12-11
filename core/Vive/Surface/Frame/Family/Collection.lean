@@ -89,6 +89,7 @@ def targets (tokens : Array Token) : Array String := Id.run do
   if head == "using" then
     let pos := Logical.Layout.Line.usingName ts start
     return if ["=",":=",":"].contains (word (pos+1)) then #[word pos] else #[]
+  if (Logical.viewInitializer? ts start).isSome then return #[second]
   if (Logical.typedInitializer? ts start).isSome then return #[head]
   if head == "place" then return if word (start+2) == "=" then #[second] else #[]
   if head == "let" then return letNames c

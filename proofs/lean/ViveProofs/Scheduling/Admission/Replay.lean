@@ -43,7 +43,8 @@ open Vive.Compiler.Correspondence.Lexical.Borrowed (aligned inputTypes)
 
 theorem boot (ds : Mask) (q : CheckedProc) (slots : Slots) (mem : Memory) :
     Runnable.boot (ds.proc q) slots mem = ds.pair (Runnable.boot q slots mem) := by
-  simp [Runnable.boot,Authority.boot,Runnable.grants,Scheduler.boot,Machine.frame,pair,task,leaf,frame,stack]
+  simp [Runnable.boot,Authority.boot,Runnable.grants,Scheduler.boot,Machine.frame]
+  rfl
 
 end Mask
 
