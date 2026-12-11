@@ -422,6 +422,11 @@ a profile early when every selectable worker is waiting and all options those
 waits observe are fixed. Each reader proves that every remaining tick
 preserves its entire state.
 
+For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
+covers both success and refusal. When the reader rules out a fork on the
+next turn, it proves that both choices give the same transition and
+checks it once.
+
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
 It selects a record field on one branch and a stored row on the other.

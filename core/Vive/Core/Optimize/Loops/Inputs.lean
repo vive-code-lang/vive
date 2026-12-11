@@ -50,7 +50,7 @@ private structure Call where
 private structure Names where
   localOnly : Bool := false
   aliases : Thunk SSA.Substitution
-  parameters : Thunk (Std.HashMap SSA.Value (List SSA.Value))
+  parameters : Thunk SSA.Parameter.Index
   joinWord : Nat → Nat → Option UInt64 := fun _ _ => none
   wordCalls : WordCalls
 
@@ -68,9 +68,7 @@ private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : W
     calls := calls.push ⟨name,args.toArray,windows,(prefixes.get[pc]?).join.getD []⟩
   let hasAliases := !calls.isEmpty && !retained.isEmpty
   let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
-  let params := Thunk.mk fun _ => p.graph.parameters.foldl (init := {}) fun ps param =>
-    ps.insert param.value param.inputs
-  return { aliases, parameters := params, wordCalls, calls }
+  return { aliases, parameters := p.graph.joins, wordCalls, calls }
 
 /-- Different incoming constants may meet on a branch whose direction is
     fixed by the caller. Share the ordinary executable-edge analysis across
@@ -109,7 +107,8 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
     | .load _ => pure none
   let result ← match v with
     | .param pc home => do
-      let first :: rest := (b.parameters.get.getD v []).filter (fun x => b.aliases.get.resolve x != v)
+      let some param := b.parameters.get.byValue[v]? | pure none
+      let first :: rest := param.inputs.filter (fun x => b.aliases.get.resolve x != v)
         | pure none
       let mut n ← Names.value b p inputs first
       for x in rest do
