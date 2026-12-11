@@ -38,7 +38,7 @@ fn splice<T> take vec:Vector<T> val first val stop take replacement:Vector<T> ->
   buffer.exchange vec index item else put
   keep:
   compact.keep donor item else keep
-  index = index +% 1
+  index +%= 1
   goto overlap
   extras:
   compact.next donor item else seal

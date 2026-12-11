@@ -9,7 +9,7 @@ pub read(view input:Bytes,width:Width)->Result[Word,Error] {
     if Word(input.len) < end { return Err(Error(0)); }
     value:Word := 0;
     for i in 0..end {
-        value = value | (Word(input[i]) << (8*i));
+        value |= Word(input[i]) << (8*i);
     }
     return Ok(value);
 }
@@ -23,7 +23,7 @@ pub write(edit output:Bytes,width:Width,value:Word)->Result[Width,Error] {
     remaining := value;
     for i in 0..end {
         output[i] = Byte(remaining & 255);
-        remaining = remaining >> 8;
+        remaining >>= 8;
     }
     return Ok(width);
 }

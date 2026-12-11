@@ -2,9 +2,7 @@ imports word_byte_lanes word_byte_search byte_vector utf8_scalar
 
 places: word
 
-places view:Utf8StrMut
-places text:Utf8String
-places src:bytes
+places view:Utf8StrMut text:Utf8String src:bytes
 
 # Test a complete eight-byte transition from a scalar boundary back to one.
 # Each lead requires one, two or three following continuation positions.
