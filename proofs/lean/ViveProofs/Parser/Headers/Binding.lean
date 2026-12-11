@@ -4,7 +4,7 @@ import ViveProofs.Parser.Headers.Arithmetic
 import ViveProofs.Parser.Operands.Reader
 import ViveProofs.Parser.Declarations.Lists
 
-/-! The first equals sign introduces a symbol or an address. An optional C
+/-! The first outer equals sign introduces a symbol or an address. An optional C
     signature precedes the callback and effect clauses. -/
 namespace ViveProofs.Parser.Headers.External
 open Vive.Surface (Token Cursor)
@@ -191,11 +191,45 @@ theorem target_iff : Reads providerTarget s words t ↔ Target s words t := by
       abi_iff,callback_iff,effect_iff,and_assoc,exists_and_left]
   split <;> simp_all [readName_iff,abi_iff,callback_iff,effect_iff,reads_ite,and_assoc,exists_and_left]
 
-def Assignment (ts : Array Token) (i : Nat) :=
-  ∃ here : i < ts.size, ts[i].text = "=" ∧ ∀ j (prior : j < i), (ts[j]'(Nat.lt_trans prior here)).text ≠ "="
+open Vive.Surface.Frame.Logical (assignment? bodyMarker? bareInputs)
+open Vive.Surface.Frame.Logical.Direct (bodyMarker firstMarker? nesting endInputs inputInitializer)
 
-theorem assignment_iff : ts.findIdx? (fun (t : Token) => t.text == "=") = some i ↔ Assignment ts i := by
-  simp only [Array.findIdx?_eq_some_iff_getElem,Assignment,beq_iff_eq]
+def Marker (ts : Array Token) (inputs : Bool) (i d : Nat) (word : String) :=
+  d = 0 ∧ (word = "=>" ∨ word = "=" ∧ (inputs → ¬inputInitializer ts i))
+
+private theorem marker_iff : (d == 0 && bodyMarker ts i word false inputs) ↔ Marker ts inputs i d word := by
+  cases inputs <;> simp [bodyMarker,Marker]
+
+inductive FirstMarker (ts : Array Token) : Bool → Nat → Nat → Nat → Prop
+  | here (h : i < ts.size) (hit : Marker ts b i d ts[i].text) : FirstMarker ts b i d i
+  | next (h : i < ts.size) (skip : ¬Marker ts b i d ts[i].text)
+      (tail : FirstMarker ts (b && !(d == 0 && endInputs ts[i].text)) (i+1) (nesting d ts[i].text) j) :
+      FirstMarker ts b i d j
+
+private theorem found (h : firstMarker? ts false b i d = some j) : FirstMarker ts b i d j := by
+  rw [firstMarker?] at h
+  split at h
+  · rename_i f
+    dsimp only at h
+    split at h
+    · rename_i hit
+      cases Option.some.inj h
+      exact .here f (marker_iff.mp hit)
+    · rename_i skip
+      exact .next f (mt marker_iff.mpr skip) (found h)
+  · cases h
+termination_by ts.size - i
+
+private theorem located (h : FirstMarker ts b i d j) : firstMarker? ts false b i d = some j := by
+  induction h with
+  | here f hit => rw [firstMarker?]; simp only [f,↓reduceDIte,marker_iff,hit,↓reduceIte]
+  | next f skip _ ih => rw [firstMarker?]; simp only [f,↓reduceDIte,marker_iff,skip,↓reduceIte,ih]
+
+def Assignment (ts : Array Token) (i : Nat) := FirstMarker ts (bareInputs ts) 0 0 i ∧ ts[i]!.text = "="
+
+theorem assignment_iff : assignment? ts = some i ↔ Assignment ts i := by
+  have first : bodyMarker? ts = some i ↔ FirstMarker ts (bareInputs ts) 0 0 i := ⟨found,located⟩
+  simp [assignment?,Assignment,←first]
 
 def Binding (ts : Array Token) (i : Nat) (n : Token) :=
   Assignment ts i ∧ ts[i+1]? = some n ∧ Name n.text false
