@@ -124,12 +124,11 @@ def surfaceHeader (doc : Document) (graph : Surface.ModuleGraph) : Index := Id.r
     let m := scope.modules[mod]!
     let d := if m.unit.path == doc.path then doc else Document.parse m.unit.path m.unit.source
     let pre := if qualifier.isEmpty then "" else qualifier ++ "."
-    let modName := m.unit.parsed.name
-    let moduleSym := d.symbol modName .module ("module " ++ modName.text)
+    let moduleSym := d.moduleSymbol m.unit.parsed.name
     -- The module name is written at the header or import path. Only
     -- the imported qualifier remains in scope throughout the file.
     idx := idx.bind moduleSym (doc.span (site,site))
-    if !qualifier.isEmpty then idx := idx.add qualifier moduleSym
+    idx := idx.qualifier qualifier (some moduleSym)
     for (name,raw) in m.declarations do
       unless qualifier.isEmpty || raw.isPublic do continue
       if qualifier.isEmpty then idx := idx.noteBody raw

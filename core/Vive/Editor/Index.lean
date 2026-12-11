@@ -11,7 +11,7 @@ open Surface (Token)
 
 structure Symbol where
   name : String
-  /-- The procedure key before a local spelling abbreviates it. -/
+  /-- The declaration key before a local spelling abbreviates it. -/
   target : String := name
   kind : SymbolKind
   location : Option Location := none
@@ -26,6 +26,9 @@ def Document.symbolAt (d : Document) (name : String) (ts : Token × Token) (kind
 
 def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : String) : Symbol :=
   d.symbolAt t.text (t,t) kind detail
+
+def Document.moduleSymbol (d : Document) (name : Token) : Symbol :=
+  d.symbol name .module ("module " ++ name.text)
 
 abbrev Symbols := Std.HashMap String Symbol
 abbrev SymbolLookup := String → Option Symbol
@@ -53,6 +56,15 @@ def Index.add (i : Index) (name : String) (s : Symbol) : Index :=
 def Index.bind (i : Index) (s : Symbol) (scope : Range) : Index :=
   {i with locals := i.locals.push ⟨s,scope⟩}
 
+def Document.fileScope (d : Document) : Range := ⟨⟨0,0⟩,⟨d.rows.size,0⟩⟩
+
+/-- Keep module qualifiers separate from procedure keys. An ordinary
+    call and the first component of a qualified call can share a name. -/
+def Index.qualifier (i : Index) (name : String) (symbol : Option Symbol) : Index :=
+  let locals := if name.isEmpty then i.locals else
+    symbol.elim i.locals fun s => i.locals.push ⟨{s with name},i.doc.fileScope⟩
+  {i with locals}
+
 def contains (r : Range) (p : Position) : Bool := r.start ≤ p && p < r.end
 
 def Index.scope (i : Index) (p : Position) : Symbols :=
@@ -73,7 +85,7 @@ def Index.callee? (i : Index) (p : Position) (name : String) : Option Symbol :=
 def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
     (names : SymbolLookup) : SymbolLookup := fun key => do
   let s ← names key
-  if key == word && s.kind == .variable && i.doc.isCallee t then
+  if key == word && (s.kind == .variable || s.kind == .module) && i.doc.isCallee t then
     return (i.callee? p key).getD s
   return s
 

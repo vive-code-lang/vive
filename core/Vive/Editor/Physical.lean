@@ -185,7 +185,7 @@ private def Index.family (idx : Index) (qualifier : String) : Array (String × S
 
 private def Index.callBindings (idx : Index) : Array Binding := Id.run do
   let mut aliases := #[]
-  let file : Range := ⟨⟨0,0⟩,⟨idx.doc.rows.size,0⟩⟩
+  let file := idx.doc.fileScope
   let calls := idx.calls
   -- A wildcard supplies an unambiguous name absent from the current scope.
   for group in calls.localTargets.prefixes do
