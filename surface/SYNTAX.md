@@ -1033,6 +1033,8 @@ fn code(take token:Token): word
 ```
 
 `letter(255)` produces `Letter(255)`. `letter(256)` refuses.
+If an unknown procedure has the name of a local variant case, check
+the destination type. For a fresh local, write `item:Token := Letter(n)?`.
 In a match, `Letter(..)` binds `byte` by its declared name for this arm.
 For a larger case, `Data(first, .., last)` renames the two ends and
 keeps the declared names in between.

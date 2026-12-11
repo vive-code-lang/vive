@@ -291,6 +291,14 @@ fn caller(val n:word) -> at value rest:word
         assert observe(fn, 256) == (257, 0, 0)
         self.check_framed()
 
+        bad = self.work / "untyped.vive"
+        bad.write_text("""variant Token = End | Letter byte:u8
+fn read(n:word):word
+  item := Letter(n)?
+  return n
+""")
+        self.assert_rejected([VIVE, "check", bad], "unknown procedure 'Letter'", "annotate the destination")
+
     def test_checked_constructor_move(self):
         fn = self.export("""places: word
 record Packet input fresh:owner code:u8
