@@ -185,6 +185,10 @@ def handle (r : Json) (authoring : String → Json → IO Json)
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
   let path ← stringField r "path"
+  if op == "entry-path" then
+    let dir := FilePath.mk (← stringField r "directory")
+    let selected ← ModuleGraph.entryPath (FilePath.mk path) (project := some dir)
+    return toJson (dir / selected).toString
   if op == "provider-interface" then
     let file := FilePath.mk path
     let within := (r.getObjValAs? Bool "within").toOption.getD false
