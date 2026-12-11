@@ -1,3 +1,4 @@
+import Vive.Analysis.Membership
 import Vive.Core.HostEntry
 import Vive.C.Word
 import Vive.Core.Requirements.Structural
@@ -193,19 +194,24 @@ def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
       "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
     if runtime.contains (symbol.drop 5) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
 
+/-- All host entries place the bank before the worker's formal parameters.
+    The checked input plan determines which arguments travel by value. -/
+@[inline] def workerInvocation (m : Module) (name : String) (bankArgs : List String)
+    (formals : List α) (index : α → Nat) (actual : α → Bool → String) : String :=
+  let slots := Analysis.withMembers formals.length (m.inputs.getD name []) fun byValue =>
+    formals.map fun a => actual a (byValue (index a))
+  m.symbol name ++ "(" ++ String.intercalate ", " (bankArgs ++ slots) ++ ")"
+
 def workerCall (m : Module) (name : String) (formals : List (Slot × Nat))
     (bankArgs : List String) (prepared := false) (loans : Std.HashSet String := {}) : String :=
-  let values := Std.HashSet.ofList (m.inputs.getD name [])
-  let slots := formals.map fun (s, i) =>
-    if isState s.ty then stateArgument s.ty i (values.contains i)
-    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s (values.contains i)
+  workerInvocation m name bankArgs formals Prod.snd fun (s, i) byValue =>
+    if isState s.ty then stateArgument s.ty i byValue
+    else if (Snapshot.type? m.layout s).isSome then Snapshot.argument i s byValue
     else
       let arg := s!"x{i}"
       let bound := prepared && s.live && hasDescriptor s.ty && !loans.contains arg
       let place := if bound then "frame->" ++ arg else arg
-      if Object.edited s || values.contains i then place else "&" ++ place
-  let args := bankArgs ++ slots
-  m.symbol name ++ "(" ++ String.intercalate ", " args ++ ")"
+      if Object.edited s || byValue then place else "&" ++ place
 
 /-- Admission precedes every handoff. A taken carrier lends its storage
     to the worker and recovers its disposer only on a live return. -/

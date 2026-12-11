@@ -1,3 +1,4 @@
+import Vive.Analysis.Membership
 import Vive.Core.Requirements.Structural
 import Vive.Identifier
 import Vive.Core.ByteRanges.Guards
@@ -206,12 +207,13 @@ private def slotJson (arg : ABIArg) : JsonOutput.Value :=
       ("representation", encode representation)])]
 
 /-- Exactly one body supplies local setup, worker invocation and both writebacks. -/
-private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg) (placed : List Nat := []) : String :=
+private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg)
+    (direct : ABIArg → Bool := fun _ => false) : String :=
   let layout := l.layout
-  let valueInputs := l.inputs.getD name []
   let banked := l.frames.banked name
   let (bankInit, bankArgs) := HostABI.bankFrame banked args.length
-  let locals := (args.filter fun a => !placed.contains a.index).map fun arg =>
+  let staged := args.filter (!direct ·)
+  let locals := staged.map fun arg =>
     let s := arg.slot
     let n := toString arg.index
     match arg.caller with
@@ -222,18 +224,17 @@ private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg) (pla
         layout.ctype s.ty ++ " x" ++ n ++ " = &r" ++ n ++ ";"
     | _ => "  " ++ layout.ctype s.ty ++ " x" ++ n ++ ";" ++
         (if s.live then " memcpy(&x" ++ n ++ ", p" ++ n ++ ", sizeof x" ++ n ++ ");" else "")
-  let writes := args.filterMap fun arg =>
-    if placed.contains arg.index || (!arg.writeOk && !arg.writeErr) then none else
+  let writes := staged.filterMap fun arg =>
+    if !arg.writeOk && !arg.writeErr then none else
       let lead := if arg.writeOk && arg.writeErr then "  " else if arg.writeOk then "  if (ok) " else "  if (!ok) "
       let n := toString arg.index
       let write := if arg.caller == .loanOutput then "*p" ++ n ++ " = x" ++ n ++ ";" else
         "memcpy(p" ++ n ++ ", &x" ++ n ++ ", sizeof x" ++ n ++ ");"
       some (lead ++ write)
-  let actuals := args.map fun a =>
-    if placed.contains a.index then "(" ++ layout.ctype a.slot.ty ++ " *)p" ++ toString a.index
-    else (if valueInputs.contains a.index then "x" else "&x") ++ toString a.index
-  let target := l.toModule.symbol name
-  let call := "  bool ok = " ++ target ++ "(" ++ String.intercalate ", " (bankArgs ++ actuals) ++ ");"
+  let invoke := HostABI.workerInvocation l.toModule name bankArgs args (·.index) fun a byValue =>
+    if direct a then "(" ++ a.objectType ++ " *)p" ++ toString a.index
+    else (if byValue then "x" else "&x") ++ toString a.index
+  let call := "  bool ok = " ++ invoke ++ ";"
   let dispose := if banked then l.frames.dispose name "rows" 0 args.length else []
   String.intercalate "\n" (bankInit ++ locals ++ [call] ++ dispose ++ writes ++ ["  return ok ? 2 : 1;\n"])
 
@@ -270,18 +271,20 @@ private def wrapper (l : Lowering) (root : Root) (args : List ABIArg) (stem : St
   let byteViews := args.filter (·.caller == .sharedBytes)
   let byteLocals := byteViews.map fun a =>
     s!"  vv_bytes b{a.index}; memcpy(&b{a.index}, p{a.index}, sizeof b{a.index});"
+  let writers := if byteViews.isEmpty then [] else args.filter (!·.shared)
   let byteTests := byteViews.flatMap fun a =>
     s!"!vv_byte_range_valid(b{a.index}.data, b{a.index}.len)" ::
-      (args.filter (!·.shared)).map fun b =>
+      writers.map fun b =>
         s!"vv_byte_ranges_overlap(b{a.index}.data, b{a.index}.len, p{b.index}, sizeof({b.objectType}))"
   let byteGuards := String.intercalate "\n" byteLocals ++
     (if byteTests.isEmpty then "" else "\n  if (" ++ String.intercalate " || " byteTests ++ ") return 0;\n")
   let body := wrapperBody l root.method.proc args
-  let placed := (OutputPlacement.select root.program root.method.proc).filter fun i =>
-    args.any fun a => a.index == i && (a.caller == .wordOutput || a.caller == .hostOutput) &&
-      !a.slot.live && a.writeOk && !a.writeErr
-  let residentInputs := (args.filter fun a => a.caller == .hostInput).map (·.index)
-  let typedBody := wrapperBody l root.method.proc args (placed ++ residentInputs)
+  let fresh := fun (a : ABIArg) => (a.caller == .wordOutput || a.caller == .hostOutput) && a.ok && !a.err
+  let placed := if args.any fresh then OutputPlacement.select root.program root.method.proc else []
+  let typedBody := if placed.isEmpty && !args.any (·.caller == .hostInput) then body else
+    Analysis.withMembers args.length placed fun selected =>
+      wrapperBody l root.method.proc args fun a =>
+        a.caller == .hostInput || (fresh a && selected a.index)
   let head := fun name (exclusive : Option Nat) =>
     let params := args.map fun a => a.parameterType ++
       (if exclusive == some a.index then "restrict " else "") ++ "p" ++ toString a.index
