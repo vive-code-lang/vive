@@ -151,13 +151,13 @@ theorem Properties.singleton {b : Body src ctx g q} (proof : b.Properties) (plan
   obtain ⟨result,found⟩ := site.singleton name parsed
   exact ⟨result,found,Option.some.inj ((proof.names_at plan mem found).symm.trans one)⟩
 
-def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc) :
-    Result {b : Body src ctx g q // b.Properties} := do
+def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc)
+    (bindings : Frame.Bindings ctx.linked g := {}) : Result {b : Body src ctx g q // b.Properties} := do
   match read : readProgram src q.decl.origin with
   | .error e => throw e
   | .ok plan =>
-    let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin)
-    let body : Body src ctx g q := by unfold Body; rw [script_eq read]; exact b
+    let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
+    let body : Body src ctx g q := by unfold Body; rw [script_eq read]; rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let exits ← verify (Frame.Expansion.source body) q plan.exits.toList
     let invocations ← InvocationPlan.all src (Frame.Expansion.source body) q plan.calls.toList

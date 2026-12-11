@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Origins
 import Vive.Core.Check.LoanLiveness
-import Vive.Core.Check.Refusals
+import Vive.Compiler.Correspondence.Frame.Bindings
 
 /-! Select the concrete callees and instruction sequence of a resolved
     script. Physical placement produces a separate worker to compare. -/
@@ -85,9 +85,10 @@ theorem Schedule.halt {i : Nat} (l : Schedule s c graph) (hit : l.code[i]? = som
 
 /-- The physical placement pass proposes an implementation. The ordered
     source proof checks moves and operand reads against the earlier schedule. -/
-def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked) : Result CheckedProc := do
+def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked)
+    (bindings : Bindings c.linked graph := {}) : Result CheckedProc := do
   let (d,code) := Check.PlaceOperands.lower s.products s.scope s.frame s.raw.code
-  let (d,code) := Check.LoanLiveness.elaborate s.scope.publics c.linked.withoutErr d code
+  let (d,code) := Check.LoanLiveness.elaborate s.scope.publics bindings.withoutErr.val d code
   let raw := {s.raw with decl := d,code}
   let inst := ProcInstance.mk d.name []
   let ops ← code.zipIdx.mapM fun (ins,pc) =>
@@ -99,6 +100,6 @@ def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked) : Re
   let original := (Selection.instanceOf c.named d.name).bind fun i => c.source.definition i.name
   let d := {d with sourceName := (original.map (·.decl.sourceName)).getD d.sourceName}
   unless d.locals.all (fun slot => decide (Selection.Stored c.pool slot)) do throw "missing source byte literal"
-  return CheckedProc.ofCode d (rows.map Prod.snd) (calls := SSA.signatures (graph.procs.map (·.decl)))
+  return CheckedProc.ofCode d (rows.map Prod.snd) (calls := bindings.calls.val)
 
 end Vive.Compiler.Correspondence.Frame

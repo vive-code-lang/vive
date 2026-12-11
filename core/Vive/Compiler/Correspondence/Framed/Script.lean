@@ -11,11 +11,12 @@ open Core (Result)
 
 /-- Core resolves the primitive operands, indexed fields, call grants
     and frame layouts of the interpreted actions in the ordinary way. -/
-def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) : Result Frame.Script := do
+def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String)
+    (scope : Frame.LinkedScope input := ⟨_,rfl⟩) : Result Frame.Script := do
   let s := {s with signature := p.origin.signature s.signature}
   let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
   let script ← Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
-    p.calculations {} p.reads p.predicates counts
+    {calculations := p.calculations,reads := p.reads,predicates := p.predicates,counts} {} scope
   return {script with loans := ← outstanding script p.calls}
 
 def shapeOf (l : CountLoop) : CountLoop := {l with tables := none}
@@ -60,8 +61,8 @@ theorem qualified_ranges {s : Frame.Source} (h : s.resolveCounts raw = .ok loops
 variable {name origin : String} {script : Frame.Script} {i : Nat} {site : RangeSite}
 
 theorem scriptFrom_ranges
-    (h : Frame.scriptFrom src input name origin locals lines uses guards reads preds counts = .ok script) :
-    script.counts = counts.toList := by
+    (h : Frame.scriptFrom src input name origin locals lines observed guards scope = .ok script) :
+    script.counts = observed.counts.toList := by
   unfold Frame.scriptFrom Frame.scriptOf at h
   cases eq : src.slice? <;> simp only [eq] at h
   all_goals repeat' first | (cases h; rfl) | obtain ⟨_, _, h⟩ := Result.bind_ok h | split at h | contradiction
