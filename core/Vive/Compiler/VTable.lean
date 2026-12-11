@@ -91,7 +91,7 @@ private def render (files : Source.Files) (viewSpec receiverSpec symbol : String
   let mut declarations := #[]
   let mut methods := #[]
   let table : TableNames := { symbol }
-  let mut reserved := [symbol,table.headerGuard,table.view,table.state,table.tableType,table.bind]
+  let mut reserved := [symbol,table.headerGuard,Native.HostABI.resultGuard,table.view,table.state,table.tableType,table.bind]
   let mut names : Array ExportNames := #[]
   for (proc,(member,slots)) in roots.zip d.vtable do
     let u ← emit proc.name proc.name (.embedded true)
