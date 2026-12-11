@@ -82,6 +82,22 @@ def check_reference(source, frames, records, core, lake="lake"):
     subprocess.run([*reader(lake), "frames", source, records], cwd=core, check=True)
 
 
+def native_rows(executable, rows, *args):
+    """Feed space-separated inputs to a native host or its independent control."""
+    data = "".join(" ".join(map(str, row)) + "\n" for row in rows)
+    return subprocess.check_output([executable, *args], input=data, text=True).splitlines()
+
+
+def trace_events(fields):
+    return [tuple(map(int, field.split(","))) for field in fields]
+
+
+def owner_trace(row):
+    """Decode the outcome, digest, allocation count and releases from owner_trace.h."""
+    status, digest, attempts, *events = row.split()
+    return int(status), int(digest), int(attempts), trace_events(events)
+
+
 class ByteView:
     """Keep a native pointer and length, their backing storage and guards together."""
 

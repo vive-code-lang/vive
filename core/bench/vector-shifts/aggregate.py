@@ -1,16 +1,13 @@
 """Exercise nested owner, buffer and sparse descriptors through indexed exchanges."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 
-HERE = Path(__file__).resolve().parent
-CORE = HERE.parents[1]
-NATIVE = CORE / '.lake/build/bin/nativeC'
-MASK = 2**64 - 1
+from check import CORE, HERE, MASK, NATIVE
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
 def expected(kind, index, other):
@@ -66,26 +63,24 @@ def expected(kind, index, other):
 
 def main(sanitize):
     indices = (0, 1, 2, 3, MASK)
-    cases = [(0, i, 0) for i in indices] + [(1, i, j) for i, j in product(indices, repeat=2)]
+    exchanges = [(0, i, 0) for i in indices] + [(1, i, j) for i, j in product(indices, repeat=2)]
+    removals = [(2, i, 0) for i in indices]
+    source = HERE / "aggregate.vive"
+    flags = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitize else []
+    refs = []
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
-        (tmp/'unit.c').write_bytes(subprocess.check_output(
-            [NATIVE, 'export', HERE/'aggregate.vive', 'aggregate', 'vive_aggregate']))
-        flags = ['-fsanitize=address,undefined', '-fno-omit-frame-pointer'] if sanitize else []
-        exe = tmp/'aggregate'
-        subprocess.run([os.getenv('CC', 'cc'), '-O2', '-std=c11', *flags, '-I', CORE/'runtime',
-                        '-I', tmp, HERE/'aggregate.c', '-o', exe], check=True)
-        data = ''.join(f'{kind} {index} {other}\n' for kind, index, other in cases)
-        rows = subprocess.check_output([exe], input=data, text=True).splitlines()
-        for args, row in zip(cases, rows, strict=True):
-            digest, attempts, events = expected(*args)
-            fields = row.split()
-            assert list(map(int, fields[:3])) == [1, digest, attempts], (args, row)
-            assert [tuple(map(int, event.split(','))) for event in fields[3:]] == events, (args, row, events)
-            reference = json.loads(subprocess.check_output(
-                [NATIVE, 'reference', HERE/'aggregate.vive', 'aggregate', *map(str, args)]))
-            assert reference == {'status': 'ok', 'result': digest}, (args, reference, digest)
-    print(f'{len(cases)} nested aggregate descriptor exchanges, disposal traces and reference cases passed')
+        for entry, cases in (("aggregate", exchanges), ("nested_remove", removals)):
+            (tmp / "unit.c").write_bytes(subprocess.check_output([NATIVE, "export", source, entry, "vive_aggregate"]))
+            exe = tmp / entry
+            subprocess.run([os.getenv("CC", "cc"), "-O2", "-std=c11", *flags, "-I", CORE / "runtime",
+                            "-I", tmp, HERE / "aggregate.c", "-o", exe], check=True)
+            for args, row in zip(cases, native_rows(exe, cases), strict=True):
+                digest, attempts, events = expected(*args)
+                assert owner_trace(row) == (1, digest, attempts, events), (args, row, digest, attempts, events)
+                refs.append(Call(entry, args, digest))
+        check_calls(source, refs, CORE)
+    print(f"{len(exchanges)} nested exchanges and {len(removals)} removals passed disposal and Reference checks")
 
 
 if __name__ == '__main__':

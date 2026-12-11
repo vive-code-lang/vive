@@ -1,10 +1,10 @@
 """Check stable logical order and every physical take while filling a moving hole."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -12,9 +12,14 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 MASK = 2**64 - 1
 
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace, trace_events
 
-def run(exe, rows):
-    return sp.check_output([exe], text=True, input="".join(" ".join(map(str, row))+"\n" for row in rows)).splitlines()
+
+def shift_rows(exe, trials):
+    # Each trial produces one owner trace followed by one row of physical moves.
+    rows = iter(native_rows(exe, ((*case, deny) for case, deny in trials)))
+    return zip(trials, rows, rows, strict=True)
 
 
 def fold(h, word):
@@ -93,25 +98,21 @@ def check(tmp, sanitize):
             cases.update((cap,n,front,2,i,j) for i,j in product(indices,indices))
     cases = sorted(cases)
     trials = [(case,-1) for case in cases]
-    for case, value in zip(cases,run(stock,cases),strict=True):
+    for case, value in zip(cases,native_rows(stock, cases),strict=True):
         assert expected(case,-1)[0][1]==int(value), (case,value)
         if case[3]==2 and case[4]==case[5]==case[1]//2:
             trials.extend((case,d) for d in range(case[1]+2))
-    frames=run(native,[(*case,deny) for case,deny in trials]);assert len(frames)==2*len(trials)
-    refs=positions=denials=0
-    for i,(case,deny) in enumerate(trials):
-        result,release,takes=expected(case,deny)
-        words=frames[2*i].split()
-        assert tuple(map(int,words[:3]))==result, (case,deny,words,result)
-        assert [tuple(map(int,x.split(','))) for x in words[3:]]==release, (case,deny,words,release)
-        assert [tuple(map(int,x.split(','))) for x in frames[2*i+1].split()]==takes, (case,deny,frames[2*i+1],takes)
-        positions+=len(takes);denials+=not result[0]
-        if i%101==0:
-            policy=['--deny-allocation',str(deny)] if deny>=0 else []
-            ref=json.loads(sp.check_output([BIN/'nativeC','reference',source,'shift_trace',*map(str,case),*policy,'--fuel','3500000']))
-            assert ref==dict(status='ok' if result[0] else 'err',result=result[1] if result[0] else None),(case,deny,ref)
-            refs+=1
-    print(len(cases),'Rust histories;',len(trials),'native;',refs,'Reference;',positions,'original position and payload observations;',denials,'allocation refusals')
+    refs = []
+    positions = denials = 0
+    for (case, deny), row, moves in shift_rows(native, trials):
+        result, release, takes = expected(case, deny)
+        assert owner_trace(row) == (*result, release), (case, deny, row, result, release)
+        assert trace_events(moves.split()) == takes, (case, deny, moves, takes)
+        positions += len(takes)
+        denials += not result[0]
+        refs.append(Call('shift_trace', case, result[1] if result[0] else None, fuel=3_500_000, deny=deny))
+    check_calls(source, refs, CORE)
+    print(len(cases),'Rust histories;',len(trials),'native;',len(refs),'Reference;',positions,'original position and payload observations;',denials,'allocation refusals')
 
 
 if __name__=="__main__":

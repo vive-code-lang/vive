@@ -1,16 +1,13 @@
 """Compare element-loop lowering with independent permutations and live words."""
 import argparse
 import itertools
-import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 
-HERE = Path(__file__).resolve().parent
-CORE = HERE.parents[1]
-NATIVE = CORE / '.lake/build/bin/nativeC'
-MASK = 2**64 - 1
+from check import CORE, HERE, MASK, NATIVE
+from core.tests.integration.reference_cases import Call, check_calls, native_rows
 
 
 def expected(n, start, stop, kind):
@@ -68,18 +65,14 @@ int main(void) {
         flags = ['-fsanitize=address,undefined', '-fno-omit-frame-pointer'] if sanitize else []
         subprocess.run([os.getenv('CC', 'cc'), '-O2', '-std=c11', *flags, '-I', CORE/'runtime',
                         unit, '-o', tmp/'loops'], check=True)
-        data = ''.join(' '.join(map(str, args)) + '\n' for args in cases)
-        rows = subprocess.check_output([tmp/'loops'], input=data, text=True).splitlines()
-        references = 0
-        for i, (args, row) in enumerate(zip(cases, rows, strict=True)):
+        refs = []
+        rows = native_rows(tmp / "loops", cases)
+        for args, row in zip(cases, rows, strict=True):
             want = expected(*args)
             assert int(row) == want, (args, row, want)
-            if i % 29 == 0:
-                ref = json.loads(subprocess.check_output([NATIVE, 'reference', HERE/'loops.vive',
-                                                         'loops', *map(str, args)]))
-                assert ref == {'status': 'ok', 'result': want}, (args, ref, want)
-                references += 1
-    print(f'{len(cases)} native permutations and {references} reference cases passed')
+            refs.append(Call("loops", args, want))
+        check_calls(HERE / "loops.vive", refs, CORE)
+    print(f'{len(cases)} native permutations and {len(refs)} reference cases passed')
 
 
 if __name__ == '__main__':
