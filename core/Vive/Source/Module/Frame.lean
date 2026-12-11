@@ -31,48 +31,6 @@ def expandFrame (file : Option String) (source : String) (families : Surface.Fra
     return expanded.map fun e => {e with localFamilyFile}
   else pure none
 
-/-- The lexical interface needed to elaborate a logical procedure. Types and
-    call modes come from the same captured sources, including package replay. -/
-structure FrameInterface where
-  inputs? : Option InputTemplates := none
-  calls : Surface.Frame.Callables := {}
-  shapes : Surface.Frame.RecordShapes := {}
-  tables : Surface.Frame.Tables := {}
-  codes : Surface.Frame.Codes := {}
-  families : Surface.Frame.DeclarationFamilies := {}
-  published : Surface.Frame.PublishedTemplates := {}
-  deriving Inhabited
-
-def FrameInterface.templates (env : FrameInterface) : Surface.Frame.TemplateScope :=
-  ⟨env.families,env.published⟩
-
-/-- A published input group and a declaration family can share a name. -/
-def templateName? (key : String) (d : Surface.Frame.DeclarationFamily) : Option String := do
-  let name ← if d.inputs?.isSome then
-      (key.dropPrefix? (Surface.Frame.Logical.publicKey "")).map Substring.toString
-    else some key
-  guard (Surface.validName name)
-  return name
-
-def FrameInterface.inputTemplates (env : FrameInterface) : Surface.Frame.TemplateScope :=
-  env.inputs?.elim {} fun groups => groups.imports.extend groups.own
-
-def FrameInterface.ownInputs (env : FrameInterface) : Surface.Frame.DeclarationFamilies :=
-  env.inputs?.elim {} (·.own)
-
-def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
-  {inputs? := env.inputs?, calls := env.calls,
-   codes := env.codes.includeDirect provider.codes,
-   shapes := env.shapes.includeDirect provider.shapes,
-   tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
-   families := env.families.union provider.families,
-   published := env.published}
-
-def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
-  let calls := env.calls.withLocals provider.calls
-  let env := env.importFields provider
-  {env with calls, shapes := env.shapes.withChildNames (calls.childNames provider.calls)}
-
 /-- Already parsed module headers supply the same lexical information as the
     line-oriented declaration pass, including forward references. -/
 def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String FrameInterface := do
@@ -134,13 +92,6 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
   let scope : FrameInterface := {calls,shapes := s.shapes,tables := s.tables,codes := s.codes}
   return {localNames, headers := out.headers,interfaces := out.interfaces,scope,privateTables := s.privateTables,
           privateCases := s.privateCases}
-
-/-- Map locations in expanded source back to the originating file or template. -/
-def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=
-  let locate := expanded.locate
-  let template := (expanded.site? d.header.number).bind (·.file)
-  {d with header := locate d.header, body := d.body.map locate,
-          localHeader? := if template.isNone || template == expanded.localFamilyFile then d.localHeader? else none}
 
 def expandedHeaders (source : String) (file : Option String) (exportsOnly : Bool)
     (bindings : HeaderBindings) (expanded : Except String (Option Surface.Frame.Expansion))
