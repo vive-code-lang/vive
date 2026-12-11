@@ -10,6 +10,9 @@ HERE = Path(__file__).resolve().parent
 PATTERNS = (0, (1 << 64) - 1, 0xAAAAAAAAAAAAAAAA, 0x5555555555555555,
             0xE4E4E4E4E4E4E4E4, 0x1B1B1B1B1B1B1B1B)
 
+sys.path.insert(0, str(HERE.parents[2]))
+from core.tests.integration.reference_cases import Call, check_calls, owner_trace
+
 
 def run(args, data=None):
     p = subprocess.run(list(map(str, args)), input=data, text=True, capture_output=True)
@@ -57,24 +60,21 @@ def grade(issuer, out):
         (out/(target+'.tsv')).write_text(text)
         outputs[target] = text.splitlines()
     assert outputs['release'] == outputs['fatal'] and len(outputs['release']) == len(rows)
-    reference = 0
+    calls = []
+    for row, line in zip(rows, outputs['release'], strict=True):
+        n, _, _, _, deny = row
+        ok, word, attempts, events = owner_trace(line)
+        assert ok == (deny < 0)
+        assert word == (gold[row[:-1]] if ok else 0)
+        assert attempts == (n + int(n > 0) if ok else deny + 1)
+        acquired = n if ok else max(0, deny - 1)
+        want = [(j + 1, 16, (37*j + 19) & 255) for j in range(acquired)]
+        assert sorted(events) == want
+        calls.append(Call("heap_iter_trace", row[:-1], word if ok else None, deny=deny, fuel=8_000_000))
+    answers = check_calls(source, calls, issuer)
     with (out/'reference.tsv').open('w') as refs:
-        for i,(row,line) in enumerate(zip(rows,outputs['release'],strict=True)):
-            n,_,_,_,deny = row
-            ok, word, calls, *events = line.split()
-            assert int(ok)==(deny<0)
-            assert int(word)==(gold[row[:-1]] if deny<0 else 0)
-            assert int(calls)==(n+int(n>0) if deny<0 else deny+1)
-            acquired = n if deny<0 else max(0,deny-1)
-            want = sorted((j+1,16,(37*j+19)&255) for j in range(acquired))
-            assert sorted(tuple(map(int,event.split(','))) for event in events)==want
-            if i%67==0 or (n<3 and row[1]==0 and row[2]==0 and deny<0):
-                flags = ['--deny-allocation',str(deny)] if deny>=0 else []
-                result = json.loads(run([bins/'nativeC','reference',source,'heap_iter_trace',
-                    *row[:-1],*flags,'--fuel','8000000']))
-                assert result=={'status':'ok' if deny<0 else 'err','result':int(word) if deny<0 else None},(row,result)
-                print(*row,ok,word,file=refs)
-                reference += 1
+        for row, answer in zip(rows, answers, strict=True):
+            print(*row, int(answer["status"] == "ok"), answer["result"] or 0, file=refs)
     bad = HERE/'iterator-owner.vive'
     refusals={}
     for role,cmd in [('check',[bins/'vive','check',bad]),('reference',[bins/'nativeC','reference',bad,'wrong']),
@@ -83,7 +83,7 @@ def grade(issuer, out):
         assert p.returncode==1 and 'different view' in detail,(role,detail)
         refusals[role]=detail
     q=dict(source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
-           checked=checked,rust=version,ordinary=len(ordinary),denials=len(denied),reference=reference,wrong_owner=refusals,
+           checked=checked,rust=version,ordinary=len(ordinary),denials=len(denied),reference=len(answers),wrong_owner=refusals,
            observed='The only native allocation attempts are heap backing and its owned elements. Iteration and cloning add none.')
     (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n');print(q)
 

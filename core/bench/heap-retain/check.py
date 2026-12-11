@@ -2,7 +2,6 @@
 import argparse
 from collections import Counter
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
@@ -16,6 +15,7 @@ MASK = 2**64 - 1
 
 sys.path.insert(0, str(CORE.parent))
 from core.bench.host_oracle import borrowed_export
+from core.tests.integration.reference_cases import Call, check_calls, native_rows
 
 
 def values(text):
@@ -44,10 +44,6 @@ def expected(initial, visits, mode):
     return h, releases
 
 
-def run(exe, rows):
-    return sp.check_output([exe], text=True, input="".join(" ".join(map(str, r))+"\n" for r in rows)).splitlines()
-
-
 def check(tmp, sanitize):
     source = HERE / "probe.vive"
     sp.run([BIN/"vive", "check", source], check=True)
@@ -61,7 +57,7 @@ def check(tmp, sanitize):
     cases = sorted((n,shape,limit,mode) for n in (0,1,2,3,7,16,31)
                    for shape,limit,mode in product(range(3),sorted({0,1,3,n//2,n,n+1,MASK}),range(4)))
     gold = {}
-    for case, line in zip(cases,run(tmp/"stock",cases),strict=True):
+    for case, line in zip(cases,native_rows(tmp/"stock",cases),strict=True):
         h,initial,visited = line.split("|")
         seq, calls = values(initial), values(visited)
         assert calls == seq[:case[2]] and int(h)==expected(seq,calls,case[3])[0]
@@ -69,10 +65,11 @@ def check(tmp, sanitize):
     trials = [(*c,-1) for c in cases]
     for n in (0,7,16):
         trials.extend((n,2,n,2,denial) for denial in range(n+2))
-    pristine = run(tmp/"pristine",trials)
-    observed = run(tmp/"observed",trials)
-    originals = references = refused = parity = 0
-    for i,(row,plain,audit) in enumerate(zip(trials,pristine,observed,strict=True)):
+    pristine = native_rows(tmp/"pristine",trials)
+    observed = native_rows(tmp/"observed",trials)
+    originals = refused = parity = 0
+    calls = []
+    for row, plain, audit in zip(trials, pristine, observed, strict=True):
         n,shape,limit,mode,denial = row
         head,initial,seen,events = audit.split("|")
         phead,pinitial,pseen,pevents = plain.split("|")
@@ -96,12 +93,8 @@ def check(tmp, sanitize):
         else:
             assert h == 0 and not seq and not seen
             refused += 1
-        if i%23==0 or denial>=0:
-            args = ["--deny-allocation",str(denial)] if denial>=0 else []
-            result=json.loads(sp.check_output([BIN/"nativeC","reference",source,"retain_trace",*map(str,row[:4]),
-                                               *args,"--fuel","4000000"]))
-            assert result==dict(status="ok" if valid else "err",result=h if valid else None)
-            references += 1
+        calls.append(Call("retain_trace", row[:-1], h if valid else None, deny=denial, fuel=4_000_000))
+    references = len(check_calls(source, calls, CORE))
     print(f"{len(cases)} stock; {len(trials)} pristine and observed each; {parity} direct Rust digests; "
           f"{references} Reference; {originals} original predicate slots; {refused} allocation refusals")
 

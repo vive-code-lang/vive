@@ -1,16 +1,19 @@
 """Compare heap storage, allocation refusal, owner settlement and shared slice origins."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 BIN=CORE/".lake/build/bin"
 MASK=2**64-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
 def expected(case, deny, reference=False):
@@ -93,11 +96,6 @@ def refusals(tmp):
     return len(cases)
 
 
-def invoke(exe, cases, *args):
-    text="".join(" ".join(map(str,row))+"\n" for row in cases)
-    return sp.check_output([exe,*args],input=text,text=True).splitlines()
-
-
 def check(tmp,sanitize):
     negative=refusals(tmp)
     stock,native=tmp/"stock",tmp/"native"
@@ -108,26 +106,21 @@ def check(tmp,sanitize):
     cube=[(n,cap,extra,mode) for n in (0,1,3,8,17,31)
           for cap,extra,mode in product(sorted({n,n+3}),sorted({0,1,n,n+4,MASK}),range(4))]
     trials=[]
-    for case,row in zip(cube,invoke(stock,cube),strict=True):
+    for case,row in zip(cube,native_rows(stock,cube),strict=True):
         ok,h,calls,_=expected(case,-1)
         assert ok and int(row)==h,(case,row,h)
         trials.extend((*case,d) for d in range(-1,calls+1))
-    refcount=0
-    for j,(case,row) in enumerate(zip(trials,invoke(native,trials),strict=True)):
-        ok,h,calls,events=expected(case[:-1],case[-1])
-        status,digest,observed,*tokens=row.split()
-        assert (int(status),int(digest),int(observed))==(ok,h,calls),(case,row,h,calls)
-        actual=[tuple(map(int,t.split(","))) for t in tokens]
-        assert (actual==events if ok else sorted(actual)==sorted(events)),(case,actual,events)
-        focused = (case[2] == MASK and (case[0], case[1], case[3]) in {(0,0,0),(1,1,2),(1,1,0)}
-                   and -1 <= case[-1] <= 4)
-        if j%43==0 or focused:
-            ok,h,_,_=expected(case[:-1],case[-1],reference=True)
-            policy=["--deny-allocation",str(case[-1])] if case[-1]>=0 else []
-            out=sp.check_output([BIN/"nativeC","reference",HERE/"probe.vive","heap_storage_trace",*map(str,case[:-1]),*policy,"--fuel","3000000"])
-            assert json.loads(out)==dict(status="ok" if ok else "err",result=h if ok else None),(case,out,h)
-            refcount+=1
-    summary,=invoke(native,trials,"--summary")
+    refs = []
+    for case, row in zip(trials, native_rows(native, trials), strict=True):
+        args, deny = case[:-1], case[-1]
+        ok, h, attempts, events = expected(args, deny)
+        status, digest, observed, actual = owner_trace(row)
+        assert (status, digest, observed) == (ok, h, attempts), (case, row, h, attempts)
+        assert (actual == events if ok else sorted(actual) == sorted(events)), (case, actual, events)
+        ok, h, _, _ = expected(args, deny, reference=True)
+        refs.append(Call("heap_storage_trace", args, h if ok else None, deny=deny, fuel=3_000_000))
+    refcount = len(check_calls(HERE/"probe.vive", refs, CORE))
+    summary,=native_rows(native,trials,"--summary")
     reads,retained,empty=map(int,summary.split());assert reads and retained and empty
     print(len(cube),"Rust cases;",len(trials),"native allocation histories;",refcount,"Reference;",negative,
           "checker refusals;",reads,"original owner observations;",retained,"retained backings;",empty,"empty views")
