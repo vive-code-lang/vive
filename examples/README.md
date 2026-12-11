@@ -19,8 +19,8 @@ The import `std.search` selects the bundled value module and the Core procedures
 
 <!-- vive:run -->
 ```sh
-./surface/vive check examples/stdlib/search.vive
-./surface/vive api examples/stdlib/search.vive --entry run
+./vive surface check examples/stdlib/search.vive
+./vive api examples/stdlib/search.vive --entry run
 ```
 
 The check reports `"status":"checked"`. In the API, `run` borrows its `Words` input with `view` access and returns `stdlib_search.Report`. See the [build and export guide](../surface/BUILDING.md) to expose a typed entry to a host.
@@ -29,10 +29,10 @@ Other clients demonstrate [byte edits](stdlib/bytes.vive), [vectors](stdlib/vect
 
 ## Reproduce a numeric experiment
 
-Passing a **`.vive` file** to the root `./vive` selects the Python numeric prototype. On Linux with Clang, the [domain example](domains/kernel.vive) sums the squares of the integers from 0 through 9 and reports `"result": 285`.
+`./vive numeric` selects the Python numeric prototype. On Linux with Clang, the [domain example](domains/kernel.vive) sums the squares of the integers from 0 through 9 and reports `"result": 285`.
 
 ```sh
-./vive run examples/domains/kernel.vive --input 10
+./vive numeric run examples/domains/kernel.vive --input 10
 ```
 
 The [checked integer version](prototype/kernel.vive) expresses the same calculation with explicit `i64` types. The [DefraDB counter primitive](defra/int64_counter.vive) uses wrapping addition for a two-operand merge. The [numeric prototype guide](../docs/numeric-control.md) covers its commands and supported inputs.
