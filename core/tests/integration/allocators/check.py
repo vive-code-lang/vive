@@ -233,7 +233,7 @@ fn key_views(data:bytes) -> flag:view<bool>@data
     refused(build, "borrowed result 'flag' requires unrestricted elements")
     pin.write_text(valid.replace('  rows[index].count', '  drop page\n  rows[index].count'))
     refused(build, "Finish using 'rows'")
-    pin.write_text(valid.replace('  return row[0]', '  drop table\n  return row[0]'))
+    pin.write_text(valid.replace('  return rows[index][0]', '  row = rows[index]\n  drop table\n  return row[0]'))
     refused(build, "'table' has a live read span or reference")
     pin.write_text(valid.replace('release_page page:word', 'release_page page:word derive copy'))
     refused(build, 'without derive')
