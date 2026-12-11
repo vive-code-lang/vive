@@ -5,7 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.fixtures.writer import UNCERTAINTY, nominal, writer_interface
+from surface.tests.fixtures.frames import nominal
+from surface.tests.fixtures.writer import UNCERTAINTY, writer_interface
 from surface.tests.native import Diagnostic, Provider, check, export, load
 
 

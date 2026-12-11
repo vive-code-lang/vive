@@ -1,17 +1,10 @@
 """Independent declarations for the buffered writer and its uncertain state."""
 from pathlib import Path
 
+from surface.tests.fixtures.frames import formal, nominal, procedure
+
 UNCERTAINTY = Path(__file__).resolve().parents[1] / 'resources/buffered-writer/uncertainty'
 WORD = {'kind': 'word'}
-
-
-def nominal(name):
-    return dict(kind='nominal', name=name, arguments=[])
-
-
-def formal(name, ty, bits):
-    return dict(name=name, ty=ty, loanFrom=None,
-                **dict(zip(('entry', 'ok', 'err'), bits)))
 
 
 def writer_interface():
@@ -24,7 +17,7 @@ def writer_interface():
         dict(name='NoReceipt', payload=[nominal('Uncertain'), WORD])]))
     procs = []
     def add(name, fields):
-        procs.append(dict(name=name, params=[], keyParams=[], orderParams=[], formals=fields))
+        procs.append(procedure(name, fields))
     add('open_writer', [formal('owner', nominal('Clean'), (False, True, False)),
                         formal('data', WORD, (False, True, True))])
     for name, before, after in (('queue', 'Clean', 'Dirty'),

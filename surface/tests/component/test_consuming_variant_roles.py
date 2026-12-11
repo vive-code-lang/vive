@@ -2,7 +2,8 @@
 from pathlib import Path
 import unittest
 
-from surface.tests.fixtures.writer import WORD, formal, nominal
+from surface.tests.fixtures.frames import formal, nominal
+from surface.tests.fixtures.writer import WORD
 from surface.tests.native import Diagnostic, Provider, check
 
 PROVIDER = Path(__file__).parents[1] / 'resources/buffered-writer/provider.vive'

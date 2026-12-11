@@ -7,7 +7,8 @@ import tempfile
 import unittest
 
 from surface.tests.fixtures.sources import load_fixture
-from surface.tests.fixtures.writer import UNCERTAINTY, WORD, formal, writer_interface
+from surface.tests.fixtures.frames import formal
+from surface.tests.fixtures.writer import UNCERTAINTY, WORD, writer_interface
 from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
 
