@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Package.Manifest.Frame
 import ViveProofs.Effects.Package.Manifest.Issued
+import ViveProofs.Parser.Modules.Implementation
 
 /-! A successful ordinary or mixed file contributes exactly its
     collected procedure entries. Physical metadata keeps the same
@@ -70,10 +71,11 @@ private theorem more {values : Option ParsedModule}
 private theorem frame_nominals (m : Interface) (f) : Extends m [] {m with nominals := nominals m f} :=
   Catalog.untouched rfl rfl (fun _ => rfl) id
 
-theorem frame_file (role : Frame.isModule text) (pass : mixed m file path text = .ok recv) :
+theorem frame_file (role : Frame.isModule text)
+    (parts : readModuleParts file text (some path) .implementation = .ok ⟨v,f⟩)
+    (pass : mixed m file text v f = .ok recv) :
     Parsed file path text recv.unit.parsed recv.unit.framed ∧ Addition m file text recv := by
   unfold mixed at pass
-  obtain ⟨⟨v,f⟩,parts,pass⟩ := bind_ok pass
   dsimp only at pass
   obtain ⟨before,add,pass⟩ := bind_ok pass
   split at pass <;> try contradiction
@@ -86,13 +88,16 @@ theorem frame_file (role : Frame.isModule text) (pass : mixed m file path text =
 theorem surface_file (ok : surface m file path text = .ok recv) :
     Parsed file path text recv.unit.parsed recv.unit.framed ∧ Addition m file text recv := by
   unfold surface at ok
-  split at ok <;> rename_i role
-  · simp only [bind_pure] at ok
-    exact frame_file role ok
-  simp only [pure_bind] at ok
-  obtain ⟨parsed,src,ok⟩ := bind_ok ok
-  obtain ⟨_,collect,ok⟩ := bind_ok ok
-  cases ok
-  exact ⟨.ordinary role src,rfl,rfl,rfl,Collection.collected collect,collected_schemes collect⟩
+  obtain ⟨⟨u,p⟩,read,ok⟩ := bind_ok ok
+  have selected := ViveProofs.Parser.Modules.implementation_iff.mp read
+  cases p with
+  | some frame =>
+    simp only [bind_pure] at ok
+    exact frame_file selected.1 selected.2 ok
+  | none =>
+    simp only [pure_bind] at ok
+    obtain ⟨_,collect,ok⟩ := bind_ok ok
+    cases ok
+    exact ⟨.ordinary selected.1 selected.2,rfl,rfl,rfl,Collection.collected collect,collected_schemes collect⟩
 
 end ViveProofs.Effects.Package.Manifest

@@ -173,8 +173,17 @@ def Proc.requiredReadOnlyFor (p : Proc) (args : List Slot) : List Nat :=
         | _ => some args.length
 
 /-- Source identifiers cannot contain the separator in a concrete private implementation name. -/
+abbrev floatInstanceSymbol (name : String) (precision : IEEE.Precision) : String :=
+  name ++ "@" ++ precision.spelling
+
 def Proc.floatInstanceName (d : Proc) (precision : IEEE.Precision) : String :=
-  d.name ++ "@" ++ precision.spelling
+  floatInstanceSymbol d.name precision
+
+/-- Keep any private linkage suffix preceding the precision. -/
+def floatInstance? (symbol : String) : Option (String × IEEE.Precision) :=
+  floatFamilyDomain.findSome? fun precision =>
+    let suffix := floatInstanceSymbol "" precision
+    if symbol.endsWith suffix then some (symbol.dropRight suffix.length,precision) else none
 
 def Proc.liveOnExit (d : Proc) (ok : Bool) (s : Slot) : Bool :=
   (if ok then d.yes else d.no).contains s.name

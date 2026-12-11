@@ -298,6 +298,12 @@ private proc next in val x:word answer?:word ok = answer err =
     return ok;
   }
 end
+private proc product<T:float> in x:T y:T out?:T ok = out err =
+  surface frame {
+    fp.mul(out, x, y);
+    return ok;
+  }
+end
 proc change in x:word ok = err =
   surface -> x {
     return run(x);

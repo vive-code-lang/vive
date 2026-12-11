@@ -69,6 +69,19 @@ theorem reachable_iff (deps : Imports) (file origin : String) :
     | here => simpa using done_.start
     | edge _ link ih => simpa using done_.edge _ ih _ link
 
+/-- A lookup can answer local and direct imports without walking the graph. -/
+theorem imports_reachable (deps : Imports) (file origin : String) :
+    (Vive.Source.importsFor deps file).contains origin = (reachableFiles deps file).contains origin := by
+  simp only [Vive.Source.ImportPaths.contains,Vive.Source.importsFor,Thunk.get,Std.HashSet.contains_ofList]
+  cases direct : (file :: deps.getD file []).contains origin with
+  | false => simp
+  | true =>
+    have path : Path deps file origin := by
+      rcases List.mem_cons.mp (List.contains_iff_mem.mp direct) with rfl | edge
+      · exact .here
+      · exact .edge .here edge
+    simp only [Std.HashSet.mem_iff_contains.mp ((reachable_iff deps file origin).mpr path),Bool.true_or]
+
 open Vive.Source (ExportSpan)
 
 /-- Between the two bounds a lookup still consults the file graph. -/

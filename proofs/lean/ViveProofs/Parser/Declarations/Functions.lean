@@ -84,7 +84,7 @@ private def tailShapes := endings.map fun r => ("function",functionShape r)
 def functionShapes := signatureShapes ++ (bindingShapes ++ (("package-signature",packageShape) :: tailShapes))
 
 theorem Procedure.syntax (p : Procedure parserBodies pub role u f t) (ordinary : role ≠ .interface)
-    (name : Name s n u) (blocks : Blocks g u) (ok : Supplies g functionShapes) (plain : PlainNames s) :
+    (name : LocatedName s n u) (blocks : Blocks g u) (ok : Supplies g functionShapes) (plain : PlainNames s) :
     Syntax g (ref "function") s t := by
   obtain ⟨_,bind,_,sig,finish⟩ := p
   obtain ⟨header,forms⟩ := Grammar.supplies_append.mp ok
@@ -99,7 +99,7 @@ theorem Procedure.syntax (p : Procedure parserBodies pub role u f t) (ordinary :
   exact ((name.syntax plain).seq (binder.seq (h.seq last))).grant allowed
 
 theorem Procedure.package (p : Procedure parserBodies pub .interface u f t) (bare : f.body = .signature)
-    (public_ : Syntax g (optional (literal "pub")) base s) (name : Name s n u)
+    (public_ : Syntax g (optional (literal "pub")) base s) (name : LocatedName s n u)
     (ok : Supplies g functionShapes) (plain : PlainNames s) :
     Syntax g (ref "package-signature") base t := by
   obtain ⟨_,bind,_,sig,finish⟩ := p

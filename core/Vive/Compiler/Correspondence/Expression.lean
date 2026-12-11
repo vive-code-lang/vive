@@ -85,9 +85,13 @@ def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
     let x ← expr c a
     let y ← expr c b
     binary c.frame?.isSome c.wrapping op.text x y
-  | .propagate _ (.index (.name v) _ index) | .index (.name v) _ index =>
+  | .propagate _ (.index (.name v) site index) | .index (.name v) site index =>
     let i ← expr c index
-    return .value (← push (.load (← name v.text) i)) 0
+    let word := Symbol.value (← push (.load (← name v.text) i)) 0
+    if let some ty := (c.fn.exprs[site.key]?).bind Surface.ExprInfo.conversion? then
+      unless unsigned c.types ty do throw "expected an unsigned word conversion"
+      rangeCheck c.types ty word
+    return word
   | .propagate _ (.call token args) | .call token args =>
     let mut values := []
     for arg in args do

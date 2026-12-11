@@ -36,7 +36,12 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
             experimental_lexical=False, experimental_failure_scopes=False):
     if output_format not in ('structured', 'source', 'auto'):
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
-    data, _ = read_source(path)
+    path = Path(path)
+    try:
+        data, _ = read_source(path)
+    except FileNotFoundError:
+        path = Path(request('entry-path', path=path, directory=Path.cwd()))
+        data, _ = read_source(path)
     graph, root, selected = checked_context(
         path, data, entry, library, expand, dependencies, output_format,
         experimental_lexical=experimental_lexical, experimental_failure_scopes=experimental_failure_scopes)

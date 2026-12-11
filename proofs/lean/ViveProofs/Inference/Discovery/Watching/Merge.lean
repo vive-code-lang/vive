@@ -38,8 +38,6 @@ structure Signal (before after : Agenda) (event : Update) : Prop where
 
 theorem Signal.refl (a : Agenda) : Signal a a .unchanged := ⟨rfl,fun _ h => h,id,fun _ _ _ h => .same h⟩
 
-def together (u v : Readers) := u.fold (fun s k => s.insert k) v
-
 private theorem folded (xs : List Nat) (r : Readers) (i : Nat) :
     i ∈ xs.foldl (fun s k => s.insert k) r ↔ i ∈ xs ∨ i ∈ r := by
   induction xs generalizing r with
@@ -48,30 +46,33 @@ private theorem folded (xs : List Nat) (r : Readers) (i : Nat) :
     rw [List.foldl_cons,ih]
     rw [Std.HashSet.mem_insert,beq_iff_eq,List.mem_cons,eq_comm (a := x),or_left_comm,or_assoc]
 
-theorem together_iff (a b : Readers) (i : Nat) : i ∈ together a b ↔ i ∈ a ∨ i ∈ b := by
-  rw [together,Std.HashSet.fold_eq_foldl_toList,folded,Std.HashSet.mem_toList]
+private theorem union_iff (a b : Readers) (i : Nat) : i ∈ a ∪ b ↔ i ∈ a ∨ i ∈ b := by
+  change i ∈ b.fold (fun s k => s.insert k) a ↔ _
+  rw [Std.HashSet.fold_eq_foldl_toList,folded,Std.HashSet.mem_toList,or_comm]
 
 private def collect (w : Watch) (p c : Var) (readers : Readers) :=
-  (w.erase c).insert p (together readers (w.getD p {}))
+  (w.erase c).alter p (fun dst => some (dst.getD {} ∪ readers))
 
 private theorem merged (a : Agenda) (dst child : Var) {i : Var} (has : a.watch[child]? = some waiters)
     (known_ : a.watch[i]? = some ds) :
     Follows {a with watch := collect a.watch dst child waiters} (revise (.joined dst child) (some i)) ds := by
-  let all := together waiters (a.watch.getD dst {})
-  have installed : (collect a.watch dst child waiters)[dst]? = some all := by simp [collect,all]
+  let all := (a.watch.erase child).getD dst {} ∪ waiters
+  have installed : (collect a.watch dst child waiters)[dst]? = some all := by
+    simp [collect,all,Std.HashMap.getD_eq_getD_getElem?]
   simp only [revise,Option.some.injEq]
   split
   · rename_i eq
     subst i
     cases Option.some.inj (has.symm.trans known_)
-    exact ⟨_,installed,fun k mem => (together_iff ..).mpr (.inl mem)⟩
+    exact ⟨_,installed,fun k mem => (union_iff ..).mpr (.inr mem)⟩
   · rename_i ne
     by_cases eq : dst = i
     · subst i
-      have readers : a.watch.getD dst {} = ds := by simp [Std.HashMap.getD_eq_getD_getElem?,known_]
-      exact ⟨_,installed,fun k mem => (together_iff ..).mpr (.inr (by rwa [readers]))⟩
+      have readers : (a.watch.erase child).getD dst {} = ds := by
+        simp [Std.HashMap.getD_eq_getD_getElem?,Std.HashMap.getElem?_erase,Ne.symm ne,known_]
+      exact ⟨_,installed,fun k mem => (union_iff ..).mpr (.inl (by rwa [readers]))⟩
     · apply Follows.same
-      simp [collect,Std.HashMap.getElem?_insert,Std.HashMap.getElem?_erase,eq,Ne.symm ne,known_]
+      simp [collect,Std.HashMap.getElem?_alter,Std.HashMap.getElem?_erase,eq,Ne.symm ne,known_]
 
 theorem joined (p : Pending old) (dst child : Var) : Signal p.queue (p.join dst child).queue (.joined dst child) := by
   unfold Pending.join

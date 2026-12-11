@@ -23,7 +23,7 @@ theorem foreign_iff : readProvider path ts export_ = .ok out ↔ Foreign path ts
   unfold readProvider Foreign
   simp only [←word_test,←External.assignment_iff,←External.trust_iff,exists_eq_left']
   by_cases c : ts[1]?.any (·.text == "c")
-  · cases found : ts.findIdx? (·.text == "=") with
+  · cases found : Vive.Surface.Frame.Logical.assignment? ts with
     | none => simp [c,found,bind,Except.bind,Vive.Surface.failAt,pure,Except.pure]
     | some i =>
       simp only [c,found,↓reduceIte,except_bind_ok,Prod.exists,finish_iff,External.target_iff,externalTokens]

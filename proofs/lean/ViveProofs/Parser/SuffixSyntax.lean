@@ -26,31 +26,15 @@ theorem Children.argument (read : Children g child) (forms : Supplies g expressi
   obtain ⟨span,tree⟩ := read.term forms plain h
   exact ⟨span,tree.grant (forms _ _ (by simp [expressionShapes]))⟩
 
-private theorem arguments (read : Children g child) (forms : Supplies g expressionShapes)
-    (plain : PlainNames s) (rest : Steps (Argument child) xs s ys t) :
-    Span s t ∧ ∃ u, Syntax g (ref "call-argument") s u ∧ Syntax g (many nextArg) u t := by
-  induction rest with
-  | done step =>
-    cases step with
-    | last value _ =>
-      obtain ⟨span,tree⟩ := read.argument forms plain value
-      exact ⟨span,_,tree,.none⟩
-  | more step tail ih =>
-    cases step with
-    | more value comma =>
-      obtain ⟨span,tree⟩ := read.argument forms plain value
-      obtain ⟨after,_,first,last⟩ := ih (plain.span span).advance
-      exact ⟨(span.trans .advance).trans after,_,tree,((Syntax.literal comma).seq first).more last⟩
-
 private theorem values (read : Children g child) (forms : Supplies g expressionShapes) :
     Produces g (optional (ref "call-arguments") ⋅ literal ")") (Arguments child) := by
   intro s xs t plain h
   cases h with
   | empty close => exact ⟨.advance,Syntax.absent.seq (Syntax.literal close)⟩
   | nonempty _ items close =>
-    obtain ⟨span,_,first,rest⟩ := arguments read forms plain items
+    obtain ⟨span,body⟩ := items.produces (read.argument forms) plain
     have tree : Syntax g (ref "call-arguments") _ _ :=
-      (first.seq rest).grant (forms _ args (by simp [expressionShapes]))
+      body.grant (forms _ args (by simp [expressionShapes]))
     exact ⟨span.trans .advance,tree.present.seq (Syntax.literal close)⟩
 
 private theorem named (forms : Supplies g expressionShapes) (plain : PlainNames s)

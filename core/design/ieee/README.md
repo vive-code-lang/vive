@@ -25,6 +25,15 @@ As with decimal literals, the context selects `f32` or `f64`, with `f64` as the 
 
 The compiler emits one `fp.from_bits` instruction. This sets no host exception flags and requires no floating-point admission check, even for an infinite or NaN result. Surrounding arithmetic still follows its ordinary or `with ambient` policy.
 
+A private `<T:float>` body is checked at both precisions. Pass a decimal
+or computed constant from a concrete caller. Here `x` fixes `T` to
+`f32`, so the compiler rounds the square root to binary32 before the call.
+
+```text
+private fn square_add<T:float>(x k:T) -> value:T = fma(x, x, k)
+fn shifted(x:f32) -> value:f32 = square_add(x, static(sqrt(2)))
+```
+
 From the repository root with the [Core toolchain](../../README.md#try-it), run the [square-root fixture](../../bench/ieee/sqrt.vive).
 
 <!-- vive:run -->

@@ -27,7 +27,7 @@ instance : LawfulBEq ParamMode where
 inductive Binders (role : ModuleRole) (s : Cursor) : Array Token → Cursor → Prop
   | absent (no : (token s).text ≠ "[") : Binders role s #[] s
   | single (op : (token s).text = "[") (source : role ≠ .interface)
-      (name : Name (advance s) n u) (cl : (token u).text = "]") :
+      (name : LocatedName (advance s) n u) (cl : (token u).text = "]") :
       Binders role s #[n] (advance u)
 
 def CanInfer (public_ : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl) :=
@@ -60,7 +60,7 @@ inductive Signature (pub : Bool) (role : ModuleRole) (bs : Array Token) (s : Cur
       Signature pub role bs s {typeParameters := bs, params := ps, result := res, effects := eff, exits := xs} t
 
 theorem binders_iff : Reads (typeParameters role) s bs t ↔ Binders role s bs t := by
-  simp [typeParameters, name_iff, -reads_identifier, reads_ite, and_assoc, exists_and_left]
+  simp [typeParameters, locatedName_iff, -reads_identifier, reads_ite, and_assoc, exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨op,src,n,u,name,cl,rfl,rfl⟩)
     · exact .absent no

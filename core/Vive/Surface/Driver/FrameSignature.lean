@@ -94,11 +94,20 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
     | other => other
   return {c with frame := {c.frame with entry}}
 
-def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : SignatureInfo :=
+/-- Invert the caller's explicit type bindings. Prefer the shortest visible
+    spelling, breaking ties by name when two aliases refer to the same type. -/
+def sourceTypeNames (scope : Callables) : TypeNames :=
+  scope.nominals.bindings.fold (init := {}) fun names source target =>
+    let spelling := (names.bindings[target]?).elim source (preferredSpelling source)
+    names.insert target spelling
+
+def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
+    (types : TypeNames := {}) : SignatureInfo :=
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
   let c := if c.frame.openReceiver?.isSome || words.head? == some "proc" then shownOrigins scope target c else c
+  let c := if types.isEmpty then c else {c with frame := types.signature c.frame}
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   { name := target
@@ -124,10 +133,10 @@ private def templateParameter (f : TemplateFormal) : Json :=
     | .fallback value => [("default",toJson value)]
 
 private def groupParameters (inputs : PublishedInputs) : Array Json :=
-  let schema := (⟨inputs.val, [], []⟩ : Logical.Ports).schema {}
+  let known := Logical.indexPlaces inputs.val
   let paths : Paths := .ofList ((Logical.Schema.inputPaths? inputs.val).getD [])
   inputs.val.toArray.map fun p =>
-    let (name,ty) := display paths p.name (schema.annotation p)
+    let (name,ty) := display paths p.name (Logical.Schema.resolveType known p)
     let param : SignatureParameter := ⟨name,ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
     match p.opening?.map PlaceBinding.names with
     | some (.fields xs) => param.report.setObjVal! "opens" (toJson xs)

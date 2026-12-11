@@ -13,11 +13,18 @@ SOURCE = Path(__file__).with_suffix('.vive')
 CASES = [(0, 7), (32, 2), (225, 13), (15, 2**64 - 15)]
 
 
+def check_framed(path, name):
+    report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
+    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+    assert proof['status'] == 'proved', proof['firstUnsupported']
+
+
 def run_cases(path, name, work, cases=CASES):
     unit = work / (name + '.c')
     with unit.open('w') as dest:
         subprocess.run([BIN/'nativeC', 'export', path, name, 'vive_frame_result'], stdout=dest, check=True)
-    library = work / (name + '.so')
+    # dlopen reuses a loaded path when another source exports the same name.
+    library = work / f'{path.stem}-{name}.so'
     subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-shared', '-fPIC', '-I', CORE/'runtime',
                     unit, '-o', library], check=True)
     exported = ctypes.CDLL(str(library)).vive_frame_result
@@ -55,12 +62,6 @@ fn adjusted(val x:word) -> err:word
                     '--output', physical], check=True)
     bits = 0x3f000000 ^ 0x80000000
     run_cases(physical, 'adjusted', work, [(0, bits), (2**64 - 1, bits - 1)])
-
-
-def check_framed(path, name):
-    report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
-    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-    assert proof['status'] == 'proved', proof['firstUnsupported']
 
 
 def named_exits(work):
@@ -202,6 +203,17 @@ fn observe_limits n:word -> word
     source.write_text(source.read_text().replace('! count:word', '! count:u8'))
     refused = subprocess.run([BIN/'vive', 'check', source], capture_output=True)
     assert refused.returncode and b"conflicting failure type for 'count'" in refused.stderr
+
+
+def input_defaults(work):
+    source = work / 'stride.vive'
+    source.write_text("""signature Input x:word step:word=7
+private fn span ..Input stride:word=2 -> key:word, at width:word = 0, x +% stride, step
+fn measure x:word -> word
+  code start size = span(x)?
+  return code +% start +% size
+""")
+    run_cases(source, 'measure', work, [(0, 9), (2**64 - 1, 8)])
 
 
 def mixed_calls(work):
@@ -542,6 +554,12 @@ def main():
                           'proc client in val x:word out?:word ok = out err =\n'
                           '  call tagged x out ?\n  return ok\nend\n')
         run_cases(frame, 'rotate', work, [(1, 2), (1 << 63, 1)])
+        run_cases(frame, 'swapped', work, [(3, 7), (25, 2**64 - 15)])
+        check_framed(frame, 'swapped')
+        run_cases(frame, 'rebound', work, [(0, 0), (3, 6)])
+        check_framed(frame, 'rebound')
+        run_cases(frame, 'staged', work, [(9, 12 << 8 | 9), (256, 11 << 8 | 12)])
+        check_framed(frame, 'staged')
         run_cases(frame, 'tagged', work)
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
@@ -565,6 +583,7 @@ def main():
         qualified_inputs(work)
         typed_inputs(work)
         refusal_groups(work)
+        input_defaults(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

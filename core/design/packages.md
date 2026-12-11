@@ -315,6 +315,20 @@ Use the short module name or its package-qualified spelling, such as
 If two imports use the same qualifier for different paths, give them
 distinct aliases and qualify each call with the one you intend.
 
+A local module owns its exact declared name. For dependencies, prefix
+the declared module name with the package name when two spellings overlap.
+For example, `import alpha.x` selects module `x` in package `alpha`.
+Use `import beta.alpha.x as other` for module `alpha.x` in package `beta`.
+
+When two providers have the same package-qualified name, the diagnostic
+lists their versioned origins. Select a single dependency version or use
+distinct module names. An `as` alias applies after provider selection.
+
+In a value body, a local record or view can share an import alias.
+After `import lib as p;`, `p := p.Pair(n,2);` constructs a local pair.
+In `p.next(p.a)`, the argument reads the pair’s field and the call
+selects `next` from `lib`.
+
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
 By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.
@@ -730,8 +744,9 @@ its selector before binding new names. If the outer `n` is 3,
 `static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
 body. Bare `n` still means 3. Code-family members keep their
 spelling. A named static table resolves symbolic cells at each use.
-A parameter passed a list such as `[2,3]` or `[]` occupies one cell
-when forwarded through a literal row such as `[filled items]`.
+In `[filled items]`, an argument supplied for `items` occupies one
+cell. It can be a path such as `u8.max`, a grouped expression such
+as `(x +% 1)`, or a list such as `[2,3]` or `[]`.
 
 To share a projection, write `static codes Name` in a file reachable
 through imports. Declarations can use its rows if the provider has no
@@ -862,6 +877,10 @@ An index outside the table refuses. Use
 `nameof(Action, row)` for the member name. Both `Begin` and `Open`
 have the label `"begin stream"` with distinct row numbers 0 and 1.
 `action("Open")` returns 1 and `event_for("Open")` returns 32.
+
+A numeric column such as `cost:u16` also accepts a built-in scalar
+property. For example, `u16.max` supplies 65535, and `cost:u16=u16.max`
+makes that value the default. The value must fit the unsigned column.
 
 In a byte column, a bare identifier supplies its ASCII spelling.
 A default of `..` uses each member’s own name. In `label:bytes=..`

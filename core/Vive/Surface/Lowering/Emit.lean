@@ -107,11 +107,11 @@ def Context.physicalNames (c : Context) : Std.HashSet String := Id.run do
   for (n,_) in c.peers do names := names.insert n
   return names
 
-/-- Close this place on a trap. A marked owner also supplies its nominal
-    type and finalizer policy for ordinary error propagation. -/
+/-- A pending duty has no trap continuation until the call takes it.
+    A marked owner also carries a finalizer policy for ordinary errors. -/
 structure OwnerCleanup where
   home : String
-  trap : String
+  trap : Option String
   onError : Option (Ty × Ownership.FailurePolicy) := none
   deriving Inhabited, BEq
 
@@ -193,9 +193,12 @@ def slot := localSlot ":word"
 def mark (s : Site) (label : String) := emit s [label++":"]
 def jump (s : Site) (label : String) := emit s ["jump",label]
 
-def ownerRefusal : Emit String := do
+def ownerRefusal (site : Option Site := none) : Emit String := do
   if let some label := (← read).failure then return label
-  if let some owner := (← get).owners.head? then return owner.trap
+  if let some owner := (← get).owners.head? then
+    let some label := owner.trap
+      | problem (site.getD (← read).fn.get!.decl.name.toSite) "S_RESOURCE" Ownership.pendingTrapMessage
+    return label
   modify fun b => {b with refusalUsed := true}
   return "_refused"
 
@@ -209,8 +212,8 @@ private def releaseOnFailure (site : Site) (op handle next : String) : Emit Stri
 
 /-- After any transfers, unwind lexical borrows before the owners still live
     at this instruction. Only identical continuations share cleanup labels. -/
-def refusal : Emit String := do
-  let mut next ← ownerRefusal
+def refusal (site : Option Site := none) : Emit String := do
+  let mut next ← ownerRefusal site
   for loan in (← read).residentExits.reverse do
     if loan.releaseAdapter then next ← releaseOnFailure loan.site "drop" loan.adapter next
     next ← releaseOnFailure loan.site "drop" loan.resident next

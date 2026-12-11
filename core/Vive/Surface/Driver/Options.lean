@@ -73,7 +73,7 @@ def options (args : List String) : Except String Options := do
   if o.lake.isSome && o.provider.isNone then throw "--lake requires core-api, build-lib or --core-library"
   if o.coreQuery.isSome && o.provider.isNone then throw "--core-query requires core-api, build-lib or --core-library"
   if o.calls != "inline" && op != "emit-core-export" then
-    throw s!"--calls {o.calls} is supported only by emit-core-export or build-lib"
+    throw "use --calls with emit-core-export, emit-core-exports or build-lib"
   if op == "build" && o.output.isNone then throw "build requires --output"
   if o.provider.isSome && ["emit-core-export","emit-core-unit"].contains op && o.output.isNone then
     throw "library emission requires --output to anchor relative Core imports"

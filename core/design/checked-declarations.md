@@ -102,9 +102,10 @@ The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
 When a call expands a field group, each argument still names one slot.
-The [binder](../Vive/Core/Check/Elaboration.lean) shares a
+The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
-It adds entries as it creates literals, loans and discarded outputs.
+The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
+entries as it creates literals, loans and discarded outputs.
 Type inference and permission checks then read the current slot array
 by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
 show that these reads give the same types and call decisions as a
@@ -363,10 +364,31 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+An exclusive child such as `right` in a `split.call` has a shared
+backing owner and its own start and count. For `right[i].count += n`,
+`sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
+It follows the same bounds, saved index and replacement through the
+[bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
+on both exits. A call such as `append(edit row.values, &row.count)?`
+selects both fields of the same row in its handler.
+
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store
 that uses the destination of the move for both the index and the value.
+
+The [SSA builder](../Vive/Core/SSA/Builder.lean) preserves the identity
+of each size, alignment and view-stride query when it specializes a
+procedure. For instance, `sizeof<T>()` and `alignof<T>()` both yield
+2 for `u16`. `selectedLink` can still match a comparison of those
+two results to the comparison in the generic body.
+
+A private `product<T:float>` can appear twice in the selected graph.
+`sourceProgram` binds its original signature to each requested precision,
+whether the call spells `product<f32>(x, y)?` or infers the precision
+from the operands. This also applies to a `proc` with an embedded
+`surface frame` body. The `workers.framed` count includes both bodies
+when the entry reaches both binary32 and binary64 implementations.
 
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
@@ -397,7 +419,8 @@ and run options, a proved entry has matching live workers, saved calls, grants,
 memory and release records. Hosted runs require corresponding launch decisions
 and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
 agrees at every fuel budget. The comparison erases PCs and fault location text.
-For a converted byte extent followed by a scope, `sourceTaskWindows` reads
+A mutable scope can use either `end := Count(data.len);` or
+`end:Count := data.len;` for its checked extent. `sourceTaskWindows` reads
 the unsigned domains, endpoints and worker identities from the checked
 Surface declaration. It follows the selected caller symbolically and checks
 every nested partition and fork. The Reference scheduler returns false at

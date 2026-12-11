@@ -43,8 +43,12 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
   | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
   | some .fileGroup =>
     ∃ deps, (¬ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty) ∧
-      Import.Group r.number (Vive.Source.lineTokens r.slice) deps) ∧
+      Import.WrittenGroup r.number (Vive.Source.lineTokens r.slice) deps) ∧
       s.append (deps.toArray.map fun d => {header := ⟨d.line,["import",d.name],ctx.file,1⟩}) = t ∧ skip = {}
+  | some .quotedImport =>
+    ∃ ws, (ctx.requirePlain r.number r.number = .ok () ∧
+      Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) = .ok ws) ∧
+      s.append #[{header := ⟨r.number,ws,ctx.file,1⟩}] = t ∧ skip = {}
   | some .metadata => t = s ∧ skip = {}
   | some .arithmetic =>
     ∃ mode, Vive.Surface.Frame.arithmeticMode? r.slice = some mode ∧ {s with arithmetic := mode} = t ∧ skip = {}
@@ -112,6 +116,10 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
     | logical => exact logical_eq auth ctx
     | arithmetic =>
       cases Vive.Surface.Frame.arithmeticMode? r.slice <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
+    | quotedImport =>
+      cases ctx.requirePlain r.number r.number <;>
+        cases Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) <;>
+        simp [Vive.Surface.failAt,bind,Except.bind,pure,Except.pure,eq_comm]
     | fileGroup =>
       by_cases generated : ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty)
       · simp [generated,Vive.Surface.failAt,bind,Except.bind]
