@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Waiting.Certificate
-import Vive.ControlFlow.Rank
+import Vive.ControlFlow.Levels
 
 /-! A decreasing budget for control graphs with acyclic nonwaiting
     transitions. Each edge is charged its source selector period, so
@@ -29,20 +29,14 @@ structure Budget {p q} (c : Covered p q) where
   turns : State → Nat
   decreases : Decreases p c.states turns
 
-private def estimate (p : Checked) (order : List State) : Std.HashMap State Nat :=
-  order.foldl (fun (table : Std.HashMap State Nat) s =>
-    let next := moves p s.2 s.1
-    let cost := if next.isEmpty then 0 else
-      2^s.1.depth + next.foldl (fun n u => max n (table.getD u 0)) 0
-    table.insert s cost) {}
-
-/-- Compute the longest cost to a terminal node in reverse topological
-    order. Each accepted cost table includes the decreasing-edge proof. -/
+/-- A nonterminal state's budget is its selector period plus the largest
+    successor budget. Check the bound on every move. -/
 def Covered.budget? (c : Covered p q) : Option (Budget c) := do
-  let edges := c.states.flatMap fun s => (moves p s.2 s.1).map fun t => (t,s)
-  let rank ← ControlFlow.rank? edges
-  let table := estimate p (c.states.mergeSort fun s t => rank.val s ≤ rank.val t)
-  let cost := fun s => table.getD s 0
+  let ids := Std.HashMap.ofList c.states.zipIdx
+  let rows := c.states.toArray.map fun s => (moves p s.2 s.1,2^s.1.depth)
+  let ticks ← ControlFlow.Levels.solve (fun i => rows[i]!.1) (fun s => ids[s]?)
+    rows.size (fun i => rows[i]!.2)
+  let cost := fun s => ticks[ids.getD s ticks.size]?.getD 0
   if h : Decreases p c.states cost then return ⟨cost,h⟩
   none
 
