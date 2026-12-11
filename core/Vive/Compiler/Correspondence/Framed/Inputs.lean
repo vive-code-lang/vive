@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.WindowBounds
+import Vive.Surface.Frame.Conditions
 
 /-! Readers for a supplied operand, its expected type and its window. -/
 namespace Vive.Compiler.Correspondence.Framed
