@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Sources
 import Vive.Compiler.Coverage.FileScope
 import Vive.Core.HostOwned
+import Vive.Core.Result.Attach
 import Vive.Core.Typing.Rules
 
 /-! Admit the source and select its entries independently of the proof
@@ -21,17 +22,19 @@ structure FileInput where
 
 /-- A source provider admitted before parsing the client's imports. -/
 structure ProviderSource where
-  files : Source.Files
+  files : Correspondence.FileSource
   modules : List Source.Module
+  loaded : files.toFiles.modules = .ok modules
   catalog : Surface.Provider.Catalog
   configure : Program → Result Program
 
 def ProviderSource.admit (files : Source.Files) (configure : Program → Result Program := pure) :
     Result ProviderSource := do
-  let modules ← files.modules
+  let src := Correspondence.FileSource.of files
+  let ⟨modules,loaded⟩ ← Result.attach src.parsed.get
   let declared ← Frontend.declarations modules
   let catalog ← configure declared.program >>= fun p => Declarations.ofProgram p
-  return ⟨files,modules,Surface.Provider.Catalog.ofInterface catalog,configure⟩
+  return ⟨src,modules,loaded,Surface.Provider.Catalog.ofInterface catalog,configure⟩
 
 /-- Bind an explicit provider to the lexical client closure, then retain
     their authored definitions for the same program checked by the compiler. -/

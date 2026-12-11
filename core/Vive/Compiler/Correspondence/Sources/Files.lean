@@ -95,12 +95,12 @@ abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files)
 
 /-- Keep the client's admitted lexical types and provider call plans.
     Workers from the library still use their own defining files. -/
-def clientCatalog (files : Source.Files) (front : Surface.Frontend) (p : Checked) : Result Catalog := do
+def clientCatalog (src : FileSource) (front : Surface.Frontend) (p : Checked) : Result Catalog := do
   let origin := front.graph.modules[0]!.path
   let resolve := (Definitions.index p).resolve origin
   let (layouts,_) ← front.physical
   let values := ValueSources.of front.toPipeline layouts resolve
-  let provider := fileCatalog files p
+  let provider := src.catalog p
   return Catalog.ofProgram p (tables := provider.tables) fun q => do
     if q.decl.origin != origin then return ← provider q.decl.name
     if let some units := front.operations then
