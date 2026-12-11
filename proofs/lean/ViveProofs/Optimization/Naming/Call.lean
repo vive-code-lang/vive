@@ -29,13 +29,14 @@ theorem Untouched.call (h : Untouched d calls retained pc (.step (.call name ts 
   let good := fun x : Nat × Nat => i = x.1 → ((calls.get! name)[x.2]!).sharedReference || (retained name).contains x.2
   obtain ⟨_,all⟩ := backward (q:=good) prev (by
     rintro ⟨k,v⟩ e
-    dsimp only
-    cases ((calls.get! name)[v]!).input <;>
-      cases allowed : (((calls.get! name)[v]!).sharedReference || (retained name).contains v)
-    all_goals refine ⟨_,rfl,?_⟩
-    all_goals simp only [List.forIn_cons,List.forIn_nil,Id.bind_eq,Id.pure_eq,SiteEffects.read,SiteEffects.write,good,allowed,
-      Bool.not_true,Bool.not_false,Bool.false_eq_true,if_true,if_false,keeps_cons]
-    all_goals simp [and_comm])
+    refine ⟨_,rfl,?_⟩
+    intro ok
+    unfold SiteEffects.argument at ok
+    split at ok
+    · rename_i allowed
+      split at ok <;> exact ⟨ok,fun _ => allowed⟩
+    obtain ⟨apart,rest⟩ := keeps_cons.mp ok
+    exact ⟨rest,fun eq => (apart eq).elim⟩)
   have mem : (i,j) ∈ args.zipIdx := List.mem_zipIdx_iff_getElem?.mpr (by simpa using arg)
   simpa [good] using all (i,j) mem rfl
 
