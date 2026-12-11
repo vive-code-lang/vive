@@ -96,7 +96,7 @@ other use. The checked slots keep their separate ownership histories.
 
 ### Optimizer facts and compile cost
 
-A successful four-byte read establishes that a two-byte read at the same offset fits the same descriptor. A subsequent call may write the index or replace that descriptor. The [effect analysis](Vive/Core/Optimize/Effects.lean) decides whether the fact survives on each call exit. The [difference planner](Vive/Core/Difference/Plan.lean) answers questions of the form `offset + width ≤ length` at the instruction that needs the answer. When it exhausts its analysis budget, the access keeps its check. The [optimizer guide](tools/optimizer.md) shows how to inspect decisions. The [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md) measures the cost of producing plans separately from native execution.
+A successful four-byte read establishes that a two-byte read at the same offset fits the same descriptor. A subsequent call may write the index or replace that descriptor. The [address analysis](Vive/Core/Optimize/Elision/Flow.lean) tracks whether that fact survives each call exit. [Load forwarding](Vive/Core/Optimize/Access.lean) also tracks writes to the payload and the slot holding the saved value. The [difference planner](Vive/Core/Difference/Plan.lean) answers questions of the form `offset + width ≤ length` at the instruction that needs the answer. When it exhausts its analysis budget, the access keeps its check. The [optimizer guide](tools/optimizer.md) shows how to inspect decisions. The [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md) measures the cost of producing plans separately from native execution.
 
 ### Loop planning and lowering
 
