@@ -78,7 +78,7 @@ structure Forward : Prop where
   statementFrom : ∀ t, Advances (Vive.Surface.statementFrom t)
 
 theorem forward : Forward := by
-  refine match expression.fixpoint_induct
+  refine' match expression.fixpoint_induct
     (fun f => ∀ p, Advances (f p))
     (fun f => ∀ l p e seen, Advances (f l p e seen))
     (fun f => ∀ t e, Advances (f t e))
@@ -93,17 +93,15 @@ theorem forward : Forward := by
     (all_admissible (advances_admissible _))
     (all_admissible (all_admissible (all_admissible (advances_admissible _))))
     (advances_admissible _) (advances_admissible _) (all_admissible (advances_admissible _)) (advances_admissible _)
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ with
+    .. with
     | ⟨expr, op, member, post, arg, atom, block, stmt, from_, branch⟩ =>
       ⟨expr, op, member, post, atom, arg, block, branch, stmt, from_⟩
   all_goals intros
-  all_goals try simp only [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.windowPrefix?,
-    Vive.Surface.Parser.actualValue, Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
-  case refine_10 =>
-    apply Advances.bind _ _ Advances.peek
-    intro t
-    split <;> parser_motion []
-  all_goals try parser_motion []
+  all_goals try parser_motion [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp,
+    Vive.Surface.Parser.windowPrefix?, Vive.Surface.Parser.actualValue, Vive.Surface.Parser.projectedArgument,
+    Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
+  -- Bind the leading token before splitting a branch reader.
+  all_goals try (apply Advances.bind _ _ Advances.peek; intro t)
   all_goals intros; split <;> parser_motion []
 
 end ViveProofs.Parser
