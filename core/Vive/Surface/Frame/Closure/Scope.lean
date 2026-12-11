@@ -123,12 +123,7 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
   let p := {p with opening? := opening? <|> p.opening?}
   unless ← Surface.accept ")" do Surface.syntaxError (← Surface.peek) "expected one resident binding"
   let schema := (← Logical.readExits defaults [p]).schema defaults
-  let frame := fun _ => do
-    let tail := {schema with declared := []}
-    let sig ← tail.frame tail.words
-    let item := Source.Field.slot {name := p.name, type := some (schema.annotation p), live := true}
-    return {sig with entry := item :: sig.entry}
-  schema.header file site ["private"] worker false frame
+  schema.header file site ["private"] worker false
 
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
