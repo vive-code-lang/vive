@@ -24,6 +24,12 @@ def parse? : String → Option IntegerOp
 
 def wraps (op : IntegerOp) := op matches .wrapAdd | .wrapSub | .wrapMul | .wrapShiftL | .wrapShiftR
 
+/-- A wrapping scope leaves division, remainder and bitwise operations unchanged. -/
+def wrapping : IntegerOp → IntegerOp
+  | .add => .wrapAdd | .sub => .wrapSub | .mul => .wrapMul
+  | .shiftL => .wrapShiftL | .shiftR => .wrapShiftR
+  | op => op
+
 /-- Checked and wrapping forms use the same unsigned Core operation.
     The checked form also needs guards for its count and result. -/
 def wordOpcode : IntegerOp → String
@@ -31,6 +37,13 @@ def wordOpcode : IntegerOp → String
   | .div | .rem => "divmod"
   | .band => "and" | .bor => "or" | .xor => "xor"
   | .shiftL | .wrapShiftL => "shl" | .shiftR | .wrapShiftR => "shr"
+
+def fixedOpcode (op : IntegerOp) : String :=
+  "int." ++ match op with
+    | .div => "div" | .rem => "rem"
+    | .wrapAdd => "wrap_add" | .wrapSub => "wrap_sub" | .wrapMul => "wrap_mul"
+    | .shiftL => "shift_left" | .shiftR => "shift_right"
+    | _ => op.wordOpcode
 
 end IntegerOp
 end Vive.Surface
