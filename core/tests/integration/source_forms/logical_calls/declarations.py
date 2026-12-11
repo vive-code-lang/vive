@@ -244,6 +244,12 @@ fn caller n -> a b c:word
             bad.write_text(source.replace(old, new))
             self.assert_rejected([VIVE, "check", bad], diagnostic)
 
+    def test_bare_type_result_diagnostics(self):
+        self.source.write_text("fn count(src:bytes, n:word) -> bytes = n\n")
+        self.assert_rejected([VIVE, "check", self.source], "write '-> bytes:word'")
+        self.source.write_text("fn count(n:word) -> bytes = n\n")
+        self.assert_rejected([VIVE, "check", self.source], "borrowed result of type bytes needs an explicit origin")
+
     def test_forwarded_scope(self):
         # A nested function can need a hidden capture when its argument shadows the root.
         source = """places: word

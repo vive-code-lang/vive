@@ -4,7 +4,7 @@ import Vive.Core.Native.ObjectC.Opening
 
 namespace Vive.Core.Native.ObjectC
 open Reference
-open C.Objects (Inputs Command execText)
+open C.Objects (Inputs Command)
 open ScalarC (Homes)
 variable {h : Homes} {env : Inputs Value} {slots : Slots} {m : Memory}
 
@@ -52,14 +52,6 @@ theorem execute (inputs : Operands h env slots m op) (ready : Inspectable op)
     simp only [Command.exec,view,idx,bind,Option.bind]
     exact write ready extent dst.descriptor index.word (fun ok => source _ ok place)
 
-/-- Execute the actual source through tokenization, parsing, typed
-    resolution and the C object evaluator. Initial operand and
-    allocation witnesses suffice to derive both executions. -/
-theorem Certificate.exec (c : Certificate e op yes no text) (inputs : Operands (ScalarC.homes e) env slots m op) :
-    Paired policy (ScalarC.homes e) yes no slots m op (execText c.ctx text env m.regions) := by
-  rw [execText,c.recovered]
-  exact execute inputs c.format c.agrees
-
 theorem Paired.reference {policy : RunPolicy} (agree : Paired policy h yes no slots m op c)
     (ref : runOp policy slots m (.object op) = .ok effect) :
     ∃ result, c = some result ∧ Matches h yes no slots m op effect result := by
@@ -72,22 +64,5 @@ theorem Paired.native {policy : RunPolicy} (agree : Paired policy h yes no slots
   obtain ⟨x,y,ran,c,match_⟩ := agree
   cases Option.some.inj (code.symm.trans c)
   exact ⟨x,ran,match_⟩
-
-/-- An object instruction uses the same renderer under ordinary,
-    guarded, and specialized worker selections. -/
-theorem instruction : Instructions.emitOp e plans pc (.object op) y n body gate fp fit = Object.render e pc op y n := rfl
-
-theorem Emission.statement (em : Emission e pc op y n) :
-    ∃ stmt, Instructions.emitOp e plans pc (.object op) y n body gate fp fit = .ok stmt ∧
-      C.Statement.renderLines [stmt] = em.text := by
-  obtain ⟨stmt,issued,rendered⟩ := Result.bind_ok em.issued
-  exact ⟨stmt,issued,Except.ok.inj rendered⟩
-
-/-- Both continuations, the complete byte store, and the assignment
-    to the selected C lvalue agree with the corresponding reference
-    operation. The physical premise binds the incoming values only. -/
-theorem Emission.exec (em : Emission e pc op y n) (inputs : Operands (ScalarC.homes e) env slots m op) :
-    Paired policy (ScalarC.homes e) (C.label y) (C.label n) slots m op
-      (execText em.certificate.ctx em.text env m.regions) := em.certificate.exec inputs
 
 end Vive.Core.Native.ObjectC

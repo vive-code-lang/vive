@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Scheduler.Execution
 import Vive.Core.ReferenceFacts
-import Vive.References
+import Vive.References.View
 
 namespace Vive.Core.Reference.BankLifetime
 open Scheduler (Activation epoch overlay physical_at)
@@ -63,16 +63,8 @@ def capture (realm : Nat) (a : Activation) (slot : Nat) (index : Word) (mode : R
 
 theorem capture_iff : capture realm a i index mode = some view ↔
     view.offset = index ∧ view.right = mode ∧ ∃ token cells, Locates view realm a i token cells := by
-  constructor
-  · intro formed
-    obtain ⟨row,found,got⟩ := Option.bind_eq_some.mp formed
-    cases live : row.val <;> simp [References.capture,live] at got
-    obtain ⟨inside,rfl⟩ := got
-    obtain ⟨id,b,slot,at_,origin,stamp⟩ := owner_of_physical found live
-    exact ⟨rfl,rfl,id,_,slot,rfl,⟨b,at_,by rw [origin],stamp⟩,inside⟩
-  · rintro ⟨rfl,rfl,token,cells,slot,realm_,⟨row,found,bank,stamp⟩,within⟩
-    have seen := physical_of_owner found slot
-    simp [capture,seen,References.capture,within,←realm_,←bank,←stamp]
+  rw [← has_iff]
+  cases seen : row? a i <;> simp [capture,has,seen,References.capture_iff]
 
 theorem Locates.read (back : Locates view realm a i token cells) :
     liveAt a.frame.slots i = .ok (.owner token cells) := by

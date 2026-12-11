@@ -16,19 +16,29 @@ def bind (slots : Array Slot) (data : Array UInt8) (location : String) : String 
 abbrev Payload := Array UInt8
 abbrev Pool := Array Payload
 
-/-- Regions are numbered in declaration order. Equal bytes share a region
-    even across linked workers. -/
-@[inline] def Pool.register (pool : Pool) (bytes : Payload) : Nat × Pool :=
-  let region := pool.idxOf bytes
-  (region, if region == pool.size then pool.push bytes else pool)
+/-- Hash the decoded bytes with FNV-1a. Table lookups compare whole payloads. -/
+local instance : Hashable Payload where
+  hash bytes := bytes.foldl (fun h b => (h ^^^ b.toUInt64) * 1099511628211) 14695981039346656037
 
-@[inline] def internSlot (slot : Slot) : StateM Pool Slot := fun pool =>
+/-- Regions are numbered in declaration order. The index shares
+    identical payloads across all workers in the linked program. -/
+structure Regions where
+  data : Pool := #[]
+  first : Std.HashMap Payload Nat := {}
+
+@[inline] def Regions.register (pool : Regions) (bytes : Payload) : Nat × Regions :=
+  let (region, first) := pool.first.getThenInsertIfNew? bytes pool.data.size
+  match region with
+  | some i => (i, {pool with first})
+  | none => (pool.data.size, ⟨pool.data.push bytes, first⟩)
+
+@[inline] def internSlot (slot : Slot) : StateM Regions Slot := fun pool =>
   if let some literal := slot.byteLiteral then
     let (region, pool) := pool.register literal.data
     ({slot with byteSource := some (.literal {literal with region})}, pool)
   else (slot, pool)
 
-@[inline] def internProc (proc : CheckedProc) : StateM Pool CheckedProc := do
+@[inline] def internProc (proc : CheckedProc) : StateM Regions CheckedProc := do
   unless proc.decl.locals.any (·.byteLiteral.isSome) do return proc
   let locals ← proc.decl.locals.mapM internSlot
   return {proc with decl := {proc.decl with locals}}
@@ -37,8 +47,8 @@ abbrev Pool := Array Payload
     Only the reference host needs the pool. Native workers embed the same data. -/
 def intern (p : Checked) : Checked :=
   if p.procs.any (fun proc => proc.decl.locals.any (·.byteLiteral.isSome)) then
-    let (procs, pool) := (p.procs.mapM internProc).run #[]
-    {p with procs, byteData := pool}
+    let (procs, pool) := (p.procs.mapM internProc).run {}
+    {p with procs, byteData := pool.data}
   else p
 
 end Vive.Core.ByteLiterals

@@ -28,12 +28,12 @@ fn pair<T> take scan -> pair, later earlier ! scan
     pack pair cursor
 
 # The caller keeps the later duplicate and can settle it explicitly.
-fn same<T> take pair take earlier -> scan ! scan
+fn same<T> take pair earlier -> scan ! scan
   unpack pair cursor
   pack scan ..
 
 # A comparison owns two original vacancies. Refill the earlier one and carry later.
-fn distinct<T> take pair take later earlier -> scan ! scan
+fn distinct<T> take pair later earlier -> scan ! scan
   unpack pair cursor
   keep:
   compact.keep cursor earlier else keep
@@ -63,7 +63,7 @@ private fn drop_dedup_value<V> settlement:ImplicitDedupSettlement take value:V
   drop(value)
 bind settle_vector_dedup_value<ImplicitDedupSettlement,_> drop_dedup_value
 
-private fn vector_equal_projected_keys<P,S,T,K> edit policy edit settlement edit later earlier -> same
+private fn vector_equal_projected_keys<P,S,T,K> edit policy settlement later earlier -> same
   let a b:K, equal
   project_vector_dedup_key policy later a ?
   project_vector_dedup_key policy earlier b else first_only
@@ -98,7 +98,7 @@ bind decide_vector_dedup_pair<ProjectedDedupComparison,_,_,_,_> vector_equal_pro
 # residents, so it cannot change these cursor positions.
 namespace vector_dedup
 
-private fn adjacent<D,P,S,T,K> edit vec edit policy edit settlement
+private fn adjacent<D,P,S,T,K> edit vec policy settlement
   let cursor:compact<T>, later earlier, same
   n = vec.len
   guard 1 < n else done
@@ -131,10 +131,10 @@ private fn adjacent<D,P,S,T,K> edit vec edit policy edit settlement
   compact_finish cursor vec either
   fail
 
-fn by_with_settlement<P,S,T> edit vec edit policy edit settlement
+fn by_with_settlement<P,S,T> edit vec policy settlement
   adjacent<MutableDedupComparison,P,S,T,word>(..) ?
 
-fn by_with<P,T> edit vec edit policy
+fn by_with<P,T> edit vec policy
   let settlement:ImplicitDedupSettlement
   pack settlement
   if try by_with_settlement(..)
@@ -143,10 +143,10 @@ fn by_with<P,T> edit vec edit policy
   drop(settlement)
   fail
 
-fn by_key_with_policy<P,S,T,K> edit vec edit policy edit settlement
+fn by_key_with_policy<P,S,T,K> edit vec policy settlement
   adjacent<ProjectedDedupComparison,P,S,T,K>(..) ?
 
-fn by_key<P,T,K:key> edit vec edit policy
+fn by_key<P,T,K:key> edit vec policy
   let settlement:ImplicitDedupSettlement
   pack settlement
   by_key_with_policy<P,ImplicitDedupSettlement,T,K>(..) else refused
@@ -197,13 +197,13 @@ private fn first_shared_duplicate<P,T> edit data:ref<Vector<T>> edit policy -> s
   drop left, right
   fail
 
-private fn match_shared_resident<P,T> edit policy edit later edit earlier:ref<T> -> same
+private fn match_shared_resident<P,T> edit policy later edit earlier:ref<T> -> same
   view = &later
   same_vector_neighbors policy view earlier same ?
 
 # Hold the survivor outside the cursor while comparing a run. Both read sites
 # borrow that same survivor. A distinct resident starts the next run.
-fn vector_dedup_by_ref<P,T> edit vec edit policy
+fn vector_dedup_by_ref<P,T> edit vec policy
   let start same, cursor:compact<T>, earlier later, earlier_view:ref<T>
   whole = &vec
   first_shared_duplicate whole .. else failed_read

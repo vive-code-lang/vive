@@ -6,7 +6,8 @@ import ViveProofs.Renderer.Operands.Phrase
     word of a double-width product. -/
 namespace ViveProofs.Renderer.Words.Readback
 open Vive.C.Scalar (Expr Token Tokens CType)
-open Vive.C.Scalar.Parser (head readCall argumentPair Scope)
+open Vive.C.Scalar.Parser (head readCall Scope)
+open Vive.C.Scalar.TokenReader (argumentPair)
 variable {scope : Scope}
 open Grammar.Lexical (Name)
 open Operands (Primary Simple NoPostfix Standalone Closed)

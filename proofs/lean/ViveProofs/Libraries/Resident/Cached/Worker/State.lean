@@ -38,7 +38,7 @@ theorem clear (site : q.code[pc]? = some (.step (.drop idx) y z))
     (read : liveAt (packed n s) idx = .ok v)
     (next : At p pol q n y (Reference.release v m) (Bank.set s idx none) P) : At p pol q n pc m s P := by
   refine At.advance site (ok := true) ?_ next
-  simp [runOp,read,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,read,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 end Worker
 

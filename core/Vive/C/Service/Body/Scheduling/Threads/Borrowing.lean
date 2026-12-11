@@ -34,29 +34,36 @@ def valid (w : World) (f : Frame) :=
   f.refs.toList.all (fun r => current w r.2.addr.base) &&
     f.base ≤ f.endCell && f.endCell ≤ w.cells.size && f.rowBase+f.fn.privateRows ≤ w.rows.size
 
-def Saved.validIn (s : Saved) (w : World) :=
-  s.places.all (available w) && valid w s.parent.frame &&
-    s.parent.callers.all (valid w ·.frame) && s.capture.all (·.args.all (passed w))
+private def validCapture (w : World) (parent : Thread) (capture : Option Captured) :=
+  (places parent capture).all (available w) && valid w parent.frame &&
+    parent.callers.all (valid w ·.frame) && capture.all (·.args.all (passed w))
 
-def ancestor (s : State) (h : Saved) :=
-  h.owner.all fun k => (live s k).any Lease.parallel
+def Saved.validIn (s : Saved) (w : World) := validCapture w s.parent s.capture
 
-def alive (s : State) := (paths s.1).all fun p =>
-  match s.1.locate p with
-  | some (.joined scope _ _) =>
-    let h := Saved.ofScope s.1 p scope
-    h.validIn s.2 && ancestor s h
+/-- Validate the borrowed state once at each join, in tree order. -/
+private def validScopes (w : World) : Task → Bool
+  | .joined scope l r => validCapture w scope.parent scope.right && validScopes w l && validScopes w r
   | _ => true
 
-theorem holds (ok : alive s) (h : live s p = some item) :
-    item.saved.validIn s.2 ∧ ancestor s item.saved ∧ item.saved.owner = owner s.1 p ∧ rent s.2 item.saved = item := by
-  obtain ⟨entry,at_,key⟩ := Option.map_eq_some'.mp h
-  obtain ⟨scope,_,_,where_,rfl⟩ := site at_
-  have hit := List.all_eq_true.mp ok _ (includes where_)
-  rw [where_] at hit
-  obtain ⟨good,inside⟩ := Bool.and_eq_true_iff.mp hit
-  cases key
-  exact ⟨good,inside,rfl,rfl⟩
+private theorem located {task : Task} (ok : validScopes w task)
+    (at_ : task.locate path = some (.joined scope l r)) : validCapture w scope.parent scope.right := by
+  induction path generalizing task with
+  | nil =>
+    simp only [Task.locate,Option.some.injEq] at at_
+    subst task
+    exact (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
+  | cons b rest ih =>
+    cases task <;> simp only [Task.locate] at at_ <;> try contradiction
+    simp only [validScopes,Bool.and_eq_true] at ok
+    cases b
+    · exact ih ok.1.2 at_
+    · exact ih ok.2 at_
+
+def alive (s : State) := validScopes s.2 s.1
+
+theorem holds (ok : alive s) (h : live s p = some item) : item.saved.validIn s.2 := by
+  obtain ⟨_,_,_,where_,rfl⟩ := live_site h
+  exact located ok where_
 
 /-- A retained scope only observes the lifetime IDs of its own cells.
     Shared lifetime arrays agree without walking the caller stack. -/
@@ -73,9 +80,9 @@ theorem Lease.stamp {saved : Saved} (same : rent w saved = rent z saved) (inside
     w.life[i]? = z.life[i]? :=
   eq_of_beq (List.all_eq_true.mp (rent_eq.mp same).2 i inside)
 
-theorem preserved (before : alive s) (after : alive t) (opened : live s p = some h) (held : live t p = some h)
+theorem preserved (opened : live s p = some h) (held : live t p = some h)
     (inside : i ∈ h.saved.cells) : s.2.life[i]? = t.2.life[i]? :=
-  Lease.stamp ((holds before opened).2.2.2.trans (holds after held).2.2.2.symm) inside
+  Lease.stamp ((live_origin opened).2.trans (live_origin held).2.symm) inside
 
 theorem valid_pointer {f : Frame} {w : World} (ok : valid w f) (p : f.at? k = some loc)
     (ptr : loc.addr.base = .automatic i life ty) : 0 < life ∧ w.life[i]? = some life ∧ i < w.cells.size := by

@@ -62,7 +62,7 @@ theorem entry_words (q : CheckedProc) (s : Slots) : words (entrySlots q s) = wor
   change words (entrySlots q s) i = some w ↔ words s i = some w
   simp only [gets,has_iff]
   by_cases ix : i < s.size
-  · simp only [entrySlots,Array.getElem?_append_left ix]
+  · simp only [entrySlots_arg ix]
   have outside := Nat.le_of_not_gt ix
   exact iff_of_false (entry_local_not_word q s i outside w) (by simp [Array.getElem?_eq_none outside])
 

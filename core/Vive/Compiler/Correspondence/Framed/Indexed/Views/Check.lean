@@ -43,10 +43,10 @@ def locatePath (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : 
       | .error e,_ | _,.error e => throw e
   | _ => throw "missing projected input"
 
-def all (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
+def all (table : Sites p q) :
     (xs : List Query) → Result (PLift (∀ x ∈ xs, x.Valid p q)) :=
   verifyPaths (Query.Valid · p q) fun x => do
-    let r ← locatePath x p q (← table.get)
+    let r ← locatePath x p q table
     return ⟨r.val,r.property⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Views

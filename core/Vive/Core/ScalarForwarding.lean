@@ -73,28 +73,11 @@ theorem restored_parent (returned : Slots) (others : List (Nat × ByteView)) (po
   rw [Reference.restoreParents_other _ _ last]
   simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]
 
-theorem restoreArgs_preserves (proj : Option Value → α) (s returned : Slots) (args : List Nat)
-    (same : ∀ j, (i,j) ∈ args.zipIdx → proj returned[j]! = proj s[i]!) :
-    ((restoreArgs (moveArgs s args) args returned)[i]?).map proj = (s[i]?).map proj := by
-  by_cases passed : i ∈ args
-  · by_cases inside : i < s.size
-    · obtain ⟨j,last⟩ := Analysis.ListCounts.Last.exists_of_mem passed
-      rw [Range.restore_moved,Range.restore_at last inside,getElem?_pos s i inside,←getElem!_pos s i inside]
-      exact congrArg some (same j (List.mem_zipIdx_iff_getElem?.mpr last.1))
-    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt inside),Array.getElem?_eq_none]
-      simpa [restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt inside
-  · rw [Range.call_other s returned args i passed]
-
-theorem restoreArgs_preserves_slot (s returned : Slots) (args : List Nat)
-    (same : ∀ j, (i,j) ∈ args.zipIdx → returned[j]! = s[i]!) :
-    (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
-  simpa using restoreArgs_preserves id s returned args same
-
 theorem restore_projection (proj : Option Value → α) (prepared : prepareCall s args windows = .ok (some (values,parents)))
     (same : ∀ j, (i,j) ∈ args.zipIdx → windows.any (·.position == j) = false ∧
       (returned[j]?).map proj = ((entrySlots callee values)[j]?).map proj) :
     ((restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]?).map proj = (s[i]?).map proj := by
-  apply restoreArgs_preserves proj
+  apply Range.restore_observation proj
   intro j pair
   obtain ⟨none,kept⟩ := same j pair
   have plain : ∀ w ∈ windows, w.position ≠ j := by

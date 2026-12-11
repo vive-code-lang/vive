@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.NumericProof
 import Vive.Surface.Package.Archive.Header
+import ViveProofs.Packages.Promises.Canonical
 
 /-! Numeric contracts describe the intervals on which a scheme can
     be instantiated. Declared intervals have two extremal witnesses.
@@ -10,17 +10,6 @@ open Lean Vive.Surface NumericRequirements
 
 theorem numeric_roundtrip (r : NumericRequirements) : fromJson? (toJson r) = .ok r := by
   cases r with | mk s a b w => cases a <;> cases b <;> cases w <;> rfl
-
-def minimum : Int := -(2^63)
-def maximum : Int := 2^64-1
-def startBound (q : NumericRequirements) := q.lowerAtMost.getD maximum
-def endBound (q : NumericRequirements) := q.upperAtLeast.getD minimum
-
-structure Canonical (q : NumericRequirements) : Prop where
-  possible : q.possible
-  normalized : q.Normalized
-  start : startBound q ≤ maximum
-  finish : minimum ≤ endBound q
 
 def least (q : NumericRequirements) : NumericDomain :=
   if q.unsigned then .interval 0 (max 0 (endBound q)) else .interval minimum (endBound q)

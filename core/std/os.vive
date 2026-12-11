@@ -63,7 +63,7 @@ fn truncate edit io size ! error
 extern c threadsafe noescape read_raw fd edit dst -> size ! error = vv_os_read
 extern c threadsafe noescape write_raw fd socket src -> size ! error = vv_os_write effect write@fd
 
-fn read edit io edit dst -> size ! error
+fn read edit io dst -> size ! error
   let fd socket
   with edit io as ..
     read_raw fd dst size error ?
@@ -73,7 +73,7 @@ fn write edit io src -> size ! error
   with edit io as ..
     write_raw fd socket src size error ?
 
-fn read_full edit io edit dst -> size ! error
+fn read_full edit io dst -> size ! error
   total = dst.len
   copied = 0
   while copied < total

@@ -142,7 +142,7 @@ private theorem validate_eq (p : Checked) (xs) :
   cases (Forwarding.indexed p).find? k.1 <;> rfl
 
 def Index.preserves (idx : Index) (p : Checked) (ctx : Forwarding p) (key : Formal) :=
-  let formals := collectWith p idx.visit ctx.bound.get [key] []
+  let formals := collectWith ctx idx.visit ctx.bound.get [key] []
   formals.contains key && formals.all (idx.validate formals)
 
 theorem covered (p : Checked) (q : CheckedProc) (i : Nat)

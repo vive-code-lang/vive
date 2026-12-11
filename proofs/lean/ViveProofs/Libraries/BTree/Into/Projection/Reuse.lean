@@ -31,7 +31,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) (size : Into.Reuse.sized v) (ok
   let a := value v s x
   let b := Into.Reuse.image v s
   obtain ⟨_,ran⟩ := Into.Reuse.worker (m:=m) (pol:=pol) (p:=p) g.inner.down fit size ok
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=Bank.empty.set 0 (some (wrap a))) ?_ rfl
   refine Records.unpack (g.body.site 0) [a] rfl ?_
   by_cases live : x.live
@@ -68,7 +68,7 @@ theorem worker (g : Layout p q) (size : n < UInt64.size) :
   obtain ⟨_,ok,mem,ran,state⟩ := Vacancy.Init.worker (m:=m) (pol:=pol) g.inner size
   have resume : ∃ cost, Returns p pol cost (Machine.frame q (args n none)) m ok
       (args n ((Vacancy.Allocation.value m (capacity n) ok).map wrap)) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=3) (s:=Bank.empty.set 1 (reg n)) ?_ rfl
     refine At.call g.target (g.body.site 0) (·.set 2 (Vacancy.Allocation.value m (capacity n) ok))
       ran rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
@@ -100,7 +100,7 @@ def reusable (p : Checked) (q : CheckedProc) : Option (Reusable p q) := delegate
 private theorem around {f : CheckedProc → Type} (g : Delegate p q code 1 f)
     (run_ : Returns p pol k (Machine.frame g.target.proc #[some a]) m true #[some b] mem) :
     ∃ cost, Returns p pol cost (Machine.frame q #[some (wrap a)]) m true #[some (wrap b)] mem := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some (wrap a))) ?_ rfl
   refine Records.unpack (g.body.site 0) [a] rfl ?_
   refine At.call g.target (g.body.site 1) (·.set 1 (some b)) run_ rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_

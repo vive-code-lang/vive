@@ -10,7 +10,7 @@ open Vive.Surface.Frame.CodeLookup
 open Vive.Core.Result (bind_ok)
 open Grammar.Lexical (Name)
 namespace Lookup
-open Vive.Surface.Frame (DeclarationFamily declarationFamilies)
+open Vive.Surface.Frame (DeclarationFamily)
 open Vive.Surface.Frame.Substitution renaming Bindings → Env
 open Diagnostics.Substitution (plan Segment)
 
@@ -43,10 +43,10 @@ private theorem body_eq (family : DeclarationFamily) (args) :
     (Vive.Surface.Frame.CodeLookup.searchBody family args).toList = renderAll family args := by
   simp [Vive.Surface.Frame.CodeLookup.searchBody,renderAll,row_eq]
 
-private theorem generate (read : declarationFamilies "std/code_lookup.vive" source = .ok fs)
+private theorem generate (read : (standard.templates source).get = .ok fs)
     (found : fs[(strategy labels).family]? = some family) :
     standard op group labels = .ok (rendered family op group labels).toArray := by
-  unfold standard
+  unfold standard standard.render
   rw [read]
   simp only [bind,Except.bind,found]
   unfold rendered
@@ -57,9 +57,9 @@ theorem standard_iff :
     standard op group labels = .ok lines ↔ ∃ d, Library labels d ∧ lines.toList = rendered d op group labels := by
   constructor
   · intro h
-    obtain ⟨fs,read,_⟩ := bind_ok h
+    obtain ⟨fs,read,result⟩ := bind_ok h
     cases found : fs[(strategy labels).family]? with
-    | none => simp [standard,read,found,bind,Except.bind] at h
+    | none => simp [found] at result
     | some d =>
       rw [generate read found] at h
       cases h

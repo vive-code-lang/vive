@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Package.Manifest
 import ViveProofs.Effects.Package.Manifest.Observation
 
 /-! The filesystem supplies the canonical paths and underlying file

@@ -1,16 +1,21 @@
 """Exercise fixed extents on joined branches, changed witnesses and mutating refusals."""
 import argparse
-import ctypes as C
+from concurrent.futures import ThreadPoolExecutor
 import itertools
+import os
 from pathlib import Path
 import random
 import subprocess
+import sys
 import tempfile
 
 CORE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_accesses
+
 HERE = CORE / "bench/optimizer/fixed-byte-bounds"
 MAX = 2**64 - 1
-SENTINEL = 0xface879abc218567
+
 
 def cases():
     rng = random.Random(581)
@@ -305,48 +310,22 @@ def rust_readers(core, work, fixture):
     print(f"{len(calls)} safe Rust reads matched")
 
 
-def check(core,cc,work,source,rows):
-    work = work / source.stem
-    work.mkdir()
-    encode = lambda data: ",".join(map(str,data)) or "-"
-    record = work/"cases"
-    record.write_text("".join(f"{name} {encode(data)} {mode} {v} {out if out is not None else '-'} {encode(after)}\n"
-                              for name,data,mode,v,out,after in rows))
-    subprocess.run(["lake","env","lean","--run",HERE/"Reference.lean",source,record],cwd=core,check=True)
-    names = dict.fromkeys(row[0] for row in rows)
-    entries = [arg for name in names for arg in (name, 'vive_probe_' + name)]
-    subprocess.run([core/'.lake/build/bin/nativeC', 'export-many', source, work, *entries], check=True)
-    lib = work/'probes.so'
-    subprocess.run([cc, '-std=c11', '-O2', '-shared', '-fPIC', '-I', core/'runtime',
-                    *sorted(work.glob('*.c')), '-o', lib], check=True)
-    library = C.CDLL(str(lib))
-    calls = 0
-    for name, group in itertools.groupby(sorted(rows, key=lambda row: row[0]), key=lambda row: row[0]):
-        fn = getattr(library, 'vive_probe_' + name)
-        fn.argtypes = [C.c_void_p,C.c_size_t,C.c_uint64,C.c_uint64,C.POINTER(C.c_uint64)]
-        fn.restype = C.c_bool
-        for _,data,mode,v,out,after in group:
-            for pad in (0,1,7):
-                initial = b"\xA5"*pad + data + b"\xB7"*11
-                storage = C.create_string_buffer(initial)
-                result = C.c_uint64(SENTINEL)
-                ok = fn(C.byref(storage,pad),len(data),mode,v,C.byref(result))
-                assert (ok,result.value,storage.raw) == (out is not None,out if out is not None else SENTINEL,
-                                                         initial[:pad]+after+initial[pad+len(data):]+b"\0"), (name, data, mode, v, out, ok, result.value)
-                calls += 1
-    print(f"{calls} native return, region and canary frames matched")
-
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--core",type=Path,default=CORE)
-    ap.add_argument("--cc",default="cc")
-    args=ap.parse_args()
-    with tempfile.TemporaryDirectory() as tmp:
-        for source,rows in (("fields.vive",cases()),("words.vive",word_cases()),("suffix.vive",suffix_cases())):
-            check(args.core.resolve(),args.cc,Path(tmp),HERE/source,list(rows))
-        core = args.core.resolve()
-        fixture = core / "tests/integration/checked_optimizer"
-        subprocess.run(["lake", "env", "lean", "--run", fixture / "Decisions.lean",
-                        fixture / "accesses.vive"], cwd=core, check=True)
-        check(core, args.cc, Path(tmp), fixture / "accesses.vive", [*mixed_accesses(), *borrowed_accesses()])
-        rust_readers(core, Path(tmp), fixture / "accesses.vive")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core", type=Path, default=CORE)
+    parser.add_argument("--cc", default=os.getenv("CC", "cc"))
+    args = parser.parse_args()
+    core = args.core.resolve()
+    accesses = core / "tests/integration/checked_optimizer/accesses.vive"
+    groups = [
+        (HERE / "fields.vive", cases()),
+        (HERE / "words.vive", word_cases()),
+        (HERE / "suffix.vive", suffix_cases()),
+        (accesses, itertools.chain(mixed_accesses(), borrowed_accesses())),
+    ]
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor() as pool:
+        work = Path(tmp)
+        jobs = [pool.submit(check_accesses, core, args.cc, work, source, rows) for source, rows in groups]
+        rust_readers(core, work, accesses)
+        for job in jobs:
+            job.result()

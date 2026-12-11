@@ -94,6 +94,14 @@ test("Public imports end before compact signatures and generic declarations", ()
   contains(tokenize("fn size<T> rows:T[] -> n:word = rows.len"), "size", "entity.name.function.vive");
 });
 
+test("Provider paths preserve quoted comment markers", () => {
+  const tokens = tokenize('providers ../lib/utf8 "bytes #1.vive" # implementations');
+  contains(tokens, "providers", "keyword.control.import.vive");
+  contains(tokens, "../lib/utf8", "entity.name.namespace.vive");
+  contains(tokens, "bytes #1.vive", "string.quoted.double.vive");
+  contains(tokens, "# implementations", "comment.line.number-sign.vive");
+});
+
 test("Braced frames end without a Core end marker", () => {
   const tokens = tokenize(example("core/tests/integration/source_forms/frame_places.vive"));
   contains(tokens, "invoke", "keyword.control.vive");

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Public.Signature
 import Vive.C.Views.Public.Guards
+import Vive.C.Scalar.Tuple.Parser
 
 namespace Vive.C.Objects.Public
 open Scalar (Tokens)
@@ -28,7 +29,7 @@ namespace Parser
 private def elements (args : List Formal) : Views.Guards.Extent
   | .name ptr :: .symbol "," :: .name count :: .symbol "," :: .name "sizeof" :: .symbol "*" ::
     .name data :: .symbol "," :: .name "alignof" :: .symbol "(" :: .name ty :: .symbol ")" :: rest => do
-    let i ← (args.map Formal.name).idxOf? ptr
+    let i ← args.findIdx? (·.name == ptr)
     let arg ← args[i]?
     let .span edit elem .. := arg.shape | none
     guard (data == ptr && arg.extent == some count && elem == ty)
@@ -66,7 +67,7 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (call,end_) ← Scalar.Parser.Tuple.caller ts
   let temps := call.staged
   let names := [name,call.target] ++ params.flatMap Formal.names ++ defs ++ ids ++ temps.map Scalar.Variable.name
-  guard (decide (names ++ reserved).Nodup)
+  guard (allDistinct (names ++ reserved))
   guard (temps.map Scalar.Variable.ty == outputs.map Scalar.Variable.ty && call.supplied operands)
   guard (Scalar.Parser.Tuple.publication none outputs temps (← Scalar.Parser.Tuple.decline none end_))
   return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status⟩

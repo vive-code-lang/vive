@@ -20,7 +20,7 @@ arithmetic wrapping
 
 namespace
 
-private fn scan_edge edit words edit view val first count wanted reverse -> at
+private fn scan_edge edit words view val first count wanted reverse -> at
   i = 0
   next:
   guard i < count
@@ -99,7 +99,7 @@ private fn find_words edit words val wanted reverse -> at
 # search both return ordinary refusal if the byte is absent.
 namespace word_byte
 
-fn window_find edit words edit view val wanted reverse -> at
+fn window_find edit words view val wanted reverse -> at
   let head tail hit, middle:slice<word>
   guard wanted < 256 else absent
   window_words .. ?
@@ -130,7 +130,7 @@ arithmetic checked
 
 # Match neighboring bytes with two overlapping reads. Their lane masks
 # describe the same candidate starts. The final mask discards padded lanes.
-fn window_find_pair edit words edit view val first second reverse -> at
+fn window_find_pair edit words view val first second reverse -> at
   guard first < 256, second < 256
   size = window_len(..)?
   guard 2 <= size

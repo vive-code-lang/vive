@@ -30,8 +30,8 @@ def localFact (slot : Slot) :=
   | none => .vacant
 
 private theorem localOk (slot : Slot) (t : Slots) :
-    Holds (localFact slot) ((slot.byteSource.bind (Reference.initialView t)).map Value.byteView) := by
-  simp only [localFact]
+    Holds (localFact slot) (Reference.initialLocal t slot) := by
+  simp only [localFact,Reference.initialLocal]
   cases slot.byteSource
   · exact .vacant
   rename_i b
@@ -43,7 +43,6 @@ def initial (q : CheckedProc) (s : Store) := s ++ q.decl.locals.toArray.map loca
 
 theorem Fits.initial (fit : Fits s t) (q : CheckedProc) : Fits (Propagation.initial q s) (entrySlots q t) := by
   apply fit.append
-  change Fits (q.decl.locals.toArray.map localFact) (q.decl.locals.toArray.map (fun slot => (slot.byteSource.bind (Reference.initialView t)).map Value.byteView))
   apply of_each (by simp)
   intro i h
   have valid : i < q.decl.locals.length := by simpa using h

@@ -19,8 +19,12 @@ theorem Throughout.preserves {p : Program} {q : CheckedProc} {ok : Op → Bool} 
 
 def throughout (positions : Positions p q) (first last : Nat) (ok : Op → Bool) :
     Result (PLift (Throughout p q first last ok)) :=
-  if h : ∀ pair ∈ positions.val, first < pair.1 → pair.1 ≤ last → accepts q ok pair.2 = true then
-    .ok ⟨fun i pc at_ => h (i,pc) ((positions.property i pc).mpr at_)⟩
+  if h : ∀ offset : Fin (last - first), ∀ pc ∈ positions.lookup (last - offset.val), accepts q ok pc = true then
+    .ok ⟨by
+      intro i pc seen lo hi
+      have at_ := h ⟨last - i,by omega⟩
+      simp only [Nat.sub_sub_self hi] at at_
+      exact at_ pc ((positions.reached i pc).mpr seen)⟩
   else .error s!"an operand may change between positions {first} and {last}"
 
 end Vive.Compiler.Correspondence.Frame.Order

@@ -140,10 +140,10 @@ private def delivered (s : Frame.Script) (method : Option Method) (request : Gra
     {request with bounds? := some (actual a i,actual b n)}
   | _, _ => request
 
-def bind (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc)
+def bind (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q)
     (e : Surface.Expr) (x : NamedInput) (request : Grant) : Result (Bound plan inv p q e x) := do
   let ⟨⟨slot,path⟩,source⟩ ← locate p (receiver p.script plan.arguments.scope e x)
-  let nested ← Grants.source plan.arguments.scope e x request p q inv.pc slot path
+  let nested ← Grants.source plan.arguments.scope e x request sites inv.pc slot path
   match h : inv.argument plan.signature x.formal with
   | .error why => throw why
   | .ok (pos,dst) =>
@@ -160,24 +160,24 @@ abbrev Needed (x : Surface.Expr × NamedInput) := x.2.grant?.isSome = true ∨ (
 def Granted (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (x : Surface.Expr × NamedInput) :=
   Needed x → Nonempty (Bound plan inv p q x.1 x.2)
 
-def inputs (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
+def inputs (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q) :
     (xs : List (Surface.Expr × NamedInput)) → Result (PLift (∀ x ∈ xs, Granted plan inv p q x))
   | [] => .ok ⟨by simp⟩
   | x::xs => do
-    let tail_ ← inputs plan inv p q xs
+    let tail_ ← inputs plan inv sites xs
     match h : x.2.grant? with
     | none =>
       if seen : (range? x.1).isNone then
         return ⟨List.forall_mem_cons.mpr ⟨(by simp [Granted,Needed,h,Option.isNone_iff_eq_none.mp seen]),tail_.down⟩⟩
       throw "missing grant for a window operand"
     | some w =>
-      let ok ← bind plan inv p q _ _ w
+      let ok ← bind plan inv sites _ _ w
       return ⟨List.forall_mem_cons.mpr ⟨fun _ => ⟨ok⟩,tail_.down⟩⟩
 
 abbrev All (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs, Granted plan inv p q pair
 
-def check (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
-    Result (PLift (All plan inv p q)) := inputs plan inv p q _
+def check (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q) :
+    Result (PLift (All plan inv p q)) := inputs plan inv sites _
 
 end Vive.Compiler.Correspondence.Framed.Grants

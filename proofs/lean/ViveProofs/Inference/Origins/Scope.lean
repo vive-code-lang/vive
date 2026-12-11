@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.TreeMap.Lemmas
 import Vive.Surface.Elaboration.Problem
-import ViveProofs.Effects.Generation.Flow
+import ViveProofs.Effects.Generation.Relations
 
 /-! The visible local declarations and the allowed source bindings stored by elaboration. -/
 namespace ViveProofs.Inference.Origins

@@ -24,9 +24,9 @@ theorem literal_source (h : s.byteLiteral = some b) : (s : Slot).byteSource = so
 theorem entry (q : CheckedProc) (args : Slots)
     (localSlot : q.decl.locals[i]? = some s) (h : s.byteLiteral = some b) :
     (entrySlots q args)[args.size+i]? = some (some (.byteView (view b))) := by
-  rw [entrySlots, Array.getElem?_append_right (by omega), Array.getElem?_map,
-    show args.size + i - args.size = i by omega, List.getElem?_toArray, localSlot]
-  change some ((s.byteSource.bind (initialView args)).map Value.byteView) = _
+  rw [entrySlots_local (by omega),Nat.add_sub_cancel_left,localSlot]
+  change some (initialLocal args s) = _
+  unfold initialLocal
   rw [literal_source h]
   rfl
 

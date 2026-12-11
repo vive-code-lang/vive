@@ -50,7 +50,7 @@ def decode (ts : Types) (w : World) : Nat → Vive.C.Storage.Location → Option
     | .record _ fields =>
       if let [{name := "data",ty := .array ..,..}] := fields then return ← next (← loc.member ts "data")
       let xs ← fields.zipIdx.mapM fun (field,i) => do
-        guard (field.name == "f" ++ toString i)
+        guard (field.name == memberName i)
         next (← loc.member ts field.name)
       return product xs
     | _ => none

@@ -28,34 +28,18 @@ private theorem direct (ok : valid bs) : Direct n (Keys.fromBlocks n src args lo
 
 theorem owned (k read ty name) : Direct (name k ty) (Keys.owned k read ty name) := by
   unfold Keys.owned
-  dsimp only [Id.run,pure,Id.instMonad]
   apply direct
   cases k <;> rfl
 
 theorem integer (k d name) : Direct (name k (.integer d)) (Keys.integerTraversal k d name) := by
   unfold Keys.integerTraversal
-  dsimp only [Id.run,pure,Id.instMonad]
   apply direct
   cases d.rep.signed <;> cases k <;> rfl
 
-private theorem many (xs : List α) (f : α → List (List String)) (one : ∀ x, (f x).all allowed) :
-    (xs.flatMap f).all allowed := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih => simp only [List.flatMap_cons,List.all_append,one,ih,Bool.and_self]
-
-private theorem record_body (good : first.all allowed) (xs : List α) (f : α → List (List String))
-    (each : ∀ x, (f x).all allowed) :
-    valid [("entry", first ++ xs.flatMap f),("done",[["return","ok"]])] := by
-  have rest := many xs f each
-  simp only [valid,List.flatMap_cons,List.flatMap_nil,List.all_append,good,rest,Bool.true_and]
-  rfl
-
 theorem record (k r ts name) : Direct (name k (.named r.name ts)) (Keys.recordTraversal k r ts name) := by
   unfold Keys.recordTraversal
-  dsimp only [Id.run,pure,Id.instMonad]
   apply direct
-  cases (k == .foldRef) <;> exact record_body rfl _ _ (fun _ => rfl)
+  cases (k == .foldRef) <;> exact record_words rfl _ _ (fun _ => rfl) rfl
 
 theorem Direct.location {i : Nat} (d : Direct sym out) (hit : out.body[i]? = some line) :
     line.location = s!"{sym}:{i + 1}" := by

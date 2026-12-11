@@ -37,7 +37,7 @@ theorem worker (g : Layout p q b) (fit : Fits v z) (ok : Consuming v s x) :
       (args v (x.next b) out (Step.output v x b)) m := by
     let y := x.next b
     let val := Step.output v x b
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=3) (s:=a) ?_ rfl
     refine At.write (g.body.site 0) 2 (dir b) rfl ?_
     refine At.call g.target (g.body.site 1) (fun z => (z.set 0 (some (value v out y))).set 1 val) ran rfl

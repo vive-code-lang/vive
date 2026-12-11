@@ -8,7 +8,7 @@ places: word
 
 namespace vector
 
-fn splice<T> take vec:Vector<T> val first val stop take replacement:Vector<T> -> splice:VectorSplice<T> ! vec, replacement
+fn splice<T> take vec:Vector<T> val first stop take replacement:Vector<T> -> splice:VectorSplice<T> ! vec, replacement
   let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
   length = vec.len
   guard first <= stop, stop <= length

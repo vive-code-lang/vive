@@ -14,19 +14,17 @@ open Vive.Surface Vive.Surface.Elaboration
 private theorem types (c : Constants) : (view c).types = c.types := rfl
 
 local macro "compose" : tactic => `(tactic|
-  repeat' first
-    | assumption
-    | with_reducible apply load
-    | with_reducible apply finish
-    | with_reducible apply Computes.pure
-    | with_reducible apply Computes.lift
-    | with_reducible apply Computes.ignored
-    | with_reducible apply Computes.mapM
-    | with_reducible apply Computes.array_for
-    | with_reducible apply_assumption (config := {exfalso := false})
-    | (with_reducible apply Computes.observe; intro c eq; subst eq; simp only [typeAt,target,types])
-    | with_reducible apply Computes.then_
-    | (with_reducible intro)
+  with_reducible repeat' first
+    | (intro)
+    | (apply Computes.observe; intro c eq; subst eq; simp only [typeAt,target,types])
+    | apply Computes.then_
+    | apply load
+    | apply finish
+    | apply Computes.pure
+    | apply Computes.lift
+    | apply Computes.ignored
+    | apply Computes.mapM
+    | apply Computes.array_for
     | simp only
     | split)
 

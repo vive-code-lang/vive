@@ -164,15 +164,19 @@ structure Insert extends Group where
   stop : Nat
   args : Array Token
 
-/-- A tested call can use the same space-delimited frame as a statement.
-    A written parenthesized call needs no insertion in the condition. -/
-def tested? (ts : Array Token) (i : Nat) : Option Nat := do
+/-- Find the operation in an outcome test before reading its operands. -/
+def testHead? (ts : Array Token) (i : Nat) : Option Nat := do
   let head := if ts[i]!.text == "else" then i+1 else i
   guard (["if","while","until"].contains ts[head]!.text)
   let marker := if ts[head+1]!.text == "!" then head+2 else head+1
   guard (ts[marker]!.text == "try")
   let op := marker+1
   guard (op < ts.size && ts[op]!.text != "in")
+  return op
+
+/-- A written parenthesized test needs no inserted delimiters. -/
+def tested? (ts : Array Token) (i : Nat) : Option Nat := do
+  let op ← testHead? ts i
   let first ← first? ts op ts.size
   guard (sameLine ts i first && atom ts first)
   return op

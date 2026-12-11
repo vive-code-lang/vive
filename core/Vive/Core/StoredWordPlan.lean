@@ -43,7 +43,11 @@ structure Certificate (p : CheckedProc) (step : Flow := edges p) where
 /-- Widen growing bounds while solving. Check the result against each
     ordinary edge independently of the worklist's merge policy. -/
 def solve (p : CheckedProc) (step : Flow) : Option (Certificate p step) := do
-  let table ← (Analysis.iterate p.code.size (entry p) (merge (inputs p.code)) step).2
+  -- A sole forward edge returns the incoming frame. Frame.merge checks
+  -- equality itself. Compare the resulting frame only once.
+  let counts := inputs p.code
+  let update := fun pc dst old incoming => Analysis.changed? old (merge counts pc dst old incoming)
+  let table ← (Analysis.iterateChanges p.code.size (entry p) update step).2
   if h : Analysis.closed (entry p) Frame.join step table then some ⟨table,h⟩ else none
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)

@@ -43,7 +43,7 @@ theorem caller_input (args : List Nat) (caller : Slots)
     (protectedInputs : ∀ j, (i,j) ∈ args.zipIdx → retainedInput d j = true) :
     (restoreArgs (moveArgs caller args) args
       (returnedWords d ((args.map fun a => caller[a]!).toArray) ok staged))[i]? = caller[i]? := by
-  apply ScalarInputs.restoreArgs_preserves_slot
+  apply Range.restore_preserves_slot
   intro j pair
   have kept := returned_input (entry := (args.map fun a => caller[a]!).toArray)
     (ok := ok) (staged := staged) (protectedInputs j pair)

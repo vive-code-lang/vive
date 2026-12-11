@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Placement
+import Vive.Core.Optimize.ImportBody
 import Vive.Core.Native.BoundWorkerPlan
 
 /-! Build each selected worker or host recipe, retaining the bodies

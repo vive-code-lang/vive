@@ -19,6 +19,23 @@ All samples are in milliseconds. `frontend` times parsing and lowering
 with the files already loaded. `check` and `native_export` each start
 a fresh compiler process. None of these clocks times the compiled program.
 
+With `--records call`, each size is the number of word inputs to a
+callee that adds the first and last. One caller passes sibling fields of
+a record. The other edits a field of a separate pair, then passes
+independent slots. Both run the [place overlap checks](../../../../core/Vive/Core/Check/PlaceState.lean).
+The [operand resolver](../../../../core/Vive/Core/Check/PlaceOperands.lean)
+binds all siblings when it opens the first field.
+
+```sh
+work=$(mktemp -d)
+python3 benchmarks/studies/core/surface_lift/scaling.py --records call --sizes 8 64 512 \
+  --work "$work/rows" --output "$work/calls.json"
+```
+
+`check.siblings` and `check.roots` give elapsed milliseconds for fresh
+`vive check` processes. The runner warms up each file once and alternates
+their order. Compare each caller across builds because their frames differ.
+
 ## Measure joins in the checker
 
 These Core procedures XOR the integers from 1 through the smaller of

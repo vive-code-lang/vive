@@ -14,31 +14,29 @@ open Lean (Json toJson)
 open Lean.Lsp (Position Range SymbolKind)
 open Surface (Decl Token UnitSource)
 
-private def argumentLabels (s : Surface.Driver.SignatureInfo) : List String :=
-  if let some frame := s.frame then frame.entry else
-    let implicit := if s.kind == "logical" then "read" else "val"
-    s.parameters.map fun p =>
-      let mode := if p.mode == implicit then "" else if p.mode == "read" then "view " else p.mode ++ " "
-      mode ++ p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
-
-def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
+private def presentSignature (s : Surface.Driver.SignatureInfo) : Presentation := Id.run do
   let params := if s.typeParams.isEmpty then "" else
     let names := String.intercalate "," s.typeParams
     if s.kind == "function" then "[" ++ names ++ "]" else "<" ++ names ++ ">"
   let name := s.name ++ params
   let names := String.intercalate ", "
-  if let some frame := s.frame then
-    return s!"{name}({names frame.entry}) ok({names frame.ok}) err({names frame.err})"
-  let args := argumentLabels s
+  unless s.kind == "logical" do
+    if let some frame := s.frame then
+      let detail := s!"{name}({names frame.entry}) ok({names frame.ok}) err({names frame.err})"
+      return {detail,parameters := frame.entry.toArray}
+  let implicit := if s.kind == "logical" then "read" else "val"
+  let args := s.parameters.map fun p =>
+    let mode := if p.mode == implicit then "" else if p.mode == "read" then "view " else p.mode ++ " "
+    mode ++ p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
   let effects := if s.effects.isEmpty then "" else " !{" ++ names s.effects ++ "}"
   let outcome := fun arrow (slots : List (String × String)) =>
     if slots.isEmpty then "" else arrow ++ names (slots.map fun (n,ty) =>
       if s.kind == "logical" && !n.isEmpty then n ++ ": " ++ ty else ty)
-  return name ++ "(" ++ names args ++ ")" ++ outcome " -> " s.success ++ outcome " ! " s.failure ++ effects
+  let detail := name ++ "(" ++ names args ++ ")" ++ outcome " -> " s.success ++ outcome " ! " s.failure ++ effects
+  return {detail,parameters := args.toArray}
 
-def Symbol.signature (s : Symbol) (sig : Surface.Driver.SignatureInfo) : Symbol :=
-  let shown := if sig.kind == "logical" then {sig with frame := none} else sig
-  {s with detail := signatureText shown, parameters := (argumentLabels shown).toArray}
+def Symbol.signature (s : Symbol) (info : Thunk Surface.Driver.SignatureInfo) : Symbol :=
+  {s with presentation := presentSignature info.get}
 
 private structure ArgumentSites where
   cursor : Surface.Cursor
@@ -132,7 +130,7 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
     let physical := site.explicit || sites.any (fun a => c.namesDestination a.labels)
     if physical then
       let info := Surface.Driver.frameSignatureInfo calls name c i.typeNames
-      s := s.signature {info with kind := "physical"}
+      s := s.signature (.pure {info with kind := "physical"})
     let fields := if physical then c.frame.formals else c.inputs
     if fields.length == s.parameters.size then
       let written := if receiver then c.inputs.drop 1 ++ fields.filter (!·.live) else fields

@@ -181,16 +181,28 @@ theorem operandLabel_iff : Reads Parser.operandLabel s key t ↔ OperandLabel s 
   · rintro ⟨_,_,valid,fields,colon,rfl,rfl⟩
     exact ⟨valid,_,_,fields,colon,rfl,(),rfl⟩
 
+def ActualValue (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
+  if logical && s.separatedMode s.pos then
+    ∃ value, child m (advance (advance s)) value t ∧ e = .unary (token s) value
+  else child m s e t
+
+private theorem actualValue_iff : Reads (Parser.actualValue mode expression) s e t ↔ ActualValue mode ReadExpr 1 s e t := by
+  simp only [Parser.actualValue,ActualValue,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
+  split
+  · simp only [reads_bind,reads_take,reads_discard,reads_pure,ReadExpr,and_assoc,exists_and_left,exists_eq_left']
+    simp only [←and_assoc,exists_eq_right',eq_comm,exists_const]
+  · simp [ReadExpr]
+
 def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
   if logical && s.hasOperandLabel then
-    ∃ key u, OperandLabel s key u ∧ ∃ value, child m u value t ∧ e = .binary key.2 (.name key.1) value
-  else if logical && (token s).text == ".." then Remaining s e t else child m s e t
+    ∃ key u, OperandLabel s key u ∧ ∃ value, ActualValue logical child m u value t ∧ e = .binary key.2 (.name key.1) value
+  else if logical && (token s).text == ".." then Remaining s e t else ActualValue logical child m s e t
 
 theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode ReadExpr 1 s e t := by
   rw [Parser.argument]
   simp only [CallActual,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
   split
-  · simp only [reads_bind,operandLabel_iff,reads_pure,ReadExpr,and_assoc,exists_and_left,exists_eq_left']
+  · simp only [reads_bind,operandLabel_iff,reads_pure,actualValue_iff,and_assoc,exists_and_left,exists_eq_left']
     simp only [←and_assoc,exists_eq_right',eq_comm]
   simp only [pure_bind,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   split
@@ -227,6 +239,6 @@ theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode Re
       | neg minus value =>
         obtain ⟨valid,read⟩ := fill_iff.mpr ⟨value,rfl⟩
         exact .inr ⟨by simp [minus],.inr ⟨by rw [minus]; decide,.inl ⟨minus,valid,_,_,read,rfl,rfl⟩⟩⟩
-  · simp [ReadExpr]
+  · simp [actualValue_iff]
 
 end ViveProofs.Parser

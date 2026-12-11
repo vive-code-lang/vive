@@ -60,7 +60,7 @@ theorem Match.enter (h : Match env policy a.proc b.proc pc full s ls rs) (passed
     (layout : Correspondence.Link.SameFrame c.decl d.decl) (arity : c.decl.args.length = args.length) :
     Match env policy c d 0 (env.bound d) (entrySlots c (gatherArgs s args))
       (privateBanks w (gatherArgs ls args) c.decl.locals.length).1 (privateBanks w (gatherArgs rs args) c.decl.locals.length).1 := by
-  have width : (entrySlots c (gatherArgs s args)).size = c.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
+  have width : (entrySlots c (gatherArgs s args)).size = c.decl.slots.length := entrySlots_width ((gatherArgs_size ..).trans arity.symm)
   refine ⟨.entry,width,?_,private_keys (child_keys h.same),h.fresh.child passed,_,?_,installed,.entry⟩
   · simp [entrySlots,privateBanks]
   · rw [width]; simp [Proc.slots,layout.1,locals layout]

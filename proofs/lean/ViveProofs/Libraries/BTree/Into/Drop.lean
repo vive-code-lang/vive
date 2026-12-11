@@ -45,7 +45,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) (ok : Consuming v s x) :
   obtain ⟨_,last⟩ := Empty.worker (p:=p) (pol:=pol) (m:=mem) g.last valid
   have no : ¬(Drain.atEnd x).live := Nat.lt_irrefl _
   simp only [Empty.finish,Empty.result,no,decide_false,↓reduceIte,Bool.not_false] at last
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=8) (s:=Bank.empty.set 0 (some (value v s x))) ?_ rfl
   refine At.call g.drain (g.body.site 0) (·.set 0 (some (value v out y))) ran rfl
     (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_

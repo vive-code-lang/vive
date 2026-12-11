@@ -79,7 +79,7 @@ private theorem fetch (site : q.code[pc]? = some (.step (.byteLoad dst src t .u8
     (desc : readByteView (packed n s) src=.ok v) (offset : readArg (packed n s) t=.ok j.toUInt64)
     (next : At p pol q n yes m (s.put dst (Bytes.byte m v j).toUInt64) P) : At p pol q n pc m s P := by
   refine At.write site dst _ ?_ next
-  rw [Bytes.load length pos desc offset,IndexedSort.Keys.packed_set]
+  rw [Bytes.load length pos desc offset,IndexedSort.packed_set]
 private theorem scan (b : Body q code 10) (fit : fits r) (j : Nat) (ok : j≤r.pattern.length) (s : Bank) :
     At_ p q r 12 (state r j s) (same r j) := by
   refine At.lt (b.site 12) (Nat.lt_of_le_of_lt ok r.width) r.width rfl rfl ?_ ?_

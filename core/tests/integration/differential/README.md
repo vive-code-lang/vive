@@ -1,6 +1,6 @@
 # Differential compiler tests
 
-Run this suite when a change could affect the result of a checked word operation, the bytes written through a mutable view or the exit taken after a provider call. The [runner](check.py) compares each observation against an independent Python model.
+Run this suite when a change could affect the result of a checked word operation, the bytes written through a mutable view or the exit taken after a provider call. The [generated corpus](check.py) compares each observation against an independent Python model.
 
 From the repository root, install the [Core toolchain](../../../README.md#try-it), Python 3.11+ and a C compiler, then run the suite.
 
@@ -8,9 +8,11 @@ From the repository root, install the [Core toolchain](../../../README.md#try-it
 ./dev check differential
 ```
 
-The suite builds its tools and runs linked calls, the generated corpus and the read-only and writable foreign-view fixtures. `make test-core-differential` selects the same clients. Set `CC` to choose a compiler. On success the corpus prints the input count and one observation count for each of the three execution paths.
+The suite builds its tools and runs linked calls, portable SHA, the generated corpus and the read-only and writable foreign-view fixtures. `make test-core-differential` selects the same clients. Set `CC` to choose a compiler. On success the corpus prints the input count and one observation count for each of the three execution paths.
 
 For a change to linked calls, select the [admission checks](../linked_calls/admission.py), [private banks](../linked_calls/banks.py), [C exports](../linked_calls/exports.py) or [FIFO services](../linked_calls/services.py) by path. For example, `./dev check differential --match linked_calls/banks.py` exercises allocation denial, launch refusal, mutual tail calls and owner receipts. The same clients are part of `./dev check calls`.
+
+Run `./dev check differential --match portable_sha/check.py` to compare [portable SHA-1 and SHA-256](../portable_sha/contexts.vive) with Reference at `-O2` and `-Os`. The [client](../portable_sha/check.py) checks 48 compression inputs and eight stream updates for each of three variants. It compares the entire writable context on success and refusal, verifies that input bytes and native guard bytes stay unchanged, and requires the two modified stream loops to produce distinct observations from each other and the original.
 
 ## Read the three results
 

@@ -24,13 +24,13 @@ def integerCode (r : IntRep) : List Instr :=
 
 def octetCode := Keys.Octet.pairCode (.select .eq 2 (.reg 4) (.reg 6) (.lit 1) (.lit 0))
 
-private def post (a : Atom) (x y : Value) (m : Memory) : Post := fun ok fields t =>
-  ok = true ∧ fields = pair x y (bit (a.bits x == a.bits y)) ∧ t = m
+private def post (a : Atom) (x y : Value) (m : Memory) : Post :=
+  Post.exact true (pair x y (bit (a.bits x == a.bits y))) m
 
 private theorem equal {a : Atom} (out : Produces p pol (Machine.frame q (pair x y 1)) m (post a x y m)) :
     ∃ fuel r, Returns p pol fuel (Machine.frame q (pair x y 1)) m true (pair x y r) m ∧
       Answer .equality (.atom a) x y r := by
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := out
+  obtain ⟨fuel,ran⟩ := Produces.returns out
   exact ⟨fuel,_,ran,by simp only [Answer,Plan.same,bit,beq_iff_eq,Atom.bits_eq]⟩
 
 private theorem select (site : q.code[pc]? = some (.step (.select .eq dst (.reg a) (.reg b) (.lit 1) (.lit 0)) yes no))
@@ -39,7 +39,7 @@ private theorem select (site : q.code[pc]? = some (.step (.select .eq dst (.reg 
   refine At.write site dst (bit (x == y)) ?_ next
   have read (i) : readArg (packed n s) (.lit i) = .ok i := rfl
   by_cases eq : x = y <;> simp [runOp,left,right,read,IR.Cmp.eval,bit,eq,bind,pure,Except.bind,Except.pure,
-    Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem words (body : Body q wordCode 2) : Related .equality p q (.atom .word) := by
   rintro pol m _ _ ⟨a,rfl⟩ ⟨b,rfl⟩

@@ -45,7 +45,7 @@ theorem worker (g : Layout p q) (v : Arena) (pos : Value) :
     ∃ cost, Returns p pol cost (Machine.frame q (args v pos)) m true #[none,none,some (output v pos)] m := by
   let a := (Bank.empty.set 0 (some v.object)).set 1 (some pos)
   obtain ⟨_,len⟩ := Length.count (m:=m) (p:=p) (pol:=pol) g.countJob.down v
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=5) (s:=a) ?_ rfl
   refine At.borrow (g.body.site 0) v.object rfl ?_
   refine At.call g.count (g.body.site 1) (·.set 3 (reg v.n)) len rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.BitMask.Indices
 import Vive.Core.Check.LoanLiveness.Demand
 import Vive.Core.ValueInputs
 
@@ -32,13 +33,15 @@ structure Lender where
     edge-local lifetime end uses these facts at the source and target. -/
 structure Plan where
   slots : Array Slot
-  locals : List Nat
-  mask : Nat
+  mask : BitMask
   lenders : Std.HashMap Nat Lender
   canRefuse : Op → Bool
   info : Array Uses
   live : Array Nat
   first : Std.HashSet Nat
+
+/-- Local loans eligible for release in declaration order. -/
+def Plan.locals (p : Plan) := BitMask.indices p.slots.size p.mask
 
 def collectLender (loans : Std.HashMap Nat Lender) (ins : Instr) :=
   if let .step op .. := ins then
@@ -60,14 +63,13 @@ def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (
     (code : Array Instr) : Plan :=
   let body := ValueInputs.bodyScope d
   let slots := body.slots.toArray
-  let locals := localLoans d slots
-  let mask := maskOf locals
+  let mask := maskOf (localLoans d slots)
   let lenders := code.foldl collectLender {}
   let canRefuse := canRefuse withoutErr
   let raw := code.map (uses callees body slots)
   let (info,parents,children) := dependencies canRefuse d slots mask code raw
   let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents children)
-  {slots,locals,mask,lenders,canRefuse,info,live,first}
+  {slots,mask,lenders,canRefuse,info,live,first}
 
 /-- Prepend a release at the end of the current graph, pointing to
     the previous destination. A returned descriptor points to
@@ -76,7 +78,7 @@ def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
     (ops : Array Instr) (lines : Array Line) : Nat × Array Instr × Array Line :=
   let ends := p.mask &&& without (e.after p.live[pc]!) p.live[dst]!
   if ends == 0 then (dst,ops,lines) else
-    let loans := BitMask.select ends p.locals
+    let loans := BitMask.indices p.slots.size ends
     let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (p.slots[·]!.name) : Line}
     let next := (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
     if p.lenders.isEmpty then next else

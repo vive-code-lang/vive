@@ -34,7 +34,7 @@ theorem frame (form : Form ctx a s.arity s.width) (size : xs.length = s.arity) :
   subst t
   have input : i < xs.length := by omega
   have inside : i < (arguments s xs).size := by omega
-  rw [entrySlots,Array.getElem?_append_left inside]
+  rw [entrySlots_arg inside]
   have val := Tuple.input_at (k := s.width) (Vive.Compiler.ValueABI.words xs) i lt
   change (arguments s xs)[i]? = _ at val
   rw [val]

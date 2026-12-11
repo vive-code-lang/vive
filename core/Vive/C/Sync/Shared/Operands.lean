@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Shared.Custody
-import Vive.Core.Reference.Library.SharedCell.Creation.Port
+import Vive.C.Sync.Shared.Machine
+import Vive.Core.Reference.Library.SharedCell.Creation.Certificate
 import Vive.Core.Reference.Library.Dialogue.Publication
 
 /-! The logical raw ABI is a projection of the actual payload passed to the C provider. Creation sends its buffer, lock and close receive one, and unlock sends the replacement. Reference-count operations carry only the handle. A blocked lock leaves the caller suspended and a refusal restores the exact inputs. -/
@@ -24,13 +24,6 @@ def Op.route (ty : Core.Ty) : Op → Option Route
   | .close => SharedCell.Operation.close.route ty
   | .lock => (SharedCell.Operation.lock false).route ty
   | .unlock => SharedCell.Operation.unlock.route ty
-
-structure External where
-  key : Option Key
-  initialized : Bool
-  actor : Thread
-  denied : Bool
-  observed : Option UInt64 := none
 
 def Request.args : Request Value → Slots
   | .create val .. => #[some val,none]

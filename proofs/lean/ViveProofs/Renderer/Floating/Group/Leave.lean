@@ -43,7 +43,7 @@ theorem restored_objects (fetch : b.Source) (valid : b.Valid r.claims) (parent :
     obtain ⟨_,pos,⟨path⟩⟩ := route_at valid (List.getElem?_eq_some_iff.mp hit).1
     cases Option.some.inj (path.into.symm.trans hit)
     have inside : j < (arguments b s).size := by simpa [arguments] using (List.getElem?_eq_some_iff.mp pos).1
-    rw [kept _ (path.valid.2.2.1 value).2, initialSlots, entrySlots, Array.getElem?_append_left inside]
+    rw [kept _ (path.valid.2.2.1 value).2, initialSlots, entrySlots_arg inside]
   have restored := Wiring.restore valid.connected (wired b fetch parent) cells (room valid child) holds
   exact restored.cells
 

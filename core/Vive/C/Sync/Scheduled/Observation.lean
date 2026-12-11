@@ -1,17 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Scheduled.Profile
+import Vive.C.Sync.Atomic.Frame
+import Vive.C.Sync.Scheduled.History
+import Vive.Core.Reference.Interleaving.CallTree.Replay
 
 /-! A note is the actual primitive request and its published reply. The allocator's returned address can be recovered from a successful creation. The observer discards local instructions, retaining all atomic interactions in chronological order. -/
 namespace Vive.C.Sync.Scheduled
 
 open Core.Reference (Value Slots Effect)
 open Core.Reference.Interleaving.CallTree (Observe)
-open Atomic (Request Op Reply)
-
-structure Note where
-  call : Request
-  reply : Reply
-  deriving Repr, DecidableEq
+open Atomic (Request Op)
 
 def position : Op → Option Nat
   | .create | .load => some 1
@@ -54,8 +51,5 @@ theorem heard {q : Request} (lib : Atomic.Checked text) (ran : Atomic.run text h
   rw [Atomic.named_symbol]
   change (Atomic.operands q.op q.args ((position q.op).bind (atWord (q.raw out.reply.output)))).bind _ = _
   simp [at_ lib ran,q.operands (allocated lib ran),Atomic.Request.response]
-
-def Step (text : String) (heap : Atomic.Heap) (n : Note) (after_ : Atomic.Heap) :=
-  ∃ out, Atomic.Ready heap n.call ∧ Atomic.run text heap n.call = some out ∧ n.reply = out.reply ∧ after_ = out.heap
 
 end Vive.C.Sync.Scheduled

@@ -50,7 +50,7 @@ fn visit<T> take scan -> visit, item ! scan
     pack visit ..
 
 # Only a successful compact.next produces a visit, so its keep has a vacancy.
-fn refill<T> take visit take item -> scan ! scan
+fn refill<T> take visit item -> scan ! scan
   unpack visit ..
   refill:
   compact.keep cursor item else refill

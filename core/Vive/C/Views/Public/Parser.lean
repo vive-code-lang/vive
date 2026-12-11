@@ -70,7 +70,7 @@ private def reserved := Guards.helpers ++ ["vv_bytes","vv_mutbytes","vv_addr_ran
 private def distinct (sig : Signature) (target : String) (descriptors tmp cached : List String) :=
   let args := sig.inputs.flatMap Input.names
   let ptr := if sig.result.isSome then [] else sig.outputs.map Scalar.Variable.name
-  decide ((sig.name :: target :: args ++ ptr ++ descriptors ++ tmp ++ cached ++ reserved).Nodup)
+  allDistinct (sig.name :: target :: args ++ ptr ++ descriptors ++ tmp ++ cached ++ reserved)
 
 def parse (text : String) : Option Wrapper := do
   let (sig,ts) ← declaration text

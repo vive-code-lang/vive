@@ -19,14 +19,6 @@ inductive PositionWrite : Op → Nat → Prop where
   | unpack (field : dst ∈ ids) : PositionWrite (.unpack src ids) dst
   | branch (field : dst ∈ ids) : PositionWrite (.caseOf src tag ids false) dst
 
-theorem write_edit (h : (.write,i) ∈ (operands op).1) : (i,.live) ∈ changes op (fun _ => .live) .vacant := by
-  rw [changes_roles]
-  exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
-
-theorem take_edit (h : (.take,i) ∈ (operands op).1) : (i,.maybeScalar) ∈ changes op (fun _ => .live) .maybeScalar := by
-  rw [changes_roles]
-  exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
-
 def SlotTypes (g : Env) := ∀ i, i < g.slots.size → SlotType g.records g.caller.params (g.ty i)
 
 def needsOrigin (rs : List Record) (op : Op) (t : Ty) :=
@@ -90,7 +82,7 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     | rw [typed.1] at pos; contradiction
     | rw [typed.2.1] at pos; contradiction
     | split at typed <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
-  case divmod => rcases m with eq | eq <;> subst i <;> simp [typed.1,typed.2.1,Ty.scopedRoots?,needsOrigin,Ty.isLoan] at pos
+  case divmod => rcases m with eq | eq <;> subst i <;> simp [typed.1,typed.2.1,Ty.scopedRoots?,ScopedRecords.roots?,needsOrigin,Ty.isLoan] at pos
   case caseOf.true =>
     have loan := inspect_type typed.2 m
     cases eq : g.ty i <;> rw [eq] at loan pos <;> contradiction

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Lifetime
 import Vive.Core.Reference.BankLifetime.Birth.Plan
 
 namespace Vive.Core.Reference.BankLifetime

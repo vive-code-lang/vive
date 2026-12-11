@@ -54,9 +54,8 @@ def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body)
 
 theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) s.blocks.shapes ctx.calls.nominals) row h body)
     (sites : ctx.sites = capturedText.sites) (selected : CoreSyntax.Logical.headerAt ctx row = h) :
-    ctx.logical row s = run ctx s row h body := by
+    ctx.logical row s (headerAt ctx row) = run ctx s row h body := by
   have parsed := (body_iff h).mpr source.parsed
-  unfold CoreSyntax.Logical.headerAt at selected
   unfold Context.logical
   rw [selected]
   simp only [beq_iff_eq,source.ordinary.1,source.ordinary.2,Bool.false_eq_true,if_false,pure_bind]
@@ -68,16 +67,16 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path (h.collect
 
 theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) s.blocks.shapes ctx.calls.nominals) row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
-    (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical) :
+    (chosen : directive ctx.headers ctx.interfaces row s.blocks.current ctx.surfaceNotes = some (.logical head)) :
     ctx.step row s = run ctx s row h body := by
-  simp only [Context.step,chosen]
+  simp only [Context.step,chosen,←CoreSyntax.Logical.header_selected chosen]
   exact source.forward sites (source.present headers)
 
 /-- When the ambient directives agree, the forward pass consumes
     both the token stream and the exit metadata of the retained body. -/
 theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path (h.collections (Frame.Logical.CodeScope.forHeader ctx.codes ctx.calls.nominals h) s.blocks.shapes ctx.calls.nominals) row h body)
     (headers : ctx.headers = capturedText.headers) (sites : ctx.sites = capturedText.sites)
-    (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical)
+    (chosen : directive ctx.headers ctx.interfaces row s.blocks.current ctx.surfaceNotes = some (.logical head))
     (mode : s.arithmetic = ambient capturedText.text row.number)
     (ns : s.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do

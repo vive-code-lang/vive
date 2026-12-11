@@ -77,6 +77,12 @@ root = "tooling.SourceTyping"
 # Compile the large replay clients against the same objects as viveCoverage.
 # The work happens in imported modules. Skip optimizing the fixture drivers.
 [[lean_exe]]
+name = "optimizerDecisions"
+srcDir = "tests/integration"
+root = "checked_optimizer.Decisions"
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
+
+[[lean_exe]]
 name = "renderedIntegers"
 srcDir = "tests/integration"
 root = "integers.Rendered"

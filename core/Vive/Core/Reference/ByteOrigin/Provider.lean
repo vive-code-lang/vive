@@ -35,10 +35,6 @@ theorem Body.nativeResult [Measure] (plan : Body p q) (leaf : q.decl.nativeLeaf 
   rw [pub]
   exact plan.published leaf typed (fun _ _ _ h => h)
 
-structure Plan [Measure] (p : Checked) : Prop where
-  borrow : Covers p
-  octets : OctetLifetime.Covers p
-
 def Answer [Measure] (p : Checked) (q : CheckedProc) (args : Slots) (m : Memory) (effect : Effect) :=
   OctetLifetime.Response q args m effect ∧ Returned p q args effect.slots
 

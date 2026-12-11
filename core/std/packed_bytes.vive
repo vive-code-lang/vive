@@ -221,7 +221,7 @@ fn bytes_hash src -> hash
   expand FoldWord state n
   expand SplitMix64 state hash shifted
 
-fn eq_bytes edit key edit src -> equal
+fn eq_bytes edit key src -> equal
   store := &key.data
   if key.size != src.len return 0
   expand PackedWords src MatchPackedWord store

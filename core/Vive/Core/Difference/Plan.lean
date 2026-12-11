@@ -80,23 +80,6 @@ private def splitDemands (uses : Array Demand) : Option (Array Demand × Array D
   let left := (keys.extract 0 (keys.size / 2)).foldl (·.insert ·) ({} : Std.HashSet (Value × Value))
   return some (uses.partition (fun u => left.contains (key u)))
 
-private def Answers.remember (s : Answers p) (c : Certificate p) (u : Demand) : Answers p :=
-  match bound : c.width? u.pc u.high u.low with
-  | none => s
-  | some k =>
-    if (s.facts[(u.pc,u.high,u.low)]?).any (k ≤ ·) then s else
-    ⟨s.facts.insert (u.pc,u.high,u.low) k, by
-      intro pc high low width found
-      rw [Std.HashMap.getElem?_insert] at found
-      split at found
-      · rename_i same
-        have eq := beq_iff_eq.mp same
-        simp only [Prod.mk.injEq] at eq
-        obtain ⟨rfl,rfl,rfl⟩ := eq
-        cases found
-        exact ⟨c,bound⟩
-      · exact s.certified _ _ _ _ found⟩
-
 private def demandSlices (p : CheckedProc) (dependencies : SSA.Dependencies) (uses : Array Demand) :
     Array DemandSlice := Id.run do
   if uses.isEmpty then return #[]
@@ -123,21 +106,10 @@ private def demandSlices (p : CheckedProc) (dependencies : SSA.Dependencies) (us
     unless duplicate do slices := slices.push part
   return slices
 
-private def replaySlices (p : CheckedProc) (slices : Array DemandSlice) (hi lo : Value) :=
-  slices.toList.reverse.flatMap fun batch =>
-    if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch).certificates else []
-
 private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) (noExtentBound : Std.HashSet Nat) : Replay p where
   noExtentBound
-  certificates hi lo := replaySlices p slices.get hi lo
-  query uses answers := Id.run do
-    let mut result := answers
-    for batch in slices.get do
-      let relevant := uses.filter (fun u => batch.basis.tracks u.high && batch.basis.tracks u.low)
-      if !relevant.isEmpty then
-        for c in (solve p batch).certificates do
-          result := relevant.foldl (fun a u => a.remember c u) result
-    return result
+  groups := deferredIndex fun _ => slices.get.map fun batch =>
+    ⟨batch.basis, fun _ => (solve p batch).certificates⟩
 
 /-- A positive width must occur explicitly in a compressed incoming row.
     Stop searching once every requested extent has such a witness. -/
@@ -151,6 +123,21 @@ private def Certificate.observeExtents (c : Certificate p) (unseen : Std.HashSet
         if g.width > 0 then remaining := remaining.erase i
   return remaining
 
+/-- Assign a common length to measured homes and the largest possible
+    literal lower bound to scalar arguments. -/
+def Model.withLength (p : CheckedProc) (size : Nat) : Model :=
+  let lengths := p.code.foldl (init := ({} : Std.HashSet Nat)) fun seen ins =>
+    if let .step (.len n _) .. := ins then seen.insert n else seen
+  let args := p.decl.args.length
+  ⟨(fun i => if i < args then UInt64.size else if lengths.contains i then size else 0),fun _ => size⟩
+
+/-- Try an empty view while allowing a zero counter to enter a loop. -/
+private def Model.empty (p : CheckedProc) : Model :=
+  let limits := p.code.foldl (init := ({} : Std.HashSet Nat)) fun seen ins =>
+    if let .step (.cmp .lt (.reg _) (.reg i)) .. := ins then seen.insert i else seen
+  let args := p.decl.args.length
+  ⟨(fun i => if i < args then UInt64.size else if limits.contains i then 1 else 0),fun _ => 0⟩
+
 /-- For a fixed set of query sites, remember the strongest answer from
     every slice tracking each pair. A missing or narrower answer then
     needs no replay. The dense certificate is discarded after each slice. -/
@@ -161,6 +148,13 @@ private def relational (p : CheckedProc) (dependencies : SSA.Dependencies) (uses
   if h : slices.size = 1 then return solve p slices[0]
   let mut unobserved : Std.HashSet Nat := {}
   unless closedDemands do
+    -- A one-element view passes a nonempty check yet cannot fit a
+    -- wider field. Unobserved views can be empty. Keep every slice
+    -- for narrower questions and for detailed diagnostics.
+    let small := { Model.withLength p 1 with extent := fun i => if dependencies.observes i then 1 else 0 }
+    if Model.rulesOut p [small,Model.empty p] uses then
+      let extra := replay p (Thunk.pure slices) {}
+      return {replayCount := slices.size, additional := some (extra.record uses Demand.width)}
     for u in uses do
       if let .extent i := u.high then unobserved := unobserved.insert i
   let mut answers : Answers p := {}

@@ -22,10 +22,10 @@ fn indices_mut<P,T> edit child val a b edit state
 # Both visitors receive the singleton first and its disjoint remainder second.
 namespace slice
 
-fn split_first_mut<P,T> edit child edit state
+fn split_first_mut<P,T> edit child state
   split.call(visit_disjoint_mut<P,T>, child, 1, state) ?
 
-fn split_last_mut<P,T> edit child edit state
+fn split_last_mut<P,T> edit child state
   n = child.len
   last = n -% 1
   invoke get_disjoint_mut child last n 0 last state ?

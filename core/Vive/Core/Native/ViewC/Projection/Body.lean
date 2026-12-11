@@ -63,7 +63,7 @@ private def landed? (f : Member p texts) (plan : AccessPlan p root f.proc) (pc :
       if h : f.worker.fetch loc = some (.prefixScan t) ∧ C.Views.Control.Attached f.worker t.fallback pc then
         return ⟨.prefixScan h.1 (← Native.ViewC.Prefix.check f pc t) h.2 (← ordinary? f plan pc t.fallback i).down⟩
     if kind : conditional b then
-      let ⟨d,ok⟩ ← Group.choice? root f pc i b
+      let ⟨d,ok⟩ ← Group.choice? f plan.words pc i b
       if h : C.Views.Control.Attached f.worker d.yes pc ∧ C.Views.Control.Attached f.worker d.no pc then
         return ⟨.choice fetch kind ok h.1 h.2 (← ordinary? f plan pc d.yes i).down (← ordinary? f plan pc d.no i).down⟩
     none

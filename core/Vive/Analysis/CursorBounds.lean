@@ -1,3 +1,4 @@
+import Vive.Analysis.Bounds
 import Vive.Analysis.CursorTransfer
 
 namespace Vive.Analysis.Cursor

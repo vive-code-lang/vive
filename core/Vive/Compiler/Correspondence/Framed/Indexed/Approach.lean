@@ -22,7 +22,7 @@ inductive Approach (p : Frame.Order.Program) (q : CheckedProc) (site : Nat) (cla
       Approach p q site claim pc
 
 private def nextSite (table : Sites p q) (site pc : Nat) : Result (PLift (Frame.Order.Reached p q site pc)) :=
-  if hit : (site,pc) ∈ table.pcs.val then .ok ⟨(table.pcs.property site pc).mp hit⟩
+  if hit : pc ∈ table.pcs.lookup site then .ok ⟨(table.pcs.reached site pc).mp hit⟩
   else .error "the transfer leaves the lexical lookup"
 
 def approach (p : Frame.Order.Program) (q : CheckedProc) (t : Sites p q) (site : Nat)

@@ -128,7 +128,7 @@ def initialView (args : Slots) : ByteSource → Option ByteView
   | .literal b => some ⟨b.region, 0, b.data.size⟩
   | .input i => match args[i]?.join with | some (.byteView view) => some view | _ => none
 
-private def initialLocal (args : Slots) (s : Slot) : Option Value :=
+def initialLocal (args : Slots) (s : Slot) : Option Value :=
   (s.byteSource.bind (initialView args)).map .byteView
 
 def entrySlots (p : CheckedProc) (args : Slots) : Slots :=
@@ -143,6 +143,9 @@ private def initializeSlots (p : CheckedProc) (args : Slots) : Slots :=
   rw [entrySlots,initializeSlots,←List.foldl_map (f := initialLocal args) (g := Array.push),List.foldl_push]
   simp
 
+theorem entrySlots_width {q : CheckedProc} {args : Slots} (arity : args.size = q.decl.args.length) :
+    (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
+
 /-- Local initialization preserves every formal, including vacant outputs. -/
 theorem entrySlots_arg {q : CheckedProc} {args : Slots} (room : i < args.size) :
     (entrySlots q args)[i]? = args[i]? := by rw [entrySlots,Array.getElem?_append_left room]
@@ -155,12 +158,23 @@ theorem entrySlots_actual {q : CheckedProc} {s : Slots} {xs : List Nat} {i j : N
     (entrySlots q (gatherArgs s xs))[j]? = some s[i]! := by
   rw [entrySlots_arg (by simpa using (List.getElem?_eq_some_iff.mp pos).1),gatherArgs_slot pos]
 
+/-- After the arguments, local slots follow the order of the declarations. -/
+theorem entrySlots_local {q : CheckedProc} {args : Slots} (past : args.size ≤ i) :
+    (entrySlots q args)[i]? = q.decl.locals[i-args.size]?.map (initialLocal args) := by
+  rw [entrySlots,Array.getElem?_append_right past,Array.getElem?_map,List.getElem?_toArray]
+
+theorem entrySlots_local_value {q : CheckedProc} {args : Slots} (past : args.size ≤ i)
+    (declared : q.decl.locals[i-args.size]? = some slot) :
+    (entrySlots q args)[i]! = initialLocal args slot := by
+  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,entrySlots_local past,declared]
+  rfl
+
 /-- A local without a byte initializer contributes a vacant cell to the
 new frame. An out-of-range slot also reads as vacant. -/
 theorem entry_vacant {args : Slots} {proc : CheckedProc}
     (local_ : args.size ≤ i) (unbound : proc.decl.locals[i-args.size]?.all (·.byteSource.isNone)) :
     (entrySlots proc args)[i]?.join = none := by
-  simp only [entrySlots,Array.getElem?_append_right local_,Array.getElem?_map,List.getElem?_toArray]
+  rw [entrySlots_local local_]
   cases h : proc.decl.locals[i-args.size]? <;> simp_all [initialLocal]
 
 /-- These locals have no byte initializer and enter the reference frame vacant. -/
@@ -190,17 +204,15 @@ theorem entry_input_view (p : CheckedProc) (args : Slots) {j src : Nat} {s : Slo
     (localSlot : p.decl.locals[j]? = some s) (source : s.byteSource = some (.input src))
     (input : args[src]? = some (some (Value.byteView view))) :
     (entrySlots p args)[args.size + j]? = some (some (Value.byteView view)) := by
-  rw [entrySlots, Array.getElem?_append_right (by omega), Array.getElem?_map]
-  rw [show args.size + j - args.size = j by omega]
-  simp only [List.getElem?_toArray, localSlot, Option.map_some]
-  simp [initialLocal, source, initialView, input]
+  rw [entrySlots_local (by omega),Nat.add_sub_cancel_left,localSlot]
+  simp [initialLocal,source,initialView,input]
 
 /-- An initially live local holds an immutable descriptor, including a captured input. -/
 theorem entry_local_byte (p : CheckedProc) (args : Slots) (i : Nat)
     (localSlot : args.size ≤ i) (live : (entrySlots p args)[i]? = some (some v)) :
     ∃ view, v = .byteView view := by
-  rw [entrySlots, Array.getElem?_append_right localSlot, Array.getElem?_map] at live
-  cases found : p.decl.locals.toArray[i - args.size]? with
+  rw [entrySlots_local localSlot] at live
+  cases found : p.decl.locals[i - args.size]? with
   | none => simp [found] at live
   | some slot =>
     cases src : slot.byteSource.bind (initialView args) with

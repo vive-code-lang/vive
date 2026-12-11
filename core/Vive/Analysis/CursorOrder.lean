@@ -1,5 +1,7 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashMap.Basic
 import Vive.Analysis.FrameJoin
-import Vive.Analysis.Bounds
+import Vive.Analysis.Bounds.Primitive
 
 namespace Vive.Analysis.Cursor
 

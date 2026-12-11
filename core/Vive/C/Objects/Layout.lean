@@ -32,11 +32,6 @@ def Location.relative (l : Location) (g : Guard) (unit : String) (scope : Scope)
   guard (l.toElement == g.toElement && l.unit == unit)
   displacement scope l.displacements
 
-def ordinal (name : String) : Option Nat := do
-  let i ← (name.drop 1).toNat?
-  guard (name == "f" ++ toString i)
-  return i
-
 structure Member where
   position : Position
   body : Body
@@ -50,7 +45,7 @@ def resolve (root : Path) (shape : Body) (labels : Labels) (scope : Scope) (p : 
   match p with
   | .member b name =>
     let ⟨where_,.fields xs,member⟩ ← resolve root shape labels scope b | none
-    let i ← if member.names.isEmpty then ordinal name else member.names.findIdx? (·.val == name)
+    let i ← if member.names.isEmpty then memberIndex? name else member.names.findIdx? (·.val == name)
     let (part,off) ← xs[i]?
     return ⟨.member where_ off,part,member.child i⟩
   | .index b id =>

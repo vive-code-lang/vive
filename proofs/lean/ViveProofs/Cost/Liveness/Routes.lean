@@ -100,6 +100,7 @@ private theorem edge (p : Plan) (fresh : n ≤ src.size) (here : dst < src.size)
   rename_i yes
   change ¬(ends p pc dst e == 0) = true at yes
   simp only [sequence,if_neg yes,returns]
+  rw [Vive.BitMask.indices_inter]
   split
   · rename_i empty
     simp only [empty,if_true,List.nil_append]

@@ -213,10 +213,17 @@ theorem Definition.span (h : Definition kind name mods s words t) : Span s t := 
 
 def Decl (file : Option String) (mods : List String) (s : Cursor) (d : Declaration) (t : Cursor) :=
   ∃ name u, Operand ["{","=","anchored","paired","align","repr","allocator","dispose","derive"] (advance s) name u ∧
-    ∃ words, Definition (token s).text name mods u words t ∧ Nominal.declaration (Directives.line file s []) words = .ok d
+    ∃ words, Definition (token s).text name mods u words t ∧
+      ∃ raw, Nominal.declaration (Directives.line file s []) words = .ok raw ∧
+        (Dimension.constants (t.tokens.extract s.pos t.pos)).declaration raw = d
 
 theorem decl_iff : Reads (Nominal.parse file mods) s d t ↔ Decl file mods s d t := by
   simp [Nominal.parse,lift_iff,operand_iff,definition_iff,Decl,Nominal.nameStops,Data.declarationLine,Directives.line,and_assoc]
+  constructor
+  · rintro ⟨n,u,head,ws,_,body,v,read,rfl,result⟩
+    exact ⟨n,u,head,ws,body,v,read,result⟩
+  · rintro ⟨n,u,head,ws,body,v,read,result⟩
+    exact ⟨n,u,head,ws,t,body,v,read,rfl,result⟩
 
 theorem Decl.span (h : Decl file mods s d t) : Span s t := by
   obtain ⟨_,_,nom,_,body,_⟩ := h

@@ -178,10 +178,11 @@ def linked_edit(tmp):
     # Rebuild a saved declaration after deleting the original module.
     raw = json.loads(snap.read_text())
     dep_module = next(m for m in raw['modules'] if m['origin'].endswith('/read.vive'))
-    dep_module['lines'] = [line.replace('add y x 7', 'add y x 19') for line in dep_module['lines']]
-    scratch = tmp/'decl.vir'
-    scratch.write_text(json.dumps(raw))
-    opt('refresh', scratch, '--out', scratch)
+    dep_module['lines'][1:2] = ['  locals offset:word', '  set offset 19', '  add y x offset']
+    stale, scratch = tmp/'decl.vir', tmp/'fresh.vir'
+    stale.write_text(json.dumps(raw))
+    opt('replay', stale, '--through', 'input', fail=True)
+    opt('refresh', stale, '--out', scratch)
     assert json.loads(opt('replay', scratch, '--emit', 'reference', '--', '3'))['result'] == 22
     oracle = tmp/'oracle'
     oracle.write_text('#!/usr/bin/env python3\nimport json, subprocess, sys\n'
