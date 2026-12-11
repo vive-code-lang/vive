@@ -8107,6 +8107,12 @@ Each target advertises supported numeric families, layouts, foreign capabilities
 <a id="s-build-001"></a>
 **S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. A framed scalar entry has raw word slots and one initially vacant result. Bind the resolved live inputs in declaration order. The result can occur anywhere and may get its type from an exit. The generated `main` preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
 
+With no inputs to bind, `build` and `emit-core` can use an executable
+`main` with several result slots or none. A direct build reports profile
+`frame` and preserves the status, rows and protocol receipts of that entry.
+The build profile for a generated scalar caller is `scalar-0`.
+[Build a service](../BUILDING.md#build-a-service-with-no-inputs)
+
 `--opt s` selects `-Os` and removes unused sections at link time. Linux uses separate function and data sections with `--gc-sections`. macOS uses `-dead_strip`. The other optimization levels are `0` and `2` (default). All strategies MUST preserve the observation protocol and program outcomes. Unsupported flags must fail without silently switching strategies. The driver compiles and links to a temporary file beside the destination, sets executable permissions and renames it into place. A compiler or linker failure preserves any existing target's bytes and permissions. [Native build driver](../../core/Vive/Surface/Driver/Native.lean) · [Size and publication cases](../tests/build/size/README.md)
 
 #### Package callable entries for Linux
