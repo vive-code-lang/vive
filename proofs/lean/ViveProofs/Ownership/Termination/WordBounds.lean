@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Ownership.Termination.Size
 
 /-!
 # Bounds on a single counter during one visit to a loop
@@ -11,7 +10,6 @@ floor after that last operation establishes strict growth.
 Every accepted update respects wrapping word arithmetic.
 -/
 namespace ViveProofs.Ownership.Termination
-open Vive.Core Reference
 
 namespace WordBounds
 

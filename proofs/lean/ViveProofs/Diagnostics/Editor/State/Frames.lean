@@ -68,6 +68,10 @@ theorem keptFirst {f : α → MProd Index β → Id (ForInStep (MProd Index β))
     simp only [Id.run,h]
     repeat' first | rfl | split
 
+@[simp] theorem methods_anchors (idx : Index) : anchors (idx.methodUses units origin) = anchors idx := rfl
+
+@[simp] theorem methods (idx : Index) : (idx.methodUses units origin).doc = idx.doc := rfl
+
 @[simp] theorem headers (idx : Index) : (idx.headers docs names visibleCalls).doc = idx.doc :=
   congrArg Anchors.doc (headers_anchors idx)
 

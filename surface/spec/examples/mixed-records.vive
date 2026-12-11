@@ -1,0 +1,11 @@
+module mixed_records;
+record Counter { n:word; }
+pub record Point { x y:u8; }
+pub record Sample { point:Point; valid:bool; }
+
+pub toggle(s:Sample) -> Sample => Sample(s.point, !s.valid);
+
+pub fn count(n:word) -> out:word {
+    let c:Counter = Counter(n);
+    unpack(c, out);
+}

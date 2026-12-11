@@ -1,0 +1,76 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Batch
+import ViveProofs.Libraries.Authored.Rule
+
+/-! A certificate ties a functional rule to a selected source procedure. -/
+namespace ViveProofs.Libraries.Authored
+open Vive.Core
+
+variable {lib : Inventory files} {q : Query lib}
+
+structure Certificate (q : Query lib) (r : Rule) where
+  selected : Selected q
+  proof : r.guarantee.Proof r.spec selected.graph selected.proc
+
+def Rule.inspect? (r : Rule) (a : Selected q) : Option (Certificate q r) :=
+  (r.read? a.graph a.proc).map (Certificate.mk a)
+def Rule.certify (r : Rule) (q : Query lib) : Result (Certificate q r) := do
+  let s ← select q
+  let some c := r.inspect? s | throw s!"{q.inst.spelling}: selected body does not match {r.meaning.model}"
+  return c
+
+def Certificate.cost? (c : Certificate q r) := r.guarantee.cost? c.proof
+theorem Certificate.executed (c : Certificate q r) (x : r.Input) : r.guarantee.runs c.proof (r.spec x) :=
+  r.guarantee.executed c.proof x
+theorem Certificate.returns (c : Certificate q r) (x : r.Input) :
+    (r.guarantee.expectation (r.spec x)).run c.selected.graph c.selected.proc :=
+  r.guarantee.observes c.proof x
+
+/-- Bind a typed functional contract to a public declaration and its concrete type tuple. -/
+structure Worker (lib : Inventory files) (name : String) (types : List Ty) (r : Rule) where
+  query : Query lib
+  requested : lib.query name types=.ok query
+  certificate : Certificate query r
+def Worker.read (lib : Inventory files) (name : String) (types : List Ty) (r : Rule) : Result (Worker lib name types r) :=
+  match h : lib.query name types with
+  | .error err => .error err
+  | .ok q => (r.certify q).map (Worker.mk q h)
+
+def Worker.both {I : Bool → Type} (f : (b : Bool) → Result (I b)) : Result ((b : Bool) → I b) := do
+  let left ← f false
+  let right ← f true
+  return fun | false => left | true => right
+
+def Worker.runs (w : Worker lib name types r) (x : r.guarantee.Statement) :=
+  r.guarantee.runs w.certificate.proof x
+theorem Worker.executes (w : Worker lib name types r) (x : r.Input) : w.runs (r.spec x) := w.certificate.executed x
+
+def chooseRule (registry : Registry) (q : Query lib) := registry q.proc.sourceName q.types
+
+inductive Assessment (q : Query lib) : Type 1 where
+  | unavailable (reason : String)
+  | open_ (s : Selected q)
+  | mismatch (s : Selected q) (rule : Rule)
+  | proved (rule : Rule) (cert : Certificate q rule)
+def assess (r : Registry) (a : Answer lib) : Assessment a.1 :=
+  match a.2 with
+  | .error e => .unavailable e
+  | .ok s => match chooseRule r a.1 with
+    | none => .open_ s
+    | some m => match m.inspect? s with
+      | none => .mismatch s m
+      | some cert => .proved m cert
+def Assessment.verified : Assessment q → Bool | .proved .. => true | _ => false
+theorem certifies (r : Registry) (a : Answer lib) (ok : (assess r a).verified) :
+    ∃ m, chooseRule r a.1=some m ∧ Nonempty (Certificate a.1 m) := by
+  unfold assess at ok
+  split at ok
+  · contradiction
+  split at ok
+  · contradiction
+  rename_i m e
+  split at ok
+  · contradiction
+  · rename_i cert h; exact ⟨m,e,⟨cert⟩⟩
+
+end ViveProofs.Libraries.Authored

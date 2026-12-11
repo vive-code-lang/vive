@@ -19,12 +19,22 @@ theorem Selection.typed (src : Selection i p s r) (tracked : (i.uses[src.source.
   · exact typed
   · simp [unseen] at tracked
 
-theorem Selection.lexical (src : Selection i p s r) (untracked : i.uses[src.source.area.start]? = none) :
+theorem Selection.receiver (src : Selection i p s r) (untracked : i.uses[src.source.area.start]? = none)
+    (selected : (i.methodSites[src.source.area.start]?).isSome) :
+    i.methodSites[src.source.area.start]? = some s ∧ src.source.area = r := by
+  rcases src.origin with ⟨known,_⟩ | ⟨_,method_ | ⟨unseen,_⟩⟩
+  · rw [known] at untracked;contradiction
+  · exact method_
+  · simp [unseen] at selected
+
+theorem Selection.lexical (src : Selection i p s r) (untracked : i.uses[src.source.area.start]? = none)
+    (ordinary : i.methodSites[src.source.area.start]? = none) :
     Vive.Identifier.valid src.token.text ∧ Member i
       (i.memberScope i.doc (i.tokenScope p src.token (name src.source) ((i.scope p)[·]?))
         (name src.source) (i.doc.before src.source.area.end).2) (name src.source) s := by
-  rcases src.origin with ⟨known,_⟩ | ⟨_,valid,member,_⟩
+  rcases src.origin with ⟨known,_⟩ | ⟨_,⟨method_,_⟩ | ⟨_,valid,member,_⟩⟩
   · rw [known] at untracked;contradiction
+  · rw [method_] at ordinary;contradiction
   · exact ⟨valid,member⟩
 
 theorem written (seen : Observed input out x) (msg : x.message = .request rid method params)

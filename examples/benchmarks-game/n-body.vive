@@ -16,7 +16,7 @@ private fn add_body(edit bodies, x y z vx vy vz mass:f64)
 
 private fn system() -> bodies
   buffer.init bodies 5 ?
-  on fail drop(bodies)
+  using on fail bodies
   # Sun
   add_body(edit bodies, 0 0 0 0 0 0 1)?
   # Jupiter
@@ -41,17 +41,14 @@ private fn system() -> bodies
     5.1513890204661145e-5)?
 
   # Offset the Sun's velocity so the total initial momentum is zero.
-  let px py pz:f64
-  px py pz = ..0
+  let px py pz:f64 = 0
   for i in 1..5
     body = bodies[i]
-    px = px + body.mass * body.vx
-    py = py + body.mass * body.vy
-    pz = pz + body.mass * body.vz
+    static for axis in [x y z]
+      p{axis} += body.mass * body.v{axis}
   sun = bodies[0]
-  sun.vx = -px / sun.mass
-  sun.vy = -py / sun.mass
-  sun.vz = -pz / sun.mass
+  static for axis in [x y z]
+    sun.v{axis} = -p{axis} / sun.mass
   bodies[0] = move sun
 
 private fn advance(edit bodies, dt:f64)
@@ -60,20 +57,18 @@ private fn advance(edit bodies, dt:f64)
     a = bodies[i]
     for j in i+1..5
       b = bodies[j]
-      dx = a.x - b.x
-      dy = a.y - b.y
-      dz = a.z - b.z
+      static for axis in [x y z]
+        d{axis} = a.axis - b.axis
       d2 = dx*dx + dy*dy + dz*dz
       fp.sqrt distance d2
       factor = dt / (d2 * distance)
-      static for (velocity, delta) in [(vx,dx), (vy,dy), (vz,dz)]
-        a.velocity = a.velocity - delta * b.mass * factor
-        b.velocity = b.velocity + delta * a.mass * factor
+      static for axis in [x y z]
+        a.v{axis} -= d{axis} * b.mass * factor
+        b.v{axis} += d{axis} * a.mass * factor
       bodies[j] = move b
     # All pairs involving i are finished.
-    a.x = a.x + dt*a.vx
-    a.y = a.y + dt*a.vy
-    a.z = a.z + dt*a.vz
+    static for axis in [x y z]
+      a.axis += dt*a.v{axis}
     bodies[i] = move a
 
 private fn energy(planets:&buffer<Planet>) -> result:f64
@@ -81,20 +76,18 @@ private fn energy(planets:&buffer<Planet>) -> result:f64
   total := 0.0
   for i in 0..5
     a = planets[i]
-    total = total + 0.5*a.mass * (a.vx*a.vx + a.vy*a.vy + a.vz*a.vz)
+    total += 0.5*a.mass * (a.vx*a.vx + a.vy*a.vy + a.vz*a.vz)
     for j in i+1..5
       b = planets[j]
-      dx = a.x - b.x
-      dy = a.y - b.y
-      dz = a.z - b.z
+      static for axis in [x y z]
+        d{axis} = a.axis - b.axis
       d2 = dx*dx + dy*dy + dz*dz
       fp.sqrt distance d2
-      total = total - a.mass*b.mass / distance
+      total -= a.mass*b.mass / distance
   return total
 
 fn n_body(edit out:Stream, steps)
-  invoke system bodies ?
-  on fail drop(bodies)
+  using bodies := system()?
   let initial final:f64
   # One time step is 0.01 years.
   dt := 0.01
@@ -104,4 +97,3 @@ fn n_body(edit out:Stream, steps)
     advance(edit bodies,dt)?
   final = energy(&bodies)?
   print_real(edit out, final)?
-  drop bodies

@@ -66,11 +66,18 @@ private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Sou
     return d.writeFrame {p.frame with entry}
   {root with declarations}
 
+/-- File capture has already succeeded. Preserve token diagnostics from
+    lowering and classify pure Core refusals before crossing into IO. -/
+private def admitted (files : Source.Files) (result : Except String α) : IO α :=
+  IO.ofExcept <| result.mapError fun why =>
+    if (diagnostic? why).isSome then why
+    else (CoreRejection.admission files.sourcePaths.toList why).compress
+
 def load (path : FilePath) (source : FileInput) (r : Json) : IO Input := do
   let (files,values?) ← capture path source r
-  let modules ← IO.ofExcept files.modules
-  let program := (← IO.ofExcept (Frontend.declarations modules)).program
-  let checked ← IO.ofExcept (Core.check program)
+  let modules ← admitted files files.modules
+  let program := (← admitted files (Frontend.declarations modules)).program
+  let checked ← admitted files (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
   return ⟨Frame.moduleName path.toString source.text,root,files,values?,checked,
     Thunk.mk (fun _ => physicalModule root program.procs)⟩

@@ -60,7 +60,7 @@ private theorem node : Route p pol q m x orig k a l h z P := by
   refine v.load (w.body.site 6) t.base t.header rfl rfl ?_
   refine At.compute (w.body.site 7) 14 (inc a) rfl ?_
   refine At.write (w.body.site 8) 15 0 rfl ?_
-  exact At.rebase (scan w x cut links state_ end_ down hi 0 (Nat.zero_le _) lo) rfl
+  exact scan w x cut links state_ end_ down hi 0 (Nat.zero_le _) lo u
 
 omit pos links down in
 theorem walk (tree : Tree v a l h z) : Route p pol q m x orig k a l h z P := by
