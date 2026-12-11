@@ -84,6 +84,32 @@ private def adapterGroups (p : Pipeline) (adapters : Array CheckedFunction) (fra
     wrappers := wrappers.alter f.path fun earlier => some (earlier.getD #[] ++ ds)
   return wrappers
 
+/-- One checked numeric instance can serve several source units. Core
+    looks up private procedures by file, so give each additional calling
+    unit the same private declaration. Only public, self-contained schemes
+    can have callers outside their defining unit. -/
+private def instanceWorkers (files : Array InputFile) (required : RequiredUnits) (checked : CheckedModule)
+    (frames : Std.HashMap String ProcedureLayout) (groups : Array (String × Array Source.Declaration))
+    (wrappers : Pipeline.Declarations) : Pipeline.Declarations := Id.run do
+  if required.names.isEmpty || files.size < 2 then return wrappers
+  let instances := checked.instances
+  let mut callers : Std.HashMap String (Std.HashSet String) := {}
+  for f in checked.functions do
+    for callee in f.calls do
+      let some origin := instances[callee]? | continue
+      if required.names.contains origin.declaration then
+        let symbol := frames[callee]!.name
+        callers := callers.alter symbol fun users => some ((users.getD {}).insert f.path)
+  let mut result := wrappers
+  for (path,ds) in groups do
+    for d in ds do
+      let some users := d.procedure.bind (fun proc => callers[proc.name]?) | continue
+      let owner := localPath? files path
+      for file in users do
+        if some file != owner then
+          result := result.alter file fun prior => some ((prior.getD #[]).push d)
+  return result
+
 def localBodies (p : Pipeline) (adapters : Array CheckedFunction) (targets : Std.HashMap String String) (providers : Provider.Plans) :=
   let adapterNames := Std.HashSet.ofList (adapters.toList.map (·.decl.name.text))
   let rest := p.checked.functions.filter fun f =>
@@ -112,7 +138,9 @@ def materialize (inputs : Inputs) (env : TypeEnv) (pipeline : Option Pipeline) (
     layouts := frames,providers,ownership := p.ownership : SourceIndex} else none
   let wrappers ← adapterGroups p adapters frames
   let groups ← (localBodies p adapters targets providers).lowerUnits frames
-  let files ← CompiledFiles.collect inputs.localSources wrappers names sealed members.signatures groups
+  let sources := inputs.localSources
+  let workers := instanceWorkers sources required p.checked frames groups wrappers
+  let files ← CompiledFiles.collect sources workers names sealed members.signatures groups
   return ⟨files,index?⟩
 
 end Vive.Surface.Package

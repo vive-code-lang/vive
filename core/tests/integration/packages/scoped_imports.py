@@ -880,6 +880,24 @@ end
     assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 8
 
 
+def shared_numeric_predicate(work):
+    """The same nominal specialization is private in both calling units."""
+    pkg = package(work, "compare", """module order;
+pub domain Digit = 0..9;
+pub less[T](a:T,b:T)->Bool { return a<b; }
+pub below(a:Digit,b:Digit)->Bool { return less(a,b); }
+""", module="order")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="range"\nsurface=["range.vive"]\n')
+    (pkg / "range.vive").write_text("""module range;
+import order as o;
+pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
+""")
+    run = ("run", "--entry", "range.inside", "--inputs")
+    assert invoke(pkg, *run, "4")["result"] == 1
+    assert invoke(pkg, *run, "2")["result"] == 0
+
+
 def logical_ambiguity(work):
     source = "module m; pub f(x:Bool)->Bool { return x; }"
     package(work, "one", source, module="m")
@@ -1019,6 +1037,7 @@ if __name__ == "__main__":
         projected_inputs(Path(d))
         conversion_input(Path(d))
         scope(Path(d))
+        shared_numeric_predicate(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))
         open_receiver(Path(d))
