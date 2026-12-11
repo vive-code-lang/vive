@@ -493,6 +493,17 @@ fn caller ..Banks -> a b c
             path.write_text(f"places: word\n{signature}\nfn f(..Frame) -> y = x\n")
             self.assert_rejected([VIVE, "check", path], "inputs only")
 
+    def test_read_integer_reference(self):
+        fn = self.export("""type Delta = i16
+private fn read(src:&Delta): Delta = src
+fn caller(src:&Delta, low:&u8) -> signed byte less:word
+  x := read(src)?
+  let y:u8 = low
+  return x.bits, word(y), x < 0
+""", [c.POINTER(c.c_int16), BYTE])
+        assert observe(fn, c.byref(c.c_int16(-300)), c.byref(c.c_uint8(255))) == (WORD(-300).value, 255, 1)
+        self.check_framed()
+
     def test_borrowed_role(self):
         fn = self.export("""places: word
 struct Meter value:word

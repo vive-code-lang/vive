@@ -3248,6 +3248,11 @@ Assigning to a scalar value parameter changes the helper's copy. The scalar brid
 
 Use `pair:&WordPair` to lend a record for reading. The type `&T` spells `ref<T>`, including when `T` has arguments such as `PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
 
+To copy a shared scalar, give the destination its value type.
+For `src:&i16`, write `let value:i16 = src` or return the value directly
+with `fn read(src:&i16): i16 = src`. The reference stays live.
+[Integer reference example](../core/tests/integration/source_forms/logical_calls/arguments.py)
+
 An assignment can follow several record fields. For example, with `edit b:Box`,
 `b.left.len +%= b.left.capacity` updates the length in the
 caller's record. The [nested field example](../core/tests/integration/source_forms/frame_places.py)

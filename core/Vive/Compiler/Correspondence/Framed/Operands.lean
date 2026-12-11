@@ -239,7 +239,7 @@ def put (site : Site) (target : Option String) (value : String) : Read String :=
   let ty := (← typeOf dst).getD "word"
   let from_ := (← typeOf value).getD "word"
   let shapes := (← read).source.environment.shapes
-  if ← fixed ty then
+  if (← fixed ty) && !(← read).calls.reborrows from_ then
     effect site "int.set" [dst,value]
     return dst
   if let some (length,op) := (← read).calls.wholeRead? from_ then
