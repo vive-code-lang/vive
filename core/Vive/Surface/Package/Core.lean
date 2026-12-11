@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.ABI
+import Vive.Source.Comments
 import Vive.Source.Procedure
 import Vive.Source.Targets
 import Vive.Surface.Frame.CallScope
@@ -87,11 +88,27 @@ def framedSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String A
   return ({unit with declarations},⟨disk,m.name,names.toList,hidden.toList,false,aliases⟩,
     defs.toList,imports.toList)
 
+/-- Imports and implementations in physical files can be indented. Inside
+    a logical body or a catalog, the same words name places or members. -/
+private def ownsIndentedRows (row : Source.Rows.Row) :=
+  match Source.Comments.enter row with
+  | .core => Source.RowHead.begins row.slice ["codes"] &&
+      (Source.catalog (Source.lineTokens row.slice)).schema?.isSome
+  | _ => true
+
+/-- Only tokenize rows that could be package directives. The common file
+    prepass excludes multiline comments and delimited code families. -/
+private def directives (src : String) : Array Source.Rows.Row :=
+  let select := fun (s : Option Source.Rows.Row × Array Source.Rows.Row) (row : Source.Rows.Row) =>
+    let head := row.slice.trimLeft
+    if (head.dropPrefix? "import".toSubstring).isSome || (head.dropPrefix? "implements".toSubstring).isSome then
+      if row.slice.front.isWhitespace && s.1.any ownsIndentedRows then s else (none,s.2.push row)
+    else if Source.Rows.topLevel row.slice then (some row,s.2) else s
+  (Source.Rows.foldVisible src select (none,#[])).2
+
 def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI) (disk src : String)
     (defs : List (String × Nat)) : Result (String × SourceInfo × List (String × Nat) × List String) := do
   let mut aliases := m.imports
-  let rows := (src.splitOn "\n").toArray
-  let mut texts := #[]
   let mut claims := #[]
   let mut used := #[]
   let mut names := #[]
@@ -100,28 +117,30 @@ def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI
     if m.members.contains name then throw s!"{disk}:{number}: use implements {name} for its declared shared signature"
     claims := claims.push (name,number)
     names := names.push m.core[name]!
-  for (line,idx) in rows.toList.zipIdx do
-    let number := idx+1
-    let site := s!"{disk}:{number}"
-    let words := Source.tokens line
-    let mut out := line
-    match words with
+  let mut edited := ""
+  let mut start : String.Pos := 0
+  for row in directives src do
+    let site := s!"{disk}:{row.number}"
+    let mut replacement := ""
+    match Source.lineTokens row.slice with
     | "import" :: name :: rest =>
-      if scope.names.contains name then
-        let (alias,origin) ← importedModule scope site name rest
-        aliases := aliases.insert alias name
-        used := used.push origin
-        out := ""
+      unless scope.names.contains name do continue
+      let (alias,origin) ← importedModule scope site name rest
+      aliases := aliases.insert alias name
+      used := used.push origin
     | "implements" :: n :: "in" :: actuals =>
       let symbol := memberName m.package m.name n
       let some target := layouts[symbol]? | throw s!"{site}: expected implements MEMBER in FORMALS from {m.name}"
-      out := String.intercalate " " (← implementationHeader {target.layout with name := n} actuals site)
-      claims := claims.push (n,number); names := names.push symbol
+      replacement := String.intercalate " " (← implementationHeader {target.layout with name := n} actuals site)
+      claims := claims.push (n,row.number)
+      names := names.push symbol
       if !m.members[n]!.public then hidden := hidden.push symbol
     | "implements" :: _ => throw s!"{site}: expected implements MEMBER in FORMALS from {m.name}"
-    | _ => pure ()
-    texts := texts.push out
-  return (String.intercalate "\n" texts.toList,⟨disk,m.name,names.toList,hidden.toList,false,aliases⟩,claims.toList,used.toList)
+    | _ => continue
+    edited := edited ++ src.extract start row.slice.startPos ++ replacement
+    start := row.slice.stopPos
+  let text := if start == 0 then src else edited ++ src.extract start src.endPos
+  return (text,⟨disk,m.name,names.toList,hidden.toList,false,aliases⟩,claims.toList,used.toList)
 
 def SourceInfo.names (info : SourceInfo) (scope : Scope) : Result Names := do
   let owner ← scope.module? info.origin
