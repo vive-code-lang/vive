@@ -2,10 +2,10 @@
 import argparse
 from functools import cache
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -13,6 +13,9 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 SRC = HERE / "range.vive"
 MASK = 2**64 - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls, native_rows
 
 
 @cache
@@ -60,11 +63,6 @@ def expected(case, deny):
     return True, h, n + 2, events
 
 
-def lines(exe, cases, *args):
-    data = "".join(" ".join(map(str, case)) + "\n" for case in cases)
-    return sp.check_output([exe, *args], text=True, input=data).splitlines()
-
-
 def build(tmp, name, cc, flags):
     (tmp / "unit.c").write_bytes(sp.check_output([BIN / "nativeC", "export", SRC, name, "vive_shift"]))
     executable = tmp / name
@@ -73,36 +71,28 @@ def build(tmp, name, cc, flags):
     return executable
 
 
-def reference(entry, case, deny, ok, h):
-    policy = ["--deny-allocation", str(deny)] if deny >= 0 else []
-    result = json.loads(sp.check_output([BIN / "nativeC", "reference", SRC, entry,
-                                         *map(str, case), *policy, "--fuel", "1500000"]))
-    assert result == {"status": "ok" if ok else "err", "result": h if ok else None}, (case, deny, result)
+def drain_trace(case, deny):
+    ok, h, attempts, tags = expected(case, deny)
+    return ok, h, attempts, [(item + 1, 16, item) for item in tags]
+
+
+def held_trace(case, deny):
+    a, b, _, _ = case
+    if 0 <= deny < 3:
+        return False, 0, deny + 1, [(1, 16, a)] if deny == 2 else []
+    h = ((7 * 33 + b) * 33 + a) & MASK
+    return True, h, 3, [(2, 16, b), (1, 16, a)]
 
 
 def held_resource(tmp, rust, cc, flags):
     exe = build(tmp, "held_trace", cc, flags)
     cases = [(a, b, transfer, 0) for a, b, transfer in product((0, 1, MASK), (0, 1, MASK), (0, 1))]
-    stocks = lines(rust, cases, "held")
-    trials = refs = 0
-    for case, stock in zip(cases, stocks, strict=True):
-        a, b, _, _ = case
-        h = ((7 * 33 + b) * 33 + a) & MASK
-        assert list(map(int, stock.split())) == [h, b, a], (case, stock)
-        denies = (-1, 0, 1, 2, 3)
-        results = lines(exe, [(*case, d) for d in denies])
-        for deny, result in zip(denies, results, strict=True):
-            ok = deny in (-1, 3)
-            calls = 3 if ok else deny + 1
-            events = [(2, 16, b), (1, 16, a)] if ok else [(1, 16, a)] if deny == 2 else []
-            fields = result.split()
-            assert list(map(int, fields[:3])) == [int(ok), h if ok else 0, calls], (case, deny, fields)
-            assert [tuple(map(int, x.split(","))) for x in fields[3:]] == events, (case, deny, fields)
-            if deny in (-1, 2):
-                reference("held_trace", case, deny, ok, h)
-                refs += 1
-            trials += 1
-    return len(cases), trials, refs
+    for case, stock in zip(cases, native_rows(rust, cases, "held"), strict=True):
+        _, h, _, events = held_trace(case, -1)
+        assert list(map(int, stock.split())) == [h, *(tag for _, _, tag in events)], (case, stock)
+    trials = [(*case, deny) for case in cases for deny in (-1, 0, 1, 2, 3)]
+    refs = check_owner_calls(CORE, SRC, "held_trace", exe, trials, held_trace, fuel=1_500_000)
+    return len(cases), len(trials), refs
 
 
 def negative(tmp):
@@ -139,23 +129,12 @@ def check(tmp, sanitize):
     for n in (0, 1, 2, 5, 9, 17):
         boundaries = sorted({0, 1, n // 2, max(n - 1, 0), n, n + 1, MASK})
         cases.extend((n, a, b, mode) for a, b, mode in product(boundaries, boundaries, range(6)))
-    stocks = lines(rust, cases)
+    stocks = native_rows(rust, cases)
     for case, stock in zip(cases, stocks, strict=True):
         h, tags = normal(*case)
         assert list(map(int, stock.split())) == [h, *tags], (case, stock, h, tags)
     trials = [(*case, d) for case in cases for d in (-1, *range(case[0] + 3))]
-    outputs = lines(exe, trials)
-    refs = 0
-    for i, (trial, output) in enumerate(zip(trials, outputs, strict=True)):
-        case, deny = trial[:4], trial[4]
-        ok, h, calls, tags = expected(case, deny)
-        fields = output.split()
-        assert list(map(int, fields[:3])) == [int(ok), h, calls], (trial, fields)
-        assert [tuple(map(int, x.split(","))) for x in fields[3:]] == [
-            (item + 1, 16, item) for item in tags], (trial, fields, tags)
-        if i % 83 == 0 or (deny == -1 and case[0] <= 2 and case[1] <= case[2] <= case[0]):
-            reference("range_trace", case, deny, ok, h)
-            refs += 1
+    refs = check_owner_calls(CORE, SRC, "range_trace", exe, trials, drain_trace, fuel=1_500_000)
     held, held_trials, held_refs = held_resource(tmp, rust, cc, flags)
     rejects = negative(tmp)
     print(f"{len(cases)} stock bounded drains, {len(trials)} allocation/drop histories, {refs} Reference; "

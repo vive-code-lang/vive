@@ -2,7 +2,6 @@
 import argparse
 from collections import deque
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
@@ -17,11 +16,7 @@ MASK = (1 << 64) - 1
 
 sys.path.insert(0, str(CORE.parent))
 from core.bench.host_oracle import borrowed_export
-
-
-def lines(exe, cases):
-    data = "".join(" ".join(map(str, case)) + "\n" for case in cases)
-    return sp.check_output([exe], input=data, text=True).splitlines()
+from core.tests.integration.reference_cases import Call, check_calls, native_rows
 
 
 def fold(h, x):
@@ -98,16 +93,17 @@ def check(tmp, sanitize):
                      product({n, n + 3}, {0, 1, n // 2, n}, bounds, bounds, range(4)))
     cases = sorted(cases)
     trials = [(case, -1) for case in cases]
-    for case, line in zip(cases, lines(stock, cases), strict=True):
+    for case, line in zip(cases, native_rows(stock, cases), strict=True):
         _, h, _, _, reads = expected(case, -1)
         assert line == f"{h}|" + " ".join(str(tag) for tag, _ in reads), (case, line, h, reads)
         _, n, _, low, high, mode = case
         if low == 0 and high == n and mode == 2:
             trials.extend((case, d) for d in range(n + 2))
     args = [(*c, d) for c, d in trials]
-    normal, observed = lines(tmp / "normal", args), lines(tmp / "observed", args)
+    normal, observed = native_rows(tmp / "normal", args), native_rows(tmp / "observed", args)
     assert len(normal) == len(observed) == 2 * len(trials)
-    nr, reads_checked, refused = 0, 0, 0
+    refs = []
+    reads_checked = refused = 0
     for i, (case, denied) in enumerate(trials):
         ok, h, allocs, releases, reads = expected(case, denied)
         header = " ".join([str(int(ok)), str(h), str(allocs), *(f"{a},{size},{tag}" for a, size, tag in releases)])
@@ -116,13 +112,9 @@ def check(tmp, sanitize):
         assert observed[2*i:2*i+2] == [header, positions], (case, denied, observed[2*i:2*i+2], positions)
         reads_checked += len(reads)
         refused += not ok
-        if i % 127 == 0 or (denied >= 0 and case[0] == case[1] and case[2] == case[1] // 2):
-            policy = ["--deny-allocation", str(denied)] if denied >= 0 else []
-            answer = json.loads(sp.check_output([BIN / "nativeC", "reference", SOURCE, "range_trace", *map(str, case),
-                                                *policy, "--fuel", "3000000"]))
-            assert answer == dict(status="ok" if ok else "err", result=h if ok else None), (case, denied, answer)
-            nr += 1
-    print(len(cases), "Rust ranges;", len(trials), "pristine and observed native histories;", nr, "Reference;",
+        refs.append(Call("range_trace", case, h if ok else None, fuel=3_000_000, deny=denied))
+    check_calls(SOURCE, refs, CORE)
+    print(len(cases), "Rust ranges;", len(trials), "pristine and observed native histories;", len(refs), "Reference;",
           reads_checked, "original slot and payload matches;", refused, "allocation refusals; 3 invalid loans rejected")
 
 
@@ -135,8 +127,8 @@ def held(tmp, sanitize):
     sp.run([os.getenv("CC", "cc"), "-O2", "-std=c11", *flags, "-I", CORE / "runtime", "-I", tmp,
             HERE.parent / "vector-shifts/audit.c", "-o", exe], check=True)
     trials = list(product((0, 9, MASK), (0, 7, MASK), range(5), range(2), (-1, 0, 1, 2, 3)))
-    nref = 0
-    for i, (case, line) in enumerate(zip(trials, lines(exe, trials), strict=True)):
+    refs = []
+    for case, line in zip(trials, native_rows(exe, trials), strict=True):
         a, b, plan, reverse, denied = case
         ok = denied < 0 or denied >= 3
         id = (b if reverse else a) if plan == 0 else [b, 17, 19, 19][plan-1]
@@ -145,13 +137,9 @@ def held(tmp, sanitize):
         calls = 3 if ok else denied + 1
         expected_line = " ".join([str(int(ok)), str(h), str(calls), *(f"{idx},16,{v}" for idx, v in events)])
         assert line == expected_line, (case, line, expected_line)
-        if i % 17 == 0:
-            policy = ["--deny-allocation", str(denied)] if denied >= 0 else []
-            answer = json.loads(sp.check_output([BIN / "nativeC", "reference", source, "held_range", *map(str, case[:4]),
-                                                *policy, "--fuel", "3000000"]))
-            assert answer == dict(status="ok" if ok else "err", result=h if ok else None), (case, answer)
-            nref += 1
-    print(len(trials), "mandatory-owner reuse and explicit release histories;", nref, "Reference")
+        refs.append(Call("held_range", case[:4], h if ok else None, fuel=3_000_000, deny=denied))
+    check_calls(source, refs, CORE)
+    print(len(trials), "mandatory-owner reuse and explicit release histories;", len(refs), "Reference")
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
 """Compare wrapped swaps with Rust, verify physical custody, and exercise sparse refusal."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -13,9 +13,8 @@ BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "probe.vive"
 MASK = 2**64 - 1
 
-
-def invoke(exe, rows):
-    return sp.check_output([exe], text=True, input="".join(" ".join(map(str, row)) + "\n" for row in rows)).splitlines()
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace, trace_events
 
 
 def model(case, denied):
@@ -49,12 +48,6 @@ def model(case, denied):
     return int(complete), h if complete else 0, calls if complete else denied + 1, takes
 
 
-def reference(entry, args, denied):
-    policy = ["--deny-allocation", str(denied)] if denied >= 0 else []
-    return json.loads(sp.check_output([BIN / "nativeC", "reference", SOURCE, entry, *map(str, args), *policy,
-                                       "--fuel", "3000000"]))
-
-
 def compile_native(tmp, source_entry, symbol, driver, sanitize):
     (tmp / "unit.c").write_bytes(sp.check_output([BIN / "nativeC", "export", SOURCE, source_entry, symbol]))
     exe = tmp / driver
@@ -74,7 +67,7 @@ def check(tmp, sanitize):
         for cap, front in product({n, n + 3}, {0, 1, n // 2, n}):
             cases.update((cap, n, front, mode, i, 0) for mode, i in product((1, 2), indices))
     cases = sorted(cases)
-    stock_rows = invoke(stock, cases)
+    stock_rows = native_rows(stock, cases)
     trials = []
     for case, row in zip(cases, stock_rows, strict=True):
         assert int(row) == model(case, -1)[1], (case, row)
@@ -82,13 +75,14 @@ def check(tmp, sanitize):
         # Every original allocation ordinal, for each layout and operation.
         if case[4] == case[1] // 2 and case[5] in (0, case[1] // 2):
             trials.extend((*case, d) for d in range(case[1] + 2))
-    outputs = iter(invoke(exe, trials))
-    refs = residents = refusals = 0
-    for i, trial in enumerate(trials):
+    outputs = iter(native_rows(exe, trials))
+    refs = []
+    residents = refusals = 0
+    for trial in trials:
         case, denied = trial[:-1], trial[-1]
         ok, h, attempts, takes = model(case, denied)
-        frame = next(outputs).split()
-        physical = [tuple(map(int, t.split(","))) for t in next(outputs).split()]
+        frame = owner_trace(next(outputs))
+        physical = trace_events(next(outputs).split())
         cap, n, front, mode, left, _ = case
         expected_physical = takes
         if ok and left < n:
@@ -99,17 +93,15 @@ def check(tmp, sanitize):
             if left != edge:
                 target, endpoint = ((pos - f) & mask for pos in (left, edge))
                 expected_physical = [(initial[left], target), (initial[edge], endpoint), *takes[1:]]
-        assert list(map(int, frame[:3])) == [ok, h, attempts] and physical == expected_physical, (trial, frame, physical, expected_physical)
-        releases = [tuple(map(int, t.split(","))) for t in frame[3:]]
-        assert releases == [(int(case[0] > 0) + tag, 16, tag) for tag, _ in takes], (trial, releases)
+        releases = [(int(case[0] > 0) + tag, 16, tag) for tag, _ in takes]
+        assert frame == (ok, h, attempts, releases), (trial, frame, releases)
+        assert physical == expected_physical, (trial, physical, expected_physical)
         residents += len(takes)
         refusals += not ok
-        if i % 79 == 0:
-            ref = reference("deque_swap_trace", case, denied)
-            assert ref == dict(status="ok" if ok else "err", result=h if ok else None), (trial, ref)
-            refs += 1
+        refs.append(Call("deque_swap_trace", case, h if ok else None, fuel=3_000_000, deny=denied))
     assert next(outputs, None) is None
-    print(len(cases), "Rust removal traces;", len(trials), "native histories;", refs, "deque Reference;",
+    check_calls(SOURCE, refs, CORE)
+    print(len(cases), "Rust removal traces;", len(trials), "native histories;", len(refs), "deque Reference;",
           residents, "original payload and physical take matches;", refusals, "injected allocation refusals")
 
 

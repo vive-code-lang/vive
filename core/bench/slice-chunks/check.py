@@ -1,10 +1,10 @@
 """Compare every yielded range and exact remainder to Rust's four shared chunk iterators."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
@@ -12,9 +12,8 @@ CORE=HERE.parents[1]
 BIN=CORE/".lake/build/bin"
 MASK=2**64-1
 
-
-def invoke(exe,cases,*args):
-    return sp.check_output([exe,*args],text=True,input="".join(" ".join(map(str,c))+"\n" for c in cases)).splitlines()
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
 def refusals(tmp):
@@ -49,30 +48,28 @@ def check(tmp,sanitize):
     sp.run([os.getenv("CC","cc"),"-std=c11","-O2",*flags,"-I",tmp,"-I",CORE/"runtime",HERE/"audit.c","-o",tmp/"native"],check=True)
     cases=sorted({(n,f,l,w,k,bits) for n in (0,1,3,8,13) for f,l,w,k,bits in product(
         {0,1,n//2,n,MASK},{0,1,n//2,n,n+1,MASK},{0,1,2,3,n,n+1,MASK},range(4),(0,1,5,MASK))})
-    expected=dict(zip(cases,invoke(tmp/"stock",cases),strict=True));histories=[(*c,-1) for c in cases]
+    expected=dict(zip(cases,native_rows(tmp/"stock",cases),strict=True));histories=[(*c,-1) for c in cases]
     focus=[(8,0,8,3,k,5) for k in range(4)]+[(13,1,6,2,3,MASK)]
     for c in focus:
         histories.extend((*c,d) for d in range(c[0]+2))
-    lines=iter(invoke(tmp/"native",histories));refs=0;views=0
-    for j,c in enumerate(histories):
-        n,f,length,width,kind,bits,denied=c
-        calls=n+int(n>0);refused=0<=denied<calls
-        stock=expected[c[:-1]].split() if not refused else ["0","0"]
-        line=next(lines).split();regions=next(lines).split()
-        assert line[:3]==[*stock[:2],str(denied+1 if refused else calls)],(c,line[:3],stock[:2])
-        assert regions==stock[2:],(c,regions,stock)
-        events=sorted(tuple(map(int,v.split(","))) for v in line[3:])
-        assert events==[(i+1,16,i) for i in range(n) if not refused or i+1<denied],(c,events)
-        views+=len(regions)
-        if j%179==0 or denied>=0:
-            policy=["--deny-allocation",str(denied)] if denied>=0 else []
-            v=json.loads(sp.check_output([BIN/"nativeC","reference",HERE/"probe.vive","chunks_trace",*map(str,c[:-1]),*policy,"--fuel","3500000"]))
-            assert v==dict(status="ok" if int(stock[0]) else "err",result=int(stock[1]) if int(stock[0]) else None)
-            refs+=1
-    assert next(lines,None) is None
-    summary,=invoke(tmp/"native",histories,"--summary");physical,addresses=map(int,summary.split())
+    lines = iter(native_rows(tmp / "native", histories))
+    refs = []
+    views = 0
+    for c, line, regions in zip(histories, lines, lines, strict=True):
+        n, f, length, width, kind, bits, denied = c
+        calls = n + int(n > 0)
+        refused = 0 <= denied < calls
+        status, value, *ranges = ["0", "0"] if refused else expected[c[:-1]].split()
+        ok, h, attempts, events = owner_trace(line)
+        assert (ok, h, attempts) == (int(status), int(value), denied + 1 if refused else calls), (c, line)
+        assert regions.split() == ranges, (c, regions, ranges)
+        assert sorted(events) == [(i+1, 16, i) for i in range(n) if not refused or i+1 < denied], (c, events)
+        views += len(ranges)
+        refs.append(Call("chunks_trace", c[:-1], h if ok else None, fuel=3_500_000, deny=denied))
+    check_calls(HERE / "probe.vive", refs, CORE)
+    summary,=native_rows(tmp/"native",histories,"--summary");physical,addresses=map(int,summary.split())
     assert views==physical and addresses>0
-    print(len(cases),"stock Rust ranges;",len(histories),"native histories;",refs,"Reference;",negative,
+    print(len(cases),"stock Rust ranges;",len(histories),"native histories;",len(refs),"Reference;",negative,
           "checker refusals;",views,"returned ranges;",addresses,"original payload addresses")
 
 
