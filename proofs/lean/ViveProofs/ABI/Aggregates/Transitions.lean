@@ -13,7 +13,7 @@ open Vive.C.Mapped
 open Body (Cells Space Invocation)
 open Body.Providers (program)
 open Vive.C.Scalar.Foreign (Host Reply)
-open ViveProofs.ABI.Mapped.Bodies (Holds Stack Related Path passed restored_size restored matched_internal)
+open ViveProofs.ABI.Mapped.Bodies (Holds Stack Related Path passed restored matched_internal)
 open Renderer.Hosted (Src Matched requestedArgs answered)
 variable {registry : Catalog} {p : Checked} {w : Context} {pc : Nat} {xs : List Nat} {site : Invocation}
 variable {m : Memory} {space : Space} {cells : Cells} {s : Slots} {r : Reply} {ds : Option (List String)}
@@ -58,7 +58,7 @@ private theorem response {a : Adapter registry p u.definitions target site.symbo
     · exact link.2.2
     · exact link.2.1
   simp only [resume,finish,Body.Providers.resume,answered,route.1]
-  exact .running valid route.2.1 ((restored_size _ _ _).trans size) (path.next (.call hit r.ok values))
+  exact .running valid route.2.1 ((SlotTransfer.restored_size ..).trans size) (path.next (.call hit r.ok values))
     (restored size route held (retained a _ r) (outgoing a.direct (by simp) results_))
     (parents.update (Body.untouched read _ _))
 

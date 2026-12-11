@@ -30,7 +30,7 @@ theorem owner_iff (names : Thunk (RecordIndex records)) (b : MethodBinding) (m :
       cases ty <;> try simp [test,pure,Except.pure]
       rename_i n args
       cases f : findDecl? records Record.name n <;>
-        simp [Check.indexedRecord,RecordIndex.lookup_eq,f,test,pure,Except.pure,bind,Except.bind]
+        simp [Check.requireRecord,RecordIndex.lookup_eq,f,test,pure,Except.pure,bind,Except.bind]
   · simp [test,pure,Except.pure,bind,Except.bind,and_assoc]
     split <;> simp_all [and_assoc]
 

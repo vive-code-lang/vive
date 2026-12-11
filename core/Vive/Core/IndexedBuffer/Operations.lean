@@ -103,6 +103,14 @@ def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
 def materialize (source : Subarray α) : Array α :=
   source.array.extract source.start source.stop
 
+/-- Compare borrowed elements from the end, as Array.isEqv does. -/
+@[inline] def equalSlices (x y : Subarray α) (eqv : α → α → Bool) : Bool :=
+  if h : x.size = y.size then go h x.size (Nat.le_refl _) else false
+where
+  @[specialize] go (h : x.size = y.size) : (n : Nat) → n ≤ x.size → Bool
+    | 0, _ => true
+    | n+1, hi => eqv x[n] (y[n]'(h ▸ hi)) && go h n (by omega)
+
 /-- Replace precisely the initialized interval, or leave the buffer untouched. -/
 def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ stop - first = source.size then

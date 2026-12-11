@@ -48,7 +48,7 @@ def checkOwner (names : Thunk (RecordIndex records)) (b : MethodBinding) (m : Pr
   if m.isMethod || m.policyDefault then
     let some policy := b.types.head? | throw "a policy binding needs its receiver type"
     if let .named name _ := policy then
-      let owner ← Check.indexedRecord names.get.val name
+      let owner ← Check.requireRecord name (names.get.val name)
       unless owner.origin == b.origin do
         throw s!"only the defining module of '{name}' may bind this policy"
     else unless m.origin == b.origin do
@@ -80,7 +80,7 @@ def checkTarget (names : Thunk (RecordIndex records)) (b : MethodBinding) (m des
   if b.openArity != 0 && (dest.floatFamily || dest.byteMap.isSome || dest.tabulate.isSome) then
     throw "a receiver binding must select an ordinary generic procedure"
   let bindings := assignments b m dest
-  b.types.forM (Check.validType (fun n => Check.indexedRecord names.get.val n) b.params false)
+  b.types.forM (Check.validType (fun n => names.get.val n) b.params false)
   Requirements.checkArguments records m bindings
   unless sameFrame m bindings dest do
     throw (frameMismatch m bindings dest)

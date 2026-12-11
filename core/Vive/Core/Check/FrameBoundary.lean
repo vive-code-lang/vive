@@ -3,7 +3,7 @@ import Vive.Analysis.Indexed
 import Vive.Core.Check.Live
 import Vive.Core.Check.LoanNames
 import Vive.Core.IR.ExitMasks
-import Vive.Core.Loans.Homes
+import Vive.Core.Loans.Windows
 import Vive.Core.Requirements.Structural
 
 /-! Read a procedure’s declared occupancy and loan origins at entry and both returns. -/
@@ -20,10 +20,11 @@ theorem Check.requireState_iff : requireState d s i want = .ok () ↔ s[i]!.pres
   unfold requireState
   split <;> simp_all [pure,Except.pure]
 
-@[inline] def Check.entrySlot (d : Proc) (slot : Slot) : Result SlotState := do
+@[inline] def Check.entrySlot (d : Proc) (slot : Slot)
+    (read : {f : LoanReader // f = declaredLoan d} := ⟨_,rfl⟩) : Result SlotState := do
   if !slot.live then return .vacant
   if let some origins := slot.origins then
-    let loan ← (declaredLoan d origins).mapError fun e =>
+    let loan ← (read.val origins).mapError fun e =>
       s!"{slot.location.getD d.location}: {e} (initial loan of '{slot.name}' in procedure '{d.sourceName}')"
     return .loan loan
   return .live

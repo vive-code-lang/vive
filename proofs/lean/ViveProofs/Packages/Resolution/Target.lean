@@ -39,10 +39,10 @@ private theorem callable_iff (m dest : Proc) :
   cases leaf <;> simp
 
 private theorem types_iff (names : Thunk (RecordIndex records)) (b : MethodBinding) :
-    b.types.forM (Check.validType (fun n => Check.indexedRecord names.get.val n) b.params false) = .ok () ↔
+    b.types.forM (Check.validType (fun n => names.get.val n) b.params false) = .ok () ↔
       ValidTypes records b := by
   rw [visits]
-  simp only [Check.validType_iff,Check.indexedRecord_option,RecordIndex.lookup_eq,ValidTypes]
+  simp only [Check.validType_iff,RecordIndex.lookup_eq,ValidTypes]
 
 private theorem bounds_iff (records : List Record) (m : Proc) (vs : List (String × Ty)) :
     Requirements.checkArguments records m vs = .ok () ↔ Satisfies records m vs := by

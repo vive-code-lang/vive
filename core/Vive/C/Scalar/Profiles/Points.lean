@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Worker.Body
+import Vive.C.Scalar.Syntax
 
 /-! Check every fetched C block against the ordinary block named
     by its proposed control coordinate. -/

@@ -24,13 +24,21 @@ def preprocessing (condition : String → Option Bool) (stack : List Bool) (sele
       guard (!line.startsWith "#")
       preprocessing condition stack (if stack.all id then line :: selected else selected) lines
 
-/-- Only the first matching definition, through its closing brace on
-    a line of its own, is split into lines for preprocessing. -/
+/-- Select the first matching declaration through its closing line. -/
+private def declaration (header : String) (opens : Substring → Bool) (stop : String) : Option String := do
+  let first ← (Source.Rows.seek header opens {}).2
+  let endLine := stop.toSubstring
+  let last ← (Source.Rows.seek header (· == endLine) first.after).2
+  return header.extract first.slice.startPos last.slice.stopPos
+
+/-- A function starts with the supplied signature and ends with a
+    closing brace on a line of its own. -/
+def functionText (header start : String) : Option String :=
+  let head := start.toSubstring
+  declaration header (fun row => (row.dropPrefix? head).isSome) "}"
+
 def source (condition : String → Option Bool) (header name : String) (returnType := "uint64_t") : Option String := do
-  let start := s!"static inline {returnType} {name}(".toSubstring
-  let first ← (Source.Rows.seek header (fun row => (row.dropPrefix? start).isSome) {}).2
-  let last ← (Source.Rows.seek header (· == "}".toSubstring) first.after).2
-  let text := header.extract first.slice.startPos last.slice.stopPos
+  let text ← functionText header s!"static inline {returnType} {name}("
   preprocessing condition [] [] (text.splitOn "\n")
 
 -- Keep thunk creation and forcing separate so Lean lifts the thunk,
@@ -48,6 +56,17 @@ private def matchFragment (expected : Thunk (Option Tokens)) (tokens : Tokens) :
 def complete (text : String) (tokens : Tokens) : Option Unit := do
   let tail ← consume text tokens
   guard tail.isEmpty
+
+/-- Match a complete data declaration with exact opening and closing
+    lines and profile-dependent fields. -/
+def layout (header tag fields stop : String) (profile : String → Option Bool := fun _ => none) : Option Unit := do
+  let first := tag.toSubstring
+  let text ← declaration header (· == first) stop
+  let text ← preprocessing profile [] [] (text.splitOn "\n")
+  complete (tag ++ " " ++ fields ++ " " ++ stop) (← Lexer.tokenize text)
+
+def structLayout (header name fields : String) (profile : String → Option Bool := fun _ => none) :=
+  layout header ("typedef struct " ++ name ++ " {") fields ("} " ++ name ++ ";") profile
 
 def functionTokens (header name params : String) (returnType := "bool")
     (profile : String → Option Bool := fun _ => none) : Option Tokens := do

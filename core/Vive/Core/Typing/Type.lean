@@ -37,10 +37,10 @@ private theorem named_iff :
   · rintro ⟨_,h₁,h₂,h₃,h₄,h₅,h₆⟩; exact .named h₁ h₂ h₃ h₄ h₅ h₆
 
 /-- Exact for any lookup implementation, including the index used during admission. -/
-theorem validType_iff (record : String → Result Record) (params : List String) (localOK : Bool) (ty : Ty) :
-    validType record params localOK ty = .ok () ↔ Typing.Formed (fun n => (record n).toOption) params localOK ty := by
+theorem validType_iff (record : String → Option Record) (params : List String) (localOK : Bool) (ty : Ty) :
+    validType record params localOK ty = .ok () ↔ Typing.Formed record params localOK ty := by
   induction ty using Ty.rec (motive_2 := fun args =>
-    validTypeArgs record params args = .ok () ↔ ∀ t ∈ args, Typing.Formed (fun n => (record n).toOption) params false t)
+    validTypeArgs record params args = .ok () ↔ ∀ t ∈ args, Typing.Formed record params false t)
       generalizing localOK
   case nil => simp [validTypeArgs, pure, Except.pure]
   case cons t ts first rest =>
@@ -49,9 +49,9 @@ theorem validType_iff (record : String → Result Record) (params : List String)
   case named n args ih =>
     rw [validType, named_iff, ← ih]
     cases h : record n with
-    | error e => simp [h,bind,Except.bind,Except.toOption]
-    | ok r =>
-      simp [h,bind,Except.bind,Except.toOption,pure,Except.pure,throw]
+    | none => simp [h,requireRecord,bind,Except.bind]
+    | some r =>
+      simp [h,requireRecord,bind,Except.bind,pure,Except.pure,throw]
       repeat (first | split | simp_all)
   case var n =>
     constructor
@@ -75,8 +75,8 @@ theorem validType_iff (record : String → Result Record) (params : List String)
       exact ⟨fun h => by constructor; exact h, fun h => by cases h; assumption⟩
 
 theorem validTy_iff (p : Program) :
-    validTy p params localOK ty = .ok () ↔ Typing.Formed (findDecl? p.records Record.name) params localOK ty := by
-  simp only [validTy, validType_iff, findRecord, indexedRecord_option]
+    validTy p params localOK ty = .ok () ↔ Typing.Formed (findDecl? p.records Record.name) params localOK ty :=
+  validType_iff _ _ _ _
 
 end Check
 end Vive.Core

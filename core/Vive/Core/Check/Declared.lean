@@ -30,7 +30,9 @@ theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) 
   repeat' first
     | obtain ⟨_,ok,done⟩ := bind_ok done
     | split at done
-  all_goals exact forM_ok (x := d) ok hit
+  all_goals
+    have checked := forM_ok (x := d) ok hit
+    rwa [SlotChecks.eq_direct (RecordScope.slotChecks _ _)] at checked
 
 theorem declaration_no_call_loan (done : checkDeclarations p locals false = .ok rs) (hit : d ∈ locals.getD p.procs) :
     ∀ l ∈ d.body, l.callLoanAction = false := by
@@ -119,7 +121,7 @@ private theorem host_record (hit : (do
   refine ⟨r,findRecord_iff.mp h,?_⟩
   split at view <;> first | assumption | contradiction
 
-theorem host_type (hit : checkHostKind p kind = .ok ()) : Typing.SlotType p.records params (.host kind) := by
+theorem host_type {p : Program} (hit : checkHostKind (findDecl? p.records Record.name) kind = .ok ()) : Typing.SlotType p.records params (.host kind) := by
   unfold checkHostKind at hit
   split at hit <;> first | trivial | exact host_record hit
 

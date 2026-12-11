@@ -66,7 +66,7 @@ theorem packed_dependencies (q : CheckedProc) (rs : Std.HashMap String ResidentC
     split
     · rfl
     · exact q.graph.flow_eq
-  simp only [Body.dependencies, Body.pack, dependencies, calls, CheckedProc.callSites, eq]
+  simp only [Body.dependencies, Body.pack, Vive.Compiler.Package.SavedFrame.body, dependencies, calls, CheckedProc.callSites, eq]
   cases q.decl.bodyFlow q.code <;> rfl
 
 theorem child (h : Layout.Derived l p es trust summary objects archive closed selection) :

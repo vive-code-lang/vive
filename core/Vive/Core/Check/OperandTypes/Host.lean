@@ -24,7 +24,10 @@ theorem Matched.hostField (m : Matched d g) (lookup : SameLookup p.records g.rec
   rw [findRecord_iff,lookup] at found
   by_cases view : r.isHostView <;> simp only [view,Bool.false_eq_true,↓reduceIte,pure_bind] <;> try exact ensures_throw _
   split <;> try exact ensures_throw _
-  rename_i j hit
+  rename_i j ty selected
+  rw [Record.fieldType?_empty] at selected
+  obtain ⟨_,hit,eq⟩ := Option.map_eq_some'.mp selected
+  cases eq
   obtain ⟨f,cell,name_⟩ := indexedField hit
   repeat' (apply through m.checkedTyped; rintro _ ⟨_,_⟩)
   apply (ensures_pure _).mpr

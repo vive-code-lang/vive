@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unique
+import Vive.Analysis.Membership
 import Vive.Core.CallEnvironment
 import Vive.Core.CallEffects.Permissions
 import Vive.Core.Optimize.Inputs
@@ -63,11 +64,12 @@ def selectedProviders (p : Checked) (named : List (ProcInstance × String)) :
 /-- On ordinary bodies, retained words already have a closed forwarding
     certificate. Specializations and published leaves need their own checks. -/
 def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := [])
-    (ctx := ScalarInputs.Forwarding.indexed p) : List Nat :=
+    (reader : ScalarInputs.Reader p := {}) : List Nat :=
   let certified := if p.methods.isEmpty && q.decl.nativeLeaf.isNone then retained else []
-  q.decl.args.zipIdx.filterMap fun (s,i) =>
-    if s.live && s.ty.isScalar &&
-        ((s.ty == .word && certified.contains i) || ScalarInputs.acceptsReadOnly p q i ctx) then some i else none
+  Analysis.withMembers q.decl.args.length certified fun kept =>
+  reader.withInputs q fun allowed =>
+    q.decl.args.zipIdx.filterMap fun (s,i) =>
+      if s.live && s.ty.isScalar && ((s.ty == .word && kept i) || allowed i) then some i else none
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 
@@ -113,7 +115,7 @@ structure WorkerABIs (graph : Checked) where
   policies : CallPolicies
   banked : String → Bool
   bankWrites : Std.HashMap String (List Nat)
-  forwarding : ScalarInputs.Forwarding graph := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
+  forwarding : ScalarInputs.Reader graph := {}
 
 /-- Admission publishes the source worker's symbol and resource effects.
     Placement names a concrete worker at an object boundary. -/

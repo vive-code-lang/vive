@@ -33,14 +33,19 @@ private def viewWrites (w : C.Views.Worker) : Nat → Bool :=
     | _ => none
   fun pc => labels.contains (C.label pc)
 
-private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : List (String × (Nat → Bool)) :=
-  match Group.gather p unit.definitions name symbol with
+/-- Delay parsing until literal or decision recovery needs the definitions. -/
+def scalarWorkers (unit : C.TranslationUnit) : Thunk (Worker.Index unit.definitions) :=
+  .mk fun _ => DefinitionIndex.prepare Parser.parseWorker unit.definitions
+
+private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
+    (index : Worker.Index unit.definitions) : List (String × (Nat → Bool)) :=
+  match Group.gather p unit.definitions name symbol index with
   | .ok members => members.map fun x => (x.key.1,written x.worker)
   | .error _ =>
     let skip := fun callee => (p.findProc? callee).any (·.decl.nativeLeaf.isSome)
     match Native.ViewC.Group.members p unit.definitions (name,symbol) skip with
     | .ok members => members.map fun x => (x.key.1,viewWrites x.worker)
-    | .error _ => (Worker.resolve unit.definitions symbol).toList.map fun w => (name,written w)
+    | .error _ => (index.get (·.name) symbol).toList.map fun w => (name,written w)
 
 -- The optimizer fills dead program counters with refusal returns.
 -- Recover a total worker when its emitted branches cannot reach any.
@@ -52,10 +57,11 @@ private def total (q : CheckedProc) : CheckedProc := Id.run do
 
 /-- Propose a select only at a comparison whose emitted label has an
 assignment. Higher priority branch decisions keep their original PCs. -/
-def candidate (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Checked :=
+def candidate (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
+    (index := scalarWorkers unit) : Checked :=
   let p := {p with procs := p.procs.map total}
   if p.procs.any (fun q => q.code.any (fun ins => (offer q ins).isSome)) then
-    let workers := symbols p name symbol unit
+    let workers := symbols p name symbol unit index.get
     {p with procs := p.procs.map fun q =>
       (workers.find? (·.1 == q.decl.name)).elim q fun (_,sites) => (assignments q sites).getD q}
   else p

@@ -29,9 +29,7 @@ structure Caller where
   slots : Thunk (Array Slot) := proc.decl.indexedSlots
   forwards : Thunk Bool := Thunk.mk fun _ => edit?.isSome || (CallPlacement.forwardTarget? proc true).isSome
   views : Thunk (Std.HashSet Nat) := callViews proc
-  loops : Thunk (Nat → Bool) := Thunk.mk fun _ =>
-    let info := Loops.discover proc
-    fun pc => !info.regions.isEmpty && info.directOwners[pc]! < info.regions.size
+  loops : Thunk (Loops.Info proc) := Thunk.mk fun _ => Loops.discover proc
 
 /-- The address of a slot, or the supplied bits of a retained formal. -/
 structure Source where
@@ -172,7 +170,7 @@ def sites (callers : List Caller) (targets : String → Option LinkedWorker) : L
       | some _ =>
         if let some pc := pc? then
           let outer := route.extend caller (some pc) false edge
-          if outer.pays && caller.loops.get pc then found := Site.mk pc outer :: found
+          if outer.pays && (caller.loops.get.owner? pc).isSome then found := Site.mk pc outer :: found
         if caller.forwards.get then
           let next := route.extend caller pc? true edge
           if next.viable then pending := next :: pending

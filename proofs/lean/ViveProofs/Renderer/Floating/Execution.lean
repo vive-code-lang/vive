@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Entry
-import ViveProofs.Arithmetic.Floating.Worker
+import ViveProofs.Arithmetic.Floating.Sequence
 
 /-!
 # Execution of corresponding floating instruction sequences

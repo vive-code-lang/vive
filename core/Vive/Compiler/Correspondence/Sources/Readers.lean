@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.Compiler.Correspondence.Sources.Frames
 import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Frontend
@@ -217,6 +218,6 @@ def withProjection (index : Slices.Index) (q : CheckedProc)
 
 /-- The first occurrence of a path owns its text, as in the file loader. -/
 def indexDocuments (inputs : List (String × α)) (prepare : String → α → β) : Std.HashMap String (Thunk β) :=
-  inputs.foldr (fun (file,text) docs => docs.insert file (Thunk.mk fun _ => prepare file text)) {}
+  Analysis.Associations.indexBy Prod.fst (fun (file,text) => Thunk.mk fun _ => prepare file text) inputs
 
 end Vive.Compiler.Correspondence

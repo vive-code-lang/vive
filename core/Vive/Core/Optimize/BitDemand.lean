@@ -55,6 +55,12 @@ def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.r
     | _ => d := d.observe op
   return d
 
+/-- Only SSA uses receive masks. When a join can lie on a cycle, keep
+    the query order because the first visit seeds the cycle's cached bounds. -/
+@[inline] def operandFacts (c : Context) (target source : SSA.Word) : StateM Cache Known :=
+  if target matches .use .. || c.mayCycle.get
+    then wordFacts c source else pure {}
+
 @[inline] def propagate (c : Context) (v : SSA.Value) (d : Demand) : StateM Cache Demand := do
   let need := d.masks.get! v
   match v with
@@ -72,7 +78,7 @@ def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.r
       | some yes => return d.word (if yes then x else y) need
       | none => return (d.word x need).word y need
     | .bin f _ a b =>
-      let (ma,mb) ← operands (wordFacts c) f a b need
+      let (ma,mb) ← operands (operandFacts c) f a b need
       return (d.word a ma).word b mb
     | _ => return d
   | _ => return d

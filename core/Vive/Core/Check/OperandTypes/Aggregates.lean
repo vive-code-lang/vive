@@ -13,9 +13,8 @@ open Result
 
 variable {p : Program} {d : OperandScope} {g : Env} {i : Nat} {ids : List Nat}
 
-private theorem layout (records : SameLookup p.records g.records) (read : findRecord p n = .ok r) : g.record n = some r := by
-  rw [findRecord_iff,records] at read
-  exact read
+private theorem layout (records : SameLookup p.records g.records) (read : findRecord p n = .ok r) : g.record n = some r :=
+  (congrFun records n).symm.trans (findRecord_iff.mp read)
 
 private theorem indexed_list {xs : List α} {read : α → Result Nat} {kind : α → β} {key : Nat → β} {width : Nat}
     (aligned : ∀ x i, read x = .ok i → i < width ∧ key i = kind x) (done : xs.mapM read = .ok ids) :

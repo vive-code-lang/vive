@@ -51,7 +51,8 @@ private def plain (w : WorkerPlan) :=
 
 def Caller.rendered (e : Emitter) (edit? : Option ResidentCall) : Caller :=
   let stable := fun i => !e.fieldHomes.contains i && !e.staged.val.contains i && (e.sharedInput? i).isNone
-  {proc := e.proc, values := e.supplied.val, edit?, stable, accepts := e.ordinaryCall, views := e.callViews}
+  {proc := e.proc, values := e.supplied.val, edit?, stable, accepts := e.ordinaryCall,
+   views := e.callViews, loops := Thunk.pure e.loops.info}
 
 private abbrev Entries := List (WorkerPlan × String)
 
@@ -59,6 +60,13 @@ structure Selection where
   entries : Entries
   declarations : List String := []
   wrappers : List String := []
+
+/-- One activation can reuse the same ordered fields for the same linked worker. -/
+private structure FrameKey where
+  caller : String
+  symbol : String
+  fields : List Source
+  deriving Ord
 
 private def consumers (plan : Selection) (direct : String → Bool) (layouts : Frames) : Selection := Id.run do
   let entries := plan.entries
@@ -78,7 +86,7 @@ private def consumers (plan : Selection) (direct : String → Bool) (layouts : F
   let mut prepared : Std.HashMap String BoundCalls := {}
   let mut variants : Std.HashMap String BoundCalls := {}
   let mut declarations : Std.HashMap String String := {}
-  let mut names : Std.TreeMap (String × String × List Source) String := {}
+  let mut names : Std.TreeMap FrameKey String := {}
   for site in sites callers (fun n => (lookup[n]?).map Prod.fst) do
     let worker := site.route.worker
     let saved := layouts[worker.symbol]!
@@ -86,8 +94,7 @@ private def consumers (plan : Selection) (direct : String → Bool) (layouts : F
     let some caller := ws[site.caller]? | continue
     let target := site.route.first.proc.decl.name
     let some (_,abi) := lookup[target]? | continue
-    -- Within an activation the same fields identify the same immutable frame.
-    let key := (site.caller,worker.symbol,fields)
+    let key : FrameKey := ⟨site.caller,worker.symbol,fields⟩
     let seen := names[key]?
     let id := seen.getD s!"frame{site.pc}"
     let mut entry := prepared.getD site.caller caller.bound

@@ -7,20 +7,32 @@ import Vive.Core.Parallel.Site
 
 namespace Vive.Core.Effects
 
+private def initial (i : Nat) (s : Slot) : Value :=
+  if s.live then one (.input i []) else []
+
 private def entry (d : Proc) : State :=
-  d.slots.toArray.mapIdx fun i s =>
-    if s.live && i < d.args.length then one (.input i []) else []
+  d.args.toArray.mapIdx initial ++ Array.replicate d.locals.length []
 
 private def merge (a b : State) := a.zipWith common b
 
-private def output (d : Proc) (input : State) (success : Bool) : State :=
-  d.args.toArray.mapIdx fun i slot => if d.liveOnExit success slot then input[i]! else []
+/-- Common exit masks list every formal in declaration order. -/
+private def allReturned : List Slot → List String → Bool
+  | [], _ => true
+  | slot :: args, name :: names => slot.name == name && allReturned args names
+  | _, [] => false
 
-private def unknown (q : CheckedProc) (kept : List Nat) : Flow := Id.run do
-  let input := (entry q.decl).mapIdx fun i v =>
-    let s := q.decl.slots[i]!
-    if s.sharedReferenceInput || (s.ty.isScalar && kept.contains i) then v else []
-  return {yes := some (output q.decl input true), no := some (output q.decl input false)}
+private def output (d : Proc) (input : State) (success : Bool) : State :=
+  let names := if success then d.yes else d.no
+  if names.isEmpty then Array.replicate d.args.length []
+  else if allReturned d.args names then input.extract 0 d.args.length
+  else
+    let live := d.exitNames success
+    d.args.toArray.mapIdx fun i slot => if live.contains slot.name then input[i]! else []
+
+private def unknown (d : Proc) (kept : List Nat) : Flow :=
+  let input := d.args.toArray.mapIdx fun i s =>
+    if s.sharedReferenceInput || (s.ty.isScalar && kept.contains i) then initial i s else []
+  {yes := some (output d input true), no := some (output d input false)}
 
 private def Flow.edges (f : Flow) (yes no : Nat) : List Nat :=
   (if f.yes.isSome then [yes] else []) ++ (if f.no.isSome then [no] else [])
@@ -72,17 +84,18 @@ private structure Call where
 private def Call.arguments (c : Call) (addresses : Addresses) (state : State) : State :=
   c.slots.toArray.map (getPlace addresses state)
 
-private def Call.exit (c : Call) (addresses : Addresses) (state : State)
-    (pc : Nat) (success : Bool) : Option State := Id.run do
+private def Call.exits (c : Call) (addresses : Addresses) (state : State) (pc : Nat)
+    (success refusal : α) : List (α × State) :=
   let args := c.arguments addresses state
-  let mut after := none
-  if let some values := if success then c.flow.yes else c.flow.no then
+  let apply (values : State) := Id.run do
     let mut r := state
     for i in c.slots, v in values do
       r := setPlace addresses r i (applyValue args pc v)
-    after := some r
-  if !success && c.preflight then return some (after.elim state (merge state))
-  return after
+    return r
+  let yes := c.flow.yes.map apply
+  let no := c.flow.no.map apply
+  let no := if c.preflight then some (no.elim state (merge state)) else no
+  (yes.map (success,·)).toList ++ (no.map (refusal,·)).toList
 
 private structure Program where
   q : CheckedProc
@@ -97,16 +110,12 @@ private def Program.next (p : Program) (pc : Nat) (state : State) : List (Nat ×
   | .step .joinStart .. =>
     let some site := p.joins[pc]? | unreachable!
     let mut entries := [(site.unstarted,state)]
-    for x in [true,false] do
-      let some middle := (p.calls.get! site.leftPC).exit p.addresses state site.leftPC x | continue
-      for y in [true,false] do
-        let some result := (p.calls.get! site.rightYes).exit p.addresses middle site.rightYes y | continue
+    for (x,middle) in (p.calls.get! site.leftPC).exits p.addresses state site.leftPC true false do
+      for (y,result) in (p.calls.get! site.rightYes).exits p.addresses middle site.rightYes true false do
         entries := (site.continuation x y, result) :: entries
     return entries
   | .step (.call ..) y n =>
-    let call := p.calls.get! pc
-    return [(y,true),(n,false)].filterMap fun (dst,ok) =>
-      (call.exit p.addresses state pc ok).map (dst,·)
+    return (p.calls.get! pc).exits p.addresses state pc y n
   | .step op y n =>
     return (y,transfer p.addresses state op) :: (if op.canTakeFailure then [(n,state)] else [])
 
@@ -119,6 +128,7 @@ private partial def Program.states (p : Program) : Array (Option State) := Id.ru
     let (pc,state) := pending.head!
     pending := pending.tail!
     let old := seen[pc]!
+    if old == some state then continue
     let current := old.elim state (merge · state)
     if old == some current then continue
     seen := seen.set! pc (some current)
@@ -131,31 +141,35 @@ private def addExit (old : Option State) (value : State) : Option State :=
 /-- Contract deterministic local steps. Entry stays at index zero, all
     return sites with the same exit coincide, and local cycles stay cycles. -/
 private def compact (nodes : Array Node) : Array Node := Id.run do
-  let mut entry := Array.replicate nodes.size none
-  let mut exits : Array (Option Nat) := #[none,none]
-  for start in [:nodes.size] do
-    let mut here := start
-    let mut trail := []
-    while entry[here]!.isNone do
-      entry := entry.set! here (some here)
-      match nodes[here]! with
-      | .next [dst] =>
-        trail := here :: trail
-        here := dst
-      | .ret ok =>
-        let dest := exits[ok.toNat]!.getD here
-        entry := entry.set! here (some dest)
-        exits := exits.set! ok.toNat (some dest)
-      | _ => break
-    for i in trail do entry := entry.set! i entry[here]!
-  let mut index : Std.HashMap Nat Nat := {}
+  -- Compact indices are strictly below the number of original nodes.
+  let unseen := nodes.size
+  let mut entry := Array.replicate nodes.size unseen
+  let mut exits := #[unseen,unseen]
   let mut body := #[]
-  for target in entry do
-    let i := target.get!
-    unless index.contains i do
-      index := index.insert i body.size
-      body := body.push nodes[i]!
-  return body.map (Node.rename id fun pc => index.get! entry[pc]!.get!)
+  for start in [:nodes.size] do
+    if entry[start]! != unseen then continue
+    let fresh := body.size
+    let mut here := start
+    while entry[here]! == unseen do
+      entry := entry.set! here fresh
+      match nodes[here]! with
+      | .next [dst] => here := dst
+      | .ret ok =>
+        let prior := exits[ok.toNat]!
+        if prior == unseen then exits := exits.set! ok.toNat fresh
+        else entry := entry.set! here prior
+      | _ => break
+    -- Keep the reserved index at a new endpoint or cycle. Only paths
+    -- ending at an earlier endpoint need to redirect their local steps.
+    let dest := entry[here]!
+    if dest == fresh then body := body.push nodes[here]!
+    else
+      let mut pc := start
+      while pc != here do
+        entry := entry.set! pc dest
+        let .next [dst] := nodes[pc]! | unreachable!
+        pc := dst
+  return body.map (Node.rename id fun pc => entry[pc]!)
 
 private def Program.sites (p : Program) (pc : Nat) : List Nat :=
   if let some j := p.joins[pc]? then [j.leftPC,j.rightYes]
@@ -231,18 +245,27 @@ structure Context where
   procs : Std.HashMap String CheckedProc
   isolation : CallRestrictions
 
-private abbrev Memo := Std.HashMap ProcInstance (Result Flow)
+private inductive Summary where
+  | active
+  | inferred (flow : Flow)
+  | refused (why : String)
+
+private abbrev Memo := Std.HashMap ProcInstance Summary
 private abbrev Infer := ExceptT String (StateM Memo)
 
 private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInstance) : Infer Flow := do
   let inst ← liftM <| ctx.program.selectMethod request
-  if let some result := (← get)[inst]? then return ← liftM result
+  match (← get)[inst]? with
+  | some (.inferred f) => return f
+  | some (.refused why) => throw why
+  | some .active =>
+    let d := (ctx.procs.get! inst.name).decl
+    if ctx.isolation.callEffect inst.name inst.types == .safe then return unknown d d.requiredReadOnly
+    throw s!"recursive effects of '{d.sourceName}' are unresolved"
+  | none => pure ()
   let q := ctx.procs.get! inst.name
   let d := q.decl
-  let isolated := ctx.isolation.callEffect inst.name inst.types == .safe
-  let fallback := if isolated then .ok (unknown q d.requiredReadOnly)
-                  else .error s!"recursive effects of '{d.sourceName}' are unresolved"
-  modify fun memo => memo.insert inst fallback
+  modify fun memo => memo.insert inst .active
   let build := do
     if let some (.linked w) := d.nativeLeaf then
       if let some f := w.resourceFlow then
@@ -250,7 +273,7 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
             !f.effects.any (·.wait == .unknown) then
           throw s!"opaque worker '{d.sourceName}' lacks its ordered interactions"
         return f
-      if w.isolated then return unknown q w.readOnly
+      if w.isolated then return unknown d w.readOnly
       throw s!"opaque worker '{d.sourceName}' lacks a resource effect summary"
     let bindings := d.params.zip inst.types
     if d.nativeLeaf.isSome then
@@ -273,10 +296,10 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
     return Program.summarize ⟨q,Slot.addresses d.slots.toArray,calls,joins⟩ ordered
   try
     let f ← build
-    modify fun memo => memo.insert inst (.ok f)
+    modify fun memo => memo.insert inst (.inferred f)
     return f
   catch e =>
-    modify fun memo => memo.insert inst (.error e)
+    modify fun memo => memo.insert inst (.refused e)
     throw e
 
 def infer (ctx : Context) (inst : ProcInstance) (ordered := true) : Result Flow :=

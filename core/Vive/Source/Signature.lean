@@ -2,7 +2,7 @@
 import Vive.Source.Delimited
 import Vive.Source.Signature.Modes
 import Vive.Source.Clauses
-import Vive.SourceSlots
+import Vive.SourceSlots.Names
 
 /-! Read the entry slots and both exit clauses of a physical frame. -/
 namespace Vive.Source.Signature

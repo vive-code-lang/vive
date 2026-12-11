@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.ParentOrder
 import Vive.Core.Check.Flow.Edits
 import Vive.Core.Typing.Delta.Groups
 
@@ -14,17 +15,12 @@ structure Products (scope : TransferScope) (g : Env) : Prop where
   ty : ∀ i, (scope.slot i).ty = g.ty i
   record : ∀ n, findDecl? scope.program.records Record.name n = g.record n
 
-theorem Products.lookup (h : Products c g) (found : findRecord c.program n = .ok r) : g.record n = some r := by
-  exact (h.record n).symm.trans (findRecord_iff.mp found)
-
-theorem retains_parents (s : SlotState) (i : Nat) : s.retains i = s.parents.contains i := by
-  cases s <;> try rfl
-  case child => apply Bool.eq_iff_iff.mpr; simp [SlotState.parents,SlotState.retains]
-  case loan r => cases r <;> apply Bool.eq_iff_iff.mpr <;> simp [SlotState.parents,SlotState.retains,LoanOrigin.roots,List.contains_cons,or_assoc]
+theorem Products.lookup (h : Products c g) (found : findRecord c.program n = .ok r) : g.record n = some r :=
+  (h.record n).symm.trans (findRecord_iff.mp found)
 
 theorem retaining (s : Live) (i : Nat) :
-    (List.range s.size).filter (s[i]!.retains ·) = (List.range s.size).filter (s[i]?.getD .vacant).parents.contains := by
-  simp only [retains_parents,getElem!_def]
+    SlotState.orderedParents s.size s[i]!.parents = (List.range s.size).filter (s[i]?.getD .vacant).parents.contains := by
+  simp only [orderedParents_eq,getElem!_def]
   cases s[i]? <;> rfl
 
 @[simp] theorem fill_mark (s : Live) (v : Bool) (xs : List Nat) :

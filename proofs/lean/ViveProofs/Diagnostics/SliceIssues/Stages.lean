@@ -8,11 +8,9 @@ open Vive.Core
 
 open ExclusiveSlices
 
-def forPair (scope : ProcedureScope) (d : Proc) := pairRequest scope d (children d)
-
 abbrev Pair (p : Program) (scope : ProcedureScope) := Issue (forPair scope) p.procs {}
 abbrev Edit (p : Program) (scope : ProcedureScope) (n : Names) (stem : String) :=
-  Issue (editRequest p.records scope n stem) p.procs ({},[])
+  Issue (forEdit p.records scope n stem) p.procs ({},[])
 
 theorem Pair.causeOf (h : Pair p scope msg) : PairIssue scope h.proc h.line h.cause := pair_cause h.rejected
 
