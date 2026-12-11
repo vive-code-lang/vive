@@ -151,8 +151,11 @@ int main(void) {
                 data = json.dumps(meta).encode()
             out.writestr(name, data)
     (work / "invalid.vpkg").replace(work / "wire.vpkg")
-    reason = invoke(app, cache, "build", "-o", lib, success=False)
-    assert "Signature.entry" in reason and "vive package pack" in reason, reason
+    for reason in (
+        invoke(app, cache, "build", "-o", lib, success=False),
+        invoke(work / "wire.vpkg", cache, "signature", "--entry", "wire_read", success=False),
+    ):
+        assert "Signature.entry" in reason and "vive package pack" in reason, reason
 
     invoke(source/"wire", cache, "pack", "-o", work/"wire.vpkg", "--no-summaries")
     with ZipFile(work/"wire.vpkg") as ar:
