@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.PackedLayout
+import Vive.Surface.Frame.InputEdits
 
 /-! Resolve addressable places and views. Index callbacks run in source order. -/
 
@@ -105,7 +106,7 @@ def Place.borrowType (place : Place) (t : Token) : Compile String := do
   let element ← liftM <| (← get).shapes.project ty place.fields
   -- An origin annotates a slot. Embedding it in the referent would turn
   -- an invalid borrow into a malformed parent name before type checking.
-  let base := (element.splitOn "@").head!
+  let base := unanchored element
   if place.fields.isEmpty && (← get).calls.reborrows base then return base
   return "ref<" ++ base ++ ">"
 
