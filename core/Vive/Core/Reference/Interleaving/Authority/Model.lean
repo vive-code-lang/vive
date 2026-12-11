@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Scheduler.Execution
 import Vive.Core.Typing.Grants
-import Vive.Model.Scheduler
+import Vive.Model.Scheduler.Grants
 import Vive.Protocol.Linked
 
 /-! The data interpreter keeps physical slots in its frame. Only the
