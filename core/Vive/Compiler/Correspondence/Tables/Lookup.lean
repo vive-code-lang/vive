@@ -40,15 +40,11 @@ private theorem init (h : signature q) : entrySlots q (argument i) = argument i 
 
 private theorem input : readArg (argument i) (.reg 0) = .ok i := by rfl
 
-private theorem replace : (argument i).set! 0 (some (.word v)) = argument v := by rfl
-
 theorem Certificate.exec (c : Certificate d q) (i : UInt64) :
     Machine.exec graph policy (fuel+2) (Machine.frame q (argument i)) [] m =
       (value d i).map (fun v => (outcome i v,m)) := by
-  cases found : c.lookup.table.words[i.toNat]? <;>
-    simp [Machine.exec,advance,Machine.frame,init c.frame,c.lookup.load,runOp,input,found,
-      c.lookup.hit,c.lookup.miss,bind,pure,Except.bind,Except.pure,c.read,outcome,Except.map,replace] <;>
-    rfl
+  simp only [Machine.frame,init c.frame,c.read,Except.map]
+  exact c.lookup.exec_key i
 
 /-- The precise fuel, return status, frame and memory of a lookup.
     The result on the right is obtained by decoding source tokens. -/
@@ -60,9 +56,8 @@ theorem Certificate.exec_iff (c : Certificate d q) :
   | succ fuel =>
     cases fuel with
     | zero =>
-      cases found : c.lookup.table.words[i.toNat]? <;>
-        simp [Machine.exec,advance,Machine.frame,init c.frame,c.lookup.load,runOp,input,found,
-          bind,pure,Except.bind,Except.pure,throw]
+      simp [Machine.exec,advance,Machine.frame,init c.frame,c.lookup.load,c.lookup.run_op input,
+        bind,pure,Except.bind,Except.pure,throw]
     | succ rest => simp [c.exec i,c.read i,Except.map,eq_comm]
 
 theorem Certificate.runs_iff (c : Certificate d q) :

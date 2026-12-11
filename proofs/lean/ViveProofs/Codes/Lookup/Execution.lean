@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Lookup.Kernel
 import ViveProofs.Codes.Lookup.Memory
+import Vive.Core.Optimize.TableScans.Execution
 
 namespace ViveProofs.Codes.Lookup
 
@@ -63,19 +64,10 @@ private def field (v : UInt64) : Slots := #[Library.word v]
 theorem Table.run (w : Table p) (v : UInt64) :
     let cell := w.words[v.toNat]?
     Library.Returns p policy 2 (Machine.frame w.proc (field v)) mem cell.isSome (field (cell.getD v)) mem := by
-  have empty := entry_vacant_locals w.cert.vacant (field v)
-  have read : readArg (field v) (.reg 0) = .ok v := rfl
-  unfold Table.words
-  cases valid : w.cert.table.words[v.toNat]? with
-  | none =>
-    refine ⟨field v,?_,rfl⟩
-    simp [Machine.exec,Machine.advance,Machine.frame,empty,w.cert.load,runOp,read,valid,w.cert.miss,
-      bind,pure,Except.bind,Except.pure]
-  | some t =>
-    refine ⟨field t,?_,rfl⟩
-    simp [Machine.exec,Machine.advance,Machine.frame,empty,w.cert.load,runOp,read,valid,w.cert.hit,
-      bind,pure,Except.bind,Except.pure]
-    rfl
+  let result := (w.words[v.toNat]?).getD v
+  refine ⟨field result,?_,rfl⟩
+  simp only [Machine.frame,entry_vacant_locals w.cert.vacant]
+  exact w.cert.toLookup.exec_key (fuel := 0) v
 
 theorem Kernel.fetch (w : Table p) (site : q.code[pc]? = some (.step (.call w.name [] [i] []) next 82))
     (v : UInt64) (input : (slots a s)[i]! = Library.word v)

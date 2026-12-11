@@ -333,6 +333,11 @@ A partial table has a membership test and a fallback. The planner
 keeps the window to four rows per key. Zero marks a hole. Offsetting a
 real zero payload can widen the row.
 
+For a literal table, the [lookup reader](../Vive/Core/Optimize/TableScans/Lookup.lean)
+checks the load and both returns. The [Reference proof](../Vive/Core/Optimize/TableScans/Execution.lean)
+shows that the worker returns in two steps. It replaces the key with the
+selected word on success and leaves the key in place on refusal.
+
 A local literal table or a packed result table can omit its array when
 every row equals `first + step * index` modulo 2⁶⁴. The
 [progression check](../Vive/Core/Native/Progression.lean) visits each row
