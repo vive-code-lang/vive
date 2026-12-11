@@ -131,6 +131,15 @@ requires each actual slot to satisfy its formal type.
 `conflict_sorted` shows that skipping the sort when starts are already in
 order preserves the result of the full, stable sort and sweep.
 
+On refusal, the checker scans the operands in both directions by window
+start. Each sweep can identify one participant in a conflicting pair.
+The checker takes the earliest participant in source order and looks
+for its first incompatible successor. The
+[diagnostic proof](../Vive/Core/Check/CallTyping/WindowDiagnostics.lean)
+establishes `firstConflict_eq`, which equates this result with searching
+each operand's successors in source order. `firstConflict_none_iff`
+shows that every refused sweep has a witness.
+
 A scoped position also needs its original descriptor. For multiple windows,
 the checker indexes projected formal names only if the callee has a
 position holder. `Proc.projectsPosition_eq` proves this finds exactly the
