@@ -26,11 +26,6 @@ def moves (scope : Scope) (label : String) (i : Instr) : Prop := (jumpTest scope
 
 instance : Decidable (moves s l i) := (jumpTest s l i).decision
 
-def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
-  (s.kind a).descriptor ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
-
-instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
-
 def byteWindow (w : WindowBorrow Nat Arg) : ObjectC.Op :=
   .view w.dst w.source w.start w.count ⟨{size := 1,alignment := 1},.same⟩
 
