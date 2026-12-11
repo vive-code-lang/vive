@@ -53,13 +53,13 @@ def binding? (ts : Array Token) (params : List String) : Option Permit := Id.run
     let head := (ts[i]?.map (·.text)).getD ""
     head == name || head == "{" || params.contains head ||
       (ts[i+1]?.any (·.text == "{") && name.startsWith head)
-  let typed := ts[1]?.any (·.text == ":")
-  unless typed || word 0 "let" do return none
+  let fresh := ts[1]?.any (fun t => t.text == ":" || t.text == ":=")
+  unless fresh || word 0 "let" do return none
   let next := fun i => Logical.Calls.through (ts.size-1) (Logical.Calls.adjacent ts) (i+1)
-  let target := if typed then 0 else next 0
+  let target := if fresh then 0 else next 0
   unless ts[target]?.any (fun t => t.text == "{" || Identifier.valid t.text) do return none
   for k in [target+1:ts.size-1] do
-    unless ts[k]!.text == (if typed then ":=" else "=") do continue
+    unless ts[k]!.text == (if fresh then ":=" else "=") do continue
     if Logical.Layout.Line.functionBinding ts k || word (k+1) "fn" ||
         (word (k+1) "move" && word (next (k+1)) "fn") then return some (word target)
   return none

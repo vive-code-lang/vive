@@ -3243,7 +3243,7 @@ private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.
 You can make a local function private too. Declare `local read` and
-define `let read = fn => value` in the fragment. Call `read()?` there
+define `read := fn => value` in the fragment. Call `read()?` there
 or from another local function. To handle refusal, use `if try read(result)`.
 The caller's own `read` stays in scope in the caller's block.
 `isolated` and `permit` check the same local function and its captured inputs.
