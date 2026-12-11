@@ -2,6 +2,7 @@
 import Vive.Core.Check.Refusals
 import Vive.Core.Declarations.Linked
 import Vive.Core.SourceScope
+import Vive.Core.SSA.Signatures
 
 namespace Vive.Compiler.Correspondence.Frame
 open Core
