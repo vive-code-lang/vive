@@ -105,13 +105,6 @@ def PrefixPlan.sharedPublication : PrefixPlan → Bool
   | .packed scan => (scan.output matches .modular (.predicate _) .. | .modular (.constant _) ..)
   | .ordered => true
 
-def prefixBinary (op : Bin) (x y : Nat) : Bool :=
-  match op with
-  | .add | .sub | .mul | .band | .bor | .xor => true
-  | .shl => decide (y < 32)
-  | .shr => decide (x < UInt32.size ∧ y < 32)
-  | _ => false
-
 /-- A packed bitwise scan consumes one cell, combines it with its previous
     state and stores the new cell, optionally XORed with an invariant word.
     Only the final store test may depend on the carried state. -/
