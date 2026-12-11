@@ -2,7 +2,7 @@
 import ViveProofs.Cost.NativeLayout.Separate
 import ViveProofs.Cost.NativeLayout.Edges
 import Vive.Core.KeyLower.Provenance
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 
 /-! C layout construction for a lexical graph and its selected workers. Source declaration forms and the checked vtable slots eliminate all cycles of native declaration requirements. -/
 namespace ViveProofs.Cost.NativeLayout
