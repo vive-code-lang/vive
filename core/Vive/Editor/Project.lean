@@ -54,7 +54,8 @@ open Identifier (short)
 
 def load (args : Array String) : IO Project := do
   let script := (← IO.appDir) / "../../../tools/packages/editor.py"
-  let result ← IO.Process.output {cmd := "python3",args := #[script.toString] ++ args}
+  let python := (← IO.getEnv "VIVE_EDITOR_PYTHON").getD "python3"
+  let result ← IO.Process.output {cmd := python,args := #["-I",script.toString] ++ args}
   unless result.exitCode == 0 do throw (IO.userError result.stderr)
   return {packages := ← IO.ofExcept ((Json.parse result.stdout).bind fromJson?)}
 
