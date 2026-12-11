@@ -212,7 +212,11 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     if !p.procs.any (fun q => !q.decl.childWindows.isEmpty) then return {}
     Slices.index (← Frontend.declarations (← modules.get)).program
   let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files names file
-  let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files names file
+  let pending := indexDocuments files.frames.toList fun file unit =>
+    let imports := files.frameImports.getD file {}
+    let env := (Source.FrameInterface.ofModule unit.unit).map imports.includeProvider
+    let values := Thunk.mk fun _ => mixedSources files names file
+    (unit,env,values)
   let docs := indexDocuments files.texts fun file text =>
     let prepared := files.preparedFrames.getD file {}
     if prepared.headers.isEmpty && !Source.hasEmbedded text then none else
@@ -229,11 +233,9 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
       if let some module := values[origin]? then
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
-      if let some unit := files.frames[origin]? then
-        let imports := files.frameImports.getD origin {}
-        let env := imports.includeProvider (← Source.FrameInterface.ofModule unit.unit)
-        if let some source ← frameSource layouts env unit origin target scope.types resolve then return some source
-        let some module := mixed[origin]? | missing
+      if let some doc := pending[origin]? then
+        let (unit,env,module) := doc.get
+        if let some source ← frameSource layouts (← env) unit origin target scope.types resolve then return some source
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let some doc := docs[origin]?.bind Thunk.get | return none
