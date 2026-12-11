@@ -283,6 +283,9 @@ private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) : Repl
           result := relevant.foldl (fun a u => a.remember c u) result
     return result
 
+private def Replay.record (extra : Replay p) (uses : Array Demand) : Replay p :=
+  {extra with known := uses.foldl (fun ks u => ks.insert (u.pc,u.high,u.low)) extra.known}
+
 /-- Replay once per original slice for new query sites. Remember strongest
     bounds and misses, retaining no additional certificates. -/
 def Plan.atSites (plan : Plan p) (uses : Array Demand) : Plan p := Id.run do
@@ -291,8 +294,7 @@ def Plan.atSites (plan : Plan p) (uses : Array Demand) : Plan p := Id.run do
   let needed := uses.filter fun u => !extra.known.contains (u.pc,u.high,u.low) &&
     !lacksExtent plan u.high u.width && !basic.proves u
   if needed.isEmpty then return plan
-  let known := needed.foldl (fun ks u => ks.insert (u.pc,u.high,u.low)) extra.known
-  return {plan with answers := extra.query needed plan.answers, additional := some {extra with known}}
+  return {plan with answers := extra.query needed plan.answers, additional := some (extra.record needed)}
 
 /-- For a fixed set of query sites, remember the strongest answer from
     every slice tracking each pair. A missing or narrower answer then
@@ -309,13 +311,13 @@ private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : 
     edges := edges+part.projectedEdges
     visits := visits+part.visits
     for c in part.certificates do
-      answers := (if closedDemands then uses else batch.uses).foldl (fun a u => a.remember c u) answers
+      answers := uses.foldl (fun a u => a.remember c u) answers
   return {
     answers
     replayCount := slices.size
     projectedEdges := edges
     visits := visits
-    additional := if closedDemands then none else some (replay p (Thunk.pure slices))}
+    additional := if closedDemands then none else some ((replay p (Thunk.pure slices)).record uses)}
 
 /-- Propagate on the single forward incoming edge of a block, retaining facts
     about values its consumer needs. Joins start from the empty conjunction.
