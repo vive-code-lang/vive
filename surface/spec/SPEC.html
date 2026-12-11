@@ -194,10 +194,12 @@ The callee has made no edits and its fresh result slots are vacant.
 If the callee enters and then refuses, it can leave declared partial
 results. A named destination can receive one. An unnamed result must
 permit forgetting, and its slot is vacant when the refusal handler runs.
-A bare <code>..</code> can forward inputs to this call. A typed constructor such as
-<code>Row(a,b)</code> and a numeric expression such as <code>min(a,b)</code> supply values
-here too. Invocation policies, explicit outcome edges, and calls that
-supply complete frame destinations select ordinary statements.
+A bare <code>..</code> can forward inputs to this call. Typed constructors such as
+<code>Row(a,b)</code>, numeric operations such as <code>min(a,b)</code> and <code>fma(a,b,c)</code>,
+code masks and floating <code>static(...)</code> expressions can supply the
+result under the same rules as a written <code>return</code>. Invocation policies,
+explicit outcome edges and calls with complete frame destinations select
+ordinary statements.
 A conditional success can use a return rule. Other explicit exits use
 <code>return</code> or <code>fail</code>. Evaluation, refusal and cleanup follow the ordinary
 exit rules. <a href="../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean">Located tail result</a> · <a href="../../core/tests/integration/source_forms/logical_calls/results.py">Executable cases</a></p>
@@ -2895,7 +2897,8 @@ logical-cleanup = ( &quot;drop&quot; | &quot;clear&quot; ), CORE-NAME, { &quot;,
 static-bytes = &quot;static&quot;, &quot;bytes&quot;, CORE-NAME, [ &quot;as&quot;, CORE-NAME ] ;
 (* One initializer supplies the same value to every name in its group. *)
 logical-local = ( CORE-NAME | family-name ), [ &quot;?&quot; ], { CORE-NAME }, [ &quot;:&quot;, frame-word ], [ &quot;=&quot;, logical-value ] ;
-logical-locals = &quot;let&quot;, ( &quot;..&quot;, CORE-NAME | logical-local, { &quot;,&quot;, logical-local } ) ;
+logical-locals = &quot;let&quot;, ( &quot;..&quot;, CORE-NAME | logical-local, { &quot;,&quot;, logical-local } )
+               | &quot;view&quot;, CORE-NAME, [ &quot;:&quot;, frame-word ], &quot;:=&quot;, logical-value ;
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ &quot;else&quot; ], &quot;if&quot;, logical-condition, &quot;then&quot;, logical-line ;
 logical-alternate = &quot;else&quot;, logical-line ;
@@ -7634,6 +7637,13 @@ fn checked_amount(val detail:Detail) -&gt; amount:word ! amount
   guard detail.ready
 </code></pre>
 <p>In the caller, <code>row = group.rows[index]</code> yields a borrowed <code>Row</code>. An index outside <code>group.rows.len</code> takes the current refusal continuation. <code>row.label == needle</code> compares complete byte strings, including embedded zeros. <code>amount = checked_amount(row.detail)?</code> passes the borrowed detail to the helper. Both exits publish <code>amount</code> because the assignment precedes the guard and the signature includes <code>amount</code> on both sides of <code>!</code>. The <code>ready</code> field selects the exit. <a href="../../core/tests/integration/checked_optimizer/member_fields.vive">Declarations</a> · <a href="../../core/tests/integration/checked_optimizer/members.vive">Caller</a></p>
+<p>In a logical procedure, <code>view row := group.rows[index]</code> and
+<code>view rows:Row[] := group.rows</code> each bind one host descriptor. The
+optional <code>view</code> marker requires a host record or a host slice. A
+declaration reads its initializer at that point in the procedure.
+If <code>view</code> names the first of two destinations, write a comma as in
+<code>view, size := pair()?</code>. To initialize both names from one typed value,
+write <code>let view x:T = value</code>.</p>
 <p>Binding <code>rows := group.rows</code> and then <code>saved := rows</code> copies the borrowed
 descriptor. Both names refer to the same backing and are subject to the
 same callback invalidation. <a href="../../core/tests/integration/checked_optimizer/host_callbacks.vive">Copied slice</a></p>
