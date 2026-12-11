@@ -2442,8 +2442,11 @@ After its parameters, a statement fragment may list private names
 separated by spaces or commas. Each expansion gets fresh names. A
 `local key` declaration replaces `key` and `{key}` in the fragment's
 own lines. When `key` names a private place, the bare member in
-`row.key` or `Code::key` keeps its literal spelling. This rule
-excludes parameters and explicitly composed names. An enclosing
+`row.key` or `Code::key` keeps its literal spelling. In a call,
+`key: key` labels the private value with its authored name. In a
+declaration, `key:word` types the private place.
+[Private names and labels](../../proofs/lean/ViveProofs/Parser/Family/Fragment/Locals.lean)
+This rule excludes parameters and explicitly composed names. An enclosing
 static binder of that same private name can supply a member name in its
 scope. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its
@@ -4599,9 +4602,9 @@ the record. Construct it with `Interval(lo, hi)` and read
 A public, unmarked record whose fields all use unshadowed `word`,
 `bool` or integer widths is available to both value and place
 functions. For example, if `types` exports
-`pub record Count { value:word; }`, a client of `import types as t;`
-can read `c.value` from `c := t.Count(n);` in a value function.
-In a place function, write `let c:t.Count = t.Count(n);` and
+`pub record Count { value:word; }`, import it with `import types as t;`
+and construct it with `c := t.Count(n);`. A value function can
+`return c.value;`. A place function can consume `c` with
 `unpack(c, out);`. The place declaration preserves field order and
 has the ordinary record permissions. The rule also applies through
 a package interface. Layout modifiers, field markers and nominal
@@ -6309,6 +6312,9 @@ lenders. Given `signature Loan data:ref<word>` and
 `fn(..Pair) => &left.data` or put `return &left.data` in a block
 after `fn(..Pair) =>`. If the method takes `..Pair`, its inherited
 input names include the same qualified paths in both body forms.
+An input group of the method shadows the enclosing group of the same name.
+For example, the method can borrow `left.box.data` while its caller uses
+`left.box` as a word.
 [Renamed inputs and result loan](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 #### Inspecting a checked declaration

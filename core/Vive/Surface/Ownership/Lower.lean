@@ -253,13 +253,15 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
 /-- A split provider already branches and supplies the fields of each alternative.
     Consume those edges directly for an immediate match. A first-class or stored
     variant keeps its normal representation and uses Core's consuming match. -/
-private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (ty : Ty) :
-    Emit (Array Arm) := do
+private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (ty : Ty)
+    (bindWords := true) : Emit (Array Arm) := do
   let c ← read
   if let .call name args := expr then
     if let some p := c.providers[name.text]? then
+      -- A pattern copies and releases fresh word outputs. An immediate
+      -- Result can forward places directly only when there are none.
       if p.stored.isNone && p.ownerViews.isEmpty && !p.formals.any (·.ty.isMemoryView) &&
-          !c.ownerOperands.contains name.toSite.key then
+          !c.ownerOperands.contains name.toSite.key && (bindWords || !needsWordRelease p) then
         let values ← args.mapM eval
         transferArgs name.text values
         let yes ← fresh; let no ← fresh
@@ -399,10 +401,9 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
 
 /-- Consume an owning Result. On refusal, returnError validates and
     copies the error before running the remaining marked finalizers. -/
-private def openResult (publish : Site → Value → Emit Unit) (s : Site) (ty : Ty)
-    (source : Value) : Emit (Array String) := do
-  removeDuty source.operand
-  let arms ← destruct s ty source.operand
+private def openResult (eval : Expr → Emit Value) (publish : Site → Value → Emit Unit)
+    (s : Site) (ty : Ty) (expr : Expr) : Emit (Array String) := do
+  let arms ← openMatch eval s expr ty (bindWords := false)
   mark s arms[1]!.label
   returnError publish s (Value.ofOperands arms[1]!.fields[0]!.places)
   mark s arms[0]!.label
@@ -421,7 +422,7 @@ def propagate? (eval : Expr → Emit Value) (publish : Site → Value → Emit U
     let failed := fun (site : Site) (result : Value) =>
       returnError publish site (Value.ofOperands (result.tail.extract 0 (c.types.width bad)))
     return ← Aggregate.propagate? eval failed tok e
-  let values ← openResult publish s ty (← eval e)
+  let values ← openResult eval publish s ty e
   guardPayload s good values
   return some (Value.ofOperands values (kindOf c.types good))
 
@@ -443,7 +444,7 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
       return some true
   | .usingOwner policy n e =>
     let some resultTy@(.result good _) ← typeOf? e | problem n.toSite "S_SCOPE" "expected an acquisition Result"
-    let owner ← openResult publish e.site resultTy (← eval e)
+    let owner ← openResult eval publish e.site resultTy e
     bindOwner n good owner[0]! (FailurePolicy.ofString? policy.text)
     return some true
   | .bind n _ e =>

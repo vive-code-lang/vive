@@ -99,9 +99,9 @@ function `count` packs and unpacks a separate `Counter`.
 You can import value types from a module that only declares domains,
 records or sums. A public record of built-in widths, such as
 `pub record Count { value:word; }`, works in both kinds of function.
-After `import types as t;`, a value function can write
-`c := t.Count(n); return c.value;`. A place function can write
-`let c:t.Count = t.Count(n); unpack(c, out);`.
+After `import types as t;`, write `c := t.Count(n);` in either
+function. A value function can `return c.value;`. A place function
+can consume `c` with `unpack(c, out);`.
 
 <!-- vive:run -->
 ```sh
@@ -3810,10 +3810,13 @@ Each call inside `static expand` gets its own locals and typed inputs,
 even when two rows have the same value. Pass an enclosing accumulator
 by name to update the same place on every row.
 Inside the fragment, `saved = row.saved` reads the field into a
-private place. `Code::saved` also keeps its member name. A template
-parameter or an enclosing static binding still supplies its value
-in a selector. To keep bare `saved` literal everywhere,
-list `local .. {saved}` and use `{saved}` for the private name.
+private place. `Code::saved` also keeps its member name. In
+`value(saved: saved)?`, the first `saved` names the callee's input and
+the second reads the private place. The same rule applies in
+`maskof(Code saved: saved)`. A template parameter or an enclosing
+static binding still supplies its value in a selector. To keep bare
+`saved` literal everywhere, list `local .. {saved}` and use `{saved}`
+for the private name.
 Inside `static expand {i} in ..count`, use `{saved}{i}` to name one
 private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
@@ -3841,6 +3844,9 @@ You can also splice a signature in the list. If `Pair` supplies
 `left.data` and `right.data`, write `fn(..Pair) => &left.data`.
 If the method already takes `..Pair`, you can omit the input list
 and use `left.data` in either an expression or a block.
+An input group of the method shadows the enclosing group of the same name.
+For example, the method can borrow `left.box.data` while its caller uses
+`left.box` as a word.
 Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.

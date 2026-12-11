@@ -170,4 +170,67 @@ theorem takeNamed_order {live after : Live} {ls e p q}
     exact consume_order done
   · cases ok
 
+private theorem retained_of_same {xs ys : List Duty}
+    (same : sameState xs ys) (borrowed : ys.all Duty.retained) : xs.all Duty.retained := by
+  induction xs generalizing ys with
+  | nil => rfl
+  | cons x xs ih =>
+    cases ys with
+    | nil => contradiction
+    | cons y ys =>
+      change ((x == y) && sameState xs ys) = true at same
+      change (y.retained && ys.all Duty.retained) = true at borrowed
+      change (x.retained && xs.all Duty.retained) = true
+      simp only [Bool.and_eq_true_iff] at same borrowed ⊢
+      refine ⟨?_, ih same.2 borrowed.2⟩
+      have agrees := (Bool.and_eq_true_iff.mp same.1).2
+      change (x.custody == y.custody) = true at agrees
+      unfold Duty.retained at borrowed ⊢
+      cases a : x.custody <;> cases b : y.custody <;> simp [a,b] at * <;> contradiction
+
+/-- An accepted exit restores the borrowed stack. Only failure can leave
+    owed duties. The plan records every one in stack order. -/
+theorem exit_order {s live failure message p q}
+    (borrowed : c.expected.all Duty.retained)
+    (ok : (checkExit c s live failure message).run p = .ok ((),q)) :
+    let owed := live.stack.filter (not ∘ Duty.retained)
+    sameState (live.stack.filter Duty.retained) c.expected ∧
+      (owed ≠ [] → failure = true ∧ (∀ d ∈ owed, d.policy.isSome) ∧
+        q.failures[s.key]? = some ⟨owed.toArray⟩) := by
+  dsimp only
+  unfold checkExit at ok
+  rw [List.partition_eq_filter_filter] at ok
+  dsimp only at ok
+  split at ok
+  · rename_i same
+    have all := List.all_eq_true.mp (retained_of_same same borrowed)
+    rw [List.filter_eq_self.mpr all]
+    have empty : (live.stack.filter (not ∘ Duty.retained)) = [] :=
+      List.filter_eq_nil_iff.mpr (fun x h => by simp [all x h])
+    simp [empty,same]
+  · split at ok
+    · rename_i passing
+      simp only [Bool.not_eq_true, Bool.and_eq_true_iff, List.all_eq_true] at passing
+      cases ok
+      refine ⟨passing.1.2, fun _ => ⟨passing.1.1,passing.2,?_⟩⟩
+      simp [Std.HashMap.getElem?_insert]
+    · cases ok
+
+/-- On refusal after a successful transfer, the original owed stack
+    splits into the transferred prefix and the marked cleanup suffix. -/
+theorem transfer_failure {s ls operands p q r} {before after : Live}
+    (borrowed : c.expected.all Duty.retained)
+    (move : (transfer c ls before operands target).run p = .ok (after,q))
+    (leave : (propagateExit c s after).run q = .ok ((),r)) :
+    let owed := after.stack.filter (not ∘ Duty.retained)
+    ∃ taken, before.stack.filter (not ∘ Duty.retained) = taken ++ owed ∧
+      sameState (before.stack.filter Duty.retained) c.expected ∧
+      (owed ≠ [] → (∀ d ∈ owed, d.policy.isSome) ∧
+        r.failures[s.key]? = some ⟨owed.toArray⟩) := by
+  obtain ⟨front,rest,start,finish,_⟩ := transfer_order c target move
+  obtain ⟨kept,recorded⟩ := exit_order c borrowed leave
+  refine ⟨front.filter (not ∘ Duty.retained), ?_, ?_, fun remaining => (recorded remaining).2⟩
+  · simp [start,finish,List.filter_append,List.filter_filter]
+  · simpa [start,finish,List.filter_append,List.filter_filter] using kept
+
 end Vive.Surface.Ownership.Check

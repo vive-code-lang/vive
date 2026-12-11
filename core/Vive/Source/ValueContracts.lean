@@ -56,9 +56,10 @@ def sharedTargets (p : Surface.Frontend) (targets : Std.HashMap String String) :
       types.privateCarriers.contains sig.result.spelling ||
         sig.params.any fun (_,t) => types.privateCarriers.contains t.spelling
 
-def frameGraph (graph : ModuleGraph) (provider : Option Surface.Provider.Catalog := none) :
+/-- Lower value bodies beside the same pending declarations used to
+    select imports from the provider catalog. -/
+def lowerFrameValues (graph : ModuleGraph) (places : Surface.Frame.Pending) (provider : Option Surface.Provider.Catalog) :
     Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
-  let places := frameRoot graph
   unless graph.checksValues do
     return (graph.root,places,none)
   let (linked,targets) := valueCalls graph
@@ -67,6 +68,9 @@ def frameGraph (graph : ModuleGraph) (provider : Option Surface.Provider.Catalog
   let values ← p.lowerLinked (sharedTargets p targets)
   let unit := {places.unit with declarations := places.unit.declarations ++ values.unit.declarations}
   return (graph.root,{places with unit},some p)
+
+def frameGraph (graph : ModuleGraph) (provider : Option Surface.Provider.Catalog := none) :=
+  lowerFrameValues graph (frameRoot graph) provider
 
 def frameWithValues (path source : String) (file : Option String) :
     Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
