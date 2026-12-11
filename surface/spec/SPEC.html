@@ -273,7 +273,11 @@ only. The label names the callee's member. Each component is a field
 name and can use a contextual word such as <code>view</code>. After a source group,
 <code>score(..first, ..second, right.x: c)?</code> and
 <code>score(..first, ..second, x: c)?</code> both replace the first member of
-the second group. After several source groups expand, the last
+the second group. In <code>score(..first ..second right.x: c)?</code>,
+the second <code>..</code> is separate from <code>first</code> and attached to <code>second</code>,
+so it starts another group. A trailing <code>..</code> as in <code>..first..</code> or
+<code>..first ..,</code> still requests lexical fallback.
+After several source groups expand, the last
 fixed group can be followed by ordinary positional operands and
 an ordered named suffix. Labels immediately after the group
 override its members first. For a later input with the same short

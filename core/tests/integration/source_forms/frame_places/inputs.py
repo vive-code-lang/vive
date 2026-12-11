@@ -46,7 +46,7 @@ private fn adjusted ..left:Point ..right:Point =>
   if left.x == 2 return score(..left, ..right, right.x: 7)?
   return score(.., right.x: 3)?
 private fn handled ..a:Point ..b:Point =>
-  if try score(..a, ..b, right.x: 7, total: n, code: why)
+  if try score(..a ..b right.x: 7 total: n code: why)
     return n
   return why
 fn routed seed => handled(seed, 2, 3, 4)?

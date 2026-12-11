@@ -524,6 +524,10 @@ belongs to the projection from `packet.data`. To follow the bare range
 with a positional value, write `count(.., n)?`. Use commas around
 compound operands, as in `count(..packet, limit: n + 1)?`.
 
+For two signature groups, write `score(..a ..b)?` or
+`score(..a, ..b)?`. The space before `..b` starts a new operand.
+Keep a fallback marker with its source, as in `..a..`.
+
 To pass the same literal to several inputs, write `..3` or `..0`.
 For a method with four scalar inputs, `pair.score(..3 5)?` means
 `pair.score(3, 3, 3, 5)?`. Vive checks each `3` against its own
