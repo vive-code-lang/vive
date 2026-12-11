@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from surface.tools import edit, native_frontend
 from surface.tools.authored_source import SourceLines
+from surface.tools.native_driver import CORE, ROOT
 
 
 class _Call(NamedTuple):
@@ -211,11 +212,10 @@ class StudyAdapter:
 
 @contextmanager
 def study_adapter(executable=None):
-    root = native_frontend.ROOT
-    fixture = root / 'surface/tests/editing/diagnostic-islands/Snapshot.lean'
+    fixture = ROOT / 'surface/tests/editing/diagnostic-islands/Snapshot.lean'
     command = ([Path(executable).resolve(strict=True)] if executable is not None else
                ['lake', 'env', 'lean', '--run', fixture])
-    with subprocess.Popen(command, cwd=root / 'core', stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    with subprocess.Popen(command, cwd=CORE, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           text=True, encoding='utf-8') as process:
         if process.stdout.readline().strip() != '{"ready":1}':
             raise RuntimeError('diagnostic adapter did not send the ready record')
