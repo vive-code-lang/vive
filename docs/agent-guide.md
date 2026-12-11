@@ -10,7 +10,7 @@ From the checkout root run `./dev build` with Python 3.11+, Clang and elan’s `
 
 | Task | Source |
 | --- | --- |
-| Bytes, typed rows, owners or several results | Indented `fn`, public unless `private` |
+| Bytes, typed rows, owners or several results | Indented `fn` or `pub fn`, `private fn` for helpers |
 | Bounded calculations and tagged values | `module name;`, braced value functions, explicit `pub` |
 | Typed module with exported procedures | `module name;`, braced `pub fn` with place contracts |
 | Exact slots, instructions, exits or scheduling | Physical `proc` with explicit continuations |
@@ -154,7 +154,7 @@ At joins, read only places live on every incoming path. Restore loans and owners
 
 `std/bitmap.vive` has `bitmap_exchange(edit words, bit, value, base)?`. It checks the index in `mutview<word>`, stores `value != 0` and returns the old bit. Base counts words, default 0.
 
-`&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate at least two, left to right. `pick := if early then a else b` infers a shared signed or floating type. Annotate ambiguous literals or endpoints, e.g. `lo:i16 := i16.min`.
+`&&`, `||` and `if test then x else y` skip unselected operands. `min` and `max` evaluate at least two, left to right. `pick := if early then a else b` infers a shared signed or floating type. `delta := -2` defaults to i64. Annotate narrower endpoints, e.g. `lo:i16 := i16.min`.
 
 By default `+ - *`, unary minus and shifts check their results. Zero divisors refuse. Signed division truncates toward zero, arithmetic right shift rounds down. Signed minimum divided by −1 overflows. Remainder succeeds with zero. Parenthesize masks and comparisons. `& | ^` operate on bits, `!` negates a condition. Compare signed and unsigned in a common domain.
 
@@ -241,7 +241,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | `invoke parse src y else bad` | Jump to `bad:` on refusal. |
 | `invoke parse src y -> good, bad` | Name both continuations. `either` joins compatible states. |
 
-A **result call** supplies live inputs. A **frame call** lists all parameters including each `?slot` in position, then fresh success and failure places. Shared places occur once. You can name trailing places in order, e.g. `if try read(x, value: n, code: why)`.
+A **result call** supplies live inputs. A **frame call** supplies parameters including `?slot`, then fresh places from `->` and `!`. Shared places occur once. With `if try read(x, value: n, code: why)`, omitted live inputs take defaults.
 
 `bounds.vive`
 
@@ -272,9 +272,9 @@ In `following`, overflow propagates. A bad window or read yields 256. **Window f
 
 ### Evaluate once, publish deliberately
 
-Result calls snapshot scalars left to right. Frame calls use live places after evaluating arguments. Save earlier values before edits.
+Result calls save scalars left to right. Frame calls pass live places after evaluating arguments. Save earlier values before edits.
 
-Tuple assignment stages values. Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Separate compound expressions with commas. `set r(...)` writes sequentially. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals before committing or publish progress on both exits.
+Swap with `a b = b a` or `r.x, r.y = r.y, r.x`. Tuples stage values. `set r(...)` writes in sequence. In `x y := f(a)?, g(b)?` edits by f survive g’s refusal. Validate in locals or publish progress on both exits.
 
 ### Branches and iteration
 
@@ -466,7 +466,7 @@ fn example(): word
   return checksum(buf[..used])?
 ```
 
-`field` advances after reading. `checksum` rejects truncation or trailing bytes, yields 0 for `hex:0000` and 154 for encoded “OK”. `encode` checks width and extent before writing. Keep buffers disjoint.
+Reads and windows check bounds. `field` advances last, so refusal preserves `pos`. `checksum` rejects truncation or trailing bytes, yields 0 for `hex:0000` and 154 for encoded “OK”. `encode` checks width and extent before writing. Keep buffers disjoint.
 
 ### Return a window, preserve its origin
 
@@ -625,7 +625,7 @@ fn check_quote(src expected:bytes): word
 
 | Type in a logical signature | Storage and operations |
 | --- | --- |
-| `T[N]` = `array<T,N>` | Fixed inline array. Initialize together. Separate compound elements as `[x, -y]`. `a:u32[3] := [3 5 8]`. |
+| `T[N]` = `array<T,N>` | Fixed inline. `ids := [3 5 8]` gives `word[3]`. Type narrower elements explicitly. Separate expressions as `[x, -y]`. |
 | `T[]` = `slice<T>` | Shared slice. Use `rows:Row[]` to return `&rows[i]`. `&T[]` references the descriptor. |
 | `view<T>`, `mutview<T>` | Shared or exclusive view of contiguous, representable native objects. `.len` is elements, `.stride` bytes per element. |
 | `span` | Borrowed sequence of words. |
@@ -659,7 +659,7 @@ fn shift(edit rows:mutview<Point>, dx:i16)
     p.x += dx
 
 fn shifted(dx:i16): word
-  ps:Point[2] := [Point(0, -2), Point(4, 3)]
+  ps := [Point(0, -2), Point(4, 3)]
   shift(edit ps, dx)?
   return distance(ps)?
 ```
@@ -714,7 +714,7 @@ fn nonempty_blocks(src:bytes width:word): word
   return hits
 
 fn locate(val key:word) -> pos found:word
-  values:word[4] := [2 5 5 9]
+  values := [2 5 5 9]
   return slice_binary_search(edit values[..], &key)?
 ```
 
@@ -748,7 +748,7 @@ fn order(edit rows scratch:mutview<Event>)
   rank(..)?
 
 fn stable(): word
-  r:Event[3] := [Event(2 0 0), Event(1 5 1), Event(1 5 2)]
+  r := [Event(2 0 0), Event(1 5 1), Event(1 5 2)]
   s:Event[3] := ..0
   order(edit r[..], edit s[..])?
   return 100*r[0].source + 10*r[1].source + r[2].source
@@ -919,7 +919,7 @@ Bind `n := src.len` before `buffer.init dst n ?`. A refused put keeps its offer.
 
 ## 9. Use the standard collections
 
-**Standalone** `imports std/NAME` searches locally then in the installed library. Group paths as `imports helper sub/rows std/ascii`. In **packages**, put `std = { modules = ["NAME"] }` under `[dependencies]` and **remove corresponding imports**. Loading both ways can duplicate templates (“ambiguous collection”). Named, word and generic collections differ in signature.
+**Standalone** `imports std/NAME` searches locally then in the installed library. Group paths as `imports helper "my files/rows.vive"`. In **packages**, put `std = { modules = ["NAME"] }` under `[dependencies]` and **remove corresponding imports**. Loading both ways can duplicate templates (“ambiguous collection”). Named, word and generic collections differ in signature.
 
 ### Vector and set
 
@@ -937,7 +937,7 @@ fn distinct(input:word[]) -> values:Vector<word>
   return move out
 
 fn last(): word
-  input:word[5] := [6 6 2 4 2]
+  input := [6 6 2 4 2]
   using xs := distinct(input)?
   guard xs.len == 3
   return vector_pop(edit xs)?
@@ -1127,7 +1127,7 @@ Groups flatten in declaration order. `source.origin` selects one input, `..sourc
 | `lo hi := ..r` | Copy by field name. |
 | `a b c := each [x y z] * 2` | Evaluate once per destination in order. |
 
-In parentheses, trailing ordinary or `val` integer groups accept literal defaults. In `fn f(x:word, a b:u8=1)` omit b or both. Name later inputs in order. `f(x, b: 9)?` uses default a even if a is in scope. `f(x, .., b: 9)?` forwards a. In `-> kind:word, width flags:word=0` omit flags or both width and flags. Supply every frame slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
+Trailing read or `val` integers can default to literals. For `fn f(x:word, a b:u8=1)`, `f(x, b: 9)?` uses the default 1 for a. `f(x, .., b: 9)?` prefers the caller’s a. Keep named arguments in order. In `-> kind:word, width flags:word=0` omit flags or both defaulted outputs. Positional physical calls supply every slot. `each [x y] + each [p q]` pairs equal-length columns. Effects survive refusal.
 
 Call `fn Run_size(r:Run) -> word` as `r.size()?`. `all [a b c].size()? >= n` and `any [a b c].flag` stop when decided. A reached method can refuse.
 
@@ -1470,7 +1470,7 @@ module squares;
 pub domain Count = 0..10;
 pub domain Total = 0..385;
 
-square(n:Count) -> Total {
+square(n) {
     x := Total(n);
     return x * x;
 }
@@ -1497,7 +1497,7 @@ Expect `{"status":"ok","value":385}`. Input 11 prints `{"status":"trap"}` and ex
 - Domains are nominal even at equal bounds. `type Price = Amount;` aliases Amount. Inputs, casts `T(x)` and arithmetic trap outside bounds. Literals inherit their domain.
 - Widen before arithmetic, narrow once. In `Out(Wide(x) * Wide(rate) / scale)`, size Wide for the product plus any rounding bias.
 - `i < n` keeps `i + 1` in Count. `Total(n * n)` traps before widening at n=4. At n=10 the sum fits exactly.
-- Arithmetic and shifts check results. Signed division truncates toward zero. `& ^ |` operate on bits. `+% -% *% <<% >>%` wrap full-domain unsigned words. Masked shifts use counts modulo 64. Conditions require `Bool` (`if n != 0 { ... }`). Combine with `!`, `&&`, `||`.
+- Arithmetic and shifts check results. Signed division truncates toward zero. `& ^ | ~` act on bits. `~u8(x)` flips eight bits. Named unsigned domains use 64. `+% -% *% <<% >>%` wrap full-domain unsigned words. Masked shifts use counts modulo 64. Conditions require `Bool` (`if n != 0 { ... }`). Combine with `!`, `&&`, `||`.
 - Bind with `x := expr;` or `x:T := expr;`, assign with `x = expr;` or `row.total += cost;`. `if ... then ... else ...` evaluates one arm. Statements use braces, `break;`, `continue;`, `return expr;`. `for i in 0..n { ... }` evaluates n once. For nonzero starts use `while ... { ... }`.
 
 ### A refused operation, a tagged error and a trap are different
@@ -1536,7 +1536,7 @@ pub display(a b:N) -> N => match step(a, b) {
 ```vive
 module choices;
 domain N = 0..99;
-record Pair { low:N; high:N; }
+record Pair { low high:N; }
 sum Choice { Empty, Both(Pair) }
 
 ordered(a b:N) -> Choice => if a > b then Empty() else Both(Pair(a, b));
@@ -1552,7 +1552,7 @@ pub distance(a b:N) -> N {
 }
 ```
 
-Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Disambiguate with `chosen:Choice := Choice.Both(Pair(a,b));`. Scalar generics use `larger[T](a b:T) -> T => if a > b then a else b;`. Private helpers can omit types inferred from callers and bodies, including copyable records and tagged values. Give predicates a concrete operand type.
+Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Disambiguate with `chosen:Choice := Choice.Both(Pair(a,b));`. Scalar generics use `larger[T](a b:T) -> T => if a > b then a else b;`. Private helpers infer copyable types from uses. Above, `square` takes Count and returns Total. Annotate ambiguous constructors and predicate operands.
 
 ## 14. Borrow data and bind operations in value modules
 
@@ -1706,7 +1706,7 @@ pub fn length(src:bytes) -> n:word {
 
 `verify` issues a Body for a complete version-1 frame. `pack` and `unpack` transfer descriptors with their origin. End loans before editing or freeing storage. Borrowing a local’s owned field borrows the **local**.
 
-**Primitives take slots or literals.** Stage `size = end - start;` before `bytes.window(out, src, start, size)?;`. Update with `n += 1;`. Guard a bounded value function’s inputs before `invoke bounded(x, result)?;`.
+In a braced `proc`, try `a b:u8 := 0;`. **Primitives take slots or literals.** Stage `size = end - start;` before `bytes.window(out, src, start, size)?;`. Update with `n += 1;`. Guard a bounded value function’s inputs before `invoke bounded(x, result)?;`.
 
 `ref<T>@a|b` lists **possible** lenders. Keep both live. For two **required** roots declare `private record Side anchored bytes length:word` and `private record Pair paired left right left right:Side`. Roles precede fields. With `x:Side@a` and `y:Side@b` use `pack pos x y` for `pos:Pair@a&b`. Pass both roots in order as bare slots. `anchored Store via file` identifies storage within a particular store. Validate contents before packing receipts.
 
@@ -1757,7 +1757,7 @@ Physical `mul`, `sub`, `add` wrap. Reject a nonzero high product and insufficien
 
 For `type Rows = owner[4]`, `locals p:array<Rows,prefix>` owns a prefix. `array.begin p` starts empty, `array.open p rows` takes a full array. `prefix.put p item` appends, `prefix.take p item` pops, `prefix.exchange p i item` swaps, `array.close rows p` takes a full prefix. Handle refusal with `else label` and operands retained. `drop p` disposes its elements.
 
-In `(val x y:word, a? b?:word)` type and mode cover a group, vacancy only one slot. Use `in` for untyped slots, frame references or grants. `in x y:word` leaves x vacant. `=` preserves **liveness**. Values can change. Delay success-only writes.
+In parentheses, type and `val` cover a group, `?` one slot. Use `in` for untyped slots, frame references or grants. `in x y:word` leaves x vacant. `=` preserves **liveness**. Values can change. Delay success-only writes.
 
 - `bytes.len n src` counts octets. `bytes.load x src i ?` and `bytes.store dst i x ?` access one. `bytes.read x src i u32be ?` and `bytes.write dst i u32be x ?` use byte offsets. Stores check extent and value first.
 - `owner.new data n ?` allocates n words. `owner.store data i x ?` writes a word. Read with `owner.load x data i ?` or `ref.load x loan i ?` on a shared reference. `drop data` disposes of a live owner.
@@ -1956,7 +1956,7 @@ implements bounded(n, d, cap) {
 }
 ```
 
-`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. The interface maps exits to alternatives. Implementations inherit types. Export functions and types with `pub`. List filenames under `core` and `surface`. Narrow after inspection.
+`./vive run ratio --entry rate.bounded --inputs 17 4 9` returns 4, or 9 for divisor zero. Add `surface` before `run` for typed arguments and `value`. The interface maps exits to alternatives. Implementations inherit types. Export functions and types with `pub`. List filenames under `core` and `surface`. Narrow after inspection.
 
 ### Call existing C code
 
@@ -2055,11 +2055,11 @@ python3 scripts/check_agent_guide.py --extract "$D"
 ./vive package signature "$D/ratio" --entry rate.bounded
 ```
 
-Read `signatures` for inputs and exits, `templates` for arguments and expansions. Try `vive signature std/fold.vive --entry ViewFold` with the wheel. Unfinished bodies work. `inspect` lists live places and tests replacements. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
+`signatures` lists inputs, defaults and exits. `templates` lists expansions. Unfinished bodies work. `inspect` tests changes and lists live places. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
 
 In `meter.vive` replace `return old` with `return ??prior`. Try `./dev holes meter.vive --fill prior old` (add `--project DIR` for packages). Fills check together in memory. Edit after admission with zero holes.
 
-`./vive opt probe packet.vive checksum -- hex:00024f4b` compares native C to Reference. Check `match: true` **and** answer 154. Select `CC`. Wrap unsupported results.
+`./vive opt probe packet.vive checksum -- hex:00024f4b` compares native C to Reference. Check `match: true` **and** answer 154. Select `CC`. For borrowed results, write a scalar caller like `lengths` (§6).
 
 `./vive run mailbox.vive exchange 2 3 --deny-allocation 1` refuses the second nonempty allocation or growth. Check cleanup. `--max-elements N` budgets Reference allocations, `--fuel N` instructions. Fuel exhaustion is an interpreter error.
 
@@ -2080,4 +2080,4 @@ Turn failures into rules and retest related examples.
 python3 scripts/check_agent_guide.py
 ```
 
-Run `make docs-budget` after integration. Compare affected and displaced skills with `scripts/probe_agent_guide.py`, then try unseen tasks. Keep answers outside this 25,000-token `o200k_base` guide.
+Add `--installed` to test the wheel. Run `make docs-budget` after integration. Compare affected and displaced skills with `scripts/probe_agent_guide.py`, then try unseen tasks. Keep answers outside this 25,000-token `o200k_base` guide.
