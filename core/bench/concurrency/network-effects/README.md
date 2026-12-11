@@ -31,14 +31,14 @@ To check admission and [instruction-level progress](../../../Vive/Core/Effects/E
 on either platform, run these commands from `core/`.
 
 ```sh
-lake build vive Vive.Deadlock.Effects
+lake build vive viveCoverage Vive.Deadlock.Effects
 python3 bench/concurrency/network-effects/replay.py --proof-only
 ```
 
 For the native observer, run from `core/` on Linux. Each command checks 25 input tuples in both orderings and seven setup failures per ordering. The optimized GCC and Clang builds and the fatal GCC sanitizer build produced the same 50 communication observations and 14 refusal results per profile.
 
 ```sh
-lake build nativeC vive Vive.Deadlock.Effects
+lake build nativeC vive viveCoverage Vive.Deadlock.Effects
 python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-gcc --cc gcc
 python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-clang --cc clang-18
 python3 bench/concurrency/network-effects/replay.py /tmp/vive-network-san --cc gcc --sanitize
