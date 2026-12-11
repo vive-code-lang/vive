@@ -61,7 +61,9 @@ The [Lean specification](../proofs/lean/README.md) imports the Core compiler wit
 
 ## Iterate on the compiler
 
-From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules under `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`, including their imports. It also selects the modules named in the Core and proof Lake manifests. For example, `core/tests/integration/tooling/SourceTyping.lean` selects `+tooling.SourceTyping` because that executable uses `tests/integration` as its source directory. To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
+From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules and their imports. It selects the named modules and submodule trees in the [Core](../core/lakefile.toml) and [proof](../proofs/lean/lakefile.toml) Lake manifests, including unit, integration and standard library clients. For example, `core/std/tests/sync/Arena.lean` selects `+std.tests.sync.Arena`. A named target uses its own source directory, so `core/tests/integration/tooling/SourceTyping.lean` selects `+tooling.SourceTyping`.
+
+To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
 
 To build the modules Lean last recorded as defining or using a declaration, run `./dev build --uses Vive.Core.Reference.gatherArgs`. Use the name in the defining namespace. Lean records that name even when the client uses a shorter spelling or a re-export. Repeat `--uses` to include more declarations or add `--changed` to include new and edited files.
 

@@ -2,9 +2,11 @@
 """Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
 import argparse
 from functools import cache
+from glob import iglob
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -17,14 +19,13 @@ SURFACE_TESTS = ROOT / 'surface/tests'
 sys.path.insert(0, str(ROOT))
 
 TOOLS = ['vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations']
-SOURCE_TREES = {CORE / 'Vive': CORE, CORE / 'tests/unit': CORE, PROOFS / 'ViveProofs': PROOFS}
 
 
 @cache
-def named_roots():
-    """Find named Lake roots and their source directories."""
+def lake_sources():
+    """Map registered modules and submodule trees to their Lake source roots."""
     import tomllib
-    sources = {}
+    modules, trees = {}, {}
     for project in (CORE, PROOFS):
         manifest = project / 'lakefile.toml'
         if not manifest.is_file():
@@ -34,17 +35,20 @@ def named_roots():
             base = (project / target.get('srcDir', '')).resolve()
             roots = target.get('roots', [target.get('root', target['name'])])
             for name in roots + target.get('globs', []):
-                if name.endswith(('.*', '.+')):
-                    continue
                 parts = [part.strip('«»') for part in name.split('.')]
+                if parts[-1] in ('*', '+'):
+                    glob = parts.pop()
+                    trees[base.joinpath(*parts)] = project, base
+                    if glob == '+':
+                        continue
                 path = base.joinpath(*parts).with_suffix('.lean')
                 if path.is_file():
-                    sources[path] = project, base
-    return sources
+                    modules[path] = project, base
+    return modules, trees
 
 
 def edited_modules():
-    roots = [p.relative_to(ROOT) for p in (*SOURCE_TREES, *named_roots())]
+    roots = [p.relative_to(ROOT) for group in lake_sources() for p in group]
     tracked = ['diff', '--name-only', '--diff-filter=ACMR', '-z', 'HEAD']
     added = ['ls-files', '--others', '--exclude-standard', '-z']
     files = set()
@@ -55,32 +59,38 @@ def edited_modules():
 
 
 def module_indexes():
-    for sources, project in SOURCE_TREES.items():
-        library = project / '.lake/build/lib/lean' / sources.name
-        for index in library.rglob('*.ilean'):
-            yield sources / index.relative_to(library).with_suffix('.lean'), index
-    for path, (project, base) in named_roots().items():
+    """Pair checkout-relative source names with indexes under their Lake roots."""
+    modules, trees = lake_sources()
+    for tree, (project, base) in trees.items():
+        library = project / '.lake/build/lib/lean' / tree.relative_to(base)
+        source = tree.relative_to(ROOT)
+        for name in iglob('**/*.ilean', root_dir=library, recursive=True, include_hidden=True):
+            yield (source / name).with_suffix('.lean'), library / name
+    for path, (project, base) in modules.items():
         index = project / '.lake/build/lib/lean' / path.relative_to(base).with_suffix('.ilean')
         if index.is_file():
-            yield path, index
+            yield path.relative_to(ROOT), index
 
 
 def indexed_modules(declarations):
-    """Find compiler, unit and proof clients by resolved Lean declaration name."""
+    """Find local clients by resolved Lean declaration name."""
     hits = {name: set() for name in declarations}
-    # Lean stores reference identifiers as JSON strings inside each .ilean file.
-    needles = [json.dumps(json.dumps(name, ensure_ascii=False), ensure_ascii=False)[1:-1].encode()
-               for name in hits]
+    # Lean stores each reference identifier as a JSON string. Match literals
+    # at both levels before decoding the index or an individual identifier.
+    quoted = [json.dumps(name, ensure_ascii=False) for name in hits]
+    stored = [json.dumps(name, ensure_ascii=False)[1:-1].encode() for name in quoted]
+    in_identifier = re.compile('|'.join(map(re.escape, quoted)))
+    in_index = re.compile(b'|'.join(map(re.escape, stored)))
     for path, index in module_indexes():
         raw = index.read_bytes()
-        if not any(name in raw for name in needles):
-            continue
-        if not path.is_file():
+        if not in_index.search(raw) or not (ROOT / path).is_file():
             continue
         for identifier in json.loads(raw)['references']:
+            if not in_identifier.search(identifier):
+                continue
             name = json.loads(identifier).get('c', {}).get('n')
             if name in hits:
-                hits[name].add(str(path.relative_to(ROOT)))
+                hits[name].add(str(path))
     return hits
 
 
@@ -89,12 +99,12 @@ def lake_target(target):
         return target
     from scripts.lean_tools import module_name
     path = (ROOT / target).resolve()
-    if path in named_roots():
-        _, base = named_roots()[path]
-    elif path.is_relative_to(PROOFS):
-        base = PROOFS
+    modules, trees = lake_sources()
+    if path in modules:
+        _, base = modules[path]
     else:
-        base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
+        base = next((source for tree, (_, source) in trees.items() if path.is_relative_to(tree)),
+                    PROOFS if path.is_relative_to(PROOFS) else CORE)
     return '+' + module_name(path.relative_to(base))
 
 
@@ -143,9 +153,9 @@ def main():
     parser.add_argument('--lake', help='explicit Lake executable')
     commands = parser.add_subparsers(dest='command', required=True)
     build = commands.add_parser('build', help='build compiler tools or selected Lean modules')
-    build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler, unit and proof .lean paths')
+    build.add_argument('targets', nargs='*', help='Lake targets or checkout-relative Lean source paths')
     build.add_argument('--list', action='store_true', help='list selected source paths and Lake targets without building')
-    build.add_argument('--changed', action='store_true', help='include edited Vive, unit and ViveProofs modules and named Lake roots')
+    build.add_argument('--changed', action='store_true', help='include edited Lean modules registered with Lake')
     build.add_argument('--uses', action='append', metavar='DECL',
                        help='include modules whose local Lean index names this fully qualified declaration (repeatable)')
     check = commands.add_parser('check', help='run a focused development suite')
@@ -186,7 +196,7 @@ def main():
                 print(target)
             return
         if not args.targets:
-            print('No edited compiler, unit or proof modules.')
+            print('No edited Lean modules.')
             return
 
     from scripts.lean_tools import lake_for, lean_tools
