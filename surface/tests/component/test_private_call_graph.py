@@ -22,6 +22,11 @@ class PrivateCallGraph(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("missing type for 'payload'", result.stderr)
 
+    def test_take_requires_a_type_even_if_an_earlier_word_can_be_inferred(self):
+        result = self.check(PACKET / 'refused/custody-type-hole.vive')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('custody parameter', result.stderr)
+
     def test_flow_typed_results_keep_their_own_types(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'helpers.vive'

@@ -50,9 +50,13 @@ private def place : Parse Token := do
   unless Identifier.valid t.text (allowHyphen := true) do syntaxError t "expected a place name"
   return t
 
-/-- Match the existing grouped input grammar, retaining missing-type tokens.
-    Other header structure is validated by Logical.header below. -/
-private def inputs (defaults : Frame.PlaceTypes) : Parse (Token × Array Parameter) := do
+/-- The grouped reader retains the source site of every omission.
+    Vacant places and taken inputs require a type at that site. -/
+private inductive InputProfile where
+  | group (name : Token) (params : Array Parameter)
+  | required (place : Token)
+
+private def inputs (defaults : Frame.PlaceTypes) : Parse InputProfile := do
   expect "private"; expect "fn"
   let name ← peek
   let (spelling,_) ← Frame.procedureName
@@ -73,12 +77,11 @@ private def inputs (defaults : Frame.PlaceTypes) : Parse (Token × Array Paramet
       pure (names,← Frame.Logical.annotation [")"])
     for token in names do
       let ty := annotation <|> defaults.lookup token.text
-      if ty.isNone && ["out","take"].contains mode then
-        syntaxError token "result and custody parameter types must remain explicit"
+      if ty.isNone && ["out","take"].contains mode then return .required token
       params := params.push ⟨token,ty⟩
     unless ← accept "," do break
   expect ")"
-  return (name,params)
+  return .group name params
 
 private def selected (path text : String) (line : Nat) (signatures : Frame.Logical.Signatures)
     (defaults : Frame.PlaceTypes) : Except String (Option Header) := do
@@ -88,8 +91,11 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
     return none
   let tokens ← Frame.Logical.InputGroup.expand path signatures defaults tokens
   let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types) {path,tokens}).map Prod.fst
-  let .ok ((name,params),_) := Pass.finish (inputs defaults) {path,tokens}
+  let .ok (profile,_) := Pass.finish (inputs defaults) {path,tokens}
     | return ← (read defaults).map fun _ => none
+  let (name,params) ← match profile with
+    | .group n ps => pure (n,ps)
+    | .required t => failAt path t.toSite "S_SYNTAX" "result and custody parameter types must remain explicit"
   -- Record omissions before the Core frame adds flow-typed results.
   let mut holes := #[]
   let mut temporary := defaults
