@@ -300,6 +300,10 @@ to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../sur
 and uses the public declaration to decode results and split exits. To run
 a packed copy, include the reachable bodies with `pack --body '*'`.
 Both `run` forms accept the same qualified names in the archive.
+The [command proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Pipeline.lean)
+covers both forms. Given the same request and byte payloads, reading certified
+images of the admitted package and its dependencies preserves the reply,
+including a logical call’s diagnostics. File reads and writes remain external.
 
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
