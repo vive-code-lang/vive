@@ -77,7 +77,9 @@ def headerShapes (u : Compiler.Package.Unit) : Std.HashMap String Json := Id.run
     for header in module.declarations do
       let some proc := header.procedure | continue
       let some layout := proc.frame.logical | continue
-      shapes := shapes.insert (Source.Targets.name proc.name) (toJson layout)
+      let edits := (proc.frame.formals.filter (·.mode == .edit)).map (·.name)
+      let shape := (toJson layout).setObjVal! "edits" (toJson edits)
+      shapes := shapes.insert (Source.Targets.name proc.name) shape
   return shapes
 
 structure Catalog where

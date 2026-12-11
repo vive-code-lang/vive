@@ -251,6 +251,14 @@ end
     (lib / "lib.vive").write_text(borrowed.replace("@a", "@b").replace("out a", "out b"))
     invoke(app, error="keep.frame changed")
 
+    # The caller grants edit access even when the body leaves the word unchanged.
+    source = "fn observe(edit n:word) -> out:word = n\n"
+    (lib / "lib.vive").write_text(source)
+    spec.write_text(json.dumps(invoke(lib, "contract")))
+    invoke(app)
+    (lib / "lib.vive").write_text(source.replace("edit n", "n"))
+    invoke(app, error="observe.frame changed")
+
 
 if __name__ == "__main__":
     run(scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
