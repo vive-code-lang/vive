@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Protocol.Resolve
-import ViveProofs.CoreSyntax.View.Bank
+import ViveProofs.CoreSyntax.View.Resolve
 import ViveProofs.CoreSyntax.SystemOp.Dispatch
 import ViveProofs.CoreSyntax.StorageOp.Direct
 
@@ -38,10 +38,7 @@ theorem Bank.tagged (h : Bank s ws op) : ∃ k args, ws = k::args ∧ k ∈ bank
 
 theorem Bank.read (h : Bank s ws op) : resolveOp p s ws = .ok op := by
   obtain ⟨k,args,rfl,t⟩ := h.tagged
-  have bypass : ∀ k ∈ banks, SystemOp.Plain k := by unfold SystemOp.Plain; decide
-  have skip := bypass k t
-  have hit : ["save","restore","copy","views","cleanup"].contains k := List.contains_iff_mem.mpr t
-  cases args <;> simp only [resolveOp,skip.integer,skip.lane,skip.float,skip.dot,hit,Bool.false_and,
-    Bool.false_eq_true,↓reduceIte,List.headD_cons,pure_bind] <;> exact (bank_iff _).mpr h
+  rw [bank_reader t]
+  exact (bank_iff _).mpr h
 
 end ViveProofs.CoreSyntax.StorageOp.Resolver

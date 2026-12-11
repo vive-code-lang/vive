@@ -52,14 +52,11 @@ def Config.edges (c : Config) (ins : Instr) := ins.mapEdges .keep c.event
 
 def Config.graph (c : Config) (proc : CheckedProc) := proc.code.map c.edges
 
-def Step (g : Array (List (Nat × Event))) (pc : Nat) (s : State) (dst : Nat) (t : State) :=
-  ∃ e, (dst,e) ∈ g[pc]?.getD [] ∧ e.permits s t
-
-private def advance (g : Array (List (Nat × Event))) (pc : Nat) (fs : Facts) :=
-  (g[pc]?.getD []).map fun (dst,e) => (dst,e.apply fs)
+abbrev Step (g : Analysis.FlowGraph Event) := g.Step Event.permits
 
 def Config.solve (c : Config) (proc : CheckedProc) :=
-  Analysis.forward proc.code.size [] join (advance (c.graph proc))
+  Analysis.forward proc.code.size [] join
+    (Analysis.FlowGraph.transfer (c.graph proc) (fun _ => Event.apply))
 
 structure Certificate (proc : CheckedProc) where
   config : Config
@@ -71,18 +68,6 @@ structure Certificate (proc : CheckedProc) where
 def Certificate.admits (c : Certificate proc) (pc cursor : Nat) :=
   cursor == c.config.cursor && (c.table[pc]?).join.any inside
 
-theorem Certificate.in_bounds {c : Certificate proc}
-    (trace : Analysis.Visit (Step (c.config.graph proc)) start pc s)
-    (hit : c.admits pc cursor = true) : s.read < s.cursorLength := by
-  obtain ⟨fs, found, good⟩ := Analysis.facts_on_visit (meaning := Valid) c.closed (by simp [Valid])
-    (fun h valid => beq_iff_eq.mp h ▸ join_right valid) (fun valid step => by
-      obtain ⟨e, member, permitted⟩ := step
-      exact ⟨_,List.mem_map.mpr ⟨(_,e),member,rfl⟩,e.apply_sound valid permitted⟩) trace
-  change (c.table[pc]?).join = some fs at found
-  have use := (Bool.and_eq_true_iff.mp hit).2
-  simp only [found, Option.any_some] at use
-  exact inside_sound good use
-
 private def opened : Instr → Option (Nat × Nat)
   | .step (.compactOpen dst src (.lit 0)) .. => some (dst,src)
   | _ => none
@@ -91,13 +76,9 @@ private def measured : Instr → Option (Nat × Nat)
   | .step (.len dst src) .. => some (dst,src)
   | _ => none
 
-private def compared : Instr → Option (Nat × Nat)
-  | .step (.cmp .lt (.reg i) (.reg n)) .. | .step (.cmp .le (.reg n) (.reg i)) .. => some (i,n)
-  | _ => none
-
 private def candidates (code : List Instr) : List Config := Id.run do
   let measures := (code.filterMap measured).eraseDups
-  let tests := (code.filterMap compared).eraseDups
+  let tests := (code.filterMap Range.indexLimit?).eraseDups
   let mut found := []
   for (cursor,source) in (code.filterMap opened).eraseDups do
     for (length,buf) in measures do

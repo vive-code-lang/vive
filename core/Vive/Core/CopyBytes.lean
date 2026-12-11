@@ -1,5 +1,5 @@
 import Vive.Core.CopyBytes.Fields
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 /-! Field stores and the committed prefix of a checked copy loop. -/
 namespace Vive.Core.CopyBytes

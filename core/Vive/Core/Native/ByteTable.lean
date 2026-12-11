@@ -41,7 +41,7 @@ private def joined (p : CheckedProc) (slots : Array Slot) (count : SSA.Value →
   return lengths.simplify params
 
 private def lengths (p : CheckedProc) (calls : Thunk SSA.Substitution) : SSA.Value → Option SSA.Value :=
-  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let slots := p.decl.indexedSlots
   let count := count? p.graph slots calls
   let joins := Thunk.mk fun _ => joined p slots.get count
   fun v => if v matches .param .. then (joins.get[v]?).filter fixed else count v

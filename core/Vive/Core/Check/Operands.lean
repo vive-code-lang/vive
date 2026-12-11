@@ -1,4 +1,4 @@
-import Vive.Core.Typing.Type
+import Vive.Core.Check.Lookup
 import Vive.Core.Check.CallAccess
 import Vive.Core.Check.SlotNames
 import Vive.Core.WordLiteral
@@ -8,24 +8,7 @@ import Vive.Core.ScopedRecords
 /-! Resolve typed instruction operands and check the permission of a single call argument. -/
 namespace Vive.Core
 
-def Check.findProc (p : Program) (name : String) : Result Proc :=
-  (findDecl? p.procs Proc.name name).elim (.error s!"unknown procedure '{name}'") .ok
-
-def Check.findRecord (p : Program) (name : String) : Result Record :=
-  (findDecl? p.records Record.name name).elim (.error s!"unknown record '{name}'") .ok
-
 open Check
-
-def Check.validTy (p : Program) := validType (findRecord p)
-
-theorem Check.validTy_iff (p : Program) :
-    validTy p params localOK ty = .ok () ↔ Typing.Formed (findDecl? p.records Record.name) params localOK ty := by
-  rw [validTy, validType_iff]
-  have found : (fun n => (findRecord p n).toOption) = findDecl? p.records Record.name := by
-    funext n
-    unfold findRecord
-    cases findDecl? p.records Record.name n <;> rfl
-  rw [found]
 
 private partial def scopedTy : Ty → String
   | .var n => "parameter " ++ n
@@ -95,6 +78,14 @@ def loan (scope : OperandScope) (name : String) (ty : Ty) : Result Nat := do
 def ref (scope : OperandScope) (name : String) (ty : Ty) := scope.loan name (.ref ty)
 
 end Check.OperandScope
+
+/-- Resolve one complete list of instruction tokens in its lexical scope. -/
+abbrev Check.OpReader := Program → OperandScope → List String → Result Op
+
+def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
+  let slot := d.slot i
+  let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
+  return elem
 
 /-- Check a single slot against the permission of a call formal. -/
 def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) (read : Ordinals d := .direct d) : Result Unit :=

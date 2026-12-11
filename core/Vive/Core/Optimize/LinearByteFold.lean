@@ -4,18 +4,25 @@ import Vive.Core.TableReader
 
 namespace Vive.Core.LinearByteFold
 
-/-- The initializer and all folds in this specialization use the same result.
-    The prepared batch remains responsible for sharing across specializations. -/
-def reader (p : Checked) (materialize : TableReader) : TableReader :=
-  let entries := p.procs.foldl (init := ({} : Std.HashMap String (Thunk (Result (Array UInt64))))) fun m proc =>
+/-- The folds and emitted initializer share one result per concrete name.
+    The prepared batch handles sharing across specializations. -/
+structure LocalTables where
+  private entries : Thunk (Std.HashMap String (Thunk (Result (Array UInt64))))
+  private materialize : TableReader
+
+def LocalTables.prepare (p : Checked) (materialize : TableReader) : LocalTables where
+  entries := Thunk.mk fun _ => p.procs.foldl (init := {}) fun m proc =>
     match proc.decl.tabulate with
     | some spec => if spec.count == 256 then
         m.insert proc.decl.name (Thunk.mk fun _ => materialize proc.decl.name spec)
       else m
     | none => m
-  fun name spec => match entries[name]? with
-    | some thunk => thunk.get
-    | none => materialize name spec
+  materialize := materialize
+
+def LocalTables.words (tables : LocalTables) : TableReader := fun name spec =>
+  match tables.entries.get[name]? with
+  | some thunk => thunk.get
+  | none => tables.materialize name spec
 
 def Kernel.ofWords? (words : Array UInt64) : Option Kernel := do
   guard (words.size == 256 && words.all (· ≤ 0xffffffff))

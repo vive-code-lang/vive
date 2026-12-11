@@ -1,3 +1,5 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.Optimize.Loops.Lap
 
 namespace Vive.Core.IndexedRows
@@ -214,5 +216,30 @@ def analyze (p : CheckedProc) (head control : Nat) (body : List Nat) : Option Pl
     | _ => return ← none
   guard plan.derivesIndex
   return {plan with needs := plan.needs.reverse.eraseDups}
+
+open Optimizer Optimizer.Elision
+
+def Need.condition (limit : Arg) (n : Need) : Form :=
+  let size := match n.capacity with
+    | .bytes i => Form.term (.size i)
+    | .word x => .arg x
+  size.plus (.arg limit) (-(n.stride : Int))
+
+def Plan.scope (r : Plan) (s : Loops.Spine p) : Scope :=
+  ⟨s.head,r.needs.map (Need.condition s.limit),(Std.HashSet.ofList (s.head :: s.body)).contains⟩
+
+def predicate : Instr → Option Form
+  | .step (.cmp .lt i j) .. => some (Rule.order i j 1).before
+  | .step (.cmp .le i j) .. => some (Rule.order i j 0).before
+  | _ => none
+
+/-- The row preflight is only a proposal. Every load and removed
+    comparison must follow from the gate on the actual loop edges. -/
+abbrev Plan.Covers (r : Plan) (s : Loops.Spine p) (c : Certificate p .opaque (r.scope s)) : Prop :=
+  (r.reads.all fun pc => (p.code[pc]?.bind Access.atInstr).any (c.admits pc)) ∧
+  (r.tests.all fun pc => (p.code[pc]?.bind predicate).any (c.rows.getD pc []).entails)
+
+def Plan.Checked (r : Plan) (s : Loops.Spine p) : Prop :=
+  ∃ c, r.Covers s c
 
 end Vive.Core.IndexedRows

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.ByteIO.Element
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 import Vive.Core.CopyMemory
 
 /-! Relate parsed C element operations to the reference machine

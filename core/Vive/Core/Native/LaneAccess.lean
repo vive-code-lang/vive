@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeBindings
 import Vive.Core.Optimize.Loops.Lanes.Separation
+import Vive.Core.Optimize.Loops.Lanes.Render
 
 namespace Vive.Core.Loops.Lanes
 

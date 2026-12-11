@@ -11,17 +11,15 @@ open Vive.Source (Declaration Line statement)
 open Grammar (Rules)
 open Grammar.Rule (ref)
 
-private def vacancyName (w : String) := match w.toList.reverse with
-  | '?'::xs => [String.mk xs.reverse,"?"]
-  | _ => [w]
+private def trailing (marker w : String) :=
+  if w.endsWith marker then [w.dropRight marker.length,marker] else [w]
 
-private theorem vacancy_packs (w : String) : pack (vacancyName w) = w := by
-  unfold vacancyName
+private theorem trailing_packs (marker w : String) : pack (trailing marker w) = w := by
+  unfold trailing
   split
-  · rename_i xs eq
-    have e := congrArg List.reverse eq
+  · rename_i suffix
     apply String.ext
-    simpa [pack,String.toList] using e.symm
+    simpa [pack] using ((Text.endsWith_dropRight w marker).mp suffix).symm
   · exact pack_one _
 
 private def state (name : String) := match name.splitOn "." with
@@ -37,8 +35,8 @@ private theorem state_packs (s : String) : pack (state s) = s := by
   · exact pack_one _
 
 private def annotated (w : String) := match w.splitOn ":" with
-  | [n,t] => if n.startsWith "@" then [n ++ ":",t] else vacancyName n ++ [":",t]
-  | _ => [w]
+  | [n,t] => if n.startsWith "@" then [n ++ ":",t] else trailing "?" n ++ [":"] ++ trailing "," t
+  | _ => trailing "?" w
 
 private theorem annotation_packs (w : String) : pack (annotated w) = w := by
   unfold annotated
@@ -47,9 +45,9 @@ private theorem annotation_packs (w : String) : pack (annotated w) = w := by
     have e := ((Text.splitOn_two w ':').mp eq).1.symm
     split
     · apply String.ext; simpa [pack,String.toList] using e
-    · rw [pack_append,vacancy_packs]
+    · rw [pack_append,pack_append,trailing_packs,trailing_packs,pack_one]
       apply String.ext; simpa [pack,String.toList] using e
-  · exact pack_one _
+  · exact trailing_packs _ _
 
 def splitWord (header : Bool) (w : String) := match w.toList with
   | '%' :: xs => "%" :: state (String.mk xs)

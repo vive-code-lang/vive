@@ -26,7 +26,6 @@ theorem envelope {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ plan.
       text ∈ outputs ∧ Includes (wrapped w body) text := by
   rcases plan with ⟨read_,workers⟩
   unfold WorkerBody.render at made
-  obtain ⟨tables,_,made⟩ := Result.bind_ok made
   obtain ⟨defs,emitted,made⟩ := Result.bind_ok made
   obtain ⟨_,_,made⟩ := Result.bind_ok made
   cases Except.ok.inj made
