@@ -185,7 +185,7 @@ code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
 Add `--shorten` to look for a shorter spelling in a function body.
-For a one-line function the edit starts after `=`. Its columns
+For a one-line function the edit starts after `=` or `=>`. Its columns
 still refer to the full source line. For example, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. If one run mixes
@@ -210,6 +210,10 @@ widening. If `size` would instead inherit the field's narrower type,
 later arithmetic could overflow earlier. The tool leaves that cast alone.
 When the fresh destination is named `count`, it can suggest
 `count = ..row` to preserve the wider type.
+
+For `let count:word = row.count`, the tool tries `count := row.count`.
+If inference would give `count` the field’s narrower type, it tries
+`count:word := row.count` to keep the widening.
 
 When the replacement passes admission and preserves the caller’s checked
 frame and instructions, `shorter` gives the replacement `text`, its span in
