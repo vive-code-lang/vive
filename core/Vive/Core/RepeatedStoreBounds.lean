@@ -1,5 +1,6 @@
 import Vive.Core.Optimize.RepeatedStores
 import Vive.Core.CopyBytes.Writes
+import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Machine
 import Vive.Core.WordUpdateBounds
 
@@ -49,12 +50,6 @@ def writeField (view : ByteView) (m : Memory) (i : Nat) (word : UInt64) (layout 
   {m with regions := view.region.set m.regions bytes}
 
 private theorem literal (s : Slots) (v : UInt64) : readArg s (.lit v) = .ok v := rfl
-
-private theorem present (h : readArg s (.reg i) = .ok v) : i < s.size := by
-  by_cases inside : i < s.size
-  · exact inside
-  · have miss := Array.getElem?_eq_none (xs := s) (Nat.le_of_not_lt inside)
-    simp [readArg,liveAt,miss,bind,Except.bind] at h
 
 /-- An immutable backing cannot receive even a single-byte store. -/
 theorem refused_immutable (descriptor : readByteView s dst = .ok view)
@@ -199,7 +194,7 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
   obtain ⟨middle,b,c⟩ := updates.run ne index counter (program := program) (policy := policy)
     (stack := stack) (m := mem)
   have last := (loop.read_exit s (first.toUInt64 + loop.layout.bytes.toUInt64) (left-1)
-    (present index) (present counter)).2
+    (readArg_reg_inside index) (readArg_reg_inside counter)).2
   have zero : readArg next (.lit 0) = .ok 0 := rfl
   have dOk : runOp policy next mem (.cmp .eq (.reg loop.count) (.lit 0)) = .ok ⟨left-1 == 0,next,mem⟩ := by
     change readArg next (.reg loop.count) = .ok (left-1) at last
@@ -256,7 +251,7 @@ theorem Loop.exec_complete (loop : Loop proc head) (program : Checked) (stack : 
       let first' := first+loop.layout.bytes
       let slots := loop.exitSlots s first'.toUInt64 (k+1).toUInt64
       let mem := writeField view m first value loop.layout
-      have slotsRead := loop.read_exit s first'.toUInt64 (k+1).toUInt64 (present index) (present counter)
+      have slotsRead := loop.read_exit s first'.toUInt64 (k+1).toUInt64 (readArg_reg_inside index) (readArg_reg_inside counter)
       have stable := loop.invariant_reads s first'.toUInt64 (k+1).toUInt64
       have rest := ih slots mem first' (by omega) (by dsimp [first']; omega) slotsRead.1 slotsRead.2
         (stable.1.trans descriptor) (stable.2.trans read)
