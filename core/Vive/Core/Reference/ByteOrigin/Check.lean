@@ -28,10 +28,12 @@ private def checkBody [Measure] (p : Checked) (q : CheckedProc) : Certification.
     throw ⟨q.decl.name,none,"initial descriptor has an incompatible slot or literal extent"⟩
   throw ⟨q.decl.name,none,"provider may stage a new byte descriptor"⟩
 
-def certify [Measure] (p : Checked) : Certification.Result (PLift (Plan p)) := do
-  let loans ← OctetLifetime.certify p
+def withLoans [Measure] (p : Checked) (loans : OctetLifetime.Covers p) : Certification.Result (PLift (Plan p)) := do
   let origins ← Certification.all (checkBody p) p.procs
-  return ⟨origins.down,loans.down⟩
+  return ⟨origins.down,loans⟩
+
+def certify [Measure] (p : Checked) : Certification.Result (PLift (Plan p)) := do
+  withLoans p (← OctetLifetime.certify p).down
 
 abbrev PhysicalPlan (p : Checked) := @Plan Measure.bytes p
 

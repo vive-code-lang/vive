@@ -34,9 +34,11 @@ structure Plan (p : Checked) : Prop where
   views : ByteOrigin.PhysicalPlan p
   layouts : formats p
 
-def certify (p : Checked) : Certification.Result (PLift (Plan p)) := do
-  let views ← ByteOrigin.certifyPhysical p
+def withViews (p : Checked) (views : ByteOrigin.PhysicalPlan p) : Certification.Result (PLift (Plan p)) := do
   let layouts ← checkFormats p
-  return ⟨⟨views.down, layouts.down⟩⟩
+  return ⟨views,layouts.down⟩
+
+def certify (p : Checked) : Certification.Result (PLift (Plan p)) := do
+  withViews p (← ByteOrigin.certifyPhysical p).down
 
 end Vive.Core.Reference.ObjectCodec
