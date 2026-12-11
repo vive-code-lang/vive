@@ -13,14 +13,35 @@ C_BASE_EXCLUDED = {
     'struct', 'switch', 'typedef', 'union', 'volatile', 'while', '_Alignas', '_Alignof',
     '_Atomic', '_Bool', '_Complex', '_Generic', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
 }
-META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
-SOURCE = re.compile(r'\s+|#[^\n]*|`(?:[^`\\\n]|\\[^\n])*`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
+IDENT = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
+GROUP = re.compile(r'[A-Za-z_][A-Za-z_0-9-]*')
+DIGITS = r'[0-9](?:_?[0-9])*'
+EXPONENT = rf'[eE][+-]?{DIGITS}'
+META = re.compile(
+    r'(?P<skip>\s+|\(\*[\s\S]*?\*\))'
+    rf'|"(?:[^"\\]|\\.)*"|{GROUP.pattern}'
+    r'|[=;,|{}\[\]()]'
+)
+SOURCE = re.compile(
+    r'(?P<skip>\s+|#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/)'
+    r'|(?P<quoted>"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*")'
+    rf'|(?P<FLOAT>{DIGITS}(?:\.{DIGITS}(?:{EXPONENT})?|{EXPONENT}))'
+    rf'|(?P<INT>0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|{DIGITS})'
+    rf'|(?P<IDENT>{IDENT.pattern})'
+    r'|(?P<literal>`(?:[^`\\\n]|\\[^\n])*`|@|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.'
+    r'|[{}()\[\];:,.+*/%!=<>?&^|\-])'
+)
 
 
 class SourceError(ValueError):
     def __init__(self, offset, message):
         super().__init__(message)
         self.offset = offset
+
+    def at(self, source, name, first_line=1):
+        line = first_line + source.count('\n', 0, self.offset)
+        column = self.offset - source.rfind('\n', 0, self.offset)
+        return ValueError(f'{name}:{line}:{column}: {self}')
 
 
 class Token(NamedTuple):
@@ -60,12 +81,8 @@ def pieces(pattern, text):
         match = pattern.match(text, at)
         if not match:
             raise SourceError(at, f'unrecognized token at offset {at}: {text[at:at+24]!r}')
-        yield at, match.group()
+        yield at, match.lastgroup, match.group()
         at = match.end()
-
-
-def scan(pattern, text, skip):
-    return [word for _, word in pieces(pattern, text) if not skip(word)]
 
 
 def table_start(tokens, index):
@@ -131,11 +148,11 @@ def terminals(words, position):
         matches['STRING'] = matches['BYTE-STRING'] = end
     if kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}'):
         matches['FRAGMENT-TOKEN'] = end
-    if re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', value) and value != 'derive':
+    if GROUP.fullmatch(value) and value != 'derive':
         matches['GROUP-TAIL'] = end
         if value not in GROUP_PREFIXES:
             matches['GROUP-NAME'] = end
-    if re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value):
+    if IDENT.fullmatch(value):
         matches['CORE-NAME'] = end
         if value not in C_BASE_EXCLUDED:
             matches['C-BASE'] = end
@@ -144,84 +161,103 @@ def terminals(words, position):
     return matches
 
 
-class Grammar:
+class Productions:
+    """Read EBNF with one token of lookahead and expand its groups."""
+
     def __init__(self, text):
-        self.tokens = scan(META, text, lambda s: s.isspace() or s.startswith('(*'))
-        self.index = 0
-        self.rules = defaultdict(list)
+        self.tokens = ((at, word) for at, kind, word in pieces(META, text) if kind != 'skip')
+        self.end = (len(text), None)
+        self.offset, self.word = next(self.tokens, self.end)
+        self.rules = {}
+        self.references = {}
         self.serial = 0
-        self.declared = set()
-        while self.index < len(self.tokens):
+
+    def read(self):
+        while self.word is not None:
+            at = self.offset
             name = self.take()
-            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', name) or name in self.declared:
-                raise ValueError(f'invalid or duplicate grammar production: {name}')
-            self.declared.add(name)
+            if not GROUP.fullmatch(name) or name in self.rules:
+                raise SourceError(at, f'invalid or duplicate grammar production: {name}')
             self.take('=')
-            self.rules[name].extend(self.expression())
+            self.rules[name] = self.expression()
             self.take(';')
-        used = {symbol for alternatives in self.rules.values() for rhs in alternatives for symbol in rhs if isinstance(symbol, str)}
-        missing = used - set(self.rules) - EXTERNAL
+        missing = self.references.keys() - self.rules.keys() - EXTERNAL
         if missing:
-            raise ValueError(f'undefined grammar productions: {sorted(missing)}')
+            at = min(self.references[name] for name in missing)
+            raise SourceError(at, f'undefined grammar productions: {sorted(missing)}')
         if 'program' not in self.rules:
-            raise ValueError('grammar needs a program production')
-        # S-LEX-001 lists one quoted word per alternative for IDENT.
-        self.keywords = {word for ((_, word),) in self.rules.get('reserved-word', ())}
-        self.nullable = set()
-        changed = True
-        while changed:
-            prior = len(self.nullable)
-            for lhs, alternatives in self.rules.items():
-                if any(all(isinstance(s, str) and s in self.nullable for s in rhs) for rhs in alternatives):
-                    self.nullable.add(lhs)
-            changed = len(self.nullable) != prior
+            raise SourceError(self.offset, 'grammar needs a program production')
+        return self.rules
 
     def take(self, expected=None):
-        if self.index >= len(self.tokens):
-            raise ValueError('incomplete EBNF')
-        value = self.tokens[self.index]
+        value = self.word
+        if value is None:
+            raise SourceError(self.offset, 'incomplete EBNF')
         if expected and value != expected:
-            raise ValueError(f'expected {expected!r}, got {value!r}')
-        self.index += 1
+            raise SourceError(self.offset, f'expected {expected!r}, got {value!r}')
+        self.offset, self.word = next(self.tokens, self.end)
         return value
 
     def expression(self):
         alternatives = [self.sequence()]
-        while self.index < len(self.tokens) and self.tokens[self.index] == '|':
-            self.take('|')
+        while self.word == '|':
+            self.take()
             alternatives.append(self.sequence())
         return alternatives
 
     def sequence(self):
         result = [self.factor()]
-        while self.index < len(self.tokens) and self.tokens[self.index] == ',':
-            self.take(',')
+        while self.word == ',':
+            self.take()
             result.append(self.factor())
         return tuple(result)
 
     def factor(self):
+        at = self.offset
         token = self.take()
         if token.startswith('"'):
-            return ('literal', ast.literal_eval(token))
+            try:
+                return ('literal', ast.literal_eval(token))
+            except SyntaxError as error:
+                raise SourceError(at, f'invalid grammar literal: {token}') from error
         if token in ('[', '{', '('):
             alternatives = self.expression()
-            self.take({'[':']', '{':'}', '(':')'}[token])
+            self.take({'[': ']', '{': '}', '(': ')'}[token])
             self.serial += 1
             name = f'@group{self.serial}'
-            self.rules[name].extend(alternatives)
             if token == '[':
-                self.rules[name].append(())
+                alternatives.append(())
             elif token == '{':
-                self.rules[name] = [rhs + (name,) for rhs in alternatives] + [()]
+                alternatives = [rhs + (name,) for rhs in alternatives] + [()]
+            self.rules[name] = alternatives
             return name
-        if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', token):
-            raise ValueError(f'invalid EBNF factor: {token}')
+        if not GROUP.fullmatch(token):
+            raise SourceError(at, f'invalid EBNF factor: {token}')
+        self.references.setdefault(token, at)
         return token
+
+
+class Grammar:
+    def __init__(self, text, name='EBNF'):
+        try:
+            self.rules = Productions(text).read()
+        except SourceError as error:
+            raise error.at(text, name) from error
+        # S-LEX-001 lists one quoted word per alternative for IDENT.
+        self.keywords = {word for ((_, word),) in self.rules.get('reserved-word', ())}
+        self.nullable = set()
+        while True:
+            prior = len(self.nullable)
+            for lhs, alternatives in self.rules.items():
+                if lhs not in self.nullable and any(all(s in self.nullable for s in rhs) for rhs in alternatives):
+                    self.nullable.add(lhs)
+            if len(self.nullable) == prior:
+                break
 
     def located(self, source):
         first = 0
-        for pos, word in pieces(SOURCE, source):
-            if word.isspace() or word.startswith(('#', '//', '/*')):
+        for pos, kind, word in pieces(SOURCE, source):
+            if kind == 'skip':
                 newline = word.rfind('\n')
                 if newline >= 0:
                     first = pos + newline + 1
@@ -233,15 +269,9 @@ class Grammar:
                 yield Token(first, pos, 'literal', '>')
                 yield Token(first, pos + 1, 'shift-tail', '>')
                 continue
-            if word.startswith('"'):
+            if kind == 'quoted':
                 kind = string_kind(word, pos)
-            elif re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', word) and word not in self.keywords:
-                kind = 'IDENT'
-            elif re.fullmatch(r'0x[0-9A-Fa-f_]+|[0-9][0-9_]*', word):
-                kind = 'INT'
-            elif word[0].isdigit():
-                kind = 'FLOAT'
-            else:
+            elif kind == 'IDENT' and word in self.keywords:
                 kind = 'literal'
             yield Token(first, pos, kind, word)
 
@@ -253,9 +283,7 @@ class Grammar:
         try:
             return self.accepts(source)
         except SourceError as error:
-            line = first_line + source.count('\n', 0, error.offset)
-            column = error.offset - source.rfind('\n', 0, error.offset)
-            raise ValueError(f'{name}:{line}:{column}: {error}') from error
+            raise error.at(source, name, first_line) from error
 
     def accepts(self, source):
         """Earley recognition over the EBNF and located tokens."""

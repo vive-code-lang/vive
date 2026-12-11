@@ -43,7 +43,7 @@ From the repository root, run `make setup` once to install the pinned documentat
 
 To check a checkout without writing files, run `.venv/bin/python scripts/specs.py --readers`. It verifies generated content, edition and rule IDs, local targets, fragments within the paired HTML, coverage tables and grammar examples. Both commands work offline after setup. Read the generated diff before committing. If the check reports stale HTML, regenerate from the authored sources.
 
-When the grammar probe rejects an example, it reports the file, line and column. For a fenced example, the position is in the Markdown file. For a JSON case, the probe names the case and gives the position in its source string.
+The grammar probe reports the file, line and column of an undefined production or a rejected example. For a fenced example, the position is in the Markdown file. For a JSON case, the probe names the case and gives the position in its source string.
 
 The full `make spec-check` also [checks retained research receipts](../../scripts/spec_research.py) against the contracts and independent cases, restoring the `research` artifact group on demand. `make specs` regenerates the pair and runs that full check. For a missing receipt, see [evidence restoration](../artifacts/README.md#restore-evidence).
 
