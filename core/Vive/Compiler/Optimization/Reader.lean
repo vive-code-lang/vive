@@ -80,8 +80,7 @@ ordinary instruction checks its own consequences in the proposed table. -/
     | some d => [d]
     | none => Convergence.changed a views pc source target
   if omitted.all List.isEmpty then return none
-  let join := fun (s t : Hidden) => s ++ t.filter (!s.contains ·)
-  return Analysis.forward b.code.size [] join fun pc => maskEdges update omitted[pc]! b.code[pc]!
+  return Flow.propose b.code.size [] Flow.joinSlots fun pc => maskEdges update omitted[pc]! b.code[pc]!
 
 private inductive Pairing where
   | slots (positions : Positions)
