@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.FloatingC.Hosted.Inspect
-import Vive.Compiler.Rendered.Emitted
+import Vive.Compiler.RenderedFloating.Workers
 
 /-!
 # Linking an ambient worker graph to the actual emitted unit
@@ -19,9 +19,9 @@ structure Issued (source : Checked) (l : Native.Lowering) (root : String) where
   rendered : l.render = .ok unit
   image : Native.FloatingC.Hosted.Image source root (l.toModule.symbol root) unit
 
-def inspect (p : Checked) (l : Native.Lowering) (name : String) (product := Rendered.Emitted.read l) :
+def inspect (p : Checked) (l : Native.Lowering) (name : String) (product := Workers.read l) :
     Result (Issued p l name) := do
-  let ⟨u,h⟩ ← product
-  return ⟨u,h,← Native.FloatingC.Hosted.inspect p name (l.toModule.symbol name) u⟩
+  let ⟨⟨u,h⟩,bodies⟩ ← product
+  return ⟨u,h,← Native.FloatingC.Hosted.inspect p name (l.toModule.symbol name) u bodies⟩
 
 end Vive.Compiler.RenderedFloating.Hosted

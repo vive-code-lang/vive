@@ -45,7 +45,8 @@ private def optimized (chain : RenderedFloating.Chain graph l root) : Value :=
   counted body [("blocks", encode image.body.pcs.length), ("primitives", encode names), ("optimized", encode true)]
 
 private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (required : Bool)
-    (product : Result (Rendered.Emitted l)) : Option Value :=
+    (workers : Thunk (Result (RenderedFloating.Workers l))) : Option Value :=
+  let product := workers.get
   match RenderedFloating.Group.inspect graph l root product with
   | .error why =>
     match RenderedFloating.inspect graph l root product with
@@ -76,10 +77,11 @@ def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String)
   let q ← graph.findProc? root
   guard (RenderedFloating.Group.usesFloating graph q)
   let product := worker.get
-  if let some report := mixedServices? graph l root product then return report
+  let workers := Thunk.mk fun _ => RenderedFloating.Workers.read l product
+  if let some report := mixedServices? graph l root workers then return report
   let direct := RenderedFloating.Group.hasSlots q
   if !direct || (Reference.FloatingSequence.certify graph.records q).isNone then
-    return ← mixed graph l root direct product
+    return ← mixed graph l root direct workers
   match Native.FloatingC.inspect graph l root product with
   | .error why => return unsupported graph root none why
   | .ok checked =>

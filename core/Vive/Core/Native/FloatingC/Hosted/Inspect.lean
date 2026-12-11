@@ -40,8 +40,8 @@ private def connect (members : List (Member p u)) (claims : List Transfers.Forma
         return ⟨fun _ eq => by cases Option.some.inj (hit.symm.trans eq); exact .inr ⟨s,path⟩⟩
       else throw s!"{caller.key.1} PC {pc}: unsupported numeric route to {site.name}"
 
-def inspect (p : Checked) (name sym : String) (u : C.TranslationUnit) : Result (Image p name sym u) := do
-  let bodies := C.Scalar.DefinitionIndex.prepare C.Floating.Parser.parseWorker u.definitions
+def inspect (p : Checked) (name sym : String) (u : C.TranslationUnit)
+    (bodies : Member.Index u.definitions := .prepare _ u.definitions) : Result (Image p name sym u) := do
   let ms ← Member.gather p u (name,sym) (fun key => (bodies.get (·.name) key.2).isSome) bodies
   match hit : ms.find? (·.key == (name,sym)) with
   | none => throw "missing mixed root in the C unit"

@@ -50,8 +50,9 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   retains : Transfers.Retention p (Member.seeds members)
   calls : ∀ f ∈ members, ∀ i ∈ f.pcs, links members retains.claims f i
 
-def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
-  let ms ← Member.gather p unit (name,symbol)
+def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
+    (bodies : Member.Index unit.definitions := .prepare _ unit.definitions) : Result (Image p name symbol unit) := do
+  let ms ← Member.gather p unit (name,symbol) (index := bodies)
   match hit : ms.find? (·.key == (name,symbol)) with
   | none => throw "missing root in the mixed C group"
   | some first =>

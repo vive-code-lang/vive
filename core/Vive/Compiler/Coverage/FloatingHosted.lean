@@ -93,8 +93,9 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
   counted (proved names facts assumptions) fields
 
 def mixedServices? (graph : Checked) (l : Native.Lowering) (name : String)
-    (product : Result (Rendered.Emitted l)) : Option Value := do
+    (workers : Thunk (Result (RenderedFloating.Workers l))) : Option Value := do
   guard (hasServices graph)
+  let product := workers.get
   if let .ok direct := RenderedFloating.Hosted.inspect graph l name product then return describeMixed direct.image .worker
   let cert ← (RenderedFloating.Hosted.compareWorker graph l name product).toOption
   return describeMixed cert.artifact.image .worker true
