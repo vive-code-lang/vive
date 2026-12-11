@@ -65,40 +65,75 @@ def Files.sourcePaths (files : Files) : Array String := Id.run do
       if logical != path then paths := paths.push logical
   return paths
 
+/-- Recover import rows, qualifiers and selected paths from the snapshot. -/
+def Files.importsAt (files : Files) (file src : String) : Array (FileImport × String) :=
+  let deps := files.dependencies.getD file []
+  if deps.isEmpty then #[] else importBindings (fileImports src (files.declaredModule? file)) deps
+
+private abbrev ImportBindings := List (String × Array (FileImport × String))
+
+private def Files.moduleImports (files : Files) : ImportBindings :=
+  files.texts.filterMap fun (file,src) =>
+    let deps := files.dependencies.getD file []
+    if (files.declaredModule? file).isNone && !deps.any (fun dep => (files.declaredModule? dep).isSome) then none
+    else some (file,files.importsAt file src)
+
+private structure ModuleNames where
+  name : String
+  exports : FileNames
+  qualified : Bool
+
+/-- Typed modules carry their own namespace. A bare value-module import
+    exposes its original symbols throughout the file closure. If callers
+    use only aliases, give the provider a namespace independent of the alias. -/
+private def Files.moduleNames (files : Files) (imports : ImportBindings) :
+    Except String (Std.HashMap String ModuleNames) := do
+  let mut aliasesOnly : Std.HashMap String Bool := {}
+  for (_,rows) in imports do
+    for (decl,dep) in rows do
+      aliasesOnly := aliasesOnly.insert dep (decl.alias.isSome && aliasesOnly.getD dep true)
+  let mut providers := {}
+  for (file,src) in files.texts do
+    let some qualified := aliasesOnly[file]? | continue
+    let some unit := files.declaredModule? file | continue
+    let name ← Surface.Frame.moduleName file src
+    let owner := if file == files.texts.head!.1 then none else
+      match files.frames[file]? with
+      | some p => p.sourceModule
+      | none => if qualified then some name else none
+    let exports := FileNames.exports unit (owner.elim "" FileNames.modulePrefix)
+    providers := providers.insert file {name,exports,qualified := owner.isSome}
+  return providers
+
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/
 def Files.bindFileNames (files : Files) : Except String Files := do
-  if !files.names.isEmpty || files.frames.isEmpty then return files
-  let roots := Std.HashSet.ofList (files.dependencies.toList.flatMap Prod.snd)
-  let mut exported : Std.HashMap String FileNames := {}
-  for (file,p) in files.frames do
-    let some mod := p.sourceModule | continue
-    if roots.contains file && file != files.texts.head!.1 then
-      let qualifier := FileNames.modulePrefix mod
-      exported := exported.insert file (FileNames.exports p.unit qualifier)
+  if !files.names.isEmpty || (files.frames.isEmpty && files.surfaceModules.isEmpty) || files.dependencies.isEmpty then
+    return files
+  let imports := files.moduleImports
+  let providers ← files.moduleNames imports
+  let exported := fun file => (providers[file]?).filter (·.qualified)
   let mut linked := files
-  for (file,src) in files.texts do
-    let deps := files.dependencies.getD file []
-    unless exported.contains file || deps.any (fun p => (files.declaredModule? p).isSome) do continue
+  for (file,rows) in imports do
+    let own := exported file
+    if own.isNone && rows.isEmpty then continue
     let mut names : FileNames := {}
-    for (decl,dep) in importBindings (fileImports src (files.declaredModule? file)) deps do
+    for (decl,dep) in rows do
       if let some alias := decl.alias then
         let site := s!"{file}:{decl.line}"
         if names.imports.contains alias then throw s!"{site}: duplicate import qualifier '{alias}'"
-        let some unit := files.declaredModule? dep | throw s!"{site}: named import requires a Surface module"
-        let provider := (exported[dep]?).getD (FileNames.exports unit "")
-        names := names.includeAs provider (alias ++ ".")
-        if !decl.name.endsWith ".vive" then
-          unless (← Surface.Frame.moduleName dep (files.texts.lookup dep).get!) == decl.name do
-            throw s!"{site}: expected module '{decl.name}'"
+        let some provider := providers[dep]? | throw s!"{site}: named import requires a Surface module"
+        if !decl.name.endsWith ".vive" && provider.name != decl.name then
+          throw s!"{site}: expected module '{decl.name}'"
+        names := names.includeAs provider.exports (alias ++ ".")
         let path := relativeImport dep ((System.FilePath.mk file).parent.getD ".")
         names := {names with imports := names.imports.insert alias path}
-      else if let some provider := exported[dep]? then
-        names := names.includeAs provider ""
-    if let some own := exported[file]? then names := names.includeAs own ""
+      else if let some provider := exported dep then
+        names := names.includeAs provider.exports ""
+    if let some provider := own then names := names.includeAs provider.exports ""
     if let some p := files.frames[file]? then
       for d in p.unit.declarations do
-        if d.isPrivate || !exported.contains file then
+        if d.isPrivate || own.isNone then
           if let some proc := d.procedure then
             names := {names with procedures := names.procedures.erase (Targets.name proc.name)}
       let declarations := p.unit.declarations.map names.types.declaration

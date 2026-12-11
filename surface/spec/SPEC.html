@@ -366,6 +366,11 @@ optional <code>.vive</code> suffix. It has the same visibility and order as the
 individual file imports. <code>imports channel</code> loads <code>channel.vive</code>.
 Use <code>import</code> for a protocol or module alias. Write file groups outside
 templates.</p>
+<p>A line-based caller can use <code>import alpha as left</code> and <code>import beta as right</code>
+when both modules export a value function named <code>value</code>. The
+calls <code>left.value(x)?</code> and <code>right.value(x)?</code> select their respective
+providers using the lowered signatures. With <code>import alpha.vive</code>,
+the caller and files that import it can use <code>value(x)?</code> directly.</p>
 <p>In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition

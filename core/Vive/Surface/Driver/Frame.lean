@@ -42,6 +42,18 @@ private def forward (target : Source.Declaration) (alias : String) : Source.Decl
     body := #[{target.header with content := ["tail", proc.name]}]
     procedure := some {proc with name := alias} }
 
+/-- Re-admission needs both the selected file and any explicit qualifier
+    that gave its public procedures their module identity. -/
+private def relocated (i : Input) (out : FilePath) : Array Source.Declaration := Id.run do
+  let (file,src) := i.files.texts.head!
+  let mut ds := i.root.declarations
+  let imports := ds.zipIdx.filter fun (d,_) => (Source.FileImport.parse? d.header.number d.words).isSome
+  for (d,index) in imports, (dep,path) in i.files.importsAt file src do
+    let alias := dep.alias.elim [] fun name => ["as",name]
+    let header := {d.header with content := ["import",Program.relativeImport path out] ++ alias}
+    ds := ds.set! index {d with header}
+  return ds
+
 /-- Aliases use an ordinary tail call with the exact source frame. For a
     relocated output, imports continue to resolve to the same physical files. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
@@ -50,14 +62,14 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let alias := alias.getD name
   if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
     failAt (i.root.file.getD "<source>") (Site.atPosition root.header.number 1) "S_DUPLICATE" s!"export name {alias} is already in the module"
-  let original := FilePath.mk (i.root.file.getD "")
+  let declarations := relocated i out
   if let some args := bound then
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
     let mut inner := "_frame_main"
     while i.root.declarations.any (·.procedure.any (·.name == inner)) do inner := inner ++ "_"
     let target := if name == "main" then inner else name
     let mut ds := #[]
-    for d in i.root.declarations do
+    for d in declarations do
       let rewrite := fun (ln : Source.Line) => do
         let content ← Source.Targets.mapInstruction ln.content fun n => pure (if n == "main" then inner else n)
         pure {ln with content}
@@ -66,16 +78,9 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
         d := {d with body := ← d.body.mapM rewrite, header := ← rewrite d.header}
         if d.procedure.any (·.name == "main") then
           d := d.renameProcedure inner
-      if let ["import",dep] := d.header.words then
-        if dep.endsWith ".vive" || dep.contains '/' then d := {d with header := {d.header with content := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
       ds := ds.push d
     return Export.render "main" (ds.push (← Export.wordMain target root args))
-  let mut ds := i.root.declarations.map fun d =>
-    match d.header.words with
-    | ["import",dep] => if !(dep.endsWith ".vive" || dep.contains '/') then d else {d with header := {d.header with content := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
-    | _ => d
-  if alias != name then
-    ds := ds.push (forward root alias)
+  let ds := if alias == name then declarations else declarations.push (forward root alias)
   return Export.render alias ds
 
 private def graph (i : Input) : IO Json := do
