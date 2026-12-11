@@ -270,24 +270,38 @@ def source_request(p, deps, images, indices, *, full):
                 imports=[images.admission_path(d, full) for d in deps])
 
 
+class CheckedPackages:
+    """Checked definitions, layout versions and native providers in dependency order."""
+
+    def __init__(self, packages, images, located):
+        self.packages, self.images, self.located = packages, images, located
+        self.indices, self.installed, self.body_versions, self.structure = {}, {}, {}, {}
+
+    def publish(self, package, state):
+        self.images.files.update(state["files"])
+        self.indices[package.key] = state["index"]
+        if package.binary:
+            distribution.install(self.installed, package)
+            version = state["revision"]
+            bodies = ((n[5:], version) for n in state["index"] if n.startswith("proc/"))
+        else:
+            version = state["structure_version" if self.located else "layout_version"]
+            bodies = state["versions"].items()
+        self.structure[package.key] = version
+        self.body_versions.update((name, [package.key, v]) for name, v in bodies)
+
+
 def admit(packages, compiler, compiler_id, store, work, stats, *, located=False, wheel=None):
     images = Images(store, work)
     index_stamp = wheel or [stamp(__file__), stamp(dependencies.__file__)]
-    indices, installed, body_versions, structure = {}, {}, {}, {}
+    project = CheckedPackages(packages, images, located)
     visibility = dependencies.Visibility(packages)
+
     def admit_one(pair):
         idx, p = pair
         checked, reused, admitted, refreshed = [], [], [], []
         if p.binary:
             old = store.json("admission", p.key, {})
-            info = distribution.metadata(p.path)
-            for name, row in info["objects"].items():
-                previous = installed.get(name)
-                if previous is not None and previous[0] != p.path:
-                    other_path, other_target, other_row = previous
-                    if other_target != info["target"] or distribution.object_bytes(other_path,other_row) != distribution.object_bytes(p.path,row):
-                        raise ValueError(f"conflicting prebuilt workers for {name}")
-                installed[name] = (p.path, info["target"], row)
             files = file_stamps([p.path])
             if old.get("files") != files or old.get("index_stamp") != index_stamp:
                 _, image = distribution.read(p.path)
@@ -297,11 +311,6 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                            opened={n: revision for n in admission_bodies(image)}, revision=revision)
                 store.save("admission", p.key, encode(old))
                 images.put(p, image)
-            indices[p.key] = old["index"]
-            for name in old["index"]:
-                if name.startswith("proc/"):
-                    body_versions[name[5:]] = [p.key, old["revision"]]
-            structure[p.key] = old["revision"]
             return checked, reused, admitted, refreshed, old
         old = store.json("admission", p.key, {})
         manifest = str(p.path)
@@ -335,8 +344,6 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
         opened = old.get("opened", {})
         if same_native:
             updated = old
-            index = old["index"]
-            versions = old["versions"]
             if moved is not None and store.seed_status != "read":
                 store.save("admission", p.key, encode(updated))
         else:
@@ -375,7 +382,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                         return [dict(m, body=store.json("body", key))
                                 for dep in deps for m, key in images.members(dep, names=tables) if key]
 
-                    req = source_request(p, deps, images, indices, full=full)
+                    req = source_request(p, deps, images, project.indices, full=full)
                     req.update(previous)
                     path = write(work / f"{idx}.request", req)
                     if deps and not full:
@@ -453,13 +460,11 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                            versions=versions, summaries=summaries, uses=uses, native_uses=observed,
                            edges=edges, revision=revision, **declaration_versions(index, old, revision))
             store.save("admission", p.key, encode(updated))
-        indices[p.key] = index
-        structure[p.key] = updated["structure_version" if located else "layout_version"]
-        body_versions.update({n: [p.key, v] for n, v in versions.items()})
         return checked, reused, admitted, refreshed, updated
 
     # Package dependencies determine admission order. Slots within a level
-    # are independent. Consume results in declaration order for diagnostics.
+    # are independent. Publish in declaration order so a shared definition
+    # keeps the same provider regardless of which reader finished first.
     levels, depth = {}, {}
     for pair in enumerate(packages):
         pkg = pair[1]
@@ -468,11 +473,11 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
     with ThreadPoolExecutor() as pool:
         for batch in levels.values():
             results = map(admit_one, batch) if len(batch) == 1 else pool.map(admit_one, batch)
-            for (idx, _), (checked, reused, admitted, refreshed, state) in zip(batch, list(results)):
+            for (idx, package), (checked, reused, admitted, refreshed, state) in zip(batch, list(results)):
+                project.publish(package, state)
                 visibility.publish(idx, state)
-                images.files.update(state["files"])
                 stats["checked"].extend(checked)
                 stats["reused"].extend(reused)
                 stats["admitted_packages"].extend(admitted)
                 stats["refreshed_packages"].extend(refreshed)
-    return images, indices, installed, body_versions, structure
+    return project

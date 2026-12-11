@@ -4,7 +4,7 @@ import json
 import shutil
 from zipfile import ZipFile
 
-from check import HERE, invoke, run
+from check import HERE, ROOT, invoke, run
 
 
 def loop_helpers(work):
@@ -218,6 +218,32 @@ fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
             assert call(lib.vive_panel, len(out), data[:n], *args) == (True, out)
 
 
+def check_archive_reuse(project, cache):
+    """Reversing two independent admissions must not switch a shared object's provider."""
+    from concurrent.futures import ThreadPoolExecutor
+    from contextlib import redirect_stdout
+    from io import StringIO
+    import sys
+    from unittest.mock import patch
+
+    with patch.object(sys, "path", [str(ROOT / "core/tools/packages"), *sys.path]):
+        import admission
+        import build as package_driver
+
+    class Readers(ThreadPoolExecutor):
+        def map(self, fn, batch):
+            if reverse:
+                return reversed([fn(item) for item in reversed(batch)])
+            return map(fn, batch)
+
+    # Remarks bypass the library fast path and compare the inputs to the link.
+    args = ["build", str(project), "--cache", str(cache), "--emit-dir", str(project / "remarks")]
+    for reverse in (False, True):
+        with patch.object(admission, "ThreadPoolExecutor", Readers), redirect_stdout(StringIO()) as output:
+            assert package_driver.main(args) == 0
+    assert not json.loads(output.getvalue())["linked"]
+
+
 def helper_objects(work):
     src, cache = work/"helpers", work/"helper-cache"
     shutil.copytree(HERE/"helpers", src)
@@ -282,6 +308,7 @@ def helper_objects(work):
                                      'single={artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
                                      '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
     observe(diamond, "distributed-objects", (11, 9), work/"diamond-cache")
+    check_archive_reuse(diamond, work/"diamond-cache")
 
     # Request a helper in one caller's existing body closure. A target
     # reached only by the other caller has no effect on this object.
@@ -310,6 +337,9 @@ def helper_objects(work):
 
     source.write_text(source.read_text().replace("add out n 2", "add out n 3"))
     assert observe(src, "shared-edit", (13, 10)) == {symbol["bump"]}
+    invoke(one, cache, "pack", "-o", work/"single.vpkg")
+    error = invoke(diamond, work/"diamond-cache", "build", success=False)
+    assert "conflicting prebuilt workers for " + symbol["bump"] in error, error
 
     # The object for other still calls bump when only compute and its helpers
     # have checked bodies in this consumer.

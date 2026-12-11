@@ -84,11 +84,6 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources, data,
     return buf.getvalue()
 
 
-def object_bytes(path, record):
-    with ZipFile(path) as archive:
-        return archive.read(record["path"])
-
-
 def payloads(path, entries):
     """Stream selected records through a single ZIP directory read."""
     if entries:
@@ -103,3 +98,15 @@ def objects(linked):
         archives[path][name] = record["path"]
     for path, entries in archives.items():
         yield from payloads(path, entries)
+
+
+def install(installed, package):
+    """Accept one copy of a shared worker only when both providers agree."""
+    target, rows = package.archive["target"], package.archive["objects"]
+    shared = {n: installed[n] for n in rows if n in installed}
+    if shared:
+        with ZipFile(package.path) as archive:
+            for name, payload in objects(shared):
+                if shared[name][1] != target or payload != archive.read(rows[name]["path"]):
+                    raise ValueError(f"conflicting prebuilt workers for {name}")
+    installed.update((n, (package.path, target, row)) for n, row in rows.items())
