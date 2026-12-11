@@ -415,7 +415,9 @@ supplies a contract. Its code remains outside this proof.
 
 The [name resolution proofs](../Vive/Compiler/Correspondence/Framed/NameResolution.lean)
 connect lexical place lookups, closure captures and nested bindings to
-the Surface parser’s scope.
+the Surface parser’s scope. The
+[call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
+identify the target and operands that a call contributes to the lexical program.
 
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. For `right[i].count += n`,

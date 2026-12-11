@@ -217,32 +217,6 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
   return results.results
 
-/-- Each successful call binding records the original callee token,
-    the symbol selected in its scope, the supplied arguments (including
-    the receiver) and the exact expansion of positional forwarding. -/
-theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expected edge).run ctx).run start = .ok (value,done)) :
-    ∃ site ∈ done.program.calls.toList, site.target = callee.written ∧ site.symbol = callee.symbol ctx ∧
-      site.arguments.formals = callee.signature.inputs ∧ site.success.names = callee.signature.successResults.map (·.name) ∧
-      CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧
-      site.success.results = value ∧
-      (callee.formals given).map (List.map Input.term) = .ok site.arguments.inferred ∧
-      Forward argumentName ((callee.supplied given).map Input.term) site.arguments.inferred site.arguments.authored := by
-  obtain ⟨⟨arg,at_⟩,_,rest⟩ := Core.Result.bind_ok run
-  obtain ⟨⟨frame,prepared⟩,_,rest⟩ := Core.Result.bind_ok rest
-  obtain ⟨⟨span,invoked⟩,_,rest⟩ := Core.Result.bind_ok rest
-  obtain ⟨⟨results,accepted⟩,_,eq⟩ := Core.Result.bind_ok rest
-  dsimp only at eq
-  split at eq
-  case isFalse => contradiction
-  rename_i shape
-  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) frame.signature.frame arg.val results span.failure? span.span.1 span.span.2
-  have record : done.program.calls = accepted.program.calls.push plan := by
-    exact congrArg (fun p => p.2.program.calls) (Except.ok.inj eq).symm
-  refine ⟨plan,by simp [record],rfl,rfl,arg.property.2.2,shape.1,shape.2,?_,arg.property.2.1,?_⟩
-  · exact congrArg Prod.fst (Except.ok.inj eq)
-  rw [←arg.property.1]
-  exact arg.val.forwarded
-
 private def relayPlan (site : Site) (target owner slot : String) (state : List String) (at_ : String)
     (source : Option {r : EditCall.Relay // r.written.toSite = site ∧ r.at owner slot} := none) :
     Core.Result EditCall.Plan :=
