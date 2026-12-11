@@ -46,15 +46,18 @@ def Effects.permissions (e : Effects) (q : CheckedProc) (types : List Ty) :
     | .safe => some false | .excluded => some true | .conditional => none
   [("mayFault", fault), ("workerSafe", permission e.workers), ("isolated", permission e.isolation)]
 
-def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
+def grantReport (q : CheckedProc) : Value :=
   let c := q.decl.capabilities
+  object [("entry",encode (grantWords c.entry)), ("ok",encode (grantWords c.yes)),
+          ("err",encode (grantWords c.no))]
+
+def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
   object <| ((e.permissions q types).map fun (n,v) => (n,encode v)) ++
     [("deadlockFree",encode q.decl.deadlockFree),
     ("providerEffect",encode (q.decl.providerEffect.map (·.effect))),
     ("byteBankWrites",encode (e.byteBankWrites.getD q.decl.name [])),
     ("withoutRefusal", encode (e.withoutErr.contains q.decl.name)),
-    ("grants", object [("entry", encode (grantWords c.entry)), ("ok", encode (grantWords c.yes)),
-                       ("err", encode (grantWords c.no))])]
+    ("grants", grantReport q)]
 
 private def origin (roots : LoanOrigin String (Option Nat)) : Value :=
   let kind := match roots with | .exact .. => "exact" | .alternatives .. => "any" | .product .. => "pair"
@@ -64,7 +67,7 @@ private def origin (roots : LoanOrigin String (Option Nat)) : Value :=
 private def declaredOrigin (slot : Slot) (name : String → String := id) : Option Value :=
   slot.origins.map fun roots => origin (Id.run (roots.mapM (pure ∘ name) (fun _ => none)))
 
-private def frame (p : Program) (d : Proc) (states : Check.Live) : List Value := Id.run do
+private def frame (records : List Record) (d : Proc) (states : Check.Live) : List Value := Id.run do
   let slots := d.slots.toArray
   let name := fun i : Nat => slots[i]!.name
   let mut held := Array.replicate slots.size ([] : List String)
@@ -84,7 +87,7 @@ private def frame (p : Program) (d : Proc) (states : Check.Live) : List Value :=
     let requiresLive := fun ok =>
       if i < d.args.length then encode (d.liveOnExit ok slot)
       else if slot.canForget || slot.byteSource.isSome then .null else encode false
-    let permission := fun (k : Requirements.Property) => (k.name,encode (k.parameters p.records slot.ty))
+    let permission := fun (k : Requirements.Property) => (k.name,encode (k.parameters records slot.ty))
     let place := slot.placeHome.map fun (parent,field) =>
       object [("parent",encode (name parent)),("field",encode field)]
     object [("name", encode slot.name), ("sourceName", encode ((d.sourceSlots.lookup slot.name).getD slot.name)),
@@ -131,32 +134,43 @@ private def select (q : CheckedProc) (selector : String) : Result (List Nat) := 
   throw "expected a zero-based PC or line:N"
 
 structure Site where
+  pc : Nat
+  body : Proc
   live : Option Check.Live
   held : Option IR.Grants
-  report : Value
+  owners : List Nat
 
 /-- Replay the procedure once for all selected sites, including unfinished branches. -/
 def sites (p : Checked) (q : CheckedProc) (e : Effects) (pcs : List Nat) :
     Result (List Site) := do
-  let source := p.declarations
   let body := ValueInputs.bodyScope q.decl
-  let states ← Check.flowStates source body q.code e.withoutErr
+  let states ← Check.flowStates p.declarations body q.code e.withoutErr
   let protocol ← Capabilities.states p e.faults.names q
-  let targets := p.proceduresByName
-  let name := fun i : Nat => body.slots[i]!.name
   return pcs.map fun pc =>
     let held : Option IR.Grants := protocol[pc]?.map fun c => ⟨c.1.2,c.2.1,c.2.2⟩
+    ⟨pc,body,states[pc]!,held,q.unwindAt pc⟩
+
+/-- Execution state shared by point inspection and full typed-hole reports. -/
+def Site.stateFields (site : Site) (records : List Record) : List (String × Value) :=
+  [("reachable",encode site.live.isSome),("slots",encode (site.live.map (frame records site.body))),
+   ("owners",encode (site.owners.map fun i => site.body.slots[i]!.name)),
+   ("heldGrants",encode (site.held.map grantWords))]
+
+private def siteReports (p : Checked) (q : CheckedProc) (e : Effects) (pcs : List Nat) :
+    Result (List Value) := do
+  let snapshots ← sites p q e pcs
+  let targets := p.proceduresByName
+  return snapshots.map fun site =>
+    let pc := site.pc
     let s := Requirements.select targets e.faults q.code[pc]! pc
-    let owners := q.unwindAt pc
-    let passed := s.bind fun site => site.transferred <|> site.conditional.map Prod.snd
-    let unwind := passed.map fun xs => (owners.filter (!xs.contains ·)).map name
+    let passed := s.bind fun use => use.transferred <|> use.conditional.map Prod.snd
+    let unwind := passed.map fun xs => (site.owners.filter (!xs.contains ·)).map fun i => site.body.slots[i]!.name
     let obligations := s.toList.flatMap (Requirements.Site.uses q p)
     let line := q.decl.body[pc]!
-    ⟨states[pc]!,held,object [("pc",encode pc),("location",encode line.location),("instruction",encode line.words),
-      ("reachable",encode states[pc]!.isSome),("slots",encode (states[pc]!.map (frame source body))),
-      ("owners",encode (owners.map name)),("heldGrants",encode (held.map grantWords)),("unwindOnFault",encode unwind),
+    object <| [("pc",encode pc),("location",encode line.location),("instruction",encode line.words)] ++
+      site.stateFields p.records ++ [("unwindOnFault",encode unwind),
       ("obligations",encode (obligations.map (Declarations.requirement true))),
-      ("call",encode (callAt p e q pc))]⟩
+      ("call",encode (callAt p e q pc))]
 
 def replaceLine (sources : Source.Texts) (loc replacement : String) : Result (String × String) := do
   if replacement.contains '\n' then throw "expected one replacement line"
@@ -199,7 +213,7 @@ def point (sources : Source.Texts) (p : Checked) (name selector : String) : Resu
   let q ← p.procedure name
   let pcs ← select q selector
   let e ← Effects.ofChecked p
-  let sites := (← sites p q e pcs).map (·.report)
+  let sites ← siteReports p q e pcs
   let loc := q.decl.body[pcs.head!]!.location
   let line := (sourceLine? loc).bind fun (file,n) =>
     (sources.lookup file).bind fun src => (src.splitOn "\n")[n-1]?

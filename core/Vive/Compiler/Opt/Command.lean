@@ -14,7 +14,7 @@ def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) 
 private def render (p : Checked) (r : Request) : Result String := do
   if r.emit == "c" || r.stage == "c" then return ← cSource p r
   if r.emit == "reference" then
-    if let .ok abi := ProbeABI.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
+    if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
     return ← Compiler.reference p (r.root :: r.inputs)
   let r := if r.emit == "bounds" then {r with stage := "bounds"} else r
   display (← report p r) r
@@ -52,7 +52,7 @@ private def accept (r : Request) (expected : Option (String × String)) (s : Sna
       if result.exitCode > 1 then throw (IO.userError s!"oracle failed ({result.exitCode}): {result.stderr}")
       return if result.exitCode == 0 then some s else none
   if r.predicate == "mismatch" then
-    unless (ProbeABI.prepare p r.root r.inputs >>= fun abi => abi.reference p r.root).isOk do return none
+    unless (HostCall.prepare p r.root r.inputs >>= fun abi => abi.reference p r.root).isOk do return none
     let (_, some failure) ← probe p r | return none
     if let some previous := s.probe?.bind (·.failure) then
       unless previous.sameSymptom failure do return none

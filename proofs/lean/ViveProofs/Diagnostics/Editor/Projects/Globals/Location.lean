@@ -28,6 +28,8 @@ private theorem from_image : recognize (Project.frameIndex doc spec img deps a d
   obtain ⟨s,sel,site⟩ := Option.bind_eq_some.mp hit
   exact (frame_index sel).trans site
 
+private theorem rebound (bs : Array Binding) (h : recognize i k f) : recognize {i with locals := bs} k f := h
+
 /-- A private declaration wins using the original typed name token
     when retained, or the selected private worker of this canonical
     file. The dependency list and existing public symbols are arbitrary. -/
@@ -51,7 +53,7 @@ theorem located : recognize (Project.index doc spec img deps a) k (destination d
   rw [locals]
   have desired : (target doc (a.sources.privateNames.getD unit.disk {}) k parsed.declarations.toList <|> physical doc img k) = some loc := by
     simpa [idx,picked,src,target] using hit
-  exact inherited _ from_image loc desired
+  exact inherited _ (rebound _ from_image) loc desired
 
 theorem original {d : Decl} (chosen : preferred doc spec img a n = some d) :
     focus (Project.index doc spec img deps a) n = some (doc.atSpan (declarationSite doc d)) :=

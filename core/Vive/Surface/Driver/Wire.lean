@@ -54,16 +54,17 @@ def inputInteger? (v : Json) : Option Int := do
 
 /-- Bind one JSON argument to its Core transport word. The procedure checks
     its declared interval after binding. -/
-def bindWord (types : TypeEnv) (path : String) (s : Site) (ty : Ty) (v : Json) : Except String UInt64 := do
+def bindWord (types : TypeEnv) (path : String) (s : Site) (name : String) (ty : Ty) (v : Json) : Except String UInt64 := do
   if ty == .named "Bool" then
-    let .bool b := v | inputError path s "Bool input requires JSON true or false"
+    let .bool b := v | inputError path s s!"{name} expects true or false"
     return if b then 1 else 0
   else if let some domain := types.domain ty then
-    let some x := inputInteger? v | inputError path s "JSON inputs require safe integer numbers, Bool, or canonical large decimal strings"
+    let some x := inputInteger? v |
+      inputError path s s!"{name} expects an integer. In JSON, quote only decimal integers whose magnitude exceeds {safeInteger}."
     let signed := domain.lower < 0
     let lo : Int := if signed then -(2^63) else 0
     let hi : Int := if signed then 2^63-1 else 2^64-1
-    unless lo ≤ x && x ≤ hi do inputError path s "input is outside its numeric word carrier"
+    unless lo ≤ x && x ≤ hi do inputError path s s!"{name} requires an integer in {lo}..{hi}"
     return (x % (2^64 : Int)).toNat.toUInt64
   else
     failAt path s "S_UNSUPPORTED" "standalone execution requires a scalar entry; use emit-core-export for a structured boundary"
@@ -71,7 +72,7 @@ def bindWord (types : TypeEnv) (path : String) (s : Site) (ty : Ty) (v : Json) :
 def boundWords (types : TypeEnv) (fn : CheckedFunction) (args : Array Json) : Except String (Array UInt64) := do
   let s := fn.decl.name.toSite
   if args.size != fn.params.size then wrongInputCount fn args.size
-  let values ← (fn.params.zip args).mapM fun ((_,ty),v) => bindWord types fn.path s ty v
+  let values ← (fn.params.zip args).mapM fun ((name,ty),v) => bindWord types fn.path s name ty v
   unless types.isScalar fn.result do
     failAt fn.path s "S_UNSUPPORTED" "standalone execution requires a scalar result; use emit-core-export for a structured boundary"
   return values

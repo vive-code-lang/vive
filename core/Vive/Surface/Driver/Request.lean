@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.HostCall
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Operations.TypedUnit
 import Vive.Surface.Ownership.Product
@@ -48,7 +48,7 @@ private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : 
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
   let prod ← IO.ofExcept <| Export.produce input
   let graph ← checkProduct prod
-  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.Opt.ProbeABI.prepare graph prod.entry inputs)
+  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.HostCall.prepare graph prod.entry inputs)
   let out ← IO.ofExcept <| abi.observeReference graph prod.entry
   let result ← if out.ok then do
     let value ← IO.ofExcept <| observeValue types fn.result out.words

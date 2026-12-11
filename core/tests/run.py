@@ -16,6 +16,9 @@ ROOT = CORE.parent
 INTEGRATION = CORE / 'tests/integration'
 UNITS = CORE / 'tests/unit'
 
+sys.path.insert(0, str(ROOT))
+from scripts.lean_tools import module_name
+
 
 @dataclass(frozen=True)
 class Check:
@@ -35,9 +38,7 @@ def unit(name):
 
 
 def imports(path):
-    parts = (INTEGRATION / path).relative_to(CORE).with_suffix('').parts
-    module = '.'.join(p if p.isidentifier() else f'«{p}»' for p in parts)
-    return f'+{module}:deps'
+    return f'+{module_name((INTEGRATION / path).relative_to(CORE))}:deps'
 
 
 def lean(path, *args, run=True):
@@ -133,7 +134,7 @@ SUITES = {
         python('foreign_callback/check.py', 'vive', 'nativeC', 'packageCore'),
         python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
         python('allocators/check.py', 'vive', 'nativeC', 'packageCore'),
-        python('source_forms/check.py', 'vive'),
+        python('source_forms/check.py', 'vive', 'surfaceCompiler'),
         python('source_forms/frame_places.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'viveCoverage'),
         python('source_forms/logical_calls.py', 'vive', 'nativeC', 'surfaceCompiler', 'viveCoverage'),
         python('source_forms/hex.py', 'vive'),

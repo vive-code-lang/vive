@@ -31,10 +31,10 @@ private theorem step (i : Index) : (ForInStep.yield i).value = i := rfl
 
 theorem frame_index (doc : Document) : anchors (Project.frameIndex doc spec img deps a disk) = anchors {doc} := by
   unfold Project.frameIndex; index_loops
-  generalize h : (forIn (deps ++ [img]) (MProd.mk _ _) _ : Id (MProd Index Symbols)) = pair
+  generalize h : (forIn (deps ++ [img]) (MProd.mk _ _) _ : Id (MProd Index SymbolCatalog)) = pair
   have own : anchors pair.1 = anchors {doc} := by
     rw [←h]
-    apply fixed (fun x : MProd Index Symbols => anchors x.1)
+    apply fixed (fun x : MProd Index SymbolCatalog => anchors x.1)
     intro dep r
     apply fixed anchors
     intro m i
