@@ -4,7 +4,7 @@ import Vive.Core.Optimize.Loops.Lanes.Conversion
 import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
-import Vive.Core.Native.SignedLanes
+import Vive.Core.Native.SignedLanes.Widths
 import Vive.Core.Native.Scalar
 import Vive.C.Word
 import Vive.IEEE.Truncation

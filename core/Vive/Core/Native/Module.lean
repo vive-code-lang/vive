@@ -3,7 +3,7 @@ import Vive.Core.Native.WorkerControls
 import Vive.Core.CLayout.Types
 import Vive.Core.DebugInfo
 import Vive.Core.Native.Frames
-import Vive.Core.Native.SignedLanes
+import Vive.Core.Native.SignedLanes.Widths
 import Vive.Core.CallEnvironment
 import Vive.Core.CallEffects
 import Vive.Core.Optimize.CallPlacement
