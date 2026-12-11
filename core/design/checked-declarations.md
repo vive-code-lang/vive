@@ -751,10 +751,12 @@ it borrows. For a nested owner, [`Child.origin`](../Vive/C/Service/Body/Scheduli
 identifies the parallel scope whose right arm contains the child. That
 scope’s path is strictly shorter, so the ownership graph has no cycle.
 
-If every state in a nonempty frontier also appears among its productive successors, the
-[checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
-search depth can settle every order. A spinning worker remains active
-for the deadlock check.
+If a later productive layer contains every state from an earlier
+nonempty layer, the [checker](../Vive/C/Service/Body/Scheduling/Checker.lean)
+proves that no search depth can settle every order. It compares full
+worker states, including the heap. To catch longer cycles, the [reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
+retains one earlier layer for successively doubled intervals. A spinning
+worker remains active for the deadlock check.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
