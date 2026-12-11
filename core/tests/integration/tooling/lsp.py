@@ -149,11 +149,15 @@ def session(work):
     qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
     frame = "  score(seed 2 3, right.y: 4, value: result, code: why)?"
     bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
+    method = "  if try task.item.n(value: v, code: why)"
     open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
               "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
               "  if !left.x fail 9\n  return left.x + right.y + fee\n"
               f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n"
-              "struct Box n:word\nsignature Work item:Box\nfn peek ..task:Work => task.item.n\n")
+              "struct Box n:word\nsignature Work item:Box\nfn peek ..task:Work => task.item.n\n"
+              "private fn Box_n(box:Box, fee=2) -> value ! code\n"
+              "  if !box.n fail 8\n  return box.n + fee\n"
+              f"fn fetch ..task:Work =>\n{method}\n    return task.item.n(3)?\n  return why\n")
     ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
     ask(87, "signatureHelp", "groups", 7, frame.index("why"))
     ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
@@ -162,6 +166,10 @@ def session(work):
     ask(91, "completion", "groups", 4, len("  return left."))
     ask(92, "hover", "groups", 4, len("  return left."))
     ask(93, "definition", "groups", 11, len("fn peek ..task:Work => task.item."))
+    ask(94, "definition", "groups", 16, method.index("n("))
+    ask(95, "signatureHelp", "groups", 16, method.index("why"))
+    ask(96, "signatureHelp", "groups", 17, len("    return task.item.n("))
+    ask(97, "references", "groups", 12, len("private fn "), context={"includeDeclaration": False})
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -254,6 +262,10 @@ def session(work):
     assert [s["label"] for s in values[91]] == ["left.x", "left.y"], values[91]
     assert values[92]["contents"]["value"] == "left.x: word", values[92]
     assert values[93]["range"]["start"] == at(9, len("struct Box ")), values[93]
+    assert values[94]["range"]["start"] == at(12, len("private fn ")), values[94]
+    assert values[95]["activeParameter"] == 3, values[95]
+    assert values[96]["activeParameter"] == 1, values[96]
+    assert {r["range"]["start"]["line"] for r in values[97]} == {16, 17}, values[97]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]

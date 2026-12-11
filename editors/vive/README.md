@@ -70,6 +70,10 @@ In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-si
 such as `..left:Point`, type `left.` to see its members. Hover over
 `left.x` to see the checked type. If a member holds a record, use
 **Go to Definition** on its fields as you would on any other record.
+For a method on a named place or field, `meter.read(step)` links to
+the selected procedure. Signature help shows its receiver and highlights
+the parameter for `step`. **Find All References** includes calls through
+the receiver.
 
 ## Typed holes
 
