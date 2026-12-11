@@ -39,8 +39,11 @@ def spaces (c : Char) := c == ' ' || ('\t' ≤ c && c ≤ '\r')
 
 def decimal (chars : List Char) : Option Nat :=
   match chars with
-  | '0' :: _ :: _ => none
-  | _ => (String.mk chars).toNat?
+  | [] | '0' :: _ :: _ => none
+  | _ => chars.foldlM digit 0
+where
+  @[inline] digit (n : Nat) (c : Char) : Option Nat :=
+    if c.isDigit then some (n * 10 + (c.toNat - '0'.toNat)) else none
 
 /-- Recognize the supported unsigned suffixes and enforce a token boundary. -/
 @[inline] def finish (n : Nat) (chars : List Char) : Option (Token × List Char) :=
