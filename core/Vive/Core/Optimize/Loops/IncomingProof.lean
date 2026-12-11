@@ -170,7 +170,7 @@ private theorem materialized (path : Analysis.Visit (RawStep proc policy) start 
       rw [prepare_size prepared]
       exact (List.getElem?_eq_some_iff.mp pos).1
     have entered : (entrySlots callee values)[j]? = values[j]? := by
-      rw [entrySlots,Array.getElem?_append_left inside]
+      rw [entrySlots_arg inside]
     rcases prepared_extent prepared pos with ⟨plain,eq⟩ | ⟨window,member,child,count,loc,read,slot,size⟩
     · have absent : ws.any (·.position == j) = false := by
         apply Bool.eq_false_iff.mpr

@@ -25,7 +25,7 @@ theorem invoked (h : Holds r s) (call_ : prepareCall s args windows = .ok (some 
   have inside : j < actual.size := by rw [prepare_size call_]; exact (List.getElem?_eq_some_iff.mp orig).1
   have got : actual[j]? = some (some (.word v)) := by
     have val := readArg_reg_iff.mp hread
-    simpa only [entrySlots,Array.getElem?_append_left inside] using val
+    simpa only [entrySlots_arg inside] using val
   obtain ⟨i',found,used⟩ := prepare_whole_source call_ (by simp) got
   cases Option.some.inj (orig.symm.trans found)
   rw [CallInventory.value_eq_join,Option.join_eq_some] at used

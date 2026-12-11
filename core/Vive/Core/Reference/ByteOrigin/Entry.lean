@@ -10,7 +10,7 @@ private theorem input (size : args.size = q.decl.args.length)
   intro i member v read
   by_cases param : i < q.decl.args.length
   · have slot : (entrySlots q args)[i]! = args[i]! := by
-      simp only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (size ▸ param)]
+      simp only [entrySlots_value (size ▸ param)]
     rw [slot] at read
     exact ⟨.arg i,by simp [inputs,param],Derived.sized read _⟩
   have room : i < q.decl.slots.length := List.mem_range.mp (List.mem_filter.mp member).1

@@ -67,7 +67,7 @@ structure Held (p : Checked) (inputs : InputPlan) (grant : Provider.Supply) : Pr
 
 theorem entered_arg (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (pair : (i,j) ∈ args.zipIdx) : (entrySlots q actual)[j]? = actual[j]? := by
-  rw [entrySlots,Array.getElem?_append_left]
+  rw [entrySlots_arg]
   rw [prepare_size prepared]
   exact (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1
 

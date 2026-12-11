@@ -86,7 +86,7 @@ theorem History.retainsInput (run : History p policy oracle q 0 (entrySlots q ac
   have supply : Provider.Supplies p oracle (fun _ _ _ _ => True) := by unfold Provider.Supplies; intros; trivial
   obtain ⟨_,seen,_⟩ := Provider.Execution.history supply run.execution
   have eq := c.keptWith (covers c safe) seen (c.seed (List.mem_cons_self ..)) (by simpa using Provider.resolved target)
-  rw [CallInventory.value_eq_join,eq,entrySlots,Array.getElem?_append_left bound,←CallInventory.value_eq_join]
+  rw [CallInventory.value_eq_join,eq,entrySlots_arg bound,←CallInventory.value_eq_join]
 
 theorem Scope.preserved (holds : scope.Includes p) (target : Machine.findProc p name = .ok q)
     (run : History p policy oracle q 0 (entrySlots q actual) m h trace bit slots mem host)

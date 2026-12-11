@@ -32,7 +32,7 @@ private theorem workerKeeps (found : g.findProc? name = some q) (local_ : q.decl
   have bound : pos < end_.size := by rw [hist.frame_size,entrySlots,Array.size_append]; omega
   obtain ⟨_,path⟩ := traced hist
   have held := fixed kept path
-  rw [entrySlots,Array.getElem?_append_left original] at held
+  rw [entrySlots_arg original] at held
   obtain ⟨prior,same⟩ := prepare_projection prep (List.mem_zipIdx_iff_getElem?.mpr called)
   apply Provider.restored _ _ _ bound _ same
   exact prior.imp_left (fun caller => by rw [CallInventory.value_eq_join,held,caller]; rfl)

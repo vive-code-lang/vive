@@ -16,7 +16,7 @@ theorem Values.enter (old : Values p.records q.decl.args.toArray args) (arity : 
   intro i slot formal v got
   by_cases arg : i < q.decl.args.length
   · have lookup : q.decl.args.toArray[i]? = some slot := by simpa [Proc.slots,List.getElem?_append_left arg] using formal
-    rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (by rwa [arity]),←CallInventory.value_eq_join] at got
+    rw [entrySlots_value (by rwa [arity])] at got
     exact old _ _ lookup _ got
   have hit : q.decl.locals[i - args.size]? = some slot := by
     simpa [Proc.slots,arity,List.getElem?_append_right (Nat.le_of_not_gt arg)] using formal

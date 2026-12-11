@@ -244,7 +244,7 @@ theorem prepare_whole (prepared : prepareCall s args windows = .ok (some (actual
     (position : args[j]? = some i) (held : s[i]! = some v)
     (whole : ∀ view, v ≠ .byteView view) :
     (entrySlots callee actual)[j]? = some (some v) ∧ ∀ view, (j,view) ∉ parents := by
-  obtain ⟨projected, original⟩ := prepare_projection prepared (List.mem_zipIdx_iff_getElem?.mpr position)
+  obtain ⟨projected,original⟩ := (projected_call prepared position).1
   have uncaptured : ∀ view, (j,view) ∉ parents := by
     intro view member
     have eq := original view member

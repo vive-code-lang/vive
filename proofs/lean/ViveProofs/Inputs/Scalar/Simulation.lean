@@ -108,7 +108,7 @@ theorem Assured.replay (ok : Assured g (n,i)) (read : g.findProc? n = some q) (o
   have run := result.property
   rw [show result.val = _ from Except.ok.inj ran] at run
   have ret := ok.returned read ordinary provided run
-  rw [entrySlots,Array.getElem?_append_left (arity.symm ▸ ok.bound read ordinary)] at ret
+  rw [entrySlots_arg (arity.symm ▸ ok.bound read ordinary)] at ret
   exact ret
 
 end ViveProofs.Inputs.Scalar

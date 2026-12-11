@@ -100,7 +100,7 @@ theorem restores_formal (prepared : prepareCall s args windows = .ok (some (actu
   have bound : j < actual.size := by
     rw [prepare_size prepared]
     exact (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp formal)).1
-  rw [kept,entrySlots,Array.getElem?_append_left bound]
+  rw [kept,entrySlots_arg bound]
 
 private theorem admitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all (retains plan i) = true)
     (atPc : proc.code[pc]? = some instr) : retains plan i instr = true := by

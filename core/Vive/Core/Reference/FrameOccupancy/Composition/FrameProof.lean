@@ -100,7 +100,7 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
       | true =>
         by_cases formal : i < proc.decl.args.length <;> simp only [formal,ite_true,ite_false]
         · have same : (entrySlots proc args)[i]! = args[i]! := by
-            simp only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (inputs.arity.symm ▸ formal)]
+            simp only [entrySlots_value (inputs.arity.symm ▸ formal)]
           rw [getElem!_pos proc.decl.args i formal]
           have found := getElem?_pos proc.decl.args i formal
           have live := inputs.present i _ found

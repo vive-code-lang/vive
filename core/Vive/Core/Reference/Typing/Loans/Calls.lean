@@ -47,7 +47,7 @@ theorem physical_call (app : Application g d [] xs ws) (target : g.callee name =
 theorem Same.entry (preserved : Same q.decl (entrySlots q args) slots) (arity : args.size = q.decl.args.length) :
     Same q.decl args slots := by
   intro i input
-  rw [preserved i input,entrySlots,Array.getElem?_append_left]
+  rw [preserved i input,entrySlots_arg]
   rw [arity]
   obtain ⟨_,hit,_⟩ := input
   exact (List.getElem?_eq_some_iff.mp hit).1

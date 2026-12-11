@@ -28,7 +28,7 @@ theorem entry (ok : prepareCall slots args ws = .ok (some (values,parents))) (ca
   intro b mem
   obtain ⟨parent,first,count,coords,bound,stored⟩ := h.passed ok b mem
   have size := (Array.getElem?_eq_some_iff.mp stored).1
-  exact ⟨parent,first,count,coords,bound,by rwa [entrySlots,Array.getElem?_append_left size]⟩
+  exact ⟨parent,first,count,coords,bound,by rwa [entrySlots_arg size]⟩
 
 theorem restored (ok : prepareCall slots args ws = .ok (some (values,parents))) (mem : b ∈ xs)
     (size : values.size ≤ returned.size) :

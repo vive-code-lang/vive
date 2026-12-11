@@ -44,7 +44,7 @@ theorem entered (send : passes src dest r xs call) (current : Holds schema space
   refine ⟨ready,entry_size sz,?_⟩
   intro i ty fact
   have inside := live.within fact
-  simpa [entrySlots,Array.getElem?_append_left inside] using live fact
+  simpa [entrySlots_arg inside] using live fact
 
 def Same (dest : Receiver) (before after_ : Vive.C.Mapped.Body.Cells) :=
   ∀ i, dest.fixed i → after_ i = before i

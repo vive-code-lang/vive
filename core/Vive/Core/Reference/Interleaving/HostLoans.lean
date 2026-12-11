@@ -123,7 +123,7 @@ theorem Path.descriptor (path : Path p policy q start pc slots) (safe : Control 
     have bound := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1
     have inside : j < actual.size := by rwa [prepare_size prep]
     have seen := inner child kept
-    rw [entrySlots,Array.getElem?_append_left inside] at seen
+    rw [entrySlots_arg inside] at seen
     exact ⟨by rw [Provider.History.frame_size history]; simp [entrySlots]; omega,
       by simp only [CallInventory.value_eq_join,seen]⟩
 

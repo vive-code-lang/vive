@@ -149,7 +149,7 @@ theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.
   obtain ⟨all,_⟩ := Bool.and_eq_true_iff.mp ok
   obtain ⟨late,initial⟩ := Bool.and_eq_true_iff.mp all
   by_cases formal : i < input.size
-  · rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left formal,← CallInventory.value_eq_join] at actual
+  · rw [entrySlots_value formal] at actual
     refine ⟨fun grant pos inside => allowed pos ⟨i,v,grant,actual,inside⟩,fun retired => ?_⟩
     have low := of_decide_eq_true (List.all_eq_true.mp late i retired)
     omega

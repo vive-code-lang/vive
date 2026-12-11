@@ -41,7 +41,7 @@ theorem returned (prepared : prepareCall s args ws = .ok (some (actual,parents))
 
 theorem at_entry (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (m : (i,j) ∈ args.zipIdx) : (entrySlots q actual)[j]? = actual[j]? := by
-  rw [entrySlots,Array.getElem?_append_left]
+  rw [entrySlots_arg]
   rw [prepare_size prepared]
   exact (List.getElem?_eq_some_iff.mp (List.mk_mem_zipIdx_iff_getElem?.mp m)).1
 

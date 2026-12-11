@@ -118,8 +118,7 @@ private theorem initial_slot (literals : Literals q.decl) (input : Inputs p.reco
     Payload p.records slot.ty slot.live (entrySlots q args)[i]! := by
   by_cases parameter : i < q.decl.args.length
   · rw [Proc.slots, List.getElem?_append_left parameter] at hit
-    rw [CallInventory.value_eq_join, entrySlots, Array.getElem?_append_left (by rwa [input.arity]),
-      ← CallInventory.value_eq_join]
+    rw [entrySlots_value (by rwa [input.arity])]
     exact input_parameters input _ _ hit
   · have after : q.decl.args.length ≤ i := by omega
     rw [Proc.slots, List.getElem?_append_right after] at hit

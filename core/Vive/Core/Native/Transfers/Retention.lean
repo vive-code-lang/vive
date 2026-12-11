@@ -117,7 +117,7 @@ theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
 
 private theorem input_eq {actual returned : Slots} (inside : i < actual.size) (eq : returned[i]? = (entrySlots q actual)[i]?) :
     returned[i]! = actual[i]! := by
-  rw [CallInventory.value_eq_join,eq,entrySlots,Array.getElem?_append_left inside,←CallInventory.value_eq_join]
+  rw [CallInventory.value_eq_join,eq,entrySlots_arg inside,←CallInventory.value_eq_join]
 
 /-- Only a native call receiving the retained formal needs a contract
 for its reply. All other native sites leave that caller slot alone. -/

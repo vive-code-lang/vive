@@ -167,6 +167,6 @@ theorem Forest.descriptor (live : Forest source p names policy q args (.returned
   cases live with | done input exit =>
     obtain ⟨_,path,_⟩ := exit
     have bound : i.val < args.size := input.valid.arity.symm ▸ i.isLt
-    rw [path.descriptor safe known input.registered incoming,entrySlots,Array.getElem?_append_left bound]
+    rw [path.descriptor safe known input.registered incoming,entrySlots_arg bound]
 
 end Vive.Core.Reference.Interleaving.Hosted

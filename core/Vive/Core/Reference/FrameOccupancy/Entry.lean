@@ -80,7 +80,7 @@ private theorem entry_slot {j : Nat} (p : CheckedProc) (args : Slots)
     (entrySlots p args)[j]?.join.isSome = slot.live := by
   by_cases formal : j < p.decl.args.length
   · rw [Proc.slots, List.getElem?_append_left formal] at found
-    rw [entrySlots, Array.getElem?_append_left (by omega)]
+    rw [entrySlots_arg (by omega)]
     exact inputs _ _ found
   · have past : p.decl.args.length ≤ j := by omega
     rw [Proc.slots, List.getElem?_append_right past] at found
