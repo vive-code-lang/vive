@@ -261,6 +261,11 @@ name denotes one failure place. In <code>-&gt; low high:u8 count:word ! count co
 <code>low</code> and <code>high</code> are bytes. On refusal <code>count</code> keeps its declared type
 because only <code>code</code> has the <code>:u8</code> annotation. A comma can separate groups
 on success and individual places on refusal.</p>
+<p>Parenthesized inputs can omit the comma after a type, default, field
+selection or signature splice. In <code>fn mix(x:u8 y z:word=1)</code>, <code>x</code> is
+a required byte and both words default to one. Use a comma to end a
+group of untyped names or before a borrowed role such as <code>&amp;row</code>.
+Commas inside type arguments keep their usual meaning.</p>
 <p><code>places: word</code> sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as <code>fn seq_init(%Deque.empty) -&gt; %Deque</code> uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing <code>cold</code> before the opening parenthesis retains the worker placement hint.</p>
 <p>In <code>places left right:word ready:bool</code>, the annotation closes the group of
 names sharing its type. A comma between typed groups is optional.
@@ -2439,12 +2444,14 @@ region-binding = [ &quot;pub&quot; ], &quot;extern&quot;, &quot;region&quot;, fr
                  &quot;=&quot;, ( CORE-NAME, [ CORE-NAME ] | ( &quot;edit&quot; | &quot;initialize&quot; ), &quot;via&quot;, frame-word ) ;
 provider-binding = [ &quot;pub&quot; ], &quot;extern&quot;, &quot;c&quot;, [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | &quot;:&quot;, CORE-NAME ), &quot;=&quot;, provider-target ;
-logical-signature = ( &quot;(&quot;, [ logical-input, { &quot;,&quot;, logical-input } ], &quot;)&quot;
+(* A complete type, selection, splice or default ends an input group.
+   Inside parentheses, use a comma before &amp;role or to end an untyped group. *)
+logical-signature = ( &quot;(&quot;, [ logical-input, { [ &quot;,&quot; ], logical-input } ], &quot;)&quot;
                     | logical-input, { [ &quot;,&quot; ], logical-input } ), [ logical-exits ]
                     | logical-exits ;
-input-defaults = default-group, { &quot;,&quot;, default-group } ;
+input-defaults = default-group, { [ &quot;,&quot; ], default-group } ;
 default-group = [ &quot;val&quot; ], CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ], &quot;=&quot;, signed-integer ;
-parenthesized-inputs = &quot;(&quot;, ( [ named-input, { &quot;,&quot;, named-input }, [ &quot;,&quot;, input-defaults ] ] | input-defaults ), &quot;)&quot; ;
+parenthesized-inputs = &quot;(&quot;, ( [ named-input, { [ &quot;,&quot; ], named-input }, [ [ &quot;,&quot; ], input-defaults ] ] | input-defaults ), &quot;)&quot; ;
 procedure-inputs = parenthesized-inputs | named-input, { [ &quot;,&quot; ], named-input } ;
 grouped-signature = procedure-inputs, [ logical-exits ]
                   | parenthesized-inputs, &quot;:&quot;, frame-word, [ logical-refusal ] ;

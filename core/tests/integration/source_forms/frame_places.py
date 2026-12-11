@@ -38,8 +38,8 @@ def emitted_result(work):
 static table Steps
   0
   1
-private fn next(result:word) -> word
-  result_ := 0
+private fn next(result:word seed:word=0) -> word
+  result_ := seed
   static for step in Steps
     amount := Bias_amount[step]
     result_ ^= amount.bits

@@ -296,6 +296,12 @@ name denotes one failure place. In `-> low high:u8 count:word ! count code:u8 li
 because only `code` has the `:u8` annotation. A comma can separate groups
 on success and individual places on refusal.
 
+Parenthesized inputs can omit the comma after a type, default, field
+selection or signature splice. In `fn mix(x:u8 y z:word=1)`, `x` is
+a required byte and both words default to one. Use a comma to end a
+group of untyped names or before a borrowed role such as `&row`.
+Commas inside type arguments keep their usual meaning.
+
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
 In `places left right:word ready:bool`, the annotation closes the group of
@@ -2825,12 +2831,14 @@ region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", ( CORE-NAME, [ CORE-NAME ] | ( "edit" | "initialize" ), "via", frame-word ) ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
                    ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
-logical-signature = ( "(", [ logical-input, { ",", logical-input } ], ")"
+(* A complete type, selection, splice or default ends an input group.
+   Inside parentheses, use a comma before &role or to end an untyped group. *)
+logical-signature = ( "(", [ logical-input, { [ "," ], logical-input } ], ")"
                     | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
                     | logical-exits ;
-input-defaults = default-group, { ",", default-group } ;
+input-defaults = default-group, { [ "," ], default-group } ;
 default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", signed-integer ;
-parenthesized-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-defaults ] ] | input-defaults ), ")" ;
+parenthesized-inputs = "(", ( [ named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] ] | input-defaults ), ")" ;
 procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
 grouped-signature = procedure-inputs, [ logical-exits ]
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
