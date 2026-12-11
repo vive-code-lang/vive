@@ -10,6 +10,7 @@ import Vive.Core.Typing.Grants
     declaration, the incoming context and the continuation chosen by each
     possible outcome. Cycles use the same rule as any other edge. -/
 namespace Vive.Core.Typing
+open Analysis (indexedMembers decideMembers)
 
 attribute [local instance] equalFrame
 
