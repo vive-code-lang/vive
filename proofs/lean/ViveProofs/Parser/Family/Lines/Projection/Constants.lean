@@ -227,12 +227,13 @@ private theorem role_spelling {s : String} (ok : Vive.Identifier.valid (Vive.Sur
     rw [Grammar.Lexical.name_iff] at ok
     exact name ok
 
-private theorem width_spelling (h : Vive.Core.IR.WordWidth.storageName s = CodeColumns.typeName e) :
-    Single s := by
+theorem single_storage (s : String) : Single (Vive.Core.IR.WordWidth.storageName s) ↔ Single s := by
   by_cases eq : s = "word"
   · subst s; decide
-  · simp [Vive.Core.IR.WordWidth.storageName,eq] at h
-    exact h.symm ▸ encoding e
+  · simp [Vive.Core.IR.WordWidth.storageName,eq]
+
+private theorem width_spelling (h : Vive.Core.IR.WordWidth.storageName s = CodeColumns.typeName e) :
+    Single s := (single_storage _).mp (h.symm ▸ encoding e)
 
 private theorem type_spelling (h : (Vive.Surface.Frame.CodeColumns.storage ty).1 = CodeColumns.typeName e) :
     Single ty := by
