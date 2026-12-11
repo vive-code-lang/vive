@@ -20,13 +20,18 @@ private theorem local_lookup (locals : List Variable) (i : Nat) :
   | nil => rfl
   | cons v rest ih => simp only [List.map_cons,List.lookup_cons,List.find?_cons,Bool.beq_comm,ih]
 
+abbrev Bindings (w : Worker B) := {read : Nat → Option Variable // read = binding w}
+
 /-- Keep parameters positional and bind surviving locals by their original slot number. -/
-def indexedBinding (w : Worker B) : {read : Nat → Option Variable // read = binding w} :=
-  let params := w.params.toArray
-  let locals := Analysis.Associations.ofList (w.locals.map fun v => (localIndex? v, v))
-  ⟨fun i => params[i]? <|> locals.lookup (some i), by
-    funext i
-    simp [params,locals,Analysis.Associations.ofList,binding,local_lookup]⟩
+def indexedBinding (w : Worker B) : Bindings w :=
+  if h : w.locals = [] then
+    ⟨(w.params[·]?),by funext i; simp [binding,h]⟩
+  else
+    let params := w.params.toArray
+    let locals := Analysis.Associations.ofList (w.locals.map fun v => (localIndex? v, v))
+    ⟨fun i => params[i]? <|> locals.lookup (some i), by
+      funext i
+      simp [params,locals,Analysis.Associations.ofList,binding,local_lookup]⟩
 
 def layout (w : Worker) : Homes :=
   ⟨fun i => (binding w i).map Variable.place, fun _ => false⟩
@@ -35,9 +40,29 @@ def storage : Ty → Option CType
   | .boolean => some .boolean
   | ty => ty.intDomain?.map fun d => .fixed d.rep
 
+private abbrev Parameters (slots : List Slot) (params : List Variable) :=
+  slots.map (storage ·.ty) = params.map (some ·.ty)
+
+/-- Compare the parameter types in place, without materializing two lists. -/
+private def checkParameters : (slots : List Slot) → (params : List Variable) → Decidable (Parameters slots params)
+  | [],[] => .isTrue rfl
+  | [],_::_ | _::_,[] => .isFalse (by simp [Parameters])
+  | arg::args,v::vs =>
+    letI := checkParameters args vs
+    decidable_of_iff (storage arg.ty = some v.ty ∧ Parameters args vs) (by simp [Parameters])
+
+private abbrev Locals (arity slots : Nat) (locals : List Variable) :=
+  ∀ v ∈ locals, (localIndex? v).any fun i => arity ≤ i && i < slots
+
 abbrev Signature (q : CheckedProc) (w : Worker) :=
-  q.decl.args.map (storage ·.ty) = w.params.map (some ·.ty) ∧
-  ∀ v ∈ w.locals, (localIndex? v).any fun i => w.params.length ≤ i && i < q.decl.slots.length
+  Parameters q.decl.args w.params ∧ Locals w.params.length q.decl.slots.length w.locals
+
+instance (q w) : Decidable (Signature q w) :=
+  let arity := w.params.length
+  let slots := q.decl.slotCount
+  letI := checkParameters q.decl.args w.params
+  decidable_of_iff (Parameters q.decl.args w.params ∧ Locals arity slots w.locals)
+    (by simp only [Signature,arity,slots,Proc.slots_length])
 
 abbrev HasType (w : Worker) (i : Nat) (ty : CType) := (binding w i).map Variable.ty = some ty
 
@@ -47,6 +72,25 @@ def ArgType (w : Worker) (r : IntRep) : Arg → Prop
 
 instance (w : Worker) (r : IntRep) (arg : Arg) : Decidable (ArgType w r arg) := by
   cases arg <;> unfold ArgType <;> infer_instance
+
+def Bindings.homes {w : Worker} (vars : Bindings w) : Homes :=
+  ⟨fun i => (vars.val i).map Variable.place, fun _ => false⟩
+
+theorem Bindings.homes_eq {w : Worker} (vars : Bindings w) : vars.homes = layout w := by
+  simp only [homes,layout,vars.property]
+
+def Bindings.read {w : Worker} (vars : Bindings w) (i : Nat) : Option {v // binding w i = some v} :=
+  match h : vars.val i with
+  | none => none
+  | some v => some ⟨v,vars.property ▸ h⟩
+
+def Bindings.hasType (vars : Bindings w) (i : Nat) (ty : CType) : Decidable (HasType w i ty) :=
+  decidable_of_iff ((vars.val i).map Variable.ty = some ty) (by rw [vars.property])
+
+def Bindings.argType (vars : Bindings w) (r : IntRep) (arg : Arg) : Decidable (ArgType w r arg) :=
+  match arg with
+  | .lit n => inferInstanceAs (Decidable (intWord (r.decode n) = n))
+  | .reg i => vars.hasType i (.fixed r)
 
 abbrev ValidDomain (d : IntDomain) := d.rep.lower ≤ d.lo ∧ d.lo ≤ d.hi ∧ d.hi ≤ d.rep.upper
 
