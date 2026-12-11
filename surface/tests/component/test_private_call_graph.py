@@ -14,6 +14,14 @@ class PrivateCallGraph(unittest.TestCase):
         return subprocess.run([ROOT/'core/.lake/build/bin/vive', 'check', path],
                               text=True, capture_output=True, timeout=120)
 
+    def test_generic_helper_reports_the_untyped_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'echo.vive'
+            path.write_text('private fn echo<T>(x:T) -> payload = x\n')
+            result = self.check(path)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("missing type for 'payload'", result.stderr)
+
     def test_explicit_default_and_holes_admit_same_seven_procedures(self):
         for name in ('explicit.vive', 'default.vive', 'type-holes.vive'):
             with self.subTest(lane=name):

@@ -1368,6 +1368,10 @@ For example, `signature Echo<T> x:T -> T` lets you write
 `fn echo cold: Echo = x`. The procedure inherits `<T>` and keeps
 its placement hint.
 
+If `private fn echo<T>(x:T) -> payload = x` reports a missing type
+for `payload`, write `-> payload:T` to name the result or `-> T`
+to leave it unnamed.
+
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give
 ordinary functions and interface methods the same inputs.
 For example, a worker needs two queues and a counter. Define the common

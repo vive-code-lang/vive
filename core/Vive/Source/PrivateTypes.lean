@@ -85,9 +85,8 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   if tokens[start]?.any (fun t => [":","%"].contains t.text) || tokens[start+1]?.any (·.text == "%") then
     return none
   let tokens ← Frame.Logical.InputGroup.expand path signatures defaults tokens
-  let parsed := Pass.finish (inputs defaults) {path,tokens}
-  if ordinary.isOk && !parsed.isOk then return none
-  let ((name,params),_) ← parsed
+  let .ok ((name,params),_) := Pass.finish (inputs defaults) {path,tokens}
+    | return ← ordinary.map fun _ => none
   let holes := params.any (·.annotation.isNone)
   if !holes && !collectTyped then return none
   let mut temporary := defaults
