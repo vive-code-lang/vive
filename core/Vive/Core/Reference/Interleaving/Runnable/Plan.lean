@@ -3,6 +3,7 @@ import Vive.Core.Reference.Interleaving.Activations
 import Vive.Core.Reference.Interleaving.Runnable.Banks
 import Vive.Core.Reference.Interleaving.Runnable.Prefix
 import Vive.Core.Reference.FrameOccupancy.Ready
+import Vive.Core.Reference.FrameOccupancy.Composition.Sites
 
 /-! Check the physical operands each scheduled instruction reads. The
     ownership proof supplies the corresponding flow facts at every live
@@ -35,35 +36,46 @@ private def operands (p : Checked) (q : CheckedProc) (pc : Nat) (row : Facts) : 
 private instance (p q pc row op) : Decidable (operands p q pc row op) := by
   unfold operands; split <;> infer_instance
 
-private def checkedAt (p : Checked) (q : CheckedProc) (rows : Rows) (pc : Nat) : Bool :=
-  let row := factsAt p.records q.decl rows pc
-  if row.size != q.decl.slots.length then true
-  else match q.code[pc]! with
-    | .step op .. => decide (operands p q pc row op)
-    | _ => true
+private def operandsAt (p : Checked) (q : CheckedProc) (pc : Nat) (row : Facts) : Instr → Bool
+  | .step op .. => decide (operands p q pc row op)
+  | _ => true
 
-private def checkedBody (src : Program) (p : Checked) (q : CheckedProc) : Bool :=
-  if q.code.size = 0 then true
-  else match Check.flowStates src q.decl q.code p.withoutErr (CallFrame.infer p) with
-    | .ok rows => (List.range q.code.size).all (checkedAt p q rows)
-    | .error _ => true
+private abbrev Site (p : Checked) (q : CheckedProc) (rows : Rows) (i : Fin q.code.size) :=
+  (state rows i).size = q.decl.slots.length → operandsAt p q i (factsAt p.records q.decl rows i) q.code[i]
 
-/-- Sites with physically realizable flow rows in the declared scope. -/
+private abbrev Body (src : Program) (p : Checked) (q : CheckedProc) :=
+  ∀ rows ∈ (Check.flowStates src q.decl q.code p.withoutErr (CallFrame.infer p)).toOption.toList,
+    ∀ i, Site p q rows i
+
+/-- A hosted activation supplies a resolved procedure and a full flow
+    row. These are the sites where the scheduler needs operand proofs. -/
 def Plan (src : Program) (p : Checked) (names : List String) :=
-  ∀ name ∈ names, ∀ q ∈ (p.findProc? name).toList, checkedBody src p q
+  ∀ name ∈ names, ∀ q ∈ (p.findProc? name).toList, Body src p q
 
 instance (src p names) : Decidable (Plan src p names) := by unfold Plan; infer_instance
 
-def check (src : Program) (p : Checked) (names : List String) : Except Failure (PLift (Plan src p names)) := do
-  if h : Plan src p names then return ⟨h⟩
-  for name in names do
-    let some q := p.findProc? name | continue
-    if q.code.isEmpty then continue
-    let .ok rows := Check.flowStates src q.decl q.code p.withoutErr (CallFrame.infer p) | continue
-    for pc in [:q.code.size] do
-      unless checkedAt p q rows pc do
-        throw ⟨name,some pc,"the current flow facts do not establish all scheduler operands"⟩
-  throw ⟨"",none,"scheduler operand check failed"⟩
+private def checkRows (p : Checked) (name : String) (q : CheckedProc) (rows : Rows) :
+    Certification.Result (PLift (∀ i, Site p q rows i)) := do
+  let slots := q.decl.slots.toArray
+  let read := Check.Ordinals.ofArray q.decl slots rfl
+  Certification.indices (P := Site p q rows) fun i => do
+    if live : (state rows i).size = slots.size then
+      let row := observed p.records q.decl (state rows i) read
+      if valid : operandsAt p q i row q.code[i] then return ⟨fun _ => valid⟩
+      throw ⟨name,some i,"the current flow facts do not establish all scheduler operands"⟩
+    else return ⟨fun same => (live (by simpa [slots] using same)).elim⟩
+
+private def checkBody (src : Program) (analysis : Thunk (FlowPlan p)) (name : String) (q : CheckedProc) :
+    Certification.Result (PLift (Body src p q)) := do
+  if empty : q.code.size = 0 then return ⟨by intro _ _ i; have := i.isLt; omega⟩
+  let plan := analysis.get
+  let sites ← Certification.all (checkRows p name q)
+    (Check.flowStates src q.decl q.code plan.total plan.calls).toOption.toList
+  return ⟨by unfold Body; rw [← plan.calls_eq,← plan.total_eq]; exact sites.down⟩
+
+def check (src : Program) (p : Checked) (names : List String) : Certification.Result (PLift (Plan src p names)) :=
+  let plan := Thunk.mk fun _ => FlowPlan.infer p
+  Certification.all (fun name => Certification.all (checkBody src plan name) (p.findProc? name).toList) names
 
 /-- Every issued foreign request with declared operands can be processed.
     A successful attempt may suspend without a reply. -/
@@ -107,20 +119,18 @@ private theorem Plan.local_ (ok : Plan src p names) (accepts : Accepts p names d
     ∃ instr, a.frame.proc.code[a.frame.pc]? = some instr ∧ Data p cfg policy a w driver host instr := by
   obtain ⟨name,known,found⟩ := typed.known
   have checked := ok name known a.frame.proc (by rw [found]; simp)
-  obtain ⟨size,rows,compute,_,input,seen⟩ := typed.typed
-  rw [checkedBody,if_neg (Nat.ne_of_gt (Nat.zero_lt_of_lt inside)),compute] at checked
-  have at_ := List.all_eq_true.mp checked _ (List.mem_range.mpr inside)
-  simp only [checkedAt,seen.size.trans size,bne_self_eq_false,Bool.false_eq_true,if_false] at at_
+  obtain ⟨size,rows,compute,live,input,seen⟩ := typed.typed
+  have at_ := checked rows (by simp [compute,Except.toOption]) ⟨_,inside⟩ (live.size_eq.trans size)
   have hit_ := getElem?_pos a.frame.proc.code a.frame.pc inside
-  rw [←hit hit_] at hit_
   refine ⟨_,hit_,?_⟩
-  cases instr : a.frame.proc.code[a.frame.pc]! with
+  cases instr : a.frame.proc.code[a.frame.pc] with
   | ret => exact .ret
   | fault => exact .fault
   | jump => exact .jump
   | step =>
-    rw [instr] at hit_ at_
-    exact instruction accepts typed seen width hit_ (of_decide_eq_true at_)
+    rw [instr] at hit_
+    simp only [Fin.getElem_fin,instr,operandsAt,decide_eq_true_eq] at at_
+    exact instruction accepts typed seen width hit_ at_
 
 private theorem visited (visits : Hosted.Visits src p names policy q args t) (here : Hosted.focus path t = some a) :
     Hosted.Site src p names a.frame ∧ a.frame.pc < a.frame.proc.code.size := by
