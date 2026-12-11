@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.FieldLookup.Proof
 import ViveProofs.CoreSyntax.StorageOp.Object.Walk
 import ViveProofs.CoreSyntax.StorageOp.Object.Derive
 import ViveProofs.CoreSyntax.StorageOp.Object.Labels
@@ -33,7 +34,7 @@ theorem generate (h : Selection rs t goal labels p) : selectWindow rs t goal lab
   refine bind_iff.mpr ⟨parent,ObjectCodec.generated ready,bind_iff.mpr ⟨(⟨offset,child,leaf⟩ : Cursor),?_,?_⟩⟩
   · refine start names ready pos ?_
     intro name args r label i a off fs found index
-    simp [found,index,bind,Except.bind,pure,Except.pure]
+    simp [found,Record.fieldType?_eq,index,bind,Except.bind,pure,Except.pure]
   · have val := ObjectCodec.generated made
     cases goal with
     | none =>

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
+import Vive.Core.IR.FieldLookup
 import Vive.Core.IR.Operands
 
 namespace Vive.Core.Effects
@@ -126,10 +127,9 @@ def resolve (records : List Record) (args : List Slot) (permit : Permit) :
   for member in permit.fields do
     let .named name params := ty.referent | throw s!"invalid resource path '{permit.spelling}'"
     let some r := records.find? (·.name == name) | throw s!"unknown resource type '{name}'"
-    let parts := r.fieldsAt params
-    let some i := parts.findIdx? (·.name == member) | throw s!"unknown resource field '{member}'"
+    let some (i,child) := r.fieldType? params member | throw s!"unknown resource field '{member}'"
     fields := i :: fields
-    ty := parts[i]!.ty
+    ty := child
   return (permit.effect,permit.slot,fields.reverse)
 
 end Vive.Core.Effects

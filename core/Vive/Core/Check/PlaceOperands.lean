@@ -4,6 +4,7 @@ import Vive.Core.DeferredIndex
 import Vive.Core.Requirements.Structural
 import Vive.Core.Aliases
 import Vive.Core.FieldProjection
+import Vive.Core.IR.Operands
 import Vive.Core.Check.Operands
 import Vive.Core.TypeBindings
 
