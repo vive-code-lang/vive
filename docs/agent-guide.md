@@ -147,7 +147,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 | --- | --- |
 | Checked conversion | `T(x)`. Widening into a containing integer domain can be implicit. |
 | A wide intermediate | Convert an operand **before** the operation. `word(x + 1)` still adds at the type of `x`. |
-| Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Word shift counts wrap modulo 64. |
+| Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts wrap modulo the data width. |
 | A bit pattern | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(255)` is −1. `u8(x)` refuses for 256. |
 | Limits | `T.min`, `T.max`, e.g. `word.max`. |
 | Extract bits | `x.bits[start,width]`, e.g. `x.bits[4,3]`. `x.msb`, `x.high`, `x.low` select the top bit or either half as words. |
@@ -2049,7 +2049,7 @@ python3 scripts/check_agent_guide.py --extract "$D"
 
 `signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests changes and lists live places. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
 
-For `return ??prior` try `./dev holes meter.vive --fill prior old` (add `--project DIR` for packages). Fills check together in memory.
+For `return ??prior` try `./vive holes meter.vive --fill prior old` (add `--project DIR` for packages). Fills check together in memory.
 
 `./vive opt probe packet.vive checksum -- hex:00024f4b` compares native C to Reference. Check `match: true` **and** answer 154. Select `CC`. Wrap loans or refusal-only results in a scalar caller (§6).
 
