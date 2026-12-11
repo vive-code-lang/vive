@@ -40,6 +40,7 @@ def reject(work, source, reason):
     path.write_text(source)
     proc = subprocess.run([BIN / "vive", "check", path], text=True, capture_output=True)
     assert proc.returncode == 1 and reason in proc.stderr, proc.stderr
+    return proc.stderr
 
 
 def closures(work):
@@ -146,8 +147,9 @@ interface Current
 impl Current for Total
   current = get_total
 """
-    reject(work, source.replace("Accumulate.current(&state)", "state.current()") + other,
-           "ambiguous method 'current'")
+    ambiguous = source.replace("Accumulate.current(&state)", "state.current()") + other
+    choices = reject(work, ambiguous, "ambiguous method 'current'")
+    assert "Accumulate.current" in choices and "Current.current" in choices, choices
     selected = work / "selected.vive"
     # Current has a different method, so Accumulate still supplies its second member.
     receiver = receiver.replace("Accumulate.current(&state)", "state.current()")
