@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
 import Vive.Core.Check.Live
-import Vive.Core.Check.SlotNames
+import Vive.Core.Check.LoanNames
 import Vive.Core.Loans.Homes
 import Vive.Core.Requirements.Structural
 
@@ -19,9 +19,6 @@ theorem Check.requireState_iff : requireState d s i want = .ok () ↔ s[i]!.pres
   unfold requireState
   split <;> simp_all [pure,Except.pure]
 
-def Check.declaredLoan (d : Proc) (origins : LoanOrigin String) : Result (LoanOrigin Nat (Option Nat)) :=
-  origins.mapM (slotIndex d) (fun _ => none)
-
 @[inline] def Check.entrySlot (d : Proc) (slot : Slot) : Result SlotState := do
   if !slot.live then return .vacant
   if let some origins := slot.origins then
@@ -30,9 +27,10 @@ def Check.declaredLoan (d : Proc) (origins : LoanOrigin String) : Result (LoanOr
     return .loan loan
   return .live
 
-def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot) (records : List Record) : Result Unit := do
+def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot)
+    (records : List Record) (names : LoanNames d := {}) : Result Unit := do
   if let some named := arg.origins then
-    let expected ← declaredLoan d named
+    let expected ← names.resolve named
     if d.liveOnExit ok arg && s[i]! != .loan expected then
       let homes := WindowHomes.ofSlots (slotAt d) records
       if arg.ty.isWindow && homes.accepts arg.ty.isWindow s expected.roots i then
@@ -70,11 +68,11 @@ theorem Check.returnPlan_formals (d : Proc) (ok : Bool) :
   cases ok <;> rfl
 
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) (records : List Record := [])
-    (plan : {p : ReturnPlan // p = returnPlan d} := ⟨_,rfl⟩) : Result Unit := do
+    (plan : {p : ReturnPlan // p = returnPlan d} := ⟨_,rfl⟩) (names : LoanNames d := {}) : Result Unit := do
   let mut i := 0
   for (arg,want) in plan.val.formals ok do
     requireState d s i want
-    checkReturnOrigin d s ok i arg records
+    checkReturnOrigin d s ok i arg records names
     i := i + 1
   for j in plan.val.locals do requireState d s (i+j) false
 

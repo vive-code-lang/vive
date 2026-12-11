@@ -188,7 +188,7 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
   let d := c.scope.decl
   match c.code[pc]! with
   | .ret ok =>
-    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records c.returnPlan)
+    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records c.returnPlan c.scope.names)
     return rest
   | .fault => return rest
   | .jump dst => return (dst,input) :: rest

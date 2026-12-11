@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotNames
-import Vive.Core.DeferredIndex
+import Vive.Core.Check.LoanNames
 import Vive.Core.Check.PlaceKeys
 import Vive.Core.Check.Flow.Operands
 import Vive.Core.Loans
@@ -114,7 +113,7 @@ structure TransferScope where
   decl : Proc
   slot : Nat → Slot
   bindingSites : (pc holder : Nat) → List String := fun _ _ => []
-  names : Thunk (SlotNames decl.slots.toArray) := deferredIndex fun _ => ⟨_,rfl⟩
+  names : LoanNames decl := {}
 
 private def TransferScope.finishLoan (scope : TransferScope) (pc holder : Nat) : String :=
   let origin := match scope.bindingSites pc holder with
