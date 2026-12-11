@@ -1,17 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Scheduler.FrameStep
 import Vive.Core.Reference.Interleaving.Receipts
 import Vive.Core.Reference.Interleaving.Protocol
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
 open FrameOccupancy
-
-private theorem allocation {d : Proc} (seen : Scheduler.allocation? d ins = some (i,n,issue)) :
-    ∃ op y, ins = .step op y n ∧ Provider.canRefuse op = true := by
-  unfold Scheduler.allocation? at seen
-  split at seen <;> try contradiction
-  all_goals try split at seen
-  all_goals cases seen <;> exact ⟨_,_,rfl,rfl⟩
 
 private def Preserved (p : Checked) (names : List String) (policy : RunPolicy) (a : Activation) (next : Task) :=
   ∀ {source q args}, Began source p names q args → Current p policy q args a.frame a.stack →
@@ -54,30 +48,17 @@ private theorem ordinary_step {a : Activation} (site : a.frame.proc.code[a.frame
   dsimp only at ran
   rw [hit site] at ran
   split at ran <;> try contradiction
-  unfold Scheduler.advanceFrame at ran
-  dsimp only at ran
-  rw [hit site] at ran
-  cases get : Scheduler.allocation? a.frame.proc.decl op <;> simp only [get] at ran
-  case' some pair =>
-    obtain ⟨i,n,issue⟩ := pair
-    obtain ⟨act,y,rfl,eligible⟩ := allocation get
-    split at ran
-    · cases ran
-      exact ⟨denied site eligible,.denied site eligible⟩
-  all_goals
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨next,step,observe⟩ := Result.bind_ok ran
-    cases next with
-    | stop stop mem =>
-      cases observe
-      cases stop with
-      | fault => exact (noFault site ordinary step).elim
-      | returned => exact ⟨fun input before => .done input (machine before step),.stop step⟩
-    | next f stack mem =>
-      simp only [bind,Except.bind,pure,Except.pure] at observe
-      repeat' first
-        | cases observe; exact ⟨fun input before => .active input (machine before step),.advance step⟩
-        | split at observe <;> try contradiction
+  cases v
+  cases Scheduler.frame_step ran with
+  | denied get =>
+    rw [hit site] at get
+    obtain ⟨_,_,rfl,eligible⟩ := Scheduler.allocation_refusal get
+    exact ⟨denied site eligible,.denied site eligible⟩
+  | @stop result _ step =>
+    cases result with
+    | fault => exact (noFault site ordinary step).elim
+    | returned => exact ⟨fun input before => .done input (machine before step),.stop step⟩
+  | next step => exact ⟨fun input before => .active input (machine before step),.advance step⟩
 
 /-- Identify the actual transition of a worker at an ordinary instruction. -/
 theorem ordinary_action {a : Activation} (site : a.frame.proc.code[a.frame.pc]? = some op) (plain : ordinary op)
