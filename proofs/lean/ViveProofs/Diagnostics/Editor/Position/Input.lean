@@ -27,10 +27,10 @@ theorem consumed {xs : List Char} (h : Suffix s i (c :: xs)) (extra : Nat) :
     rw [first,Nat.add_comm 1]
     cases extra with
     | zero => simp [Document.advance,nxt]
-    | succ n => simp [Document.advance,h.char,Char.utf16Size,bmp,nxt]
+    | succ n => simp [Document.advance,h.char,Document.units16,bmp,nxt]
   · have two : units c = 2 := by simp [units,bmp]
     rw [two,Nat.add_comm 2]
-    simp [Document.advance,h.char,Char.utf16Size,bmp,nxt]
+    simp [Document.advance,h.char,Document.units16,bmp,nxt]
 
 theorem consumed_all (xs : List Char) (h : Suffix s i (xs ++ rest)) :
     Document.advance s ⟨i⟩ (width16 xs) = ⟨i+width xs⟩ := by
@@ -45,7 +45,7 @@ theorem offset_in (start : Boundary rows) (source : s.toList = rows ++ line ++ t
     Document.offset (Document.fileMap s) ⟨rows.count '\n',width16 line⟩ = ⟨width (rows ++ line)⟩ := by
   rw [List.append_assoc] at source
   have suf : Suffix s (width rows) (line ++ tail) := ⟨rows,String.ext source,rfl⟩
-  simp only [Document.offset,lineStart start source,Option.getD_some]
+  simp only [Document.offset,Document.lineStart,lineStart start source,Option.getD_some]
   exact (consumed_all line suf).trans (by simp)
 
 

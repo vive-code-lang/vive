@@ -226,7 +226,7 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
     guard (s.location.any (·.uri == doc.uri))
     return (p,s)
   let mut idx := {index with locals := index.callBindings ++ index.locals}
-  let eof := doc.map.utf8PosToLspPos doc.map.source.endPos
+  let eof := doc.bytePos doc.map.source.endPos
   let mut bounds : Range := ⟨eof,eof⟩
   for (p,s) in own.mergeSort (fun a b => b.2.range.start < a.2.range.start) do
     -- Instances of one generated declaration share the whole body.

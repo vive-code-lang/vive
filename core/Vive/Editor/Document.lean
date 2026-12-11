@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.TextSync
-import Lean.Data.Lsp.Utf16
+import Lean.Data.Position
 import Init.System.Uri
 import Vive.Source.Rows
 import Vive.Source.LineLexer
@@ -23,6 +23,17 @@ def Document.fileMap (text : String) : FileMap :=
   let starts := Vive.Source.Rows.collectWith text Document.nextLine {} #[0]
   {source := text, positions := starts.push text.endPos}
 
+/-- UTF-16 uses two units above U+FFFF. Keeping both cursor walks here
+    leaves Lean's declaration environment out of the editor tools. -/
+def Document.units16 (c : Char) : UInt32 := if c.val ≤ 0xffff then 1 else 2
+
+def Document.count16 (text : String) : Nat → String.Pos → Nat → Nat
+  | 0, _, col => col
+  | n+1, pos, col => Document.count16 text n (text.next pos) (col + (Document.units16 (text.get pos)).toNat)
+
+def Document.lineStart (map : FileMap) (line : Nat) : String.Pos :=
+  map.positions[line]?.getD (map.positions.back?.getD 0)
+
 /-- Walk UTF-16 units directly in the original UTF-8 string. The
     second unit of a surrogate pair advances to the same byte
     boundary as the first. -/
@@ -31,12 +42,11 @@ def Document.advance (text : String) (pos : String.Pos) : Nat → String.Pos
   | 1 => text.next pos
   | n+2 =>
     let next := text.next pos
-    if (text.get pos).utf16Size == 1 then Document.advance text next (n+1)
+    if Document.units16 (text.get pos) == 1 then Document.advance text next (n+1)
     else Document.advance text next n
 
 def Document.offset (map : FileMap) (p : Position) : String.Pos :=
-  let start := map.positions[p.line]?.getD (map.positions.back?.getD 0)
-  Document.advance map.source start p.character
+  Document.advance map.source (Document.lineStart map p.line) p.character
 
 /-- Apply a client edit to the current file map. As in Lean's LSP
     server, each replacement normalizes its own CRLF line endings. -/
@@ -74,7 +84,12 @@ def Document.parse (path text : String) : Document := Id.run do
   return {path,map,rows}
 
 def Document.pos (d : Document) (line column : Nat) : Position :=
-  d.map.leanPosToLspPos ⟨line,column-1⟩
+  let i := line - 1
+  ⟨i,Document.count16 d.map.source (column-1) (Document.lineStart d.map i) 0⟩
+
+def Document.bytePos (d : Document) (offset : String.Pos) : Position :=
+  let p := d.map.toPosition offset
+  d.pos p.line (p.column+1)
 
 def Document.start (d : Document) (t : Token) := d.pos t.line t.column
 def Document.stop (d : Document) (t : Token) := d.pos t.line (t.column+t.text.length)
@@ -126,7 +141,7 @@ def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
 def Document.before (d : Document) (p : Position) : String × Position :=
   let prefix_ : Substring := ⟨d.map.source,0,Document.offset d.map p⟩
   let name := prefix_.takeRightWhile referenceChar
-  (name.toString,d.map.utf8PosToLspPos name.startPos)
+  (name.toString,d.bytePos name.startPos)
 
 structure OpenCall where
   name : String
