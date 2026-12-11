@@ -732,14 +732,12 @@ solved positions satisfy the header policies. The group itself
 therefore supplies the compatibility and readiness facts used in
 the preceding results.
 
-`Checking.decision` assumes additionally that scalar types in the
-environment are eligible for private discovery. It characterizes
-success through the first shared constraint closure by three source
-conditions. Every header must be legal, the positions forced by
-joint typings must meet the header policies, and a joint typing must
-exist with a fixed permitted list of operand requirements. All
-families respecting the written annotations participate in that
-judgment. `Checking.order` proves permutation invariance under the
+`Checking.decision` characterizes success through the first shared
+constraint closure by three source conditions. The headers must
+be legal. Positions fixed by all joint typings must satisfy the
+header policies. A joint typing must exist with a fixed, permitted
+list of operand requirements. This judgment includes all families
+respecting the written annotations. `Checking.order` proves permutation invariance under the
 same assumptions.
 
 `Checking.restored` reaches a successful ordinary `Frontend.admit`
@@ -748,9 +746,9 @@ names. With ordinary written types and the supported syntax, the
 parameter and result table returned by the frontend is the unique
 table that types every declaration under its written annotations.
 `Output.Exact.body` gives a typing of each actual returned body.
-The forward results derive their claims for every input environment
-meeting the syntax and annotation profile. Scalar eligibility is
-needed for the converse and the permutation theorem.
+These results apply to every input environment meeting the syntax
+and annotation profile. The header policy establishes eligibility
+for each inferred position.
 [Syntax profile](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Profile.lean) ·
 [Worklist anchor provenance](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Initial.lean) ·
 [Header availability](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Infer.lean) ·
@@ -834,9 +832,8 @@ With assignments enabled in `Checking.SyntaxOnly`,
 `Checking.restored` gives the exact emitted table and contract
 policies for every successful ordinary frontend run in this
 profile. `Replacements.decision` also proves the converse through
-the first shared solve when scalar types are eligible for private
-inference and resource view parameters in eligible headers are
-annotated. `Replacements.order` then permits any permutation of
+the first shared solve when resource view parameters in eligible
+headers are annotated. `Replacements.order` then permits any permutation of
 the worklist and gives the same types by name and position.
 [Lexical scan](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Control.lean) ·
 [Rescan invariant](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Round.lean) ·
@@ -917,9 +914,9 @@ to construct a successful elaboration with the specified table.
 The premise `Finalization.Profile` requires monomorphic units, distinct
 procedure names, ordinary written types and the supported body grammar.
 Call heads must select ordinary procedures with copyable formal slots.
-A write requires a record-free input environment. For the converse,
-scalar types must be eligible for private inference. In the grammar
-with writes, private resource view parameters also need annotations.
+A write requires a record-free input environment. For the converse
+in the grammar with writes, private resource view parameters need
+annotations.
 `Rows.program_iff` and `Rows.check_iff` reach the multi-unit and
 single-unit entry points after their type environment is constructed.
 
@@ -1036,9 +1033,8 @@ the later stage.
 
 `DiscoveryRules.decision` proves the equivalence for the actual
 preparation, private discovery and first shared solve from this single
-source family. The additional premises for the reverse direction
-are that scalars are eligible to be inferred and the readonly resource
-view parameters are annotated. `shared_position` characterizes both
+source family. The reverse direction additionally requires
+annotations on read-only resource view parameters. `shared_position` characterizes both
 known and open positions after solving. `disagreement` proves rejection
 of incompatible conversion contexts on a common open operand across
 the lexical bodies. The private worklist proof is shared with the
@@ -1077,8 +1073,8 @@ the early contract policy, and selecting the conversion defaults
 leaves that table and one permitted demand list. Each procedure's
 lexical report must also satisfy its constant checks. These are
 conditions on the resolved declarations and their typings. The
-theorem uses the ordinary syntax profile of `DiscoveryRules`,
-eligible scalars and annotated readonly resource view parameters.
+theorem uses the ordinary syntax profile of `DiscoveryRules`
+and annotated read-only resource view parameters.
 `program_iff` and `check_iff` additionally start with a successful
 construction of the ordinary type environment.
 

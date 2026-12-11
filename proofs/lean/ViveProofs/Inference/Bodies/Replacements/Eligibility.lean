@@ -19,7 +19,7 @@ def AnnotatedViews (work : Array Work) :=
 variable {work : Array Work} {env : TypeEnv} {ts : Headers.Templates} {checker : BodyChecker}
 variable (prep : prepare work env ext ts = .ok checker) (form : Covers plan work checker.problem)
 variable (read : privateInputs (declarations work) checker.problem = .ok () z)
-variable (_copy : Checking.Scalars env) (views : AnnotatedViews work)
+variable (views : AnnotatedViews work)
 variable (compatible : ∃ w, Family plan (specification work env ts) work w)
 include prep form read compatible
 
@@ -28,7 +28,7 @@ private theorem supplies (req : Needs plan (specification work env ts) work a t)
   supplied_with prep form read compatible (proposal_of compatible req (fun k => .inl (value k)))
     (fun k => Bool.or_eq_true_iff.mpr (.inr ((Discovery.inferred_value env t).mpr (value k))))
 
-include _copy views
+include views
 
 theorem policies_with (distinct : Setup.Distinct work) (policy : Policies env work (Needs plan (specification work env ts) work)) : Policies env work (Known z) := by
   intro w present

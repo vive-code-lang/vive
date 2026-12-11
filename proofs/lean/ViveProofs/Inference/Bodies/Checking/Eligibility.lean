@@ -3,15 +3,13 @@ import ViveProofs.Inference.Bodies.Declarations.Inference
 
 /-! A required result or input is available before body checking
     when its value is written or eligible for installation.
-    Scalars and omitted retained views satisfy this condition. -/
+    Copyable values and omitted retained views satisfy this condition. -/
 namespace ViveProofs.Inference.Bodies.Checking
 open Vive.Surface Vive.Surface.Elaboration Unification
 
 open Headers (Schema Address declarations)
 open Declarations (Compatible Proposal Placed)
 open Persistence (ReadyWith)
-
-def Scalars (env : TypeEnv) := ∀ t, env.isScalar t → Discovery.Copyable env t
 
 theorem proposal (ok : Compatible s work) (h : Declarations.Required s work a t)
     (eligible : Headers.slot s.plans a = some none → Headers.Allowed s (declarations work) a t) : Proposal s work a t := by
