@@ -37,8 +37,8 @@ def CallIndex.build (callers : List CheckedProc) (candidate : String → Bool) :
       sites := sites.insert name (site :: prior)
   return ⟨order,sites⟩
 
-def CallIndex.forRoot (g : Checked) (root : String) : CallIndex :=
-  let byName := g.proceduresByName
+def CallIndex.forRoot (g : Checked) (root : String)
+    (byName : Std.HashMap String CheckedProc := g.proceduresByName) : CallIndex :=
   let pinned := g.procs.foldl (fun (names : Std.HashSet String) p =>
     if Parallel.hasGate p then names.insert p.decl.name else names) (Std.HashSet.ofList (g.openEntries root))
   -- A resident edit lends the row directly under the checked worker's
