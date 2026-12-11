@@ -55,9 +55,9 @@ private theorem named_iff (hp : ¬FileImport.isPath n) :
   simp
 
 inductive Form (line : Nat) : List String → FileImport → Prop where
-  | aliased : Form line ["import",name,"as",alias] ⟨name,some alias,line,false⟩
-  | named (valid : Named name) : Form line ["import",name] ⟨name,some (name.splitOn ".").getLast!,line,false⟩
-  | direct (path : Path name) : Form line ["import",name] ⟨name,none,line,false⟩
+  | aliased : Form line ["import",name,"as",alias] ⟨name,some alias,line,.plain⟩
+  | named (valid : Named name) : Form line ["import",name] ⟨name,some (name.splitOn ".").getLast!,line,.plain⟩
+  | direct (path : Path name) : Form line ["import",name] ⟨name,none,line,.plain⟩
 
 theorem form_iff (line : Nat) : FileImport.parse? line ws = some dep ↔ Form line ws dep := by
   constructor
@@ -112,6 +112,8 @@ theorem read_plain {raw : List String} (h : ∀ w ∈ raw, ¬w.startsWith "\"") 
     simp [operand,h.2.1,pure,Except.pure]; rfl
   · simp only [List.forall_mem_cons] at h
     rw [operands_plain h.2]; rfl
+  · simp only [List.forall_mem_cons] at h
+    rw [operands_plain h.2]; rfl
   · rfl
 termination_by raw.length
 
@@ -125,6 +127,7 @@ theorem decoded_head (ok : Vive.Source.PathLiteral.read raw = .ok words) :
     raw.head? = words.head? := by
   unfold Vive.Source.PathLiteral.read at ok
   split at ok
+  · obtain ⟨_,rfl⟩ := mapped ok; rfl
   · obtain ⟨_,rfl⟩ := mapped ok; rfl
   · obtain ⟨_,rfl⟩ := mapped ok; rfl
   · obtain ⟨_,rfl⟩ := mapped ok; rfl

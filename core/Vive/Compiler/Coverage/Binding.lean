@@ -18,18 +18,10 @@ structure Binding (s : ProviderSource) (graph : Surface.ModuleGraph) (input : Fi
 
 theorem binding {s : ProviderSource} (ok : s.bind graph = .ok input) :
     Nonempty (Binding s graph input) := by
-  unfold ProviderSource.bind at ok
-  by_cases ordinary : graph.frames.isEmpty
-  · simp only [ordinary,↓reduceIte,pure_bind] at ok
-    obtain ⟨front,admitted,ok⟩ := bind_ok ok
-    split at ok
-    all_goals
-      obtain ⟨_,_,ok⟩ := bind_ok ok
-      obtain ⟨_,checked,ok⟩ := bind_ok ok
-      obtain ⟨catalog,captured,ok⟩ := bind_ok ok
-      cases ok
-      exact ⟨⟨front,_,catalog,ordinary,admitted,rfl,checked,captured,rfl⟩⟩
-  · simp only [if_neg ordinary] at ok
-    cases ok
+  obtain ⟨linked,_,ok⟩ := bind_ok ok
+  obtain ⟨catalog,captured,ok⟩ := bind_ok ok
+  obtain ⟨client,checked⟩ := linked.checked
+  cases ok
+  exact ⟨⟨linked.front,client,catalog,linked.ordinary,linked.admitted,rfl,checked,captured,rfl⟩⟩
 
 end Vive.Compiler.Coverage.ProviderSource
