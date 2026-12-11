@@ -383,6 +383,11 @@ procedure by name, without type arguments. For the [map provider](../core/std/ma
 without named modules. The query also describes public logical calls and
 [published templates](../core/design/packages.md#publish-source-templates).
 
+If the module name has dots, select the procedure with its full name.
+For example, `./vive signature core/std --entry std.map.get` suggests
+`map.get<K,V>(map, query)` for a caller that says `import std.map;`.
+With `import std.map as table;`, call `table.get` instead.
+
 ```sh
 ./vive signature surface/tests/inference/package-numeric-schemes/library --entry extrema.maximum
 ```

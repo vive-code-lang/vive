@@ -25,23 +25,24 @@ private def SignatureRequest.frameInfos (r : SignatureRequest) (modules : List S
   if frames.isEmpty then return #[]
   let scope := Surface.Package.signatureScope r.identity modules
   let own := modules.filter (·.package == r.identity)
-  let mut names : Std.HashMap String (String × Surface.Frame.TypeNames) := {}
+  let mut names : Std.HashMap String (String × String × Surface.Frame.TypeNames) := {}
   for m in own do
     if m.core.isEmpty then continue
     let types := Surface.Package.frameTypeNames scope m
+    let qualifier := Identifier.short m.name
     for (name,symbol) in m.core do
       if m.frameOnly name then
-        names := names.insert symbol (m.name ++ "." ++ name,types)
+        names := names.insert symbol (m.name ++ "." ++ name,qualifier ++ "." ++ name,types)
   let mut infos := #[]
   for d in frames do
     if d.isPrivate then continue
     let some proc := d.procedure | continue
     let (symbol,call) ← Surface.Frame.Callable.ofProcedure d.header proc
-    let some (name,types) := if own.isEmpty then some (symbol,{}) else names[symbol]? | continue
+    let some (name,target,types) := if own.isEmpty then some (symbol,symbol,{}) else names[symbol]? | continue
     unless r.entry.all (· == name) do continue
     let call := {call with frame := types.signature call.frame}
-    let info := Surface.Driver.frameSignatureInfo {} name call
-    infos := infos.push {info with scope := "package"}
+    let info := Surface.Driver.frameSignatureInfo {} target call
+    infos := infos.push {info with name, scope := "package"}
   return infos
 
 /-- An archive includes its dependencies. Report only this package's

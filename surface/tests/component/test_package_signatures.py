@@ -151,6 +151,26 @@ class PackageSignatures(PackageCase):
             self.assertEqual(self.projection(dict(request, entry='extrema.choose'), folder),
                              {'signatures': [row]})
 
+    def test_dotted_frame_suggests_a_call_through_the_default_import_alias(self):
+        with workspace() as folder:
+            manifest = folder / 'vive.toml'
+            source = folder / 'lib.vive'
+            manifest.write_text('[package]\nname="tools"\nversion="1"\n'
+                                '[[module]]\nname="bits.lanes"\nsurface=["lib.vive"]\n')
+            source.write_text('module bits.lanes; pub fn advance(x:word) -> y:word { y = x + 1; }')
+            entry = 'bits.lanes.advance'
+            row, = self.invoke(folder, 'signature', folder, '--entry', entry)['signatures']
+            archive = folder / 'tools.vpkg'
+            self.invoke(folder, 'pack', folder, '--body', entry, '-o', archive)
+            manifest.write_text('[package]\nname="client"\nversion="1"\n'
+                                '[dependencies]\ntools={artifact="tools.vpkg"}\n'
+                                '[[module]]\nname="caller"\nsurface=["lib.vive"]\n')
+            binding = next(call['text'] for call in row['calls'] if call['form'] == 'binding')
+            source.write_text('module caller; import bits.lanes;\n'
+                              f'pub fn one(x:word) -> y:word {{ {binding}; }}')
+            self.assertEqual(self.invoke(folder, 'signature', archive, '--entry', entry)['signatures'], [row])
+            self.assertEqual(self.invoke(folder, 'run', folder, '--entry', 'caller.one', '--inputs', '40')['result'], 41)
+
     def test_dotted_local_module_keeps_its_forwarded_grant_in_both_manifest_orders(self):
         with workspace() as folder:
             pkg = folder / 'pkg'
