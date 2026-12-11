@@ -81,7 +81,7 @@ def declaration (text : String) : Option (Signature × Tokens) := do
 def extent (s : Signature) : Tokens → Option (Region × Tokens)
   | .name ptr :: .symbol "," :: .name "sizeof" :: .symbol "*" :: .name id :: tail => do
     guard (ptr == id && s.result.isNone)
-    let i ← (s.outputs.map Scalar.Variable.name).idxOf? ptr
+    let i ← s.outputs.findIdx? (·.name == ptr)
     return (.result i,tail)
   | .name ptr :: .symbol "," :: .name count :: tail =>
     s.inputs.zipIdx.findSome? fun

@@ -29,7 +29,7 @@ namespace Parser
 private def elements (args : List Formal) : Views.Guards.Extent
   | .name ptr :: .symbol "," :: .name count :: .symbol "," :: .name "sizeof" :: .symbol "*" ::
     .name data :: .symbol "," :: .name "alignof" :: .symbol "(" :: .name ty :: .symbol ")" :: rest => do
-    let i ← (args.map Formal.name).idxOf? ptr
+    let i ← args.findIdx? (·.name == ptr)
     let arg ← args[i]?
     let .span edit elem .. := arg.shape | none
     guard (data == ptr && arg.extent == some count && elem == ty)

@@ -79,7 +79,7 @@ def signature (reg : Registry) (text : String) : Option (String × List Formal �
     declared base and byte length, including the element multiplier. -/
 def extent (params : List Formal) (tokens : Tokens) : Option (Region × Tokens) := do
   let .name ptr :: .symbol "," :: ts := tokens | none
-  let i ← (params.map Formal.name).idxOf? ptr
+  let i ← params.findIdx? (·.name == ptr)
   let p ← params[i]?
   let tail ← match p.shape,ts with
     | .span .., .name count :: .symbol "*" :: .name "sizeof" :: .symbol "*" :: .name data :: rest => do
