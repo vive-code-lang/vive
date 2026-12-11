@@ -1,9 +1,25 @@
 """Compare both typed comparators on each half with Rust, the Reference machine and fatal Clang."""
 import argparse,json,os,subprocess
 from pathlib import Path
+import sys
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import check_history
+from core.tests.integration.reference_cases import Call
+
+
+def check_sorts(issuer, source, out, rows, *, denied_tape=None):
+    def call(entry, *fields):
+        *args, ok, digest = fields
+        deny = int(args.pop()) if denied_tape else -1
+        return Call(entry, tuple(args), int(digest) if int(ok) else None, fuel=3_500_000,
+                    deny=deny, attempts=deny + 1 if denied_tape else None)
+
+    count = check_history(issuer, source, out, ((r, call(*r)) for r in rows),
+                          filename=denied_tape or "reference.tsv")
+    return f"{count} scoped sorts"
 
 def run(args,tape=None):
     p=subprocess.run(args,input=tape,text=True,capture_output=True)
@@ -26,7 +42,7 @@ def qualify(issuer,out):
             (out/(exe.name+'.tsv')).write_text(result)
         for row,answer in zip(cases,gold.splitlines(),strict=True):
             if row[0] in (0,2,7,17) and row[1] in (row[0]//2,row[0]+1):refs.append((entry,*row,*answer.split()))
-    t=out/'reference.tsv';t.write_text(''.join(' '.join(map(str,row))+'\n' for row in refs));observed=run(['lean','--run',HERE/'Reference.lean',src,t]).strip()
+    observed = check_sorts(issuer, src, out, refs)
     rejected={}
     for bad in sorted((HERE/'rejected').glob('*.vive')):
         proc=subprocess.run([bind/'vive','check',bad],text=True,capture_output=True);assert proc.returncode==1,(bad,proc.stdout,proc.stderr)

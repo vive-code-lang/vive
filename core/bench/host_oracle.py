@@ -52,12 +52,12 @@ def run_lean(issuer, driver, *inputs):
     return subprocess.check_output(command, text=True).strip()
 
 
-def check_history(issuer, source, out, samples):
+def check_history(issuer, source, out, samples, *, filename="reference.tsv"):
     """Save each oracle row with its original fields and run the corresponding host calls."""
     from core.tests.integration.reference_cases import check_calls
 
     calls = []
-    with (out / "reference.tsv").open("w") as tape:
+    with (out / filename).open("w") as tape:
         for row, call in samples:
             print(*row, file=tape)
             calls.append(call)

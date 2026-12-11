@@ -6,7 +6,7 @@ from pathlib import Path
 
 from check_owners import reference_fixture, resident_rank
 from check_select_owners import image
-from check_words import CORE, HERE, run
+from check_words import CORE, HERE, check_sorts, run
 
 
 def cases():
@@ -103,8 +103,7 @@ def qualify(issuer, out):
         if n in (2, 17, 33) and cut in (n, n + 1) and side == 0 and shape in (2, 3, 4):
             refs.append(("natural_residents", *case, 1, digest))
     plain = reference_fixture(source, out)
-    tape(out / "reference.tsv", refs)
-    observed = run(["lean", "--run", HERE / "Reference.lean", plain, out / "reference.tsv"]).strip()
+    observed = check_sorts(issuer, plain, out, refs)
     denied_refs = []
     assert scratch
     for rejected in (0, 1):
@@ -122,8 +121,7 @@ def qualify(issuer, out):
             assert int(attempts) == rejected + 1
             if case[0] == 33:
                 denied_refs.append(("natural_residents", *case, index, 1, digest))
-    tape(out / "fallback-reference.tsv", denied_refs)
-    fallback = run(["lean", "--run", HERE / "Reference.lean", plain, out / "fallback-reference.tsv", "deny"]).strip()
+    fallback = check_sorts(issuer, plain, out, denied_refs, denied_tape="fallback-reference.tsv")
     report = dict(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(),
                   issuer=run(["git", "-C", issuer, "rev-parse", "HEAD"]).strip(), checked=joined, rust=version,
                   histories=len(rows), by_operation=stats, reference=observed,

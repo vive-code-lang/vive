@@ -9,7 +9,7 @@ From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
-lake env python3 bench/slice-bound-sort/check_words.py --issuer "$PWD" --out "$out/words"
+python3 bench/slice-bound-sort/check_words.py --issuer "$PWD" --out "$out/words"
 ```
 
 At `8a754a95`, 3,264 owning Rust/Vive histories include 648 comparator refusals and 704 invalid cuts. Across 112,256 observations of original allocations, the receiver found no lost owner or allocation during the sort. On 86 refusals the selected child had already changed order. The Reference machine ran 128 of these histories. The word receiver at `f3043df7` covered 1,380 histories, including 100 with 65,536 elements, and 160 Reference histories. The checker rejected an escaping view and a write while the read view was live. [Owning comparison](check_owners.py) · [Word comparison](check_words.py) · [Rejected callers](rejected)
@@ -26,7 +26,7 @@ The following medians cover sorting only on one Intel Xeon Platinum 8573C core. 
 | Full-width permutation | 2.968–3.006 ms | 0.975–0.977 ms |
 | Adjacent swaps every 32 positions | 1.458–1.461 ms | 0.684–0.699 ms |
 
-Run `check_words.py`, `check_owners.py` or `check_host.py` with `--issuer <built-core> --out <new-directory>`. Set `CC` to a sanitizer-capable Clang and `RUSTC` to Rust 1.88. Use the issuer's Lean library for the Reference checks.
+Run `check_words.py`, `check_owners.py` or `check_host.py` with `--issuer <built-core> --out <new-directory>`. The word and owner probes select the issuer's compiled `referenceCases` reader. Use `check_owners.py --stable` for the stable sort. Its `reference-fallback.tsv` lists the denied allocation attempt before the status and digest. Reference checks that this zero-based attempt was the last one made by the sort.
 
 ## Declared element order
 
