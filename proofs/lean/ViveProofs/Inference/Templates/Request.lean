@@ -90,7 +90,7 @@ theorem resolve_issued {plan : Instances} (plans : Elaboration.Templates.collect
   case none =>
     let name := freshName start (key r a)
     let t := ts.get! r.template.text
-    obtain ⟨d, _, make, run⟩ := (reads_bind ..).mp run
+    obtain ⟨d, built, make, run⟩ := (reads_bind ..).mp run
     have fresh : instantiate t a name = .ok d := lifted make
     have present := lookup_ok ts _ fresh
     obtain ⟨out, made, inst, fn, decl, types⟩ := specialize plans present arg.1 name
@@ -108,9 +108,14 @@ theorem resolve_issued {plan : Instances} (plans : Elaboration.Templates.collect
     obtain ⟨_,_,_,row_⟩ := Persistence.infer_input read
     have source := Persistence.generate_source row_
     have more := (Persistence.infer_keeps _).success read
-    have stage := before.across.then (after_.then more.across)
+    have makeQueue : built.templateCalls = u.templateCalls := by rw [lifted make] at make; cases make; rfl
+    have prior : Ready installed := by
+      have headers := congrArg Problem.templateCalls (Headers.formals_ok header).2
+      have known_ := ok.ready.grow before (headers.trans (makeQueue.trans (queue.trans initCalls)))
+      cases add
+      exact ⟨known_.plain, known_.numeric⟩
     obtain ⟨_, _, solve, run⟩ := (reads_bind ..).mp run
-    have usable := solved solve (stage.carries.binder.trans ok.ready.plain) (stage.carries.requests ok.ready.required)
+    have usable := prior.solved more solve
     have later := more.then (Persistence.solve_keeps.success solve)
     cases run
     refine ⟨⟨usable, cache⟩, a, arg, .made hit t present row ?_ ?_ ?_ ?_ (authored.grow (after_.store.then later.store))⟩
