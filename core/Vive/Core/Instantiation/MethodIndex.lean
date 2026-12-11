@@ -6,16 +6,15 @@ import Vive.Core.DeferredIndex
 namespace Vive.Core
 
 /-- Open and concrete calls use the same bindings and exact tuple index. -/
-structure MethodIndex where
+structure MethodLookup where
   lookup : String → Option ProcedureBindings
   choice : ProcInstance → ReceiverLookup → MethodChoice
 
-abbrev MethodTable.direct (methods : MethodTable) : MethodIndex :=
+abbrev MethodTable.direct (methods : MethodTable) : MethodLookup :=
   ⟨fun n => methods.lookup n, methods.choice⟩
 
-/-- The batch size estimates whether repeated lookup will repay the cost
-    of indexing. It has no effect on the selected implementation. -/
-abbrev MethodTable.index (methods : MethodTable) (_width : Nat) := methods.direct
+/-- A saved index belongs to the ordered bindings from which it was built. -/
+abbrev MethodIndex (methods : MethodTable) := {lookup : MethodLookup // lookup = methods.direct}
 
 private abbrev Targets := Analysis.Associations (List Ty) String
 
@@ -27,7 +26,7 @@ private def targets (b : ProcedureBindings) : Targets :=
 private def entry (b : ProcedureBindings) :=
   (b,Thunk.mk fun _ => targets b)
 
-@[noinline] private def prepared (methods : MethodTable) (width : Nat) : MethodIndex :=
+@[noinline] private def prepared (methods : MethodTable) (width : Nat) : MethodLookup :=
   if width ≤ 32 || methods.isEmpty then methods.direct else
   let rows := deferredIndex fun _ => Analysis.Associations.ofList (methods.map fun (n,b) => (n,entry b))
   { lookup := fun n => (rows.get.lookup n).map Prod.fst
@@ -45,14 +44,14 @@ private theorem lookup_entry (methods : MethodTable) (n : String) :
     simp only [List.map_cons,List.lookup_cons]
     cases n == k <;> first | exact ih | rfl
 
-@[csimp] private theorem index_eq : MethodTable.index = prepared := by
-  funext methods width
+private theorem prepared_eq (methods : MethodTable) (width : Nat) :
+    methods.direct = prepared methods width := by
   unfold prepared
   split
   · rfl
   have read (b : ProcedureBindings) : targets b = Analysis.Associations.ofList b.targets := by
     unfold targets; split <;> rfl
-  simp only [MethodTable.index,MethodTable.direct,deferredIndex,Thunk.get,Analysis.Associations.ofList,lookup_entry]
+  simp only [MethodTable.direct,deferredIndex,Thunk.get,Analysis.Associations.ofList,lookup_entry]
   congr 1
   · funext n
     cases methods.lookup n <;> rfl
@@ -61,5 +60,17 @@ private theorem lookup_entry (methods : MethodTable) (n : String) :
     cases methods.lookup i.name
     · rfl
     · simp only [Option.map,entry,Thunk.get,read]
+
+/-- The batch size estimates whether repeated lookup will repay the cost
+    of indexing. It has no effect on the selected implementation. -/
+def MethodTable.index (methods : MethodTable) (width : Nat) : MethodIndex methods :=
+  ⟨prepared methods width, (prepared_eq methods width).symm⟩
+
+abbrev MethodIndex.read {methods : MethodTable} (_ : MethodIndex methods) := methods.direct
+
+@[inline] private def saved {methods : MethodTable} (index : MethodIndex methods) := index.val
+
+@[csimp] private theorem saved_eq : @MethodIndex.read = @saved :=
+  funext fun _ => funext fun index => index.property.symm
 
 end Vive.Core
