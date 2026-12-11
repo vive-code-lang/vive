@@ -1,8 +1,9 @@
 """Check the files and sections readers can open from the maintained guides."""
 
+from functools import cache
 import sys
 
-from documentation import ROOT, documentation_sources, local_links, maintained_guides, read_page, repository_files
+from documentation import ROOT, PageLinks, documentation_sources, maintained_guides, repository_files, source_target
 
 
 def main():
@@ -14,13 +15,15 @@ def main():
         while parent not in targets:
             targets.add(parent)
             parent = parent.parent
+    page = cache(PageLinks.read)
     checked = failed = 0
     for source in guides:
-        for link, target, fragment in local_links(source):
+        for link, path, fragment in page(source).local_urls():
+            target = source_target(source, path)
             checked += 1
             if target not in targets:
                 reason = "missing target"
-            elif fragment and target.suffix in (".md", ".html") and fragment not in read_page(target).ids:
+            elif fragment and target.suffix in (".md", ".html") and fragment not in page(target).ids:
                 reason = "missing section"
             else:
                 continue

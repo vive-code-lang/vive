@@ -3,14 +3,14 @@
 import json
 from pathlib import Path
 from build_theme import THEME, build as check_theme
-from documentation import Page, check_html_links
+from documentation import PageLinks, check_html_links
 
 ROOT=Path(__file__).resolve().parents[1]
 SITE=ROOT/'site'
 
 
 def main():
-    pages={p:Page(p.read_text()) for p in SITE.rglob('*.html')}
+    pages = {p: PageLinks.read(p) for p in SITE.rglob('*.html')}
     if not pages:
         raise ValueError('Build the local site before checking its links')
     count = check_html_links(SITE, pages)
