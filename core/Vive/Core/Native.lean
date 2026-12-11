@@ -8,7 +8,9 @@ import Vive.Core.Native.HostOwning.Worker
 /-! Prepare checked roots, validate export symbols and assemble C units. -/
 namespace Vive.Core
 
-private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
+/-- Render an already selected concrete closure. Each export checks its
+    grants and prepares workers under the requested policy and passes. -/
+def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
