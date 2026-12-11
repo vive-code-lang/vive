@@ -26,6 +26,17 @@ def args(**changes):
 
 
 class ProviderLibraryGroup(unittest.TestCase):
+    def test_local_file_can_shadow_an_explicit_bundled_provider(self):
+        fixture = ROOT / 'core/tests/integration/typed_modules'
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            with patch.object(Path, 'cwd', return_value=project):
+                graph = export_groups.ExportSource(fixture / 'selected.vive', ('std/utf8',))
+            self.assertTrue(graph.unchanged())
+            (project / 'std').mkdir()
+            shutil.copyfile(fixture / 'refuse.vive', project / 'std/utf8.vive')
+            self.assertFalse(graph.unchanged())
+
     def test_mixed_client_keeps_its_provider_after_staging(self):
         fixture = ROOT / 'core/tests/integration/typed_modules'
         for provider, expected in ((None, 5), (fixture / 'refuse.vive', 4)):
