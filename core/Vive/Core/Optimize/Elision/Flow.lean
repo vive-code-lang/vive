@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Rule
-import Vive.Core.CallFrame
+import Vive.Core.CallFrame.Model
 import Std.Data.TreeMap.Basic
 
 namespace Vive.Core.Optimizer.Elision
