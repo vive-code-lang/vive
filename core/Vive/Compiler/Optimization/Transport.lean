@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Reference.FrameOccupancy.Moving
 import Vive.Core.Range.Restoration
 
@@ -58,7 +59,7 @@ private theorem parked (member : i ∈ args) : moveArgs (s.set! i v) args = move
   · have other : i ≠ j := fun same => rest (same ▸ member)
     rw [Ownership.set_other _ _ other]
 
-def sole (args : List Nat) (j i : Nat) := args.zipIdx.all fun (slot,k) => slot != i || k == j
+def sole (args : List Nat) (j i : Nat) := Analysis.Indexed.all args fun k slot => slot != i || k == j
 
 def writable (args : List Nat) (size j : Nat) := (args[j]?).any fun i => i < size && sole args j i
 

@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
+import Vive.Analysis.Indexed.Entries
 import Vive.Core.FormalPlan
 import Vive.Core.ScalarInputs.Forwarding
 
@@ -25,7 +27,7 @@ def addressed? : Instr → Option Nat
 
 def retainWords (slots : WordSlots) : Instr → WordSlots
   | .step (.call name _ args windows) .. =>
-    args.zipIdx.foldl (pass name (fun j => windows.any (·.position == j))) slots
+    Analysis.Indexed.foldl args slots fun rows j a => pass name (fun k => windows.any (·.position == k)) rows (a,j)
   | .step op .. =>
     match clobbers true op with
     | some changed => changed.foldl (fun rows i => rows.setIfInBounds i none) slots
@@ -41,8 +43,7 @@ def wordStep (slots : WordSlots) (ins : Instr) : WordSlots :=
 def wordRules (proc : CheckedProc) : FormalPlan.Rules :=
   let slots := initial proc
   if slots.all Option.isNone then [] else
-    let result := proc.code.foldl wordStep slots
-    result.toList.zipIdx.filterMap fun (needs,i) => needs.map (i,·)
+    Analysis.Indexed.entries (proc.code.foldl wordStep slots) id
 
 def planFormals (plan : FormalPlan.Plan) : List Formal :=
   plan.flatMap fun (name,positions) => positions.map (name,·)
@@ -54,7 +55,7 @@ def primitiveGroup (members : Std.HashSet Nat) (op : Op) : Bool :=
   | none => members.isEmpty
 
 def permitsGroup (formals : Std.HashSet Formal) (members : Std.HashSet Nat) : Instr → Bool
-  | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
+  | .step (.call name _ args windows) .. => Analysis.Indexed.all args fun j a =>
     !members.contains a || (formals.contains (name,j) && !windows.any (·.position == j))
   | .step op .. => primitiveGroup members op
   | _ => true

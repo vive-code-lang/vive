@@ -11,7 +11,7 @@ namespace Vive.Compiler.Optimization.Flow
 open Core Reference Correspondence.Frame
 
 def retention (p : Checked) : CallFrame.Plan :=
-  let needs := p.procs.flatMap fun q => q.decl.args.zipIdx.filterMap fun (arg,i) =>
+  let needs := p.procs.flatMap fun q => Analysis.Indexed.filterMap q.decl.args fun i arg =>
     if arg.live then some (q.decl.name,i) else none
   CallFrame.inferFrom (CallFrame.bodies p) needs
 
