@@ -79,7 +79,7 @@ theorem Item.extract (item : Item parserBodies path role s d t) (op : Operations
   | projection _ p => cases p; cases eq
   | nominal _ _ p =>
     cases p with
-    | domain r | record r | sum r | resource r => cases r; cases eq
+    | domain r | record r | sum r | resource r => cases r <;> cases eq
   | implementation _ p => cases p; cases eq
   | callable _ _ c =>
     cases eq
