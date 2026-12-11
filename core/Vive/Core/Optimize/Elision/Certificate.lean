@@ -30,6 +30,16 @@ private abbrev unchanged : Edge :=
 def edges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Edge) :=
   ins.mapEdges unchanged fun ok op => .ofOp len inputs op ok
 
+/-- Search tries reductions first. Delay each predecessor's frame
+    effects and rules together until its first use. -/
+@[inline] def pendingEdges (len : Nat) (inputs : Frames) (ins : Instr) : List (Nat × Thunk Edge) :=
+  ins.mapEdges (Thunk.pure unchanged) fun ok op =>
+    Thunk.mk fun _ => ⟨Elision.writes inputs op ok,Thunk.pure (Rule.instruction len op ok)⟩
+
+theorem pendingEdges_eq (len : Nat) (inputs : Frames) (ins : Instr) :
+    (pendingEdges len inputs ins).map (fun (dst,e) => (dst,e.get)) = edges len inputs ins := by
+  cases ins <;> rfl
+
 /-- Inspect both physical outcomes, even when they target the same instruction. -/
 @[inline] def allEdges (ins : Instr) (jump : Nat → Bool) (step : Nat → Bool → Op → Bool) : Bool :=
   match ins with
