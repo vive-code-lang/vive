@@ -126,9 +126,13 @@ def bindImplementation (p : Program) (scope : ProcedureScope) (table : MethodTab
   let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
   install b m dest receiver? current
 
+/-- Register a local method signature only when no import already supplies its row. -/
+@[inline] def localSignatures (decls : List Proc) (imported : MethodTable) : MethodTable :=
+  decls.filterMap fun d =>
+    if d.isMethod && (imported.lookup d.name).isNone then some (d.name, {hasDefault := false}) else none
+
 def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) : Result MethodTable := do
-  let mut table : MethodTable := imported ++ scope.procs.filterMap fun d =>
-    if d.isMethod && (imported.lookup d.name).isNone then some (d.name, { hasDefault := false }) else none
+  let mut table := imported ++ localSignatures scope.procs imported
   for b in p.bindings do
     let (name, implementations) ← problemAt b.location do
       let m ← scope.resolve b.origin b.method "procedure"
