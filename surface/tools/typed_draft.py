@@ -9,7 +9,7 @@ import sys
 
 from surface.tools import edit, provider_snapshot, resource_edit
 from surface.tools.authored_source import SourceLines
-from surface.tools.core_interface import CoreSourceRejected, query_batch
+from surface.tools.core_interface import CoreSourceRejected, provider_engine, query_batch
 from surface.tools.native_frontend import Diagnostic, Site, request
 
 
@@ -43,11 +43,13 @@ def _payload_range(source, tokens, line, column, body_start, body_end):
 
 def _preview(path, entry, line, column, *, provider, lake, expected, payload=None):
     graph, _, span = resource_edit._prepare_inspection(path, entry)
-    with (nullcontext() if provider is None else query_batch()) as batch:
-        captured = None if provider is None else provider_snapshot.capture(provider, lake=lake, batch=batch)
+    engine = provider_engine(None, lake)
+    with (nullcontext() if provider is None else query_batch(engine=engine)) as batch:
+        query = dict(lake=lake, engine=engine, batch=batch)
+        captured = None if provider is None else provider_snapshot.capture(provider, **query)
         draft = _draft(graph, span, entry, line, column, captured=captured, expected=expected, payload=payload)
         if captured is not None:
-            captured.require_current(lake=lake, batch=batch)
+            captured.require_current(**query)
         if not graph.unchanged():
             raise edit.EditError('E_STALE', 'Surface source changed during preview')
         return draft
