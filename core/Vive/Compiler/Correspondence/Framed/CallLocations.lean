@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Commands
+import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Framed.CallSyntax
 
 /-! Match the markers of the source reading to typed lexical

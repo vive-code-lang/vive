@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Frame
-import Vive.Compiler.Correspondence.Origins
+import Vive.Compiler.Correspondence.Script
+import Vive.Core.Check.Elaboration
 
 /-! Read the same lexical places and arguments as the framed parser.
     Continuations remain symbolic until a separate translation check. -/
@@ -126,49 +127,11 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
 
 private def markAt (start : Bool) (i : Nat) := s!"(expression {start} {i})"
 
-structure WordUse where
-  operator : String
-  wrapping : Bool
-  left : Arg
-  right : Arg
-  result : Nat
-  start : Nat
-  stop : Nat
-  refusal : Option Nat
-  framed : Bool := true
-  deriving Inhabited
-
-structure ReadUse where
-  place : Nat
-  saved : Nat
-  start : Nat
-  stop : Nat
-  deriving Inhabited
-
-abbrev Route := Surface.Frame.BooleanContext Nat
-
 private def route (lookup : String → Result Nat) : Surface.Frame.BooleanContext String → Result Route
   | .result a b => do return .result (← lookup a) (← lookup b)
   | .negate outer => do return .negate (← route lookup outer)
   | .both rhs outer => do return .both (← lookup rhs) (← route lookup outer)
   | .either rhs outer => do return .either (← lookup rhs) (← route lookup outer)
-
-/-- Lexical short circuit. An unneeded operand is skipped. -/
-def destination : Route → Bool → Nat
-  | .result yes no, value => if value then yes else no
-  | .negate outer, value => destination outer (!value)
-  | .both rhs outer, value => if value then rhs else destination outer false
-  | .either rhs outer, value => if value then destination outer true else rhs
-
-structure Predicate where
-  operator : String
-  negate : Bool
-  left : Arg
-  right : Arg
-  site : Nat
-  alternatives : Route
-  destination : Option Nat
-  deriving Inhabited
 
 private def commands (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)
@@ -196,27 +159,6 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     if starts.contains i then d := {d with labels := (markAt true i,d.body.size) :: d.labels}
     if let some line := lines[i]? then d ← appendLine s input d line
   return ← ValueInputs.expand d
-
-/-- Named continuations express fallthrough, refusal or a jump to a label.
-    The action has resolved operands, but has no physical successor PC. -/
-inductive Statement where
-  | halt (ok : Bool)
-  | fault
-  | jump (label : String)
-  | effect (op : Op) (edge : Check.Continuation)
-  deriving Inhabited
-
-structure Script where
-  frame : Proc
-  forms : Array Statement
-  products : Check.PlaceOperands.Plan
-  scope : ProcedureScope
-  calculations : List WordUse
-  reads : List ReadUse := []
-  loans : List ReadUse := []
-  predicates : List Predicate := []
-  counts : List Surface.Frame.CountLoop := []
-  literals : Std.HashMap String Vive.Source.Declaration := {}
 
 private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Line)
     (call : Option (Op × Check.Continuation)) : Result Statement := do
@@ -300,28 +242,6 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
   let p : Program := {records := input.records,procs}
   scriptOf p input.methods d origin uses reads predicates counts s.literals
 
-/-- Elaborate tokens in the defining lexical environment. No checked body,
-    PC, slot index or instruction is an input to the source reader. -/
-def Source.elaborate (s : Source) (origin : String) : Result Surface.Frame.State := do
-  let e := s.environment
-  let (decl,sig) := s.enclosing.getD (s.declaration,s.signature)
-  Surface.Frame.elaborate origin (some origin) (s.types.declaration decl) s.body.tokens s.body.logical
-    e.shapes e.calls (sig.formals.filter (·.brand.isSome)) s.defaults e.tables (observe := true) (codes := e.codes) (members := s.body.members)
-
-private def observed (s : Source) (st : Surface.Frame.State) : Result Surface.Frame.ObservedBody := do
-  let some o := st.observed | throw "missing lexical observations"
-  if s.enclosing.isNone then return ⟨st.locals,st.lines,st.matchGuards,o.toObserved⟩
-  let name := s.declaration.procedure.get!.name
-  if let some inner := o.workers[name]? then return inner
-  -- An environment adapter is generated alongside the lifted body.
-  -- It moves fields and calls that body, without source expressions.
-  let some adapter := st.helpers.find? (fun d => d.procedure.any (·.name == name))
-    | throw s!"missing closure worker '{name}'"
-  let (locals,lines) := match adapter.body[0]?.map (·.words) with
-    | some ("locals" :: locals) => (locals.toArray,adapter.body.extract 1 adapter.body.size)
-    | _ => (#[],adapter.body)
-  return ⟨locals,lines,{},{}⟩
-
 /-- A provider operation unit carries the authored site of each labelled
     command. Preserve those sites from the header through both exits. -/
 def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source.Declaration := do
@@ -337,128 +257,5 @@ def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) :
     let some (offsets,payload) := loop.tables | return loop
     let tables := ((← s.invocation offsets).1,(← s.invocation payload).1)
     return {loop with tables := some tables}
-
-def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
-  if let some u := s.operation? then
-    let d ← operation u origin
-    let (locals,lines) := match d.body[0]?.map (·.words) with
-      | some ("locals" :: locals) => (locals.toArray,d.body.extract 1 d.body.size)
-      | _ => (#[],d.body)
-    return ← scriptFrom s input name origin locals lines
-  if s.slice?.any (·.original?.isNone) then return ← scriptFrom s input name origin #[] #[]
-  let body ← observed s (← s.elaborate origin)
-  let o := body.expressions
-  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates
-    (← s.resolveCounts o.counts)
-
-def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
-  match edge with
-  | .next => some (i+1)
-  | .propagate => if ok then some (i+1) else s.forms.findIdx? (· matches .halt false)
-  | .otherwise label => if ok then some (i+1) else s.frame.labels.lookup label
-  | .target label => s.frame.labels.lookup label
-  | .branch yes no => s.frame.labels.lookup (if ok then yes else no)
-
-def Script.fetch (s : Script) (i : Nat) : Option Instr := do
-  match ← s.forms[i]? with
-  | .halt ok => return .ret ok
-  | .fault => return .fault
-  | .jump dest => return .jump (← s.frame.labels.lookup dest)
-  | .effect op edge => return .step op (← s.next i true edge) (← s.next i false edge)
-
-def Script.raw (s : Script) : Package.Body :=
-  {decl := s.frame, code := (Array.range s.forms.size).map fun i => (s.fetch i).getD .fault
-   unwind := #[], occupied := #[], forgets := []}
-
-private def Script.actionFrom (s : Script) (ctx : Selection.Context) (raw : Package.Body) (i : Nat) :=
-  (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
-
-/-- Resolve calls and structural key operations in the source frame.
-    Semantic successors of an action follow its ordered assignments. -/
-def Script.action (s : Script) (ctx : Selection.Context) : Nat → Option Selection.Action :=
-  s.actionFrom ctx s.raw
-
-private def returns : Instr → Option Bool
-  | .ret ok => some ok
-  | _ => none
-
-private def exit_ : Statement → Option Bool
-  | .halt ok => some ok
-  | _ => none
-
-structure Schedule (s : Script) (c : Selection.Context) (graph : Checked) where
-  code : Array Instr
-  selected : ∀ i ∈ List.range s.forms.size, Selection.Implements code i (s.action c i) (Alignment.refusal graph graph)
-  exits : ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_
-
-def Script.schedule (s : Script) (c : Selection.Context) (graph : Checked) : Result (Schedule s c graph) := do
-  let action := s.actionFrom c s.raw
-  let ops ← (Array.range s.forms.size).mapM fun i => do
-    if let some a := action i then return a
-    -- Check that the placeholder is unreachable once the callees are resolved.
-    if s.fetch i matches some (.step (.call ..) ..) then return ⟨[],.fault⟩
-    throw s!"unresolved source action {i}"
-  let code := Selection.assemble ops
-  if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i) (Alignment.refusal graph graph)) ∧
-      ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_ then
-    return ⟨code,same.1,same.2⟩
-  else throw "selected calls, prelude or exits differ from authored commands"
-
-theorem Schedule.action (l : Schedule s c graph) (bound : i < s.forms.size)
-    (live : Alignment.Live l.code i (Alignment.refusal graph graph)) :
-    ∃ ins a, s.fetch i = some ins ∧ c.expansion ⟨s.frame.name,[]⟩ s.raw i ins = some a ∧
-      Selection.Sequence l.code i a.last a.pre := by
-  have selected := l.selected i (List.mem_range.mpr bound)
-  obtain ⟨a,chosen,steps⟩ := selected.visited live
-  obtain ⟨ins,site,args⟩ := Option.bind_eq_some.mp chosen
-  exact ⟨ins,a,site,args,steps⟩
-
-theorem Schedule.call {i : Nat} (l : Schedule s c graph)
-    (site : s.forms[i]? = some (.effect (.call n ts args ws) edge))
-    (live : Alignment.Live l.code i (Alignment.refusal graph graph)) :
-    ∃ inst symbol yes no, s.next i true edge = some yes ∧ s.next i false edge = some no ∧
-      Selection.choose c.source.bindings (.ofCall n ts []) = some inst ∧
-      c.linked.selectMethod (.ofCall n ts []) = .ok inst ∧ Selection.instanceOf c.named symbol = some inst ∧
-      l.code[i]? = some (.step (.call symbol [] args ws) yes no) := by
-  obtain ⟨_,_,fetch,expand,executed⟩ := l.action (Array.getElem?_eq_some_iff.mp site).1 live
-  obtain ⟨form,found,fetch⟩ := Option.bind_eq_some.mp fetch
-  cases Option.some.inj (site.symm.trans found)
-  obtain ⟨yes,left,more⟩ := Option.bind_eq_some.mp fetch
-  obtain ⟨no,right,last⟩ := Option.bind_eq_some.mp more
-  cases Option.some.inj last
-  simp only [Selection.Context.expansion,Selection.action,Selection.plan,Selection.instruction,Script.raw,
-    List.zip_nil_right,Option.map_eq_some'] at expand
-  obtain ⟨_,⟨sym,picked,rfl⟩,rfl⟩ := expand
-  obtain ⟨inst,chosen,matches_,_,same⟩ := Selection.target_selected picked
-  exact ⟨inst,sym,yes,no,left,right,chosen,matches_,same,executed⟩
-
-theorem Schedule.halt {i : Nat} (l : Schedule s c graph) (hit : l.code[i]? = some (.ret ok)) :
-    s.forms[i]? = some (.halt ok) := by
-  have eq := l.exits i (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp hit).1)
-  simp only [hit,Option.bind_some,returns] at eq
-  obtain ⟨form,read,end_⟩ := Option.bind_eq_some.mp eq.symm
-  cases form <;> simp [exit_] at end_
-  simpa [end_] using read
-
-/-- The physical placement pass proposes an implementation. The ordered
-    source proof checks moves and operand reads against the earlier schedule. -/
-def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked) : Result CheckedProc := do
-  let input := c.linked
-  let (d,code) := Check.PlaceOperands.lower s.products s.scope s.frame s.raw.code
-  let without := Std.HashSet.ofList (input.procs.filterMap fun q =>
-    if q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code then some q.decl.name else none)
-  let (d,code) := Check.LoanLiveness.elaborate s.scope.publics without d code
-  let raw := {s.raw with decl := d,code}
-  let inst := ProcInstance.mk d.name []
-  let ops ← code.zipIdx.mapM fun (ins,pc) =>
-    Selection.materialize code pc (c.expansion inst raw pc ins)
-  let rows := Selection.layout ops
-  let d := c.frame inst d.name raw none rows
-  -- Use the lexical identity from the original instance in diagnostics
-  -- from the reconstructed body. Its executable symbol stays specialized.
-  let original := (Selection.instanceOf c.named d.name).bind fun i => c.source.definition i.name
-  let d := {d with sourceName := (original.map (·.decl.sourceName)).getD d.sourceName}
-  unless d.locals.all (fun slot => decide (Selection.Stored c.pool slot)) do throw "missing source byte literal"
-  return CheckedProc.ofCode d (rows.map Prod.snd) (calls := SSA.signatures (graph.procs.map (·.decl)))
 
 end Vive.Compiler.Correspondence.Frame
