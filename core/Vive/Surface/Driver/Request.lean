@@ -54,7 +54,7 @@ private def runCallable (p : Program) (fn : CheckedFunction) (args : Array Json)
     let prod ← IO.ofExcept <| Export.produce input
     let graph ← checkProduct dir prod
     let abi ← IO.ofExcept do
-      match Compiler.Opt.ProbeABI.prepare graph {root := prod.entry,inputs} with
+      match Compiler.Opt.ProbeABI.prepare graph prod.entry inputs with
       | .ok abi => return abi
       | .error reason => failAt fn.path site "S_INPUT" reason
     let out ← IO.ofExcept <| abi.observeReference graph prod.entry

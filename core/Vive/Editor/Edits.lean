@@ -70,7 +70,7 @@ private def index (input : Program) : Except String Json := do
                      ("files",Json.mkObj docs),("paths",toJson input.paths)]
 
 private def observe (input : Program) (name : String) (args : List String) : Except String Json := do
-  let abi ← Compiler.Opt.ProbeABI.prepare input.checked {root := name, inputs := args}
+  let abi ← Compiler.Opt.ProbeABI.prepare input.checked name args
   let words := abi.arguments.toArray.map fun a => match a.input with
     | .word n => some n | _ => none
   let bounds := input.authored.bounds.getD name []

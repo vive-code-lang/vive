@@ -31,7 +31,8 @@ theorem run_entry (tokens : Headers p) (flags : List String) : runEntry (graph p
   simp only [runEntry,entry,then_map,observed tokens]
   rfl
 
-theorem abi (p : Checked) (input : Vive.Compiler.Opt.Request) : ProbeABI.prepare (graph p) input = ProbeABI.prepare p input := by
+theorem abi (p : Checked) (root : String) (inputs : List String) :
+    ProbeABI.prepare (graph p) root inputs = ProbeABI.prepare p root inputs := by
   simp only [ProbeABI.prepare,entry,then_map]
   rfl
 
