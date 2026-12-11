@@ -160,7 +160,7 @@ theorem field_order (kind : Keys.Kind) (r : Record) (ts : List Ty) :
 inductive Observed (p : Checked) (policy : RunPolicy) : Op → Slots → Memory → Bool → Slots → Memory → Prop where
   | op (ran : runOp policy s m op = .ok e) : Observed p policy op s m e.ok e.slots e.mem
   | call (target : Machine.findProc p name = .ok q) (local_ : q.decl.nativeLeaf.isNone = true)
-      (body : Run p policy q 0 (entrySlots q (CallSlots.gather s args)) m ok returned after) :
+      (body : Run p policy q 0 (entrySlots q (gatherArgs s args)) m ok returned after) :
       Observed p policy (.call name [] args []) s m ok (restoreArgs (moveArgs s args) args returned) after
 
 inductive Evaluates (p : Checked) (k : Recipe) (policy : RunPolicy) :
@@ -238,7 +238,7 @@ theorem Matches.result (h : Matches p k q script pc) (actual : Run p policy q pc
     rw [prepare_empty] at pre; cases pre
   | call site pre target ordinary body tail _ ih =>
     obtain ⟨rfl,rfl⟩ := h.whole site
-    rw [prepare_empty,CallSlots.gather_eq] at pre
+    rw [prepare_empty] at pre
     cases pre
     exact h.advance site (.call target ordinary body) (@ih)
 
@@ -255,7 +255,7 @@ private theorem Observed.extend {operation : Op} (ran : Observed p policy operat
   | op step => exact .op site step tail
   | call target local_ body =>
     apply Run.call site (parents := []) _ target local_ body tail
-    rw [prepare_empty,CallSlots.gather_eq]
+    rw [prepare_empty]
 
 theorem Matches.run (fit : Matches p k q script pc) (evaluated : Evaluates p k policy script s m ok t after) :
     Run p policy q pc s m ok t after := by
