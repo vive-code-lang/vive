@@ -9,17 +9,19 @@ import Vive.Compiler.Correspondence.Frame.Bindings
 namespace Vive.Compiler.Correspondence.Frame
 open Core
 
-def Script.raw (s : Script) : Package.Body :=
-  {decl := s.frame, code := (Array.range s.forms.size).map fun i => (s.fetch i).getD .fault
+private def Script.Reader.body (r : Script.Reader) : Package.Body :=
+  {decl := r.frame, code := (Array.range r.forms.size).map fun i => (r.fetch i).getD .fault
    unwind := #[], occupied := #[], forgets := []}
 
-private def Script.actionFrom (s : Script) (ctx : Selection.Context) (raw : Package.Body) (i : Nat) :=
-  (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
+def Script.raw (s : Script) : Package.Body := s.reader.body
+
+private def Script.Reader.action (r : Script.Reader) (ctx : Selection.Context) (raw : Package.Body) (i : Nat) :=
+  (r.fetch i).bind (ctx.expansion ⟨raw.decl.name,[]⟩ raw i)
 
 /-- Resolve calls and structural key operations in the source frame.
     Semantic successors of an action follow its ordered assignments. -/
 def Script.action (s : Script) (ctx : Selection.Context) : Nat → Option Selection.Action :=
-  s.actionFrom ctx s.raw
+  s.reader.action ctx s.raw
 
 private def returns : Instr → Option Bool
   | .ret ok => some ok
@@ -35,11 +37,12 @@ structure Schedule (s : Script) (c : Selection.Context) (graph : Checked) where
   exits : ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_
 
 def Script.schedule (s : Script) (c : Selection.Context) (graph : Checked) : Result (Schedule s c graph) := do
-  let action := s.actionFrom c s.raw
+  let read := s.reader
+  let action := read.action c read.body
   let ops ← (Array.range s.forms.size).mapM fun i => do
     if let some a := action i then return a
     -- Check that the placeholder is unreachable once the callees are resolved.
-    if s.fetch i matches some (.step (.call ..) ..) then return ⟨[],.fault⟩
+    if read.fetch i matches some (.step (.call ..) ..) then return ⟨[],.fault⟩
     throw s!"unresolved source action {i}"
   let code := Selection.assemble ops
   if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i) (Alignment.refusal graph graph)) ∧
@@ -69,7 +72,7 @@ theorem Schedule.call {i : Nat} (l : Schedule s c graph)
   obtain ⟨yes,left,more⟩ := Option.bind_eq_some.mp fetch
   obtain ⟨no,right,last⟩ := Option.bind_eq_some.mp more
   cases Option.some.inj last
-  simp only [Selection.Context.expansion,Selection.action,Selection.plan,Selection.instruction,Script.raw,
+  simp only [Selection.Context.expansion,Selection.action,Selection.plan,Selection.instruction,Script.raw,Script.Reader.body,Script.reader,
     List.zip_nil_right,Option.map_eq_some'] at expand
   obtain ⟨_,⟨sym,picked,rfl⟩,rfl⟩ := expand
   obtain ⟨inst,chosen,matches_,_,same⟩ := Selection.target_selected picked
