@@ -163,16 +163,6 @@ fn caller(x) -> value count zone
 """, [WORD])
         assert observe(fn, 41) == (41, 2, 7)
 
-    def test_move_opened_field(self):
-        source = SOURCE.with_name("opened_moves.vive").read_text()
-        fn = self.export(source, [WORD, WORD])
-        assert observe(fn, 41, 2) == (41, 4, 1)
-        assert observe(fn, 41, 0) == (41, 8, 0)
-        self.check_framed()
-        self.source.write_text(source.replace("  with move box\n    return", "  return"))
-        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
-                             "use explicit destructuring")
-
     def test_imported_input_type(self):
         # The defining file gives its spliced input a checked byte range.
         (self.work / "next_byte.vive").write_text("""places: u8

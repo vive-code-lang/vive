@@ -1,10 +1,20 @@
 """Opened fields and members of selected records."""
 import unittest
 
-from caller import Caller, NATIVE, VIVE, WORD, observe
+from caller import Caller, NATIVE, SOURCE, VIVE, WORD, observe
 
 
 class Members(Caller):
+    def test_move_opened_field(self):
+        source = SOURCE.with_name("opened_moves.vive").read_text()
+        fn = self.export(source, [WORD, WORD])
+        assert observe(fn, 41, 2) == (41, 4, 1)
+        assert observe(fn, 41, 0) == (41, 8, 0)
+        self.check_framed()
+        self.source.write_text(source.replace("  with move box\n    return", "  return"))
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"],
+                             "use explicit destructuring")
+
     def test_opened_inputs(self):
         source = """places: word
 struct Span low high:word
