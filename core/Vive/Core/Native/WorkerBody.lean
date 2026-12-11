@@ -240,6 +240,74 @@ def WorkerPlan.emit (w : WorkerPlan) (read : TableReader)
     code sites region
   return privateBanks.elim body (e.activation prototype body)
 
+private def WorkerPlan.declarations (w : WorkerPlan) (prototype : String) : List String :=
+  let ordinary := (prototype :: w.toEmitter.reserved?.toList).map (· ++ ";")
+  let full := if w.bodies.any (·.variant == .full) then [w.prototype .full "_full" ++ ";"] else []
+  let finite := if w.finiteRow.isSome then
+      ["#if " ++ Target.finiteFma ++ "\n" ++ w.prototype .finite "_finite" ++ ";\n#endif"]
+    else []
+  ordinary ++ full ++ finite
+
+/-- Shared data and kernels are emitted before any worker that uses them. -/
+private structure Helpers where
+  locations : Std.HashMap String (String × Nat) := {}
+  literals : Array String := #[]
+  scans : List Scan.Kernel := []
+  transposes : Array String := #[]
+  copySymbol? : Option String := none
+  strict : Bool
+  inlineFP : Bool := false
+
+private def Helpers.literal (h : Helpers) (w : WorkerPlan) (reads : TableReads)
+    (name : String) (words : Array UInt64) : Helpers :=
+  if w.debugInfo.isSome || h.locations.contains name then h else
+    let (symbol,count,data) := match reads.literal? name with
+      | some t => (t.symbol name,t.count,t.declaration name)
+      | none =>
+        let symbol := w.toModule.helperSymbols s!"literal_bytes_{h.literals.size}"
+        (symbol,words.size,"static " ++ tableDeclaration words .u8 (some symbol))
+    {h with locations := h.locations.insert name (symbol,count), literals := h.literals.push data}
+
+private def Helpers.worker (reads : TableReads) (prior : Helpers) (w : WorkerPlan) : Helpers := Id.run do
+  let mut h := prior
+  let name := w.proc.decl.name
+  if let some (.ambient op) := w.proc.decl.nativeLeaf then
+    h := if op.driverInline then {h with inlineFP := true} else {h with strict := true}
+  if let some image := (w.rowImage? name).filter (!·.internal) then
+    let decl := image.declaration name (image.ctype w.layout w.proc.decl)
+    h := {h with literals := h.literals.push decl}
+  if w.libraryScans then
+    if w.finiteCaller.isSome then h := {h with scans := .finite :: h.scans}
+    for ins in w.proc.code do
+      if let .step (.octetFind _ _ _ reverse) .. := ins then
+        h := {h with scans := (if reverse then .rfind else .find) :: h.scans}
+  -- A transpose belongs to its worker and is shared across target variants.
+  let mut seen : Std.HashSet Nat := {}
+  for frame in w.bodies do
+    for (_,selection) in frame.targets do
+      for offer in selection.chosen do
+        match offer.implementation with
+        | .scan (.literal c) => h := h.literal w reads c.scan.accessor c.table.words
+        | .scan scan => if w.libraryScans then
+            if let some k := Scan.kernel? scan then h := {h with scans := k :: h.scans}
+        | .copy _ => if h.copySymbol?.isNone then h := {h with copySymbol? := some w.copySymbol}
+        | .affine p =>
+          if seen.contains p.entry then continue
+          let some copy := p.transposeCopy? | continue
+          let body := w.toEmitter.sourceHelper (w.toEmitter.packedTranspose p.entry copy) (some p.entry)
+          h := {h with transposes := h.transposes.push body}
+          seen := seen.insert p.entry
+        | _ => pure ()
+  return h
+
+private def Helpers.prelude (h : Helpers) (kernels declarations : List String) : String :=
+  let headers := (if h.strict || h.inlineFP then ["#include \"ieee.h\""] else []) ++
+    (if h.strict then ["VV_IEEE_STRICT_BEGIN"] else [])
+  let packed := if h.transposes.isEmpty then [] else
+    ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ h.transposes.toList ++ ["#endif"]
+  let copy := h.copySymbol?.toList.map boundedCopyHelper
+  String.intercalate "\n" (headers ++ kernels ++ h.literals.toList ++ packed ++ declarations ++ copy)
+
 def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := [])
     (direct : String → Bool := fun _ => false)
@@ -249,53 +317,9 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
   let base := workerPrototypes workers inlineRoot inlineWorkers
   let bound := BoundWorker.select base direct providers frames
   let signatures := bound.entries ++ workerPrototypes extra inlineRoot inlineWorkers
+  let declarations := signatures.flatMap fun (w,sig) => w.declarations sig
   -- The host still admits the FP environment when all workers live in other units.
-  let strict := fpEnvironment || workers.any fun w => match w.proc.decl.nativeLeaf with
-    | some (.ambient op) => !op.driverInline
-    | _ => false
-  let driverInline := workers.any fun w => match w.proc.decl.nativeLeaf with
-    | some (.ambient op) => op.driverInline
-    | _ => false
-  let declarations := signatures.flatMap fun (e, prototype) =>
-    (prototype :: e.toEmitter.reserved?.toList).map (· ++ ";") ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
-      (if e.finiteRow.isSome then ["#if " ++ Target.finiteFma ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
-  let mut locations : Std.HashMap String (String × Nat) := {}
-  let mut literals := #[]
-  let mut scans := []
-  let mut packed := #[]
-  for w in workers do
-    let name := w.proc.decl.name
-    if let some image := (w.rowImage? name).filter (!·.internal) then
-      literals := literals.push (image.declaration name (image.ctype w.layout w.proc.decl))
-    if w.libraryScans then
-      if w.finiteCaller.isSome then scans := .finite :: scans
-      for ins in w.proc.code do
-        if let .step (.octetFind _ _ _ reverse) .. := ins then
-          scans := (if reverse then .rfind else .find) :: scans
-    let mut emitted : Std.HashSet Nat := {}
-    for frame in w.bodies do
-      for (_,selection) in frame.targets do
-        for o in selection.chosen do
-          match o.implementation with
-          | .scan (.literal c) =>
-            if w.debugInfo.isSome then continue
-            let name := c.scan.accessor
-            unless locations.contains name do
-              let (symbol,count,data) := match tableReads.literal? name with
-                | some t => (t.symbol name,t.count,t.declaration name)
-                | none =>
-                  let symbol := w.toModule.helperSymbols s!"literal_bytes_{literals.size}"
-                  (symbol,c.table.words.size,"static " ++ tableDeclaration c.table.words .u8 (some symbol))
-              locations := locations.insert name (symbol,count)
-              literals := literals.push data
-          | .scan scan => if w.libraryScans then
-              if let some k := Scan.kernel? scan then scans := k :: scans
-          | .affine p =>
-            if emitted.contains p.entry then continue
-            let some copy := p.transposeCopy? | continue
-            packed := packed.push (w.toEmitter.sourceHelper (w.toEmitter.packedTranspose p.entry copy) (some p.entry))
-            emitted := emitted.insert p.entry
-          | _ => pure ()
+  let helpers := workers.foldl (Helpers.worker tableReads) {strict := fpEnvironment}
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let name := e.proc.decl.name
@@ -304,28 +328,23 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
       pure (C.function prototype ((e.bound.parameters ++ [fast]).map Statement.text))
     else match tableReads.literal? name with
       | some shape =>
-        let decl := if locations.contains name then "" else shape.declaration name ++ "\n"
+        let decl := if helpers.locations.contains name then "" else shape.declaration name ++ "\n"
         pure (decl ++ shape.getter e.toEmitter name prototype)
       | none =>
-        let addresses := if e.debugInfo.isSome then e.literalBytes else fun n => locations[n]?
+        let addresses := if e.debugInfo.isSome then e.literalBytes else fun n => helpers.locations[n]?
         let worker := {e with literalBytes := addresses}
         worker.emit read prototype sites direct
     let body := if e.proc.decl.nativeLeaf.isSome then e.toEmitter.sourceHelper body else body
-    if strict then
+    if helpers.strict then
       if let some (.ambient op) := e.proc.decl.nativeLeaf then
         if op.driverInline then return "VV_IEEE_NATIVE_BEGIN\n" ++ body ++ "\nVV_IEEE_NATIVE_END"
     if sites.isEmpty then return body
-    let helpers ← sites.mapM fun s => do
+    let joins ← sites.mapM fun s => do
       return e.toEmitter.sourceHelper (← e.toEmitter.joinTrampoline s) (some s.gate)
-    return String.intercalate "\n\n" (helpers ++ [body])
-  let kernels ← scanDefinitions scans.eraseDups
-  let helpers := (workers.find? (·.uses .copy)).toList.map fun e => boundedCopyHelper e.copySymbol
-  let packedDefs := if packed.isEmpty then [] else ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ packed.toList ++ ["#endif"]
-  let headers := (if strict || driverInline then ["#include \"ieee.h\""] else []) ++
-    (if strict then ["VV_IEEE_STRICT_BEGIN"] else [])
-  -- Matching FP modes let target-specific entries inline the same checked workers.
-  let closing := if strict then ["VV_IEEE_STRICT_END"] else []
-  return String.intercalate "\n" (headers ++ kernels ++ literals.toList ++ packedDefs ++ bound.declarations ++ declarations ++ helpers) ::
-    definitions ++ bound.wrappers ++ wrappers ++ closing
+    return String.intercalate "\n\n" (joins ++ [body])
+  let kernels ← scanDefinitions helpers.scans.eraseDups
+  let prelude := helpers.prelude kernels (bound.declarations ++ declarations)
+  let closing := if helpers.strict then ["VV_IEEE_STRICT_END"] else []
+  return prelude :: definitions ++ bound.wrappers ++ wrappers ++ closing
 
 end Vive.Core.Native
