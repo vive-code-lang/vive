@@ -95,6 +95,9 @@ declaration order. The
 exclusive views a shared formal may borrow. For projected arguments, the
 [window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
 successful sweep admits only pairwise compatible operands in source order.
+`conflict_sorted` shows that skipping the sort when starts are already in
+order preserves the result of the full, stable sort and sweep.
+
 A scoped position also needs its original descriptor. For multiple windows,
 the checker indexes projected formal names only if the callee has a
 position holder. `Proc.projectsPosition_eq` proves this finds exactly the
