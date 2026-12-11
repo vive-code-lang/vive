@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from surface.tools import cli
-from surface.tools import native_library, native_library_group, native_link_layout
+from surface.tools import native_library, native_link_layout
 
 SOURCE = ('module layout; pub domain N=0..9; '
           'pub run(x:N)->N{return x;} pub other(x:N)->N{return x;}')
@@ -48,9 +48,7 @@ class NativeLinkLayout(unittest.TestCase):
             with patch.dict('os.environ', CC='fixture-cc'), \
                     patch.object(native_library.sys, 'platform', 'linux'), \
                     patch.object(native_library, 'tool', side_effect=lambda name: name), \
-                    patch.object(native_library_group, 'tool', side_effect=lambda name: name), \
                     patch.object(native_library, 'command', side_effect=command), \
-                    patch.object(native_library_group, 'command', side_effect=command), \
                     redirect_stdout(io.StringIO()):
                 if fail:
                     with self.assertRaisesRegex(RuntimeError, 'rejects compact'):

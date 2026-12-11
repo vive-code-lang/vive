@@ -72,7 +72,7 @@ class NativeLibraryPublication(unittest.TestCase):
 
     def test_invalid_core_symbol_refuses_before_tools(self):
         args=SimpleNamespace(output=Path('/uncreated-bundle'),inputs='[]',core_library=None,
-            source_map=None,export_name='citrus')
+            source_map=None,entries=None,export_name='citrus')
         with patch.object(native_library.sys,'platform','linux'),patch.object(native_library,'command') as tool:
             with self.assertRaisesRegex(ValueError, "starting with 'vive_'"):
                 native_library.build(args)
