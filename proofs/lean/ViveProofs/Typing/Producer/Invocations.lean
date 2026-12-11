@@ -12,7 +12,7 @@ open Vive.Core Vive.Core.Typing
 theorem Issued.windowHomes (made : Issued q c t) (records : Check.SameLookup c.scope.program.records p.records) :
     WindowHomes.ofSlots c.scope.slot c.scope.program.records = (env p q.decl plan).windowHomes := by
   simp only [Env.windowHomes, WindowHomes.ofSlots, WindowHomes.mk.injEq]
-  refine ⟨funext (fun i => (made.ty i).symm),?_,funext records.windowOwner⟩
+  refine ⟨funext (fun i => (made.ty i).symm),?_,by rw [records]; rfl⟩
   funext i
   simpa using congrArg Slot.placeHome (made.home (p:=p) (plan:=plan) i).symm
 

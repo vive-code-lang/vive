@@ -31,13 +31,14 @@ def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
   else if d.foreignMode.scopesControls then
     throw "a control scope must bind a scoped callback"
 
-def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
+def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool)
+    (index : RecordIndex p.records := .direct _) : Result Unit := do
   checkParams d.params
   Identifier.distinct "type constraint" (d.keyParams ++ d.orderParams)
   for n in d.keyParams ++ d.orderParams do
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   Identifier.distinct "slot name" (d.slots.map (·.name))
-  checkSlotDeclarations p d
+  checkSlotDeclarations p d index
   Analysis.withMembers d.args.length (d.args.map (·.name)) fun formal => do
     for names in [d.yes, d.no] do
       Identifier.distinct "argument in return signature" names
@@ -75,10 +76,10 @@ def Check.checkCallLoanSource (concreteImage : Bool) (d : Proc) : Result Unit :=
       throw s!"{l.location}: temporary views are issued by call elaboration"
 
 def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc)
-    (types : SlotChecks p := {}) : Result Unit := do
+    (types : SlotChecks p.records := {}) : Result Unit := do
   checkCallLoanSource concreteImage d
   if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
-  atSource d.location (checkDecl p d concreteImage)
+  atSource d.location (checkDecl p d concreteImage types.record)
   atSource d.location (checkWorkingNames d)
   d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty types)
 
@@ -129,7 +130,7 @@ def Check.checkDisposalWorker (p : Program) (r : Record) (concreteImage : Bool) 
       disposalWorker r (← findProc p target)
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
-  let scope ← checkRecords p
+  let scope ← checkRecords p.records
   let records := scope.ordered
   let mut objects := ObjectShape.Admissions.start (Thunk.pure scope.index)
   let mut derived : Derivations := {}
@@ -162,7 +163,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
   declarations.forM fun d => checkLocal p concreteImage d types
   return records
 
-theorem Check.records_checked (checked : checkDeclarations p locals concrete = .ok rs) : CheckedRecords p rs := by
+theorem Check.records_checked (checked : checkDeclarations p locals concrete = .ok rs) : CheckedRecords p.records rs := by
   unfold checkDeclarations at checked
   obtain ⟨scope, _, checked⟩ := Result.bind_ok checked
   repeat' first

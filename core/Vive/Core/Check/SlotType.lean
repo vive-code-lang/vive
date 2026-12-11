@@ -46,17 +46,17 @@ def checkHostKind (find : String → Option Record) : HostView.Kind → Result U
   | .text | .slice .text => pure ()
 
 /-- Each reader agrees with the direct check, including errors. -/
-structure SlotChecks (p : Program) where
-  record : RecordIndex p.records := .direct _
-  product : {check : Ty → Result Unit // check = ObjectShape.validate p.records} := ⟨_,rfl⟩
+structure SlotChecks (rs : List Record) where
+  record : RecordIndex rs := .direct _
+  product : {check : Ty → Result Unit // check = ObjectShape.validate rs} := ⟨_,rfl⟩
 
-theorem SlotChecks.eq_direct (types : SlotChecks p) : types = {} := by
+theorem SlotChecks.eq_direct (types : SlotChecks rs) : types = {} := by
   obtain ⟨names,⟨_,rfl⟩⟩ := types
-  have direct : names = RecordIndex.direct p.records := Subtype.ext names.lookup_eq
+  have direct : names = RecordIndex.direct rs := Subtype.ext names.lookup_eq
   rw [direct]
 
 @[inline] def checkSlotType (p : Program) (params : List String) (ty : Ty)
-    (types : SlotChecks p := {}) : Result Unit :=
+    (types : SlotChecks p.records := {}) : Result Unit :=
   match ty with
   | .host kind => checkHostKind types.record.val kind
   | .span | .bytes | .mutbytes | .packedBytes .. | .slice .bytes => pure ()
