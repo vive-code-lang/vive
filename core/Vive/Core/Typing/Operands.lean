@@ -6,7 +6,7 @@ import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
 import Vive.Core.Typing.Type
 import Vive.Core.Check.Refusals
-import Vive.Core.CallFrame
+import Vive.Core.CallFrame.Model
 import Vive.Core.IR.Operands
 import Vive.SystemViewCheck
 
