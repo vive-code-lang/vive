@@ -11,6 +11,8 @@ private structure Search where
   hints : Hints
   incoming : Array (List (Nat × Thunk Edge))
   headers : Std.HashSet Nat
+  /-- First target of a backward edge, or the end of the procedure. -/
+  firstHeader : Nat
   trials : Option Trials
 
 private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints) : Search := Id.run do
@@ -40,7 +42,7 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
       let (first,rest) := before.partition (·.1 == pc)
       incoming := incoming.set! dst (first ++ rest)
   let trials := if scope.entry.isEmpty && hints.isEmpty then some (Trials.prepare p queue) else none
-  return ⟨scope,hints,incoming,headers,trials⟩
+  return ⟨scope,hints,incoming,headers,headers.fold min p.code.size,trials⟩
 
 private structure Query (α : Type) where
   pc : Nat
@@ -116,7 +118,7 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
   let key := Query.mk pc goal.terms
   if ((← get).seen[key]?).any (goal.offset ≤ ·) then return (none,pc)
   let mut active := active
-  let mayCycle := !c.headers.isEmpty
+  let mayCycle := c.firstHeader ≤ pc
   if mayCycle && c.headers.contains pc then
     let header := (pc,goal.terms.map Prod.fst)
     if active.contains header then return (none,pc)
