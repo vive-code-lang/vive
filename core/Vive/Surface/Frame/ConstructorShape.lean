@@ -11,13 +11,13 @@ private def namedConstructor? (shapes : RecordShapes) (types : TypeNames) (name 
   if let some ty := expected then
     if let .ok (record,_) := shapes.application (unanchored ty) then
       if let some shape := shapes.lookup? record then
-        if shape.alternatives.contains name then return (ty,some name)
-        if shape.alternatives.isEmpty && shape.hostName.isNone && shape.aliasAtom.isNone && shape.indexed.isNone && (name == "." || types.resolve name == record) then
+        if (shape.case? name).isSome then return (ty,some name)
+        if shape.isRecord && (name == "." || types.resolve name == record) then
           return (ty,none)
   let name := types.resolve name
   let .ok (record,_) := shapes.application name | none
   let shape ← shapes.lookup? record
-  guard (shape.alternatives.isEmpty && shape.hostName.isNone && shape.aliasAtom.isNone && shape.indexed.isNone)
+  guard shape.isRecord
   return (name,none)
 
 inductive ConstructorFields where
