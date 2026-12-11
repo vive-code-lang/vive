@@ -144,6 +144,14 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
 
 During an edit, run `./dev build --changed` from the checkout root to build the edited Core and specification modules together. To exercise one reader, select its client in [`checks/`](checks/). For example, in `proofs/lean/` run `lake lean checks/ModuleGraph.lean -- --error=hasSorry`. Lake builds the client’s imports before it checks replay of a shared file, a cycle and a missing document.
 
+To replay a few modules through the kernel, name them from the checkout root.
+
+```sh
+python3 scripts/check_lean.py --module Vive.Core.Result.Attach ViveProofs.Except
+```
+
+Each named library contributes the selected modules and their imports within that library. The kernel also checks the declarations they depend on. This command skips the file clients and the whole-library import check. Add `--report /tmp/vive-proofs.json` to record the selected roots and the declarations checked.
+
 Choose a clause and profile. State its observable behavior and hypotheses over the compiler’s syntax or machine states, and prove the property for the artifact the compiler selects. For a source example, add a file in `checks/` that loads the maintained source and exercises the reader. Make the proof reachable from its family’s entry module. If that import would create a cycle, import the proof from the [library entry point](ViveProofs.lean). Link the declaration here and run `make proof`, which checks that the kernel audit reaches every source module.
 
 The library also checks the [interval model](ViveProofs/Domains.lean) and [simulation of binary Turing machines by an unbounded two-stack machine](ViveProofs/Turing.lean). The [Lean 4.35 checkpoint](../../docs/vive/19-lean-core.md) records their original verification.
