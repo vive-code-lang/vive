@@ -46,7 +46,7 @@ private theorem checked_places (made : Issued q c t) (links : Links p q c) (lega
   have overlap (i j) : ps.overlaps i j = placeOverlap (Slot.addresses g.slots) i j := by
     change _ = Check.overlaps (Slot.addresses q.decl.slots.toArray) i j
     rw [Check.Places.overlaps_eq (layout.symm.trans at_),←addresses q.decl,made.layout,addresses]
-  change PlaceAccess (Slot.addresses g.slots) op _
+  change PlaceAccess (placeOverlap (Slot.addresses g.slots)) op _
   intro a m write
   obtain ⟨peers,loans⟩ := slots a m write
   refine ⟨fun b other => (overlap _ _).symm.trans (peers b other),fun v mem i parent => ?_⟩
