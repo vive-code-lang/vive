@@ -118,6 +118,17 @@ fn use(x:word) -> y:word = ??use
     assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == ["return ok"]
     query(path, keep="return err", reject="grants")
 
+    path.write_text("""defaults word wrapping
+signature Row data:bytes offset:word
+fn size ..left:Row ..right:Row => left.data.len + right.offset
+fn choose ..left:Row ..right:Row => ??n
+""")
+    hole, = query(path)
+    offered = options(hole)
+    assert {"left.data.len", "right.offset", "size(..)?"} <= offered.keys()
+    assert not query(path, n="left.data.len")
+    assert not query(path, n="size(..)?")
+
 
 def large_draft(path):
     # A late marker used to overflow the stack while scanning ordinary tokens.

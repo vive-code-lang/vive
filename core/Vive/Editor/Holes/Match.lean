@@ -32,6 +32,7 @@ structure Frame where
   held : IR.Grants
   slots : Array Slot
   available : List (String × Nat)
+  labels : Std.HashMap String String
   places : Option Check.Places
   loans : Check.PlaceLoans
   logical? : Option Source.LogicalCall
@@ -164,7 +165,10 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
       if let some actual := slots[i]!.exactRoot? then parents := (source,actual) :: parents
   let mut indices := #[]
   let mut args := #[]
+  let labels := Surface.Frame.inputLabels c.frame.logical
+  let mut forward := !labels.isEmpty
   for (formal,k) in q.decl.args.zipIdx do
+    let label := Surface.Frame.inputLabel labels formal.name
     let (name,i) ← if !formal.live then do
       let i ← dst.lookup formal.name
       pure (slots[i]!.name,i)
@@ -174,8 +178,11 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
         let bs ← (Check.inferCallBinding q.decl.name types formal.ty slot.ty).toOption
         guard (formal.ty.subst bs == slot.ty && !indices.contains index)
         return (name,(name,index))
-      select ((parents.lookup formal.name).getD formal.name) choices
+      let preferred := (parents.lookup formal.name).elim label (Surface.Frame.inputLabel f.labels)
+      select preferred choices
     if formal.live then
+      -- A bare range resolves the callee's slot key in the caller's scope.
+      forward := forward && name == label && slots[i]!.name == formal.name
       types ← (Check.inferCallBinding q.decl.name types formal.ty slots[i]!.ty).toOption
       let a ← c.inputs.find? (·.name == formal.name)
       let mode := (c.mode a).argument
@@ -209,7 +216,8 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   for use in ctx.program.requirements.getD q.decl.name [] do
     let residual ← (caller.forward ctx.requirements ⟨q.decl.name,use⟩).toOption
     obligations := obligations ++ residual
-  let text := peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
+  let operands := if forward then ".." else String.intercalate ", " args.toList
+  let text := peer.spelling ++ "(" ++ operands ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
     let call := JsonOutput.object <| callInfo ctx.program.checked ctx.effects q ts bindings
@@ -228,6 +236,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     | _ => bindings
   let body := site.body
   let logical := decl.procedure.bind (·.frame.logical)
+  let labels := Surface.Frame.inputLabels logical
   let names ← match kind with
     | .exit ok => do
       let some frame := logical | throw "return payload requires a logical procedure"
@@ -242,11 +251,14 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     let available := body.slots.zipIdx.filterMap fun (s,i) => do
       guard (live[i]!.present == some true)
       if let some (name,_) := aliases.find? (·.2 == s.name) then return (name,i)
-      guard (ctx.names.contains s.name && (aliases.lookup s.name).isNone)
-      return (s.name,i)
+      let name := Surface.Frame.inputLabel labels s.name
+      guard ((labels.contains s.name || ctx.names.contains s.name) && (aliases.lookup name).isNone)
+      return (name,i)
     let places := Check.Places.ofSlots slots
-    let f : Frame := ⟨q, site.pc, body, live, site.held.getD {}, slots, available, places,
-      Check.PlaceLoans.ofState places slots live, logical, exit?, dests⟩
+    let f : Frame := {
+      worker := q, pc := site.pc, body, live, held := site.held.getD {}, slots, available, labels, places
+      loans := Check.PlaceLoans.ofState places slots live
+      logical? := logical, exits := exit?, destinations := dests }
     if kind == .statement then
       for ok in [true,false] do
         let head := if logical.isNone then (if ok then "return ok" else "return err")
@@ -263,7 +275,9 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
       let s := body.slots[i]!
       let name := if let .assign n _ := kind then n else s.name
       Json.mkObj [("name",toJson name),("type",toJson s.ty.spelling),("origins",toJson s.roots)]
-    [("expected",toJson expected),("places",Json.mkObj (aliases.map fun (n,a) => (n,toJson a))),
+    let places := labels.toList.map (fun (slot,name) => (name,toJson slot)) ++
+      aliases.map (fun (name,slot) => (name,toJson slot))
+    [("expected",toJson expected),("places",Json.mkObj places),
      ("exit",toJson (exit?.map fun ok => if ok then "ok" else "err"))]
   return {options,fields}
 
