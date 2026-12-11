@@ -12,7 +12,7 @@ namespace Vive.Core.Check.Elaboration
 structure Builder extends PlaceOperands.Builder where
   originalArity : Nat
   initializers : Array Line := #[]
-  byteLiterals : Array Slot := #[]
+  byteLiterals : ByteLiterals.Locals := .empty
   wordLiterals : Std.HashSet UInt64 := {}
   discards : Bool := false
   lines : Array Line := #[]
@@ -30,9 +30,9 @@ def Builder.addLine (b : Builder) (line : Line) :=
 
 def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : String) : Result (Builder × String) := do
   if token.front == '"' then
-    let (name,pool) := ByteLiterals.bind b.byteLiterals (← ByteLiterals.decode token) line.location
-    if pool.size == b.byteLiterals.size then return (b,name)
-    return ({b.push pool.back! with byteLiterals := pool}, name)
+    let (name,pool) := b.byteLiterals.bind (← ByteLiterals.decode token) line.location
+    if pool.data.size == b.byteLiterals.data.size then return (b,name)
+    return ({b.push pool.data.back! with byteLiterals := pool}, name)
   let some n ← wordLiteral? token | return (b,token)
   let name := ScalarInputs.literalSlot n
   if b.wordLiterals.contains n then return (b,name)

@@ -4,33 +4,109 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.ByteLiterals
 
-/-- Each procedure shares a single local descriptor for identical bytes. -/
-def bind (slots : Array Slot) (data : Array UInt8) (location : String) : String × Array Slot :=
-  match slots.find? (fun s => s.byteLiteral.any (fun b => b.linked.isNone && b.data == data)) with
-  | some slot => (slot.name, slots)
-  | none =>
-    let name := s!"(byte literal {slots.size})"
-    (name, slots.push { name, ty := .bytes, live := true, location := some location,
-                        byteSource := some (.literal { data }) })
-
 abbrev Payload := Array UInt8
 abbrev Pool := Array Payload
+
+def descriptor (size : Nat) (data : Payload) (location : String) : Slot :=
+  { name := s!"(byte literal {size})", ty := .bytes, live := true, location := some location,
+    byteSource := some (.literal {data}) }
+
+private abbrev localMatch (s : Slot) (data : Payload) : Bool :=
+  s.byteLiteral.any fun b => b.linked.isNone && b.data == data
+
+/-- A local descriptor is shared only with an unlinked literal. -/
+def bind (slots : Array Slot) (data : Payload) (location : String) : String × Array Slot :=
+  match slots.find? (fun s => localMatch s data) with
+  | some slot => (slot.name, slots)
+  | none =>
+    let slot := descriptor slots.size data location
+    (slot.name, slots.push slot)
 
 /-- Hash the decoded bytes with FNV-1a. Table lookups compare whole payloads. -/
 local instance : Hashable Payload where
   hash bytes := bytes.foldl (fun h b => (h ^^^ b.toUInt64) * 1099511628211) 14695981039346656037
 
-/-- Regions are numbered in declaration order. The index shares
-    identical payloads across all workers in the linked program. -/
-structure Regions where
-  data : Pool := #[]
-  first : Std.HashMap Payload Nat := {}
+/-- Entries are numbered in order of first use. The same index locates
+    local descriptors and linked regions by their decoded bytes. -/
+structure Registry (carries : α → Payload → Bool) where
+  data : Array α
+  first : Std.HashMap Payload Nat
+  located : ∀ b, first[b]? = data.findIdx? (fun x => carries x b)
+
+variable {α : Type} {carries : α → Payload → Bool}
+
+def Registry.empty : Registry carries := ⟨#[], {}, by simp⟩
+
+private theorem Registry.recorded (r : Registry carries) (bytes : Payload) (item : α)
+    (same : ∀ x, carries item x = (bytes == x)) (x : Payload) :
+    let next := r.first.getThenInsertIfNew? bytes r.data.size
+    next.2[x]? = (if next.1.isSome then r.data else r.data.push item).findIdx? (fun y => carries y x) := by
+  dsimp only
+  simp only [Std.HashMap.getThenInsertIfNew?_snd, Std.HashMap.getElem?_insertIfNew,
+    Std.HashMap.getThenInsertIfNew?_fst, Std.HashMap.get?_eq_getElem?,
+    Std.HashMap.mem_iff_contains, Std.HashMap.contains_eq_isSome_getElem?]
+  cases e : r.first[bytes]? with
+  | some i => simp [r.located]
+  | none =>
+    simp only [Option.isSome_none, Bool.false_eq_true, not_false_eq_true, and_true, if_false,
+      Array.push_eq_append_singleton, Array.findIdx?_append, ← r.located]
+    by_cases h : bytes = x
+    · subst x
+      simp [e, same]
+    · simp [h, same]
+
+@[inline] def Registry.record (r : Registry carries) (bytes : Payload) (make : Nat → α)
+    (same : ∀ i x, carries (make i) x = (bytes == x)) : Nat × Registry carries :=
+  let next := r.first.getThenInsertIfNew? bytes r.data.size
+  let data := if next.1.isSome then r.data else r.data.push (make r.data.size)
+  (next.1.getD r.data.size, ⟨data, next.2, r.recorded bytes _ (same _)⟩)
+
+theorem Registry.record_eq (r : Registry carries) (bytes : Payload) (make : Nat → α) (same) :
+    let out := r.record bytes make same
+    let prior := r.data.findIdx? (fun s => carries s bytes)
+    (out.1, out.2.data) =
+      (prior.getD r.data.size, if prior.isSome then r.data else r.data.push (make r.data.size)) := by
+  simp only [Registry.record, Std.HashMap.getThenInsertIfNew?_fst, Std.HashMap.get?_eq_getElem?, r.located]
+
+abbrev Locals := Registry localMatch
+
+def Locals.bind (pool : Locals) (bytes : Payload) (loc : String) : String × Locals :=
+  let (i, next) := pool.record bytes (fun n => descriptor n bytes loc) (fun _ _ => rfl)
+  (next.data[i]!.name, next)
+
+theorem Locals.bind_eq (pool : Locals) (bytes : Payload) (loc : String) :
+    let out := pool.bind bytes loc
+    (out.1, out.2.data) = ByteLiterals.bind pool.data bytes loc := by
+  unfold Locals.bind
+  have match_ := pool.record_eq bytes (fun n => descriptor n bytes loc) (fun _ _ => rfl)
+  generalize pool.record bytes (fun n => descriptor n bytes loc) _ = pair at match_ ⊢
+  obtain ⟨index, next⟩ := pair
+  dsimp only at match_ ⊢
+  obtain ⟨ix, data⟩ := Prod.mk.inj match_
+  rw [ix, data, ByteLiterals.bind]
+  cases eq : pool.data.findIdx? (fun s => localMatch s bytes) with
+  | none =>
+    have no : pool.data.find? (fun s => localMatch s bytes) = none :=
+      Array.find?_eq_none.mpr (by simpa using Array.findIdx?_eq_none_iff.mp eq)
+    simp [no, getElem!_pos]
+  | some i =>
+    obtain ⟨inside, hit, before⟩ := Array.findIdx?_eq_some_iff_getElem.mp eq
+    have yes : pool.data.find? (fun s => localMatch s bytes) = some pool.data[i] :=
+      Array.find?_eq_some_iff_getElem.mpr ⟨hit, i, inside, rfl, by simpa using before⟩
+    simp [yes, getElem!_pos pool.data i inside]
+
+theorem Locals.fresh {pool next : Locals} (hit : pool.bind bytes loc = (name, next))
+    (added : next.data.size ≠ pool.data.size) : next.data.back! = descriptor pool.data.size bytes loc := by
+  have same := pool.bind_eq bytes loc
+  rw [hit, ByteLiterals.bind] at same
+  split at same
+  · exact (added (congrArg Array.size (Prod.mk.inj same).2)).elim
+  rw [(Prod.mk.inj same).2, Array.back!_push]
+
+abbrev Regions := Registry (fun (a b : Payload) => a == b)
 
 @[inline] def Regions.register (pool : Regions) (bytes : Payload) : Nat × Regions :=
-  let (region, first) := pool.first.getThenInsertIfNew? bytes pool.data.size
-  match region with
-  | some i => (i, {pool with first})
-  | none => (pool.data.size, ⟨pool.data.push bytes, first⟩)
+  pool.record bytes (fun _ => bytes) (fun _ _ => rfl)
 
 @[inline] def internSlot (slot : Slot) : StateM Regions Slot := fun pool =>
   if let some literal := slot.byteLiteral then
@@ -47,7 +123,7 @@ structure Regions where
     Only the reference host needs the pool. Native workers embed the same data. -/
 def intern (p : Checked) : Checked :=
   if p.procs.any (fun proc => proc.decl.locals.any (·.byteLiteral.isSome)) then
-    let (procs, pool) := (p.procs.mapM internProc).run {}
+    let (procs, pool) := (p.procs.mapM internProc).run .empty
     {p with procs, byteData := pool.data}
   else p
 

@@ -65,7 +65,7 @@ def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
 def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
   let reserved := fun (test : String → Bool) =>
     d.slots.any (test ·.name) || d.body.any (fun l => l.words.any test)
-  if (!b.wordLiterals.isEmpty || !b.byteLiterals.isEmpty) && reserved ScalarInputs.isLiteralSlot then
+  if (!b.wordLiterals.isEmpty || !b.byteLiterals.data.isEmpty) && reserved ScalarInputs.isLiteralSlot then
     some "reserved call literal name in procedure"
   else if b.discards && reserved ("unused result ".isPrefixOf ·) then
     some "reserved discarded result name in procedure"

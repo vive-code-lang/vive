@@ -150,27 +150,19 @@ theorem operation (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
 
 open Elaboration
 
-private theorem fresh_literal (sz : (ByteLiterals.bind pool data loc).2.size ≠ pool.size) :
-    (ByteLiterals.bind pool data loc).2.back!.placeHome = none := by
-  unfold ByteLiterals.bind at *
-  split <;> rename_i h
-  · rw [h] at sz; contradiction
-  · simp only [Array.back!_push]
-
 theorem literal {b out : Builder} (ok : b.literal d line token = .ok (out,name)) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   simp only [Builder.literal,pure_bind] at ok
   split at ok
   · obtain ⟨v,_,ok⟩ := bind_ok ok
-    generalize eq : ByteLiterals.bind b.byteLiterals v line.location = pair at ok
+    generalize eq : b.byteLiterals.bind v line.location = pair at ok
     obtain ⟨k,pool⟩ := pair
     split at ok
     · cases Except.ok.inj ok; exact .refl _
     rename_i added
-    have here := fresh_literal (pool := b.byteLiterals) (data := v) (loc := line.location) (by simpa [eq] using added)
-    rw [eq] at here
+    have desc := ByteLiterals.Locals.fresh eq (by simpa using added)
     cases Except.ok.inj ok
-    exact .push _ _ here
+    exact .push _ _ (by rw [desc]; rfl)
   obtain ⟨v,_,ok⟩ := bind_ok ok
   cases v with
   | none => cases ok; exact .refl _

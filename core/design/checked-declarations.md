@@ -164,11 +164,13 @@ implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaborat
 show that name, window and ordinal lookup agree with rebuilding the
 declaration from the current frame.
 
-After body checking, the [literal index](../Vive/Core/ByteLiterals.lean)
-shares a region across equal decoded byte sequences.
-[`intern_eq`](../Vive/Core/ByteLiterals/Order.lean) proves that the
-region numbers follow first occurrence in procedure and local-slot order,
-even when unequal sequences have the same hash.
+The [literal index](../Vive/Core/ByteLiterals.lean) serves two scopes.
+Within a procedure, `Locals.bind_eq` proves that equal decoded bytes
+reuse the first unlinked descriptor, including its source location.
+After checking, [`intern_eq`](../Vive/Core/ByteLiterals/Order.lean)
+proves that shared region numbers follow first occurrence in procedure
+and local-slot order. Both lookups compare whole byte sequences,
+even when the hashes agree.
 
 The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
 an omitted output contains its scalar type. A supplied place can keep
