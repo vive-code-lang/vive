@@ -13,7 +13,7 @@ open Vive.Editor
 open Returned
 open Vive.Surface (Frontend)
 
-@[simp] theorem header_uses (i : Index) : (i.headers docs names).uses = i.uses :=
+@[simp] theorem header_uses (i : Index) : (i.headers docs names visibleCalls).uses = i.uses :=
   congrArg State.Anchors.uses (State.headers_anchors i)
 
 @[simp] theorem frame_uses (i : Index) : (i.frames procs).uses = i.uses :=

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Problem
 
 /-! Every new specialization uses the current number of distinct
     requests as its decimal suffix. That suffix recovers the index

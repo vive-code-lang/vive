@@ -12,14 +12,12 @@ def zeroedCode (name : String) : List Instr := [
   .step (.call name [] [1,3,2] []) 3 4,
   .ret true, .ret false]
 
-abbrev Target (p : Checked) := Library.Worker p (fun q => PLift (BufferRepeat.Worker q))
-
 structure Zeroed (p : Checked) (q : CheckedProc) where
-  target : Target p
+  target : Library.Worker p (fun q => PLift (BufferRepeat.Worker q false))
   body : Body q (zeroedCode target.name) 2
 
 def zeroed? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Zeroed p q) := do
-  let target ← Library.Worker.find? p q 2 worker?
+  let target ← Library.Worker.find? p q 2 (fun w => body? w (code false) 4)
   let ⟨body⟩ ← body? q (zeroedCode target.name) 2
   return ⟨target,body⟩
 
@@ -51,7 +49,7 @@ theorem returned (z : Zeroed p q) :
 theorem returns (z : Zeroed p q) (req : Reference.request policy m n.toNat = (ok,after)) :
     Returns p policy (cost ok n+4) (Machine.frame q (inputs n dst)) m ok
       (inputs n (result dst ok n (.octet 0))) after := by
-  have worker := z.target.cert.down.returns (p:=p) (dst:=dst) (v:=.octet 0) req
+  have worker := z.target.cert.down.returns (p:=p) (dst:=dst) (v:=.octet 0) (by simp [Seed]) req
   have rest := z.returned (n:=n) (ok:=ok) (dst:=result dst ok n (.octet 0)) (policy:=policy) (m:=after)
   have call_ := z.target.call (s:=ready n dst) (z.body.site 2) rfl worker (Nat.le_refl 3) rfl rest
   exact call_.before z.began

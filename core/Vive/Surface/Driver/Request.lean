@@ -60,7 +60,7 @@ private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let to := (← outputDir r).getD (← IO.currentDir)
   let imports ← p.providerFiles.mapM fun file => do
     let abs ← if ← file.pathExists then IO.FS.realPath file else pure file
-    return "import " ++ Program.relativeImport abs to
+    return "import " ++ Source.PathLiteral.render (Program.relativeImport abs to)
   let (body,rows) ← IO.ofExcept <| match p.operations with
     | some ops => Operations.Unit.emit <$> ops.member entry
     | none => do
@@ -126,51 +126,8 @@ private def providerReply [ToJson α] (file : FilePath) : Except String α → I
   | .ok value => pure (toJson value)
   | .error why => throw <| IO.userError (Provider.rejection file why).compress
 
-def handle (r : Json) (authoring : String → Json → IO Json)
-    (session? : Option Provider.Session := none) : IO Json := do
-  let op ← stringField r "operation"
-  if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
-  if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
-  let path ← stringField r "path"
-  if op == "provider-interface" then
-    let file := FilePath.mk path
-    let within := (r.getObjValAs? Bool "within").toOption.getD false
-    return ← providerReply file (← Core.Declarations.queryFile file within)
-  if op == "provider-snapshot" || op == "provider-sources" then
-    let file := FilePath.mk path
-    let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
-    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
-  if op == "parse" || op == "lex" then
-    let text ← match string? r "source" with
-      | some text => pure text
-      | none => do
-        let bytes ← Source.readRegularFile path
-        let some text := String.fromUTF8? bytes | throw <| IO.userError s!"{path}:1:1: S_PARSE: source is not UTF-8"
-        pure text
-    if Source.isPhysicalSource text then
-      if op == "lex" then return .arr <| (← IO.ofExcept (lexFrame path text 1)).map SyntaxJson.token
-      return ← FrameRequest.parse path text r
-    return ← IO.ofExcept <| if op == "parse" then SyntaxJson.parseTree path text else SyntaxJson.lexed path text
-  let opts ← loadOptions r
-  let path' := FilePath.mk path
-  let supplied := opts.source <|> opts.files[path]? <|> (path'.fileName.bind (opts.files[·]?))
-  let path ← if supplied.isNone then FilePath.toString <$> ModuleGraph.entryPath path' opts.files else pure path
-  let supplied := supplied <|> opts.files[path]?
-  let entry ← match supplied with
-    | some text => pure (some text)
-    | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
-  if let some text := entry then
-    if op == "signature" && Source.isPhysicalSource text then
-      return ← mixedSignatures path text r
-    if Source.isPhysicalSource text then return ← FrameRequest.handle path text op r
-  if op == "authoring-graph" then return ← authoring op r
-  let standalone := (opts.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
-  let graph ← ModuleGraph.load path supplied opts.files standalone (if supplied.isNone then entry else none)
-  if !graph.frames.isEmpty then
-    let text := graph.modules[0]!.source
-    if op == "signature" then
-      return ← mixedSignatures path text r
-    return ← FrameRequest.handle path text op r
+private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptions)
+    (graph : ModuleGraph) (session? : Option Provider.Session) : IO Json := do
   let p ← Program.ofGraph graph opts session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
@@ -218,5 +175,47 @@ def handle (r : Json) (authoring : String → Json → IO Json)
       else buildCore prod (← stringField r "output") ((string? r "opt").getD "2")
     return executionJson r prod result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
+
+def handle (r : Json) (authoring : String → Json → IO Json)
+    (session? : Option Provider.Session := none) : IO Json := do
+  let op ← stringField r "operation"
+  if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
+  if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
+  let path ← stringField r "path"
+  if op == "entry-path" then
+    let dir := FilePath.mk (← stringField r "directory")
+    let selected ← ModuleGraph.entryPath (FilePath.mk path) (project := some dir)
+    return toJson (dir / selected).toString
+  if op == "provider-interface" then
+    let file := FilePath.mk path
+    let within := (r.getObjValAs? Bool "within").toOption.getD false
+    return ← providerReply file (← Core.Declarations.queryFile file within)
+  if op == "provider-snapshot" || op == "provider-sources" then
+    let file := FilePath.mk path
+    let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
+  if op == "parse" || op == "lex" then
+    let text ← match string? r "source" with
+      | some text => pure text
+      | none => do
+        let bytes ← Source.readRegularFile path
+        let some text := String.fromUTF8? bytes | throw <| IO.userError s!"{path}:1:1: S_PARSE: source is not UTF-8"
+        pure text
+    if Source.isPhysicalSource text then
+      if op == "lex" then return .arr <| (← IO.ofExcept (lexFrame path text 1)).map SyntaxJson.token
+      return ← FrameRequest.parse path text r
+    return ← IO.ofExcept <| if op == "parse" then SyntaxJson.parseTree path text else SyntaxJson.lexed path text
+  let opts ← loadOptions r
+  let path' := FilePath.mk path
+  let supplied := opts.source <|> opts.files[path]? <|> (path'.fileName.bind (opts.files[·]?))
+  let path ← if supplied.isNone then FilePath.toString <$> ModuleGraph.entryPath path' opts.files else pure path
+  let supplied := supplied <|> opts.files[path]?
+  let source ← FileInput.read path opts supplied
+  if let .modules graph := source then
+    if op == "authoring-graph" && !graph.frames.contains graph.root then
+      return Authoring.graphJson graph (← ModuleGraph.libraries)
+    if graph.frames.isEmpty then return ← handleValues path op r opts graph session?
+  if op == "signature" then return ← mixedSignatures path source r
+  FrameRequest.handle path source op r
 
 end Vive.Surface.Driver

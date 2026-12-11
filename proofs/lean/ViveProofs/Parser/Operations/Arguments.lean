@@ -12,7 +12,6 @@ namespace ViveProofs.Parser.Operations
 open Vive.Surface (Token Cursor Parse)
 open Vive.Surface.Operations (Input)
 open Vive.Surface.Operations.Reader (arguments roleBinding bindings word inputs literals incoming returnValue)
-open Declarations (Name Parens Advancing)
 open Grammar.Lexical (Integer)
 
 def Args (r : Cursor → α → Cursor → Prop) (key : α → Token) (s : Cursor) (xs : Array α) (t : Cursor) :=
@@ -20,7 +19,7 @@ def Args (r : Cursor → α → Cursor → Prop) (key : α → Token) (s : Curso
 
 theorem args_iff {p : Parse α} (item : ∀ s x t, Reads p s x t ↔ r s x t) :
     Reads (arguments p key message) s xs t ↔ Args r key s xs t := by
-  simp [arguments, Declarations.parens_iff, Declarations.claimBy_iff, and_assoc,exists_and_left]
+  simp [arguments, parens_iff, Declarations.claimBy_iff, and_assoc,exists_and_left]
   constructor
   · rintro ⟨ys,u,els,claims,rfl,rfl⟩
     exact ⟨els.map (fun s x t => (item s x t).mp), Declarations.empty_claims.mp claims⟩
@@ -32,7 +31,7 @@ abbrev WordValues := Array (Token × UInt64)
 abbrev Output := Option Token × Token
 
 inductive Role (s : Cursor) : Token × Token → Cursor → Prop
-  | binding (formal : Name s n u) (sep : (token u).text = ":") (actual : Name (advance u) arg v) :
+  | binding (formal : LocatedName s n u) (sep : (token u).text = ":") (actual : LocatedName (advance u) arg v) :
       Role s (n,arg) v
 
 inductive Word (s : Cursor) : Token × UInt64 → Cursor → Prop
@@ -40,21 +39,21 @@ inductive Word (s : Cursor) : Token × UInt64 → Cursor → Prop
       Word s (token s,n.toUInt64) (advance s)
 
 inductive Bound (s : Cursor) : Token × UInt64 → Cursor → Prop
-  | named (formal : Name s n u) (sep : (token u).text = ":") (value : Word (advance u) (tok,z) v)
+  | named (formal : LocatedName s n u) (sep : (token u).text = ":") (value : Word (advance u) (tok,z) v)
       (stop : (token v).text = "," ∨ (token v).text = ")") : Bound s (n,z) v
 
 inductive Incoming (s : Cursor) : Input → Cursor → Prop
-  | selected (name : Name s n u) (sep : (token u).text = ":") (selector : Path (advance u) selectorName v)
+  | selected (name : LocatedName s n u) (sep : (token u).text = ":") (selector : Path (advance u) selectorName v)
       (two : selectorName.text.splitOn "." = [op,formal]) (opening : (token v).text = "(")
-      (anchor : Name (advance v) a w) (close : (token w).text = ")") :
+      (anchor : LocatedName (advance v) a w) (close : (token w).text = ")") :
       Incoming s ⟨n,op,formal,a⟩ (advance w)
 
 inductive ResultRole (s : Cursor) : Output → Cursor → Prop
-  | same (name : Name s n u) (stop : (token u).text ≠ ":") : ResultRole s (none,n) u
-  | fromRole (name : Name s n u) (sep : (token u).text = ":")
+  | same (name : LocatedName s n u) (stop : (token u).text ≠ ":") : ResultRole s (none,n) u
+  | fromRole (name : LocatedName s n u) (sep : (token u).text = ":")
       (plain : ¬(token (advance u)).text.front.isDigit ∧ (token (advance u)).text ≠ "-")
-      (value : Name (advance u) a v) : ResultRole s (some n,a) v
-  | fromWord (name : Name s n u) (sep : (token u).text = ":") (value : Word (advance u) (tok,z) v) :
+      (value : LocatedName (advance u) a v) : ResultRole s (some n,a) v
+  | fromWord (name : LocatedName s n u) (sep : (token u).text = ":") (value : Word (advance u) (tok,z) v) :
       ResultRole s (some n,{tok with text := toString z.toNat}) v
 
 abbrev BoundRoles := Args Role Prod.fst
@@ -62,7 +61,7 @@ abbrev BoundWords := Args Bound Prod.fst
 abbrev IncomingRoles := Args Incoming Input.name
 
 theorem role_iff : Reads roleBinding s val t ↔ Role s val t := by
-  simp [roleBinding,Declarations.name_iff,-reads_identifier,and_assoc,exists_and_left]
+  simp [roleBinding,locatedName_iff,-reads_identifier,and_assoc,exists_and_left]
   exact ⟨fun ⟨_,_,f,sep,_,v,eq⟩ => eq ▸ .binding f sep v,
     fun h => by cases h with | binding f sep v => exact ⟨_,_,f,sep,_,v,rfl⟩⟩
 
@@ -78,7 +77,7 @@ theorem word_iff : Reads (word code) s w t ↔ Word s w t := by
     exact ⟨digit,_,int_,by omega,rfl,rfl⟩
 
 theorem bound_iff : Reads (Vive.Surface.Operations.Reader.literal lexical) s val t ↔ Bound s val t := by
-  simp [Vive.Surface.Operations.Reader.literal,word_iff,Declarations.name_iff,-reads_identifier,
+  simp [Vive.Surface.Operations.Reader.literal,word_iff,locatedName_iff,-reads_identifier,
     reads_ite,Prod.exists,and_assoc,exists_and_left]
   constructor
   · rintro ⟨n,u,formal,sep,tok,val,v,read,stop,rfl,rfl⟩
@@ -87,24 +86,24 @@ theorem bound_iff : Reads (Vive.Surface.Operations.Reader.literal lexical) s val
     exact ⟨_,_,formal,sep,_,_,_,value,stop,rfl,rfl⟩
 
 theorem incoming_iff : Reads incoming s val t ↔ Incoming s val t := by
-  simp [incoming,Declarations.name_iff,-reads_identifier,reference_iff,and_assoc,exists_and_left]
+  simp [incoming,locatedName_iff,-reads_identifier,reference_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨n,u,name,sep,id,v,selector,read⟩
     split at read
     next op formal two =>
-      simp [Declarations.name_iff,-reads_identifier,and_assoc,exists_and_left] at read
+      simp [locatedName_iff,-reads_identifier,and_assoc,exists_and_left] at read
       obtain ⟨opening,_,_,anchor,close,rfl,rfl⟩ := read
       exact .selected name sep selector two opening anchor close
     next => simp at read
   · rintro ⟨name,sep,selector,two,opening,anchor,close⟩
     refine ⟨_,_,name,sep,_,_,selector,?_⟩
-    simp [two,Declarations.name_iff,-reads_identifier,and_assoc,exists_and_left,opening]
+    simp [two,locatedName_iff,-reads_identifier,and_assoc,exists_and_left,opening]
     exact ⟨_,_,anchor,close,rfl,rfl⟩
 
 private theorem Word.digit (h : Word s tok t) : (token s).text.front.isDigit := by cases h; assumption
 
 theorem resultRole_iff : Reads returnValue s val t ↔ ResultRole s val t := by
-  simp [returnValue,Declarations.name_iff,-reads_identifier,word_iff,reads_ite,Prod.exists,and_assoc,exists_and_left]
+  simp [returnValue,locatedName_iff,-reads_identifier,word_iff,reads_ite,Prod.exists,and_assoc,exists_and_left]
   constructor
   · rintro ⟨n,u,name,(⟨stop,rfl,rfl⟩ | ⟨sep,(⟨_,tok,z,value,rfl⟩ | ⟨plain,sign,_,value,rfl⟩)⟩)⟩
     · exact .same name stop
@@ -122,7 +121,7 @@ theorem literals_iff : Reads (literals lexical) s args t ↔ BoundWords s args t
 theorem inputs_iff : Reads inputs s args t ↔ IncomingRoles s args t := args_iff (fun _ _ _ => incoming_iff)
 
 theorem results_iff : Reads (Vive.Surface.Parser.parens returnValue) s args t ↔ Parens ResultRole s args.toList t := by
-  rw [Declarations.parens_iff]
+  rw [parens_iff]
   exact ⟨fun h => h.map (fun _ _ _ => resultRole_iff.mp),fun h => h.map (fun _ _ _ => resultRole_iff.mpr)⟩
 
 theorem Role.span (h : Role s arg t) : Span s t := by

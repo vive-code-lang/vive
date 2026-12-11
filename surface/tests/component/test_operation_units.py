@@ -71,10 +71,27 @@ class OperationUnits(unittest.TestCase):
             self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', fragment)
 
     def test_real_trap_before_consumption_is_rejected_but_after_is_admitted(self):
-        for expr in ('n+1', 'n-0', 'n*1', 'Done(n)'):
+        for expr in ('n+1', 'n-0', 'n*1', 'n/n', 'n%n', 'Done(n)'):
             body = f'n:Done:=0; n={expr}; return close_ready(slot,ready);'
             self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', 'modeled trap')
         check((HERE/'candidate-trap.vive').read_text())
+
+    def test_terminal_operand_settles_the_duty_before_its_operator(self):
+        for expr in ('n + close_ready(slot,ready)?', 'Done(close_ready(slot,ready)?)'):
+            body = f'n:Done:=0; value:Done:={expr}; return Ok(value);'
+            emit_unit(check(SOURCE.replace('return close_ready(slot,ready);', body)), 'retire')
+
+    def test_pending_duty_rejects_a_guarded_bit_operation_at_its_source(self):
+        body = 'n:Bits:=0; n=~n; return close_ready(slot,ready);'
+        source = SOURCE.replace('module retire;', 'module retire; domain Bits=0..10;')
+        source = source.replace('return close_ready(slot,ready);', body)
+        with self.assertRaises(Diagnostic) as caught:
+            emit_unit(check(source), 'retire')
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+        at = caught.exception.token
+        self.assertEqual(source.splitlines()[at.line-1][at.column-1], '~')
+        emit_unit(check(source.replace('0..10', '0..18446744073709551615')), 'retire')
+        self.refused(source.replace('0..10', '-10..10').replace('~n', '-n'), 'S_RESOURCE', 'modeled trap')
 
     def test_literal_source_refusals(self):
         import json

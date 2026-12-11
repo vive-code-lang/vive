@@ -6,8 +6,6 @@ import Vive.Surface.Frame.TypeAnnotation
     completion clauses. New result sites allocate absent formals. -/
 namespace Vive.Surface.Frame.Logical
 
-abbrev PlaceTable := Std.HashMap String Parameter
-
 structure Schema where
   known : PlaceTable
   declared : List Parameter
@@ -27,7 +25,7 @@ def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : Lis
     else (defaults.lookup n).map fun t => {name := n,ty := t}
 
 def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
-  let known := Std.HashMap.ofList (p.declared.map fun x => (x.name,x))
+  let known := p.known
   let errors := p.failure.filterMap (failureParameter defaults known p.outputs)
   let errorOnly := errors.filter fun x => !p.outputs.any (·.name == x.name)
   let added := (p.outputs ++ errorOnly).filter fun q => !known.contains q.name
@@ -66,18 +64,20 @@ def validate (s : Schema) (site : Token) : Parse Unit := do
 /-- Bind a loan to the nearest enclosing group that declares its source.
     Keep the written name when no group matches so it goes through the
     ordinary Core source lookup. -/
-private def anchor (s : Schema) (tail : List String) (original : String)
+private def anchor (known : PlaceTable) (tail : List String) (original : String)
     (parent : List String) : String :=
   let path := parent.reverse ++ tail
   let name := Parameter.slotName path
-  if s.known[name]?.any (·.inputPath == path) then name
+  if known[name]?.any (·.inputPath == path) then name
   else match parent with
     | [] => original
-    | _ :: rest => anchor s tail original rest
+    | _ :: rest => anchor known tail original rest
 
-def annotation (s : Schema) (p : Parameter) : String :=
+def resolveType (known : PlaceTable) (p : Parameter) : String :=
   if !p.ty.contains '@' || (p.inputPath.isEmpty && !p.ty.contains '.') then p.ty
-  else mapAnchors p.ty fun n => s.anchor (n.splitOn ".") n p.inputPath.reverse.tail
+  else mapAnchors p.ty fun n => anchor known (n.splitOn ".") n p.inputPath.reverse.tail
+
+abbrev annotation (s : Schema) (p : Parameter) := resolveType s.known p
 
 /-- A named place can request flow typing with `:vacant`. An anonymous
     result always carries the type from its declaration. -/

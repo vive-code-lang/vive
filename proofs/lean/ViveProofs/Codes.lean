@@ -107,4 +107,51 @@ theorem column_owner {cs : Codes} {owner field : String} {col : ColumnName}
     cases found.2
     exact ⟨g,group,rfl,rfl⟩
 
+/-- Every offset up to the pool limit fits its
+    little-endian load, including a final offset exactly at a width boundary. -/
+theorem index_layout {stop n : Nat} (fits : stop < 2 ^ 64) (bound_ : n ≤ stop) :
+    let fmt := BytePool.layoutFor stop
+    !fmt.bigEndian ∧ n < 2 ^ (8 * fmt.bytes) := by
+  unfold BytePool.layoutFor
+  split <;> try (split <;> try split)
+  all_goals simp [Vive.Core.ByteLayout.bigEndian, Vive.Core.ByteLayout.bytes]; omega
+
+/-- The entire sorted vocabulary follows the proposed progression. -/
+theorem regular_iff (rows : Array (String × Nat)) (first step : Nat) :
+    NameIndex.regular rows first step ↔
+      ∀ i < rows.size, rows[i]!.2 = first + i * step := by
+  unfold NameIndex.regular
+  generalize rows.size = n
+  induction n with
+  | zero => simp [NameIndex.regular.go]
+  | succ n ih =>
+    simp only [NameIndex.regular.go, Bool.and_eq_true, beq_iff_eq, ih]
+    constructor
+    · rintro ⟨last,row⟩ i bound
+      if final : i = n then simpa [final] using last
+      else exact row i (by omega)
+    · intro row
+      exact ⟨row _ (by omega),fun i h => row i (by omega)⟩
+
+/-- Exact division of the wrapping distance selects precisely the
+    named tag. A hole or a value below the first tag cannot pass. -/
+theorem index_stride {rows : Array (String × Nat)} {tag first i step : Nat}
+    (regular : NameIndex.regular rows first step) (bound_ : i < rows.size)
+    (wire : tag < 2^64) (key : rows[i]!.2 < 2^64) (positive : 0 < step) :
+    let distance := (tag + 2^64 - first) % 2^64
+    distance / step = i ∧ distance % step = 0 ↔ tag = rows[i]!.2 := by
+  rw [(regular_iff ..).mp regular i bound_] at key ⊢
+  let d := (tag + 2^64 - first) % 2^64
+  change d / step = i ∧ d % step = 0 ↔ _
+  have cancel : d = i * step ↔ tag = first + i * step := by unfold d; omega
+  rw [←cancel]
+  constructor
+  · rintro ⟨quot,rem⟩
+    have same := Nat.mod_add_div d step
+    rw [quot,rem,Nat.zero_add,Nat.mul_comm] at same
+    exact same.symm
+  · intro eq
+    rw [eq]
+    simp [positive]
+
 end ViveProofs.Codes

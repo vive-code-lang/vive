@@ -22,11 +22,11 @@ Run `vive signature std.order --entry max` to see the generic signature, or quer
 A standalone line-based procedure can import the same value modules by name. This procedure returns the sum of the words in `src`.
 
 ```vive
-import std.words as w
-fn sum(src:span) -> result:word = w.total(src)?
+import std.words
+fn sum(src:span) -> result:word = words.total(src)?
 ```
 
-Use a file path such as `import std/search.vive` to call Core procedures directly. Use `import std.search as s` to call the value module’s public functions, such as `s.lower`.
+The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search.vive` to call Core procedures directly.
 
 ## Choose a module and provider
 

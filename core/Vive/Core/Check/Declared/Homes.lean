@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Elaboration.Place
-import Vive.Core.Check.Declared.Representation
+import Vive.Core.Check.Elaboration.Builder
 import Vive.Core.Check.Declared.HomeProducts
 
 /-! An opened product supplies a type and physical home for each
@@ -17,31 +17,6 @@ def read (rs : List Record) (origin : LayoutSite) (slots : Frame) (parent : Nat 
 def Valid (rs : List Record) (origin : LayoutSite) (slots : Frame) :=
   ∀ (i : Nat) c, slots[i]? = some c → ∀ parent, c.2 = some parent →
     parent.1 < i ∧ read rs origin slots parent = some c.1
-
-private theorem step (g : Env) (i j : Nat) :
-    read g.records g.caller.layoutSite (frame g.slots) (i,j) = g.project i ⟨false,[j]⟩ := by
-  simp only [read,frame,List.getElem?_map,Array.getElem?_toList,Env.project]
-  cases g.slots[i]? with
-  | none => rfl
-  | some s =>
-    change g.projectField s.ty j = _
-    simp [bind,Option.bind]
-    cases g.projectField s.ty j <;> rfl
-
-theorem valid_iff (g : Env) : Valid g.records g.caller.layoutSite (frame g.slots) ↔ Signature.Homes g := by
-  constructor
-  · rintro valid ⟨s,i⟩ mem ⟨p,j⟩ loan
-    have got := List.mem_zipIdx_iff_getElem?.mp mem
-    have pos := valid i (cell s) (by simp [frame,got]) (p,j) (by simpa using loan)
-    rw [step] at pos
-    exact ⟨pos.1,beq_iff_eq.mpr pos.2⟩
-  intro homes i c got parent h
-  simp only [frame,List.getElem?_map] at got
-  obtain ⟨s,mem,rfl⟩ := Option.map_eq_some.mp got
-  obtain ⟨p,j⟩ := parent
-  have pos := homes (s,i) (List.mem_zipIdx_iff_getElem?.mpr mem) (p,j) (by simpa using h)
-  rw [step]
-  exact ⟨pos.1,eq_of_beq pos.2⟩
 
 theorem valid_plain {xs : Frame} (all : ∀ c ∈ xs, c.2 = none) : Valid rs origin xs := by
   intro i c mem _ some_

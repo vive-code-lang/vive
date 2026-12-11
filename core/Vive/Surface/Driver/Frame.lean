@@ -10,10 +10,10 @@ namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
 
 def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
-  let (files,_) ← capture path text r
+  let (files,_) ← capture path (.raw text) r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
   let m ← IO.ofExcept (files.moduleAt origin source)
-  let name ← IO.ofExcept (Frame.moduleName path.toString text)
+  let name := Frame.moduleName path.toString text
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
 
@@ -125,8 +125,8 @@ private def graph (i : Input) : IO Json := do
 private def directory (r : Json) : IO FilePath := do
   ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")
 
-def handle (path : String) (text : String) (op : String) (r : Json) : IO Json := do
-  let i ← load path text r
+def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Json := do
+  let i ← load path source r
   let entry := (string? r "entry").getD "main"
   match op with
   | "authoring-graph" => graph i

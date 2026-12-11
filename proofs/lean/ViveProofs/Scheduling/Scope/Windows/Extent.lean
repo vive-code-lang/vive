@@ -63,7 +63,7 @@ def Sized (types : TypeEnv) (fn : CheckedFunction) (setup : Array Stmt) (p : Par
     (value = .field (.name root) member ∨ ∃ convert, value = .call convert #[.field (.name root) member]) ∧
     origin fn p.extent = some bind_.toSite.key ∧ member.text = "len" ∧
     ParentRoot fn root ∧ origin fn root = origin fn p.root ∧
-    (fn.exprs[value.site.key]?).bind (·.call) = some (.convert ty) ∧ (types.domain ty).isSome ∧
+    (fn.exprs[value.site.key]?).bind ExprInfo.conversion? = some ty ∧ (types.domain ty).isSome ∧
     Fixed fn bind_ setup
 
 private def declaration (k : Nat × Nat) : Stmt → Option (Token × Expr)

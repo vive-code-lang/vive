@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Members
+import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Wire.Decimal
 
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Frame.StaticWord (initializer nameOf?)
+open Frame.StaticWord (computed initializer nameOf?)
 open Vive.Core.Result (bind_ok)
 
 def NameOf (ts : Array Token) (family : Token) (start : Nat) :=
@@ -105,11 +106,11 @@ theorem BindingValue.fits (h : BindingValue books path ts site n text) : Fits n 
   cases h with
   | word _ v | name _ v _ _ _ => exact v.fits
 
-theorem initializer_iff :
-    initializer books path ts site = .ok text ↔ ∃ n, BindingValue books path ts site n text := by
+theorem computed_iff :
+    computed books path ts site = .ok text ↔ ∃ n, BindingValue books path ts site n text := by
   constructor
   · intro hit
-    unfold initializer at hit
+    unfold computed at hit
     split at hit
     · rename_i family start form
       obtain ⟨n,value,hit⟩ := bind_ok hit
@@ -133,8 +134,37 @@ theorem initializer_iff :
       exact ⟨_,.word plain (named_iff.mp value)⟩
   · rintro ⟨n,v⟩
     cases v with
-    | word plain read => simp [initializer,plain,named_iff.mpr read,bind,Except.bind,pure,Except.pure]
+    | word plain read => simp [computed,plain,named_iff.mpr read,bind,Except.bind,pure,Except.pure]
     | name form tag loaded scope lookup =>
-      simp [initializer,nameOf_iff.mpr form,named_iff.mpr tag,loaded,Except.mapError,Frame.Logical.CodeScope.atPath,scope,lookup,bind,Except.bind,pure,Except.pure]
+      simp [computed,nameOf_iff.mpr form,named_iff.mpr tag,loaded,Except.mapError,Frame.Logical.CodeScope.atPath,scope,lookup,bind,Except.bind,pure,Except.pure]
+
+/-- A quoted initializer supplies one checked byte token. Every other
+    initializer supplies an unsigned word or the member named by that word. -/
+def Initializer (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token)
+    (site : Site) (text : String) :=
+  if ts.size == 1 && ts[0]!.text.startsWith "\"" then
+    text = ts[0]!.text ∧ ∃ bytes, Grammar.ByteLiterals.Literal text bytes
+  else ∃ n, Fits n ∧ BindingValue books path ts site n text
+
+theorem initializer_iff : initializer books path ts site = .ok text ↔ Initializer books path ts site text := by
+  unfold initializer Initializer
+  split
+  · cases read : Vive.Core.ByteLiterals.decode ts[0]!.text with
+    | ok bytes =>
+      constructor
+      · intro h; cases h
+        exact ⟨rfl,_,Grammar.ByteLiterals.decode_iff.mp read⟩
+      · rintro ⟨rfl,_⟩; rfl
+    | error msg =>
+      constructor
+      · intro h; cases h
+      · rintro ⟨rfl,bytes,h⟩
+        have ok := (Grammar.ByteLiterals.decode_iff (bytes := bytes.toArray)).mpr h
+        rw [read] at ok
+        contradiction
+  · rw [computed_iff]
+    constructor
+    · rintro ⟨n,value⟩; exact ⟨n,value.fits,value⟩
+    · rintro ⟨n,_,value⟩; exact ⟨n,value⟩
 
 end ViveProofs.Parser.Layout.Static

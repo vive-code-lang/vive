@@ -47,8 +47,10 @@ class Caller(unittest.TestCase):
 
     def check_framed(self):
         result = subprocess.check_output([VIVE, "coverage", self.source, "caller"])
-        proof = json.loads(result)["exports"][0]["proofs"]["sourceFramed"]
+        proofs = json.loads(result)["exports"][0]["proofs"]
+        proof = proofs["sourceFramed"]
         assert proof["status"] == "proved", proof["firstUnsupported"]
+        return proofs["sourceProgram"]["workers"]
 
 
 def observe(fn, *inputs):

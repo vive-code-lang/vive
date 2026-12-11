@@ -14,18 +14,18 @@ def RowOrigins.addProvider (index : RowOrigins) (file : String) (provider : Fram
 
 /-- A diamond reaches one authored table. Distinct visible providers
     sharing a collection name are diagnosed by the selection. -/
-private def visibleRows? (providers : List (String × α)) (paths : Thunk Reachable.Paths)
+private def visibleRows? (providers : List (String × α)) (paths : ImportPaths)
     (resolve : α → Option Surface.Frame.NamedRows) : Option Surface.Frame.NamedRows :=
   providers.foldl (fun found (file,t) =>
-    if paths.get.contains file then Surface.Frame.NamedRows.merge? found (resolve t) else found) none
+    if paths.contains file then Surface.Frame.NamedRows.merge? found (resolve t) else found) none
 
-def RowOrigins.lookup? (index : RowOrigins) (paths : Thunk Reachable.Paths) (name : String) :=
+def RowOrigins.lookup? (index : RowOrigins) (paths : ImportPaths) (name : String) :=
   visibleRows? (index.getD name []) paths some
 
-def Origins.lookup? (origins : Origins α) (paths : Thunk Reachable.Paths)
+def Origins.lookup? (origins : Origins α) (paths : ImportPaths)
     (name : String) : Option α := do
   let (origin,value) ← origins[name]?
-  guard (paths.get.contains origin)
+  guard (paths.contains origin)
   return value
 
 def CodeOrigins.addProvider (origins : CodeOrigins) (file : String) (provider : FrameInterface) : CodeOrigins :=
@@ -34,7 +34,7 @@ def CodeOrigins.addProvider (origins : CodeOrigins) (file : String) (provider : 
 /-- Gather the direct imports of one file. Resolve a code family from a
     transitive provider on demand, sharing the call resolver's lazy path set. -/
 def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : List String)
-    (headers : Std.HashMap String FrameInterface) (origins : CodeOrigins) (paths : Thunk Reachable.Paths) :
+    (headers : Std.HashMap String FrameInterface) (origins : CodeOrigins) (paths : ImportPaths) :
     FrameInterface :=
   let env := deps.foldl (fun scope dep => scope.importFields (headers.getD dep {})) {calls}
   if !origins.isEmpty && !deps.isEmpty then
@@ -104,28 +104,28 @@ def Projections.insert (index : Projections) (key : Collection) (provider : Proj
   | .codes n => {index with groups := index.groups.insert n provider}
   | .table n => {index with tables := index.tables.insert n (provider :: index.tables.getD n [])}
 
-def Projections.lookup? (index : Projections) (paths : Thunk Reachable.Paths)
+def Projections.lookup? (index : Projections) (paths : ImportPaths)
     (name : String) : Option Surface.Frame.CodeGroup := do
   let (file,rows) ← index.groups[name]?
-  guard (paths.get.contains file)
+  guard (paths.contains file)
   rows.get.group? name
 
-def Projections.lookupRows? (index : Projections) (paths : Thunk Reachable.Paths) (name : String) :=
+def Projections.lookupRows? (index : Projections) (paths : ImportPaths) (name : String) :=
   visibleRows? (index.tables.getD name []) paths fun sources => sources.get.staticTables[name]?
 
 /-- Keep each lazy scope in the closure so selections reuse it. -/
 @[noinline] def DeclarationIndex.lookup? (scope : Thunk Surface.Frame.Codes) (external : Surface.Frame.Codes)
-    (earlier : Thunk Projections) (paths : Thunk Reachable.Paths) (name : String) : Option Surface.Frame.CodeGroup :=
-  scope.get.group? name <|> external.group? name <|> earlier.get.lookup? paths name
+    (earlier : Thunk Projections) (paths : Thunk ImportPaths) (name : String) : Option Surface.Frame.CodeGroup :=
+  scope.get.group? name <|> external.group? name <|> earlier.get.lookup? paths.get name
 
 def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
     (literal : Thunk DeclarationIndex) (earlier : Thunk Projections) : Surface.Frame.Codes :=
-  let paths := Thunk.mk fun _ => (reachableFiles files.dependencies file).erase file
+  let paths := Thunk.mk fun _ => (importsFor files.dependencies file).erase file
   let scope := literal.map fun providers =>
-    (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths).codes
+    (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths.get).codes
   {indirect := some (DeclarationIndex.lookup? scope external earlier paths)
    inheritedRows? := fun n =>
-     let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths n) (earlier.get.lookupRows? paths n)
+     let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths.get n) (earlier.get.lookupRows? paths.get n)
      Surface.Frame.NamedRows.merge? imported (external.namedRows? n)}
 
 def projectedCodes (file src : String) (families : Surface.Frame.TemplateScope)
@@ -216,7 +216,7 @@ def Files.dimensions (files : Files) (sources : List ExpandedSource)
     index := index.add input.file (files.earlyProvider input.file groups families.contains)
   let mut result := {}
   for (file,dims) in requests do
-    let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
+    let paths := importsFor files.dependencies file
     let env := FrameInterface.importProviders {} (files.dependencies.getD file []) index.headers index.origins paths
     let imported := env.codes.includeDirect (index.headers.getD file {}).codes
     let own := codeHeaders file dims.localCases families.contains

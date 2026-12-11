@@ -66,6 +66,10 @@ list or one import from its authored physical row, with path syntax,
 alias and visibility. `Import.ordered_batches` proves strictly increasing
 line numbers between rows. `Import.group_iff` preserves stem order within
 a row, and `Import.module_iff` covers pre-parsed declarations.
+`Import.Decoded` uses the same JSON string reader as brace imports.
+`Import.read_plain` proves that unquoted tokens are unchanged.
+`Import.quoted_file` connects a successful string read to the path and
+line number reported by file discovery.
 
 `File.parseCore_complete` characterizes successful reading of any physical
 Core text with any imported lexical context. `Headers.frameHeaders_iff`

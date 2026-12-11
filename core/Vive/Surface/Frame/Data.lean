@@ -4,13 +4,13 @@ import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Lists
-import Lean.Data.Json.Parser
+import Vive.Source.PathLiteral
 
 /-! Physical directives and their braced rows. -/
 namespace Vive.Surface.Frame.Data
 
 def stringValue (t : Token) (raw : String) : Parse String := do
-  match (Lean.Json.parse raw).bind Lean.Json.getStr? with
+  match Source.PathLiteral.quoted raw with
   | .ok s => return s
   | .error _ => Surface.syntaxError t "expected a quoted string"
 

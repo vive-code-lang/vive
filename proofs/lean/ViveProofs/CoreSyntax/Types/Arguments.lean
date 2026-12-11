@@ -6,7 +6,7 @@ import ViveProofs.Text.Trim
     arguments. A comma inside angle brackets is part of its argument.
     Trimming each balanced fragment must leave a nonempty spelling. -/
 namespace ViveProofs.CoreSyntax.Types
-open Vive.Core.TypeExpr (scanArgs arguments)
+open Vive.Core.TypeExpr
 
 inductive Shift : Nat → Char → Nat → Prop where
   | enter : Shift d '<' (d+1)
@@ -21,11 +21,11 @@ inductive Part : Nat → List Char → Prop where
 
 def Trimmed (raw : List Char) (value : String) := value = String.mk (Text.strip raw) ∧ value.toList ≠ []
 
-private theorem trimmed (s : String) : Trimmed s.toList val ↔ val = s.trim ∧ val.isEmpty = false := by
+private theorem trimmed : Trimmed chars val ↔ val = (String.mk chars).trim ∧ val.isEmpty = false := by
   rw [Text.trim,Text.filled]; rfl
 
-/-- The initial was already read into the current argument. The next
-    comma starts a new fragment with its own balanced delimiters. -/
+/-- `before` contains the part of the current argument already scanned.
+    A separating comma starts a new argument at depth zero. -/
 inductive Parts : Nat → List Char → List Char → List String → Prop where
   | last (part : Part d xs) (value : Trimmed (before ++ xs) v) : Parts d before xs [v]
   | more (part : Part d xs) (value : Trimmed (before ++ xs) v) (tail : Parts 0 [] rest vs) :
@@ -33,87 +33,142 @@ inductive Parts : Nat → List Char → List Char → List String → Prop where
 
 abbrev Arguments := Parts 0 []
 
-private theorem Shift.advance (s : Shift d c e) :
-    scanArgs args part d (c :: cs) = scanArgs args (part.push c) e cs := by
-  cases s <;> simp_all [scanArgs]
-
-private theorem Part.advance (h : Part d xs) (part : String) :
-    scanArgs args part d (xs ++ rest) = scanArgs args (String.mk (part.toList ++ xs)) 0 rest := by
-  induction h generalizing part with
-  | stop => simp
-  | step s _ ih =>
-    rw [List.cons_append,s.advance,ih]
-    simp [String.push,String.toList]
-
-private theorem last_iff : scanArgs args part d [] = .ok vals ↔
-    d = 0 ∧ part.trim.isEmpty = false ∧ vals = args.toList ++ [part.trim] := by
-  by_cases depth : d = 0 <;> cases full : part.trim.isEmpty <;>
-    simp [scanArgs,depth,full,pure,Except.pure,bind,Except.bind,throw,throwThe] <;> exact eq_comm
-
-private theorem comma_iff : scanArgs args part 0 (',' :: cs) = .ok vals ↔
-    part.trim.isEmpty = false ∧ scanArgs (args.push part.trim) "" 0 cs = .ok vals := by
-  cases full : part.trim.isEmpty <;> simp [scanArgs,full,throw]
-
-private theorem Parts.read (h : Parts d before cs names) (args : Array String) :
-    scanArgs args (String.mk before) d cs = .ok (args.toList ++ names) := by
-  induction h generalizing args with
-  | @last d xs before val part value =>
-    have eq := part.advance (args := args) (rest := []) (String.mk before)
-    rw [List.append_nil] at eq
-    rw [eq,last_iff]
-    obtain ⟨rfl,ok⟩ := (trimmed (String.mk (before ++ xs))).mp value
-    exact ⟨rfl,ok,rfl⟩
-  | @more d xs before val rest vs part value _ ih =>
-    rw [part.advance,comma_iff]
-    obtain ⟨rfl,ok⟩ := (trimmed (String.mk (before ++ xs))).mp value
-    refine ⟨ok,?_⟩
-    simpa using ih (args.push (String.mk (before ++ xs)).trim)
-
-private theorem Parts.back (s : Shift d c e) (h : Parts e before cs names) (prefix_ : before = initial ++ [c]) :
-    Parts d initial (c :: cs) names := by
-  cases h with
-  | last p value => exact .last (.step s p) (by simpa [prefix_] using value)
-  | more p value tail => exact .more (.step s p) (by simpa [prefix_] using value) tail
-
-private theorem scan_sound (h : scanArgs args part d cs = .ok vals) :
-    ∃ names, Parts d part.toList cs names ∧ vals = args.toList ++ names := by
-  induction cs generalizing args part d with
-  | nil =>
-    obtain ⟨rfl,fill,eq⟩ := last_iff.mp h
-    exact ⟨_,.last .stop (by simpa using (trimmed part).mpr ⟨rfl,fill⟩),eq⟩
-  | cons c cs ih =>
-    by_cases cut : c = ',' ∧ d = 0
-    · obtain ⟨rfl,rfl⟩ := cut
-      obtain ⟨full,tail⟩ := comma_iff.mp h
-      obtain ⟨ts,ok,eq⟩ := ih tail
-      refine ⟨part.trim :: ts,.more .stop (by simpa using (trimmed part).mpr ⟨rfl,full⟩) ok,?_⟩
-      simpa using eq
-    · have shift : ∃ e, Shift d c e := by
-        by_cases comma : c = ','
-        · subst c
-          cases d
-          · exact (cut ⟨rfl,rfl⟩).elim
-          · exact ⟨_,.inside⟩
-        by_cases left : c = '<'
-        · subst c; exact ⟨_,.enter⟩
-        by_cases right : c = '>'
-        · subst c
-          cases d
-          · simp [scanArgs,throw] at h
-          · exact ⟨_,.leave⟩
-        exact ⟨_,.other comma left right⟩
-      obtain ⟨_,s⟩ := shift
-      rw [s.advance] at h
-      obtain ⟨ts,ok,eq⟩ := ih h
-      exact ⟨ts,ok.back s rfl,eq⟩
-
-theorem arguments_iff : arguments spelling = .ok args ↔ Arguments spelling.toList args := by
+private theorem Parts.nil_iff :
+    Parts d before [] names ↔ d = 0 ∧ ∃ v, Trimmed before v ∧ names = [v] := by
   constructor
   · intro h
-    obtain ⟨names,ok,rfl⟩ := scan_sound h
-    exact ok
+    generalize hx : ([] : List Char) = xs at h
+    cases h with
+    | last part val =>
+      cases hx
+      cases part
+      exact ⟨rfl, _, by simpa using val, rfl⟩
+    | more _ _ _ => simp at hx
+  · rintro ⟨rfl,v,h,rfl⟩; exact .last .stop (by simpa using h)
+
+private theorem Parts.split (h : Parts d before xs names) (hx : xs = c :: cs) :
+    (∃ e, Shift d c e ∧ Parts e (before ++ [c]) cs names) ∨
+    (c = ',' ∧ d = 0 ∧ ∃ v vs, Trimmed before v ∧ Parts 0 [] cs vs ∧ names = v :: vs) := by
+  cases h with
+  | last part val =>
+    cases hx
+    cases part with
+    | step s tail => exact .inl ⟨_,s,.last tail (by simpa using val)⟩
+  | more part val rest =>
+    cases part with
+    | stop =>
+      cases hx
+      exact .inr ⟨rfl,rfl,_,_,by simpa using val,rest,rfl⟩
+    | step s tail =>
+      cases hx
+      exact .inl ⟨_,s,.more tail (by simpa using val) rest⟩
+
+private theorem Shift.unique (s : Shift d c e) (h : Shift d c k) : e = k := by
+  cases s <;> cases h <;> simp_all
+
+private theorem Parts.shift (s : Shift d c e) :
+    Parts d before (c :: cs) names ↔ Parts e (before ++ [c]) cs names := by
+  constructor
   · intro h
-    exact h.read #[]
+    rcases h.split rfl with ⟨_,other,next⟩ | ⟨rfl,rfl,_⟩
+    · rwa [s.unique other]
+    · cases s; contradiction
+  · intro h
+    cases h with
+    | last part value => exact .last (.step s part) (by simpa using value)
+    | more part value rest => exact .more (.step s part) (by simpa using value) rest
+
+private theorem Parts.comma :
+    Parts 0 before (',' :: cs) names ↔
+    ∃ v vs, Trimmed before v ∧ Parts 0 [] cs vs ∧ names = v :: vs := by
+  constructor
+  · intro h
+    rcases h.split rfl with ⟨_,s,_⟩ | ⟨_,_,zs⟩
+    · cases s; contradiction
+    · exact zs
+  · rintro ⟨v,vs,val,tail,rfl⟩
+    exact .more .stop (by simpa using val) tail
+
+private theorem Parts.noClose : ¬ Parts 0 before ('>' :: cs) names := by
+  intro h
+  rcases h.split rfl with ⟨_,s,_⟩ | ⟨bad,_⟩
+  · cases s; contradiction
+  · contradiction
+
+private theorem Shift.advance (k : Shift d c e) (h : Text.Suffix s i (c :: tail)) (lt : i < stop) :
+    arguments.scan s ⟨stop⟩ first ⟨i⟩ d args =
+      arguments.scan s ⟨stop⟩ first ⟨i + c.utf8Size⟩ e args := by
+  have n : s.next ⟨i⟩ = ⟨i + c.utf8Size⟩ := String.Pos.ext h.next
+  rw [arguments.scan.eq_1,dif_pos lt,h.char,n]
+  cases k <;> simp_all
+
+private theorem Shift.exists_next (cut : ¬(c = ',' ∧ d = 0)) (bad : ¬(c = '>' ∧ d = 0)) :
+    ∃ e, Shift d c e := by
+  by_cases comma : c = ','
+  · subst c
+    cases d
+    · exact (cut ⟨rfl,rfl⟩).elim
+    · exact ⟨_,.inside⟩
+  by_cases left : c = '<'
+  · subst c; exact ⟨_,.enter⟩
+  by_cases right : c = '>'
+  · subst c
+    cases d
+    · exact (bad ⟨rfl,rfl⟩).elim
+    · exact ⟨_,.leave⟩
+  exact ⟨_,.other comma left right⟩
+
+/-- The three byte positions separate the current argument's beginning,
+    the next unread character and the end of the argument list. -/
+private theorem scan_iff (h : Text.Suffix s start (before ++ (xs ++ tail)))
+    (pos : i = start + Text.width before) (limit : stop = i + Text.width xs) :
+    arguments.scan s ⟨stop⟩ ⟨start⟩ ⟨i⟩ d args = .ok vals ↔
+      ∃ names, Parts d before xs names ∧ vals = args.toList ++ names := by
+  induction xs generalizing args d before start i with
+  | nil =>
+    have end_ : ¬i < stop := by simp [limit]
+    have value : s.extract ⟨start⟩ ⟨i⟩ = String.mk before := pos ▸ h.extract
+    rw [arguments.scan.eq_1,dif_neg end_,value]
+    by_cases zero : d = 0 <;> cases full : (String.mk before).trim.isEmpty <;>
+      simp [and_assoc,Parts.nil_iff,trimmed,zero,full,pure,Except.pure,bind,Except.bind,throw,throwThe]
+    exact eq_comm
+  | cons c xs ih =>
+    have inside : i < stop := by rw [limit,Text.width_cons]; have := c.utf8Size_pos; omega
+    have cur : Text.Suffix s i (c :: (xs ++ tail)) := pos ▸ h.advance
+    have end_ : stop = i + c.utf8Size + Text.width xs := by simp [limit,Nat.add_assoc]
+    by_cases cut : c = ',' ∧ d = 0
+    · obtain ⟨rfl,rfl⟩ := cut
+      have value : s.extract ⟨start⟩ ⟨i⟩ = String.mk before := pos ▸ h.extract
+      have n : s.next ⟨i⟩ = ⟨i + ','.utf8Size⟩ := String.Pos.ext cur.next
+      rw [arguments.scan.eq_1,dif_pos inside,cur.char,n,value]
+      have next := ih (before := []) (args := args.push (String.mk before).trim) (d := 0)
+        cur.tail (by simp) end_
+      cases full : (String.mk before).trim.isEmpty <;>
+        simp [and_assoc,full,Parts.comma,trimmed,next,throw,List.append_assoc]
+      constructor
+      · rintro ⟨ns,h,r⟩; exact ⟨_,⟨ns,h,rfl⟩,r⟩
+      · rintro ⟨_,⟨ns,h,rfl⟩,r⟩; exact ⟨ns,h,r⟩
+    by_cases bad : c = '>' ∧ d = 0
+    · obtain ⟨rfl,rfl⟩ := bad
+      rw [arguments.scan.eq_1,dif_pos inside,cur.char]
+      simp [Parts.noClose,throw]
+    obtain ⟨e,k⟩ := Shift.exists_next cut bad
+    rw [k.advance cur inside]
+    have before' : Text.Suffix s start ((before ++ [c]) ++ (xs ++ tail)) := by simpa using h
+    have pos' : i + c.utf8Size = start + Text.width (before ++ [c]) := by simp [pos,Nat.add_assoc]
+    rw [ih before' pos' end_]
+    simp only [Parts.shift k]
+
+/-- Only the characters between the two boundaries determine the arguments. -/
+theorem arguments_span_iff (h : Text.Suffix s start (xs ++ tail)) :
+    arguments s ⟨start⟩ ⟨start + Text.width xs⟩ = .ok args ↔ Arguments xs args := by
+  unfold arguments
+  rw [scan_iff (before := []) h (by simp) rfl]
+  simp [Arguments]
+
+theorem arguments_iff : arguments spelling = .ok args ↔ Arguments spelling.toList args := by
+  have h : Text.Suffix spelling 0 (spelling.toList ++ []) := by simpa using Text.Suffix.start spelling
+  simpa [String.endPos,Text.width] using arguments_span_iff (args := args) h
 
 theorem Parts.nonempty (h : Parts d before cs vals) : vals ≠ [] := by cases h <;> simp
 

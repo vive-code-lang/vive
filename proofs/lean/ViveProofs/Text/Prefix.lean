@@ -95,6 +95,13 @@ theorem startsWith_iff (s pre : String) : s.startsWith pre ↔ ∃ rest, s.toLis
     rw [h]
     exact List.take_left
 
+theorem front_iff (s : String) (c : Char) (ne : c ≠ default) :
+    (s.front == c) ↔ s.toList.head? = some c := by
+  have head : s.front = s.toList.head?.getD default := (Suffix.start s).get
+  rw [head]
+  cases s.toList <;> simp [beq_iff_eq]
+  exact Ne.symm ne
+
 theorem drop_eq (s : String) (n : Nat) : (s.drop n).data = s.data.drop n := by
   have suffix : Suffix s (width (s.data.take n)) (s.data.drop n ++ []) := by
     exact ⟨s.data.take n,by simp,rfl⟩
