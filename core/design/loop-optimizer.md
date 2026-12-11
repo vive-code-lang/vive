@@ -689,9 +689,14 @@ fields into separate rows without testing each pair before the loop.
 [Affine planning](../Vive/Core/Optimize/Loops/Affine/Projection.lean)
 starts from the SSA bindings at the loop header. It uses the same
 [invariant values](../Vive/Core/Optimize/Loops/Summary.lean) as recurrence
-analysis. It shares the backing table across pairs of views and consecutive candidates
-that request the same slots in the same order. Each candidate checks
-separation at its own entry.
+analysis. A mode or a sibling loop can reuse the set of scalar slots
+written by a loop. For a selected path, the planner also tracks which
+scalars are read before their first write. An instruction that reads
+and replaces the same slot still needs its incoming value.
+
+The planner shares the backing table across pairs of views and
+consecutive candidates that request the same slots in the same order.
+Each candidate checks separation at its own entry.
 
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
