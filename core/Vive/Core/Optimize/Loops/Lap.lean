@@ -107,11 +107,38 @@ def Advances.read? (p : CheckedProc) (index stop : Nat) :
     let tail ← read? p index stop pcs
     return ⟨edge.delta + tail.val,.step edge tail.property⟩
 
+private def keptAt (p : CheckedProc) (slot pc next : Nat) :=
+  match p.code[pc]? with
+  | some (.step op yes no) =>
+    if yes == next then Range.preservesSlot slot op
+    else no != next || FixedGroups.untouched p pc slot false
+  | _ => true
+
 /-- Preservation only needs the outcomes that follow this original spine. -/
 def keeps (p : CheckedProc) (slot stop : Nat) : List Nat → Bool
   | [] => true
-  | pc :: pcs => (FixedGroups.targets p pc).all (fun (dst,ok) =>
-      dst != pcs.head?.getD stop || FixedGroups.untouched p pc slot ok) && keeps p slot stop pcs
+  | pc :: pcs => keptAt p slot pc (pcs.head?.getD stop) && keeps p slot stop pcs
+
+/-- The success write set covers refusal too when both edges continue. -/
+theorem keeps_cons (p : CheckedProc) (slot stop pc : Nat) (pcs : List Nat) :
+    keeps p slot stop (pc::pcs) =
+      ((FixedGroups.targets p pc).all (fun (dst,ok) =>
+        dst != pcs.head?.getD stop || FixedGroups.untouched p pc slot ok) && keeps p slot stop pcs) := by
+  rw [keeps]
+  congr 1
+  match source : p.code[pc]? with
+  | none | some (.jump _) | some (.ret _) | some .fault =>
+    simp [keptAt,FixedGroups.targets,FixedGroups.untouched,source]
+  | some (.step op yes no) =>
+    by_cases hit : yes = pcs.head?.getD stop
+    · have success : FixedGroups.untouched p pc slot true = Range.preservesSlot slot op := by
+        simp [FixedGroups.untouched,source,Range.preservesSlot]
+      cases h : Range.preservesSlot slot op
+      · simp [keptAt,FixedGroups.targets,source,hit,success,h]
+      · obtain ⟨_,writes,apart⟩ := Range.preservesSlot_on_edge h false
+        have refusal : FixedGroups.untouched p pc slot false := by simp [FixedGroups.untouched,source,writes,apart]
+        simp [keptAt,FixedGroups.targets,source,hit,success,h,refusal]
+    · simp [keptAt,FixedGroups.targets,source,hit]
 
 def keepsArg (p : CheckedProc) (stop : Nat) (pcs : List Nat) : Arg → Bool
   | .lit _ => true
