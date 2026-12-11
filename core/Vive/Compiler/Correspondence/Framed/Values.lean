@@ -235,15 +235,14 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     return ← fromRawBits token.toSite ty kind bits dst expected
   if let some ty := ctx.numericConstructor? target then
     let [arg] := args | throw "expected one numeric conversion input"
-    return ← receiveNumber token.toSite ty dst expected fun out => do
-      if ty == "f32" || ty == "f64" then
-        discard <| floatConversion token.toSite ty arg (some out)
-      else if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
-          (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
-        discard <| arg.eval (some out)
-      else castInto token.toSite out (← arg.word)
-  if Surface.Frame.wordConstructor target then
-    let [arg] := args | throw "expected one word conversion input"
+    if ty != "word" then
+      return ← receiveNumber token.toSite ty dst expected fun out => do
+        if ty == "f32" || ty == "f64" then
+          discard <| floatConversion token.toSite ty arg (some out)
+        else if (arg.term matches .literal .. | .unary { text := "-", .. } (.literal ..)) ||
+            (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
+          discard <| arg.eval (some out)
+        else castInto token.toSite out (← arg.word)
     if Surface.Frame.integerAtom arg.term then return ← arg.readAs dst (some "word")
     let called ← arg.produce?.elim (pure none) (·.word? dst)
     let convert ← if called.isSome then pure false

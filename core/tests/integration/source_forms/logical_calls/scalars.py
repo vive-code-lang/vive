@@ -280,6 +280,23 @@ fn caller n other, data:bytes -> ordinal priority payload
         assert observe(fn, 1) == (2, 12, 11)
         assert not fn(0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
 
+    def test_word_conversion_and_shadow(self):
+        fn = self.export("""frame module conversions;
+proc extend(x:word, out?:word) ok(=,out) err(=) {
+  a b:u8 := u8(x)?;
+  return ok(out = word(a) +% word(b));
+}
+fn caller(x:word) -> ok:word, wide:word, shifted:word {
+  word := fn(v:word) -> n:word { return v +% 1; };
+  shifted = 100 +% word(x)?;
+  if try extend(x,wide) { ok = 1; }
+  else { ok = 0; wide = 0; }
+}
+""", [WORD])
+        assert observe(fn, 255) == (1, 510, 356)
+        assert observe(fn, 256) == (0, 0, 357)
+        self.check_framed()
+
     def test_integer_complement(self):
         fn = self.export("""places: word
 type Byte = u8

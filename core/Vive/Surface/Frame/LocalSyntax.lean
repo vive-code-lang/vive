@@ -31,14 +31,18 @@ structure LocalGroup where
   initial? : Option Expr
 
 open scoped Vive.Surface.Pass.Recursion in
-def localGroup (compact : Bool) : Parse LocalGroup := do
-  let first ← parseName
+def localNames (key : Parse Token) : Parse (Token × List Token) := do
+  let first ← key
   discard <| Surface.accept "?"
   let mut rest := []
-  while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← parseName) :: rest
+  while ![":",",",";","<eof>","="].contains (← Surface.peek).text do rest := (← key) :: rest
+  return (first,rest.reverse)
+
+def localGroup (compact : Bool) : Parse LocalGroup := do
+  let (first,rest) ← localNames parseName
   let ty ← localAnnotation
   let op := if compact then ":=" else "="
   let initial ← if ← Surface.accept op then some <$> localInitializer else pure none
-  return ⟨first,rest.reverse,ty,initial⟩
+  return ⟨first,rest,ty,initial⟩
 
 end Vive.Surface.Frame

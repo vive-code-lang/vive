@@ -2336,9 +2336,10 @@ such a name to another fragment preserves that boundary.
 All parameters and locals must be distinct after removing braces.
 
 With `local ..`, add the distinct bare names introduced in the
-fragment's own rows. This includes a simple group of names before
+fragment's logical rows. A parenthesized initializer can continue on
+the next physical line. This includes a simple group of names before
 `=` or `:=`, a typed group such as `a b:T := value`, a chain of
-assignments, the first group in a `let`,
+assignments, every comma-separated group in a `let`,
 an initialized `using`, `place name = path`, `static let` and named
 loop binders. An inline conditional can introduce such a statement.
 Both branches contribute names. A `set` traversal item reuses its
@@ -3418,8 +3419,7 @@ lexical-function = ( lexical-head, frame-block | lexical-expression ), ";" ;
 lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":="
                   | "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ) ), [ "move" ], "fn" ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
-lexical-expression = lexical-binding, ( braced-signature, "=", logical-body-results
-                     | [ procedure-inputs ], "=>", logical-value ) ;
+lexical-expression = lexical-binding, ( braced-signature, "=" | [ procedure-inputs ], "=>" ), logical-body-results ;
 logical-statement = braced-assignment | conditional-rule, ";" | ( logical-binding | logical-chain | logical-locals ), ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"
@@ -3956,6 +3956,9 @@ fit. Transparent type aliases select the same representation. Declared
 callables, value receivers and record fields named `bits` retain ordinary lookup.
 [Native bit transfers](../../core/tests/integration/source_forms/logical_calls/scalars.py)
 
+Logical `fn` and physical `proc` expressions accept both `word(x)` and
+`Word(x)` for an unsigned 64-bit conversion. A visible procedure with
+the exact spelling takes precedence, including a lexical function.
 In `word(read_id(..)?)`, a fixed-width result is evaluated in its own
 type. After success, the checked cast publishes the unsigned word if the
 value fits. Refusal of the call or cast leaves the outer destination
@@ -6024,6 +6027,16 @@ on every exit that runs the cleanup.
 Both forms allow `=` in place of `:=`. An indented function body belongs
 to the stored callable. Subsequent statements in the enclosing block
 can use the callable until its scope ends.
+
+With no explicit parameter list, `fn =>` inherits the stored callable's
+method inputs and exits. For example, `using read:Sample := fn => input`
+can implement `fn get(self:ref<Self>, input:u8) -> value:u8` without a
+`places:` default. A single fresh result is anonymous, so the method's
+result name does not hide a captured place. A returned input keeps its
+name. Supply multiple results in method order, as in
+`fn => input, input +% 1`.
+[Capturing an outer name](../../core/tests/integration/callable/implement.vive)
+· [Returning a generic owner](../../core/tests/integration/callable/generic.vive)
 
 #### Inspecting a checked declaration
 

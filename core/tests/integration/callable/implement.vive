@@ -13,11 +13,11 @@ pub fn mask(edit data:mutbytes, key:word) -> count:word {
 
 interface Reader {
     type Value;
-    fn read(self:ref<Self>) -> value:Value;
+    fn read(self:ref<Self>) -> n:Value;
 }
 
 pub fn read_twice(n:word) -> result:word {
-    using c:Reader<word> := fn() -> x:word { return n; };
+    using c:Reader<word> := fn => n;
     let a = Reader.read(&c)?;
     let b = c.read()?;
     result = a +% b;

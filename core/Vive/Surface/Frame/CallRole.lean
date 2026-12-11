@@ -208,7 +208,7 @@ private def hasOneResult (c : Callable) :=
   if let some m := c.frame.logical then m.success.length == 1 else c.successResults.length == 1
 
 private def builtinValue (shapes : RecordShapes) (calls : Callables) (target : String) :=
-  extremum target || wordConstructor target || (constructorType? shapes calls target none).isSome ||
+  extremum target || (constructorType? shapes calls target none).isSome ||
   (Id.run (shapes.numericConstructor? (pure ∘ calls.contains) target)).isSome ||
   (shapes.bitConstructor? calls target).isSome
 

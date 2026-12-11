@@ -88,9 +88,9 @@ impl Read for Cell
     assert list(data) == [i ^ ((74 + i) % 256) for i in range(256)]
 
     source = fixture.read_text().replace("../../../std/", os.path.relpath(CORE / "std", work) + "/")
-    reject(work, source.replace("return n;", "return move n;"),
+    reject(work, source.replace("fn => n;", "fn => move n;"),
            "requires a take receiver")
-    reject(work, source.replace("return n;","n = 1; return n;"), "requires a writable receiver")
+    reject(work, source.replace("fn => n;", "fn => { n = 1; return n; };"), "requires a writable receiver")
 
 
 def main(work):
