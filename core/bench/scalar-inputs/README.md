@@ -2,6 +2,8 @@
 
 A call may pass an integer literal to a read-only word parameter. It may pass the same live word, f32 or f64 to multiple read-only scalar parameters. The compiler establishes that the callee keeps each such slot on every checked instruction and both return edges. Its existing slot signature still governs outputs and ownership. No programmer annotation is needed.
 
+A helper can lend a read-only word to another procedure. The private worker receives the word by address when it or a callee takes a shared reference to that slot. A literal or repeated argument can supply temporary storage. [Forwarded address](../../tests/unit/LoopInputs.lean) · [Logical calls](../../tests/integration/source_forms/logical_calls/arguments.py)
+
 A helper may read a word through a shared reference, project a shared record field, or compare two borrowed structural keys while preserving an unrelated scalar parameter. The comparison lowers to an initialization and, for distinct references, a call that receives only the two operands and the result. Writes to the scalar on either return still require its own caller slot. [Borrowed comparison](borrowed.vive)
 
 Packing or unpacking a record changes the record slot and its named fields. A literal can flow through a helper that moves a separate record. Unpacking a field into the literal's parameter still requires a writable argument. The `record_words` example covers both return edges. [Scalar examples](inputs.vive)
