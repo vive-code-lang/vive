@@ -82,16 +82,25 @@ namespace FileNames
 
 def modulePrefix (mod : String) := "module_" ++ Identifier.component mod ++ "_"
 
-def exports (unit : Module) (qualifier : String) : FileNames := Id.run do
+/-- A value can share a spelling with a Core provider. In its own
+    module, calls use the fresh worker symbol. Importers see the
+    authored name and resolve to that same worker. -/
+def ofModule (unit : Module) (qualifier : String) : FileNames × FileNames := Id.run do
   let mut names : FileNames := {}
+  let mut renamed := #[]
   for d in unit.declarations do
     if let some name := Surface.Frame.TypeNames.declared? d then
       names := {names with types := names.types.insert name (qualifier ++ name)}
     if let some p := d.procedure then
       let n := Targets.name p.name
       if d.isPrivate then names := {names with privateSites := (n,d.header) :: names.privateSites}
-      else names := {names with procedures := names.procedures.insert n (qualifier ++ n)}
-  return names
+      else
+        let symbol := qualifier ++ n
+        names := {names with procedures := names.procedures.insert n symbol}
+        if let some source := d.sourceName? then renamed := renamed.push (n,source,symbol)
+  let procedures := renamed.foldl (fun visible (n,source,symbol) =>
+    (visible.erase n).insert source symbol) names.procedures
+  return (names,{names with procedures})
 
 def includeAs (names other : FileNames) (alias : String) : FileNames :=
   let add := fun (source dest : Std.HashMap String String) =>
