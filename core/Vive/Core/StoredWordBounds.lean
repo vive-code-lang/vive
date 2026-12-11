@@ -2,7 +2,7 @@ import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Reference.ObjectCodec.Numbers
 import Vive.Core.StoredWordPlan
 import Vive.Core.IR.Comparison.Proof
-import Vive.Core.WordProductBounds
+import Vive.Core.StoredWord.Scalar.Proof
 import Vive.Core.RangeHistory
 import Vive.Core.CopyBytes.Writes
 import Vive.Core.CopyBytes.Fields
@@ -13,13 +13,6 @@ open Reference
 private def Valid (facts : Frame) (s : Slots) :=
   ∀ i code, facts.get? i = some code → Range.word s i ≤ decode code
 
-private theorem full (x : UInt64) : x.toNat ≤ wordMax :=
-  Nat.le_of_lt_succ x.toNat_lt
-
-theorem encode_bound (h : n ≤ cap) (wide : n ≤ wordMax) : n ≤ decode (encode cap) := by
-  unfold encode
-  split <;> assumption
-
 private theorem arg_bound (valid : Valid facts s) (read : readArg s a = .ok x) :
     x.toNat ≤ Frame.upper facts a := by
   cases a with
@@ -29,86 +22,8 @@ private theorem arg_bound (valid : Valid facts s) (read : readArg s a = .ok x) :
     exact Nat.le_refl _
   | reg i =>
     cases found : facts.get? i with
-    | none => simpa [Frame.upper,found,decode] using full x
+    | none => simpa [Frame.upper,found,decode] using word_le_max x
     | some cap => simpa [Frame.upper,found,Range.seen read] using valid i cap found
-
-private theorem width_fits (n : Nat) : n < 2^(width n) := by
-  by_cases zero : n = 0
-  · simp [width,zero]
-  · simpa [width,zero] using (Nat.lt_log2_self (n := n))
-
-/-- A transfer needs only bounds and the identity of literal operands. This
-    applies equally to words read from a frame or from a checked expression. -/
-theorem binaryUpper_sound {x y : UInt64} {fn : Bin} (hx : x.toNat ≤ a) (hy : y.toNat ≤ b)
-    (left : ∀ k, l = some k → k = x) (right : ∀ k, r = some k → k = y) :
-    (fn.eval x y).toNat ≤ binaryUpper fn l r a b := by
-  have wide := full (fn.eval x y)
-  let bits := width (max a b)
-  have xbits : x.toNat < 2^bits :=
-    Nat.lt_of_le_of_lt (Nat.le_trans hx (Nat.le_max_left ..)) (width_fits _)
-  have ybits : y.toNat < 2^bits :=
-    Nat.lt_of_le_of_lt (Nat.le_trans hy (Nat.le_max_right ..)) (width_fits _)
-  cases fn with
-  | band =>
-    change (x &&& y).toNat ≤ min _ _
-    rw [UInt64.toNat_and]
-    exact Nat.le_min.mpr ⟨Nat.le_trans Nat.and_le_left hx,Nat.le_trans Nat.and_le_right hy⟩
-  | bor =>
-    change (x ||| y).toNat ≤ 2^bits - 1
-    rw [UInt64.toNat_or]
-    have h := Nat.or_lt_two_pow xbits ybits
-    omega
-  | xor =>
-    change (x ^^^ y).toNat ≤ 2^bits - 1
-    rw [UInt64.toNat_xor]
-    have h := Nat.xor_lt_two_pow xbits ybits
-    omega
-  | add =>
-    apply Nat.le_min.mpr ⟨wide,?_⟩
-    change (x+y).toNat ≤ _
-    rw [UInt64.toNat_add]
-    exact Nat.le_trans (Nat.mod_le ..) (Nat.add_le_add hx hy)
-  | mul =>
-    apply Nat.le_min.mpr ⟨wide,?_⟩
-    change (x*y).toNat ≤ _
-    rw [UInt64.toNat_mul]
-    exact Nat.le_trans (Nat.mod_le ..) (Nat.mul_le_mul hx hy)
-  | shl =>
-    cases r with
-    | none => exact wide
-    | some k =>
-      cases right k rfl
-      apply Nat.le_min.mpr ⟨wide,?_⟩
-      simp only [IR.Bin.eval,UInt64.toNat_shiftLeft,UInt64.toNat_mod,UInt64.reduceToNat,Nat.mod_mod,Nat.shiftLeft_eq]
-      exact Nat.le_trans (Nat.mod_le ..) (Nat.mul_le_mul_right _ hx)
-  | shr =>
-    cases r with
-    | none =>
-      change (x >>> (y % 64)).toNat ≤ _
-      rw [UInt64.toNat_shiftRight]
-      exact Nat.le_trans (Nat.shiftRight_le ..) hx
-    | some k =>
-      cases right k rfl
-      simp only [binaryUpper,IR.Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,
-        Nat.mod_mod,Nat.shiftRight_eq_div_pow]
-      exact WordProducts.div_mono hx
-  | order => simp only [IR.Bin.eval,binaryUpper]; split <;> first | decide | (split <;> decide)
-  | sub =>
-    cases l with
-    | none => exact wide
-    | some k =>
-      cases left k rfl
-      simp only [binaryUpper]
-      split
-      · rename_i noWrap
-        change (x-y).toNat ≤ _
-        rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (Nat.le_trans hy noWrap))]
-        exact Nat.le_trans (Nat.sub_le ..) hx
-      · exact wide
-  | mulHi =>
-    rw [WordProducts.high_eq]
-    exact WordProducts.div_mono (Nat.mul_le_mul hx hy)
-  | ashr | lanes => exact wide
 
 theorem binBound_sound {x y : UInt64} {fn : Bin}
     (hx : x.toNat ≤ Frame.upper facts a) (hy : y.toNat ≤ Frame.upper facts b)
@@ -312,7 +227,7 @@ private theorem forget_valid (slots : List Nat) (outside : ∀ i code, facts.get
     obtain ⟨prior,found,rfl⟩ := Option.map_eq_some.mp hit
     by_cases same : j = i
     · simp only [if_pos same,decode]
-      exact full _
+      exact word_le_max _
     · simpa [same] using outside i prior found (by simp [Ne.symm same,notRest])
 
 private theorem with_bound (valid : Valid facts s) (known : Range.word s slot ≤ cap) :
@@ -323,7 +238,7 @@ private theorem with_bound (valid : Valid facts s) (known : Range.word s slot �
   by_cases same : slot = i
   · subst i
     simp only [↓reduceIte]
-    exact encode_bound known (full _)
+    exact encode_bound known (word_le_max _)
   · simpa [same] using valid i prior found
 
 private theorem transfer_sound (valid : Valid facts s)
@@ -338,7 +253,7 @@ private theorem transfer_sound (valid : Valid facts s)
     | none =>
       intro i code hit
       simp [kept,writes,Frame.get?] at hit
-      rw [← hit.2]; exact full _
+      rw [← hit.2]; exact word_le_max _
     | some slots =>
       simp only [kept,writes]
       apply forget_valid
@@ -410,7 +325,7 @@ theorem resultBound_sound (run : SuccessfulOps policy ops s t)
   have valid : Valid out t := fold_valid run atEntry
   change Range.word t 0 ≤ Frame.upper out (.reg 0)
   cases h : out.get? 0 with
-  | none => simpa [Frame.upper,h,decode] using (full _ : Range.word t 0 ≤ wordMax)
+  | none => simpa [Frame.upper,h,decode] using (word_le_max _ : Range.word t 0 ≤ wordMax)
   | some code => simpa [Frame.upper,h] using valid 0 code h
 
 /-- The decoded sample and the one capture guard suffice for the store in the counted loop. -/
@@ -421,16 +336,16 @@ theorem guarded_result_fits (mapper : CheckedProc) (run : SuccessfulOps policy o
   have initial : Valid (entry mapper) s := by
     intro i code hit
     simp [entry,Frame.get?] at hit
-    rw [← hit.2]; exact full _
+    rw [← hit.2]; exact word_le_max _
   exact Nat.le_trans (resultBound_sound run (with_bound (with_bound initial sample) capture)) fits
 
 private theorem join_valid (right : Valid r s) : Valid (Frame.join l r) s := by
   intro i w found
   by_cases all : w = 0
-  · subst w; exact full _
+  · subst w; exact word_le_max _
   obtain ⟨a,b,_,hr,rfl⟩ := Frame.get_join l r i w found all
   cases a <;> cases b <;> simp [Frame.joinValue,decode] at *
-  all_goals first | exact full _ | exact Nat.le_trans (right _ _ hr) (Nat.le_max_right ..)
+  all_goals first | exact word_le_max _ | exact Nat.le_trans (right _ _ hr) (Nat.le_max_right ..)
 
 private theorem register_bound (plan : Plan proc) (trace : Analysis.Visit (RawStep proc policy) start pc s)
     (hit : plan.bound? pc j = some cap) (value : readArg s (.reg j) = .ok w) : w.toNat ≤ cap := by
@@ -441,7 +356,7 @@ private theorem register_bound (plan : Plan proc) (trace : Analysis.Visit (RawSt
       intro i code found
       simp [entry,Frame.get?] at found
       rw [← found.2]
-      exact full _
+      exact word_le_max _
     obtain ⟨facts,found,correct⟩ := Analysis.closed_facts_on_visit c.closed initialOK
       (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) edge_sound trace
     change (c.table[pc]?).join = some facts at found
@@ -476,12 +391,6 @@ private theorem minimum_le {s : Slots} (read : readArg s a = .ok w) : minimum a 
     change Except.ok n = Except.ok w at read
     cases read
     exact UInt64.le_refl _
-
-theorem le_ceiling (h : w.toNat ≤ n) : w ≤ ceiling n := by
-  apply UInt64.le_iff_toNat_le.mpr
-  have fits : min n wordMax < 2^64 := Nat.lt_of_le_of_lt (Nat.min_le_right ..) (by decide)
-  simpa [ceiling, Nat.mod_eq_of_lt fits] using
-    (Nat.le_min.mpr ⟨h,full w⟩ : w.toNat ≤ min n wordMax)
 
 theorem Plan.comparison_on_visit (plan : Plan proc) (trace : Analysis.Visit (RawStep proc policy) start pc s)
     (decided : plan.comparison? pc cmp x y = some take)
@@ -576,7 +485,7 @@ theorem retained_bound (held : InputPlan.Held graph inputs grant)
     intro i code found
     simp [entry,Frame.get?] at found
     rw [← found.2]
-    exact full _
+    exact word_le_max _
   obtain ⟨_,eq,valid⟩ := Analysis.closed_facts_on_visit c.closed initialOK
     (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) (fun ok next => next _ ok) (heldVisit held trace)
   have := Option.some.inj (eq.symm.trans atPC)

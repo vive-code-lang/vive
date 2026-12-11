@@ -1,49 +1,12 @@
 import Vive.Core.CallFrame.Model
 import Vive.Core.StoredWord.Frame
+import Vive.Core.StoredWord.Scalar
 import Vive.Core.RangeFacts
 import Vive.Core.IR.Comparison
 
 /-! Propagate inclusive unsigned bounds through the checked CFG. Both indexed
     reads and narrow stores can use what every incoming path proves. -/
 namespace Vive.Core.StoredWord
-
-abbrev Bounds := Array Nat
-
-def wordMax : Nat := 0xffffffffffffffff
-
-/-- Positive entries store the exclusive upper bound. Zero represents the
-    whole word space, so unknown slots stay immediate values in the solver. -/
-def encode (cap : Nat) := if cap < wordMax then cap+1 else 0
-def decode : Nat → Nat
-  | 0 => wordMax
-  | n+1 => n
-
-def width (n : Nat) := if n = 0 then 0 else n.log2 + 1
-
-def argBound (facts : Bounds) : Arg → Nat
-  | .lit k => k.toNat
-  | .reg i => decode (facts[i]?.getD 0)
-
-/-- The common scalar transfer takes inclusive bounds and any exact operands.
-    Frame, lane and call analyses keep their own representations. -/
-def binaryUpper (fn : Bin) (left right : Option UInt64) (x y : Nat) : Nat :=
-  match fn with
-  | .band => min x y
-  | .bor | .xor => 2^(width (max x y)) - 1
-  | .add => min wordMax (x + y)
-  | .mul => min wordMax (x * y)
-  | .mulHi => x * y / 2^64
-  | .sub => match left with
-    | some k => if y ≤ k.toNat then x else wordMax
-    | none => wordMax
-  | .shl => match right with
-    | some k => min wordMax (x <<< (k.toNat % 64))
-    | none => wordMax
-  | .shr => match right with
-    | some k => x >>> (k.toNat % 64)
-    | none => x
-  | .order => 2
-  | _ => wordMax
 
 def Frame.upper (row : Frame) : Arg → Nat
   | .lit k => k.toNat
@@ -52,13 +15,6 @@ def Frame.upper (row : Frame) : Arg → Nat
 def binBound (facts : Frame) (fn : Bin) (a b : Arg) : Nat :=
   let literal := fun | .lit k => some k | .reg _ => none
   binaryUpper fn (literal a) (literal b) (Frame.upper facts a) (Frame.upper facts b)
-
-/-- The two result arms are the operands of an unsigned minimum. Exchanging
-    only those arms recognizes the corresponding maximum. -/
-def selectsMin (cmp : Cmp) (x y yes no : Arg) : Bool :=
-  match cmp with
-  | .lt | .le => yes == x && no == y
-  | _ => false
 
 /-- Compute the changed word once. Unlisted words keep their bounds exactly
     when the instruction's write summary says they survive that edge. -/
@@ -102,14 +58,6 @@ def transfer (facts : Frame) (op : Op) (ok : Bool) : Frame :=
 /-- Propagate caller-provided bounds through successful operations to the returned word. -/
 def resultBound (facts : Frame) (ops : List Op) : Nat :=
   Frame.upper (ops.foldl (fun bounds op => transfer bounds op true) facts) (.reg 0)
-
-/-- Widen at backedges so an unknown counter cannot grow one unit per lap. -/
-def loopBound (cap : Nat) : Nat :=
-  if cap = 0 then 0 else if cap ≤ 1 then 1 else if cap ≤ 3 then 3
-  else if cap ≤ 7 then 7 else if cap ≤ 15 then 15 else if cap ≤ 0xff then 0xff
-  else if cap ≤ 0xffff then 0xffff else if cap ≤ 0xffffff then 0xffffff
-  else if cap ≤ 0xffffffff then 0xffffffff else if cap ≤ 0xffffffffffff then 0xffffffffffff
-  else wordMax
 
 private def widen (code : Nat) : Option Nat :=
   let raised := encode (loopBound (code - 1))
@@ -160,11 +108,6 @@ def Plan.bound? (plan : Plan p) (pc slot : Nat) : Option Nat :=
 def Plan.upper? (plan : Plan p) (pc : Nat) : Arg → Option Nat
   | .lit k => some k.toNat
   | .reg i => plan.bound? pc i
-
-def minimum : Arg → UInt64
-  | .lit n => n | .reg _ => 0
-
-def ceiling (cap : Nat) : UInt64 := (min cap wordMax).toUInt64
 
 /-- Query the same edge-sensitive certificate used for narrow stores. A register
     has no positive lower bound in this domain; an immediate is exact. -/
