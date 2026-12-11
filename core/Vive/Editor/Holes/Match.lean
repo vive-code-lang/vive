@@ -2,6 +2,7 @@
 import Vive.Editor.Edits.Program
 import Vive.Compiler.Inspect.Site
 import Vive.Editor.Holes.Source
+import Vive.Editor.Properties
 
 namespace Vive.Editor.Holes
 open Core Compiler.Inspect
@@ -92,6 +93,7 @@ private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
     if target.ty.isScalar then (name,some (Op.readPlace dst i target.ty path))
     else ("&" ++ name,some (.borrow dst i path))
   let operands := Thunk.mk fun _ => Check.OperandScope.ofProc f.body
+  let properties : PropertyScope := ⟨ctx.src.records,f.body.origin⟩
   for (n,i) in f.available do
     let s := f.slots[i]!
     if i == dst && f.exits.isSome then options := options.push (n,none)
@@ -100,15 +102,10 @@ private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
     else if s.ty == target.ty then
       if s.ty.isScalar then options := options.push (project n i {})
       else if !s.ty.isBorrowed && !f.worker.decl.requiredReadOnly.contains i then options := options.push ("move " ++ n, some (.move i dst))
-    if target.ty == .word && !s.ty.isScalar then
-      for property in ["len","capacity"] do
-        if let some read := Check.storageProperty s.ty property then
-          options := options.push (n ++ "." ++ property,some (read dst i))
-      if let some borrowed := s.ty.tagAccess? (findDecl? ctx.src.records Record.name) f.body.origin then
-        options := options.push (n ++ ".tag",some (.scalar dst (.tag i borrowed)))
-      if s.ty.isWindow then
-        if let .ok op := Check.resolveOp ctx.src operands.get ["read.place",target.name,s.name,"stride"] then
-          options := options.push (n ++ ".stride",some op)
+    if target.ty == .word then
+      for property in properties.names s.ty do
+        if let .ok op := Check.resolveOp ctx.src operands.get ["read.place",target.name,s.name,property] then
+          options := options.push (n ++ "." ++ property,some op)
     if target.ty.isScalar || (target.ty matches .ref _) then
       let .named name args := s.ty.referent | continue
       let some record := ctx.src.records.find? (·.name == name) | continue

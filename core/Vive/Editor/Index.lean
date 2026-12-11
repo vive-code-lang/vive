@@ -2,6 +2,7 @@
 import Lean.Data.Lsp.LanguageFeatures
 import Vive.Identifier.Qualified
 import Vive.Editor.Document
+import Vive.Editor.Properties
 import Vive.Surface.Syntax
 import Vive.Surface.Frame.CallScope.Views
 
@@ -20,6 +21,7 @@ structure Symbol where
   range : Range := (location.map (·.range)).getD default
   detail : String
   typeName : String := ""
+  placeType? : Option Core.Ty := none
   parameters : Array String := #[]
   deriving Inhabited
 
@@ -45,6 +47,7 @@ structure Index where
   globals : Symbols := {}
   bodies : Std.HashMap String Range := {}
   fields : Std.HashMap String Symbols := {}
+  properties : PropertyScope := {}
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   locals : Array Binding := #[]
@@ -109,6 +112,9 @@ def recordName : Core.Ty → String
   | .named n _ => n
   | t => if Surface.Frame.Callables.byteStorage t then "bytes" else t.spelling
 
+def Symbol.withPlace (s : Symbol) (ty : Core.Ty) :=
+  {s with typeName := recordName ty, placeType? := some ty}
+
 /-- Find the beginning of a same-line receiver. The Surface reader decides
     whether the bracket is a cut or an index and checks the whole expression. -/
 private def Document.receiver? (doc : Document) (dot : Position) : Option Surface.Expr := do
@@ -135,7 +141,7 @@ private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr �
   | .name t => do
     let s ← names t.text
     guard (s.kind == .variable)
-    i.calls.storageType? s.typeName
+    s.placeType? <|> i.calls.storageType? s.typeName
   | .propagate _ e => i.declared? names e
   | .call t _ => do
     let some c ← (i.calls.lookup t.text).toOption | none
@@ -153,7 +159,7 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
   let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)
   let some ty := view.map Prod.snd <|> declared e | return names
   return fun key => names key <|>
-    if key.isEmpty then some {name := "",kind := .variable,detail := "",typeName := recordName ty} else none
+    if key.isEmpty then some (Symbol.withPlace {name := "",kind := .variable,detail := ""} ty) else none
 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
@@ -213,8 +219,13 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   let previous := previous.filter fun _ => i.error.isSome
   let mut names := previous.elim current fun old => (old.scope p).insertMany current
   if let some (owner,_) := Identifier.qualified stem then
-    let lookup := (previous.getD i).memberScope i.doc (names[·]?) stem start
+    let active := previous.getD i
+    let lookup := active.memberScope i.doc (names[·]?) stem start
     if let some s := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner) then
+      if let some ty := s.placeType? then
+        for name in active.properties.names ty do
+          let member := {name,kind := .field,detail := name ++ ": word" : Symbol}
+          names := names.insert (owner ++ "." ++ name) member
       let fields := i.fields[s.typeName]? <|> previous.bind (·.fields[s.typeName]?)
       if let some fields := fields then
         for (name,f) in fields do names := names.insert (owner ++ "." ++ name) f

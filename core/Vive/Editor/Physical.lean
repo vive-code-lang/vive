@@ -27,7 +27,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
       return t
     let some t := named <|> first[s.name]? | continue
     let sym := doc.symbol t .variable (s.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
-    idx := idx.bind {sym with typeName := recordName s.ty} bounds
+    idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do
     if let some t := first[n]? then idx := idx.bind (doc.symbol t .typeParameter n) bounds
   for (label,_) in p.labels do
@@ -83,7 +83,7 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
 
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
-  let mut idx := index
+  let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
   let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
   for unit in units do
     for d in unit.declarations do
@@ -125,7 +125,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         unless r.canReadFieldAt ⟨origin,some origin⟩ f.name do continue
         let some t := tokens[f.name]? | continue
         let sym := doc.symbol t .field (f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling)
-        fields := fields.insert f.name {sym with typeName := recordName f.ty}
+        fields := fields.insert f.name (sym.withPlace f.ty)
       idx := {idx with fields := idx.fields.insert name fields}
   return idx
 
