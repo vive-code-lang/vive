@@ -178,7 +178,7 @@ A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to n
 
 An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::name` supplies that member’s assigned code. The Core checker sees both substituted values.
 
-A static row can substitute one infix operator. Core checks the resulting expression or local numeric update with the same operand types, arithmetic policy and refusal behavior as the written operator.
+In an indented or braced logical procedure, `n +%= step` reads `n`, adds `step` with wrapping arithmetic and writes the result to the same place. A static row can substitute an infix operator. Core checks the resulting expression or update under the same operand types, arithmetic policy and refusal rules as the written operator.
 
 A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. Dynamic lookups index spelling offsets by value, using a sorted key table when values have gaps. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
 
@@ -4554,7 +4554,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [bfloat16](../tests/integration/bfloat16/check.py) | [VC-001](#vc-001) |
 | [packed-words](../tests/integration/typed_lanes/check.py) | [VC-001](#vc-001), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [octet-loans](../std/tests/byte_buffer/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-006](#vc-006) |
-| [typed-modules](../tests/integration/typed_modules/check.py) | [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
+| [typed-modules](../tests/integration/typed_modules/check.py) | [VC-001](#vc-001), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
 | [typed-packages](../tests/integration/typed_modules/packages.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012), [VC-015](#vc-015) |
 | [open-interfaces](../tests/integration/open_interface/check.py) | [VC-005](#vc-005), [VC-012](#vc-012), [VC-013](#vc-013) |
 | [callables](../tests/integration/callable/check.py) | [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-008](#vc-008), [VC-012](#vc-012) |

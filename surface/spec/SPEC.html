@@ -912,7 +912,7 @@ precedence over optional operands. To pass an optional argument named
 <code>Method::wrapping</code> is one operand. Plain <code>instantiate</code> restores the mode
 in effect before the instance. <a href="../../core/tests/integration/source_forms/logical_calls.py">Source examples</a></p>
 <p>Logical procedures use checked word arithmetic by default. A file can select <code>arithmetic wrapping</code> or <code>arithmetic checked</code> for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.</p>
-<p>A logical compound assignment applies a numeric operator to a writable place, including a field, an indexed element or a field of an element. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, <code>invoke {op} {value} out ?</code> substitutes the target and operand before call resolution. <a href="../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean">Update grammar</a></p>
+<p>An indented or braced logical procedure can update a writable local, field, indexed element or field of an element with a numeric operator. For example, <code>total *= scale + 1;</code> in a braced procedure multiplies <code>total</code> by the entire sum. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, <code>invoke {op} {value} out ?</code> substitutes the target and operand before call resolution. <a href="../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean">Update grammar</a></p>
 <p>The statements <code>place++</code> and <code>place--</code> apply the compound assignment
 <code>place += 1</code> and <code>place -= 1</code>, respectively. The two signs are adjacent.
 Each statement evaluates the place once and uses the current arithmetic mode.</p>
@@ -2735,7 +2735,7 @@ logical-statement = braced-assignment | conditional-rule, &quot;;&quot; | logica
                   | &quot;on&quot;, &quot;fail&quot;, ( frame-block | frame-statement )
                   | logical-places, &quot;;&quot; | logical-opening, frame-block | indexed-edit, frame-block
                   | &quot;retry&quot;, frame-block | logical-iteration, frame-block
-                  | ( frame-assignment | logical-unit-update | logical-call-update | member-writes ), &quot;;&quot; ;
+                  | ( frame-assignment | logical-update | logical-unit-update | logical-call-update | member-writes ), &quot;;&quot; ;
 
 place-arm = CORE-NAME, [ place-bindings ], &quot;=&gt;&quot;, frame-block ;
 indented-interface = ( &quot;interface&quot; | &quot;dynamic&quot; ), CORE-NAME, [ procedure-inputs ], NEWLINE, INDENT,
@@ -7759,7 +7759,7 @@ lookup uses the stored declaration and its original source location.
 </tr>
 <tr>
 <td><a href="../../core/tests/integration/typed_modules/check.py">typed-modules</a></td>
-<td><a href="#vc-003">VC-003</a>, <a href="#vc-004">VC-004</a>, <a href="#vc-005">VC-005</a>, <a href="#vc-007">VC-007</a>, <a href="#vc-012">VC-012</a></td>
+<td><a href="#vc-001">VC-001</a>, <a href="#vc-003">VC-003</a>, <a href="#vc-004">VC-004</a>, <a href="#vc-005">VC-005</a>, <a href="#vc-007">VC-007</a>, <a href="#vc-012">VC-012</a></td>
 </tr>
 <tr>
 <td><a href="../../core/tests/integration/typed_modules/packages.py">typed-packages</a></td>

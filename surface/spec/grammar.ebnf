@@ -646,7 +646,7 @@ logical-statement = braced-assignment | conditional-rule, ";" | logical-binding,
                   | "on", "fail", ( frame-block | frame-statement )
                   | logical-places, ";" | logical-opening, frame-block | indexed-edit, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
-                  | ( frame-assignment | logical-unit-update | logical-call-update | member-writes ), ";" ;
+                  | ( frame-assignment | logical-update | logical-unit-update | logical-call-update | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
 indented-interface = ( "interface" | "dynamic" ), CORE-NAME, [ procedure-inputs ], NEWLINE, INDENT,

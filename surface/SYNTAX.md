@@ -318,6 +318,10 @@ a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
 
+Use `count += step` to add to a writable place. In a braced procedure,
+end the update with a semicolon. For example, [`bump`](../core/tests/integration/typed_modules/store.vive)
+uses `revision +%= 1;` to wrap an unsigned increment.
+
 Use `count++` to add one or `count--` to subtract one. Both are statements.
 For example, `slots[next(edit cursor)?].count++` calls `next` once and
 increments the selected field under the current arithmetic mode.
