@@ -174,55 +174,29 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let tests ← Condition.all source plan.conditions.toList
     let members ← Collection.all source q plan.members.toList
     if well : plan.Declared src ∧ plan.Signatures src then
-      return ⟨body,Body.traversals (s := src) body ranges.property,⟨plan,read,exits.down⟩,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact invocations.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact loans.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact lookup.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact projected.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact residents.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact enclosing.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact editor.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact pairs.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact callbacks.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact repeats.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact stores.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact windows.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact tests.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact members.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact well.1,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact well.2⟩
+      have selected {claim : Program → Prop} (valid : claim plan) (p)
+          (eq : readProgram src q.decl.origin = .ok p) : claim p :=
+        Except.ok.inj (read.symm.trans eq) ▸ valid
+      return ⟨body,{
+        ranges := Body.traversals (s := src) body ranges.property
+        publications := ⟨plan,read,exits.down⟩
+        calls := selected invocations.down
+        loans := selected loans.down
+        lookup := selected lookup.down
+        projected := selected projected.down
+        residents := selected residents.down
+        enclosing := selected enclosing.down
+        editor := selected editor.down
+        pairs := selected pairs.down
+        callbacks := selected callbacks.down
+        repeats := selected repeats.down
+        stores := selected stores.down
+        windows := selected windows.down
+        conditions := selected tests.down
+        members := selected members.down
+        names := selected well.1
+        signatures := selected well.2
+      }⟩
     else throw "tuple destinations differ from the declared results"
 
 end Body
