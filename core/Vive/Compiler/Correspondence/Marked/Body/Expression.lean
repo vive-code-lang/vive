@@ -68,6 +68,7 @@ def pattern (c : Expression.Source) (tag : Surface.Token) (names : Array Surface
 /-- A refutable binding compares its one named constructor with the
 active tag. All other tags take its authored failure continuation. -/
 def refutable (c : Expression.Source) (tag : Surface.Token) (names : Array Surface.Token) (v : Datum) : Action Bool := do
+  if let .owner key := v then return ← refutableOwner c tag names key
   let .packed ty (value :: fields) := v | return ← pattern c tag names v
   let cases_ := c.types.alternatives ty
   let some pos := cases_.findIdx? (·.1 == tag.tagName) | missing s!"unknown constructor '{tag.text}'"

@@ -4,6 +4,8 @@ import Vive.InputArity
 import Vive.Core.Check
 import Vive.Core.HostEntry.Carrier
 import Vive.Core.Reference.Host
+import Vive.Core.WordLiteral
+import Vive.Surface.Lexer.Decimal
 
 namespace Vive.Compiler
 open Core Lean
@@ -20,6 +22,15 @@ private def decodeInt (t : Ty) (d : IntDomain) (text : String) : Result UInt64 :
   let some n := decimalInt? text | throw s!"expected a decimal {t.spelling}, got '{text}'"
   unless d.contains n do throw s!"'{text}' is outside {t.spelling}"
   return intWord n
+
+private def decodeFloat (p : IEEE.Precision) (text : String) : Result (IEEE.Raw p) := do
+  if text.startsWith "bits:" then
+    let some raw ← wordLiteral? (text.drop 5) | throw "expected an unsigned word after bits:"
+    unless raw.toNat < 2^p.width do throw s!"bits outside {p.spelling}"
+    return BitVec.ofNat p.width raw.toNat
+  let some raw := Surface.decimalBits? p text
+    | throw s!"expected a decimal {p.spelling} or bits:WORD, got '{text}'"
+  return raw
 
 private def nibble (c : Char) : Result Nat := do
   if c.isDigit then return c.toNat - '0'.toNat
@@ -54,6 +65,7 @@ inductive Value where
   | boolean (b : Bool)
   | bytes (data : ByteArray) (writable : Bool)
   | span (data : Array UInt64)
+  | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
 
 structure Argument where
   name : String
@@ -63,6 +75,7 @@ def Argument.input (a : Argument) : HostInput :=
   match a.value with
   | .word _ n => .word n
   | .boolean b => .boolean b
+  | .fp p bits => .fp p bits
   | .bytes data writable => if writable then .mutbytes data else .bytes data
   | .span data => .span data.toSubarray
 
@@ -81,6 +94,7 @@ def Argument.prepare (s : Slot) (text : String) : Result Argument := do
     let n ← decodeInt s.ty d text
     return ⟨s.name,.word d.rep n⟩
   match s.ty with
+  | .fp p => return ⟨s.name,.fp p (← decodeFloat p text)⟩
   | .boolean =>
     match text with
     | "true" => return ⟨s.name,.boolean true⟩
@@ -104,18 +118,21 @@ structure HostCall where
 
 namespace HostCall
 
+def results (d : Proc) : Result (Array (String × IntRep)) := do
+  (← d.hostSuccessResults).toArray.mapM fun (s,_) => do
+    let some rep := s.ty.hostResultRep? | throw "use an external oracle for this result ABI"
+    return (s.name,rep)
+
 /-- Like the external C wrapper, publish vacant slots only on success,
     including slots that an internal caller can also read on refusal. -/
 def prepareWith (p : Checked) (root : String) (inputs : List α)
     (read : Slot → α → Result Argument) : Result HostCall := do
   let d := (← p.entry root).decl
-  let outputs ← d.hostSuccessResults
-  unless outputs.all (fun (s,_) => s.ty.hostResultCarrier.intDomain?.isSome) do
-    throw "use an external oracle for this result ABI"
+  let outputs ← results d
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,value) => read s value
-  return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.hostResultCarrier.intDomain?.get!.rep)⟩
+  return ⟨args,outputs⟩
 
 def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall :=
   prepareWith p root inputs Argument.prepare

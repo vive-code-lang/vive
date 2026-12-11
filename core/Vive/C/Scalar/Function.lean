@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Execution
+import Vive.C.Scalar.Syntax
 import Vive.C.Scalar.TokenReader
 import Vive.Source.Rows
 
@@ -8,15 +8,6 @@ import Vive.Source.Rows
     scalar model evaluates the body of the definition. It assumes the
     compiler preserves its semantics when it applies either attribute. -/
 namespace Vive.C.Scalar
-
-structure Variable where
-  ty : CType
-  name : String
-  pointer : Bool := false
-  deriving DecidableEq, Repr
-
-def Variable.place (v : Variable) : Place :=
-  if v.pointer then .deref (.name v.name) else .name v.name
 
 private def clones := "defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)"
 private def inlineCondition := "(defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"

@@ -15,7 +15,7 @@ private theorem mapped (xs : List α) (f : α → β) (g : β → Result γ) :
   | cons x xs ih => simp only [List.map_cons,List.mapM_cons,ih,Function.comp_apply]
 
 def publish (ps : List Port) (slots : Slots) : Result (List (String × UInt64)) :=
-  (ps.zipIdx.filter (·.1.publishes)).mapM fun (s,i) => do return (s.name,← readInteger slots (.reg i))
+  (ps.zipIdx.filter (·.1.publishes)).mapM fun (s,i) => do return (s.name,← readScalar slots i)
 
 theorem rendered (d : Proc) (slots : Slots) : resultValues d slots = publish (ports d) slots := by
   simp only [resultValues,publish,ports,vacantParams,List.zipIdx_map,List.filter_map,List.filter_filter,

@@ -46,7 +46,7 @@ private theorem signature (q : Proc) : Frame q (Publication.mark flag (Publicati
   cases flag <;> simp [Frame,Publication.mark,Publication.header,Admission.header]
 
 private theorem stored {q : CheckedProc} : Frame (Body.pack (Publication.markBody flag q)).decl q.decl := by
-  cases flag <;> simp [Frame,Body.pack,Publication.markBody,Publication.mark]
+  cases flag <;> simp [Frame,Body.pack,SavedFrame.body,Publication.markBody,Publication.mark]
 
 theorem Frame.then_ (x : Frame a b) (y : Frame b c) : Frame a c := ⟨x.1.trans y.1,x.2.trans y.2⟩
 

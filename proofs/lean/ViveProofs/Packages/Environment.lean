@@ -4,6 +4,7 @@ import Vive.Compiler.Package.ABI
 import Vive.Core.Check.Declared
 import Vive.Core.Instantiation.ReachProof
 import Vive.Core.Result.Lists
+import Vive.Analysis.Reachable
 
 /-! A native worker's calling convention includes its local requirements
     and those inherited along call paths. A driver that supplies default

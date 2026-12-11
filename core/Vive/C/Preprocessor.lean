@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Execution
 import Vive.C.Scalar.Expressions
 
 /-! Select active declarations and macro definitions at an inclusion
@@ -18,20 +19,36 @@ structure Settings where
 private inductive Mode where
   | code | line | block | quote (delim : Char)
 
-private def strip : List Char → Mode → List Char → Option (List Char)
-  | [], .code, acc | [], .line, acc => some acc.reverse
+/-- Remove each continued line and normalize the remaining CRLF pairs
+    before recognizing comments, delimiters and escapes. -/
+private def splice : List Char → List Char → List Char
+  | [], acc => acc.reverse
+  | '\\' :: '\n' :: rest, acc | '\\' :: '\r' :: '\n' :: rest, acc => splice rest acc
+  | '\r' :: '\n' :: rest, acc => splice rest ('\n' :: acc)
+  | c :: rest, acc => splice rest (c :: acc)
+
+private structure Lines where
+  row : String := ""
+  done : List String := []
+
+@[inline] private def Lines.push (lines : Lines) (c : Char) : Lines :=
+  if c == '\n' then { done := lines.row :: lines.done }
+  else { lines with row := lines.row.push c }
+
+private def strip : List Char → Mode → Lines → Option (List String)
+  | [], .code, acc | [], .line, acc => some (acc.row :: acc.done).reverse
   | [], _, _ => none
-  | '/' :: '*' :: rest, .code, acc => strip rest .block (' ' :: acc)
-  | '/' :: '/' :: rest, .code, acc => strip rest .line (' ' :: acc)
-  | c :: rest, .code, acc => strip rest (if c == '"' || c == '\'' then .quote c else .code) (c :: acc)
-  | '\n' :: rest, .line, acc => strip rest .code ('\n' :: acc)
+  | '/' :: '*' :: rest, .code, acc => strip rest .block (acc.push ' ')
+  | '/' :: '/' :: rest, .code, acc => strip rest .line (acc.push ' ')
+  | c :: rest, .code, acc => strip rest (if c == '"' || c == '\'' then .quote c else .code) (acc.push c)
+  | '\n' :: rest, .line, acc => strip rest .code (acc.push '\n')
   | _ :: rest, .line, acc => strip rest .line acc
   | '*' :: '/' :: rest, .block, acc => strip rest .code acc
-  | '\n' :: rest, .block, acc => strip rest .block ('\n' :: acc)
+  | '\n' :: rest, .block, acc => strip rest .block (acc.push '\n')
   | _ :: rest, .block, acc => strip rest .block acc
-  | '\\' :: c :: rest, .quote q, acc => strip rest (.quote q) (c :: '\\' :: acc)
+  | '\\' :: c :: rest, .quote q, acc => strip rest (.quote q) ((acc.push '\\').push c)
   | '\n' :: _, .quote _, _ => none
-  | c :: rest, .quote q, acc => strip rest (if c == q then .code else .quote q) (c :: acc)
+  | c :: rest, .quote q, acc => strip rest (if c == q then .code else .quote q) (acc.push c)
 
 /-- Signed decimal constants have the same value with or without a long
     suffix in a preprocessing condition. Scalar expressions keep their
@@ -150,9 +167,10 @@ private def Scan.step (p : Settings) (s : Scan) (text : String) : Option Scan :=
     | "include" => return {s with includes := (arg, s.defs) :: s.includes}
     | _ => none
 
-def sourceLines (header : String) : Option (List String) := do
-  let unspliced := (header.replace "\r\n" "\n").replace "\\\n" ""
-  return (String.mk (← strip unspliced.toList .code [])).splitOn "\n"
+/-- Preserve the physical newlines outside continuations, even inside
+    block comments. The last line may be empty. -/
+def sourceLines (header : String) : Option (List String) :=
+  strip (splice header.toList []) .code {}
 
 /-- Reuse spliced, comment-free lines with the current macro definitions. -/
 def selectLines (p : Settings) (defines : Defines) (lines : List String) : Option Source := do

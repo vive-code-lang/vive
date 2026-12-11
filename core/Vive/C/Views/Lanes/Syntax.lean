@@ -135,8 +135,7 @@ private def readGroup (r : Window) (size : Batch) (ts : Tokens) : Option (Plan �
   let .name fallback :: .symbol ":" :: _ := ts | none
   return (⟨r,size,dst,checks,(acc.map Prod.snd).getD .add64,target,fallback⟩,ts)
 
-def read (ts : Tokens) : Option (Plan × Tokens) := do
-  let (r,ts) ← window ts
+def read (r : Window) (ts : Tokens) : Option (Plan × Tokens) := do
   let (size,ts) ← width ts
   readGroup r size ts
 

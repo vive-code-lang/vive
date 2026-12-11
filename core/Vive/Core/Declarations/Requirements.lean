@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
@@ -17,7 +18,7 @@ structure LocalNames where
   names : Std.HashMap String String
 
 structure RequirementView where
-  methods : MethodTable
+  methods : Analysis.Associations String ProcedureBindings
   rows : Table
   procedures : Std.HashMap String Proc
   records : List Record

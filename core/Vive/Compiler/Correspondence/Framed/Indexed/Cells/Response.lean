@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Run
     the selected value in the requested slot. -/
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Cells
 open Core Reference
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 open FrameOccupancy
 local instance : ByteOrigin.Measure := ByteOrigin.Measure.bytes
 variable {g : Checked} {q : CheckedProc} {policy : RunPolicy} {slots : Slots} {m : Memory} {l : Layout} {c : Command}

@@ -142,7 +142,7 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
   let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map frameInputText))
   return frameObservation (← abi.reference i.checked entry)
 
-def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Json := do
+def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped : Bool) : IO Json := do
   let i ← load path source r
   match op with
   | "authoring-graph" => graph i
@@ -160,7 +160,7 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Js
           failAt path (Site.atPosition d.header.number 1) "S_DUPLICATE" s!"bundle symbol {target} already exists"
         pure (Export.render target #[dep,forward d target])
       else product i out n none
-      return (productJson p).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
+      return (productJson p mapped).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
     return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
@@ -173,11 +173,11 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Js
       return executionJson r p result
     return json [("observation",result)]
   | "emit-core-export" | "emit-core-unit" =>
-    return productJson (← IO.ofExcept <| product i (← directory r) (← callEntry r) (string? r "exportName"))
+    return productJson (← IO.ofExcept <| product i (← directory r) (← callEntry r) (string? r "exportName")) mapped
   | "emit-core" | "build" =>
     let dir ← if op == "emit-core" then directory r else IO.currentDir
     let p ← IO.ofExcept <| product i dir (← callEntry r) none (some (requestInputs r))
-    if op == "emit-core" then return productJson p
+    if op == "emit-core" then return productJson p mapped
     let out ← buildCore p (← stringField r "output") ((string? r "opt").getD "2")
     return executionJson r p out
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"

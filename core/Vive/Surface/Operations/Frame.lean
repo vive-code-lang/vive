@@ -61,6 +61,8 @@ structure OutputLine where
   origin : Token
   deriving Repr, Inhabited
 
+def unitName (entry : String) := "surface_" ++ entry
+
 structure Unit where
   name : Token
   source : String
@@ -72,12 +74,6 @@ structure Unit where
   authored : Syntax
   signatures : Resolve
   deriving Inhabited
-
-def Unit.emit (u : Unit) : String × Array Json :=
-  let rows := u.lines.mapIdx fun i l =>
-    Json.mkObj ([("core_line",toJson (i+1)),("line",toJson l.origin.line),("column",toJson l.origin.column)] ++
-      (if u.source.isEmpty then [] else [("source",toJson u.source)]))
-  (String.intercalate "\n" (u.lines.map (·.text)).toList ++ "\n",rows)
 
 structure Units where
   profile : String

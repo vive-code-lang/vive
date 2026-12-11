@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Floating.Operands
+import ViveProofs.Renderer.Floating.Computation
 import ViveProofs.Arithmetic.Floating.Machine
 
 /-!
@@ -15,6 +15,8 @@ A write to a distinct physical home preserves the correspondence of
 the remaining slots. `Destination` specifies the required writable
 object and carrier. `Separate` concerns different logical slots and
 permits a write to the same slot that supplied an input.
+`matched_exec` relates a parsed block to the platform’s permitted
+result and the corresponding write or refusal.
 -/
 
 namespace ViveProofs.Renderer.Floating
@@ -93,5 +95,45 @@ theorem Represents.install (rep : Represents h addr store slots) (inside : dst <
     · rw [write_other slots same] at stored
       obtain ⟨other, cell, atSlot, found, ty, bits⟩ := rep i datum n stored encoded
       exact ⟨other, cell, atSlot, (install_other (sep i _ _ home atSlot same) _).trans found, ty, bits⟩
+
+open Native.FloatingC (Match resultType)
+variable {addr : Address} {store : Store} {block : Vive.C.Floating.Fragment} {h : Homes}
+
+/-- The physical destination exists with the required carrier and is writable. -/
+def Ready (h : Homes) (addr : Address) (store : Store) (dst : Nat) (op : ScalarInstr) :=
+  ∃ t, resultType op = some t ∧ Destination h addr store dst t
+
+def exit (addr : Address) (store : Store) (dst : Place) (yes no : String) (v : Option Reference.Value) : Exit :=
+  ⟨if v.isSome then yes else no, install addr store dst v⟩
+
+private theorem write (place : Place) (current : store (addr place) = some cell)
+    (type_ : cell.ty = t) (writable : cell.writable) (repr : representation v = some ⟨t, n⟩) :
+    (State.enter [] store).write addr (.outer place) n =
+      some (State.enter [] (install addr store place (some v))) := by
+  have fits : t.Fits n := representation_fits repr
+  simp [State.write, State.enter, State.lookup, current, type_, writable, guard, convert_id fits, install, repr]
+
+theorem Performs.exec (performed : Performs host (lookup addr store) block.rhs block.branch no t v)
+    (target : store (addr block.dst) = some cell) (type_ : cell.ty = t) (writable : cell.writable) :
+    block.exec host addr store = some (exit addr store block.dst block.next no v) := by
+  cases performed with
+  | refuse redirected =>
+    simp [Vive.C.Floating.Fragment.exec, redirected, exit, install]
+  | assign valid computed same =>
+    have written := write _ target type_ writable same
+    simp [Vive.C.Floating.Fragment.exec, valid, computed, written, exit]
+    rfl
+
+/-- The parsed C statement yields a value in the supplied profile and
+    writes its representation at the destination on success. -/
+theorem matched_exec (matched : Match h dst op yes no block) (model : Contract host choose)
+    (inputs : Inputs h (lookup addr store) op pred) (ready : Ready h addr store dst op) :
+    ∃ v, choose pred v ∧ block.exec host addr store = some (exit addr store block.dst yes no v) := by
+  obtain ⟨target, rhs, branch, success⟩ := matched
+  obtain ⟨t, result, place, cell, home, here, type_, writable⟩ := ready
+  cases Option.some.inj (target.symm.trans home)
+  obtain ⟨v, choice, evaluated⟩ := inputs.computes (no := no) model result rhs
+  rw [branch] at evaluated
+  exact ⟨v, choice, success ▸ evaluated.exec here type_ writable⟩
 
 end ViveProofs.Renderer.Floating

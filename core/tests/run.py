@@ -139,7 +139,11 @@ SUITES = {
         python('named_byte_fields.py', 'nativeC', 'declarations', imports('named_byte_fields.lean')),
         lean('checked_optimizer/Elision.lean'),
     ],
-    'core-optimizer': [DECISIONS, python('optimizer_tools.py', 'vive', 'nativeC', 'surfaceCompiler')],
+    'core-optimizer': [
+        DECISIONS,
+        python('optimizer_tools.py', 'vive', 'nativeC', 'surfaceCompiler'),
+        python('optimizer_replay.py', 'vive', replay=INTEGRATION / 'optimizer_tools.py'),
+    ],
     'core-source-forms': [
         unit('SurfaceInference'),
         python('typed_modules/check.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore'),

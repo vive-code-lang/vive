@@ -208,9 +208,11 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
   | .ok written rest =>
     let labels := written.any (·.label?.isSome)
     let selected? := (ctx.callable? target).filter fun c =>
-      labels || Frame.hasResidentName cursor.fieldNames written || Frame.bindsFrameInputs ctx.buffers written c
+      labels || written.any Frame.FrameActual.sourceRange ||
+        Frame.hasResidentName cursor.fieldNames written || Frame.bindsFrameInputs ctx.buffers written c
     if let some c := selected? then
-      match Pass.finish (Frame.frameResidents site written c ctx.buffers) {cursor,signature := default, file := none} with
+      let state : Frame.State := {cursor, signature := default, file := none, logical := ctx.exits?}
+      match Pass.finish (Frame.frameResidents site written c ctx.buffers) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
         let args := actual.map (·.value)
@@ -293,10 +295,11 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   let logical := ctx.logical
   let first := (← peek).text
   let next := (← peekAt 1).text
-  if (Frame.typedBinding? (← get)).isSome then return ← locals logical true
+  let binding := Frame.localHead (← get)
+  if binding matches .typed _ then return ← locals logical true
   if logical && ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
     return ← sequence (first == "read")
-  if logical && (← Frame.roleAssignment next) then
+  if logical && ((binding matches .tuple) || (← Frame.roleAssignment next)) then
     let (targets,fresh) ← Frame.tupleHead
     let keys := targets.toList
     if let some es ← Frame.eachOperands? keys.length then return .tuple keys fresh es.toList

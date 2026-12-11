@@ -1,20 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.TypeSyntax
+import Vive.Core.TypeConstructors
 import Vive.Core.WordLiteral
 import Vive.IEEE.Bits
 import Vive.Surface.Syntax.Scope
 
 /-! Read scalar literals, domain endpoints and bit selections. -/
 namespace Vive.Surface.Frame
-
-/-- A positional prefix can omit any suffix covered by declared defaults. -/
-def defaultSuffix (missing : Nat) (defaults : List α) : List α :=
-  let n := defaults.length
-  if missing ≤ n then defaults.drop (n - missing) else []
-
-def defaultLiteral (site : Site) (n : Int) :=
-  let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
-  if n < 0 then Expr.unary (site.token "-") e else e
 
 def encodingWidth? : Core.Ty → Option Nat
   | .fp p => some p.width

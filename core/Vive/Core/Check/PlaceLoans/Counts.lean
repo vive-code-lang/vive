@@ -184,10 +184,8 @@ theorem Indexed.exclusive (h : Indexed loans places slots state) :
     cases hit : v.ty.isExclusiveView <;> simp [labels,hit]
   simpa only [table,property] using h.member (ex:=.slot true) (key:=key)
 
-theorem retained (s : SlotState) : s.retains key ↔ key ∈ s.parents := by
-  cases s <;> simp [SlotState.retains,SlotState.parents]
-  rename_i roots
-  cases roots <;> simp [LoanOrigin.contains,LoanOrigin.roots,or_assoc]
+theorem retained (s : SlotState) : s.retains key ↔ key ∈ s.parents :=
+  (SlotState.mem_parents s).symm
 
 /-- The cached lookup gives the same answer as the full scan. -/
 theorem Indexed.scan (h : Indexed loans places slots state) : loans.roots.contains key = SlotState.hasLoan state key := by

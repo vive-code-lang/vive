@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.ResultOrder
-import Vive.Core.IR.Record
+import Vive.Core.IR.FieldLookup
 
 namespace Vive.Core
 
@@ -133,12 +133,11 @@ def selectWindow (records : List Record) (outer : Ty) (target : Option Ty) (path
   for field in path do
     let .named name args := ty | throw s!"'{ty.spelling}' has no field '{field}'"
     let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    let fields := r.fieldsAt args
-    let some i := fields.findIdx? (·.name == field) | throw s!"'{name}' has no field '{field}'"
+    let some (i,child) := r.fieldType? args field | throw s!"'{name}' has no field '{field}'"
     let .product _ items := shape | throw "expected a C record"
     offset := offset + shape.layout.offsets[i]!
     shape := items[i]!
-    ty := fields[i]!.ty
+    ty := child
   let elem := target.getD .octet
   let count ← if target.isNone then do
     unless shape.bytePlain do throw "byte projection requires unrestricted fields and no padding"

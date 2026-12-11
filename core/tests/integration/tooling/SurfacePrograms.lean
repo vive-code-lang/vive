@@ -2,9 +2,10 @@
 import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.ResidentEdit.Source
 import Vive.Compiler.Correspondence.Scheduling
+import Vive.Compiler.Correspondence.Sources.Packages
 import Vive.Compiler.Correspondence.Tasks.Observe.Certificate
 import Vive.Compiler.Correspondence.Tasks.Ordinary.Certificate
-import Vive.Compiler.Coverage.Input
+import Vive.Compiler.Coverage.Load
 import Vive.Compiler.Package.Load
 import Vive.Compiler.ValueABI
 import Vive.Core.Reference.Host

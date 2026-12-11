@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IndexedBuffer
+import ViveProofs.Libraries.IndexedSort.Keys.Slots
 import ViveProofs.Libraries.Resident.Swap
 import ViveProofs.Libraries.IndexedSort.Workers.Reverse
 

@@ -2,7 +2,7 @@
 import Vive.Core.Check.LoanNames
 import Vive.Core.Check.PlaceKeys
 import Vive.Core.Check.Flow.Operands
-import Vive.Core.Loans
+import Vive.Core.Loans.State
 
 namespace Vive.Core.Check
 

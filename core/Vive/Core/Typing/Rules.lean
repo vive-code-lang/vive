@@ -72,7 +72,22 @@ def Signature (g : Env) : Prop :=
       ∀ root ∈ s.roots, ∃ t ∈ d.args, t.name = root ∧ t.live ∧ root ∈ d.yes ∧ root ∈ d.no
     else (s.byteSource.isSome = s.live ∧ (∀ src ∈ s.byteSource.toList, src.admitted d.args ∧ s.ty.isByteView))
 
-instance : Decidable (Signature g) := by unfold Signature; infer_instance
+attribute [local instance] decideDistinct
+
+instance : Decidable (Signature g) := by
+  unfold Signature
+  dsimp only
+  generalize g.caller.args.length = arity
+  let args := indexedMembers arity (g.caller.args.map (·.name))
+  let yes := indexedMembers arity g.caller.yes
+  let no := indexedMembers arity g.caller.no
+  letI := decideMembers args
+  letI := decideMembers yes
+  letI := decideMembers no
+  repeat' first | refine @decideIndexed _ g.slots _ ?_ | refine @instDecidableAnd _ _ inferInstance ?_
+  intro pair
+  dsimp only
+  split <;> infer_instance
 
 def Boundary (g : Env) (notes : Notes) : Prop :=
   Signature g ∧ (∀ use ∈ declaredUses g, use ∈ notes.permissions) ∧
@@ -121,7 +136,12 @@ instance : Decidable (Recorded g q pc s) := by
   unfold Recorded CheckedProc.occupiedAt
   generalize q.unwindAt pc = unwind
   generalize q.occupancy[pc]? = mask
-  repeat' first | exact decideIndexed s.frame _ | refine @instDecidableAnd _ _ inferInstance ?_
+  cases unwind
+  case' nil => simp only [List.nodup_nil,List.not_mem_nil,false_iff,false_implies,implies_true,true_and]
+  case' cons i rest =>
+    let owners := indexedMembers (i :: rest).length (i :: rest)
+    letI := decideMembers owners
+  all_goals repeat' first | exact decideIndexed s.frame _ | refine @instDecidableAnd _ _ inferInstance ?_
 
 def advance (g : Env) (s : Point) (op : Op) (ok : Bool) : Point :=
   ⟨result g (retire g s.frame op) op ok, (VacantSuffix.effect s.vacancy ok op g.plan).join⟩

@@ -7,7 +7,7 @@ open SSA.WordFacts (Context Cache known wordFacts compare?)
 open Vive.Core.BitDemand (Mask Demand propagate)
 
 open SSA.WordFacts.Memo (Extends)
-open Vive.Core.BitDemand (operands)
+open Vive.Core.BitDemand (operandFacts operands)
 
 /-- The masks of trackable SSA definitions. Other operands must be
 compared at their entire width. -/
@@ -86,11 +86,11 @@ theorem Closed.project (h : Closed c d s)
 
 theorem Closed.bin (h : Closed c d s) (ext : Extends s t) (nz : mask d (.result pc home true) ≠ 0)
     (hit : c.p.graph.sites[pc]!.instruction = .step (.bin f dst a b) y n) :
-    let r := (operands (wordFacts c) f a b (mask d (.result pc home true)) t).1
+    let r := (operands (operandFacts c) f a b (mask d (.result pc home true)) t).1
     Within r.1 (used d a) ∧ Within r.2 (used d b) := by
   have serve := h.atStep ext nz hit
   simp only [needs,bind,StateT.bind,pure,StateT.pure] at serve
-  cases eq : operands (wordFacts c) f a b (mask d (.result pc home true)) t
+  cases eq : operands (operandFacts c) f a b (mask d (.result pc home true)) t
   simpa [eq] using serve
 
 theorem Solution.atSite (h : Solution c inputs exits d s) (siteIn : site ∈ c.p.graph.sites) :

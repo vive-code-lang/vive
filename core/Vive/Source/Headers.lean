@@ -252,8 +252,17 @@ def assemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String
 def assemblyPrefix (ts : Array Token) :=
   ts[0]?.any (·.text == "private") && ts[1]?.any (·.text == "asm")
 
+/-- A braced module consumes the opening delimiter before reading the
+    signature. A brace left in a line header would become part of its type. -/
+def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit :=
+  match tokens.find? (·.text == "{") with
+  | some t => failAt path t.toSite "S_SYNTAX"
+      "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
+  | none => .ok ()
+
 def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) := do
   let tokens ← ctx.tokens r
+  checkLineHeader ctx.path tokens
   let assembly := assemblyPrefix tokens
   let input := if assembly then tokens.eraseIdx! 1 else tokens
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures
