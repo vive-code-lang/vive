@@ -19,19 +19,38 @@ def adapter (h : Handler) : Code :=
     ("success",.ret .success),("failure",.ret .failure)]
   ⟨{name := h.name,params := h.params.map formal,locals := [],entry := "request",blocks},modes_,start + h.operands.length,false⟩
 
-def parseAdapter (declarations : List String) (source : String) : Option Code := do
-  let h ← Scalar.Foreign.Parser.read source
+def wordAdapter (declarations : List String) (ts : Scalar.Tokens) : Option Code := do
+  let h ← Scalar.Foreign.Parser.fromTokens ts
   let prototype ← Scalar.Foreign.declaration declarations h.symbol
   guard (prototype == h.operands.map Option.isNone)
   return adapter h
 
+def parseAdapter (ds : List String) (text : String) : Option Code :=
+  (Scalar.Foreign.Parser.tokens text).bind (wordAdapter ds)
+
+/-- Try the worker grammar first. Only an external adapter may erase
+    the trusted ABI annotation. Reuse the worker tokens if it is absent. -/
+def workerOrAdapter (l : Layout) (extend : Parser.Extension) (provider : Scalar.Tokens → Option Code)
+    (text : String) (tokens := Scalar.Lexer.functionTokens text) : Option Code :=
+  (tokens.bind fun ts => Parser.fromTokens l ts extend) <|>
+    let source := Scalar.Foreign.Parser.unannotated text
+    (if source == text then tokens else Scalar.Lexer.functionTokens source).bind provider
+
+theorem workerOrAdapter_eq (l : Layout) (extend : Parser.Extension) (provider : Scalar.Tokens → Option Code) (text : String) :
+    workerOrAdapter l extend provider text =
+      (((Scalar.Lexer.functionTokens text).bind fun ts => Parser.fromTokens l ts extend) <|>
+        (Scalar.Foreign.Parser.tokens text).bind provider) := by
+  by_cases e : Scalar.Foreign.Parser.unannotated text = text <;> simp [workerOrAdapter,Scalar.Foreign.Parser.tokens,e]
+
 def linked (u : TranslationUnit) : Program :=
   let l := layout u.declarations
-  u.definitions.filterMap fun s => Parser.parse l s <|> parseAdapter u.declarations s
+  u.definitions.filterMap fun s => workerOrAdapter l (fun _ _ => none) (wordAdapter u.declarations) s
 
 theorem linked_definition {u : TranslationUnit} (h : find (linked u) name = some w) :
     ∃ s ∈ u.definitions, Parser.parse (layout u.declarations) s = some w ∨ parseAdapter u.declarations s = some w := by
   obtain ⟨s,member,eq⟩ := List.mem_filterMap.mp (List.mem_of_find?_eq_some h)
+  rw [workerOrAdapter_eq] at eq
+  change (Parser.parse (layout u.declarations) s <|> parseAdapter u.declarations s) = some w at eq
   refine ⟨s,member,?_⟩
   cases same : Parser.parse (layout u.declarations) s <;> simp [same] at eq <;> simp [eq]
 

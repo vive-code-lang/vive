@@ -47,9 +47,9 @@ private def copies (vs : Frame) (args : List Actual) (xs : Copies) : Option (Lis
     return Callback.Workers.Parser.copies dst.start actual.start dst.shape
   return fields.flatten
 
-def adapter (l : Layout) (ds : List String) (text : String) : Option Code := do
+def adapter (l : Layout) (ds : List String) (ts : Tokens) : Option Code := do
   let decl := Callback.Workers.Parser.declarations false
-  let r ← Scalar.Foreign.Parser.seen decl.signature decl.locals text
+  let r ← Scalar.Foreign.Parser.seen decl.signature decl.locals ts
   guard (r.status :: r.symbol :: (r.params ++ r.locals).map (·.name)).Nodup
   let modes ← Callback.Workers.modes l r.params
   let vars ← Callback.Workers.allocate l 0 (r.params ++ r.locals)
