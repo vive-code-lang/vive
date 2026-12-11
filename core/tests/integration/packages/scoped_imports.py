@@ -435,6 +435,11 @@ fn probe() -> n:word
     for n, token in ((2**64 - 1, "word.max"), (63, "63")):
         (owner / "lib.vive").write_text(body.replace("word.max", token))
         invoke(bridge, "pack", "-o", archive)
+        # Native fault recovery uses the record's empty value. Both archives
+        # must agree when it is introduced or its field defaults change.
+        manifest.write_text(packed)
+        invoke(app, error="duplicate visible declaration type/")
+        invoke(prior, "pack", "-o", work / "prior.vpkg")
         for route in (source, packed):
             manifest.write_text(route)
             assert invoke(app, "run", "--entry", "probe")["result"] == n ^ 8
@@ -444,6 +449,7 @@ fn probe() -> n:word
     (app / "lib.vive").write_text(client)
     (owner / "lib.vive").write_text(plain)
     invoke(bridge, "pack", "-o", archive)
+    invoke(prior, "pack", "-o", work / "prior.vpkg")
     invoke(app, error="provide an initial value")
 
     # This peer can inspect the outer product while its child stays opaque.

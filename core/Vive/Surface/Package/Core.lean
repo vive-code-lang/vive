@@ -2,7 +2,7 @@
 import Vive.Surface.Package.ABI
 import Vive.Source.Procedure
 import Vive.Source.Targets
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.CallScope.Index
 
 namespace Vive.Surface.Package
 

@@ -2,7 +2,6 @@
 import Vive.Surface.Package.Resolve
 import Vive.Surface.Package.Slots
 import Vive.Surface.Package.Ranges
-import Vive.Surface.Frame.Callable
 
 /-! Build physical positions and their numeric range contracts in
     source parameter order. Resident origins refer to primary labels. -/

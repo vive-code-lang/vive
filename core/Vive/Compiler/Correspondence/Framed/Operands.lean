@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CodeNames
 import Vive.Compiler.Correspondence.Framed.Selections
-import Vive.Surface.Frame.InputEdits
-import Vive.Surface.Frame.PackedLayout
+import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.ConstructorShape
+import Vive.Surface.Frame.Host
+import Vive.Surface.Frame.PlaceBinding
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)

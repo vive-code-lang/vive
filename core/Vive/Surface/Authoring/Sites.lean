@@ -29,7 +29,7 @@ private structure Index where
   checked : CheckedFunction
   heads : SiteMap Token
   plan : Option Ownership.FunctionPlan
-  model : Ownership.Model
+  types : TypeEnv
   expected : Array Json := #[]
   targets : Std.HashSet String := {}
 
@@ -85,12 +85,12 @@ private def noteStatement (ix : Index) (env : Env) (loop : Json) (indexType : Op
     let owners := live.map fun ls => ls.map (·.1)
     let trap := live.map fun ls => ls.map fun (owner,duty) =>
       let action := if duty.retained then some "retain-to-caller" else
-        (ix.model.types.resources.getD duty.ty.spelling none)
+        (ix.types.finalizer? duty.ty)
       Json.mkObj [("owner",owner),("action",toJson action),
         ("authority",toJson (if duty.retained then "retained-input" else "owning-caller"))]
     let mut refs := #[]
     let mut shadows := []
-    let mut names := ix.model.types.alternatives ix.checked.result |>.flatMap (·.2)
+    let mut names := ix.types.alternatives ix.checked.result |>.flatMap (·.2)
     names := names.push ix.checked.result
     if let some ty := indexType then names := names.push ty
     for r in (owners.getD #[] ++ ix.expected ++ ((loop.getObjValAs? (Array Json) "entry_requires").toOption.getD #[])) do
@@ -104,7 +104,7 @@ private def noteStatement (ix : Index) (env : Env) (loop : Json) (indexType : Op
       if let .ok name := r.getObjValAs? String "type" then names := names.push (.named name)
     let mut domains := []
     for ty in names do
-      if let some domain := ix.model.types.domain ty then
+      if let some domain := ix.types.domain ty then
         domains := (ty.spelling,Json.arr #[Driver.integerJson domain.lower,Driver.integerJson domain.upper])::domains
     let fields := [("visible",Json.mkObj env.toList),("live",toJson owners),
       ("function_return_requires",toJson ix.expected),("trap_duty",toJson trap),("loop",loop),
@@ -148,7 +148,7 @@ private def indexFunction (ix : Index) (decl : FunctionDecl) (body : Array Stmt)
     let mut expected := #[]
     for p in decl.params, (_,ty) in ix.checked.params do
       env ← declare ix env p.name (if p.mode == .value then none else some p.mode.spelling) (some ty)
-      if p.mode != .take && ix.model.linear ty then expected := expected.push (env.get! p.name.text)
+      if p.mode != .take && ix.types.isLinear ty then expected := expected.push (env.get! p.name.text)
     discard <| indexBlock {ix with expected := expected.reverse} body env Json.null none
   return (init.run {}).2
 
@@ -158,18 +158,17 @@ def callScopes (checked : CheckedFunction) (targets : Std.HashSet String) :
     Std.HashMap String (List (String × String)) := Id.run do
   let .function fn := checked.decl.value | return {}
   let .statements body := fn.body | return {}
-  let ix : Index := {fn := .null, checked, heads := {}, plan := none, model := Ownership.Model.infer {}, targets}
+  let ix : Index := {fn := .null, checked, heads := {}, plan := none, types := {}, targets}
   return (indexFunction ix fn body).callScopes.map fun _ env => env.toList.filterMap fun (name,ref) =>
     (ref.getObjValAs? String "type").toOption.map (name,·)
 
 /-- The source index uses the declarations before name qualification and the checked ownership plan.
     It exposes no independently mutable compiler object or generated cleanup-node identity. -/
-def sites (unit : UnitSource) (checked : CheckedModule) (plans : Array Ownership.Plan)
+def sites (unit : UnitSource) (checked : CheckedModule) (plans : Ownership.Plans)
     (names : Std.HashMap String String) (entry : Option String) (sourceName : String) : Json := Id.run do
   let mut functions := #[]
   let mut bindings := #[]
   let mut statements := #[]
-  let model := Ownership.Model.infer checked.types
   let byName := Std.HashMap.ofList (checked.functions.toList.map fun f => (f.decl.name.text,f))
   for d in unit.parsed.declarations do
     let .function decl := d.value | continue
@@ -182,8 +181,8 @@ def sites (unit : UnitSource) (checked : CheckedModule) (plans : Array Ownership
     if let some selection := entry then if selection != d.name.text then continue
     let name := names.getD d.name.text d.name.text
     let some f := byName[name]? | continue
-    let plan := plans.findSome? (fun p => p.functions[name]?)
-    let state := indexFunction {fn := ref, checked := f, heads := unit.parsed.statementHeads, plan, model} decl (body.getD #[])
+    let plan := plans[name]?
+    let state := indexFunction {fn := ref, checked := f, heads := unit.parsed.statementHeads, plan, types := checked.types} decl (body.getD #[])
     bindings := bindings ++ state.bindings
     statements := statements ++ state.statements
   return Json.mkObj [("functions",toJson functions),("bindings",toJson bindings),("statements",toJson statements)]

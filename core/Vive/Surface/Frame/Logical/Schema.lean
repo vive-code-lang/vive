@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Ports
-import Vive.Surface.Frame.Callable
+import Vive.Surface.Frame.TypeAnnotation
 
 /-! Project the declared places into the Core input frame and its two
     completion clauses. New result sites allocate absent formals. -/

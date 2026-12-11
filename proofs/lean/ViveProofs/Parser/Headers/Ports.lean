@@ -29,17 +29,28 @@ theorem NamedResults.valid (h : NamedResults stop types s ps t) :
   · exact g.valid
   · exact List.forall_mem_append.mpr ⟨g.valid,rest.valid⟩
 
+def TypedResult (s : Cursor) (ps : List Parameter) (t : Cursor) :=
+  ∃ ty, TypeWord [",","!","=","<eof>"] s ty t ∧ [{name := anonymousResult, ty}] = ps
+
+def ArrowType (types : PlaceTypes) (s : Cursor) :=
+  let first := (token s).text
+  let next := (token s 1).text
+  first = "&" ∨ next ∈ ["<","[",".","@"] ∨
+    (next ∈ ["!","=","<eof>"] ∧ types.named.contains first = false ∧
+      (first.front.isUpper ∨ (Vive.Core.TypeExpr.builtinAtom first).isSome))
+
+theorem arrowType_iff :
+    Vive.Surface.Frame.Logical.arrowType ["!","=","<eof>"] types (token s).text (token s 1).text ↔ ArrowType types s := by
+  simp [Vive.Surface.Frame.Logical.arrowType, ArrowType, and_assoc, or_assoc]
+
 def Results (types : PlaceTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   if (token s).text = "=>" then
     ∃ ty, types.defaultType = some ty ∧ [{name := anonymousResult, ty}] = ps ∧ s = t
   else if (token s).text = "->" then
-    if (token (advance s)).text = ":" then
-      ∃ ty, TypeWord [",","!","=","<eof>"] (advance (advance s)) ty t ∧
-        [{name := anonymousResult, ty}] = ps
-    else NamedResults ["!","=","<eof>"] types (advance s) ps t
-  else if (token s).text = ":" then
-    ∃ ty, TypeWord [",","!","=","<eof>"] (advance s) ty t ∧
-      [{name := anonymousResult, ty}] = ps
+    if (token (advance s)).text = ":" then TypedResult (advance (advance s)) ps t
+    else (ArrowType types (advance s) ∧ TypedResult (advance s) ps t) ∨
+      (¬ArrowType types (advance s) ∧ NamedResults ["!","=","<eof>"] types (advance s) ps t)
+  else if (token s).text = ":" then TypedResult (advance s) ps t
   else [] = ps ∧ s = t
 
 theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := by
@@ -48,9 +59,10 @@ theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := b
   · cases ht : types.defaultType <;> simp [results,value,ht,and_assoc,exists_and_left]
   by_cases arrow : (token s).text = "->"
   · by_cases colon : (token (advance s)).text = ":" <;>
-      simp [results,value,arrow,colon,accept_bind,typeWord_iff,NamedResults,reads_ite,group_iff,parameters_iff,and_assoc,exists_and_left,exists_eq_left']
+      simp [results,value,arrow,colon,accept_bind,typeWord_iff,← arrowType_iff,TypedResult,NamedResults,
+        reads_ite,group_iff,parameters_iff,and_assoc,exists_and_left,exists_eq_left']
   · by_cases colon : (token s).text = ":" <;>
-      simp [results,value,arrow,colon,accept_bind,typeWord_iff,and_assoc,exists_and_left]
+      simp [results,value,arrow,colon,accept_bind,typeWord_iff,TypedResult,and_assoc,exists_and_left]
 
 theorem Results.span (h : Results ty s ps t) : Span s t := by
   unfold Results at h
@@ -59,7 +71,9 @@ theorem Results.span (h : Results ty s ps t) : Span s t := by
   split at h
   · split at h
     · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans (Span.advance.trans ty.span)
-    · exact Span.advance.trans h.span
+    · rcases h with ⟨_,h⟩ | ⟨_,h⟩
+      · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans ty.span
+      · exact Span.advance.trans h.span
   · split at h
     · obtain ⟨_,ty,_⟩ := h; exact Span.advance.trans ty.span
     · rw [←h.2]; exact .refl
@@ -72,9 +86,11 @@ theorem Results.valid (h : Results ty s ps t) :
   split at h
   · split at h
     · obtain ⟨_,_,rfl⟩ := h; simp
-    · intro x hx
-      obtain ⟨valid,mode⟩ := h.valid x hx
-      exact ⟨.inl valid,mode⟩
+    · rcases h with ⟨_,h⟩ | ⟨_,h⟩
+      · obtain ⟨_,_,rfl⟩ := h; simp
+      · intro x hx
+        obtain ⟨valid,mode⟩ := h.valid x hx
+        exact ⟨.inl valid,mode⟩
   · split at h
     · obtain ⟨_,_,rfl⟩ := h; simp
     · rw [←h.1]; simp
