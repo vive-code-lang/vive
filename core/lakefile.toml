@@ -84,6 +84,12 @@ root = "checked_optimizer.Decisions"
 moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
+name = "optimizerElision"
+srcDir = "tests/integration"
+root = "checked_optimizer.Elision"
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
+
+[[lean_exe]]
 name = "renderedIntegers"
 srcDir = "tests/integration"
 root = "integers.Rendered"
