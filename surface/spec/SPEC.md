@@ -2655,7 +2655,7 @@ package-exit = ( "ok" | "err" ), [ "(", [ IDENT, { ",", IDENT } ], ")" ], "=", I
 import-decl = "import", ( path | STRING ), [ "as", IDENT ], ";" ;
 declaration = braced-declaration | projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;
-domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
+domain-decl = "domain", IDENT, "=", ( signed-integer, "..", signed-integer | "word" | integer-type ), ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
@@ -3215,14 +3215,22 @@ an integer a name and two inclusive bounds. Two domains with the same bounds
 are distinct types. The lower bound determines how to interpret a word during
 arithmetic, comparison and conversion.
 
+For the full interval of a built-in integer, use `word`, `u8`, `i8`,
+`u16`, `i16`, `u32`, `i32`, `u64` or `i64` in place of the endpoints.
+For example, `domain Delta = i16;` is equivalent to
+`domain Delta = -32768..32767;`. The name after `=` specifies only the
+bounds. The new domain has its own nominal identity and uses the same
+word transport as the explicit interval.
+
 <a id="s-numeric-001"></a>
 
 **S-NUMERIC-001 — Nonnegative domains.** The bounds MUST satisfy
-0 ≤ lo ≤ hi ≤ 2⁶⁴ − 1. The following function returns its input plus one
-up to the largest tick. Calling it with the largest tick traps on addition.
+0 ≤ lo ≤ hi ≤ 2⁶⁴ − 1. Both `word` and `u64` specify this entire interval.
+The [tick example](examples/full-word-domain.vive) returns its input plus one.
+Calling it with the largest tick traps on addition.
 
 ```vive
-pub domain Tick = 0..18446744073709551615;
+pub domain Tick = word;
 pub next(n:Tick)->Tick { return n + 1; }
 ```
 

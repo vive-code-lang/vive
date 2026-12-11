@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax.Declarations
 import Vive.Surface.Syntax.Lists
 
@@ -9,7 +10,12 @@ namespace Vive.Surface.Parser
 open scoped Pass.Recursion
 
 def parseDomain (n : Token) : Parse DeclValue := do
-  expect "="; let low ← signedNumber; expect ".."; let high ← signedNumber; expect ";"
+  expect "="
+  if let some bounds := Intrinsic.integer? (← peek).text then
+    discard take
+    expect ";"
+    return .domain bounds.lo bounds.hi
+  let low ← signedNumber; expect ".."; let high ← signedNumber; expect ";"
   if low > high then parseError n "S_DOMAIN" "domain lower bound exceeds upper bound"
   if (low < 0 && (low < -(2^63) || high >= 2^63)) || high >= 2^64 then
     parseError n "S_UNSUPPORTED" "domain exceeds its signed or unsigned word carrier"
