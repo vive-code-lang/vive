@@ -35,26 +35,29 @@ private def binaryText (op : Bin) (a b : String) : String :=
 private def comparison : Cmp → String
   | .eq => "eq" | .lt => "lt" | .le => "le"
 
+private def bindingText (slot : Nat → String) (role : IR.Role) : Binding → String
+  | .place p => "@" ++ slot p.index
+  | .value i input yes no =>
+    let name := valueName slot
+    let incoming := input.elim "_" name
+    match role with
+    | .address => "&" ++ slot i ++ " (" ++ incoming ++ ")"
+    | .read | .take => incoming
+    | .clear => slot i
+    | .write => yes.elim "_" name
+    | .update => incoming ++ " -> " ++ yes.elim "_" name
+    | .actual => if yes.isNone && no.isNone then incoming else
+      incoming ++ " -> (ok " ++ yes.elim incoming name ++ ", err " ++ no.elim incoming name ++ ")"
+
+private def wordText (slot : Nat → String) : Word → String
+  | .literal n => toString n
+  | .use v => valueName slot v
+  | .load p => "load @" ++ slot p.index
+
 private def operationText (slot : Nat → String) (op : Operation Binding Word) : String := Id.run do
-  let name := valueName slot
-  let binding := fun role b => match b with
-    | Binding.place p => "@" ++ slot p.index
-    | .value i input yes no =>
-      let incoming := input.elim "_" name
-      match role with
-      | .address => "&" ++ slot i ++ " (" ++ incoming ++ ")"
-      | .read | .take => incoming
-      | .clear => slot i
-      | .write => yes.elim "_" name
-      | .update => incoming ++ " -> " ++ yes.elim "_" name
-      | .actual => if yes.isNone && no.isNone then incoming else
-        incoming ++ " -> (ok " ++ yes.elim incoming name ++ ", err " ++ no.elim incoming name ++ ")"
-  let word := fun (w : Word) => match w with
-    | .literal n => toString n
-    | .use v => name v
-    | .load p => "load @" ++ slot p.index
+  let word := wordText slot
   if let .set d a := op then return s!"bind {slot d.home} = {word a}"
-  match op.mapOperands binding word with
+  match op.mapOperands (bindingText slot) word with
   | .borrow dst src path | .scalar dst (.project src path) =>
     let base := if path.indirect then "(*" ++ src ++ ")" else src
     let place := path.fieldsRev.foldr (fun n parent => s!"{parent}.{n}") base
@@ -81,11 +84,13 @@ private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat
        else s!" -> ok ^{yes}, err ^{no}")
     | .jump dst => s!"jump ^{dst}"
     | .ret ok =>
-      let results := decl.args.zipIdx.filterMap fun (formal,i) =>
-        if decl.liveOnExit ok formal then some <| match site.returns.find? (fun (u : Use) => u.home == i) with
-          | some u => formal.name ++ " = " ++ name u.value
-          | none => "@" ++ formal.name
-        else none
+      -- Named returns already carry the live formals in order. An allocated
+      -- frame has only the exit mask and addresses.
+      let results := match site.returns with
+        | [] =>
+          let live := decl.exitNames ok
+          decl.args.filterMap fun (s : Slot) => if live.contains s.name then some ("@" ++ s.name) else none
+        | uses => uses.map fun (u : Use) => slot u.home ++ " = " ++ name u.value
       "return " ++ (if ok then "ok" else "err") ++ " (" ++ String.intercalate ", " results ++ ")"
     | .fault => "fault"
   s!"  [{pc}] {text}"
