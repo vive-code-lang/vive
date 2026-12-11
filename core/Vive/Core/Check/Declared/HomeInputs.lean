@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import Vive.Core.Check.Inputs
 import Vive.Core.Check.ProviderOrigin
 
@@ -37,12 +38,11 @@ theorem Extended.clean (h : Extended d r) (c : Clean d) : Clean r := by
 private theorem unchanged : Extended d d := ⟨rfl,rfl,rfl,[],by simp,free_nil⟩
 
 private theorem staged (done : StagedResults.expand d = .ok r) (clean : Free d.args) : Extended d r := by
-  simp only [StagedResults.expand,pure_bind] at done
-  repeat' first | split at done | contradiction | obtain ⟨_,_,done⟩ := bind_ok done
-  all_goals cases done; try exact unchanged
-  refine ⟨rfl,rfl,rfl,_,rfl,?_⟩
-  simp only [free_map]
-  exact fun x h => clean x (List.mem_filter.mp h).1
+  cases StagedResults.origin done with
+  | unchanged => exact unchanged
+  | staged results members _ _ =>
+    refine ⟨rfl,rfl,rfl,_,rfl,(free_map _).mpr ?_⟩
+    exact fun x h => clean x (members h)
 
 private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (clean : Free d.args) : Extended d r := by
   obtain ⟨⟨_,_⟩,loop,done⟩ := bind_ok done
@@ -61,14 +61,11 @@ theorem copy (done : ValueInputs.copyInputs d names = .ok r) (clean : Clean d) :
   (copied done clean.1).clean clean
 
 theorem value (done : ValueInputs.expand d = .ok r) (clean : Free d.args) : Extended d r := by
-  obtain ⟨source,first,done⟩ := bind_ok done
+  obtain ⟨source,first,more⟩ := ValueInputs.expansion done
   have left := staged first clean
-  simp only [pure_bind] at done
-  split at done
-  · cases done; exact left
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  have right := copied done (left.args.symm ▸ clean)
+  rcases more with ⟨_,rfl⟩|⟨_,made⟩
+  · exact left
+  have right := copied made (left.args.symm ▸ clean)
   obtain ⟨xs,sx,hx⟩ := left.locals
   obtain ⟨ys,sy,hy⟩ := right.locals
   exact ⟨right.args.trans left.args,right.origin.trans left.origin,right.family.trans left.family,

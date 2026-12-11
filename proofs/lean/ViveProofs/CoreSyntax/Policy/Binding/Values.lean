@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import Vive.Core.Check.Inputs
 import Vive.Core.Result.Lists
 import ViveProofs.CoreSyntax.Policy.Binding.Relation
@@ -72,15 +73,11 @@ theorem generated (ok : ValueInputs.addGenerated d names = .ok out) : Kept d out
   exact ⟨kept.header,kept.calls⟩
 
 theorem values (ok : ValueInputs.expand d = .ok out) : Kept d out := by
-  obtain ⟨first,run,ok⟩ := bind_ok ok
-  have base := staged run
-  simp only [pure_bind] at ok
-  split at ok
-  · cases Except.ok.inj ok
-    exact base
-  split at ok <;> try contradiction
-  split at ok <;> try contradiction
-  exact base.then_ (copies ok)
+  obtain ⟨_,stage,more⟩ := ValueInputs.expansion ok
+  have first := staged stage
+  rcases more with ⟨_,rfl⟩|⟨_,copy⟩
+  · exact first
+  · exact first.then_ (copies copy)
 
 theorem expanded (ok : Admission.expandInput false d = .ok out) (applicable : d.byteMap = none) : Kept d out := by
   simp only [Admission.expandInput,Admission.initialFrame,Bool.false_eq_true,if_false,applicable] at ok

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import ViveProofs.Packages.Resolution.Roles.Clones
 import Vive.Core.Check.Declared
 import Vive.Core.KeyLower.Rechecked
@@ -17,24 +18,6 @@ private theorem raw (input : Concrete d) : Role d := by
   rw [input.1 (by simp [e])] at h
   contradiction
 
-private theorem stage (input : Role d) (h : StagedResults.expand d = .ok r) : Role r := by
-  simp only [StagedResults.expand,pure_bind] at h
-  repeat' first | split at h | contradiction | obtain ⟨_,_,h⟩ := bind_ok h
-  all_goals cases h;exact input
-
-private theorem value (input : Role d) (h : ValueInputs.expand d = .ok r) : Role r := by
-  obtain ⟨s,expanded,h⟩ := bind_ok h
-  have form := stage input expanded
-  simp only [pure_bind] at h
-  split at h
-  · cases h;exact form
-  split at h
-  · contradiction
-  split at h
-  · contradiction
-  obtain ⟨⟨_,_⟩,_,h⟩ := bind_ok h
-  cases h;exact form
-
 private theorem expanded (input : Role d) (made : expandInput true d = .ok r) : Role r := by
   simp only [expandInput,initialFrame,↓reduceIte] at made
   split at made
@@ -42,9 +25,8 @@ private theorem expanded (input : Role d) (made : expandInput true d = .ok r) : 
     · cases made;exact input
     · cases made
       simp [Role,MapSpec.elaborate,MapSpec.procedure,Id.run]
-  have done := Check.atSource_ok made
-  unfold ValueInputs.recheck at done
-  split at done <;> first | exact stage input done | exact value input done
+  rw [ValueInputs.recheck_preserved (Check.atSource_ok made)]
+  exact input
 
 private theorem injected (src : Declared p) (trace : ScopeTrace p true {} none b) (member : d ∈ trace.localScope.procs) :
     Role d := by

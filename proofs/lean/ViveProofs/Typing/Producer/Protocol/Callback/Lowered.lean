@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import ViveProofs.Typing.Producer.Protocol.Callback.Headers
 import Vive.Core.Check.Inputs
 import Vive.Core.ExclusiveSlices.Generation
@@ -42,15 +43,9 @@ private theorem modified (ok : claim.Holds d) (leaf : d.nativeLeaf = none) (targ
   contradiction
 
 private theorem staged (done : StagedResults.expand d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
-  by_cases ext : d.nativeLeaf.isSome || d.isMethod
-  · simp only [StagedResults.expand,pure_bind,ext,↓reduceIte] at done
-    repeat' first | split at done | contradiction
-    all_goals cases done; exact ok
-  have local_ : d.nativeLeaf = none ∧ d.isMethod = false := by simpa using ext
-  simp only [StagedResults.expand,pure_bind] at done
-  repeat' first | split at done | contradiction | obtain ⟨_,_,done⟩ := bind_ok done
-  all_goals cases done; try exact ok
-  refine worker ok local_.1 ?_ ?_ ?_ ?_ <;> first | rfl | exact local_.2
+  cases StagedResults.origin done with
+  | unchanged => exact ok
+  | staged _ _ leaf method => exact worker ok leaf rfl rfl rfl method
 
 private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (ok : claim.Holds d) (leaf : d.nativeLeaf = none) :
     claim.Holds r := by
@@ -69,15 +64,11 @@ private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (ok : cla
   exact List.forall_mem_append.mpr ⟨prev,List.forall_mem_singleton.mpr (args arg (List.mem_of_find?_eq_some found))⟩
 
 private theorem value (done : ValueInputs.expand d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
-  obtain ⟨s,first,done⟩ := bind_ok done
-  have prior := staged first ok
-  simp only [pure_bind] at done
-  split at done
-  · cases done; exact prior
-  split at done <;> try contradiction
-  rename_i absent
-  split at done <;> try contradiction
-  exact copied done prior (by simpa using absent)
+  obtain ⟨_,stage,more⟩ := ValueInputs.expansion done
+  have first := staged stage ok
+  rcases more with ⟨_,rfl⟩|⟨leaf,run⟩
+  · exact first
+  · exact copied run first leaf
 
 private theorem reused (done : ValueInputs.recheck d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
   unfold ValueInputs.recheck at done

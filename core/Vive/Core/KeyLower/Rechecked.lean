@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import Vive.Core.KeyLower.Headers
 import Vive.Core.Check.CallableOrder
 import Vive.Core.Check.ProviderOrigin
@@ -10,28 +11,8 @@ import Vive.Core.FloatFamilyProof
 namespace Vive.Core.KeyLower
 open Check Result
 
-private theorem staged (h : StagedResults.expand d = .ok r) : (r.name,r.params) = (d.name,d.params) := by
-  simp only [StagedResults.expand, pure_bind] at h
-  repeat' first | split at h | contradiction | obtain ⟨_, _, h⟩ := bind_ok h
-  all_goals cases h; rfl
-
-private theorem value (h : ValueInputs.expand d = .ok r) : (r.name,r.params) = (d.name,d.params) := by
-  obtain ⟨source, expanded, h⟩ := bind_ok h
-  rw [← staged expanded]
-  simp only [pure_bind] at h
-  split at h
-  · cases h; rfl
-  split at h
-  · contradiction
-  split at h
-  · contradiction
-  obtain ⟨⟨_, _⟩, _, h⟩ := bind_ok h
-  cases h
-  rfl
-
 private theorem recheck (h : ValueInputs.recheck d = .ok r) : (r.name,r.params) = (d.name,d.params) := by
-  unfold ValueInputs.recheck at h
-  split at h <;> first | exact staged h | exact value h
+  rw [ValueInputs.recheck_preserved h]
 
 theorem rechecking_name (done : Admission.expandInput true d = .ok out) : out.name = d.name := by
   simp only [Admission.expandInput,↓reduceIte] at done

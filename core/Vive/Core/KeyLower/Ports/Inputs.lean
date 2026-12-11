@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import Vive.Core.KeyLower.Ports
 import Vive.Core.Check.Inputs
 import Vive.Core.Check.Names
@@ -71,22 +72,14 @@ theorem same_first {a b : Proc} (eq : argumentTypes a = argumentTypes b) :
     split <;> rfl
 
 private theorem stages (h : StagedResults.expand d = .ok r) (ok : PublicAt name want d) :
-    PublicAt name want r ∧ r.valueInputs = d.valueInputs := by
-  simp only [StagedResults.expand,pure_bind] at h
-  repeat' first | split at h | contradiction | obtain ⟨_,_,h⟩ := bind_ok h
-  all_goals cases h
-  all_goals refine ⟨⟨ok.eq,ok.params,ok.published,ok.leaf,?_,ok.shape⟩,rfl⟩
-  all_goals first | exact ok.plain | rw [same_first (b := d) (by simp [argumentTypes,List.map_map,Function.comp_def])]; exact ok.plain
+    PublicAt name want r := by
+  cases StagedResults.origin h <;> exact ⟨ok.eq,ok.params,ok.published,ok.leaf,ok.plain,ok.shape⟩
 
 private theorem inputs (h : ValueInputs.expand d = .ok r) (ok : PublicAt name want d) : PublicAt name want r := by
-  unfold ValueInputs.expand at h
-  obtain ⟨_,made,h⟩ := bind_ok h
-  obtain ⟨valid,_⟩ := stages made ok
-  simp only [pure_bind] at h
-  split at h
-  · cases h; exact valid
-  split at h <;> try contradiction
-  split at h <;> try contradiction
+  obtain ⟨_,made,more⟩ := ValueInputs.expansion h
+  have valid := stages made ok
+  rcases more with ⟨_,rfl⟩|⟨_,h⟩
+  · exact valid
   have ports_ := copied_ports h
   obtain ⟨_,_,h⟩ := bind_ok h
   cases h
@@ -101,7 +94,7 @@ private theorem map_public (spec : MapSpec) (name origin loc source : String) :
 
 private theorem recheck_inputs (h : ValueInputs.recheck d = .ok r) (ok : PublicAt name want d) : PublicAt name want r := by
   unfold ValueInputs.recheck at h
-  split at h <;> first | exact (stages h ok).1 | exact inputs h ok
+  split at h <;> first | exact stages h ok | exact inputs h ok
 
 private theorem Entry.seed (h : Entry d) (mode : Bool) :
     PublicAt d.name (ports (Admission.initialFrame mode d)) (Admission.initialFrame mode d) := by
