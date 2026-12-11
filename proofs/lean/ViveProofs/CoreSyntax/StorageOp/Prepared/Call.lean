@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Operands
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Literals
-import Vive.Core.Check.Elaboration.Calls
+import Vive.Core.Check.Elaboration.CallStages
 
 /-! Preparation of one call numbers source operands and materializes
     its discarded results, windows and temporary loans. An upgrade
@@ -32,23 +32,16 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
   obtain ⟨tokens,_,rest⟩ := bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := bind_ok rest
   have left : Allocated firstB := by
-    apply forIn_inv first (fun st => Allocated st.1) start
-    rintro ⟨token,formal⟩ _ ⟨builder,targets⟩ _ prior ok
-    dsimp only at ok
-    split at ok
-    · cases Except.ok.inj ok; exact prior
-    · obtain ⟨⟨tmp,t⟩,used,ok⟩ := bind_ok ok
-      obtain ⟨⟨places,n⟩,place,ok⟩ := bind_ok ok
-      cases Except.ok.inj ok
-      have mark := actual fields (literal prior used) place
-      exact mark
+    apply bindNames_keeps first Allocated start
+    exact fun prior used place => actual fields (literal prior used) place
   obtain ⟨ops,_,rest⟩ := bind_ok rest
   obtain ⟨types,_,rest⟩ := bind_ok rest
-  obtain ⟨⟨actuals,secondB,loans,drops,targets⟩,second,rest⟩ := bind_ok rest
-  have inner : Allocated secondB := by
-    apply forIn_inv second (fun st => Allocated st.2.1) left
-    rintro ⟨⟨operand,formal⟩,pos⟩ _ ⟨_,work,stored,ds,ns⟩ _ prior ok
-    dsimp only at ok prior
+  obtain ⟨filled,second,rest⟩ := bind_ok rest
+  simp only [materializeArgs,bind_pure] at second
+  have inner : Allocated filled.builder := by
+    apply forIn_inv second (fun st => Allocated st.builder) left
+    rintro ⟨⟨operand,formal⟩,pos⟩ _ args _ prior ok
+    dsimp only [CallArgs.push] at ok prior
     repeat' first
       | cases Except.ok.inj ok
         first
@@ -66,21 +59,9 @@ theorem call (fields : FieldsNamed p.records) (start : Allocated b)
       | split at ok
       | contradiction
   obtain ⟨finalB,third,rest⟩ := bind_ok rest
-  have final : Allocated finalB := by
-    apply forIn_inv third Allocated inner
-    intro token _ builder _ prior ok
-    dsimp only at ok
-    split at ok
-    · obtain ⟨i,_,ok⟩ := bind_ok ok
-      cases Except.ok.inj ok
-      exact modified prior _ _ _
-    · cases Except.ok.inj ok; exact prior
+  have final := rebindResults_keeps third Allocated inner (fun _ _ _ h => modified h _ _ _)
   obtain ⟨op,_,done⟩ := bind_ok rest
-  dsimp only at done
-  repeat' first
-    | cases Except.ok.inj done; exact final
-    | obtain ⟨_,_,done⟩ := bind_ok done
-    | split at done
-    | contradiction
+  cases Except.ok.inj done
+  exact final
 
 end ViveProofs.CoreSyntax.StorageOp.Prepared

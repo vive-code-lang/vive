@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.Homes
-import Vive.Core.Result.Lists
-import Vive.Core.Check.Elaboration.Calls
+import Vive.Core.Check.Elaboration.CallStages
 
 /-! Operand evaluation issues typed product homes before materializing
     temporary call slots. The table of shared descriptors addresses
@@ -74,12 +73,6 @@ theorem updated (xs : Array Slot) (n) (v) :
     frame (xs.modify n fun s => {s with origins := v}) = frame xs :=
   SlotNames.projected_modify xs n _ cell (fun _ => rfl)
 
-private theorem initialArg {b tmp : Builder} {d : Proc} (prior : Appends rs d.layoutSite ys (frame b.slots) plan b.plan)
-    (used : b.literal d site token = .ok (tmp,t))
-    (placed : PlaceOperands.actual rs d site tmp.toBuilder base formal copy = .ok (places,n)) :
-    Appends rs d.layoutSite ys (frame places.slots) plan places.plan :=
-  prior.trans ((literal used).trans (actual placed))
-
 set_option maxHeartbeats 800000 in
 theorem call (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) :
     Appends p.records d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
@@ -91,23 +84,17 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := bind_ok rest
   let ready (next : Builder) := Appends p.records d.layoutSite (frame b.slots) (frame next.slots) b.plan next.plan
   have left : ready firstB := by
-    apply forIn_inv first (fun st => ready st.1) (.refl _)
-    rintro ⟨token,formal⟩ _ ⟨builder,targets⟩ _ prior ok
-    dsimp only at ok
-    split at ok
-    · cases Except.ok.inj ok; exact prior
-    · obtain ⟨⟨tmp,t⟩,used,ok⟩ := bind_ok ok
-      obtain ⟨⟨places,n⟩,place,ok⟩ := bind_ok ok
-      cases Except.ok.inj ok
-      exact initialArg prior used place
+    apply bindNames_keeps first ready (.refl _)
+    exact fun prior used place => prior.trans ((literal used).trans (actual place))
   obtain ⟨ops,_,rest⟩ := bind_ok rest
   obtain ⟨types,_,rest⟩ := bind_ok rest
-  obtain ⟨⟨actuals,secondB,loans,drops,targets⟩,second,rest⟩ := bind_ok rest
-  have inner : Temps firstB.slots secondB.slots loans ∧ firstB.plan = secondB.plan := by
-    apply forIn_inv second (fun st => Temps firstB.slots st.2.1.slots st.2.2.1 ∧ firstB.plan = st.2.1.plan) ⟨.initial _,rfl⟩
-    rintro ⟨⟨operand,formal⟩,pos⟩ _ ⟨_,work,stored,ds,ns⟩ _ prior ok
+  obtain ⟨filled,second,rest⟩ := bind_ok rest
+  simp only [materializeArgs,bind_pure] at second
+  have inner : Temps firstB.slots filled.builder.slots filled.loans ∧ firstB.plan = filled.builder.plan := by
+    apply forIn_inv second (fun st => Temps firstB.slots st.builder.slots st.loans ∧ firstB.plan = st.builder.plan) ⟨.initial _,rfl⟩
+    rintro ⟨⟨operand,formal⟩,pos⟩ _ args _ prior ok
     obtain ⟨prior,parts⟩ := prior
-    dsimp only at ok prior
+    dsimp only [CallArgs.push] at ok prior
     repeat' first
       | cases Except.ok.inj ok
         refine ⟨?_,parts⟩
@@ -122,25 +109,15 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
       | split at ok
       | contradiction
   obtain ⟨finalB,third,rest⟩ := bind_ok rest
-  have same : frame finalB.slots = frame secondB.slots ∧ finalB.plan = secondB.plan := by
-    apply forIn_inv third (fun st => frame st.slots = frame secondB.slots ∧ st.plan = secondB.plan) ⟨rfl,rfl⟩
-    intro token _ builder _ prior ok
-    dsimp only at ok
-    split at ok
-    · obtain ⟨i,_,ok⟩ := bind_ok ok
-      cases Except.ok.inj ok
-      exact ⟨(updated builder.slots i _).trans prior.1,prior.2⟩
-    · cases Except.ok.inj ok; exact prior
+  have same : frame finalB.slots = frame filled.builder.slots ∧ finalB.plan = filled.builder.plan := by
+    apply rebindResults_keeps third (fun st => frame st.slots = frame filled.builder.slots ∧ st.plan = filled.builder.plan) ⟨rfl,rfl⟩
+    exact fun st i origins prior => ⟨(updated st.slots i origins).trans prior.1,prior.2⟩
   have final : ready finalB := by
     unfold ready
     rw [same.1,same.2,←inner.2]
     exact left.trans inner.1.valid
   obtain ⟨op,_,done⟩ := bind_ok rest
-  dsimp only at done
-  repeat' first
-    | cases Except.ok.inj done; exact final
-    | obtain ⟨_,_,done⟩ := bind_ok done
-    | split at done
-    | contradiction
+  cases Except.ok.inj done
+  exact final
 
 end Vive.Core.Check.Homes
