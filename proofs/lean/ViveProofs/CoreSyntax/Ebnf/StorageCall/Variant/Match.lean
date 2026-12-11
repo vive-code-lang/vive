@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Syntax.Variants
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Grammar
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Code
 
@@ -8,7 +9,7 @@ import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Code
     ordered arm script. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc Record Line Result)
-open Vive.Core.Syntax.Variants (alternatives matchValue)
+open Vive.Core.Syntax.Variants (matchValue)
 open Vive.Source (splitClause)
 open Header (Split splitClause_iff)
 open Physical.Nominal (Sections sections_iff)

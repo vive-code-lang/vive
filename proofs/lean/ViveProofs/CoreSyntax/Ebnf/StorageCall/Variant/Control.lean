@@ -8,7 +8,6 @@ import ViveProofs.CoreSyntax.Ebnf.StorageCall.Children.Typed
     A variant return injects the payload before the success exit. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc Record Line Result)
-open Vive.Core.Syntax.Variants (alternatives matchValue)
 open Vive.Source (splitClause)
 open Header (Split splitClause_iff)
 open Physical.Nominal (Sections sections_iff)
