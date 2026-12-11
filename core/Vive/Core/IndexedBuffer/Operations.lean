@@ -3,64 +3,42 @@ import Vive.BitMask.Pack
 
 namespace Vive.Core.IndexedBuffer
 
-/-- Look only at the next `count` positions. -/
-private def scan (used : Nat → Bool) (start : Nat) : Nat → Option Nat
+/-- Search an index interval from either end without materializing the positions. -/
+@[specialize] def findIndex? (used : Nat → Bool) (reverse : Bool) (start : Nat) : Nat → Option Nat
   | 0 => none
-  | n+1 => if used start then some start else scan used (start+1) n
+  | n+1 =>
+    let i := if reverse then start+n else start
+    if used i then some i else findIndex? used reverse (if reverse then start else start+1) n
 
-private theorem scan_some {used : Nat → Bool} {start count found : Nat}
-    (h : scan used start count = some found) :
-    start ≤ found ∧ found < start+count ∧ used found = true ∧
-      ∀ j, start ≤ j → j < found → used j = false := by
+theorem findIndex?_eq (used : Nat → Bool) (reverse : Bool) (start count : Nat) :
+    findIndex? used reverse start count =
+      (if reverse then (List.range' start count).reverse else List.range' start count).find? used := by
   induction count generalizing start with
-  | zero => simp [scan] at h
-  | succ count ih =>
-    cases first : used start with
-    | true =>
-      simp [scan, first] at h
-      subst found
-      exact ⟨by omega, by omega, first, fun j lo hi => by omega⟩
-    | false =>
-      simp [scan, first] at h
-      obtain ⟨lo, hi, yes, gap⟩ := ih h
-      refine ⟨by omega, by omega, yes, ?_⟩
-      intro j left right
-      by_cases atStart : j = start
-      · simpa [atStart] using first
-      · exact gap j (by omega) right
-
-private theorem scan_none {used : Nat → Bool} {start count : Nat}
-    (h : scan used start count = none) :
-    ∀ j, start ≤ j → j < start+count → used j = false := by
-  induction count generalizing start with
-  | zero => intros; omega
-  | succ count ih =>
-    cases first : used start with
-    | true => simp [scan, first] at h
-    | false =>
-      simp [scan, first] at h
-      intro j lo hi
-      by_cases atStart : j = start
-      · simpa [atStart] using first
-      · exact ih h j (by omega) (by omega)
+  | zero => cases reverse <;> rfl
+  | succ n ih =>
+    cases reverse
+    · cases h : used start <;> simp [findIndex?,List.range'_succ,ih,h]
+    · cases h : used (start+n) <;> simp [findIndex?,List.range'_concat,ih,h]
 
 /-- Return the first occupied slot in [start, limit), or limit if none exists. -/
 def findOccupied (cells : Array (Option α)) (start limit : Nat) : Nat :=
-  (scan (fun i => cells[i]?.join.isSome) start (min limit cells.size - start)).getD limit
+  (findIndex? (fun i => cells[i]?.join.isSome) false start (min limit cells.size - start)).getD limit
 
 theorem findOccupied_spec (cells : Array (Option α)) (start limit : Nat) :
     let i := findOccupied cells start limit
     (i = limit ∨ (start ≤ i ∧ i < min limit cells.size ∧ cells[i]?.join.isSome)) ∧
     ∀ j, start ≤ j → j < min i cells.size → cells[j]?.join.isSome = false := by
-  unfold findOccupied
-  cases found : scan (fun k => cells[k]?.join.isSome) start (min limit cells.size - start) with
+  simp only [findOccupied,findIndex?_eq,Bool.false_eq_true,↓reduceIte]
+  cases found : (List.range' start (min limit cells.size - start)).find? (fun k => cells[k]?.join.isSome) with
   | none =>
     simp only [Option.getD_none]
-    exact ⟨Or.inl (by trivial), fun j lo hi => scan_none found j lo (by omega)⟩
+    have gap := List.find?_range'_eq_none.mp found
+    exact ⟨Or.inl trivial, fun j lo hi => by simpa using gap j lo (by omega)⟩
   | some i =>
     simp only [Option.getD_some]
-    obtain ⟨lo,hi,used,gap⟩ := scan_some found
-    exact ⟨Or.inr ⟨lo,by omega,used⟩, fun j left right => gap j left (by omega)⟩
+    obtain ⟨used,inside,gap⟩ := List.find?_range'_eq_some.mp found
+    rw [List.mem_range'_1] at inside
+    exact ⟨Or.inr ⟨inside.1,by omega,used⟩, fun j lo hi => by simpa using gap j lo (by omega)⟩
 
 /-- A word of occupancy bits, padded with zeros beyond the end of the storage. -/
 def occupiedMask (cells : Array (Option α)) (start : Nat) : UInt64 :=

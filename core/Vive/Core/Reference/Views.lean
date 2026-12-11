@@ -42,13 +42,12 @@ private def matchesOctet (cells : Array Value) (atByte : Nat) (needle : UInt8) :
 
 def octetSearchIndex (cells : Array Value) (first stop : Nat) (needle : UInt8) (reverse : Bool) :
     Option Nat :=
-  let forward := List.range (stop - first)
-  (if reverse then forward.reverse else forward).find? (fun i => matchesOctet cells (first+i) needle)
+  IndexedBuffer.findIndex? (fun i => matchesOctet cells (first+i) needle) reverse 0 (stop - first)
 
 /-- Every result is inside the borrowed interval and selects the requested value. -/
 theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse = some i) :
     i < stop - first ∧ cells[first+i]? = some (.octet needle) := by
-  unfold octetSearchIndex at hit
+  rw [octetSearchIndex,IndexedBuffer.findIndex?_eq,← List.range_eq_range'] at hit
   have member := List.mem_of_find?_eq_some hit
   have matched := List.find?_some hit
   constructor
