@@ -48,13 +48,15 @@ def resolve (s : Frame.Script) : (rows : List (Coordinate × List String)) →
         return ⟨x::more.val, by simp [Index.syntax,x,more.property.1], List.forall_mem_cons.mpr ⟨⟨h,source⟩,more.property.2⟩⟩
       else throw "an index has a different lexical value"
 
-def prepare (store : Store) (p : Frame.Order.Program) (q : CheckedProc) :
+def prepare (store : Store) (checks : Frame.Lifetime.Checks p q) :
     Result {a // Prepared store p q a} := do
   let ⟨xs,written,known⟩ ← resolve p.script store.selectors
   match first : Capture.lookup p.script store.rhsFirst, ready : Capture.lookup p.script store.rhsReady,
       item : Capture.operand p.script store.item with
   | .ok lo,.ok hi,.ok (.reg result) =>
     let a := Assignment.mk xs ⟨lo,hi⟩ result
+    letI := checks.available
+    letI := checks.phases
     if timed : a.phases.Valid p then
       if kept : ∀ i ∈ xs, i.value.Valid p q hi then
         return ⟨a,written,first,ready,item,timed,fun i mem => ⟨known i mem,kept i mem⟩⟩

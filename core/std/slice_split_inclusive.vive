@@ -20,7 +20,7 @@ fn slice_split_inclusive_size_hint<T> data edit it -> low high
     high = end - first
     select.nz low high 1 0
 
-private fn inclusive_start<T> data take it take back -> scan ! it back
+private fn inclusive_start<T> data take it back -> scan ! it back
   with move it as ..
     if first != end
       last = end - 1

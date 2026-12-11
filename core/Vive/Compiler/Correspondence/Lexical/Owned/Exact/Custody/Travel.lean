@@ -37,7 +37,7 @@ theorem Situated.enter {a : Location σ} (pos : Situated ctx entry a ks)
     (site : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z))
     (prep : prepareCall a.slots args ws = .ok (some (xs,parents))) (found : Machine.findProc g name = .ok q)
     (local_ : q.decl.nativeLeaf.isSome = false) :
-    Situated ctx (.start name xs a.mem a.host) (.start name xs a.mem a.host q) (Provider.save a.frame args parents y z :: ks) := by
+    Situated ctx (.start name xs a.mem a.host) (.start name xs a.mem a.host q) (a.frame.save args parents y z :: ks) := by
   have pre := pos.now.next (.ordinary (Marked.stepCall site prep found local_))
   exact ⟨⟨q,pre⟩,pre⟩
 
@@ -45,7 +45,7 @@ theorem Situated.reserve {a : Location σ} (pos : Situated ctx entry a ks) (cred
     (site : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z))
     (prep : prepareCall a.slots args ws = .ok (some (xs,parents))) (found : Machine.findProc g name = .ok q)
     (local_ : q.decl.nativeLeaf.isSome = false) :
-    reserved entry ⟨a.expose p,.procedure name,xs⟩ = stock (Provider.save a.frame args parents y z) :=
+    reserved entry ⟨a.expose p,.procedure name,xs⟩ = stock (a.frame.save args parents y z) :=
   reserved_data credit pos.start (pos.enter site prep found local_).now
 
 theorem Situated.reply {a : Location σ} (pos : Situated ctx entry a ks)

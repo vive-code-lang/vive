@@ -67,14 +67,9 @@ theorem failed : Ensures P (throw msg) := ensures_throw _
 theorem with_result {f : α → Result β} {action : Result α}
     (step : ∀ x, action = .ok x → Ensures P (f x)) : Ensures P (action >>= f) := ensures_bind.mpr step
 
-theorem unchanged (good : Ensures (Edited c op s) success) :
-    Ensures (Both c op s) (do return (← success,s)) := by
-  apply with_result
-  intro v h
-  unfold Ensures at good
-  exact out ⟨good v h,.refl⟩
-
-theorem identical : Ensures (Both c op s) (pure (s,s)) := out ⟨.refl,.refl⟩
+/-- A check may refuse, but cannot change the result of the following action. -/
+theorem after_check {check : Result Unit} {next : Result α} (h : Ensures post next) :
+    Ensures post (check >>= fun _ => next) := with_result fun _ _ => h
 
 theorem through {v : Result α} {f : α → Result β} (h : Ensures mid v)
     (next : ∀ x, mid x → Ensures post (f x)) : Ensures post (v >>= f) := by
@@ -82,6 +77,22 @@ theorem through {v : Result α} {f : α → Result β} (h : Ensures mid v)
   intro x hit
   unfold Ensures at h
   exact next x (h _ hit)
+
+theorem unchanged (good : Ensures (Edited c op s) success) :
+    Ensures (Both c op s) (do return (← success,s)) :=
+  through good fun _ edit => out ⟨edit,.refl⟩
+
+theorem unchanged_result {success : Result Live} (h : Ensures (· = v) success) :
+    Ensures (· = (v,s)) (do return (←success,s)) :=
+  through h (fun _ eq => out (congrArg (·,s) eq))
+
+theorem set_same_comm (s : Live) (i j : Nat) (v : SlotState) :
+    (s.setIfInBounds i v).setIfInBounds j v = (s.setIfInBounds j v).setIfInBounds i v := by
+  by_cases ne : i = j
+  · rw [ne]
+  exact Array.setIfInBounds_comm _ _ ne
+
+theorem identical : Ensures (Both c op s) (pure (s,s)) := out ⟨.refl,.refl⟩
 
 def Holds (P : α → Prop) : ForInStep α → Prop
   | .done x | .yield x => P x

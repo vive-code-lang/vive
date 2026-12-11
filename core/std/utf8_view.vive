@@ -698,7 +698,7 @@ private fn feed edit text val start count reverse -> offset
 
 arithmetic wrapping
 
-private fn step edit text edit iter val reverse -> item
+private fn step edit text iter val reverse -> item
   let offset byte
   unpack iter ..
   guard front < back else empty

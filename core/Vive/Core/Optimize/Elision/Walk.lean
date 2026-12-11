@@ -8,13 +8,9 @@ open Loops.Incoming (length length_congr)
 def Row.Holds (row : Row) (s : Slots) := ∀ g ∈ row, 0 ≤ g.eval (values s)
 
 theorem Row.consequence (trueAt : Row.Holds row s) (used : row.entails g) : 0 ≤ g.eval (values s) := by
-  rcases Bool.or_eq_true_iff.mp used with trivial_|known
-  · exact Form.obvious_sound (bounded s) trivial_
-  · obtain ⟨f,member,fit⟩ := List.any_eq_true.mp known
-    obtain ⟨offset,terms⟩ := Bool.and_eq_true_iff.mp fit
-    have same := beq_iff_eq.mp terms
-    have lo := of_decide_eq_true offset
-    have prior := trueAt f member
+  rcases Row.entails_iff.mp used with obvious | ⟨f,member,lo,same⟩
+  · exact Form.obvious_sound (bounded s) obvious
+  · have prior := trueAt f member
     unfold Form.eval at *
     rw [same] at prior
     omega

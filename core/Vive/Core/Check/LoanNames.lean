@@ -1,12 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.SlotNames
 import Vive.Core.DeferredIndex
+import Vive.SourceSlots.Names
 
 /-! A procedure's named lenders and projections are resolved in
     declaration order at entry, transfers and returns. -/
 namespace Vive.Core.Check
 
 abbrev LoanReader := LoanOrigin String → Result (LoanOrigin Nat (Option Nat))
+
+def resultLabel (slot : Slot) : String :=
+  if slot.name == SourceSlots.anonymousResult then s!"result of type {slot.ty.spelling}"
+  else s!"result '{slot.name}'"
+
+def wrongOrigin (slot : Slot) (origins : LoanOrigin String) : String :=
+  s!"reference {resultLabel slot} must derive from '{String.intercalate "|" origins.roots}'"
 
 def declaredLoan (d : Proc) (origins : LoanOrigin String) : Result (LoanOrigin Nat (Option Nat)) :=
   origins.mapM (slotIndex d) (fun _ => none)

@@ -33,7 +33,7 @@ private theorem nextAt {finish : Nat → Result (Stop × Memory)} (edge : advanc
 theorem WordPath.exec_return (path : WordPath mapper pc ops) (evaluated : WordPath.eval ops slots = .ok out)
     (program : Checked) (policy : RunPolicy) (k : Continuation) (stack : List Continuation) (mem : Memory) :
     ∃ n, ∀ fuel, exec program policy (fuel+n) ⟨mapper,pc,slots⟩ (k :: stack) mem =
-      exec program policy fuel {k.caller with pc := k.yes, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents out)} stack mem := by
+      exec program policy fuel (k.resume true out) stack mem := by
   induction path generalizing slots with
   | done atPC =>
     simp [WordPath.eval,pure,Except.pure] at evaluated
@@ -92,7 +92,7 @@ theorem physicalLane (view : ByteView) (m : Memory) (start j : Nat) (layout : By
 
 theorem returnUnchanged {mapper : CheckedProc} (atPC : mapper.code[pc]? = some (.ret true)) (k : Continuation) :
     advance program policy ⟨mapper,pc,slots⟩ (k :: stack) m =
-      .ok (.next {k.caller with pc := k.yes, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents slots)} stack m) := by
+      .ok (.next (k.resume true slots) stack m) := by
   simp [advance,atPC,pure,Except.pure,bind,Except.bind]
 
 /-- Two scalar operations on the checked graph implement the complete
@@ -150,7 +150,7 @@ theorem ShiftMask.exec_return (q : ShiftMask mapper) (k : Continuation)
     let result := (.band : Bin).eval ((.shr : Bin).eval sample shift) 255
     let outSlots := inSlots.set! 0 (some (.word result))
     exec program policy (fuel+3) ⟨mapper,0,inSlots⟩ (k :: stack) m =
-      exec program policy fuel {k.caller with pc := k.yes, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents outSlots)} stack m := by
+      exec program policy fuel (k.resume true outSlots) stack m := by
   dsimp only
   let s : Slots := #[some (.word sample),some (.word shift)] ++ tail
   let middle := s.set! 0 (some (.word ((.shr : Bin).eval sample shift)))
@@ -167,7 +167,7 @@ theorem ShiftMask.exec_return (q : ShiftMask mapper) (k : Continuation)
     have literal : readArg middle (.lit 255) = .ok 255 := rfl
     rw [← overwrite]
     simp [advance,q.mask,runOp,r2,literal,projected,bind,Except.bind,pure,Except.pure]
-  have ret : advance program policy ⟨mapper,q.returnPC,out⟩ (k :: stack) m = .ok (.next {k.caller with pc := k.yes, slots := restoreArgs k.caller.slots k.args (restoreParents k.parents out)} stack m) := by
+  have ret : advance program policy ⟨mapper,q.returnPC,out⟩ (k :: stack) m = .ok (.next (k.resume true out) stack m) := by
     simp [advance,q.ret,bind,Except.bind,pure,Except.pure]
   change exec program policy (fuel+3) ⟨mapper,0,s⟩ (k :: stack) m = _
   simp only [exec,first,mask,ret,bind,Except.bind]
@@ -224,9 +224,7 @@ theorem ShiftMask.exec_guarded_mapper (projection : ShiftMask mapper) (layout : 
     let result := slots.set! 0 (some (.word byte.toUInt64))
     exec program policy (fuel+3) ⟨mapper,0,slots⟩ (k :: stack) m =
       exec program policy fuel
-        { k.caller with
-          pc := k.yes
-          slots := restoreArgs k.caller.slots k.args (restoreParents k.parents result) } stack m := by
+        (k.resume true result) stack m := by
   dsimp only
   let j := (selector >>> 3).toNat
   have index : j = selector.toNat / 8 := by

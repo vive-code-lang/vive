@@ -25,13 +25,13 @@ private theorem reaching (run : Marked.Observes p policy oracle q pc s m h calls
   | call fetch pre target local_ _ _ child tail =>
     have arrived := reached.next (.ordinary (Marked.stepCall fetch pre target local_))
     obtain ⟨_,ret,last⟩ := child arrived rfl
-    exact tail (last.next (.ordinary (by simp [advance,ret,Marked.History.resumeFrame,pure,Except.pure]))) complete
+    exact tail (last.next (.ordinary (by simp [advance,ret,pure,Except.pure]))) complete
 
 theorem resumed (body : Marked.History p policy oracle q pc s m h calls ok out n k)
     (reached : Prefix p policy oracle root args mem state ⟨q,pc,s⟩ (c :: stack) m h) :
-    Prefix p policy oracle root args mem state (Marked.History.resumeFrame c ok out) stack n k := by
+    Prefix p policy oracle root args mem state (c.resume ok out) stack n k := by
   obtain ⟨_,ret,last⟩ := reaching body reached rfl
-  exact last.next (.ordinary (by simp [advance,ret,Marked.History.resumeFrame,pure,Except.pure]))
+  exact last.next (.ordinary (by simp [advance,ret,pure,Except.pure]))
 
 end Vive.Compiler.Correspondence.Lexical.Owned
 

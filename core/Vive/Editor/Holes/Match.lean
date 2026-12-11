@@ -13,6 +13,7 @@ structure Peer where
   worker : CheckedProc
   call : Surface.Frame.Callable
   value? : Option Edits.Value
+  emptyValue : Bool
 
 /-- Shared by every hole and completion in the snapshot. -/
 structure Context where
@@ -123,7 +124,7 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   for use in ctx.program.requirements.getD q.decl.name [] do
     let residual ← (caller.forward ctx.requirements ⟨q.decl.name,use⟩).toOption
     obligations := obligations ++ residual
-  let text := peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
+  let text := if peer.emptyValue then "..0" else peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
     let call := JsonOutput.object <| callInfo ctx.program.checked ctx.effects q ts bindings

@@ -23,7 +23,7 @@ theorem wrap {w : Window} (callee : Target p) (body : Body q (naturalBody callee
     ∃ n, Returns p pol n (Machine.frame q (w.args w.initial)) m ok (w.args ys) after := by
   let b := w.bank w.initial Bank.empty
   let packedPolicy := b.set 3 (some defaultPolicy)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (s := b) (n := 5) ?_ rfl
   refine At.advance (body.site 0) (ok := true) (after := m) (t := packedPolicy) rfl ?_
   refine At.advance (body.site 1) (ok := true) (after := m) (t := packedPolicy.set 4 w.policyRef) ?_ ?_

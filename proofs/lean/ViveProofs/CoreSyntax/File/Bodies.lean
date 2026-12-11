@@ -10,7 +10,7 @@ open Rows (Cursor Row)
 open Bodies (Context State)
 open Header (bind_iff)
 
-def Local (ctx : Context) (r : Row) := ∀ c, Bodies.directive ctx.interfaces r c ctx.surfaceNotes = none
+def Local (ctx : Context) (r : Row) := ∀ c, Bodies.directive ctx.headers ctx.interfaces r c ctx.surfaceNotes = none
 
 theorem requirePlain_iff (ctx : Context) (first stop : Nat) :
     ctx.requirePlain first stop = .ok () ↔

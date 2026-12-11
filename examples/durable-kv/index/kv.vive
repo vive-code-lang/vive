@@ -19,19 +19,20 @@ pub fn init() -> data:Index {
   data = Index(move rows, 0);
 }
 
+signature Query(packet:bytes, take key:codec.Utf8Key@packet);
+
 // The result borrows the stored value. The caller can release the query
 // immediately and must finish reading the value before editing the index.
-pub fn get(data:&Index, packet:bytes, take key:codec.Utf8Key@packet)
-    -> payload:&buffer<u8>@data, revision:word {
-  invoke codec.key_bytes(packet,key,query)?;
+pub fn get(data:&Index, ..Query) -> payload:&buffer<u8>@data, revision:word {
+  query := codec.key_bytes(..)?;
   rows = &data.rows;
   invoke table.borrow_bytes(rows,query,row)?;
   payload = &row.value;
   revision = row.revision;
 }
 
-pub fn put(edit data:Index, packet:bytes, take key:codec.Utf8Key@packet, src:bytes) {
-  invoke codec.key_bytes(packet,key,query)?;
+pub fn put(edit data:Index, ..Query, src:bytes) {
+  query := codec.key_bytes(..)?;
   next = data.sequence + 1;
   invoke byte_buffer_copy(src,value)?;
   using on fail row:Row = Row(next,move value);
@@ -39,8 +40,8 @@ pub fn put(edit data:Index, packet:bytes, take key:codec.Utf8Key@packet, src:byt
   data.sequence = next;
 }
 
-pub fn erase(edit data:Index, packet:bytes, take key:codec.Utf8Key@packet) {
-  invoke codec.key_bytes(packet,key,query)?;
+pub fn erase(edit data:Index, ..Query) {
+  query := codec.key_bytes(..)?;
   next = data.sequence + 1;
   invoke table.take_bytes<Row>(data.rows,query,old)?;
   drop(old);

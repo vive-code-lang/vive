@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Memo
+import Vive.Compiler.Package.Product
 import Vive.Surface.Package.Prepared
 
 /-! An admitted image and its retained source inputs. -/

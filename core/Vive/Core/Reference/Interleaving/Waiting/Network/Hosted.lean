@@ -31,9 +31,8 @@ private theorem activity {w : World} {a : Activation} (live : Ready plan id w.pr
 private theorem selects :
     Observes plan id cfg (Suspends driver) (fun x : World × σ => x.1.protocols) (Hosted.select driver p cfg policy permit) := by
   rintro a ⟨w,h⟩ d q t ⟨v,after⟩ live ran
-  cases Hosted.select_step ran with
-  | refused site optional _ => exact ordinaryVisit live (Hosted.refusedFork (policy := policy) site optional)
-  | advanced _ event => exact activity live event
+  obtain ⟨_,event⟩ := (Hosted.select_step ran).activity
+  exact activity live event
 
 theorem hosted {w : World × σ} (ready : Ready plan id w.1.protocols d q t) (live : ongoing t)
     (ran : Hosted.step driver p cfg policy tick w t allow = .ok (u,v)) :

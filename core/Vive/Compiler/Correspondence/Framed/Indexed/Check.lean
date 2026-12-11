@@ -79,7 +79,7 @@ def Store.Valid (s : Store) (p : Frame.Order.Program) (q : CheckedProc) :=
 
 private def check (p : Frame.Order.Program) (q : CheckedProc) (x : Store) (table : Sites p q) :
     Result (PLift (x.Valid p q)) := do
-  let a ← prepare x p q
+  let a ← prepare x table.checks
   let code ← Views.check x p q a.val table
   let one ← Edits.direct x p q a.val table
   let nested ← Edits.Nested.check x p q a.val table

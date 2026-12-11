@@ -81,6 +81,7 @@ def main():
             assert json.loads(actual) == expected, actual
         braced = "pub fn echo(x:word) -> :word {\n  return x;\n}\n"
         reject(path, braced, "module name;")
+        reject(path, "fn f() -> :word\n  return 3;\n", ":2:11: S_SYNTAX: unexpected ';'")
         path.write_text("module dimensions;\n" + braced)
         actual = subprocess.check_output([VIVE, "run", path, "echo", "7"])
         assert json.loads(actual) == {"status": "ok", "result": 7}

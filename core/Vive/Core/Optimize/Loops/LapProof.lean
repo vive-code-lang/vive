@@ -20,9 +20,7 @@ theorem Advances.follow (changes : Advances p index stop pcs delta)
     cases ran with
     | step raw rest =>
       obtain ⟨ok,member,_,effect⟩ := FixedGroups.raw_edge raw
-      obtain ⟨e,_,same⟩ := one.atEdge member
-      have advanced := (effect read e).2
-      rw [same] at advanced
+      have advanced := (effect read ⟨_,_,one.atEdge member⟩).2
       simpa [UInt64.add_assoc] using ih rest advanced
 
 theorem Runs.kept (ran : Runs p policy stop pcs entry final) (stable : keeps p slot stop pcs = true) :

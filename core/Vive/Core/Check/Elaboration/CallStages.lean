@@ -51,7 +51,7 @@ structure Retained (b c : Builder) : Prop where
 theorem literal_keeps {b : Builder} (ok : b.literal d site token = .ok pair) : Retained b pair.1 := by
   simp only [Builder.literal,pure_bind] at ok
   split at ok <;> obtain ⟨v,_,ok⟩ := bind_ok ok
-  · generalize ByteLiterals.bind b.byteLiterals v site.location = bound at ok
+  · generalize b.byteLiterals.bind v site.location = bound at ok
     obtain ⟨_,_⟩ := bound
     split at ok <;> cases Except.ok.inj ok <;> exact ⟨rfl,rfl,rfl,rfl⟩
   cases v

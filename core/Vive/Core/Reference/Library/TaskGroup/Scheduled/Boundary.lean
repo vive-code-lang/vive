@@ -48,7 +48,7 @@ private def fill (here : q.code[pc]? = some (.step (.destination (.fill v i j)) 
     · obtain ⟨a,b,c⟩ := Lane.fillPacket (s := s) e v i j
       rw [a,b,c]; exact sel
     · obtain ⟨a,b,c⟩ := Lane.reads sel
-      simp [observe,instruction,Interleaving.CallTree.portable,a,b,c]
+      dsimp only [observe,instruction]; rw [a,b,c]; rfl
     · apply jump back
       change Eval _ _ _ _ ⟨q,y,((e.slots s).set! i none).set! j none⟩ xs tag out at rest
       rw [Lane.frameRestored (v := v) e vacant shape] at rest

@@ -96,6 +96,15 @@ structure Certificate (left right : Checked) (root : String) where
   rootMem : root ∈ names
   lookup : ∀ n ∈ names, Covered left right names n
 
+/-- The two selected root procedures have the body alignment checked by this certificate. -/
+theorem Certificate.rootBody (cert : Certificate p q root)
+    (left : p.findProc? root = some a) (right : q.findProc? root = some b) :
+    Body p q cert.names a b := by
+  obtain ⟨_,_,before,after,body⟩ := cert.lookup root cert.rootMem
+  cases Option.some.inj (before.symm.trans left)
+  cases Option.some.inj (after.symm.trans right)
+  exact body
+
 def certifyNames (left right : Checked) (names : List String) (root : String) :
     Result (Certificate left right root) := do
   if h : root ∈ names then

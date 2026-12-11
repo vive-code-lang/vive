@@ -30,7 +30,7 @@ structure Written (text : String) (ctx : Context) (r : Row) (s : State) (i : Nat
   shapes : s.blocks.shapes = item.2.2
   tokens : ∃ raw, Block text ctx.path r raw ∧ item.2.1 = privateTokens ctx.sites raw
 
-private theorem current (hit : directive interfaces row decl flag = some (.surface d)) :
+private theorem current (hit : directive headers interfaces row decl flag = some (.surface d)) :
     (decl = some d ∧ d.procedure.isSome = true ∧ d.body.isEmpty = true) ∧ ¬d.isTypedAssembly := by
   cases decl <;> simp only [directive,Id.run,pure_bind] at hit
   all_goals repeat' first | split at hit | cases hit

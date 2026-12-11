@@ -79,14 +79,14 @@ arithmetic wrapping
 
 namespace md5
 
-private fn zero edit dst edit at, stop
+private fn zero edit dst at, stop
   while at < stop
     bytes.store dst at 0 ?
     at++
 
 # Leaves pos at the next input byte. Only partial blocks enter the state
 # buffer; complete unbuffered blocks are consumed in the original view.
-private fn copy edit dst edit at, src edit pos count
+private fn copy edit dst at, src edit pos count
   while count
     bytes.load byte src pos ?
     bytes.store dst at byte ?

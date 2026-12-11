@@ -40,7 +40,7 @@ private def parallel (l : Layout) (extend : Callback.Workers.Parser.Extension) (
   guard (text.startsWith "typedef struct {")
   let parts ← (text.splitOn "\n\n").mapM Scalar.Lexer.functionTokens
   let tokens := parts.flatten
-  let (helpers,body) ← trampolines tokens.length tokens
+  let (helpers,body) ← trampolines tokens
   Callback.Workers.Parser.fromTokens l body fun vs frame =>
     let launch := fork helpers (vars vs) frame
     some <| match extend vs frame with

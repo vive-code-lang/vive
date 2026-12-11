@@ -53,7 +53,7 @@ structure Arg where
   mem : Memory
   policy : RunPolicy
 def unary (f : UInt64 → UInt64) (r : Arg) : Requirement :=
-  ⟨StructuralKeys.Fold.unary r.value,r.mem,r.policy,StructuralKeys.Owned.output true (StructuralKeys.Fold.unary (f r.value)) r.mem⟩
+  ⟨StructuralKeys.Fold.unary r.value,r.mem,r.policy,Post.exact true (StructuralKeys.Fold.unary (f r.value)) r.mem⟩
 def verified (h : Unary p q f) : Verified (unary f) p q := ⟨by
   intro r
   obtain ⟨n,run_⟩ := h r.policy r.mem r.value

@@ -45,7 +45,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
   obtain ⟨_,b,a,i,hit,ran,res⟩ := Find.worker (m:=m) (pol:=pol) g.findJob x ok
   rw [←res.happens]
   let u := (Bank.empty.set 0 (some v.object)).set 1 (some x.needle)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   have initial := Traversal.initialSlots (n:=3) (args x none) u rfl (by
     intro j h; simp [u,Bank.set,Bank.empty,show 0≠j by omega,show 1≠j by omega]) 12
   refine Produces.start g.body (n:=15) (s:=u) ?_ initial
@@ -91,7 +91,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
     ∃ n, Returns p pol n (Machine.frame q (args x none)) m true (args x (word (tag x.rank.isSome))) m := by
   obtain ⟨_,run_⟩ := Has.worker (pol:=pol) (m:=m) g.containsJob x ok
   let ans := word (tag x.rank.isSome)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (some (.record [v.object]))).set 1 (some x.needle)) ?_ rfl
   refine Records.unpack (g.body.site 0) [v.object] rfl ?_
   refine At.call g.contains (g.body.site 1) (·.set 2 ans) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_

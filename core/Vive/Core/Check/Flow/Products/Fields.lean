@@ -18,9 +18,7 @@ theorem field_sources (all_ : ∀ i ∈ ids, Supplied g s op i)
     (other : ∀ i, (i,SlotState.live) ∉ xs) : AccessFacts.Sources g s op := by
   rintro ⟨role,i⟩ mem write
   cases role <;> try contradiction
-  have seen : (i,SlotState.live) ∈ Typing.changes op (fun _ => .live) .vacant := by
-    rw [Typing.changes_roles,List.mem_filterMap]
-    exact ⟨(.write,i),mem,rfl⟩
+  have seen := Typing.write_edit mem
   rw [shape,List.mem_append] at seen
   have known := seen.resolve_right (other i)
   have here : i ∈ ids := by simpa [Typing.group] using known

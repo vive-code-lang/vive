@@ -126,7 +126,7 @@ partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
       let some path ← indexedPath? base | return none
       pure path
   let shapes := (← get).shapes
-  let some (kind,elem) := shapes.indexed? path.ty | return none
+  let some (kind,elem) := (← get).calls.indexedElement? shapes path.ty | return none
   unless path.steps.isEmpty || kind == "array" || residentStore kind do return none
   let some ty ← liftM (shapes.residentField? elem fields (← get).calls.byteProperty) | return none
   return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}

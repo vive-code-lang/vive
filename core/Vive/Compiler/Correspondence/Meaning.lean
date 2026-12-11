@@ -63,76 +63,29 @@ theorem action_resolved (done : action k src linked names i raw pc ins = some a)
   · obtain ⟨_, _, rfl⟩ := Recipe.invoked done
     exact ⟨ready, rfl⟩
 
-private theorem materialized (done : materialize raw.code pc (Context.expansion c i raw pc ins) = .ok a) : a.Resolved := by
-  cases eq : Context.expansion c i raw pc ins <;> simp only [eq, materialize] at done
-  · repeat' split at done
-    all_goals first | contradiction | cases done; exact ⟨by simp, True.intro⟩
-  · cases done
-    exact action_resolved eq
-
-private theorem indexed {xs : Array α} {ys : Array β} {f : Nat → α → Result β} {P : β → Prop}
-    (done : xs.mapIdxM f = .ok ys) (keeps : ∀ i x y, f i x = .ok y → P y) : ∀ y ∈ ys.toList, P y := by
-  have list : xs.toList.mapIdxM f = .ok ys.toList := by rw [← Array.toList_mapIdxM, done]; rfl
-  suffices ∀ (xs : List α) (acc : Array β), (∀ y ∈ acc.toList, P y) →
-      List.mapIdxM.go f xs acc = .ok ys.toList → ∀ y ∈ ys.toList, P y from this _ #[] (by simp) list
-  intro items
-  induction items with
-  | nil => intro acc valid same; rw [← Except.ok.inj same]; exact valid
-  | cons head tail ih =>
-    intro acc valid done
-    obtain ⟨v, first, rest⟩ := Result.bind_ok done
-    apply ih (acc.push v) _ rest
-    simp only [Array.push_toList, List.forall_mem_append, List.forall_mem_singleton]
-    exact ⟨valid,keeps _ _ _ first⟩
-
 def Instructions (code : Array Instr) := ∀ i ∈ code.toList, Resolved i
 
-private theorem Instructions.push (h : Instructions xs) (ok : Resolved i) : Instructions (xs.push i) := by
-  simp only [Instructions, Array.push_toList, List.forall_mem_append, List.forall_mem_singleton]
-  exact ⟨h,ok⟩
-
-private theorem scan {f : α → σ → Id (ForInStep σ)} (P : σ → Prop)
-    (done : forIn (m := Id) xs init f = result) (start : P init)
-    (keeps : ∀ x ∈ (xs : List α), ∀ s, P s → ∃ t, f x s = .yield t ∧ P t) : P result := by
-  induction xs generalizing init with
-  | nil => cases done; exact start
-  | cons x xs ih =>
-    obtain ⟨t,eq,next⟩ := keeps x List.mem_cons_self _ start
-    rw [List.forIn_cons,eq] at done
-    exact ih done next (fun y hy => keeps y (List.mem_cons_of_mem _ hy))
-
-private def Placed (xs : Array (Nat × Instr)) := Instructions (xs.map Prod.snd)
-
-private theorem Placed.push (h : Placed xs) (ok : Resolved i) : Placed (xs.push (pc,i)) := by
-  unfold Placed at *
-  simpa using Instructions.push h ok
-
-private def Both (s : MProd (Array (Nat × Instr)) (Array (Nat × Instr))) := Placed s.1 ∧ Placed s.2
-
 theorem assemble_resolved (all_ : ∀ a ∈ steps.toList, Action.Resolved a) : Instructions (assemble steps) := by
-  simp only [assemble, layout, ← Array.forIn_toList, pure_bind]
-  generalize run : forIn (m := Id) steps.toList _ _ = batch
-  have valid : Both batch := by
-    apply scan Both run (by simp [Both, Placed, Instructions])
-    intro a member s prev
-    have ready := all_ a member
-    obtain ⟨pre,last⟩ := a
-    cases pre with
-    | nil => exact ⟨_,rfl,prev.1.push ready.2,prev.2⟩
-    | cons op later =>
-      have first := List.forall_mem_cons.mp ready.1
-      refine ⟨_,rfl,prev.1.push first.1,Placed.push ?_ ready.2⟩
-      apply scan Placed rfl prev.2
-      exact fun x mem b prior => ⟨_,rfl,prior.push (first.2 x mem)⟩
-  obtain ⟨entries,extras⟩ := batch
-  change Instructions ((entries ++ extras).map Prod.snd)
-  simp only [Array.map_append, Instructions, Array.toList_append, List.forall_mem_append]
-  exact valid
+  intro ins member
+  rw [assemble,Array.toList_map] at member
+  obtain ⟨row,inside,rfl⟩ := List.mem_map.mp member
+  obtain ⟨act,hit,source⟩ := layout_source inside
+  have resolved := all_ act (Array.mem_toList.mpr (Array.mem_of_getElem? hit))
+  rcases source with last | ⟨op,pre,_,step⟩
+  · rw [last]; exact resolved.2
+  · rw [step]; exact resolved.1 op pre
 
 theorem Original.instructions (original : Original c i raw q) : Instructions q.code := by
   obtain ⟨steps, made, _, code⟩ := original.assembled
   rw [code]
-  exact assemble_resolved (indexed made (fun _ _ _ run => materialized run))
+  apply assemble_resolved
+  intro act inside
+  obtain ⟨pc,hit⟩ := List.mem_iff_getElem?.mp inside
+  rw [expand_exact made,Array.getElem?_toList,Array.getElem?_mapIdx] at hit
+  obtain ⟨ins,_,rfl⟩ := Option.map_eq_some.mp hit
+  cases h : c.expansion i raw pc ins with
+  | some a => exact action_resolved h
+  | none => exact ⟨by simp [placeholder],True.intro⟩
 
 theorem Validation.instructions (cert : Validation src linked graph names root)
     (helpers : ∀ q ∈ cert.keys.library.procs, Instructions q.code) (member : a ∈ cert.meaning.procs) :

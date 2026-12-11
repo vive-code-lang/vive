@@ -91,7 +91,7 @@ def compact : Value → Value
   | v => v
 
 /-- Count source instances and the bodies retained after specialization. -/
-private def instanceClosure (graph : Checked) (named : List (ProcInstance × String)) : Value :=
+private def instanceClosure (graph : Checked) (named : InstanceNames.Rows) : Value :=
   let result := proved
     ["ViveProofs.Packages.Instances.query", "ViveProofs.Packages.Instances.native",
      "ViveProofs.Packages.Instances.combined", "Vive.Core.CheckedProc.callSites_iff",
@@ -175,13 +175,13 @@ def EntryReader.read (r : EntryReader) (brief : Bool) (q : CheckedProc) : Result
     return object (label ++ [("workers",encode graph.procs.length),
       ("proofs",object (proofs.map fun (k,v) => (k,compact v)))])
   let concrete := d.params.isEmpty && !d.isMethod
-  let names := Std.HashMap.ofList (named.map fun (i,n) => (n,i.spelling))
+  let names := InstanceNames.originals named
   let checked := if d.nativeLeaf.isSome || d.isMethod then ["declaration and signature"]
     else ["slot types and occupancy", "loans and access", "exit and disposal obligations",
           "call effects and type requirements", "protocol grants"]
   let bodies := graph.procs.map fun worker =>
     object [("procedure",encode worker.decl.name),("location",encode worker.decl.location),
-            ("instance",encode (names.getD worker.decl.name worker.decl.name))]
+            ("instance",encode (names.get worker.decl.name).spelling)]
   return object <| label ++ [("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
     ("checked",encode checked),("proofs",object proofs),
     ("nativeTrust",← nativeTrust graph)]

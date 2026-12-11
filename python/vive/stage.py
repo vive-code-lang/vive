@@ -17,6 +17,24 @@ def _dep(path: Path) -> str:
             .replace(" ", "\\ ").replace(":", "\\:"))
 
 
+def _source_inputs(paths):
+    """Timestamp-based builds follow symlinks. Watch each link for replacement too."""
+    pending = list(map(Path, paths))
+    yield from pending
+    seen = set()
+    while pending:
+        path = pending.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        pending.append(path.parent)
+        if path.is_symlink():
+            yield path.parent
+            target = Path(os.path.abspath(path.parent / path.readlink()))
+            yield target
+            pending.append(target)
+
+
 def _cmake(name: str, paths: list[str]) -> str:
     entries = "".join(f'  "${{CMAKE_CURRENT_LIST_DIR}}/{path}"\n' for path in paths)
     return f"set({name}\n{entries})\n"
@@ -53,7 +71,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         units, runtime = report["units"], report["runtime"]
         exports = report["unit_exports"]
         inputs.extend((tools / "packages").glob("*.py"))
-    inputs.extend(map(Path, report["sources"]))
+    inputs.extend(_source_inputs(report["sources"]))
 
     for path in [*vive.runtime.glob("*.h"), *(vive.runtime / name for name in runtime)]:
         inputs.append(path)

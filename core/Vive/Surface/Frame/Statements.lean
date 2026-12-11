@@ -266,6 +266,11 @@ mutual
       openPlace contents
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
     else if t.text == "{" then block
+    else if t.text == ";" then
+      -- Indented layout stamps the inserted delimiter at the start of its line.
+      let prev := cursor.tokens[cursor.pos-1]!
+      let at_ := if prev.text == ";" && prev.line == t.line && prev.column > t.column then prev else t
+      problem at_ "unexpected ';'. End an indented statement at the newline. In a braced body, use one semicolon."
     else if !(← structured? block itemBody) then
       if let some l := logical then
         let hyphenated := next == "-" && (← peekAt 1).column == t.endColumn

@@ -107,6 +107,7 @@ private def explicitType : Nat → String → String
       let openType := ty.toSubstring.dropRight 1
       let width := (openType.takeRightWhile (· != '[')).toString
       let item := explicitType fuel (openType.dropRight (width.length+1)).toString
+      let width := width.trim
       if width.isEmpty then return "slice<" ++ item ++ ">"
       return arrayType item width
     let head := ty.takeWhile (· != '<')
@@ -139,8 +140,20 @@ def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
   let .ok fn := Core.declaredProc name | return env
   return fn.params.foldl (fun e n => e.erase n) env
 
+/-- Physical rows retain spaces around arithmetic, while the token reader
+    joins spellings. Never fuse two names or digits across a gap. -/
+private def countSpelling (expression : String) : String := Id.run do
+  if !expression.any Char.isWhitespace then return expression
+  let delimiter := fun c => c matches '(' | ')' | '+' | '-' | '*' | '/' | '%'
+  let mut result := ""
+  for part in expression.split Char.isWhitespace do
+    if part.isEmpty then continue
+    if !result.isEmpty && !delimiter result.back && !delimiter part.front then return expression
+    result := result ++ part
+  return result
+
 /-- Keep a length in the array argument namespace, separate from type paths. -/
-def dimensionKey (expression : String) := "array," ++ expression
+def dimensionKey (expression : String) := "array," ++ countSpelling expression
 
 /-- Substitute constructors, leaving place names after @ untouched. The
     underlying type parser still checks applications in the resolved scope. -/

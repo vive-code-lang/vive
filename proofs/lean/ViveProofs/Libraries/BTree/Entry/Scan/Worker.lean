@@ -56,7 +56,7 @@ theorem worker (range : Window x l h) (pos : Nat) (old : UInt64) :
 
 theorem fresh (nil_ : v.nodes.size = 0) (pos : Nat) (hit : UInt64) :
     ∃ n, Returns p pol n (Machine.frame q (args x 0 pos hit)) m false (args x 0 0 hit) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=10) (s:=base x 0 pos hit Bank.empty) ?_ rfl
   refine At.write (g.body.site 0) 4 0 rfl ?_
   refine v.eof (g.body.site 1) nil_ rfl rfl ?_

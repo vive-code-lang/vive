@@ -74,7 +74,7 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
     exact ⟨valid.copy ⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl),(valid.index _).mp already,.inl rfl⟩
   rename_i missing
   obtain ⟨text,_,fetch,run⟩ := then_.mp run
-  obtain ⟨⟨initial,⟨imports,values,providers⟩⟩,_,parse,run⟩ := then_.mp run
+  obtain ⟨⟨initial,⟨imports,values,scope⟩⟩,_,parse,run⟩ := then_.mp run
   obtain ⟨updated,unchanged,selection⟩ := parsed parse List.mem_cons_self
   have base : After tab prior path.toString initial := .added valid missing ⟨_,_,_,fetch⟩ updated unchanged
   obtain ⟨out,_,steps,run⟩ := then_.mp run

@@ -82,13 +82,18 @@ class NativeArtifacts(unittest.TestCase):
 
     def test_public_rename(self):
         with tempfile.TemporaryDirectory() as d:
-            src = Path(d) / 'entry.vive'
+            modules = Path(d) / 'std'
+            modules.mkdir()
             out = Path(d) / 'out'
+            native = CORE / '.lake/build/bin/nativeC'
+            prefix = ['--public-prefix', 'vive_']
+            (modules / 'other.vive').write_text('fn keep(x:word) -> y:word = x\n')
+            export_many(native, 'std.other', out, prefix, cwd=d)
             for name in ('one','two','Two'):
-                src.write_text(f'fn {name}(x:word) -> y:word = x\n')
-                export_many(CORE/'.lake/build/bin/nativeC',src,out,['--public-prefix','vive_'])
+                (modules / 'entry.vive').write_text(f'fn {name}(x:word) -> y:word = x\n')
+                export_many(native, 'std.entry', out, prefix, cwd=d)
                 self.assertEqual({p.name for p in out.glob('vive_*')},
-                                 {f'vive_{name}.c',f'vive_{name}.abi.h'})
+                                 {f'vive_{name}.c', f'vive_{name}.abi.h', 'vive_keep.c', 'vive_keep.abi.h'})
 
     def test_consumer_rebuild(self):
         temporary = tempfile.TemporaryDirectory(prefix="vive consumer ")

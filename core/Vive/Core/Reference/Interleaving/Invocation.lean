@@ -22,13 +22,6 @@ def resume (a : Activation) (w : World) (args : List Nat) (parents : List (Nat �
 
 variable {a : Activation} {w : World}
 
-theorem ordinary (ran : Scheduler.active p cfg policy a w = .ok (t,v)) :
-    Hosted.advance d p cfg policy a (w,h) = .ok (t,v,h) := by
-  unfold Hosted.advance Hosted.observe
-  split <;> rename_i got
-  · cases ran.symm.trans got; rfl
-  · cases ran.symm.trans got
-
 /-- Only a call can fall back to a driver. -/
 theorem unhandled (ran : Scheduler.active p cfg policy a w = .error e)
     (plain : ∀ name ts args ws y n, a.frame.proc.code[a.frame.pc]? ≠ some (.step (.call name ts args ws) y n)) :

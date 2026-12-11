@@ -71,7 +71,7 @@ theorem done (t : Trees) (g : Layout p q pr) (a b : Arm) :
     ∃ cost, Returns p pol cost (Machine.frame q (args t c none)) m false (args t c none) m := by
   let d := State.mk .done a b
   let src := ((Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).set 2 (some (d.value t))
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=10) (s:=src) ?_ rfl
   refine Records.unpack (g.body.site 0) (fields t d) rfl ?_
   refine test (g.body.site 1) false rfl ?_

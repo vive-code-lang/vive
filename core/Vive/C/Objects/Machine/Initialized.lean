@@ -22,8 +22,8 @@ private def initializers : Nat → Tokens → Option (List (Variable × Option (
 def Initialized.parseWith (defs : Support) (text : String) : Option Initialized := do
   let ts ← (Scalar.Lexer.functionSource text).bind Service.Body.Parser.tokens
   guard (ts[2]? == some (.name "bool"))
-  let (w,ls) ← Scalar.Parser.parseWorkerParts Parser.declarations
-    (fun _ ts => initializers ts.length ts) (fun ts => Parser.packet ts) text (fun _ => some ts)
+  let (w,ls) ← Scalar.Parser.readTokensWith (fun _ ts => initializers ts.length ts)
+    Parser.declarations (Scalar.Parser.labelled (fun _ ts => Parser.packet ts)) ts
   let values := List.replicate w.locals.length none ++ ls.map Prod.snd
   let w := {w with locals := w.locals ++ ls.map Prod.fst}
   guard (allDistinct (w.vars.map Variable.name))

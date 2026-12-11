@@ -11,6 +11,18 @@ def Permits (admit : Activation → Bool) (a : Activation) : Prop :=
   ∀ y n, a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n) →
     a.frame.proc.decl.body[a.frame.pc]!.totalFork = false → admit a = true
 
+namespace Invocation
+variable {a : Activation} {w : World}
+
+theorem ordinary (ran : Scheduler.active p cfg policy a w = .ok (t,v)) :
+    Hosted.advance d p cfg policy a (w,h) = .ok (t,v,h) := by
+  unfold Hosted.advance Hosted.observe
+  split <;> rename_i got
+  · cases ran.symm.trans got; rfl
+  · cases ran.symm.trans got
+
+end Invocation
+
 theorem observed (ran : advance d p cfg policy a (w,h) = .ok (t,v,k)) :
     Activity d p cfg policy a w h t v k := by
   unfold advance Except.map at ran
@@ -65,5 +77,13 @@ theorem select_step (ran : select d p cfg policy admit a (w,h) = .ok (t,v,k)) :
     rw [select_refused site optional off] at ran
     cases ran
     exact .refused site optional off
+
+/-- A policy-independent invariant only needs the resulting activity.
+    A refused optional fork uses the policy with parallel admission off. -/
+theorem SelectStep.activity (step : SelectStep d p cfg policy admit a w h (t,v,k)) :
+    ∃ used, Activity d p cfg used a w h t v k := by
+  cases step with
+  | refused site optional _ => exact ⟨_,.ordinary (refusedFork (policy := policy) site optional)⟩
+  | advanced _ event => exact ⟨policy,event⟩
 
 end Vive.Core.Reference.Interleaving.Hosted

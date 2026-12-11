@@ -153,6 +153,18 @@ def Parser.signedNumber : Parse Int := do
 /-- A local or a field alias takes precedence over a code import. -/
 abbrev Cursor.shadows (c : Cursor) (name : String) := c.hasPlace name || c.fieldNames.contains name
 
+@[inline] def transferWord (name : String) := name == "edit" || name == "move"
+
+/-- A statement's implicit separator can follow a transfer word. Decide
+    here, where both names have their lexical roles. A written comma, a
+    place named `edit` or `move`, and two fresh outputs stay positional. -/
+def Cursor.separatedMode (c : Cursor) (i : Nat) :=
+  let mode := (c.tokens[i]?).getD c.tokens.back!
+  transferWord mode.text &&
+    let gap := (c.tokens[i+1]?).getD c.tokens.back!
+    gap.text == "," && c.tokens[i+2]?.any fun owner =>
+      gap.insertedBefore owner && c.logicalFrame && !c.shadows mode.text && c.shadows owner.text
+
 def Cursor.openedMember? (c : Cursor) (name : String) : Except String (Option Nat) :=
   if c.shadows name then .ok none
   else if let some symbols := c.values? then symbols.find? name else .ok none

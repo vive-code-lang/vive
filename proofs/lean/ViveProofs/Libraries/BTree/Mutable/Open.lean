@@ -32,7 +32,7 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
       AcquiredBoth v (Build.whole v) pol m (needed v z) s mem := by
   obtain ⟨_,s,mem,run_,receipt⟩ := Build.worker (pol:=pol) (m:=m) g.buildJob tree
   have result : ∃ n, Returns p pol n (Machine.frame q (Build.args v none)) m s.isSome (Build.args v s) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some v.object)) ?_ rfl
     cases s with
     | none =>

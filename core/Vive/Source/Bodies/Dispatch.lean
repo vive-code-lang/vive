@@ -33,11 +33,11 @@ inductive Directive where
   | metadata
   | note (following : Nat)
   | interface (until_ : Rows.Cursor) (declarations : Array Declaration)
-  | logical
+  | logical (header : Surface.Frame.Logical.Header)
   | fileGroup
   | quotedImport
 
-def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
+def directive (headers : Headers) (prepared : Interfaces) (row : Rows.Row) (current : Option Declaration) (surfaceNotes := false) : Option Directive := Id.run do
   let slice := row.slice
   if let some decl := current then
     if decl.procedure.isSome && decl.body.isEmpty && Braced.starts slice && !decl.isTypedAssembly then
@@ -55,7 +55,10 @@ def directive (prepared : Interfaces) (row : Rows.Row) (current : Option Declara
     if isPlaceDeclaration slice then return some .places
     if isHeaderDirective slice then return some .metadata
   if let some (last,after,ds) := prepared[row.number]? then return some (.interface ⟨after.byteIdx,last⟩ ds)
-  if current.isNone && logicalHead slice then return some .logical
+  if current.isNone && logicalHead slice then
+    return match headers[row.number]? with
+      | some header => some (.logical header)
+      | none => none
   return none
 
 /-- Locate a selector before the first row outside the instruction block. -/

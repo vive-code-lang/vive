@@ -35,7 +35,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
     ∃ n pos, Returns p pol n (Machine.frame q (args x)) m pos.hit (result x false pos) (after_ x pos m) ∧ pos.valid x := by
   obtain ⟨_,pos,ran,valid⟩ := recover (pol:=pol) (m:=m) g.lookupJob x ok
   have proof : ∃ n, Returns p pol n (Machine.frame q (args x)) m pos.hit (result x false pos) (after_ x pos m) := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     let u := (Bank.empty.set 0 (some v.object)).set 1 (some x.needle)
     refine Produces.start g.body (n:=5) (s:=u) ?_ rfl
     cases pos with

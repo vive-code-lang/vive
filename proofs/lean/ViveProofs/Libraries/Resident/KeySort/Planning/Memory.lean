@@ -18,7 +18,7 @@ theorem zero (site : q.code[pc]? = some (.step (.alloc dst count) y z))
     (next : At p pol q r y (identity m) (Bank.set s dst (fresh m 0).slot) P) : At p pol q r pc m s P := by
   refine At.advance site (ok := true) ?_ next
   simp [runOp,read,newOwner,Reference.request,identity,fresh,Indices.slot,bind,pure,Except.bind,Except.pure,
-    Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    packed_set,-Array.set!_eq_setIfInBounds]
 
 abbrev acquired (m : Memory) (n : Nat) := grant (grant m n) n
 abbrev pair (m : Memory) (n : Nat) := Stable.IndexPlan.Matches (fresh m n) (fresh (grant m n) n)

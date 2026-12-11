@@ -22,7 +22,8 @@ theorem declaration (m : Interface) (n : Token) (ps : Array ParamDecl) (ty : Typ
                      String.intercalate ", " (ps.toList.map fun p => p.name.text) ++ ")")] := by
   have package : (m.package.splitOn "@").head! = m.package.takeWhile (· != '@') :=
     (Text.splitOn_head m.package '@').trans (Text.takeWhile ..).symm
-  simp [callableInfo,Id.run,Interface.qualifiedName,String.append_assoc,qualified,Text.short_eq,package]
+  simp [callableInfo,Id.run,SignatureInfo.frame,SignatureInfo.calls,Thunk.get,Interface.qualifiedName,
+    String.append_assoc,qualified,Text.short_eq,package]
 
 def access : ParamMode → String
   | .value => "val" | .view => "read" | .edit => "edit" | .take => "take"

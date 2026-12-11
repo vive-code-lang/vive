@@ -30,11 +30,8 @@ inductive Stack (p q : Checked) (names : List String) :
       Stack p q names c d
         (⟨⟨a,i,slots⟩,args,parents,y,z⟩::ks) (⟨⟨b,j,slots⟩,args,parents,y',z'⟩::ls)
 
-private def unwind (m : Memory) (k : Continuation) :=
-  k.caller.slots.foldr (fun s acc => s.elim acc (fun v => release v acc)) m
-
 private theorem Stack.unwind (saved : Stack p q names a b ks ls) (m : Memory) :
-    ks.foldl unwind m = ls.foldl unwind m := by
+    Machine.unwindStack ks m = Machine.unwindStack ls m := by
   induction saved generalizing m with
   | nil => rfl
   | push _ _ _ ih => exact ih _
@@ -84,7 +81,7 @@ private theorem matched (lookup : ∀ n ∈ names, Covered p q names n)
         subst left
         apply Or.inr
         refine ⟨_,.ordinary (by simp only [advance,hit,pure,Except.pure];rfl),?_⟩
-        change Related p q names (.stop _ (ks.foldl unwind _)) (.stop _ (ls.foldl unwind _))
+        change Related p q names (.stop _ (Machine.unwindStack ks _)) (.stop _ (Machine.unwindStack ls _))
         rw [stack.unwind]
         exact .stop rfl
       | ret ok =>

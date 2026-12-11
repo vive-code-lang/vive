@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.OwnerDefaults.Emission
 import Vive.Compiler.Optimization.OwnerDefaults.Certificate
-import Vive.Compiler.Optimization.OwnerDefaults.Producer.Lowering
 import ViveProofs.Renderer.Owners.Bytes
 
 /-! Tie the reviewed range list and the parsed C statement to the
