@@ -6,8 +6,7 @@ import Vive.Surface.Operations.TypedUnit
 import Vive.Surface.Ownership.Product
 import Vive.Surface.Ownership.Reports
 import Vive.Surface.SyntaxJson
-import Vive.Surface.Driver.FrameSignature
-import Vive.Surface.Driver.ScalarSignature
+import Vive.Surface.Driver.FileSignature
 import Vive.Surface.Driver.Values
 import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
@@ -171,7 +170,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
   if let some text := entry then
     if op == "signature" && Source.isPhysicalSource text then
-      return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
+      return ← mixedSignatures path text r
     if Source.isPhysicalSource text then return ← FrameRequest.handle path text op r
   if op == "authoring-graph" then return ← authoring op r
   let standalone := (opts.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
@@ -179,7 +178,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   if !graph.frames.isEmpty then
     let text := graph.modules[0]!.source
     if op == "signature" then
-      return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
+      return ← mixedSignatures path text r
     return ← FrameRequest.handle path text op r
   let p ← Program.ofGraph graph opts
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
