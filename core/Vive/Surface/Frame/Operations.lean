@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Forwarding
+import Vive.Surface.IntegerOp
 
 /-! Elaborate physical calls, worker launches and primitive operations.
     A logical caller can use a fresh destination of the inferred type. -/
@@ -30,7 +31,7 @@ private def assignmentTargets (tokens : Array Token) : Std.HashSet String := Id.
   for i in [1:tokens.size] do
     let head := token i
     if head == "=" then
-      let mut j := i-1
+      let mut j := if (IntegerOp.parse? (token (i-1))).isSome then i-2 else i-1
       repeat
         let annotation := token (j-1) == ":" && tokens[j-1]!.line == tokens[j]!.line
         if !placeName (token j) || [".","let"].contains (token (j-1)) || annotation then break

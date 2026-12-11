@@ -170,7 +170,7 @@ private def dottedStore : Compile StoreForm := do
   match (← peekAt i).text with
   | "=" => return .field
   | "[" => return .indexed
-  | op => return if Logical.Layout.Line.updates.contains op && (← peekAt (i+1)).text == "=" then .field else .other
+  | op => return if (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "=" then .field else .other
 
 mutual
   private partial def statement : Compile Unit := do
@@ -266,7 +266,7 @@ mutual
     else if !(← structured? block itemBody) then
       if let some l := logical then
         let hyphenated := next == "-" && (← peekAt 1).column == t.endColumn
-        if !hyphenated && (next == ";" || Logical.Layout.Line.updates.contains next || (comparison? next).isSome) then
+        if !hyphenated && (next == ";" || (IntegerOp.parse? next).isSome || (comparison? next).isSome) then
           logicalExit (t.toSite.token "return") l
         else operation
       else operation

@@ -307,12 +307,9 @@ private def sequence (reading : Bool) : Parse Statement := do
 
 private def placeWrite (logical : Bool) : Parse Statement := do
   let target ← Frame.valueExpression 12
-  let op ← if logical && Frame.Logical.Layout.Line.updates.contains (← peek).text
-    then some <$> take else pure none
-  expect "="
-  let rhs ← Frame.Logical.Updates.initializer
+  let (op,rhs) ← Frame.Logical.Updates.writeValue logical
   if let .name key := target then
-    return .assign key false (op.map (Expr.binary · target rhs) |>.getD rhs)
+    return .assign key false (Surface.Parser.updated op target rhs)
   return .write target rhs op
 
 private def statement (ctx : SyntaxContext) : Parse Statement := do

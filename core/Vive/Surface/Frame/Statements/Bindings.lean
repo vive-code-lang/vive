@@ -252,8 +252,7 @@ def assignLocals (first : Token) : Compile Unit := do
   targets := targets.reverse
   let mut destinations := #[]
   for n in targets do
-    let dst ← if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
-      else writablePlace n
+    let dst ← assignmentPlace n e
     if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
     destinations := destinations.push dst
   if targets.size == 1 then expressionTo destinations[0]! e
