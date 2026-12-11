@@ -51,12 +51,18 @@ fn caller(value) -> a b c
 signature X x
 signature Y y
 struct Triple x y:word fee:word=3
-private fn score(..one:X, ..two:Y, fee=5) => one.x + two.y + fee
+private fn score(..one:X, ..two:Y, fee=5, scale=1) => one.x + two.y + fee * scale
 fn caller ..left:X ..right:Y fee -> a b c
-  row := Triple(..left, ..right)
-  return row.fee, score(..left, ..right)?, score(..left, ..right, y: 11)?
+  if fee
+    row := Triple(..left, ..right)
+    return row.fee, score(..left, ..right)?, score(..left, ..right, y: 11)?
+  picked := Triple(..left, ..right, fee: 7)
+  first := score(..left, ..right, 6, scale: 2)?
+  last := score(..left, ..right, two.y: 11, scale: picked.fee)?
+  return picked.fee, first, last
 """, [WORD, WORD, WORD])
         assert observe(fn, 4, 5, 100) == (3, 14, 20)
+        assert observe(fn, 4, 5, 0) == (7, 21, 50)
         self.check_framed()
 
     def test_field_initializers(self):

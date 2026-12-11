@@ -218,12 +218,18 @@ def contains (s : Callables) (name : String) := (s.find? name).isSome
 def wordBuiltin (name : String) :=
   ["min","max","clz","ctz","sext","sar","mulhi"].contains name || (Core.IR.LaneOp.parse? name).isSome
 
+def reflectionBuiltin (name : String) := name == "nameof" || name == "maskof"
+
+/-- Value spellings that keep their meaning when a procedure family is opened. -/
+def reservedValue (name : String) :=
+  wordBuiltin name || reflectionBuiltin name || name == "static" || (Source.LayoutQuery.fromCall? name).isSome
+
 /-- A bare instruction stays an instruction when a procedure family is
     opened. Explicit selectors keep their ordinary lexical priority. -/
 private def intrinsic (stem : String) :=
-  Core.reservedTypeName stem || wordBuiltin stem || (Source.LayoutQuery.fromCall? stem).isSome ||
+  Core.reservedTypeName stem || reservedValue stem ||
     (Core.IR.Bin.common? stem).isSome || (Core.IR.Cmp.parse? stem).isSome ||
-    ["Word","static","maskof","nameof","set","divmod","alloc","grow","release","len","capacity","load","store",
+    ["Word","set","divmod","alloc","grow","release","len","capacity","load","store",
      "field","get","clear","dup","move","drop","pack","unpack","case","inject","call","branch","jump","fault","return"].contains stem
 
 /-- One visible procedure can abbreviate a call. Observe missing candidates so

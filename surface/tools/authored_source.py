@@ -80,9 +80,12 @@ class CapturedFiles:
         return {relpath(logical if logical in self._bundled else actual, self.entry.parent):
                 self._sources[actual] for logical, (actual, _) in self.files.items()}
 
-    def source_files(self):
+    def source_files(self, *, excluding=()):
         return {logical.relative_to(self.entry.parent).as_posix(): self._sources[actual]
-                for logical, (actual, _) in self.files.items()}
+                for logical, (actual, _) in self.files.items() if str(actual) not in excluding}
+
+    def physical_files(self):
+        return {str(path): text for path, text in self._sources.items()}
 
     def unchanged(self):
         for logical, (actual, data) in self.files.items():
@@ -140,11 +143,12 @@ def checked_context(path, data, entry, library, expand, dependencies, output_for
 class Graph(CapturedFiles):
     """A parseable snapshot with editable spans. Admission may still refuse it."""
 
-    def __init__(self, path, original, *, source=None, experimental_lexical=False,
+    def __init__(self, path, original, *, source=None, providers=(), experimental_lexical=False,
                  experimental_failure_scopes=False):
         self.options = _options(experimental_lexical, experimental_failure_scopes)
         proposed = original.decode('utf-8') if source is None else source
-        snapshot = request('authoring-graph', path=Path(path).absolute(), source=proposed, **self.options)
+        snapshot = request('authoring-graph', path=Path(path).absolute(), source=proposed,
+                           providerFiles=list(map(str, providers)), **self.options)
         super().__init__(path, original, snapshot['files'])
         self.capture = snapshot['capture']
         self.inferred_providers = tuple(map(Path, snapshot.get('inferredProviders', ())))
@@ -153,7 +157,7 @@ class Graph(CapturedFiles):
     def authoring_request(self, operation, entry, library=None, **fields):
         # The module reader restores a capture by physical path, including installed libraries.
         return request(operation, path=str(self.entry), capture=self.capture, entry=entry,
-                       files={str(path): text for path, text in self._sources.items()},
+                       files=self.physical_files(),
                        **self.options, **_provider(library), **fields)
 
     def selection(self, entry, library=None, *, expand=(), dependencies=False,

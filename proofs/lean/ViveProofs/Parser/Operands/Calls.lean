@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
 import ViveProofs.Grammar.Identifier
+import ViveProofs.Parser.Arguments.Fill
 import ViveProofs.Parser.Operands.Groups
 import ViveProofs.Parser.Operands.Reader
 import ViveProofs.Parser.Suffix
@@ -90,8 +91,11 @@ inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.Call
       Place name expr s (.window n i len) (advance w)
 
 def Computed (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
-  s.logicalFrame ∧ (token s 1).text ∉ [",",")"] ∧ expr 1 s e t ∧
-  (token t).text ∈ [",",")"] ∧ Frame.compoundOperand e
+  let group := (token s).text == ".." && Frame.placeName (token s 1).text
+  s.logicalFrame ∧ (token s 1).text ∉ [",",")"] ∧
+    (if group then CallActual true expr 1 s e t else expr 1 s e t) ∧
+    (token t).text ∈ [",",")"] ∧
+    (Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)))
 
 def Call (name : Relation String) (expr : ExprRule) (s : Cursor) (x : Frame.CallOperand) (t : Cursor) :=
   (∃ e, Computed expr s e t ∧ x = .resident e) ∨
@@ -146,7 +150,7 @@ private theorem place_using (root : ReadsRoot read rule) :
 
 private theorem computed_iff :
     Reads Frame.computedOperand? s (some e) t ↔ Computed ReadExpr s e t := by
-  simp [Frame.computedOperand?,Computed,reads_ite,and_assoc,ReadExpr]; grind
+  simp [Frame.computedOperand?,Computed,reads_ite,and_assoc,argument_iff,ReadExpr]; grind
 
 theorem call_using (root : ReadsRoot read rule) :
     Reads (Frame.parseCallOperand read) s x t ↔ Call rule ReadExpr s x t := by

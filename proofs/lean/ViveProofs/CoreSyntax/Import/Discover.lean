@@ -32,7 +32,7 @@ theorem fromRow_iff (src : Authored text r) (visible : ¬Comments.Masked text r.
 theorem quoted_file (src : Authored text r) (visible : ¬Comments.Masked text r.number)
     (lex : Unicode.Sentence r.slice.toString.toList ["import",raw])
     (start : raw.startsWith "\"") (json : (Lean.Json.parse raw).bind Lean.Json.getStr? = .ok name)
-    (valid : Path name) : FileImport.fromRow r = some ⟨name,none,r.number,false⟩ := by
+    (valid : Path name) : FileImport.fromRow r = some ⟨name,none,r.number,.plain⟩ := by
   apply (fromRow_iff src visible).mpr
   refine ⟨visible,_,lex,["import",name],?_,.direct valid⟩
   change Vive.Source.PathLiteral.quoted raw = .ok name at json

@@ -20,6 +20,15 @@ fn caller x:word -> a b c:word => x, next(x)?, x +% 2
         fn = self.export(source, [WORD])
         assert observe(fn, 2**64 - 1) == (2**64 - 1, 0, 1)
 
+    def test_type_limits_fill_omitted_inputs_and_fields(self):
+        source = """struct Meter initial:word=u16.max
+private fn step n:word = u8.max -> word => n
+fn caller() -> a b c:word
+  meter := Meter()
+  return step()?, step(3)?, meter.initial
+"""
+        assert observe(self.export(source, [])) == (255, 3, 65535)
+
     def test_edit_defaults(self):
         source = """places: word
 struct Counter count

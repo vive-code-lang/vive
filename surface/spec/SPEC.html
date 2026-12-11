@@ -194,10 +194,12 @@ The callee has made no edits and its fresh result slots are vacant.
 If the callee enters and then refuses, it can leave declared partial
 results. A named destination can receive one. An unnamed result must
 permit forgetting, and its slot is vacant when the refusal handler runs.
-A bare <code>..</code> can forward inputs to this call. A typed constructor such as
-<code>Row(a,b)</code> and a numeric expression such as <code>min(a,b)</code> supply values
-here too. Invocation policies, explicit outcome edges, and calls that
-supply complete frame destinations select ordinary statements.
+A bare <code>..</code> can forward inputs to this call. Typed constructors such as
+<code>Row(a,b)</code>, numeric operations such as <code>min(a,b)</code> and <code>fma(a,b,c)</code>,
+code masks and floating <code>static(...)</code> expressions can supply the
+result under the same rules as a written <code>return</code>. Invocation policies,
+explicit outcome edges and calls with complete frame destinations select
+ordinary statements.
 A conditional success can use a return rule. Other explicit exits use
 <code>return</code> or <code>fail</code>. Evaluation, refusal and cleanup follow the ordinary
 exit rules. <a href="../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean">Located tail result</a> · <a href="../../core/tests/integration/source_forms/logical_calls/results.py">Executable cases</a></p>
@@ -271,9 +273,20 @@ only. The label names the callee's member. Each component is a field
 name and can use a contextual word such as <code>view</code>. After a source group,
 <code>score(..first, ..second, right.x: c)?</code> and
 <code>score(..first, ..second, x: c)?</code> both replace the first member of
-the second group. After several source groups expand, any omitted
-trailing inputs or record fields must have declared defaults. A
-same-named local does not replace those defaults.
+the second group. After several source groups expand, the last
+fixed group can be followed by ordinary positional operands and
+an ordered named suffix. Labels immediately after the group
+override its members first. For a later input with the same short
+name, supply its value positionally. Any omitted trailing input
+or record field must have a declared default. A same-named local
+does not replace that default.</p>
+<p>A complete frame call expands each input group at its declared width,
+even when the call uses only one group. Given a logical procedure
+<code>combine(..point:Point, delta=7) -&gt; total ! code</code>, write
+<code>if try combine(..left, total: n, code: why)</code> to supply the two
+members of <code>left</code>, use the declared default and name both destinations.
+With <code>..left, .., total: n, code: why</code>, a visible <code>delta</code> takes precedence
+over the default. The callee’s entry and exit masks still apply.
 <a href="../../core/tests/integration/source_forms/frame_places.py">Qualified inputs</a></p>
 <p>In a borrow annotation,
 a source name resolves within the nearest enclosing group that declares
@@ -312,7 +325,10 @@ selection or signature splice. In <code>fn mix(x:u8 y z:word=1)</code>, <code>x<
 a required byte and both words default to one. Use a comma to end a
 group of untyped names or before a borrowed role such as <code>&amp;row</code>.
 Commas inside type arguments keep their usual meaning.</p>
-<p>Direct lists use the same signed integer defaults. In
+<p>Direct and parenthesized lists accept a signed integer or the <code>min</code>
+or <code>max</code> of a built-in integer as a default. This also applies to a
+defaulted output suffix. For example, <code>cap:word=u8.max</code> defaults to
+255. In
 <code>fn add x:word step:word=1 -&gt; word = x +% step</code>, the first <code>=</code>
 supplies the optional input and the second starts the body. A default
 also works at the end of a named input signature and before <code>=&gt;</code> or
@@ -806,8 +822,8 @@ once and keep explicit modes such as <code>dst: edit row</code>. Only a declared
 default can fill an omitted position. For a procedure with inputs
 <code>(seed:word, fee:word=7, scale:word=2)</code>, <code>price(seed, scale: 5)?</code> supplies
 7 for <code>fee</code> even when the caller has a visible <code>fee</code>. A method receiver
-supplies the first input. <a href="../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean">Operand order</a></p>
-<p>Named operands immediately after a range override individual positions. In <code>request(.., count: limit)?</code>, the <code>count</code> input comes from <code>limit</code>. In <code>Row(1, ..bounds, middle: value, 2)</code>, the first and last positional operands select the ends of the record. The range fills the fields between them by name from <code>bounds</code>, using <code>value</code> for <code>middle</code>. Each named position must belong to the range and appear once, in declaration order. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in <code>Row(..0, count: width)</code>. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Executable cases</a></p>
+supplies the first input. <a href="../../proofs/lean/ViveProofs/Parser/Arguments/Binding.lean">Named operands and defaults</a> · <a href="../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean">Forwarded places</a></p>
+<p>Named operands immediately after a range override individual positions. In <code>request(.., count: limit)?</code>, the <code>count</code> input comes from <code>limit</code>. In <code>Row(1, ..bounds, middle: value, 2)</code>, the first and last positional operands select the ends of the record. The range fills the fields between them by name from <code>bounds</code>, using <code>value</code> for <code>middle</code>. Each override names one position inside the range, in declaration order. After several fixed input groups, labels for trailing operands can follow the last group’s overrides. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in <code>Row(..0, count: width)</code>. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Executable cases</a></p>
 <p>A logical call may repeat a scalar literal. In <code>port.read(1, ..0, count: n, 2)?</code>, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal <code>0</code> except <code>count</code>, which takes <code>n</code>. Each copy of the literal is typed as if written at that position. For a <code>val</code> or <code>take</code> input, <code>..0</code> may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Executable cases</a></p>
 <p>The projected range <code>..source ..</code> in a call or constructor permits a
 lexical fallback. <code>source</code> must have visible record fields. Each named
@@ -1213,7 +1229,8 @@ and optional alignment as the corresponding record. Omit an explicit
 In a braced value module, write <code>pub struct</code>. The expanded record
 determines the type, layout, calling convention and archived header.</p>
 <p>An ordinary logical <code>record</code> or <code>struct</code> can give a field group a signed
-integer default. The literal must fit the resolved type of every field in
+integer or an integer-valued built-in scalar member as its default.
+The value must fit the resolved type of every field in
 the group, following the rule for an input default. A generic record
 must resolve every defaulted field to a known integer domain at the
 declaration. Given <code>type Narrow&lt;T&gt; = i8</code>, <code>delta:Narrow&lt;T&gt; = -1</code> has
@@ -2592,7 +2609,8 @@ package-exit = ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ IDENT, {
 import-decl = &quot;import&quot;, ( path | STRING ), [ &quot;as&quot;, IDENT ], &quot;;&quot; ;
 declaration = braced-declaration | projection-group | [ &quot;pub&quot; ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = &quot;core&quot;, &quot;{&quot;, IDENT, { &quot;,&quot;, IDENT }, &quot;}&quot;, &quot;-&gt;&quot;, type, &quot;;&quot; ;
-domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, ( signed-integer, [ &quot;..&quot;, signed-integer ] | &quot;word&quot; | integer-type ), &quot;;&quot; ;
+domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, ( declaration-integer, [ &quot;..&quot;, declaration-integer ] | &quot;word&quot; | integer-type ), &quot;;&quot; ;
+declaration-integer = signed-integer | ( &quot;word&quot; | integer-type ), &quot;.&quot;, ( &quot;min&quot; | &quot;max&quot; ) ;
 alias-decl = &quot;type&quot;, IDENT, [ parameters ], &quot;=&quot;, type, &quot;;&quot; ;
 signed-integer = [ &quot;-&quot; ], INT ;
 record-decl = &quot;record&quot;, IDENT, [ parameters ], &quot;{&quot;, { field }, &quot;}&quot; ;
@@ -2698,7 +2716,8 @@ frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argume
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
-frame-argument = [ place-path, &quot;:&quot; ], ( frame-operand | logical-value ) | &quot;..&quot; | &quot;group&quot;, frame-arguments ;
+frame-argument = [ place-path, &quot;:&quot; ], ( frame-operand | logical-value )
+               | &quot;..&quot;, [ place-path, [ &quot;..&quot; ] ] | &quot;group&quot;, frame-arguments ;
 frame-operand = [ &quot;edit&quot; | &quot;move&quot; | &quot;take&quot; | &quot;&amp;&quot; ], frame-word
               | [ &quot;edit&quot; ], frame-word, &quot;[&quot;, frame-window, &quot;]&quot;
               | [ &quot;edit&quot; | &quot;&amp;&quot; ], frame-word, &quot;[&quot;, logical-value, &quot;]&quot;, { &quot;.&quot;, CORE-NAME } ;
@@ -2759,7 +2778,7 @@ provider-binding = [ &quot;pub&quot; ], &quot;extern&quot;, &quot;c&quot;, [ pro
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &amp;role or to end an untyped group. *)
 input-defaults = default-group, { [ &quot;,&quot; ], default-group } ;
-default-group = [ &quot;val&quot; ], CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ], &quot;=&quot;, signed-integer ;
+default-group = [ &quot;val&quot; ], CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ], &quot;=&quot;, declaration-integer ;
 input-list = named-input, { [ &quot;,&quot; ], named-input }, [ [ &quot;,&quot; ], input-defaults ] | input-defaults ;
 parenthesized-inputs = &quot;(&quot;, [ input-list ], &quot;)&quot; ;
 procedure-inputs = parenthesized-inputs | input-list ;
@@ -2774,7 +2793,7 @@ logical-result-type = &quot;:&quot;, frame-word
                     | [ &quot;&amp;&quot; ], ( place-path | family-name ), [ frame-type-arguments ],
                       { &quot;[&quot;, [ dimension ], &quot;]&quot; }, [ &quot;@&quot;, place-path, ( &quot;&amp;&quot;, place-path | { &quot;|&quot;, place-path } ) ] ;
 named-outputs = logical-output, { [ &quot;,&quot; ], logical-output }
-              | required-output, { required-output }, logical-output, &quot;=&quot;, signed-integer ;
+              | required-output, { required-output }, logical-output, &quot;=&quot;, declaration-integer ;
 required-output = logical-output, &quot;,&quot; | output-names, &quot;:&quot;, plain-frame-word ;
 logical-output = output-names, [ &quot;:&quot;, plain-frame-word ] ;
 output-names = [ &quot;?&quot; ], place-path, { place-path } ;
@@ -2892,7 +2911,8 @@ logical-cleanup = ( &quot;drop&quot; | &quot;clear&quot; ), CORE-NAME, { &quot;,
 static-bytes = &quot;static&quot;, &quot;bytes&quot;, CORE-NAME, [ &quot;as&quot;, CORE-NAME ] ;
 (* One initializer supplies the same value to every name in its group. *)
 logical-local = ( CORE-NAME | family-name ), [ &quot;?&quot; ], { CORE-NAME }, [ &quot;:&quot;, frame-word ], [ &quot;=&quot;, logical-value ] ;
-logical-locals = &quot;let&quot;, ( &quot;..&quot;, CORE-NAME | logical-local, { &quot;,&quot;, logical-local } ) ;
+logical-locals = &quot;let&quot;, ( &quot;..&quot;, CORE-NAME | logical-local, { &quot;,&quot;, logical-local } )
+               | &quot;view&quot;, CORE-NAME, [ &quot;:&quot;, frame-word ], &quot;:=&quot;, logical-value ;
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ &quot;else&quot; ], &quot;if&quot;, logical-condition, &quot;then&quot;, logical-line ;
 logical-alternate = &quot;else&quot;, logical-line ;
@@ -2987,7 +3007,7 @@ record-header = &quot;record&quot;, place-name, record-layout, [ anchor | &quot;
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 selected-field = CORE-NAME, &quot;(&quot;, ( &quot;*&quot; | GROUP-TAIL, { GROUP-TAIL } ), &quot;)&quot;, &quot;:&quot;, place-type ;
 field-prefix = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), [ GROUP-NAME, { GROUP-TAIL } ] ;
-field-initializer = &quot;=&quot;, signed-integer ;
+field-initializer = &quot;=&quot;, ( signed-integer | scalar-member ) ;
 record-field = field-prefix, ( place-field | selected-field ), [ field-initializer ] ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), GROUP-NAME, { GROUP-TAIL } ;
@@ -3214,6 +3234,12 @@ For example, <code>domain Delta = i16;</code> is equivalent to
 <code>domain Delta = -32768..32767;</code>. The name after <code>=</code> specifies only the
 bounds. The new domain has its own nominal identity and uses the same
 word transport as the explicit interval.</p>
+<p>An interval endpoint or singleton can select <code>min</code> or <code>max</code> from
+one of those built-in intervals. For example, <code>domain NonZero = 1..word.max;</code>,
+<code>domain Below = i8.min..-1;</code> and <code>domain Last = u8.max;</code> declare
+1 through 2⁶⁴ − 1, −128 through −1 and the singleton 255.
+These declaration constants use the built-in bounds even when a body
+would resolve the same spelling to a local declaration.</p>
 <p>In a value function, <code>T.min</code> and <code>T.max</code> give the inclusive
 bounds of a visible integer domain. An import can supply the type, as in
 <code>clock.Tick.max</code>. A local value at the first name takes precedence over
@@ -5647,7 +5673,7 @@ pub copy_file(view input: files.Path, view output: files.Path)
 <code>math/</code>. This also holds when a place procedure imports <code>math.units</code>
 or the loader stages its files for a build.</p>
 <p>If a <code>std.</code> import has no project file or editor overlay, the loader searches the installed <a href="../std/README.md">value modules</a> and then the Core library. A project file with the wrong module name is an error. An indented file import such as <code>import std/vector.vive</code> still selects the Core library when the local file is absent.</p>
-<p>A bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. A project copy of a module can declare the same name without selecting that provider. An explicit <code>--core-library</code> in a Surface command replaces the whole selection. An emitted Core file imports the selected roots. Direct Core admission records the same roots as dependencies for replay.</p>
+<p>A bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. A project copy of a module can declare the same name without selecting that provider. An explicit <code>--core-library</code> in a Surface command replaces the whole selection. When the emitted Core file still imports Surface modules, its <a href="../../core/spec/SPEC.html#importing-files-modules-and-procedures"><code>providers</code> directive</a> preserves an explicit selection after relocation. A fully lowered value client imports its selected roots directly. Direct Core admission records the same roots as dependencies for replay.</p>
 <p>Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named <code>core</code> follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.</p>
 <p>A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as <code>Index&lt;T&gt;</code> can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.</p>
 <p>The loader reads each canonical file once, checks every incoming module name and retains the authored paths for edit freshness. It distinguishes files currently being loaded from completed imports. A lexical import cycle, conflicting identity, missing file, mismatched module declaration or symlink escape refuses admission. The checker visits every loaded declaration. Calls may be mutually recursive when the signatures close the inference region.</p>
@@ -7625,6 +7651,13 @@ fn checked_amount(val detail:Detail) -&gt; amount:word ! amount
   guard detail.ready
 </code></pre>
 <p>In the caller, <code>row = group.rows[index]</code> yields a borrowed <code>Row</code>. An index outside <code>group.rows.len</code> takes the current refusal continuation. <code>row.label == needle</code> compares complete byte strings, including embedded zeros. <code>amount = checked_amount(row.detail)?</code> passes the borrowed detail to the helper. Both exits publish <code>amount</code> because the assignment precedes the guard and the signature includes <code>amount</code> on both sides of <code>!</code>. The <code>ready</code> field selects the exit. <a href="../../core/tests/integration/checked_optimizer/member_fields.vive">Declarations</a> · <a href="../../core/tests/integration/checked_optimizer/members.vive">Caller</a></p>
+<p>In a logical procedure, <code>view row := group.rows[index]</code> and
+<code>view rows:Row[] := group.rows</code> each bind one host descriptor. The
+optional <code>view</code> marker requires a host record or a host slice. A
+declaration reads its initializer at that point in the procedure.
+If <code>view</code> names the first of two destinations, write a comma as in
+<code>view, size := pair()?</code>. To initialize both names from one typed value,
+write <code>let view x:T = value</code>.</p>
 <p>Binding <code>rows := group.rows</code> and then <code>saved := rows</code> copies the borrowed
 descriptor. Both names refer to the same backing and are subject to the
 same callback invalidation. <a href="../../core/tests/integration/checked_optimizer/host_callbacks.vive">Copied slice</a></p>

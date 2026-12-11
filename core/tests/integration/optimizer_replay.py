@@ -32,6 +32,27 @@ def edit_call_policy(tmp):
     opt('replay', saved, '--through', 'input')
 
 
+def edit_private_calls(tmp):
+    for name, step in [('offset', 'add x x 3'), ('scale', 'mul x x 5')]:
+        (tmp/f'{name}.vive').write_text(
+            f'private proc helper in x:word ok = err =\n  {step}\n  return ok\nend\n'
+            f'proc {name} in x:word ok = err =\n  locals y:word\n  set y 7\n'
+            '  call helper x ?\n  return ok\nend\n')
+    source, saved = tmp/'twice.vive', tmp/'twice.vir'
+    source.write_text('imports offset scale\nproc main in out?:word ok out err out\n'
+                      '  set out 1\n  call offset out ?\n  call scale out ?\n  return ok\nend\n')
+    opt('repro', source, 'main', '--out', saved)
+    opt('edit', saved, '--at', 'set out 1', '--replace', 'set out 2', '--out', saved)
+    assert json.loads(opt('replay', saved, '--emit', 'reference'))['result'] == 25
+    calls = {f['name']: b['instruction'] for f in json.loads(saved.read_text())['frames']
+             for b in f['blocks'] if b['instruction'].startswith('call ')}
+    edit = ('edit', saved, '--proc', 'offset', '--at', calls['offset'], '--out', saved, '--replace')
+    opt(*edit, calls['scale'], fail=True)
+    opt(*edit, calls['offset'].removesuffix(' x') + ' y')
+    run = json.loads(opt('probe', saved))
+    assert run['match'] and run['native']['result'] == 10
+
+
 def edit_call_operands(tmp):
     source, saved = tmp/'window.vive', tmp/'window.vir'
     source.write_text("""frame Pair with:word else:word
@@ -43,8 +64,10 @@ private proc first in a:word b:word src:bytes out?:word ok = out err =
   return ok
 end
 proc probe in with:word else:word src:bytes val i:word out?:word ok = out err =
+  locals size:word
   add i i 1
-  call first %Pair src[i,1] out ?
+  set size i
+  call first %Pair src[i,size] out ?
   add out out 1
   return ok
 end
@@ -53,12 +76,14 @@ end
     opt('repro', source, 'probe', '--out', saved)
     opt('edit', saved, '--at', 'add out out 1', '--replace', 'add out out 5', '--out', saved)
     assert json.loads(opt('replay', saved, '--emit', 'reference', *args))['result'] == 30
+    # Size initially equals the working index. Widen only the size and the call must refuse.
+    opt('edit', saved, '--at', 'set size', '--replace', 'set size 2', '--out', saved)
+    assert json.loads(opt('replay', saved, '--emit', 'reference', *args))['status'] == 'err'
     call = next(b['instruction'] for b in json.loads(saved.read_text())['frames'][0]['blocks']
                 if b['instruction'].startswith('call '))
-    # The working index is 1. Widening the window to 2 must now refuse.
-    opt('edit', saved, '--at', call, '--replace', call.replace(',1]', ',2]'), '--out', saved)
+    opt('edit', saved, '--at', call, '--replace', call.replace(',size]', ',1]'), '--out', saved)
     run = json.loads(opt('probe', saved, *args))
-    assert run['match'] and run['native']['status'] == 'err'
+    assert run['match'] and run['native']['result'] == 30
 
 
 def edit_control_flow(tmp):
@@ -180,6 +205,7 @@ def main():
         linked_edit(tmp)
         edit_anonymous_result(tmp)
         edit_call_policy(tmp)
+        edit_private_calls(tmp)
         edit_call_operands(tmp)
         edit_control_flow(tmp)
         edit_borrowed_comparison(tmp)
