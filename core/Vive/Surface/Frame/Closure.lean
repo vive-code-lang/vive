@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.Declaration
-import Vive.Surface.Frame.Expressions
+import Vive.Surface.Frame.Expressions.Lower
 
 /-! Closure conversion for logical bodies. Resolve free names while elaborating
     the body with its own lexical scopes. Only used places become arguments.
