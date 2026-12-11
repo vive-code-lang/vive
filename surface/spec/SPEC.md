@@ -2105,9 +2105,10 @@ families and assembly fragments. In `static for {n} in ..{n}`,
 the outer `{n}` supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. Dedenting restores the
 outer binding. A literal list can refer to outer parameters.
-A named static table resolves symbolic cells at each use. A list
-argument occupies one cell when forwarded. Code-family members
-keep their spelling even if an outer parameter has the same name.
+A named static table resolves symbolic cells at each use. A forwarded
+list, grouped expression or projected path occupies one cell.
+Code-family members keep their spelling even if an outer parameter
+has the same name.
 
 An unmarked family or fragment parameter substitutes its argument at each
 use. Enclose an expression in parentheses to supply it as one argument,
@@ -2313,7 +2314,18 @@ its snapshot back only on an ordinary exit.
 
 A declaration family starts in the [word arithmetic mode](#select-word-arithmetic-and-floating-precision) in effect at its definition. To change the mode of declarations following a loop, write the arithmetic directive after the loop. For example, a family defined under `arithmetic wrapping` computes `0 - 1` as the maximum word even when the importing file uses checked arithmetic. A directive inside the family applies to subsequent declarations in that instance. After instantiation, the importing module resumes its own mode. A statement fragment uses the mode of the procedure that expands it. [Importer and family cases](../../core/tests/integration/source_forms/logical_calls/native_templates.py)
 
-Write `static name := expression` or `static let name = expression` to bind an unsigned word or a code member’s name. Both forms work in logical procedures, declaration families, generated tables, projected codes and assembly directives. In either form, `{name}` restricts substitution to explicit interpolation. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.
+Write `static name := expression` or `static let name = expression` to bind an unsigned word, a code member’s name or a byte literal. Both forms work in logical procedures, declaration families, generated tables, projected codes and assembly directives. In either form, `{name}` restricts substitution to explicit interpolation. The initializer can refer to enclosing template parameters and earlier static bindings. The binding is visible to the following statements at the same or deeper indentation, up to the end of the enclosing block. An inner binding can shadow a name and use its outer value in the initializer. This substitution adds no runtime scope or storage.
+
+A whole quoted initializer such as `static marker := "A\0é"` supplies the
+same byte literal at each use. The binding checks its spelling and opens
+no loan. A byte literal’s `.len` and `.stride` are constant in static
+expressions. For this marker, `static n := marker.len` binds 4 and
+`marker.stride` is 1. A call that uses `marker` as a view follows the
+ordinary rules for a literal argument.
+
+In a static expression, `Family.len` counts the members of a visible
+code family. The count is independent of their assigned integers.
+For `codes Level = First=8 Last=3`, `static n := Level.len` binds 2.
 
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
 
