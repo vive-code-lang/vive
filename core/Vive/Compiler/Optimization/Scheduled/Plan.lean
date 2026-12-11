@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Instantiation.ReachProof
 import Vive.Compiler.Optimization.Scheduled.Visibility
 import Vive.Compiler.Optimization.Scheduled.Replay.Rule
@@ -118,12 +119,11 @@ def checkBody (p : Checked) (names : Names) (a b : CheckedProc) : Option (PLift 
     | .ok live =>
       let facts := validated p names a
       let masks := positions p a b
-      if valid : ∀ i : Fin live.size, live[i.val] → node p facts masks names a b i.val then
+      if valid : Certification.Every live (fun pc here => here → node p facts masks names a b pc) then
         some ⟨layout,by
           intro pc seen
           have hit := ((CheckedProc.reachableMask_exact found).2 pc).mpr seen
-          obtain ⟨idx,val⟩ := Array.getElem?_eq_some_iff.mp hit
-          exact checked (valid ⟨pc,idx⟩ val)⟩
+          exact checked (valid hit rfl)⟩
       else none
     | .error _ => none
   else none

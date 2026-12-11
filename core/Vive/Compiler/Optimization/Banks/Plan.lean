@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Optimize.Calls.Facts
 import Vive.Core.Reference.BankLifetime.Direct
 import Vive.Compiler.Correspondence.Scheduling.Plan
@@ -211,12 +212,11 @@ def checkBody (a b : CheckedProc) (scope : Scope) : Option (PLift (Body a b scop
     match found : solve scope.methods b with
     | some table =>
       let read := Frame.Homes.reader b
-      if points : ∀ i : Fin table.size, table[i.val].all (acceptsWith scope a b read i.val) then
+      if points : Certification.Every table (fun pc full => full.all (acceptsWith scope a b read pc)) then
         some ⟨layout,by
           intro pc held seen
           obtain ⟨full,hit,h⟩ := seen.facts found
-          obtain ⟨idx,val⟩ := Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp hit)
-          exact narrower (by simpa [val] using points ⟨pc,idx⟩) h⟩
+          exact narrower (points (Option.join_eq_some.mp hit)) h⟩
       else none
     | none => none
   else none
