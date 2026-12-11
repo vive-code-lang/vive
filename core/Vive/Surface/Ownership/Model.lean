@@ -120,30 +120,42 @@ def copyableMatchField (env : TypeEnv) (ty : Ty) : Bool :=
 
 abbrev copyableMatchResult := copyableMatchField
 
+/-- A type can occur in many fields and signatures. Sort each linear root
+    once by spelling to keep generated names independent of hash table order. -/
+private def carrierRoots (env : TypeEnv) : List (String × Ty) := Id.run do
+  let mut roots : Std.HashSet Ty := {}
+  for (name,fields) in env.records do
+    roots := roots.insert (.named name)
+    for (_,ty) in fields do roots := roots.insert ty
+  for (name,arms) in env.sums do
+    roots := roots.insert (.named name)
+    for (_,fields) in arms do
+      for ty in fields do roots := roots.insert ty
+  for (_,sig) in env.signatures do
+    roots := roots.insert sig.result
+    for (_,ty) in sig.params do roots := roots.insert ty
+  let named := (roots.toList.filter env.isLinear).map fun ty => (ty.spelling,ty)
+  return named.mergeSort (fun a b => a.1 ≤ b.1)
+
 /-- Allocate every generated physical name once for the compilation. A legal
     source or provider declaration can have exactly the emitter's preferred name. -/
 def reserveCarriers (env : TypeEnv) (reserved : Std.HashSet String) : TypeEnv := Id.run do
   let mut used := reserved
   let mut names := env.privateCarriers
-  let mut pending : List Ty := (env.records.keys ++ env.sums.keys).map Ty.named
-  for (_,fields) in env.records do pending := (fields.map (·.2)).toList ++ pending
-  for (_,arms) in env.sums do pending := (arms.flatMap (·.2)).toList ++ pending
-  for (_,signature) in env.signatures do
-    pending := signature.result :: (signature.params.toList.map (·.2) ++ pending)
-  let mut order := pending.mergeSort (fun a b => a.spelling ≤ b.spelling)
-  for name in env.domains.keys ++ env.resources.keys ++ env.records.keys ++ env.sums.keys ++ env.signatures.keys do
-    used := used.insert name
+  let mut order := carrierRoots env
   while !order.isEmpty do
-    let ty := order.head!
+    let (spelling,ty) := order.head!
     order := order.tail!
-    if let .result ok bad := ty then order := ok :: bad :: order
-    if names.contains ty.spelling || env.ownerTypes.contains ty.spelling || env.isResource ty then continue
+    if let .result ok bad := ty then order := (ok.spelling,ok) :: (bad.spelling,bad) :: order
+    if names.contains spelling || env.ownerTypes.contains spelling || env.isResource ty then continue
     if env.hasResident ty then continue
     let some base := suggestedCoreType env ty | continue
     let mut serial := 0
     let mut name := base
-    while used.contains name do serial := serial+1; name := base ++ "_" ++ toString serial
-    names := names.insert ty.spelling name
+    while used.contains name || env.declared name || env.signatures.contains name do
+      serial := serial+1
+      name := base ++ "_" ++ toString serial
+    names := names.insert spelling name
     used := used.insert name
   return {env with privateCarriers := names}
 
