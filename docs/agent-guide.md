@@ -236,7 +236,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | --- | --- |
 | `y := parse(src)?` | Bind one result or propagate refusal. |
 | `lo hi := split(x)?` | Bind in `->` order. `return split(x)?` forwards compatible results. |
-| `put(edit dst, x)?` | No success result. |
+| `put(edit dst, x)?` or `put edit dst x ?` | No success result. |
 | `if try parse(src, y)` | Supply the frame. `else` handles refusal. |
 | `if !try parse(src, y) return 0` | Continue with `y` on success. |
 | `invoke parse src y ?` | Supply places in declaration order. |
