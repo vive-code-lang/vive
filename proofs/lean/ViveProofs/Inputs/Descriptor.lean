@@ -18,8 +18,7 @@ private theorem eligible (q : CheckedProc) (i : Nat) (s : Slot) :
   cases q.decl.nativeLeaf <;> simp
   rename_i leaf
   cases leaf <;> simp
-  case region address extent =>
-    by_cases edit : address = "edit" <;> by_cases single : extent = "-" <;> simp [edit,single]
+  case region op => cases op <;> simp
 
 private theorem listed (args : List Nat) (name : String) :
     Contains p (args.zipIdx.filterMap fun (a,j) => if a == i then some (name,j) else none) ↔

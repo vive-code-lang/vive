@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Table
 import Vive.Core.Optimize.Elision.Flow
-import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Summary
 
 /-! Assemble and validate bounds decisions after call specialization. -/
 namespace Vive.Core.Optimizer.Elision

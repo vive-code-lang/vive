@@ -30,7 +30,8 @@ theorem Matched.hostField (m : Matched d g) (lookup : SameLookup p.records g.rec
   split <;> try exact ensures_throw _
   rename_i j hit
   obtain ⟨f,cell,name_⟩ := indexedField hit
-  repeat' first | resolvedTerm m | apply (ensures_pure _).mpr
+  repeat' (apply through m.checkedTyped; rintro _ ⟨_,_⟩)
+  apply (ensures_pure _).mpr
   apply operands
   · simp_all [Typing.Shape,Typing.Host,Typing.Found,Typing.Env.record,getElem!_def]
   repeat' first | assumption | constructor

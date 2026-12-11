@@ -1,48 +1,9 @@
-import Vive.Core.FormalPlan
-import Vive.Core.ScalarInputs.Forwarding
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ScalarInputs.Rules
+import Vive.Core.IR.Traversal
 
+/-! Relate the grouped word-input check to the per-formal rule. -/
 namespace Vive.Core.ScalarInputs
-
-abbrev WordSlots := Array (Option (List Formal))
-
-def initial (proc : CheckedProc) : WordSlots :=
-  let args := proc.decl.args.toArray
-  let allowed := allowedSlots args proc
-  args.mapIdx fun i arg => if arg.ty == .word && allowed i then some [] else none
-
-@[inline] def pass (name : String) (window : Nat → Bool) (slots : WordSlots) (pos : Nat × Nat) :=
-  let (a,j) := pos
-  match slots[a]? with
-  | some (some needs) => slots.set! a (if window j then none else some ((name,j) :: needs))
-  | _ => slots
-
-@[inline] def restrict (op : Op) (rows : WordSlots) (i : Nat) :=
-  if rows[i]!.isSome && !SlotUse.disjoint i op then rows.set! i none else rows
-
-def restrictAll (op : Op) (slots : WordSlots) : WordSlots := Id.run do
-  let mut rows := slots
-  for i in [:slots.size] do rows := restrict op rows i
-  return rows
-
-def wordStep (slots : WordSlots) : Instr → WordSlots
-  | .step (.call name _ args windows) .. =>
-    args.zipIdx.foldl (pass name (fun j => windows.any (·.position == j))) slots
-  | .step op .. =>
-    match written true op with
-    | some changed => changed.foldl (fun rows i => rows.setIfInBounds i none) slots
-    | none => restrictAll op slots
-  | _ => slots
-
-/-- Scan the body once. Writes discard a formal, and calls record the positions
-    that must retain it for the caller to use its input value. -/
-def wordRules (proc : CheckedProc) : FormalPlan.Rules :=
-  let slots := initial proc
-  if slots.all Option.isNone then [] else
-    let result := proc.code.foldl wordStep slots
-    result.toList.zipIdx.filterMap fun (needs,i) => needs.map (i,·)
-
-def planFormals (plan : FormalPlan.Plan) : List Formal :=
-  plan.flatMap fun (name,positions) => positions.map (name,·)
 
 private theorem disjoint_eq (xs ys : List Nat) :
     (xs.all fun x => !ys.contains x) = (ys.all fun y => !xs.contains y) := by
@@ -68,41 +29,48 @@ private theorem calls_eq (slots : List Nat) (actuals : List (Nat × Nat)) (allow
     · simpa [present] using h a present (a,j) hp
     · simp [present]
 
-private def primitiveGroup (slots : List Nat) (members : Std.HashSet Nat) (op : Op) : Bool :=
-  match written true op with
-  | some changed => changed.all fun i => !members.contains i
-  | none => slots.all fun i => SlotUse.disjoint i op
+/-- On either edge, the batched footprint answers the same question as
+    checking each slot separately. -/
+theorem clobbers_unlisted (unknown : written ok op = none) :
+    (clobbers ok op).any (fun ds => !ds.contains i) = SlotUse.disjoint i op := by
+  unfold SlotUse.disjoint
+  split <;> try contradiction
+  simp only [clobbers, unknown]
+  cases op.implicitFrame <;> try rfl
+  unfold SlotUse.fold
+  apply Operation.foldOperands_rel op (fun (xs : List Nat) (b : Bool) => (!xs.contains i) = b)
+  · rfl
+  · intro role j xs b h
+    apply Bool.eq_iff_iff.mpr
+    simp [← h, and_comm, eq_comm (a := j) (b := i)]
+  · intro arg xs b h
+    apply Bool.eq_iff_iff.mpr
+    cases arg <;> simp [SlotUse.argUses, ← h, and_comm]
+
+theorem primitiveKeeps_eq (i : Nat) (op : Op) :
+    primitiveKeeps i op = (clobbers true op).any (fun ds => !ds.contains i) := by
+  cases h : written true op with
+  | none => simp only [primitiveKeeps, h, clobbers_unlisted h]
+  | some ds => simp [primitiveKeeps, clobbers, h]
 
 private theorem primitiveGroup_eq (slots : List Nat) (op : Op) :
-    primitiveGroup slots (.ofList slots) op = slots.all (fun i => primitiveKeeps i op) := by
-  cases found : written true op with
-  | none => simp only [primitiveGroup,primitiveKeeps,found]
-  | some changed => simpa only [primitiveGroup,primitiveKeeps,found,Std.HashSet.contains_ofList] using disjoint_eq changed slots
-
-private def permitsGroup (formals : Std.HashSet Formal) (slots : List Nat) (members : Std.HashSet Nat) : Instr → Bool
-  | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
-    !members.contains a || (formals.contains (name,j) && !windows.any (·.position == j))
-  | .step op .. => primitiveGroup slots members op
-  | _ => true
+    primitiveGroup (.ofList slots) op = slots.all (fun i => primitiveKeeps i op) := by
+  simp only [primitiveGroup, primitiveKeeps_eq]
+  cases clobbers true op with
+  | none => rw [Std.HashSet.isEmpty_ofList]; cases slots <;> rfl
+  | some changed => simpa only [Option.any_some, Std.HashSet.contains_ofList] using disjoint_eq changed slots
 
 private theorem permitsGroup_eq (formals : List Formal) (slots : List Nat) (instr : Instr) :
-    permitsGroup (.ofList formals) slots (.ofList slots) instr = slots.all (fun i => permits formals i instr) := by
-  cases instr with
-  | step op yes no =>
-    cases op <;> simp only [permitsGroup,permits]
-    case call name _ args windows =>
-      simp only [Std.HashSet.contains_ofList]
-      exact calls_eq slots args.zipIdx (fun j => formals.contains (name,j) && !windows.any (·.position == j))
-    all_goals exact primitiveGroup_eq slots _
-  | jump _ | ret _ | fault => simp [permitsGroup,permits]
-
-/-- Resolve the procedure once and check its kept positions together. -/
-private def validatesGroup (workers : Std.HashMap String CheckedProc) (formals : Std.HashSet Formal)
-    (group : String × List Nat) : Bool :=
-  group.2.isEmpty || (workers[group.1]?).any fun proc =>
-    let allowed := allowedSlots proc.decl.args.toArray proc
-    let members := Std.HashSet.ofList group.2
-    group.2.all allowed && proc.code.all (permitsGroup formals group.2 members)
+    permitsGroup (.ofList formals) (.ofList slots) instr = slots.all (fun i => permits formals i instr) := by
+  unfold permitsGroup
+  split
+  · rename_i name types args windows yes no
+    simp only [permits, Std.HashSet.contains_ofList]
+    exact calls_eq slots args.zipIdx (fun j => formals.contains (name,j) && !windows.any (·.position == j))
+  · rename_i op yes no other
+    simpa only [permits, other] using primitiveGroup_eq slots op
+  · rename_i other single
+    simp [permits, other, single]
 
 private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : String) (positions : List Nat) :
     validatesGroup p.proceduresByName (.ofList formals) (name,positions) =
@@ -119,10 +87,6 @@ private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : 
       exact ⟨fun ⟨allowed,kept⟩ i hi => ⟨allowed i hi,fun pc hpc => kept pc hpc i hi⟩,
         fun each => ⟨fun i hi => (each i hi).1,fun pc hpc i hi => (each i hi).2 pc hpc⟩⟩
 
-/-- Share the procedure and position indexes across the entire certificate. -/
-private def validatesPlan (p : Checked) (plan : FormalPlan.Plan) :=
-  plan.isEmpty || plan.all (validatesGroup p.proceduresByName (.ofList (planFormals plan)))
-
 private theorem groups_eq (p : Checked) (plan : FormalPlan.Plan) :
     validatesPlan p plan = (planFormals plan).all (validates p (planFormals plan)) := by
   by_cases empty : plan = []
@@ -136,11 +100,6 @@ private theorem groups_eq (p : Checked) (plan : FormalPlan.Plan) :
   funext group
   rcases group with ⟨name,positions⟩
   exact validatesGroup_eq p formals name positions
-
-/-- Check the closed set with the same per-instruction rule used for named inputs. -/
-def buildPlan (p : Checked) : FormalPlan.Plan :=
-  let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))
-  if validatesPlan p plan then plan else []
 
 theorem checkedPlan (p : Checked) :
     let plan := FormalPlan.solve (p.procs.map fun proc => (proc.decl.name,wordRules proc))

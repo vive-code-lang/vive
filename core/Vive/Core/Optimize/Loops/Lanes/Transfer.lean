@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Lanes.Terms
 import Vive.Core.IR.Comparison
 
@@ -108,17 +109,12 @@ inductive MapChecks where
   | .fitted => #[]
   | .checked tests => tests.get
 
-/-- Keep the thunk constructor outside the predicate traversals. Otherwise
-    specialization can rebuild the bounds inside each iteration. -/
-@[noinline] private def Body.clippedBounds (body : Body) : Thunk (List Span × StoredWord.Bounds) :=
-  Thunk.mk fun _ =>
-    let spans := body.fittedSpans
-    (spans,body.upperBounds spans)
-
 /-- Width selection, entry fitting and emission ask about the same tests.
     Solve clipped bounds at most once and retain the residual predicates. -/
 def Body.mapChecks (body : Body) (bounds : Thunk StoredWord.Bounds) : MapChecks :=
-  let clipped := body.clippedBounds
+  let clipped := deferredIndex fun _ =>
+    let spans := body.fittedSpans
+    (spans,body.upperBounds spans)
   if !body.stores.isEmpty && !body.readsAfterStore &&
       (body.tests.all (·.fittedMap body bounds.get) ||
         body.tests.all fun t => t.fittedMap body clipped.get.2 || t.fittedCells body clipped.get.1)

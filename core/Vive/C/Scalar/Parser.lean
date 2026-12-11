@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.TokenReader
 import Vive.C.Scalar.Tables
 
 /-!
@@ -88,14 +89,7 @@ def action (scope : Scope) : Tokens → Option (Action × Tokens)
     let (rhs,.symbol ";" :: rest) ← expression scope rest | none
     return (.assign dst rhs,rest)
 
-def actions (scope : Scope) : Fuel → Tokens → List Action × Tokens
-  | .done,ts => ([],ts)
-  | .more next,ts =>
-    match action scope ts with
-    | none => ([],ts)
-    | some (s,rest) =>
-      let (body,rest) := actions scope (next ()) rest
-      (s :: body,rest)
+abbrev actions (scope : Scope) := TokenReader.collect (action scope)
 
 def fragment : Tokens → Option (Fragment × Tokens)
   | .symbol "{" :: ts => do

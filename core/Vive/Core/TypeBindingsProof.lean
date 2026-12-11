@@ -66,8 +66,6 @@ private theorem variable_ (agree : Agrees sol seed) :
     cases yes
     exact ⟨seed,by simp [pure,Except.pure,bind,Except.bind,bindParameter,e,x],.refl _,agree,bound _ e⟩
 
-def substTuple (types : List Ty) (bs : Env) := types.map (·.subst bs)
-
 private def All (sol : Env) (t : Ty) :=
   ∀ seed, Agrees sol seed → Solved t.subst sol seed (collect seed t (t.subst sol))
 
