@@ -28,7 +28,7 @@ def prepare(args, stage, selection):
     graph = export_groups.ExportSource(args.source)
     roots = graph.provider_paths(args.core_library)
     if not roots:
-        plan = selection.prepare(graph, args.calls)
+        plan = selection.prepare(graph, args.calls, output_dir=stage)
         return plan, plan, None, None
     lake = args.lake
     engine = provider_engine(args.core_query, lake)
