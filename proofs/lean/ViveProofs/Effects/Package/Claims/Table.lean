@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.LocalUnits
-import ViveProofs.Effects.Link.Graph
+import ViveProofs.Effects.Link.Distinct
 
 /-! Each physical implementation claim has its original module,
     file and declaration. The production map stores the lexical site

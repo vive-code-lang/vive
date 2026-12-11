@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Addresses
-import Vive.Core.Native.ObjectC.Selection
+import Vive.Core.Native.ObjectC.Command
 
 namespace Vive.Core.Native.ObjectC
 open C.Objects (View)

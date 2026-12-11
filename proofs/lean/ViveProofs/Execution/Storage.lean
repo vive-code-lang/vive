@@ -255,8 +255,7 @@ private theorem scopedSchedule {c : Ownership.Arena.Certificate src p entry} (la
   rw [← same]
   have schedule := Hosted.ordinarySchedule (driver := Hosted.closed) (host := ()) run
   let g := Vive.Runtime.Service.Grants.ofEntry c.root.decl.capabilities.entry.model
-  let boot := Scheduler.privateBanks {protocols := g.shared,memory := m}
-    (Vive.System.initial args.size).toArray c.root.decl.locals.length
+  let boot := Scheduler.rootBanks c.root args g m
   exact (law.parallel (w := boot.2) inputs world.2 replies transfers world.1 schedule).2.1.receipts
 
 theorem Covered.callable {c : EntryChecks graph name} {s : Storage} (claim : s.Covered c)

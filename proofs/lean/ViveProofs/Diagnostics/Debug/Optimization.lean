@@ -24,7 +24,7 @@ theorem through_origin (ran : Optimizer.throughCalls g root fresh opts ctx = .ok
   obtain ⟨final,trim,ran⟩ := Result.bind_ok ran
   change Optimizer.calls specialize.graph root fresh = .ok final at trim
   cases Except.ok.inj ran
-  obtain ⟨s,cloned,update⟩ := (CallPruning.selected trim).member member
+  obtain ⟨s,cloned,update⟩ := (CallPruning.selected trim).workers.member member
   have has : ContextCalls.Traced base s := by
     unfold specialize at cloned
     split at cloned

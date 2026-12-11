@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Concrete
+import Vive.Core.ExclusiveSlices.Emission
 
 /-! Provenance of the records used to check a declaration. The source
     may expand procedures, generated workers and imports. Its record
@@ -20,11 +21,8 @@ private theorem parallel_records (done : Check.parallelProviders p headers = .ok
 
 private theorem lower_records (done : ExclusiveSlices.lower p hs external name retain = .ok result) :
     result.1.records = p.records := by
-  have rule : Ensures (fun x => x.1.records = p.records) (ExclusiveSlices.lower p hs external name retain) := by
-    simp only [ExclusiveSlices.lower, pure_bind]
-    split <;> simp only [ensures_bind, ensures_pure] <;> intros <;> trivial
-  unfold Ensures at rule
-  exact rule _ done
+  obtain ⟨_,_,_,_⟩ := result
+  cases ExclusiveSlices.emission done <;> rfl
 
 theorem Methods.inherit_records : (Methods.inheritPromises p).records = p.records := by
   unfold Methods.inheritPromises

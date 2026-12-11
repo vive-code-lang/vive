@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.HostControl
+import Vive.Core.Reference.Provider.ABI
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open FrameOccupancy
@@ -76,20 +77,10 @@ theorem rebind {s out : Slots} {i : Nat}
     (enter : prepareCall s xs ws = .ok (some (actual,parents)))
     (passed : ∀ j, (i,j) ∈ xs.zipIdx → j < out.size ∧ out[j]! = actual[j]!) :
     (restoreArgs (moveArgs s xs) xs (restoreParents parents out))[i]? = s[i]? := by
-  by_cases used : i ∈ xs
-  rotate_left
-  · exact Range.call_other _ _ _ _ used
-  by_cases bound : i < s.size
-  rotate_left
-  · rw [Array.getElem?_eq_none (Nat.le_of_not_gt bound),Array.getElem?_eq_none]
-    simpa [restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt bound
-  rw [Array.getElem?_eq_getElem bound,← getElem!_pos s i bound]
-  obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp used
-  apply ByteInputs.call_restore (by simpa [moveArgs_size] using bound) ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr here,rfl⟩
-  rintro ⟨i,j⟩ pair rfl
+  apply Range.restore_preserves_slot
+  intro j pair
   obtain ⟨inside,same⟩ := passed j pair
-  obtain ⟨came,agree⟩ := prepare_projection enter pair
-  exact Provider.restored parents out j inside (came.imp_left (fun h => by rw [same,CallInventory.value_eq_join,h]; rfl)) agree
+  exact restore_retained enter (List.mem_zipIdx_iff_getElem?.mp pair) inside (fun _ => same)
 
 theorem Path.descriptor (path : Path p policy q start pc slots) (safe : Control p names mode)
     (known : views p names) (here : Registered p names q) (held : Schedule.descriptor q i) :
@@ -123,7 +114,7 @@ theorem Path.descriptor (path : Path p policy q start pc slots) (safe : Control 
     have bound := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1
     have inside : j < actual.size := by rwa [prepare_size prep]
     have seen := inner child kept
-    rw [entrySlots,Array.getElem?_append_left inside] at seen
+    rw [entrySlots_arg inside] at seen
     exact ⟨by rw [Provider.History.frame_size history]; simp [entrySlots]; omega,
       by simp only [CallInventory.value_eq_join,seen]⟩
 

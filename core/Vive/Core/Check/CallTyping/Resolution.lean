@@ -28,7 +28,7 @@ structure Checks (p : Program) (d f : Proc) (ts : List Ty) (xs : List Actual) : 
   frame : ∀ a ∈ xs.zip f.args, Frame d f (f.params.zip ts) a
   access : Access d f ts xs
 
-inductive Destination (p : Program) (methods : MethodTable) (requested : Proc) (types : List Ty) : Proc → List Ty → Prop
+inductive Destination (p : Program) (methods : MethodLookup) (requested : Proc) (types : List Ty) : Proc → List Ty → Prop
   | direct (ordinary : requested.floatFamily = false) (choice : specialization methods requested types = .ok none) :
       Destination p methods requested types requested types
   | concrete (choice : specialization methods requested types = .ok (some f.name))
@@ -109,7 +109,7 @@ theorem resolved (ok : resolveCall p ms (.ofProc d) req ts xs = .ok op) (positio
   have route := choose dest
   have common : us.length = f.params.length ∧ ∀ t ∈ us, Typing.Formed (findDecl? p.records Record.name) d.params false t := by
     cases route with
-    | direct => exact ⟨(eq_of_beq count).symm,fun _ mem => (validTy_iff p).mp (forM_ok types mem)⟩
+    | direct => exact ⟨(eq_of_beq count).symm,fun _ mem => (validType_iff ..).mp (forM_ok types mem)⟩
     | concrete _ _ closed => simp [closed]
   have checked : Access d f us xs ∧ op = .call f.name us (indices xs) (projections xs) := by
     unfold Access indices projections

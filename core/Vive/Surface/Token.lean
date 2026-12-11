@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
-import Std
 
 /-! Located spellings shared by readers, diagnostics and checked declarations. -/
 namespace Vive.Surface
@@ -33,6 +32,12 @@ inductive TokenRole where
   | column (name : ColumnName)
   /-- A resolved numeric type, including a specialized lexical binder. -/
   | numeric
+  /-- A qualified input slot carries the path used in the caller's source. -/
+  | groupInput (path : String)
+  /-- A type visible at a dotted endpoint. A local value still takes precedence. -/
+  | endpoint (owner : String)
+  /-- A qualified sum constructor. The token text names the resolved sum. -/
+  | sumTag (source : String)
   deriving Inhabited, Repr, DecidableEq
 
 structure Token extends Site where
@@ -53,16 +58,27 @@ def ColumnName.token (col : ColumnName) (site : Site) : Token :=
 /-- Exclusive end of the authored spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width
 
+/-- An inserted delimiter takes the next token's position. -/
+abbrev Token.insertedBefore (mark next : Token) :=
+  mark.line == next.line && mark.column == next.column
+
 /-- One rewritten word spans its first and last authored spellings. -/
 def Token.widthThrough (t last : Token) := last.endColumn - t.column
 
-/-- Original bare spelling after call qualification or place projection. -/
+/-- Authored spelling after call qualification or place projection. -/
 @[inline] def Token.constructorName (t : Token) : Option String :=
   match t.role with
-  | .spelling name => some name
+  | .spelling name | .sumTag name => some name
   | _ => none
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
+
+/-- A qualified input and an imported callable can share a spelling.
+    Recover the authored path when the parser selects a call. -/
+def Token.callee (t : Token) : Token :=
+  match t.role with
+  | .groupInput path => {t with text := path, role := .ordinary}
+  | _ => t
 
 def Token.isBase10 (t : Token) :=
   t.text.front.isDigit && !t.text.startsWith "0x"

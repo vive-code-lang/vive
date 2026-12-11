@@ -23,7 +23,7 @@ private def magnitude (s : Site) (x : String) : Emit (String × String) := do
   emit s ["sub",mag,mag,sg]
   return (sg,mag)
 
-private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) : Emit Value := do
+private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) (width : Nat) : Emit Value := do
   let r ← slot
   match op with
   | .add | .sub =>
@@ -56,7 +56,7 @@ private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) : Emit V
     emit s ["xor",r,if quotient then q else m,sg]
     emit s ["sub",r,r,sg]
   | .shiftL | .shiftR =>
-    emit s ["le",y,"63","else",← refusal s]
+    emit s ["le",y,toString (width-1),"else",← refusal s]
     if op == .shiftR then emit s ["sar",r,x,y,"64"]
     else
       let recovered ← slot
@@ -65,6 +65,32 @@ private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) : Emit V
   | .band | .xor | .bor => emit s [op.wordOpcode,r,x,y]
   | _ => problem s "S_TYPE" "invalid signed arithmetic operation"
   return {operand := r}
+
+/-- The word ABI transports a signed result sign-extended. A zero-count
+    arithmetic shift at the declared width performs that extension. -/
+private def fixedWrap (s : Site) (op : IntegerOp) (rep : Core.IntRep)
+    (left right : Value) : Emit Value := do
+  let r ← slot
+  let w := rep.bits
+  if op == .wrapShiftR && rep.signed then
+    emit s ["sar",r,left.operand,right.operand,toString w]
+    return {operand := r}
+  let mut x := left.operand
+  let mut y := right.operand
+  if (op matches .wrapShiftL | .wrapShiftR) && w < 64 then
+    y ← slot
+    emit s ["and",y,right.operand,toString (w-1)]
+  if op == .wrapShiftR && w < 64 then
+    x ← slot
+    emit s ["and",x,left.operand,toString rep.upper]
+  emit s [op.wordOpcode,r,x,y]
+  -- A distinct destination lets bit demand narrow the arithmetic itself.
+  let mut result := r
+  if w < 64 && op != .wrapShiftR then
+    result ← slot
+    if rep.signed then emit s ["sar",result,r,"0",toString w]
+    else emit s ["and",result,r,toString rep.upper]
+  return {operand := result, upper := if rep.signed then limit else rep.upper.toNat}
 
 /-- Only physical snapshots and unassigned bindings may name reusable definitions.
     A mutable source variable must never inherit a fact about its previous contents. -/
@@ -114,18 +140,35 @@ def unsignedArithmetic (s : Site) (op : IntegerOp) (left right : Value) : Emit V
     | _ => limit
   return {operand := r, upper}
 
-def loweredArithmetic (t : Token) (leftTy : Option Ty) (left right : Value) : Emit Value := do
+def selectComparison (t : Token) (cmp : Comparison) (leftTy : Option Ty) (left right : Value) : Emit Value := do
   let s := t.toSite
-  if let some cmp := comparison? t.text then
-    let (x,y,_) ← comparisonInputs s cmp leftTy left right
-    let r ← slot
-    let (op,a,b) := cmp.operands x y
-    if (← get).observed.isSome then Observe.predicate t.text x y (.select r 1 0)
-    emit s ["select."++op,r,a,b,if cmp.reversed then "0" else "1",if cmp.reversed then "1" else "0"]
-    return {operand := r, kind := .boolean, upper := 1}
-  let some op := IntegerOp.parse? t.text | problem s "S_TYPE" "expected an integer operator"
-  if signed (leftTy.bind (← read).types.domain) then
-    return ← signedArithmetic s op left.operand right.operand
-  Observe.operator t left right (unsignedArithmetic s op left right)
+  let (x,y,_) ← comparisonInputs s cmp leftTy left right
+  let r ← slot
+  let (op,a,b) := cmp.operands x y
+  if (← get).observed.isSome then Observe.predicate t.text x y (.select r 1 0)
+  emit s ["select."++op,r,a,b,if cmp.reversed then "0" else "1",if cmp.reversed then "1" else "0"]
+  return {operand := r, kind := .boolean, upper := 1}
+
+private def integerValue (t : Token) (op : IntegerOp) (rep : Core.IntRep) (left right : Value) : Emit Value := do
+  let s := t.toSite
+  let width := rep.bits
+  if op.wraps && (rep.signed || width < 64) then return ← fixedWrap s op rep left right
+  if rep.signed then
+    return ← signedArithmetic s op left.operand right.operand width
+  -- The narrow count check belongs to the data representation. The
+  -- observed word operation takes the resulting bounded count.
+  let mut rhs := right
+  if (op matches .shiftL | .shiftR) && width < 64 && right.upper ≥ width then
+    emit s ["le",right.operand,toString (width-1),"else",← refusal s]
+    rhs := {right with upper := width-1}
+  Observe.operator t left rhs (unsignedArithmetic s op left rhs)
+
+/-- The data type selects both the operation and its result bounds.
+    Resolve it once even when the shift count has a different type. -/
+def loweredArithmetic (t : Token) (ty : Option Ty) (left right : Value) : Emit Value := do
+  let some op := IntegerOp.parse? t.text | problem t.toSite "S_TYPE" "expected an integer operator"
+  let dom := ty.bind (← read).types.domain
+  let raw ← integerValue t op ((dom.map NumericDomain.rep).getD Core.IntDomain.word.rep) left right
+  guardDomain t.toSite dom raw
 
 end Vive.Surface.Lowering

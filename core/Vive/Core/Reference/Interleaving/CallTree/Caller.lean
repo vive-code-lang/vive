@@ -8,7 +8,6 @@ import Vive.Core.Reference.Interleaving.CallTree.Cut
 namespace Vive.Core.Reference.Interleaving.CallTree
 
 open Machine (Frame Continuation)
-open ParallelReturn (resumeCaller)
 open Scheduler (Activation Task World)
 open Vive.Memory (Interleave)
 variable {d : Hosted.Driver σ} {o : Observe α}
@@ -35,6 +34,14 @@ theorem Selection.serialized (select_ : Selection p name serial) (found : findPr
 
 def stub (q : CheckedProc) := {q with decl := externDecl q.decl}
 def boundary (p : Checked) := {p with procs := p.procs.map stub}
+
+/-- Share one graph of procedure stubs across a caller's path checks. -/
+abbrev Boundary (p : Checked) := {graph : Checked // graph = boundary p}
+
+@[inline] def Boundary.read {α : Checked → Type} (view : Boundary p) (f : (graph : Checked) → α graph) :
+    α (boundary p) :=
+  view.property ▸ f view.val
+
 def names (p : Checked) := p.procs.map (·.decl.name)
 def linear (p : Checked) (q : CheckedProc) := body (names p) q serial
 

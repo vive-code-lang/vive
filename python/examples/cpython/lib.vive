@@ -76,7 +76,7 @@ fn stack_site cause callback =>
   row.retain(previous.function)?
   return py_detach(row.finish()?)?
 
-private fn acquire kind source -> :PyBytesView
+private fn acquire kind source -> PyBytesView
   if kind == 0 return py_view_utf8(source)?
   if kind == 1 return py_view_bytes(source)?
   if kind == 2 return py_copy_bytearray(source)?
@@ -103,7 +103,7 @@ fn recover source =>
   return py_detach(move owner)?
 
 # The tag domain may have large gaps and a different order than the tuple.
-codes Position = First=300 Other=1 Last=18446744073709551615
+codes Position = First=300 Other=1 Last=word.max
 codes Alias columns wire:u16 label:bytes
   Right 300 echo
   Left 300 echo

@@ -12,7 +12,7 @@ eventual completion or quiescence under recurrent selection.
 namespace Vive.Compiler.Service.Worker
 
 open C.Service (Report Response)
-open C.Service.Body.Scheduling (Recurrent)
+open C.Service.Body.Scheduling (Recurrent Profile soloAt)
 open Core
 variable {c : Product p trusted opts} {model : Backend} {schedule : C.Service.Body.Scheduling.Profile}
 
@@ -21,24 +21,37 @@ inductive Orders (c : Product p trusted opts) (model : Backend := backend c.unit
   | joined (fixed : Certificate c (orderAt schedule.granularity id) model) (all : Schedules.Certificate c model schedule)
   | fixed (checked : Certificate c (orderAt schedule.granularity id) model)
 
-def withCreation (c : Product p trusted opts) (model : Backend) (schedule : C.Service.Body.Scheduling.Profile)
-    (checkStarts := true) : Result (Orders c model schedule × Creation c model schedule) := do
-  if let .ok solo := read c (C.Service.Body.Scheduling.soloAt schedule.granularity) model soloQuiet then
-    return (.solo solo,⟨.solo,solo⟩)
-  let checked ← read c (orderAt schedule.granularity id) model sessionQuiet
-  if checkStarts then
-    if let .ok all := Schedules.certify c model schedule .either then
-      return (.joined checked (Schedules.Independent.fixed all),⟨.independent,all⟩)
-  let order := match Schedules.certify c model schedule with
-    | .ok all => Orders.joined checked all
-    | .error _ => Orders.fixed checked
-  if checkStarts then
-    if let .ok variants := Outcomes.byAdmission c model schedule then
-      return (order,⟨.admission,variants⟩)
-  return (order,⟨.assumed,()⟩)
+private def compareWorkers (c : Product p trusted opts) (model : Backend) (schedule : Profile)
+    (w : Wrapper.Image c.unit c.workers model.observe)
+    (alone : Certificate c (soloAt schedule.granularity) model → α)
+    (joined : Certificate c (orderAt schedule.granularity id) model → α) : Result α := do
+  if let .ok solo := compare c (soloAt schedule.granularity) model w soloStationary then
+    return alone solo
+  let checked ← compare c (orderAt schedule.granularity id) model w sessionStationary
+  return joined checked
 
-def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : C.Service.Body.Scheduling.Profile := {}) : Result (Orders c model schedule) :=
-  (withCreation c model schedule false).map Prod.fst
+private def successfulStarts (checked : Certificate c (orderAt schedule.granularity id) model) : Orders c model schedule :=
+  match Schedules.check (c := c) (model := model) checked.toImage schedule true with
+  | .ok all => .joined checked all
+  | .error _ => .fixed checked
+
+def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : Profile := {}) : Result (Orders c model schedule) := do
+  let w ← Wrapper.read c.unit c.workers model.observe
+  compareWorkers c model schedule w Orders.solo successfulStarts
+
+/-- Check both pthread creation and protocol histories at effect granularity. -/
+def checkEffects (c : Product p trusted opts) (model : Backend)
+    (w : Wrapper.Image c.unit c.workers model.observe) (checks : Schedules.Inspection model.defs w.body α) :
+    Result (Orders c model .fine × Creation c model .fine × α) :=
+  compareWorkers c model .fine w (fun solo => (.solo solo,⟨.solo,solo⟩,checks.run fuel)) fun checked =>
+    let (all,history) := Schedules.inspect (c := c) (model := model) w checks
+    match all with
+    | .ok proof => (.joined checked (Schedules.Independent.fixed proof),⟨.independent,proof⟩,history)
+    | .error _ =>
+      let creation := match Outcomes.byAdmission (c := c) (model := model) w .fine with
+        | .ok variants => Creation.mk .admission variants
+        | .error _ => Creation.mk .assumed ()
+      (successfulStarts checked,creation,history)
 
 namespace Orders
 

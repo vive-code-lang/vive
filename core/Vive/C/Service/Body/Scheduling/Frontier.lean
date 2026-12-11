@@ -11,18 +11,14 @@ and continuations before the search coalesces two entries.
 namespace Vive.C.Service.Body.Scheduling
 
 
-/-- Neighboring states often share immutable frame data. Fall back to
-    structural equality whenever the pointers differ. -/
-@[inline] private def shared [DecidableEq α] : DecidableEq α :=
-  fun a b => withPtrEqDecEq a b fun _ => inferInstance
-
-local instance : DecidableEq Function := shared
-local instance : DecidableEq (Std.HashMap Nat Storage.Location) := shared
+local instance [DecidableEq α] : DecidableEq (Array α) := sharedEq
+local instance : DecidableEq Function := sharedEq
+local instance : DecidableEq (Std.HashMap Nat Storage.Location) := sharedEq
 
 deriving instance DecidableEq for Local, World, Frame, Caller, Thread, Passing, Captured, Scope
 
-local instance sameScope : DecidableEq Scope := shared
-local instance sameThread : DecidableEq Thread := shared
+local instance sameScope : DecidableEq Scope := sharedEq
+local instance sameThread : DecidableEq Thread := sharedEq
 
 deriving instance DecidableEq for Task
 
@@ -42,5 +38,23 @@ def unique : List State → List State
 @[simp] theorem mem_unique : s ∈ unique xs ↔ s ∈ xs := by
   unfold unique
   split <;> simp [Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+
+/-- Reuse the deduplication table to compare the new states with
+    both the current frontier and an earlier one, in any order. -/
+inductive Frontier (current earlier moves : List State) where
+  | next (states : List State) (same : states = unique moves)
+  | persistent (covered : current ⊆ moves ∨ earlier ⊆ moves)
+
+def Frontier.build (current earlier : List State) : (moves : List State) → Frontier current earlier moves
+  | [] => .next [] rfl
+  | [s] =>
+    if repeated : current ⊆ [s] ∨ earlier ⊆ [s] then .persistent repeated else .next [s] rfl
+  | a::b::rest =>
+    let set := Std.HashSet.ofList (a::b::rest)
+    if repeated : current.all set.contains || earlier.all set.contains then
+      have sub {xs : List State} (covered : xs.all set.contains) : xs ⊆ a::b::rest := fun _ mem => by
+        simpa [set,Std.HashSet.contains_ofList] using List.all_eq_true.mp covered _ mem
+      .persistent ((Bool.or_eq_true_iff.mp repeated).imp sub sub)
+    else .next set.toList rfl
 
 end Vive.C.Service.Body.Scheduling

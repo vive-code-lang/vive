@@ -30,7 +30,7 @@ private def carrierRoots (env : TypeEnv) : List (String × Ty) := Id.run do
 
 /-- Allocate every generated physical name once for the compilation. A legal
     source or provider declaration can have exactly the emitter's preferred name. -/
-def reserveCarriers (env : TypeEnv) (reserved : Std.HashSet String) : TypeEnv := Id.run do
+def reserveCarriers (env : TypeEnv) (reserved : Std.HashSet String) (owner : Option String) : TypeEnv := Id.run do
   let mut used := reserved
   let mut names := env.privateCarriers
   let mut order := carrierRoots env
@@ -40,7 +40,10 @@ def reserveCarriers (env : TypeEnv) (reserved : Std.HashSet String) : TypeEnv :=
     if let .result ok bad := ty then order := (ok.spelling,ok) :: (bad.spelling,bad) :: order
     if names.contains spelling || env.ownerTypes.contains spelling || env.isResource ty then continue
     if env.hasResident ty then continue
-    let some base := suggestedCoreType env ty | continue
+    let some suggested := suggestedCoreType env ty | continue
+    -- Independent lexical closures may implement the same source type.
+    -- A private representation belongs to one such compilation unit.
+    let base := owner.elim suggested (fun n => s!"_surface_type_{Identifier.component n}_{names.size}")
     let mut serial := 0
     let mut name := base
     while used.contains name || env.declared name || env.signatures.contains name do

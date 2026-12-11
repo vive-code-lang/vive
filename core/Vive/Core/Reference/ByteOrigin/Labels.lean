@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Descent
+import Vive.Core.Reference.Interleaving.Instructions
+import Vive.Core.Check.CallAccess
+import Vive.Core.Check.SlotNames
+import Vive.Core.Parallel.Site
 
 namespace Vive.Core.Reference.ByteOrigin
 open FrameOccupancy.Composition (layout)
@@ -94,7 +98,7 @@ def plainRoute (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → O
   | op => if Schedule.preserves p q.decl i (.step op 0 0) then some [i] else none
 
 def compatible [Measure] (p : Checked) (q : CheckedProc) (i : Nat) (ids : List Nat) :=
-  ids.all (fun j => decide (stride p q i ≤ stride p q j))
+  ids.all (fun j => i == j || decide (stride p q i ≤ stride p q j))
 
 /-- Ordinary transfers compose interval inclusions. Object projection
     first interprets the parent count at its declared stride. -/

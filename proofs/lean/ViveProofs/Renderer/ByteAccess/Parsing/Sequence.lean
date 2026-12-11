@@ -14,7 +14,11 @@ inductive Parsed : Tokens → Views.Transfer → Tokens → Prop where
       (test : Conditions op (guard_.map Prod.fst) check) :
       Parsed ts ⟨op,check,target,guard_.map Prod.snd⟩ after
 
-theorem parse_iff : Views.Transfer.parse ts = some (t,after) ↔ Parsed ts t after := by
+/-- A worker receives the expression from the same preamble that
+    determines the transfer checks and failure continuation. -/
+theorem parseWith_iff (make : Option Expr → Views.Transfer → α) :
+    Views.Transfer.parseWith make ts = some (b,after) ↔
+      ∃ guard_ first t, Preamble ts guard_ first ∧ Parsed ts t after ∧ b = make (guard_.map Prod.fst) t := by
   constructor
   · intro h
     obtain ⟨⟨_,_⟩,before,h⟩ := Option.bind_eq_some.mp h
@@ -22,11 +26,21 @@ theorem parse_iff : Views.Transfer.parse ts = some (t,after) ↔ Parsed ts t aft
     obtain ⟨⟨_,_⟩,next,h⟩ := Option.bind_eq_some.mp h
     obtain ⟨_,test,h⟩ := Option.bind_eq_some.mp h
     cases Option.some.inj h
-    exact .transfer (preamble_iff.mp before) (assignment_iff.mp assign) next (conditions_iff.mp test)
-  · intro p
-    cases p with
+    have pre := preamble_iff.mp before
+    exact ⟨_,_,_,pre,.transfer pre (assignment_iff.mp assign) next (conditions_iff.mp test),rfl⟩
+  · rintro ⟨_,_,_,pre,parsed,rfl⟩
+    cases parsed with
     | transfer before assign next test =>
-      simp [Views.Transfer.parse,preamble_iff.mpr before,assignment_iff.mpr assign,next,conditions_iff.mpr test]
+      cases Option.some.inj ((preamble_iff.mpr pre).symm.trans (preamble_iff.mpr before))
+      simp [Views.Transfer.parseWith,preamble_iff.mpr before,assignment_iff.mpr assign,next,conditions_iff.mpr test]
+
+theorem parse_iff : Views.Transfer.parse ts = some (t,after) ↔ Parsed ts t after := by
+  rw [Views.Transfer.parse,parseWith_iff]
+  constructor
+  · rintro ⟨_,_,_,_,p,rfl⟩
+    exact p
+  · rintro ⟨before,assign,next,test⟩
+    exact ⟨_,_,_,before,.transfer before assign next test,rfl⟩
 
 theorem read_iff : Views.Transfer.read text = some t ↔
     ∃ ts, Scalar.Lexer.tokenize text = some ts ∧ Parsed ts t [] := by

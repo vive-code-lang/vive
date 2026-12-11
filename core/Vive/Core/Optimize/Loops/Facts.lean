@@ -4,6 +4,7 @@ import Vive.Core.Optimize.Loops.Effects
 import Vive.Core.Optimize.Loops.Linear
 import Vive.Core.Optimize.IndexedAccess
 import Vive.Core.StoredWordPlan
+import Vive.Core.SlotTable
 
 namespace Vive.Core.Loops
 
@@ -31,28 +32,39 @@ private def Sites.within (sites : Sites) (r : Region) : Array Nat :=
 structure Definitions (p : CheckedProc) where
   effects : Nat → RegionEffects := fun _ => {}
   decisions : Std.HashMap Nat Bool := {}
-  slots : Array Slot := #[]
+  slotTable : Thunk (SlotTable p) := Thunk.mk fun _ => p.slotTable
   accessSites : Array (Nat × Nat) := #[]
   private resolved : Sites := #[]
-  deriving Inhabited
 
-def Definitions.build (p : CheckedProc) (effects : EffectPlan) (info : Info p := discover p)
-    (decisions : Std.HashMap Nat Bool := {})
-    (stored : StoredWord.Plan p := none) : Definitions p := Id.run do
-  let mut decisions := decisions
-  let slots := p.decl.slots.toArray
+instance : Inhabited (Definitions p) := ⟨{}⟩
+
+@[inline] def Definitions.slots (d : Definitions p) := d.slotTable.get.val
+
+/-- The source index has no resolved comparisons or assumptions about inputs. -/
+def Definitions.build (p : CheckedProc) (effects : EffectPlan) (info : Info p := discover p) :
+    Definitions p := Id.run do
+  let slots := p.slotTable
   let mut accessPCs := #[]
   for h : pc in [:p.code.size] do
-    if Optimizer.Access.streamCandidate slots p.code[pc] then accessPCs := accessPCs.push pc
-    -- A comparison already resolved on the ordinary path needs no versioned loop.
-    if let .step (.cmp c a b) .. := p.code[pc] then
-      if stored.isSome && !decisions.contains pc then
-        if let some ok := stored.comparison? pc c a b then decisions := decisions.insert pc ok
-  let table := RegionEffects.analyze effects p info
+    if Optimizer.Access.streamCandidate slots.val p.code[pc] then accessPCs := accessPCs.push pc
+  let table := RegionEffects.analyze effects slots info
   let owners := info.directOwners
-  let accessSites := Sites.build info accessPCs
+  return {
+    slotTable := Thunk.pure slots, accessSites := Sites.build info accessPCs
+    effects := fun head => table.get[owners[head]!]! }
+
+/-- Apply known comparisons for selection. The unmodified source index
+    remains available for independent replay of proposed schedules. -/
+def Definitions.resolve (source : Definitions p) (info : Info p)
+    (decisions : Std.HashMap Nat Bool) (stored : StoredWord.Plan p := none) : Definitions p := Id.run do
+  let mut decisions := decisions
+  if stored.isSome then
+    for h : pc in [:p.code.size] do
+      let .step (.cmp c a b) .. := p.code[pc] | continue
+      if !decisions.contains pc then
+        if let some ok := stored.comparison? pc c a b then decisions := decisions.insert pc ok
   let resolved := if decisions.isEmpty then #[] else Sites.build info decisions.keysArray
-  return {decisions, slots, accessSites, resolved, effects := fun head => table.get[owners[head]!]!}
+  return {source with decisions,resolved}
 
 def Definitions.hasDecision (d : Definitions p) (r : Region) :=
   !d.resolved.isEmpty && d.resolved.overlaps r

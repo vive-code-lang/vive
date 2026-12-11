@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
+import Vive.Core.DeferredIndex
 import Vive.Core.Native.WorkerControls
 import Vive.Core.Native.TableShape
 import Vive.Core.CLayout.Types
@@ -19,6 +21,11 @@ inductive CallBoundary where
   | worker (strict : Bool)
 
 def CallBoundary.admitsByteLoans (boundary : CallBoundary) := !(boundary matches .bare)
+
+def CallBoundary.context (boundary : CallBoundary)
+    (imported : String → Nat → CallSummary) (abi : HostView.ABI) : EffectContext :=
+  { lookup := imported, isCallback := abi.isCallback,
+    admittedFields := if abi matches .callbacks then false else boundary.admitsByteLoans }
 
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
@@ -89,7 +96,7 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
   for p in graph.procs do
     -- Relocation only after successful growth is an amortized cold use.
     -- It cannot pay for a different membership representation on every put/take.
-    let relocation := Thunk.mk fun _ => CallPlacement.relocation p
+    let relocation := deferredIndex fun _ => CallPlacement.relocation p
     let slots := p.decl.indexedSlots
     for ins in p.code do
       let store : Option Nat := match ins with
@@ -97,7 +104,9 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
         | _ => none
       if let some i := store then
         if let .slots ty := slots.get[i]!.ty then
-          if !stores.contains ty && !layout.layoutAllocator ty && !relocation.get then stores := ty :: stores
+          if !stores.contains ty && !layout.layoutAllocator ty then
+            if relocation.get then break
+            stores := ty :: stores
   if stores.isEmpty then return []
   let isEntry := (graph.entryIndex root).contains
   let externals := graph.procs.filter fun p => p.decl.nativeLeaf.isSome || isEntry p.decl.name
@@ -154,7 +163,8 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let admittedByteLoans := boundary.admitsByteLoans
   return {
     effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment, entryFP,
-    admittedFP, admittedByteLoans, controls, effectfulDrops, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
+    admittedFP, admittedByteLoans, controls, effectfulDrops,
+    procedureIds := Analysis.Indexed.firstPositions graph.procs (·.decl.name),
     zeroInputs := Thunk.mk (fun _ => ContextCalls.zeroInputs graph root),
     frames := {frames with interacting}}
 

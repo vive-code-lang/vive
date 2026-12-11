@@ -62,7 +62,7 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (ha : 0 < t.a.n) (hb 
   obtain ⟨_,tag,cmp,rank⟩ := g.rankJob pol m a b (t.a.valid _ (inside _ i ha))
     (by rw [t.order];exact t.b.valid _ (inside _ j hb))
   have proof : ∃ n, Returns p pol n (Machine.frame q (args t i j none)) m true (args t i j (word tag)) m := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=bank) ?_ rfl
     refine At.call g.pick (g.body.site 0) (·.set 5 (ref a)) l rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     refine At.call g.pick (g.body.site 1) (·.set 6 (ref b)) r rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_

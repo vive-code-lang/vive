@@ -113,7 +113,7 @@ private theorem worker_eq (q : CheckedProc) : indexedWorker q = worker q := by
 abbrev Index := Std.HashMap String (Thunk Worker)
 
 def prepare (p : Checked) : Index :=
-  p.procs.foldr (fun q m => m.insert q.decl.name ⟨fun _ => indexedWorker q⟩) {}
+  p.indexByName fun q => Thunk.mk fun _ => indexedWorker q
 
 private def Index.lookup (index : Index) (n : String) : Option Worker :=
   index[n]?.map (·.get)
@@ -121,13 +121,8 @@ private def Index.lookup (index : Index) (n : String) : Option Worker :=
 private theorem lookup_eq (p : Checked) (n) :
     (prepare p).lookup n = ((Forwarding.indexed p).find? n).map worker := by
   change _ = (p.proceduresByName[n]?).map worker
-  unfold Index.lookup prepare Checked.proceduresByName
-  induction p.procs with
-  | nil => simp
-  | cons q qs ih =>
-    by_cases h : q.decl.name = n
-    · simp [h,Std.HashMap.getElem?_insert,Thunk.get,worker_eq]
-    · simpa [h,Std.HashMap.getElem?_insert] using ih
+  rw [Index.lookup,prepare,Checked.indexByName_eq,Checked.proceduresByName_eq]
+  cases p.findProc? n <;> simp [Thunk.get,worker_eq]
 
 private def Index.visit (idx : Index) (key : Formal) (e : Enqueue) (todo : List Formal) :=
   (idx.lookup key.1).elim todo fun q => q.follow key.2 e todo
@@ -147,7 +142,7 @@ private theorem validate_eq (p : Checked) (xs) :
   cases (Forwarding.indexed p).find? k.1 <;> rfl
 
 def Index.preserves (idx : Index) (p : Checked) (ctx : Forwarding p) (key : Formal) :=
-  let formals := collectWith p idx.visit ctx.bound.get [key] []
+  let formals := collectWith ctx idx.visit ctx.bound.get [key] []
   formals.contains key && formals.all (idx.validate formals)
 
 theorem covered (p : Checked) (q : CheckedProc) (i : Nat)

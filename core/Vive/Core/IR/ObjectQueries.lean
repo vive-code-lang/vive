@@ -147,7 +147,7 @@ private abbrev Memo (f : Fold α) (rs : List Record) :=
 
 /-- A flat record needs one lookup. Build the name index on the first nested product. -/
 private def locate (rs : List Record) (dir : Thunk (RecordIndex rs)) (nested : Bool) : RecordIndex rs :=
-  if nested then dir.get else ⟨findDecl? rs Record.name, findDecl?_eq rs Record.name⟩
+  if nested then dir.get else .direct rs
 
 private instance (q : Result α) : Inhabited (Answer q) := ⟨⟨q,rfl⟩⟩
 
@@ -269,6 +269,11 @@ theorem Admissions.require_eq (c : Admissions rs) (t : Ty) :
   subst answer
   dsimp only [validate, Fold.query]
   cases ofType rs t <;> rfl
+
+/-- Keep the table for batch slot checks when it contains product layouts. -/
+def Admissions.validator (c : Admissions rs) : {check : Ty → Result Unit // check = validate rs} :=
+  if c.seen.isEmpty then ⟨validate rs,rfl⟩
+  else ⟨fun t => discard (c.require t), funext c.require_eq⟩
 
 /-- Hosts can access a resident directly only with a valid, unrestricted C shape. -/
 def plainElement (rs : List Record) (t : Ty) : Bool :=

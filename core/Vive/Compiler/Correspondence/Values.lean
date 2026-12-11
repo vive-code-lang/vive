@@ -30,12 +30,12 @@ def read (c : Expression.Source) (records : List Record) : Result Body := do
     return ⟨{frame with signature := proc.frame},helper.body,{}⟩
   return ⟨frame,compiled.lines,compiled.observed.getD {}⟩
 
-def Body.commands (b : Body) (input : Checked) (name origin : String) : Result Frame.Script := do
+def Body.commands (b : Body) (input : Checked) (name origin : String)
+    (scope : Frame.LinkedScope input := ⟨_,rfl⟩) : Result Frame.Script := do
   let (locals,lines) := match b.lines[0]?.map (·.words) with
     | some ("locals" :: locals) => (locals.toArray,b.lines.extract 1 b.lines.size)
     | _ => (#[],b.lines)
-  let o := b.observed
-  Frame.scriptFrom b.frame input name origin locals lines o.calculations {} o.reads o.predicates o.counts
+  Frame.scriptFrom b.frame input name origin locals lines b.observed {} scope
 
 structure Translation (c : Expression.Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) where
   typed : Surface.Annotation.Certificate c.types c.templates c.fn
@@ -44,16 +44,16 @@ structure Translation (c : Expression.Source) (ctx : Selection.Context) (graph :
   contract : Frame.Contract body.frame q
   checked : Frame.Expansion (body.commands ctx.linked q.decl.name q.decl.origin) ctx graph q
 
-def translate (c : Expression.Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) :
-    Result (Translation c ctx graph q) := do
+def translate (c : Expression.Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
+    (bindings : Frame.Bindings ctx.linked graph := {}) : Result (Translation c ctx graph q) := do
   let typing ← (Surface.Annotation.certify c.types c.templates c.fn).mapError fun f =>
     s!"{c.fn.path}:{f.site.line}:{f.site.column}: {f.reason}"
   match h : read c ctx.source.records with
   | .error why => throw why
   | .ok body =>
     let contract ← Frame.contract body.frame q
-    let checked ← Frame.certifyCommands ctx graph q (body.commands ctx.linked q.decl.name q.decl.origin)
-    return ⟨typing,body,h,contract,checked⟩
+    let ⟨checked,_⟩ ← Frame.certifyCommands ctx graph q (body.commands ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
+    return ⟨typing,body,h,contract,by rwa [bindings.unique] at checked⟩
 
 structure Certificate (c : Expression.Source) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)
     extends Translation c (Frame.simple input graph named) graph q where

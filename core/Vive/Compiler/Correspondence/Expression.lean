@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Core.IR.Lanes.Syntax
 import Vive.Compiler.Correspondence.Arithmetic
 import Vive.Compiler.Correspondence.Sound
-import Vive.Compiler.Correspondence.Link
+import Vive.Compiler.Correspondence.Link.Frame
 import Vive.Compiler.Correspondence.Expression.Source
 
 /-! A second interpretation of resolved Surface expressions. It reads the
@@ -118,7 +119,7 @@ def statements (c : Source) : List Surface.Stmt → Build Symbol
 def meaning (c : Source) : Result Meaning := do
   let .function {body := .statements seq,..} := c.fn.decl.value
     | throw "requires a Surface expression body"
-  let vars := Std.HashMap.ofList (c.fn.params.toList.zipIdx.map fun ((n,_),i) => (n,Symbol.value 0 i))
+  let vars := Analysis.Indexed.toMap c.fn.params.toList fun i (n,_) => (n,Symbol.value 0 i)
   let run : Build Symbol := do
     for ((_,ty),i) in c.fn.params.zipIdx do rangeCheck c.types ty (.value 0 i)
     statements c seq.toList

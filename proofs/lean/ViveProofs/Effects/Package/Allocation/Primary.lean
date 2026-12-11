@@ -15,7 +15,7 @@ private theorem add_reserves {s : Slots} {primary : Bool} {f : Vive.Source.Forma
   exact holds
 
 private theorem kept (rows : List Nat) (start : Group) (h : Reserved start.1.labels name) (sep : name ≠ hint) :
-    Reserved (rows.foldl (fun g i => addLane g hint carrier live copy i) start).1.labels name := by
+    Reserved (rows.foldl (fun g i => addLane g hint carrier live mode i) start).1.labels name := by
   induction rows generalizing start with
   | nil => exact h
   | cons idx _ ih =>
@@ -27,13 +27,12 @@ private theorem kept (rows : List Nat) (start : Group) (h : Reserved start.1.lab
     rintro ⟨_,rfl⟩
     exact sep
 
-theorem group_keeps {s : Slots} (h : Reserved s.labels k) (ne : k ≠ hint) : Reserved (s.group hint carrier n live copy).1.labels k := by
-  unfold Slots.group
-  rw [←Array.foldl_toList]
+theorem group_keeps {s : Slots} (h : Reserved s.labels k) (ne : k ≠ hint) : Reserved (s.group hint carrier n live mode).1.labels k := by
+  rw [Slots.group,Vive.Analysis.Indexed.foldlRange_list]
   exact kept _ _ h ne
 
 private theorem retained (rows : List Nat) (start : Group) (h : start.2[0]? = some name) :
-    (rows.foldl (fun g i => addLane g hint carrier live copy i) start).2[0]? = some name := by
+    (rows.foldl (fun g i => addLane g hint carrier live mode i) start).2[0]? = some name := by
   induction rows generalizing start with
   | nil => exact h
   | cons idx _ ih =>
@@ -43,13 +42,12 @@ private theorem retained (rows : List Nat) (start : Group) (h : start.2[0]? = so
     rw [Array.getElem?_push,if_neg (Nat.ne_of_lt b),h]
 
 theorem group_first {s : Slots} (h : Reserved s.labels name) (size : 0 < width) :
-    (s.group name carrier width true copy).2[0]? = some name := by
+    (s.group name carrier width true mode).2[0]? = some name := by
   have wanted : choose s.labels name true = name := prefer (.inr ⟨h,rfl⟩)
   cases width with
   | zero => cases size
   | succ k =>
-    unfold Slots.group
-    rw [←Array.foldl_toList,Array.toList_range,List.range_succ_eq_map,List.foldl_cons]
+    rw [Slots.group,Vive.Analysis.Indexed.foldlRange_list,List.range_succ_eq_map,List.foldl_cons]
     apply retained
     change #[choose s.labels name true][0]? = some name
     rw [wanted]
@@ -70,7 +68,7 @@ def expected (e : TypeEnv) (v : Param) := if inputSize e v = 0 then none else so
 def heads (groups : Array (Array String)) := groups.toList.map fun g => g[0]?
 
 private theorem first_word (s : Slots) (h : Reserved s.labels n) (width) :
-    (s.group n c width true copy).2[0]? = if width = 0 then none else some n := by
+    (s.group n c width true mode).2[0]? = if width = 0 then none else some n := by
   split
   · rename_i eq; subst width; rfl
   · exact group_first h (by omega)

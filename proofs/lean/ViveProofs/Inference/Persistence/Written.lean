@@ -26,12 +26,42 @@ theorem transferred_row (ok : checkPrepared units env ext pub = .ok raw) (views 
 
 structure Registry (units : Array (String × ParsedModule)) (env : TypeEnv) (out : CheckedModule) : Prop where
   row : ∀ w ∈ workList units, ∀ f ∈ out.functions, f.decl.name.text = w.decl.name.text → Matches env w (contract f)
-  table : ∀ w ∈ workList units, ∃ sig, out.types.signatures[w.decl.name.text]? = some sig ∧ Matches env w (publishedType sig)
+  table : ∀ w ∈ workList units, ∃ sig, out.types.signatures[w.decl.name.text]? = some sig ∧
+    Matches env w (publishedType sig) ∧ InputPolicy env w.decl w.function sig.params.size
+      (fun i ty => sig.params[i]?.map Prod.snd = some ty) sig.result
 
 theorem Registry.header (h : Registry units env out) (mem : w ∈ workList units) (wrote : Explicit w.function) :
     out.types.signatures[w.decl.name.text]?.map publishedType = resolve env w.function := by
-  obtain ⟨sig,hit,labels⟩ := h.table _ mem
+  obtain ⟨sig,hit,labels,_⟩ := h.table _ mem
   rw [labels.exact wrote,hit]; rfl
+
+/-- The published result is copyable. Every access input keeps its written
+    nominal type or borrows an ordinary resource with its exact finalizer. -/
+theorem Registry.inferredAccess (h : Registry units env out) (prep : checkPrepared units env ext pub = .ok raw)
+    (mem : w ∈ workList units) (missing : InferredResult env w.decl w.function)
+    (i : Nat) (b : i < w.function.params.size) (access : w.function.params[i].mode ≠ .value) :
+    ∃ sig ty, out.types.signatures[w.decl.name.text]? = some sig ∧ ValueResult env w.decl sig.result ∧
+      sig.params[i]? = some (w.function.params[i].name.text, ty) ∧
+      ((∃ ref, w.function.params[i].type = some ref ∧ ty = paramType env ref w.function.params[i].mode) ∨
+        (w.function.params[i].type = none ∧ w.function.params[i].mode = .view ∧ Discovery.Retained env ty)) := by
+  obtain ⟨sig, hit, slots, policy⟩ := h.table _ mem
+  have result_ := (policy.2 missing).1
+  cases wrote : w.function.params[i].type with
+  | some ref =>
+    exact ⟨sig, _, hit, result_, by simpa [publishedType] using slots.input i b wrote, .inl ⟨ref, rfl, rfl⟩⟩
+  | none =>
+    obtain ⟨_, _, _, _, _, made, _⟩ := prepared_rows prep
+    have legal := ((Headers.prepare_iff ..).mp ⟨_, made⟩).2 _ mem
+    have eligible : Headers.InferredResult w := by
+      simpa [Headers.ResultOK, missing.1, missing.2] using legal.2.2
+    have mode := ((eligible.2.2.2.1 _ (Array.getElem_mem b)).resolve_left access).resolve_right (fun ne => ne wrote)
+    have view : Discovery.ViewHeader w.decl w.function :=
+      ⟨eligible.1, eligible.2.1, eligible.2.2.1, i, b, mode, wrote⟩
+    have size : sig.params.size = w.function.params.size := by simpa [publishedType] using slots.count
+    have inside : i < sig.params.size := size.symm ▸ b
+    obtain ⟨ty, found, retained⟩ := policy.1 view i b inside wrote mode
+    have pair := slots.labeled i b (t := ty) (by simpa [publishedType] using found)
+    exact ⟨sig, ty, hit, result_, by simpa [publishedType] using pair, .inr ⟨rfl, mode, retained⟩⟩
 
 theorem claimed (prep : checkPrepared units env ext pub = .ok raw) (views : SameBodies raw out)
     (names : DistinctNames (workNames (workList units)))
@@ -49,10 +79,16 @@ theorem claimed (prep : checkPrepared units env ext pub = .ok raw) (views : Same
   have label : g.decl = w.decl := (Effects.body_fields same).1.trans decl
   have fn := ((Effects.Generation.work_iff ..).mp mem).function
   obtain ⟨sig,got,a,b⟩ := listed g seen w.function (label.symm ▸ fn)
-  refine ⟨sig,label ▸ got,?_⟩
   have body := row mem seen (congrArg (fun d => d.name.text) label)
   have cast : publishedType sig = contract g := by simp [publishedType,contract,a,b]
-  rwa [cast]
+  refine ⟨sig, label ▸ got, cast.symm ▸ body, ?_⟩
+  obtain ⟨src, shape, policy⟩ := checkPrepared_policy prep hit (decl.symm ▸ orig mem)
+  have source : src = w.function := DeclValue.function.inj (shape.symm.trans (decl.symm ▸ fn))
+  have contract_ : MatchesRow (bodyView g) sig := ⟨a, b⟩
+  rw [same] at contract_
+  change MatchesRow f sig at contract_
+  rw [contract_.1, contract_.2, ←decl, ←source]
+  exact policy
 
 theorem restored (load : ModuleGraph.restore c docs = .ok graph) (ok : Frontend.admit graph provider opts = .ok front)
     (ordinary : front.operations = none) :

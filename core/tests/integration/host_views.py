@@ -17,14 +17,20 @@ def main():
     run = subprocess.run
     with tempfile.TemporaryDirectory(prefix="vive-host-views-") as tmp:
         out = Path(tmp)
+        check_host_writes(binary / "vive", out)
         run(["lake", "env", "lean", "--run", FIXTURES / "HostViews.lean", source, out / "bare_field.inc"], cwd=CORE, check=True)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,
              "sum_pairs", "vive_sum_pairs", "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
              "observe_field", "vive_observe_field", "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
              "--value-root", "vive_observe_status"], check=True)
+        rust = [CORE / "tools/rust_host.py", "export-many", "--lib-dir", out, "--library", "hosts"]
+        # The Rust driver distinguishes these workers even though their Rust interfaces match.
+        run([*rust, source, "dynamic", out / "guarded.rs"], check=True)
+        original = (out / "guarded.rs").stat().st_mtime_ns
         rust_exports = [(source, name, out / f"{name}.rs")
-                        for name in ("sum_pairs", "guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
-        run([CORE / "tools/rust_host.py", "export-many", *(arg for entry in rust_exports for arg in entry)], check=True)
+                        for name in ("guarded", "dynamic", "sum_pairs", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
+        run([*rust, *(arg for entry in rust_exports for arg in entry)], check=True)
+        assert (out / "guarded.rs").stat().st_mtime_ns == original
         with (out / "concrete.rs").open("w") as binding:
             run([CORE / "tools/rust_host.py", "export", source, "dynamic", "--host", "super::Observed"],
                 stdout=binding, check=True)
@@ -51,7 +57,7 @@ def main():
             run([*compile_c, opt, "-I", out, FIXTURES / "host_driver.c",
                  *objects, "-o", out / "c-driver"], check=True)
             run([out / "c-driver"], check=True)
-        run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", FIXTURES / "host_driver.rs",
+        run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", "-L", out, FIXTURES / "host_driver.rs",
              "-C", f"link-arg={out / 'vive_value.o'}", "-C", f"link-arg={out / 'runtime.o'}",
              "-C", "link-arg=-pthread", "-o", out / "rust-driver"],
             env={**os.environ, "VIVE_TEST_EXPORTS": str(out)}, check=True)
@@ -68,6 +74,17 @@ def expect_rejection(command, diagnostic):
     assert result.returncode > 0 and diagnostic in result.stderr, (command, result.returncode, result.stderr)
 
 
+def check_host_writes(vive, out):
+    file = out / "write.vive"
+    schema = ("host Row amount:word\n"
+              "host Group rows:Row[]\n"
+              "fn edit_row(view g:Group, i:word) -> amount:word\n"
+              "  view row := g.rows[i]\n")
+    for lhs in ("row.amount", "g.rows[i].amount"):
+        file.write_text(schema + f"  {lhs} = 7\n  return row.amount\n")
+        expect_rejection([vive, "check", file], f":5:3: S_EFFECT: '{lhs.split('.')[0]}' borrows read-only host data")
+
+
 def check_projection(native, out, compile_c):
     export = [native, "export-many", FIXTURES / "members.vive", out, "inspect", "vive_inspect", "--c-host"]
     narrow = out / "narrow.c-host"
@@ -82,12 +99,13 @@ def check_invalidation(native, out):
     source = FIXTURES / "host_callbacks.vive"
     export = [native, "export-many", source, out]
     flags = ["--trust-foreign-module", source, "--c-host"]
-    for name in ("missed_refresh", "cached", "cached_change"):
+    cached = ("cached", "cached_change", "copied_rows")
+    for name in ("missed_refresh", *cached):
         expect_rejection([*export, name, f"vive_{name}", *flags, MAPPING], "invalidated")
     cache = out / "cache.c-host"
     cache.write_text(MAPPING.read_text() + "\npreserves touch_cache\n")
-    subprocess.run([*export, "after_edit", "vive_after_edit", "cached", "vive_cached",
-                    "cached_change", "vive_cached_change", *flags, cache], check=True)
+    entries = [arg for name in ("after_edit", *cached) for arg in (name, f"vive_{name}")]
+    subprocess.run([*export, *entries, *flags, cache], check=True)
 
 
 if __name__ == "__main__":

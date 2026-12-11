@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! The channel, publication and settlement vocabulary shared by the compiler and protocol models. -/
 

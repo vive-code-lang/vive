@@ -1,34 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Frames
 import Vive.Compiler.Package.Image
 import Vive.Compiler.Correspondence.ProviderEquality
-import Vive.Core.Check.Admission
+import Vive.Compiler.Package.Product
 
 /-! Reuse checked frames by their normalized inputs and record definitions. -/
 namespace Vive.Compiler.Package
+open scoped InstructionCodec
 open Core Lean
-
-structure SavedFrame where
-  unwind : Array (List Nat)
-  occupied : FrameMasks
-  forgets : List (Nat × Ty)
-  deriving ToJson, FromJson, Inhabited
-
-/-- A fresh snapshot can be reused directly in memory or streamed to disk.
-    Disk readers compare the same normalized data without decoding old trees. -/
-inductive InputKey where
-  | fresh (inputs : Admission.Inputs)
-  | stored (bytes : String)
-  deriving Inhabited
-
-structure Previous extends SavedFrame where
-  key : InputKey
-  deriving Inhabited
 
 def InputKey.record (r : Record) : Record :=
   {r with fields := r.fields.map fun (f : Field) => {f with location := none}}
-
-/-- Complete normalized declarations belonging to the persisted frames. -/
-abbrev RecordTerms := List (String × String)
 
 structure MemoSnapshot where
   rows : List (String × Previous) := []
@@ -64,10 +46,10 @@ def Saved.catalog (saved : Saved) (rows : List Admission.Row) : RecordTerms := I
     Frame facts come from the memo. Include locations erased below and the
     final privacy and fault refinements. Refresh can renumber byte literals. -/
 def Body.details? (b : Body) : Option Json := do
-  let ⟨d,_,_,_,_,excluded⟩ := b
+  let d := b.decl
   guard (!d.locals.any (·.byteLiteral.isSome))
   return Json.arr #[toJson d.location, toJson d.sourceSlots, toJson d.isPrivate,
-    toJson excluded, toJson (d.tabulate.map (·.location)),
+    toJson b.excludesExplicitFault, toJson (d.tabulate.map (·.location)),
     toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
 
 def InputKey.withoutLocations (d : Proc) : Proc :=
@@ -121,37 +103,19 @@ def InputKey.agrees (old : InputKey) (current : Admission.Inputs) : Bool :=
   | .fresh before => decide (InputKey.normalized before = InputKey.normalized current)
   | .stored bytes => bytes == (InputKey.logical current).compress
 
-structure MemberReads where
-  calls : List String
-  records : List String
-  deriving ToJson
-
-structure AdmissionReport where
-  image : Unit
-  dependencies : List (String × MemberReads)
-  checked : List String
-  reused : List String
-  reads : List String
-  applications : List (String × List Ty)
-  overrides : List (String × Option Ty)
-  deriving ToJson
-
-structure Product extends AdmissionReport where
-  cache : List (String × Previous)
-  recordTerms : RecordTerms
-
 def packageMemo (identity : String) (saved : Saved)
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
   {package := identity, refine, restore := fun key calls => do
     let old ← saved.frames[key.decl.name]?
     guard (saved.matches old.key key.records && old.key.agrees key)
-    return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
+    return old.toSavedFrame.open key.decl key.code calls}
 
-def cacheEntry (saved : Saved) (row : Admission.Row) : String × Previous :=
+def cacheEntry (saved : Saved) (row : Admission.Row)
+    (frame := SavedFrame.capture row.member.checked) : String × Previous :=
   let q := row.member.checked
   let input := row.inputs
   let key := if row.reused then saved.frames[input.decl.name]!.key else
     .fresh input
-  (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
+  (q.decl.name, (⟨frame,key⟩ : Previous))
 
 end Vive.Compiler.Package

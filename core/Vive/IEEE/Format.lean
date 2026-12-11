@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Scalar formats and operation tags used by the value IR and IEEE arithmetic. -/
 namespace Vive.IEEE

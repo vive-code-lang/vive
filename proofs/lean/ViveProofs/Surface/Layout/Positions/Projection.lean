@@ -16,6 +16,13 @@ def findField (ctx : Context) (ty : Ty) (name : Token) := (recordFields ctx.type
 private theorem binding (c : Context) (a : Emit α) (f : α → Emit β) :
     (a >>= f) c = (a c >>= fun x => f x c) := rfl
 
+private theorem selectCons_eq (f : Field) (head : α) (tail : Array α) :
+    f.selectCons head tail = f.select (#[head] ++ tail) := by
+  apply Array.toList_inj.mp
+  unfold Field.selectCons Field.select
+  split <;> simp_all [Array.toList_extract,List.extract]
+  omega
+
 private theorem selected (eval : Eval) (typed : baseType c base = some ty)
     (record : c.types.isRecord ty) (hit : findField c ty name = some f) :
     fieldValue? eval base name c = (eval base c >>= fun v => pure (some (vector c f.type (f.select v.operands)))) := by
@@ -25,7 +32,7 @@ private theorem selected (eval : Eval) (typed : baseType c base = some ty)
   change (pure c.types >>= _) = _
   rw [pure_bind,binding,get,typed,pure_bind]
   unfold findField at hit
-  simp only [record,Bool.not_true,Bool.false_eq_true,if_false,hit]
+  simp only [record,Bool.not_true,Bool.false_eq_true,if_false,find_record_field,hit,selectCons_eq]
   rfl
 
 theorem field_value (eval : Eval) (typed : baseType c base = some ty)

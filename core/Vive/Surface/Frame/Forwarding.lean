@@ -22,16 +22,14 @@ def expandRange (site : Token) (args : List α) (fields : List β)
 def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
   expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
 
-def missingForwardedPlace (key : String) := s!"no visible place '{key}' to forward"
-
 /-- A result can acquire a fresh name. A live input needs a visible
     place or a default supplied by its declaration. -/
 def forwardRole (site : Token) (key : String) (live : Bool)
-    (place : String → α) (fallback? : String → Option α) : Compile α :=
+    (place : String → α) (fallback? : String → Option α) (label : String → String := id) : Compile α :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
   else do
     if live && !(← get).cursor.hasPlace key then
-      (fallback? key).elim (problem site (missingForwardedPlace key)) pure
+      (fallback? key).elim (problem site (ForwardError.message (label key) .missing)) pure
     else pure (place key)
 
 /-- Physical forwarding can introduce vacant destinations in a logical fn.

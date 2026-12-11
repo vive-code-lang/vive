@@ -96,14 +96,7 @@ theorem prepared_value_iff {j : Nat} {slots : Slots}
     (arg : args[j]? = some index) (plain : ∀ w ∈ windows, w.position ≠ j)
     (ready : prepareCall slots args windows = .ok (some (actual,parents))) :
     liveAt slots index = .ok v ↔ (entrySlots proc actual)[j]? = some (some v) := by
-  have bound : j < actual.size := by rw [prepare_size ready]; exact (List.getElem?_eq_some_iff.mp arg).1
-  rw [entrySlots,Array.getElem?_append_left bound,(prepare_plain ready plain).1,
-      List.getElem?_toArray,List.getElem?_map,arg]
-  change liveAt slots index = .ok v ↔ some slots[index]! = some (some v)
-  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,liveAt]
-  cases slots[index]? with
-  | none => simp [Option.join]
-  | some x => cases x <;> simp [Option.join]
+  rw [prepare_entry ready plain arg,liveAt_iff,Option.some.injEq]
 
 theorem prepared_value {j : Nat} {slots : Slots}
     (arg : args[j]? = some index) (plain : ∀ w ∈ windows, w.position ≠ j)

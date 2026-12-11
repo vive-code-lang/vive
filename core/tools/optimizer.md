@@ -109,7 +109,9 @@ private, locally indexed tables.
 
 Use `--at` with a zero-based program counter (PC), `line:N`, a source location or an instruction fragment. As in [call inspection](../design/checked-declarations.md#inspect-a-call), `line:N` selects every instruction on line N of the worker's source file, counting from 1. If a line produces several instructions, use the PC to edit just one block.
 
-Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
+To select one worker, use `--proc` with its concrete symbol, linked name or name in the defining module, in that order of precedence. For example, [`calculate`](../tests/integration/tooling/middle.vive) calls `a.increment` through a module alias. Use `--proc increment` to inspect or edit the imported worker. If a name matches several workers, choose one of the reported symbols or a unique typed spelling such as `'copy<word>'`.
+
+When specialization assigns new symbols, the graph report pairs them with the original linked instances. The loop report can show several call contexts for the same worker. To inspect a helper with facts from its caller, keep the caller as the root.
 
 To see the packed operations in a [sum of absolute differences](../tests/integration/source_forms/packed_words.vive), select their shared prefix.
 
@@ -171,8 +173,13 @@ the reachable graph and builds a local plan only for the selected worker.
 [`runWorker?_eq`](../Vive/Core/Optimize/PipelineProof.lean) proves this lookup
 agrees with selecting the worker from the full Core plan given the same
 graph, root, policy, pass options and effect context.
+For successful native preparation with the default bank and row-image
+settings, [`prepared_lookup`](../Vive/Core/Native/BoundsProof.lean)
+also identifies that plan in the native worker frames.
 
-For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
+The `guards` stage uses the host export's loan rules. A probe reads the worker plan that produced its C. `boundsAvailableInProduction` says whether native lowering already had a word bounds certificate. If it did not, inspection can compute one for the selected comparisons. For example, in [`observe_field`](../tests/integration/checked_optimizer/hosts.vive), constant propagation can reuse a record field across a disjoint byte store. Disabling `constants` makes the store need the bounds table.
+
+For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
 For an indexed read, the loop report gives the table prefix the keys
 can reach. Byte views use bytes. Typed arrays, buffers and slices use
@@ -253,18 +260,30 @@ out=$(mktemp -d)
 ./dev opt replay "$out/short.vir" --emit c --out "$out/short.c"
 ```
 
-A `.vir` contains editable JSON with the linked declarations, module choices, typed worker frames, entry and exit occupancy, and instruction blocks with success and refusal edges. The original source files can be removed. Replay checks declarations and frame layouts, admits the edited graph, and recomputes SSA identities and optimizer facts using the current compiler. Supply trusted native grants at replay time.
+A `.vir` contains editable JSON with the linked declarations, module choices, typed worker frames, entry and exit occupancy, and instruction blocks with success and refusal edges. Capture derives the frames and saves the module texts from the same admission. The original files can then be removed. Replay checks the embedded declarations and frame layouts, admits the edited graph, and recomputes SSA identities and optimizer facts using the current compiler. Supply trusted native grants at replay time.
 
 | Change | How to make it |
 | --- | --- |
 | Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Copy the saved slot names, including `%0` or ``#`result`` for a generated place. Single quotes keep the backtick literal in the shell. Admission can insert cleanup and renumber PCs. |
-| Change control flow | Edit block edges in the JSON, then replay it. |
+| Change control flow | Set the block’s `success` and `refusal` PCs in the JSON, then replay it. For `branch`, these PCs replace the two displayed source labels. |
 | Change a declaration, type, frame layout or capability | Edit the saved module text. Run `./dev opt refresh FILE.vir --out NEW.vir` to regenerate frames. |
 | Preserve a decision | `--keep proved` or `--keep kept` follows one access by source location as PCs change, preserving its inequality and deciding pass. |
 | Preserve a failure | `--keep mismatch` follows the first differing stage, field and kind, including a mutable byte offset, exit direction or native process exit code. |
 | Preserve an application-specific symptom | `--oracle /path/to/executable` passes the candidate, root and input arguments to an external test. Exit 0 keeps the candidate, exit 1 discards it, and any other code reports an oracle failure. |
 
-When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
+An unchanged layout query keeps its resolved type, and a literal lookup keeps its table from the embedded source. To change the type or table, edit the module and run `opt refresh`.
+
+An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd with fd` allows a read on input 0. The `with` marker is optional here. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
+
+In `call f with with else`, the first `with` is the marker and the next two words name slots. A window such as `data[i,size]` reads both slots in the caller’s body, including any updates to a value parameter. If `set size i` made the two values equal, editing that assignment changes just the length.
+
+Two modules can each declare a private `helper`. To edit a call's operands, keep its saved target (for example, `helper@3`). Replay binds it to the same module's worker. A replacement callee must be visible to the caller.
+
+If a layout or template source line changed, replay names the worker and reports the slot, slot counts or line numbers that differ. Keep the original and run `./dev opt refresh FILE.vir --out NEW.vir`. Refresh rebuilds every frame from the embedded modules. Reapply any block edits to the new file and check that the symptom still occurs.
+
+When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
+
+With `--keep mismatch`, the reducer runs Reference first. If the expectation rules out the saved symptom, it skips the native build. It runs both executors on each accepted candidate. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
 
 ## Compare behavior and measure performance
 
@@ -277,9 +296,9 @@ packet=hex:4f707573486561640102380180bb0000000000
 ./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
 ```
 
-For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. Like `vive run FILE NAME`, it accepts decimal integers, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
+For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. For workers that use saved words or thread launch, it also links [the frame runtime](../runtime/runtime.c). Use `--runtime DIR` to select the directory containing the headers and that source file. Like `vive run FILE NAME`, it accepts integers, decimals or `bits:WORD` for floats, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
 
-The probe compares the exit, integer results on success and byte edits on either exit. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
+The probe compares the exit, scalar results on success and byte edits on either exit. It compares floating results bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
 
@@ -307,12 +326,14 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 | --- | --- |
 | `referenceNs` | Reference execution and result collection after argument decoding |
 | `coreAdmissionNs` | Core loading and admission |
-| `coreExportNs` | Checked program optimization and C export |
+| `coreExportNs` | Worker selection if needed, optimization and C export |
 | `cCompileAndLinkNs` | C compilation and linking |
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
 The [host call](../Vive/Compiler/HostCall.lean) binds the same arguments and result slots for the typed file runner, packages, the editor and probes. A native probe also [renders a C caller](../Vive/Compiler/Opt/ProbeCaller.lean) and [compares its outputs](../Vive/Compiler/Opt/ProbeResult.lean) with Reference. The timers above exclude argument decoding and writing the caller.
+
+For an unedited snapshot, Core selects the concrete workers during admission. A block edit can change which workers are reachable. With `--save-case` on a source file, it selects them while creating the snapshot. C export reuses that selection and checks the native grants. Snapshot I/O and the optional guard report fall outside the timing fields.
 
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 
@@ -331,6 +352,6 @@ If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` 
 
 Use `--core-library FILE` to supply a provider. For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
 
-With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
+With `--line N`, mapped comparisons include guard decisions and operand bounds from the same checked input as the probe. For a Core file or saved graph, `./dev opt probe FILE ROOT --through guards` adds these decisions under `solver.guards`. Use `--proc` and `--at` to select a worker and site. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
-Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. To rerun only the optimizer decisions on the checked fixture, use `./dev check optimizer --match Decisions.lean`. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).
+Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. Use `./dev check optimizer --match optimizer_replay.py` for [block edits and linked replay](../tests/integration/optimizer_replay.py) or `./dev check optimizer --match Decisions.lean` for optimizer decisions on the checked fixture. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).

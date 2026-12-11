@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Rights
 import Vive.Core.Reference.Interleaving.Windows
-import Vive.Core.Dependents
+import Vive.Core.CallTargets
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 
@@ -57,10 +57,7 @@ structure Partitions (p : Checked) (names : List String) where
 def divideFor (p : Checked) (name : String) (names : List String) : Except Failure (Partitions p names) := do
   let bodies := names.filterMap p.findProc?
   let seeds := (bodies.filter fun q => !(Parallel.gates q).isEmpty).map (·.decl.name)
-  let edges := bodies.flatMap fun q => q.code.toList.filterMap fun
-    | .step (.call child ..) .. => some (q.decl.name,child)
-    | _ => none
-  let reaches ← (dependents edges seeds).mapError fun why => ⟨name,none,why⟩
+  let reaches ← (callerClosure bodies seeds).mapError fun why => ⟨name,none,why⟩
   if proof : dividedSites p names reaches then return ⟨reaches,proof⟩
   for q in bodies do
     if let some pc := (List.range q.code.size).find? (fun i => !partitionSite p reaches q i) then

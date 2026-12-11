@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Optimize.IndexedAccess
 
 namespace Vive.Core.Optimizer.Elision
@@ -16,6 +17,10 @@ abbrev Terms := List (Variable × Int)
 
 namespace Terms
 
+/-- Propagating an inequality or changing its offset can preserve the linear part. -/
+@[inline] private def decEq (xs ys : Terms) : Decidable (xs = ys) :=
+  withPtrEqDecEq xs ys fun _ => decidable_of_iff (xs == ys) beq_iff_eq
+
 def insert (x : Variable) (k : Int) : Terms → Terms
   | [] => [(x,k)]
   | (y,j) :: ys =>
@@ -31,14 +36,36 @@ def add (ys : Terms) (factor : Int) : Terms → Terms
   | (.size _,k) => k < 0
   | _ => false
 
+/-- A term can observe the word or extent of its frame slot. -/
+def Untouched (writes : List Nat) (xs : Terms) : Prop :=
+  ∀ term ∈ xs, term.1.slot ∉ writes
+
+instance : Decidable (Untouched writes xs) :=
+  if empty : writes.isEmpty then isTrue (by simp [Untouched,List.isEmpty_iff.mp empty])
+  else
+    letI (term : Variable × Int) : Decidable (term.1.slot ∉ writes) :=
+      decidable_of_iff (!writes.contains term.1.slot) (by simp [List.contains_iff_mem])
+    Certification.decideAll xs
+
 end Terms
 
 structure Form where
   offset : Int := 0
   terms : Terms := []
-  deriving DecidableEq, Repr, Inhabited, Hashable
+  deriving Repr, Inhabited, Hashable
+
+/-- Carried bounds often share a form or its list of terms. -/
+instance : DecidableEq Form := fun a b =>
+  withPtrEqDecEq a b fun _ =>
+    letI := Terms.decEq a.terms b.terms
+    decidable_of_iff (a.offset = b.offset ∧ a.terms = b.terms) (by cases a; cases b; simp)
 
 namespace Form
+
+/-- With the same terms, a smaller or equal offset gives at least as strong a bound. -/
+def subsumes (f g : Form) : Bool :=
+  letI := Terms.decEq f.terms g.terms
+  decide (f.offset ≤ g.offset ∧ f.terms = g.terms)
 
 def literal (k : Int) : Form := ⟨k,[]⟩
 def term (x : Variable) : Form := ⟨0,[(x,1)]⟩
@@ -69,11 +96,14 @@ def lower : Terms → Option Int
   | [] => some 0
   | (x,k) :: xs => do return (← lowerTerm x k) + (← lower xs)
 
-/-- Every variable can be zero. A negative constant always needs evidence
-    beyond the individual word and extent ranges. -/
-def obvious (f : Form) := f.offset ≥ 0 && (lower f.terms).any fun n => f.offset + n ≥ 0
+/-- A negative size coefficient has no finite lower bound. A negative
+    word coefficient requires an offset of at least the largest word.
+    Smaller offsets need only the signs of the coefficients. -/
+def obvious (f : Form) :=
+  f.offset ≥ 0 && (f.terms.all (fun t => 0 ≤ t.2) ||
+    (f.offset ≥ 2^64-1 && (lower f.terms).any fun n => f.offset + n ≥ 0))
 
-def untouched (f : Form) (writes : List Nat) := f.terms.all fun (x,_) => !writes.contains x.slot
+abbrev Untouched (f : Form) (writes : List Nat) := Terms.Untouched writes f.terms
 
 end Form
 end Vive.Core.Optimizer.Elision

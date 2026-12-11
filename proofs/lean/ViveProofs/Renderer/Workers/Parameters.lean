@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Workers
+import ViveProofs.Renderer.Workers.Execution
 
 /-! Bind a scalar worker to automatic storage at a call site. Each
     declared object occupies one distinct position in the private store.
@@ -10,7 +10,7 @@ open Vive.C.Scalar
 open ScalarC.Workers (binding localIndex?)
 
 private theorem names {x y : Variable} (h : x.place = y.place) : Variable.name x = Variable.name y := by
-  unfold Variable.place at h
+  unfold Variable.place Place.declared at h
   split at h <;> split at h <;> simp_all
 
 theorem variable_index {vs : List Variable} {i : Nat} {v : Variable}

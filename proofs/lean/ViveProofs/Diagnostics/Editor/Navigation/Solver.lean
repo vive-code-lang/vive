@@ -13,8 +13,8 @@ open Vive.Editor
 open Vive.Surface (ModuleGraph Frontend CheckedFunction)
 open ViveProofs.Inference
 
-theorem mixed_admitted (source : Vive.Source.frameGraph graph = .ok (file,entry,some f)) :
-    Frontend.admit (Vive.Source.valueCalls graph).1 = .ok f := by
+theorem mixed_admitted (source : Vive.Source.frameGraph graph provider = .ok (file,entry,some f)) :
+    Frontend.admit (Vive.Source.valueCalls graph).1 provider = .ok f := by
   unfold Vive.Source.frameGraph at source
   dsimp only at source
   split at source
@@ -22,13 +22,15 @@ theorem mixed_admitted (source : Vive.Source.frameGraph graph = .ok (file,entry,
     obtain ⟨g,ts⟩ := pair
     simp only [pure_bind] at source
     obtain ⟨_,made,source⟩ := Result.bind_ok source
-    obtain ⟨_,_,source⟩ := Result.bind_ok source
-    cases Except.ok.inj source
-    exact made
+    split at source
+    · obtain ⟨_,_,source⟩ := Result.bind_ok source
+      cases Except.ok.inj source
+      exact made
+    · cases source
   · cases source
 
 theorem loaded_lexical (load_ : Returned (ModuleGraph.load path original tab standalone saved) u g v)
-    (run : Returned (Vive.Surface.Program.ofGraph g opts) v prog w) (member : fn ∈ prog.checked.functions) :
+    (run : Returned (Vive.Surface.Program.ofGraph g opts session?) v prog w) (member : fn ∈ prog.checked.functions) :
     Origins.Lexical fn := by
   obtain ⟨_,accepted⟩ := of_graph run
   exact Origins.frontend_lexical (documents load_) accepted member
@@ -47,9 +49,9 @@ open State (Observed)
     by the loader writes the selected lexical binder's location. -/
 theorem lexical_definition (seen : Observed input out x) (msg : x.message = .request rid method params)
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
-    (graph : Returned (load d tab) u g t) (idx : Returned (surface d g provider) t file.index v)
+    (graph : Returned (load d tab) u g t) (idx : Returned (surface d g provider tab) t file.index v)
     (tracked : (file.index.uses[picked.source.area.start]?).isSome) :
-    ∃ prog fn, Returned (Vive.Surface.Program.ofGraph g {providers := provider.toList}) t prog v ∧ owned prog fn ∧
+    ∃ prog fn, Returned (provider.admit g tab) t prog v ∧ owned prog fn ∧
       ∃ b : Bound d fn picked.source.area.start sym, b.source ∧
         Returned (State.answer out rid (toJson (d.atToken b.token))) x.received () x.sent := by
   obtain ⟨prog,fn,admit_,owner,b,sent⟩ := scalar_definition seen msg who picked idx tracked

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 
 /-! Direct normalization preserves the entire located input. Its
     only additions are punctuation at the following token's site. -/

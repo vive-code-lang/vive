@@ -1,89 +1,29 @@
-import Std
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.BitMask.Pack
 
+/-! Reference operations on dense and sparse resident arrays. Their search,
+    growth and permutation proofs are in Vive.Core.IndexedBuffer. -/
 namespace Vive.Core.IndexedBuffer
 
-/-- Look only at the next `count` positions. -/
-private def scan (used : Nat → Bool) (start : Nat) : Nat → Option Nat
+/-- Search an index interval from either end without materializing the positions. -/
+@[specialize] def findIndex? (used : Nat → Bool) (reverse : Bool) (start : Nat) : Nat → Option Nat
   | 0 => none
-  | n+1 => if used start then some start else scan used (start+1) n
-
-private theorem scan_some {used : Nat → Bool} {start count found : Nat}
-    (h : scan used start count = some found) :
-    start ≤ found ∧ found < start+count ∧ used found = true ∧
-      ∀ j, start ≤ j → j < found → used j = false := by
-  induction count generalizing start with
-  | zero => simp [scan] at h
-  | succ count ih =>
-    cases first : used start with
-    | true =>
-      simp [scan, first] at h
-      subst found
-      exact ⟨by omega, by omega, first, fun j lo hi => by omega⟩
-    | false =>
-      simp [scan, first] at h
-      obtain ⟨lo, hi, yes, gap⟩ := ih h
-      refine ⟨by omega, by omega, yes, ?_⟩
-      intro j left right
-      by_cases atStart : j = start
-      · simpa [atStart] using first
-      · exact gap j (by omega) right
-
-private theorem scan_none {used : Nat → Bool} {start count : Nat}
-    (h : scan used start count = none) :
-    ∀ j, start ≤ j → j < start+count → used j = false := by
-  induction count generalizing start with
-  | zero => intros; omega
-  | succ count ih =>
-    cases first : used start with
-    | true => simp [scan, first] at h
-    | false =>
-      simp [scan, first] at h
-      intro j lo hi
-      by_cases atStart : j = start
-      · simpa [atStart] using first
-      · exact ih h j (by omega) (by omega)
+  | n+1 =>
+    let i := if reverse then start+n else start
+    if used i then some i else findIndex? used reverse (if reverse then start else start+1) n
 
 /-- Return the first occupied slot in [start, limit), or limit if none exists. -/
 def findOccupied (cells : Array (Option α)) (start limit : Nat) : Nat :=
-  (scan (fun i => cells[i]?.join.isSome) start (min limit cells.size - start)).getD limit
-
-theorem findOccupied_spec (cells : Array (Option α)) (start limit : Nat) :
-    let i := findOccupied cells start limit
-    (i = limit ∨ (start ≤ i ∧ i < min limit cells.size ∧ cells[i]?.join.isSome)) ∧
-    ∀ j, start ≤ j → j < min i cells.size → cells[j]?.join.isSome = false := by
-  unfold findOccupied
-  cases found : scan (fun k => cells[k]?.join.isSome) start (min limit cells.size - start) with
-  | none =>
-    simp only [Option.getD_none]
-    exact ⟨Or.inl (by trivial), fun j lo hi => scan_none found j lo (by omega)⟩
-  | some i =>
-    simp only [Option.getD_some]
-    obtain ⟨lo,hi,used,gap⟩ := scan_some found
-    exact ⟨Or.inr ⟨lo,by omega,used⟩, fun j left right => gap j left (by omega)⟩
+  (findIndex? (fun i => cells[i]?.join.isSome) false start (min limit cells.size - start)).getD limit
 
 /-- A word of occupancy bits, padded with zeros beyond the end of the storage. -/
 def occupiedMask (cells : Array (Option α)) (start : Nat) : UInt64 :=
-  let flags := List.ofFn (fun i : Fin 64 => cells[start + i.val]?.join.isSome)
-  UInt64.ofBitVec ((BitVec.ofBoolListLE flags).cast (by simp [flags]))
-
-theorem occupiedMask_bit (cells : Array (Option α)) (start : Nat) (i : Fin 64) :
-    (occupiedMask cells start).toBitVec.getLsbD i.val = cells[start + i.val]?.join.isSome := by
-  simp only [occupiedMask, UInt64.toBitVec_ofBitVec, BitVec.getLsbD_cast,
-    BitVec.getLsb_ofBoolListLE, List.getD_eq_getElem?_getD, List.getElem?_ofFn, dif_pos i.isLt,
-    Option.getD_some]
+  BitMask.wordOf cells Option.isSome start
 
 /-- Grow the logical capacity with empty cells; the initialized prefix of a
     word owner and occupied sparse slots keep their original contents. -/
 def extend (cells : Array α) (n : Nat) (empty : α) : Array α :=
   cells ++ Array.replicate (n - cells.size) empty
-
-theorem extend_old (cells : Array α) (empty : α) (h : i < cells.size) :
-    (extend cells n empty)[i]? = cells[i]? := by
-  simp [extend, Array.getElem?_append, h]
-
-theorem extend_new (cells : Array α) (empty : α) (lo : cells.size ≤ i) (hi : i < n) :
-    (extend cells n empty)[i]? = some empty := by
-  simp [extend, Array.getElem?_append, Nat.not_lt_of_le lo, Array.getElem?_replicate, (show i - cells.size < n - cells.size by omega)]
 
 /-- An indexed exchange returns the original element and moves the incoming
     element into that position of the initialized prefix. -/
@@ -98,71 +38,60 @@ def swap (cells : Array α) (i j : Nat) : Option (Array α) :=
 
 /-- Insert only into allocated room at a boundary of the live prefix. -/
 def insert (cells : Array α) (cap i : Nat) (item : α) : Option (Array α) :=
-  if i ≤ cells.size ∧ cells.size < cap then
-    some ((cells.toList.take i ++ item :: cells.toList.drop i).toArray)
-  else none
+  if h : i ≤ cells.size ∧ cells.size < cap then some (cells.insertIdx i item h.1) else none
 
 /-- Return the original element while preserving the order of the rest. -/
 def remove (cells : Array α) (i : Nat) : Option (Array α × α) :=
   if h : i < cells.size then
-    some ((cells.toList.eraseIdx i).toArray, cells[i])
+    let item := cells[i]
+    some (cells.eraseIdx i, item)
   else none
 
-/-- Reverse a bounded interval of complete residents. Both exterior lists
-    come from the original buffer, and no disposer is needed. -/
+/-- Replace the half-open interval, retaining both exterior runs. -/
+abbrev splice (cells : Array α) (first stop : Nat) (items : Array α) :=
+  cells.take first ++ items ++ cells.drop stop
+
+/-- Reverse a bounded interval of complete residents. -/
 def reverseRange (cells : Array α) (first count : Nat) : Option (Array α) :=
-  if first + count ≤ cells.size then
-    let tail := cells.toList.drop first
-    some ((cells.toList.take first ++ (tail.take count).reverse ++ tail.drop count).toArray)
+  let stop := first + count
+  if stop ≤ cells.size then some (splice cells first stop (cells.extract first stop).reverse)
   else none
 
 /-- Exchange adjacent occupied runs without changing either run's internal order. -/
 def rotateOccupied (cells : Array (Option α)) (first cut stop : Nat) : Option (Array (Option α)) :=
-  let tail := cells.toList.drop first
-  let region := tail.take (stop-first)
-  if first ≤ cut ∧ cut ≤ stop ∧ stop ≤ cells.size ∧ region.all Option.isSome then
-    let k := cut-first
-    some ((cells.toList.take first ++ (region.drop k ++ region.take k) ++ tail.drop (stop-first)).toArray)
+  if first ≤ cut ∧ cut ≤ stop ∧ stop ≤ cells.size ∧ cells.all Option.isSome first stop then
+    some (splice cells first stop (cells.extract cut stop ++ cells.extract first cut))
   else none
 
 /-- The source slice is read from the original array in either overlap direction. -/
 def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ dest ≤ live.size ∧ stop-first ≤ live.size-dest then
-    some (live.extract 0 dest ++ live.extract first stop ++ live.extract (dest+(stop-first)) live.size)
+    some (splice live dest (dest + (stop - first)) (live.extract first stop))
   else none
 
-private def admitsMove (cells : Array (Option α)) (first stop dest : Nat) : Bool :=
+/-- The source is occupied. Any part of the target outside it is vacant. -/
+def admitsMove (cells : Array (Option α)) (first stop dest : Nat) : Bool :=
   let count := stop - first
   if first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ count ≤ cells.size - dest then
-    (List.range count).all fun i =>
-      cells[first + i]!.isSome &&
-        (decide (first ≤ dest + i ∧ dest + i < stop) || cells[dest + i]!.isNone)
+    cells.all Option.isSome first stop &&
+      if dest < first then cells.all Option.isNone dest (min first (dest + count))
+      else cells.all Option.isNone (max dest stop) (dest + count)
   else false
+
+/-- Exchange from the far end when the target starts above the source. -/
+def Move.walk (back : Bool) (first dest count : Nat) (cells : Array α) : Array α :=
+  match count with
+  | 0 => cells
+  | n+1 =>
+    if back then Move.walk back first dest n (cells.swapIfInBounds (first+n) (dest+n))
+    else Move.walk back (first+1) (dest+1) n (cells.swapIfInBounds first dest)
 
 /-- Move an occupied run into its new position in the same sparse backing.
     Overlap reuses the original values; only newly covered slots must be vacant. -/
 def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Array (Option α)) :=
   if admitsMove cells first stop dest then
-    let positions := List.range (stop - first)
-    let order := if first < dest then positions.reverse else positions
-    some (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells)
+    some (Move.walk (first < dest) first dest (stop - first) cells)
   else none
-
-/-- A live source and vacant newly covered cells guarantee the transfer succeeds. -/
-theorem moveWithin_admitted {cells : Array (Option α)} {first stop dest : Nat}
-    (bounds : first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ stop - first ≤ cells.size - dest)
-    (source : ∀ i, i < stop - first → cells[first + i]!.isSome = true)
-    (space : ∀ i, i < stop - first →
-      (first ≤ dest + i ∧ dest + i < stop) ∨ cells[dest + i]!.isNone = true) :
-    (moveWithin cells first stop dest).isSome = true := by
-  have admitted : admitsMove cells first stop dest = true := by
-    simp only [admitsMove, if_pos bounds, List.all_eq_true]
-    intro i inRange
-    have within := List.mem_range.mp inRange
-    rcases space i within with overlap | vacant
-    · simp [source i within, overlap]
-    · simp [source i within, vacant]
-  simp [moveWithin, admitted]
 
 /-- Copy the original scalar range when the complete tail fits. -/
 def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
@@ -174,10 +103,24 @@ def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
 def materialize (source : Subarray α) : Array α :=
   source.array.extract source.start source.stop
 
+/-- Compare from the end, as Array.isEqv does. -/
+@[inline] def equalElements (n m : Nat) (eqAt : (i : Nat) → i < n → i < m → Bool) : Bool :=
+  if h : n = m then go h n (Nat.le_refl _) else false
+where
+  @[specialize] go (h : n = m) : (k : Nat) → k ≤ n → Bool
+    | 0, _ => true
+    | k+1, hk => eqAt k hk (h ▸ hk) && go h k (by omega)
+
+@[inline] def equalSlices (x y : Subarray α) (eqv : α → α → Bool) : Bool :=
+  equalElements x.size y.size fun i hi hj => eqv x[i] y[i]
+
+@[inline] def equalBytes (x y : ByteArray) : Bool :=
+  equalElements x.size y.size fun i hi hj => x[i] == y[i]
+
 /-- Replace precisely the initialized interval, or leave the buffer untouched. -/
 def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ stop - first = source.size then
-    some (live.extract 0 first ++ materialize source ++ live.extract stop live.size)
+    some (splice live first stop (materialize source))
   else none
 
 /-- Append the complete immutable scalar view if it fits the destination's backing. -/

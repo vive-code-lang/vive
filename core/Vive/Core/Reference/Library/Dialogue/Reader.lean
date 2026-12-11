@@ -28,6 +28,47 @@ def localReader (p : Checked) : Adapter.Reader world p where
 
 variable {ending : Ending}
 
+private def invoke? (ports : Ports) (child : Boundary p ending) (next : Local p q ending)
+    (s : Cells) (stack : List Saved) (loc : q.code[pc]? = some (.step (.call name types args []) y n)) :
+    Option (Plan p q pc s stack ending) := do
+  match found : findProc p name with
+  | .error _ => none
+  | .ok callee =>
+    if let some r := ports (target name callee) then
+      if arity : r.covers args.length then
+        let shifted := stack.map Saved.prior
+        let frame := ReplyFrame.prepare s args
+        let yes ← next y (frame.receive r.yes) shifted
+        let no ← next n (frame.receive r.no) shifted
+        return .call loc found arity (fun | true => yes | false => no)
+      none
+    else
+      if ordinary : callee.decl.nativeLeaf.isSome = false then
+        let count := callee.decl.locals.length
+        if vacant : VacantLocals callee count then
+          let cells := (s.gather args).enter count
+          let body ← child callee 0 cells (⟨q,pc,s,args,y,n⟩::stack)
+          return .enter loc found ordinary vacant body
+      none
+
+private def advance? (ports : Ports) (next : Local p q ending) (s : Cells) (stack : List Saved)
+    (loc : q.code[pc]? = some (.step op y n)) : Option (Plan p q pc s stack ending) := do
+  if let some eff := (localReader p).effect? op s 0 <|> select? s op then
+    return .step loc eff (← next (if eff.ok then y else n) eff.out stack)
+  if let some a := action? s op then
+    if (ports (.primitive a.prim)).isSome then
+      let old := stack.map Saved.prior
+      let yes ← next y (a.after true) old
+      let no ← next n (a.after false) old
+      return .action loc a (fun | true => yes | false => no)
+  match op with
+  | .joinStart => return .workers loc (← next y s stack) (← next n s stack)
+  | .cmp _ a b =>
+    let ⟨_,left⟩ ← Adapter.Reader.number s a
+    let ⟨_,right⟩ ← Adapter.Reader.number s b
+    return .branch loc left right (← next y s stack) (← next n s stack)
+  | _ => none
+
 private def one (ports : Ports) (p : Checked) (child resume : Boundary p ending)
     (q : CheckedProc) (finish next : Local p q ending) : Local p q ending := fun pc s stack => do
   if let some exit := finish pc s stack then return exit
@@ -36,41 +77,8 @@ private def one (ports : Ports) (p : Checked) (child resume : Boundary p ending)
     | [] => none
     | k :: tail => return .resume loc (← resume k.proc (k.next tag) (k.receive s) tail)
   | some (.jump dst) => return .jump loc (← next dst s stack)
-  | some (.step (.call name _ args []) y n) =>
-    match found : findProc p name with
-    | .error _ => none
-    | .ok callee =>
-      if let some r := ports (target name callee) then
-        if arity : r.covers args.length then
-          let shifted := stack.map Saved.prior
-          let yes ← next y (r.yes.restore s args) shifted
-          let no ← next n (r.no.restore s args) shifted
-          return .call loc found arity (fun | true => yes | false => no)
-        none
-      else
-        if ordinary : callee.decl.nativeLeaf.isSome = false then
-          let count := callee.decl.locals.length
-          if vacant : VacantLocals callee count then
-            let cells := (s.gather args).enter count
-            let body ← child callee 0 cells (⟨q,pc,s,args,y,n⟩::stack)
-            return .enter loc found ordinary vacant body
-        none
-  | some (.step op y n) =>
-    if let some eff := (localReader p).effect? op s 0 <|> select? s op then
-      return .step loc eff (← next (if eff.ok then y else n) eff.out stack)
-    if let some a := action? s op then
-      if (ports (.primitive a.prim)).isSome then
-        let old := stack.map Saved.prior
-        let yes ← next y (a.after true) old
-        let no ← next n (a.after false) old
-        return .action loc a (fun | true => yes | false => no)
-    match op with
-    | .joinStart => return .workers loc (← next y s stack) (← next n s stack)
-    | .cmp _ a b =>
-      let ⟨_,left⟩ ← Adapter.Reader.number s a
-      let ⟨_,right⟩ ← Adapter.Reader.number s b
-      return .branch loc left right (← next y s stack) (← next n s stack)
-    | _ => none
+  | some (.step (.call _ _ _ []) _ _) => invoke? ports child next s stack loc
+  | some (.step _ _ _) => advance? ports next s stack loc
   | _ => none
 
 private def walk (ports : Ports) (p : Checked) (end_ : Boundary p ending)

@@ -5,7 +5,7 @@ import owned_vector.vive
 # Once allocated, the backing is reused even for shorter results.
 mobile record SmallBuffer<T> single:T[1] backing:buffer<T> inline:u8
 
-fn small_items<T>(owner:&SmallBuffer<T>) -> :T[]
+fn small_items<T>(owner:&SmallBuffer<T>) -> T[]
   if owner.inline return owner.single[..]
   return owner.backing[..]
 

@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
+import Vive.Core.Reference.Interleaving.ActiveStep
 import Vive.Core.Reference.Scheduler.FrameStep
 import Vive.Core.Reference.Interleaving.Transfers
 import Vive.Core.Reference.Interleaving.Descriptors
@@ -65,16 +67,19 @@ private theorem ordinary_step {a : Activation}
     (before : Current p policy q (entrySlots q args) a.frame a.stack)
     (ins : a.frame.proc.code[a.frame.pc]? = some op) (plain : ordinary op = true)
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Tracks p policy q args after := by
-  unfold Scheduler.active at ran
-  dsimp only at ran
-  rw [hit ins] at ran
-  split at ran <;> try contradiction
+  have moved : Scheduler.advanceFrame p cfg policy a w = .ok (after,v) := by
+    cases active_step ran with
+    | frame step => exact step
+    | bank loc _ | protocol loc _ | choice loc | fork loc _ =>
+      rw [hit ins] at loc
+      cases loc
+      contradiction
   cases v
-  cases Scheduler.frame_step ran with
+  cases Scheduler.frame_step moved with
   | denied get =>
     rw [hit ins] at get
-    unfold Scheduler.allocation? at get
-    split at get <;> contradiction
+    obtain ⟨op,_,rfl,can⟩ := Scheduler.allocation_refusal get
+    cases op <;> contradiction
   | @stop result _ step =>
     cases result with
     | fault => exact .fault
@@ -86,23 +91,12 @@ private theorem gate_step {a : Activation}
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (gate : serialGate a.frame.proc.decl.body[a.frame.pc]!.totalFork yes no)
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Tracks p policy q args after := by
-  cases allowed : (policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork)
-  · obtain ⟨refused,conditional⟩ := Bool.or_eq_false_iff.mp allowed
-    simp [Scheduler.active,hit site,conditional,refused,pure,Except.pure] at ran
-    obtain ⟨rfl,_⟩ := ran
+  cases launch_step (hit site) ran with
+  | denied off =>
+    obtain ⟨refused,_⟩ := Bool.or_eq_false_iff.mp off
     obtain ⟨start,parents,path⟩ := before
     exact .active ⟨start,parents,rejected site refused path⟩
-  · simp only [Scheduler.active,hit site,← Bool.not_or,allowed,Bool.not_true,Bool.false_eq_true,if_false] at ran
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨fork,ok,more⟩ := Result.bind_ok ran
-    obtain ⟨left,takeL,more⟩ := Result.bind_ok more
-    obtain ⟨right,takeR,more⟩ := Result.bind_ok more
-    obtain ⟨lp,foundL,putL⟩ := Result.bind_ok takeL
-    obtain ⟨rp,foundR,putR⟩ := Result.bind_ok takeR
-    cases putL
-    cases putR
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more
-    cases done
+  | started allowed ok foundL foundR _ =>
     cases site.symm.trans (ParallelReturn.site_calls _ _ _ ok).2.1
     exact .pending before ok (serial_start gate allowed) foundL foundR
       (.active ⟨_,.root,.entry⟩) (.active ⟨_,.root,.entry⟩)
@@ -120,27 +114,17 @@ theorem Tracks.step (control : Covers p) (present : q ∈ p.procs) (before : Tra
     · exact ordinary_step ⟨_,parent,path⟩ here plain ran
     · exact gate_step ⟨_,parent,path⟩ here total ran
   | pending past certified allow lf rf left right il ir =>
-    rw [Scheduler.step,Scheduler.visit.eq_def] at ran
-    dsimp only at ran
-    split at ran
-    · cases ran; exact .fault
-    · cases ran; exact .fault
-    · obtain ⟨held,_,done⟩ := Result.bind_ok ran
-      cases done
+    cases join_step ran with
+    | faultLeft | faultRight => exact .fault
+    | joined =>
       cases left with
       | stop left =>
         cases right with
         | stop right =>
           obtain ⟨_,parents,path⟩ := past
           exact .active ⟨_,parents,completed certified allow path lf rf left right⟩
-    · split at ran
-      all_goals try split at ran
-      all_goals
-        obtain ⟨⟨_,_⟩,next,done⟩ := Result.bind_ok ran
-        cases done
-        first
-          | exact .pending past certified allow lf rf (il (List.mem_of_find?_eq_some (procedure lf)) next) right
-          | exact .pending past certified allow lf rf left (ir (List.mem_of_find?_eq_some (procedure rf)) next)
+    | left _ next => exact .pending past certified allow lf rf (il (List.mem_of_find?_eq_some (procedure lf)) next) right
+    | right _ next => exact .pending past certified allow lf rf left (ir (List.mem_of_find?_eq_some (procedure rf)) next)
 
 def run (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy)
     (task : Task) (world : World) : List Nat → Result (Task × World)
@@ -204,6 +188,6 @@ theorem returned (cert : FrameOccupancy.Composition.Certificate source p name)
     refine ⟨FrameOccupancy.Composition.atReturn cert resolved inputs path exit,fun i original => ?_⟩
     have bound : i.val < args.size := inputs.arity.symm ▸ i.isLt
     have present := List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ resolved)
-    rw [descriptor_kept proof.2 present original path, entrySlots, Array.getElem?_append_left bound]
+    rw [descriptor_kept proof.2 present original path, entrySlots_arg bound]
 
 end Vive.Core.Reference.Interleaving.Schedule

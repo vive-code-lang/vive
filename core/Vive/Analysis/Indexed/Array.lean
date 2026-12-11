@@ -1,0 +1,95 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+namespace Vive.Analysis.Indexed
+
+variable {α : Type u} {β : Type v}
+
+/-- Concatenate the results in source order, passing each array index first. -/
+abbrev flatMapArray (items : Array α) (f : Nat → α → List β) : List β :=
+  items.toList.zipIdx.flatMap fun (x,i) => f i x
+
+@[specialize] private def prepend (items : Array α) (f : Nat → α → List β) :
+    (n : Nat) → n ≤ items.size → List β → List β
+  | 0, _, tail => tail
+  | i+1, h, tail => prepend items f i (by omega) (f i items[i] ++ tail)
+
+private theorem prepend_eq (items : Array α) (f : Nat → α → List β)
+    (n : Nat) (h : n ≤ items.size) (tail : List β) :
+    prepend items f n h tail = ((items.toList.take n).zipIdx.flatMap fun (x,i) => f i x) ++ tail := by
+  induction n generalizing tail with
+  | zero => rfl
+  | succ i ih =>
+    have inside : i < items.toList.length := by simpa using h
+    rw [prepend,ih,List.take_succ_eq_append_getElem inside,List.zipIdx_append,List.flatMap_append]
+    simp [List.append_assoc,Nat.min_eq_left (Nat.le_of_lt inside)]
+
+@[inline] private def flatMapDirect (items : Array α) (f : Nat → α → List β) :=
+  prepend items f items.size (Nat.le_refl _) []
+
+@[csimp] private theorem flatMapArray_eq : @flatMapArray.{u,v} = @flatMapDirect.{u,v} := by
+  funext α β items f
+  simp [flatMapArray,flatMapDirect,prepend_eq]
+
+/-- Fold the elements in order, passing the array index to each step. -/
+abbrev foldlArray (items : Array α) (init : β) (step : β → Nat → α → β) : β :=
+  items.toList.zipIdx.foldl (fun acc (x,i) => step acc i x) init
+
+@[specialize] private def walk (items : Array α) (step : β → Nat → α → β) (i : Nat) (acc : β) : β :=
+  if h : i < items.size then walk items step (i+1) (step acc i items[i]) else acc
+termination_by items.size - i
+
+private theorem walk_eq (items : Array α) (step : β → Nat → α → β) (i : Nat) (acc : β) :
+    walk items step i acc = ((items.toList.drop i).zipIdx i).foldl (fun s (x,j) => step s j x) acc := by
+  rw [walk]
+  split
+  · rename_i yes
+    have in_ : i < items.toList.length := by simpa using yes
+    rw [walk_eq,List.drop_eq_getElem_cons in_,List.zipIdx_cons,List.foldl_cons]
+    rfl
+  · have done : items.toList.length ≤ i := by simp; omega
+    simp [List.drop_eq_nil_of_le done]
+termination_by items.size - i
+
+@[inline] private def foldlDirect (items : Array α) (init : β) (step : β → Nat → α → β) :=
+  walk items step 0 init
+
+@[csimp] private theorem foldlArray_eq : @foldlArray.{u,v} = @foldlDirect.{u,v} := by
+  funext α β items init step
+  simpa [foldlArray,foldlDirect] using (walk_eq items step 0 init).symm
+
+/-- Visit each index below `size` without first allocating an array of indices. -/
+abbrev foldlRange (size : Nat) (init : α) (step : α → Nat → α) : α :=
+  (Array.range size).foldl step init
+
+theorem foldlRange_list (size : Nat) (init : α) (step : α → Nat → α) :
+    foldlRange size init step = (List.range size).foldl step init := by
+  rw [foldlRange,←Array.foldl_toList,Array.toList_range]
+
+@[inline] private def foldNat (size : Nat) (init : α) (step : α → Nat → α) : α :=
+  size.fold (fun i _ acc => step acc i) init
+
+@[csimp] private theorem foldlRange_eq : @foldlRange.{u} = @foldNat.{u} := by
+  funext α size init step
+  rw [foldlRange_list]
+  unfold foldNat
+  induction size with
+  | zero => rfl
+  | succ n ih => rw [List.range_succ,List.foldl_append,List.foldl_cons,List.foldl_nil,ih,Nat.fold]
+
+/-- Select entries without first materializing their ordinal pairs. -/
+abbrev filterMapArray (items : Array α) (f : Nat → α → Option β) : List β :=
+  items.toList.zipIdx.filterMap fun (x,i) => f i x
+
+@[inline] private def collect (items : Array α) (f : Nat → α → Option β) :=
+  flatMapArray items fun i x => (f i x).toList
+
+@[csimp] private theorem filterMapArray_eq : @filterMapArray.{u,v} = @collect.{u,v} := by
+  funext α β items f
+  unfold filterMapArray collect flatMapArray
+  generalize items.toList.zipIdx = xs
+  induction xs with
+  | nil => rfl
+  | cons pair xs ih =>
+    obtain ⟨x,i⟩ := pair
+    cases h : f i x <;> simp [h,ih]
+
+end Vive.Analysis.Indexed

@@ -48,10 +48,6 @@ def Pair.use (v : Pair c model texts) : (kind : Granularity) → Orders c model 
   | .label => v.order
   | .effect => v.effects
 
-private theorem same (lhs rhs : Wrapper.Image c.unit c.workers mode) :
-    lhs.text = rhs.text ∧ lhs.body = rhs.body :=
-  ⟨(List.cons.inj (lhs.unique.symm.trans rhs.unique)).1,Option.some.inj (lhs.shape.symm.trans rhs.shape)⟩
-
 structure Evidence (c : Product p trusted opts) (target : Profile)
     extends Pair c (backendFor c.unit target) (select c.unit target).definitions where
   preprocessed : ∀ img : Wrapper.Image c.unit c.workers target.observe, C.Service.Parser.wrapperAt img.text target = .ok img.body
@@ -72,30 +68,37 @@ private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache
   if let some hit := find key cache then return (hit,cache)
   let m := fromSelection c.unit key
   let labels ← Worker.certify c m
-  let (effects,creation) ← Worker.withCreation c m .fine
   let main := labels.image.body
-  let checked := Pair.mk labels effects creation (Threads.collect m.defs main key.definitions)
-    (Channel.collect m.defs main) (Transaction.collect m.defs main)
+  let pthreads := Threads.inspection m.defs main key.definitions
+  let protocols := (Channel.inspection m.defs main).zip (Transaction.inspection m.defs main)
+  let (effects,creation,threads,fifo,txn) ← Worker.checkEffects c m labels.image (pthreads.zip protocols)
+  let checked := Pair.mk labels effects creation threads fifo txn
   return (checked,⟨key,checked⟩::cache)
 
-private def check (c : Product p trusted opts) (input : Selection.Reader c.unit) (target : Profile) (cache : Cache c) :
+/-- Normalize the worker sources and the caller once. Every valid
+    caller image names the sole entry in the unit. -/
+private structure Input (unit : C.TranslationUnit) extends Selection.Reader unit where
+  main : Option C.Service.Parser.Lines
+  source : main = (Wrapper.entries unit).head?.bind C.Preprocessor.sourceLines
+
+private def check (c : Product p trusted opts) (input : Input c.unit) (target : Profile) (cache : Cache c) :
     Result (Evidence c target × Cache c) := do
   let (pair,cache) ← cached c (input.read target) cache
   let orders : Selected c (select c.unit target) := input.same target ▸ pair
-  match found : C.Service.Parser.wrapperAt orders.order.image.text target with
+  match found : C.Service.Parser.wrapperLines (input.main.bind target.preprocessLines) with
   | .error msg => throw msg
   | .ok wrapper =>
     if ok : wrapper = orders.order.image.body then
       let pf := found.trans (congrArg Except.ok ok)
       return (⟨orders,fun img => by
-        obtain ⟨text_,body⟩ := same img orders.order.image
-        rw [text_,body]
-        exact pf⟩,cache)
+        rw [input.source,img.unique] at pf
+        have body := Option.some.inj (orders.order.image.shape.symm.trans img.shape)
+        exact pf.trans (congrArg Except.ok body)⟩,cache)
     throw "the service caller differs under the requested preprocessing profile"
 
 abbrev Family (c : Product p trusted opts) := (profile : Profile) → Evidence c profile
 
-private def each (c : Product p trusted opts) (input : Selection.Reader c.unit) (seen : Cache c) :
+private def each (c : Product p trusted opts) (input : Input c.unit) (seen : Cache c) :
     (xs : List Profile) → Result (∀ profile ∈ xs, Evidence c profile)
   | [] => .ok (fun _ mem => False.elim (List.not_mem_nil mem))
   | x::xs => do
@@ -104,7 +107,9 @@ private def each (c : Product p trusted opts) (input : Selection.Reader c.unit) 
     return fun k h => if eq : x = k then eq ▸ here else rest k ((List.mem_cons.mp h).resolve_left (Ne.symm eq))
 
 def certify (c : Product p trusted opts) : Result (Family c) := do
-  let all ← each c (Selection.prepare c.unit) [] Profile.all
+  let main := (Wrapper.entries c.unit).head?.bind C.Preprocessor.sourceLines
+  let input : Input c.unit := ⟨Selection.prepare c.unit,main,rfl⟩
+  let all ← each c input [] Profile.all
   return fun k => all k k.listed
 
 theorem Evidence.invocation {target : Profile} (ev : Evidence c target) (kind : Granularity)

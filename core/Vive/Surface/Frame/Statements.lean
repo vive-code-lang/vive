@@ -180,9 +180,10 @@ mutual
     let logical := (← get).logical
     let form ← if next == "." then dottedStore else pure .other
     let cursor := (← get).cursor
-    let typed := typedBinding? cursor
-    if logical.isSome && Closure.starts cursor typed then Closure.read (fun slot => compileBody contents slot)
-    else if typed.isSome then localPlaces true
+    let binding := localHead cursor
+    let closure := Closure.read (fun slot => compileBody contents slot)
+    if logical.isSome && Closure.starts cursor binding then discard closure
+    else if binding matches .typed _ then localPlaces true
     else if next == ":" then
       let n ← name; expect ":"
       let s ← get
@@ -190,16 +191,9 @@ mutual
       let labels := (n.text,aliases) :: s.labelPlaces
       set {s with pastLabel := true, labelPlaces := labels}
       mark n.toSite n.text
-    else if logical.isSome && ["drop","clear"].contains t.text && next != "(" && next != "=" then
-      discard take
-      let mut places := #[]
-      repeat
-        places := places.push (← resolve (← name).text)
-        if !(← accept ",") then break
-      cleanupPlaces t.toSite t.text places.toList
     else if logical.isSome && ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence
-    else if logical.isSome && (← syntaxP (roleAssignment next)) then tupleAssign
+    else if logical.isSome && ((binding matches .tuple) || (← syntaxP (roleAssignment next))) then tupleAssign
     else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
     else if logical.isSome && Logical.Updates.writesPlace (← get).cursor t.text next then store true
     else if next == ":=" || next == "=" then assignLocals (← name)
@@ -209,6 +203,13 @@ mutual
     else if form == .indexed || next == "[" &&
         (logical.isNone || !Logical.Terminal.exitHead t.text || (← get).cursor.hasPlace t.text) then
       store false
+    else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then
+      discard take
+      let mut places := #[]
+      repeat
+        places := places.push (← resolve (← name).text)
+        if !(← accept ",") then break
+      cleanupPlaces t.toSite t.text places.toList
     else if logical.isSome && Logical.Terminal.exitHead t.text then
       let call ← if t.text == Logical.Terminal.contextual then hasCall (← callTarget next) else pure false
       logicalExit (← syntaxP (Logical.Terminal.readExit call)) logical.get!
@@ -225,14 +226,13 @@ mutual
         problem t "a static byte binding requires a local name and a data symbol"
       expect ";"
       discard <| declare binding "bytes" (some symbol.text)
-    else if logical.isSome && t.text == "edit" && placeName next then
-      Closure.read (fun slot => compileBody contents slot)
+    else if logical.isSome && t.text == "edit" && placeName next then discard closure
     else if t.text == "let" && next != "(" then localPlaces
     else if logical.isSome && t.text == "using" && next != "(" then
       discard take
       let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
       if failureOnly then discard take; discard take
-      let place ← scopedPlace
+      let place ← if Closure.stored (← get).cursor then closure else scopedPlace
       let action := ["drop",← resolve place.text]
       if failureOnly then recoveryHandler t.toSite (emit place.toSite action)
       else closeOnExit place.toSite action
@@ -266,6 +266,11 @@ mutual
       openPlace contents
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
     else if t.text == "{" then block
+    else if t.text == ";" then
+      -- Indented layout stamps the inserted delimiter at the start of its line.
+      let prev := cursor.tokens[cursor.pos-1]!
+      let at_ := if prev.text == ";" && prev.line == t.line && prev.column > t.column then prev else t
+      problem at_ "unexpected ';'. End an indented statement at the newline. In a braced body, use one semicolon."
     else if !(← structured? block itemBody) then
       if let some l := logical then
         let hyphenated := next == "-" && (← peekAt 1).column == t.endColumn
@@ -315,6 +320,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
       path,tokens,placeNames := scope,logicalFrame := logical.isSome
       values?
       scalarEndpoint? := shapes.scalarEndpoint? calls
+      isTable := codes.isTable tables
     }
     procedure := proc.name
     ambientArithmetic := logical.any (·.arithmetic.ambient)

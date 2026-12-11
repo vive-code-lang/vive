@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.Blocks
-import Vive.Core.Native.ObjectC.Linked
+import Vive.Core.Native.ObjectC.Command
 import Vive.Core.Reference.WorkerExecution
 
 namespace Vive.Core.Native.ObjectC.Machine
@@ -130,7 +130,7 @@ theorem Scope.bound {s : Scope} (h : s.home i = some p) : i < s.vars.length := b
 
 theorem Scope.direct {s : Scope} (h : s.home i = some p) : ¬(p matches .field ..) := by
   obtain ⟨v,_,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp h).1
-  cases h : v.pointer <;> simp [Variable.place,h]
+  cases h : v.pointer <;> simp [Variable.place,Place.declared,h]
 
 def Scope.cell (s : Scope) (k : Storage) (i : Nat) :=
   s.kind i = .number k ∧ (s.home i).bind (numeric s.vars) = some (ctype k)

@@ -33,6 +33,7 @@ theorem Member.invokes {parent : CheckedProc} {pc : Nat} (seen : Member p name p
   apply Reach.step reached
   · unfold callees; rw [selected]; rfl
   have item : (.step (.call target ts xs ws) y n : Instr) ∈ parent.code.toList := List.mem_of_getElem? (by simpa using here)
+  rw [CheckedProc.callTargets,Array.toList_filterMap]
   exact List.mem_filterMap.mpr ⟨_,item,rfl⟩
 
 private theorem Member.pending (root : Member p name q) (calls : Provider.SavedPath p policy supplied q args child ins stack) :

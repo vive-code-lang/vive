@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 namespace Vive.Core.Check
 /-- Source edges remain symbolic while elaboration inserts operations. -/
@@ -51,14 +50,6 @@ def CallMode.word : CallMode → String
   | .tail => "tail"
   | .permit body => "call.permit[" ++ body ++ "]"
 
-def CallMode.parse? : String → Option CallMode
-  | "call" => some .ordinary
-  | "call.isolated" => some .isolated
-  | "tail" => some .tail
-  | op =>
-    if op.startsWith "call.permit[" && op.endsWith "]" then some (.permit ((op.drop 12).dropRight 1))
-    else none
-
 /-- A physical call after substituting named frame members. The
     original optional marker and edge stay separate from the expanded
     operand names, which may themselves spell source keywords. -/
@@ -75,8 +66,6 @@ def SuppliedCall.words (c : SuppliedCall) :=
   let args := if c.marked then "with" :: c.args else c.args
   (c.label.map (· ++ ":")).toList ++ c.mode.word :: c.target :: (args ++ c.suffix)
 
-def SuppliedCall.inputs (c : SuppliedCall) := "with" :: c.args
-
 inductive Instruction where
   | text (tokens : List String)
   | invoke (call : Invocation)
@@ -87,18 +76,6 @@ def Instruction.words : Instruction → List String
   | .text tokens => tokens
   | .invoke c => "call" :: c.target :: (c.binding.words ++ c.edge.words)
   | .supplied c => c.words
-
-def Instruction.unmarked (body : List String) : Instruction → Instruction
-  | .supplied c => .supplied {c with label := none}
-  | _ => .text body
-
-def Instruction.asCall (target : String) (args : List String) (suffix : List String) : Instruction → Instruction
-  | .supplied c => .supplied {c with label := none, mode := .ordinary, target, suffix := c.suffix ++ suffix}
-  | _ => .text ("call" :: target :: (args ++ suffix))
-
-def Instruction.before (args : List String) : Instruction → List String
-  | .supplied c => c.inputs
-  | _ => args.takeWhile (fun w => !["->","else","?"].contains w)
 
 instance : Coe (List String) Instruction := ⟨.text⟩
 

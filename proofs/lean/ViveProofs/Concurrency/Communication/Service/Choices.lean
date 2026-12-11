@@ -16,7 +16,7 @@ open Interference.Full (Stock)
 
 private instance : Inhabited RunOptions := ⟨{}⟩
 
-abbrev Choice := Decisions.ChoiceFor restrict (Result Stock)
+abbrev Choice := Decisions.ChoiceFor Vive.Compiler.Service.Launch.Query.read (Result Stock)
 
 private def worker (p : Checked) (admitted : Bool) (a : Activation) (w : World) : Choice :=
   ⟨question a w.memory,fun cfg => productive p cfg (policy cfg admitted) a w,fun h => agrees h⟩

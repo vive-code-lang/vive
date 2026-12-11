@@ -24,6 +24,10 @@ structure ParamDecl where
   origin : Option Token := none
   deriving Inhabited, Repr
 
+/-- Omission can infer a value or retained view, never a mode or a transfer. -/
+def ParamDecl.permitsInferredReturn (p : ParamDecl) : Bool :=
+  p.mode == .value || p.mode == .view || p.type.isSome
+
 structure ExitDecl where
   edge : Token
   live : Array Token

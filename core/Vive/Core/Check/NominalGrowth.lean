@@ -142,7 +142,7 @@ theorem ordered (unique : (rs.map Record.name).Nodup) (names : Named rs ns)
     rw [h] at ok
     obtain ⟨_,_,hit⟩ := Result.bind_ok ok
     obtain ⟨_,accept,_⟩ := Result.bind_ok hit
-    exact ⟨_,recursive names accept⟩
+    exact ⟨_,recursive names (TypeGrowth.checked accept)⟩
 
 theorem perm (ok : Ranked xs r) (unique : (xs.map Record.name).Nodup) (same : xs.Perm ys) : Ranked ys r := by
   intro e h
@@ -156,17 +156,13 @@ theorem perm (ok : Ranked xs r) (unique : (xs.map Record.name).Nodup) (same : xs
 
 end NominalGrowth
 
-theorem records_ranked (ok : checkRecords p = .ok sorted) :
-    ∃ r, Typing.Nominals.Ranked p.records r ∧ Typing.Nominals.Ranked sorted r := by
-  obtain ⟨_,checked,rest⟩ := Result.bind_ok ok
-  obtain ⟨unique,rfl⟩ := Analysis.NameIndex.checked_iff.mp checked
-  obtain ⟨_,_,order_⟩ := Result.bind_ok rest
-  obtain ⟨r,ranked⟩ := NominalGrowth.ordered unique (fun n => (findDecl?_eq _ _ n).symm) order_
-  exact ⟨r,ranked,NominalGrowth.perm ranked unique (orderRecords_perm order_).symm⟩
+theorem CheckedRecords.ranked (scope : CheckedRecords source sorted) :
+    ∃ r, Typing.Nominals.Ranked source r ∧ Typing.Nominals.Ranked sorted r := by
+  obtain ⟨r,ranked⟩ := NominalGrowth.ordered scope.distinct (fun _ => rfl) scope.order
+  exact ⟨r,ranked,NominalGrowth.perm ranked scope.distinct scope.perm.symm⟩
 
 theorem records_admitted (ok : checkDeclarations p locals recheck = .ok rs) : Typing.Nominals.Admitted rs := by
-  obtain ⟨_,checked⟩ := records_checked ok
-  obtain ⟨r,ranked,_⟩ := records_ranked checked
-  exact (NominalGrowth.perm ranked (records_distinct checked) (declaration_records ok).symm).admitted
+  obtain ⟨_,_,ranked⟩ := (records_checked ok).ranked
+  exact ranked.admitted
 
 end Vive.Core.Check

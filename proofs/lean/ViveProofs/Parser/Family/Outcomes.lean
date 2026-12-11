@@ -3,6 +3,7 @@ import ViveProofs.Parser.Family.Named.Arguments
 import ViveProofs.Parser.Family.Named.Signature
 import Vive.Surface.Frame.Family.Named
 import ViveProofs.Parser.Family.Header
+import ViveProofs.Parser.Layout.Static.BindingResult
 import ViveProofs.Parser.Total.Loops
 
 /-! Family list readers make progress on the comma separating two
@@ -137,7 +138,7 @@ private theorem qualified (symbol : String) (bare : Bool) : Ends (Frame.Family.q
       exact fields.span
     resolve Total.After.repeatedEnd, tail, adv
   unfold Frame.Family.qualified
-  resolve indexed
+  resolve indexed, Total.After.referenceFields
 
 private theorem value (bare := false) : Ends (Frame.Family.value bare) := by
   intro base term
@@ -186,7 +187,9 @@ theorem argument_end (bare := false) : Ends (Frame.DeclarationFamily.argument ba
   | none => exact grouped "[" "]" argumentRow bare term s earlier
   | some part =>
     rcases part with ⟨j,w⟩
-    exact ⟨rfl,Nat.le_of_lt (composed found).progress⟩
+    have moved : Span s {s with pos := j} := ⟨rfl,Nat.le_of_lt (composed found).progress⟩
+    have fields := Total.After.referenceFields term w _ (earlier.trans moved)
+    exact Total.Outcome.prepend moved fields
 
 theorem valueSpan_end (bare) : Ends (Frame.DeclarationFamily.valueSpan bare) := by
   intro base term s earlier
@@ -272,12 +275,33 @@ private theorem table (scope) (tuple) (arity) : Ends (Frame.Family.table scope t
       intro n
       cases codes.boundRows n.text (tuple || arity > 1) arity <;> resolve Total.After.expect
 
+private theorem rangeValue (codes) (s : Cursor) (size) : Total.Result s.path (Frame.Family.Range.value codes s size) := by
+  unfold Frame.Family.Range.value
+  exact (Layout.Static.atLineResult ..).bind (by rintro ⟨_,_⟩ _; trivial)
+
+private theorem rangeEnd (scope part) : Ends (Frame.Family.rangeBound scope part) := by
+  intro base _
+  have plain : After base (Frame.Family.numericBound scope part) := by
+    unfold Frame.Family.numericBound
+    resolve Total.After.expect
+  cases scope with
+  | none => exact plain
+  | some env =>
+    intro s before
+    unfold Total.Preserves Frame.Family.rangeBound
+    simp only [bind,EStateM.bind,show (get : Parse Cursor) s = .ok s s from rfl]
+    cases k : Frame.Family.Range.extra? s.tokens s.pos with
+    | none => exact plain s before
+    | some extra =>
+      dsimp only
+      cases hit : Frame.Family.Range.value env.codes s (extra+1) with
+      | ok n => exact ⟨rfl,Nat.le_add_right _ _⟩
+      | error msg => exact ⟨.refl,(rangeValue ..).failure hit⟩
+
 private theorem selection (scope) (tuple) (arity) : Ends (Frame.Family.selection scope tuple arity) := by
   intro base term
   have prior := table scope tuple arity term
-  have bound (part) : After base (Frame.Family.rangeBound scope part) := by
-    unfold Frame.Family.rangeBound
-    resolve Total.After.expect
+  have bound (part) : After base (Frame.Family.rangeBound scope part) := rangeEnd scope part term
   unfold Frame.Family.selection
   resolve bound
 

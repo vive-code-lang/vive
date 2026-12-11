@@ -29,8 +29,14 @@ theorem bind_name (bindings : Std.HashMap String String) (name : String) :
   · rfl
   · split <;> simp only [Diagnostics.Substitution.text_eq,Diagnostics.Substitution.rendered]
 
-def envAt (env : Std.HashMap String String) (ts : Array Token) (i : Nat) :=
-  (Frame.rowEnvironments ts env)[i]?.getD env
+/-- Visit each preceding token in the authored template to reconstruct
+    the stack. Substituted tokens never affect binder recognition. -/
+def scopes (env : Frame.Substitution.Bindings) (ts : Array Token) : Nat → List Frame.RowBinding.Scope
+  | 0 => []
+  | i+1 => if h : i < ts.size then (Frame.RowBinding.step ts env (scopes env ts i) i ts[i]).2 else []
+
+def envAt (env : Frame.Substitution.Bindings) (ts : Array Token) (i : Nat) :=
+  if h : i < ts.size then (Frame.RowBinding.step ts env (scopes env ts i) i ts[i]).1 else env
 
 def copy (env : Std.HashMap String String) (ts : Array Token) (removed i : Nat) (t : Token) :=
   let bound := envAt env ts i
@@ -60,6 +66,29 @@ theorem explicit_name (role : t.role = .ordinary) (hole : t.text.contains '{') :
     (copy env ts removed i t).text = substitution (envAt env ts i) t.text := by
   simp [copy,role,hole]
 
+private theorem translate_eq (t : Token) (removed : Nat) (text : String) :
+    Frame.RowBinding.translate t removed text = {t with column := t.column-removed,text} := by
+  unfold Frame.RowBinding.translate
+  split <;> simp_all
+
+private theorem walk_eq (env : Frame.Substitution.Bindings) (ts : Array Token) (removed i : Nat) (out : Array Token) :
+    (Frame.RowBinding.walk ts env removed i (scopes env ts i) out).toList =
+      out.toList ++ (ts.toList.mapIdx (copy env ts removed)).drop i := by
+  rw [Frame.RowBinding.walk]
+  split
+  · rename_i live
+    dsimp only
+    have next : Frame.RowBinding.step ts env (scopes env ts i) i ts[i] = (envAt env ts i,scopes env ts (i+1)) := by
+      simp only [envAt,scopes,dif_pos live]
+    have here : Frame.RowBinding.token (envAt env ts i) ts removed i ts[i] = copy env ts removed i ts[i] := by
+      simp only [Frame.RowBinding.token,Frame.bindAt,bind_name,translate_eq]
+      rfl
+    rw [next,walk_eq,here,List.drop_eq_getElem_cons (show i < (ts.toList.mapIdx (copy env ts removed)).length by simpa)]
+    simp
+  · rename_i end_
+    rw [List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt end_),List.append_nil]
+termination_by ts.size-i
+
 def Instantiated (names values : Array String) (removed : Nat) (ts out : Array Token) :=
   ∃ template, Rejoin ts 0 template ∧
     out.toList = template.mapIdx (copy (environment names values) template.toArray removed)
@@ -67,8 +96,8 @@ def Instantiated (names values : Array String) (removed : Nat) (ts out : Array T
 theorem row_iff : bindRow names values removed (rowTemplate ts) = out ↔ Instantiated names values removed ts out := by
   have eq : (bindRow names values removed (rowTemplate ts)).toList =
       (rowTemplate ts).toList.mapIdx (copy (environment names values) (rowTemplate ts) removed) := by
-    simp only [bindRow,Array.toList_mapIdx,bind_name]
-    rfl
+    simpa [bindRow,scopes] using
+      walk_eq (environment names values) (rowTemplate ts) removed 0 (Array.mkEmpty (rowTemplate ts).size)
   constructor
   · rintro rfl
     exact ⟨_,source ts,by simpa using eq⟩
@@ -90,8 +119,13 @@ theorem Instantiated.origin (h : Instantiated names values removed ts out) (hit 
   refine ⟨i,j,k,e.bounds.1,e.bounds.2,by simpa using inside,fun _ => e.position,?_⟩
   rw [e.origin]
 
+theorem Instantiated.size (h : Instantiated names values removed ts out) : out.size = (rowTemplate ts).size := by
+  obtain ⟨template,trace,copy_⟩ := h
+  rw [trace.unique (source ts)] at copy_
+  simpa using congrArg List.length copy_
+
 theorem Instantiated.bound (h : Instantiated names values removed ts out) : out.size ≤ ts.size := by
-  rw [←row_iff.mpr h]
-  simpa [bindRow] using Frame.rowTemplate_size ts
+  rw [h.size]
+  exact Frame.rowTemplate_size ts
 
 end ViveProofs.Parser.Layout.Template

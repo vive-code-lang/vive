@@ -31,7 +31,7 @@ inductive Binders (role : ModuleRole) (s : Cursor) : Array Token → Cursor → 
       Binders role s #[n] (advance u)
 
 def CanInfer (public_ : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl) :=
-  public_ = false ∧ role ≠ .interface ∧ bs = #[] ∧ ∀ p ∈ ps, p.mode = .value
+  public_ = false ∧ role ≠ .interface ∧ bs = #[] ∧ ∀ p ∈ ps, p.mode = .value ∨ p.mode = .view ∨ p.type ≠ none
 
 inductive ResultContract (pub : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl)
     (s : Cursor) : Option TypeRef → Cursor → Prop
@@ -71,16 +71,22 @@ theorem binders_iff : Reads (typeParameters role) s bs t ↔ Binders role s bs t
     | single op src name cl => exact .inr ⟨op,src,_,_,name,cl,rfl,rfl⟩
 
 theorem result_iff : Reads (resultContract pub role bs ps) s res t ↔ ResultContract pub role bs ps s res t := by
-  simp [resultContract,Vive.Surface.Parser.opensBody,typeRef_iff,reads_ite,-Array.all_eq_true,Array.all_eq_true_iff_forall_mem,and_assoc,exists_and_left]
+  have eligible : ps.find? (!·.permitsInferredReturn) = none ↔ ∀ p ∈ ps, p.mode = .value ∨ p.mode = .view ∨ p.type ≠ none := by
+    simp [Array.find?_eq_none]
+    simp [ParamDecl.permitsInferredReturn, or_assoc, Option.isSome_iff_ne_none]
+  simp [resultContract,Vive.Surface.Parser.opensBody,typeRef_iff,reads_ite,and_assoc,exists_and_left]
   constructor
-  · rintro (⟨_,priv,src,empty,values,start,rfl,rfl⟩ | ⟨arrow,ty,ct,rfl⟩)
-    · exact .inferred ⟨priv,src,empty,values⟩ start
+  · rintro (⟨_,priv,src,empty,start,h⟩ | ⟨arrow,ty,ct,rfl⟩)
+    · cases slot : ps.find? (!·.permitsInferredReturn) <;> simp [slot] at h
+      obtain ⟨rfl,rfl⟩ := h
+      exact .inferred ⟨priv,src,empty,eligible.mp slot⟩ start
     · exact .explicit arrow ct
   · intro h
     cases h with
     | inferred infer_ start =>
       obtain ⟨priv,src,empty,values⟩ := infer_
-      exact .inl ⟨by rcases start with h|h <;> simp [h],priv,src,empty,values,start,rfl,rfl⟩
+      refine .inl ⟨by rcases start with h|h <;> simp [h],priv,src,empty,start,?_⟩
+      simp [eligible.mpr values]
     | explicit arrow ty => exact .inr ⟨arrow,_,ty,rfl⟩
 
 private theorem result_name {res : Option TypeRef} {b : Token} :

@@ -80,7 +80,7 @@ structure Data where
   signatures : Std.HashMap String Signature
   templates : Std.HashMap String NumericTemplate := {}
   types : TypeEnv
-  locals : Std.HashMap String Var := {}
+  locals : ScopedBindings Var := {}
   forest : Unification.Forest
   tags : Std.HashSet String
   deferred : Std.HashMap Nat (List (Var × Var)) := {}
@@ -115,7 +115,7 @@ def annotate (ty : Option Token) : Discover old (Option Var) := do
   if let some t := ty then return some (← allocate (some ((← get).types.annotation t.text)))
   return none
 
-abbrev Scope := Unification.Forest × Std.HashMap String Var
+abbrev Scope := Unification.Forest × ScopedBindings Var
 
 @[inline] def declare (typeAt : Nat → Option Ty) (state : Scope) (name : Token × Nat) : Scope :=
   if name.1.text == "_" then state else
@@ -165,7 +165,7 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
     | .alternative ty i =>
       let fields := (env.alternatives ty)[i]!.2
       for arg in args, field in fields do discard <| probe arg (some (← allocate (some field)))
-      return ← allocate (some ty)
+      return ← attach (← allocate (some ty)) expected
     | .record ty =>
       for a in args, (_,t) in env.fields ty do discard <| probe a (some (← allocate (some t)))
       return ← attach (← allocate (some ty)) expected
@@ -229,7 +229,7 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
     for _mem : row in arms do
       modify fun q => {q with locals := visible}
       pattern ty row.1 row.2.1
-      discard <| probe row.2.2.2 (some result)
+      discard <| probe row.2.2.2 (some result) deferTag
     modify fun q => {q with locals := visible}
     return result
   | .spawn .. | .awaitTask .. => allocate
@@ -277,6 +277,10 @@ def replacementTypes (forest : Unification.Forest) (edges : List (Var × Var)) :
 
 def observedType (forest : Unification.Forest) (i : Var) :=
   (Unification.cell forest.nodes (forest.find i).index).type
+
+@[csimp] private theorem observedType_eq : observedType = Unification.Forest.readType := by
+  funext forest i
+  exact (forest.readType_of_path (forest.find i).trace.source).symm
 
 /-- A scalar equation needs no aggregate layout lookup. For a product
     or sum, require a copyable nominal shape before learning from it. -/
@@ -327,7 +331,9 @@ def finishScan (q : Snapshot old) : Snapshot old :=
     let v ← project (← probe e) successType none
     setLocal t v
   | .capture t e => let v ← probe e; setLocal t v
-  | .ret _ (some e) => discard <| probe e (some out)
+  -- A caller can supply an outcome context even when the returned tag
+  -- also names an ordinary declaration. Wait for that context as in a call argument.
+  | .ret _ (some e) => discard <| probe e (some out) true
   | .branch e y n =>
     discard <| probe e (some (← allocate (some (.named "Bool"))))
     scope (block y (by simp; omega))

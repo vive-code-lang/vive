@@ -12,11 +12,11 @@ open Vive.Surface.Frame LocatedMessage
 
 def column : LocatedMessage.Address → Nat
   | .token c => c
-  | .row | .declaration => 1
+  | .row => 1
 
 def complete (why : String) (at_ : LocatedMessage.Address) (n : Nat) :=
   match at_ with
-  | .row | .declaration => True
+  | .row => True
   | .token _ => (Vive.Surface.Driver.diagnostic? (render none n at_ why)).isNone
 
 theorem address (file why : String) (n : Nat) (at_ : LocatedMessage.Address) :
@@ -30,20 +30,20 @@ private theorem text (s : String) : toString s = s := rfl
 theorem starts (file why : String) (n : Nat) (at_ : LocatedMessage.Address) :
     (render (some file) n at_ why).startsWith file := by
   apply (Text.startsWith_iff _ _).mpr
-  cases at_ <;> simp [render,text,String.append_assoc] <;> exact ⟨_,rfl⟩
+  cases at_ <;> simp [render,Vive.Source.lineLocation,text,String.append_assoc] <;> exact ⟨_,rfl⟩
 
 theorem forFile (file why : String) (n : Nat) (at_ : LocatedMessage.Address) :
-    Problem.forFile (render (some file) n at_ why) file = some (Problem.atAddress file n at_ why) := by
-  simp [Problem.forFile,guard,starts,Address.read_render]
+    LocatedMessage.forFile (render (some file) n at_ why) file = some ⟨file,n,at_,why⟩ := by
+  simp [LocatedMessage.forFile,guard,starts,Address.read_render]
 
-theorem recognized (h : Problem.forFile msg file = some p) : p.file = file ∧ msg.startsWith file := by
-  cases h_ : msg.startsWith file <;> simp [Problem.forFile,guard,h_,Option.bind_eq_some] at h
+theorem recognized (h : LocatedMessage.forFile msg file = some p) : p.file = file ∧ msg.startsWith file := by
+  cases h_ : msg.startsWith file <;> simp [LocatedMessage.forFile,guard,h_,Option.bind_eq_some] at h
   obtain ⟨n,at_,why,_,rfl⟩ := h
-  exact ⟨(address ..).1,rfl⟩
+  exact ⟨rfl,rfl⟩
 
 /-- Two recognized names of the same length consist of the same
     characters at the start of the diagnostic. -/
-theorem same_length (hx : Problem.forFile msg x = some p) (hy : Problem.forFile msg y = some q)
+theorem same_length (hx : LocatedMessage.forFile msg x = some p) (hy : LocatedMessage.forFile msg y = some q)
     (len : x.length = y.length) : x = y := by
   obtain ⟨a,ha⟩ := (Text.startsWith_iff msg x).mp (recognized hx).2
   obtain ⟨b,hb⟩ := (Text.startsWith_iff msg y).mp (recognized hy).2

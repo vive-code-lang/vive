@@ -1,34 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Loans.Rebase
 import Vive.Core.Loans.Homes
+import Vive.Analysis.Membership.Decide
 import Vive.Core.Typing.Indexed
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Origins
+import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.ChildLoans
-import Vive.Core.Check.PlaceState
+import Vive.Core.Check.PlaceKeys
 import Vive.Core.ValueInputs
 
 /-! A context is an exact frame. Joins may weaken a forgettable value or
     retain more possible parents of a read. Other owners agree exactly. -/
 namespace Vive.Core.Typing
+open Analysis (indexedMembers)
 
 abbrev Frame := Array SlotState
-abbrev Roots := LoanOrigin Nat (Option Nat)
-
--- Build the name list only for a slot with origins and share it across those roots.
-@[macro_inline] def origins (names : List String) (where_ : Nat → Nat) (s : Slot) : Option Roots :=
-  s.origins.map fun o =>
-    let slots := names
-    Id.run (o.mapM (pure ∘ where_ ∘ slots.idxOf) (fun _ => none))
 
 def Env.windowHomes (g : Env) := WindowHomes.ofSlots g.slot g.records
 
-def Env.roots (g : Env) (i : Nat) := origins (g.caller.slots.map (·.name)) id (g.slot i)
-
-def formalRoots (q : Proc) (args : List Nat) (s : Slot) :=
-  origins (q.args.map (·.name)) (fun i => args[i]?.getD args.length) s
-
 def entry (g : Env) : Frame :=
-  g.slots.mapIdx fun i slot => if slot.live then (g.roots i).elim .live .loan else .vacant
+  let names := g.rootReader
+  g.slots.mapIdx fun i slot => if slot.live then (names.val i).elim .live .loan else .vacant
 
 def occupied : SlotState → Bool
   | .live | .child .. | .loan _ | .unresolved => true
@@ -42,6 +34,15 @@ def reader : SlotState → Bool
 
 def returnedWindows (g : Env) :=
   (List.range g.slots.size).filter fun i => (g.ty i).isWindow && (g.slot i).origins.isSome
+
+private def windowSlots (g : Env) := Check.Flow.namedWindows g.slots
+
+@[csimp] private theorem returnedWindows_eq : returnedWindows = windowSlots := by
+  funext g
+  rw [returnedWindows,windowSlots,Check.Flow.namedWindows_eq]
+  congr 1
+  funext i
+  cases h : g.slots[i]? <;> simp [Env.ty,Env.slot,getElem!_def,h]
 
 def promote (f : Frame) (ending : List Nat) (i : Nat) : SlotState :=
   (WindowOrigins.update f ending i).getD (f[i]?.getD .vacant)
@@ -75,9 +76,16 @@ def Fits (g : Env) (a b : Frame) : Prop :=
   a.size = g.slots.size ∧ b.size = g.slots.size ∧ ∀ i ∈ List.range g.slots.size,
     Weakens (g.slot i) (a[i]?.getD .vacant) (b[i]?.getD .vacant)
 
+/-- Compare shared frames and their loan origins without rebuilding either. -/
+def equalFrame : DecidableEq Frame := fun a b =>
+  withPtrEqDecEq a b fun _ => decidable_of_iff (a == b) beq_iff_eq
+
 instance : Decidable (Fits g a b) := by
   unfold Fits
-  repeat' first | exact decideRange _ _ | refine @instDecidableAnd _ _ inferInstance ?_
+  refine @instDecidableAnd _ _ inferInstance (@instDecidableAnd _ _ inferInstance ?_)
+  match equalFrame a b with
+  | isTrue same => exact isTrue (by subst b; exact fun _ _ => .inl rfl)
+  | isFalse _ => exact decideRange _ _
 
 def Holds (f : Frame) (i : Nat) (live : Bool) : Prop :=
   if live then Found f[i]? fun s => occupied s else f[i]? = some .vacant
@@ -88,7 +96,16 @@ def Available (f : Frame) (i : Nat) (window : Option (List Nat) := none) : Prop 
   ∀ s ∈ f.toList, i ∈ s.parents → Found window fun w =>
     ∃ first ∈ (match s with | .child _ k => [k] | _ => []), first ∉ w
 
-instance : Decidable (Available f i w) := by unfold Available; infer_instance
+/-- An ordinary access only needs the direct loan test used at admission.
+    A scoped window can also coexist with disjoint child intervals. -/
+@[inline] private def decideAvailable (f : Frame) (roots : LoanRoots) (exact_ : roots.contains = SlotState.hasLoan f)
+    (i : Nat) (w : Option (List Nat)) : Decidable (Available f i w) := by
+  cases w
+  · exact decidable_of_iff (roots.contains i = false) (by
+      simp [Available,Found,exact_,SlotState.hasLoan,← Array.any_toList,SlotState.mem_parents])
+  · unfold Available; infer_instance
+
+instance : Decidable (Available f i w) := decideAvailable f ⟨SlotState.hasLoan f⟩ rfl i w
 
 /-- Unlike a union of possible read roots, a scoped position carries a
     specific view or an ordered pair of views. -/
@@ -107,6 +124,26 @@ def capture (g : Env) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) (ok : Bo
     | some src => some (issued g i src)
     | none => if s.ty.isBorrowed then none else some .live
 
+def callWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
+  (args.zip d.args).filterMap fun (i,s) => (capture g d args i s ok).map (i,·)
+
+/-- Share the exit mask and both frames' lender lookups across captures. -/
+private def preparedWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :
+    {xs // xs = callWrites g d args ok} := by
+  let mask := indexedMembers args.length (if ok then d.yes else d.no)
+  let names := g.rootReader
+  let actual := formalReader d args
+  unfold callWrites capture issued Proc.liveOnExit
+  rw [← mask.property, ← names.property, ← actual.property]
+  exact ⟨_,rfl⟩
+
+private def exitWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
+  (preparedWrites g d args ok).val
+
+@[csimp] private theorem callWrites_eq : callWrites = exitWrites := by
+  funext g d args ok
+  exact (preparedWrites g d args ok).property.symm
+
 def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) : Prop :=
   Holds f i s.live ∧
   (s.ty.isBorrowed = false → Available f i
@@ -118,6 +155,19 @@ def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slo
     else g.roots i = some src ∧ (s.live → f[i]? = some (.loan src))
 
 instance : Decidable (Formal g f q args i s) := by unfold Formal; infer_instance
+
+/-- Pass both readers to the batch so each argument reuses the same ordinals. -/
+private def decideFormals (g : Env) (f : Frame) (q : Proc) (args : List Nat)
+    (names : {read // read = g.roots}) (actual : {read // read = formalRoots q args}) :
+    Decidable (∀ pair ∈ args.zip q.args, Formal g f q args pair.1 pair.2) := by
+  let roots := deferredIndex fun _ => SlotState.loanRoots f args
+  letI := decideAvailable f ⟨fun i => roots.get.contains i⟩ rfl
+  letI : ∀ i s, Decidable (Formal g f q args i s) := by
+    intro i s
+    unfold Formal From
+    rw [← names.property, ← actual.property]
+    infer_instance
+  infer_instance
 
 abbrev placeOverlap := Check.overlaps
 
@@ -175,7 +225,11 @@ instance : Decidable (Separates g f op) := by
   unfold Separates ExclusiveReads SeparatePlaces PlaceAccess
   refine @instDecidableAnd _ _ ?_ inferInstance
   refine @instDecidableOr _ _ inferInstance ?_
-  exact decideIndexed f _
+  refine @decideIndexed _ f _ ?_
+  intro pair
+  if empty : pair.1.parents.isEmpty then
+    exact isTrue (by simp [List.isEmpty_iff.mp empty])
+  else infer_instance
 
 def cleanSlot (g : Env) (i : Nat) :=
   !ValueInputs.retained g.caller i && (g.ty i == .word || g.ty i == .owner)
@@ -230,8 +284,7 @@ def takeState (g : Env) (f : Frame) (op : Op) : SlotState :=
 def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState) :=
   match op with
   | .call name _ args _ =>
-    let q := (g.callee name).getD default
-    (args.zip q.args).filterMap fun (i,s) => (capture g q args i s ok).map (i,·)
+    callWrites g ((g.callee name).getD default) args ok
   | .returnOctets .. | .object (.restore ..) => []
   | .bank .cleanup => if ok then ((List.range f.size).filter (cleanSlot g)).map (·,.vacant) else []
   | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
@@ -350,7 +403,18 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .unpack a ids | .caseOf a _ ids false => Product g f a ids false
   | _ => True
 
-instance : Decidable (Obligations g f op) := by unfold Obligations; split <;> infer_instance
+instance : Decidable (Obligations g f op) := by
+  unfold Obligations
+  split
+  · rename_i name ts args windows
+    letI := fun q => decideFormals g f q args g.rootReader (formalReader q args)
+    infer_instance
+  · rename_i ids
+    generalize result g f (.endLoans ids) true = after
+    let roots := SlotState.loanRoots after ids
+    letI := decideAvailable after roots rfl
+    infer_instance
+  all_goals infer_instance
 
 def Reads (g : Env) (f : Frame) (op : Op) : Prop :=
   (∀ i ∈ (operands op).2, Holds f i true) ∧
@@ -372,8 +436,15 @@ def Returns (g : Env) (f : Frame) (ok : Bool) : Prop :=
     else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
 
 instance : Decidable (Returns g f ok) := by
-  unfold Returns
+  unfold Returns Proc.liveOnExit
   generalize g.caller.args.length = arity
-  exact decideIndexed g.slots _
+  generalize (if ok then g.caller.yes else g.caller.no) = mask
+  let live := indexedMembers arity mask
+  let names := g.rootReader
+  rw [← live.property,← names.property]
+  refine @decideIndexed _ g.slots _ ?_
+  intro pair
+  dsimp only
+  split <;> infer_instance
 
 end Vive.Core.Typing

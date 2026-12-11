@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Calls
+import Vive.Core.Optimize.Calls.Facts
 import Vive.Core.Reference.BankLifetime.Direct
 import Vive.Compiler.Correspondence.Scheduling.Plan
 import Vive.Compiler.Correspondence.Homes
@@ -39,7 +39,10 @@ def Kept (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next : Nat) (out : Ins
   | .step (.bank (.save bank y)) yes _ => bank = k ∧ Frame.Homes.sameWord facts x y = true ∧ yes = next
   | _ => False
 
-instance : Decidable (Kept facts k x n out) := by unfold Kept; split <;> infer_instance
+-- Expand both save tests at the call site. Equal operands need no alias table.
+@[macro_inline] instance : Decidable (Kept facts k x n out) := by
+  unfold Kept Frame.Homes.sameWord
+  split <;> infer_instance
 
 def chooseLiteral (facts : Frame.Homes.Facts) (f : Cmp) (x y : Arg) (ok no : Nat) :=
   match Frame.Homes.original facts x,Frame.Homes.original facts y with
@@ -52,7 +55,9 @@ def Pair (a : CheckedProc) (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next
     dst < a.decl.slots.length ∧ bank = k ∧ dst' = dst ∧ Frame.Homes.sameWord facts x x' = true ∧ yes = to_
   | _,_ => False
 
-instance : Decidable (Pair a facts k x n out) := by unfold Pair; split <;> infer_instance
+@[macro_inline] instance : Decidable (Pair a facts k x n out) := by
+  unfold Pair Frame.Homes.sameWord
+  split <;> infer_instance
 
 def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before after : Instr) : Prop :=
   match before with
@@ -67,7 +72,12 @@ def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before af
   | .step op .. => scalar op = true ∧ (before = after ∨ revised (knowledge env b pc) before after)
   | _ => False
 
-instance : Decidable (Rule env a b pc full i j) := by unfold Rule; split <;> infer_instance
+private def checkRule (read : Frame.Homes.Reader b) : Decidable (Rule env a b pc full i j) := by
+  unfold Rule aliases
+  rw [←read.property]
+  split <;> infer_instance
+
+instance : Decidable (Rule env a b pc full i j) := checkRule (Frame.Homes.reader b)
 
 structure Scope where
   methods : Methods
@@ -135,14 +145,19 @@ instance : Decidable (Fork env a b pc full i j) := by
 abbrev Point (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) (i j : Instr) :=
   (Rule scope.methods a b pc full i j ∨ Invocation scope a b pc full i j ∨ Fork scope.methods a b pc full i j) ∧ Post scope b full j
 
-def accepts (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) :=
+private def acceptsWith (scope : Scope) (a b : CheckedProc) (read : Frame.Homes.Reader b) (pc : Nat) (full : Mask) :=
   match a.code[pc]?,b.code[pc]? with
-  | some i,some j => decide (Point scope a b pc full i j)
+  | some i,some j =>
+    letI : Decidable (Rule scope.methods a b pc full i j) := checkRule read
+    decide (Point scope a b pc full i j)
   | _,_ => false
+
+def accepts (scope : Scope) (a b : CheckedProc) :=
+  acceptsWith scope a b (Frame.Homes.reader b)
 
 theorem accepted (ok : accepts scope a b pc full) :
     ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Point scope a b pc full i j := by
-  unfold accepts at ok
+  unfold accepts acceptsWith at ok
   split at ok
   · rename_i i j x y
     exact ⟨i,j,x,y,of_decide_eq_true ok⟩
@@ -188,14 +203,15 @@ private theorem Point.narrow (ok : Point scope a b pc full i j) (h : Covers full
 
 private theorem narrower (ok : accepts scope a b pc full) (h : Covers full held) : accepts scope a b pc held := by
   obtain ⟨_,_,l,r,rule⟩ := accepted ok
-  simp only [accepts,l,r,decide_eq_true_eq]
+  simp only [accepts,acceptsWith,l,r,decide_eq_true_eq]
   exact rule.narrow h
 
 def checkBody (a b : CheckedProc) (scope : Scope) : Option (PLift (Body a b scope)) :=
   if layout : Link.SameFrame a.decl b.decl then
     match found : solve scope.methods b with
     | some table =>
-      if points : ∀ i : Fin table.size, table[i.val].all (accepts scope a b i.val) then
+      let read := Frame.Homes.reader b
+      if points : ∀ i : Fin table.size, table[i.val].all (acceptsWith scope a b read i.val) then
         some ⟨layout,by
           intro pc held seen
           obtain ⟨full,hit,h⟩ := seen.facts found
@@ -250,13 +266,10 @@ private def signatures (q : Checked) := q.procs.map fun f => (f.decl.name,f.decl
 /-- Read the native optimizer's bank-alias closure. The checker
 re-establishes the proposed marks at entry, transfer and return. -/
 def proposed (q : Checked) (root : String) : Methods :=
-  let indices := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) => (proc.decl.name,i))
-  let plan := Optimizer.savedSlots q indices root true
-  let masks := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) =>
-    (proc.decl.name,(List.range proc.decl.slots.length).filter (plan.mayHold i)))
-  let hints := Optimizer.silentReturns q
-  { signatures := signatures q, mark := fun name => masks.getD name [], fixed := q.procs.any Parallel.hasGate,
-    mayReturn := fun n => Optimization.allowed hints q n [] }
+  let facts := Optimizer.Calls.analyze q root true
+  let masks := facts.masks q
+  { signatures := signatures q, mark := fun name => masks.getD name [], fixed := facts.joined,
+    mayReturn := fun n => Optimization.allowed facts.silent q n [] }
 
 def inspect (p q : Checked) (name : String) (choices : List Worker := []) : Option (Certificate p q name) :=
   checkGraph p q name {} <|> checkGraph p q name {signatures := signatures q} <|>

@@ -56,14 +56,19 @@ structure Certificate (c : Product p trusted opts) (model : Backend := backend c
   samples : Samples
   evidence : Inclusion source (native model body profile) samples how
 
-def certify (c : Product p trusted opts) (samples : Samples) (model : Backend := backend c.unit)
-    (profile : Profile := .fine) (how : Starts := true) : Result (Certificate c model profile how) := do
-  let image ← Wrapper.read c.unit c.workers model.observe
+def check {c : Product p trusted opts} {model : Backend}
+    (image : Wrapper.Image c.unit c.workers model.observe) (samples : Samples)
+    (profile : Profile) (how : Starts) : Result (Certificate c model profile how) := do
   match h : Service.entry c.graph.declineAssembly with
   | .error msg => throw msg
   | .ok (root,grants) =>
     let src : Source c.graph := ⟨root,grants,h,model.observe⟩
     let incl ← includeAll src (native model image.body profile) samples how
     return ⟨image,src,rfl,samples,incl⟩
+
+def certify (c : Product p trusted opts) (samples : Samples) (model : Backend := backend c.unit)
+    (profile : Profile := .fine) (how : Starts := true) : Result (Certificate c model profile how) := do
+  let image ← Wrapper.read c.unit c.workers model.observe
+  check image samples profile how
 
 end Vive.Compiler.Service.Worker.Outcomes

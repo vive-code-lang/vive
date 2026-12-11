@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Worker.Body
 import ViveProofs.Renderer.Words.Snapshots
 
 /-! Execution of a complete unsigned division block. The stored outputs

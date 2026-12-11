@@ -31,7 +31,7 @@ class DurableKV(unittest.TestCase):
         commit = 'invoke commit(current,packet,receipt) else failed;'
         ack = 'invoke acknowledge(current,receipt,response) else failed;'
         lock = 'invoke shared_lock(share,held,store) either;'
-        unwrap = 'invoke codec.key_bytes(packet,key,query)?;'
+        unwrap = 'query := codec.key_bytes(..)?;'
         cases = [
             ('service/server.vive', 'write@store.file,sync@store.file', 'write@store.file',
              "effect 'sync' on store.file.fd"),

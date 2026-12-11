@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Rules
 import Vive.Core.Reference.BankLifetime.Arguments
 import Vive.Core.Reference.BankLifetime.Arrange
 
 namespace Vive.Core.Reference.BankLifetime
 open System (Row)
-
-def Passable (width : Nat) (ids : List Nat) := ids.Nodup ∧ ∀ i ∈ ids, i < width
-instance (width ids) : Decidable (Passable width ids) := by unfold Passable; infer_instance
 
 variable {ids skip : List Nat} {ss args parked : Slots} {rs : Array Row} {i j : Nat}
 
@@ -16,7 +14,7 @@ def route (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
 
 private theorem forward (unique : ids.Nodup) (p : route ids i x) (q : route ids i y) : x = y := by
   cases x <;> cases y
-  · exact congrArg Sum.inl (once unique p q)
+  · exact congrArg Sum.inl (Analysis.ListCounts.distinct_position unique p q)
   · exact (q.2 (List.mem_of_getElem? p)).elim
   · exact (p.2 (List.mem_of_getElem? q)).elim
   · exact congrArg Sum.inr (p.1.trans q.1.symm)
@@ -45,7 +43,7 @@ theorem dispatch (allowed : Passable rs.size ids) (apart : ∀ i ∈ ids, i ∉ 
     have member := List.mem_of_getElem? actual
     have room := allowed.2 i member
     have present : rs[i]? = some r := by
-      rw [Range.gather_actual actual,getElem!_pos rs i room] at bank
+      rw [gatherArgs_slot actual,getElem!_pos rs i room] at bank
       rw [getElem?_pos rs i room]; exact bank
     refine ⟨i,⟨r,ss[i]!⟩,frame_get.mpr ⟨apart _ member,present,rfl⟩,actual,?_⟩
     cases slot
@@ -76,7 +74,7 @@ theorem Picked.recover {us : Slots} (inputs : Picked ss ids args) (matching : Re
     exact ⟨xs,original,Nat.le_trans extent more⟩
   · have same : (restoreArgs (moveArgs ss ids) ids us)[i]! = (moveArgs ss ids)[i]! := by
       simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Range.restore_unpassed _ _ _ _ here]
-    rw [same,Ownership.move_at,if_neg here]
+    rw [same,moveArgs_value,if_neg here]
     exact .same _
 
 /-- Restore each forwarded position from its matching formal slot.

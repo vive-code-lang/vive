@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
+
 namespace Vive.Certification
 
 /-- Check members in order. The proof continuation is erased, so an
@@ -36,14 +38,23 @@ def Every (xs : Array α) (P : Nat → α → Prop) : Prop :=
 
 @[inline] instance (xs : Array α) (P : Nat → α → Prop) [∀ i x, Decidable (P i x)] :
     Decidable (Every xs P) :=
-  decidable_of_iff (xs.size.all fun i _ => decide (P i xs[i])) (by
-    rw [Nat.all_eq_finRange_all, List.all_eq_true]
+  decidable_of_iff (∀ i : Fin xs.size, P i.val xs[i.val]) (by
     constructor
     · intro ok i x hit
       obtain ⟨h,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
-      let j : Fin xs.size := ⟨i,h⟩
-      exact of_decide_eq_true (ok j (List.mem_ofFn.mpr ⟨j,rfl⟩))
-    · intro ok i _
-      exact decide_eq_true (ok (Array.getElem?_eq_getElem i.isLt)))
+      exact ok ⟨i,h⟩
+    · intro ok i
+      exact ok (Array.getElem?_eq_getElem i.isLt))
+
+/-- Specialize hot list predicates without allocating a closure per traversal.
+    Enable this decision locally where the caller can inline the predicate. -/
+@[specialize] def decideAll {P : α → Prop} [DecidablePred P] :
+    (xs : List α) → Decidable (∀ x ∈ xs, P x)
+  | [] => isTrue (by simp)
+  | x :: xs =>
+    if yes : P x then
+      letI := decideAll (P := P) xs
+      decidable_of_iff (∀ x ∈ xs, P x) (by simp [yes])
+    else isFalse (by simp [yes])
 
 end Vive.Certification

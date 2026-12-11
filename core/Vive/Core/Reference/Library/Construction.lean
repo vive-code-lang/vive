@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Dialogue.Method
 import Vive.Core.Reference.Library.Dialogue.Visible
 
 /-! The construction library's contract parameterized by the

@@ -7,6 +7,8 @@ import Vive.Core.Reference.Library.TaskGroup.Aggregate.Build
     original total and starting offset. -/
 namespace Vive.Core.Reference.Library.TaskGroup.Aggregate
 
+open Interleaving.CallTree (Boundary)
+
 variable {c : Config} {x : Request c}
 
 structure Read (c : Config) (p : Checked) (q : CheckedProc) (pt query : Point) where
@@ -15,11 +17,11 @@ structure Read (c : Config) (p : Checked) (q : CheckedProc) (pt query : Point) w
   body : ∀ tag, Path c p q (.read tag) (head.read c) (head.items c (w .next) (w .plus) (o .taken))
   done_ : Path c p q .completed (head.read c) query 2
 
-def read? (c : Config) (p : Checked) (q : CheckedProc) (pt query : Point) (head : Head) : Option (Read c p q pt query) := do
-  let start ← branches? fun flag => path? c p q (.built flag) pt (head.items c (w .kept) (opening flag) (o .full))
-  let body ← branches? fun tag => path? c p q (.read tag) (head.read c)
+def read? (c : Config) (view : Boundary p) (q : CheckedProc) (pt query : Point) (head : Head) : Option (Read c p q pt query) := do
+  let start ← branches? fun flag => path? c view q (.built flag) pt (head.items c (w .kept) (opening flag) (o .full))
+  let body ← branches? fun tag => path? c view q (.read tag) (head.read c)
     (head.items c (w .next) (w .plus) (o .taken)) (again := true)
-  let done_ ← path? c p q .completed (head.read c) query 2
+  let done_ ← path? c view q .completed (head.read c) query 2
   return ⟨head,start.down,body.down,done_.down⟩
 
 theorem Request.subtotal_succ (x : Request c) : x.subtotal (i+1) = x.subtotal i + x.weight i := rfl

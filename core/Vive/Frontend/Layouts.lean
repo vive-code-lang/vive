@@ -15,7 +15,7 @@ def schema (origin : String) (prior : List FrameSyntax.Frame) (d : Source.Declar
     if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
     let f ← (FrameSyntax.declare origin name fields).mapError fun e => s!"{d.header.location}: {e}"
     let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
-    f.checkLayouts
+    f.checkLayouts.mapError fun e => s!"{d.header.location}: {e}"
     return f :: prior
   | _ => return prior
 
@@ -82,9 +82,10 @@ def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × Stri
   let words ← bindWords frames names words
   return {line with content := (label.map (· ++ ":")).toList ++ words}
 
-def needsType (p : Source.Procedure) := p.frame.entry.any fun
-  | .slot f => f.type.isNone && (p.frame.resultType f.name).isNone
-  | _ => false
+def needsType (p : Source.Procedure) := p.frame.withTypes fun typeOf =>
+  p.frame.entry.any fun
+    | .slot f => (typeOf f).isNone
+    | _ => false
 
 def annotateField (facts : Facts) (site : Site) : Source.Field → Source.Field
   | .slot f => .slot {f with type := f.type.orElse (fun _ => facts[(site,f.name)]?)}

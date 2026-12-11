@@ -52,7 +52,7 @@ are three ways to start a check.
 | What you have | Lean entry point | What success establishes |
 | --- | --- | --- |
 | A resolved graph, its masks and proposed annotations | [`Typing.check`](../Vive/Core/Typing/Check.lean) | These exact annotations satisfy [`WellTyped`](../Vive/Core/Typing/Rules.lean). |
-| A resolved graph with masks | [`Typing.certify`](../Vive/Core/Typing.lean) | The reader derived contexts from the entries, and the masks agree with them. This is the coverage path. |
+| A resolved graph with masks | [`Typing.certify`](../Vive/Core/Typing/Certificate.lean) | The reader derived contexts from the entries, and the masks agree with them. This is the coverage path. |
 | Allocated instructions, resolved declarations and a plan for preserving inputs | [`Typing.reconstruct`](../Vive/Core/Typing.lean) | There is a choice of masks for which the graph has a derived typing. The result includes the marked graph and its derivation. |
 
 For explicit annotations, `check_iff` gives the exact decision.
@@ -61,11 +61,13 @@ For explicit annotations, `check_iff` gives the exact decision.
 Typing.check graph entry notes = .ok () ↔ Typing.WellTyped graph entry notes
 ```
 
-Each body needs an entry context. Each instruction needs valid operands and
-a compatible context on every possible outgoing edge. For example, a window
-check can refuse before a call starts, preserving the original frame. Once
-the call starts, the caller must handle both declared exits. Omitting a sparse
-refusal edge requires evidence of a vacancy on every incoming path. Structural
+The [signature rule](../Vive/Core/Typing/Signature.lean) checks slot types,
+backing views and both declared exits. Each body needs an entry context.
+Each instruction needs valid operands and a compatible context on every
+possible outgoing edge. A window check can refuse before a call starts,
+preserving the original frame. Once the call starts, the caller must handle
+both declared exits. Omitting a sparse refusal edge requires evidence of
+a vacancy on every incoming path. Structural
 permissions apply to each reachable component of a value, including recursive
 storage. A fork splits the grants and must account for each possible join.
 
@@ -76,7 +78,7 @@ slots, required result origins and the vacancy left by a consumed ticket.
 
 ## Inferring the contexts
 
-The [graph reader](../Vive/Core/Typing.lean) starts from the declarations and
+The [graph reader](../Vive/Core/Typing/Certificate.lean) starts from the declarations and
 allocated instructions. The plan specifies which inputs each callee preserves
 on each exit. `certifyWith_iff` decides whether a derivation exists for a
 supplied plan.
@@ -164,12 +166,18 @@ can queue a newer success before the older one arrives. To keep both inputs
 at that join, the [predecessor pass](../Vive/Core/Check/Flow/Targets.lean)
 counts the success target twice whenever the refusal can continue.
 
-The priority of a retained input starts with the instruction’s position
-in reverse postorder.
-A loop header gets a priority just after the last instruction with a
-backedge to it. This lets pending arrivals at a join inside the loop
-merge before another pass around the loop. If two paths are invalid,
-the first diagnostic follows this visit order.
+The [priority pass](../Vive/ControlFlow/Priority.lean) visits instructions
+in reverse postorder. At position `i` it writes priority `i` for the
+instruction and `i + 1` for each successor. The writes never decrease
+a priority. A loop header therefore ranks just after its last backedge,
+letting pending arrivals at a join inside the loop merge before the next
+iteration. If two paths are invalid, the first diagnostic follows this order.
+
+The checker and optimizer share a [depth-first walk](../Vive/ControlFlow/Forest.lean).
+[`Forest.order_spec`](../Vive/ControlFlow/Forest/Traversal.lean) proves that
+the entry comes first, vertices occur once and every successor is present.
+Only clients that need to translate between instruction numbers and positions
+build the [inverse index](../Vive/ControlFlow/Layout.lean).
 
 [The merge](../Vive/Core/Check/Join.lean) stops immediately when both
 paths share one immutable frame. For distinct frames it starts merging
@@ -177,10 +185,12 @@ at the first slot whose incoming state the earlier visit cannot absorb.
 [The proof](../Vive/Core/Check/JoinProof.lean) shows that skipping this
 prefix preserves the result and the first error of a full scan.
 
-The [priority queue](../Vive/Analysis/OrderedWorklist.lean) merges sorted
-runs of pending edges. For any priority function its proof relates the
-implementation to a single list ordered by that function, including
-duplicate edges and the first error. The
+The [priority queue](../Vive/Analysis/OrderedQueue.lean) merges sorted runs.
+The [worklist proof](../Vive/Analysis/OrderedWorklist.lean) relates frame
+admission to a single list in priority order, including duplicate edges
+and the first error. The [gap solver](../Vive/Core/Difference/Plan.lean)
+uses this queue to [widen in source order](../Vive/Analysis/Flow/Solver.lean),
+with at most one pending entry per instruction. The
 [checker benchmark](../../benchmarks/studies/core/surface_lift/README.md#measure-joins-in-the-checker)
 varies the frame width and the number of pending branches separately.
 
@@ -198,29 +208,89 @@ obligations](../Vive/Core/Typing/Contracts.lean) and [fault dependencies](../Viv
 `contracts_terminate` covers rejection as well as success.
 
 The [plan solver](../Vive/Core/Preservation.lean) follows demanded inputs
-through calls and solves both exits together. Each dependency comes from a
-finite argument list. Requeuing removes a claim, and the worklist shrinks
-between removals. `CallFrame.infer_iff` says an input is preserved on an
-exit exactly when some closed plan justifies it. The solver considers all
-syntactic paths to the exit. A property that depends on a particular runtime
-value or an opaque implementation may therefore be unavailable.
+through calls and solves both exits together. As it discovers a formal, it
+records which callees receive it and which callers to revisit if a claim
+fails. Each dependency comes from a finite argument list. Requeuing removes
+a claim, and the worklist shrinks between removals. `CallFrame.infer_iff`
+says an input is preserved on an exit exactly when some closed plan
+justifies it. For each claim, the
+[control-flow traversal](../Vive/ControlFlow/Reachable.lean) can visit an
+instruction twice, once with the input held and once after a possible change.
+[`CallFrame.checks_iff`](../Vive/Core/CallFrame/Checks.lean) relates this
+check to all syntactic paths to the exit. A property that depends on a
+particular runtime value or an opaque implementation may therefore be
+unavailable.
 
 The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
 before resolving procedure bodies. Procedure arguments and record declarations
 use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
 reports a repeated name. `NameIndex.checked_iff` proves that it accepts
 exactly the lists with distinct names and finds the same declaration as a
-search in source order.
+search in source order. The [record checker](../Vive/Core/Check/Records.lean)
+takes just the record list and uses the index for anchored fields, paired
+positions and projections.
+For a refused `paired` declaration, the diagnostic identifies repeated,
+missing or ineligible fields. A `via` mismatch reports the anchor type
+expected for the nested position. The same index serves derived permissions,
+C object layouts and procedure slots.
+`Check.records_checked` proves that every input record passed its field
+and attribute checks and that ordering returned the checked record list.
+`CheckedRecords.perm` shows that ordering preserved every declaration.
+[`CheckedRecords.lookup` and `CheckedRecords.nominal`](../Vive/Core/Check/Nominals.lean)
+establish that lookup is unchanged and each ordered record satisfies
+`Typing.Nominal`, including distinct case tags and their field counts.
+When inline layouts form a cycle, the [layout checker](../Vive/Core/Check/Inline.lean)
+traces the fields in one cycle, such as `Right.payload -> Left.next -> Right`.
+Other records that depend on that cycle are omitted. Storing recursive
+children in `slots<T>` breaks the inline dependency on `T`.
 
 A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
 and a type used in a layout query pass the same
 [slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
 a storable element type and a C object layout for that element.
-[`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
-the recursive type check with `Typing.Formed` for a supplied record lookup
-and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
-tracks the backing place separately.
+Views of the same product and type arguments reuse its declaration check.
+[`Admissions.require_eq`](../Vive/Core/IR/ObjectQueries.lean) proves that
+this gives the same answer as validating the layout from scratch.
+`SlotChecks.eq_direct` proves that the shared name and layout lookups
+return the same values and errors as the direct slot check.
+The [recursive type check](../Vive/Core/Check/Type.lean) takes a lookup
+from a name to an optional record. [`validType_iff`](../Vive/Core/Typing/Type.lean)
+proves that it decides `Typing.Formed` for any such lookup. Both readers
+work without a procedure or C layout catalogue.
+
+Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
+lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact
+projections toward the declared lenders. At a join, every possible
+parent must be covered. The search builds a graph of borrowers only
+when direct traversal cannot settle the query.
+[`CoveredBy.check_iff`](../Vive/Core/Loans.lean) equates this decision
+with the inductive rule, including for cycles.
+
+When merging read loans or opening a record in place, the checker keeps
+each immediate parent once in slot order. [`orderedParents_eq`](../Vive/Core/Check/ParentOrder.lean)
+proves that ordering just those parents agrees with scanning the whole frame.
+
+The slot checker uses the record index to resolve a position's
+[view roots](../Vive/Core/ScopedRecords.lean) and check whether an
+edited record can lend a window. [`Check.declared_checks`](../Vive/Core/Check/SlotDeclarations.lean)
+recovers the position, loan and initial local checks in source order.
+For positions, [`PositionViews`](../Vive/Core/IR/PositionViews.lean)
+resolves each backing view to the first slot of that name in the frame.
+For a position argument, the view must be a live argument on both exits.
+Two positions can hand off a mutable descriptor if their lifetimes do
+not overlap. The [position checker](../Vive/Core/Check/PositionDeclarations.lean)
+reports both names, the descriptor and the boundary if they overlap.
+[`Check.mutable_positions_exclusive`](../Vive/Core/Check/Anchors.lean)
+proves that declaration admission excludes such an overlap at entry,
+on success and on refusal.
+The [lender lookup](../Vive/Core/Check/LenderNames.lean)
+selects the first matching argument in declaration order. Loan checks
+read that argument's type and lifetime. Method comparisons use its
+position so the two procedures can name their arguments differently.
+[Linked frame comparisons](../Vive/Compiler/Correspondence/Link/Frame.lean)
+use the same lookup over the arguments followed by the locals, preserving
+the declared order of each loan’s roots.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.

@@ -24,4 +24,28 @@ Use `./dev check packages --match edit_plans.py` to run all [incremental build c
 | Record layouts, storage transfers and windows | [plan_storage.py](plan_storage.py) |
 | Scalar expressions, return values and refusal | [plan_values.py](plan_values.py) |
 
-The same filter selects [scoped imports](scoped_imports.py), [returned indices](returned_indices.py), [mixed-language clients](mixed_check.py), [independent histories](mixed_oracle.py), [task projections](../../../../surface/tests/package-interop/task-projection/check.py) or [effect proofs](Effects.lean). See the [package guide](../../../design/packages.md) to trace a source edit through admission and linking.
+Use `./dev check packages --match mixed_check.py` to run all [mixed-language clients](mixed_check.py). To check one boundary, select its filename. For example, `./dev check packages --match interop_policies.py` builds only `packageCore` and tests the same callers with Core and Surface implementations.
+
+| Change | Client |
+| --- | --- |
+| Calls, signed views, byte windows or checked offsets in standalone files | [framed_files.py](framed_files.py) |
+| Module calls, recursion, permissions or generated procedures | [interop_calls.py](interop_calls.py) |
+| Catalog values shared with C and C++ | [interop_codes.py](interop_codes.py) |
+| Proposed edits and local renaming | [interop_edits.py](interop_edits.py) |
+| Exported edits, returned loans and inline workers | [interop_exports.py](interop_exports.py) |
+| Replacing a procedure implementation behind a shared interface | [interop_policies.py](interop_policies.py) |
+| Filtered catalogs and imported row or record templates | [interop_templates.py](interop_templates.py) |
+
+Use `./dev check packages --match scoped_imports.py` to run all [scoped import checks](scoped_imports.py). Each client keeps its source edits in order and compares cached results with a fresh check.
+
+| Change | Client |
+| --- | --- |
+| File visibility and shared layouts | [import_files.py](import_files.py) |
+| Public declarations, templates and table dependencies | [import_templates.py](import_templates.py) |
+| Type families, field lookup and constructors | [import_types.py](import_types.py) |
+| Receiver methods, explicit selections and projected inputs | [import_methods.py](import_methods.py) |
+| Import aliases, inherited policies and export promises | [import_contracts.py](import_contracts.py) |
+
+Use `./dev check packages --match mixed_oracle.py` to replay all [independent package cases](mixed_oracle.py). The [receiver](oracle_receiver.py) compares Reference and native results with the [original expectations](../../../../surface/tests/package-interop/independent/CASES.json). Select [oracle_effects.py](oracle_effects.py) for storage and task exits, [oracle_libraries.py](oracle_libraries.py) for windows, text and one-head histories, or [oracle_owners.py](oracle_owners.py) for owned and borrowed results.
+
+The same filter selects [returned indices](returned_indices.py), [task projections](../../../../surface/tests/package-interop/task-projection/check.py) or [effect proofs](Effects.lean). See the [package guide](../../../design/packages.md) to trace a source edit through admission and linking.

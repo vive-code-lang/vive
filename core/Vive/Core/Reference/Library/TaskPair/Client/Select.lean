@@ -31,8 +31,8 @@ structure Plan (p : Checked) (q : CheckedProc) where
 
 abbrev Plan.values (s : Plan p q) := s.methods.values s.extra
 
-def select? (p : Checked) (q : CheckedProc) : Option (Plan p q) := do
-  let f ← methods? p q
+def select? (p : Checked) (q : CheckedProc) (caller : Caller p q := {}) : Option (Plan p q) := do
+  let f ← methods? caller
   let extra ← q.code.toList.findSome? fun ins => match ins with
     | .step (.bin .add _ _ (.lit v)) .. => some v
     | _ => none

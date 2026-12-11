@@ -11,12 +11,10 @@ structure Methods (src : Program) (p : Checked) extends Client Preserving.Linked
   signal : TokenMethod p .request
   query : TokenMethod p .requested
 
-def methods? (src : Program) (p : Checked) (q : CheckedProc) : Option (Methods src p) := do
-  let calls := Dialogue.callees p q
-  let find := fun name => (calls.find? (·.1 == name)).map Prod.snd
-  let signal ← tokenMethod? p (←find "cancel_request") .request
-  let query ← tokenMethod? p (←find "cancel_requested") .requested
-  return ⟨←client? Preserving.certify? src p q,signal,query⟩
+def methods? (c : Caller src p q) : Option (Methods src p) := do
+  let signal ← tokenMethod? p (←c.calls.named? "cancel_request") .request
+  let query ← tokenMethod? p (←c.calls.named? "cancel_requested") .requested
+  return ⟨←c.client? Preserving.link?,signal,query⟩
 
 structure Sites where
   layout : Layout

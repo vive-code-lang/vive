@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Monadic
+import Vive.Core.IR.SlotCounts
 import Vive.Core.Optimize.Loops.Lanes.Primitive
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.EffectPlan
-import Vive.ControlFlow
+import Vive.ControlFlow.Joins
 import Vive.IEEE.Bits
 
 namespace Vive.Core.Loops.Lanes.Helpers
@@ -33,13 +35,13 @@ private def joinsFrom? (p : CheckedProc) (first budget : Nat) (continues : Nat �
     let mut next := []
     if continues pc then
       for dst in successors p p.code[pc]! do
-        let i := ids.getD dst pcs.size
-        if i == pcs.size then
-          ids := ids.insert dst i
-          pcs := pcs.push dst
+        let (known,updated) := ids.getThenInsertIfNew? dst pcs.size
+        ids := updated
+        let i := known.getD pcs.size
+        if known.isNone then pcs := pcs.push dst
         next := i :: next
     edges := edges.push next.reverse
-  let post ← ControlFlow.acyclicJoins? edges
+  let post ← ControlFlow.acyclicJoins? edges 0
   let stop := p.code.size
   return fun pc => pcs[post[ids[pc]!]!]?.getD stop
 
@@ -48,28 +50,28 @@ def lapJoins? (p : CheckedProc) (inside : Nat → Bool) (head first : Nat) :
     Option (Nat → Nat) :=
   joinsFrom? p first p.code.size (fun pc => pc != head && inside pc)
 
-/-- Both arms of a dynamic branch may be evaluated before selecting a
-    result. Arithmetic that touches the FP environment and payload accesses
-    stay on a path selected before evaluating the lap. -/
-private def speculatable : Op → Bool
+/-- Primitives safe to evaluate on both arms of a dynamic branch.
+    A provisional byte store must target the same cell in both arms. -/
+private def speculatable (singleStore : Bool) : Op → Bool
+  | .byteStore .. => singleStore
   | .scalar _ s => !s.arithmetic && !(s matches .project ..)
   | .set .. | .bin .. | .select .. | .countZeros .. | .len .. | .move .. | .clear .. | .drop .. => true
   | .divmod _ _ _ (.lit n) => n != 0
   | _ => false
 
 /-- Predicates accumulated in one arm only constrain lanes taking that arm. -/
-private def conditionalTests (lap : Lap) (branch : Test) (tests : Array Test) : Lap := Id.run do
-  let mut s := lap
-  for test in tests do
+private def conditionalTests (lap : Lap) (branch : Test) (tests : Array Test) (start : Nat) : Lap :=
+  tests.foldl add lap (start := start)
+where
+  add (s : Lap) (test : Test) : Lap :=
     -- Preserve a constant upper bound so fitted maps can discharge it.
     if test.takeTrue && test.cmp == .le && (test.right matches .literal _) then
       let (next,x) := s.value (.select branch test.left test.right)
-      s := {next with body := {next.body with tests := next.body.tests.push {test with left := x}}}
-      continue
-    let (s',ok) := s.value (.select test (.literal 1) (.literal 0))
-    let (s'',accepted) := s'.value (.select branch ok (.literal 1))
-    s := {s'' with body := {s''.body with tests := s''.body.tests.push ⟨.eq,accepted,.literal 1,true⟩}}
-  return s
+      {next with body := {next.body with tests := next.body.tests.push {test with left := x}}}
+    else
+      let (s,ok) := s.value (.select test (.literal 1) (.literal 0))
+      let (s,accepted) := s.value (.select branch ok (.literal 1))
+      {s with body := {s.body with tests := s.body.tests.push ⟨.eq,accepted,.literal 1,true⟩}}
 
 private def joinFrames (lap : Lap) (yes no : Array (Option Value)) (test : Test)
     (needed : Nat → Bool) : Lap := Id.run do
@@ -190,14 +192,63 @@ private def mergedStore? (test : Test) (left right : Lap) : Option Lap := do
   let (lap,v) := right.value (.select test a b)
   return {lap with body := {lap.body with stores := Stores.add #[] dst v}}
 
+/-- Populate the helper's formal frame and project any borrowed windows. -/
+private def inputs? (caller : Lap) (p : Proc) (args : List Nat)
+    (windows : List CallWindow) : Option Lap := do
+  let n := p.slotCount
+  let initial := {caller with frame := Array.replicate n none, views := Array.replicate n none}
+  let state ← withRepeatedSlots 0 args fun repeated =>
+    Analysis.Indexed.foldPairsM args p.args initial (bindArg repeated)
+  windows.foldlM project state
+where
+  bindArg (repeated : Nat → Bool) (s : Lap) (formal actual : Nat) (slot : Slot) : Option Lap := do
+    -- Sharing checks prove that each repeated scalar formal preserves its input.
+    if slot.ty.isByteView then
+      guard (!repeated actual)
+      let view ← caller.views[actual]?.join
+      return {s with views := s.views.set! formal (some view)}
+    if slot.live then return s.bind formal (← caller.read (.reg actual))
+    return s
+  project (s : Lap) (w : CallWindow) : Option Lap := do
+    let .literal count ← caller.read w.count | none
+    if positive : 0 < count.toNat then
+      let start ← caller.project? args[w.position]! w.start count.toNat positive
+      let last := {start.val with layout := .u8, offset := start.val.offset + count.toNat - 1,
+                                  tailFits := by have := start.property; simp only [ByteLayout.bytes]; omega}
+      return {s with views := s.views.set! w.position (some (.slice start.val count.toNat start.property)),
+                     body := {s.body with windows := s.body.windows.push last}}
+    else none
+
+private def table? (p : CheckedProc) (state : Lap) (count : Nat) : Option Lap := do
+  let (slot,result) ← match p.decl.args with
+    | [x,y] => do
+      let input ← x.ty.intDomain?
+      let result ← y.ty.intDomain?
+      guard (!input.rep.signed && !result.rep.signed)
+      some (1,result.rep)
+    | [_] => do
+      let width ← p.decl.tabulate.bind (·.width)
+      some (0,{signed := false, width})
+    | _ => none
+  let value ← state.read (.reg 0)
+  guard (value.capIn state.limits [] < count)
+  return state.term slot (.imageRead (.worker p.decl.name) count result value)
+
+private structure Worker where
+  context : Context
+  stack : List String
+  proc : CheckedProc
+  slots : Array Slot
+
+private def Worker.ty (w : Worker) (i : Nat) := w.slots[i]!.ty
+
 mutual
 
 /-- A branch rejoins the next shared instruction before interpretation
     continues. The visit budget includes both arms and every nested call. -/
-private partial def walk (context : Context) (stack : List String) (p : CheckedProc)
-    (slots : Array Slot) (joins : Option (Nat → Nat)) (active : Option Test)
+private partial def walk (w : Worker) (joins : Option (Nat → Nat)) (active : Option Test)
     (start stop : Nat) (lap : Lap) : Option Lap := do
-  let ty := fun (i : Nat) => slots[i]!.ty
+  let p := w.proc
   let mut pc := start
   let mut state := lap
   let mut post := joins
@@ -234,79 +285,50 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
         if post.isNone then
           post := joinsFrom? p pc lap.mapperSteps (fun _ => true)
         let join := (← post) pc
-        let common := if active.isNone then commonRead? state p ty test yes no join else none
-        let ((a,yes),(b,no)) := common.getD ((state,yes),(state,no))
-        let prior := a.body.tests
-        let outer := if context.allowAmbient then active else none
-        let (first,leftPath) := branch a outer test
-        let left ← walk context stack p slots post (some leftPath) yes join first
-        let fresh := {resume b left with body := {left.body with tests := prior, stores := b.body.stores}}
-        let (second,rightPath) := branch fresh outer {test with takeTrue := false}
-        let right ← walk context stack p slots post (some rightPath) no join second
-        let right ← if context.joinStore && b.body.stores.isEmpty then mergedStore? test left right else pure right
-        let joined := {right with body := {right.body with tests := prior}}
-        let joined := conditionalTests joined test (left.body.tests.extract prior.size left.body.tests.size)
-        let joined := conditionalTests joined {test with takeTrue := false}
-          (right.body.tests.extract prior.size right.body.tests.size)
-        let needed := fun i => join != p.code.size ||
-          (i < p.decl.args.length && p.decl.liveOnExit true slots[i]!)
-        state := joinFrames joined left.frame right.frame test needed
+        state ← split w post active state test yes no join
         pc := join
     | .step (.call name [] args windows) yes _ =>
-      guard (!stack.contains name)
-      let callee ← context.procedure? name
-      state ← enter context (name :: stack) active callee state args windows
+      guard (!w.stack.contains name)
+      let callee ← w.context.procedure? name
+      state ← enter w.context (name :: w.stack) active callee state args windows
       pc := yes
     | .step op yes _ =>
-      guard (active.isNone || speculatable op ||
-        (context.joinStore && state.body.stores.isEmpty && (op matches .byteStore ..)))
-      state ← state.primitive ty op
+      guard (active.isNone || speculatable (w.context.joinStore && state.body.stores.isEmpty) op)
+      state ← state.primitive w.ty op
       pc := yes
   return state
+
+/-- Carry the shared DAG and remaining budget across the two arms, but
+    give each arm its own bindings, tests and stores until the join. -/
+private partial def split (w : Worker) (post : Option (Nat → Nat)) (active : Option Test)
+    (state : Lap) (test : Test) (yes no join : Nat) : Option Lap := do
+  let common := if active.isNone then commonRead? state w.proc w.ty test yes no join else none
+  let ((a,yes),(b,no)) := common.getD ((state,yes),(state,no))
+  let prior := a.body.tests
+  let outer := if w.context.allowAmbient then active else none
+  let (first,leftPath) := branch a outer test
+  let left ← walk w post (some leftPath) yes join first
+  let fresh := {resume b left with body := {left.body with tests := prior, stores := b.body.stores}}
+  let other := {test with takeTrue := false}
+  let (second,rightPath) := branch fresh outer other
+  let right ← walk w post (some rightPath) no join second
+  let right ← if w.context.joinStore && b.body.stores.isEmpty then mergedStore? test left right else pure right
+  let joined := {right with body := {right.body with tests := prior}}
+  let joined := conditionalTests joined test left.body.tests prior.size
+  let joined := conditionalTests joined other right.body.tests prior.size
+  let p := w.proc
+  let needed := fun i => join != p.code.size ||
+    (i < p.decl.args.length && p.decl.liveOnExit true w.slots[i]!)
+  return joinFrames joined left.frame right.frame test needed
 
 private partial def enter (context : Context) (stack : List String) (active : Option Test)
     (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) (first : Nat := 0) : Option Lap := do
   guard (caller.mapperSteps != 0)
-  let slots := p.decl.slots.toArray
   guard (args.length == p.decl.args.length)
-  let repeated := repeatedSlots args
-  let mut state := {caller with frame := Array.replicate slots.size none, views := Array.replicate slots.size none}
-  for (actual,formal) in args.zipIdx do
-    -- Sharing checks prove that each repeated scalar formal preserves its input.
-    if slots[formal]!.ty.isByteView then
-      guard (!repeated actual)
-      let view ← caller.views[actual]?.join
-      state := {state with views := state.views.set! formal (some view)}
-    else if slots[formal]!.live then
-      state := state.bind formal (← caller.read (.reg actual))
-  for w in windows do
-    let .literal count ← caller.read w.count | none
-    if positive : 0 < count.toNat then
-      let start ← caller.project? args[w.position]! w.start count.toNat positive
-      let last := {start.val with layout := .u8, offset := start.val.offset + count.toNat - 1,
-                                  tailFits := by have := start.property; simp only [ByteLayout.bytes]; omega}
-      state := {state with views := state.views.set! w.position (some (.slice start.val count.toNat start.property)),
-                           body := {state.body with windows := state.body.windows.push last}}
-    else return ← none
+  let mut state ← inputs? caller p.decl args windows
   let count? := p.decl.tabulate.bind fun _ => context.imageCount? p.decl.name
-  if count?.isSome then
-    state := state.withLimits
-  let table? : Option Lap := do
-    let count ← count?
-    let (slot,result) ← match p.decl.args with
-      | [x,y] => do
-        let input ← x.ty.intDomain?
-        let result ← y.ty.intDomain?
-        guard (!input.rep.signed && !result.rep.signed)
-        some (1,result.rep)
-      | [_] => do
-        let width ← p.decl.tabulate.bind (·.width)
-        some (0,{signed := false, width})
-      | _ => none
-    let value ← state.read (.reg 0)
-    guard (value.capIn state.limits [] < count)
-    return state.term slot (.imageRead (.worker p.decl.name) count result value)
-  if let some found := table? then state := found
+  if count?.isSome then state := state.withLimits
+  if let some found := count?.bind (table? p state) then state := found
   else if let some leaf := p.decl.nativeLeaf then
     -- A lifted lap uses one floating environment. Reject strict arithmetic
     -- before its first ambient leaf. Primitive rejects the reverse order.
@@ -319,12 +341,11 @@ private partial def enter (context : Context) (stack : List String) (active : Op
   else
     let context := if context.allowAmbient && !(context.effects.summary p.decl.name).during.fpEnvironment
       then {context with allowAmbient := false} else context
-    state ← walk context stack p slots none active first p.code.size state
-  let mut result := resume caller state
-  for (actual,formal) in args.zipIdx do
-    if slots[formal]!.ty.isScalar then
-      result := result.bind actual (if p.decl.liveOnExit true slots[formal]! then state.frame[formal]! else none)
-  return result
+    state ← walk ⟨context,stack,p,p.decl.slots.toArray⟩ none active first p.code.size state
+  Analysis.Indexed.foldPairsM args p.decl.args (resume caller state) fun result formal actual slot =>
+    return if slot.ty.isScalar then
+      result.bind actual (if p.decl.liveOnExit true slot then state.frame[formal]! else none)
+    else result
 
 end
 
@@ -336,7 +357,7 @@ def branchAt? (effects : EffectPlan) (p : CheckedProc) (slots : Array Slot)
   let join := joins pc
   guard (join < p.code.size)
   let context : Context := {effects,joinStore}
-  let state ← walk context [p.decl.name] p slots (some joins) none pc join lap
+  let state ← walk ⟨context,[p.decl.name],p,slots⟩ (some joins) none pc join lap
   return (state, join)
 
 /-- Expand a demanded checked call into the enclosing lap's expression DAG.

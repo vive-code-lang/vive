@@ -21,9 +21,10 @@ class Modules(unittest.TestCase):
             root.write_text("module root; import helpers;\n"
                             "pub fn surface_link_0(val n:word)->value:word { value = 42; }\n"
                             "pub run(flag:Bool)->Bool { return helpers.identity(flag); }")
-            for entry, value in [("run", 1), ("surface_link_0", 42)]:
-                outcome = request("run", path=root, entry=entry, inputs=[1])["observation"]
-                self.assertEqual((outcome["status"], outcome["value"]), ("ok", value))
+            run = request("run", path=root, entry="run", inputs=[True])["observation"]
+            self.assertEqual(run, {"status": "ok", "value": True})
+            frame = request("run", path=root, entry="surface_link_0", inputs=[1])["observation"]
+            self.assertEqual(frame, {"status": "ok", "value": 42, "result": 42})
 
     def test_concise_body_returns_the_selected_imported_outcome(self):
         source = """module entry;
@@ -135,7 +136,7 @@ pub main() -> Bool {
                 request('check', path=entry, provider=HERE.parents[2] / 'core/std/vector_transfer.vive')
             self.assertEqual(refused.exception.code, 'S_LIBRARY')
             outer = entry.with_name('outer.vive')
-            outer.write_text('import client.vive\n')
+            outer.write_text('import ./client\n')
             captured = Graph(outer, outer.read_bytes())
             providers = Graph(entry, entry.read_bytes()).inferred_providers
             self.assertLessEqual(set(providers), {path for path, _ in captured.files.values()})
@@ -143,7 +144,7 @@ pub main() -> Bool {
     def test_named_and_file_imports_capture_distinct_bundled_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'valid.vive'
-            entry.write_text('import std.utf8 as u\nimport std/utf8.vive\n'
+            entry.write_text('import std.utf8 as u\nimport std/utf8\n'
                              'fn valid() -> result:word = u.valid("é")?\n')
             captured = Graph(entry, entry.read_bytes())
             self.assertTrue(captured.unchanged())
@@ -383,6 +384,15 @@ refused:
             self.assertTrue(text)
             self.assertEqual({r['source'] for r in mapping},{'entry.vive','units.vive'})
             self.assertTrue(any(r['source']=='units.vive' and r['line']==11 for r in mapping))
+
+    def test_diagnostic_like_filename_preserves_the_authored_token(self):
+        for path in ('S_NAME.vive', 'demo:3:4: S_bad.vive'):
+            with self.subTest(path=path):
+                with self.assertRaises(Diagnostic) as caught:
+                    request('check', path=path, source='module demo;\npub f() -> Bool => typo;')
+                problem = caught.exception
+                self.assertEqual((problem.code, problem.token.source, problem.token.line, problem.token.text),
+                                 ('S_NAME', path, 2, 'typo'))
 
     def test_nested_paths_and_symlink_escape(self):
         with tempfile.TemporaryDirectory() as directory:

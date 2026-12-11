@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor validName lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Signatures checkSignature signature signatureTokens)
+open Vive.Surface.Frame.Logical (Header Signatures readSignature checkSignature signature signatureTokens)
 open Declarations (except_bind_ok)
 
 def label (ts : Array Token) := ts[1]?.getD ts.back!
@@ -15,11 +15,35 @@ def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 
 def template (ts : Array Token) := ts.set! 0 ((label ts).toSite.token "fn")
 
-def containsBody (ts : Array Token) := (Vive.Surface.Frame.Logical.bodyMarker? ts).isSome
+def SignatureOnly (path : String) (defaults : PlaceTypes) (ts : Array Token) (h : Header) :=
+  ∃ t, Procedure none defaults {path,tokens := ts} h t ∧ t.pos = t.tokens.size
+
+theorem readSignature_iff : readSignature path ts defaults = .ok h ↔ SignatureOnly path defaults ts h := by
+  simp only [readSignature,SignatureOnly,except_bind_ok,Prod.exists,finish_iff,parseHeader_iff]
+  constructor
+  · rintro ⟨a,t,read,result⟩
+    by_cases last : t.pos = t.tokens.size
+    · simp [last,pure,Except.pure,bind,Except.bind] at result
+      exact ⟨t,result ▸ read,last⟩
+    · simp [last,Vive.Surface.failAt,bind,Except.bind] at result
+  · rintro ⟨t,read,last⟩
+    exact ⟨h,t,read,by simp [last,pure,Except.pure,bind,Except.bind]⟩
+
+theorem SignatureOnly.plain (read : SignatureOnly path defaults ts h) : h.expression = #[] := by
+  obtain ⟨_,⟨_,_,_,_,body⟩,last⟩ := read
+  cases body with
+  | state _ states => cases states; rfl
+  | places _ slots =>
+    obtain ⟨_,_,_,tail⟩ := slots
+    cases tail with
+    | end_ _ => rfl
+    | expression _ =>
+      simp only [advance] at last
+      simp [assembly,last]
 
 def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : String × Array Token) :=
-  validName (label ts).text ∧ ¬ containsBody ts ∧ ∃ h t,
-    Procedure none defaults {path,tokens := template ts} h t ∧ ((label ts).text,parametersOf (template ts)) = out
+  validName (label ts).text ∧ ∃ h,
+    SignatureOnly path defaults (template ts) h ∧ ((label ts).text,parametersOf (template ts)) = out
 
 def Reusable (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures)
     (out : String × Array Token) :=
@@ -40,14 +64,9 @@ private theorem checked (m : Except String α) (answer : β) :
 private theorem template_iff :
     checkSignature path ts defaults = .ok out ↔ Template path defaults ts out := by
   unfold checkSignature Vive.Surface.Frame.Logical.signatureHeader Template
-  unfold containsBody template label parametersOf Vive.Surface.Frame.Logical.hasBodyMarker
+  unfold template label parametersOf
   by_cases valid : validName (ts[1]?.getD ts.back!).text
-  · by_cases body : (Vive.Surface.Frame.Logical.bodyMarker? ts).isSome
-    · simp only [valid,body,↓reduceIte,true_and,not_true,false_and]
-      simp [Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
-    · simp only [valid,body,Bool.false_eq_true,↓reduceIte,true_and,not_false_eq_true,pure_bind]
-      rw [checked]
-      simp only [Prod.exists,finish_iff,parseHeader_iff]
+  · simp only [valid,↓reduceIte,true_and,pure_bind,checked,readSignature_iff]
   · simp [valid,Vive.Surface.failAt,bind,Except.bind]
 
 theorem reusable_iff :
@@ -56,7 +75,7 @@ theorem reusable_iff :
     Reusable, Scanned, grouped_iff, template_iff]
 
 theorem Template.valid (h : Template path defaults ts pair) : validName pair.1 := by
-  obtain ⟨v,_,_,_,_,rfl⟩ := h
+  obtain ⟨v,_,_,rfl⟩ := h
   exact v
 
 theorem Reusable.unique (a : Reusable path line text defaults table x) (b : Reusable path line text defaults table y) : x = y :=
@@ -97,12 +116,12 @@ private theorem checkedInputs_iff : PublishedInputs.check ps = .ok inputs ↔ ps
 /-- The declaring scope resolves new inputs and preserves each input
     already bound by an earlier public declaration. -/
 def Published (path : String) (ts : Array Token) (defaults : PlaceTypes) (resolve : String → String) (out : PublishedInputs) :=
-  eligible (parametersOf ts) ∧ ∃ h t, Procedure none defaults {path,tokens := ts} h t ∧
+  eligible (parametersOf ts) ∧ ∃ h, SignatureOnly path defaults ts h ∧
     (h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}) = out.val
 
 theorem publishInputs_iff : publishInputs path ts defaults resolve = .ok out ↔ Published path ts defaults resolve out := by
   unfold publishInputs Published parametersOf
   cases eligible (ts.extract 2 (ts.size - 1)) <;>
-    simp [except_bind_ok,Prod.exists,finish_iff,parseHeader_iff,checkedInputs_iff,Vive.Surface.failAt]
+    simp [except_bind_ok,readSignature_iff,checkedInputs_iff,Vive.Surface.failAt]
 
 end ViveProofs.Parser.Headers

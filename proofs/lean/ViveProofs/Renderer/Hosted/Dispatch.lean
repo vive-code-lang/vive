@@ -24,10 +24,10 @@ abbrev Src (p : Checked) (policy : RunPolicy) (registry : Catalog) (service : Ho
   Provider.Step p policy (oracle registry service) f stack m st
 
 abbrev requestedArgs (a : Adapter reg p texts name sym) (s : Slots) (args : List Nat) :=
-  arguments (ports a.proc.decl) (SlotTransfer.actuals s args)
+  arguments (ports a.proc.decl) (gatherArgs s args)
 
 def answered (a : Adapter reg p texts name sym) (q : CheckedProc) (yes no : Nat) (s : Slots) (args : List Nat) (r : Reply) : Frame :=
-  ⟨q,if r.ok then yes else no,SlotTransfer.restored s args (produce (ports a.proc.decl) (SlotTransfer.actuals s args) r)⟩
+  ⟨q,if r.ok then yes else no,SlotTransfer.restored s args (produce (ports a.proc.decl) (gatherArgs s args) r)⟩
 
 theorem adapter_step_iff (a : Adapter registry p texts name sym)
     (site : q.code[pc]? = some (.step (.call name types args []) yes no)) :
@@ -38,21 +38,21 @@ theorem adapter_step_iff (a : Adapter registry p texts name sym)
   · intro src
     cases src with
     | ordinary raw =>
-      simp [advance,site,SlotTransfer.prepare,find_,a.external,bind,Except.bind,throw] at raw
+      simp [advance,site,prepare_empty,find_,a.external,bind,Except.bind,throw] at raw
     | foreign call =>
       cases call with
       | dispatch hit pre source leaf got =>
         cases Option.some.inj (site.symm.trans hit)
         cases Except.ok.inj (find_.symm.trans source)
         cases Option.some.inj (a.external.symm.trans leaf)
-        rw [SlotTransfer.prepare] at pre
+        rw [prepare_empty] at pre
         cases pre
         obtain ⟨ps,reply,profile,given,rfl⟩ := got
         cases Option.some.inj (a.registered.symm.trans profile)
         exact ⟨reply,given,rfl⟩
   · rintro ⟨r,given,rfl⟩
-    exact .foreign (.dispatch (out := ⟨r.ok,produce (ports a.proc.decl) (SlotTransfer.actuals s args) r,m⟩)
-      (parents := []) site SlotTransfer.prepare find_ a.external ⟨_,r,a.registered,given,rfl⟩)
+    exact .foreign (.dispatch (out := ⟨r.ok,produce (ports a.proc.decl) (gatherArgs s args) r,m⟩)
+      (parents := []) site (prepare_empty ..) find_ a.external ⟨_,r,a.registered,given,rfl⟩)
 
 theorem pure_match {A R : Type} {host : Host σ A R} {op : BlockEffect α A R} {logic : Provider.Oracle σ}
     (run : advance p policy frame_ parents m = .ok next) (act : op = .pure dst) (same : rel next dst) :

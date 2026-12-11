@@ -103,7 +103,7 @@ theorem Preserving.edges (valid : Preserving q) (enc : SSA.Encodes q.graph raw) 
   cases input : raw[pc]? <;> simp only [input,Option.map_none,Option.map_some] at hit
   · simp [CallFrame.edges,CallFrame.advance,input,hit]
   rename_i ins
-  cases ins <;> simp only [CallFrame.edges,CallFrame.advance,input,hit,Option.map,ReadMap.instruction]
+  cases ins <;> simp only [CallFrame.edges,CallFrame.advance,CallFrame.outcomes,input,hit,Option.map,ReadMap.instruction]
   rw [refusal_eq,valid.keeps enc r input hit,valid.keeps enc r input hit]
 
 theorem Preserving.checks (valid : Preserving q) (enc : SSA.Encodes q.graph raw) (map_ : Allocation.Allocates raw q.code)
@@ -116,7 +116,7 @@ theorem Preserving.checks (valid : Preserving q) (enc : SSA.Encodes q.graph raw)
     rw [hit]
     cases raw[pt.1]? <;> try rfl
     rename_i ins; cases ins <;> rfl
-  simp only [CallFrame.checks,before,after,Option.any_some,valid.edges enc map_,same]
+  exact CallFrame.checks_congr before after (valid.edges enc map_) same
 
 abbrev Supply := CallFrame.Claim → Bool
 

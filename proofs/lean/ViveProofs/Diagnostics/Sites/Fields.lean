@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.OperandTypes.Planned
+import Vive.Core.Check.PlaceOperands.Lower
 import ViveProofs.Diagnostics.Sites.Projection
 
 /-! During field placement each source instruction contributes a

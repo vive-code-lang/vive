@@ -25,7 +25,6 @@ theorem Segment.append (before : Segment r f ks x i g stack y) (after_ : Segment
 namespace Engine
 abbrev Path (e : Engine σ) (p : Checked) (pol : RunPolicy) := Segment (e.step p pol)
 variable {e : Engine σ} {p : Checked} {pol : RunPolicy} {f : Frame}
-open ParallelReturn (withCaller resumeCaller)
 
 def Reaches (e : Engine σ) (p : Checked) (pol : RunPolicy) (f : Frame) (stack : List Continuation) (x : Memory × σ)
     (n : Nat) (target : Frame) (z : Memory × σ) := ∃ tail, e.Path p pol f stack x n target tail z
@@ -43,7 +42,7 @@ theorem Path.inside (run : e.Path p pol f ks x n target tail z) :
 theorem divided_call (path : e.Path p pol f whole x n target tail z) (where_ : whole = ks ++ saved :: stack) :
     e.Reaches p pol f ks x n target z ∨
     ∃ i j tag slots y, i+j=n ∧ e.Passage p pol f ks x i (.returned tag slots) y ∧
-      e.Path p pol (resumeCaller saved tag slots) stack y j target tail z := by
+      e.Path p pol (saved.resume tag slots) stack y j target tail z := by
   induction path generalizing ks with
   | here => exact .inl ⟨_,.here⟩
   | next go rest ih =>
@@ -70,11 +69,11 @@ private theorem Path.member (path : e.Path p pol f ks x n target tail z)
 theorem Path.crossed (path : e.Path p pol f (saved::stack) x n target tail z)
     (inside : P f.proc) (ok : ViveProofs.Concurrency.Serial.Closed p P) (outside_ : ¬P target.proc) :
     ∃ i j tag slots y, i+j=n ∧ e.Passage p pol f [] x i (.returned tag slots) y ∧
-      e.Path p pol (resumeCaller saved tag slots) stack y j target tail z :=
+      e.Path p pol (saved.resume tag slots) stack y j target tail z :=
   (divided_call (ks := []) path rfl).resolve_left fun ⟨_,pending⟩ => outside_ (Path.member pending ⟨inside,by simp⟩ ok)
 
 private theorem placed (first_: e.Passage p pol f ks x i out y) (ret : out = .returned tag slots)
-    (tail : e.Path p pol (resumeCaller saved tag slots) stack y j target rest z) :
+    (tail : e.Path p pol (saved.resume tag slots) stack y j target rest z) :
     e.Path p pol f (ks ++ saved :: stack) x (i+j) target rest z := by
   induction first_ with
   | stop last =>
@@ -86,7 +85,7 @@ private theorem placed (first_: e.Passage p pol f ks x i out y) (ret : out = .re
     exact .next (go.under saved stack) (ih ret tail)
 
 theorem Path.after (first_ : e.Passage p pol f [] x i (.returned tag slots) y)
-    (next : e.Path p pol (resumeCaller saved tag slots) stack y j target rest z) :
+    (next : e.Path p pol (saved.resume tag slots) stack y j target rest z) :
     e.Path p pol f (saved::stack) x (i+j) target rest z := placed first_ rfl next
 
 end Engine

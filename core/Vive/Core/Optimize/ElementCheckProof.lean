@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow
 import Vive.Core.Optimize.ElementCheck
-import Vive.Core.Optimize.SlotRestoreProof
+import Vive.Core.Optimize.SlotRestore.Location
+import Vive.Core.ReferenceHistory
 import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.ElementCheck
@@ -200,30 +202,22 @@ private theorem joined (agreed : intersect a b == a) (seen : Known b s) : Known 
   rw [← beq_iff_eq.mp agreed] at mem
   exact seen f (List.contains_iff_mem.mp (List.mem_filter.mp mem).2)
 
-private theorem sent {q : CheckedProc} {pc : Nat}
-    (here : q.code[pc]? = some (.step op y n)) (possible : ok = true ∨ SlotRestore.refuses op)
-    (valid : Known (next used op ok facts) t) :
-    ∃ w, ((if ok then y else n),w) ∈ edges q used pc facts ∧ Known w t := by
-  refine ⟨_,?_,valid⟩
-  cases ok <;> simp_all [edges]
-  split <;> simp
-
 private theorem travelled (old : Known facts s) (ran : RawStep q policy i s j t) :
     ∃ w, (j,w) ∈ edges q used i facts ∧ Known w t := by
   cases ran with
-  | jump at_ => exact ⟨facts,by simp [edges,at_],old⟩
+  | jump at_ => exact ⟨facts,by simp [edges,CallFrame.outcomes,at_],old⟩
   | op at_ raw =>
-    exact sent at_ ((CallFrame.ordinary raw).imp_right fun r => by simp [SlotRestore.refuses,r]) (retained old raw)
+    exact CallFrame.sent at_ (CallFrame.ordinary raw) (retained old raw)
   | denied at_ why =>
-    exact sent (ok := false) at_ (.inr (by simp [SlotRestore.refuses,CallFrame.denied why]))
+    exact CallFrame.sent (ok := false) at_ (.inr (CallFrame.denied why))
       (foreign old (by cases why <;> rfl) (fun _ _ => rfl))
   | windowRefused at_ =>
-    exact sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
+    exact CallFrame.sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
   | scheduled at_ event =>
-    exact sent at_ ((CallFrame.scheduled event).imp_right fun r => by simp [SlotRestore.refuses,r])
+    exact CallFrame.sent at_ (CallFrame.scheduled event)
       (foreign old (by cases event <;> rfl) (fun _ h => CallFrame.scheduled_frame event h))
   | call at_ ok _ =>
-    exact sent (ok := ok) at_ (.inr rfl) (foreign old rfl SlotRestore.returns)
+    exact CallFrame.sent (ok := ok) at_ (.inr rfl) (foreign old rfl SlotRestore.returns)
 
 private theorem answer (known : Known facts s) (hit : ask dense facts op = some reason)
     (q : lookup? op = some (table,idx)) (pos : readArg s idx = .ok i) (read : liveAt s table = .ok root) :

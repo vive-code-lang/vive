@@ -32,7 +32,7 @@ def classify (masked : Bool) (line : String) : Kind :=
   else if Source.projectedCollection row then .project
   else if FamilyDirective.defines row then .definition
   else if FamilyDirective.applies row then .instance_
-  else if FamilyDirective.selection row then if StaticBlock.byName line then .iteration else .selection
+  else if FamilyDirective.selection row then if StaticBlock.needsScope line then .iteration else .selection
   else .literal
 
 def original (line : Nat) (text : String) : ExpandedRow := ⟨text,{number:=line}⟩
@@ -99,7 +99,7 @@ def prepare (path source : String) (imports : TemplateScope)
   let input := Source.Comments.templateRows source
   let masked := Source.Comments.templateMask input
   let families ← Collection.scope path input.1 masked imports
-  let out ← run path input.1 masked families {books := {codes}}
+  let out ← run path input.1 masked families {books := {groups := codes}}
   return ⟨families,input.2,out.expanded,out.output.rows,out.collections path⟩
 
 end FamilyPass

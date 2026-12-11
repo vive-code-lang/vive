@@ -33,7 +33,7 @@ private theorem header : Route p pol q m x k a l h := by
   refine v.load (g.body.site 7) t.base t.header rfl rfl ?_
   refine At.compute (g.body.site 8) 13 (inc a) rfl ?_
   refine At.write (g.body.site 9) 14 0 rfl ?_
-  exact At.rebase (scan g cut down upper known 0 (Nat.zero_le _) lower) rfl
+  exact scan g cut down upper known 0 (Nat.zero_le _) lower s
 
 private theorem route {depth : Nat} (tree : Tree v a l h depth) : Route p pol q m x k a l h := by
   induction tree with
@@ -52,7 +52,7 @@ private theorem entry (valid : Valid v) (s : Bank) : PC p pol q m x k 7 (start x
 
 theorem worker (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args x none)) m (x.answer k).isSome (args x (out x k)) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=16) (s:=slots x none Bank.empty) ?_ rfl
   refine At.borrow (g.body.site 0) v.table rfl ?_
   refine At.borrow (g.body.site 1) v.entries rfl ?_

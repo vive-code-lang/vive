@@ -1,8 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Data.Lsp.TextSync
-import Lean.Data.Lsp.Utf16
 import Init.System.Uri
-import Vive.Source.Rows
+import Vive.Editor.FileMap
 import Vive.Source.LineLexer
 import Vive.Source.Targets
 import Vive.Surface.Frame.Operands.Words
@@ -10,46 +8,8 @@ import Vive.Surface.Lexer
 
 namespace Vive.Editor
 
-open Lean (FileMap)
-open Lean.Lsp (Location Range Position TextDocumentContentChangeEvent)
+open Lean.Lsp (Location Range Position)
 open Surface (Token)
-
-/-- The editor uses the compiler's streaming LF reader. Lean's FileMap
-    stores the start of each line and a final byte position at EOF. -/
-def Document.nextLine (row : Vive.Source.Rows.Row) : Option String.Pos :=
-  if row.slice.stopPos < row.slice.str.endPos then some ⟨row.after.byte⟩ else none
-
-def Document.fileMap (text : String) : FileMap :=
-  let starts := Vive.Source.Rows.collectWith text Document.nextLine {} #[0]
-  {source := text, positions := starts.push text.endPos}
-
-/-- Walk UTF-16 units directly in the original UTF-8 string. The
-    second unit of a surrogate pair advances to the same byte
-    boundary as the first. -/
-def Document.advance (text : String) (pos : String.Pos) : Nat → String.Pos
-  | 0 => pos
-  | 1 => text.next pos
-  | n+2 =>
-    let next := text.next pos
-    if (text.get pos).utf16Size == 1 then Document.advance text next (n+1)
-    else Document.advance text next n
-
-def Document.offset (map : FileMap) (p : Position) : String.Pos :=
-  let start := map.positions[p.line]?.getD (map.positions.back?.getD 0)
-  Document.advance map.source start p.character
-
-/-- Apply a client edit to the current file map. As in Lean's LSP
-    server, each replacement normalizes its own CRLF line endings. -/
-def Document.applyChange (map : FileMap) : TextDocumentContentChangeEvent → FileMap
-  | .rangeChange range text =>
-    let source := map.source
-    let first := source.extract 0 (Document.offset map range.start)
-    let last := source.extract (Document.offset map range.end) source.endPos
-    Document.fileMap (first ++ text.crlfToLf ++ last)
-  | .fullChange text => Document.fileMap text.crlfToLf
-
-def Document.applyChanges (changes : Array TextDocumentContentChangeEvent) (map : FileMap) :=
-  changes.foldl Document.applyChange map
 
 /-- Lexer sites count Unicode scalars from one. LSP positions count UTF-16
     units from zero. Keep that translation local to the document. -/
@@ -60,8 +20,8 @@ structure Document where
   rows : Array (Array Token)
   deriving Inhabited
 
-def Document.parse (path text : String) : Document := Id.run do
-  let map := Document.fileMap text
+def Document.ofMap (path : String) (map : FileMap) : Document := Id.run do
+  let text := map.source
   let mut rows := Array.replicate map.positions.size #[]
   let tokens := Surface.lexFrame path text 1
   if let .ok ts := tokens then
@@ -73,8 +33,13 @@ def Document.parse (path text : String) : Document := Id.run do
       if let .ok ts := Surface.lexFrame path line (i+1) then rows := rows.set! i ts.pop
   return {path,map,rows}
 
+def Document.parse (path text : String) : Document :=
+  Document.ofMap path (Document.fileMap text)
+
 def Document.pos (d : Document) (line column : Nat) : Position :=
-  d.map.leanPosToLspPos ⟨line,column-1⟩
+  if d.map.wide.isEmpty then ⟨line-1,column-1⟩ else
+    let stop := d.map.atScalar line column
+    ⟨line-1,stop.utf16 - (d.map.origin (line-1)).utf16⟩
 
 def Document.start (d : Document) (t : Token) := d.pos t.line t.column
 def Document.stop (d : Document) (t : Token) := d.pos t.line (t.column+t.text.length)
@@ -85,7 +50,7 @@ def Document.row (d : Document) (line : Nat) := d.rows[line-1]?.getD #[]
 def Document.findName (d : Document) (name : String) (line column : Nat) : Option Token :=
   (d.row line).findSome? fun t => do
     guard (t.column >= column && name.startsWith t.text)
-    let at_ := Document.offset d.map (d.start t)
+    let at_ : String.Pos := ⟨(d.map.atScalar t.line t.column).byte⟩
     guard (d.map.source.extract at_ (at_ + name) == name)
     return {t with text := name}
 
@@ -126,7 +91,25 @@ def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
 def Document.before (d : Document) (p : Position) : String × Position :=
   let prefix_ : Substring := ⟨d.map.source,0,Document.offset d.map p⟩
   let name := prefix_.takeRightWhile referenceChar
-  (name.toString,d.map.utf8PosToLspPos name.startPos)
+  (name.toString,d.map.position name.startPos)
+
+/-- Token bounds of the same-line receiver preceding a dotted suffix. -/
+def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × Nat) := do
+  let row := doc.row (dot.line + 1)
+  let column := (doc.map.site (Document.offset doc.map dot)).column
+  let stop ← row.findIdx? fun t => t.column == column && t.text == "."
+  let mut depth := 0
+  for k in [:stop] do
+    let j := stop-1-k
+    let text := row[j]!.text
+    if text == ")" || text == "]" then depth := depth + 1
+    else if depth > 0 then
+      if text == "(" || text == "[" then depth := depth - 1
+    else if text != "?" && text != "." then
+      guard (Identifier.valid text)
+      if j > 0 && row[j-1]!.text == "." then continue
+      return (j,stop)
+  none
 
 structure OpenCall where
   name : String
@@ -150,9 +133,11 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
           if t.text == "<" then nesting := nesting - 1
         else
           guard (Identifier.valid t.text)
-          let name := (d.before (d.stop t)).1
-          let start := t.column + t.text.length - name.length
-          let prior := (d.row t.line).findRev? (·.column < start)
+          let (name,point) := d.before (d.stop t)
+          let row := d.row t.line
+          let head := if name.startsWith "." then (d.receiverBounds? point).map (fun (j,_) => row[j]!.column) else none
+          let start := head.getD (t.column + t.text.length - name.length)
+          let prior := row.findRev? (·.column < start)
           -- A closing bracket can end a permit list before the callee.
           let explicit := prior.any fun w => ["invoke","try","isolated","]"].contains w.text
           return ⟨name,t,paren,argument,explicit⟩
@@ -171,17 +156,17 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
 def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
   if let some paren := (d.row t.line).find? (fun k => k.column > t.column && k.text == "(") then
     if (d.openCall (d.stop paren)).any (fun c => c.callee.line == t.line && c.callee.column == t.column) then return true
-  let stop := d.map.ofPosition ⟨t.line,t.column-1+t.text.length⟩
+  let stop : String.Pos := ⟨(d.map.atScalar t.line (t.column+t.text.length)).byte⟩
   -- The qualifier in 'call m.f' is only the start of a target operand.
   if d.map.source.get stop == '.' then return false
-  let words := Source.lineTokens ⟨d.map.source,d.map.positions[t.line-1]!,stop⟩
+  let words := Source.lineTokens ⟨d.map.source,⟨(d.map.origin (t.line-1)).byte⟩,stop⟩
   let (_,body) := Source.statement words
   return body.getLast? == some t.text && (Source.Targets.indices body).contains (body.length-1)
 
 /-- Keep text after the replaced block outside any trailing line comment. -/
 def Document.replacement (doc : Document) (range : Range) (text : String) (openLine : Bool) : String :=
   if openLine then
-    let stop := doc.map.positions[range.end.line + 1]?.getD doc.map.source.endPos
+    let stop : String.Pos := ⟨(doc.map.origin (range.end.line+1)).byte⟩
     let rest := doc.map.source.extract (Document.offset doc.map range.end) stop
     if rest.trim.isEmpty then text else text ++ "\n"
   else text

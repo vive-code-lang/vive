@@ -88,6 +88,7 @@ def Interface.checkVisibility (m : Interface) (name caller : String) (site : Sit
     to the same import even when several source units repeat it. -/
 def bindImport (path : String) (site : Site) (imports : Std.HashMap String String)
     (alias name : String) : Result (Std.HashMap String String) := do
+  if let some error := Source.qualifierError? alias then failAt path site "S_IMPORT" error
   if let some prior := imports[alias]? then
     if prior != name then
       failAt path site "S_IMPORT" s!"ambiguous import qualifier '{alias}' for '{prior}' and '{name}'. Give each a distinct alias."
@@ -117,10 +118,14 @@ def Interface.qualifiedName (m : Interface) := m.package.takeWhile (· != '@') +
     Ties stay ambiguous. Entries under a key are either all qualified
     or all short, so the first supplier determines their priority. -/
 def Scope.dependencyChoices (s : Scope) (name origin : String) (qualified : Bool) : List String :=
-  let choices := s.names.getD name []
-  let priorQualified := (choices.head?.bind (s.modules[·]?)).any (·.qualifiedName == name)
-  if priorQualified == qualified then choices.insert origin
-  else if qualified then [origin] else choices
+  match s.names.getD name [] with
+  | [] => [origin]
+  | choices@(first :: _) =>
+    let priorQualified := s.modules[first]?.any (·.qualifiedName == name)
+    if priorQualified == qualified then
+      -- An origin absent from the registry cannot occur in a provider list.
+      if s.modules.contains origin then choices.insert origin else origin :: choices
+    else if qualified then [origin] else choices
 
 /-- An authored local module owns its exact name, including a dotted
     name that is also another module's generated package qualifier. -/
@@ -164,7 +169,8 @@ def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface �
     let other ← s.binding? m alias
     if let some d := other.types[n]? then if d.isPublic then return (other,d)
   if let some d := m.types[name]? then return (m,d)
-  throw s!"{m.path}: unknown or private shared type {name}"
+  let reason := if name.contains '.' then "unknown or private shared type" else "unknown type"
+  throw s!"{reason} {name} in {m.origin}"
 
 /-- The declaring module may provide a nominal with a view type's
     ordinary spelling. An exact origin selects the original context. -/

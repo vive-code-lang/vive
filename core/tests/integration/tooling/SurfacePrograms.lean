@@ -2,9 +2,11 @@
 import Vive.Compiler.Correspondence.Framed.Certificate
 import Vive.Compiler.Correspondence.ResidentEdit.Source
 import Vive.Compiler.Correspondence.Scheduling
+import Vive.Compiler.Correspondence.Sources.Packages
 import Vive.Compiler.Correspondence.Tasks.Observe.Certificate
 import Vive.Compiler.Correspondence.Tasks.Ordinary.Certificate
-import Vive.Compiler.Coverage.Input
+import Vive.Compiler.Coverage.Load
+import Vive.Compiler.Package.Load
 import Vive.Compiler.ValueABI
 import Vive.Core.Reference.Host
 import Vive.Core.Typing
@@ -69,6 +71,27 @@ private def mixed : IO Unit := do
     let (edited,_) ← unit (source.replace original changed)
     if (Whole.certify (fileCatalog edited p) v).isOk then
       throw (IO.userError s!"wrong behavior after replacing '{original}' with '{changed}'")
+
+/-- Selecting a different implementation of the same signature must
+    change the evidence read for both value and place entries. -/
+private def mixedProvider : IO Unit := do
+  let dir : System.FilePath := "tests/integration/typed_modules"
+  let input ← Compiler.Coverage.loadFile (dir / "selected.vive") (some (dir / "refuse.vive"))
+  let .standalone (some src) := input.evidence | throw (IO.userError "missing mixed file capture")
+  let p := input.program
+  let (result,_) ← IO.ofExcept (runHostObserved p "present" [.word 4])
+  unless result.word == some 4 do throw (IO.userError "ignored selected UTF-8 provider")
+  let texts := src.texts.map fun (path,text) =>
+    (path, if path.endsWith "/refuse.vive" then text.replace "valid = 0" "valid = 1" else text)
+  let raw : Source.Files := {texts,lexicalTexts := src.lexicalTexts,dependencies := src.dependencies}
+  let changed ← IO.ofExcept (raw.restore src.surfaceCaptures.toArray)
+  discard <| IO.ofExcept (Compiler.fromFiles changed)
+  for name in ["valid","present"] do
+    let (graph,named) ← IO.ofExcept (p.prepareRoots name)
+    let sel ← IO.ofExcept (Selection.validate (Selection.standalone p) p graph named name)
+    discard <| IO.ofExcept (Whole.certify (src.catalog p) sel)
+    if (Whole.certify (fileCatalog changed p) sel).isOk then
+      throw (IO.userError s!"{name}: accepted a changed provider body")
 
 private def aliases := "module copies;
 pub domain N = 0..255;
@@ -1028,7 +1051,9 @@ private def poolRange : IO Unit := do
     | .step (.object (.restore ..)) next _ => .jump next
     | _ => ins)
   let args := site.arguments.expanded.zip site.arguments.inputs
-  if (Framed.Grants.inputs site inv (Frame.Expansion.source b) wrong args).isOk then
+  let source := Frame.Expansion.source b
+  let positions ← IO.ofExcept (Frame.Order.certify source wrong)
+  if (Framed.Grants.inputs site inv (.ofPositions positions) args).isOk then
     throw (IO.userError "lost restoration of the full pool loan")
 
 def main : IO Unit := do
@@ -1041,6 +1066,7 @@ def main : IO Unit := do
   ownedArrayEdit
   recordABI
   mixed
+  mixedProvider
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
   edits window [("subview","[i..j]","[j..i]"),("cut","[i..j]","[j..i]")]
   edits slice [("part","data first count","data count first"),

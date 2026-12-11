@@ -26,7 +26,8 @@ theorem namedRoots (found : findDecl? rs Record.name n = some r) :
   change ((findDecl? rs Record.name n).bind _).isSome ↔ _
   rw [found]
   dsimp only [Option.bind]
-  cases r.pairRoots? rs args
+  unfold Record.pairRoots?
+  cases ScopedRecords.pair? (findDecl? rs Record.name) r args
   · simp only [Option.isSome_none,Bool.false_eq_true,or_false]
     change ((r.anchor.bind _).bind _).isSome ↔ _
     cases r.anchor <;> rfl

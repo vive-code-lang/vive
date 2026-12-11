@@ -35,9 +35,20 @@ clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime \
 
 Both JSON observations should have `status` equal to `"ok"`, `channel.received` equal to `[713]` and `transaction.applied` equal to `1`. Reconciliation finds the applied transaction and finishes it. The [native harness](../bench/native/check.py) checks the full observations, including receipts.
 
+For a service that calls a C provider, pass `--trust-foreign-module FILE`
+for its declaring module. The generated C includes the
+[checked provider declarations](../../proofs/lean/ViveProofs/Renderer/Objects/Providers/Published.lean).
+Link the provider’s implementation alongside `runtime/runtime.c`.
+
 `nativeC` checks the linked program and emits the procedures reachable from `main`. The generated service uses the [runtime adapters](../runtime/README.md) for thread launch, publication and transaction settlement. A call transfers a prefix of the caller's rows and machine words. A fork splits both arrays at the same index and joins the children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`.
 
 ## Calling a Core procedure from C or Rust
+
+Choose an ASCII C name beginning with `vive_`, such as `vive_ordering`.
+A raw provider cannot use the C program entry name `main`.
+If any selected root needs the [frame runtime](../runtime/runtime.h), names
+such as `vive_init` and `vive_pair_first` are reserved throughout the batch.
+Choose another export name or rename a conflicting C provider and its binding.
 
 This example calls the [index ordering procedure](../bench/defradb-ordering/ordering.vive) with one sort field and one matching index field. The two directions differ, so the procedure returns `2` for a reverse scan. The C return value indicates whether the procedure completed successfully. The output word carries its decision.
 
@@ -97,8 +108,9 @@ clang -std=c11 -O2 -Iruntime -I"$f" -c "$out/vive_inspect.c" -o "$out/vive_inspe
 
 Include `vive_inspect.abi.h` in the caller and link `vive_inspect.o`. The entry borrows `const struct batch *` arguments. The mapping `borrow Group active` identifies the readable part of the struct and leaves its sibling result field writable. If a callback replaces the array, subsequent reads must project it from the group again. Grant `preserves SYMBOL` only when the callback keeps that storage valid. See the [callback examples](../tests/integration/checked_optimizer/host_callbacks.vive).
 
-- Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs.
-- Add `--interface FILE` for headers and a JSON manifest. `sources` lists inputs. Each item in `exports` names its declaration, files, providers and checked workers. Worker symbols describe generated C before Clang optimization. Source coordinates survive elimination of a separate worker definition.
+- Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs. The [incremental exporter](native_artifacts.py) removes retired exports for each requested source and prefix. Groups sharing an output directory need distinct C symbols.
+- Add `--interface FILE` for headers and a JSON manifest. Each item in `exports` names its declaration, files, providers and checked workers. Worker symbols describe generated C before Clang optimization. Source coordinates survive elimination of a separate worker definition.
+- `sources` lists the selected files and paths that could change the selection. For example, `import std.words` can resolve to the bundled module while the project's `std/words.vive` is absent. The [incremental exporter](native_artifacts.py) and [CMake staging command](../../python/README.md) watch the nearest existing directory for a missing import, so adding an override triggers a fresh export.
 - Use `export-local --interface FILE` to emit internal-linkage definitions on stdout for inclusion in a caller. Each `--from` starts a source group with its own selection, grants and mapping. See [batch export checks](../bench/foreign/local_exports.py).
 - For static initializers, `nativeC tables FILE` emits each public literal or computed table in declaration order. Each tab-separated row contains the name, unsigned width in bits and checked decimal values.
 
@@ -110,7 +122,7 @@ The [point reader](../spec/examples/host.vive) borrows a host object and reads i
 ```sh
 cd core
 out=$(mktemp -d)
-VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py export spec/examples/host.vive read_point > "$out/reader.rs"
+VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py export-many --library points spec/examples/host.vive read_point "$out/reader.rs"
 cat > "$out/main.rs" <<'RS'
 mod reader;
 
@@ -141,6 +153,18 @@ Repeat the three arguments for each entry and choose distinct output paths.
 The builder checks each source once and links all the modules against one
 archive. Set `VIVE_RUST_LIB_DIR` for both commands as above, or pass
 `--lib-dir DIR` to `export-many` and `-L DIR` to `rustc`.
+
+For incremental builds, pass the same `--library NAME` and library directory
+on each export. The builder rechecks the Vive sources, reuses unchanged C
+workers and updates `libNAME.a` with exactly the requested entries.
+`export-many` keeps unchanged Rust files in place. Relink the Rust caller
+when the archive changes, even if the Rust signatures stay the same.
+Omit `--library` to keep independent exports side by side. For one module
+on standard output, use `export SOURCE PROCEDURE`.
+
+With `--members`, exports to the same library directory share the
+compiled layout probe. Every export still runs the probe with its target
+compiler and flags to generate the matching accessors and Rust library.
 
 For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs).
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Execution
 import Vive.C.Views.Types
 import Vive.C.Views.Memory
 import Vive.C.Scalar.Function
@@ -13,13 +14,13 @@ structure Variable where
   alias : Option String := none
   deriving DecidableEq, Repr
 
-def Variable.place (v : Variable) : Place :=
-  if v.mode.pointer then .deref (.name v.name) else .name v.name
+def Variable.place (v : Variable) : Place := .declared v.name v.mode.pointer
 
 abbrev Vars := List Variable
 def namedAt (vars : Vars) (i : Nat) := vars[i]?.any fun v => !v.name.isEmpty
 
-def index? (vars : Vars) (p : Place) := ((vars.map Variable.place).idxOf? p).filter (namedAt vars)
+def index? (vars : Vars) (p : Place) :=
+  (p.index? vars Variable.name (·.mode.pointer)).filter (namedAt vars)
 
 theorem named_index (hit : index? vars p = some i) : namedAt vars i := (Option.filter_eq_some.mp hit).2
 

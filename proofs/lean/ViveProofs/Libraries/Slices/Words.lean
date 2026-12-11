@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer.Equality
 import ViveProofs.Libraries.Slices.Keys
 
 namespace ViveProofs.Libraries.Slices
@@ -39,7 +40,7 @@ theorem run (body : Body q code 0) (a : Words v) (_b : Words pat) :
   let t := (region v).isEqv (region pat) equalInteger
   have compare : equalViewValues (packed 3 s) m 0 1 = .ok t := by
     simp [equalViewValues,readSlice,left,right,View.value,View.range,bind,pure,Except.bind,Except.pure,
-      t,region,IndexedBuffer.materialize,Array.toSubarray,v.inside,pat.inside]
+      t,region,IndexedBuffer.equalSlices_eq,IndexedBuffer.materialize,Array.toSubarray,v.inside,pat.inside]
   have semantic : t = true ↔ region v = region pat := by
     apply equal_region
     intro x h
@@ -48,7 +49,7 @@ theorem run (body : Body q code 0) (a : Words v) (_b : Words pat) :
   apply decideResult
   refine Produces.start body (s := s) (n := 3) ?_ rfl
   refine At.write (body.site 0) 2 (StructuralKeys.bit t) ?_ ?_
-  · simp [runOp,compare,StructuralKeys.bit,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  · simp [runOp,compare,StructuralKeys.bit,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   exact At.finish (body.site 1) (args v pat (word (StructuralKeys.bit t))) rfl ⟨t,rfl,rfl,rfl,semantic⟩
 
 end WordEquality

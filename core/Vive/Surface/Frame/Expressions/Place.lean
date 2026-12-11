@@ -126,7 +126,7 @@ partial def indexedPath? (e : Expr) : Compile (Option IndexedPath) := do
       let some path ← indexedPath? base | return none
       pure path
   let shapes := (← get).shapes
-  let some (kind,elem) := shapes.indexed? path.ty | return none
+  let some (kind,elem) := (← get).calls.indexedElement? shapes path.ty | return none
   unless path.steps.isEmpty || kind == "array" || residentStore kind do return none
   let some ty ← liftM (shapes.residentField? elem fields (← get).calls.byteProperty) | return none
   return some {path with steps := path.steps.push ⟨index,kind,elem,fields⟩,ty}
@@ -248,12 +248,6 @@ def ArrayWindow.openView (window : ArrayWindow) (site : Site) (index : Expr → 
     (fun _ i => index i) (.project mutable) out
   return out
 
-/-- These descriptors yield a value or a byte window instead of an element address. -/
-private def elementRead? (kind elem : String) : Option String :=
-  if kind == "view" then some "view.read"
-  else if kind == "slice" && elem == "bytes" then some "slice.get"
-  else none
-
 private def borrowIndexed (site : Site) (kind elem root idx : String)
     (dest : Option String := none) : Compile String := do
   let cell ← match dest with | some dst => pure dst | none => freshSlot ("ref<" ++ elem ++ ">")
@@ -287,9 +281,10 @@ def residentPlace (e : Expr) (path : IndexedPath) (index : Expr → Compile Stri
   return (place,loans)
 
 def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := false) : Compile Unit := do
-  if let some read := elementRead? kind elem then
-    emit site [read,out,root,idx,"?"]
-  else
+  match (← get).calls.elementKind kind elem with
+  | .view => emit site ["view.read",out,root,idx,"?"]
+  | .descriptor => emit site ["slice.get",out,root,idx,"?"]
+  | .resident =>
     let cell ← borrowIndexed site kind elem root idx
     emit site ["dup",out,cell]
     emit site ["drop",cell]
@@ -297,7 +292,8 @@ def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := fal
 
 def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) := do
   let some path ← indexedPath? e | return none
-  if path.steps[0]?.any (fun s => (elementRead? s.kind s.elem).isSome) then
+  let calls := (← get).calls
+  if path.steps[0]?.any (fun s => calls.elementKind s.kind s.elem != .resident) then
     problem t "expected an addressable resident"
   return some path
 

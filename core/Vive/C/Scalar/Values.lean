@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Types
+import Vive.C.Scalar.Operators
 
 /-!
 # Scalar integer values of the native C target
@@ -14,8 +14,7 @@ at division, shift, or arithmetic records undefined behavior.
 -/
 
 namespace Vive.C.Scalar
-
-attribute [local csimp] Core.shiftPowers_eq
+open Core.IntegerBounds (pow2)
 
 namespace CType
 
@@ -39,11 +38,6 @@ def common (x y : CType) : CType :=
 
 end CType
 
-structure Number where
-  ty : CType
-  val : Int
-  deriving DecidableEq, Repr
-
 def converted (t : CType) (n : Int) : Number := ⟨t,t.convert n⟩
 
 def truth (test : Bool) : Number := ⟨.int,if test then 1 else 0⟩
@@ -51,22 +45,12 @@ def truth (test : Bool) : Number := ⟨.int,if test then 1 else 0⟩
 def arithmetic (t : CType) (n : Int) : Option Number :=
   if t.signed ∧ ¬ t.Fits n then none else some (converted t n)
 
-inductive Unary where
-  | negate | invert | logicalNot
-  deriving DecidableEq, Repr
-
 def unary (op : Unary) (x : Number) : Option Number :=
   let t := x.ty.promote
   match op with
   | .negate => arithmetic t (-x.val)
   | .invert => some (converted t (-x.val - 1))
   | .logicalNot => some (truth (x.val == 0))
-
-inductive Binary where
-  | mul | div | rem | add | sub | shl | shr
-  | lt | le | gt | ge | eq | ne
-  | band | bor | xor
-  deriving DecidableEq, Repr
 
 def Binary.type (op : Binary) (a b : CType) : CType :=
   match op with
@@ -80,7 +64,7 @@ def shift (left : Bool) (x y : Number) : Option Number :=
   let t := x.ty.promote
   if 0 ≤ y.val ∧ y.val < t.bits then
     if left then
-      if t.signed ∧ x.val < 0 then none else arithmetic t (x.val * CType.pow2 y.val.toNat)
+      if t.signed ∧ x.val < 0 then none else arithmetic t (x.val * pow2 y.val.toNat)
     else some ⟨t,x.val >>> y.val.toNat⟩
   else none
 
@@ -104,12 +88,6 @@ def binary (op : Binary) (x y : Number) : Option Number :=
   | .band => some (converted t (t.pattern a &&& t.pattern b : Nat))
   | .bor => some (converted t (t.pattern a ||| t.pattern b : Nat))
   | .xor => some (converted t (t.pattern a ^^^ t.pattern b : Nat))
-
-/-- GCC/Clang generic arithmetic builtins take mathematical operands. The
-    assignment to the object and the overflow indication are separate. -/
-inductive Builtin where
-  | add | sub | mul
-  deriving DecidableEq, Repr
 
 def Builtin.exact (op : Builtin) (a b : Int) : Int :=
   match op with | .add => a+b | .sub => a-b | .mul => a*b

@@ -34,10 +34,10 @@ structure AffineCheck (root : String) (f : Member p texts) (pc : Nat) (t : Loop)
   route : C.Views.Affine.Check (C.Views.Program.resolve texts) f.worker (t.recount limit)
   supplies : suppliedGuard f pc (t.recount limit)
 
-def affineCheck? (root : String) (f : Member p texts) (pc : Nat) (t : Loop) : Option (AffineCheck root f pc t) := do
+def affineCheck? (f : Member p texts) (words : Incoming p root f.proc) (pc : Nat) (t : Loop) :
+    Option (AffineCheck root f pc t) := do
   let limit := C.Views.Affine.adjust t f.worker
   let plan := t.recount limit
-  let words := incoming p root f.proc
   if h : referenced f words pc t.count limit ∧ suppliedGuard f pc plan then
     return ⟨limit,words,h.1,← C.Views.Affine.check? (C.Views.Program.resolve texts) f.worker plan,h.2⟩
   none

@@ -1,5 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.PlaceOperands
+import Vive.Analysis.Associations
+import Vive.Core.Check.Operands
+import Vive.Core.Check.PlaceOperands.Plan
+import Vive.Core.DeferredIndex
+import Vive.Core.SourceScope
+import Vive.Core.ValueInputs
 import Vive.Source.Syntax
 import Vive.Surface.Frame.Observations
 
@@ -88,23 +93,44 @@ structure Script where
   literals : Std.HashMap String Vive.Source.Declaration := {}
   /-- Lexical exclusive children in the order of their lowered bounds. -/
   children : List String := []
+  /-- First matching label, shared by edge, loop and lexical marker checks. -/
+  labels : {index // index = Analysis.Associations.ofList frame.labels} := ⟨_,rfl⟩
+  /-- Staged arguments have distinct body and publication layouts. -/
+  operands : Thunk {s // s = Check.OperandScope.ofProc (ValueInputs.bodyScope frame)} :=
+    deferredIndex fun _ => ⟨_,rfl⟩
+  publicSlots : Thunk {s // s = Check.OperandScope.ofProc frame} :=
+    deferredIndex fun _ => ⟨_,rfl⟩
 
 def Script.childBounds? (s : Script) (d : Proc) (name : String) : Option ChildWindow := do
   d.childWindows[← s.children.idxOf? name]?
 
-def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
+/-- Bind symbolic edges once for the whole command stream. The first
+    declaration of a label and the first refusal retain their priority. -/
+structure Script.Reader where
+  frame : Proc
+  forms : Array Statement
+  labels : Analysis.Associations String Nat
+  refusal : Thunk (Option Nat)
+
+def Script.reader (s : Script) : Script.Reader :=
+  ⟨s.frame, s.forms, s.labels.val, deferredIndex fun _ => s.forms.findIdx? (· matches .halt false)⟩
+
+def Script.Reader.next (r : Script.Reader) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with
   | .next => some (i+1)
-  | .propagate => if ok then some (i+1) else s.forms.findIdx? (· matches .halt false)
-  | .otherwise label => if ok then some (i+1) else s.frame.labels.lookup label
-  | .target label => s.frame.labels.lookup label
-  | .branch yes no => s.frame.labels.lookup (if ok then yes else no)
+  | .propagate => if ok then some (i+1) else r.refusal.get
+  | .otherwise label => if ok then some (i+1) else r.labels.lookup label
+  | .target label => r.labels.lookup label
+  | .branch yes no => r.labels.lookup (if ok then yes else no)
 
-def Script.fetch (s : Script) (i : Nat) : Option Instr := do
-  match ← s.forms[i]? with
+def Script.Reader.fetch (r : Script.Reader) (i : Nat) : Option Instr := do
+  match ← r.forms[i]? with
   | .halt ok => return .ret ok
   | .fault => return .fault
-  | .jump dest => return .jump (← s.frame.labels.lookup dest)
-  | .effect op edge => return .step op (← s.next i true edge) (← s.next i false edge)
+  | .jump dest => return .jump (← r.labels.lookup dest)
+  | .effect op edge => return .step op (← r.next i true edge) (← r.next i false edge)
+
+abbrev Script.next (s : Script) := s.reader.next
+abbrev Script.fetch (s : Script) := s.reader.fetch
 
 end Vive.Compiler.Correspondence.Frame

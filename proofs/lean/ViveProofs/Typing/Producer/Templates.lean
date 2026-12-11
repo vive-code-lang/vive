@@ -88,18 +88,7 @@ private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Fre
 private theorem derived (lib : ∀ d ∈ source.procs, Header d)
     (made : Derived source rs name rename req q) : Header q := by
   cases made with
-  | owned kind part t _ =>
-    unfold Keys.owned
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | apply blocks | exact every rfl | split
-  | integer kind domain =>
-    unfold Keys.integerTraversal
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | apply blocks | exact every rfl | split
-  | record kind sym ts found =>
-    unfold Keys.recordTraversal
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | apply blocks | exact every rfl | split
+  | owned k | integer k | record k => cases k <;> exact blocks (every rfl) (every rfl)
   | template _ _ h => exact updated (lib _ (List.mem_of_find?_eq_some h))
 
 theorem headers (h : Keys.generate rs requests name helpers = .ok out)

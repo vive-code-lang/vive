@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Loans.Parameters
-import Vive.Core.ByteInputsProof
+import Vive.Core.Range.Restoration
+import Vive.Core.Reference.Preparation
 import Vive.Core.Typing.Positions.Arguments
 
 /-! Every occurrence of an incoming descriptor passed to a concrete callee
@@ -34,9 +35,9 @@ theorem restored_descriptor (app : Application g d ts xs ws) (target : g.callee 
     (reads : Reads g f (.call name ts xs ws)) (loan : (g.ty i).isLoan) (live : Holds f i true)
     (prepared : prepareCall s xs ws = .ok (some (args,parents))) (kept : Same d args slots) :
     (restoreArgs (moveArgs s xs) xs (restoreParents parents slots))[i]? = s[i]? := by
-  apply ScalarInputs.restoreArgs_preserves_slot
+  apply Range.restore_preserves_slot
   intro j pair
-  exact ByteInputs.restores_input prepared pair (kept j (named app target reads loan live pair))
+  exact restore_input prepared (List.mem_zipIdx_iff_getElem?.mp pair) (kept j (named app target reads loan live pair))
 
 theorem physical_call (app : Application g d [] xs ws) (target : g.callee name = some d)
     (reads : Reads g f (.call name [] xs ws)) (loan : (g.ty i).isLoan) (live : f[i]? = some .live)
@@ -47,7 +48,7 @@ theorem physical_call (app : Application g d [] xs ws) (target : g.callee name =
 theorem Same.entry (preserved : Same q.decl (entrySlots q args) slots) (arity : args.size = q.decl.args.length) :
     Same q.decl args slots := by
   intro i input
-  rw [preserved i input,entrySlots,Array.getElem?_append_left]
+  rw [preserved i input,entrySlots_arg]
   rw [arity]
   obtain ⟨_,hit,_⟩ := input
   exact (List.getElem?_eq_some_iff.mp hit).1

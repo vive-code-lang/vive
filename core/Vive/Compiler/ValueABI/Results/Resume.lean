@@ -31,7 +31,7 @@ theorem reserved (h : Covers s slots) (values : Filled slots xs) : Covers (reser
 def resume? (s : Bindings entry) (args : List Nat) (schema : Schema) : Option (Bindings entry) :=
   let n := schema.inputs.width
   let b := reserve (s.park args) (args.drop n)
-  (subst (product b.homes args) n (schema.output.plan 0)).map b.require
+  (subst (gatherArgs b.homes args) n (schema.output.plan 0)).map b.require
 
 theorem resumed (h : Known s slots w) (call : Invocation args schema.inputs.width schema.output.width s.homes.size)
     (complete : resume? s args schema = some next)
@@ -49,11 +49,11 @@ to that caller with strictly less fuel. -/
 private theorem under_caller (run : exec g pol fuel f (localStack ++ [continuation]) m =
     .ok (.returned status slots,final)) :
     ∃ ok out j mid, j < fuel ∧ exec g pol fuel f localStack m = .ok (.returned ok out,mid) ∧
-      exec g pol j (ParallelReturn.resumeCaller continuation ok out) [] mid = .ok (.returned status slots,final) := by
+      exec g pol j (continuation.resume ok out) [] mid = .ok (.returned status slots,final) := by
   induction fuel generalizing f localStack m with
   | zero => cases run
   | succ fuel ih =>
-    have next := ParallelReturn.advance_with_caller g pol f localStack m continuation []
+    have next := Machine.advance_stack g pol f localStack m [continuation]
     cases step : advance g pol f localStack m with
     | error e => simp [exec,next,step,bind,Except.map,Except.bind] at run
     | ok r =>
@@ -61,14 +61,14 @@ private theorem under_caller (run : exec g pol fuel f (localStack ++ [continuati
       cases r with
       | stop reason after =>
         cases reason with
-        | fault _ => simp [exec,next,ParallelReturn.withCaller,Except.map,bind,Except.bind,pure,Except.pure] at run
+        | fault _ => simp [exec,next,Machine.stacked,Except.map,bind,Except.bind,pure,Except.pure] at run
         | returned b out =>
           refine ⟨b,out,fuel,after,Nat.lt_succ_self _,?_,?_⟩
           · simp [exec,step,bind,Except.bind,pure,Except.pure]
-          · simpa [exec,next,ParallelReturn.withCaller,Except.map,bind,Except.bind] using run
+          · simpa [exec,next,Machine.stacked,Except.map,bind,Except.bind] using run
       | next f' ks mem =>
         have later : exec g pol fuel f' (ks ++ [continuation]) mem = .ok (.returned status slots,final) := by
-          simpa [exec,next,ParallelReturn.withCaller,Except.map,bind,Except.bind] using run
+          simpa [exec,next,Machine.stacked,Except.map,bind,Except.bind] using run
         obtain ⟨b,out,j,mid,less,done,rest⟩ := ih later
         exact ⟨b,out,j,mid,Nat.lt_succ_of_lt less,by simpa [exec,step,bind,Except.bind] using done,rest⟩
 
@@ -82,14 +82,14 @@ theorem split_call (site : caller.proc.code[caller.pc]? = some (.step (.call nam
     (resolved : g.findProc? name = some callee) (ordinary : callee.decl.nativeLeaf.isNone)
     (body : exec g policy fuel caller [] m = .ok (.returned true slots,final)) :
     ∃ ok out k state j, j < fuel ∧
-      exec g policy k (frame callee (actuals caller.slots args)) [] m = .ok (.returned ok out,state) ∧
+      exec g policy k (frame callee (gatherArgs caller.slots args)) [] m = .ok (.returned ok out,state) ∧
       exec g policy j ⟨caller.proc,if ok then yes else no,restored caller.slots args out⟩ [] state =
         .ok (.returned true slots,final) := by
-  let target := frame callee (actuals caller.slots args)
+  let target := frame callee (gatherArgs caller.slots args)
   let continuation := saved caller args yes no
   have opened : advance g policy caller [] m = .ok (.next target [continuation] m) := by
     have found : findProc g name = .ok callee := by simp only [findProc,resolved]
-    simp [advance,site,prepare,found,Option.isNone_iff_eq_none.mp ordinary,target,continuation,saved,bind,Except.bind,pure,Except.pure]
+    simp [advance,site,prepare_empty,found,Option.isNone_iff_eq_none.mp ordinary,target,continuation,saved,bind,Except.bind,pure,Except.pure]
   cases fuel with
   | zero => cases body
   | succ fuel =>

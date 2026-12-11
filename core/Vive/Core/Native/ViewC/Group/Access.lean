@@ -29,21 +29,31 @@ def extents (p : Checked) (name : String) : Extents p name :=
     ⟨inputs,held.1,held.2,Elision.incoming p name inputs known.extents,rfl⟩
   else ⟨{},by simp [InputPlan.retention],by simp [RetainsInputs],Elision.incoming p name {} {},rfl⟩
 
-structure AccessPlan (p : Checked) (root : String) (q : CheckedProc) where
+/-- The selected root supplies word ranges and byte extents to every worker. -/
+structure AccessContext (p : Checked) (root : String) where
+  extents : Thunk (Extents p root)
+  words : Compiler.Optimization.Intervals.Program.Tables p root .unrestricted
+
+def accessContext (p : Checked) (root : String) : AccessContext p root :=
+  ⟨Thunk.mk (fun _ => extents p root),Compiler.Optimization.Intervals.Program.tables p root .unrestricted⟩
+
+/-- Passing the frame planner as a parameter lets Lean elaborate the
+    dependent `localSites` field without unfolding the planner. -/
+structure AccessPlan (p : Checked) (root : String) (q : CheckedProc)
+    (prepare : InputPlan → Elision.Frames := fun inputs => Elision.Frames.prepare (CallFrame.bodies p) inputs q) where
   words : Incoming p root q
   stored : Thunk (StoredWord.Plan q)
   context : Thunk (Extents p root)
-  localSites : Thunk (Elision.Sites q (Elision.Frames.prepare (CallFrame.bodies p) context.get.inputs q))
+  localSites : Thunk (Elision.Sites q (prepare context.get.inputs))
   groups : Thunk (List (FixedGroups.Preflight.Field q))
   ranges : Thunk (Range.Plan q)
   gaps : Thunk (GapPlan.Plan q)
 
-def accessPlan (ctx : Thunk (Extents p root)) (stored : Thunk (StoredWord.Plan q))
-    (words : Incoming p root q := incoming p root q) : AccessPlan p root q :=
-  { stored, words, context := ctx
+def AccessContext.plan (ctx : AccessContext p root) (stored : Thunk (StoredWord.Plan q)) : AccessPlan p root q :=
+  { stored, words := ctx.words.worker q, context := ctx.extents
     localSites := Thunk.mk fun _ =>
-      let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.get.inputs q
-      let sites := q.code.toList.zipIdx.filterMap fun (ins,pc) => (Access.atInstr ins).map fun _ => pc
+      let frames := Elision.Frames.prepare (CallFrame.bodies p) ctx.extents.get.inputs q
+      let sites := Analysis.Indexed.filterMapArray q.code fun pc ins => (Access.atInstr ins).map fun _ => pc
       let info := Loops.discover q
       let hints := if info.regions.isEmpty then {} else
         let defs := Loops.Definitions.build q (.standalone q) info

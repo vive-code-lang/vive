@@ -42,8 +42,8 @@ theorem policies_with (distinct : Setup.Distinct work) (policy : Policies env wo
   · intro inferred
     obtain ⟨result_,slots⟩ := params_ inferred
     refine ⟨result_,?_⟩
-    intro i b
-    obtain ⟨ty,hit,s⟩ := slots i b
+    intro i b inside value
+    obtain ⟨ty,hit,s⟩ := slots i b inside value
     exact ⟨ty,supplies prep form read compatible hit (fun _ => s),s⟩
 
 end ViveProofs.Inference.Bodies.Replacements

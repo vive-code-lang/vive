@@ -79,12 +79,13 @@ fn loan(x:ref<Pair>,y:ref<Pair>) -> result:ref<word>@x
     (path.parent / "pair.vive").write_text("private record Pair read value:i16 hidden:i16\n")
     path.write_text("""import pair.vive
 fn borrow(src other:&i16) -> out:&i16@src = ??loan
-fn scalar(src:&Pair): i16 = ??field
+fn scalar(src:&Pair, value:&i16): i16 = ??field
 """)
     loan, field = query(path)
     assert "&src" in options(loan) and "&other" not in options(loan)
-    assert "src.value" in options(field) and "src.hidden" not in options(field)
+    assert {"src.value", "value"} <= options(field).keys() and "src.hidden" not in options(field)
     assert not query(path, loan="&src", field="src.value")
+    assert not query(path, loan="&src", field="value")
 
     path.write_text("""fn pass<T>(take x:T, flag:word) -> y:T ! x
   if flag fail x
@@ -118,6 +119,48 @@ fn use(x:word) -> y:word = ??use
     assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == ["return ok"]
     query(path, keep="return err", reject="grants")
 
+    path.write_text("""defaults word wrapping
+signature Row data:bytes offset:word
+fn size ..left:Row ..right:Row => left.data.len + right.offset
+fn choose ..left:Row ..right:Row => ??n
+""")
+    hole, = query(path)
+    offered = options(hole)
+    assert {"left.data.len", "right.offset", "size(..)?"} <= offered.keys()
+    assert not query(path, n="left.data.len")
+    assert not query(path, n="size(..)?")
+
+    queue = "private record Queue<T> size:word storage:buffer<T> derive zero\n"
+    (path.parent / "queue.vive").write_text(queue)
+    for decl in (queue, "import queue.vive\n"):
+        path.write_text(decl + "fn empty() -> out:Queue<word> = ??make\n")
+        hole, = query(path)
+        assert "call" in options(hole)["..0"]
+        for fill in options(hole):
+            assert not query(path, make=fill)
+
+
+def constructors(path):
+    path.write_text("""variant Result<T> = Empty | Some payload:T lo hi:word
+fn present<T>(take item:T, lo hi:word) -> out:Result<T> ! item = ??wrap
+fn absent() -> out:Result<owner> = ??nothing
+""")
+    present, absent = query(path)
+    assert list(options(present)) == ["Some(move item, ..)"]
+    assert list(options(absent)) == ["Empty()"]
+    assert not query(path, wrap="Some(move item, ..)", nothing="Empty()")
+
+    pair = "private record Pair x y:i16\n"
+    (path.parent / "pair.vive").write_text(pair)
+    make = "fn make(x:&i16, y:i16) -> out:Pair = ??both\n"
+    path.write_text(pair + make)
+    hole, = query(path)
+    assert ".(..)" in options(hole)
+    assert not query(path, both=".(..)")
+    path.write_text("import pair.vive\n" + make)
+    hole, = query(path)
+    assert not options(hole)
+
 
 def large_draft(path):
     # A late marker used to overflow the stack while scanning ordinary tokens.
@@ -136,7 +179,7 @@ fn delta(x:i16, flag:word): i16
   return x
 """)
     body, seed = query(path)
-    assert body["exit"] == "ok" and set(options(body)) == {"0", "n"}
+    assert body["exit"] == "ok" and set(options(body)) == {"0", "1", "n"}
     assert seed["expected"] == [dict(name="x", type="i16", origins=[])] and "x" in options(seed)
     assert not query(path, body="n", seed="x")
 
@@ -207,7 +250,7 @@ fn choose(x:word) -> y:word = ??here
     pos = at(3, draft.splitlines()[3].index("??"))
     ask = message("textDocument/completion", dict(textDocument=doc, position=pos), 2)
     choices = session(doc, draft, [ask])[2]["result"]
-    assert {c["label"] for c in choices} == {"0", "x", "ready(x)?"}
+    assert {c["label"] for c in choices} == {"0", "1", "x", "ready(x)?"}
     assert all(c["textEdit"]["range"]["start"] == pos for c in choices)
 
 
@@ -249,6 +292,7 @@ if __name__ == "__main__":
         path = root / "entry.vive"
         split(path)
         calls(path)
+        constructors(path)
         large_draft(path)
         local_places(path)
         scalar(path)

@@ -1,10 +1,41 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Objects.Operations
 import ViveProofs.Libraries.IndexedSort.Execution
-import ViveProofs.Libraries.IndexedSort.Model.Sequence
+import ViveProofs.Libraries.IndexedSort.Kernel
+import ViveProofs.Libraries.IndexedSort.Model.Rank
 
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
+
+open ViveProofs.Objects (Window)
+
+section
+variable {s : Bank} {P : Post}
+
+theorem At.load (w : Window) (site : q.code[pc]? = some (.step (.object (.read dst src idx w.shape)) yes no))
+    (view_ : readByteView (packed n s) src = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
+    (update : ∀ value, (packed n s).set! dst (some value) = packed n (s.set dst (some value)))
+    (bound : i < w.n) (fits : w.n < UInt64.size)
+    (pass : ∀ value, w.get m i = some value → At p pol q n yes m (s.set dst (some value)) P)
+    (fail : w.get m i = none → At p pol q n no m s P) : At p pol q n pc m s P := by
+  have read := w.read (m := m) (pol := pol) (dst := dst) view_ index (Nat.lt_trans bound fits)
+  rw [if_pos bound] at read
+  cases found : w.get m i with
+  | none =>
+    rw [found] at read
+    exact advance site read (fail found)
+  | some x =>
+    simp only [found,update] at read
+    exact advance site read (pass x found)
+
+theorem At.store (w : Window) (site : q.code[pc]? = some (.step (.object (.write dst idx src w.shape)) yes no))
+    (view_ : readByteView (packed n s) dst = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
+    (source : liveAt (packed n s) src = .ok value) (bound : i < w.n) (fits : w.n < UInt64.size)
+    (external : w.view.external) (next : At p pol q n yes (w.set m i value) s P) : At p pol q n pc m s P := by
+  exact advance site ((w.write view_ index source (Nat.lt_trans bound fits)).trans (if_pos ⟨bound,external⟩)) next
+
+end
 
 section
 
@@ -39,20 +70,10 @@ theorem View.prior (v : View α) (i : Nat) : (v.pos (i+1)).toUInt64 - 1 = (v.pos
 theorem View.bound (v : View α) (h : i ≤ v.n) : v.pos i < UInt64.size := by
   unfold pos; have := v.limit; omega
 abbrev View.slot (v : View α) : Option Value := some (.byteView v.handle)
-abbrev reg (i : Nat) := word i.toUInt64
 
 def View.swapArgs (v : View α) (i j : Nat) : Slots := #[v.slot,reg (v.pos i),reg (v.pos j)]
 def View.cmpArgs (v : View α) (i j : Nat) (r : Option UInt64) : Slots :=
   #[v.slot,reg (v.pos i),reg (v.pos j),r.map Value.word]
-
-/-- A three-way order has codes for less, equal and greater. Both
-    non-strict inequalities hold in the equal case. -/
-structure Three (o : Order α) (x y : α) (r : UInt64) : Prop where
-  valid : r = 0 ∨ r = 1 ∨ r = 2
-  left : r ≠ 2 → o.le x y
-  right : r ≠ 0 → o.le y x
-
-theorem Three.lower (cmp : Three o x y r) (lt : r = 0) : o.le x y := cmp.left (by rw [lt]; decide)
 
 abbrev View.compared (v : View α) (m : Memory) (i j : Nat) (r : UInt64) :=
   Three v.order (v.read m i) (v.read m j) r
@@ -304,38 +325,6 @@ theorem At.comparePos (v : View α) (site : q.code[pc]? = some (.step (.cmp .lt 
     exact pass (by unfold View.pos at h; omega)
   · intro h
     exact fail (by unfold View.pos at h; omega)
-
-theorem At.test (site : q.code[pc]? = some (.step op yes no)) (ok : Bool)
-    (effect : runOp pol (packed n s) m op = .ok ⟨ok,packed n s,m⟩)
-    (next : At p pol q n (if ok then yes else no) m s P) : At p pol q n pc m s P :=
-  advance site effect next
-
-theorem At.eq (site : q.code[pc]? = some (.step (.cmp .eq x (.lit k)) yes no)) (r : UInt64)
-    (read : readArg (packed n s) x = .ok r)
-    (pass : r = k → At p pol q n yes m s P) (fail : r ≠ k → At p pol q n no m s P) :
-    At p pol q n pc m s P := by
-  apply branch site (r = k) _ pass fail
-  simp [runOp,read,bind,pure,Except.bind,Except.pure,IR.Cmp.eval,show readArg (packed n s) (.lit k) = .ok k from rfl]
-  exact Bool.eq_iff_iff.mpr (by simp)
-
-theorem Three.upper (cmp : Three o x y r) (gt : r = 2) : o.le y x := cmp.right (by rw [gt]; decide)
-
-theorem Three.equal (cmp : Three o x y r) (eq : r = 1) : o.le x y ∧ o.le y x :=
-  ⟨cmp.left (by rw [eq]; decide),cmp.right (by rw [eq]; decide)⟩
-
-theorem At.selectEq (site : q.code[pc]? = some (.step (.select .eq dst x (.lit k) a b) next no))
-    (r yesValue noValue : UInt64) (read : readArg (packed n s) x = .ok r)
-    (takeYes : readArg (packed n s) a = .ok yesValue) (takeNo : readArg (packed n s) b = .ok noValue)
-    (set : ∀ w, (packed n s).set! dst (word w) = packed n (s.put dst w))
-    (pass : r = k → At p pol q n next m (s.put dst yesValue) P)
-    (fail : r ≠ k → At p pol q n next m (s.put dst noValue) P) : At p pol q n pc m s P := by
-  by_cases h : r = k
-  · refine write site dst yesValue ?_ (pass h)
-    simp [runOp,IR.Cmp.eval,read,h,takeYes,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
-      show readArg (packed n s) (.lit k) = .ok k from rfl]
-  · refine write site dst noValue ?_ (fail h)
-    simp [runOp,IR.Cmp.eval,read,h,takeNo,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
-      show readArg (packed n s) (.lit k) = .ok k from rfl]
 
 end
 

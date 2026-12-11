@@ -1,23 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FileNames
+import Vive.Source.Module.FrameImports
 import Vive.Surface.Declarations
 import Vive.Surface.Frontend
 
 namespace Vive.Source
 
-open Vive.Surface (ModuleGraph ParsedModule)
-
-/-- A scalar-only unit has no pending bodies, but its imports still supply
-    physical procedures to this file. -/
-private def importHeaders (path : String) (u : ParsedModule) : Surface.Frame.Pending :=
-  let declarations := u.imports.map fun i =>
-    {header := ⟨i.path.line,["import",i.path.text,"as",i.alias.text],some path,i.path.column⟩ : Declaration}
-  {unit := {file := some path,declarations}, ordinary := true,sourceModule := some u.name.text}
+open Vive.Surface (ModuleGraph)
 
 /-- Project used word/view frames into the caller's value language. Types are
     qualified by the caller, while calls still target the provider's own body. -/
 def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String := Id.run do
   let names := Surface.Resolve.Names.collect graph
+  let direct := Std.HashMap.ofList (graph.modules[0]!.parsed.imports.toList.map fun i => (i.path.text,i.alias.text))
   let mut targets := {}
   let mut modules := #[]
   for unit in graph.modules do
@@ -25,11 +20,14 @@ def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String 
     let owner := m.name.text
     let id := fun n => names.canonical owner n false
     let mut decls := m.declarations
-    if owner != graph.root && graph.frames.contains owner then
-      -- A mixed provider emits its own value functions next to its place functions.
+    let mixed := graph.frames.contains owner
+    if owner != graph.root && (mixed || direct.contains owner) then
+      -- The imported file already emits these bodies. Use the ordinary
+      -- qualifier for a public value so file binding selects its worker.
+      let scope := (direct[owner]?).elim (FileNames.modulePrefix owner) (· ++ ".")
       for d in decls do
-        if d.value matches .function .. then
-          targets := targets.insert (id d.name.text) (FileNames.modulePrefix owner ++ d.name.text)
+        if (d.value matches .function ..) && (mixed || d.isPublic) then
+          targets := targets.insert (id d.name.text) (scope ++ d.name.text)
     let imports := names.modules[owner]!.imports
     for n in Std.HashSet.ofList m.calledValues do
       let (origin,member) := match n.splitOn "." with
@@ -47,15 +45,25 @@ def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String 
     modules := modules.push {unit with parsed := {m with declarations := decls}}
   return ({graph with modules},targets)
 
-def frameGraph (graph : ModuleGraph) :
+/-- Keep a lexical implementation when its frame needs storage private
+    to this compilation unit. Its caller can construct and open the
+    owning value without gaining access to another file's private layout. -/
+def sharedTargets (p : Surface.Frontend) (targets : Std.HashMap String String) :=
+  let types := p.checked.types
+  if types.privateCarriers.isEmpty then targets else
+    targets.filter fun name _ => !(types.signatures[name]?).any fun sig =>
+      types.privateCarriers.contains sig.result.spelling ||
+        sig.params.any fun (_,t) => types.privateCarriers.contains t.spelling
+
+def frameGraph (graph : ModuleGraph) (provider : Option Surface.Provider.Catalog := none) :
     Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
-  let root := graph.modules[0]!
-  let places := graph.frames.getD graph.root (importHeaders root.path root.parsed)
-  unless root.parsed.declarations.any (·.value matches .function .. | .projection ..) do
+  let places := frameRoot graph
+  unless graph.checksValues do
     return (graph.root,places,none)
-  let (graph,targets) := valueCalls graph
-  let p ← Surface.Frontend.admit graph
-  let values ← p.lowerLinked targets
+  let (linked,targets) := valueCalls graph
+  let p ← Surface.Frontend.admit linked provider
+  unless graph.hasValueFunctions do return (graph.root,places,none)
+  let values ← p.lowerLinked (sharedTargets p targets)
   let unit := {places.unit with declarations := places.unit.declarations ++ values.unit.declarations}
   return (graph.root,{places with unit},some p)
 

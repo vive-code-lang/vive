@@ -55,4 +55,11 @@ theorem atPC {i : Nat} (hit : (Keys.fromBlocks name origin args locals returns b
   obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
   exact ⟨_,raw,by simp⟩
 
+/-- It suffices to check the initial instructions, each field and the return. -/
+theorem record_words {test : List String → Bool} (start : initial.all test)
+    (xs : List α) (field : α → List (List String)) (each : ∀ x, (field x).all test)
+    (done : test ["return","ok"]) :
+    (([("entry",initial ++ xs.flatMap field),("done",[["return","ok"]])] : List Block).flatMap Prod.snd).all test := by
+  simp [start,each,done]
+
 end ViveProofs.Diagnostics.KeySources

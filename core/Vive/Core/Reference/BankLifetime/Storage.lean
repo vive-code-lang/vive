@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Rules
 import Vive.Core.Reference.BankLifetime.Frames
 import Vive.Core.Reference.BankLifetime.Initial
 import Vive.Core.Reference.FrameOccupancy.Octets
@@ -8,19 +9,13 @@ variable {ss : Slots}
 
 private theorem erased (xs : List Nat) : Retains ss (moveArgs ss xs) := by
   intro i
-  rw [Ownership.move_at]
+  rw [moveArgs_value]
   split <;> first | exact .same _ | simp [Grows]
 
 private theorem returned (ran : returnOctets ss m i root edit = .ok (value,mem)) : Grows ss[root]! (some value) := by
   obtain ⟨_,_,_,_,⟨read,_⟩ | ⟨_,_,_,_,_,rfl⟩⟩ := ElementLoan.returned ran
   · rw [FrameOccupancy.Composition.source_slot read]; exact .same _
   · simp [Grows]
-
-def structural : Op → Bool
-  | .pack .. | .inject .. | .compactOpen .. | .compactClose .. | .compactKeep .. | .compactLast ..
-  | .swap .. | .reverseRange .. | .copyWithin .. | .extendWithin .. | .copyFromSlice .. | .appendSlice ..
-  | .borrowCell .. | .returnOctets .. | .init .. | .put .. | .releaseEmpty .. | .sinit .. | .sput .. | .smove .. => true
-  | _ => false
 
 private theorem one (h : nonOwner v) : Retains ss (ss.set! i v) := by
   apply Retains.set

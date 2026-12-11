@@ -1,14 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Worker
-import Vive.Core.Reference.Scheduler.Execution
+import Vive.Core.Reference.Interleaving.CallStep
 import Vive.Core.Reference.ParallelReturn
 import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.Reference.Interleaving
 open Scheduler (Activation World Task)
-
-theorem hit {q : CheckedProc} {pc : Nat} {ins : Instr} (site : q.code[pc]? = some ins) : q.code[pc]! = ins := by
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site,Option.getD_some]
 
 theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
     (atPC : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
@@ -32,9 +29,6 @@ def heldSlots (current : Slots) : List Machine.Continuation → Slots
   | [] => current
   | parent :: rest => heldSlots (current ++ parent.caller.slots) rest
 
-def gather (caller : Slots) (arm : Parallel.Arm) : Slots :=
-  (arm.slots.map fun i => caller[i]!).toArray
-
 theorem gather_right (fork : Parallel.Site) (s xs : Slots) :
     gather (restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs) fork.right = gather s fork.right := by
   unfold gather
@@ -44,14 +38,9 @@ theorem gather_right (fork : Parallel.Site) (s xs : Slots) :
   have same := (ParallelReturn.sibling_captures fork s xs #[]).1 i member
   simp only [CallInventory.value_eq_join,same]
 
-def suspend (a : Activation) (s : Parallel.Site) : Activation :=
-  {a with frame := {a.frame with slots := moveArgs a.frame.slots (s.left.slots ++ s.right.slots)}}
-
 def joined (a : Activation) (s : Parallel.Site) (l r : Bool) (xs ys : Slots) (banks : Array System.Row) : Activation :=
   let slots := restoreArgs (restoreArgs (suspend a s).frame.slots s.left.slots xs) s.right.slots ys
   {a with frame := {a.frame with slots,pc := s.continuation l r},banks}
-
-def launches (policy : RunPolicy) (a : Activation) := policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork
 
 theorem serial_start (gate : serialGate total y n) (start : (allowed || total) = true) :
     (if allowed then y else n) = y := by
@@ -65,26 +54,27 @@ theorem enterCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n))
       .ok (.active ⟨Machine.frame f args,
         ⟨⟨q,pc,moveArgs slots xs⟩,xs,parents,y,n⟩ :: stack,noGrants,bs,
         ⟨plainCut,noGrants,banks,xs,q.decl.body[pc]!.tailCall⟩ :: saved⟩,v) ∧ v.memory = w.memory := by
-  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,prepared,found,plain,
-    Machine.frame,cut,split,bind,Except.bind,pure,Except.pure]
-  exact ⟨_,_,⟨rfl,rfl⟩,rfl⟩
-
-theorem refusedWindow (refused : prepareCall slots xs ws = .ok none) : (!ws.isEmpty) = true := by
-  cases ws <;> first | rfl | rw [prepare_empty] at refused; cases refused
+  simp only [Scheduler.active,hit site]
+  rw [←cut]
+  exact ⟨_,_,CallStep.runs site (.entered prepared found plain (by rw [cut]; exact split)),rfl⟩
 
 theorem rejectedCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n))
     (refused : prepareCall slots xs ws = .ok none) :
     Scheduler.active p cfg policy ⟨⟨q,pc,slots⟩,stack,noGrants,banks,saved⟩ w =
       .ok (.active ⟨⟨q,n,slots⟩,stack,noGrants,banks,saved⟩,w) := by
-  have nonempty : ws.isEmpty = false := by simpa using refusedWindow refused
-  simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,refused,nonempty,bind,Except.bind,pure,Except.pure]
+  simp only [Scheduler.active,hit site]
+  exact CallStep.runs site (.refused refused)
 
 theorem ordinaryReturn (site : q.code[pc]? = some (.ret ok)) :
     ∃ bs, Scheduler.active p cfg policy ⟨⟨q,pc,slots⟩,⟨⟨parent,i,parked⟩,xs,[],y,n⟩ :: stack,
       noGrants,banks,⟨plainCut,noGrants,ret,xs,tail⟩ :: saved⟩ w =
       .ok (.active ⟨⟨parent,if ok then y else n,restoreArgs parked xs slots⟩,stack,noGrants,bs,saved⟩,w) := by
-  cases tail <;> simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,restoreParents,
-    rejoin,bind,Except.bind,pure,Except.pure]
+  simp only [Scheduler.active,hit site]
+  let k : Machine.Continuation := ⟨⟨parent,i,parked⟩,xs,[],y,n⟩
+  let s : Scheduler.Saved := ⟨plainCut,noGrants,ret,xs,tail⟩
+  let a : Activation := ⟨⟨q,pc,slots⟩,k :: stack,noGrants,banks,s :: saved⟩
+  have step := @ReturnStep.resumed a w ok k stack s saved noGrants rfl rfl rejoin
+  cases tail <;> exact ⟨_,step.runs site⟩
 
 theorem procedure (found : Machine.findProc p name = .ok f) :
     p.procs.find? (·.decl.name == name) = some f := by
@@ -160,11 +150,11 @@ theorem launchAt {a : Activation} (site : Parallel.site a.frame.proc a.frame.pc 
         (.active {frame := Machine.frame rp (gather a.frame.slots fork.right),held := noGrants,banks := r}),n) ∧
           n.memory = w.memory := by
   have gate := hit (ParallelReturn.site_calls _ _ _ site).2.1
-  have allow : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = false := by
-    simpa [launches,← Bool.not_or] using allowed
-  simp only [Scheduler.step,Scheduler.visit,Scheduler.active,gate,allow,Bool.false_eq_true,if_false,
-    site,lf,rf,Machine.frame,cut,suspend,authority,split,bind,Except.bind,pure,Except.pure]
-  exact ⟨_,_,_,rfl,rfl⟩
+  have grants : Scheduler.partition (Capabilities.forkCut a.frame.proc fork lp.decl rp.decl) a.held =
+      .ok (noGrants,noGrants) := by rw [cut,authority,split]
+  have ran := LaunchStep.runs (cfg := cfg) (w := w) gate (.started allowed site lf rf grants)
+  rw [cut] at ran
+  exact ⟨_,_,_,ran,rfl⟩
 
 inductive Ordinary : Task → Prop where
   | active : Ordinary (.active a)

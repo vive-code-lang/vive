@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Substitution
-import Vive.Core.Typing.Rules
+import Vive.Core.Typing.Signature
+import Vive.Core.Typing.Origins
 
 /-! A storable specialization excludes scoped positions. A product
     with two anchors assigns its positions to named fields. -/
@@ -49,12 +50,11 @@ theorem Anchors.single (flags : ∀ r ∈ rs, Anchors r) (hit : Ty.scopeRoot? t 
     · rfl
     have no := (flags r mem).paired (by simp [opt])
     cases r.anchor <;> simp_all
-  have clear : r.pairRoots? rs args = none := by simp [Record.pairRoots?,Record.pairIndices?,pair]
-  unfold Ty.scopedRoots?
+  unfold Ty.scopedRoots? ScopedRecords.roots?
   dsimp only
   change (findDecl? rs Record.name n).bind _ = some (ScopedRoots.single root)
   rw [found]; dsimp only [Option.bind]
-  rw [clear]
+  rw [ScopedRecords.unpaired pair]
   dsimp only
   rw [read]; rfl
 
@@ -63,13 +63,12 @@ theorem Formed.noLoan (ty : Formed lookup ps b t) : t.isLoan = false := by cases
 theorem nominal_unscoped (hit : findDecl? rs Record.name n = some r) (no : r.isScoped = false) :
     (Ty.named n args).scopedRoots? rs = none := by
   have none_ : r.anchor = none ∧ r.pairedFields = none := by simpa [Record.isScoped] using no
-  have pair : r.pairRoots? rs args = none := by simp [Record.pairRoots?,Record.pairIndices?,none_.2]
-  unfold Ty.scopedRoots?
+  unfold Ty.scopedRoots? ScopedRecords.roots?
   dsimp only
   change (findDecl? rs Record.name n).bind _ = none
   rw [hit]
   dsimp only [Option.bind]
-  rw [pair]
+  rw [ScopedRecords.unpaired none_.2]
   change (r.anchor.bind _).bind _ = none
   rw [none_.1]; rfl
 
@@ -105,7 +104,7 @@ theorem Nominal.positions (nom : Nominal rs r) (flags : Anchors r) (host : r.isH
     (subst : BindsTypes (findDecl? rs Record.name) r.params ps args) (member : f ∈ r.fields) :
     (f.ty.subst args).isLoan = false ∧ (((f.ty.subst args).scopedRoots? rs).isSome → pairedRole r f) := by
   have valid := nom.2.2.2 f member
-  simp [FieldType,flags.direct empty,host,Record.sameRootField,empty] at valid
+  simp [FieldType,flags.direct empty,host,Record.sameRootField,ScopedRecords.sameRootField,empty] at valid
   change Formed (findDecl? rs Record.name) r.params (pairedRole r f) f.ty at valid
   rcases valid.substitute subst with positioned | stored
   · refine ⟨positioned.noLoan,fun issued => ?_⟩

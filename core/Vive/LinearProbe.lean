@@ -1,5 +1,3 @@
-import Std
-
 /-! A linear-probing deletion leaves a vacant slot. The table may move a
     resident into that slot precisely when its lookup visits the vacancy
     before reaching its current position. -/

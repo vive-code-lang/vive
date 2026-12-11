@@ -68,8 +68,9 @@ private def project (l : Layout) (frame : Frame) (ts : Tokens) : Option (Block �
   guard (gated.all (fun (base,k,_,_) => base == q && k == n))
   return (.extract src.start n.toUInt64 dst.start yes (gated.map (·.2.2.1)),rest)
 
-def label (l : Layout) (vars : List Formal) (ts : Tokens) : Option (Block × Tokens) := do
-  let frame ← allocate l 0 vars
-  inject l frame ts <|> project l frame ts
+def label (l : Layout) : Parser.Extension := fun _ frame =>
+  if frame.any (fun (_,v) => v.shape matches .tagged ..) then
+    some (fun ts => inject l frame ts <|> project l frame ts)
+  else none
 
 end Vive.C.Callback.Workers.Tagged

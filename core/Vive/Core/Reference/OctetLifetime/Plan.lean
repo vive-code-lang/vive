@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Backing
+import Vive.Core.Reference.Interleaving.Instructions
+import Vive.Core.Parallel.Site
+import Vive.Core.Typing.Objects
 import Vive.Core.IR.ControlFlow
+import Vive.BitMask.Indices
 
 namespace Vive.Core.Reference.OctetLifetime
 open Interleaving
@@ -13,21 +16,17 @@ def uses (q : CheckedProc) := q.code.any fun ins => match ins with
 
 /-- Recover the association between each materialized view and the
     source slot. Every issuance and return in the body checks it. -/
-def source (q : CheckedProc) (i : Nat) := (q.code.toList.findSome? fun
+def source (q : CheckedProc) (i : Nat) := (q.code.findSome? fun
   | .step (.lendOctets dst src) .. | .step (.object (.lend dst src ..)) .. => if i = dst then some src else none
   | _ => none).getD i
 
 /-- The issued descriptor contains the resolved layout of a nominal element.
     One logical element must occupy at least one byte of its region. -/
 def elements? (q : CheckedProc) (i : Nat) : Option (LoanExtent × Ty) :=
-  let issued := q.code.toList.findSome? fun
+  let issued := q.code.findSome? fun
     | .step (.object (.lend dst _ extent elem)) .. => if i = dst then some (extent,elem) else none
     | _ => none
   issued.filter fun (extent,elem) => 0 < (extent.element elem).layout.size
-
-/-- Count a temporary in bytes even when its descriptor counts elements. -/
-def physical (q : CheckedProc) (i : Nat) (v : ByteView) : ByteView :=
-  {v with length := (elements? q i).elim v.length (fun a => v.length * (a.1.element a.2).layout.size)}
 
 /-- A lease is outstanding before a reachable return and after its
     issuance. The plan checks the proposed set on every edge. -/
@@ -40,8 +39,7 @@ def table (q : CheckedProc) : Array (List Nat) :=
       | .step (.lendOctets i _) .. | .step (.object (.lend i ..)) .. => BitMask.without mask (BitMask.bit i)
       | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => mask ||| BitMask.bit i
       | _ => mask
-    let indices := List.range q.decl.slots.length
-    masks.map (fun mask => BitMask.select mask indices)
+    masks.map (BitMask.indices q.decl.slots.length)
 
 def atSite (ids : Array (List Nat)) (i : Nat) := ids[i]?.getD []
 def active (q : CheckedProc) := atSite (table q)
@@ -98,8 +96,10 @@ def instruction (p : Checked) (q : CheckedProc) (ids : Array (List Nat)) (pc : N
   | .fault => true
   | .jump next => atSite ids pc == atSite ids next
   | .step op y n =>
-    let permitted := fun k => transfer p q (atSite ids pc) (atSite ids k) op y n
-    dispatch p q ids pc op && permitted y && permitted n
+    let yes := atSite ids y
+    let no := atSite ids n
+    let permitted := fun after => transfer p q (atSite ids pc) after op y n
+    dispatch p q ids pc op && permitted yes && (yes == no || permitted no)
 
 def publishes (q : CheckedProc) :=
   q.decl.nativeLeaf.isNone || q.decl.args.all (fun s => !(s.live && (s.ty.isMemoryView || s.ty.isTypedView)) ||
@@ -125,7 +125,6 @@ theorem active_nodup (q : CheckedProc) (pc : Nat) : (active q pc).Nodup := by
       simp only [Option.map_some',Option.getD_some]
       exact List.Pairwise.filter _ List.nodup_range
 
-
 theorem Covers.body (all : Covers p) (found : p.findProc? name = some q) : Body p q :=
   all q (List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ found))
 
@@ -139,14 +138,14 @@ theorem Body.route (h : Body p q) (site : q.code[pc]? = some (.step op y n)) :
 
 theorem Body.edge (h : Body p q) (site : q.code[pc]? = some (.step op y n)) (ok : Bool) :
     transfer p q (active q pc) (active q (if ok then y else n)) op y n := by
-  obtain ⟨yes,no⟩ := Bool.and_eq_true_iff.mp (h.at site)
+  obtain ⟨both,no⟩ := Bool.and_eq_true_iff.mp (h.at site)
+  have yes := (Bool.and_eq_true_iff.mp both).2
   cases ok
-  · exact no
-  · exact (Bool.and_eq_true_iff.mp yes).2
-
-theorem Body.arity (h : Body p q) (site : q.code[pc]? = some (.step (.call name ts ids ws) y n))
-    (called : Machine.findProc p name = .ok child) : ids.length = child.decl.args.length := by
-  simpa only [dispatch,Hosted.found called,Option.any_some,beq_iff_eq] using h.route site
+  · rcases Bool.or_eq_true_iff.mp no with same | other
+    · rw [beq_iff_eq.mp same] at yes
+      exact yes
+    · exact other
+  · exact yes
 
 def staticStep : Op → Bool
   | .lendOctets .. | .returnOctets .. | .object (.lend ..) | .object (.restore ..) => false

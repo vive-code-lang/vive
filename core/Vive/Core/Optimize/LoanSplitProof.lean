@@ -29,14 +29,6 @@ private structure Valid (s : LoanSplit) (p : Checked) (issues : Op → Bool) (r 
   local_ : ∀ {name ts xs ws q}, issues (.call name ts xs ws) → p.findProc? name = some q → q.decl.nativeLeaf = none
   scheduled : ∀ {d op u ok v}, Provider.Observed d op u ok v → issues op = false
 
-private theorem skipped {xs : List Nat} (keep : CallFrame.keeps {} j ok (.call n ts xs ws)) :
-    (restoreArgs (moveArgs u xs) xs out)[j]? = u[j]? := by
-  apply Range.call_other
-  intro used
-  obtain ⟨k,at_⟩ := List.mem_iff_getElem?.mp used
-  have := List.all_eq_true.mp keep (j,k) (List.mem_zipIdx_iff_getElem?.mpr at_)
-  simp at this
-
 private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s p issues r) (test : s.checked issues q)
     (history : Provider.History p policy supply q start pc returned)
     (exit : q.code[pc]? = some (.ret true)) : Holds s r start returned .issued := by
@@ -84,12 +76,12 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
     | scheduled _ site obs ih =>
       exact edge _ site ih (fun _ h => CallFrame.scheduled_frame obs h) (by simp [valid.scheduled obs])
     | call _ site prep found run exitAt ih _ =>
-      apply edge _ site ih (fun _ h => skipped h)
+      apply edge _ site ih (fun _ h => CallFrame.unpassed h)
       intro ok h
       rw [ok] at exitAt
       exact valid.result h (.call prep (by rwa [Checked.findProc?_eq]) run exitAt)
     | native _ site prep found leaf _ ih =>
-      apply edge _ site ih (fun _ h => skipped h)
+      apply edge _ site ih (fun _ h => CallFrame.unpassed h)
       intro _ h
       rw [valid.local_ h (by rwa [Checked.findProc?_eq])] at leaf
       contradiction
@@ -105,17 +97,14 @@ private theorem succeeds {issues : Op → Bool} (s : LoanSplit) (valid : Valid s
     · subst a; exact law
     · contradiction
 
-def span (v : ByteView) : Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
-
 def Descends (parent child : Option Value) : Prop :=
-  ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧ (span c).within (span p)
+  ∀ c, child = some (.byteView c) → ∃ p, parent = some (.byteView p) ∧ ByteOrigin.Within p c
 
 theorem Descends.trans (a : Descends x y) (b : Descends y z) : Descends x z := by
   intro c hc
   obtain ⟨p,hp,child⟩ := b c hc
   obtain ⟨v,hv,parent⟩ := a p hp
-  refine ⟨v,hv,?_⟩
-  exact ⟨child.1.trans parent.1,Nat.le_trans parent.2.1 child.2.1,Nat.le_trans child.2.2 parent.2.2⟩
+  exact ⟨v,hv,parent.then child⟩
 
 private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out) (ok : out.ok) :
     Descends before[win.source]! out.slots[win.dst]! := by
@@ -129,7 +118,7 @@ private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out)
     intro w hit
     rcases (ByteOrigin.Present.here hit).set with ⟨_,here⟩ | ⟨bad,_⟩
     · cases here.view
-      exact ⟨v,ByteOrigin.readView read,ByteView.window_within range⟩
+      exact ⟨v,readByteView_iff.mp read,ByteView.window_within range⟩
     · contradiction
   · contradiction
 
@@ -166,7 +155,7 @@ private theorem returned (ok : lent q xs ws i dst)
   obtain ⟨hit,valid⟩ := Bool.and_eq_true_iff.mp ok
   have bound : i < args.size := by rw [prepare_size done]; exact pos
   have law : Descends (entrySlots q args)[i]! values[j]! := succeeds _ (lens i j) valid run exit
-  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left bound,←CallInventory.value_eq_join] at law
+  rw [entrySlots_value bound] at law
   exact fun v held => law v (published (beq_iff_eq.mp hit) done held)
 
 private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (some (actual,parents)))
@@ -181,7 +170,7 @@ private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (som
     Distinct lenders alone would not prove disjointness. -/
 def Children (parent left right : Option Value) :=
   Descends parent left ∧ Descends parent right ∧ ∀ x y, left = some (.byteView x) →
-    right = some (.byteView y) → (span x).disjoint (span y)
+    right = some (.byteView y) → x.span.disjoint y.span
 
 private theorem separate {parent : Option Value} (apart : Separate u i j) (a : Descends parent u[i]!) (b : Descends parent u[j]!)
     (l : Descends u[i]! x) (r : Descends u[j]! y) : Children parent x y := by
@@ -189,12 +178,12 @@ private theorem separate {parent : Option Value} (apart : Separate u i j) (a : D
   intro x y hx hy
   obtain ⟨v,left,lo⟩ := l x hx
   obtain ⟨w,right,hi⟩ := r y hy
-  apply Memory.Span.disjoint_subspans _ lo hi
+  apply Memory.Span.disjoint_subspans _ lo.spans hi.spans
   apply Memory.Span.disjoint_iff.mpr
   intro m n hm hn eq
   have same := congrArg Prod.fst eq
   have cell := congrArg Prod.snd eq
-  simp only [Memory.Span.addr,span] at *
+  simp only [Memory.Span.addr,ByteView.span] at *
   exact apart _ _ left right v.region (v.start + m) ⟨rfl, by omega⟩ ⟨same.symm, by omega⟩
 private theorem splitCall (accepted : s.windows q xs a b)
     (prep : prepareCall src xs [a,b] = .ok (some (args,parents)))
@@ -260,7 +249,7 @@ theorem actual_sound {s t : LoanSplit} (mapped : s.actual? xs ws = some t)
   simp only [actual?,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at mapped
   obtain ⟨a,ha,b,hb,c,hc,rfl⟩ := mapped
   have bound : s.parent < args.size := by rw [prepare_size done]; exact (List.getElem?_eq_some_iff.mp ha).1
-  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left bound,←CallInventory.value_eq_join] at law
+  rw [entrySlots_value bound] at law
   have src := narrowed done ha
   exact ⟨fun _ h => src.trans law.1 _ (published hb done h),
     fun _ h => src.trans law.2.1 _ (published hc done h),

@@ -169,7 +169,7 @@ theorem Trail.image (t : Trail g q policy initial root pc s log k v) (image : k.
       case part _ _ part _ =>
         obtain ⟨_,eq,issued⟩ := ih rfl
         cases eq
-        exact ⟨_,rfl,issued.extend (.window part)⟩
+        exact ⟨_,rfl,issued.extend (ByteView.window_within part)⟩
     · obtain ⟨_,value,issued⟩ := ih image
       exact ⟨_,value,issued.extend (.refl _)⟩
 

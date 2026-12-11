@@ -30,9 +30,9 @@ def needsPreparation (d : Proc) (results : MatchResults) :=
 
 /-- Elaborate the operands of one instruction against the declarations
     and the temporaries established so far. -/
-def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
+def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d visible : Proc)
     (matchResults : Std.HashSet String) (b : Builder) (pc : Nat) (line : Line)
-    (frames : Frames visible := .ofProc visible) : Result Builder := do
+    (frames : Frames visible d := .ofProc visible d) : Result Builder := do
   if let some invocation ← line.content.call? then
     return ← prepareCall p scope methods d visible b line pc invocation matchResults frames
   let mut b := b
@@ -41,7 +41,7 @@ def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
     let (updated,name) ← b.literal d line line.words[i]!
     b := updated
     resolved := {resolved with content := resolved.words.set i name}
-  let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder
+  let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder frames.declared
   return ({b with toBuilder := places} : Builder).addLine line
 
 /-- Visit each instruction at its own PC, stopping at the first error. -/
@@ -52,11 +52,11 @@ def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   return current
 
 /-- Record the start of each emitted span for resolving its labels. -/
-def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (matchResults : Std.HashSet String) : Result (Builder × Array Nat) :=
   let visible := ValueInputs.bodyScope d
   let initial := Builder.initial visible
-  let frames := Frames.ofScope visible (.fromNames visible initial.slots initial.positions) rfl
+  let frames := Frames.ofBody d (.fromNames visible initial.slots initial.positions) rfl
   foldLines d.body (initial,#[]) fun (b,starts) pc line => do
     let starts := starts.push b.lines.size
     let b ← problemAt line.location (prepareLine p scope methods d visible matchResults b pc line frames)
@@ -65,7 +65,7 @@ def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
 def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
   let reserved := fun (test : String → Bool) =>
     d.slots.any (test ·.name) || d.body.any (fun l => l.words.any test)
-  if (!b.wordLiterals.isEmpty || !b.byteLiterals.isEmpty) && reserved ScalarInputs.isLiteralSlot then
+  if (!b.wordLiterals.isEmpty || !b.byteLiterals.data.isEmpty) && reserved ScalarInputs.isLiteralSlot then
     some "reserved call literal name in procedure"
   else if b.discards && reserved ("unused result ".isPrefixOf ·) then
     some "reserved discarded result name in procedure"
@@ -82,7 +82,7 @@ def Builder.validate (b : Builder) (p : Program) (d : Proc) (out : PlaceOperands
   if let some problem := b.conflict? d then throw problem
   checkIssued p out.decl out.added
 
-def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+def prepare (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (matchResults : MatchResults) : Result Body := do
   unless needsPreparation d matchResults do return {decl := d}
   let (b,starts) ← prepareLines p scope methods d matchResults.names

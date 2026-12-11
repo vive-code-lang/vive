@@ -7,7 +7,7 @@ namespace Vive.Core.Reference.Interleaving
 theorem gather_at (s : Slots) (arm : Parallel.Arm) (j : Fin arm.slots.length) :
     (gather s arm)[j.val]! = s[arm.slots[j]]! := by
   rw [getElem!_pos _ _ (by simp [gather,j.isLt])]
-  simp [gather]
+  simp [gather,gatherArgs]
 
 private theorem gather_origin (seen : (gather s arm)[j]! = some x) :
     ∃ h : j < arm.slots.length, s[arm.slots[j]]! = some x := by
@@ -175,12 +175,12 @@ theorem placement (a : Scheduler.Activation) (site : Parallel.Site) (l r : Bool)
   obtain ⟨left,right,apart⟩ := List.pairwise_append.mp site.separate
   refine ⟨?_,?_,?_,?_⟩
   · intro here
-    rw [CallInventory.value_eq_join,CallCustody.saved_slot,if_pos here]
+    rw [moveArgs_value,if_pos here]
   · intro other
     have ml : i ∉ site.left.slots := fun h => other (List.mem_append.mpr (.inl h))
     have mr : i ∉ site.right.slots := fun h => other (List.mem_append.mpr (.inr h))
     simp only [CallInventory.value_eq_join,Range.restore_unpassed _ _ _ _ mr,
-      Range.restore_unpassed _ _ _ _ ml,CallCustody.saved_slot,if_neg other,true_and]
+      Range.restore_unpassed _ _ _ _ ml,moveArgs_join,if_neg other,true_and]
   · intro j atSlot
     have mr : i ∉ site.right.slots := fun h => apart i (List.mem_of_getElem? atSlot) i h rfl
     rw [CallInventory.value_eq_join,Range.restore_unpassed _ _ _ _ mr,Range.restore_unique left atSlot]

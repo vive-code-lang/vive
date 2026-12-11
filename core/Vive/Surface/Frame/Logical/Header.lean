@@ -12,13 +12,20 @@ def signatureHeader (path : String) (ts : Array Token) : Except String (Array To
   let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
-  if hasBodyMarker ts then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
   return ts.set! 0 (name.toSite.token "fn")
+
+/-- The header parser consumes the sentinel for a declaration and stops
+    at the body marker for an implementation. Defaults belong to the header. -/
+def readSignature (path : String) (tokens : Array Token) (defaults : PlaceTypes) : Except String Header := do
+  let (h,c) ← Pass.finish (parseHeader none defaults) {path,tokens}
+  unless c.pos == c.tokens.size do
+    failAt path tokens[1]!.toSite "S_SIGNATURE" "signature cannot have a body"
+  return h
 
 def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let name := (ts[1]?.getD ts.back!).text
   let tokens ← signatureHeader path ts
-  discard <| Pass.finish (parseHeader none defaults) {path,tokens}
+  discard <| readSignature path tokens defaults
   return (name,tokens.extract 2 (tokens.size-1))
 
 /-- Separate the group's namespace from callable declaration families. -/
@@ -33,13 +40,28 @@ def groupTokens? (table : Signatures) (defaults : PlaceTypes) (name : Token) :=
 
 def publicGroup (name : Token) := captured (name.toSite.token (publicKey name.text))
 
+/-- A placement hint follows the type parameters even when the
+    procedure supplies the hint and its signature supplies the types. -/
+def namedPrefix (tokens : Array Token) (i : Nat) (sig : Array Token) : Array Token :=
+  if i > nameIndex tokens + 1 && tokens[i-1]?.any (·.text == "cold") then
+    let j := if sig[0]?.any (·.text == "<") then Direct.afterTypes sig 0 0 else 0
+    let rest := if sig[j]?.any (·.text == "cold") then j+1 else j
+    let head := tokens.extract 0 (i-1) ++ sig.extract 0 j
+    head.push tokens[i-1]! ++ sig.extract rest sig.size
+  else tokens.extract 0 i ++ sig
+
+/-- A named signature supplies every exit, including the empty one.
+    Its body marker must not create an anonymous result. -/
+def namedBody (tail : Array Token) : Array Token :=
+  tail.modify 0 fun t => if t.text == "=>" then { t with text := "=" } else t
+
 def expandNamed (path : String) (table : Signatures) (defaults : PlaceTypes) (tokens : Array Token) (i : Nat) : Except String (Array Token) := do
   unless tokens[i]?.any (·.text == ":") do return tokens
   let site := tokens[i+1]!
   let some sig := groupTokens? table defaults site | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
-  if tokens[i+2]?.any (·.text == "=>") then
-    failAt path tokens[i+2]!.toSite "S_SIGNATURE" "use '=' for the body of a named signature"
-  return tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
+  if tokens[nameIndex tokens+1]?.any (·.text == "<") && sig[0]?.any (·.text == "<") then
+    failAt path site.toSite "S_SIGNATURE" s!"signature '{site.text}' already supplies the procedure's type parameters"
+  return namedPrefix tokens i sig ++ namedBody (tokens.extract (i+2) tokens.size)
 
 namespace InputGroup
 
@@ -127,7 +149,7 @@ def publishInputs (path : String) (tokens : Array Token) (defaults : PlaceTypes)
     Except String PublishedInputs := do
   unless InputGroup.eligible (tokens.extract 2 (tokens.size-1)) do
     failAt path tokens[1]!.toSite "S_SIGNATURE" "expected a nonempty signature with inputs only"
-  let (h,_) ← Pass.finish (parseHeader none defaults) {path,tokens}
+  let h ← readSignature path tokens defaults
   PublishedInputs.check <| h.inputs.map fun p => if p.captured then p else {p with ty := resolve p.ty, captured := true}
 
 def scopedSignature (s : HeaderScope) (path : String) (ts : Array Token) (resolve : String → String := id) :
@@ -155,7 +177,7 @@ def qualify (tokens : Array Token) (index : Nat) (qualifier : String) : Array To
 def substitute (path : String) (tokens : Array Token) (signatures : Signatures) (defaults : PlaceTypes) (qualifier : String) :
     Except String (Array Token) := do
   let index := nameIndex tokens
-  let named ← expandNamed path signatures defaults tokens (index+1)
+  let named ← expandNamed path signatures defaults tokens (argumentStart tokens)
   return qualify (← InputGroup.expand path signatures defaults named) index qualifier
 
 def decorate (prepared : Prepared) (h : Header) : Header :=

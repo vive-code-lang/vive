@@ -6,16 +6,6 @@ import Vive.Core.Reference.ParallelReturn
 namespace Vive.Core.Reference.WorkerCaptures
 open FiniteWorker.Captures
 
-private theorem selected {j i : Nat} {callee : CheckedProc} {indices : List Nat} {caller : Machine.Frame}
-    (form : indices[j]? = some i) :
-    (Machine.frame callee ((indices.map fun n => caller.slots[n]!).toArray)).slots[j]? =
-      some (caller.slots[i]!) := by
-  have within : j < (indices.map fun n => caller.slots[n]!).toArray.size := by
-    simpa using (List.getElem?_eq_some_iff.mp form).1
-  change (entrySlots callee ((indices.map fun n => caller.slots[n]!).toArray))[j]? = _
-  rw [entrySlots, Array.getElem?_append_left within]
-  simp [form]
-
 /-- At the actual machine push of a whole-argument worker, every formal gets
     the entire selected caller value. Under the ordinary entry occupancy rule,
     each extra formal whose type has a hidden path is physically vacant. -/
@@ -37,7 +27,7 @@ theorem push {program : Checked} {policy : RunPolicy} {yes no fuel : Nat}
       (∀ (j i : Nat) (f : Slot), arm.slots[j+2]? = some i → extra[j]? = some f → Hidden children f.ty →
         next.slots[j+2]?.join = none) := by
   obtain ⟨saved, entered, _⟩ := worker callee resolved ordinary stack mem
-  refine ⟨_, saved, entered, rfl, rfl, fun _ _ h => selected h, ?_⟩
+  refine ⟨_, saved, entered, rfl, rfl, fun _ _ h => entrySlots_actual h, ?_⟩
   intro j i f argument position hidden
   have source : callee.decl.args[j+2]? = some f := by simp [formals, position]
   have present := occupancy (j+2) i f argument source
@@ -46,7 +36,8 @@ theorem push {program : Checked} {policy : RunPolicy} {yes no fuel : Nat}
     cases bit : f.live with
     | false => rfl
     | true => exact False.elim (covered bit hidden)
-  rw [selected argument]
+  change (entrySlots callee (gatherArgs caller.slots arm.slots))[j+2]?.join = none
+  rw [entrySlots_actual argument]
   cases value : caller.slots[i]! with
   | none => rfl
   | some v => simp [value, vacant] at present

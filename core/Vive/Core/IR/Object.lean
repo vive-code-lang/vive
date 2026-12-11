@@ -125,35 +125,6 @@ decreasing_by
   · have := List.sizeOf_lt_of_mem f.property
     simp; omega
 
-def selectWindow (records : List Record) (outer : Ty) (target : Option Ty) (path : List String) : Result Projection := do
-  let parent ← ofType records outer
-  let mut ty := outer
-  let mut shape := parent
-  let mut offset := 0
-  for field in path do
-    let .named name args := ty | throw s!"'{ty.spelling}' has no field '{field}'"
-    let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    let fields := r.fieldsAt args
-    let some i := fields.findIdx? (·.name == field) | throw s!"'{name}' has no field '{field}'"
-    let .product _ items := shape | throw "expected a C record"
-    offset := offset + shape.layout.offsets[i]!
-    shape := items[i]!
-    ty := fields[i]!.ty
-  let elem := target.getD .octet
-  let count ← if target.isNone then do
-    unless shape.bytePlain do throw "byte projection requires unrestricted fields and no padding"
-    pure shape.layout.size
-  else if ty == elem then pure 1 else do
-    let .array n t := ty | throw s!"expected a view of '{ty.spelling}'"
-    unless t == elem do throw s!"expected a view of '{t.spelling}'"
-    pure n
-  let layout := (← ofType records elem).layout
-  unless offset + count * layout.size ≤ parent.layout.size do throw "projection exceeds its record"
-  return ⟨path, parent, offset, count, layout⟩
-
-def projection (records : List Record) (outer elem : Ty) (path : List String) : Result Projection :=
-  selectWindow records outer (some elem) path
-
 end ObjectShape
 
 /-- A native view counts elements. Inline storage has a statically known

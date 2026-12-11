@@ -2,7 +2,7 @@
 import Vive.C.Scalar.WordExpressions
 import Vive.Core.Native.ScalarC.Layout
 import Vive.Core.Native.ScalarC.Branches
-import Vive.Core.LowWordPlan
+import Vive.Core.LowWord.Rules
 
 /-! The allowed C expressions for computations on unsigned words. -/
 
@@ -176,15 +176,17 @@ def checkTarget (plan : Bounds q) (pc : Nat) (wide raw : Homes) (form : Formula)
     some ⟨.narrow plan.get narrowed⟩
   else none
 
-private def checkAssign (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
-    (dst : Nat) (form : Formula) (b : Block) (yes no : Nat) : Option (PLift (WordRule q pc w pcs (.step (form.source dst) yes no) b)) := do
-  let expr ← assigned b
-  match var : binding w dst with
-  | none => none
-  | some out =>
+private def checkAssign (plan : Bounds q) (pc : Nat) {w : Worker} (vars : Bindings w)
+    (pcs : List Nat) [DecidablePred (· ∈ pcs)] (dst : Nat) (form : Formula) (b : Block) (yes no : Nat) :
+    Option (PLift (WordRule q pc w pcs (.step (form.source dst) yes no) b)) :=
+  letI := vars.argType
+  do
+    let expr ← assigned b
+    let ⟨out,var⟩ ← vars.read dst
     if h : form.typed w ∧ out.ty = .u64 ∧ yes ∈ pcs ∧ assignment out expr yes = b then
-      let target ← checkTarget plan pc (layout w) (layout w) form expr
-      return ⟨h.2.2.2 ▸ WordRule.assign h.1 target.down var h.2.1 h.2.2.1⟩
+      let target ← checkTarget plan pc vars.homes vars.homes form expr
+      have rendered : Target q pc w form expr := by simpa only [vars.homes_eq] using target.down
+      return ⟨h.2.2.2 ▸ WordRule.assign h.1 rendered var h.2.1 h.2.2.1⟩
     else none
 
 def checkBranch (plan : Bounds q) (pc : Nat) (homes : Homes) (pcs : List Nat) [DecidablePred (· ∈ pcs)] (cmp : Cmp)
@@ -212,16 +214,18 @@ def writes : (op : Op) → Option (Write op)
   | .select f dst x y t n => some ⟨dst,.select f x y t n,rfl⟩
   | _ => none
 
-def checkWord (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+def checkWord (plan : Bounds q) (pc : Nat) {w : Worker} (vars : Bindings w) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
     (i : Instr) (b : Block) : Option (PLift (WordRule q pc w pcs i b)) :=
+  letI := vars.argType
   match i with
   | .step (.cmp f x y) yes no =>
     if h : WordArg w x ∧ WordArg w y then
-      (checkBranch plan pc (layout w) pcs f x y yes no b).map (fun proof => ⟨.branch h.1 h.2 proof.down⟩)
+      (checkBranch plan pc vars.homes pcs f x y yes no b).map fun proof =>
+        ⟨.branch h.1 h.2 (vars.homes_eq ▸ proof.down)⟩
     else none
   | .step op yes no => do
     let ⟨dst,formula,same⟩ ← writes op
-    let checked ← checkAssign plan pc w pcs dst formula b yes no
+    let checked ← checkAssign plan pc vars pcs dst formula b yes no
     return ⟨same ▸ checked.down⟩
   | _ => none
 

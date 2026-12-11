@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Codes.Data
-import Vive.Core.WordLiteral
+import Vive.Surface.Frame.Scalar
 
 /-! Read code declarations and expand qualified references in a token stream. -/
 namespace Vive.Surface.Frame
@@ -14,9 +14,9 @@ structure CodeGroup.Builder where
 def CodeGroup.parseMember (line : Source.Line) (token : String) (next : Nat) : Except String (String × Nat) := do
   unless token.contains '=' do return (token,next)
   let [member,raw] := token.splitOn "=" | line.problem s!"invalid code '{token}'"
-  let some n ← (Core.wordLiteral? raw).mapError (line.location ++ ": " ++ ·)
+  let some (.ofNat n) ← (integerConstant? raw).mapError (line.location ++ ": " ++ ·)
     | line.problem s!"expected a word value for '{member}'"
-  return (member,n.toNat)
+  return (member,n)
 
 def CodeGroup.Builder.add (family : String) (line : Source.Line) (b : Builder) (token : String) :
     Except String Builder := do
@@ -155,8 +155,7 @@ abbrev ColumnReader := CodeGroup → String → Nat → Except String String
 def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
     (name member : String) (read := CodeRead.ordinal) (readCell : Option ColumnReader := none) : Except String (Array Token) := do
   let some group := codes.group? name
-    | failAt path token.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{name}'"
-        else s!"unknown code '{name}::{member}'")
+    | failAt path token.toSite "S_SYNTAX" (codes.unknownFamily name (if member == "[" then none else some member))
   if member == "[" && result.back?.any (·.text == "in") then
     return result.push {token with text := "["}
   if member == "*" then

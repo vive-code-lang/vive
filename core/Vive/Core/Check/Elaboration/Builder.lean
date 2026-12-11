@@ -3,6 +3,7 @@ import Vive.Core.Check.PlaceOperands
 import Vive.Core.Check.Continuation
 import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.ByteLiterals
+import Vive.Core.ValueInputs
 
 namespace Vive.Core.Check.Elaboration
 
@@ -11,7 +12,7 @@ namespace Vive.Core.Check.Elaboration
 structure Builder extends PlaceOperands.Builder where
   originalArity : Nat
   initializers : Array Line := #[]
-  byteLiterals : Array Slot := #[]
+  byteLiterals : ByteLiterals.Locals := .empty
   wordLiterals : Std.HashSet UInt64 := {}
   discards : Bool := false
   lines : Array Line := #[]
@@ -29,9 +30,11 @@ def Builder.addLine (b : Builder) (line : Line) :=
 
 def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : String) : Result (Builder × String) := do
   if token.front == '"' then
-    let (name,pool) := ByteLiterals.bind b.byteLiterals (← ByteLiterals.decode token) line.location
-    if pool.size == b.byteLiterals.size then return (b,name)
-    return ({b.push pool.back! with byteLiterals := pool}, name)
+    let size := b.byteLiterals.data.size
+    let (name,pool) := b.byteLiterals.bind (← ByteLiterals.decode token) line.location
+    let next := {b with byteLiterals := pool}
+    if pool.data.size == size then return (next,name)
+    return (next.push pool.data.back!, name)
   let some n ← wordLiteral? token | return (b,token)
   let name := ScalarInputs.literalSlot n
   if b.wordLiterals.contains n then return (b,name)
@@ -43,22 +46,41 @@ def Builder.initial (visible : Proc) : Builder :=
   let slots := visible.slots.toArray
   {slots, originalArity := slots.size}
 
-/-- All calls in the original frame share its name index and ordinal reads. -/
-structure Frames (visible : Proc) where
+/-- Every instruction shares the declaration's field names and the working
+    frame's lookup and ordinal reads. Private inputs can rename slots. -/
+structure Frames (visible d : Proc) where
   scope : OperandScope
   caller : Caller
+  declared : DeclaredSlots d
   scope_eq : scope = .ofProc visible
   caller_eq : caller = .ofProc visible
 
-def Frames.ofScope (visible : Proc) (scope : OperandScope) (same : scope = .ofProc visible) : Frames visible :=
-  ⟨scope,.indexed visible scope.slots,same,by rw [same]; exact Caller.indexed_eq visible⟩
+def Frames.ofScope (scope : OperandScope) (same : scope = .ofProc visible)
+    (declared : DeclaredSlots d) : Frames visible d :=
+  ⟨scope,.indexed scope.decl scope.slots,declared,same,by rw [same]; exact Caller.indexed_eq visible⟩
 
-def Frames.ofProc (visible : Proc) : Frames visible :=
-  .ofScope visible (.ofProc visible) rfl
+def Frames.ofProc (visible d : Proc) : Frames visible d :=
+  .ofScope (.ofProc visible) rfl (.direct d)
+
+/-- Reuse the original index unless private copies rename slots. In that
+    case only a field path needs a second index of the public declaration. -/
+def Frames.ofBody (d : Proc) (scope : OperandScope) (same : scope = .ofProc (ValueInputs.bodyScope d)) :
+    Frames (ValueInputs.bodyScope d) d :=
+  let declared := if plain : d.valueInputs.isEmpty && d.stagedResults.isEmpty then
+    DeclaredSlots.ofScope scope (by simpa [ValueInputs.bodyScope,plain] using same)
+  else DeclaredSlots.delayed d
+  .ofScope scope same declared
+
+theorem Frames.ofBody_eq (d : Proc) (scope : OperandScope) (same : scope = .ofProc (ValueInputs.bodyScope d)) :
+    ofBody d scope same = ofProc (ValueInputs.bodyScope d) d := by
+  subst scope
+  unfold ofBody ofProc
+  dsimp only
+  exact congrArg (ofScope (.ofProc (ValueInputs.bodyScope d)) rfl) (DeclaredSlots.eq_direct _)
 
 /-- Read a grown frame directly. Its lexical owner and type parameters
     remain those of the visible declaration. -/
-@[inline] def Frames.read (f : Frames visible) (b : Builder) : Caller :=
+@[inline] def Frames.read (f : Frames visible d) (b : Builder) : Caller :=
   if b.slots.size == b.originalArity then f.caller else .indexed visible b.slots
 
 end Vive.Core.Check.Elaboration

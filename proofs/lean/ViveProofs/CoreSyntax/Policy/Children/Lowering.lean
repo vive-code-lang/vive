@@ -39,21 +39,11 @@ theorem Sent.selected (h : Sent fetch root worker caller callee src out)
 
 theorem layouts (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
     ∃ w ∈ out.procs, Frame d w ∧ Windowed d w := by
-  have none_ := lower_noChildren ok
-  simp only [lower,pure_bind] at ok
-  split at ok
-  · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    obtain ⟨⟨_,_⟩,_,ok⟩ := Result.bind_ok ok
-    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    obtain ⟨groups,read,ok⟩ := Result.bind_ok ok
-    obtain ⟨g,made,work⟩ := Result.mapM_keeps read member
-    cases Except.ok.inj ok
-    exact ⟨g.worker,List.mem_append_right _ (List.mem_flatMap.mpr ⟨g,made,List.mem_cons_self⟩),layout work⟩
-  · cases Except.ok.inj ok
-    have empty := List.isEmpty_iff.mp (none_ _ member)
-    exact ⟨d,member,.inl ⟨by simp [empty],rfl⟩,fun h => (h empty).elim⟩
+  refine (emission ok).primary member ?_ ?_
+  · intro plain
+    have empty := List.isEmpty_iff.mp plain
+    exact ⟨.inl ⟨by simp [empty],rfl⟩,fun h => (h empty).elim⟩
+  exact fun made => layout made
 
 theorem frames (ok : lower p hs ext pkg retain = .ok (out,ws,a,rs)) (member : d ∈ p.procs) :
     ∃ w ∈ out.procs, Frame d w := by

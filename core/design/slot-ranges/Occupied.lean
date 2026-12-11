@@ -1,3 +1,4 @@
+import Vive.Core.IndexedBuffer
 import Vive.Core.Reference.Operations
 
 /-! A library describes exactly where its live elements are. Its description

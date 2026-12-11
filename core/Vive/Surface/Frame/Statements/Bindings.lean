@@ -1,4 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
+import Vive.Analysis.NameIndex
+import Vive.Source.Delimited
+import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.Expressions.Lower
 import Vive.Surface.Frame.LocalSyntax
@@ -27,14 +31,7 @@ def nameFields : Compile Unit := do
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
-  let dst ← localStorage n ((← get).initialType ty e)
-  expressionTo dst e
-  nameLocal n dst false
-
-private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : Compile Unit := do
-  let s ← get
-  let annotation := ty <|> s.placeTypes.lookup n.text
-  if let some (ty,items) := s.calls.descriptorTable? annotation input then
+  if let some items := ByteTable.initializer? (← get).calls ty e then
     let rows ← items.mapM byteTableRow
     let home ← freshWord
     emit n.toSite ["set",home,toString rows.length]
@@ -42,11 +39,23 @@ private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : C
     emit n.toSite (["slice.table",dst,home] ++ rows)
     nameLocal n dst false
     return
+  let dst ← localStorage n ((← get).initialType ty e)
+  expressionTo dst e
+  nameLocal n dst false
+
+private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : Compile Unit := do
+  let s ← get
+  let annotation := ty <|> s.placeTypes.lookup n.text
   let e ← prepareSelection input
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
     if ← bindCall? #[n] e true then return
   let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
   initialValue n ty e
+
+private def localType (place : Token) (raw : String) : Compile String := do
+  match (← get).calls.nominals.checkedAnnotation raw with
+  | .ok ty => return ty
+  | .error reason => syntaxP (Surface.parseError place "S_TYPE" reason)
 
 def localPlaces (compact := false) : Compile Unit := do
   unless compact do expect "let"
@@ -59,8 +68,14 @@ def localPlaces (compact := false) : Compile Unit := do
     return
   repeat
     let group ← syntaxP (localGroup compact)
-    let ty := group.ty?.map (← get).calls.nominals.annotation
+    let ty ← group.ty?.mapM (localType group.first)
     if let some input := group.initial? then
+      if group.capture then
+        let value := match input with | .propagate _ e => e | e => e
+        let path ← hostPath? value
+        unless path.any (fun p => p.type matches .host _ | .hostSlice _) do
+          let n := group.first.text
+          problem group.first s!"view binds a host record or slice. Use '{n} :=' for a value or 'view, {n} :=' for two destinations."
       initializedPlace group.first ty input
       let shared := Expr.name group.first
       for n in group.rest do
@@ -75,30 +90,47 @@ def localPlaces (compact := false) : Compile Unit := do
       problem (← peek) s!"a typed binding takes one initializer. Use '{groups}' for separate values"
   expect ";"
 
+private def returnName (token : String) := (Source.splitFields token ':').head!
+
+/-- Prepare each lookup only if the return uses that form. Keep the thunks
+    outside the loop so specializing a lookup cannot rebuild it per argument. -/
+@[noinline] private def positionalPlaces (exit_ : Source.Exit) := Thunk.mk fun _ =>
+  (exit_.fields.filterMap fun token =>
+    if Source.hasMarker token '@' || Source.hasMarker token '%' then none else some (returnName token)).toArray
+
+/-- A field group can contribute additional names when expanded. -/
+@[noinline] private def namedPlaces (sig : Source.Signature) (exit_ : Source.Exit) :
+    Thunk (Analysis.NameIndex Bool) := Thunk.mk fun _ =>
+  let names := (exit_.tokens sig.entry).map returnName
+  if names.any (Source.hasMarker · '%') then ⟨fun _ => true⟩
+  else Analysis.withMembers names.length names fun has => ⟨has⟩
+
 /-- A returned scalar is copied; a move explicitly consumes its origin. Stage
     each RHS before publishing to the frame, including retained places. -/
 def returns (site : Site) : Compile Unit := do
   let arm ← take
   unless arm.text == "ok" || arm.text == "err" do problem arm "expected return ok or return err"
   let sig := (← get).signature
-  let exit_ := if arm.text == "ok" then sig.ok else sig.err
-  let explicitNames := exit_.fields.filterMap fun s =>
-    if s.startsWith "@" || s.startsWith "%" then none else some ((s.splitOn ":").head!)
-  let available := (sig.exitFields exit_).map fun s => (s.splitOn ":").head!
   let mut writes : Array (String × String × Bool) := #[]
   if (← accept "(") && !(← accept ")") then
+    let exit_ := if arm.text == "ok" then sig.ok else sig.err
+    let positional := positionalPlaces exit_
+    let available := namedPlaces sig exit_
+    let mut written : Std.HashSet String := {}
     repeat
       let t ← peek
       let dst ← if (← peekAt 1).text == "=" then do
         let n ← name
         expect "="
-        unless available.contains n.text || available.any (·.startsWith "%") do
+        unless available.get.get n.text do
           problem n s!"{n.text} is not present on the {arm.text} exit"
         pure n.text
-      else match explicitNames[writes.size]? with
+      else match positional.get[writes.size]? with
         | some n => pure n
         | none => problem t s!"no positional place on the {arm.text} exit"
-      if writes.any (·.1 == dst) then problem t s!"duplicate return destination '{dst}'"
+      let (duplicate,next) := written.containsThenInsert dst
+      if duplicate then problem t s!"duplicate return destination '{dst}'"
+      written := next
       let (tmp,consume) ← if let some source ← syntaxP movedOutput? then do
         let src ← resolve source.text
         let ty := ((← placeType src) <|> sig.resultType dst).getD ""
@@ -157,7 +189,12 @@ private def stageReturn (destinations : List String) (values : List Expr) :
     Compile (Array (String × String)) := Observe.group do
   let single := destinations.length == 1
   let prepare := stageValues destinations values fun dst e later => do
-    if let .name src := e then
+    -- A sole result can transfer a taken input in its original slot.
+    -- In a tuple, a move must still vacate its source before later reads.
+    let source? := match e with
+      | .name src => some src
+      | _ => if single then movedField? e else none
+    if let some src := source? then
       if (← resolve src.text) == dst then return ← hold e dst later
     let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
     let place ← if single || slot.direct then pure dst else freshSlot slot.ty
@@ -278,7 +315,7 @@ def assignOpened? : Compile Bool := do
 def scopedPlace : Compile Token := do
   let place ← name
   if let some raw ← syntaxP localAnnotation then
-    let ty := (← get).calls.nominals.annotation raw
+    let ty ← localType place raw
     unless ← accept ":=" do expect "="
     initializedPlace place (some ty) (← syntaxP localInitializer)
     expect ";"

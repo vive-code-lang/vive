@@ -44,7 +44,7 @@ private def Requires (test : Arg → Prop) : Op → Prop
   | .bin _ _ a b | .select _ _ a b .. | .cmp _ a b => test a ∧ test b
   | _ => True
 
-private instance (test : Arg → Prop) [DecidablePred test] (op : Op) : Decidable (Requires test op) := by
+@[macro_inline] private instance (test : Arg → Prop) [DecidablePred test] (op : Op) : Decidable (Requires test op) := by
   unfold Requires
   split <;> infer_instance
 
@@ -62,72 +62,96 @@ private theorem read (raw : runOp policy s m op = .ok out) : Reads s op := by
     obtain ⟨v,y,_⟩ := Result.bind_ok next
     exact ⟨⟨u,x⟩,⟨v,y⟩⟩
 
-/-- The operation replacing a folded scalar value. The reduction is valid
-once the discarded operands are known to contain words. -/
-def reduce (op : Op) : Op :=
-  match op with
-  | .bin fn d a b => match foldBin fn a b with
-    | some v => .set d v
-    | none => op
-  | .select fn d a b v w => match foldCmp fn a b with
-    | some take => .set d (if take then v else w)
-    | none => op
-  | .countZeros side d (.lit x) => .set d (.lit (side.count x))
-  | _ => op
+/-- A folded word becomes an assignment after the discarded reads are justified. -/
+@[inline] private def assignment? : Op → Option Op
+  | .bin fn d a b => (foldBin fn a b).map (.set d)
+  | .select fn d a b v w => (foldCmp fn a b).map fun take => .set d (if take then v else w)
+  | .countZeros side d (.lit x) => some (.set d (.lit (side.count x)))
+  | _ => none
 
-private theorem reduced (good : Reads s op) : runOp policy s m (reduce op) = runOp policy s m op := by
+def reduce (op : Op) : Op := (assignment? op).getD op
+
+private theorem assigned (good : Reads s op) (hit : assignment? op = some dst) :
+    runOp policy s m dst = runOp policy s m op := by
+  unfold assignment? at hit
+  split at hit <;> try contradiction
+  · obtain ⟨v,eq,rfl⟩ := Option.map_eq_some.mp hit
+    obtain ⟨⟨_,x⟩,⟨_,y⟩⟩ := good
+    have result := binary x y eq
+    simp only [runOp,x,y,result,pure,Except.pure,bind,Except.bind]
+  · obtain ⟨b,eq,rfl⟩ := Option.map_eq_some.mp hit
+    obtain ⟨⟨_,x⟩,⟨_,y⟩⟩ := good
+    have chosen := compare x y eq
+    simp only [runOp,x,y,chosen,pure,Except.pure,bind,Except.bind]
+  · cases hit
+    rfl
+
+theorem reduce_raw (raw : runOp policy s m op = .ok out) : runOp policy s m (reduce op) = .ok out := by
   unfold reduce
-  split <;> try rfl
-  all_goals
-    split <;> try rfl
-    rename_i hit
-    obtain ⟨⟨u,x⟩,⟨v,y⟩⟩ := good
-    first
-    | have result := binary x y hit
-      simp only [runOp,x,y,result,pure,Except.pure,bind,Except.bind]
-    | have chosen := compare x y hit
-      simp only [runOp,x,y,chosen,pure,Except.pure,bind,Except.bind]
+  cases hit : assignment? op
+  · exact raw
+  · exact (assigned (read raw) hit).trans raw
 
-theorem reduce_raw (raw : runOp policy s m op = .ok out) : runOp policy s m (reduce op) = .ok out :=
-  (reduced (read raw)).trans raw
+private def candidate? (facts : Point) (op : Op) (y n : Nat) : Option Instr :=
+  match op with
+  | .cmp fn a b =>
+    match foldCmp fn a b with
+    | some take => some (.jump (if take then y else n))
+    | none => if y = n then some (.jump y) else none
+  | .bin .mulHi d a b =>
+    let cap := Intervals.bound facts.intervals.get
+    let value := SSA.WordFacts.binKnown .mulHi (cap a) (cap b)
+    if value.low == value.high then some (.step (.set d (.lit value.low)) y n)
+    else (assignment? op).map (.step · y n)
+  | _ => (assignment? op).map (.step · y n)
 
+private theorem proposed (r : Reads s op) (bounds : Intervals.Holds facts.intervals.get s)
+    (hit : candidate? facts op y n = some inst) :
+    perform inst policy s m = perform (.step op y n) policy s m := by
+  have scalar (result : (assignment? op).map (.step · y n) = some inst) :
+      perform inst policy s m = perform (.step op y n) policy s m := by
+    obtain ⟨_,eq,rfl⟩ := Option.map_eq_some.mp result
+    simp only [perform,assigned r eq]
+  unfold candidate? at hit
+  split at hit
+  · obtain ⟨⟨u,x⟩,⟨v,z⟩⟩ := r
+    split at hit
+    · rename_i eq
+      have chosen := compare x z eq
+      cases hit
+      simp only [perform,runOp,x,z,chosen,pure,Except.pure,bind,Except.bind,Except.map]
+    · split at hit <;> cases hit
+      simp_all [perform,runOp,pure,Except.pure,bind,Except.bind,Except.map]
+  · dsimp only at hit
+    split at hit
+    · rename_i eq
+      obtain ⟨⟨u,x⟩,⟨v,z⟩⟩ := r
+      have result := SSA.WordFacts.exact_of_eq (SSA.WordFacts.binary (bounds.read x) (bounds.read z) .mulHi)
+        (beq_iff_eq.mp eq)
+      cases hit
+      simp only [perform,runOp,x,z,result,pure,Except.pure,bind,Except.bind,Except.map]
+      rfl
+    · exact scalar hit
+  · exact scalar hit
+
+private def typed (facts : Point) : DecidablePred (WordOperand facts.shape.get)
+  | .lit _ => isTrue trivial
+  | arg => inferInstanceAs (Decidable (WordOperand facts.shape.get arg))
+
+/-- Only a replacement that discards a register read needs the frame shape. -/
 private def fold (facts : Point) (op : Op) (y n : Nat) : Instr :=
-  if Requires (WordOperand facts.shape.get) op then
-    match op with
-    | .cmp fn a b =>
-      match foldCmp fn a b with
-      | some take => .jump (if take then y else n)
-      | none => if y = n then .jump y else .step op y n
-    | .bin .mulHi d a b =>
-      let cap := Intervals.bound facts.intervals.get
-      let value := SSA.WordFacts.binKnown .mulHi (cap a) (cap b)
-      if value.low == value.high then .step (.set d (.lit value.low)) y n else .step (reduce op) y n
-    | _ => .step (reduce op) y n
-  else .step op y n
+  letI : DecidablePred (WordOperand facts.shape.get) := typed facts
+  match candidate? facts op y n with
+  | none => .step op y n
+  | some next => if Requires (WordOperand facts.shape.get) op then next else .step op y n
 
 private theorem folded (seen : Matches rs args facts.shape.get s) (bounds : Intervals.Holds facts.intervals.get s) :
     perform (fold facts op y n) policy s m = perform (.step op y n) policy s m := by
   unfold fold
   split <;> try rfl
-  rename_i h
-  have r := ready seen h
-  split
-  · obtain ⟨⟨u,x⟩,⟨v,z⟩⟩ := r
-    split
-    · rename_i hit
-      have chosen := compare x z hit
-      simp only [perform,runOp,x,z,chosen,pure,Except.pure,bind,Except.bind,Except.map]
-    · split <;> simp_all [perform,runOp,pure,Except.pure,bind,Except.bind,Except.map]
-  · dsimp only
-    split
-    · rename_i eq
-      obtain ⟨⟨u,x⟩,⟨v,z⟩⟩ := r
-      have result := SSA.WordFacts.exact_of_eq (SSA.WordFacts.binary (bounds.read x) (bounds.read z) .mulHi)
-        (beq_iff_eq.mp eq)
-      simp only [perform,runOp,x,z,result,pure,Except.pure,bind,Except.bind,Except.map]
-      rfl
-    · simp only [perform,reduced r]
-  · simp only [perform,reduced r]
+  rename_i next hit
+  split <;> try rfl
+  exact proposed (ready seen (by assumption)) bounds hit
 
 /-- A guaranteed-success operation ignores its syntactic refusal target. -/
 private def route : Instr → Instr

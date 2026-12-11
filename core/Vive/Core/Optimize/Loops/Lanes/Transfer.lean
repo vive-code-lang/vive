@@ -95,6 +95,16 @@ def Test.fittedMap (test : Test) (body : Body) (bounds : StoredWord.Bounds) : Bo
 def Body.fittedSpans (body : Body) : List Span :=
   body.requiredSpans.filter (!·.descending)
 
+/-- Upper bounds rely on these forward spans fitting the clipped prefix. -/
+structure ClippedBounds where
+  spans : List Span
+  upper : StoredWord.Bounds
+
+def Body.clippedBounds (body : Body) : Thunk ClippedBounds :=
+  deferredIndex fun _ =>
+    let spans := body.fittedSpans
+    ⟨spans,body.upperBounds spans⟩
+
 /-- A fitted map can publish the entire clipped prefix. Other schedules
     check the remaining predicates before committing a group. -/
 inductive MapChecks where
@@ -112,15 +122,13 @@ inductive MapChecks where
 /-- Width selection, entry fitting and emission ask about the same tests.
     Solve clipped bounds at most once and retain the residual predicates. -/
 def Body.mapChecks (body : Body) (bounds : Thunk StoredWord.Bounds) : MapChecks :=
-  let clipped := deferredIndex fun _ =>
-    let spans := body.fittedSpans
-    (spans,body.upperBounds spans)
+  let clipped := body.clippedBounds
   if !body.stores.isEmpty && !body.readsAfterStore &&
       (body.tests.all (·.fittedMap body bounds.get) ||
-        body.tests.all fun t => t.fittedMap body clipped.get.2 || t.fittedCells body clipped.get.1)
+        body.tests.all fun t => t.fittedMap body clipped.get.upper || t.fittedCells body clipped.get.spans)
   then .fitted
   else .checked (Thunk.mk fun _ => body.tests.filter fun t =>
-    !(t.fittedMap body bounds.get || t.fittedMap body clipped.get.2))
+    !(t.fittedMap body bounds.get || t.fittedMap body clipped.get.upper))
 
 def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
   (body.mapChecks bounds).isFitted

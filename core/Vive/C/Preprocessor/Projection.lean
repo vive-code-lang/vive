@@ -103,8 +103,8 @@ theorem visible (t : Tree) (cfg : Settings) (defs : Defines) :
     active cfg defs (reduce (Control.pick (Speed.enabled defs)) t) = active cfg defs t :=
   preserved t _ (fun _ _ h => Control.valid h)
 
-def relevantWith (pick : Control → Option Bool) (s : String) :=
-  s.contains '#' && (s.splitOn "\n").any fun line => ((control line).bind pick).isSome
+def relevantWith (pick : Control → Option Bool) :=
+  Scalar.Preprocessor.hasDirective fun line => ((control line).bind pick).isSome
 
 def relevant := relevantWith (Control.pick false)
 

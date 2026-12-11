@@ -22,11 +22,7 @@ private theorem agrees : (∃ x, Vive.Core.Check.expectTy slot ty = .ok x) ↔ s
 theorem resolve_iff : resolveSparseOp rs s ws = .ok op ↔ Meaning rs s ws op := by
   rcases ws with _ | ⟨key,t⟩
   · change (Except.error (_ : String) = .ok op) ↔ False; simp
-  delta resolveSparseOp Meaning
-  delta resolveSparseOp.match_8 Meaning.match_1
-  dsimp only
-  repeat' (apply Cases.tag <;> intro c <;> try subst key)
-  all_goals repeat' (apply Cases.args <;> try (intro hd rest))
+  select_cases key
   all_goals try { change (Except.error (_ : String) = .ok op) ↔ False; simp }
   all_goals first | exact prepare_iff (rs := rs) | exact exchange_iff | skip
   all_goals try simp only [one,two,three,four,Visible,Input,←accessible]

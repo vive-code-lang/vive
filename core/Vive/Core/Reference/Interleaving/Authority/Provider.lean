@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Authority.Composition
 import Vive.Core.Reference.Interleaving.Authority.Visit
-import Vive.Core.Reference.Interleaving.Host
+import Vive.Core.Reference.Interleaving.SelectStep
 
 /-! Provider waits and replies are observed through the production hosted
     scheduler. The provider can change its private state, a call's slots
@@ -32,22 +32,8 @@ private theorem activity {w : World} {a : Activation}
 private theorem select {driver : Hosted.Driver σ} :
     Preserves plan id cfg (fun s : World × σ => s.1.protocols) (Hosted.select driver p cfg policy admit) := by
   rintro a d q ⟨w,h⟩ task ⟨next,h'⟩ cursor state valid ran
-  unfold Hosted.select at ran
-  have either {guard : Bool} {l r x : Result (Task × World × σ)}
-      (eq : (if guard then l else r) = x) : l = x ∨ r = x := by
-    split at eq <;> first | exact .inl eq | exact .inr eq
-  rcases either ran with ran | ran
-  · cases step : Scheduler.active p cfg {policy with admitParallel := false} a w <;>
-      simp [step,Except.map] at ran
-    obtain ⟨eq,updated,_⟩ := ran
-    rw [← eq, ← updated]
-    exact state.active_step valid step
-  · unfold Hosted.advance at ran
-    cases step : Hosted.observe driver p cfg policy a w h <;> simp [step,Except.map] at ran
-    rename_i result
-    obtain ⟨_,act⟩ := result
-    cases ran
-    exact activity state valid act
+  obtain ⟨_,event⟩ := (Hosted.select_step ran).activity
+  exact activity state valid event
 
 theorem Ready.hosted_step {driver : Hosted.Driver σ} {w : World × σ}
     (state : Ready plan id w.1.protocols d q t cursor) (valid : (model id).world w.1.protocols)

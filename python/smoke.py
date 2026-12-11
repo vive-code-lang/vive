@@ -95,6 +95,12 @@ def exercise(work):
     relocated, release = sdk_package(work)
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    call = [sys.executable, "-I", "-m", "vive", "surface", "run", package, "--cache", work / "cache",
+            "--entry", "packet.valid", "--inputs", "hex:01000000", "0"]
+    env = dict(os.environ, VIVE_PACKAGE_CORE=str(work / "missing compiler"))
+    assert json.loads(subprocess.check_output(call, env=env)) == {"status": "ok", "value": True}
+    bad = subprocess.run([*call[:-1], "false"], env=env, capture_output=True)
+    assert bad.returncode == 2 and json.loads(bad.stderr)["diagnostic"]["code"] == "S_INPUT"
     # The C++ caller embeds the same export that ctypes uses by address.
     # Editing its Surface callee must rebuild the caller in the same Ninja run.
     with (package / "vive.toml").open("a") as manifest:
@@ -193,10 +199,7 @@ def check_standalone(work):
     source = work / "choice.vive"
     source.write_text("""module choice;
 domain Count = 0..100;
-pub choose(first: Bool, x: Count, y: Count) -> Count {
-    if first { return x; }
-    return y;
-}
+pub choose(first:bool, x y:Count) -> Count => if first then x else y;
 """)
     cli = [sys.executable, "-I", "-m", "vive"]
     call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
@@ -211,21 +214,42 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
     subprocess.run([*cli, "build", *call, "-o", program], check=True)
     assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
 
+    def query(*args):
+        return json.loads(subprocess.check_output([*cli, *args], cwd=work))
+
+    native = query("opt", "probe", source, "choose", "--", "0", "34", "52")
+    assert native["match"] and native["reference"] == {"status": "ok", "result": 52}
+    assert query("coverage", source, "--typing")["typing"]["status"] == "proved"
+    assert query("coverage", source, "choose", "--waits")["status"] == "proved"
+    target = [source, "--entry", "choose"]
+    context = query("context", *target, "--format", "auto")
+    assert context["revision"] == query("edit", "inspect", *target)["revision"]
+    body = work / "body.vive"
+    body.write_text("{ if first { return y; } return x; }")
+    query("edit", "apply", *target, "--expect", context["revision"], "--body-file", body)
+    assert query("run", *call) == {"status": "ok", "value": 34}
+    exports = work / "exports"
+    query("emit-core-exports", *target, "--output-dir", exports)
+    row, = json.loads((exports / "manifest.json").read_text())["entries"]
+    proc, = query("core-api", exports / row["core"], "--select", row["core_entry"])["procedures"]
+    assert proc["name"] == row["core_entry"]
+
 
 def check_std_import(work):
     work.mkdir()
+    cli = [sys.executable, "-I", "-m", "vive"]
     draft = work / "translate.vive"
     draft.write_text("import std/byte_translate.vive\nfn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
 
     def signature(file, name, section="signatures"):
-        args = [sys.executable, "-I", "-m", "vive", "signature", file, "--entry", name]
+        args = [*cli, "signature", file, "--entry", name]
         info, = json.loads(subprocess.check_output(args, cwd=work))[section]
         return info
 
     fold = signature("std/fold.vive", "ViewFold", "templates")
     assert fold["calls"][0]["form"] == "instantiate"
     assert signature("std.search", "lower")["parameters"][0]["type"] == "Words"
-    assert signature("std/search.vive", "lower_bound")["parameters"][0]["type"] == "span"
+    assert signature("std/search", "lower_bound")["parameters"][0]["type"] == "span"
     info = signature(draft, "byte_lookup_rows")
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
@@ -235,7 +259,19 @@ def check_std_import(work):
     values.write_text("module values; import std.order as o; import std.bytes as b; "
                       "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
     assert signature(values, "greatest")["success"][0]["type"] == "b.Count"
-    subprocess.run([sys.executable, "-I", "-m", "vive", "check", values], cwd=work, check=True)
+    subprocess.run([*cli, "check", values], cwd=work, check=True)
+    manifest = work / "vive.toml"
+    manifest.write_text('[package]\nname="client"\nversion="1"\n'
+                        '[dependencies]\nstd={modules="std.bytes std.order"}\n'
+                        '[[module]]\nname="values"\nsurface=["values.vive"]\n')
+    archive = work / "client.vpkg"
+    subprocess.check_output([*cli, "package", "pack", work, "--body", "*", "-o", archive,
+                             "--cache", work / "pack-cache"], cwd=work)
+    values.unlink()
+    manifest.unlink()
+    call = [*cli, "surface", "run", archive, "--entry", "values.greatest", "--inputs", "hex:ff", "hex:00"]
+    result = subprocess.check_output([*call, "--cache", work / "run-cache"], cwd=work)
+    assert json.loads(result) == {"status": "ok", "value": 2}
 
     draft.write_text("""import std/byte_translate.vive
 places: word
@@ -268,6 +304,19 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
         return reference
 
     assert run() == {"status": "ok", "result": 1}
+    if sys.platform.startswith("linux"):
+        # Staging this provider relocates a bundled import into a private checkout layout.
+        reader = work / "read.vive"
+        reader.write_text("module read; domain E=0..0; main()->Result[u64,E]; "
+                          "pub get()->u64 { match main() { Ok(v)=>{return v;} Err(e)=>{return 0;} } }")
+        library = work / "lib"
+        subprocess.run([sys.executable, "-I", "-m", "vive", "build-lib", reader, "--entry", "get",
+                        "--core-library", path, "-o", library], check=True)
+        client = work / "read.c"
+        client.write_text('#include "vive_entry.h"\n'
+                          "int main(void) { struct vive_entry_result r = vive_entry(); return !r.ok || r.out_v0 != 1; }\n")
+        subprocess.run([CC, "-I", library, client, library / "libvive.so", "-o", work / "read"], check=True)
+        subprocess.run([work / "read"], check=True)
     override = work / "std" / "bit_unpack.vive"
     override.parent.mkdir(exist_ok=True)
     override.write_text("fn bits_expand_msb8 x:word -> y:word\n  return x\n")
@@ -552,12 +601,21 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     assert Path((build / "policy_units").read_text()) == bundle / "packet" / changed
     assert "vive_packet_accept(" in Path((build / "accept_units").read_text()).read_text()
 
-    # Adding a local module changes rounding to truncation for the first value.
+    # A dangling override gains a target, then switches to an older implementation.
     override = work / "std/bfloat16.vive"
     override.parent.mkdir(exist_ok=True)
-    override.write_text("module std.bfloat16;\n"
+    truncate = work / "truncate.vive"
+    upward = work / "upward.vive"
+    upward.write_text("module std.bfloat16;\n"
+                      "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]+1; dst[1]=src[3]; }\n")
+    override.symlink_to(truncate)
+    run(build, "edited")
+    truncate.write_text("module std.bfloat16;\n"
                         "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]; dst[1]=src[3]; }\n")
     run(build, "edited", "truncate")
+    override.unlink()
+    override.symlink_to(upward)
+    run(build, "edited")
     override.unlink()
     run(build, "edited")
 

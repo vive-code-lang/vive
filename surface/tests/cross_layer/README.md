@@ -33,7 +33,7 @@ Read `status` and `stage` in the report. If a case failed, `failed_case` identif
 make test-surface-exports PYTHON=python3
 ```
 
-This target needs `cc`, `ar` and `rustc`. The runner compiles each emitted C worker, archives the objects and links a Rust test caller. It checks the scalar corpus and two zero-argument entries, including a trap. The default run uses `--calls inline --opt 2`. Make prints a temporary directory containing `run/results.json` and `run/logs/`. Read the first failed command’s stderr for a tool failure, or compare the two observations for the failing case against `cases.json`. [Export runner](exports.py) · [Recorded export qualification](../../../docs/spec/results/surface-exports.json)
+This target needs `cc`, `ar` and `rustc`. The runner copies Core’s runtime headers into `headers/`, compiles each emitted C worker against them, archives the objects and links a Rust test caller. It checks the scalar corpus and two zero-argument entries, including a trap. The default run uses `--calls inline --opt 2`. Make prints a temporary directory containing `run/results.json` and `run/logs/`. Read the first failed command’s stderr for a tool failure, or compare the two observations for the failing case against `cases.json`. [Export runner](exports.py) · [Recorded export qualification](../../../docs/spec/results/surface-exports.json)
 
 To exercise shared calls, select the strategy explicitly. `--opt` chooses `0`, `2` or `s` for the C worker. This command saves the report at `$run_dir/shared/results.json`.
 

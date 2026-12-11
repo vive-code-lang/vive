@@ -52,7 +52,7 @@ decreasing_by
 theorem Validation.performs (cert : Validation p q pos empty plan) (arity : args.size = q.decl.args.length)
     (run : Observes p policy oracle q 0 (entrySlots q args) m h calls point n k) :
     Performs plan point true (entrySlots q args) calls := by
-  have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
+  have width : (entrySlots q args).size = q.decl.slots.length := entrySlots_width arity
   rcases cert.initial.passes (.inr rfl) width (vacancies_enter q arity) run with finish | ⟨head,eq,restart⟩
   · exact .finish (plan.initial.conforms finish)
   · cases Option.some.inj eq

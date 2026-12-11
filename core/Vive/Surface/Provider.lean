@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider.Model
+import Vive.Surface.Provider.Inputs
+import Vive.Analysis.Associations
 import Vive.Core.Requirements.Predicate
 
 namespace Vive.Surface.Provider
@@ -33,32 +35,6 @@ def Catalog.select (c : Catalog) (name : String) (types : Array Core.Ty := #[]) 
   let target := name ++ "<" ++ String.intercalate "," (types.toList.map (·.spelling)) ++ ">"
   return (target, {p with params := [], keyParams := [], requirements, formals := p.formals.map fun f => {f with ty := f.ty.subst substitution}})
 
-/-- Match against the entire argument list, including later arguments.
-    Report the missing names in declaration order. -/
-private def unmatched (formals : Array Formal) (args : Array (String × Core.Ty)) : String :=
-  let supplied := Std.HashSet.ofList (args.toList.map (·.1))
-  let missing := formals.toList.filterMap fun f =>
-    if f.entry && !supplied.contains f.name then some s!"'{f.name}'" else none
-  if missing.isEmpty then "" else ". Core still needs " ++ ", ".intercalate missing
-
-def matchInputs (target : String) (formals : Array Formal) (args : Array (String × Core.Ty)) :
-    Except String (Array Nat) := do
-  let mut live : Std.HashMap String (Nat × Core.Ty) := {}
-  for (f,i) in formals.zipIdx do
-    if f.entry then live := live.insert f.name (i,f.ty)
-  let mut mapping := #[]
-  for (name,ty) in args do
-    let some (i,expected) := live[name]? | do
-      if ty.isByteView then
-        if let [f] := formals.toList.filter (fun f => f.entry && f.ty == ty) then
-          throw s!"{target}: Source view parameter '{name}' must match Core byte formal '{f.name}'"
-      throw s!"{target}: unexpected or duplicate parameter '{name}'{unmatched formals args}"
-    unless ty == expected do throw s!"{target}: '{name}' requires {expected.spelling}, got {ty.spelling}"
-    mapping := mapping.push i
-    live := live.erase name
-  unless live.isEmpty do throw s!"{target}: missing a live Core formal{unmatched formals args}"
-  return mapping
-
 /-- Both the signature binder and the declaration query use these permissions. -/
 def Access.checkView (access : Access) (ty : Core.Ty) : Except String Unit := do
   if ty == .span && !access.spans then throw "word spans require the Source span binding option"
@@ -87,6 +63,18 @@ private def edge (callee : String) (formals : Array Formal) (success : Bool) (ar
   if arity == 1 && outputs.isEmpty && constant.isSome then return {singleton := constant}
   throw s!"{callee}: {if success then "success" else "refusal"} needs {arity} output words, found {outputs.size}"
 
+private def differentArms (proc : String) (ty : Core.Ty) (n : Nominal) (arms : Alternatives) : String :=
+  let expected := Std.HashSet.ofList (n.alternatives.map Prod.fst)
+  let supplied := Std.HashSet.ofList (arms.toList.map Prod.fst)
+  let extra := arms.find? fun (tag,_) => !expected.contains tag
+  let missing := n.alternatives.find? fun (tag,_) => !supplied.contains tag
+  let unknown := extra.elim "" fun (tag,_) => s!" Core has no '{tag}'."
+  let needed := missing.elim "" fun (tag,_) => s!" The Surface sum needs '{tag}'."
+  s!"{proc}: alternative names differ for '{ty.spelling}'.{unknown}{needed}"
+
+private def payload (types : Array Core.Ty) : String :=
+  "(" ++ ",".intercalate (types.toList.map (·.spelling)) ++ ")"
+
 /-- Validate the declared Core variant by constructor name (its declaration order can
     differ from that in Source) and fully substituted payload types. -/
 def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
@@ -98,17 +86,20 @@ def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
   unless f.ok && !f.err && !(hasLoan f) && !n.alternatives.isEmpty && n.params.length == args.length do
     throw s!"{p.name}: variant requires one concrete success-only output"
   let substitution := n.params.zip args
-  unless n.alternatives.length == arms.size do throw s!"{p.name}: alternative names differ"
+  unless n.alternatives.length == arms.size do throw (differentArms p.name f.ty n arms)
+  let alternatives := Analysis.Associations.ofList n.alternatives
   for (tag,types) in arms do
-    let some fields := n.alternatives.lookup tag | throw s!"{p.name}: missing Core alternative '{tag}'"
-    unless (fields.map (·.subst substitution)).toArray == types do throw s!"{p.name}: incompatible payload for '{tag}'"
+    let some fields := alternatives.lookup tag | throw (differentArms p.name f.ty n arms)
+    let expected := (fields.map (·.subst substitution)).toArray
+    unless expected == types do
+      throw s!"{p.name}: incompatible payload for '{tag}'. Core '{f.ty.spelling}' uses {payload expected}. Surface binds {payload types}."
   return ⟨i, f.ty, arms, n.uses.contains "copy" && n.uses.contains "forget"⟩
 
 /-- Bind a private Source signature to the public Core declaration selected by the caller. -/
 def bindSelected (catalog : Catalog) (callee : String) (proc : Procedure)
     (args : Array (String × Core.Ty)) (shape : ResultShape) : Except String CallPlan := do
   let formals := proc.formals.toArray
-  let inputs ← matchInputs callee formals args
+  let inputs ← (Inputs.of formals).bind callee args
   let plan : CallPlan := {callee,formals,inputs}
   let words := fun okN errN okOne errOne => do
     memoryOrHostInputs callee formals

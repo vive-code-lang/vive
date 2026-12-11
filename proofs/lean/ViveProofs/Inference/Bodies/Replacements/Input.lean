@@ -33,7 +33,8 @@ structure Input (plan : Conversions.Heads) (q : Data) : Prop where
 def keys (q : Data) := q.locals.toList.map Prod.fst
 
 theorem keys_iff (q : Data) (k : String) : k ∈ keys q ↔ ∃ i, q.locals[k]? = some i := by
-  rw [←Option.isSome_iff_exists]; simp [keys]
+  rw [←Option.isSome_iff_exists]
+  simp [keys,Std.TreeMap.mem_iff_isSome_getElem?]
 
 theorem Input.inputs (h : Input plan q) : Discovery.Inputs (language q) (keys q) q :=
   ⟨rfl,h.bounds,h.headers,h.locals,fun k mem => (keys_iff q k).mp mem⟩

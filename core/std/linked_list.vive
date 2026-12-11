@@ -42,7 +42,7 @@ fn list_release_empty<T> take list ! list
 
 namespace list
 
-private fn storage<T> edit entries edit links, capacity
+private fn storage<T> edit entries links, capacity
   cap = entries.capacity
   guard capacity > cap else done
   grow:
@@ -62,7 +62,7 @@ fn reserve<T>(edit list, capacity)
     storage .. ?
 
 # Join adjacent handles, updating the head or tail when a neighbor is absent.
-private fn connect edit links edit first last, left right
+private fn connect edit links first last, left right
   if left then links[(left - 1 << 1) + 1] = right
   else first = right
   if right then links[right - 1 << 1] = left
@@ -71,7 +71,7 @@ private fn connect edit links edit first last, left right
 private fn neighbor edit links, node direction edit other
   other = links[(node - 1 << 1) + direction]?
 
-private fn insert_between<T> edit entries edit links edit first last top free, left right take item ! item
+private fn insert_between<T> edit entries links first last top free, left right take item ! item
   next_free = 0
   if free == 0
     if top >= entries.capacity
@@ -108,7 +108,7 @@ static for kind value _ in SequenceEnds
 # transfers the element separately when it is still in the arena.
 namespace list
 
-private fn unlink edit links edit first last, free node edit right
+private fn unlink edit links first last, free node edit right
   guard node != 0
   at = (node -% 1) <<% 1
   left = links[at]?
@@ -117,7 +117,7 @@ private fn unlink edit links edit first last, free node edit right
   connect .. ?
   links[at] = free
 
-private fn extract<T> edit entries edit links edit first last free, node edit right -> item
+private fn extract<T> edit entries links first last free, node edit right -> item
   unlink .. ?
   index = node -% 1
   slots.take entries index item ?
@@ -219,7 +219,7 @@ fn cursor_open<T> take cur -> visit, item ! cur
     pack list ..
     fail
 
-fn visit_close<T> take visit take item -> cur ! visit item
+fn visit_close<T> take visit item -> cur ! visit item
   let entries, links, first last top free
   with move visit as ..
     unpack list ..
@@ -245,7 +245,7 @@ fn extract_next<T> take scan -> visit, item ! scan
   with move scan as cur
     cursor_open .. ?
 
-fn extract_keep<T> take visit take item -> scan ! visit item
+fn extract_keep<T> take visit item -> scan ! visit item
   let entries, links, first last top free, cur
   with move visit as ..
     unpack list ..
@@ -487,7 +487,7 @@ static for step reverse in IterSteps
 
 namespace list_iter_mut
 
-fn put<T> take held take item -> iter ! held item
+fn put<T> take held item -> iter ! held item
   let cur list node
   with move held as ..
     list_visit_close .. ?

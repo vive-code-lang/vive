@@ -1,19 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Operands.Argument
 import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Syntax
 
 /-! Read frame arguments and results in the current lexical scope. -/
 namespace Vive.Surface.Frame
-
-/-- Only the base and index/count slots of a window are local references.
-    Field paths and type arguments otherwise preserve their source spelling. -/
-@[specialize] def mapArgument [Monad m] (read : String → m String) (s : String) : m String := do
-  if let [base,rest] := s.splitOn "[" then
-    if rest.endsWith "]" then
-      let indexes ← (rest.dropRight 1 |>.splitOn ",").mapM read
-      return (← read base) ++ "[" ++ String.intercalate "," indexes ++ "]"
-  read s
 
 /-- Only names visible in the caller can denote its existing storage.
     A compound or quoted operand can name a slot that no token reserved. -/
@@ -87,6 +79,7 @@ open scoped Vive.Surface.Pass.Recursion in
     field path go through the same resolution before any value is staged. -/
 def tupleHead : Parse (Array Token × Bool) := do
   let mut names := #[]
+  let spaced := placeName (← Surface.peekAt 1).text
   let symbols := (← get).values?
   repeat
     let root ← parseName
@@ -94,7 +87,9 @@ def tupleHead : Parse (Array Token × Bool) := do
     while ← Surface.accept "." do path := path ++ "." ++ (← parseName).text
     let key := if path == root.text then root else {root with text := selectedPath symbols path}
     names := names.push key
-    unless ← Surface.accept "," do break
+    if spaced then
+      unless placeName (← Surface.peek).text do break
+    else unless ← Surface.accept "," do break
   let fresh ← Surface.accept ":="
   if fresh then
     if let some field := names.find? (·.text.contains '.') then
@@ -173,8 +168,10 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
     and their existing selectors use the place grammar. -/
 def computedOperand? : Parse (Option Expr) := do
   unless (← get).logicalFrame && ![",",")"].contains (← Surface.peekAt 1).text do return none
-  let e ← Surface.expression
-  if [",",")"].contains (← Surface.peek).text && compoundOperand e then return some e
+  let group := (← Surface.peek).text == ".." && placeName (← Surface.peekAt 1).text
+  let e ← if group then Parser.argument true else Surface.expression
+  if [",",")"].contains (← Surface.peek).text &&
+      (compoundOperand e || (operandRange? e matches some (.fields ..))) then return some e
   return none
 
 def parseCallOperand (operand : List String → Parse String := parseWord) : Parse CallOperand := fun cursor =>
@@ -185,6 +182,11 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
 /-- A whole frame can omit its modes. Keep an explicit mode separate
     from the operand until the receiving signature is known. -/
 def parseMarkedOperand (operand : List String → Parse String := parseWord) : Parse (Option Token × CallOperand) := do
+  let c ← get
+  if c.separatedMode c.pos then
+    let mode ← Surface.take
+    discard Surface.take
+    return (some mode, ← parseCallOperand operand)
   let head ← Surface.peek
   let next ← Surface.peekAt 1
   let mode ← if ["edit","move","take"].contains head.text && placeName next.text then
@@ -193,10 +195,10 @@ def parseMarkedOperand (operand : List String → Parse String := parseWord) : P
   return (mode, ← parseCallOperand operand)
 
 def frameActual (operand : List String → Parse String) : Parse FrameActual := do
-  let label ← if (← get).logicalFrame && (← Surface.peekAt 1).text == ":" then do
-      let n ← Parser.fieldLabel
-      discard Surface.take
-      pure (some n)
+  let cursor ← get
+  let label ← if cursor.logicalFrame && cursor.hasOperandLabel then do
+      let (key,_) ← Parser.operandLabel
+      pure (some key)
     else pure none
   let (mode,value) ← parseMarkedOperand operand
   return ⟨mode,value,label⟩

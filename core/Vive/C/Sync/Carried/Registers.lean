@@ -1,17 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Carried.Parser
-import Vive.C.Sync.Lock.Memory
+import Vive.C.Callback.Workers.Algebra
 import Vive.C.Sync.Lock.Bindings
 
 /-! The generated helpers copy the complete element object, inspect the pointer, length and capacity only at an inline buffer operation, and pass integer handles to the provider. Registers distinguish a carried value from an enclosing descriptor even when the payload itself is a buffer. Each symbolic register has a type-independent interpretation. -/
 namespace Vive.C.Sync.Carried
 
-open Callback.Workers (Program Shape Mode Cell Slots Return Term)
-open Lock (Buf Heap Choices)
-open Native (Question)
-open Lock (Buffer Request Reply Event)
-open Core.Reference.Library.SharedCell (Operation)
-open Callback.Workers (Map Algebra Preserves)
+open Callback.Workers (Algebra Cell Map Preserves Return Slots)
+open Lock (Buffer Event)
 variable {α β W X : Type}
 
 inductive Name

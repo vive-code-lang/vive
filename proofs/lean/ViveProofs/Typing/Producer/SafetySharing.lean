@@ -61,12 +61,7 @@ private theorem repeat_ (src : Vive.Core.check raw = .ok p) (keep : sourceGraph?
   obtain ⟨target,here⟩ := Option.isSome_iff_exists.mp valid.2
   obtain ⟨mapped,found,_⟩ := align _ (findDecl?_member here).1
   rw [(findDecl?_member here).2] at found
-  simp only [repeated] at req
-  split at req <;> try contradiction
-  rename_i manyArgs
-  obtain ⟨⟨slot,index⟩,pos,eq⟩ := List.mem_filterMap.mp req
-  by_cases many : 1 < args.count slot <;> simp [many] at eq
-  subst key
+  obtain ⟨slot,index,manyArgs,pos,many,rfl⟩ := repeated_call req
   obtain ⟨_,made⟩ := check_bodies src
   have old := ((sourceGraph_workers keep).2.2 q member).1
   rcases (produced_operator (plan:={}) made old hit).resolved with resolved | absent <;> try contradiction

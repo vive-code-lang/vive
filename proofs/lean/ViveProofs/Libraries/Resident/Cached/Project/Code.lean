@@ -85,7 +85,7 @@ theorem insert (site : q.code[pc]? = some (.step (.put dst item) y z))
     (next : At p pol q n y m ((Bank.set s item none).set dst (some (.buffer cap (xs.push v)))) P) :
     At p pol q n pc m s P := by
   refine At.advance site (ok := true) ?_ next
-  simp [runOp,source,readBuffer,value,show ¬xs.size ≥ cap by omega,bind,pure,Except.bind,Except.pure,Keys.packed_set,
+  simp [runOp,source,readBuffer,value,show ¬xs.size ≥ cap by omega,bind,pure,Except.bind,Except.pure,packed_set,
     -Array.set!_eq_setIfInBounds]
 
 end Project

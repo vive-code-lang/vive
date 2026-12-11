@@ -7,13 +7,6 @@ open C.Objects (Inputs View)
 variable {env : Inputs Value} {m : Memory} {v child : View} {i j : UInt64}
 variable {r : Resolution records outer elem pr s route}
 
-theorem stored_extent {id j : Nat} (has : id < m.regions.size) :
-    (rewritten t m q j item).regions[id]!.size = m.regions[id]!.size :=
-  rewritten_extent (k:=.stored id) has
-
-theorem Resident.edited (live : Resident m v width) : Resident (rewritten t m q k item) v width :=
-  ⟨rewritten_valid live.valid,by rw [stored_extent (show v.region < m.regions.size from live.valid.1)]; exact live.extent⟩
-
 def Saved (c : Certificate e (.write a idx src s) y n text) (env : Inputs Value) (m after_ : Memory) :=
   c.run env m = some ⟨true,y,none,after_.regions⟩
 

@@ -13,7 +13,7 @@ library's control.
 import std/small_buffer.vive
 struct Interval start width:word
 
-fn finish() -> :word
+fn finish() -> word
   using rows:SmallBuffer<Interval> = ..0
   rows.small_push_reserved(Interval(5 8))?
   expand EditSmall cells rows
@@ -48,7 +48,7 @@ fn counters(n:word) -> rows:buffer<Counter>
   buffer.repeat rows n seed ?
 ```
 
-On success, length and capacity both equal `n`. Zero elements require no storage. Allocation refusal leaves the destination vacant. The seed remains live on both exits. Use `buffer.init` to reserve capacity with an empty live prefix.
+On success, length and capacity both equal `n`. Zero elements require no storage. Allocation refusal leaves the destination vacant. The count and seed keep their values on both exits, so you can supply read-only inputs directly. Use `buffer.init` to reserve capacity with an empty live prefix.
 
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
 

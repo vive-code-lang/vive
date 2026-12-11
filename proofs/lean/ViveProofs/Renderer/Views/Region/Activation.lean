@@ -17,7 +17,7 @@ namespace ViveProofs.Renderer.Views.Region
 open Vive Core Reference
 open Native.ViewC.Group (Member Image)
 open Native.ViewC.Region (CheckedBody)
-open Compiler.Correspondence.Region.Reference (stacked)
+open Vive.Core.Reference.Machine (stacked)
 open Group (Current Stack Related)
 open IEEE.Ambient (wordBits)
 open C.Views.Region (inputs Call)
@@ -44,8 +44,7 @@ theorem activation (called : loc = f.worker.entry) :
       (Fast ⟨r,c,m.regions,ls⟩ big env st) (fun a b => Related im notes policy scope initMem (stacked ks a) b) := by
   have attached := cur.live
   rw [called] at attached
-  obtain ⟨_,_,_,fetch,_⟩ := Typed.site typed cur.typed.position.reached
-  have zero := label t.isolated fetch attached
+  have zero := label (f := f) attached
   have init := fresh t.isolated cur.history zero
   subst pc
   subst s

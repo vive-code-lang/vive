@@ -83,6 +83,7 @@ structure SyntaxContext where
   fieldNames : Surface.NamedPlaces := {}
   exits? : Option Frame.LogicalExits := none
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
+  isTable : Token → Option String → Bool := fun _ _ => false
   callable? : String → Option Frame.Callable := fun _ => none
   buffers : Frame.Callables.BufferWindows := {}
 
@@ -90,7 +91,7 @@ def Phrase.cursor (ctx : SyntaxContext) (words : Phrase) : Cursor :=
   let tokens := words.tokens.toArray
   let eof := (tokens.back?.getD default).toSite.token "<eof>"
   {values? := ctx.values?,path := ctx.path, tokens := tokens.push eof, placeNames := ctx.places, logicalFrame := ctx.logical,
-   fieldNames := ctx.fieldNames,scalarEndpoint? := ctx.scalarEndpoint?}
+   fieldNames := ctx.fieldNames, scalarEndpoint? := ctx.scalarEndpoint?, isTable := ctx.isTable}
 
 def Phrase.read (ctx : SyntaxContext) (words : Phrase) (reader : Parse α) : Except String α := do
   let (value, rest) ← Pass.finish reader (words.cursor ctx)
@@ -150,6 +151,11 @@ private def locals (logical compact : Bool) : Parse Statement := do
   if logical && (← accept "..") then return .fieldLocals (← named)
   let group := do
     let g ← Frame.localGroup compact
+    -- Later initializers see earlier groups, including private names
+    -- and new bindings that shadow previously opened fields.
+    if (← peek).text == "," then
+      for n in g.first :: g.rest do
+        modify fun c => {c with placeNames := c.placeNames.insert n.text, fieldNames := c.fieldNames.erase n.text}
     let shared := g.initial?.map fun _ => Expr.name g.first
     return Local.mk g.first g.ty? g.initial? :: g.rest.map (fun n => Local.mk n g.ty? shared)
   if compact then return .locals (← group)
@@ -202,9 +208,11 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
   | .ok written rest =>
     let labels := written.any (·.label?.isSome)
     let selected? := (ctx.callable? target).filter fun c =>
-      labels || Frame.hasResidentName cursor.fieldNames written || Frame.bindsFrameInputs ctx.buffers written c
+      labels || written.any Frame.FrameActual.sourceRange ||
+        Frame.hasResidentName cursor.fieldNames written || Frame.bindsFrameInputs ctx.buffers written c
     if let some c := selected? then
-      match Pass.finish (Frame.frameResidents site written c ctx.buffers) {cursor,signature := default, file := none} with
+      let state : Frame.State := {cursor, signature := default, file := none, logical := ctx.exits?}
+      match Pass.finish (Frame.frameResidents site written c ctx.buffers) state with
       | .error why => .error why rest
       | .ok (actual,_) =>
         let args := actual.map (·.value)
@@ -223,9 +231,7 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
     | .error e rest => .error e rest
 
 private def operation (ctx : SyntaxContext) : Parse Operation := do
-  let site ← peek
-  let policy ← Frame.CallPrefix.parse
-  let target ← Frame.parseWord ["("]
+  let ⟨site,policy,target⟩ ← Frame.CallHead.read
   let (args, selections?) ← callArguments ctx site target
   return ⟨policy, target, args, selections?⟩
 
@@ -289,10 +295,11 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
   let logical := ctx.logical
   let first := (← peek).text
   let next := (← peekAt 1).text
-  if (Frame.typedBinding? (← get)).isSome then return ← locals logical true
+  let binding := Frame.localHead (← get)
+  if binding matches .typed _ then return ← locals logical true
   if logical && ["read", "write"].contains first && Frame.placeName next && (← peekAt 2).text == "[" then
     return ← sequence (first == "read")
-  if logical && (← Frame.roleAssignment next) then
+  if logical && ((binding matches .tuple) || (← Frame.roleAssignment next)) then
     let (targets,fresh) ← Frame.tupleHead
     let keys := targets.toList
     if let some es ← Frame.eachOperands? keys.length then return .tuple keys fresh es.toList

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Scheduled.Method
 import Vive.C.Sync.Joined.Cursor
 
 /-! Recognize one call to a checked method after an arbitrary pure prefix. The response returns to the actual caller continuation with its public slots restored. Its single atomic note becomes the next event in the actor’s journal. -/

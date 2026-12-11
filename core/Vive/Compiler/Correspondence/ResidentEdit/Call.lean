@@ -41,7 +41,7 @@ variable (c : Call b p q)
 def edge (ok : Bool) := if ok then c.yes else c.no
 def output := c.path.slots.restore c.args b.answer
 def paused (u : Given b) := u.point c.path.pc c.path.slots 0
-def saved (u : Given b) := Provider.save ((c.paused u).frame q) c.args [] c.yes c.no
+def saved (u : Given b) := ((c.paused u).frame q).save c.args [] c.yes c.no
 def resume (ok : Bool) (u : Given b) := u.point (c.edge ok) c.output 1
 
 theorem before (u : Given b) : Direct q u.x.policy c.path.count (u.entry q) (c.paused u) := by
@@ -60,14 +60,14 @@ theorem prepare (u : Given b) :
 variable {ret : Slots}
 
 theorem restored (u : Given b) (pref : Prefix (u.y.args b.n) ret) :
-    ParallelReturn.resumeCaller (c.saved u) tag ret = (c.resume tag u).frame q := by
+    (c.saved u).resume tag ret = (c.resume tag u).frame q := by
   rw [←u.answer] at pref
   have same := (Adapter.Binding.whole (world b) c.path.slots c.args).resume u b.answer c.outputs ret pref
   change Machine.Frame.mk q (if tag then c.yes else c.no) _ = Machine.Frame.mk q (if tag then c.yes else c.no) _
   exact congrArg (Machine.Frame.mk q _) same
 
 theorem receives (u : Given b) (y : Answer) (pref : Prefix (y.args b.n) ret) :
-    ParallelReturn.resumeCaller (c.saved u) tag ret = (c.resume tag {u with y}).frame q := by
+    (c.saved u).resume tag ret = (c.resume tag {u with y}).frame q := by
   have agreed : c.saved {u with y} = c.saved u := by simp [saved,c.stable]
   rw [←agreed]
   exact c.restored _ pref

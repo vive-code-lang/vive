@@ -46,7 +46,7 @@ private theorem call (g : OrderReader rs p q ty) (x y : Value) (present : Keys.P
     (ran : Returns p pol count (Machine.frame g.refs.proc (comparison a b none)) m true (comparison a b (some r)) m) :
     ∃ n, Returns p pol n (Machine.frame q (callback policy x y none)) m true (callback policy x y (some r)) m := by
   let s := ((Bank.empty.set 0 (ref policy)).set 1 (ref x)).set 2 (ref y)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (s := s) (n := 6) ?_ rfl
   refine Keys.take (g.body.site 0) present rfl ?_
   rw [chosen]

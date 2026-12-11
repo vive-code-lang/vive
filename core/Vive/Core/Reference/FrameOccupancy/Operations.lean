@@ -100,7 +100,7 @@ theorem simple_sound [Resources] (seen : Matches records args a s)
     · rename_i child narrowed
       obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp narrowed
       refine seen.put dst ⟨_,rfl,?_⟩
-      rw [(ByteView.window_within formed).1]
+      rw [(ByteView.window_within formed).region]
       exact permits.window _ v rfl held
     · exact ⟨_,rfl,seen⟩
   case releaseEmpty src =>
@@ -204,7 +204,7 @@ theorem transfers_sound (seen : Matches records args a s)
 theorem unpack_size (seen : Matches records args a s)
     (known : primitive records d a (.unpack src ids) = some edges)
     (held : liveAt s src = .ok (.record vs)) : ids.length = vs.length := by
-  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host,objects] at known
+  dsimp only [primitive,aggregate] at known
   split at known <;> try contradiction
   rename_i ts ty
   split at known <;> try contradiction

@@ -29,8 +29,6 @@ def get (w : Window) (m : Memory) (i : Nat) := readObject w.shape (w.storage m) 
 def set (w : Window) (m : Memory) (i : Nat) (v : Value) :=
   {m with regions := w.view.region.set m.regions (writeObject w.shape (w.storage m) (w.offset i) v)}
 
-def Loaded (sh : ObjectShape) (v : Value) := ∃ data x, readObject sh data x = some v
-
 variable (w : Window)
 
 theorem loaded (h : w.get m i = some v) : Loaded w.shape v := ⟨_,_,h⟩

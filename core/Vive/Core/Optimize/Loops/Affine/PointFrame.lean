@@ -64,14 +64,15 @@ theorem Visited.size (past : Visited p policy es start t) : t.size = start.size 
 
 private theorem opaque_refusal (op : Op) :
     writes .opaque op false = some [] ∨ writes .opaque op false = writes .opaque op true := by
-  cases op <;> try first | exact .inl rfl | exact .inr rfl
-  case borrow =>
-    right
-    simp only [writes,ScalarInputs.written]
-    split <;> rfl
+  cases op
+  case borrow dst source path =>
+    cases path with | mk root _ => cases root <;> exact .inr rfl
+  case bank bank =>
+    cases bank <;> first | exact .inl rfl | exact .inr rfl
   case call =>
     right
-    simp [writes,addressKept,addressOp,CallFrame.keeps,Frames.opaque,Thunk.get]
+    simp only [writes,Frames.opaque_callWrites]
+  all_goals first | exact .inl rfl | exact .inr rfl
 
 private theorem writes_op {p : CheckedProc} {ok : Bool} (site : p.code[pc]? = some (.step op yes no))
     (read : writes? p (.site pc) = some ds) (away : i ∉ ds) :
@@ -99,7 +100,7 @@ theorem op_keeps (edge : RawStep p policy pc s dst t) (shape : p.decl.slots.leng
     exact (Edge.scheduled (len := p.decl.slots.length) event).1 _ h x keep
   | call code ok _ =>
     obtain ⟨_,h,keep⟩ := writes_op (ok := ok) code read away
-    exact (opaque_call (len := p.decl.slots.length)).1 _ h x keep
+    exact (opaque_call (types := ‹List Ty›) (len := p.decl.slots.length)).1 _ h x keep
 
 theorem Visited.keeps (past : Visited p policy es start t) (shape : p.decl.slots.length ≤ start.size)
     (checked : changed? p es = some modified) (fixed : modified.contains x.slot = false) :

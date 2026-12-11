@@ -85,7 +85,7 @@ theorem undo (site : q.code[pc]? = some (.step (.drop i) y z))
     (next_ : At p pol q n y (retire a.path m) (Bank.set u i none) P) : At p pol q n pc m u P := by
   refine At.advance site (ok:=true) ?_ next_
   simp [runOp,read,Side.value,Shared.wrap,path,Cursor.image,Tape.value,release,retire,Resident.Stable.Indices.size,bind,pure,Except.bind,Except.pure,
-    Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    packed_set,-Array.set!_eq_setIfInBounds]
 
 end Create
 

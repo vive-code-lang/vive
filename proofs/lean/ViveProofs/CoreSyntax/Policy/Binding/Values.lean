@@ -3,69 +3,37 @@ import Vive.Core.ValueInputs.Origin
 import Vive.Core.Check.Inputs
 import Vive.Core.Result.Lists
 import ViveProofs.CoreSyntax.Policy.Binding.Relation
+import ViveProofs.Diagnostics.SourceRows.Origin
 
 /-! Staging replaces a leading directive by output moves at
     successful exits. By-value bindings prepend input copies.
     Both transformations preserve every direct source call. -/
 namespace ViveProofs.CoreSyntax.Policy.Binding
 open Vive.Core
-open Diagnostics.SourceRows (loop)
-open Result (bind_ok)
-
-private abbrev State := MProd (Array Line) (Array Nat)
-
-theorem branch {test : Prop} [Decidable test] {a b : Result α}
-    (ok : (if test then a else b) = .ok v) : test ∧ a = .ok v ∨ ¬test ∧ b = .ok v := by
-  split at ok <;> simp_all
 
 theorem staged (ok : StagedResults.expand d = .ok out) : Kept d out := by
-  simp only [StagedResults.expand,pure_bind,Std.Range.forIn'_eq_forIn'_range'] at ok
-  split at ok <;> try {cases Except.ok.inj ok; exact Kept.refl _}
-  rename_i directive first
-  rcases branch ok with ⟨test,ok⟩ | ⟨test,ok⟩ <;> try {cases Except.ok.inj ok; exact Kept.refl _}
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
-  obtain ⟨state,run,done⟩ := bind_ok ok
-  cases Except.ok.inj done
-  refine ⟨rfl,fun row mem plain => ⟨row,?_,rfl⟩⟩
-  change row ∈ state.1
-  obtain ⟨idx,valid,at_⟩ := Array.mem_iff_getElem.mp mem
-  have start : 1 ≤ idx := by
-    cases idx with
-    | succ _ => omega
-    | zero =>
-      rw [getElem?_pos d.body 0 valid,at_] at first
-      cases Option.some.inj first
-      have eq := plain.head
-      rw [eq_of_beq test] at eq
-      simp at eq
-  apply visit' (key:=idx) (fun s : State => row ∈ s.1) run
-  · left
-    simp [Std.Range.size]
-    omega
-  · rintro i hi ⟨body,starts⟩
-    unfold Result.Ensures
-    intro next h
-    dsimp only at h
-    split at h
-    · obtain ⟨written,moves,h⟩ := bind_ok h
-      have remains := loop (fun b => row ∈ body → row ∈ b) moves id (by
-        rintro result _ acc pre
-        rw [Result.ensures_pure]
-        exact fun old => Array.mem_push.mpr (.inl (pre old)))
-      cases Except.ok.inj h
-      rintro (rfl|old)
-      · exact Array.mem_push.mpr (.inr at_.symm)
-      · exact Array.mem_push.mpr (.inl (remains old))
-    · cases Except.ok.inj h
-      rintro (rfl|old)
-      · exact Array.mem_push.mpr (.inr at_.symm)
-      · exact Array.mem_push.mpr (.inl old)
+  cases StagedResults.origin ok with
+  | unchanged => exact Kept.refl _
+  | staged _ _ first =>
+    refine ⟨rfl,fun row mem plain => ⟨row,?_,rfl⟩⟩
+    apply Array.mem_toArray.mpr
+    have tail : row ∈ d.body.toList.drop 1 := by
+      have hit := Array.mem_toList.mpr mem
+      rw [←Array.getElem?_toList] at first
+      cases ls : d.body.toList with
+      | nil => simp [ls] at hit
+      | cons hd rest =>
+        rw [ls] at hit first
+        rcases List.mem_cons.mp hit with rfl|later
+        · have eq := plain.head
+          have words : row.words = ["stage","results"] := Option.some.inj first
+          rw [words] at eq
+          simp at eq
+        · exact later
+    exact List.mem_flatMap.mpr ⟨row,tail,by unfold StagedResults.publish; split <;> simp⟩
 
 theorem copies (ok : ValueInputs.copyInputs d names = .ok out) : Kept d out := by
-  obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
-  cases Except.ok.inj ok
+  obtain ⟨_,_,_,rfl⟩ := ValueInputs.copy_origin ok
   exact ⟨rfl,fun row mem _ => ⟨row,Array.mem_append.mpr (.inr mem),rfl⟩⟩
 
 theorem generated (ok : ValueInputs.addGenerated d names = .ok out) : Kept d out := by

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 import Vive.Compiler.Correspondence.Framed.CallLocations
-import Vive.Compiler.Correspondence.Lifetimes
+import Vive.Compiler.Correspondence.Frame.Availability
 
 /-! Follow one operand of a written return tuple through evaluation
     and publication to its named result on the selected exit. -/
@@ -27,12 +27,10 @@ def published (c : Capture) (last : Nat) : Lifetime := ⟨c.held,.reg c.storage,
 def outward (c : Capture) (last : Nat) : Lifetime := ⟨.reg c.storage,.reg c.destination,last-c.offset,last⟩
 
 def resolve (s : Frame.Script) (x : ReturnedPlace) : Result Capture := do
-  let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)
   let staged := s.frame.stagedResults
   let offset := (staged.findIdx? (· == x.destination)).elim 0 (staged.length - ·)
-  let actual := Check.OperandScope.ofProc s.frame
-  return ⟨← operand s x.place,← operand s x.saved,← actual.index x.destination,← scope.index x.destination,offset,
-          ← lookup s x.readAt,← lookup s x.commitAt⟩
+  return ⟨← operand s x.place,← operand s x.saved,← s.publicSlots.get.val.index x.destination,
+          ← s.operands.get.val.index x.destination,offset,← lookup s x.readAt,← lookup s x.commitAt⟩
 
 theorem resolve_source {s : Frame.Script} (got : resolve s x = .ok c) :
     operand s x.place = .ok c.value ∧ lookup s x.readAt = .ok c.readAt ∧ lookup s x.commitAt = .ok c.commitAt := by
@@ -59,15 +57,16 @@ abbrev Valid (c : Capture) (p : Frame.Order.Program) (q : CheckedProc) (last : N
 def Checked (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace) : Prop :=
   ∃ c, resolve s.script x = .ok c ∧ named q ok x.destination c.destination ∧ c.Valid s q last
 
-def certify (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace) :
-    Result (PLift (Checked s q ok last x)) := do
+def certify (s : Frame.Order.Program) (q : CheckedProc) (ok : Bool) (last : Nat) (x : ReturnedPlace)
+    (checks : Lifetime.Checks s q := .prepare s q) : Result (PLift (Checked s q ok last x)) := do
+  letI (r : Lifetime) : Decidable (r.Available s q) := checks.available r
   match found : resolve s.script x with
   | .error e => throw e
   | .ok c =>
     if h : named q ok x.destination c.destination then
       if a : c.evaluated.Available s q then
         if b : (c.published last).Available s q ∧ (c.outward last).Available s q then
-          return ⟨⟨c,found,h,a,b⟩⟩
+          return ⟨c,found,h,a,b⟩
         else throw s!"publication of '{x.destination}' is not preserved to return"
       else throw s!"operand of '{x.destination}' may change before publication"
     else throw s!"'{x.destination}' is not a named output"

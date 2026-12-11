@@ -9,7 +9,7 @@ open Vive.Surface.Frame.Logical.Direct (consume separator afterDefault? bodyMark
 abbrev Context := Vive.Surface.Frame.Logical.Direct.Group
 
 def Boundary (st : Context) (prior t next : Token) :=
-  st.nesting = st.level ∧ prior.endColumn < t.column ∧ prior.text ∉ [":","&","@",".","|"] ∧
+  st.nesting = st.level ∧ prior.endColumn < t.column ∧ prior.text ∉ [":","=","&","@",".","|"] ∧
     ((st.closed ∧ (Grammar.Lexical.Name t.text (!st.inputs) ∨ t.text = "?" ∨ t.text = "..")) ∨
       (st.kind == .bare ∧ st.names ∧ (t.text ∈ ["edit","val","take","?","..","&"] ∨
         (Grammar.Lexical.Name t.text (!st.inputs) ∧ next.text ∈ ["(", "[", "."]))))
@@ -19,11 +19,13 @@ theorem separator_iff : separator st prior t next ↔ Boundary st prior t next :
 
 def AfterLiteral (ts : Array Token) (i : Nat) (word : String) : Prop :=
   let j := i + if ts[i+1]?.any (·.text == "-") then 2 else 1
-  ts[j]?.any (·.text.front.isDigit) ∧ ts[j+1]?.map (·.text) = some word
+  if ts[j]?.any (·.text.front.isDigit) then ts[j+1]?.map (·.text) = some word
+  else ts[i+2]?.any (·.text == ".") ∧
+    ts[i+1]?.any (fun t => (Vive.Surface.Intrinsic.integer? t.text).isSome) ∧ ts[i+4]?.map (·.text) = some word
 
 theorem afterDefault_iff {word : String} : afterDefault? ts i = some word ↔ AfterLiteral ts i word := by
   simp only [afterDefault?,AfterLiteral]
-  split <;> simp_all
+  split <;> split <;> simp_all [and_assoc]
 
 def InputLiteral (ts : Array Token) (i : Nat) :=
   ∃ w, AfterLiteral ts i w ∧ (w ∈ ["->","!",",","?","..","=","=>","<eof>"] ∨ Grammar.Lexical.Name w false)
@@ -33,16 +35,57 @@ theorem inputLiteral_iff : Vive.Surface.Frame.Logical.Direct.inputInitializer ts
   simp only [←afterDefault_iff]
   cases afterDefault? ts i <;> simp [Vive.Surface.Frame.Logical.Direct.endInputs,Grammar.Lexical.name_iff,or_assoc]
 
+open Vive.Surface.Frame.Logical (bodyMarker? bareInputs)
+open Vive.Surface.Frame.Logical.Direct (firstMarker? nesting endInputs)
+
+def ResultLiteral (ts : Array Token) (i : Nat) :=
+  ∃ w, AfterLiteral ts i w ∧ w ∈ ["!","=","=>"]
+
+/-- A binding stops at the first outer marker after its inputs.
+    An inline procedure can also default a trailing result group. -/
+def BodyMark (ts : Array Token) (results inputs : Bool) (i d : Nat) (word : String) :=
+  let marker := if inputs then ¬InputLiteral ts i else results → ¬ResultLiteral ts i
+  d = 0 ∧ (word = "=>" ∨ word = "=" ∧ marker)
+
+theorem marker_iff : (d == 0 && bodyMarker ts i w r b) ↔ BodyMark ts r b i d w := by
+  cases b <;> simp [bodyMarker,BodyMark,←inputLiteral_iff]
+  cases r <;> simp [Vive.Surface.Frame.Logical.bodyMarkers,ResultLiteral,←afterDefault_iff]
+  cases afterDefault? ts i <;> simp
+
+inductive FirstMarker (ts : Array Token) (r : Bool) : Bool → Nat → Nat → Nat → Prop
+  | here (h : i < ts.size) (hit : BodyMark ts r b i d ts[i].text) : FirstMarker ts r b i d i
+  | next (h : i < ts.size) (skip : ¬BodyMark ts r b i d ts[i].text)
+      (tail : FirstMarker ts r (b && !(d == 0 && endInputs ts[i].text)) (i+1) (nesting d ts[i].text) j) :
+      FirstMarker ts r b i d j
+
+private theorem found (h : firstMarker? ts r b i d = some j) : FirstMarker ts r b i d j := by
+  rw [firstMarker?] at h
+  split at h
+  · rename_i f
+    dsimp only at h
+    split at h
+    · rename_i hit
+      cases Option.some.inj h
+      exact .here f (marker_iff.mp hit)
+    · rename_i skip
+      exact .next f (mt marker_iff.mpr skip) (found h)
+  · cases h
+termination_by ts.size - i
+
+private theorem located (h : FirstMarker ts r b i d j) : firstMarker? ts r b i d = some j := by
+  induction h with
+  | here f hit => rw [firstMarker?]; simp only [f,↓reduceDIte,marker_iff,hit,↓reduceIte]
+  | next f skip _ ih => rw [firstMarker?]; simp only [f,↓reduceDIte,marker_iff,skip,↓reduceIte,ih]
+
+theorem bodyMarker_iff : bodyMarker? ts r = some i ↔ FirstMarker ts r (bareInputs ts) 0 0 i :=
+  ⟨found,located⟩
+
 def End (st : Context) (ts : Array Token) (i : Nat) (t : Token) :=
-  let initializer := if st.inputs && (st.names || st.closed) then ¬InputLiteral ts i
-    else st.inputs ∨ ¬AfterLiteral ts i "!"
-  st.nesting = 0 ∧
-    ((t.text = "=>" ∨ (t.text = "=" ∧ initializer)) ∨
-      (st.inputs ∧ t.text ∈ ["->","!"]))
+  BodyMark ts (!st.inputs) (st.inputs && (st.names || st.closed)) i st.nesting t.text ∨
+    (st.nesting = 0 ∧ st.inputs ∧ t.text ∈ ["->","!"])
 
 theorem completes_iff : completes st ts i t.text ↔ End st ts i t := by
-  unfold completes bodyMarker End
-  split <;> simp_all [Vive.Surface.Frame.Logical.Direct.endInputs,afterDefault_iff,←inputLiteral_iff]
+  simp [completes,End,←marker_iff,endInputs,and_or_left]
 
 inductive Grouping (ts : Array Token) : Nat → Context → List Token → Nat → Prop
   | end_ (last : ts.size ≤ i+1) : Grouping ts i st [] i

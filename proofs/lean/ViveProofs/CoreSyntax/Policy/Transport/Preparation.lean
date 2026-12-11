@@ -7,6 +7,14 @@ import ViveProofs.CoreSyntax.Policy.Transport.History
 namespace ViveProofs.CoreSyntax.Policy.Transport
 open Vive.Core Check Elaboration
 
+structure Prepared (b : Check.Elaboration.Body) (pc : Nat) (src : Line) (op : Op) (edge : Check.Continuation) : Prop where
+  written : ∃ line, b.decl.body[pc]? = some line ∧ Written src line edge
+  plan : b.callAt pc = some (op,edge)
+
+theorem Prepared.row (h : Prepared b pc src op edge) : ∃ line, b.decl.body[pc]? = some line ∧ metadata line = metadata src := by
+  obtain ⟨ln,hit,proof⟩ := h.written
+  exact ⟨ln,hit,proof.notes⟩
+
 private theorem normalized (d : Proc) (b : PlaceOperands.Builder) {rows : Array Line} {i : Nat}
     (hit : rows[i]? = some ln) (content : ln.content = .invoke inv) :
     (PlaceOperands.finish d b rows).decl.body[i]? = some ln := by
@@ -32,7 +40,7 @@ private theorem recorded (seen : Recorded (stream b) i src op edge) :
     exact ⟨row,normalized _ _ hit call_,same⟩
   · simpa [Body.callAt,stream,Nat.add_sub_cancel_left] using plan
 
-def Offset (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+def Offset (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (matches_ : MatchResults) (pc i : Nat) :=
   ∃ b starts j, prepareLines p scope methods d matches_.names = .ok (b,starts) ∧
     Span starts b.lines.size pc j ∧ i = b.initializers.size + j

@@ -73,7 +73,7 @@ def instruction (op : Op) (s : Slots) (out : Effect) : List Mark :=
 theorem dropWord (has : readArg s (.reg i) = .ok w)
     (step : Interleaving.CallTree.Change policy decl s m (.drop i) out) :
     out = ⟨true,s.set! i none,m⟩ ∧ instruction (.drop i) s out = [] := by
-  refine ⟨?_,by simp [instruction,Interleaving.CallTree.portable,has]; rfl⟩
+  refine ⟨?_,by dsimp only [instruction]; rw [has]; rfl⟩
   obtain ⟨val,where_,check⟩ := Result.bind_ok has
   cases val <;> try contradiction
   cases step with
@@ -91,7 +91,8 @@ def observe : Observe Mark where
 
 theorem quiet : Interleaving.CallTree.Quiet observe := by
   intro op slots m out h
-  simp [observe,instruction,h]
+  dsimp only [observe,instruction]
+  rw [if_pos h]
 
 abbrev run (d : Driver σ) (p) (policy) (q) (args) := Eval observe d p policy (Machine.frame q args)
 abbrev port (d : Driver σ) := Interleaving.CallTree.port d observe

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Supply
 import Vive.Compiler.Correspondence.Lexical.Publication
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Preparation
 
 /-! Describe the argument at each position of a windowed call. A
     direct argument supplies its original value. A byte window
@@ -92,14 +92,14 @@ theorem tie.prepared {ins : List Nat} {i j : Nat} (key : ins[j]? = some i) (h : 
         actual[w.position]! = some (.byteView child) ∧ WindowSlice s w v child) :
     actual[j]? = some (some a.encode) := by
   by_cases direct : plain ws j
-  · rw [(prepare_plain ran direct).1,List.getElem?_toArray,List.getElem?_map,key]
+  · rw [prepare_actual ran direct key]
     exact congrArg some (occupied (h.1 direct))
   simp [plain] at direct
   obtain ⟨w,mem,eq⟩ := direct
   obtain ⟨p,c,read,slice,rfl⟩ := h.2 w mem eq
   obtain ⟨p',c',parent,child,window_⟩ := narrow w mem
   have root : ins[w.position]! = i := by simp [List.getElem!_eq_getElem?_getD,eq,key]
-  rw [root,view_slot read] at parent
+  rw [root,readByteView_iff.mp read] at parent
   cases Value.byteView.inj (Option.some.inj parent)
   cases child_unique slice window_
   rw [eq] at child

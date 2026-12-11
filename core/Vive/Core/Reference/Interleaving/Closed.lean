@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.Balance
 
 namespace Vive.Core.Reference.Interleaving.Hosted
@@ -15,27 +16,16 @@ theorem ordinaryVisit (step : Scheduler.step p cfg policy tick w t = .ok (next,v
   | active a =>
     change Scheduler.active p cfg policy a w = _ at step
     change select driver p cfg policy (fun _ => true) a (w,host) = _
-    simp only [select,Bool.not_true,Bool.and_false,Bool.false_eq_true,if_false,advance,observe]
-    split <;> simp_all [Except.map]
+    rw [select_permitted (fun _ _ _ _ => rfl)]
+    exact Invocation.ordinary step
   | returned => cases step; rfl
   | joining a site cut l r il ir =>
-    rw [Scheduler.step,Scheduler.visit.eq_def] at step
-    rw [Hosted.step,Scheduler.visit.eq_def]
-    dsimp only at step ⊢
-    split at step
-    · cases step; rfl
-    · cases step; rfl
-    · obtain ⟨_,joined,done⟩ := Result.bind_ok step
-      cases done
-      simp [joined,bind,Except.bind,pure,Except.pure]
-    · split at step
-      all_goals try split at step
-      all_goals
-        obtain ⟨⟨_,_⟩,call,done⟩ := Result.bind_ok step
-        cases done
-        first | have next := il call | have next := ir call
-        unfold Hosted.step at next
-        simp_all [bind,Except.bind,pure,Except.pure]
+    cases join_step step with
+    | faultLeft => exact JoinStep.runs .faultLeft
+    | faultRight first => exact JoinStep.runs (.faultRight first)
+    | joined grants => exact JoinStep.runs (.joined grants)
+    | left chosen child => exact JoinStep.runs (.left chosen (il child))
+    | right chosen child => exact JoinStep.runs (.right chosen (ir child))
 
 theorem ordinarySchedule (ran : Schedule.run p cfg policy task w ticks = .ok (after,v)) :
     run driver p cfg policy task (w,host) ticks = .ok (after,v,host) := by
@@ -68,7 +58,7 @@ theorem execute {c : Certificate source p name} (typed : Composition.Inputs p.re
       Balance (fun a => a.frame args) m (fun a => a.frame slots) out.memory := by
   have observed := Schedule.executed ran
   let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
-  let boot := Scheduler.privateBanks {protocols := g.shared,memory := m} (System.initial args.size).toArray c.proc.decl.locals.length
+  let boot := Scheduler.rootBanks c.proc args g m
   change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.proc args boot.1) boot.2 ticks =
     .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
   obtain ⟨_,_,_,done,equal⟩ := observed

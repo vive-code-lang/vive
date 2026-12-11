@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.Naming.Availability.Needs
-import ViveProofs.Optimization.Naming.Availability.Disjoint
+import ViveProofs.Optimization.Naming.Availability.Frames
+import ViveProofs.Optimization.Naming.Roles
 import Vive.Core.Typing.Delta.Plain
 import ViveProofs.Typing.Producer.Allocated
 

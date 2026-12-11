@@ -28,7 +28,7 @@ private def path (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
 
 private theorem forward (p : path ids i x) (q : path ids i y) : x = y := by
   cases x <;> cases y
-  · exact congrArg Sum.inl (once p.2 p.1 q.1)
+  · exact congrArg Sum.inl (Analysis.ListCounts.distinct_position p.2 p.1 q.1)
   · exact (q.2 (List.mem_of_getElem? p.1)).elim
   · exact (p.2 (List.mem_of_getElem? q.1)).elim
   · exact congrArg Sum.inr (p.1.trans q.1.symm)
@@ -48,7 +48,7 @@ theorem dispatch (grant : Grants ids req wait) (unique : Singular ss ids) (width
     have member := List.mem_of_getElem? actual
     have room := width i member
     have previous : rs[i]? = some r := by
-      rw [Range.gather_actual actual,getElem!_pos rs i room] at bank
+      rw [gatherArgs_slot actual,getElem!_pos rs i room] at bank
       rw [getElem?_pos rs i room]; exact bank
     have grow := passed _ _ actual
     have obtain_ : ids.Nodup := by

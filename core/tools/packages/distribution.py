@@ -1,10 +1,12 @@
 """Portable interfaces and opt-in checked bodies beside target-specific native objects."""
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass
 from io import BytesIO
 import json
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
+import zlib
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,8 +20,20 @@ class ArchivedWorker:
         return self.spec["calls"]
 
 
+@contextmanager
+def open_archive(path):
+    try:
+        with ZipFile(path) as archive:
+            yield archive
+    except (BadZipFile, zlib.error, KeyError, json.JSONDecodeError, UnicodeDecodeError) as error:
+        raise ValueError(
+            f"Cannot read compiled package {path}. Repack it from source with "
+            f"`vive package pack DIR -o NAME.vpkg` or obtain another copy.\n{error}"
+        ) from error
+
+
 def metadata(path):
-    with ZipFile(path) as archive:
+    with open_archive(path) as archive:
         info = json.loads(archive.read("package.json"))
         if info.get("format") != "vive-core-package-1":
             raise ValueError(f"{path} uses an unsupported Core package format")
@@ -27,7 +41,7 @@ def metadata(path):
 
 
 def read(path):
-    with ZipFile(path) as archive:
+    with open_archive(path) as archive:
         info = json.loads(archive.read("package.json"))
         image = json.loads(archive.read("interface.json"))
         names = set(archive.namelist())
@@ -39,7 +53,7 @@ def read(path):
         return info, image
 
 
-def assemble(project, objects, body_names, *, summaries, target, sources, data, source_members):
+def assemble(project, objects, requested, *, summaries, target, sources, data, source_members):
     pkg = project.packages[-1]
     images = [project.images.header(p) for p in project.packages]
     unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
@@ -56,6 +70,10 @@ def assemble(project, objects, body_names, *, summaries, target, sources, data, 
         unit["logical"] = logical
         unit["clientSignatures"] = {n:s for image in images for n,s in image.get("clientSignatures",{}).items()}
         unit["entryRanges"] = {n:r for image in images for n,r in image.get("entryRanges",{}).items()}
+    # Downstream table evaluation can call separately compiled helpers.
+    index = project.call_index
+    body_names = index.reachable(index.tables).union(requested)
+    missing = requested.keys() - {"*"}
     effects, body_keys = {}, {}
     members = (row for p in project.packages for row in project.images.members(p))
     for i, (member, key) in enumerate(members):
@@ -69,7 +87,13 @@ def assemble(project, objects, body_names, *, summaries, target, sources, data, 
         required = symbol not in objects or d["params"] or d.get("tabulate") or d.get("byteMap")
         if key and (required or "*" in body_names or d["name"] in body_names):
             body_keys[i] = key
+            missing.discard(d["name"])
         unit["members"].append(member)
+    if missing:
+        names = ", ".join(sorted(requested[n] for n in missing))
+        raise ValueError(f"No checked body for {names}. Use --body MODULE.MEMBER for a module export. "
+                         "List public names with 'vive package signature ROOT'. "
+                         "An archive dependency must already include the body.")
     info = dict(format="vive-core-package-1", name=pkg.name, version=pkg.version, features=list(pkg.features),
                 target=target, revision=sources[-1]["revision"], sources=sources, objects={})
     if source_members:
@@ -104,7 +128,7 @@ def assemble(project, objects, body_names, *, summaries, target, sources, data, 
 def payloads(path, entries):
     """Stream selected records through a single ZIP directory read."""
     if entries:
-        with ZipFile(path) as archive:
+        with open_archive(path) as archive:
             for name, member in entries.items():
                 yield name, archive.read(member)
 
@@ -122,7 +146,7 @@ def install(installed, package):
     target, rows = package.archive["target"], package.archive["objects"]
     shared = {n: installed[n] for n in rows if n in installed}
     if shared:
-        with ZipFile(package.path) as archive:
+        with open_archive(package.path) as archive:
             for name, payload in objects(shared):
                 if shared[name].target != target or payload != archive.read(rows[name]["path"]):
                     raise ValueError(f"conflicting prebuilt workers for {name}")

@@ -19,9 +19,9 @@ fn py_positional args kw count
 
 # Work on a private copy. Retain a matching value before removing its key.
 # A dictionary comparison may run Python and reenter the caller.
-fn py_args_copy kw -> :PyRef = py_adopt(copy_keywords(kw)?)?
+fn py_args_copy kw -> PyRef = py_adopt(copy_keywords(kw)?)?
 
-private fn match_name kw duplicate remove, name:bytes -> :PyRef
+private fn match_name kw duplicate remove, name:bytes -> PyRef
   Hold key py_text(name)?
   raw = lookup(kw key)?
   if !raw
@@ -32,14 +32,14 @@ private fn match_name kw duplicate remove, name:bytes -> :PyRef
   if remove then remove_key(kw key)?
   return move value
 
-fn py_args_consume kw duplicate, name:bytes -> :PyRef
+fn py_args_consume kw duplicate, name:bytes -> PyRef
   if !py_keywords_count(kw)? return py_adopt()?
   return match_name(kw duplicate 1 name)?
 
 # String subclasses can run Python on comparison. Match those on a
 # private copy, with each lookup and removal in declaration order.
 private mobile record PyKeywords copy:PyRef cursor skips:word read remaining:word
-fn py_keywords kw -> :PyKeywords
+fn py_keywords kw -> PyKeywords
   count = if kw then py_keywords_count(kw)? else 0
   cursor = 0
   for i in ..count
@@ -50,7 +50,7 @@ fn py_keywords kw -> :PyKeywords
 # Each parameter name is unique. With exact strings, advance to the
 # match without making a Python key. Allow one traversal's worth of
 # misses across the entire call, then switch to dictionary lookup.
-fn PyKeywords_bind edit keys:PyKeywords, kw duplicate, name:bytes -> :PyRef
+fn PyKeywords_bind edit keys:PyKeywords, kw duplicate, name:bytes -> PyRef
   if keys.copy.handle
     using on fail matched := py_args_consume(keys.copy.handle duplicate name)?
     keys.remaining = py_keywords_count(keys.copy.handle)?

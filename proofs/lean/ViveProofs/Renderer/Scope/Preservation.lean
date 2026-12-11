@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Scope.Frames
 import ViveProofs.Renderer.Scope.Actions
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Worker.Body
 
 /-! Enlarging the frame of a worker whose control and accesses stay
     in the original frame preserves its execution at every budget. -/

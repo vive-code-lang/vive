@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Ordinals
+import ViveProofs.Lists
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
@@ -8,20 +9,8 @@ open Vive.Core.Result (bind_ok)
 open Vive.Surface (Token Site)
 
 theorem perm_of_subset {xs ys : List α} (distinct : xs.Nodup) (sub : xs ⊆ ys)
-    (size : xs.length = ys.length) : xs.Perm ys := by
-  induction xs generalizing ys with
-  | nil => cases ys <;> simp_all
-  | cons x tail ih =>
-    obtain ⟨left,right,rfl⟩ := List.append_of_mem (sub (List.mem_cons_self ..))
-    have incl : tail ⊆ left ++ right := by
-      intro a mem
-      have other : a ≠ x := fun eq => (List.nodup_cons.mp distinct).1 (eq ▸ mem)
-      have present := sub (List.mem_cons_of_mem x mem)
-      simpa [other] using present
-    have length : tail.length = (left ++ right).length := by
-      simp only [List.length_append,List.length_cons] at size ⊢
-      omega
-    exact ((ih (List.nodup_cons.mp distinct).2 incl length).cons x).trans List.perm_middle.symm
+    (size : xs.length = ys.length) : xs.Perm ys :=
+  Lists.perm_of_bounded_subset distinct sub (Nat.le_of_eq size.symm)
 
 private theorem fold_bounds {ys : List Nat} (a : Nat) (mem : j ∈ a :: ys) :
     ys.foldl min a ≤ j ∧ j ≤ ys.foldl max a := by

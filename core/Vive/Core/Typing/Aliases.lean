@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.SlotCounts
 import Vive.Core.Typing.Operands
 import Vive.Core.ValueInputs
 
@@ -6,13 +7,15 @@ import Vive.Core.ValueInputs
     can have different byte ranges and still alias one auxiliary bank. -/
 namespace Vive.Core.Typing
 
+attribute [local instance] decideDistinct
+
 abbrev Input := String × Nat
 abbrev Shared := Std.HashSet Input
 
 def repeated : Instr → List Input
   | .step (.call n _ xs _) .. =>
-    if xs.Nodup then [] else xs.zipIdx.filterMap fun (i,j) =>
-      if xs.count i > 1 then some (n,j) else none
+    if xs.Nodup then [] else withRepeatedSlots 0 xs fun shared =>
+      xs.zipIdx.filterMap fun (i,j) => if shared i then some (n,j) else none
   | _ => []
 
 def forwards (pos : Nat) : Instr → List Input

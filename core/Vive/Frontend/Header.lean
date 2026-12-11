@@ -1,23 +1,24 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.NameIndex
+import Vive.Source.Signature.ResultTypes
 import Vive.Frontend.Capabilities
-import Vive.Core.Aliases
+import Vive.Core.TypeSyntax
 import Vive.Core.Check.CallAccess
 import Vive.Core.Foreign.Parameters
 
 /-! Resolve the physical inputs and both exit contracts of a procedure. -/
 namespace Vive.Frontend.Header
 open Vive.Core
+open Vive.Source (splitFields hasMarker)
 open Vive.SourceSlots (identifier)
 
 abbrev Resolve := List String → String → Result Ty
 
 def annotation (name spelling : String) : Result (String × Option (LoanOrigin String)) :=
-  match spelling.splitOn "@" with
+  match splitFields spelling '@' with
   | [ty] => pure (ty, none)
-  | [ty, roots] => match roots.splitOn "&" with
+  | [ty, roots] => match splitFields roots '&' with
     | [names] => do
-      let first :: rest ← (names.splitOn "|").mapM identifier | throw "expected a borrow source"
+      let first :: rest ← (splitFields names '|').mapM identifier | throw "expected a borrow source"
       pure (ty, some (LoanOrigin.choices first rest ()))
     | [a,b] => do pure (ty, some (.product (← identifier a) (← identifier b)))
     | _ => throw "a paired position requires two view names"
@@ -29,19 +30,27 @@ def slotType (resolve : Resolve) (params : List String) (location name spelling 
   return { name, ty := ← resolve params spelling, live, origins, location := some location }
 
 def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
-  let [raw, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
+  let [raw, spelling] := splitFields token ':' | throw s!"expected name:type, got '{token}'"
   let (name, vacant) ← SourceSlots.storageSlotName raw
   slotType resolve params location name spelling (!vacant)
 
-def argument (resolve : Resolve) (params : List String) (loc : String)
-    (signature : Source.Signature) (edits : Std.HashSet String) (formal : Source.Formal) : Result Slot := do
-  let type := formal.type <|> signature.resultType formal.name
-  let spelling := type.getD "word"
-  let binding := if edits.contains formal.name then some (FormalBinding.edit formal.name) else none
+def editBinding (f : Source.Formal) : Result (Option FormalBinding) :=
+  if f.mode != .edit then .ok none
+  else if f.live then .ok (some (.edit f.name))
+  else .error s!"edit input '{f.name}' must be live"
+
+@[inline] def argument (resolve : Resolve) (params : List String) (loc : String)
+    (typeOf : Source.Formal → Option String) (formal : Source.Formal) : Result Slot := do
+  let spelling := (typeOf formal).getD "word"
+  let binding ← editBinding formal
   return {(← slotType resolve params loc formal.name spelling formal.live) with brand := formal.brand, binding}
 
+def arguments (resolve : Resolve) (params : List String) (loc : String)
+    (signature : Source.Signature) : Result (List Slot) :=
+  signature.withTypes fun typeOf => signature.formals.mapM (argument resolve params loc typeOf)
+
 def exitSlot (token : String) : Result (String × Option String) :=
-  match token.splitOn ":" with
+  match splitFields token ':' with
   | [name] => pure (name, none)
   | [name, type] => pure (name, some type)
   | _ => throw s!"invalid exit slot '{token}'"
@@ -72,14 +81,14 @@ def exitNames (resolve : Resolve) (params : List String) (find : Lookup)
 where
   collect : List String → Std.HashSet String → List String → Result (List String)
     | [], _, names => pure names.reverse
-    | token :: more, mentioned, names => do
-      if token.startsWith "@" then return ← collect more mentioned names
-      let (name, kind) ← exitSlot token
-      let some arg := find name | throw s!"unknown exit slot '{name}'"
-      let (present, mentioned) := mentioned.containsThenInsert name
-      if present then throw s!"duplicate exit slot '{name}'"
-      let live ← liveOnExit resolve params exit token name kind arg
-      collect more mentioned (if live then name :: names else names)
+    | token :: more, mentioned, names =>
+      if hasMarker token '@' then collect more mentioned names else do
+        let (name, kind) ← exitSlot token
+        let some arg := find name | throw s!"unknown exit slot '{name}'"
+        let (present, mentioned) := mentioned.containsThenInsert name
+        if present then throw s!"duplicate exit slot '{name}'"
+        let live ← liveOnExit resolve params exit token name kind arg
+        collect more mentioned (if live then name :: names else names)
 
 /-- Resolve declared input names before testing literal ranges. A lifted
     closure may append captures after the defaulted inputs. -/
@@ -125,9 +134,8 @@ private def resultLender? (logical : Source.LogicalCall) (receiver? : Option Str
   if let some receiver := receiver? then
     return fun slot => (Foreign.receiverLoan? (slot.ty,slot.methodMode)).map fun _ => receiver
   let taken := Std.HashSet.ofList logical.consumed
-  let edits := Std.HashSet.ofList logical.edits
   let retained := args.filter (fun x => x.live && !taken.contains x.name)
-  let owners := retained.any fun x => x.origins.isNone && edits.contains x.name && (x.ty matches .named ..)
+  let owners := retained.any fun x => x.origins.isNone && (x.binding matches some (.edit _)) && (x.ty matches .named ..)
   let source ← loanSource? (retained.filter (·.ty.isLoanResult))
   return fun slot => if owners && slot.ty.isWindow then none else source slot.ty
 
@@ -144,12 +152,13 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
     (isPrivate : Bool) (signature : Source.Signature) : Result Proc := do
   let declaration ← declaredProc name
   let params := declaration.params
-  let edits := Std.HashSet.ofList ((signature.logical.map (·.edits)).getD [])
-  let args ← signature.formals.mapM (argument resolve params loc signature edits)
+  let args ← arguments resolve params loc signature
   let find ← byName args
   checkDefaults signature find
   let yes ← exitNames resolve params find signature.entry signature.ok
-  let no ← exitNames resolve params find signature.entry signature.err
+  let refusal := if signature.err = signature.ok then Except.ok yes
+    else exitNames resolve params find signature.entry signature.err
+  let no ← refusal
   let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)
   let capabilities ← Frontend.parseCapabilities imports signature
   return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,

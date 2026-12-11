@@ -43,70 +43,85 @@ inductive Rule (root : String) (all : List (Member p u)) (f : Member p u) (pc : 
   | call {site : C.Objects.Group.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args ws y n) (safe : pass.permits pc) :
       Rule root all f pc (.step (.call g.key.1 [] args ws) y n) (.call site g.worker.signed)
 
-private def ordinary (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
-    (plan : ViewC.Group.AccessPlan p root f.proc)
-    (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule root all f pc ins body)) :=
+/-- Reuse one slot layout and the same group requirements at every
+    site. The rules still refer to the member's declared scope. -/
+private structure Frame (root : String) (all : List (Member p u)) (f : Member p u) where
+  scope : Machine.Scope
+  exact : scope = f.scope (alignments all)
+  analysis : Machine.Analysis f.proc
+  plan : ViewC.Group.AccessPlan p root f.proc
+
+private def Frame.retention (frame : Frame root all f) (pc : Nat) (i : Instr) : Decidable (retains all f pc i) :=
+  decidable_of_iff (flow f.anchors pc i ∧ Partition.retains frame.scope f.aliases pc i)
+    (by simp only [frame.exact,retains])
+
+private def ordinary (frame : Frame root all f) (pc : Nat) (ins : Instr) (body : Statement) :
+    Result (PLift (Rule root all f pc ins body)) :=
+  letI := frame.retention
   match body,ins with
   | .atom (.fragment frag),.step (.divmod q r a b) y n =>
     if h : retains all f pc (.step (.divmod q r a b) y n) ∧ freeAt f pc (some q) ∧ freeAt f pc (some r) then
-      match division plan.stored pc (f.scope (alignments all)) q r a b y n frag with
-      | some valid => .ok ⟨.divides valid.down h.1 h.2.1 h.2.2⟩
+      match division frame.plan.stored pc frame.scope q r a b y n frag with
+      | some valid => .ok ⟨.divides (frame.exact ▸ valid.down) h.1 h.2.1 h.2.2⟩
       | none => .error "different division outputs or operands"
     else .error "division could overwrite a borrowed home"
   | .fault,.fault => if ok : f.worker.signed then .ok ⟨.fault ok⟩ else .error "unsigned fault return"
   | .local_ (.sequence t),.step op y n =>
     if h : retains all f pc (.step op y n) ∧ sibling f pc op then
-      match Arrays.inspect f.worker.registry (f.scope (alignments all)) (C.label y) (C.label n) op t with
-      | some ok => .ok ⟨.array h.1 h.2 ok.down⟩
+      match Arrays.inspect f.worker.registry frame.scope (C.label y) (C.label n) op t with
+      | some ok => .ok ⟨.array h.1 h.2 (frame.exact ▸ ok.down)⟩
       | none => .error "different array extent or element"
     else .error "array access could overwrite a borrowed home"
   | .local_ b,.step op y n =>
     if next : retains all f pc (.step op y n) then
-      match Locals.inspect (f.scope (alignments all)) (C.label y) (C.label n) op b with
-      | some ok => .ok ⟨.access ok.down next⟩
+      match Locals.inspect frame.scope (C.label y) (C.label n) op b with
+      | some ok => .ok ⟨.access (frame.exact ▸ ok.down) next⟩
       | none => .error "C aggregate access differs from the source"
     else .error "missing local pointer provenance"
   | .atom (.packed t),.step op y n =>
-    if ok : permitted plan (f.scope (alignments all)) pc t y n op ∧ retains all f pc (.step op y n) then
-      .ok ⟨.packed plan ok.1 ok.2⟩
+    if ok : permitted frame.plan frame.scope pc t y n op ∧ retains all f pc (.step op y n) then
+      .ok ⟨.packed frame.plan (frame.exact ▸ ok.1) ok.2⟩
     else .error "different packed access or missing extent proof"
   | .atom b,i =>
     if next : retains all f pc i then
-      match Machine.rule analysis pc (f.scope (alignments all)) i b with
-      | some ok => .ok ⟨.atom next ok.down⟩
+      match Machine.rule frame.analysis pc frame.scope i b with
+      | some ok => .ok ⟨.atom next (frame.exact ▸ ok.down)⟩
       | none => .error "C instruction differs from the source"
     else .error "missing local pointer provenance"
   | .call site mode,.step (.call name [] args ws) y n =>
     match found : all.find? (·.key == (name,site.symbol)) with
     | none => .error s!"missing callee {site.symbol}"
     | some g => do
-      let pass ← edge f g (alignments all) site args ws y n
+      let pass ← edge f g frame.scope.alignments site args ws y n
       have eq : g.key = (name,site.symbol) := by simpa using List.find?_some found
       have id : g.key.1 = name := congrArg Prod.fst eq
       if safe : pass.permits pc then
-        if sign : g.worker.signed = mode then return ⟨sign ▸ id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass safe⟩
+        if sign : g.worker.signed = mode then
+          return ⟨by
+            obtain ⟨_,rfl,_,_⟩ := frame
+            exact sign ▸ id ▸ Rule.call g (List.mem_of_find?_eq_some found) pass safe⟩
         else throw "missing or mismatched signed status handler"
       else throw "call could write a borrowed home"
   | _,_ => .error "different call site"
 
-private def simpleRule (all : List (Member p u)) (f : Member p u) (pc : Nat) (op : Core.Op) (y n : Nat) :
+private def simpleRule (frame : Frame root all f) (pc : Nat) (op : Core.Op) (y n : Nat) :
     (body : Statement) → Option (PLift (Rule root all f pc (.step op y n) body))
   | .atom t =>
-    if form : extra (f.scope (alignments all)) y n t op ∧ retains all f pc (.step op y n) then
-      some ⟨.simple form.1 form.2⟩ else none
+    letI := frame.retention
+    if form : extra frame.scope y n t op ∧ retains all f pc (.step op y n) then
+      some ⟨.simple (frame.exact ▸ form.1) form.2⟩ else none
   | _ => none
 
-private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
-    (plan : ViewC.Group.AccessPlan p root f.proc)
-    (pc : Nat) (ins : Instr) (body : Statement) : Result (PLift (Rule root all f pc ins body)) :=
+private def certify (frame : Frame root all f) (pc : Nat) (ins : Instr) (body : Statement) :
+    Result (PLift (Rule root all f pc ins body)) :=
   match ins with
   | .step op y n => do
-    if let some r := simpleRule all f pc op y n body then return r
-    if let some r := Partition.check (f.scope (alignments all)) f.aliases pc (guards f.anchors pc) y op body then
-      if h : guards f.anchors pc ⊆ guards f.anchors y then return ⟨.field r.down h⟩
+    if let some r := simpleRule frame pc op y n body then return r
+    if let some r := Partition.check frame.scope f.aliases pc (guards f.anchors pc) y op body then
+      if h : guards f.anchors pc ⊆ guards f.anchors y then return ⟨.field (frame.exact ▸ r.down) h⟩
       else throw "missing pointer across a partition"
-    ordinary all f analysis plan pc (.step op y n) body
-  | i => ordinary all f analysis plan pc i body
+    ordinary frame pc (.step op y n) body
+  | i => ordinary frame pc i body
 
 def Site (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) :=
   ∃ ins stmt, f.proc.code[pc]? = some ins ∧ C.Objects.Group.lookup f.worker (C.label pc) = some stmt ∧
@@ -115,37 +130,39 @@ def Site (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) :
 def Landing (root : String) (all : List (Member p u)) (f : Member p u) (pc : Nat) :=
   Site root all f pc ∨ f.proc.code[pc]? = some (.ret false) ∧ ∃ plan : ViewC.Group.AccessPlan p root f.proc, excluded plan pc
 
-private def check (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)
-    (plan : ViewC.Group.AccessPlan p root f.proc)
-    (pc : Nat) : Result (PLift (Landing root all f pc)) :=
+private def check (frame : Frame root all f) (pc : Nat) : Result (PLift (Landing root all f pc)) :=
   match a : f.proc.code[pc]?, b : C.Objects.Group.lookup f.worker (C.label pc) with
   | some i,some stmt => do
-    let rule ← (certify all f analysis plan pc i stmt).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
+    let rule ← (certify frame pc i stmt).mapError (fun e => s!"{f.key.1}:{pc}: {e}")
     return ⟨.inl ⟨i,stmt,a,b,rule.down⟩⟩
   | some (.ret false),none =>
-    if h : excluded plan pc then .ok ⟨.inr ⟨a,plan,h⟩⟩
+    if h : excluded frame.plan pc then .ok ⟨.inr ⟨a,frame.plan,h⟩⟩
     else .error s!"{f.key.1}:{pc}: missing reachable refusal"
   | _,_ => .error s!"{f.key.1}:{pc}: unrecognized or missing block"
 
-def positions (q : CheckedProc) :=
-  let bits := q.reachableMask.toOption.getD #[]
+private def livePositions (q : CheckedProc) (bits : Array Bool) :=
   (List.range q.code.size).filter (fun pc => bits[pc]?.getD false)
 
+def positions (q : CheckedProc) := livePositions q (q.reachableMask.toOption.getD #[])
+
 private theorem included (ran : q.reachableMask = .ok bits) (visited : ProcFlow.Visited q.code pc) :
-    pc ∈ positions q := by
+    pc ∈ livePositions q bits := by
   obtain ⟨size,live⟩ := CheckedProc.reachableMask_exact ran
   have at_ := (live pc).mpr visited
   have bound : pc < q.code.size := by rw [←size]; exact (Array.getElem?_eq_some_iff.mp at_).1
-  simp [positions,ran,Except.toOption,at_,bound]
+  simp [livePositions,at_,bound]
 
 def Complete (root : String) (all : List (Member p u)) (f : Member p u) := ∀ pc, ProcFlow.Visited f.proc.code pc → Landing root all f pc
 
-private def certifyBody (ctx : Thunk (ViewC.Group.Extents p root)) (all : List (Member p u)) (f : Member p u) : Result (PLift (Complete root all f)) := do
+private def certifyBody (ctx : ViewC.Group.AccessContext p root) (all : List (Member p u))
+    (req : Machine.Requirements) (same : req = alignments all) (f : Member p u) : Result (PLift (Complete root all f)) := do
   match ran : f.proc.reachableMask with
   | .error why => throw why
-  | .ok _ =>
-    let plan := ViewC.Group.accessPlan ctx (ScalarC.Workers.bounds f.proc)
-    let cases_ ← Certification.all (check all f {} plan) (positions f.proc)
+  | .ok bits =>
+    let plan := ctx.plan (ScalarC.Workers.bounds f.proc)
+    let analysis : Machine.Analysis f.proc := {bounds := plan.stored, gaps := plan.gaps}
+    let frame : Frame root all f := ⟨f.scope req,congrArg f.scope same,analysis,plan⟩
+    let cases_ ← Certification.all (check frame) (livePositions f.proc bits)
     return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
 
 def represented (rs : List Record) := RecordForms rs ∧ Reference.Typed.WordTags rs
@@ -167,8 +184,8 @@ def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Resul
   match first : all.find? (·.key == (root,symbol)) with
   | none => throw "missing root worker"
   | some f =>
-    let ctx := Thunk.mk fun _ => ViewC.Group.extents p root
-    let valid ← Certification.all (certifyBody ctx all) all
+    let ctx := ViewC.Group.accessContext p root
+    let valid ← Certification.all (certifyBody ctx all (alignments all) rfl) all
     return ⟨forms,all,f,List.mem_of_find?_eq_some first,by simpa using List.find?_some first,valid.down⟩
 
 variable (im : Image p root sym u)

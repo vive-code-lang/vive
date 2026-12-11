@@ -1,4 +1,6 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Operands
+import Vive.Core.IR.FieldLookup
 
 /-! Resolve instructions on sparse indexed storage and shared views of its cells. -/
 namespace Vive.Core.Check
@@ -61,9 +63,9 @@ def resolveSparseOp (records : List Record) (d : OperandScope) (words : List Str
     let some r := findDecl? records Record.name n | throw s!"unknown record '{n}'"
     unless r.canOpenAt d.decl.layoutSite && !r.isHostOwned && r.cases.isEmpty do
       throw s!"fields of '{n}' are not accessible here"
-    let some (f,k) := (r.fieldsAt args).zipIdx.find? (·.1.name == field)
+    let some (k,t) := r.fieldType? args field
       | throw s!"unknown field '{field}' of '{n}'"
-    let value ← d.typed item f.ty
+    let value ← d.typed item t
     if table == value then throw "a slot field exchange needs a separate value"
     return .exchangeField table (← w index) k value
   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)

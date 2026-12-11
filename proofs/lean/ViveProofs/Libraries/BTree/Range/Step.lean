@@ -72,7 +72,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     rw [←ticket_eq h] at got
     obtain ⟨_,out,step,held,changed⟩ := Shift.worker (m:=m) (pol:=pol) g.shift ok h b
     have ran : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m true (args v y out b val) m := by
-      apply StructuralKeys.Owned.returns
+      apply Produces.returns
       refine Produces.start g.body (n:=9) (s:=start) ?_ rfl
       refine At.advance (g.body.site 0) (ok:=true) (t:=open_) (after:=m) rfl ?_
       refine testZero (g.body.site 1) (ticket_fits ok.upper false) rfl (fun z => (nz z).elim) (fun _ => ?_)
@@ -88,7 +88,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     simpa [useful,h,pair,Interval.pick,binding,val,ref] using run_
   · have zero_ : (ticket v x false).toUInt64 = 0 := by simp [ticket,Interval.pick,h]
     have ran : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m false (args v x s b none) m := by
-      apply StructuralKeys.Owned.returns
+      apply Produces.returns
       refine Produces.start g.body (n:=9) (s:=start) ?_ rfl
       refine At.advance (g.body.site 0) (ok:=true) (t:=open_) (after:=m) rfl ?_
       refine At.zero (g.body.site 1) _ rfl (fun _ => ?_) (fun no => (no zero_).elim)

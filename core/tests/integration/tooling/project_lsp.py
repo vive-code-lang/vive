@@ -293,6 +293,8 @@ codes Tags
 namespace alpha
 end
 fn plain(x:word) -> y:word = value(x)?
+private fn word_read(x:word) -> y:word = x
+fn observe(x:word) -> y:word = x.read()?
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -310,6 +312,7 @@ fn plain(x:word) -> y:word = value(x)?
         ask(10, "references", "names", 2, 9, context={"includeDeclaration": False}),
         ask(11, "definition", "names", 3, col + len("value(")),
         ask(12, "definition", "names", 18, names.splitlines()[18].index("value(")),
+        ask(14, "definition", "names", 20, names.splitlines()[20].index("read(")),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -328,6 +331,67 @@ fn plain(x:word) -> y:word = value(x)?
         assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("value"))]
         assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
         assert values[12]["range"]["start"] == at(0, 3), values[12]
+        assert values[14]["range"]["start"] == at(19, len("private fn ")), values[14]
+
+    # Header discovery for a manifest root must see its unsaved imports.
+    manifest.write_text('[package]\nname="buffers"\nversion="1"\n'
+                        '[[module]]\nname="app"\ncore=["caller.vive"]\n')
+    (project / "caller.vive").write_text("fn use(x:word) -> word = x\n")
+    use = "fn use(x:word) -> word = plus(x)?"
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1),
+        open_file("fresh", "fn plus(x:word) -> word = x +% 17\n"),
+        open_file("caller", "imports fresh\n" + use + "\n"),
+        ask(2, "definition", "caller", 1, use.index("plus")),
+        message("shutdown", id=3), message("exit"),
+    ]):
+        assert values[2]["uri"] == doc("fresh")["uri"], values[2]
+
+    # Three nominal Rows, two aliases and one type known only through a field.
+    local = "fn add(a:Row, b:source.Row) -> word = a.x +% b.item.x;"
+    caller = "pub fn sum(c:Row, d:q.Row) -> word = add(c,d)? +% source.last(d.item,d.item)?;"
+    files = {
+        "leaf": "pub struct Row { x:word; }",
+        "box": "import leaf as l;\npub record Row { item:l.Row; }\npub fn last(a b:l.Row) -> word = b.x;",
+        "main": f"import box as source; import box as q;\npub record Row {{ x:word; }}\n{local}\n{caller}",
+    }
+    for name, body in files.items():
+        (project / (name + ".vive")).write_text(f"module {name};\n{body}\n")
+    manifest.write_text('[package]\nname="rows"\nversion="1"\n' + "".join(
+        f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in files))
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("main"),
+        ask(2, "hover", "main", 4, caller.index("add")),
+        ask(3, "hover", "main", 3, local.index(".Row") + 1),
+        ask(4, "signatureHelp", "main", 4, caller.rindex("d.item")),
+        ask(5, "definition", "main", 3, local.rindex("x")),
+        ask(6, "completion", "main", 4, caller.index("add")),
+        message("shutdown", id=7), message("exit"),
+    ]):
+        assert values[2]["contents"]["value"] == "add(a: Row, b: q.Row) -> word", values[2]
+        assert values[3]["contents"]["value"] == "record q.Row item:leaf.Row", values[3]
+        assert values[4]["signatures"][0]["label"] == "source.last(a: leaf.Row, b: leaf.Row) -> word", values[4]
+        assert values[5]["uri"] == doc("leaf")["uri"], values[5]
+        labels = {v["label"] for v in values[6]}
+        assert {"source.Row", "q.Row"} <= labels and "leaf.Row" not in labels, labels
+
+    # Lowering replaces the child inputs with one owner and two bounds each.
+    manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')
+    public = "fn choose(edit left right:mutslice<word>) -> count:word = right.len"
+    private = "private fn more(edit child:mutslice<word>, extra:word) -> count:word = extra +% child.len"
+    (project / "cuts.vive").write_text(public + "\n" + private + "\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("cuts"),
+        ask(2, "definition", "cuts", 0, public.rindex("right")),
+        ask(3, "completion", "cuts", 0, public.index(".len") + 1),
+        ask(4, "hover", "cuts", 1, private.rindex("child")),
+        ask(5, "definition", "cuts", 1, private.rindex("extra")),
+        message("shutdown", id=6), message("exit"),
+    ]):
+        assert values[2]["range"]["start"] == at(0, public.index("right")), values[2]
+        assert {s["label"] for s in values[3]} == {"right.len"}, values[3]
+        assert values[4]["contents"]["value"] == "child: mutslice<word>", values[4]
+        assert values[5]["range"]["start"] == at(1, private.index("extra")), values[5]
 
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.

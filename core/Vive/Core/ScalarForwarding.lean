@@ -2,6 +2,7 @@ import Vive.Core.WordInputs
 import Vive.Core.ScalarInputs.Plan
 import Vive.Core.ScalarInputs.Preservation
 import Vive.Core.SlotUseReference
+import Vive.Core.Reference.Preparation
 
 namespace Vive.Core.ScalarInputs
 open Reference
@@ -72,61 +73,11 @@ theorem restored_parent (returned : Slots) (others : List (Nat × ByteView)) (po
   rw [Reference.restoreParents_other _ _ last]
   simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]
 
-private theorem entry_plain (done : prepareCall s args windows = .ok (some (actual,parents)))
-    (plain : ∀ w ∈ windows, w.position ≠ j) (pair : (i,j) ∈ args.zipIdx) :
-    (entrySlots proc actual)[j]? = some s[i]! ∧ ∀ p ∈ parents, p.1 ≠ j := by
-  obtain ⟨same,outside⟩ := prepare_plain done plain
-  have atArg := List.mem_zipIdx_iff_getElem?.mp pair
-  have inside := (List.getElem?_eq_some_iff.mp atArg).1
-  refine ⟨?_,outside⟩
-  rw [entrySlots,Array.getElem?_append_left (by simpa [prepare_size done] using inside),
-    same,List.getElem?_toArray,List.getElem?_map,atArg]
-  rfl
-
-private theorem folded_slot (proj : Option Value → α) (s returned : Slots) (pairs : List (Nat × Nat)) (inside : i < s.size)
-    (starts : (s[i]?).map proj = some value ∨ ∃ j, (i,j) ∈ pairs)
-    (same : ∀ j, (i,j) ∈ pairs → proj returned[j]! = value) :
-    ((pairs.foldl (fun (s : Slots) (a,k) => s.set! a returned[k]!) s)[i]?).map proj = some value := by
-  induction pairs generalizing s with
-  | nil => simpa using starts
-  | cons p rest ih =>
-    obtain ⟨a,k⟩ := p
-    apply ih (s.set! a returned[k]!) (by simpa [Array.set!_eq_setIfInBounds] using inside) ?_
-      (fun j h => same j (List.mem_cons_of_mem _ h))
-    by_cases hit : i = a
-    · subst a
-      left
-      simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,same k (by simp)]
-    · rcases starts with initial | ⟨j,member⟩
-      · left
-        simpa [Array.set!_eq_setIfInBounds,Ne.symm hit] using initial
-      · right
-        exact ⟨j,(List.mem_cons.mp member).resolve_left (by simp [hit])⟩
-
-theorem restoreArgs_preserves (proj : Option Value → α) (s returned : Slots) (args : List Nat)
-    (same : ∀ j, (i,j) ∈ args.zipIdx → proj returned[j]! = proj s[i]!) :
-    ((restoreArgs (moveArgs s args) args returned)[i]?).map proj = (s[i]?).map proj := by
-  by_cases passed : i ∈ args
-  · by_cases inside : i < s.size
-    · rw [Array.getElem?_eq_getElem inside,← getElem!_pos s i inside]
-      apply folded_slot proj _ _ _ (by simpa [moveArgs_size] using inside) _ same
-      right
-      obtain ⟨j,atArg⟩ := List.mem_iff_getElem?.mp passed
-      exact ⟨j,List.mem_zipIdx_iff_getElem?.mpr atArg⟩
-    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt inside),Array.getElem?_eq_none]
-      simpa [restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt inside
-  · rw [Range.call_other s returned args i passed]
-
-theorem restoreArgs_preserves_slot (s returned : Slots) (args : List Nat)
-    (same : ∀ j, (i,j) ∈ args.zipIdx → returned[j]! = s[i]!) :
-    (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
-  simpa using restoreArgs_preserves id s returned args same
-
 theorem restore_projection (proj : Option Value → α) (prepared : prepareCall s args windows = .ok (some (values,parents)))
     (same : ∀ j, (i,j) ∈ args.zipIdx → windows.any (·.position == j) = false ∧
       (returned[j]?).map proj = ((entrySlots callee values)[j]?).map proj) :
     ((restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]?).map proj = (s[i]?).map proj := by
-  apply restoreArgs_preserves proj
+  apply Range.restore_observation proj
   intro j pair
   obtain ⟨none,kept⟩ := same j pair
   have plain : ∀ w ∈ windows, w.position ≠ j := by
@@ -135,8 +86,8 @@ theorem restore_projection (proj : Option Value → α) (prepared : prepareCall 
       List.any_eq_true.mpr ⟨w,member,by simp [equal]⟩
     rw [none] at present
     contradiction
-  obtain ⟨initial,outside⟩ := entry_plain (proc := callee) prepared plain pair
-  rw [initial] at kept
+  have outside := (prepare_plain prepared plain).2
+  rw [prepare_entry prepared plain (List.mem_zipIdx_iff_getElem?.mp pair)] at kept
   change (returned[j]?).map proj = some (proj s[i]!) at kept
   obtain ⟨v,read,eq⟩ := Option.map_eq_some'.mp kept
   rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Reference.restoreParents_other _ _ outside,read]

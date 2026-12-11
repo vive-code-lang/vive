@@ -12,9 +12,8 @@ private theorem value (good : Bare d) (made : ValueInputs.expand d = .ok r) : Ba
   obtain ⟨_,stage,⟨_,rfl⟩|⟨leaf,copy⟩⟩ := ValueInputs.expansion made
   · cases StagedResults.origin stage with
     | unchanged => exact good
-    | staged _ _ checked _ => exact .inl checked
-  obtain ⟨_,_,last⟩ := bind_ok copy
-  cases last
+    | staged checked _ _ => exact .inl checked
+  obtain ⟨_,_,_,rfl⟩ := ValueInputs.copy_origin copy
   exact .inl leaf
 
 private theorem mapped (spec : MapSpec) : (spec.elaborate name origin loc priv).nativeLeaf = none := by

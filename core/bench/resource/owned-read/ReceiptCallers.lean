@@ -137,7 +137,7 @@ theorem take_target_stale {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc)
 structure TargetCall (p : Checked) (outer : CheckedProc) where
   worker : CheckedProc
   found : p.findProc? "take_target" = some worker
-  internal : worker.decl.foreignSymbol = none
+  internal : worker.decl.nativeLeaf = none
   refuses : RefusalRoute worker 6 [4,5]
   locals : VacantLocals outer 1
   yes : Nat
@@ -150,11 +150,12 @@ def targetCall? (p : Checked) (outer : CheckedProc) : Option (TargetCall p outer
   | none => none
   | some worker =>
     let route ← refusalRoute? worker 6 [4,5]
-    if layout : worker.decl.foreignSymbol = none ∧ VacantLocals outer 1 then
+    if layout : worker.decl.nativeLeaf.isNone ∧ VacantLocals outer 1 then
       match call : outer.code[0]? with
       | some (IR.Instruction.step (Op.call "take_target" [Ty.named "Both" []] [0,1,2,3,6,4] []) yes no) =>
         match terminal : outer.code[no]? with
-        | some (IR.Instruction.ret false) => return ⟨worker,h,layout.1,route,layout.2,yes,no,call,terminal⟩
+        | some (IR.Instruction.ret false) =>
+          return ⟨worker, h, Option.isNone_iff_eq_none.mp layout.1, route, layout.2, yes, no, call, terminal⟩
         | _ => none
       | _ => none
     else none

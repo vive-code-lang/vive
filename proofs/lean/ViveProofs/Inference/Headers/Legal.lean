@@ -2,8 +2,8 @@
 import ViveProofs.Inference.Headers.Policy
 
 /-! A return is either authored, inherited from the declared contract,
-    or inferred on a private monomorphic statement body with ordinary
-    parameters and omitted effects. Header legality is a predicate on
+    or inferred on a private monomorphic statement body with explicit
+    access modes and omitted effects. Header legality is a predicate on
     the resolved syntax, type environment and external names. -/
 
 namespace ViveProofs.Inference.Headers
@@ -14,7 +14,7 @@ open Unification
 def InferredResult (w : Work) :=
   w.decl.isPublic = false ∧ w.function.typeParameters = #[] ∧
     (∃ body, w.function.body = .statements body) ∧
-    (∀ p ∈ w.function.params, p.mode = .value) ∧ w.function.effects = none
+    (∀ p ∈ w.function.params, p.mode = .value ∨ p.mode = .view ∨ p.type ≠ none) ∧ w.function.effects = none
 
 def Transportable : Ty → Prop
   | .view _ | .host _ => False
@@ -35,15 +35,12 @@ def Legal (env : TypeEnv) (ext : Std.HashSet String) (w : Work) :=
   (w.function.params.toList.map (·.name.text)).Nodup ∧
     (∀ p ∈ w.function.params, ParameterOK w env (nativeProvider ext w) p) ∧ ResultOK env w
 
-private theorem value_modes (params : Array ParamDecl) :
-    params.all (·.mode == .value) = true ↔ ∀ p ∈ params, p.mode = .value := by
-  simp only [Array.all_eq_true_iff_forall_mem, beq_iff_eq]
-
 private theorem inferred_iff (w : Work) :
     (!w.decl.isPublic && w.function.typeParameters.isEmpty && (w.function.body matches .statements _) &&
-      w.function.params.all (·.mode == .value) && w.function.effects.isNone) = true ↔ InferredResult w := by
+      w.function.params.all ParamDecl.permitsInferredReturn && w.function.effects.isNone) = true ↔ InferredResult w := by
   unfold InferredResult
-  simp only [Bool.and_eq_true, value_modes]
+  simp only [Bool.and_eq_true, Array.all_eq_true_iff_forall_mem, ParamDecl.permitsInferredReturn,
+    Bool.or_eq_true, or_assoc, beq_iff_eq, Option.isSome_iff_ne_none]
   cases w.function.body <;> simp [and_assoc]
 
 private theorem name_free (tags : Array (String × α)) (name : String) :

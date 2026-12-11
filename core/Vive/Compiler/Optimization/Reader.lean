@@ -2,7 +2,7 @@
 import Vive.Certification
 import Vive.Certification.Traversal
 import Vive.Compiler.Optimization.Execution
-import Vive.Compiler.Optimization.Borrows
+import Vive.Compiler.Optimization.ScalarArray
 
 /-! Read the proposed workers, their parameters and the graph. Check the
 remaining uses, erased operands and feasible continuations at each call. -/
@@ -14,9 +14,10 @@ open Analysis.Reachable
 abbrev Failure := Certification.Failure
 
 private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph proc (views pc) i)
-    (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (j : Instr) :
-    Option (PLift (Rule exit graph proc workers mask positions views pc i j)) := do
+    (exit : Bool → Bool) (workers : List Worker) (positions : Positions) (j : Instr) :
+    Option (PLift (Rule exit graph proc workers positions views pc (visible positions) i j)) := do
   let facts := views pc
+  let mask := positions pc
   if ready : Composition.Ready facts.records facts.shape.get plan.action then
     let step ← checkPlaces mask positions facts (.step plan.action plan.yes plan.no) j
     if safe : Omission.Safe plan.omitted facts (positions plan.yes) ∧
@@ -25,12 +26,11 @@ private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph pr
   none
 
 private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
-    (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (views : Sites) (pc : Nat) (i j : Instr) :
-    Option (PLift (Rule exit graph proc workers mask positions views pc i j)) :=
+    (exit : Bool → Bool) (workers : List Worker) (positions : Positions) (views : Sites) (pc : Nat) (i j : Instr) :
+    Option (PLift (Rule exit graph proc workers positions views pc (visible positions) i j)) :=
   let facts := views pc
+  let mask := positions pc
   match i, j with
-  | .ret x, .ret y => if h : x = y ∧ exit x then some ⟨by rw [←h.1]; exact .ret x h.2⟩ else none
-  | .fault, .fault => some ⟨.fault⟩
   | .step (.call name ts args ws) y n, .step (.call target other actual windows) yes no => do
     match found : workers.find? (·.name == target) with
     | none => none
@@ -48,16 +48,16 @@ private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints)
       none
   | .step (.call name [] args []) y n,j => do
     let summary ← InlineAccess.expand? graph name args facts.shape.get.size
-    checkExpansion views pc (.inlined (y := y) (n := n) summary) exit workers mask positions j
+    checkExpansion views pc (.inlined (y := y) (n := n) summary) exit workers positions j
   | .step (.cmp fn x z) y n,.step (.select op d a b t f) yes no => do
     let j : Instr := .step (.select op d a b t f) yes no
     let sel ← LiteralBranches.assignments? proc y n
-    checkExpansion views pc (.literals (fn := fn) (a := x) (b := z) sel) exit workers mask positions j
+    checkExpansion views pc (.literals (fn := fn) (a := x) (b := z) sel) exit workers positions j
   | .step (.select cmp d x y a b) next alt,j => do
     let i : Instr := .step (.select cmp d x y a b) next alt
     if j matches .step (.cmp ..) .. | .jump _ then
       if let some plan := Expansion.predicate? graph proc facts cmp d x y a b next alt then
-        if let some h := checkExpansion views pc plan exit workers mask positions j then return h
+        if let some h := checkExpansion views pc plan exit workers positions j then return h
     (checkPlaces mask positions facts i j).map fun step => ⟨.local_ step.down⟩
   | .step (.cmp fn x z) y n,.jump dst => do
     if let some h := checkPlaces mask positions facts (.step (.cmp fn x z) y n) (.jump dst) then
@@ -75,6 +75,18 @@ private def erased : Instr → Instr → Option Nat
   | .step (.scalar d (.project ..)) ..,.jump _ | .step (.scalar d (.copy _)) ..,.jump _ => some d
   | _,_ => none
 
+private def maskEdges (update : Hidden → Op → Hidden) (omitted : List Nat) (i : Instr) (m : Hidden) :
+    List (Nat × Hidden) :=
+  match i with
+  | .step (.divmod q r ..) y n => [(y,Hidden.reveal (Hidden.reveal m q) r),(n,m)]
+  | .step (.load d ..) y n | .step (.byteLoad d ..) y n => [(y,Hidden.reveal m d),(n,m)]
+  | _ =>
+    let after := match i with
+      | .step op .. => update m op
+      | _ => m
+    let after := omitted.foldl (fun held d => held.insert d) after
+    i.successors.map (·,after)
+
 /-- Propose different positions after each write. Each call, return and
 ordinary instruction checks its own consequences in the proposed table. -/
 @[noinline] def differences (a b : CheckedProc) (views : Sites) (update : Hidden → Op → Hidden := updated) : Option (Array (Option Hidden)) := Id.run do
@@ -84,17 +96,54 @@ ordinary instruction checks its own consequences in the proposed table. -/
     | none => Convergence.changed a views pc source target
   if omitted.all List.isEmpty then return none
   let join := fun (s t : Hidden) => s ++ t.filter (!s.contains ·)
-  let table := Analysis.forward b.code.size [] join fun pc m =>
-    let i := b.code[pc]!
-    let after := match i with
-      | .step op .. => update m op
-      | _ => m
-    let after := omitted[pc]!.foldl (fun held d => held.insert d) after
-    match i with
-    | .step (.divmod q r ..) y n => [(y,Hidden.reveal (Hidden.reveal m q) r),(n,m)]
-    | .step (.load d ..) y n | .step (.byteLoad d ..) y n => [(y,Hidden.reveal m d),(n,m)]
-    | _ => i.successors.map (·,after)
-  return table
+  return Analysis.forward b.code.size [] join fun pc => maskEdges update omitted[pc]! b.code[pc]!
+
+private inductive Pairing where
+  | slots (positions : Positions)
+  | array (table : ScalarArray.Table)
+
+private def Pairing.positions : Pairing → Positions
+  | .slots p => p
+  | .array t => t.positions
+
+private def Pairing.relation : Pairing → Relation
+  | .slots p => visible p
+  | .array t => t.relation
+
+private theorem Pairing.initial (pair : Pairing) (s : Slots) : pair.relation 0 s s := by
+  cases pair with
+  | slots _ => rfl
+  | array t => exact t.initial s
+
+private theorem Pairing.agrees (pair : Pairing) (h : pair.relation pc s t) : Agree (pair.positions pc) s t := by
+  cases pair with
+  | slots _ => exact h
+  | array _ => exact h.1
+
+private def Pairing.check (pair : Pairing) (graph : Checked) (proc : CheckedProc)
+    (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
+    (exit : Bool → Bool) (workers : List Worker) (views : Sites) (pc : Nat) (i j : Instr) :
+    Option (PLift (Rule exit graph proc workers pair.positions views pc pair.relation i j)) :=
+  match i, j with
+  | .ret x, .ret y => if h : x = y ∧ exit x then some ⟨by rw [←h.1]; exact .ret x h.2⟩ else none
+  | .fault, .fault => some ⟨.fault⟩
+  | i,j => match pair with
+    | .slots p => checkRule graph proc hints read exit workers p views pc i j
+    | .array t => (ScalarArray.check t pc (views pc) i j).map fun step => ⟨.local_ step.down⟩
+
+private def arrayPairing? (a b : CheckedProc) (pc : Nat) : Option Pairing := do
+  let i ← a.code[pc]?
+  let j ← b.code[pc]?
+  match i,j with
+  | .step (.object (.fill ..)) ..,.jump _
+  | .step (.exchange ..) ..,.step (.scalar ..) ..
+  | .step (.exchange ..) ..,.step (.set ..) .. =>
+    let table ← ScalarArray.infer a b fun pos =>
+      let src := a.code[pos]?.getD .fault
+      let dst := b.code[pos]!
+      maskEdges updated (erased src dst).toList dst
+    return .array table
+  | _,_ => none
 
 private structure Shared where
   frames : Thunk CallFrame.Plan
@@ -113,25 +162,37 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
     if headers : Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf then
       let info := information source.program p a cache.frames cache.kept w.seed source.mode
       let views := info.site p.records a.decl
-      let masks := differences a b views
-      let positions := Flow.row masks
       if leaf : a.decl.nativeLeaf.isSome then
-        return ⟨a,b,left,right,⟨positions,headers.1,headers.2,fun internal => by simp [internal] at leaf⟩⟩
+        let positions : Positions := fun _ => []
+        return ⟨a,b,left,right,⟨positions,visible positions,fun _ => rfl,fun h => h,headers.1,headers.2,fun internal => by simp [internal] at leaf⟩⟩
       match found : reachableFromRoots [0] (edges cache.hints p a b) with
       | .error message => throw (issue message)
       | .ok pcs =>
-        let all ← Certification.all (xs := pcs) (P := Valid source p workers w.seed positions a b) fun pc => do
-          let bad := Certification.Failure.mk w.source (some pc)
-          match l : a.code[pc]?, r : b.code[pc]? with
-          | some i, some j =>
-            have exit : cache.hints = Optimizer.silentReturns p := by rw [calculated]; rfl
-            let some pair := checkRule p a cache.hints exit (publishes cache.hints a (positions pc)) workers (positions pc) positions views pc i j
-              | throw (bad "unproved operand, instruction or successor after optimization")
-            have expected : views = sites source p a w.seed := by rw [show views = info.site p.records a.decl from rfl]; dsimp only [info]; rw [calculated]; rfl
-            return ⟨i,j,l,r,by simpa only [exit,expected] using pair.down⟩
-          | _,_ => throw (bad "missing instruction in linked or optimized worker")
-        return ⟨a,b,left,right,⟨positions,headers.1,headers.2,fun _ pc h =>
-          all.down pc (((reachableFromRoots_exact found).2.1 pc).mpr (by rw [calculated]; exact h))⟩⟩
+        let check (pair : Pairing) : Except Failure (PLift (Covered source p q workers w)) := do
+          let all ← Certification.all (xs := pcs) (P := Valid source p workers w.seed pair.positions pair.relation a b) fun pc => do
+            let bad := Certification.Failure.mk w.source (some pc)
+            match l : a.code[pc]?, r : b.code[pc]? with
+            | some i, some j =>
+              have exit : cache.hints = Optimizer.silentReturns p := by rw [calculated]; rfl
+              let some rule := pair.check p a cache.hints exit (publishes cache.hints a (pair.positions pc))
+                  workers views pc i j
+                | if absent : ¬Flow.mayVisit info.values.get pc then
+                    have never : ¬Possible source p a w.seed pc := by
+                      dsimp only [info] at absent
+                      rw [calculated] at absent
+                      exact absent
+                    return ⟨fun possible => (never possible).elim⟩
+                  else throw (bad "unproved operand, instruction or successor after optimization")
+              have expected : views = sites source p a w.seed := by rw [show views = info.site p.records a.decl from rfl]; dsimp only [info]; rw [calculated]; rfl
+              return ⟨fun _ => ⟨i,j,l,r,by simpa only [exit,expected] using rule.down⟩⟩
+            | _,_ => throw (bad "missing instruction in linked or optimized worker")
+          return ⟨a,b,left,right,⟨pair.positions,pair.relation,pair.initial,pair.agrees,headers.1,headers.2,fun _ pc h =>
+            all.down pc (((reachableFromRoots_exact found).2.1 pc).mpr (by rw [calculated]; exact h))⟩⟩
+        match check (.slots (Flow.row (differences a b views))) with
+        | .ok proof => return proof
+        | .error bad =>
+          let some pair := bad.pc.bind (arrayPairing? a b) | throw bad
+          return ← check pair
     throw (issue "frame or provider identity differs")
   | _,_ => throw (issue "missing linked or optimized worker")
 

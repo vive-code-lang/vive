@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Ebnf.Nominal.Layout
 namespace ViveProofs.CoreSyntax.Ebnf.Nominal
 open Vive.Core (Record StorageAllocator Result)
 open Vive.Core.Foreign (isCSymbol)
-open Vive.Core.Check (checkRecord checkRecords checkDeclarations records_checked record_checked)
+open Vive.Core.Check (checkRecord checkDeclarations records_checked)
 open Vive.Core.Result (bind_ok)
 
 def Allocator (a : Option StorageAllocator) :=
@@ -24,7 +24,7 @@ private theorem reject (q : Bool) {failure : String} {rest : Result Unit}
   · rfl
   · cases h
 
-theorem hostName (ok : checkRecord p find r = .ok ()) (flag : r.isHostView) : r.params = [] := by
+theorem hostName (ok : checkRecord find r = .ok ()) (flag : r.isHostView) : r.params = [] := by
   unfold checkRecord at ok
   split at ok <;> try contradiction
   simp only [pure_bind] at ok
@@ -56,9 +56,9 @@ private theorem disposer_ok (ok : Vive.Core.Check.checkDisposer r = .ok ()) : Di
 theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r ∈ p.records) :
     Allocator r.allocator ∧ Disposer r.disposer := by
   unfold checkDeclarations at ok
-  obtain ⟨sorted,sort,ok⟩ := bind_ok ok
+  obtain ⟨scope,_,ok⟩ := bind_ok ok
   obtain ⟨_,scan,_⟩ := bind_ok ok
-  apply inspect (ok := scan) ?_ r ((Vive.Core.Check.checkRecords_perm sort).symm.subset member)
+  apply inspect (ok := scan) ?_ r (scope.checked.perm.symm.subset member)
   intro s acc u h
   dsimp only at h
   constructor
@@ -78,8 +78,7 @@ theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r �
       | dsimp only at h
 
 theorem approved (ok : checkDeclarations p locals mode = .ok rs) (mem : r ∈ p.records) : Approved r := by
-  obtain ⟨_,checked⟩ := records_checked ok
   obtain ⟨pool,drop⟩ := providers ok mem
-  exact ⟨hostName (record_checked checked mem),pool,drop⟩
+  exact ⟨hostName ((records_checked ok).record mem),pool,drop⟩
 
 end ViveProofs.CoreSyntax.Ebnf.Nominal

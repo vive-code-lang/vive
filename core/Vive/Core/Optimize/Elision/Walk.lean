@@ -8,13 +8,9 @@ open Loops.Incoming (length length_congr)
 def Row.Holds (row : Row) (s : Slots) := ∀ g ∈ row, 0 ≤ g.eval (values s)
 
 theorem Row.consequence (trueAt : Row.Holds row s) (used : row.entails g) : 0 ≤ g.eval (values s) := by
-  rcases Bool.or_eq_true_iff.mp used with trivial_|known
-  · exact Form.obvious_sound (bounded s) trivial_
-  · obtain ⟨f,member,fit⟩ := List.any_eq_true.mp known
-    obtain ⟨offset,terms⟩ := Bool.and_eq_true_iff.mp fit
-    have same := beq_iff_eq.mp terms
-    have lo := of_decide_eq_true offset
-    have prior := trueAt f member
+  rcases Row.entails_iff.mp used with obvious | ⟨f,member,lo,same⟩
+  · exact Form.obvious_sound (bounded s) obvious
+  · have prior := trueAt f member
     unfold Form.eval at *
     rw [same] at prior
     omega
@@ -50,7 +46,7 @@ end Rule
 
 theorem Edge.alternative {e : Edge} (hit : needs ∈ e.alternatives goal hints) :
     ∃ slots, e.writes = some slots ∧
-      (goal.untouched slots ∧ needs = [goal] ∨
+      (goal.Untouched slots ∧ needs = [goal] ∨
        ∃ r ∈ e.rules, ∃ k ∈ r.factors goal hints, r.reduce goal slots k = some needs) := by
   unfold alternatives at hit
   cases source : e.writes with
@@ -158,7 +154,7 @@ theorem opaque_call :
   cases h
   apply values_eq
   apply Range.call_other
-  simpa [Frames.callWrites,Frames.opaque,InputPlan.writes,Thunk.get] using kept
+  simpa only [Frames.opaque_callWrites] using kept
 
 private theorem crossing (step : RawStep p policy pc s dst t) (shape : p.decl.slots.length ≤ s.size) :
     ∃ ins e, p.code[pc]? = some ins ∧ (dst,e) ∈ edges p.decl.slots.length .opaque ins ∧ e.applies s t := by

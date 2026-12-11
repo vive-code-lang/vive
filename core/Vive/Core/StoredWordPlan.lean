@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow.Solver
-import Vive.Core.CallFrame.Model
+import Vive.Core.CallFrame.Edges
 import Vive.Core.StoredWord.Transfer
 
 /-! Propagate inclusive unsigned bounds through the checked CFG. Both indexed
@@ -17,22 +17,15 @@ def merge (inputs : Array Nat) (pc dst : Nat) (old incoming : Frame) :=
   if dst ≤ pc then Frame.merge widen old incoming
   else if inputs[dst]? == some 1 then incoming else Frame.join old incoming
 
-@[inline] def outcomes (ins : Option Instr) (facts : α) (next : Op → Bool → α) : List (Nat × α) :=
-  match ins with
-  | some (.jump dst) => [(dst,facts)]
-  | some (.step op yes no) =>
-    (yes,next op true) :: (if CallFrame.canRefuse op then [(no,next op false)] else [])
-  | _ => []
-
 private def inputs (code : Array Instr) : Array Nat := Id.run do
   let mut counts := Array.replicate code.size 0
   for ins in code do
-    for (dst,_) in outcomes (some ins) () (fun _ _ => ()) do
+    for (dst,_) in CallFrame.outcomes (some ins) () (fun _ _ => ()) do
       counts := counts.modify dst (·+1)
   return counts
 
 def edges (p : CheckedProc) (pc : Nat) (facts : Frame) :=
-  outcomes p.code[pc]? facts (transfer facts)
+  CallFrame.outcomes p.code[pc]? facts (transfer facts)
 
 abbrev Flow := Nat → Frame → List (Nat × Frame)
 
@@ -43,7 +36,11 @@ structure Certificate (p : CheckedProc) (step : Flow := edges p) where
 /-- Widen growing bounds while solving. Check the result against each
     ordinary edge independently of the worklist's merge policy. -/
 def solve (p : CheckedProc) (step : Flow) : Option (Certificate p step) := do
-  let table ← (Analysis.iterate p.code.size (entry p) (merge (inputs p.code)) step).2
+  -- A sole forward edge returns the incoming frame. Frame.merge checks
+  -- equality itself. Compare the resulting frame only once.
+  let counts := inputs p.code
+  let update := fun pc dst old incoming => Analysis.changed? old (merge counts pc dst old incoming)
+  let table ← (Analysis.iterateChanges p.code.size (entry p) update step).2
   if h : Analysis.closed (entry p) Frame.join step table then some ⟨table,h⟩ else none
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)

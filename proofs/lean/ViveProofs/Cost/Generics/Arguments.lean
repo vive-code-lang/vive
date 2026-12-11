@@ -54,7 +54,7 @@ private theorem checked (rows : List Pair) :
       | error triple => rcases triple with ⟨n,a,b⟩; rfl
 
 /-- Exact receiver entries take precedence over a nominal family. -/
-def preferred? (worker : Proc) (methods : MethodTable) (env : Env) : Option (List Ty) := do
+def preferred? (worker : Proc) (methods : MethodLookup) (env : Env) : Option (List Ty) := do
   guard worker.interfaceMember.isSome
   let receiver ← env.lookup "Self"
   let table ← methods.lookup worker.name
@@ -63,10 +63,10 @@ def preferred? (worker : Proc) (methods : MethodTable) (env : Env) : Option (Lis
   let family ← table.families.lookup n
   return receiver :: family.types args
 
-def choose (worker : Proc) (methods : MethodTable) (env : Env) :=
+def choose (worker : Proc) (methods : MethodLookup) (env : Env) :=
   (preferred? worker methods env).elim (Check.inferredCallTypes worker.sourceName worker.params env) Except.ok
 
-def result (worker : Proc) (methods : MethodTable) (es : List Event) :=
+def result (worker : Proc) (methods : MethodLookup) (es : List Event) :=
   ((read [] es).mapError (issue worker.sourceName)).bind (choose worker methods)
 
 private theorem next {action : Result α} {left right : α → Result β} (same : ∀ x, left x = right x) :
@@ -162,7 +162,7 @@ theorem inferred (represent : Represents es env) :
       cases ts <;> cases r : Check.inferredCallTypes worker ns env <;>
         simp [Assigned,same,←ih,r,bind,Except.bind,pure,Except.pure]
 
-def Selected (worker : Proc) (methods : MethodTable) (es : List Event) (ts : List Ty) :=
+def Selected (worker : Proc) (methods : MethodLookup) (es : List Event) (ts : List Ty) :=
   ∃ env, Represents es env ∧
     (preferred? worker methods env = some ts ∨ preferred? worker methods env = none ∧ Assigned es worker.params ts)
 

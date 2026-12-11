@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Carried.Parser
 import Vive.C.Sync.Carried.Method
 import Vive.C.Sync.Carried.Port
 import Vive.C.Sync.Lock.Repetition
@@ -59,14 +60,32 @@ structure Plan (u : TranslationUnit) (sym : String) (r : Role) where
   form : params ty r modes
   checks : Paths ty (program u ty) sym modes r
 
-def plan? (u : TranslationUnit) (sym : String) (r : Role) : Option (Plan u sym r) :=
-  match got : payload u sym r with
+/-- Methods on the same payload use one reading of the translation unit.
+    A hit carries the exact program for this type, including its byte size. -/
+structure Programs (u : TranslationUnit) where
+  unit : {r // r = UnitReader.prepare u} := ⟨_,rfl⟩
+  byType : Std.DHashMap TypeInfo (fun ty => {p // p = program u ty}) := {}
+
+private def Programs.read (seen : Programs u) (ty : TypeInfo) : {p // p = program u ty} × Programs u :=
+  match seen.byType.get? ty with
+  | some p => (p,seen)
+  | none =>
+    let p : {p // p = program u ty} := ⟨seen.unit.val.program ty,by rw [seen.unit.property]; rfl⟩
+    (p,{seen with byType := seen.byType.insert ty p})
+
+def planWith (u : TranslationUnit) (sym : String) (r : Role) (seen : Programs u) : Option (Plan u sym r × Programs u) :=
+  match got : seen.unit.val.payload sym r with
   | none => none
   | some ty => do
-    let p := program u ty
-    let fn ← Callback.Workers.find p sym
-    if ok : 0 < ty.size.toNat ∧ params ty r fn.modes ∧ Paths ty p sym fn.modes r then return ⟨ty,got,ok.1,fn.modes,ok.2.1,ok.2.2⟩
+    have inferred : payload u sym r = some ty := by rwa [seen.unit.property] at got
+    let (p,seen) := seen.read ty
+    let fn ← Callback.Workers.find p.val sym
+    if ok : 0 < ty.size.toNat ∧ params ty r fn.modes ∧ Paths ty p.val sym fn.modes r then
+      return (⟨ty,inferred,ok.1,fn.modes,ok.2.1,p.property ▸ ok.2.2⟩,seen)
     none
+
+def plan? (u : TranslationUnit) (sym : String) (r : Role) : Option (Plan u sym r) :=
+  (planWith u sym r {}).map Prod.fst
 
 abbrev Plan.run (pl : Plan u sym r) (header text : String) (x : Input α) :=
   (engine pl.ty α).execute pl.ty.size (program u pl.ty) sym header text pl.modes (x.values.inputs r)

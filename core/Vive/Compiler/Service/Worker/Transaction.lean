@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Scheduling.Transactions.Trace
 import Vive.Compiler.Service.Worker.Schedules.Inspect
-import Vive.Compiler.Service.Launch
 
 /-!
 # Certifying transaction histories in the actual worker C
@@ -19,9 +18,10 @@ open Runtime.Service (RunOptions)
 abbrev Certificate (defs : Definitions) (main : C.Service.Wrapper) :=
   Schedules.Inspected defs main (Transactions.monitor defs)
 
-def collect (defs : Definitions) (main : C.Service.Wrapper) : Option (PLift (Certificate defs main)) := do
-  guard (!(Transactions.users defs).isEmpty)
-  Schedules.inspect defs main (Transactions.monitor defs) Worker.fuel
+def inspection (defs : Definitions) (main : C.Service.Wrapper) :
+    Schedules.Inspection defs main (Option (PLift (Certificate defs main))) :=
+  if (Transactions.users defs).isEmpty then .ready none
+  else .request (Transactions.checks defs) id
 
 variable {defs : Definitions} {main : C.Service.Wrapper}
 

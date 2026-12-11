@@ -60,7 +60,7 @@ def Bindings.script (b : Bindings) : Script :=
 
 def bindings? (p : Checked) (q : CheckedProc) : Option Bindings := do
   let calls := Dialogue.callees p q
-  let find := fun name => (calls.find? (·.1 == name)).map Prod.snd
+  let find := calls.named?
   return ⟨← find "shared_clone", ← find "cancel_clone", .procedure q.decl.name,
           ← find "cancel_release", ← find "shared_release", ← find "task_lane"⟩
 

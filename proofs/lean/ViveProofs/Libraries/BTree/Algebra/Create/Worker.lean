@@ -74,7 +74,7 @@ theorem worker (t : Trees) (k : Kind) (g : Layout p q k t.a.projection) :
     ∃ cost out mem, Returns p pol cost (Machine.frame q (args t none)) m out.isSome (args t out) mem ∧ result t k pol m out mem := by
   obtain ⟨_,out,mem,run_,resp⟩ := Create.worker (pol:=pol) (m:=m) t k g.inner
   have proof : ∃ n, Returns p pol n (Machine.frame q (args t none)) m out.isSome (args t out) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)) ?_ rfl
     refine At.write (g.body.site 0) 3 k.number rfl ?_
     refine At.call g.target (g.body.site 1) (·.set 2 (out.map (State.value t))) run_ rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_

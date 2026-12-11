@@ -7,13 +7,13 @@ open FrameOccupancy.Composition (Inputs Matches)
 
 theorem ClosedOver.move (h : ClosedOver d s ys) (xs : List Nat) : ClosedOver d (moveArgs s xs) ys := by
   intro i member live
-  rw [move_at] at live
+  rw [moveArgs_value] at live
   split at live
   · contradiction
   · exact h i member live
 
 theorem cleared (s : Slots) (xs : List Nat) (i : Nat) (hit : i ∈ xs) :
-    (moveArgs s xs)[i]! = none := by simp only [move_at,hit,if_true]
+    (moveArgs s xs)[i]! = none := by simp only [moveArgs_value,hit,if_true]
 
 theorem parkedCost {s : Slots} (cleared_ : ∀ i ∈ xs, s[i]! = none) (k) :
     count d s k = weight (cost d s k) (outside d xs) := by
@@ -33,7 +33,7 @@ theorem parkedCount (safe_ : ClosedOver d s xs) (k) :
   apply congrArg List.sum
   apply List.map_congr_left
   intro i hit
-  rw [cost,cost,outsideCredit safe_ (fun j away => by simp [move_at,away]) hit]
+  rw [cost,cost,outsideCredit safe_ (fun j away => by simp [moveArgs_value,away]) hit]
 
 theorem Route.matchCredit {whole body : Slots} (h : Route d child xs ws)
     (copy : ∀ j ∈ arguments child, whole[xs[j]!]! = body[j]!) (member : i ∈ arguments child) :
@@ -72,15 +72,13 @@ theorem Route.copied (h : Route d q.decl xs ws)
     s[xs[j]!]! = (entrySlots q actual)[j]! := by
   obtain ⟨_,rfl⟩ := h.1.plain member prepared
   have here := beq_iff_eq.mp (Bool.and_eq_true_iff.mp (h.1.2.2.2 j member).1).1
-  have inside := (List.getElem?_eq_some_iff.mp here).1
-  rw [CallInventory.value_eq_join (entrySlots q _),entrySlots,Array.getElem?_append_left (by simpa using inside),
-    List.getElem?_toArray,List.getElem?_map,here]
+  rw [CallInventory.value_eq_join (entrySlots q _),entrySlots_actual here]
   rfl
 
 theorem Route.entered (h : Route d q.decl xs ws) (closed : ClosedOver d s xs)
     (prepared : prepareCall s xs ws = .ok (some (actual,parents))) (free : NoLocals q.decl (entrySlots q actual)) :
     count d s = plus (count q.decl (entrySlots q actual)) (count d (moveArgs s xs)) :=
-  h.split free (closed.move xs) (cleared _ _) (h.copied prepared) (fun j away => by simp [move_at,away])
+  h.split free (closed.move xs) (cleared _ _) (h.copied prepared) (fun j away => by simp [moveArgs_value,away])
 
 theorem Route.publish (h : Route d child xs ws) (closed : ClosedOver d parked xs)
     (cleared_ : ∀ i ∈ xs, parked[i]! = none) (width : parked.size = d.slots.length)
@@ -134,7 +132,7 @@ theorem Captures.exterior (pass : Captures d row xs) (seen : Matches rs args row
   rw [ty] at bound
   apply NoBorrows.quiet
   intro i mem type_ nonowner
-  rw [move_at]
+  rw [moveArgs_value]
   split <;> rename_i inside
   · rfl
   · exact spare seen (bound i (by simp [outside,mem,inside]) type_ nonowner)

@@ -13,7 +13,7 @@ open FrameOccupancy.Composition (layout)
 /-- Scalar slots that start vacant and become live on success, in declaration order. -/
 def resultValues (d : Proc) (slots : Slots) : Result (List (String × UInt64)) :=
   ((vacantParams d.args.zipIdx).filter (fun (s, _) => d.liveOnExit true s)).mapM
-    fun (s, i) => do return (s.name, ← readInteger slots (.reg i))
+    fun (s, i) => do return (s.name, ← readScalar slots i)
 
 inductive Status (d : Proc) : Stop → Bool → List (String × UInt64) → Option String → Prop where
   | success (outputs : resultValues d slots = .ok xs) : Status d (.returned true slots) true xs none
@@ -37,34 +37,34 @@ theorem Reported.fault_iff (h : Reported g d stop final report regions) :
   cases h.status <;> simp
 
 theorem scalar_result {s : Slot} {d : Proc} (entry : d.hostEntryResults (byteSlices := true) = .ok outputs)
-    (hit : s ∈ d.args) (vacant : s.live = false) : s.ty.intDomain?.isSome ∨ s.ty = .boolean := by
+    (hit : s ∈ d.args) (vacant : s.live = false) : s.ty.intDomain?.isSome ∨ s.ty = .boolean ∨ ∃ p, s.ty = .fp p := by
   unfold Proc.hostEntryResults at entry
   obtain ⟨_, _, entry⟩ := Result.bind_ok entry
   split at entry
   · rename_i valid
     simp only [Bool.and_eq_true, List.all_eq_true] at valid
-    simpa [vacant] using valid.2 s hit
+    have allowed := valid.2 s hit
+    cases h : s.ty <;> simp [vacant,h,Ty.isScalar,Ty.intDomain?] at allowed ⊢
   · split at entry <;> cases entry
 
-private theorem scalar_read {s : Slot} (kind : s.ty.intDomain?.isSome ∨ s.ty = .boolean)
-    (cell : Typed.Payload rs s.ty live slots[i]!) (held : live) : ∃ n, readInteger slots (.reg i) = .ok n := by
+private theorem scalar_read {s : Slot} (kind : s.ty.intDomain?.isSome ∨ s.ty = .boolean ∨ ∃ p, s.ty = .fp p)
+    (cell : Typed.Payload rs s.ty live slots[i]!) (held : live) : ∃ n, readScalar slots i = .ok n := by
   obtain ⟨val, hit, shape⟩ := cell.get held
   have read : liveAt slots i = .ok val := by simp only [liveAt, ← CallInventory.value_eq_join, hit]
-  have type_ : layout rs s.ty = .word ∨ layout rs s.ty = .octet := by
-    rcases kind with integer | bool
-    · obtain ⟨_, domain⟩ := Option.isSome_iff_exists.mp integer
-      rw [FrameOccupancy.Composition.layout_integer domain]
-      unfold FrameOccupancy.Composition.Layout.integer
-      split <;> simp
-    · rw [bool]
-      exact .inl rfl
-  rcases type_ with word | octet
-  · rw [word] at shape
-    cases shape
-    simp [readInteger, read, bind, Except.bind, pure, Except.pure]
-  · rw [octet] at shape
-    cases shape
-    simp [readInteger, read, bind, Except.bind, pure, Except.pure]
+  have bits : ∃ raw, ObjectCodec.Carrier val raw := by
+    rcases kind with integer | boolean | ⟨p,floating⟩
+    · obtain ⟨_,domain⟩ := Option.isSome_iff_exists.mp integer
+      rw [FrameOccupancy.Composition.layout_integer domain] at shape
+      unfold FrameOccupancy.Composition.Layout.integer at shape
+      split at shape <;> cases shape <;> exact ⟨_,by constructor⟩
+    · rw [boolean] at shape
+      cases shape
+      exact ⟨_,.word⟩
+    · rw [floating] at shape
+      cases shape
+      exact ⟨_,.fp⟩
+  obtain ⟨raw,bits⟩ := bits
+  exact ⟨raw,bits.read read⟩
 
 private theorem traverse (xs : List α) (f : α → Result β) (valid : ∀ x ∈ xs, ∃ y, f x = .ok y) :
     ∃ ys, xs.mapM f = .ok ys := by

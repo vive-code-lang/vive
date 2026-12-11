@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Transfer.Call
 import Vive.Core.Reference.Library.Adapter.Landing
+import Vive.Core.Reference.Provider.Attempt
 
 /-! Carry the public and private parts of a loop invariant
     across an ordinary segment of a provider-backed run. -/
@@ -17,8 +18,8 @@ structure Landing (e : World I W V) (p : Checked) (q : CheckedProc) (first last 
 
 def land? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (first last : Point W V) (after := 0)
     (again := false) : Option (PLift (Landing e p q first last after)) := do
-  let path ← Cursor.from? r q first.pc first.slots last.pc 0 again
-  if h : path.final = after ∧ Template.overlay path.out last.slots = path.out then
+  let path ← r.segment? q first.pc last.pc first.slots 0 again
+  if h : path.final = after ∧ Template.Agrees path.out last.slots then
     some ⟨⟨fun x => by
       refine ⟨(e x).slots path.out,?_⟩
       intro σ oracle host stop mem k

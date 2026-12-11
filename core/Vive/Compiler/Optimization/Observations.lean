@@ -41,10 +41,10 @@ theorem observations (path : Analysis.Visit (RawStep b policy) start pc s)
     (words : Correspondence.Frame.Homes.Holds seed start) : Holds (observedAt records b initial seed pc) s := by
   have size := (RawStep.size path).trans arity
   have held := sized path
-  have facts := WordFlow.onVisitState held arity words
+  have facts := (WordFlow.onVisitState held arity words).2
   exact ⟨⟨#[],Tags.matched (Tags.tracker.onVisitWith held arity init Tags.joined) size⟩,
-    facts.1, Loans.onVisit held arity, Cells.onVisit held arity,
-    Intervals.onVisit held arity words,facts.2⟩
+    facts.words, Loans.onVisit held arity, facts.cells,
+    Intervals.onVisit held words,facts.fields⟩
 
 open Visibility in
 theorem unmasked (eq : Agree [] s t) : s = t := by

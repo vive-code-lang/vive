@@ -7,6 +7,11 @@ import Vive.Surface.Frame.Substitution
     shadow its enclosing name while its selector still sees that name. -/
 namespace Vive.Surface.Frame
 
+/-- Most selectors are written inline. Build the inherited environment
+    only when a nested selector reads symbolic cells from a table. -/
+def Family.Scope.withRow (tables : Family.Scope) (names values : Array String) : Family.Scope :=
+  {tables with rowBindings := Thunk.mk fun _ => tables.rowBindings.get.insertMany (Substitution.columns names values)}
+
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=
   if !name.contains '{' then bindings.getD name name
   else if privateName name then
@@ -29,7 +34,23 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   guard (head == "." || Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
   return ")"
 
-private structure Scope where
+/-- A logical code qualifier can be two colon tokens or one deferred
+    relative selector. A range delimiter is a single `..` token. -/
+def memberSite (ts : Array Token) (i : Nat) :=
+  i > 0 && match ts[i-1]!.text with
+    | "." | "::" => true
+    | ":" => i > 1 && ts[i-2]!.text == ":"
+    | _ => false
+
+/-- Bare member positions accept symbolic aliases. Explicit interpolation
+    also admits numeric bindings inside a generated spelling. -/
+def bindAt (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (name : String) :=
+  if memberSite ts i && !name.contains '{' then (memberBinding? env name).getD name
+  else bindName env name
+
+namespace RowBinding
+
+structure Scope where
   column : Nat
   selector : Nat
   body : Nat
@@ -40,107 +61,81 @@ private structure Scope where
 private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
   | some "[" => Template.bracketEnd ts start 0
-  | some ".." => start + 2
-  | _ => if ts[start+1]?.any (Family.explicitRange ts[start]!) then start + 3 else start + 1
+  | _ => (Family.Range.dots? ts start).elim (start+1) fun dots => Family.Range.next ts (dots+1)
 
-/-- Only nested braced binders shadow interpolation. Their table is
-    selected in the outer scope, which still supplies bare names. -/
+/-- An explicit brace binding has priority over the fallback to
+    a bare name. Constants and loop parameters share this rule. -/
+private def overlaps (env : Substitution.Bindings) (key : String) :=
+  env.contains key || key.startsWith "{" && env.contains (Family.unbraced key)
+
+private def shadow (env : Substitution.Bindings) (name : String) :=
+  if name.startsWith "{" then env.insert name name else env.erase name
+
+/-- The selector reads the outer row. Only binders that overlap with
+    that row need a scope during this substitution. -/
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
-  guard (ts[i]!.text == "static")
   let keyword ← ts[i+1]?
   if FamilyDirective.operation ts i == "let" then
     let (key,s) ← (StaticWord.binder "" ts i).toOption
-    let brace := "{" ++ Family.unbraced key ++ "}"
-    let inner := (outer.erase key).insert brace brace
-    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,inner,none⟩
+    guard (overlaps outer key)
+    return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,shadow outer key,none⟩
   guard (keyword.text == "for" || keyword.text == "expand")
   let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
-  let names := head.names.filter (·.startsWith "{")
+  let names := head.names.filter (overlaps outer)
   guard (!names.isEmpty)
-  let inner := names.foldl (fun env name => env.insert name name) outer
+  let inner := names.foldl shadow outer
   let stop := (elementClose? ts i).bind fun close => elementEnd? ts ts[i]!.line s.pos [close]
   return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner,stop⟩
 
-def rowEnvironments (ts : Array Token) (outer : Substitution.Bindings) : Array Substitution.Bindings := Id.run do
-  if !ts.any (·.text == "static") then return #[]
-  let mut stack : List Scope := []
-  let mut scopes := #[]
-  for i in [:ts.size] do
-    let token := ts[i]!
-    if i > 0 && token.line != ts[i-1]!.line then
-      stack := stack.dropWhile fun s => i >= s.body && token.column <= s.column
-    if stack.head?.any (fun s => s.end? == some i) then stack := stack.tail
-    let env := match stack.head? with
-      | none => outer
-      | some s =>
-        if i >= s.body then s.inner
-        else if i >= s.selector then s.outer
-        else if ts[i-1]!.text == "{" then {} else s.inner
-    if let some s := nestedScope ts i env then stack := s :: stack
-    scopes := scopes.push env
-  return scopes
+def active (ts : Array Token) (i : Nat) (t : Token) (stack : List Scope) :=
+  let live := if t.line != ts[i-1]!.line then
+      stack.dropWhile fun s => i >= s.body && t.column <= s.column
+    else stack
+  if live.head?.any (fun s => s.end? == some i) then live.tail else live
 
-/-- A bare member of a fragment can also be the name of a static
-    binder. Its inaccessible identity alone may bind the member. -/
-def privateMember (t : Token) := t.role matches .member _
+/-- A selector reads the enclosing names. The body reads the shadowed
+    bindings until the first dedent or closing delimiter. -/
+@[inline] def step (ts : Array Token) (outer : Substitution.Bindings)
+    (stack : List Scope) (i : Nat) (t : Token) : Substitution.Bindings × List Scope :=
+  let live := if stack.isEmpty then [] else active ts i t stack
+  let env := match live with
+    | [] => outer
+    | s::_ =>
+      if i >= s.body then s.inner
+      else if i >= s.selector then s.outer
+      else if ts[i-1]!.text == "{" then {} else s.inner
+  let next := if t.text == "static" && !env.isEmpty then
+      (nestedScope ts i env).elim live (· :: live)
+    else live
+  (env,next)
 
-/-- A logical code qualifier can be two colon tokens or one deferred
-    relative selector. A range delimiter is a single `..` token. -/
-def memberSite (ts : Array Token) (i : Nat) :=
-  i > 0 && match ts[i-1]!.text with
-    | "." | "::" => true
-    | ":" => i > 1 && ts[i-2]!.text == ":"
-    | _ => false
+/-- Local constants keep the indentation of their suffix. Reuse
+    each unchanged token across subsequent bindings. -/
+@[inline] def translate (t : Token) (removed : Nat) (text : String) :=
+  if removed == 0 && text == t.text then t else {t with column := t.column-removed,text}
 
-/-- A symbolic row cell may supply a bare member. Forwarded places
-    start with their root, which can be a private fragment name. -/
-def memberSpelling (value : String) :=
-  Lexer.letter (Lexer.byteAt value 0) || privateName value || value == "*"
+/-- A binder consumes its matching private member tag. -/
+@[inline] def token (env : Substitution.Bindings) (ts : Array Token) (removed i : Nat) (t : Token) :=
+  match t.role with
+  | .member key =>
+    match memberBinding? env key with
+    | none => translate t removed t.text
+    | some text => {t with column := t.column-removed,text,role := .ordinary}
+  | _ => translate t removed (bindAt env ts i t.text)
 
-def memberBinding? (env : Substitution.Bindings) (key : String) :=
-  env[key]?.filter memberSpelling
+/-- Bind in source order without saving an environment for each token. -/
+def walk (ts : Array Token) (outer : Substitution.Bindings) (removed i : Nat)
+    (stack : List Scope) (out : Array Token) : Array Token :=
+  if h : i < ts.size then
+    let t := ts[i]
+    let next := step ts outer stack i t
+    walk ts outer removed (i+1) next.2 (out.push (token next.1 ts removed i t))
+  else out
+termination_by ts.size-i
 
-/-- Instantiate one row while translating columns into the containing
-    scope. A binder consumes its matching private member tag. -/
+end RowBinding
+
 def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
-  let bindings := Substitution.environment names values
-  let scopes := rowEnvironments template bindings
-  template.mapIdx fun i t =>
-    let env := scopes[i]?.getD bindings
-    let column := t.column-removed
-    match t.role with
-    | .member key =>
-      match memberBinding? env key with
-      | none => {t with column}
-      | some text => {t with column,text,role := .ordinary}
-    | _ =>
-      let text := if memberSite template i && !t.text.contains '{' then
-          (memberBinding? env t.text).getD t.text
-        else bindName env t.text
-      {t with column,text}
-
-/-- A selected place is still one cell during nested row binding. Once
-    expansion finishes, restore its selector delimiters for expression
-    parsing. The cell grammar allows names and integers inside indices. -/
-private def selectorWords (text : String) : List String :=
-  let name := fun c => c != '[' && c != ']' && c != '.' && c != ':'
-  (text.toList.splitBy fun a b => name a && name b).map String.mk
-
-/-- Each part carries the position of the substituted name. Give the
-    last part its width to preserve adjacency to the next token. -/
-def selectorParts (t : Token) : List Token :=
-  if Family.pathCell t.text '[' then
-    let words := selectorWords t.text
-    let count := words.length
-    words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
-  else if privateMember t then [{t with role := .ordinary}]
-  else [t]
-
-def selectPaths (ts : Array Token) : Array Token :=
-  if ts.any (fun t => privateMember t || Family.pathCell t.text '[') then
-    match ts.back? with
-    | none => ts
-    | some marker => (ts.pop.toList.flatMap selectorParts).toArray.push marker
-  else ts
+  RowBinding.walk template (Substitution.environment names values) removed 0 [] (Array.mkEmpty template.size)
 
 end Vive.Surface.Frame

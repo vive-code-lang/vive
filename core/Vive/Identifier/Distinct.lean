@@ -74,6 +74,10 @@ theorem duplicate?_repeated {xs : List α} (hit : duplicate? xs = some x) : 2 �
 theorem allDistinct_iff (xs : List α) : allDistinct xs ↔ xs.Nodup := by
   simp [allDistinct,duplicate?_none]
 
+/-- Decide uniqueness in a typing judgment using the same scan as declaration admission. -/
+@[inline] def decideDistinct (xs : List α) : Decidable xs.Nodup :=
+  decidable_of_iff (allDistinct xs = true) (allDistinct_iff xs)
+
 theorem Identifier.distinct_iff [ToString α] {xs : List α} {u : Unit} :
     Identifier.distinct kind xs name = .ok u ↔ xs.Nodup := by
   cases u

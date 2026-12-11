@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.Frame.Data
+import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.Parameters
 import Vive.Source.TypeGroups
 
@@ -153,20 +154,20 @@ private def integerLiteral? (val : String) : Option Int := do
   let n ← number.value? (if neg then val.drop 1 else val)
   return if neg then -(n : Int) else n
 
+private def fieldDefault? (val : String) : Option Int :=
+  integerLiteral? val <|> integerMember? val
+
 private def initializer (header : Source.Line) (field : String) : Except String (Option (String × Int)) := do
   if !field.contains '=' then return none
   let [member,value] := field.splitOn "=" | header.problem "invalid integer field default"
   unless member.contains ':' do header.problem "a field default needs a type"
-  let some n := integerLiteral? value | header.problem "invalid integer field default"
+  let some n := fieldDefault? value | header.problem "invalid integer field default"
   return some (member.takeWhile (· != ':'),n)
 
 def emptyMarker (s : String) := s == "zero" || s.startsWith "zero("
 
-private def emptyLiteral? (val : String) : Option Int :=
-  integerLiteral? val <|> integerMember? val
-
-/-- Preserve the ordinary constructor's field defaults. Named literals here
-    belong only to the empty value issued by the private type. -/
+/-- Named initializers here belong only to the private empty value.
+    Ordinary constructors retain their declared field defaults. -/
 private def readEmpty (header : Source.Line) (derives : List String) :
     Except String (Option (List (String × Int)) × List String) := do
   let (before, rest) := derives.span (!emptyMarker ·)
@@ -184,7 +185,7 @@ private def readEmpty (header : Source.Line) (derives : List String) :
     let [k,v] := t.splitOn ":" | header.problem "expected name: literal in derive zero"
     let k := k.trim
     unless Identifier.valid k true do header.problem "expected a field name in derive zero"
-    let some n := emptyLiteral? v.trim | header.problem "expected an integer literal in derive zero"
+    let some n := fieldDefault? v.trim | header.problem "expected an integer literal in derive zero"
     return (k,n)
   return (some values, rest after)
 
@@ -212,9 +213,12 @@ def declaration (header : Source.Line) (words : List String) : Except String Sou
           emptyValue? := empty.map (raw, ·)}
 
 def parse (file : Option String) (modifier : List String) : Parse Source.Declaration := do
+  let start := (← get).pos
   let kind ← Surface.take
   let name ← parseWord nameStops
   let words ← definition kind.text name modifier
-  liftM (declaration (declarationLine file kind []) words)
+  let d ← liftM (declaration (declarationLine file kind []) words)
+  let end_ ← get
+  return (Dimension.constants (end_.tokens.extract start end_.pos)).declaration d
 
 end Vive.Surface.Frame.Nominal

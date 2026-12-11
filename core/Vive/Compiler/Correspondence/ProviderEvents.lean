@@ -100,23 +100,23 @@ theorem enter {f : Machine.Frame} (before : Prefix p policy oracle root args₀ 
     (site : f.proc.code[f.pc]? = some (.step (.call n ts args ws) y z))
     (prep : prepareCall f.slots args ws = .ok (some (values,parents))) (target : Machine.findProc p n = .ok proc)
     (body : proc.decl.nativeLeaf = none) :
-    Prefix p policy oracle root args₀ initial state (Machine.frame proc values) (Provider.save f args parents y z :: ks) m h :=
-  .next before (.ordinary (by simp [Machine.advance,site,prep,target,body,Provider.save,bind,Except.bind,pure,Except.pure]))
+    Prefix p policy oracle root args₀ initial state (Machine.frame proc values) (f.save args parents y z :: ks) m h :=
+  .next before (.ordinary (by simp [Machine.advance,site,prep,target,body,Machine.Frame.save,bind,Except.bind,pure,Except.pure]))
 
 private theorem resume (run : Provider.Execution p policy oracle f ks m h result mem host)
     (returned : result = .returned ok slots)
     (before : Prefix p policy oracle root args₀ initial state f (ks++caller::tail_) m h) :
-    Prefix p policy oracle root args₀ initial state (ParallelReturn.resumeCaller caller ok slots) tail_ mem host := by
+    Prefix p policy oracle root args₀ initial state (caller.resume ok slots) tail_ mem host := by
   induction run with
-  | stop last => cases returned; exact .next before (last.under caller tail_)
-  | next one _ ih => exact ih returned (.next before (one.under caller tail_))
+  | stop last => cases returned; exact .next before (last.under (caller :: tail_))
+  | next one _ ih => exact ih returned (.next before (one.under (caller :: tail_)))
 
 private theorem sent {f : Machine.Frame}
     (site : f.proc.code[f.pc]? = some (.step (.call n ts args ws) y z))
     (prep : prepareCall f.slots args ws = .ok (some (values,parents))) (target : Machine.findProc p n = .ok proc)
     (run : Provider.Invocation p policy oracle proc values m h (.returned ok slots) mem host)
     (before : Prefix p policy oracle root args₀ initial state f ks m h) :
-    Prefix p policy oracle root args₀ initial state (ParallelReturn.resumeCaller (Provider.save f args parents y z) ok slots) ks mem host := by
+    Prefix p policy oracle root args₀ initial state ((f.save args parents y z).resume ok slots) ks mem host := by
   cases native : proc.decl.nativeLeaf with
   | none =>
     simp only [Provider.Invocation,native] at run

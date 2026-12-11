@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Server.Utils
+import Lean.Data.Lsp.Communication
 import Vive.Editor.Inspect
 import Vive.Editor.Holes
 import Vive.Editor.Diagnostics
@@ -21,7 +21,7 @@ structure OpenFile where
 structure Server where
   docs : Std.HashMap String OpenFile := {}
   published : Std.HashMap String (Array Json) := {}
-  provider : Option FilePath := none
+  provider : ValueProvider
   project : Option Project := none
 
 def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
@@ -39,8 +39,8 @@ def validate (doc : Document) (files : Std.HashMap String String) (s : Server) :
     if let some idx := s.project.bind (·.index? doc) then return idx
     if Surface.Preamble.present doc.map.source then
       let graph ← Surface.ModuleGraph.load doc.path (some doc.map.source) files
-      if graph.frames.isEmpty then return ← surface doc graph s.provider
-      return ← physical doc files (some graph)
+      if graph.frames.isEmpty then return ← surface doc graph s.provider files
+      return ← physical doc files (some graph) s.provider.library?
     return ← physical doc files
   catch e => return {doc,error := some e.toString}
 
@@ -94,7 +94,7 @@ def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : 
     let path := f.index.doc.path
     let map := Document.applyChanges arg.contentChanges f.index.doc.map
     let version := arg.textDocument.version?.getD f.version
-    let f := {f with version, index := {doc := Document.parse path map.source}}
+    let f := {f with version, index := {doc := Document.ofMap path map}}
     ({s with docs := s.docs.insert path f} : Server).refresh out (some path)
   | "textDocument/didClose" =>
     let arg : Lean.Lsp.DidCloseTextDocumentParams ← IO.ofExcept (fromJson? params)
@@ -159,7 +159,8 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
       pure s!"line:{pos.line+1}"
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
   let shorten ← IO.ofExcept (params.getObjValAs? (Option Bool) "shorten")
-  return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []) (shorten.getD false))
+  return toJson (← inspect f.index.doc s.texts s.project name selector
+    (trials.getD []) (shorten.getD false) s.provider.library?)
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
@@ -174,7 +175,7 @@ def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   let map := Document.applyChange doc.map (.rangeChange range text)
   let files := s.texts.insert doc.path map.source
   let project ← s.project.mapM (·.refresh files (some doc.path))
-  let updated ← validate (Document.parse doc.path map.source) files {s with project}
+  let updated ← validate (Document.ofMap doc.path map) files {s with project}
   if let some e := updated.error then throw (IO.userError e)
   let edit : Lean.Lsp.TextEdit := {range,newText := text}
   let change := Json.mkObj [("textDocument",toJson arg),("edits",toJson #[edit])]
@@ -242,6 +243,7 @@ partial_fixpoint
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  listen input out {provider,project} false
+  let session ← Core.Declarations.Session.create
+  listen input out {provider := ⟨provider,session⟩,project} false
 
 end Vive.Editor

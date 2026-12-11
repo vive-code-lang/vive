@@ -6,10 +6,11 @@ import Vive.Core.TypeGrowth.Calls
 namespace Vive.Core
 
 /-- The selected direct callees of one concrete method instance. -/
-def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findProc?) : Result (List ProcInstance) := do
+def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findProc?)
+    (select := p.selectCallees) : Result (List ProcInstance) := do
   let some d := find inst.name | throw s!"unknown procedure '{inst.name}'"
   let callees ← d.calleesAt inst.types
-  (p.selectCallees callees).mapError (p.methodError d inst.types)
+  (select callees).mapError (p.methodError d inst.types)
 
 /-- An abstract readonly parameter can become scalar at a concrete instance. -/
 def Checked.needsLogicalInstances (p : Checked) : Bool :=
@@ -22,11 +23,28 @@ def Checked.needsLogicalInstances (p : Checked) : Bool :=
 /-- Generic methods can remain abstract in a library. Every ordinary concrete
     caller must have implementations for its reachable concrete instances. Logical
     scalar obligations also visit ordinary generic instances without methods. -/
-def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstances) : Result (List ProcInstance) := do
+@[inline] def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstances) : Result (List ProcInstance) := do
   if p.methods.isEmpty && !visitOrdinary then return []
   let roots := p.procs.filterMap fun q =>
     if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
   let reader := p.instanceReader
-  ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst reader.find?)
+  let methods := p.methodReader roots.length
+  ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst reader.find? methods.select)
+
+/-- A receiver implementation can contribute a growing arc. Match the
+    same candidate calls used for admission. -/
+private def growthError (p : Checked) (e : TypeGrowth.Edge) : String := Id.run do
+  let some caller := p.findProc? e.src.1 | return TypeGrowth.why e
+  let some callee := p.findProc? e.dst.1 | return TypeGrowth.why e
+  let contributes := fun (call : TypeGrowth.Call) =>
+    call.1 == e.dst.1 && (TypeGrowth.add [] e.src.1 call.1 callee.decl.params call.2).contains e
+  let pc := caller.firstCall? [] fun req pc =>
+    if (TypeGrowth.recipes p (req.name,req.types)).any contributes then some pc else none
+  let source := {e with src := (caller.decl.sourceName,e.src.2), dst := (callee.decl.sourceName,e.dst.2)}
+  return s!"{caller.callLocation pc}: {TypeGrowth.why source}"
+
+/-- Inlining lets admission share the procedure index with `methodInstances`. -/
+@[inline] def finiteNativeInstantiations (p : Checked) : Result Unit := do
+  TypeGrowth.check (← p.nativeEdges) (growthError p)
 
 end Vive.Core

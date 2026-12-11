@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotType
+import Vive.Core.Check.Type
 
 namespace Vive.Core
 
@@ -37,10 +37,10 @@ private theorem named_iff :
   · rintro ⟨_,h₁,h₂,h₃,h₄,h₅,h₆⟩; exact .named h₁ h₂ h₃ h₄ h₅ h₆
 
 /-- Exact for any lookup implementation, including the index used during admission. -/
-theorem validType_iff (record : String → Result Record) (params : List String) (localOK : Bool) (ty : Ty) :
-    validType record params localOK ty = .ok () ↔ Typing.Formed (fun n => (record n).toOption) params localOK ty := by
+theorem validType_iff (record : String → Option Record) (params : List String) (localOK : Bool) (ty : Ty) :
+    validType record params localOK ty = .ok () ↔ Typing.Formed record params localOK ty := by
   induction ty using Ty.rec (motive_2 := fun args =>
-    validTypeArgs record params args = .ok () ↔ ∀ t ∈ args, Typing.Formed (fun n => (record n).toOption) params false t)
+    validTypeArgs record params args = .ok () ↔ ∀ t ∈ args, Typing.Formed record params false t)
       generalizing localOK
   case nil => simp [validTypeArgs, pure, Except.pure]
   case cons t ts first rest =>
@@ -49,9 +49,9 @@ theorem validType_iff (record : String → Result Record) (params : List String)
   case named n args ih =>
     rw [validType, named_iff, ← ih]
     cases h : record n with
-    | error e => simp [h,bind,Except.bind,Except.toOption]
-    | ok r =>
-      simp [h,bind,Except.bind,Except.toOption,pure,Except.pure,throw]
+    | none => simp [h,requireRecord,bind,Except.bind]
+    | some r =>
+      simp [h,requireRecord,bind,Except.bind,pure,Except.pure,throw]
       repeat (first | split | simp_all)
   case var n =>
     constructor
@@ -74,14 +74,11 @@ theorem validType_iff (record : String → Result Record) (params : List String)
       rw [ih false]
       exact ⟨fun h => by constructor; exact h, fun h => by cases h; assumption⟩
 
-theorem validTy_iff (p : Program) :
-    validTy p params localOK ty = .ok () ↔ Typing.Formed (findDecl? p.records Record.name) params localOK ty := by
-  rw [validTy, validType_iff]
-  have found : (fun n => (findRecord p n).toOption) = findDecl? p.records Record.name := by
-    funext n
-    unfold findRecord
-    cases findDecl? p.records Record.name n <;> rfl
-  rw [found]
-
 end Check
+
+instance : Decidable (Typing.Formed lookup ps localOK t) :=
+  match h : Check.validType lookup ps localOK t with
+  | .ok () => isTrue ((Check.validType_iff ..).mp h)
+  | .error _ => isFalse fun ok => by cases h.symm.trans ((Check.validType_iff ..).mpr ok)
+
 end Vive.Core

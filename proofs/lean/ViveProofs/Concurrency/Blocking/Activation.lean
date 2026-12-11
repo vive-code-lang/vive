@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.SelectStep
 import ViveProofs.Concurrency.Blocking.Contract
 
 /-! # One actual hosted selection at an active leaf
@@ -40,26 +41,8 @@ private theorem event (code : Body p a) (act : Hosted.Activity driver p cfg poli
 
 private theorem selected (code : Body p a) (ran : Hosted.select driver p cfg policy admit a (w,host) = .ok (t,v,after)) :
     Selected driver p cfg a w host t v after := by
-  have regular (run : Hosted.advance driver p cfg policy a (w,host) = .ok (t,v,after)) :
-      Selected driver p cfg a w host t v after := by
-    change (Hosted.observe _ _ _ _ _ _ _).map _ = _ at run
-    unfold Except.map at run
-    split at run <;> try contradiction
-    rename_i r _
-    have act := r.property
-    rw [Except.ok.inj run] at act
-    exact event code act
-  unfold Hosted.select at ran
-  split at ran
-  · split at ran
-    · unfold Except.map at ran
-      split at ran <;> try contradiction
-      rename_i val ok
-      obtain ⟨_,_⟩ := val
-      cases ran
-      exact .inl ⟨rfl,_,ok⟩
-    · exact regular ran
-  · exact regular ran
+  obtain ⟨_,act⟩ := (Hosted.select_step ran).activity
+  exact event code act
 
 theorem active (model : Execution cert env s state) (map : Aligned who (.active a) state) (code : Body p a)
     (related : rel host state.resources) (allowed : OnCall (contract cert env rel) driver who i (.active a) w host)

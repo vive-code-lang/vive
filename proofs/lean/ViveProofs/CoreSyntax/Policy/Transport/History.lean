@@ -24,7 +24,7 @@ theorem Span.next (h : Span starts size pc i) : Span (starts.push size) more pc 
 theorem Span.last (a : Array Nat) (start : base ≤ i) (stop : i < size) : Span (a.push base) size a.size i :=
   ⟨base,by simp,start,by rw [getElem?_neg (a.push base) (a.size+1) (by simp)]; exact stop⟩
 
-structure History (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+structure History (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (n : Nat) (s : Stream) (starts : Array Nat) : Prop where
   count : starts.size = n
   calls : ∀ pc, pc < n → ∀ ln, d.body[pc]? = some ln → Direct ln →
@@ -40,7 +40,7 @@ private theorem prior (done : Instructions.prior (Preparation.step p scope metho
     have past := ih step_
     obtain ⟨next,read,result⟩ := Result.bind_ok one
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj result)
-    obtain ⟨extend,hits⟩ := line (ControlFlow.explained read)
+    obtain ⟨extend,hits⟩ := line (Result.of_mapError read)
     refine ⟨by simp [past.count],fun j lt ln found request => ?_⟩
     by_cases same : j = k
     · subst j

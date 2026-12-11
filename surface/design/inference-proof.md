@@ -33,7 +33,7 @@ names.
 2. Use a conversion's target as a hint only when the equations leave its
    operand free. All hints on that group must agree.
 3. Require a unique type for each operation that needs one. Check the
-   numeric, scalar, wrapping, signed, counted-loop, binding and assignment
+   numeric, scalar, wrapping, full-word, signed, counted-loop, binding and assignment
    restrictions against those types.
 
 For example, when `N` is the only declared domain, `return 1 < 2` still
@@ -120,6 +120,11 @@ heads are unambiguous. `Conditional.inputs_order` varies the
 order of bodies in the same prepared signature environment. The
 static equation proof is a specialization of the guarded proof.
 [Source clauses](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Clauses.lean) · [Expression profile](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Term.lean) · [Worklist](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Agenda.lean) · [Installed signatures](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Installed.lean)
+
+A direct return can use a name shared by an ordinary declaration
+and an outcome tag. [`returned_tag_waits`](../../proofs/lean/ViveProofs/Inference/Discovery/Script.lean)
+covers one scan step outside the unambiguous profile. For an unresolved
+result, the scan observes the shared slot without assigning a type.
 
 `Conditional.ground_obtains` gives a criterion in terms of
 individual assignments once the source gives each receiver an
@@ -455,7 +460,7 @@ introduces the worker result type and await reads it. For `lane.add(a,b,8)`,
 the discovery equations give every operand the same type as the result.
 A public scheme can use this intrinsic even before its first request.
 The compiler checks the arity and literal width at preflight and the
-wrapping domain at specialization. An import under the alias `lane`
+full unsigned word domain at specialization. An import under the alias `lane`
 selects its members. Importing the same module under `other` allows
 both `other.add` and `lane.add` in one body. The intrinsic’s resolved
 key differs from every lexical declaration key, and lowering retrieves
@@ -508,14 +513,19 @@ helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers
 [S-MODULE-023](../spec/SPEC.md#s-module-023)
 
 Before checking a body, the compiler needs its result type. A result
-inferred without an inherited signature and every input must have
-a known copyable type. The helper’s name cannot coincide with any
-alternative of its result. Each omitted private view in
-an eligible header needs a known resource with the finalizer above.
+inferred without an inherited signature and each input passed by
+value must have a known copyable type. The header check requires
+an explicit type on each `edit` or `take` input. Each omitted private
+`view` needs a known resource with the finalizer above. A helper that
+omits both an input type and the result type satisfies both checks.
+The helper’s name cannot coincide with an alternative of its result.
 For legal distinct headers in the source profile, `contracts_iff`
 proves these exact conditions in terms of the declared and forced
 position types after discovery. Once the contract is ready, processing
-other bodies preserves its readiness. For every ordinary name outside
+other bodies preserves its readiness. The proof uses the same input
+and result checks as the compiler. [`contract_reads`](../../proofs/lean/ViveProofs/Effects/Generation/Headers.lean)
+shows that successful header validation preserves any reflexive,
+transitive relation preserved by reading a known type. For every ordinary name outside
 the instance namespace, `checkProgram_policy` proves the emitted
 signature satisfies the two policies after successful elaboration,
 including for bodies outside this profile. [Admission decision](../../proofs/lean/ViveProofs/Inference/Persistence/Admission.lean) · [Emitted contracts](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
@@ -991,7 +1001,7 @@ its restrictions and its conversion suggestions. The first family
 includes every joint typing consistent with the entry contracts.
 `Groups.before` collects the positions determined across that family.
 They satisfy the contract policies enforced before defaulting, including
-the scalar restriction on omitted results. `Groups.after` collects
+copyability of omitted results. `Groups.after` collects
 the positions determined across the selected family, where each
 previously open conversion operand has its target type.
 `raw_positions` and `final_positions` prove the respective lookup
@@ -1031,8 +1041,8 @@ by every raw typing. The worklist includes revisited assignment pairs,
 their local aliases and cyclic calls. `conservative` proves that its
 installed facts leave the raw family, possible conversion operands,
 selected family and requirement checks intact. The source rule for
-an inferred result requires its position and each of its inputs to
-have a known copyable type before conversion defaults. An explicit result permits
+an inferred result requires it and every input passed by value to
+have known copyable types before conversion defaults. An explicit result permits
 otherwise open scalar inputs to learn their conversion targets at
 the later stage.
 
@@ -1124,7 +1134,10 @@ source judgment does. `Rigid.Judgment.unique` identifies the reports
 across different admissible intervals. `Rigid.archive_domains` applies
 the same criterion to the definition recovered by `Interface.fromApi`.
 `Rigid.archive_replacement` identifies numeric requirement implication
-with inclusion between the two sets of source-admitted legal intervals.
+with inclusion between the two sets of legal numeric domains accepted by
+the source. A domain is either a declared interval or a built-in integer.
+For example, `u8` permits wrapping. A nominal `domain Byte = u8` checks
+its interval on a word carrier.
 
 The body profile uses `Blocks.Forms` on the rigid substitution. Calls
 select the binder conversion, and local annotations satisfy
@@ -1200,6 +1213,10 @@ resolved mode for each input, including mutable byte views.
 linked declaration and every emitted row of that name in an
 ordinary restored graph. `Written.Registry.header` equates the
 resulting table entry with the resolved written header.
+For an inferred private result, `Written.Registry.inferredAccess`
+proves that the published result is copyable and each access input
+keeps its label. A written type determines the published nominal type.
+An omitted type requires a retained view with the exact finalizer.
 [Positional types](../../proofs/lean/ViveProofs/Inference/Persistence/Written/Contract.lean) ·
 [Restored declarations](../../proofs/lean/ViveProofs/Inference/Persistence/Written.lean)
 
@@ -1207,8 +1224,11 @@ resulting table entry with the resolved written header.
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
 maintains finite paths to roots. Lean checks termination of its recursive
-lookup using this invariant. The proof is erased during compilation. Union
-by rank, path compression and reuse of cells for known types remain enabled.
+lookups using this invariant. The proof is erased during compilation.
+The solver uses union by rank, path compression and shared cells for
+known types. When private discovery only reads a type, it leaves the
+shared forest intact. `Forest.readType_of_path` proves this lookup
+returns the type at the same root as a compressing lookup.
 
 | Result | What it establishes |
 | --- | --- |
@@ -1218,8 +1238,8 @@ by rank, path compression and reuse of cells for known types remain enabled.
 | [`Calls.selected_iff`](../../core/Vive/Surface/Elaboration/Calls.lean) | The selector in both discovery and checking chooses exactly the first applicable call head for the context supplied. |
 | [`Calls.slot_exact`, `Calls.instanceArgument_iff`](../../core/Vive/Surface/Elaboration/Inference.lean) | Fixed positions keep their types. Specialization reads a numeric argument only when every solution agrees on the binder. |
 | [`Defaults.solve_correct`](../../core/Vive/Surface/Elaboration/DefaultsProof.lean) | Only hints for previously undetermined operands become equations. |
-| [`inference_iff`, `solveConstraints_possible`](../../core/Vive/Surface/Elaboration/Inference.lean) | Joint success for a legal interval is equivalent to the decision rule above. For a rigid numeric binder the accumulated requirements describe exactly the permitted intervals. |
-| [`NumericRequirements`](../../core/Vive/Surface/Elaboration/NumericProof.lean) | Updates for negation, counted loops, wrapping, operand literals and stored constants express the corresponding bounds. The possibility test detects whether any legal interval remains. |
+| [`inference_iff`, `solveConstraints_possible`](../../core/Vive/Surface/Elaboration/Inference.lean) | Joint success for a legal numeric domain is equivalent to the decision rule above. For a rigid numeric binder the accumulated requirements describe exactly the permitted domains. |
+| [`NumericRequirements`](../../core/Vive/Surface/Elaboration/NumericProof.lean) | Negation, counted loops, packed lanes, operand literals and stored constants constrain the bounds. Wrapping requires a built-in integer or a full unsigned word. The possibility test detects whether any legal domain remains. |
 
 These results require allocated indices, a well-formed starting store and
 normalized numeric requirements. The empty store and initial requirements

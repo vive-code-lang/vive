@@ -159,8 +159,7 @@ mutual
     | .unary op a =>
       if op.text == "~" then
         let mask := c.types.complementMask (ty.getD .rawWord)
-        let bits ← loweredArithmetic {op with text := "^"} ty (← value a) (constant mask.toNat)
-        return ← constrain op.toSite ty bits
+        return ← loweredArithmetic {op with text := "^"} ty (← value a) (constant mask.toNat)
       if op.text == "-" && signed (ty.bind c.types.domain) then
         let arg ← value a
         let valid ← fresh
@@ -186,14 +185,17 @@ mutual
       -- range for guarding overflow, and feed the shift its original count.
       if let .binary mask base (.literal _ 63) := b then
         if let some shift := IntegerOp.shift? op.text then
-          if mask.text == "&" && !shift.wraps && !signed (ty.bind c.types.domain) &&
+          if mask.text == "&" && !shift.wraps &&
+              (ty.bind c.types.integerRep?).any (fun rep => !rep.signed && rep.width == .u64) &&
               ((← typeOf? b).bind c.types.domain).any fitsMaskedCount then
             let count ← typed mask.toSite (← Observe.hold left (value base)) .word
             let reduced := if let some n := count.literal then constant (n % 64) else {count with upper := min 63 count.upper}
             return ← constrain op.toSite ty (← unsignedArithmetic op.toSite shift left reduced)
-      let operandTy ← if (comparison? op.text).isSome then typeOf? a else pure ty
-      let raw ← loweredArithmetic op operandTy left (← Observe.hold left (value b))
-      constrain op.toSite ty raw
+      let right ← Observe.hold left (value b)
+      if let some cmp := comparison? op.text then
+        let raw ← selectComparison op cmp (← typeOf? a) left right
+        return ← constrain op.toSite ty raw
+      loweredArithmetic op ty left right
     | .window .. => problem e.site "S_VIEW" "windows are call-local view arguments"
     | .awaitTask .. | .spawn .. => problem e.site "S_CONTROL" "expression requires its enclosing outcome or task scope"
 

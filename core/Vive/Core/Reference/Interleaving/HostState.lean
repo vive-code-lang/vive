@@ -106,7 +106,7 @@ def Parked (source : Program) (p : Checked) (caller : Machine.Frame) (passed : L
 theorem Typed.park {f : Machine.Frame} (h : Typed source p f) (xs : List Nat) :
     Parked source p {f with slots := moveArgs f.slots xs} xs := by
   refine ⟨f.slots,h,moveArgs_size _ _,fun i => ?_⟩
-  simpa only [CallInventory.value_eq_join] using CallCustody.saved_slot f.slots xs i
+  exact moveArgs_value f.slots xs i
 
 def Suspended (source : Program) (p : Checked) (ks : List Machine.Continuation) :=
   ∀ k ∈ ks, Parked source p k.caller k.args
@@ -116,7 +116,7 @@ private theorem Began.saved (inputs : Began source p names q args)
     start.size = proc.decl.slots.length ∧ Suspended source p stack := by
   obtain ⟨_,_,resolved,⟨proof⟩⟩ := inputs.body
   induction saved with
-  | root => exact ⟨by simp [entrySlots,Proc.slots,inputs.valid.arity],by simp [Suspended]⟩
+  | root => exact ⟨entrySlots_width inputs.valid.arity,by simp [Suspended]⟩
   | @push proc first stack pc slots name ts xs ws y n actual parents callee prior path site prepared found _ ih =>
     let caller := Machine.Frame.mk proc pc slots
     have here : Current p policy q args caller stack := ⟨_,prior,path⟩
@@ -124,7 +124,7 @@ private theorem Began.saved (inputs : Began source p names q args)
     have input := inputs.prepare here site formals prepared
     have now : Typed source p caller :=
       ⟨(Provider.History.frame_size path).trans ih.1,Composition.suppliedCurrent proof resolved inputs.valid here.typed⟩
-    refine ⟨by simp [entrySlots,Proc.slots,input.arity],fun k member => ?_⟩
+    refine ⟨entrySlots_width input.arity,fun k member => ?_⟩
     rcases List.mem_cons.mp member with rfl|member
     · exact now.park xs
     · exact ih.2 k member
@@ -167,6 +167,6 @@ theorem Forest.descriptor (live : Forest source p names policy q args (.returned
   cases live with | done input exit =>
     obtain ⟨_,path,_⟩ := exit
     have bound : i.val < args.size := input.valid.arity.symm ▸ i.isLt
-    rw [path.descriptor safe known input.registered incoming,entrySlots,Array.getElem?_append_left bound]
+    rw [path.descriptor safe known input.registered incoming,entrySlots_arg bound]
 
 end Vive.Core.Reference.Interleaving.Hosted

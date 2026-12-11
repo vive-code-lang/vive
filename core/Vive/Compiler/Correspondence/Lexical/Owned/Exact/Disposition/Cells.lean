@@ -52,12 +52,12 @@ private theorem prune (xs : List Nat) (left right : Nat → Option Value) (keep_
 private theorem preserved {s : Slots} (here : keep g notes q pc args i) :
     (moveArgs s args)[i]! = s[i]! := by
   have no : i ∉ args := by simpa using (Bool.and_eq_true_iff.mp here).1
-  rw [Reference.Ownership.move_at, if_neg no]
+  rw [Reference.moveArgs_value, if_neg no]
 
 private theorem ignored {a : Location σ} (live : Active p ctx a)
     (here : keep g ctx.notes a.proc a.pc args i = false) (held : (moveArgs a.slots args)[i]! = some v) :
     ∀ m, Reference.release v m = m := by
-  rw [Reference.Ownership.move_at] at held
+  rw [Reference.moveArgs_value] at held
   split at held <;> try contradiction
   rename_i retained
   have inert : inertSlot g ctx.notes a.proc a.pc i = true := by
@@ -65,12 +65,13 @@ private theorem ignored {a : Location σ} (live : Active p ctx a)
   exact live.running.reached.harmless v held inert
 
 theorem remaining {a : Location σ} (live : Active p ctx a) (args : List Nat) (m : Memory) :
-    ParallelReturn.unwind [Provider.save a.frame args parents y z] m =
+    Machine.unwindStack [a.frame.save args parents y z] m =
       release ((cells g ctx.notes a.proc a.pc args).filterMap (a.slots[·]!)) m := by
   obtain ⟨_,active⟩ := live.running.reached.active
   have width : a.slots.size = a.proc.decl.slots.length := by
     simpa [Typing.env] using active.physical.size.trans active.physical.width
-  change release (Destruction.unwindValues [(Provider.save a.frame args parents y z).caller]) m = _
+  rw [Destruction.unwind_in_order]
+  change release (Destruction.unwindValues [(a.frame.save args parents y z).caller]) m = _
   simp only [Destruction.unwindValues,List.flatMap_cons,List.flatMap_nil,List.append_nil]
   change release (((moveArgs a.slots args).toList.filterMap id).reverse) m = _
   rw [values,moveArgs_size,width]

@@ -23,10 +23,19 @@ private theorem After.rangeSource (term : Terminal base.tokens) : After base Viv
 private theorem After.argument (term : Terminal base.tokens) (reads : Readers base) (flag) : After base (Vive.Surface.Parser.argument flag) := by
   have e := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.argument]
-  apply After.bind _ _ (After.peekAt 1)
+  unfold Vive.Surface.Parser.actualValue
+  apply After.bind _ _ After.get
   intro _
   split
-  · unfold Vive.Surface.Parser.fieldLabel; resolve e
+  · have tail : ∀ n, After base (Vive.Surface.dottedFields Vive.Surface.Parser.fieldLabel n) := by
+      intro n
+      unfold Vive.Surface.dottedFields Vive.Surface.Parser.fieldLabel
+      resolve After.repeatedEnd, term.last
+    have label : After base Vive.Surface.Parser.fieldLabel := by
+      unfold Vive.Surface.Parser.fieldLabel
+      resolve term.last
+    unfold Vive.Surface.Parser.operandLabel
+    resolve label, tail, e
   apply After.bind _ _ After.peek
   intro start
   split

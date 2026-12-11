@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.BitMask
 import Vive.Core.Check.CallAccess
-import Vive.Core.IR.Program
+import Vive.Core.SlotTable
 
 /-! A schedule queries storage roots and window separation without
 importing the flow analysis that computes the table. -/
@@ -54,12 +54,15 @@ structure Backings (p : CheckedProc) where
   private indices : Array (Option Nat)
   private rows : Array (Option (Array (Option Backing)))
   /-- Separation reads the very same slot types used to construct the table. -/
-  private slots : {table : Array Slot // table = p.decl.slots.toArray}
+  private slots : SlotTable p
 
 def Backings.at? (b : Backings p) (pc slot : Nat) : Option Backing := do
   let row ← (b.rows[pc]?).join
   let j ← (b.indices[slot]?).join
   (row[j]?).join
+
+def Backings.byteViewAt? (b : Backings p) (pc slot : Nat) : Option Backing :=
+  if b.slots.val[slot]!.ty.isByteView then b.at? pc slot else none
 
 def Backing.staticWord? (p : CheckedProc) (pc : Nat) : Arg → Option Nat
   | .lit w => some w.toNat

@@ -1,58 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered.Chain
 import Vive.Compiler.Rendered.Emitted
-import Vive.Compiler.Rendered.Decisions
 import Vive.Compiler.Optimization.Lowering
-import Vive.Core.Native.ScalarC.Body
+import Vive.Core.Native.ScalarC
 
-/-!
-# Matching a source worker to optimized C text
-
-The optimizer changes which private slots are definitely initialized.
-Reconstruct the typing masks on its result, validate the source against
-that graph, and check the complete rendered definition against the same
-graph. The reconstructed graph is used only as a proof intermediate.
--/
-
+/-! Bind the checked scalar worker to the C text issued by a lowering. -/
 namespace Vive.Compiler.Rendered
 open Core
-
-structure Chain (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
-    (ImageOf : Checked → Typing.Notes → Type := fun p _ => Native.ScalarC.BodyImage p root symbol unit)
-    (mode : Optimization.Assumptions := .frame) where
-  original : CheckedProc
-  selected : source.findProc? root = some original
-  proposal : Checked
-  recovered : Decisions.Derived optimized root symbol unit proposal
-  target : Typing.Reconstruction proposal root (CallFrame.infer proposal)
-  optimization : Optimization.Certificate source target.graph root mode
-  image : ImageOf target.graph target.notes
-
-def composeWith (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
-    {ImageOf : Checked → Typing.Notes → Type} (inspect : ∀ p notes, Result (ImageOf p notes))
-    (choices : List Optimization.Worker := []) (mode := Optimization.Assumptions.frame) :
-    Result (Chain source optimized root symbol unit ImageOf mode) := do
-  match h : source.findProc? root with
-  | none => throw s!"missing source worker '{root}'"
-  | some original =>
-    let graph := Literals.candidate optimized root symbol unit
-    let attempt (g : Checked) (recovered : Decisions.Derived optimized root symbol unit g)
-        (params : List Optimization.Worker) : Result (Chain source optimized root symbol unit ImageOf mode) := do
-      let target ← (Typing.reconstruct g root (CallFrame.infer g)).mapError (·.reason)
-      let image ← inspect target.graph target.notes
-      let optimization ← (Optimization.validate source target.graph root (choices := params) (mode := mode)).mapError (·.reason)
-      return ⟨original,h,g,recovered,target,optimization,image⟩
-    let initial := attempt graph (.inl rfl) choices
-    match initial with
-    | .ok _ => initial
-    | .error _ =>
-      match eq : Decisions.propose graph root symbol unit with
-      | some folded => attempt folded (.inr eq) (Decisions.arguments optimized root choices)
-      | none => initial
-
-def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
-    (choices : List Optimization.Worker := []) :
-    Result (Chain source optimized root symbol unit) :=
-  composeWith source optimized root symbol unit (fun p _ => Native.ScalarC.inspectBody p root symbol unit) choices
 
 structure Issued (source : Checked) (l : Native.Lowering) (root : String) where
   unit : C.TranslationUnit

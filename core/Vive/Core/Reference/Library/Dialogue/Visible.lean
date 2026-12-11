@@ -9,19 +9,28 @@ namespace Vive.Core.Reference.Library.Dialogue
 open Machine (Stop frame)
 open Provider (Execution)
 
-private def first (n : Nat) (xs : Array α) := (xs.toList.take n).toArray
-
-private theorem Env.first (e : Env) (s : Cells) :
-    e.slots (Dialogue.first n s) = Dialogue.first n (e.slots s) := by
-  apply Array.toList_inj.mp
-  simp [slots,Dialogue.first,Adapter.Env.slots]
-
 def visible (arity : Nat) : Stop → Stop
-  | .returned ok slots => .returned ok (first arity slots)
+  | .returned ok slots => .returned ok (slots.extract 0 arity)
   | .fault why => .fault why
 
+private theorem extract_iff {out raw : Slots} : raw.extract 0 out.size = out ↔ Prefix out raw := by
+  rw [←Array.toList_inj]
+  simp [Prefix]
+
+theorem visible_prefix (h : Prefix out raw) :
+    visible out.size (.returned ok raw) = .returned ok out :=
+  congrArg (Stop.returned ok) (extract_iff.mpr h)
+
+theorem reveal {want : Slots} (obs : visible want.size stop = .returned ok want) :
+    ∃ raw, stop = .returned ok raw ∧ Prefix want raw := by
+  cases stop with
+  | fault => contradiction
+  | returned tag raw =>
+    obtain ⟨rfl,got⟩ := Stop.returned.inj obs
+    exact ⟨raw,rfl,extract_iff.mp got⟩
+
 def Script.trim (n : Nat) : Script → Script
-  | .done ok slots => .done ok (first n slots)
+  | .done ok slots => .done ok (slots.extract 0 n)
   | .branch c y f => .branch c (y.trim n) (f.trim n)
   | .call name args r y f => .call name args r (y.trim n) (f.trim n)
 
@@ -36,7 +45,7 @@ private theorem Runs.trim : Runs p oracle (script.trim n) e host tag m k ↔
     ∃ full, Runs p oracle script e host full m k ∧ visible n full = tag := by
   induction script generalizing e host with
   | done =>
-    simp only [Script.trim,Runs.done,Env.first]
+    simp only [Script.trim,Runs.done,Env.extract]
     constructor
     · rintro ⟨rfl,rfl,rfl⟩; exact ⟨_,⟨rfl,rfl,rfl⟩,rfl⟩
     · rintro ⟨_,⟨rfl,rfl,rfl⟩,rfl⟩; exact ⟨rfl,rfl,rfl⟩
@@ -72,13 +81,6 @@ theorem dialogue_sound (checked : dialogue? ports p q inputs = some script) : Im
   obtain ⟨r,_,rfl⟩ := Option.map_eq_some'.mp checked
   intro σ oracle e host tag m k h
   simp only [Returned, r.sound (Supplied.trim.mp h),Runs.trim]
-
-/-- Source names and dispatch targets of the selected direct calls. -/
-def callees (p : Checked) (q : CheckedProc) : List (String × Target) :=
-  q.code.toList.filterMap fun
-    | .step (.call name ..) .. =>
-      (p.findProc? name).map fun callee => (callee.decl.sourceName,target name callee)
-    | _ => none
 
 /-- Read the selected callbacks and their profiles from the contract.
     Other procedure calls are transparent to the dialogue reader. -/

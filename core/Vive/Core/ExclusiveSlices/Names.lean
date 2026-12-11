@@ -116,23 +116,16 @@ theorem lower_headers (done : lower p [] [] name retain = .ok (q,workers,some au
     (linked : ProcedureScope.bind q.procs stable = .ok scope) :
     authored.scope.Lexical p.procs ∧ authored.scope.WellNamed ∧
       (authored.scope.procs.map (authoredHeader authored scope)).Sublist (scope.procs.map header) := by
-  simp only [lower,pure_bind] at done
-  split at done
-  · obtain ⟨raw,start,done⟩ := bind_ok done
-    simp only [List.map_nil,List.nil_append,addImports,List.isEmpty_nil,if_true,pure_bind] at done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨groups,emitted,done⟩ := bind_ok done
-    cases Except.ok.inj done
+  cases emission done with
+  | expanded raw groups start imports _ emitted _ =>
     have lex := bind_lexical start
     have original := bind_wellNamed start
     have parms := parameters emitted (fun _ _ h => worker_params h)
     have shape : raw.procs.map Proc.params = (groups.map Group.worker).map Proc.params := by
       rw [parms,lex.ordered,List.map_map]
       exact List.map_congr_left (fun _ h => claimed start h)
+    cases Except.ok.inj (show Except.ok raw = .ok _ from imports)
     exact ⟨lex,original,image linked original rfl shape⟩
-  · cases done
 
 theorem lower_names (done : lower p [] [] name retain = .ok (q,workers,some authored,resident))
     (linked : ProcedureScope.bind q.procs stable = .ok scope) :

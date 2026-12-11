@@ -19,8 +19,8 @@ private theorem merge (s : Bank) (a : Arena) (h : fields.mapM (liveAt (packed 16
       xs.foldl (fun t i => t.set! i none) (packed 16 s) = packed 16 (xs.foldl (fun t i => t.set i none) s) := by
     induction xs generalizing s with
     | nil => rfl
-    | cons x xs ih => simp only [List.foldl_cons,Keys.packed_set,ih]
-  simp only [runOp,h,bind,Except.bind,pure,Except.pure,fold,Keys.packed_set]; rfl
+    | cons x xs ih => simp only [List.foldl_cons,packed_set,ih]
+  simp only [runOp,h,bind,Except.bind,pure,Except.pure,fold,packed_set]; rfl
 def closed (a : Arena) (x : Value) (cur prev : UInt64) (s : Bank) (v : UInt64) :=
   ((state a x cur prev s).set 4 none).put 2 v
 include z in
@@ -53,8 +53,8 @@ private theorem split_ (a : Arena) (x : Value) :
       xs.foldl (fun t (i,v) => t.set! i (some v)) (packed 16 s) = packed 16 (xs.foldl (fun t (i,v) => t.set i (some v)) s) := by
     induction xs generalizing s with
     | nil => rfl
-    | cons x xs ih => cases x; simp only [List.foldl_cons,Keys.packed_set,ih]
-  simp only [runOp,take,bind,Except.bind,pure,Except.pure,fold,Keys.packed_set,unpack]
+    | cons x xs ih => cases x; simp only [List.foldl_cons,packed_set,ih]
+  simp only [runOp,take,bind,Except.bind,pure,Except.pure,fold,packed_set,unpack]
 include z in
 theorem begin {a : Arena} (body : ∀ s,At p pol q 16 5 m (state a x a.front 0 s) P) :
     Produces p pol (Machine.frame q (args a x none)) m P := by

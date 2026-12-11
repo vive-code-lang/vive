@@ -76,37 +76,13 @@ private theorem digits_of_read (got : readDigits raw hex i n true = some v) : Di
   · exact .separated here sep (digits_of_read next)
 termination_by raw.utf8ByteSize - i
 
-private def parse (raw : String) :=
-  let hex := raw.startsWith "0x"
-  readDigits raw hex (if hex then 2 else 0) 0 true
-
-private theorem parse_iff (raw : String) (v : Nat) : parse raw = some v ↔ Integer raw v := by
-  unfold parse Integer
+theorem Integer.value_iff (raw : String) (v : Nat) : number.value? raw = some v ↔ Integer raw v := by
+  unfold number.value? Integer
   cases raw.startsWith "0x" <;> exact ⟨digits_of_read, Digits.read⟩
 
-def integer (raw : String) : Bool := (parse raw).isSome
+def integer (raw : String) : Bool := (number.value? raw).isSome
 
 theorem integer_iff (raw : String) : integer raw = true ↔ ∃ n, Integer raw n := by
-  simp [integer, Option.isSome_iff_exists, parse_iff]
-
-/-- Exact specification of the production numeric-token reader. It reads
-    the token it was given and preserves the parser cursor on success. -/
-theorem number_iff (t : Token) (cursor after : Cursor) (n : Nat) :
-    Pass.finish (number t) cursor = .ok (n, after) ↔ Integer t.text n ∧ cursor = after := by
-  rw [← parse_iff]
-  unfold number
-  change Pass.finish (match parse t.text with
-    | some v => pure v
-    | _ => syntaxError t "invalid numeric literal") cursor = _ ↔ _
-  cases parse t.text with
-  | none =>
-    constructor
-    · intro h
-      cases h
-    · rintro ⟨h, _⟩
-      cases h
-  | some v =>
-    change Except.ok (v, cursor) = Except.ok (n, after) ↔ _
-    simp
+  simp [integer, Option.isSome_iff_exists, Integer.value_iff]
 
 end ViveProofs.Grammar.Lexical

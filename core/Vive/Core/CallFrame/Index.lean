@@ -1,8 +1,45 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame.Model
+import Vive.Analysis.Reachable
 
 /-! The reverse index of the preservation solver records each forwarding occurrence, in reverse discovery order. -/
-namespace Vive.Core.CallFrame.Scheduling
+namespace Vive.Core.CallFrame
+open Analysis.Reachable
+
+/-- Reconstruct the callers of each formal in reverse discovery order. -/
+def parents (lookup : Bodies) (work : List Formal) : Parents :=
+  work.foldl (fun back key => addParents back key (children lookup key)) {}
+
+private theorem recorded (lookup : Bodies) (work prior : List Formal) (back : Parents) :
+    (work.map (discoveryIndex.row lookup)).foldl discoveryIndex.record (prior,back) =
+      (work.reverse ++ prior,work.foldl (fun b k => addParents b k (children lookup k)) back) := by
+  induction work generalizing prior back with
+  | nil => rfl
+  | cons k rest ih =>
+    simp only [List.map_cons,List.foldl_cons,discoveryIndex.record,discoveryIndex.row]
+    rw [ih,List.reverse_cons,List.append_assoc,List.singleton_append]
+
+/-- Discovery and reverse indexing agree with separate ordered traversals,
+    including every occurrence of a repeated operand. -/
+theorem discoveryIndex_eq (lookup : Bodies) (needs : List Formal) :
+    discoveryIndex lookup needs =
+      let work := (discovery lookup needs).toOption.getD []
+      (work,parents lookup work) := by
+  unfold discoveryIndex
+  cases ran : foldFromRoots needs (discoveryIndex.row lookup) (fun r => .ok r.2) discoveryIndex.record ([],{}) with
+  | ok out =>
+    obtain ⟨work,seen,_,result⟩ := foldFromRoots_order ran
+    change discovery lookup needs = .ok work at seen
+    simp [seen,result,recorded,parents,Except.toOption]
+  | error _ =>
+    cases seen : discovery lookup needs
+    · rfl
+    obtain ⟨_,ok,_⟩ := foldFromRoots_of_order (inspect:=discoveryIndex.row lookup)
+      (getCalls:=fun r => .ok r.2) (add:=discoveryIndex.record) (start:=([],{})) seen
+    rw [ran] at ok
+    contradiction
+
+namespace Scheduling
 
 abbrev Edge := Formal × Formal
 
@@ -38,7 +75,7 @@ private theorem flat (ps : List Formal) (back : Parents) (lookup : Bodies) :
 theorem indexed (lookup : Bodies) (work : List Formal) :
     parents lookup work = (links lookup work).foldl index {} := by
   rw [←flat]
-  simp only [parents,Id.run,bind,pure,List.forIn_yield_eq_foldl,index]
+  rfl
 
 private theorem column (rows : List Edge) (back : Parents) (c : Formal) :
     (rows.foldl index back).getD c [] = (incoming rows c).reverse ++ back.getD c [] := by
@@ -58,4 +95,5 @@ theorem parents_eq (lookup : Bodies) (work : List Formal) (child : Formal) :
 theorem parent_iff : p ∈ (parents lookup work).getD c [] ↔ p ∈ work ∧ c ∈ children lookup p := by
   simp only [parents_eq,List.mem_reverse,incoming_iff,link_iff]
 
-end Vive.Core.CallFrame.Scheduling
+end Scheduling
+end Vive.Core.CallFrame

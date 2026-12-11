@@ -23,9 +23,27 @@ structure ModuleGraph where
   requested : Option FilePath := none
   /-- Rich units retain their unlowered bodies until lexical names are bound. -/
   frames : Std.HashMap String Frame.Pending := {}
+  /-- Library spellings that redirected a lexical import to its physical source. -/
+  libraryAliases : Array (String × String) := #[]
   deriving Inhabited
 
 namespace ModuleGraph
+
+/-- Keep higher-priority missing candidates and a selected symbolic link with their target. -/
+structure ResolvedFile where
+  path : String
+  redirects : List String := []
+
+def ResolvedFile.record (r : ResolvedFile) (aliases : Array (String × String)) (selected := r.path) :=
+  r.redirects.foldl (fun acc name => acc.push (name,selected)) aliases
+
+def hasValueFunctions (graph : ModuleGraph) : Bool :=
+  graph.modules[0]!.parsed.declarations.any (·.value matches .function .. | .projection ..)
+
+/-- A namespace that reaches place declarations still owns its lexical
+    types. Only a place unit without value functions uses the frame alone. -/
+def checksValues (graph : ModuleGraph) : Bool :=
+  !graph.frames.contains graph.root || graph.hasValueFunctions
 
 def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩
 

@@ -8,16 +8,16 @@ private theorem sameText_sound {render : α → String} {a b : α} (h : sameText
   simpa only [sameText, withPtrEq, beq_iff_eq] using h
 
 theorem Term.sound {a b : Term} : a.same b → a.text = b.text := by
-  cases a <;> cases b <;> simp only [Term.same, Bool.false_eq_true, false_implies, Bool.and_eq_true]
+  cases a <;> cases b <;> simp only [Term.same, withPtrEq, Bool.false_eq_true, false_implies, Bool.and_eq_true]
   · exact sameText_sound
   · rename_i x y
     rintro ⟨⟨hs,hd⟩,hc⟩
-    obtain ⟨he,hf,hu,hm⟩ := of_decide_eq_true hs
+    obtain ⟨he,hf⟩ := of_decide_eq_true hs
     have d := sameText_sound hd
     have c := sameText_sound hc
     cases x; cases y
-    dsimp at he hf hu hm
-    cases he; cases hf; cases hu; cases hm
+    dsimp at he hf
+    cases he; cases hf
     exact d.trans c
 
 private theorem interned (h : State.intern s x = (u,i)) :

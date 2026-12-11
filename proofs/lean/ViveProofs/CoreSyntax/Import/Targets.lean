@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.Header.Names
 import ViveProofs.Text.Split
 
 /-! A plain dependency reaching the Core frontend denotes a protocol
-    library or a relative .vive path. File discovery also records the
+    library or a relative file path. File discovery also records the
     qualifier of a named imported module. -/
 namespace ViveProofs.CoreSyntax.Import
 open Vive.Std (Library)
@@ -14,11 +14,10 @@ open Vive.Source (FileImport)
 open Vive.Frontend.Inputs (importItem Item)
 open Header (Name)
 
-def Relative (w : String) :=
-  (∃ stem, w.toList = stem ++ ".vive".toList) ∧ (System.FilePath.mk w).isRelative
+def Relative (w : String) := Path w ∧ (System.FilePath.mk w).isRelative
 
-theorem relative_iff : (s.endsWith ".vive" && (System.FilePath.mk s).isRelative) ↔ Relative s := by
-  simp only [Bool.and_eq_true,Text.endsWith_iff,Relative]
+theorem relative_iff : (FileImport.isPath s && (System.FilePath.mk s).isRelative) ↔ Relative s := by
+  simp only [Bool.and_eq_true,FileImport.isPath,path_iff,Relative]
 
 theorem builtin_iff : Library.resolve n = .ok l ↔ n = l.name :=
   library_resolve_iff
@@ -36,11 +35,11 @@ theorem item_iff : importItem loc dep = .ok item ↔ Bare dep item := by
   unfold importItem Bare
   cases e : Library.resolve dep with
   | ok lib =>
-    have blocked : ¬Relative dep := fun p => library lib (.inl (builtin_iff.mp e ▸ p.1))
+    have blocked : ¬Relative dep := fun p => library lib (builtin_iff.mp e ▸ p.1)
     simp [←builtin_iff,e,blocked,pure,Except.pure,eq_comm]
   | error msg =>
     simp only [←relative_iff,←builtin_iff,e]
-    cases guard_ : (dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative) <;>
+    cases guard_ : (FileImport.isPath dep && (System.FilePath.mk dep).isRelative) <;>
       simp [guard_,bind,Except.bind,pure,Except.pure,throw] <;> exact eq_comm
 
 inductive Line : List String → Prop where
@@ -71,7 +70,12 @@ theorem bare_iff : (Line ["import",n] ∧ (Path n → Relative n)) ↔
     · exact ⟨.named ok,fun p => (ok.1 p).elim⟩
     rcases item_iff.mp read with ⟨l,rfl,_⟩ | ⟨p,_⟩
     · exact ⟨.lib l,fun h => (library l h).elim⟩
-    · exact ⟨.file (.inl p.1),fun _ => p⟩
+    · exact ⟨.file p.1,fun _ => p⟩
+
+/-- The name accepted by both binders is precisely the qualifier in the
+    physical import grammar. -/
+theorem qualifier_iff : Vive.Source.qualifierError? a = none ↔ Name a := by
+  simp [Vive.Source.qualifierError?,Name,Grammar.Lexical.name_iff]
 
 def Target (d : FileImport) :=
   match d.alias with

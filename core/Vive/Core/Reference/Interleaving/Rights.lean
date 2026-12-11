@@ -7,12 +7,6 @@ open Scheduler (Activation Task World)
 
 def editable (d : Proc) (i : Nat) := d.slots[i]?.any (·.ty.isExclusiveView)
 
-/-- A typed view counts objects. All other descriptors count bytes. -/
-def width (rs : List Record) (d : Proc) (i : Nat) : Nat :=
-  match d.slots[i]!.ty with
-  | .view _ t => ((ObjectShape.ofType rs t).toOption.map (·.layout.size)).getD 0
-  | _ => 1
-
 def retires (f : CheckedProc) := f.code.toList.filterMap fun
   | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => some i
   | _ => none
@@ -149,7 +143,7 @@ theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.
   obtain ⟨all,_⟩ := Bool.and_eq_true_iff.mp ok
   obtain ⟨late,initial⟩ := Bool.and_eq_true_iff.mp all
   by_cases formal : i < input.size
-  · rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left formal,← CallInventory.value_eq_join] at actual
+  · rw [entrySlots_value formal] at actual
     refine ⟨fun grant pos inside => allowed pos ⟨i,v,grant,actual,inside⟩,fun retired => ?_⟩
     have low := of_decide_eq_true (List.all_eq_true.mp late i retired)
     omega
@@ -158,12 +152,9 @@ theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.
     have outside : ¬i < q.decl.args.length := by omega
     simp only [decide_eq_false outside,Bool.false_or,Proc.slots,List.getElem?_append,if_neg outside] at known
     rw [CallInventory.value_eq_join] at actual
-    simp only [entrySlots,Array.getElem?_append,if_neg formal,Array.getElem?_map,List.getElem?_toArray] at actual
-    rw [len] at actual
+    rw [entrySlots_local (by omega),len] at actual
     cases slot : q.decl.locals[i-q.decl.args.length]? <;> simp [slot] at actual known
-    rename_i localSlot
-    change (localSlot.byteSource.bind (initialView input)).map Value.byteView = _ at actual
-    simp [known] at actual
+    simp [initialLocal,known] at actual
   · simp only [Hosted.tracked,Bool.or_eq_true,List.contains_iff_mem,not_or] at tracked
     exact ⟨fun h => (tracked.1 h).elim,fun h => (tracked.2 h).elim⟩
 
@@ -175,12 +166,12 @@ theorem Watch.delegated {k : Watch rs} (before : k.keeps parent slots)
   have found := occupiedCells.full read
   have room : i < xs.length := (prepare_size prepared) ▸ (Array.getElem?_eq_some_iff.mp found).1
   have param := getElem?_pos xs i room
-  obtain ⟨outer,value,region,lo,hi⟩ := prepare_byte_view prepared param found
+  obtain ⟨outer,value,part⟩ := prepare_byte_view prepared param found
   obtain ⟨grant,stride⟩ := via (xs[i],i) (List.mem_zipIdx_iff_getElem?.mpr param) editable
   apply (before _ _ value).1 grant pos
   dsimp only at stride
   rw [stride]
-  exact Objects.narrowed region lo hi address
+  exact Objects.narrowed part address
 
 theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p names f)
     (site : f.code[pc]? = some (.step (.call name ts xs ws) y n))

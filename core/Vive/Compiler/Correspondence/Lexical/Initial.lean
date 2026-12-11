@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Ports
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
 
 /-! Entry slots may contain replicas of a borrowed byte input.
     Other uninitialized locals are vacant individually, including
@@ -17,10 +17,8 @@ theorem vacancy {q : CheckedProc} (h : empty q args.size i) : (entrySlots q args
   obtain ⟨in_,loc⟩ := Bool.and_eq_true_iff.mp h
   cases at_ : q.decl.locals[i-args.size]? <;> simp [at_] at loc
   rename_i s
-  rw [entrySlots,Array.getElem?_append_right (of_decide_eq_true in_),Array.getElem?_map,List.getElem?_toArray,at_]
-  change some ((s.byteSource.bind (initialView args)).map Value.byteView) = _
-  rw [loc]
-  rfl
+  rw [entrySlots_local (of_decide_eq_true in_),at_]
+  simp [initialLocal,loc]
 
 private def replica (base : Nat) (port : Port) (source : Slot × Nat) : Option Port :=
   match source.1.byteSource with

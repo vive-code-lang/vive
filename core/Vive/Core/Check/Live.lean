@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Loans
+import Vive.Core.Loans.State
 
 /-! Definite occupancy and single-slot updates in a logical frame. -/
 namespace Vive.Core

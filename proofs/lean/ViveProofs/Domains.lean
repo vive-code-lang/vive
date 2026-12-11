@@ -1,5 +1,3 @@
-import Std
-
 namespace ViveProofs
 
 /-- Mathematical value contracts, separate from a machine-width representation. -/

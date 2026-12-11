@@ -1,12 +1,9 @@
-import Vive.Std.Runtime
-import Vive.SystemBank
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Model.Optimization.Execution
 
 namespace Vive.Model.Optimization.SavedWords
 
-
 open Language System
-
-abbrev Statement := Instr Standard.Op Standard.Cut
 
 /-- Forward only the edge that pushed the value. Other predecessors can
 still enter the restore and pop their own saved word or take its empty edge. -/
@@ -29,16 +26,6 @@ theorem exec_pair {x : State} (stack : x[slot]? = some row) (dstExists : x[dst]?
   have existing : x.set slot row = x := by rw [← eq, List.set_getElem_self]
   simp [exec, stack, dstExists, value, List.getElem?_set_self inside, existing]
 
-private theorem dispatch_heap {x : Standard.Local} {g : Standard.Shared bits} {e : Turn Standard.Event}
-    (ran : exec op x.1.1 e.env.1.1 = some (true, y)) :
-    dispatch (Standard.runtime cap tk) e f pc x g (.prim (.inl (.system op)) yes no) =
-      some (.active f yes ((y,x.1.2),x.2),g) := by
-  obtain ⟨⟨heap,ch⟩,libs⟩ := x
-  obtain ⟨⟨⟨⟩,queue⟩,world⟩ := g
-  obtain ⟨path,branch,⟨⟨choice,io⟩,event⟩⟩ := e
-  simp only at ran
-  simp [dispatch, Standard.runtime, Link.left_effect, LinkProgram.runtime, System.runtime, ran, pick]
-
 /-- At the common successor the two original dispatches and the replacement
 agree on every row and capability. Neither dispatch changes shared state.
 The restore may see a different shared state and turn from the save. -/
@@ -54,8 +41,8 @@ theorem rewrite_pair {x : Standard.Local} (g h : Standard.Shared bits) (push pop
       some (.active f yes final,h) ∧
     dispatch (Standard.runtime cap tk) pop f pc x h (rewrite code save) = some (.active f yes final,h) := by
   obtain ⟨saved, restored, assigned⟩ := exec_pair stack dstExists value push.env.1.1 pop.env.1.1 pop.env.1.1
-  refine ⟨dispatch_heap saved, dispatch_heap restored, ?_⟩
-  simpa [rewrite, target] using (dispatch_heap (e := pop) (pc := pc) (f := f)
+  refine ⟨dispatchSys (b := true) saved, dispatchSys (b := true) restored, ?_⟩
+  simpa [rewrite, target] using (dispatchSys (b := true) (turn := pop) (pc := pc) (f := f)
     (yes := yes) (no := yes) (g := h) (tk := tk) (cap := cap) assigned)
 
 end Vive.Model.Optimization.SavedWords

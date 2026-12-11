@@ -37,7 +37,7 @@ structure Corresponds (p : Program) (ctx : Session g σ) : Prop where
   fault_iff : ∀ {why k}, Failed p ctx why k ↔ ∃ n, Fault ctx why n k
   unwind_iff : ∀ {why n k}, Fault ctx why n k ↔
     ∃ events origin ks, Unwind p ctx (Location.initial ctx) events origin ks why ∧
-      ParallelReturn.unwind ks origin.mem = n ∧ origin.host = k
+      Machine.unwindStack ks origin.mem = n ∧ origin.host = k
   blocked_iff : ∀ {n k}, PendingReply p ctx n k ↔ Provider.Stalls g ctx.policy ctx.oracle ctx.proc ctx.args ctx.mem ctx.host n k
 
 end Interruption

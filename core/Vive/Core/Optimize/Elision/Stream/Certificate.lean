@@ -13,7 +13,13 @@ structure Equation where
   now : Form
   initial : Form
   stride : Int
-  deriving DecidableEq, Inhabited
+  deriving Inhabited
+
+/-- Unchanged edges forward the same equation through the trace. -/
+instance : DecidableEq Equation := fun a b =>
+  withPtrEqDecEq a b fun _ =>
+    decidable_of_iff (a.stride = b.stride ∧ a.now = b.now ∧ a.initial = b.initial)
+      (by cases a; cases b; simp [and_assoc,and_comm,and_left_comm])
 
 def equation (now initial : Form) (stride : Int) : Equation :=
   ⟨{now with offset := 0},{initial with offset := (initial.offset - now.offset) % 2^64},stride⟩
@@ -45,24 +51,30 @@ structure Arc where
 @[inline] def Arc.ofOp (slots : Nat) (op : Op) (ok : Bool) (inputs : Frames) : Arc :=
   ⟨writes inputs op ok,result? slots op⟩
 
-def arcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
+@[inline] def arcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
   ins.mapEdges ⟨some [],none⟩ fun ok op => .ofOp slots op ok inputs
+
+/-- Both exits use the same assignment. If they also have the same
+    target and write set, one transition supplies both obligations. -/
+def distinctArcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
+  coalesceEdges (arcs slots ins inputs) fun a b => a.changes == b.changes
 
 def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation := do
   let changed ← e.changes
   let initial := if back then g.initial.plus (.literal g.stride) else g.initial
-  if g.now.untouched changed then
+  if g.now.Untouched changed then
     return if back then equation g.now initial g.stride else g
   let (d,f) ← e.assign
   let k := g.now.coeff (.word d)
   let rest := g.now.plus (.term (.word d)) (-k)
-  guard (rest.untouched changed)
+  guard (decide (rest.Untouched changed))
   return equation (rest.plus f k) initial g.stride
 
 /-- Only named, exit-specific local formals can exempt an actual from
     the write set. Empty requirements give the original opaque analysis. -/
 def frame (claims : List CallFrame.Claim) : Frames :=
-  ⟨{},Thunk.mk fun _ => .ofList claims⟩
+  let plan := deferredIndex fun _ => Std.HashSet.ofList claims
+  ⟨{},fun _ => plan.get⟩
 
 abbrev Guards := List (Nat × UInt64)
 
@@ -78,7 +90,7 @@ def Guards.destination (given : Guards) : Instr → Option Nat
 /-- Exclude a comparison edge only in a copy whose fixed words are
     checked for preservation on every internal transition. -/
 def guardedArcs (slots : Nat) (ins : Instr) (fixed : Guards) (inputs : Frames) :=
-  let all := arcs slots ins inputs
+  let all := distinctArcs slots ins inputs
   if fixed.isEmpty then all else
   match fixed.destination ins with
   | none => all
@@ -95,7 +107,26 @@ def Equation.enters (g : Equation) (given : Guards) :=
   let diff := g.now.plus g.initial (-1)
   (known? given diff.terms).any fun n => (diff.offset+n) % 2^64 == 0
 
-abbrev Table := Std.TreeMap Nat (List Equation)
+/-- The array begins at the loop header and has one entry per member.
+    A sparse map covers any original PCs outside that interval. -/
+structure SiteRows (α : Type) where
+  private head : Nat
+  private body : Array (List α)
+  private rest : Std.HashMap Nat (List α) := {}
+
+def SiteRows.empty (head count : Nat) : SiteRows α :=
+  {head, body := Array.replicate count []}
+
+def SiteRows.at (t : SiteRows α) (pc : Nat) :=
+  if h : t.head ≤ pc ∧ pc - t.head < t.body.size then t.body[pc - t.head]
+  else t.rest.getD pc []
+
+def SiteRows.insert (t : SiteRows α) (pc : Nat) (row : List α) : SiteRows α :=
+  if h : t.head ≤ pc ∧ pc - t.head < t.body.size then
+    { t with body := t.body.set (pc - t.head) row h.2 }
+  else { t with rest := t.rest.insert pc row }
+
+abbrev Table := SiteRows Equation
 abbrev PCs := Std.HashSet Nat
 
 /-- Check both physical outcomes without computing their effects. -/
@@ -122,6 +153,7 @@ def Arc.Carries (e : Arc) (back : Bool) (kept : Std.HashSet Nat) (source target 
   (∃ ds ∈ e.changes, ∀ i ∈ ds, i ∉ kept) ∧
   ∀ eq ∈ target, Recorded source (eq.before? e back)
 
+attribute [local instance high] Certification.decideAll in
 instance {e : Arc} : Decidable (e.Carries back kept source target) := by
   unfold Arc.Carries
   infer_instance
@@ -130,9 +162,9 @@ def Transfers (slots : Nat) (code : Array Instr) (head : Nat) (members : PCs)
     (fixed : Guards) (kept : Std.HashSet Nat) (table : Table) (inputs : Frames) : Prop :=
   ∀ pc ∈ members.toList, ∃ ins ∈ code[pc]?,
     ∀ edge ∈ guardedArcs slots ins fixed inputs, members.contains edge.1 →
-      edge.2.Carries (edge.1 == head) kept (table.getD pc []) (table.getD edge.1 [])
+      edge.2.Carries (edge.1 == head) kept (table.at pc) (table.at edge.1)
 
-attribute [local instance high] instDecidableForall in
+attribute [local instance high] instDecidableForall Certification.decideAll in
 @[inline] instance : Decidable (Transfers slots code head members fixed kept table inputs) := by
   unfold Transfers
   infer_instance
@@ -141,7 +173,7 @@ abbrev Closed (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards)
     (table : Table) (views : List Nat) (narrow : Bool) (inputs : Frames) : Prop :=
   let fixed := if narrow then given else []
   let kept := Std.HashSet.ofList (fixed.map (·.1) ++ views)
-  (∀ g ∈ table.getD head [], g.enters given) ∧
+  (∀ g ∈ table.at head, g.enters given) ∧
     Transfers p.decl.slots.length p.code head members fixed kept table inputs
 
 structure Trace (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat) (inputs : Frames) where
@@ -181,7 +213,7 @@ def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
   return atField s a
 
 abbrev Indexed (p : CheckedProc) (rows : Table) (spans : List Span) : Prop :=
-  ∀ s ∈ spans, Recorded (rows.getD s.pc []) (fieldAt p s)
+  ∀ s ∈ spans, Recorded (rows.at s.pc) (fieldAt p s)
 
 def Fitted.input? (q : Fitted) (a b : Arg) : Option Arg :=
   match a, b with
@@ -214,14 +246,14 @@ abbrev Arithmetic := List (Nat × Fitted)
 abbrev RecordedFactors (p : CheckedProc) (test : Nat) (spans : Array Span) (rows : Table)
     (fitted : Arithmetic) : Prop :=
   ∀ item ∈ fitted, item.1 ≠ test ∧
-    ∃ es ∈ item.2.at? p item.1 spans, ∀ eq ∈ es, eq ∈ rows.getD item.1 []
+    ∃ es ∈ item.2.at? p item.1 spans, ∀ eq ∈ es, eq ∈ rows.at item.1
 
 structure Schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards) (spans : List Span)
     (inputs : Frames) (fitted : Arithmetic := []) where
   test : Test p t
   control : Controls p t head members
   trace : Trace p head members given (spans.map (·.view)) inputs
-  tested : test.counter ∈ trace.rows.getD t.test [] ∧ test.limit ∈ trace.rows.getD t.test []
+  tested : test.counter ∈ trace.rows.at t.test ∧ test.limit ∈ trace.rows.at t.test
   indexed : Indexed p trace.rows spans
   factors : RecordedFactors p t.test spans.toArray trace.rows fitted
 

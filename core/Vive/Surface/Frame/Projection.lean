@@ -6,6 +6,14 @@ import Vive.Surface.Syntax.Scope
     and comparison. -/
 namespace Vive.Surface.Frame
 
+/-- A subscript can address a resident, borrow a byte descriptor or
+    read a value through a typed view. -/
+inductive ElementKind where
+  | resident
+  | descriptor
+  | view
+  deriving DecidableEq
+
 def residentStore (kind : String) : Bool :=
   kind == "buffer" || kind == "slots" || kind == "cell" || kind == "mutslice"
 
@@ -14,11 +22,6 @@ def residentBorrow (kind : String) : String :=
 
 def residentExchange (kind : String) (nested : Bool) : Bool :=
   if kind == "array" || kind == "buffer" then nested else residentStore kind
-
-/-- A host projection uses the nominal declaration even through a local type alias. -/
-def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String := do
-  let .host name _ := (← shapes.lookup? ty).layout | none
-  return name
 
 def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
   let .host _ fields := (← shapes.lookup? ty).layout | none

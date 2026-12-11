@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Provider.Frame
+import Vive.Core.Range.Restoration
+import Vive.Core.Reference.Machine
+import Vive.Core.Reference.Preparation
 import Vive.ScopedTraversal
 
 /-! An ordinary window call lends a descriptor into the caller's
@@ -9,7 +11,7 @@ import Vive.ScopedTraversal
 namespace Vive.Core.Reference
 
 def windowArgs (s : Slots) (args : List Nat) (position : Nat) (child : ByteView) : Slots :=
-  (args.map (fun i => s[i]!)).toArray.set! position (some (.byteView child))
+  (gatherArgs s args).set! position (some (.byteView child))
 
 theorem prepare_single (view : readByteView s args[w.position]! = .ok parent)
     (start : readArg s w.start = .ok first) (count : readArg s w.count = .ok width) :
@@ -27,15 +29,15 @@ theorem prepare_single (view : readByteView s args[w.position]! = .ok parent)
 theorem windowArgs_child {args : List Nat} (inside : position < args.length) :
     (entrySlots p (windowArgs s args position child))[position]? = some (some (.byteView child)) := by
   have valid : position < (windowArgs s args position child).size := by simp [windowArgs,inside]
-  rw [entrySlots,Array.getElem?_append_left valid]
+  rw [entrySlots_arg valid]
   simp [windowArgs,inside]
 
 theorem windowArgs_other {args : List Nat} (source : args[i]? = some j) (other : position ≠ i) :
     (entrySlots p (windowArgs s args position child))[i]? = some s[j]! := by
   have valid : i < (windowArgs s args position child).size := by
     simpa [windowArgs] using (List.getElem?_eq_some_iff.mp source).1
-  rw [entrySlots,Array.getElem?_append_left valid]
-  simp [windowArgs,other,List.getElem?_map,source]
+  rw [entrySlots_arg valid]
+  simp [windowArgs,other,gatherArgs_slot source]
 
 def ByteView.cell (parent : ByteView) (i : Nat) : ByteView := ⟨parent.region,parent.start+i,1⟩
 
@@ -44,8 +46,6 @@ theorem ByteView.window_one (parent : ByteView) (i : Nat) :
   by_cases inside : i < parent.length
   · simp [window,cell,inside,(show ¬ i+1 > parent.length by omega)]
   · simp [window,inside,(show i+1 > parent.length by omega)]
-
-def ByteView.span (v : ByteView) : Vive.Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
 
 /-- The descriptor actually passed by a successful single-byte window
     has precisely the allocation and offset of the scoped plan's loan. -/
@@ -56,31 +56,10 @@ theorem ByteView.loan (plan : ScopedTraversal.Plan) (parent : ByteView) (inside 
     (⟨(parent.cell i).span,.write⟩ : Vive.Memory.Loan ByteRegion).reborrow ⟨parent.span,plan.input⟩ :=
   plan.element_reborrow parent.span inside
 
-/-- On either exit every window position in the result is overwritten
-    with its saved parent, independent of the worker's final descriptor. -/
-theorem restore_window (prep : prepareCall s args windows = .ok (some (values,parents)))
-    (window : w ∈ windows) (arg : args[w.position]? = some i) (inside : w.position < returned.size) :
-    (restoreParents parents returned)[w.position]! = s[i]! := by
-  obtain ⟨_,_,_,saved⟩ := prepare_views prep
-  obtain ⟨_,same⟩ := prepare_projection prep (List.mem_zipIdx_iff_getElem?.mpr arg)
-  apply Provider.restored _ _ _ inside _ same
-  right
-  have present : w.position ∈ parents.map Prod.fst := by
-    rw [saved,List.mem_reverse]
-    exact List.mem_map_of_mem window
-  obtain ⟨⟨j,v⟩,found,rfl⟩ := List.mem_map.mp present
-  exact ⟨v,found⟩
-
 theorem restored_slot {s returned : Slots} (arg : args[j]? = some i) (last : i ∉ args.drop (j+1))
     (inside : i < s.size) (same : returned[j]! = s[i]!) :
     (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
-  obtain ⟨fits,name⟩ := List.getElem?_eq_some_iff.mp arg
-  have split : args.take j ++ i :: args.drop (j+1) = args := by
-    rw [←name,←List.drop_eq_getElem_cons fits,List.take_append_drop]
-  have eq := Range.restore_last_actual (moveArgs s args) returned (args.take j) (args.drop (j+1)) i
-    (by rwa [moveArgs_size]) last
-  rw [split,List.length_take,Nat.min_eq_left (Nat.le_of_lt fits),same] at eq
-  simpa [inside,getElem!_pos] using eq
+  rw [Range.restore_moved,Range.restore_at ⟨arg,last⟩ inside,same,getElem!_pos s i inside,getElem?_pos s i inside]
 
 namespace Machine
 
@@ -114,7 +93,7 @@ theorem leave_window (site : f.proc.code[f.pc]? = some (.ret ok))
       next.slots[i]? = before.slots[i]? := by
   simp only [advance,site,windowReturn,pure,Except.pure]
   refine ⟨_,rfl,rfl,rfl,restored_slot arg noAlias callerSlot ?_⟩
-  rw [view_slot parentRead]
+  rw [readByteView_iff.mp parentRead]
   simp [restoreParents,workerSlot,getElem!_pos]
 
 end Machine

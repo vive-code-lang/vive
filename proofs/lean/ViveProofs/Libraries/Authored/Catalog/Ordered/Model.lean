@@ -15,7 +15,7 @@ structure Budget where
 def Budget.spec (x : Budget) (args : Slots) (post : Post) : Requirement := ⟨args,x.mem,x.policy,post⟩
 
 def Budget.exact_ (x : Budget) (args : Slots) (ok : Bool) (out : Slots) (mem : Memory) :=
-  x.spec args (StructuralKeys.Owned.output ok out mem)
+  x.spec args (Post.exact ok out mem)
 
 theorem Budget.proved {mem : Memory} (x : Budget)
     (ran : ∃ cost, Returns p x.policy cost (Machine.frame q args) x.mem ok out mem) :

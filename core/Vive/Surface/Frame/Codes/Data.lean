@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Token
+import Vive.Surface.Frame.CodeNames.Pool
 import Vive.Source.Syntax
 
 /-! Code families, their imported rows and scoped member lookup. -/
@@ -24,6 +25,11 @@ structure CodeGroup where
   attributes : Option CodeGroup.Attributes := none
   byValue : Thunk {m // m = CodeGroup.namesByValue members} :=
     Thunk.mk fun _ => ⟨CodeGroup.namesByValue members,rfl⟩
+  namePool : Thunk {p // p = NameIndex.pack members} :=
+    Thunk.mk fun _ => ⟨NameIndex.pack members,rfl⟩
+
+/-- Indexed reads of one family share their keys, offsets and name bytes. -/
+def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool := g.namePool.get.val
 
 instance : Inhabited CodeGroup := ⟨{family := "", byName := {}, members := #[]}⟩
 
@@ -113,8 +119,17 @@ structure Codes where
   inheritedRows? : String → Option NamedRows := fun _ => none
   direct : Std.HashMap String CodeGroup := {}
   indirect : Option (String → Option CodeGroup) := none
+  /-- Type declarations visible during early code-family selection. -/
+  nominal? : String → Option String := fun _ => none
+  ambiguity? : String → Option String := fun _ => none
   observe? : Option (String → Std.HashSet String → Std.HashSet String) := none
   deriving Inhabited
+
+def Codes.unknownFamily (codes : Codes) (name : String) (member? : Option String := none) :=
+  match codes.ambiguity? name, member? with
+  | some reason, _ => reason
+  | none, some member => s!"unknown code '{name}::{member}'"
+  | none, none => s!"unknown code family '{name}'"
 
 def Codes.qualified? (name : String) : Option (String × String) := do
   guard (name.contains ':')

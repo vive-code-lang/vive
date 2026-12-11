@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Scheduling.Relabel.Projection
+import Vive.Core.Reference.InstructionStep
 import Vive.Compiler.Correspondence.Scheduling.Routing
 
 namespace ViveProofs.Scheduling
@@ -8,43 +10,8 @@ open Machine (Frame Continuation Next)
 open Scheduler (Activation Task)
 open Vive.Compiler.Correspondence.Scheduling (Branch turn phase forms)
 
-/-- Change program labels in an activation and its callers.
-    Live slots, grants, bank numbers and reply data stay with
-    their original owners. -/
-structure Relabel where
-  name : String → String
-  proc : CheckedProc → CheckedProc
-  header : ∀ q, (proc q).decl = {q.decl with name := name q.decl.name}
-
 namespace Relabel
 variable (b : Relabel) {a : Activation}
-
-def restore (name : String → String) (s : Parallel.Site) : Parallel.Site :=
-  {s with left := {s.left with name := name s.left.name}, right := {s.right with name := name s.right.name}}
-
-@[simp] theorem slots : entrySlots (b.proc q) args = entrySlots q args := by
-  simp [entrySlots,b.header q]
-
-def frame (f : Frame) := {f with proc := b.proc f.proc}
-def caller (k : Continuation) := {k with caller := b.frame k.caller}
-def stack (ks : List Continuation) := ks.map b.caller
-def next : Next → Next
-  | .stop reason mem => .stop reason mem
-  | .next f ks mem => .next (b.frame f) (b.stack ks) mem
-
-def leaf (a : Activation) := {a with frame := b.frame a.frame,stack := b.stack a.stack}
-
-def task : Task → Task
-  | .active a => .active (b.leaf a)
-  | .joining a site c l r => .joining (b.leaf a) (restore b.name site) c (task l) (task r)
-  | .returned o hs bs => .returned o hs bs
-
-def pair (v : Task × σ) := (b.task v.1,v.2)
-
-@[simp] theorem stack_length (ks : List Continuation) : (b.stack ks).length = ks.length := by simp [stack]
-
-theorem entry : Machine.frame (b.proc q) xs = b.frame (Machine.frame q xs) := by
-  simp [Machine.frame,frame,b.slots]
 
 /-- Only the call at the current instruction can use the
     procedure lookup during a single machine step. -/
@@ -52,42 +19,49 @@ def Resolves (b : Relabel) (p other : Checked) : Option Instr → Prop
   | some (.step (.call name ..) ..) => Machine.findProc other name = (Machine.findProc p name).map b.proc
   | _ => True
 
+theorem Resolves.of_call {site : Option Instr}
+    (get : ∀ name ts args ws y n, site = some (.step (.call name ts args ws) y n) →
+      Machine.findProc other name = (Machine.findProc p name).map b.proc) : b.Resolves p other site := by
+  cases site <;> try exact True.intro
+  rename_i ins
+  cases ins <;> try exact True.intro
+  case step op _ _ =>
+    cases op <;> first | exact True.intro | exact get _ _ _ _ _ _ rfl
+
 theorem machine (b : Relabel) {f : Frame} (hit : (b.proc f.proc).code[f.pc]? = f.proc.code[f.pc]?)
     (lookup : b.Resolves p other f.proc.code[f.pc]?) :
     Machine.advance other policy (b.frame f) (b.stack ks) mem =
       (Machine.advance p policy f ks mem).map b.next := by
-  unfold Machine.advance
-  unfold frame
-  dsimp only
-  rw [hit]
   cases at_ : f.proc.code[f.pc]? with
-  | none => rfl
+  | none => simp only [Machine.advance,frame,hit,at_]; rfl
   | some instr =>
-    dsimp only
-    split
-    · simp [stack,caller,frame,List.foldl_map,Except.map,next,b.header]
+    cases instr with
+    | fault =>
+      simp [Machine.advance,frame,hit,at_,stack,caller,List.foldl_map,Except.map,next,nextWith,b.header]
       rfl
-    · cases ks <;> rfl
-    · rfl
-    · rename_i name types args windows yes no
-      have get : Machine.findProc other name = (Machine.findProc p name).map b.proc := by
-        simpa [Resolves,at_] using lookup
-      simp only [get,bind,Except.bind]
-      cases k : prepareCall f.slots args windows with
-      | error => rfl
-      | ok v =>
-        cases v with
-        | none => rfl
-        | some pair_ =>
-          obtain ⟨_,_⟩ := pair_
-          cases found : Machine.findProc p name with
-          | error => rfl
-          | ok q =>
-            simp [found,pure,Except.pure,Except.map,Machine.frame,next,b.header]
-            split <;> rfl
-    · rename_i op yes no _
-      simp
-      cases runOp policy f.slots mem op <;> rfl
+    | ret ok => simp only [Machine.advance,frame,hit,at_]; cases ks <;> rfl
+    | jump dst => simp only [Machine.advance,frame,hit,at_]; rfl
+    | step op yes no =>
+      rcases Machine.call_or_primitive op with ⟨name,types,args,windows,rfl⟩ | ordinary
+      · have get : Machine.findProc other name = (Machine.findProc p name).map b.proc := by
+          rw [at_] at lookup
+          exact lookup
+        simp only [Machine.advance,frame,hit,at_,get,bind,Except.bind]
+        cases k : prepareCall f.slots args windows with
+        | error => rfl
+        | ok v =>
+          cases v with
+          | none => rfl
+          | some pair_ =>
+            obtain ⟨_,_⟩ := pair_
+            cases found : Machine.findProc p name with
+            | error => rfl
+            | ok q =>
+              simp [found,pure,Except.pure,Except.map,Machine.frame,next,nextWith,b.header]
+              split <;> rfl
+      · rw [Machine.advance_primitive (f := b.frame f) (hit.trans at_) ordinary,
+          Machine.advance_primitive at_ ordinary,show (b.frame f).slots = f.slots from rfl]
+        cases runOp policy f.slots mem op <;> rfl
 
 theorem binds {r : Result α} {f : α → Result β} {g : α → Result γ} {k : β → γ}
     (h : ∀ v, g v = (f v).map k) : (r >>= g) = (r >>= f).map k := by

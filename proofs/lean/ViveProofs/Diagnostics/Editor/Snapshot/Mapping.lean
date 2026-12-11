@@ -47,11 +47,12 @@ theorem Extends.add (s : Snapshot) (name text : String) : Extends s (Capture.add
 
 abbrev Update (x y : Snapshot) := Same x y ∧ Extends x y
 
-theorem resolved (run : Returned (Snapshot.resolve base choices req site bundled) u (next,selected) v) : Update base next := by
+theorem resolved (run : Returned (Snapshot.resolve base choices req site bundled) u (next,selected) v) :
+    Update base next ∧ next.entryValues? = base.entryValues? ∧ next.entryGraph? = base.entryGraph? := by
   obtain ⟨physical,_,_,run⟩ := then_.mp run
   simp only [proceed] at run
   split at run <;> obtain ⟨eq,_⟩ := given.mp run <;> cases (Prod.mk.inj eq).1
-  all_goals exact ⟨⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl)⟩
+  all_goals exact ⟨⟨⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl)⟩,rfl,rfl⟩
 
 theorem Update.edge {x y : Snapshot} (h : Update x y) (deps) : Update x {y with dependencies := deps} :=
   ⟨h.1,h.2.added,h.2.prepared,h.2.module_⟩
@@ -71,15 +72,29 @@ theorem Update.linked {s : Snapshot} (current : placed s.texts key) (m) :
   intro name neq
   simp [slots,Std.HashMap.getElem?_insert,neq]
 
-theorem parsed (run : Returned (Snapshot.parseImports path base text tab) s (out,imports,values) t)
-    (present : (path.toString,text) ∈ base.texts) : Update base out ∧ (values.isSome → rich text) := by
-  simp only [Snapshot.parseImports,Snapshot.withFrame,Snapshot.withImports,proceed] at run
+theorem Update.framed {s : Snapshot} (current : placed s.texts key) (m) (front) :
+    Update s {s with frames := s.frames.insert key m,entryValues? := front} := by
+  refine update ⟨rfl,rfl⟩ rfl current ?_
+  intro name neq
+  simp [slots,Std.HashMap.getElem?_insert,neq]
+
+theorem parsed (run : Returned (Snapshot.parseImports path base text tab context) s (out,⟨imports,values,scope⟩) t)
+    (present : (path.toString,text) ∈ base.texts) :
+    Update base out ∧ out.entryValues? = base.entryValues? ∧
+      ∀ g, values = some g → rich text ∧ (base.entryGraph? = none ∨ base.entryGraph? = some g) := by
+  simp only [Snapshot.parseImports,Snapshot.withImports,proceed] at run
   split at run
   · rename_i enabled
-    have current : placed base.texts path.toString := ⟨text,present,(Bool.and_eq_true_iff.mp enabled).2⟩
-    refine ⟨?_,fun _ => (Bool.and_eq_true_iff.mp enabled).2⟩
-    repeat' first
-      | (cases (Prod.mk.inj (given.mp run).1).1
+    have preamble : rich text := (Bool.and_eq_true_iff.mp enabled).2
+    have current : placed base.texts path.toString := ⟨text,present,preamble⟩
+    cases seed : base.entryGraph? <;> simp only [seed] at run
+    all_goals repeat' first
+      | (cases (given.mp run).1
+         refine ⟨?_,rfl,?_⟩
+         rotate_left
+         · intro g eq
+           cases eq
+           all_goals first | exact ⟨preamble,.inl rfl⟩ | exact ⟨preamble,.inr rfl⟩
          refine update (base := base) ?_ ?_ current ?_
          · exact ⟨rfl,rfl⟩
          · rfl
@@ -88,10 +103,9 @@ theorem parsed (run : Returned (Snapshot.parseImports path base text tab) s (out
       | obtain ⟨_,_,_,run⟩ := then_.mp run
       | simp only [proceed] at run
       | split at run
-  · obtain ⟨out_,rest⟩ := Prod.mk.inj (given.mp run).1
-    cases out_
-    cases (Prod.mk.inj rest).2
-    exact ⟨⟨⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl)⟩,by simp⟩
+  · obtain ⟨_,_,_,run⟩ := then_.mp run
+    cases (given.mp run).1
+    exact ⟨⟨⟨rfl,rfl⟩,.unchanged rfl rfl (fun _ => rfl)⟩,rfl,by simp⟩
 
 end Capture
 

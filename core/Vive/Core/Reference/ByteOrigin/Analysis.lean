@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Labels
+import Vive.Core.Reference.OctetLifetime.Plan
+import Vive.Core.Reference.Provider.Direct
 
 namespace Vive.Core.Reference.ByteOrigin
 variable [Measure]
@@ -31,8 +33,7 @@ private def edges (p : Checked) (q : CheckedProc) (pc : Nat) (r : Row) : Instr �
 /-- Compute candidate sources by following the allocated instructions,
     including the four worker continuations. The validation below
     checks each inclusion used in the proof independently. -/
-def analyze (p : Checked) (q : CheckedProc) : Table := Id.run do
-  let ids := selected p q
+def propagate (p : Checked) (q : CheckedProc) (ids : List Nat) : Table := Id.run do
   if ids.isEmpty then return #[]
   let empty := Array.replicate q.decl.slots.length []
   let mut labels := (Array.replicate (max q.code.size 1) empty).set! 0 (merge ids empty (inputs q))
@@ -47,6 +48,8 @@ def analyze (p : Checked) (q : CheckedProc) : Table := Id.run do
         labels := labels.set! j row
         work := j :: work
   return labels
+
+def analyze (p : Checked) (q : CheckedProc) := propagate p q (selected p q)
 
 def labels (p : Checked) (q : CheckedProc) := here (analyze p q)
 
@@ -76,13 +79,13 @@ def dimensions (p : Checked) (q : CheckedProc) : Op → Bool
       Interleaving.Objects.fits p.records shape (FrameOccupancy.Composition.layout p.records (Check.slotAt q.decl src).ty)
   | _ => true
 
-def inspect (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) : Instr → Bool
+def inspect (p : Checked) (q : CheckedProc) (t : Table) (ids : List Nat) (pc : Nat) : Instr → Bool
   | .fault => true
   | .ret _ => decide (Allows (formal p q) (roots (here t pc)) (gives q))
-  | .jump j => decide (Allows (selected p q) (roots (here t pc)) (roots (here t j)))
+  | .jump j => decide (Allows ids (roots (here t pc)) (roots (here t j)))
   | .step op y n =>
     let r := here t pc
-    let route := fun tag j => Allows (selected p q) (fun i => after p q r tag i op) (roots (here t j))
+    let route := fun tag j => Allows ids (fun i => after p q r tag i op) (roots (here t j))
     (!Measure.physical || dimensions p q op) && (validInputs r (uses op) && forwards p q t pc op && decide (route true y ∧ route false n))
 
 def native (p : Checked) (q : CheckedProc) :=
@@ -90,13 +93,24 @@ def native (p : Checked) (q : CheckedProc) :=
     s.live || !(q.decl.liveOnExit true s || q.decl.liveOnExit false s) ||
       detached p.records (FrameOccupancy.Composition.layout p.records s.ty))
 
+/-- A callback receiver either keeps its loan identity throughout
+    the invocation or holds a value free of byte descriptors. -/
+def receiver (p : Checked) (q : CheckedProc) := q.decl.callback.isNone || q.decl.args[0]?.any fun s =>
+  Provider.loan s || (detached p.records (FrameOccupancy.Composition.layout p.records s.ty) && !Interleaving.Schedule.descriptor q 0)
+
+def receivers (p : Checked) := p.procs.all (receiver p)
+
 def Accepts (p : Checked) (q : CheckedProc) (t : Table) :=
   native p q ∧ q.decl.locals.all (initialMatches p) ∧ Allows (selected p q) (inputs q) (roots (here t 0)) ∧
-    ∀ pc : Fin q.code.size, inspect p q t pc.val q.code[pc.val]
+    ∀ pc : Fin q.code.size, inspect p q t (selected p q) pc.val q.code[pc.val]
 instance (p q t) : Decidable (Accepts p q t) := by unfold Accepts; infer_instance
 
 abbrev Body (p : Checked) (q : CheckedProc) := Accepts p q (analyze p q)
 def Covers (p : Checked) := ∀ q ∈ p.procs, Body p q
 instance (p) : Decidable (Covers p) := by unfold Covers; infer_instance
+
+structure Plan (p : Checked) : Prop where
+  borrow : Covers p
+  octets : OctetLifetime.Covers p
 
 end Vive.Core.Reference.ByteOrigin

@@ -22,12 +22,12 @@ open Frame.Order (Actual Reached Projected)
 def ReturnSite.Verified (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc) : Prop :=
   ∀ row, site.tuple? = some row → row.result.Verified s q
 
-def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc) :
-    Result (PLift (site.Verified s q)) := do
+def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc)
+    (checks : Frame.Lifetime.Checks s q) : Result (PLift (site.Verified s q)) := do
   match h : site.tuple? with
   | none => return ⟨by simp [Verified,h]⟩
   | some row =>
-    let valid ← row.result.verify s q
+    let valid ← row.result.verify s q checks
     return ⟨by simpa [Verified,h] using valid.down⟩
 
 /-- A top-level result list belongs to its original logical header.
@@ -99,7 +99,7 @@ theorem Publications.execution {b : Body src ctx g q} (h : b.Publications)
       ∀ site ∈ p.exits.toList, ∀ row, site.tuple? = some row → row.result.returnPC b.script = .ok i →
         row.spec.1 = ok ∧ row.result.Timeline (Frame.Expansion.source b) q policy (entrySlots q args) slots events := by
   obtain ⟨pc,events,path,ret⟩ := Frame.Order.execution run
-  obtain ⟨i,active⟩ := h.returned raw (by simp [entrySlots,Proc.slots,size]) path ret
+  obtain ⟨i,active⟩ := h.returned raw (entrySlots_width size) path ret
   exact ⟨pc,events,i,path,ret,active⟩
 
 structure Properties (b : Body src ctx g q) : Prop where
@@ -144,81 +144,58 @@ theorem Properties.singleton {b : Body src ctx g q} (proof : b.Properties) (plan
   obtain ⟨result,found⟩ := site.singleton name parsed
   exact ⟨result,found,Option.some.inj ((proof.names_at plan mem found).symm.trans one)⟩
 
-def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc) :
-    Result {b : Body src ctx g q // b.Properties} := do
+def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : CheckedProc)
+    (bindings : Frame.Bindings ctx.linked g := {}) : Result {b : Body src ctx g q // b.Properties} := do
   match read : readProgram src q.decl.origin with
   | .error e => throw e
   | .ok plan =>
-    let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin)
-    let body : Body src ctx g q := by unfold Body; rw [script_eq read]; exact b
+    let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
+    let ⟨body,positions⟩ : (x : Body src ctx g q) × Frame.Order.Positions (Frame.Expansion.source x) q := by
+      unfold Body
+      rw [script_eq read]
+      rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let source := Frame.Expansion.source body
-    let exits ← Certification.all (fun x => x.verify source q) plan.exits.toList
-    let invocations ← InvocationPlan.all src source q plan.calls.toList
+    let sites := Indexed.Sites.ofPositions positions
+    let exits ← Certification.all (fun x => x.verify source q sites.checks) plan.exits.toList
+    let invocations ← InvocationPlan.all src sites plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList
-    let sites := Thunk.mk fun _ => Indexed.sites source q
-    let lookup ← Indexed.Cells.all source q sites plan.lookups.toList
-    let projected ← Indexed.Views.all source q sites plan.views.toList
-    let residents ← Indexed.Residents.all source q sites plan.residentReads.toList
-    let enclosing ← Indexed.Parents.all plan source q sites
+    let lookup ← Indexed.Cells.all sites plan.lookups.toList
+    let projected ← Indexed.Views.all sites plan.views.toList
+    let residents ← Indexed.Residents.all sites plan.residentReads.toList
+    let enclosing ← Indexed.Parents.all plan sites
     let editor ← Indexed.Edits.Workers.certify g q plan.origin
-    let pairs ← PairCall.all src source q sites plan.pairs.toList
-    let callbacks ← EditCall.all src source q sites plan.editors.toList
-    let repeats ← Repeat.all source q sites plan.repeats.toList
-    let stores ← Indexed.all source q plan.stores.toList sites
-    let windows ← Windows.all src source q plan.windows.toList
+    let pairs ← PairCall.all src sites plan.pairs.toList
+    let callbacks ← EditCall.all src sites plan.editors.toList
+    let repeats ← Repeat.all sites plan.repeats.toList
+    let stores ← Indexed.all sites plan.stores.toList
+    let windows ← Windows.all src sites.checks plan.windows.toList
     let tests ← Condition.all source plan.conditions.toList
     let members ← Collection.all source q plan.members.toList
     if well : plan.Declared src ∧ plan.Signatures src then
-      return ⟨body,Body.traversals (s := src) body ranges.property,⟨plan,read,exits.down⟩,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact invocations.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact loans.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact lookup.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact projected.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact residents.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact enclosing.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact editor.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact pairs.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact callbacks.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact repeats.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact stores.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact windows.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact tests.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact members.down,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact well.1,by
-        intro p eq
-        cases Except.ok.inj (read.symm.trans eq)
-        exact well.2⟩
+      have selected {claim : Program → Prop} (valid : claim plan) (p)
+          (eq : readProgram src q.decl.origin = .ok p) : claim p :=
+        Except.ok.inj (read.symm.trans eq) ▸ valid
+      return ⟨body,{
+        ranges := Body.traversals (s := src) body ranges.property
+        publications := ⟨plan,read,exits.down⟩
+        calls := selected invocations.down
+        loans := selected loans.down
+        lookup := selected lookup.down
+        projected := selected projected.down
+        residents := selected residents.down
+        enclosing := selected enclosing.down
+        editor := selected editor.down
+        pairs := selected pairs.down
+        callbacks := selected callbacks.down
+        repeats := selected repeats.down
+        stores := selected stores.down
+        windows := selected windows.down
+        conditions := selected tests.down
+        members := selected members.down
+        names := selected well.1
+        signatures := selected well.2
+      }⟩
     else throw "tuple destinations differ from the declared results"
 
 end Body

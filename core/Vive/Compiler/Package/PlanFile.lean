@@ -68,30 +68,35 @@ def Term.text : Term → String
   | .record r => (toJson r).compress
   | .worker b => (toJson b).compress
 
-/-- A symbol may denote a local definition or a separately linked worker.
-    It selects a candidate. Only identical encodings may share an index. -/
-def Term.key : Term → String × Option Bool
-  | .record r => (r.name, none)
-  | .worker b => (b.decl.name, some b.decl.nativeLeaf.isSome)
+inductive Term.Kind where
+  | record | definition | linked
+  deriving BEq, Hashable
+
+/-- A local definition, including a native leaf, may have the same
+    name as a linked worker. Only identical encodings share an index. -/
+def Term.key : Term → String × Term.Kind
+  | .record r => (r.name, .record)
+  | .worker b =>
+    (b.decl.name, if b.decl.nativeLeaf matches some (.linked _) then .linked else .definition)
 
 def sameText (render : α → String) (a b : α) : Bool :=
   withPtrEq a b (fun _ => render a == render b) (by intro h; simp [h])
 
-/-- Packing a worker often creates a fresh shell around the same declaration
-    and code. Compare the other fields, then substitute each shared component
-    in turn. Distinct allocations fall back to exact text equality. -/
+/-- Recipes can reuse a worker directly or pack a fresh body around
+    the same declaration and code. Check for sharing at both levels. -/
 def Term.same : Term → Term → Bool
   | .record r, .record s => sameText (fun x => Term.text (.record x)) r s
   | .worker a, .worker b =>
-    decide (a.excludesExplicitFault = b.excludesExplicitFault ∧ a.forgets = b.forgets ∧
-      a.unwind = b.unwind ∧ (show Array Nat from a.occupied) = (show Array Nat from b.occupied)) &&
-    sameText (fun d => Term.text (.worker {a with decl := d})) a.decl b.decl &&
-    sameText (fun c => Term.text (.worker {b with code := c})) a.code b.code
+    withPtrEq a b (fun _ =>
+      decide (a.excludesExplicitFault = b.excludesExplicitFault ∧ a.toSavedFrame = b.toSavedFrame) &&
+      sameText (fun d => Term.text (.worker {a with decl := d})) a.decl b.decl &&
+      sameText (fun c => Term.text (.worker {b with code := c})) a.code b.code)
+      (by intro eq; subst b; simp [sameText, withPtrEq])
   | _, _ => false
 
 structure State where
   terms : Array Term := #[]
-  index : Std.HashMap (String × Option Bool) Nat := {}
+  index : Std.HashMap (String × Term.Kind) Nat := {}
 
 def State.find? (s : State) (x : Term) : Option Nat := do
   let i ← s.index[x.key]?

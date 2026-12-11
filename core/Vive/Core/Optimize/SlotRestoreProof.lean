@@ -1,127 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow
 import Vive.Core.Optimize.SlotRestore
-import Vive.Core.CallFrameProof
+import Vive.Core.Optimize.SlotRestore.Location
 import Vive.Core.ReferenceHistory
 import Vive.Core.Reference.ElementLoan
-import Vive.Core.Native.Instructions
 
+/-! Follow the original element from take to put. `SlotRestore.Location`
+proves relocation and `Native.Transfers.Local` proves the rendered loan return. -/
 namespace Vive.Core.SlotRestore
 open Reference
-variable {s : Slots} {i j k : Nat} {fs : List Nat} {vs : List Value} {h g : Holder}
-
-private def descend : List Nat → Value → Option Value
-  | [], v => some v
-  | i::path,.record xs => xs[i]?.bind (descend path)
-  | _,_ => none
-
-/-- Any read of this logical place must recover the same indexed store. -/
-def Located (h : Holder) (s : Slots) (v : Value) :=
-  ∀ x, liveAt s h.slot = .ok x → descend h.fields x = some v
-
-private theorem readInst (h : liveAt (s.set! i (some v)) i = .ok x) : x = v := by
-  by_cases inside : i < s.size
-  · simpa [liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside] using h.symm
-  · simp [liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside] at h
-
-private theorem gather {fs : List Nat} (reads : fs.mapM (liveAt s) = .ok vs) (hit : fs[j]? = some k) :
-    ∃ v, vs[j]? = some v ∧ liveAt s k = .ok v := by
-  induction fs generalizing j vs with
-  | nil => simp at hit
-  | cons i rest ih =>
-    rw [List.mapM_cons] at reads
-    obtain ⟨v,found,next⟩ := Result.bind_ok reads
-    obtain ⟨xs,more,done⟩ := Result.bind_ok next
-    cases done
-    cases j with
-    | zero => cases hit; exact ⟨v,rfl,found⟩
-    | succ j => exact ih (vs := xs) (j := j) more hit
-
-private def scatter (s : Slots) (fs : List Nat) (vs : List Value) :=
-  (fs.zip vs).foldl (fun frame (i,v) => frame.set! i (some v)) s
-
-private theorem scatter_away (away : k ∉ fs) : (scatter s fs vs)[k]? = s[k]? := by
-  induction fs generalizing s vs with
-  | nil => rfl
-  | cons i fields ih =>
-    cases vs with
-    | nil => rfl
-    | cons v vals =>
-      simp only [List.mem_cons,not_or] at away
-      change (scatter (s.set! i (some v)) fields vals)[k]? = _
-      rw [ih away.2]
-      simp [Array.set!_eq_setIfInBounds, Ne.symm away.1]
-
-private theorem scatter_read (field : fs[j]? = some k) (val : vs[j]? = some v)
-    (last : k ∉ fs.drop (j+1)) (read : liveAt (scatter s fs vs) k = .ok x) : x = v := by
-  induction fs generalizing s vs j with
-  | nil => simp at field
-  | cons i fields ih =>
-    cases vs with
-    | nil => simp at val
-    | cons u vals =>
-      change liveAt (scatter (s.set! i (some u)) fields vals) k = .ok x at read
-      cases j with
-      | zero =>
-        cases field
-        cases val
-        change k ∉ fields at last
-        rw [liveAt,scatter_away last] at read
-        exact readInst read
-      | succ j => exact ih field val last read
-
-theorem relocated (raw : runOp policy s m op = .ok out) (there : h.relocated? op = some g)
-    (before : Located h s v) : Located g out.slots v := by
-  unfold Holder.relocated? at there
-  split at there
-  · rename_i dst fs
-    obtain ⟨j,found,someg⟩ := Option.bind_eq_some.mp there
-    cases someg
-    have hit : fs[j]? = some h.slot := by
-      obtain ⟨bound,test,_⟩ := List.findIdx?_eq_some_iff_getElem.mp found
-      simp [bound,beq_iff_eq.mp test]
-    obtain ⟨vs,read,done⟩ := Result.bind_ok raw
-    cases done
-    obtain ⟨inner,assigned,source⟩ := gather read hit
-    intro r result
-    cases readInst result
-    simpa [descend,assigned] using before _ source
-  · rename_i src fs
-    simp only [guard,bind,pure] at there
-    split at there <;> try contradiction
-    rename_i eq
-    cases beq_iff_eq.mp eq
-    split at there <;> try contradiction
-    rename_i j rest path
-    simp only [Option.some_bind] at there
-    obtain ⟨dst,field,there⟩ := Option.bind_eq_some.mp there
-    split at there <;> try contradiction
-    rename_i last
-    cases there
-    obtain ⟨payload,read,done⟩ := Result.bind_ok raw
-    cases payload <;> try contradiction
-    rename_i vs
-    cases done
-    have sel := before _ read
-    rw [path,descend] at sel
-    obtain ⟨v0,found,sel⟩ := Option.bind_eq_some.mp sel
-    intro r next
-    have spare : dst ∉ fs.drop (j+1) := by simpa using last
-    cases scatter_read field found spare next
-    exact sel
-  · contradiction
+variable {s : Slots} {i j : Nat} {h g : Holder}
 
 private def Available (table : Holder) (idx : Arg) (s : Slots) :=
   ∃ pos count cells, readArg s idx = .ok pos ∧ Located table s (.indexed count cells) ∧ cells[pos.toNat]? = some none
-
-def Unchanged (op : Op) (ok : Bool) (s t : Slots) :=
-  ∀ i, CallFrame.keeps {} i ok op → t[i]? = s[i]?
-
-theorem unchangedWord (still : stableIndex idx op ok) (same : Unchanged op ok s t) :
-    readArg t idx = readArg s idx := by
-  cases idx with
-  | lit n => rfl
-  | reg i => simp only [readArg,liveAt,same i still]
 
 private theorem nowVacant (ran : runOp policy s m (.stake table idx elem) = .ok out) (success : out.ok)
     (apart : table ≠ elem) (stable : stableIndex idx (.stake table idx elem) true) :
@@ -142,7 +33,7 @@ private theorem nowVacant (ran : runOp policy s m (.stake table idx elem) = .ok 
     refine ⟨pos,count-1,cells.set! pos.toNat none,known,?_,?_⟩
     · intro x h
       rw [liveAt,Range.set_other elem _ table (by simpa using apart)] at h
-      cases readInst h
+      cases read_written h
       rfl
     · simp [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt bound]
   · contradiction
@@ -159,19 +50,6 @@ private theorem puts (ready : Available ⟨table,[]⟩ idx s) (ran : runOp polic
   obtain ⟨_,_,done⟩ := Result.bind_ok rest
   cases done
   rfl
-
-private theorem intact (old : Located h s v) (same : t[h.slot]? = s[h.slot]?) : Located h t v := by
-  intro x hit
-  apply old
-  simpa only [liveAt, same] using hit
-
-theorem returns : Unchanged (.call name types args ws) ok s (restoreArgs (moveArgs s args) args values) := by
-  intro i kept
-  apply Range.call_other
-  intro member
-  obtain ⟨pos,at_⟩ := List.mem_iff_getElem?.mp member
-  have test := List.all_eq_true.mp kept (i,pos) (List.mem_zipIdx_iff_getElem?.mpr at_)
-  simp at test
 
 /-- Value lifted from a store by the most recent successful take. This
     annotation belongs to the proof history, outside the executable pass. -/
@@ -190,7 +68,7 @@ private theorem removed (raw : runOp policy s m (.stake table idx elem) = .ok ou
   dsimp only at rest
   split at rest <;> cases rest
   · rename_i value hit
-    exact ⟨_,extract.trans hit,fun _ read => congrArg some (readInst read)⟩
+    exact ⟨_,extract.trans hit,fun _ read => congrArg some (read_written read)⟩
   · rename_i missing
     change removed? s _ = none
     rw [extract]
@@ -239,14 +117,6 @@ theorem ViaLoan.nonBuffer (via : ViaLoan x y) (plain : ∀ cap xs, x ≠ .buffer
       simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte] at more
       cases x <;> first | contradiction | exact (plain _ _ rfl).elim
 
-/-- Loan returns are the exceptional payload edges in the analysis. Their
-    native instructions leave every field of the descriptor untouched. -/
-theorem loanStatement :
-    Native.Instructions.emitOp e plans pc (.returnOctets loan src edit) y n body gate fp fit =
-      .ok (C.go y) := rfl
-
-def part (x : Value) (j : Nat) := descend (Holder.part 0 j).fields x
-
 private def Marks (v : Vacancy) (s : Slots) (original : Value) :=
   ∀ j h x, v.origins[j]?.join = some h → part original j = some x →
     ∃ y, Located h s y ∧ ViaLoan x y
@@ -287,21 +157,7 @@ private theorem returnsLoan (ran : runOp policy s m op = .ok out) : RestoreLoan 
   obtain ⟨_,_,rest⟩ := Result.bind_ok restore
   obtain ⟨q,read,_⟩ := Result.bind_ok rest
   cases Option.some.inj (before q read)
-  exact ⟨v,fun _ hit => congrArg some (readInst hit),.returned history read restore⟩
-
-def Relocation (op : Op) (s t : Slots) :=
-  ∀ {h g x}, h.relocated? op = some g → Located h s x → Located g t x
-
-theorem following (loc : h.after? op ok = some g) (before : Located h s y)
-    (keep : Unchanged op ok s t) (move : Relocation op s t) : Located g t y := by
-  unfold Holder.after? at loc
-  split at loc
-  · rename_i kept
-    cases loc
-    exact intact before (keep _ kept)
-  · split at loc
-    · exact move loc before
-    · contradiction
+  exact ⟨v,fun _ hit => congrArg some (read_written hit),.returned history read restore⟩
 
 private theorem payload (there : h.payload? op ok = some g) (before : Located h s y) (source : ViaLoan x y)
     (keep : Unchanged op ok s t) (move : Relocation op s t) (return_ : RestoreLoan op s t) :
@@ -411,38 +267,30 @@ private theorem foreign (old : Tracks v ⟨s,origin⟩) (kind : Foreign op) (kee
   · split <;> first | contradiction | exact pass
   · exact pass
 
-private theorem sent {q : CheckedProc} {pc : Nat}
-    (here : q.code[pc]? = some (.step op y n)) (possible : ok = true ∨ refuses op)
-    (valid : Tracks (next width op ok v) t) :
-    ∃ w, ((if ok then y else n),w) ∈ edges q width pc v ∧ Tracks w t := by
-  refine ⟨_,?_,valid⟩
-  cases ok <;> simp_all [edges]
-  split <;> simp
-
 private theorem travelled {s t : Frame} (old : Tracks v s) (ran : TakenStep q policy i s j t) :
     ∃ w, (j,w) ∈ edges q width i v ∧ Tracks w t := by
   obtain ⟨before,origin⟩ := s
   obtain ⟨after,remember⟩ := t
   obtain ⟨move,rfl⟩ := ran
   cases move with
-  | jump at_ => exact ⟨v,by simp [edges,at_],by simpa [Frame.advance,at_] using old⟩
+  | jump at_ => exact ⟨v,by simp [edges,CallFrame.outcomes,at_],by simpa [Frame.advance,at_] using old⟩
   | op at_ raw =>
     rw [at_]
-    exact sent at_ ((CallFrame.ordinary raw).imp_right fun r => by simp [refuses,r]) (issued old raw)
+    exact CallFrame.sent at_ (CallFrame.ordinary raw) (issued old raw)
   | denied at_ why =>
     rw [at_]
-    exact sent (ok := false) at_ (.inr (by simp [refuses,CallFrame.denied why]))
+    exact CallFrame.sent (ok := false) at_ (.inr (CallFrame.denied why))
       (foreign old (by cases why <;> rfl) (fun _ _ => rfl))
   | windowRefused at_ =>
     rw [at_]
-    exact sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
+    exact CallFrame.sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
   | scheduled at_ event =>
     rw [at_]
-    exact sent at_ ((CallFrame.scheduled event).imp_right fun r => by simp [refuses,r])
+    exact CallFrame.sent at_ (CallFrame.scheduled event)
       (foreign old (by cases event <;> rfl) (fun _ h => CallFrame.scheduled_frame event h))
   | call at_ ok _ =>
     rw [at_]
-    exact sent (ok := ok) at_ (.inr rfl) (foreign old rfl returns)
+    exact CallFrame.sent (ok := ok) at_ (.inr rfl) (foreign old rfl returns)
 
 private theorem selectFact (seen : Analysis.Visit (TakenStep p policy) ⟨start,none⟩ i ⟨s,origin⟩)
     (here : p.code[i]? = some (.step (.sput table idx elem) y n))

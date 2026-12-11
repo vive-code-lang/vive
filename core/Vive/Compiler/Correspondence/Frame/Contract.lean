@@ -7,6 +7,7 @@ import Vive.Surface.Frame.Pending
 import Vive.Surface.Operations.Frame
 import Vive.Core.ByteFields
 import Vive.Core.Check.Operands
+import Vive.Core.IR.Program
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Correspondence.Slices
 

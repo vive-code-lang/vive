@@ -58,15 +58,13 @@ def main(argv):
         from numeric import main as numeric_main
         return numeric_main(argv[1:])
 
-    route, args = dispatch(argv, checkout=True)
+    route, args = dispatch(argv)
     if route == "help":
         print(USAGE + """
 
 Checkout commands
-  context FILE --entry NAME [--expand NAME] [--dependencies] [--format structured|source|auto]
-  build-lib | emit-core-exports | core-api | edit
-  opt | coverage | lsp
-  docs | numeric | experiment | verify""")
+  coverage FILE|PROJECT NAME         Full proof reports with viveCoverage
+  lsp | docs | numeric | experiment | verify""")
         return
     if route == "host":
         sys.path.insert(0, str(ROOT))

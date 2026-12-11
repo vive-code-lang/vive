@@ -12,7 +12,7 @@ import ViveProofs.Parser.Frames.Procedure
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (Header Parameter Ports Schema sourceDeclaration stateClause stateHeader expressionTail portHeader)
+open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause stateHeader expressionTail portHeader)
 open Vive.Source (Signature)
 open CoreSyntax.Header (signature_iff)
 open Frames (lift_iff)
@@ -60,14 +60,14 @@ inductive Tail (s : Cursor) : Array Token → Cursor → Prop
 
 theorem tail_iff : Reads expressionTail s expr t ↔ Tail s expr t := by
   by_cases op : (token s).text = "=" ∨ (token s).text = "=>"
-  · simp [expressionTail,op,and_assoc,exists_and_left]
+  · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
     constructor
     · rintro ⟨rfl,rfl⟩; exact .expression op
     · intro h
       cases h with
       | end_ eof => simp [eof] at op
       | expression _ => exact ⟨rfl,rfl⟩
-  · simp [expressionTail,op,and_assoc,exists_and_left]
+  · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
     constructor
     · rintro ⟨eof,rfl,rfl⟩; exact .end_ eof
     · intro h
@@ -87,7 +87,8 @@ def assembly (file : Option String) (site : Token) (vis : List String) (name : S
 /-- Named places use the physical slot rule, including its marker for
     inferred storage. An anonymous result always has a declared type. -/
 def portField (s : Schema) (p : Parameter) (vacant : Bool) : Vive.Source.Field :=
-  let mode := if !vacant && p.mode.isEmpty then Vive.Source.SlotMode.read else if p.mode == "val" then .value else .place
+  let mode := if !vacant && p.mode.isEmpty then Vive.Source.SlotMode.read
+    else if p.mode == "val" then .value else if p.mode == "edit" then .edit else .place
   if p.name = anonymousResult then
     .slot ⟨p.name, some (s.annotation p), !vacant, mode, none⟩
   else CoreSyntax.Header.typed p.name (s.annotation p) vacant mode

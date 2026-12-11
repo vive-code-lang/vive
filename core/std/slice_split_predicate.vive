@@ -117,7 +117,7 @@ fn finish<T,D> edit data take scan -> it, part ! scan
 # common finish operation still creates the borrowed subslice and updates bounds.
 namespace
 
-private fn split_equal_part<T,D> edit data edit it edit needle, other -> part
+private fn split_equal_part<T,D> edit data it needle, other -> part
   let scan, resident:ref<T>, window:slice<T>
   unpack it bounds
   unpack bounds ..
@@ -162,7 +162,7 @@ private fn split_equal_part<T,D> edit data edit it edit needle, other -> part
 
 namespace slice_split_next
 
-fn equal<T,D> edit data edit it edit needle -> part
+fn equal<T,D> edit data it needle -> part
   split_equal_part .. 0 part ?
 
 fn back_equal<T> edit data edit it:SliceSplit<T,SplitBothEnds>@data edit needle -> part

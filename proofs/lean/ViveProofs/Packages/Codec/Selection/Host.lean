@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Selection.Roots
+import ViveProofs.Packages.Replay.Concrete
 import ViveProofs.Packages.Codec.Provider
 import Vive.Compiler.Package.Reference
 import Vive.Compiler.HostCall.Command
@@ -9,7 +10,7 @@ open Vive.Core
 open KeyLower
 
 open Reference
-open Vive.Compiler.Package (runReference invokeReference referenceProgram bindByteData BytePayloads)
+open Vive.Compiler.Package (runPrepared runReference invokeReference referenceProgram bindByteData BytePayloads)
 open Vive.Compiler (HostCall)
 open Vive.Compiler.HostCall (runEntry)
 
@@ -36,9 +37,13 @@ theorem abi (p : Checked) (root : String) (inputs : List String) :
 theorem run_entry (tokens : Headers p) (flags : List String) : runEntry (graph p) flags = runEntry p flags := by
   simp only [runEntry,abi,HostCall.observeReference,observed tokens]
 
+theorem prepared (tokens : Headers p) (n : String) (call : HostCall) :
+    runPrepared (graph p) n call ranges fuel = runPrepared p n call ranges fuel := by
+  simp only [runPrepared,HostCall.reference,HostCall.observeReference,observed tokens]
+
 theorem run_ref (tokens : Headers p) (n : String) :
     runReference (graph p) n inputs ranges fuel = runReference p n inputs ranges fuel := by
-  simp only [runReference,abi,HostCall.reference,HostCall.observeReference,observed tokens]
+  simp only [runReference,abi,prepared tokens]
 
 private theorem first_missing (us : List Image) :
     (((us.map image).flatMap (·.members)).find? (·.body.isNone)) = ((us.flatMap (·.members)).find? (·.body.isNone)).map member := by

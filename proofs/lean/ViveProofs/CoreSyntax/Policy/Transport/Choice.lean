@@ -48,7 +48,7 @@ theorem resolved (ok : resolveCall p methods (.ofProc frame) decl ts args = .ok 
     | split at ok
     | contradiction
 
-structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodTable)
+structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodLookup)
     (d : Proc) (ln : Line) (inv : Invocation) where
   key : String
   spelled : List Ty
@@ -61,17 +61,20 @@ structure Choice (p : Program) (scope : ProcedureScope) (methods : MethodTable)
   named : Named d ln inv.target key spelled
   lookup : scope.resolveCall d.layoutSite key = .ok decl
   bound : inv.binding.bind key (ValueInputs.bindings d) decl.args.length = .ok inputs
-  wiring : Arguments.Wired p.records d ln methods decl inputs spelled inferred
-  arity : actuals.length = inputs.length
+  wiring : Arguments.Wired p.records d ln methods decl inputs spelled inferred actuals
   selected : callTarget p methods decl inferred = .ok (target,types)
   issued : ∃ frame, resolveCall p methods (.ofProc frame) decl inferred actuals = .ok (operation target types actuals)
 
 theorem Choice.typed (c : Choice p scope methods d ln inv) :
     ∃ frame args, callTypes c.decl (.ofProc frame) c.spelled args methods = .ok c.inferred := by
-  obtain ⟨_,_,_,_,_,h⟩ := c.wiring
+  obtain ⟨_,_,_,_,_,h,_⟩ := c.wiring
   exact ⟨_,_,h⟩
 
 def Choice.op (c : Choice p scope methods d ln inv) := operation c.target c.types c.actuals
+
+theorem Choice.arity (c : Choice p scope methods d ln inv) : c.actuals.length = c.inputs.length := by
+  obtain ⟨_,_,_,names,read,_,issued⟩ := c.wiring
+  simp [Arguments.width issued,Arguments.width read,Arguments.width names,(Call.bind_iff.mp c.bound).1]
 
 theorem Choice.arguments (c : Choice p scope methods d ln inv) :
     c.actuals.length = c.decl.args.length ∧

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Cases
-import ViveProofs.Libraries.IndexedSort.Execution
+import ViveProofs.Libraries.IndexedSort.Target
 
 /-! Every functional contract establishes a finite Reference return.
     A counted contract additionally supplies an explicit linear
@@ -16,13 +16,13 @@ structure Requirement where
   policy : RunPolicy
   post : IndexedSort.Post
 def Requirement.ofCall (x : Adapter.Call) : Requirement :=
-  ⟨x.args,x.initial,x.policy,fun ok slots final => ok=x.ok ∧ slots=x.out ∧ final=x.final⟩
+  ⟨x.args,x.initial,x.policy,IndexedSort.Post.exact x.ok x.out x.final⟩
 def Requirement.run (x : Requirement) (p : Checked) (q : CheckedProc) :=
   IndexedSort.Produces p x.policy (Machine.frame q x.args) x.initial x.post
 theorem Requirement.exact (x : Adapter.Call) :
     (ofCall x).run p q ↔ ∃ n,x.runs p q n := by
   constructor
-  · rintro ⟨n,_,_,_,h,rfl,rfl,rfl⟩; exact ⟨n,h⟩
+  · exact IndexedSort.Produces.returns
   · rintro ⟨n,h⟩; exact ⟨n,_,_,_,h,rfl,rfl,rfl⟩
 
 inductive Guarantee where

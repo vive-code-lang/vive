@@ -29,7 +29,7 @@ structure Located (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (r : R
 def Query.Valid (x : Query) (p : Frame.Order.Program) (q : CheckedProc) := ∃ r, Located x p q r
 
 def locatePath (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) : Result {r // Located x p q r} := do
-  let ⟨args,labels⟩ ← x.positions p q
+  let ⟨args,labels⟩ ← x.positions table.checks
   match slot : Capture.operand p.script x.receiver with
   | .ok (.reg src) =>
     match row : element q src with
@@ -43,10 +43,10 @@ def locatePath (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : 
       | .error e,_ | _,.error e => throw e
   | _ => throw "missing projected input"
 
-def all (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
+def all (table : Sites p q) :
     (xs : List Query) → Result (PLift (∀ x ∈ xs, x.Valid p q)) :=
   verifyPaths (Query.Valid · p q) fun x => do
-    let r ← locatePath x p q (← table.get)
+    let r ← locatePath x p q table
     return ⟨r.val,r.property⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Views

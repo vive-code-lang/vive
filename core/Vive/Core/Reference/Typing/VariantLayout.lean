@@ -39,15 +39,13 @@ theorem payload_layout (forms : RecordForms g.records) (ok : Env.payload g ty ta
     have empty := (forms r member).owned owned
     rw [someCases] at empty
     contradiction
-  let f := fun t => (r.caseFields args t).map (·.1.ty)
-  let tags := (List.range r.cases.length).map f
-  have shape : layout g.records ty.referent = .choice tags := by
+  have shape : layout g.records ty.referent = .choice (r.payloadTypes args) := by
     rw [type_]
     simp only [layout, lookup, plain, someCases, Bool.false_eq_true, ↓reduceIte]
-    rfl
-  refine ⟨tags, f tag, variant source shape, by simp [tags, valid], ?_, ?_⟩
+  refine ⟨_, (r.caseFields args tag).map (·.1.ty), variant source shape, ?_, ?_, ?_⟩
+  · simp [Record.payloadTypes_at,List.getElem?_eq_getElem valid]
   · cases fields
-    cases borrowed <;> simp [f, List.map_map, Function.comp_def]
+    cases borrowed <;> simp [List.map_map,Function.comp_def]
   · intro fits
     have bound := Nat.lt_of_lt_of_le valid (fits r member)
     simp [UInt64.toNat_ofNat, Nat.mod_eq_of_lt bound]

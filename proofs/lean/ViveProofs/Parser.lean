@@ -11,6 +11,7 @@ import ViveProofs.Parser.Layout.Inputs
 import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Grammar.Checked
 import ViveProofs.Parser.Family.Scope.Interface
+import ViveProofs.Parser.Family.Lookup.Checked
 import ViveProofs.Parser.Family.Output.Source
 import ViveProofs.Parser.Family.Authorship.Header
 import ViveProofs.Parser.Family.Collection.Determinism
@@ -197,11 +198,12 @@ and offset. `Document.provider` identifies the original declaration
 and mapped rows of an imported instance. `ordinal` locates a static
 selection in its table and template. `worker` connects a lookup event
 to a selected worker with the same captured vocabulary.
-`Family.Fragment.drain_iff` relates the pending stack of fragment
-calls to a recursive forest. Descent consumes an unused template
-name. `outcome` proves a finite forest or refusal for any initial
-stack, including recursive calls. `rejected_iff` characterizes
-its exact diagnostic. `Family.Expansion.source_iff`, `original_iff`
+`Family.Fragment.collect_iff` relates the compiler's fragment traversal
+to the leaves and block placements of a recursive forest. Each descent
+consumes an unused template name. `outcome` proves a finite forest or
+refusal for any initial stack, including recursive calls. `collect_failed`
+characterizes its exact diagnostic. `read_iff` and `read_failed` cover
+masked source rows. `Family.Expansion.source_iff`, `original_iff`
 and `error_iff` specify every result of `Vive.Source.expandFrame`
 for any imported code catalog. Tracing a physical line requires
 members and source cells that fit on one line. `Loader.text_books`

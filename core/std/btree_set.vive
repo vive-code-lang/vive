@@ -48,10 +48,10 @@ fn set_replace<K> edit set take key:K -> result:BTreeSetReplace<K> ! key
   vacant_close vacant set.map key else refused
   return Refused(move key)
 
-fn set_contains<K> edit set edit query -> found
+fn set_contains<K> edit set query -> found
   contains set.map .. ?
 
-fn set_take<K> edit set edit query -> stored:K
+fn set_take<K> edit set query -> stored:K
   let pair:KeyValue<K,word>
   take set.map query pair?
   move pair.key stored
@@ -519,7 +519,7 @@ static for (kind, value) in [(btree_set_union, 0), (btree_set_intersection, 1), 
 
 namespace btree_set_algebra
 
-fn try_clone<K> edit a b edit cursor -> copy:BTreeSetAlgebra<K>@a&b
+fn try_clone<K> edit a b cursor -> copy:BTreeSetAlgebra<K>@a&b
   let left l:SetAlgebraSide<K>@a, right r:SetAlgebraSide<K>@b
   with edit cursor as ..
     if mode == 7
@@ -601,12 +601,12 @@ private fn head_order<K> edit a b edit left:SetAlgebraSide<K>@a edit right:SetAl
   side_key b right peek y?
   order = 4
 
-private fn take<K> ..Reader edit side edit remaining -> key
+private fn take<K> ..Reader edit side remaining -> key
   next = 1
   side_key .. next key ?
   remaining -%= 1
 
-private fn skip<K> ..Reader edit side edit remaining
+private fn skip<K> ..Reader edit side remaining
   let discarded:ref<K>
   take .. discarded ?
 
@@ -663,7 +663,7 @@ private fn probe_next<K> edit small other:ref<BTreeSet<K>> edit side:SetAlgebraS
 
 namespace btree_set
 
-fn algebra_next<K> edit a b edit cursor -> item:ref<K>@a|b
+fn algebra_next<K> edit a b cursor -> item:ref<K>@a|b
   let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
   with edit cursor as ..
     if mode < 4

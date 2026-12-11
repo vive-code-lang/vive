@@ -188,16 +188,25 @@ private theorem fields_iff (plain : s.logicalFrame = false) :
   · intro h
     simpa using h.complete #[] plain
 
+private theorem Lifts.actualValue {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) (mode) :
+    Lifts (ActualValue mode child 1) (ActualValue mode other 1) lo hi := by
+  intro s x t h
+  unfold ActualValue at h ⊢
+  split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
+  · obtain ⟨_,value,rfl⟩ := h
+    exact ((f value).before (Span.advance.trans .advance)).map fun arg => ⟨_,arg,rfl⟩
+  · exact f h
+
 theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) (mode) :
     Lifts (CallActual mode child 1) (CallActual mode other 1) lo hi := by
   intro s x t h
   unfold CallActual at h ⊢
   split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
-  · obtain ⟨key,_,value,rfl⟩ := h
-    exact ((f value).before (Span.advance.trans .advance)).map fun arg => ⟨key,_,arg,rfl⟩
+  · obtain ⟨_,_,label,_,value,rfl⟩ := h
+    exact ((f.actualValue mode value).before label.span).map fun arg => ⟨_,_,label,_,arg,rfl⟩
   split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
   · exact .known h.span h
-  · exact f h
+  · exact f.actualValue mode h
 
 private theorem list_iff : Reads (Parser.commaList (Parser.argument mode)) s xs t ↔
     Separated (CallActual mode ReadExpr 1) s xs.toList t := by

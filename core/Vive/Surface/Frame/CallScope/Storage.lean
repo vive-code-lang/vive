@@ -4,6 +4,7 @@ import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Projection
+import Vive.Surface.Host.Types
 
 /-! Resolve the declared storage of places without evaluating them. -/
 namespace Vive.Surface.Frame
@@ -70,6 +71,27 @@ def typeScope (s : Callables) : Core.TypeScope :=
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   (s.typeScope.resolve s.parameters (unanchored ty)).toOption
+
+/-- An element alias can precede its record. The type scope has resolved
+    these aliases, while record visibility still comes from the current file. -/
+def indexedElement? (s : Callables) (shapes : RecordShapes) (ty : String) : Option (String × String) := do
+  let (kind,elem) ← shapes.indexed? ty
+  if !s.aliases.isEmpty then
+    if let some (_, .named ..) := s.typeScope.alias? (elem.takeWhile (· != '<')) then
+      return (kind,(← s.storageType? elem).spelling)
+  return (kind,elem)
+
+def elementKind (s : Callables) (kind elem : String) : ElementKind :=
+  if kind == "view" then .view
+  else if kind == "slice" && (Core.TypeExpr.builtinAtom elem <|> s.storageType? elem) == some .bytes then .descriptor
+  else .resident
+
+/-- Select the borrowed representation after resolving aliases and their arguments. -/
+def hostType? (s : Callables) (ty : String) : Option Surface.Ty :=
+  if ty == "word" then some .rawWord
+  else if ty == "bool" then some (.named "Bool")
+  else if ty == "str" then some .text
+  else (s.storageType? ty).bind Host.sourceType?
 
 def zeroFactory (name : String) := "__vive_empty_" ++ name
 

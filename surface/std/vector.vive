@@ -29,9 +29,7 @@ pub dedup(edit vec:Vector)->Result[Done,Refused] = vector_dedup[word];
 pub resize(edit vec:Vector,target:Count,value:Value)->Result[Done,Refused] = vector_resize_words;
 
 append_impl(edit vec donor:Vector)->Result[Done,Refused] = vector_append[word];
-pub append(edit vec donor:Vector)->Result[Done,Refused] {
-  return append_impl(vec,donor);
-}
+pub append(edit vec donor:Vector)->Result[Done,Refused] => append_impl(vec,donor);
 
 pub sum Search { Found(Count), Missing, ReadRefused }
 
@@ -39,35 +37,27 @@ resource FindWord;
 find_word(view vec:Vector,index:Count)->Result[FindWord,Empty] = vector_get[word];
 
 pub find(view vec:Vector,key:Value)->Search {
-  match len(vec) {
-    Err(_) => { return ReadRefused(); }
-    Ok(length) => {
-      index:Count := 0;
-      while index<length {
-        match find_word(vec,index) {
-          Err(_) => { return ReadRefused(); }
-          Ok(resident) => { if Value(resident.value)==key { return Found(index); } }
-        }
-        index += 1;
-      }
-      return Missing();
+  Ok(length) := len(vec) else return ReadRefused();
+  index := 0;
+  while index<length {
+    match find_word(vec,index) {
+      Err(_) => return ReadRefused();
+      Ok(resident) => { if resident.value==key return Found(index); }
     }
+    index++;
   }
+  return Missing();
 }
 
 pub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;
 
-pub contains(view vec:Vector,key:Value)->Result[Bool,Refused] {
-  match find(vec,key) {
-    Found(_) => { return Ok(true); }
-    Missing => { return Ok(false); }
-    ReadRefused => { return Err(0); }
-  }
-}
+pub contains(view vec:Vector,key:Value)->Result[Bool,Refused] => match find(vec,key) {
+  Found(_) => Ok(true);
+  Missing => Ok(false);
+  ReadRefused => Err(0);
+};
 
-pub is_empty(view vec:Vector)->Result[Bool,Refused] {
-  match len(vec) {
-    Err(code) => { return Err(code); }
-    Ok(length) => { return Ok(length==0); }
-  }
-}
+pub is_empty(view vec:Vector)->Result[Bool,Refused] => match len(vec) {
+  Err(code) => Err(code);
+  Ok(length) => Ok(length==0);
+};

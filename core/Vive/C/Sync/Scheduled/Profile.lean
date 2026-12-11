@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Workers.Observation
-import Vive.C.Sync.Runtime.Service
+import Vive.C.Sync.Atomic.Profile
+import Vive.C.Sync.Workers.Frame
 
 /-! One of the public synchronization methods invoked by a scheduled client. The checked script expands its typed wrappers down to the single external atomic primitive. The input and output profiles identify all slots, including the key of each clone and the consumed handle on release. -/
 namespace Vive.C.Sync.Scheduled

@@ -21,7 +21,7 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar (Status Store)
 open Vive.C.Floating (Worker Platform)
-open FloatingC.Flow (Image Issued)
+open FloatingC.Flow (Image)
 open Arithmetic (AtPhysicalFrame)
 open Arithmetic.Floating (Prediction Completion successor reachable_floating)
 open Arithmetic.Floating.Sequence (Choose)
@@ -72,7 +72,7 @@ private theorem extend_move (run : Machine.advance p policy f [] m = .ok (.next 
   cases stack with
   | nil => exact run
   | cons parent rest =>
-    have more := ParallelReturn.advance_with_caller p policy f [] m parent rest
+    have more := Machine.advance_stack p policy f [] m (parent :: rest)
     rw [run] at more
     exact more
 

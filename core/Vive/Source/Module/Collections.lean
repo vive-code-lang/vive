@@ -1,46 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
+import Vive.Source.Module.Frame
+import Vive.Source.Module.Index
 
 /-! Resolve named rows and dimensions before reading procedure headers.
     Files in one import cycle share literal rows and the earlier projections. -/
 namespace Vive.Source
-
-abbrev Origins (α : Type) := Std.HashMap String (String × α)
-abbrev CodeOrigins := Origins Surface.Frame.CodeGroup
-abbrev RowOrigins := Std.HashMap String (List (String × Surface.Frame.NamedRows))
-
-def RowOrigins.addProvider (index : RowOrigins) (file : String) (provider : FrameInterface) : RowOrigins :=
-  provider.codes.staticTables.fold (fun acc name rows => acc.insert name ((file,rows)::acc.getD name [])) index
-
-/-- A diamond reaches one authored table. Distinct visible providers
-    sharing a collection name are diagnosed by the selection. -/
-private def visibleRows? (providers : List (String × α)) (paths : ImportPaths)
-    (resolve : α → Option Surface.Frame.NamedRows) : Option Surface.Frame.NamedRows :=
-  providers.foldl (fun found (file,t) =>
-    if paths.contains file then Surface.Frame.NamedRows.merge? found (resolve t) else found) none
-
-def RowOrigins.lookup? (index : RowOrigins) (paths : ImportPaths) (name : String) :=
-  visibleRows? (index.getD name []) paths some
-
-def Origins.lookup? (origins : Origins α) (paths : ImportPaths)
-    (name : String) : Option α := do
-  let (origin,value) ← origins[name]?
-  guard (paths.contains origin)
-  return value
-
-def CodeOrigins.addProvider (origins : CodeOrigins) (file : String) (provider : FrameInterface) : CodeOrigins :=
-  provider.codes.direct.fold (fun index name group => index.insert name (file,group)) origins
-
-/-- Gather the direct imports of one file. Resolve a code family from a
-    transitive provider on demand, sharing the call resolver's lazy path set. -/
-def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : List String)
-    (headers : Std.HashMap String FrameInterface) (origins : CodeOrigins) (paths : ImportPaths) :
-    FrameInterface :=
-  let env := deps.foldl (fun scope dep => scope.importFields (headers.getD dep {})) {calls}
-  if !origins.isEmpty && !deps.isEmpty then
-    let indirect := origins.lookup? paths
-    {env with codes := {env.codes with indirect := some indirect}}
-  else env
 
 /-- Collect named rows before generating declarations. Headers.groups and
     Headers.dimensions supply only visible rows from declaration sections. -/
@@ -76,47 +41,17 @@ def Files.earlyProvider (files : Files) (file : String) (rows : Array Headers.He
   | some m => (FrameInterface.ofModule m true).toOption.getD {}
   | none => {codes := codeHeaders file rows needed}
 
-structure DeclarationIndex where
-  headers : Std.HashMap String FrameInterface := {}
-  origins : CodeOrigins := {}
-  rows : RowOrigins := {}
-
-def DeclarationIndex.add (index : DeclarationIndex) (file : String) (provider : FrameInterface) :=
-  if provider.codes.direct.isEmpty && provider.codes.staticTables.isEmpty then index
-  else {headers := index.headers.insert file provider, origins := index.origins.addProvider file provider,
-        rows := index.rows.addProvider file provider}
-
-/-- The first phase indexes literal rows. Generated families are shared
-    thunks ordered by imports and are forced only by a declaration that
-    selects one of them. -/
-abbrev Projection := String × Thunk Surface.Frame.Codes
-
-structure Projections where
-  groups : Std.TreeMap String Projection := {}
-  tables : Std.TreeMap String (List Projection) := {}
-
-inductive Collection where
-  | codes (name : String)
-  | table (name : String)
-
-def Projections.insert (index : Projections) (key : Collection) (provider : Projection) :=
-  match key with
-  | .codes n => {index with groups := index.groups.insert n provider}
-  | .table n => {index with tables := index.tables.insert n (provider :: index.tables.getD n [])}
-
-def Projections.lookup? (index : Projections) (paths : ImportPaths)
-    (name : String) : Option Surface.Frame.CodeGroup := do
-  let (file,rows) ← index.groups[name]?
-  guard (paths.contains file)
-  rows.get.group? name
-
-def Projections.lookupRows? (index : Projections) (paths : ImportPaths) (name : String) :=
-  visibleRows? (index.tables.getD name []) paths fun sources => sources.get.staticTables[name]?
-
-/-- Keep each lazy scope in the closure so selections reuse it. -/
-@[noinline] def DeclarationIndex.lookup? (scope : Thunk Surface.Frame.Codes) (external : Surface.Frame.Codes)
-    (earlier : Thunk Projections) (paths : Thunk ImportPaths) (name : String) : Option Surface.Frame.CodeGroup :=
-  scope.get.group? name <|> external.group? name <|> earlier.get.lookup? paths.get name
+/-- Index the providers for early declaration lookup on authored
+    names and body lookup after expansion. Parsed modules supply their
+    published names without reading the source text. -/
+@[specialize] def Files.nominalIndex (files : Files) (sources : List α)
+    (fileOf text : α → String) : NominalIndex := Id.run do
+  let mut index : NominalIndex := {}
+  for input in sources do
+    let file := fileOf input
+    let names := files.typeInventory file (Thunk.mk fun _ => text input)
+    for n in names.nominal do index := index.insert n (file :: index.getD n [])
+  return index
 
 def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
     (literal : Thunk DeclarationIndex) (earlier : Thunk Projections) : Surface.Frame.Codes :=
@@ -124,6 +59,8 @@ def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : S
   let scope := literal.map fun providers =>
     (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths.get).codes
   {indirect := some (DeclarationIndex.lookup? scope external earlier paths)
+   nominal? := fun n => external.nominal? n <|> literal.get.nominals.get.lookup? paths.get.contains n <|>
+     earlier.get.nominal? paths.get n
    inheritedRows? := fun n =>
      let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths.get n) (earlier.get.lookupRows? paths.get n)
      Surface.Frame.NamedRows.merge? imported (external.namedRows? n)}
@@ -131,11 +68,11 @@ def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : S
 def projectedCodes (file src : String) (families : Surface.Frame.TemplateScope)
     (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
   match expandFrame file src families codes with
-  | .ok (some e) => codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
+  | .ok (some e) =>
+    let groups := codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
+    let nominal := Thunk.mk fun _ => Std.HashSet.ofArray (LocalNames.inventory e.source (Comments.hidden e.source)).nominal
+    {groups with nominal? := fun n => if nominal.get.contains n then some n else none}
   | _ => {}
-
-abbrev ProjectionScopes := Std.HashMap String Projections
-abbrev DeclarationScopes := DeclarationIndex × Thunk ProjectionScopes
 
 /-- Every file in a cycle can use literal rows throughout that cycle.
     They all look up projected names in the same preceding index. -/
@@ -159,10 +96,12 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
     (templates : Surface.Frame.DeclarationFamilies := {})
     (available : FamilyMap := files.availableFamilies.toOption.getD {})
     (published := files.templateProviders templates available) : DeclarationScopes :=
-  let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({},{})
+  let nominals := Thunk.mk fun _ => files.nominalIndex files.texts Prod.fst Prod.snd
+  let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({nominals},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
-    let rows := Headers.groups src
-    let names := rows.toList.filterMap fun row =>
+    let declared := Headers.declarations src
+    let rows := declared.groups
+    let names := if declared.generates then [Collection.generated] else rows.toList.filterMap fun row =>
       if !projectedCollection row.slice then none
       else (lineTokens row.slice)[2]?.map fun n => if staticCodes row.slice then Collection.codes (row.qualify n) else Collection.table n
     let pending := if names.isEmpty then pending else pending.insert file (src,names)
@@ -184,6 +123,10 @@ structure ExpandedSource where
 
 def ExpandedSource.expansion? (s : ExpandedSource) := s.expansion.get.toOption.join
 
+def Files.expandedNominals (files : Files) (sources : List ExpandedSource) : Thunk NominalIndex :=
+  Thunk.mk fun _ => files.nominalIndex sources ExpandedSource.file
+    (fun input => input.expansion?.elim input.source (·.source))
+
 /-- Share each physical input's expansion between the dimension and header passes. -/
 def Files.expansions (files : Files) (templates : String → Surface.Frame.TemplateScope)
     (imported : String → Surface.Frame.Codes) : List ExpandedSource :=
@@ -195,7 +138,8 @@ def Files.expansions (files : Files) (templates : String → Surface.Frame.Templ
 /-- Index only the code families named as dimensions. Ordinary signatures
     can then use the same lexical type bindings as imported constructors. -/
 def Files.dimensions (files : Files) (sources : List ExpandedSource)
-    (external : Surface.Frame.Codes := {}) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
+    (external : Surface.Frame.Codes := {}) (nominals := files.expandedNominals sources) :
+    Std.HashMap String Surface.Frame.TypeNames := Id.run do
   let mut providers := #[]
   let mut requests := #[]
   let mut families : Std.HashSet String := {}
@@ -204,8 +148,11 @@ def Files.dimensions (files : Files) (sources : List ExpandedSource)
     if !dims.groups.isEmpty || (files.declaredModule? input.file).isSome then
       providers := providers.push (input,dims.groups)
     if dims.counts.isEmpty then continue
-    for ts in dims.counts do
-      families := Surface.Frame.Dimension.families ts families (fun n => dims.owned.names.getD n n)
+    let requested := dims.counts.foldl (fun names ts => Surface.Frame.Dimension.families ts names) {}
+    for n in requested do
+      families := families.insert n
+      if let some key := dims.types.bindings[n]? then families := families.insert key
+      else for stem in dims.types.prefixes do families := families.insert (stem ++ n)
     requests := requests.push (input.file,dims)
   if requests.isEmpty then return {}
   let mut index : DeclarationIndex := {}
@@ -222,7 +169,8 @@ def Files.dimensions (files : Files) (sources : List ExpandedSource)
     let own := codeHeaders file dims.localCases families.contains
     let lookup := fun n => imported.group? n <|> external.group? n
     let raw := {own with indirect := some lookup}
-    let codes := raw.inOwner dims.owned.names
+    let provider? := fun n => external.nominal? n <|> nominals.get.lookup? paths.contains n
+    let codes := Surface.Frame.Logical.CodeScope.withTypes (raw.inOwner dims.owned.names) {dims.types with provider?}
     let names := dims.counts.foldl (Surface.Frame.Dimension.bind codes) {}
     result := result.insert file names
   return result

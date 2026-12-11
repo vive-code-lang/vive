@@ -58,7 +58,7 @@ def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expres
   let f : Surface.CheckedFunction := {
     path := "", params := params.toArray, result := word
     decl := {name := default,isPublic := true,value := .function {body := .statements stmts}}}
-  let mut types : Surface.TypeEnv := {domains := Std.HashMap.ofList [(word.spelling,⟨0,2^64-1⟩)]}
+  let mut types : Surface.TypeEnv := {domains := Std.HashMap.ofList [(word.spelling,.interval 0 (2^64-1))]}
   let mut names := {}
   for token in s.body.tokens do
     let some target := s.resolve token.text | continue

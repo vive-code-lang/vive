@@ -1,6 +1,5 @@
 """Stage generated C, its runtime and a relocatable CMake source list."""
 import argparse
-from importlib.metadata import distribution
 import json
 import os
 from pathlib import Path
@@ -10,7 +9,7 @@ import time
 
 import vive
 
-from .tools.native_build_inputs import publish_if_changed
+from .tools.native_build_inputs import publish_if_changed, watched_inputs
 
 
 def _dep(path: Path) -> str:
@@ -18,12 +17,22 @@ def _dep(path: Path) -> str:
             .replace(" ", "\\ ").replace(":", "\\:"))
 
 
-def _watch(path: Path) -> Path:
-    # A missing local override becomes visible when its first absent
-    # component appears. A depfile can watch the containing directory.
-    while not path.exists():
-        path = path.parent
-    return path
+def _source_inputs(paths):
+    """Timestamp-based builds follow symlinks. Watch each link for replacement too."""
+    pending = list(map(Path, paths))
+    yield from pending
+    seen = set()
+    while pending:
+        path = pending.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        pending.append(path.parent)
+        if path.is_symlink():
+            yield path.parent
+            target = Path(os.path.abspath(path.parent / path.readlink()))
+            yield target
+            pending.append(target)
 
 
 def _cmake(name: str, paths: list[str]) -> str:
@@ -43,8 +52,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
           reuse_from: Path | None = None, seed_from: Path | None = None) -> list[Path]:
     if timings is not None:
         start, cpu = time.perf_counter(), sum(os.times()[:4])
-    wheel = distribution("vive-compiler")
-    licenses = wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
+    licenses = vive._licenses()
     tools = vive.runtime.parent / "tools"
     inputs = [Path(__file__), Path(vive.__file__), vive.compiler,
               tools / "__init__.py", tools / "native_build_inputs.py"]
@@ -63,7 +71,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         units, runtime = report["units"], report["runtime"]
         exports = report["unit_exports"]
         inputs.extend((tools / "packages").glob("*.py"))
-    inputs.extend(map(Path, report["sources"]))
+    inputs.extend(_source_inputs(report["sources"]))
 
     for path in [*vive.runtime.glob("*.h"), *(vive.runtime / name for name in runtime)]:
         inputs.append(path)
@@ -89,7 +97,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
     # build node only once when imports also name it through a relative path.
     dependencies = sorted({Path(os.path.abspath(p)) for p in inputs})
     if depfile is not None:
-        deps = " ".join(map(_dep, sorted({_watch(path) for path in dependencies})))
+        deps = " ".join(map(_dep, watched_inputs(dependencies)))
         publish_if_changed(depfile, f"{_dep(fragment)}: {deps}\n".encode())
     if timings is not None:
         elapsed = dict(wall_seconds=time.perf_counter() - start, cpu_seconds=sum(os.times()[:4]) - cpu,

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Readers
 import ViveProofs.Parser.Layout.Retained.Choose
 import ViveProofs.Compiler.Catalog
 
@@ -57,9 +57,10 @@ theorem direct_origin (ok : directSource (LogicalSource.prepare schemas env file
       obtain ⟨found,selected,ok⟩ := bind_ok ok
       split at ok
       · cases ok
-        obtain ⟨name,raw,parent,⟨item,mem,hit⟩,made,rel⟩ := choose_origin selected
-        rcases item with ⟨d,ts,shapes⟩
-        obtain ⟨sig,decl,hit⟩ := bind_ok hit
+        obtain ⟨sig,raw,parent,mem,made,rel⟩ := choose_origin selected
+        simp only [Array.toList_map,List.mem_map] at mem
+        obtain ⟨⟨d,ts,shapes⟩,mem,read⟩ := mem
+        obtain ⟨_,decl,hit⟩ := bind_ok read
         cases hit
         have k := bound made
         refine .inr ⟨_,unit,blocks,retained,d,ts,shapes,mem,parent,sig,decl,k.decl,k.body,k.enclosing,?_⟩
@@ -94,10 +95,10 @@ theorem Synthetic.physical (h : Synthetic s) : s.body.logical = none := by
   obtain ⟨_,_,rfl⟩ := h
   rfl
 
-theorem projection_origin {fetch : Vive.Core.Proc → (String → Option String) → Result (Option Authored)}
-    (ok : withProjection names index q fetch = .ok (some (.framed s))) :
-    Synthetic s ∨ ∃ proc resolve worker, Requested q.decl.name s proc.name ∧ bare worker = bare s ∧
-      fetch proc resolve = .ok (some (.framed worker)) := by
+theorem projection_origin {fetch : Vive.Core.Proc → SourceLookup → Result (Option Authored)}
+    (ok : withProjection index q fetch = .ok (some (.framed s))) :
+    Synthetic s ∨ ∃ proc lookup worker, Requested q.decl.name s proc.name ∧ bare worker = bare s ∧
+      lookup.origin = q.decl.origin ∧ fetch proc lookup = .ok (some (.framed worker)) := by
   unfold withProjection at ok
   split at ok
   · rename_i b has
@@ -107,7 +108,7 @@ theorem projection_origin {fetch : Vive.Core.Proc → (String → Option String)
       split at ok
       · rename_i worker
         cases ok
-        exact .inr ⟨_,_,worker,.inr ⟨b,original,rfl,backed,rfl⟩,rfl,hit⟩
+        exact .inr ⟨_,_,worker,.inr ⟨b,original,rfl,backed,rfl⟩,rfl,rfl,hit⟩
       · cases ok
       · cases ok
     · rename_i absent
@@ -117,6 +118,6 @@ theorem projection_origin {fetch : Vive.Core.Proc → (String → Option String)
         | none => rfl
         | some p => exact (absent p eq).elim
       exact .inl ⟨b,empty,rfl⟩
-  · exact .inr ⟨_,_,s,.inl rfl,rfl,ok⟩
+  · exact .inr ⟨_,_,s,.inl rfl,rfl,rfl,ok⟩
 
 end ViveProofs.Parser.Layout.Retained

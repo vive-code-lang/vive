@@ -47,7 +47,7 @@ private theorem drain_subset : k ∈ drain lookup back plan todo queued → k �
 
 /-- No successful claim can arise outside the discovered forwarding graph. -/
 theorem inferFrom_reached (hit : k ∈ inferFrom lookup needs) : Demanded lookup needs (formal k) := by
-  unfold inferFrom at hit
+  simp only [inferFrom,discoveryIndex_eq] at hit
   split at hit
   · simp at hit
   have found := drain_subset hit
@@ -73,12 +73,22 @@ theorem inferFrom_greatest_reached (discovery_ : discovery lookup needs = .ok wo
     obtain ⟨_,ok,subs⟩ := more _ h
     cases Except.ok.inj ok
     exact subs
-  simp only [inferFrom,nonempty,Bool.false_eq_true,↓reduceIte,discovery_,Except.toOption,Option.getD_some]
+  simp only [inferFrom,discoveryIndex_eq,nonempty,Bool.false_eq_true,↓reduceIte,discovery_,Except.toOption,Option.getD_some]
   exact drain_greatest valid closed_ initial _ ((exact_ _).mpr asked) contains
 
 theorem inferFrom_greatest (discovery_ : discovery lookup needs = .ok work) (asked : formal k ∈ needs)
     (valid : closed lookup plan) (contains : k ∈ plan) : k ∈ inferFrom lookup needs :=
   inferFrom_greatest_reached discovery_ (.root asked) valid contains
+
+/-- Two successful discoveries agree on claims for formals reached by both. -/
+theorem inferFrom_agrees (left : ∃ order, discovery lookup xs = .ok order)
+    (right : ∃ order, discovery lookup ys = .ok order)
+    (x : Demanded lookup xs (formal k)) (y : Demanded lookup ys (formal k)) :
+    k ∈ inferFrom lookup xs ↔ k ∈ inferFrom lookup ys := by
+  obtain ⟨_,left⟩ := left
+  obtain ⟨_,right⟩ := right
+  exact ⟨inferFrom_greatest_reached right y (inferredFrom_closed _ _),
+    inferFrom_greatest_reached left x (inferredFrom_closed _ _)⟩
 
 theorem inferFrom_full : k ∈ inferFrom (bodies p) needs ↔ Demanded (bodies p) needs (formal k) ∧
     ∃ plan, validates p plan ∧ k ∈ plan := by

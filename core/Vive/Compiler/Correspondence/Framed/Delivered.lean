@@ -51,14 +51,11 @@ theorem CallOutputs.Delivered.worker {script : Frame.Script} {xs : CallOutputs} 
   obtain ⟨d,bound,got⟩ := values r member
   refine ⟨d,bound,?_⟩
   intro v plain ok
-  have same := restoreParents_other parents reply (prepare_plain prepared plain).2
   apply got v
-  simpa only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,same] using ok
+  rwa [restore_plain_value prepared plain]
 
 variable {src : Frame.Source} {ctx : Selection.Context} {graph : Checked} {q : CheckedProc} {start result : Slots}
   {b : Body src ctx graph q}
-
-def after (s : Slots) (args : List Nat) (reply : Slots) := restoreArgs (moveArgs s args) args reply
 
 def CallOutputs.Cleared (xs : CallOutputs) (s : Frame.Script) (inv : Invocation) (sig : Source.Signature)
     (slots : Slots) :=
@@ -75,14 +72,14 @@ theorem Body.Properties.settled (checked : b.Properties) (plan : readProgram src
     (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots log)
     (call : q.code[pc]? = some (.step (.call n ts args ws) y f)) (head : Frame.Order.invocation slots n ts args ws = k)
     (reply : Reply graph policy k status result)
-    (tail_ : Continuation graph q policy (if status then y else f) (after slots args result) (log ++ [.returned k status result]) end_ out events)
+    (tail_ : Continuation graph q policy (if status then y else f) (SlotTransfer.restored slots args result) (log ++ [.returned k status result]) end_ out events)
     (ret : q.code[end_]? = some (.ret ok)) :
     ∃ i, Reached (Frame.Expansion.source b) q i pc ∧
       ∀ site ∈ p.calls.toList, ∀ inv, site.call b.script = .ok inv → inv.pc = i →
         site.Executes src (Frame.Expansion.source b) q inv n ts args ws policy start slots log ∧
         ∀ xs, site.outputs status = some xs → ∃ last, Capture.lookup b.script xs.last = .ok last ∧
           Crosses (Frame.Expansion.source b) q policy last (xs.Settled b.script inv site.signature result)
-            (if status then y else f) (after slots args result) (log ++ [.returned k status result]) end_ out events := by
+            (if status then y else f) (SlotTransfer.restored slots args result) (log ++ [.returned k status result]) end_ out events := by
   subst k
   obtain ⟨i,at_,_,inputs⟩ := checked.invocation plan size visit call
   refine ⟨i,at_,?_⟩
@@ -113,14 +110,14 @@ theorem Body.Properties.delivered (checked : b.Properties) (plan : readProgram s
     (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots log)
     (call : q.code[pc]? = some (.step (.call n ts args ws) y f)) (head : Frame.Order.invocation slots n ts args ws = k)
     (reply : Reply graph policy k true result)
-    (tail_ : Continuation graph q policy y (after slots args result) (log ++ [.returned k true result]) end_ out events)
+    (tail_ : Continuation graph q policy y (SlotTransfer.restored slots args result) (log ++ [.returned k true result]) end_ out events)
     (ret : q.code[end_]? = some (.ret ok)) :
     ∃ i, Reached (Frame.Expansion.source b) q i pc ∧
       ∀ site ∈ p.calls.toList, ∀ inv, site.call b.script = .ok inv → inv.pc = i →
         site.Executes src (Frame.Expansion.source b) q inv n ts args ws policy start slots log ∧
         ∃ last, Capture.lookup b.script site.success.last = .ok last ∧
           Crosses (Frame.Expansion.source b) q policy last (site.success.Delivered b.script inv site.signature result)
-            y (after slots args result) (log ++ [.returned k true result]) end_ out events := by
+            y (SlotTransfer.restored slots args result) (log ++ [.returned k true result]) end_ out events := by
   obtain ⟨i,loc,h⟩ := checked.settled plan size visit call head reply tail_ ret
   refine ⟨i,loc,?_⟩
   intro site mem inv found pc_

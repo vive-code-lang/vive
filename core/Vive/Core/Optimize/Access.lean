@@ -45,21 +45,21 @@ private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPl
 /-- A forwarded word comes from the closed cell table at the actual load.
     Other accesses keep both successors until the final worker is validated. -/
 def simplifyAccesses (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) : Result CheckedProc := do
-  let slots := p.decl.slots.toArray
-  let owned := fun i => (slots[i]?).any (·.ty == .owner)
+  let slots := p.decl.indexedSlots
+  let owned := fun i => (slots.get[i]?).any (·.ty == .owner)
   unless p.code.any (fun | .step (.load _ s _) .. => owned s | _ => false) do return ← prune p
-  let forwards := (ForwardLoads.infer (cellEffects p slots inputs summary) id).getD #[]
+  let forwards := (ForwardLoads.infer (cellEffects p slots.get inputs summary) id).getD #[]
   let mut code := p.code
   let mut changed := false
   for h : pc in [:p.code.size] do
     let .step (.load dst s i) yes _ := p.code[pc] | continue
     unless owned s do continue
-    let available := fun (a : Arg) => match a with
-      | .lit _ => true
-      | .reg r => p.occupiedAt pc r && (slots[r]?).any (·.ty == .word)
+    let available := IR.Arg.onRegister fun r =>
+      p.occupiedAt pc r && (slots.get[r]?).any (·.ty == .word)
     if let some v := (forwards[pc]?).join.bind (ForwardLoads.select · available s i) then
       code := code.set! pc (.step (.set dst v) yes yes)
       changed := true
-  prune (if changed then p.withCode code (inputs.getD · []) else p)
+  if changed then return p.withCode (← pruneCode code) (inputs.getD · [])
+  prune p
 
 end Vive.Core.Optimizer

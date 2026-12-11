@@ -34,7 +34,7 @@ def exclusive (s : Frame.Script) (sites : List InvocationPlan) : List (Path × N
 abbrev Diverge (a b : List α) := ¬a <+: b ∧ ¬b <+: a
 
 abbrev Apart (s : Frame.Script) (a b : Path) :=
-  (Capture.operand s a.1).toOption ≠ (Capture.operand s b.1).toOption ∨ Diverge a.2 b.2
+  (Address.ownerSlot s a.1).toOption ≠ (Address.ownerSlot s b.1).toOption ∨ Diverge a.2 b.2
 
 abbrev Valid (s : Frame.Script) (sites : List InvocationPlan) :=
   ∀ w ∈ outstanding s sites, ∀ e ∈ exclusive s sites, w.start < e.2 → e.2 ≤ w.stop → Apart s w.path e.1
@@ -50,7 +50,7 @@ theorem Apart.written (proof : Apart s (base,fields) (root,keys)) :
   · exact .inr fork
 
 theorem Apart.typed {p : Frame.Order.Program} (proof : Apart p.script (base,fields) (root,keys))
-    (a : Capture.operand p.script base = .ok (.reg first)) (b : Capture.operand p.script root = .ok (.reg second))
+    (a : Address.ownerSlot p.script base = .ok (.reg first)) (b : Address.ownerSlot p.script root = .ok (.reg second))
     (r : FieldLoan.Route p (FieldLoan.typeOf p first) fields is_ t)
     (s : FieldLoan.Route p (FieldLoan.typeOf p second) keys js u) :
     first ≠ second ∨ Diverge is_ js := by
@@ -140,6 +140,6 @@ theorem LoanOrder.Valid.separates {p : Frame.Order.Program} {k : Nat}
   have apart := order.paths mem hit at_ nested here ⟨before,after⟩ (List.mem_of_getElem? arg) write_
   obtain ⟨root,slot,stored⟩ := ((all _ nested).address here).stored arg write_
   obtain ⟨ty,shape⟩ := FieldLoan.Route.typed stored.2
-  exact ⟨root,slot,ty,stored,shape,apart.written,apart.typed get stored.1 route shape⟩
+  exact ⟨root,slot,ty,stored,shape,apart.written,apart.typed (Address.ownerSlot_of_operand get) stored.1 route shape⟩
 
 end Vive.Compiler.Correspondence.Framed

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.Signatures.Required
 import ViveProofs.Signatures.Loading
 import ViveProofs.Signatures.Projection
@@ -6,7 +7,7 @@ import ViveProofs.Signatures.Projection
 namespace ViveProofs.Signatures
 open Lean Vive.Surface Vive.Surface.Package Vive.Surface.Driver
 
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok foldlM_array_inv)
 
 /-- The key of a serialized member names the declaration it recovers. The
     numeric table is disjoint and consists only of checked required bodies.
@@ -73,22 +74,10 @@ private theorem read_required (pass : Interface.readRequired m row = .ok out) (h
     exact ⟨fresh.2,_,d,rfl,defn⟩
   · exact h.schemes k s hit
 
-private theorem fold_coherent (step : Interface → Json → Result Interface)
-    (preserves : ∀ {m row out}, step m row = .ok out → Coherent m → Coherent out)
-    (xs : Array Json) (pass : xs.foldlM step m = .ok out) (h : Coherent m) : Coherent out := by
-  rw [← Array.foldlM_toList] at pass
-  generalize xs.toList = rows at pass
-  induction rows generalizing m with
-  | nil => cases pass; exact h
-  | cons row rs ih =>
-    rw [List.foldlM_cons] at pass
-    obtain ⟨_,first,tail⟩ := bind_ok pass
-    exact ih (preserves first h) tail
-
 theorem coherent (pass : Interface.fromApi api = .ok m) : Coherent m := by
   obtain ⟨_,_,_,_,_,first,_,members,_,defs,finals⟩ := Loading.read pass
-  have initial := fold_coherent _ read_member _ members (base first)
-  have typed := fold_coherent _ read_required _ defs initial
-  exact fold_coherent _ read_final _ finals typed
+  have initial := foldlM_array_inv members Coherent (base first) fun _ _ _ _ prev read => read_member read prev
+  have typed := foldlM_array_inv defs Coherent initial fun _ _ _ _ prev read => read_required read prev
+  exact foldlM_array_inv finals Coherent typed fun _ _ _ _ prev read => read_final read prev
 
 end ViveProofs.Signatures

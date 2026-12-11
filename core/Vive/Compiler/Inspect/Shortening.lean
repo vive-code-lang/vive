@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
 
-/-! Spelling candidates in the token columns of one logical body line.
+/-! Spelling candidates in the token columns of one function body line.
     The inspector re-admits each proposal before returning a suggestion. -/
 namespace Vive.Compiler.Inspect
 
@@ -115,12 +115,15 @@ private def bareRead? (row : String) (ts : Array Surface.Token) : Option RangeEd
 /-- Prefer an inferred type only when the new checked body is unchanged.
     Keeping the annotation can preserve a widening or a context for literals. -/
 private def localEdits (row : String) (ts : Array Surface.Token) : List RangeEdit := Id.run do
-  let some kw := ts[0]? | return []
-  unless kw.text == "let" do return []
+  let some first := ts[0]? | return []
+  if ts[1]?.any (·.text == ":") then
+    let some bind := ts.findIdx? (·.text == ":=") | return []
+    return [⟨first.endColumn - 1, ts[bind-1]!.endColumn - 1, ""⟩]
+  unless first.text == "let" do return []
   let some name := ts[1]? | return []
   let some eq := ts.find? (·.text == "=") | return []
   let lhs := ((row.drop (name.column - 1)).take (eq.column - name.column)).trimRight
-  let compact : RangeEdit := ⟨kw.column - 1, eq.column, lhs ++ " :="⟩
+  let compact : RangeEdit := ⟨first.column - 1, eq.column, lhs ++ " :="⟩
   if ts[2]?.any (·.text == ":") then
     return [{compact with text := name.text ++ " :="},compact]
   return [compact]
@@ -128,24 +131,25 @@ private def localEdits (row : String) (ts : Array Surface.Token) : List RangeEdi
 private def unitStep? (ts : Array Surface.Token) (last op : Surface.Token) (rhs : Nat) : Option RangeEdit := do
   guard (op.text == "+" || op.text == "-")
   let one ← ts[rhs]?
-  guard (one.text == "1" && ts[rhs+1]?.any (·.text == "<eof>"))
+  guard (one.text == "1" && ts[rhs+1]?.any fun t => t.text == "<eof>" || t.text == ";")
   return ⟨last.endColumn - 1, one.endColumn - 1, op.text ++ op.text⟩
 
-/-- The repeated destination must be the left operand of the outermost
-    binary expression. Keep explicit wrapping operators on the update. -/
+/-- The outer operator delimits the repeated place on the right.
+    Matching it immediately before the equals sign keeps an enclosing
+    branch or loop intact, even when both share a line. -/
 private def updateEdit? (ts : Array Surface.Token) : Option RangeEdit := do
   let eq ← ts.findIdx? (·.text == "=")
   let last ← ts[eq-1]?
   if (Surface.IntegerOp.parse? last.text).isSome then
     return ← unitStep? ts (← ts[eq-2]?) last (eq+1)
   let rhs := eq+1
-  let op ← ts[rhs+eq]?
+  let (.binary op ..,_) ← ((Surface.expression 1).finish {path:="",tokens:=ts,pos:=rhs,logicalFrame:=true}).toOption | none
   guard (Surface.IntegerOp.parse? op.text).isSome
-  let place := fun i => (ts.extract i (i+eq)).map (·.text)
-  guard (place 0 == place rhs)
-  let (.binary outer ..,_) ← ((Surface.expression 1).finish {path:="",tokens:=ts,pos:=rhs,logicalFrame:=true}).toOption | none
-  guard (outer.column == op.column)
-  return (unitStep? ts last op (rhs+eq+1)).getD ⟨ts[eq]!.column-1, op.endColumn-1, op.text ++ "="⟩
+  let at_ ← ts.findIdx? (·.column == op.column)
+  let width := at_ - rhs
+  let place := fun i => (ts.extract i (i+width)).map (·.text)
+  guard (width ≤ eq && place (eq-width) == place rhs)
+  return (unitStep? ts last op (at_+1)).getD ⟨ts[eq]!.column-1, op.endColumn-1, op.text ++ "="⟩
 
 def spellingEdits (row : String) (tokens : Array Surface.Token)
     (inputs? : Option (List String)) (conversion : Bool) : List RangeEdit :=

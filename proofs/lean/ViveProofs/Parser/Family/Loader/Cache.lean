@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module.Binding
 import ViveProofs.Parser.Family.Loader.Header
 import ViveProofs.Parser.Family.Loader.Interface
 
@@ -126,13 +127,13 @@ private theorem provided {files : Files}
     (read : files.readProviders calls symbol env (files.headerDrafts (expansions files env) scopes) = .ok p) :
     Provides files env p.headers := by
   unfold Files.readProviders at read
-  obtain ⟨pub,rows,h⟩ := bind_ok read
+  obtain ⟨⟨pub,pending⟩,rows,h⟩ := bind_ok read
   cases Except.ok.inj h
   intro key
   simp only [Files.headerDrafts,expansions,Files.expansions,List.foldlM_map] at rows
   have setup := assign rows (name:=Prod.fst) (key:=key) (want:=env.getD key {})
-    (seen:=fun s => s.headers[key]?.map FrameInterface.families) (by
-      rintro ⟨file,src⟩ s after_ step
+    (seen:=fun s => s.1.headers[key]?.map FrameInterface.families) (by
+      rintro ⟨file,src⟩ ⟨s,_⟩ after_ step
       dsimp only at step
       obtain ⟨_,_,step⟩ := bind_ok step
       cases Except.ok.inj step
@@ -160,6 +161,7 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
           Cached f env (bindings f env focus seed types result.frameImports) result.preparedFrames ∧ Visible f (callers f focus seed) result.frameImports)) := by
   unfold Files.bindFrameImports at bind_
   obtain ⟨linked,names,h⟩ := bind_ok bind_
+  unfold Files.bindHeaders at h
   refine ⟨linked,names,?_⟩
   dsimp only at h
   split at h

@@ -56,8 +56,8 @@ private theorem Ledger.ended (h : Ledger stage m (plus (count d s) other))
       intro i member
       by_cases away : i ∈ xs
       · rw [h.viewCost ⟨member,views i member away⟩ k]
-        simp [localCount,move_at,away]
-      · simp [localCount,move_at,away])]
+        simp [localCount,moveArgs_value,away]
+      · simp [localCount,moveArgs_value,away])]
 
 theorem scheduled (effect : Provider.Observed d op s ok slots) (safe_ : SafeOp p names t d row op) :
     count d slots = count d s := by

@@ -23,6 +23,21 @@ def Parser.assignmentOp (dotted : Bool) : Parse (Option Token) := do
 @[inline] def Parser.updated (op : Option Token) (prior rhs : Expr) : Expr :=
   op.elim rhs (fun t => .binary t prior rhs)
 
+/-- The two markers form one statement operator only when adjacent. -/
+@[inline] def Parser.unitStep (a b : Token) :=
+  (a.text == "+" || a.text == "-") && b.text == a.text && b.line == a.line && b.column == a.endColumn
+
+abbrev Parser.replacement (dotted : Bool) (prior : Expr) (rhs : Parse Expr) : Parse Expr := do
+  let first ← peek
+  if unitStep first (← peekAt 1) then
+    discard take
+    -- Elaboration keys expressions by source position. Keep the operator
+    -- on the first sign and give its implied operand the second sign.
+    let second ← take
+    return .binary first prior (.literal (second.toSite.token "1") 1)
+  let op ← assignmentOp dotted
+  return updated op prior (← rhs)
+
 def Parser.setMember (t : Token) : Parse Expr := do
   if t.text == "-" then
     let n ← take
@@ -106,6 +121,21 @@ open Lean.Order in
   unfold Parser.returned
   repeat' first | assumption | apply monotone_const | monotonicity
 
+@[inline] def Parser.actualValue (logical : Bool) (read : Parse Expr) : Parse Expr := do
+  let c ← get
+  if logical && c.separatedMode c.pos then
+    let mode ← take
+    discard take
+    return .unary mode (← read)
+  read
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.actualValue_mono {γ : Type} [PartialOrder γ]
+    (logical : Bool) (read : γ → Parse Expr) (hf : monotone read) :
+    monotone (fun k => Parser.actualValue logical (read k)) := by
+  unfold Parser.actualValue
+  repeat' first | assumption | apply monotone_const | monotonicity
+
 mutual
   def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
@@ -177,11 +207,11 @@ mutual
   partial_fixpoint
 
   def Parser.argument (logical : Bool) : Parse Expr := do
-    if logical && (← peekAt 1).text == ":" then
-      let label ← Parser.fieldLabel
-      let colon ← take
-      return .binary colon (.name label) (← expression)
-    unless logical && (← peek).text == ".." do return ← expression
+    if logical && (← get).hasOperandLabel then
+      let (label,colon) ← Parser.operandLabel
+      return .binary colon (.name label) (← Parser.actualValue logical expression)
+    unless logical && (← peek).text == ".." do
+      return ← Parser.actualValue logical expression
     let gap ← take
     let next ← peek
     if next.text == ")" || next.text == "," then return .name gap
@@ -261,6 +291,15 @@ mutual
   def block : Parse (Array Stmt) := Parser.braces statement
   partial_fixpoint
 
+  /-- A single return has the same local scope as a braced branch. -/
+  def branchBody : Parse (Array Stmt) := do
+    let t ← peek
+    match t.text with
+    | "{" => block
+    | "return" => return #[← statement]
+    | _ => syntaxError t "expected a block or explicit return"
+  partial_fixpoint
+
   def statement : Parse Stmt := do
     let t ← peek
     Parser.locatedStatement t (← statementFrom t)
@@ -275,12 +314,12 @@ mutual
     | "if" =>
       discard take
       let cond ← expression
-      let yes ← block
+      let yes ← branchBody
       let mut no := #[]
       if ← accept "else" then
         if (← peek).text == "if" then
           no := #[← statement]
-        else no ← block
+        else no ← branchBody
       return .branch cond yes no
     | "while" =>
       discard take; let e ← expression; return .loop e (← block)
@@ -308,13 +347,7 @@ mutual
       discard take
       let e ← expression
       let arms ← Parser.matchArms fun tag payload _ => do
-        let body ← if (← peek).text == "{" then block else do
-          unless (← peek).text == "return" do
-            syntaxError (← peek) "expected a block or explicit return after '=>'"
-          -- The omitted braces still introduce the same logical arm scope.
-          let terminal ← statement
-          pure #[terminal]
-        return (tag,payload,body)
+        return (tag,payload,← branchBody)
       return .matchValue t e arms
     | "(" =>
       discard take
@@ -333,27 +366,25 @@ mutual
       if ← accept "." then
         let field ← identifier
         if (← peek).text == "." then parseError (← peek) "S_UNSUPPORTED" "field replacement accepts one declared field"
-        let op ← Parser.assignmentOp true
-        let e ← expression
+        let e ← Parser.replacement true (.field (.name name) field) expression
         expect ";"
-        return .assignField name field (Parser.updated op (.field (.name name) field) e)
+        return .assignField name field e
       if (← peek).text == "(" then
         let names ← Parser.patternPayloads; expect ":="; let e ← expression; expect "else"
-        return .patternBind name names e (← block)
+        return .patternBind name names e (← branchBody)
       let ty ← if ← accept ":" then do
         let first ← peek; let annotation ← typeRef; pure <| some {first with text := annotation.spelling}
         else pure none
       if ← accept ":=" then
         let e ← expression
         if ty.isNone then
-          if ← accept "else" then return .patternBind name #[] e (← block)
+          if ← accept "else" then return .patternBind name #[] e (← branchBody)
         expect ";"
         return .bind name ty e
       if ty.isSome then syntaxError name "type annotation requires a binding"
-      let op ← Parser.assignmentOp false
-      let e ← expression
+      let e ← Parser.replacement false (.name name) expression
       expect ";"
-      return .assign name (Parser.updated op (.name name) e)
+      return .assign name e
   partial_fixpoint
 end
 

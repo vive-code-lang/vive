@@ -3,6 +3,7 @@ import Vive.Source.Selectors
 import Vive.Surface.Frame.Emit
 import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Logical.Exits
+import Vive.Surface.Frame.Scalar
 import Vive.Surface.Frame.TypePolicy
 
 /-! Resolve names, types and call targets in the current scope.
@@ -119,8 +120,6 @@ def State.operand (st : State) :=
 def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables) :=
   scalarMember? fun ty =>
     if calls.parameters.contains ty then none else shapes.scalar? (calls.nominals.resolve ty)
-
-def wordsUntil (stops : List String) : Compile String := syntaxP <| parseWord stops
 
 def name : Compile Token := syntaxP parseName
 

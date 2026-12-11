@@ -6,7 +6,7 @@ import Vive.Core.IR.Operation
 /-! Package transport for resolved instructions and their operands. -/
 namespace Vive
 open Lean
-open scoped Compiler.Package.WordCodec
+open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 
 deriving instance ToJson, FromJson for Channel.Op
 deriving instance ToJson, FromJson for AtomicLibrary.Op
@@ -81,4 +81,15 @@ deriving instance ToJson, FromJson for Core.DestinationOp
 deriving instance ToJson, FromJson for Core.Operation
 deriving instance ToJson, FromJson for Core.ResidentCall
 
+-- Stored bodies and admission keys encode the same physical instructions.
+-- Reuse the generic operation dispatch in both clients.
+namespace Compiler.Package.InstructionCodec
+
+@[noinline, nospecialize] scoped instance [ToJson S] [ToJson W] : ToJson (Core.Operation S W) :=
+  inferInstance
+
+@[noinline, nospecialize] scoped instance [FromJson S] [FromJson W] : FromJson (Core.Operation S W) :=
+  inferInstance
+
+end Compiler.Package.InstructionCodec
 end Vive

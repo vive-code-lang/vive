@@ -1,9 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex.FirstResult
 import Vive.Compiler.Correspondence.Catalog
 import Vive.Compiler.Correspondence.FrameReader
 import Vive.Surface.Package.FramedText
 import Vive.Surface.Frame.Pending
 import Vive.Source.Comments
+import Vive.Source.Headers
+import Vive.Surface.Frame.Family.Arithmetic
 
 /-! Locate an authored frame or a generated helper in the retained
     declarations. Indented headers use the scope at their own row. -/
@@ -62,19 +65,6 @@ where
                          declaration := helper, signature := callee.frame, params := sig.params}
     return some (.framed child)
 
-/-- Prefer a directly named frame to its generated workers. Rebuild
-    enclosing frames only when the direct scan has no match. -/
-def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (target : Proc) (entries : Array α)
-    (read : α → Result (String × Frame.Source)) : Result (Option Authored) := do
-  let direct ← entries.findSomeM? fun item => do
-    let (name,s) ← read item
-    return if s.resolve name == some target.name then some s else none
-  if let some s := direct then return some (.framed (← bindLayouts layouts file s))
-  entries.findSomeRevM? fun item => do
-    let (_,s) ← read item
-    unless mayLift target s do return none
-    lifted file target (← bindLayouts layouts file s)
-
 def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
   if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
   else []
@@ -90,15 +80,34 @@ def FrameEntries.of (unit : Surface.Frame.Pending) : FrameEntries :=
     match declaredProc f.name with
     | .error e => return .error e
     | .ok sig =>
-      let body ← unit.bodies[(d.header.number,d.header.column)]?
+      let body ← unit.body? d
       return .ok (sig,{signature := f.frame,body,params := sig.params,declaration := d})
 
+/-- A reader keeps the same file and lexical scope across worker queries. -/
+structure WorkerReader where
+  read : Proc → Result (Option Authored)
+
+def instantiateFrame (scope : Frame.Source → Frame.Source) (resolve : String → Option String)
+    (target : Proc) (entry : ProcedureName × Frame.Source) : Frame.Source :=
+  {scope entry.2 with resolve,inst := familyTypes entry.1 target}
+
+/-- Prefer a directly named declaration. Only generated workers need
+    the reverse search through possible enclosing frames. -/
+def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (entries : FrameEntries)
+    (resolve : String → Option String) (scope : Frame.Source → Frame.Source := id) : WorkerReader :=
+  let named := Analysis.NameIndex.firstResult (fun entry => resolve entry.1.name) entries.toList
+  ⟨fun target => do
+    let source := instantiateFrame scope resolve target
+    if let some entry ← named.get target.name then
+      return some (.framed (← bindLayouts layouts file (source entry)))
+    entries.findSomeRevM? fun entry => do
+      let s := source (← entry)
+      unless mayLift target s do return none
+      lifted file target (← bindLayouts layouts file s)⟩
+
 def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (frames : FrameEntries)
-    (file : String) (target : Proc) (types : Surface.Frame.TypeNames) (resolve : String → Option String) :
-    Result (Option Authored) :=
-  chooseFrame layouts file target frames fun frame => do
-    let (sig,source) ← frame
-    return (sig.name,{source with environment,types,resolve,inst := familyTypes sig target})
+    (file : String) (types : Surface.Frame.TypeNames) (resolve : String → Option String) : WorkerReader :=
+  chooseFrame layouts file frames resolve fun source => {source with environment,types}
 
 namespace LogicalSource
 

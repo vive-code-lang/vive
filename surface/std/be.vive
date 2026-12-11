@@ -6,26 +6,24 @@ domain Byte = u8;
 
 pub read(view input:Bytes,width:Width)->Result[Word,Error] {
     end := Word(width);
-    if Word(input.len) < end { return Err(Error(0)); }
-    value:Word := 0;
-    i:Word := 0;
+    if input.len < end return Err(0);
+    value := 0;
+    i := 0;
     while i < end {
-        value = (value << 8) | Word(input[i]);
-        i += 1;
+        value = (value << 8) | input[i];
+        i++;
     }
     return Ok(value);
 }
 
 pub write(edit output:Bytes,width:Width,value:Word)->Result[Width,Error] {
     end := Word(width);
-    if Word(output.len) < end { return Err(Error(0)); }
-    if width < 8 {
-        if (value >> (8*end)) != 0 { return Err(Error(1)); }
-    }
+    if output.len < end return Err(0);
+    if width < 8 && (value >> (8*end)) != 0 return Err(1);
     i := end;
     remaining := value;
     while i > 0 {
-        i -= 1;
+        i--;
         output[i] = Byte(remaining & 255);
         remaining >>= 8;
     }

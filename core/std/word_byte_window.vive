@@ -40,7 +40,7 @@ private fn window_word edit words val slot -> value
 # trailing bits, even when the backing buffer retains more initialized data.
 namespace word_byte_window
 
-fn prefix edit words edit view val index width -> value
+fn prefix edit words view val index width -> value
   unpack view first length
   start, size = first, length
   pack view first length
@@ -59,15 +59,15 @@ fn prefix edit words edit view val index width -> value
   pad = 8 -% width <<% 3
   value = first_word >>% pad <<% pad
 
-fn get edit words edit view val index -> byte
+fn get edit words view val index -> byte
   prefix = prefix(.., 1)?
   byte = prefix >> 56
 
-fn read_be64 edit words edit view val index -> value = prefix(edit words, edit view, index, 8)?
+fn read_be64 edit words view val index -> value = prefix(edit words, edit view, index, 8)?
 
 # The middle contains only whole words inside the logical window. The two
 # counts locate the edge bytes that remain accessible through the window.
-fn words edit words edit view -> head, middle:slice<word>, tail
+fn words edit words view -> head, middle:slice<word>, tail
   unpack view ..
   base, size = first, count
   pack view ..

@@ -1,17 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
+import Vive.Surface.Driver.ValueEntry
 import Vive.Surface.Layout
 import Vive.Compiler.HostCall
 
 namespace Vive.Surface.Driver
 open Lean
 
-/-- A public call can use a checked function or an admitted package header. -/
-structure ValueEntry where
-  path : String
-  name : Token
-  params : Array (String × Ty)
-  result : Ty
+def frameInputText : Json → String
+  | .str text => text
+  | v => v.compress
+
+/-- Preserve the physical exit and byte edits when projecting a Surface frame. -/
+def frameObservation (result : Json) : Json :=
+  result.setObjVal! "value" ((field? result "result").getD .null)
 
 /-- Value exports transport scalars as words. Borrowed arguments keep their
     source names for diagnostics and use the ordinary Core view reader. -/
@@ -33,21 +35,20 @@ private partial def appendInput (types : TypeEnv) (fn : ValueEntry) (name : Stri
     let .str text := value | reject "expects a view input"
     return inputs.push (.view name text)
   if types.isRecord ty then
-    let fields := Layout.recordFields types ty
+    let fields := types.fields ty
     let .obj object := value |
-      reject ("expects an object with fields " ++ String.intercalate ", " (fields.toList.map (·.name)))
+      reject ("expects an object with fields " ++ String.intercalate ", " (fields.toList.map Prod.fst))
     let mut result := inputs
-    for field in fields do
-      let some v := field? value field.name | reject s!"needs field '{field.name}'"
-      result ← appendInput types fn (name ++ "." ++ field.name) field.type v result
+    for (key,fieldType) in fields do
+      let some v := field? value key | reject s!"needs field '{key}'"
+      result ← appendInput types fn (name ++ "." ++ key) fieldType v result
     unless object.size == fields.size do reject "contains an unknown field"
     return result
   if types.isOutcome ty then
     let .obj object := value | reject "expects an object with tag and payload"
     let some tag := string? value "tag" | reject "expects an outcome tag"
-    let arms := Layout.arms types ty
-    let some arm := arms.find? (·.tag == tag) |
-      reject (s!"has no alternative '{tag}'. Expected one of " ++ String.intercalate ", " (arms.toList.map (·.tag)))
+    let some arm := Layout.arm? types ty tag |
+      reject (s!"has no alternative '{tag}'. Expected one of " ++ String.intercalate ", " ((types.alternatives ty).toList.map Prod.fst))
     let some (.arr payload) := field? value "payload" | reject "expects a payload array"
     unless object.size == 2 do reject "contains an unknown field"
     unless payload.size == arm.fields.size do reject s!"expects {tag} with a payload of length {arm.fields.size}"
@@ -76,7 +77,8 @@ partial def observeValue (types : TypeEnv) (ty : Ty) (words : Array Int)
     return json fields.toList
   if types.isOutcome ty then
     let tag := words[offset]!.toNat
-    let some arm := (Layout.arms types ty)[tag]? | throw s!"invalid {ty.spelling} tag from Core"
+    let some item := (types.alternatives ty)[tag]? | throw s!"invalid {ty.spelling} tag from Core"
+    let arm := Layout.caseLayout types tag item
     return json [("tag",toJson arm.tag),("payload",.arr (← arm.fields.mapM read))]
   observeWord types ty words[offset]!.toNat
 
@@ -88,5 +90,10 @@ def ValueEntry.observe (fn : ValueEntry) (types : TypeEnv) (out : Compiler.HostC
   else pure (json [("status","trap")])
   if out.regions.isEmpty then return result
   return result.setObjVal! "mutableBytes" (toJson out.regions)
+
+def ValueEntry.run (fn : ValueEntry) (types : TypeEnv) (p : Core.Checked) (symbol : String)
+    (inputs : List InputLane) : Except String Json := do
+  let abi ← inputResult fn.path fn.name.toSite (Compiler.HostCall.prepareWith p symbol inputs InputLane.prepare)
+  fn.observe types (← abi.observeReference p symbol)
 
 end Vive.Surface.Driver

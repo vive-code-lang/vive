@@ -44,9 +44,9 @@ private def waiting (f : Frame) (args : List Nat) (yes no : Nat) : Continuation 
   ⟨{f with slots := moveArgs f.slots args},args,[],yes,no⟩
 
 private theorem opened (w : Expansion p name args size) (site : f.proc.code[f.pc]? = some (.step (.call name [] args []) y n)) :
-    advance p policy f stack m = .ok (.next (frame w.proc (Transport.actuals f.slots args)) (waiting f args y n :: stack) m) := by
+    advance p policy f stack m = .ok (.next (frame w.proc (gatherArgs f.slots args)) (waiting f args y n :: stack) m) := by
   have found : findProc p name = .ok w.proc := by simp only [findProc,w.resolved]
-  simp [advance,site,Transport.prepared,found,w.local_,waiting,bind,Except.bind,pure,Except.pure]
+  simp [advance,site,prepare_empty,found,w.local_,waiting,bind,Except.bind,pure,Except.pure]
 
 private theorem closed (site : proc.code[pc]? = some (.ret ok)) :
     advance p policy ⟨proc,pc,returned⟩ (waiting f args y n :: stack) m =
@@ -62,10 +62,10 @@ theorem Expansion.expand (w : Expansion p name args size) (current : f.slots.siz
     ∃ entered rest, advance p policy f stack m = .ok (.next entered rest m) ∧
       Segment p policy entered rest m ⟨f.proc,if out.ok then y else n,out.slots⟩ stack out.mem := by
   let k := waiting f args y n
-  let inp := Transport.actuals f.slots args
-  have params : inp.size = w.proc.decl.args.length := by simpa [inp,Transport.actuals] using w.count
+  let inp := gatherArgs f.slots args
+  have params : inp.size = w.proc.decl.args.length := by simpa [inp] using w.count
   obtain ⟨post,run,result⟩ := InlineAccess.apply (Transport.entry f.slots args w.proc) w.mapped (by rw [current]; exact w.output) raw
-  have len : (entrySlots w.proc inp).size = w.proc.decl.slots.length := by simp [entrySlots,Proc.slots,params]
+  have len : (entrySlots w.proc inp).size = w.proc.decl.slots.length := entrySlots_width params
   obtain ⟨pc,returned,ret,eq,trace⟩ := w.helper.run (k::stack) len run
   refine ⟨_,_,opened w site,trace.append (.cons ?_ .nil)⟩
   have same : PrefixEqual args.length returned post.slots := by simpa [w.count] using eq

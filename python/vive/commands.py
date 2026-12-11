@@ -8,8 +8,8 @@ USAGE = """Usage: vive COMMAND ...
   run FILE [NAME [VALUE ...]]        Run main or a Core procedure in Reference
   run FILE|PROJECT --entry NAME --inputs VALUE...
                                      Call a named entry with arguments in order
-  surface run PROJECT --entry MODULE.FUNCTION --inputs VALUE...
-                                     Use declared values for a package function
+  surface run PROJECT --entry MODULE.NAME --inputs VALUE...
+                                     Call a public function or framed procedure
   run PROJECT [--bin NAME] [-- ARGS...]
   build FILE -o PATH [--entry NAME] [--inputs VALUE...]
   build PROJECT | test PROJECT | lock PROJECT | deps PROJECT
@@ -18,24 +18,31 @@ USAGE = """Usage: vive COMMAND ...
   surface check FILE [--core-library FILE]
                                      Report the source profile and Core admission
   api FILE [--entry NAME]            Show the public source contract
+  core-api FILE [--within] [--select NAME]...
+  context FILE --entry NAME [--expand NAME] [--dependencies] [--format structured|source|auto]
+  edit inspect | edit apply          Read or replace one checked function body
   emit-core FILE | emit-core-export FILE | emit-core-unit FILE
+  emit-core-exports FILE --entry NAME [--entry NAME]... --output-dir DIR
+  build-lib FILE -o DIR [--entry NAME | --entries NAME...]
   inspect FILE NAME (PC | line:N) [--shorten] [--try LINE]...
   loops FILE NAME [--proc INSTANCE] [--json]
   ssa FILE NAME                      Show the procedure in SSA form
+  opt probe FILE NAME -- VALUE...    Compare the native result with Reference
+  opt inspect | compare | repro | replay | refresh | edit | reduce
+  coverage FILE --typing | coverage FILE NAME --waits
   export FILE NAME SYMBOL | export-many FILE OUT_DIR (NAME SYMBOL)...
   request | serve                    Read one JSON request or one per line
   --version"""
 
 _PROJECT = {"check", "run", "build", "signature", "inspect", "loops"}
 _SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-core-unit", "request", "serve"}
-_CORE = {"check-exe", "inspect", "loops", "ssa"}
+_CORE = {"check-exe", "inspect", "loops", "ssa", "opt", "coverage"}
 _NATIVE = {"export", "export-many", "export-local", "export-vtable", "bind-rust", "reference",
            "tables", "--observe"}
 HOST_COMMANDS = {"build-lib", "context", "core-api", "edit", "emit-core-exports"}
-_CHECKOUT_CORE = {"coverage", "opt"}
 
 
-def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]]:
+def dispatch(args: list[str]) -> tuple[str, list[str]]:
     """Route by the command and target. Only the compiler reads source syntax."""
     explicit = None
     if args and args[0] in ("core", "surface"):
@@ -56,14 +63,12 @@ def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]
         if path.is_dir() or path.suffix in (".toml", ".vpkg"):
             return "package", (["--surface", *args] if value_call else args)
 
-    if not checkout and (command in _CHECKOUT_CORE or command in HOST_COMMANDS):
-        raise SystemExit(f"vive {command} requires a source checkout.")
     if command in ("check", "run"):
         typed = {"--core-library", "--entry", "--inputs"} if command == "run" else {"--core-library"}
         return explicit or ("surface" if typed.intersection(args[2:]) else "core"), args
     if command in _SURFACE or command in HOST_COMMANDS:
         route = "surface"
-    elif command in _CORE or command in _CHECKOUT_CORE:
+    elif command in _CORE:
         route = "core"
     elif command in _NATIVE or command.endswith(".vive"):
         route = "native"

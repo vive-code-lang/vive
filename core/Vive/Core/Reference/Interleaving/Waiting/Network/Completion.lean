@@ -69,7 +69,7 @@ theorem Completion.service (done : Completion p.declineAssembly q bound)
   obtain ⟨out,run,tag,slots,ok,_⟩ := done.stock cfg (Compiler.Service.Launch.policy cfg)
     (Compiler.Service.Launch.args q) (Compiler.Service.Launch.memory p.declineAssembly)
     Compiler.Service.Worker.fuel typed enough
-  simp only [Compiler.Service.run,ready,run,ok,bind,Except.bind]
+  simp only [Compiler.Service.run,Compiler.Service.runWith,ready,run,ok,bind,Except.bind]
   exact ⟨_,rfl⟩
 
 end Vive.Core.Reference.Interleaving.Waiting.Network

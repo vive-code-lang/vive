@@ -1,25 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ValueInputs.Origin
 import Vive.Core.Check.Declared.HomeInputs
+import Vive.Core.Check.Declared.Working.Bindings
 
 /-! Every private binding has a public formal. Fresh expansion also creates a local of the same type, which witnesses retention through exclusive slice lowering. -/
 namespace Vive.Core.Check.Working
 open Result ValueInputs
-
-def Twin (args locals : List Slot) (name : String) :=
-  ∃ s ∈ args, s.name = name ∧ ∃ t ∈ locals, s.ty = t.ty
-
-def Twins (d : Proc) := ∀ n ∈ d.valueInputs ++ d.stagedResults, Twin d.args d.locals n
-
-def Registered (d : Proc) := d.valueInputs ++ d.stagedResults ⊆ d.args.map (·.name)
-
-instance : Decidable (Registered d) := by unfold Registered; infer_instance
-
-theorem Twin.name (h : Twin args locals n) : n ∈ args.map (·.name) := by
-  obtain ⟨s,mem,eq,_⟩ := h
-  exact List.mem_map.mpr ⟨s,mem,eq⟩
-
-theorem Twins.registered (h : Twins d) : Registered d := fun _ m => (h _ m).name
 
 private theorem Twin.extend (h : Twin args xs n) (sub : xs ⊆ ys) : Twin args ys n := by
   obtain ⟨s,mem,eq,t,base,ty⟩ := h
@@ -31,32 +17,22 @@ private theorem staged (done : StagedResults.expand d = .ok q) :
     q = d ∨ q.args = d.args ∧ q.valueInputs = d.valueInputs ∧ Staged q := by
   cases StagedResults.origin done with
   | unchanged => exact .inl rfl
-  | staged results members _ _ =>
+  | staged =>
     refine .inr ⟨rfl,rfl,?_⟩
     intro n hit
     obtain ⟨s,mem,rfl⟩ := List.mem_map.mp hit
-    exact ⟨s,members mem,rfl,_,List.mem_append_right _ (List.mem_map_of_mem mem),rfl⟩
+    exact ⟨s,StagedResults.selected_args mem,rfl,_,List.mem_append_right _ (List.mem_map_of_mem mem),rfl⟩
 
 private theorem copies (done : copyInputs d names = .ok q) :
     (q.args = d.args ∧ q.valueInputs = d.valueInputs ∧ q.stagedResults = d.stagedResults) ∧
     ∀ n, Twin d.args d.locals n ∨ n ∈ names → Twin q.args q.locals n := by
-  obtain ⟨⟨cs,init⟩,loop,done⟩ := bind_ok done
-  cases done
+  obtain ⟨args,order,live,rfl⟩ := copy_origin done
   refine ⟨⟨rfl,rfl,rfl⟩,?_⟩
-  intro n from_
-  refine forIn_keeps (d:=n) loop (fun x => Twin d.args (d.locals ++ x.1.toList) n) (by simpa using from_) ?_
-  rintro key ⟨xs,ys⟩ next add
-  split at add <;> try contradiction
-  rename_i arg found
-  split at add <;> try contradiction
-  cases add
-  refine ⟨_,rfl,?_⟩
-  simp only [Array.push_toList,←List.append_assoc]
-  rintro (known|rfl)
-  · exact known.extend (fun _ x => List.mem_append_left _ x)
-  have name := List.find?_some found
-  exact ⟨arg,List.mem_of_find?_eq_some found,eq_of_beq name,
-    _,List.mem_append_right _ List.mem_cons_self,rfl⟩
+  rintro n (prior|name)
+  · exact prior.extend (fun _ mem => List.mem_append_left _ mem)
+  rw [←order] at name
+  obtain ⟨s,mem,eq⟩ := List.mem_map.mp name
+  exact ⟨s,(live s mem).member,eq,_,List.mem_append_right _ (List.mem_map_of_mem mem),rfl⟩
 
 private theorem fresh (initial : d.stagedResults = []) (run : ValueInputs.expand d = .ok q) : Twins q := by
   obtain ⟨s,first,last⟩ := ValueInputs.expansion run

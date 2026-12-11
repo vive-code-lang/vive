@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.OctetLifetime
 import Vive.Core.Reference.ByteOrigin.Measure
 
 namespace Vive.Core.Reference.ByteOrigin
@@ -25,34 +24,9 @@ theorem Present.spec (h : Present (some v) w) : Contains v w := by
   obtain ⟨_,eq,seen⟩ := h
   cases eq; exact seen
 
-structure Within (parent child : ByteView) : Prop where
-  region : child.region = parent.region
-  lower : parent.start ≤ child.start
-  upper : child.start+child.length ≤ parent.start+parent.length
-
-theorem Within.refl (v : ByteView) : Within v v := ⟨rfl,Nat.le_refl _,Nat.le_refl _⟩
-theorem Within.then (parent : Within u v) (child : Within v w) : Within u w :=
-  ⟨child.region.trans parent.region,Nat.le_trans parent.lower child.lower,Nat.le_trans child.upper parent.upper⟩
-
-theorem Within.backed (part : Within v w) (prior : Interleaving.valid m v) : Interleaving.valid m w := by
-  unfold Interleaving.valid at *
-  rw [part.region]
-  exact ⟨prior.1,Nat.le_trans part.upper prior.2.1,prior.2.2⟩
-
 theorem Within.scale (h : Within v w) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
     Within (extent v a) (extent w b) := by
-  simp only [extent_scale]
-  refine ⟨h.region, h.lower, ?_⟩
-  have lower := h.lower
-  have upper := h.upper
-  change w.start + w.length * b ≤ v.start + v.length * a
-  have limit := Nat.mul_le_mul_left w.length bound
-  cases a with
-  | zero => contradiction
-  | succ n =>
-    have scaled := Nat.mul_le_mul_right n (show w.length ≤ v.length by omega)
-    simp only [Nat.mul_succ] at limit ⊢
-    omega
+  simpa only [extent_scale] using Interleaving.Objects.scaled h a b pos bound
 
 theorem Within.unscaled [Measure] (v : ByteView) (p : Checked) (q : CheckedProc) (i : Nat) :
     Within (span p q i v) v :=

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Conversion.Frames
+import ViveProofs.Arithmetic.Floating.Completion
 import ViveProofs.Arithmetic.Floating.Selection
 
 /-!

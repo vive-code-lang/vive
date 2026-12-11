@@ -53,7 +53,7 @@ def Applies (r : Receiver) (p : Frame.Order.Program) (q : CheckedProc) (a : Assi
 
 private def probe (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) (a : Assignment)
     (first : Index) (rest : List Index) (r : Receiver) (pc : Nat) : Result (PLift (Applies r p q a first rest pc)) := do
-  let found ← checkCode p.graph.records q a.item r.leaf r.target r.ty r.shape pc r.root first.value.saved (keys first rest saved)
+  let found ← checkCode p.graph.records q table.pcs.homes a.item r.leaf r.target r.ty r.shape pc r.root first.value.saved (keys first rest saved)
   if readable : Usable a p.graph q table.states pc r.root then return ⟨found.down,table.flow ▸ readable⟩
   else throw s!"a view store operand is unavailable at {pc}"
 
@@ -62,14 +62,13 @@ def Certified (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : A
     ∀ pc, Reached p q a.rhs.ready pc → Applies r p q a first rest pc
 
 def check (store : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignment)
-    (table : Thunk (Result (Sites p q))) : Result (PLift (Certified store p q a)) := do
+    (table : Sites p q) : Result (PLift (Certified store p q a)) := do
   if other : store.kind ≠ "view" then return ⟨fun h => (other h).elim⟩
   match head : a.indices with
   | [] => throw "missing typed view index"
   | x::xs =>
     let r ← receiver p q store a
-    let pos ← table.get
-    let all ← pos.each a.rhs.ready _ (probe p q pos a x xs r.val)
+    let all ← table.each a.rhs.ready _ (probe p q table a x xs r.val)
     return ⟨fun _ => ⟨x,xs,r.val,head,r.property,all.down⟩⟩
 
 end Views
@@ -78,17 +77,16 @@ def Store.Valid (s : Store) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∃ a, Prepared s p q a ∧ Views.Certified s p q a ∧ Edits.Certified s p q a ∧
     Edits.Nested.Certified s p q a ∧ (s.kind = "mutslice" → Edits.Child.Valid s p q a)
 
-private def check (p : Frame.Order.Program) (q : CheckedProc) (x : Store) (table : Thunk (Result (Sites p q))) :
+private def check (p : Frame.Order.Program) (q : CheckedProc) (x : Store) (table : Sites p q) :
     Result (PLift (x.Valid p q)) := do
-  let a ← prepare x p q
+  let a ← prepare x table.checks
   let code ← Views.check x p q a.val table
   let one ← Edits.direct x p q a.val table
   let nested ← Edits.Nested.check x p q a.val table
   let child ← Edits.Child.check x p q a.val table
   return ⟨a.val,a.property,code.down,one.down,nested.down,child.down⟩
 
-def all (p : Frame.Order.Program) (q : CheckedProc) (xs : List Store)
-    (table : Thunk (Result (Sites p q)) := Thunk.mk fun _ => sites p q) :=
+def all (table : Sites p q) (xs : List Store) :=
   Certification.all (xs := xs) fun x => (check p q x table).mapError fun e => s!"{x.receiver}: {e}"
 
 end Vive.Compiler.Correspondence.Framed.Indexed

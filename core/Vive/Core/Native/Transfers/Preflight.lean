@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Transfers.Layout
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Preparation
 
 namespace Vive.Core.Native
 namespace Transfers
@@ -68,9 +68,7 @@ private theorem Layout.selected {j : Nat} (shape : Layout xs ws plan) (unique : 
   obtain ⟨slot,_⟩ := shape.place _ _ arg
   cases window : a.window with
   | none =>
-    have eq := (prepare_plain ran (shape.plain arg window)).1
-    simp only [List.getElem?_toArray,List.getElem?_map,slot,Option.map_some] at eq
-    simp [read,window,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,eq]
+    simp [read,window,prepare_value ran (shape.plain arg window) slot]
   | some entry =>
     obtain ⟨w,guard⟩ := entry
     obtain ⟨hit,rfl,_⟩ := shape.window arg window
@@ -80,7 +78,7 @@ private theorem Layout.selected {j : Nat} (shape : Layout xs ws plan) (unique : 
     obtain ⟨_,view,_,_,readView,_⟩ := ready w hit
     obtain ⟨v,child,parent,got,i,n,start,count,narrow⟩ := children w hit
     have same : v = view := by
-      have eq := parent.symm.trans (view_slot readView)
+      have eq := parent.symm.trans (readByteView_iff.mp readView)
       cases eq; rfl
     subst v
     have src : xs[w.position]! = a.slot := by simp [List.getElem!_eq_getElem?_getD,slot]

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Link.Observation
 import Vive.Compiler.Optimization.Graph
 import Vive.Core.Reference.Provider.Prefix
 
@@ -43,7 +44,7 @@ inductive Saved (source : Scope) (p : Checked) (workers : List Worker) (n : Nat)
       (visible : ∀ i ∈ args, (body.positions pc).visible i = true)
       (targets : ∀ ok : Bool, permitted ok = true →
         (if ok then y else z) = (if ok then yes else no) ∧ Reached p a b (if ok then yes else no) ∧
-          (body.positions pc).covered (body.positions (if ok then yes else no)))
+          (∀ {s t}, Agree (body.positions pc) s t → body.relation (if ok then yes else no) s t))
       (pass : Passing a.code[pc]? (shapes source p a pc params) seed)
       (tail : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
       Saved source p workers n args.length seed permitted
@@ -51,12 +52,13 @@ inductive Saved (source : Scope) (p : Checked) (workers : List Worker) (n : Nat)
         (⟨⟨b,pc,t⟩,args,parents,yes,no⟩::ls)
 
 def Ready (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) (f : Frame) (ks ls : List Continuation) (policy : RunPolicy) (mem : Memory) :=
-  ∀ seed, Saved source p workers n f.proc.decl.args.length seed (exits p f.proc) ks ls → Along p policy (sites source p f.proc seed) f ks mem
+  ∀ seed, Saved source p workers n f.proc.decl.args.length seed (exits p f.proc) ks ls →
+    Possible source p f.proc seed f.pc ∧ Along p policy (sites source p f.proc seed) f ks mem
 
 inductive Active (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) :
     Frame → List Continuation → Frame → List Continuation → Prop where
   | pair (body : Body source p workers params a b) (local_ : a.decl.nativeLeaf = none)
-      (visited : Reached p a b pc) (matches_ : Agree (body.positions pc) s t)
+      (visited : Reached p a b pc) (matches_ : body.relation pc s t)
       (saved : Saved source p workers n a.decl.args.length params (exits p a) ks ls) :
       Active source p workers n ⟨a,pc,s⟩ ks ⟨b,pc,t⟩ ls
 
@@ -79,23 +81,20 @@ theorem Active.enter (body : Body source p workers params a b) (local_ : a.decl.
     Active source p workers n (frame a args) ks (frame b args) ls := by
   unfold frame
   rw [←Link.entrySlots_eq body.layout]
-  exact .pair body local_ .entry rfl saved
-
-def unwind (mem : Memory) (k : Continuation) := k.caller.slots.foldr dispose mem
+  exact .pair body local_ .entry (body.entry _) saved
 
 theorem Saved.unwind_eq (s : Saved source p workers n arity params permitted ks ls) (mem : Memory) :
-    ls.foldl unwind mem = ks.foldl unwind mem := by
+    Machine.unwindStack ls mem = Machine.unwindStack ks mem := by
   induction s generalizing mem with
   | nil => rfl
   | cons _ _ same _ _ _ _ ih =>
-    simp only [List.foldl_cons,unwind,←same.unwind]
+    simp only [Machine.unwindStack,List.foldl_cons,←same.unwind]
     exact ih _
 
 def resume (stack : List Continuation) (ok : Bool) (s : Slots) (mem : Memory) : Next :=
   match stack with
   | [] => .stop (.returned ok s) mem
-  | k :: ks => .next {k.caller with pc := if ok then k.yes else k.no,
-                                    slots := restoreArgs k.caller.slots k.args (restoreParents k.parents s)} ks mem
+  | k :: ks => .next (k.resume ok s) ks mem
 
 theorem Saved.resume_eq (saved : Saved source p workers n arity params permitted ks ls)
     (reached : permitted ok = true) (equal : PrefixEqual arity s t) (size : s.size = t.size) :
@@ -103,9 +102,9 @@ theorem Saved.resume_eq (saved : Saved source p workers n arity params permitted
   cases saved with
   | nil => exact .done (seen equal)
   | cons body local_ agree visible targets _ tail =>
-    dsimp only [resume]
+    dsimp only [resume,Continuation.resume]
     obtain ⟨same,visit,wider⟩ := targets ok reached
     rw [same]
-    exact .next (.pair body local_ visit ((agree.restore visible (equal.parents size _)).widen wider) tail)
+    exact .next (.pair body local_ visit (wider (agree.restore visible (equal.parents size _))) tail)
 
 end Vive.Compiler.Optimization

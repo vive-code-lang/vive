@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.Shared.Cell
-import Vive.Core.Reference.Interleaving.Receipts
 
 namespace Vive.Core.Reference.Provider.Shared
 
@@ -59,39 +58,13 @@ def Port.key? (port : Port d) (args : Slots) (out : Effect) : Option UInt64 := d
 def Port.post (port : Port d) (key : UInt64) (args result : Slots) : Posting :=
   ⟨key,port.role,port.element,args[port.position]!,result[port.position]!⟩
 
-open Interleaving.Hosted
-
-def posted {r : Request p a} (port : Port r.callee.decl) (key : UInt64) (out : Effect) : Posting :=
-  let i := r.xs[port.position]!
-  ⟨key,port.role,port.element,a.frame.slots[i]!, (r.resume out).frame.slots[i]!⟩
-
-/-- The host and the resumed worker observe exactly the same transfer.
-    Argument positioning and uniqueness are supplied by the scheduler's
-    certificate. In particular, a descriptor cannot be overwritten by a
-    repeated actual or by restoration of a byte parent. -/
-theorem agrees {r : Request p a} (port : Port r.callee.decl) (key : UInt64)
-    (receipt : Receipt driver r m host out final) :
-    posted port key out = port.post key r.actual out.slots := by
-  let j := port.position
-  let i := r.xs[j]!
-  have start := (receipt.exchange port.formal port.typed).1
-  have atBuf := List.getElem?_eq_some_iff.mp port.formal
-  obtain ⟨inside,eq⟩ := atBuf
-  have routed := r.routed.2 ⟨j,inside⟩ (by simp [j,eq,port.typed])
-  have bound : j < r.xs.length := r.routed.1.symm ▸ inside
-  have arg : r.xs[j]? = some i := by simp [i,bound]
-  have last : i ∉ r.xs.drop (j+1) := by
-    have layout : r.xs.take j ++ i :: r.xs.drop (j+1) = r.xs := by
-      rw [show i = r.xs[j] by simp [i,bound],← List.drop_eq_getElem_cons bound,List.take_append_drop]
-    have once : r.xs.count i = 1 := routed.1
-    rw [← layout,List.count_append,List.count_cons_self] at once
-    exact List.count_eq_zero.mp (by omega)
-  have returned : (r.resume out).frame.slots[i]! = out.slots[j]! := by
-    rw [CallInventory.value_eq_join,Request.resume]
-    simp only
-    rw [resume_whole r.prepared arg last (r.bounds i (List.mem_of_getElem? arg)) routed.2]
-    rfl
-  dsimp only [posted, Port.post]
-  rw [start, returned]
+/-- A host obligation on the raw arguments and posted descriptor only.
+    A waiting, refusing or unrelated call leaves logical custody alone. -/
+def accepts (d : Proc) (args : Slots) (out : Effect) (before after : Bank) : Prop :=
+  if out.ok then
+    match port? d with
+    | none => after = before
+    | some port => ∃ id, port.key? args out = some id ∧ (port.post id args out.slots).moves before after
+  else after = before
 
 end Vive.Core.Reference.Provider.Shared

@@ -9,9 +9,10 @@ open Vive.Compiler (HostCall)
 open ViveProofs.Expressions.Packages (Meaning Text)
 open Vive.Compiler.Package (referenceProgram invokeReference runReference)
 
-/-- The public text codec needs the names and kinds of live
-    slots, and the names and representations of successful results. -/
+/-- The public command uses the header's source name for arity errors.
+    The same header gives the live inputs and successful result fields. -/
 structure Codec where
+  sourceName : String
   inputs : List (String × Ty)
   outputs : Array (String × IntRep)
   deriving DecidableEq
@@ -20,13 +21,10 @@ private def parameter (s : Slot) := (s.name,s.ty)
 private def slot (x : String × Ty) : Slot := {name := x.1,ty := x.2}
 
 def Codec.ofHeader (d : Proc) : Result Codec := do
-  let outputs ← d.hostSuccessResults
-  unless outputs.all (fun (s,_) => s.ty.hostResultCarrier.intDomain?.isSome) do
-    throw "use an external oracle for this result ABI"
-  return ⟨(d.args.filter (·.live)).map parameter,outputs.toArray.map fun (s,_) => (s.name,s.ty.hostResultCarrier.intDomain?.get!.rep)⟩
+  return ⟨d.sourceName,(d.args.filter (·.live)).map parameter, ← HostCall.results d⟩
 
-def Codec.bind (abi : Codec) (name : String) (values : List String) : Result HostCall := do
-  unless abi.inputs.length == values.length do throw (Vive.inputArityError name (abi.inputs.map Prod.fst) values.length)
+def Codec.bind (abi : Codec) (values : List String) : Result HostCall := do
+  unless abi.inputs.length == values.length do throw (Vive.inputArityError abi.sourceName (abi.inputs.map Prod.fst) values.length)
   let args ← (abi.inputs.zip values).mapM fun (s,text) => HostCall.Argument.prepare (slot s) text
   return ⟨args,abi.outputs⟩
 
@@ -42,14 +40,11 @@ private theorem arguments (slots : List Slot) (values : List String) :
     | cons v values => simp only [List.map_cons,List.zip_cons_cons,List.mapM_cons,one,ih]
 
 theorem Codec.prepare (hit : p.entry name = .ok q) :
-    HostCall.prepare p name xs = (ofHeader q.decl >>= fun form => form.bind name xs) := by
+    HostCall.prepare p name xs = (ofHeader q.decl >>= fun form => form.bind xs) := by
   simp only [HostCall.prepare,HostCall.prepareWith,hit,ofHeader,Codec.bind,Bind.bind,Except.bind,pure,Except.pure]
-  cases q.decl.hostSuccessResults
+  cases HostCall.results q.decl
   · rfl
-  · dsimp only
-    split
-    · simp only [List.length_map,arguments,List.map_map,Function.comp_def,parameter]
-    · rfl
+  · simp only [List.length_map,arguments,List.map_map,Function.comp_def,parameter]
 
 /-- Read the header declared in the source interface. Its
     success and refusal exits determine which fields the public
@@ -58,11 +53,11 @@ def codec (m : Meaning) (name : String) : Result Codec := do
   let some s := m.bodies[name]? | throw s!"missing source procedure '{name}'"
   let some layout := s.layouts[s.fn.decl.name.text]? | throw s!"missing source interface '{name}'"
   let header ← Vive.Frontend.Header.read parseTy [] s.fn.path s.fn.path name layout.isPrivate layout.frame
-  Codec.ofHeader header
+  Codec.ofHeader {header with sourceName := m.sourceNames.getD header.name header.sourceName}
 
 def parse (t : Text) (name : String) (args : List String) : Result HostCall := do
   let fmt ← codec (← t.read) name
-  fmt.bind name args
+  fmt.bind args
 
 structure PackageInput (t : Text) (units : List Vive.Compiler.Package.Unit) where
   source : Meaning

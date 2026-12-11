@@ -21,7 +21,7 @@ private def protect (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc)
   | none => return ⟨by simp [Protected,path_]⟩
   | some (_,[]) => return ⟨by simp [Protected,path_]⟩
   | some (place,k::ks) =>
-    match pos : Capture.operand p.script place with
+    match pos : ownerSlot p.script place with
     | .ok (.reg index) =>
       let parts := FieldLoan.trail p index (k::ks)
       let sub := Residence.Place.storage index parts parts.length
@@ -39,11 +39,11 @@ def Complete (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program
   Valid plan inv p q ∧ (∀ e ∈ plan.arguments.expanded, Protected plan.arguments.scope p q e) ∧
   Grants.All plan inv p q
 
-def check (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
+def check (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q) :
     Result (PLift (Complete plan inv p q)) :=
   if valid : Valid plan inv p q then do
     let ready ← Certification.all (protect plan.arguments.scope p q) plan.arguments.expanded
-    let grants ← Grants.check plan inv p q
+    let grants ← Grants.check plan inv sites
     return ⟨valid,ready.down,grants.down⟩
   else .error "changed an edited or moved place in the invocation"
 

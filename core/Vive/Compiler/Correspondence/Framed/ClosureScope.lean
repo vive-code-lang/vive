@@ -29,7 +29,7 @@ def inherited (s : Environment) (ctx : Context) (h : Surface.Frame.Logical.Heade
   return ⟨inputs.captures,inputs.outer,inputs.calls,scope⟩
 
 def Inherited.enter (r : Inherited) (child : Environment) : Environment :=
-  let types := child.types.insertMany (r.candidates.map fun c => (c.name, c.ty))
+  let types := Surface.Frame.Closure.captureTypes child.types r.candidates
   {child with types, scope := r.scope, uses := {outer := r.outer}}
 
 def Inherited.plan (r : Inherited) (uses : Requests) : CapturePlan := ⟨r.candidates.toList, uses⟩

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame.Model
-import Vive.Analysis.Reachable.QueryProof
+import Vive.Analysis.Reachable
+import Vive.ControlFlow.ReachProof
 
 namespace Vive.Core.CallFrame
 open Analysis.Reachable
@@ -8,55 +9,47 @@ open Analysis.Reachable
 /-- Finite paths through the calls and both ordinary exits of one body. -/
 abbrev Path (code : Array Instr) (s : Plan) (i : Nat) := Reach [(0,true)] (edges code s i)
 
-theorem paths_finite (code : Array Instr) (s : Plan) (i : Nat) :
-    ∃ xs, reachableFromRoots [(0,true)] (edges code s i) = .ok xs := by
-  let points := (List.range code.size).flatMap fun pc =>
-    advance code s i pc true ++ advance code s i pc false
-  apply admits_iff_finite_solution.mpr
-  refine ⟨(0,true)::points,by simp,?_⟩
-  rintro ⟨pc,b⟩ _
-  refine ⟨advance code s i pc b,rfl,?_⟩
-  intro j found
-  have bound : pc < code.size := by
-    by_cases in_ : pc < code.size
-    · exact in_
-    simp [advance,Array.getElem?_eq_none (by omega : code.size ≤ pc)] at found
-  apply List.mem_cons_of_mem
-  apply List.mem_flatMap.mpr
-  refine ⟨pc,List.mem_range.mpr bound,?_⟩
-  cases b <;> simp [found]
-
 /-- Preservation concerns all syntactic paths to this exit, including
     loop backedges. An unavailable body supplies no preservation claim. -/
 def Preserves (lookup : Bodies) (s : Plan) (k : Claim) : Prop :=
   ∃ code, lookup k.1 = some code ∧
     ∀ pc held, Path code s k.2.1 (pc,held) → intact code k.2.2 (pc,held)
 
+private theorem pointIndex_inj (x y : Nat × Bool) (h : pointIndex x = pointIndex y) : x = y := by
+  obtain ⟨i,a⟩ := x
+  obtain ⟨j,b⟩ := y
+  cases a <;> cases b <;> simp [pointIndex] at h ⊢ <;> omega
+
+private theorem pointIndex_bound (x : Nat × Bool) (ok : intact code exit x) :
+    pointIndex x < 2 * code.size := by
+  by_cases bound : x.1 < code.size
+  · unfold pointIndex
+    cases x.2 <;> simp <;> omega
+  · simp [intact,Array.getElem?_eq_none (Nat.le_of_not_gt bound)] at ok
+
 theorem checks_iff : checks lookup s k ↔ Preserves lookup s k := by
   cases h : lookup k.1 with
   | none => simp [Preserves,checks,h]
   | some code =>
-    obtain ⟨xs,ran⟩ := paths_finite code s k.2.1
-    have exact_ := (reachableFromRoots_exact ran).2.1
-    simp only [checks,h,Option.any_some,allFromRoots_eq,ran,Except.toOption,List.all_eq_true]
+    simp only [checks,h,Option.any_some]
+    rw [ControlFlow.allIndexed_iff pointIndex_inj pointIndex_bound]
     constructor
     · intro valid
-      exact ⟨code,h,fun i b seen => valid _ ((exact_ _).mpr seen)⟩
-    · rintro ⟨other,got,valid⟩ ⟨i,b⟩ mem
+      exact ⟨code,h,fun i b seen => valid _ seen⟩
+    · rintro ⟨other,got,valid⟩ ⟨i,b⟩ seen
       cases Option.some.inj (h.symm.trans got)
-      exact valid _ _ ((exact_ _).mp mem)
+      exact valid _ _ seen
+
+/-- Transferring a claim depends only on its edges and exit predicates. -/
+theorem checks_congr (before : src k.1 = some a) (after : dst k.1 = some b)
+    (step : edges a s k.2.1 = edges b s k.2.1) (same : intact a k.2.2 = intact b k.2.2) :
+    checks src s k = checks dst s k := by
+  apply Bool.eq_iff_iff.mpr
+  simp [checks_iff,Preserves,before,after,Path,step,same]
 
 theorem bodies_eq (p : Checked) (n : String) :
     bodies p n = (p.findProc? n).bind (fun q => body? p.methods q.decl q.code) := by
-  have lookup (xs : List CheckedProc) :
-      (xs.foldr (fun q (m : Std.HashMap String CheckedProc) => m.insert q.decl.name q) {})[n]? =
-        xs.find? (·.decl.name == n) := by
-    induction xs with
-    | nil => simp
-    | cons q qs ih =>
-      simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
-      cases (q.decl.name == n) <;> simp [ih]
-  simp only [bodies,bodies.lookup,Thunk.get,Checked.proceduresByName,lookup,Checked.findProc?_eq,bind]
+  simp only [bodies,bodies.lookup,Thunk.get,Checked.proceduresByName_eq,bind]
 
 theorem bodies_none (found : p.procs.find? (·.decl.name == n) = some q)
     (native : q.decl.nativeLeaf.isSome) : bodies p n = none := by
@@ -73,9 +66,10 @@ theorem body_of {p : Checked} (found : bodies p n = some code) :
     · contradiction
     · exact ⟨proc,rfl,Option.some.inj found⟩
 
-theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
-    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ f i := by
-  unfold forwards
+theorem forwardsWith_iff {select : String → List Nat → α} {wanted : α → Nat → Bool} :
+    (name,j) ∈ forwardsWith code select wanted ↔ ∃ ts args ws y n i,
+    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ wanted (select name args) i := by
+  unfold forwardsWith
   rw [List.mem_flatMap]
   constructor
   · rintro ⟨ins,site,use⟩
@@ -89,6 +83,10 @@ theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
     · contradiction
   · rintro ⟨ts,args,ws,y,n,i,site,pair,yes⟩
     exact ⟨_,site,List.mem_filterMap.mpr ⟨(i,j),pair,by simp [yes]⟩⟩
+
+theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
+    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ f i :=
+  forwardsWith_iff (select := fun _ _ => f) (wanted := id)
 
 /-- Every fresh demand is a named argument at an actual call site. This
     bounds discovery even for a forged graph or a recursive SCC. -/
@@ -143,8 +141,8 @@ private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwar
     · simp [same]
 
 theorem edge (atPC : code[pc]? = some (.step op yes no)) (legal : ok = true ∨ canRefuse op) :
-    ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held := by
-  cases ok <;> simp_all [advance]
+    ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held :=
+  outcome (next := fun op ok => held && keeps plan i ok op) atPC legal
 
 theorem step_edge (atPC : code[pc]? = some (.step op yes no)) (passed : v ∈ advance code plan i pc held) :
     ∃ ok, (ok = true ∨ canRefuse op) ∧ v = ((if ok then yes else no),held && keeps plan i ok op) := by

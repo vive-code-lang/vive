@@ -33,7 +33,8 @@ def Inputs.adapters (inputs : Inputs) (p : Pipeline) :=
     m.order.toList.map (memberName m.package m.name ·))
   p.checked.functions.filter fun f => localSymbols.contains f.decl.name.text && p.providers.contains f.decl.name.text
 
-private def sourceLabels (inputs : Inputs) (p : Pipeline) (symbol : CheckedFunction → String)
+/-- Source procedure names for package members, private locals and instances. -/
+def sourceLabels (inputs : Inputs) (p : Pipeline) (symbol : CheckedFunction → String)
     (privateNames : Std.HashMap String (Std.HashMap String String)) := Id.run do
   let mut sourceNames := Std.HashMap.ofList <| inputs.scope.modules.toList.flatMap fun (_,m) =>
     (m.order.toList ++ m.schemes.toList.map Prod.fst).map fun n =>
@@ -88,10 +89,10 @@ private def adapterGroups (p : Pipeline) (adapters : Array CheckedFunction) (fra
     looks up private procedures by file, so give each additional calling
     unit the same private declaration. Only public, self-contained schemes
     can have callers outside their defining unit. -/
-private def instanceWorkers (files : Array InputFile) (required : RequiredUnits) (checked : CheckedModule)
+private def instanceWorkers (files : SourcePaths) (required : RequiredUnits) (checked : CheckedModule)
     (frames : Std.HashMap String ProcedureLayout) (groups : Array (String × Array Source.Declaration))
     (wrappers : Pipeline.Declarations) : Pipeline.Declarations := Id.run do
-  if required.names.isEmpty || files.size < 2 then return wrappers
+  if required.names.isEmpty || files.localFiles.size < 2 then return wrappers
   let instances := checked.instances
   let mut callers : Std.HashMap String (Std.HashSet String) := {}
   for f in checked.functions do
@@ -104,7 +105,7 @@ private def instanceWorkers (files : Array InputFile) (required : RequiredUnits)
   for (path,ds) in groups do
     for d in ds do
       let some users := d.procedure.bind (fun proc => callers[proc.name]?) | continue
-      let owner := localPath? files path
+      let owner := files.path? path
       for file in users do
         if some file != owner then
           result := result.alter file fun prior => some ((prior.getD #[]).push d)
@@ -138,7 +139,7 @@ def materialize (inputs : Inputs) (env : TypeEnv) (pipeline : Option Pipeline) (
     layouts := frames,providers,ownership := p.ownership : SourceIndex} else none
   let wrappers ← adapterGroups p adapters frames
   let groups ← (localBodies p adapters targets providers).lowerUnits frames
-  let sources := inputs.localSources
+  let sources := SourcePaths.ofFiles inputs.localSources
   let workers := instanceWorkers sources required p.checked frames groups wrappers
   let files ← CompiledFiles.collect sources workers names sealed members.signatures groups
   return ⟨files,index?⟩

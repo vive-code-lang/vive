@@ -42,8 +42,6 @@ abbrev Safe (xs : Phases) (p : Program) :=
 
 abbrev Valid (xs : Phases) (p : Program) := xs.Ordered ∧ (xs.start = xs.stop ∨ xs.Safe p)
 
-instance : Decidable (xs.Valid p) := by unfold Valid; infer_instance
-
 private theorem Keeps.progress (ok : xs.Keeps i j) : Progress xs.start xs.stop i j :=
   fun a b => ⟨(ok a b).1,(ok a b).2.1⟩
 

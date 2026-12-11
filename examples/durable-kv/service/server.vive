@@ -26,10 +26,11 @@ fn finish(edit client:Stream, edit response:mutbytes, status:word) {
   invoke os_write_all_at(client,response,0,12,error)?;
 }
 
+signature SharedState(edit share:Shared<log.Store>, edit stop:Cancellation);
+
 // Each worker owns its connection and reusable framing buffers. Never
 // hold the shared store while waiting for a socket.
-fn exchange(edit client:Stream, edit share:Shared<log.Store>, edit stop:Cancellation,
-            edit packet response:mutbytes) -> more:word {
+fn exchange(edit client:Stream, ..SharedState, edit packet response:mutbytes) -> more:word {
   invoke receive(client,stop,packet,0,8)?;
   invoke codec.body_size(packet,body) else malformed;
   invoke receive(client,stop,packet,16,body)?;
@@ -58,7 +59,7 @@ malformed:
   return 0;
 }
 
-fn worker(edit listener:Stream, edit share:Shared<log.Store>, edit stop:Cancellation) {
+fn worker(edit listener:Stream, ..SharedState) {
   using packet := codec.packet()?;
   // A 12-byte response header followed by at most 65,535 bytes of payload.
   using response := byte_buffer_zeroed(65547)?;
@@ -68,7 +69,7 @@ fn worker(edit listener:Stream, edit share:Shared<log.Store>, edit stop:Cancella
     drop(done);
     if try invoke os_accept_timeout(listener,100,client,error) {
       while 1 {
-        if try invoke exchange(client,share,stop,packet,response,more) {
+        if try invoke exchange(.., more) {
           if !more { drop(more); break; }
           drop(more);
         } else { break; }
@@ -85,9 +86,9 @@ fn worker(edit listener:Stream, edit share:Shared<log.Store>, edit stop:Cancella
 
 // Split the requested thread count evenly. All launches rejoin, including
 // partial startup failures. A failing child wakes its siblings before join.
-fn workers(edit listener:Stream, edit share:Shared<log.Store>, edit stop:Cancellation, n:word) {
+fn workers(edit listener:Stream, ..SharedState, n:word) {
   if n == 1 {
-    invoke worker(listener,share,stop) else failed;
+    invoke worker(..) else failed;
     return;
   }
   left = n >> 1;

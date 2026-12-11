@@ -26,11 +26,6 @@ theorem actual_read (app : Application g d [] xs ws) (atArg : xs[j]? = some i) (
   · rw [eq]
   obtain ⟨_ | _,a,b⟩ | ⟨_,a,b⟩ := Ty.sharedView_cases view <;> rw [a,b] <;> rfl
 
-private theorem untouched {views : List (Nat × ByteView)} (outside : j ∉ views.map Prod.fst) :
-    (restoreParents views s)[j]! = s[j]! := by
-  rw [CallInventory.value_eq_join,CallInventory.value_eq_join,restoreParents_other]
-  exact fun pair mem eq => outside (List.mem_map.mpr ⟨pair,mem,eq⟩)
-
 theorem unwindowed (app : Application g d [] xs ws) (atArg : xs[j]? = some i)
     (formal : d.args[j]? = some dst) (kind : dst.ty.isWindow = false)
     (prep : prepareCall s xs ws = .ok (some (args,views))) :
@@ -39,11 +34,8 @@ theorem unwindowed (app : Application g d [] xs ws) (atArg : xs[j]? = some i)
     intro bad
     have byte := (window_formal app bad formal).2
     simp [Ty.isWindow,byte] at kind
-  obtain ⟨children,eq,chosen,saved⟩ := prepare_views prep
-  constructor
-  · rw [eq,untouched (by rwa [chosen])]
-    simp only [CallInventory.value_eq_join,List.getElem?_toArray,List.getElem?_map,atArg,Option.map,Option.join,Option.bind,id]
-  exact untouched (by rwa [saved,List.mem_reverse])
+  have plain : ∀ w ∈ ws, w.position ≠ j := by simpa using from_
+  exact ⟨prepare_value prep plain atArg,restore_plain_value prep plain out⟩
 
 theorem SuppliedBy.actual (h : SuppliedBy d args dst v) (app : Application g d [] xs ws)
     (prep : prepareCall s xs ws = .ok (some (args,views))) (named : formalRoots d xs dst = some src) :
@@ -80,6 +72,6 @@ theorem restored_live [Resources] (app : Application g d [] xs ws)
     simp only [held,Option.isSome_some] at live
     rw [←live] at status
     simpa only [CallInventory.value_eq_join,restored_descriptor app callee reads (read_loan read) status prep kept] using held
-  simpa only [CallInventory.value_eq_join,ReturnInventory.restore_moved,Range.restore_unpassed _ _ _ _ mem] using held
+  simpa only [CallInventory.value_eq_join,Range.call_other _ _ _ _ mem] using held
 
 end Vive.Core.Reference.Typed.Loans

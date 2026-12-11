@@ -1,23 +1,48 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.Shared.History
 import Vive.Core.Reference.Interleaving.Hosted
+import Vive.Core.Reference.Interleaving.Receipts
 
 namespace Vive.Core.Reference.Provider.Shared
 open Interleaving FrameOccupancy
-
-/-- A host obligation on the raw arguments and posted descriptor only.
-    A waiting, refusing or unrelated call leaves logical custody alone. -/
-def accepts (d : Proc) (args : Slots) (out : Effect) (before after : Bank) : Prop :=
-  if out.ok then
-    match port? d with
-    | none => after = before
-    | some port => ∃ id, port.key? args out = some id ∧ (port.post id args out.slots).moves before after
-  else after = before
 
 structure Law (p : Checked) (driver : Hosted.Driver σ) (bank : σ → Bank) : Prop where
   wait : ∀ d args m host after, driver d args m host = .ok (none,after) → bank after = bank host
   transfer : ∀ d args m host out after, Composition.Inputs p.records d args →
     driver d args m host = .ok (some out,after) → accepts d args out (bank host) (bank after)
+
+section
+open Interleaving.Hosted
+
+def posted {r : Request p a} (port : Port r.callee.decl) (key : UInt64) (out : Effect) : Posting :=
+  let i := r.xs[port.position]!
+  ⟨key,port.role,port.element,a.frame.slots[i]!, (r.resume out).frame.slots[i]!⟩
+
+/-- The host and the resumed worker observe exactly the same transfer.
+    Argument positioning and uniqueness are supplied by the scheduler's
+    certificate. In particular, a descriptor cannot be overwritten by a
+    repeated actual or by restoration of a byte parent. -/
+theorem agrees {r : Request p a} (port : Port r.callee.decl) (key : UInt64)
+    (receipt : Receipt driver r m host out final) :
+    posted port key out = port.post key r.actual out.slots := by
+  let j := port.position
+  let i := r.xs[j]!
+  have start := (receipt.exchange port.formal port.typed).1
+  have atBuf := List.getElem?_eq_some_iff.mp port.formal
+  obtain ⟨inside,eq⟩ := atBuf
+  have routed := r.routed.2 ⟨j,inside⟩ (by simp [j,eq,port.typed])
+  have bound : j < r.xs.length := r.routed.1.symm ▸ inside
+  have arg : r.xs[j]? = some i := by simp [i,bound]
+  have last := (Analysis.ListCounts.Last.of_once routed.1 arg).2
+  have returned : (r.resume out).frame.slots[i]! = out.slots[j]! := by
+    rw [CallInventory.value_eq_join,Request.resume]
+    simp only
+    rw [resume_whole r.prepared arg last (r.bounds i (List.mem_of_getElem? arg)) routed.2]
+    rfl
+  dsimp only [posted, Port.post]
+  rw [start, returned]
+
+end
 
 /-- Read both sides from the executing worker. No host value is
     substituted for the post-call contents of the worker's register. -/

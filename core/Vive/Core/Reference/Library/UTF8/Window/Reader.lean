@@ -25,9 +25,9 @@ private def check_ (c : Mask.Worker p q) (k : Phase) (b : Bool) (h : (quick,b) �
     exact r,by intro n; contradiction⟩
 private def worker (p : Checked) (k : Phase) : Summarize (world k) p := fun proc f m => do
   if h : f=checkIn ∧ m=0 then
+    let reply ← k.route.val.answer? quick
     let c ← Mask.raw? p proc
-    if ok : (quick,true) ∈ k.route.val.tests then return h.1 ▸ h.2 ▸ check_ c k true ok
-    if bad : (quick,false) ∈ k.route.val.tests then return h.1 ▸ h.2 ▸ check_ c k false bad
+    return h.1 ▸ h.2 ▸ check_ c k reply.val reply.property
   none
 
 private def reader (p : Checked) (k : Phase) : Reader (world k) p :=

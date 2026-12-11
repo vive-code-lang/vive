@@ -31,6 +31,8 @@ def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let added := (p.outputs ++ errorOnly).filter fun q => !known.contains q.name
   ⟨known,p.declared,p.declared.filter (·.mode != "out"),p.outputs,errors,added,p.failure.map Prod.fst⟩
 
+def Parameter.label (p : Parameter) := if p.inputPath.isEmpty then p.name else ".".intercalate p.inputPath
+
 namespace Schema
 
 def taken (s : Schema) := s.inputs.filter (·.mode == "take")
@@ -54,17 +56,20 @@ def distinctNames (site : Token) (kind : String) (names : List String) : Parse U
   | .ok _ => pure ()
   | .error why => Surface.syntaxError site why
 
+private def label (s : Schema) (name : String) : String :=
+  (s.known[name]?).elim name Parameter.label
+
 def validate (s : Schema) (site : Token) : Parse Unit := do
   let roots := Std.HashSet.ofList (s.inputs.filterMap (·.inputPath.head?))
   each site s.added (fun p => !roots.contains p.name) fun p => s!"duplicate input name '{p.name}'"
   let suffix := s.inputs.dropWhile (·.defaultValue?.isNone)
   each site suffix (·.defaultValue?.isSome) fun p => s!"required input '{p.name}' follows a default"
-  each site s.outputs s.successFits fun x => s!"success result '{x.name}' must match a result place or a taken input"
-  each site s.errors s.failureFits fun x => s!"conflicting failure type for '{x.name}'"
+  each site s.outputs s.successFits fun x => s!"success result '{label s x.name}' must match a result place or a taken input"
+  each site s.errors s.failureFits fun x => s!"conflicting failure type for '{label s x.name}'"
   distinctNames site "parameter or output" ((s.declared ++ s.added).map Parameter.name)
   distinctNames site "success output" (s.outputs.map Parameter.name)
   distinctNames site "failure place" s.failure
-  each site s.failure s.allowed.contains fun f => s!"unknown or already retained failure place '{f}'"
+  each site s.failure s.allowed.contains fun f => s!"unknown or already retained failure place '{label s f}'"
 
 /-- Bind a loan to the nearest enclosing group that declares its source.
     Keep the written name when no group matches so it goes through the
@@ -72,11 +77,10 @@ def validate (s : Schema) (site : Token) : Parse Unit := do
 private def anchor (known : PlaceTable) (tail : List String) (original : String)
     (parent : List String) : String :=
   let path := parent.reverse ++ tail
-  let name := Parameter.slotName path
-  if known[name]?.any (·.inputPath == path) then name
-  else match parent with
-    | [] => original
-    | _ :: rest => anchor known tail original rest
+  match known.member? path, parent with
+  | some name, _ => name
+  | none, [] => original
+  | none, _ :: rest => anchor known tail original rest
 
 def resolveType (known : PlaceTable) (p : Parameter) : String :=
   if !p.ty.contains '@' || (p.inputPath.isEmpty && !p.ty.contains '.') then p.ty
@@ -89,7 +93,9 @@ abbrev annotation (s : Schema) (p : Parameter) := resolveType s.known p
 def slot (s : Schema) (p : Parameter) (vacant : Bool) : Source.Field :=
   let ty := s.annotation p
   let inferred := ty == "vacant" && p.name != anonymousResult
-  let mode := if !vacant && p.mode.isEmpty then .read else if p.mode == "val" then .value else .place
+  let mode := if !vacant && p.mode.isEmpty then .read
+    else if p.mode == "val" then .value
+    else if p.mode == "edit" then .edit else .place
   .slot {name := p.name, type := if inferred then none else some ty,
          live := !vacant && !inferred, mode}
 
@@ -115,7 +121,6 @@ def readOnlyNames (inputs : List Parameter) : Std.HashSet String :=
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
   let logical : Source.LogicalCall := {
     inputPaths? := inputPaths? s.inputs
-    edits := (s.inputs.filter (·.mode == "edit")).map Parameter.name
     consumed := s.taken.map Parameter.name
     defaults? := inputDefaults? s.declared
     success := s.outputs.map Parameter.name, failure := s.failure }

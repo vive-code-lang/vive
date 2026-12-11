@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Callback.Workers.Symbolic
 import Vive.C.Sync.Native.Frame
-import Vive.C.Sync.Joined.Table
+import Vive.C.Sync.Joined.Command
+import Vive.C.Sync.Joined.Phases
 import Vive.C.Sync.Workers.Host
 
 /-! Symbolic requests in the joined handshake. Only the two allocation identities are parameters. Literal operands and observed values come from the source-derived configuration. Interpreting these names gives the exact typed C request, stages and expected primitive event. -/
@@ -9,7 +11,6 @@ namespace Vive.C.Sync.Native
 open Callback.Workers (Term Env Map Algebra Leaf)
 open Joined (Command)
 open Scheduled (Note)
-abbrev Descriptor := Views.Descriptor
 
 def first : Term := .cell 0
 def second : Term := .cell 1

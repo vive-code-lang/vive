@@ -20,8 +20,8 @@ def ownership(work):
     invoke(client,cache,"check")
     consume.write_text(consume.read_text().replace("  drop token", "  eq x 0 else refuse\n  drop token")
                        .replace("end\n","refuse: return err\nend\n"))
-    failure = invoke(client,cache,"check",success=False)
-    assert "finish" in failure and "token" in failure, failure
+    failure = invoke(client, cache, "check", error="finish")
+    assert "token" in failure, failure
 
 
 def partial_write(work):
@@ -154,8 +154,7 @@ fn observe(n) -> first second count
     for mode, dependency in (("source", 'path="../update"'), ("archive", 'artifact="../update.vpkg"')):
         config = manifest + 'update={' + dependency + '}\n'
         (app/"vive.toml").write_text(config.replace('observe="vive_observe"', 'step="vive_step"'))
-        error = invoke(app, cache, "build", "-o", work/"step.so", success=False)
-        assert "edit input" in error, error
+        invoke(app, cache, "build", "-o", work/"step.so", error="edit input")
         (app/"vive.toml").write_text(config)
         out = work/(mode+"-counter.so")
         invoke(app, cache, "build", "-o", out)
@@ -171,7 +170,7 @@ fn observe(n) -> first second count
             # frame as editing it. The caller now requires a move and three bindings.
             step.write_text(step.read_text().replace('edit count', 'take count').replace(
                 '-> left right ! left', '-> count left right ! count left'))
-            invoke(app, cache, "check", success=False)
+            invoke(app, cache, "check", error="move count")
             shutil.rmtree(provider)
 
 
@@ -182,7 +181,15 @@ def split_frames(work):
     (cuts/"vive.toml").write_text('[package]\nname="cuts"\nversion="1"\n')
     (cuts/"lib.vive").write_text("proc visit in left:mutslice<word> right:mutslice<word> out?:word ok = out err =\n  slice.len out right\n  return ok\nend\n")
     (user/"vive.toml").write_text('[package]\nname="lend"\nversion="1"\n[dependencies]\ncuts={artifact="../cuts.vpkg"}\n')
-    (user/"lib.vive").write_text("proc split_reader in data:buffer<word> cut:word out?:word ok = out err =\n  split.call visit data cut out ?\n  return ok\nend\n")
+    (user/"lib.vive").write_text("""proc split_reader in data:buffer<word> cut:word out?:word ok = out err =
+  split.call visit data cut out ?
+  return ok
+end
+proc range_reader in part:mutslice<word> out?:word ok = out err =
+  ranges.call visit part 0 1 2 3 out ?
+  return ok
+end
+""")
     cache = work/"cuts-cache"
     invoke(cuts,cache,"pack","-o",work/"cuts.vpkg")
     shutil.rmtree(cuts)
@@ -195,8 +202,7 @@ def resident_queue(work):
     source = src/"lib.vive"
     original = source.read_text()
     source.write_text(original.replace("put ..Update", "put self:&Self, ..Update", 1))
-    failed = invoke(src, work/"queue-cache", "emit", "-o", work/"headers", success=False)
-    assert "duplicate parameter or output" in failed, failed
+    invoke(src, work/"queue-cache", "emit", "-o", work/"headers", error="duplicate parameter or output")
     # A signature edit joins and leaves the group while the other workers stay cached.
     for shared in (False, True, False):
         source.write_text(original.replace("slots<Other>", "slots<Queue>") if shared else original)
@@ -218,11 +224,11 @@ def resident_queue(work):
     image = src/"image.vive"
     original = image.read_text()
     image.write_text(original.replace("print_number(job:ref<Print>)", "print_number(job:Print)"))
-    assert "needs a reference" in invoke(src, work/"queue-cache", "emit", "-o", work/"headers", success=False)
+    invoke(src, work/"queue-cache", "emit", "-o", work/"headers", error="needs a reference")
     image.write_text(original)
     jobs = src/"jobs.vive"
     jobs.write_text(jobs.read_text().replace(", (Sweep, last)", ""))
-    assert "missing Sweep" in invoke(src, work/"queue-cache", "check", success=False)
+    invoke(src, work/"queue-cache", "check", error="missing Sweep")
 
 
 def saved_move(work):

@@ -58,12 +58,13 @@ private theorem valid {units : Units} (src : Listed r a docs units) (old : All r
 theorem catalog (r : SourceRequest) (a : Admitted) (docs : Map) : All r a docs (Project.catalog r a docs).symbols := by
   unfold Project.catalog
   index_loops
-  generalize names : (forIn a.sources.scope.modules.toList _ _ : Id TypeNames) = types
+  generalize names : (forIn a.sources.scope.modules.toList _ _ : Id TypeNames) = published
   generalize raw : (forIn a.modules _ _ : Id Symbols) = symbols
   have base : All r a docs symbols := by
     rw [←raw]
     apply State.preserves _ (by simp [All])
     intro m unit_ tab ok
+    generalize published.insertMany _ = types
     apply State.preserves _ ok
     intro d hit tab good
     have decl := Array.mem_toList.mp hit

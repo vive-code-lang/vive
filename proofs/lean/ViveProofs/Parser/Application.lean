@@ -8,9 +8,15 @@ namespace ViveProofs.Parser.Applications
 open Vive.Surface
 open Vive.Surface.Parser (applicationName angleDepth angleEnd)
 
-def piece (w : String) : Prop := Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ [",",".","-"]
+def piece (w : String) : Prop := Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ [",",".","-","["]
 
-def Depth (prior w : String) (before after : Nat) : Prop :=
+def punctuation := [".",":","+","-","*","/","%"]
+
+def countPiece (w : String) : Prop :=
+  Vive.Identifier.valid w ∨ w.front.isDigit ∨ w ∈ punctuation ++ ["]"]
+
+def Depth (prior w : String) (before after : Nat) (inCount : Bool) : Prop :=
+  if inCount then countPiece w ∧ before = after else
   match w with
   | "<" => after = before + 1
   | ">" => before = after + 1
@@ -18,8 +24,10 @@ def Depth (prior w : String) (before after : Nat) : Prop :=
   | ">>" => before = after + 2
   | _ => piece w ∧ before = after
 
-theorem depth_iff : angleDepth prior w before = some after ↔ Depth prior w before after := by
+theorem depth_iff : angleDepth prior w before inCount = some after ↔ Depth prior w before after inCount := by
   unfold angleDepth Depth
+  split
+  · split <;> simp_all [countPiece,punctuation,or_assoc]
   split
   · simp [eq_comm]
   · cases before <;> simp
@@ -31,19 +39,20 @@ theorem depth_iff : angleDepth prior w before = some after ↔ Depth prior w bef
 
 /-- The last angle ends a nonempty run at its first return to depth
     zero. Every preceding step leaves a positive depth. -/
-inductive Look (ts : Array Token) : Nat → Nat → Nat → Prop
-  | close (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d 0)
-      (call : ts[p+1]?.map (·.text) = some "(") : Look ts p d (p+1)
-  | next (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d (n+1))
-      (rest : Look ts (p+1) (n+1) end_) : Look ts p d end_
+inductive Look (ts : Array Token) : Nat → Nat → Bool → Nat → Prop
+  | close (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d 0 inCount)
+      (call : ts[p+1]?.map (·.text) = some "(") : Look ts p d inCount (p+1)
+  | next (i : p < ts.size) (step : Depth ts[p-1].text ts[p].text d (n+1) inCount)
+      (rest : Look ts (p+1) (n+1) (if inCount then ts[p].text != "]" else ts[p].text == "[") end_) : Look ts p d inCount end_
 
 private theorem call_iff (x : Option Token) :
     x.any (·.text == "(") = true ↔ x.map (·.text) = some "(" := by cases x <;> simp
 
-private theorem sound (h : angleEnd ts p d = some stop) : Look ts p d stop := by
+private theorem sound (h : angleEnd ts p d inCount = some stop) : Look ts p d inCount stop := by
   rw [angleEnd] at h
   split at h
   · rename_i i
+    dsimp only at h
     split at h
     · contradiction
     · rename_i eq
@@ -57,16 +66,16 @@ private theorem sound (h : angleEnd ts p d = some stop) : Look ts p d stop := by
   · contradiction
 termination_by ts.size - p
 
-private theorem complete (h : Look ts p d stop) : angleEnd ts p d = some stop := by
+private theorem complete (h : Look ts p d inCount stop) : angleEnd ts p d inCount = some stop := by
   induction h with
-  | close at_ step call => rw [angleEnd,dif_pos at_,depth_iff.mpr step]; simp [(call_iff _).mpr call]
-  | next at_ step _ ih => rw [angleEnd,dif_pos at_,depth_iff.mpr step]; exact ih
+  | close at_ step call => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; simp [(call_iff _).mpr call]
+  | next at_ step _ ih => rw [angleEnd,dif_pos at_]; dsimp only; rw [depth_iff.mpr step]; exact ih
 
-theorem angleEnd_iff : angleEnd ts p d = some stop ↔ Look ts p d stop := ⟨sound,complete⟩
+theorem angleEnd_iff : angleEnd ts p d inCount = some stop ↔ Look ts p d inCount stop := ⟨sound,complete⟩
 
-theorem Look.extent (h : Look ts p d stop) : p < stop ∧ stop < ts.size ∧ ts[stop]?.map (·.text) = some "(" := by
+theorem Look.extent (h : Look ts p d inCount stop) : p < stop ∧ stop < ts.size ∧ ts[stop]?.map (·.text) = some "(" := by
   induction h with
-  | @close p d _ _ call =>
+  | @close p d dim _ _ call =>
     refine ⟨by omega, ?_, call⟩
     by_cases last : p+1 < ts.size
     · exact last
@@ -77,7 +86,8 @@ def words (ts : Array Token) (start stop : Nat) : List String :=
   ((ts.toList.drop start).take (stop-start)).map (·.text)
 
 def Candidate (s : Cursor) (stop : Nat) :=
-  s.logicalFrame = true ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 stop
+  s.logicalFrame = true ∧ (token s).text = "<" ∧ Look s.tokens (s.pos+1) 1 false stop ∧
+    ((s.tokens[stop+1]?.any (·.text == ")") ∨ "," ∉ words s.tokens s.pos stop) ∨ ¬s.indexesValue stop)
 
 private theorem words_cons (here : p < ts.size) (end_ : p < stop) :
     words ts p stop = ts[p].text :: words ts (p+1) stop := by
@@ -91,14 +101,19 @@ private def ends (w : String) := if w = ">" then 1 else if w = ">>" then 2 else 
 def opens (ws : List String) := (ws.map starts).sum
 def closes (ws : List String) := (ws.map ends).sum
 
-private theorem Depth.counts (step : Depth prior w n k) : n + starts w = k + ends w := by
+private theorem Depth.counts (step : Depth prior w n k inCount) : n + starts w = k + ends w := by
   unfold Depth at step
+  split at step
+  · obtain ⟨ok,same⟩ := step
+    have ne (t : String) (excluded : ¬countPiece t) : w ≠ t := fun eq => excluded (eq ▸ ok)
+    simp [starts,ends,same,ne "<" (by unfold countPiece; decide +kernel),
+      ne ">" (by unfold countPiece; decide +kernel),ne ">>" (by unfold countPiece; decide +kernel)]
   split at step <;> simp_all [starts,ends]
 
 @[simp] private theorem opens_cons : opens (w :: ws) = starts w + opens ws := rfl
 @[simp] private theorem closes_cons : closes (w :: ws) = ends w + closes ws := rfl
 
-private theorem Look.balance (h : Look ts p depth stop) :
+private theorem Look.balance (h : Look ts p depth inCount stop) :
     depth + opens (words ts p stop) = closes (words ts p stop) := by
   induction h with
   | close here step _ =>
@@ -110,14 +125,14 @@ private theorem Look.balance (h : Look ts p depth stop) :
     have eq := step.counts
     omega
 
-private theorem Look.before (h : Look ts p depth stop) (positive : depth > 0) (left : p ≤ i) (right : i < stop) :
+private theorem Look.before (h : Look ts p depth inCount stop) (positive : depth > 0) (left : p ≤ i) (right : i < stop) :
     closes (words ts p i) < depth + opens (words ts p i) := by
   induction h with
-  | @close p d here step _ =>
+  | @close p d dim here step _ =>
     have eq : p = i := by omega
     subst i
     simpa [words,opens,closes]
-  | @next p d n stop here step rest ih =>
+  | @next p d n dim stop here step rest ih =>
     by_cases same : p = i
     · subst i
       simpa [words,opens,closes]
@@ -131,7 +146,7 @@ private theorem Look.before (h : Look ts p depth stop) (positive : depth > 0) (l
 theorem Candidate.balanced (h : Candidate s stop) :
     opens (words s.tokens s.pos stop) = closes (words s.tokens s.pos stop) ∧
       ∀ i, s.pos < i → i < stop → closes (words s.tokens s.pos i) < opens (words s.tokens s.pos i) := by
-  obtain ⟨_,start,tail⟩ := h
+  obtain ⟨_,start,tail,_⟩ := h
   have extent := tail.extent
   have pos : s.pos < s.tokens.size := by omega
   have eq : s.tokens[s.pos].text = "<" := by simpa [token,pos] using start
@@ -144,39 +159,55 @@ theorem Candidate.balanced (h : Candidate s stop) :
 
 theorem Candidate.call (h : Candidate s stop) :
     s.pos < stop ∧ stop < s.tokens.size ∧ s.tokens[stop]?.map (·.text) = some "(" := by
-  obtain ⟨a,b,c⟩ := h.2.2.extent
+  obtain ⟨a,b,c⟩ := h.2.2.1.extent
   exact ⟨by omega,b,c⟩
 
 def nameAt (root : Token) (s : Cursor) (stop : Nat) :=
-  {root with text := root.text ++ String.join (words s.tokens s.pos stop)}
+  let args := ((s.tokens.toList.drop s.pos).take (stop-s.pos)).map (·.callee.text)
+  {root.callee with text := root.callee.text ++ String.join args}
 
-/-- A successful lookahead attaches each original token spelling to the
-    root. When the lookahead fails, the expression begins at the root
-    and the next operator remains available to the infix grammar. -/
+def plainName (root : Token) (s : Cursor) :=
+  if s.logicalFrame && (token s).text == "(" then root.callee else root
+
+/-- A call uses its authored name and explicit type arguments. A place
+    keeps its slot identity and leaves any following infix operator unread. -/
 inductive Applied (root : Token) (s : Cursor) : Token → Cursor → Prop
-  | same (absent : ¬∃ stop, Candidate s stop) : Applied root s root s
+  | same (absent : ¬∃ stop, Candidate s stop) : Applied root s (plainName root s) s
   | typed (args : Candidate s stop) : Applied root s (nameAt root s stop) {s with pos := stop}
 
 def find (s : Cursor) :=
-  if s.logicalFrame && (token s).text == "<" then angleEnd s.tokens (s.pos+1) 1 else none
+  if s.logicalFrame && (token s).text == "<" then
+    (angleEnd s.tokens (s.pos+1) 1).filter fun stop =>
+      let ws := words s.tokens s.pos stop
+      !(!s.tokens[stop+1]?.any (·.text == ")") && ws.contains "," && s.indexesValue stop)
+  else none
 
 theorem find_iff : find s = some stop ↔ Candidate s stop := by
   unfold find Candidate
-  split <;> simp_all [angleEnd_iff]
+  split <;> simp_all [←angleEnd_iff,Option.filter_eq_some]
+
+private theorem comma (xs : List Token) :
+    xs.any (·.text == ",") = (xs.map (·.text)).contains "," := by
+  apply Bool.eq_iff_iff.mpr
+  simp
 
 private theorem implementation :
     applicationName root s =
       match find s with
-      | none => .ok root s
+      | none => .ok (plainName root s) s
       | some stop => .ok (nameAt root s stop) {s with pos := stop} := by
-  simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,find]
+  simp only [applicationName,bind,EStateM.bind,get,getThe,MonadStateOf.get,EStateM.get,peek_eq,find,plainName]
   cases flag : s.logicalFrame <;> by_cases first : (token s).text = "<"
-  all_goals simp [first]
-  all_goals try rfl
+  all_goals try { simp [first]; rfl }
+  all_goals try {by_cases call : (token s).text = "(" <;> simp [call] <;> rfl}
+  simp only [first,bne_self_eq_false,beq_self_eq_true,Bool.not_true,Bool.and_true,Bool.or_false,Bool.false_eq_true,if_true,if_false]
   cases r : angleEnd s.tokens (s.pos+1) 1
   · rfl
-  · simp [nameAt,words,Array.toList_extract,List.extract]
-    rfl
+  · rename_i pos
+    simp only [nameAt,words,Array.toList_extract,List.extract,Option.filter,comma]
+    let ws := words s.tokens s.pos pos
+    cases hit : !s.tokens[pos+1]?.any (·.text == ")") && ws.contains "," && s.indexesValue pos <;>
+      unfold ws words at hit <;> simp only [hit] <;> rfl
 
 theorem application_iff : Reads (applicationName root) s name t ↔ Applied root s name t := by
   unfold Reads
@@ -203,7 +234,7 @@ theorem Applied.span (h : Applied root s n t) : Span s t := by
   cases h with
   | same _ => exact .refl
   | @typed stop args =>
-    have pos := args.2.2.extent.1
+    have pos := args.2.2.1.extent.1
     exact ⟨rfl,show s.pos ≤ stop by omega⟩
 
 end ViveProofs.Parser.Applications

@@ -28,7 +28,8 @@ private theorem effect {o : Observe α} (loc : q.code[pc]? = some (.step op y n)
   have h := eff.sound x
   exact Eval.after (f := Adapter.site e q pc cells x) (policy := (e x).policy) loc portable_ silent h run
 
-def scan [DecidableEq W] [DecidableEq V] (reader : Reader e p) (q : CheckedProc) :
+/-- Keep one instruction walk for all symbolic states and callback branches. -/
+@[nospecialize] def scan [DecidableEq W] [DecidableEq V] (reader : Reader e p) (q : CheckedProc) :
     Nat → (pc : Nat) → (slots : Template W V) → Probe e p q (Adapter.site e q pc slots)
   | 0, pc, slots => stop pc slots
   | fuel+1, pc, slots =>
@@ -65,10 +66,10 @@ def Probe.exit? [DecidableEq W] [DecidableEq V] (h : Probe e p q start) (ok : Bo
     Option (PLift (Terminal e p start ok want)) :=
   match done_ : q.code[h.pc]? with
   | some (.ret tag) =>
-    if got : tag = ok ∧ want.isPrefixOf h.slots then
+    if got : tag = ok ∧ Prefix want h.slots then
       some ⟨fun silent x call => by
         obtain ⟨rfl,rfl,rfl⟩ := (h.reaches silent x call).finished done_
-        exact ⟨rfl,got.1,(e x).truncate (Template.prefix_iff.mp got.2) (by simp [Prefix,Adapter.site])⟩⟩
+        exact ⟨rfl,got.1,(e x).truncate got.2 (by simp [Prefix,Adapter.site])⟩⟩
     else none
   | _ => none
 

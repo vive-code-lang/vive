@@ -1,27 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Objects.Operations
 import Vive.Core.Reference.SlotTransfer
-import ViveProofs.Libraries.IndexedSort.Kernel
+import ViveProofs.Libraries.IndexedSort.Target
 
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
-
-abbrev Post := Bool → Slots → Memory → Prop
-
-def Produces (p : Checked) (policy : RunPolicy) (frame : Machine.Frame) (m : Memory) (P : Post) :=
-  ∃ fuel ok fields after, Returns p policy fuel frame m ok fields after ∧ P ok fields after
-
-theorem Produces.weaken (h : Produces p pol f m P) (next : ∀ b xs t, P b xs t → Q b xs t) :
-    Produces p pol f m Q := by
-  obtain ⟨n,b,xs,t,run_,done⟩ := h
-  exact ⟨n,b,xs,t,run_,next b xs t done⟩
 
 abbrev Bank := Nat → Option Value
 
 def Bank.set (s : Bank) (i : Nat) (val : Option Value) : Bank := fun j => if i = j then val else s j
 
 abbrev Bank.put (s : Bank) (i : Nat) (val : UInt64) := s.set i (word val)
+
+abbrev reg (i : Nat) := word i.toUInt64
 
 def packed (n : Nat) (s : Bank) := ((List.range n).map s).toArray
 
@@ -100,13 +91,38 @@ theorem double (j : Nat) : (j.toUInt64 <<< 1) = (2*j).toUInt64 := by
 
 theorem add (x y : Nat) : x.toUInt64 + y.toUInt64 = (x+y).toUInt64 := by simp
 
+theorem At.test (site : q.code[pc]? = some (.step op yes no)) (ok : Bool)
+    (effect : runOp pol (packed n s) m op = .ok ⟨ok,packed n s,m⟩)
+    (next : At p pol q n (if ok then yes else no) m s P) : At p pol q n pc m s P :=
+  advance site effect next
+
+theorem At.eq (site : q.code[pc]? = some (.step (.cmp .eq x (.lit k)) yes no)) (r : UInt64)
+    (read : readArg (packed n s) x = .ok r)
+    (pass : r = k → At p pol q n yes m s P) (fail : r ≠ k → At p pol q n no m s P) :
+    At p pol q n pc m s P := by
+  apply branch site (r = k) _ pass fail
+  simp [runOp,read,bind,pure,Except.bind,Except.pure,IR.Cmp.eval,show readArg (packed n s) (.lit k) = .ok k from rfl]
+  exact Bool.eq_iff_iff.mpr (by simp)
+
+theorem At.selectEq (site : q.code[pc]? = some (.step (.select .eq dst x (.lit k) a b) next no))
+    (r yesValue noValue : UInt64) (read : readArg (packed n s) x = .ok r)
+    (takeYes : readArg (packed n s) a = .ok yesValue) (takeNo : readArg (packed n s) b = .ok noValue)
+    (set : ∀ w, (packed n s).set! dst (word w) = packed n (s.put dst w))
+    (pass : r = k → At p pol q n next m (s.put dst yesValue) P)
+    (fail : r ≠ k → At p pol q n next m (s.put dst noValue) P) : At p pol q n pc m s P := by
+  by_cases h : r = k
+  · refine write site dst yesValue ?_ (pass h)
+    simp [runOp,IR.Cmp.eval,read,h,takeYes,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
+      show readArg (packed n s) (.lit k) = .ok k from rfl]
+  · refine write site dst noValue ?_ (fail h)
+    simp [runOp,IR.Cmp.eval,read,h,takeNo,set,bind,pure,Except.bind,Except.pure,-Array.set!_eq_setIfInBounds,
+      show readArg (packed n s) (.lit k) = .ok k from rfl]
+
 theorem At.zero (site : q.code[pc]? = some (.step (.cmp .eq x (.lit 0)) yes no)) (r : UInt64)
     (read : readArg (packed n s) x = .ok r)
     (pass : r = 0 → At p pol q n yes m s P) (fail : r ≠ 0 → At p pol q n no m s P) :
-    At p pol q n pc m s P := by
-  apply branch site (r = 0) _ pass fail
-  simp [runOp,read,bind,pure,Except.bind,Except.pure,IR.Cmp.eval,show readArg (packed n s) (.lit 0) = .ok 0 from rfl]
-  exact Bool.eq_iff_iff.mpr (by simp)
+    At p pol q n pc m s P :=
+  At.eq site r read pass fail
 
 theorem inc (x : Nat) : x.toUInt64 + 1 = (x+1).toUInt64 := add x 1
 
@@ -123,26 +139,37 @@ theorem Produces.start (body : Body q code locals) (run_ : At p pol q n 0 m s P)
 
 @[simp] theorem packed_size (s : Bank) (n : Nat) : (packed n s).size = n := by simp [packed]
 
+@[simp] theorem packed_index (s : Bank) (bound : i < (packed n s).size) : (packed n s)[i] = s i := by
+  simp [packed]
+
+theorem packed_at {s : Bank} (room : i < n) : (packed n s)[i]! = s i := by
+  simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room]
+
+theorem packed_set (s : Bank) (i : Nat) (v) : (packed n s).set! i v = packed n (s.set i v) := by
+  rw [Array.set!_eq_setIfInBounds]
+  apply Array.ext
+  · simp
+  intro j hi hj
+  have room : j < n := by simpa using hj
+  suffices eq : ((packed n s).setIfInBounds i v)[j]? = (packed n (s.set i v))[j]? by
+    simpa only [getElem?_pos ((packed n s).setIfInBounds i v) j hi,getElem?_pos (packed n (s.set i v)) j hj,
+      Option.some.injEq] using eq
+  rw [packed_get _ room]
+  by_cases same : i = j
+  · subst j; simp [Bank.set,room]
+  · simp [Bank.set,room,same]
+
 /-- A caller bank after a call is determined by the returned actuals
     and the values at all positions omitted from the argument list. -/
 theorem restore_bank {s t : Bank} {args : List Nat}
     (returned : (args.map fun i => (packed n t)[i]!).toArray = fields)
     (other : ∀ i, i ∉ args → s i = t i) :
     restoreArgs (moveArgs (packed n s) args) args fields = packed n t := by
-  change SlotTransfer.restored (packed n s) args fields = _
-  apply Array.ext
-  · simp [SlotTransfer.restored,restoreArgs_size,moveArgs_size]
-  intro i hs ht
-  have bound : i < n := by simpa using ht
-  have orig : i < (packed n s).size := by simpa
-  suffices same : (SlotTransfer.restored (packed n s) args fields)[i]? = (packed n t)[i]? by
-    simpa only [getElem?_pos (SlotTransfer.restored (packed n s) args fields) i hs,getElem?_pos (packed n t) i ht,Option.some.injEq] using same
-  by_cases present : i ∈ args
-  · obtain ⟨j,pos,one⟩ := SlotTransfer.received (out := fields) present orig
-    have room : j < fields.size := by simpa [← returned] using (List.getElem?_eq_some_iff.mp pos).1
-    rw [one room,←returned]
-    exact SlotTransfer.actuals_slot pos ht
-  · rw [SlotTransfer.outside present,packed_get _ bound,packed_get _ bound,other i present]
+  rw [←returned,Range.restore_moved]
+  apply Range.restore_gathered (by simp)
+  intro i inside away
+  have bound : i < n := by simpa using inside
+  rw [packed_get _ bound,packed_get _ bound,other i away]
 
 theorem restore_keep {args : List Nat} (passed : (args.map fun i => (packed n s)[i]!).toArray = fields) :
     restoreArgs (moveArgs (packed n s) args) args fields = packed n s :=
@@ -180,33 +207,9 @@ theorem half (fit : j < UInt64.size) : j.toUInt64 >>> 1 = (j/2).toUInt64 := shif
 
 theorem dec (j : Nat) : (j+1).toUInt64 - 1 = j.toUInt64 := by simp
 
-open ViveProofs.Objects (Window)
-
 def ref (x : Value) : Option Value := some (.reference x)
 
 def pair (x y : Value) (r : UInt64) : Slots := #[ref x,ref y,word r]
-
-theorem At.load (w : Window) (site : q.code[pc]? = some (.step (.object (.read dst src idx w.shape)) yes no))
-    (view_ : readByteView (packed n s) src = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
-    (update : ∀ value, (packed n s).set! dst (some value) = packed n (s.set dst (some value)))
-    (bound : i < w.n) (fits : w.n < UInt64.size)
-    (pass : ∀ value, w.get m i = some value → At p pol q n yes m (s.set dst (some value)) P)
-    (fail : w.get m i = none → At p pol q n no m s P) : At p pol q n pc m s P := by
-  have read := w.read (m := m) (pol := pol) (dst := dst) view_ index (Nat.lt_trans bound fits)
-  rw [if_pos bound] at read
-  cases found : w.get m i with
-  | none =>
-    rw [found] at read
-    exact advance site read (fail found)
-  | some x =>
-    simp only [found,update] at read
-    exact advance site read (pass x found)
-
-theorem At.store (w : Window) (site : q.code[pc]? = some (.step (.object (.write dst idx src w.shape)) yes no))
-    (view_ : readByteView (packed n s) dst = .ok w.view) (index : readArg (packed n s) idx = .ok i.toUInt64)
-    (source : liveAt (packed n s) src = .ok value) (bound : i < w.n) (fits : w.n < UInt64.size)
-    (external : w.view.external) (next : At p pol q n yes (w.set m i value) s P) : At p pol q n pc m s P := by
-  exact advance site ((w.write view_ index source (Nat.lt_trans bound fits)).trans (if_pos ⟨bound,external⟩)) next
 
 theorem At.borrow (site : q.code[pc]? = some (.step (.borrow i from_ path) yes no)) (x : Value)
     (op : runOp pol (packed n s) m (.borrow i from_ path) = .ok ⟨true,packed n (s.set i (ref x)),m⟩)

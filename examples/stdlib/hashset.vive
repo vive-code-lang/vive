@@ -9,32 +9,26 @@ pub sum Report {
   Unexpected
 }
 
-exercise(edit set:s.Set)->Report {
-  // Insert three residents.
-  match s.insert(set,10) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match s.insert(set,20) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  match s.insert(set,30) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
-  // Membership.
-  match s.contains(set,20) { Err(_) => { return Unexpected(); } Ok(found) => { if found!=1 { return Unexpected(); } } }
-  // Transfer the stored value out.
-  match s.take_item(set,20) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=20 { return Unexpected(); } } }
-  // Removal empties the slot.
-  match s.remove(set,30) { Err(_) => { return Unexpected(); } Ok(_) => {} }
-  match s.len(set) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=1 { return Unexpected(); } } }
-  return Ok(1);
+exercise(edit set:s.Set) -> Report {
+  Ok(first) := s.insert(set,10) else return Unexpected();
+  if first != 1 return Unexpected();
+  Ok(second) := s.insert(set,20) else return Unexpected();
+  if second != 1 return Unexpected();
+  Ok(third) := s.insert(set,30) else return Unexpected();
+  if third != 1 return Unexpected();
+  Ok(found) := s.contains(set,20) else return Unexpected();
+  if found != 1 return Unexpected();
+  Ok(value) := s.take_item(set,20) else return Unexpected();
+  if value != 20 return Unexpected();
+  Ok(_) := s.remove(set,30) else return Unexpected();
+  Ok(size) := s.len(set) else return Unexpected();
+  if size != 1 return Unexpected();
+  return Ok(size);
 }
 
-pub run()->Report {
-  match s.init(6) {
-    Err(_) => { return InitRefused(); }
-    Ok(set) => {
-      report:=exercise(set);
-      gone:=s.release(set);
-      match report {
-        Ok(c) => { return Ok(c); }
-        InitRefused => { return Unexpected(); }
-        Unexpected => { return Unexpected(); }
-      }
-    }
-  }
+pub run() -> Report {
+  Ok(set) := s.init(6) else return InitRefused();
+  report := exercise(set);
+  _ := s.release(set);
+  return report;
 }

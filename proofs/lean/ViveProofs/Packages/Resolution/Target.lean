@@ -38,17 +38,19 @@ private theorem callable_iff (m dest : Proc) :
   rename_i leaf
   cases leaf <;> simp
 
-private theorem types_iff (p : Program) (b : MethodBinding) :
-    b.types.forM (Check.validTy p b.params false) = .ok () ↔ ValidTypes p.records b := by
+private theorem types_iff (names : Thunk (RecordIndex records)) (b : MethodBinding) :
+    b.types.forM (Check.validType (fun n => names.get.val n) b.params false) = .ok () ↔
+      ValidTypes records b := by
   rw [visits]
-  simp only [Check.validTy_iff,ValidTypes]
+  simp only [Check.validType_iff,RecordIndex.lookup_eq,ValidTypes]
 
-private theorem bounds_iff (p : Program) (m : Proc) (vs : List (String × Ty)) :
-    Requirements.checkArguments p.records m vs = .ok () ↔ Satisfies p.records m vs := by
+private theorem bounds_iff (records : List Record) (m : Proc) (vs : List (String × Ty)) :
+    Requirements.checkArguments records m vs = .ok () ↔ Satisfies records m vs := by
   rw [Requirements.checkArguments,visits]
   simp [Satisfies]
 
-theorem fits (hit : checkTarget p b m dest = .ok ()) : Fits p.records b m dest := by
+theorem fits {names : Thunk (RecordIndex records)}
+    (hit : checkTarget names b m dest = .ok ()) : Fits records b m dest := by
   simp only [checkTarget,↓refused_bind,↓pure_bind] at hit
   split at hit
   case isFalse => cases hit

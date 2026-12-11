@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.InputArity
+import Vive.Core.IR.Declarations
+import Vive.Std.GrantSyntax
 import Vive.Source.Signature
 import Vive.Source.Targets
-import Vive.Source.PathLiteral
-import Vive.Identifier.Fresh
-import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Export.Document
 import Vive.Surface.Export.Retained
 import Vive.Surface.Export.Symbols
 import Vive.Surface.Export.Estimate
@@ -41,58 +41,19 @@ structure Input where
 structure Product where
   entry : String
   declarations : Array Declaration
-  document : Thunk (String × Array Lean.Json)
+  write : Document → Document
   selection : Option Lean.Json := none
 
-def Product.text (p : Product) : String := p.document.get.1
-def Product.mapping (p : Product) : Array Lean.Json := p.document.get.2
+def Product.text (p : Product) : String := (p.write {}).text
 
 def nameOf (d : Declaration) := d.procedure.get!.name
 def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
-
-/-- The unnamed result uses a compiler-only place in memory. Give it a
-    fresh physical name in the header and every instruction of the text. -/
-private def resultName? (d : Declaration) : Option String := do
-  let proc ← d.procedure
-  guard (proc.frame.ok.fields.contains Frame.anonymousResult)
-  let locals := (leadingLocals d.body 0 []).1
-  let occupied := Std.HashSet.ofList (slotNames proc.frame locals)
-  return Identifier.fresh occupied.inner '_' "result"
-
-private def renderWords (result? : Option String) (words : List String) : String :=
-  let words := match result? with
-    | none => words
-    | some result => words.map fun w =>
-      (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString)
-  String.intercalate " " words
-
-private def document (declarations : Array Declaration) (sourceFiles : Bool) :
-    String × Array Lean.Json := Id.run do
-  let mut text : Array String := #[]
-  let mut mapping := #[]
-  for d in declarations do
-    let name := resultName? d
-    let header := match d.header.words with
-      | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
-      | other => other
-    text := text.push (renderWords name header)
-    for ln in d.body do
-      let (mark,op) := Source.statement ln.words
-      let indent := if mark.isSome then "" else "  "
-      text := text.push (indent ++ renderWords name ln.words)
-      if !op.isEmpty && op.head? != some "locals" then
-        let row := [("core_line",Lean.toJson text.size),("line",Lean.toJson ln.number),("column",Lean.toJson ln.column)]
-        mapping := mapping.push (Lean.Json.mkObj (row ++ (if sourceFiles then ln.file.toList else []).map fun f => ("source",Lean.toJson f)))
-    let kind := d.words.headD ""
-    if ["proc","frame","table","asm"].contains kind || (kind != "static" && !d.body.isEmpty) then
-      text := text.push "end"
-  return (String.intercalate "\n" (text.push "").toList,mapping)
 
 /-- Executing a closed product needs only the declarations. Text and source
     positions share one traversal when a reader or an importer requests them. -/
 def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none)
     (sourceFiles := true) : Product :=
-  ⟨entry,declarations,Thunk.mk fun _ => document declarations sourceFiles,selection⟩
+  ⟨entry,declarations,(·.declarations declarations sourceFiles),selection⟩
 
 structure Graph where
   decls : Std.HashMap String Declaration
@@ -214,8 +175,20 @@ def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option S
   let c ← g.callable input mode symbol
   return render c.entry c.declarations (c.reason.report mode g.source input.entry) input.sourceFiles
 
+/-- A value produces one word on success. A physical worker can also
+    return it on refusal and can hold different grants on each exit. -/
+private def mainSignature (out : String) (physical? : Option Core.Proc) : List String :=
+  let c := (physical?.map (·.capabilities)).getD {}
+  let exit := fun (ok : Bool) =>
+    let live := physical?.elim ok fun p => (if ok then p.yes else p.no).contains out
+    let fields := if live then ["result"] else []
+    if c.used then fields ++ Std.GrantSyntax.grantWords (if ok then c.yes else c.no)
+    else "=" :: fields
+  Signature.words ("result?:word" :: Std.GrantSyntax.grantWords c.entry) (exit true) (exit false)
+
 /-- Build the scalar executable entry for an already-checked callable frame. -/
-def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Except String Declaration := do
+def wordMain (target : String) (root : Declaration) (args : Array UInt64)
+    (physical? : Option Core.Proc := none) : Except String Declaration := do
   let site := root.header
   let formals := root.procedure.get!.frame.formals
   let incoming := formals.filter (·.live)
@@ -223,9 +196,11 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   let error := fun code msg => failAt (site.file.getD "<source>") (Site.atPosition site.number site.column) code msg
   unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
+  unless Targets.name target == target do
+    error "S_UNSUPPORTED" "standalone execution requires a concrete entry. Call the generic procedure from a scalar wrapper."
   unless incoming.length == args.size do
     error "S_INPUT" (inputArityError root.procedure.get!.name (incoming.map (·.name)) args.size)
-  let signature := Signature.words ["result?:word"] ["=","result"] ["="]
+  let signature := mainSignature outgoing.head!.name physical?
   let frame ← Signature.parse signature
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]
@@ -241,14 +216,20 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
     body
     procedure := some ⟨"main",frame,false⟩ }
 
+/-- A standalone wrapper owns `main` and needs a fresh name for its worker. -/
+def boundName (imported : Std.HashSet String) (occupied : String → Bool)
+    (stem : String) : Except String String := do
+  if imported.contains "main" then
+    throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
+  let mut name := stem
+  while occupied name do name := name ++ "_"
+  return name
+
 /-- Bind scalar inputs once through the same exported ABI and refusal continuation
     as a native caller. The driver validates source-level JSON values and nominal types. -/
 def bindWords (input : Input) (args : Array UInt64) : Except String Product := do
   let g ← buildGraph input
-  if input.imported.contains "main" then
-    throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
-  let mut internal := "_surface_bound"
-  while input.reserved.contains internal do internal := internal ++ "_"
+  let internal ← boundName input.imported input.reserved.contains "_surface_bound"
   let exported ← g.callable input .inline (some internal)
   let main ← wordMain internal g.root args
   let ds := exported.declarations.map fun d =>

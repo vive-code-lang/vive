@@ -7,6 +7,13 @@ namespace Vive.C.Sync.Shared
 abbrev Key := UInt64
 abbrev Thread := Nat
 
+structure External where
+  key : Option Key
+  initialized : Bool
+  actor : Thread
+  denied : Bool
+  observed : Option UInt64 := none
+
 structure Cell (α : Type) where
   count : UInt64
   owner : Option Thread
