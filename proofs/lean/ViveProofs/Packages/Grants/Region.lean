@@ -240,7 +240,7 @@ theorem edit_worker (ok : Foreign.checkEditWorker d t types = .ok ()) : Edit d t
   refine ⟨sizes.2.2.1, sizes.2.2.2, ?_⟩
   simp only [pure_bind] at ok
   rintro ⟨⟨a,b⟩,i⟩ mem
-  have pair := Check.forM_ok ok mem
+  have pair := Result.forM_ok ok mem
   dsimp only at pair
   split at pair <;> first | contradiction | exact edit_pair (by assumption)
 

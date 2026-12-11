@@ -140,7 +140,7 @@ private theorem scoped_param (ok : Foreign.checkProfile d rs = .ok ())
   simp only [Foreign.checkProfile,borrows,ordinary,table,Bool.not_true,Bool.and_false,
     Bool.false_eq_true,↓reduceIte,pure_bind] at ok
   split at ok <;> try contradiction
-  exact Check.forM_ok ok arg
+  exact Result.forM_ok ok arg
 
 /-- A private reader input stays live on both exits and transfers no ownership. -/
 theorem reader_input (ok : Foreign.checkProfile d rs = .ok ())

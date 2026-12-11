@@ -13,7 +13,7 @@ namespace Admission
 theorem prepared_nominals (read_ : prepareBindings p mode imports memo excluded = .ok unit) :
     Typing.Nominals.Admitted unit.checked.records := by
   obtain ⟨_,_,_,_,decl⟩ := prepared_records read_
-  exact Check.records_admitted decl
+  exact (Check.records_checked decl).admitted
 
 theorem native_growth (accepted : checkBindings p mode finish imports memo excluded = .ok result)
     (read_ : prepareBindings p mode imports memo excluded = .ok unit) :

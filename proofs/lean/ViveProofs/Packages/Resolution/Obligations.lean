@@ -96,7 +96,7 @@ theorem Discharged.bound (ready : Discharged r i) (ok : check raw = .ok p) (hit 
 theorem Discharged.declared (ready : Discharged r i) (ok : check raw = .ok p) (hit : p.findProc? i.name = some q) :
     Requirements.checkArguments p.records q.decl (q.decl.params.zip i.types) = .ok () := by
   unfold Requirements.checkArguments
-  apply (ViveProofs.Packages.visits _).mpr
+  apply Result.forM_ok_iff.mpr
   rintro ⟨k,n⟩ bound
   have h := ready.bound ok hit bound
   simp only [Valid,Requirements.Property.duty_property] at h

@@ -102,6 +102,20 @@ theorem each {step : α → β → Result (ForInStep β)} {xs : List α} {p : α
     obtain ⟨⟨_,rfl⟩,req⟩ := checked x _ _ h
     exact List.forall_mem_cons.mpr ⟨req,ih done⟩
 
+/-- A sequence of checks succeeds exactly when every input passes. -/
+theorem forM_ok_iff {xs : List α} {f : α → Result Unit} :
+    xs.forM f = .ok () ↔ ∀ x ∈ xs, f x = .ok () := by
+  induction xs with
+  | nil => simp [pure,Except.pure]
+  | cons x xs ih =>
+    change (f x >>= fun _ => xs.forM f) = .ok () ↔ _
+    rw [List.forall_mem_cons,←ih]
+    cases f x <;> simp [bind,Except.bind]
+
+theorem forM_ok {xs : List α} {f : α → Result Unit} (ok : xs.forM f = .ok ())
+    (member : x ∈ xs) : f x = .ok () :=
+  forM_ok_iff.mp ok _ member
+
 theorem forIn_keeps {xs : List α} {step : α → σ → Result (ForInStep σ)}
     (done : forIn xs initial step = .ok result) (P : σ → Prop) (from_ : P initial ∨ d ∈ xs)
     (moved : ∀ x a b, step x a = .ok b → ∃ c, b = .yield c ∧ ((P a ∨ d = x) → P c)) :

@@ -201,7 +201,11 @@ before inferring permissions. A field `slots<Tree<T>>` inside `Tree<T>`
 reuses the same type argument on each traversal. A field
 `slots<Tree<cell<T>>>` adds a `cell` on every traversal.
 `Nominals.admits_iff` rules out a return path for any parameter edge that
-adds a type constructor. The [finiteness proof](../Vive/Core/Typing/Nominals.lean)
+adds a type constructor.
+[`CheckedRecords.admitted`](../Vive/Core/Check/NominalGrowth.lean)
+establishes this property for the ordered catalogue. Each
+[structural duty](../Vive/Core/Typing/Duties.lean) lists the component types
+that need the same permission. The [finiteness proof](../Vive/Core/Typing/Nominals.lean)
 bounds substitutions by ranking parameters and using the original field and
 operand types. The executable visits the actual [structural and alias
 obligations](../Vive/Core/Typing/Contracts.lean) and [fault dependencies](../Vive/Core/Typing/Faults.lean).
@@ -238,7 +242,7 @@ and attribute checks and that ordering returned the checked record list.
 `CheckedRecords.perm` shows that ordering preserved every declaration.
 [`CheckedRecords.lookup` and `CheckedRecords.nominal`](../Vive/Core/Check/Nominals.lean)
 establish that lookup is unchanged and each ordered record satisfies
-`Typing.Nominal`, including distinct case tags and their field counts.
+[`Typing.Nominal`](../Vive/Core/Typing/Records.lean), including distinct case tags and their field counts.
 When inline layouts form a cycle, the [layout checker](../Vive/Core/Check/Inline.lean)
 traces the fields in one cycle, such as `Right.payload -> Left.next -> Right`.
 Other records that depend on that cycle are omitted. Storing recursive
@@ -291,6 +295,10 @@ position so the two procedures can name their arguments differently.
 [Linked frame comparisons](../Vive/Compiler/Correspondence/Link/Frame.lean)
 use the same lookup over the arguments followed by the locals, preserving
 the declared order of each loan’s roots.
+For `val` inputs and staged results,
+[`Check.scopeNames`](../Vive/Core/Check/Declared/BindingNames.lean)
+establishes that every loan still names its original slot. With many
+loans, only names involved in a private rename need a position search.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.
