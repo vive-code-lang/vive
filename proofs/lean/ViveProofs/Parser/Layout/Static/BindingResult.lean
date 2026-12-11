@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Binding
+import ViveProofs.Parser.Layout.Separators
 import ViveProofs.Parser.Layout.Template.Paths
 import ViveProofs.Parser.Total
 import ViveProofs.Parser.Total.Result
@@ -35,10 +36,20 @@ private theorem Plain.terminal (h : Plain ts) (site : Site) : Terminal (ts.push 
   · obtain ⟨live,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
     simp [h i live]; omega
 
+private theorem Plain.marked (h : Plain ts) : Plain (Frame.Logical.markedInputs ts) := by
+  intro i hi
+  have hit := Array.mem_toList_iff.mpr (Array.getElem_mem (xs:=Frame.Logical.markedInputs ts) hi)
+  rcases (Separators.marked ts).member hit with original | ⟨_,_,word,mode,eq⟩
+  · obtain ⟨j,live,read⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp original)
+    rw [←read]; exact h j live
+  · rw [←eq]
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at mode
+    rcases mode with rfl | rfl | rfl <;> simp [Site.token]
+
 private theorem termResult (h : Plain ts) (site : Site) :
     Result path (Pass.finish (expression <* expect "<eof>") (input path ts site)) := by
   let s := input path ts site
-  have source : Total.Input s := ⟨h.terminal _,by simp [s,input,Cursor.hasPlace]⟩
+  have source : Total.Input s := ⟨h.marked.terminal _,by simp [Named,Total.marker_invalid,s,input,Cursor.hasPlace]⟩
   have term := source.readers.value 1 (by decide)
   have read : After s (expression <* expect "<eof>") := by
     change After s (expression >>= fun e => expect "<eof>" >>= fun _ => pure e)

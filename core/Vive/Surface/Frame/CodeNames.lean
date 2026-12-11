@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.CodeNames.Data
+import Vive.Surface.Frame.CodeNames.Mask
 
 namespace Vive.Surface.Frame
 
@@ -82,16 +83,12 @@ def codeMask (site : Token) (args : Array Expr) : Compile Expr := do
   let mut fixed := 0
   let mut choices := #[]
   if args.size == 1 then
-    for (name,n) in group.members do
-      match CodeGroup.bit book.text name n with
-      | .error msg => problem book msg
-      | .ok mask => fixed := fixed ||| mask
+    match CodeMask.whole group book.text with
+    | .error msg => problem book msg
+    | .ok mask => fixed := mask
   else
     for arg in args[1:] do
-      let (key,condition) ← match namedArgument? arg, arg.bareName? with
-        | some (name,test), _ => pure (name, some test)
-        | none, some key => pure (key, none)
-        | _, _ => problem site "expected a member name in maskof"
+      let some (key,condition) := CodeMask.member? arg | problem site "expected a member name in maskof"
       let mask ← memberValue book.text group key true
       if let some test := condition then
         choices := choices.push (Expr.call {key with text := "if word"}

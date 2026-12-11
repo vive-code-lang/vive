@@ -2010,7 +2010,7 @@ A repeated member sets one bit if any occurrence includes it. Each
 condition runs once in source order, even when an earlier occurrence
 set the bit. Refusal stops evaluation at that condition and follows
 the usual refusal continuation. Each selected code must be below 64,
-even with a false condition or wrapping arithmetic. A declared callable
+even with a false condition or wrapping arithmetic. In a logical body, a declared callable
 or constructor named `maskof` takes precedence.
 
 In an indented logical procedure, `Family.len` gives the number of members of a visible code family as a word literal. It counts every member, including those of a projected family, regardless of assigned values. A value named `Family` takes precedence.
@@ -2600,7 +2600,7 @@ Static rows can supply the whole property. Inside
 in the first copy and 255 in the second. A number bound to `len`
 leaves `Level.len` unchanged.
 
-The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
+The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. An evaluated path cannot read a runtime value or call a procedure.
 
 An initializer can read the [numeric properties](#fixed-integers-and-ranges)
 of a built-in type after substitution of enclosing static bindings.
@@ -2614,6 +2614,13 @@ supplies its assigned value. Its `.mask` requires a value below 64.
 A reference such as `Opcode::{name}.kind` reads that member’s unsigned
 column and checks its declared width. Resolve these names before evaluating
 the expression. Byte and floating columns cannot supply a static word.
+
+[Code masks](#share-named-integer-codes) are also static word expressions.
+With the `Level` declaration above, `maskof(Level)` and
+`maskof(Level First Last)` both yield 264. Each selected member must
+fit a word mask even if its condition is zero. Conditions use the
+static word rules. A skipped `maskof` does not look up its family.
+[Static mask proof](../../proofs/lean/ViveProofs/Parser/Layout/Static/Mask.lean)
 
 As a whole initializer, `static let name = nameof(Family, expression)`
 binds the spelling of the member with that value. The expression must

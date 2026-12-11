@@ -1970,6 +1970,12 @@ from left to right, even when a member repeats. In `Stop: Stop`,
 the label selects the code and the condition reads a local or field
 called `Stop`.
 
+Use the same masks during expansion. With the `Event` declaration
+above, `static bits := maskof(Event Resume Stop)` binds 132.
+Conditions must be static too. If a binding shares a member's name,
+write `static {Stop} := 1` and `maskof(Event, Stop: {Stop})` to
+substitute only the condition.
+
 Use a conditional mask when a flag comes from a narrow field.
 
 ```vive

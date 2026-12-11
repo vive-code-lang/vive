@@ -1,16 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.StaticWord
+import ViveProofs.Parser.Layout.Static.Mask
 import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Parser.Infix
-import ViveProofs.Parser.Total.Result
-import ViveProofs.CoreSyntax.Types.Expression
-import ViveProofs.Parser.Layout.Rendering
 
 /-! A selected operand must be a word. Boolean operators may omit the
     right operand. Ordinary binary arithmetic uses the unsigned rules. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Frame.StaticWord (checked eval)
+open Frame.StaticWord (checked eval callOperand applyCall)
 
 def Fits (n : Int) := 0 ≤ n ∧ n < UInt64.size
 
@@ -164,9 +161,9 @@ private theorem applied_iff {read : Fin n → Except String Int} {child : Fin n 
     cases includes op.text xs <;> simp [failAt,pure,Except.pure]
 
 private theorem smaller {args : Array Expr} {i : Nat} {h : i < args.size} :
-    sizeOf (args[i]'h) < sizeOf (Expr.call t args) := by
+    sizeOf (callOperand t (args[i]'h)) < sizeOf (Expr.call t args) := by
   have sm := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) h)
-  exact Nat.lt_of_lt_of_le sm (by simp)
+  exact Nat.lt_of_le_of_lt (Frame.StaticWord.operand_size ..) (Nat.lt_of_lt_of_le sm (by simp))
 
 def Evaluates (books : Frame.DeclarationFamily.BookSource) (path : String) : Expr → Int → Prop
   | .literal _ n,v => Fits n ∧ (n:Int) = v
@@ -179,7 +176,9 @@ def Evaluates (books : Frame.DeclarationFamily.BookSource) (path : String) : Exp
       if op.text = "&&" ∧ x = 0 then 0 = v
       else if op.text = "||" ∧ x ≠ 0 then 1 = v
       else ∃ y, Evaluates books path rhs y ∧ IntegerConstant.evaluate path op x y false = .ok v ∧ Fits v
-  | .call op args,v => Applied op args.size (fun i z => Evaluates books path args[i.val] z) v
+  | .call op args,v =>
+    let child := fun (i : Fin args.size) z => Evaluates books path (callOperand op args[i.val]) z
+    if op.text = "maskof" then Mask.Value books args child v else Applied op args.size child v
   | e,v => Property books e v ∧ Fits v
 termination_by e _ => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
@@ -211,8 +210,11 @@ theorem eval_iff : eval books path e = .ok v ↔ Evaluates books path e v := by
       simp only [checked_iff,failAt,reduceCtorEq,Except.ok.injEq,false_and]
     constructor <;> rintro ⟨a,b⟩ <;> subst v <;> simp_all
   | case5 op args ih =>
-    rw [eval, Evaluates]
-    exact applied_iff ih
+    rw [eval,Evaluates]
+    simp only [applyCall,beq_iff_eq]
+    split
+    · exact Mask.value_iff ih
+    · exact applied_iff ih
   | case6 e a b c d f n hit =>
     rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,Evaluates.eq_6 _ _ _ _ a b c d f,←property_iff,hit]
     by_cases same : n = v <;> simp [checked_iff,same]
@@ -242,6 +244,9 @@ theorem Evaluates.fits (h : Evaluates books path e v) : Fits v := by
     · exact h ▸ one
     exact h.choose_spec.2.2
   · rename_i op args
+    dsimp only at h
+    split at h
+    · exact h.fits
     unfold Applied at h
     split at h
     · obtain ⟨x,_,arm⟩ := h
@@ -302,7 +307,11 @@ theorem evalResult (books path e) : Result path (eval books path e) := by
     intro y _
     dsimp only
     split <;> first | exact checkResult .. | exact Result.syntaxError _ _
-  | case5 _ _ ih => rw [eval]; exact appliedResult ih
+  | case5 _ _ ih =>
+    rw [eval,applyCall]
+    split
+    · exact Mask.result ih
+    · exact appliedResult ih
   | case6 e a b c d f _ hit =>
     rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,hit]
     exact checkResult ..

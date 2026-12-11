@@ -366,6 +366,28 @@ fn caller val n -> final used good
         fn = self.export(source, [WORD])
         assert observe(fn, 4) == (58, 19, 9)
 
+    def test_static_masks(self):
+        (self.work / "flags.vive").write_text("codes Role = Busy=3 Ready=9 Last=63\n")
+        fn = self.export("""import flags.vive
+static codes Summary =
+  static bits := maskof(Role)
+  All=bits
+fn caller -> whole selected total:word
+  static {Ready} := 0
+  static bits := maskof(Role Busy Ready: {Ready}, Busy: maskof(Role Ready), Last: 0 && maskof(Missing))
+  sum := 0
+  static for i in ..(maskof(Role Busy))
+    sum +%= i
+  return Summary::All, bits, sum
+""", [])
+        assert observe(fn) == (2**63 + 520, 8, 28)
+        self.source.write_text("""codes Role = Wide=64
+fn caller -> :word
+  static bits := maskof(Role, Wide: 0)
+  return bits
+""")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "vive_caller"], "Role::Wide")
+
     def test_conditional_masks(self):
         source = """places: word
 codes Signal
