@@ -43,7 +43,7 @@ theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recor
   · exact Advances.pure _
 
 theorem advances_operandLabel : Advances Vive.Surface.Parser.operandLabel := by
-  unfold Vive.Surface.Parser.operandLabel Vive.Surface.Parser.fieldLabel referenceFields
+  unfold Vive.Surface.Parser.operandLabel dottedFields Vive.Surface.Parser.fieldLabel
   cursor_motion
 
 theorem advances_located (head st) : Advances (Vive.Surface.Parser.locatedStatement head st) := by

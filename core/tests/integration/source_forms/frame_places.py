@@ -98,24 +98,24 @@ fn measured n -> out
 def qualified_inputs(work):
     path = work / 'groups.vive'
     source = """defaults word wrapping
-signature Point x y
+signature Point x view
 private fn score ..left:Point ..right:Point -> total ! code
   if !left.x fail 9
-  return 1000 * left.x + 100 * left.y + 10 * right.x + right.y
+  return 1000 * left.x + 100 * left.view + 10 * right.x + right.view
 private fn adjusted ..left:Point ..right:Point =>
   if left.x == 2 return score(..left, ..right, right.x: 7)?
   return score(.., right.x: 3)?
 fn labels seed -> out
-  if !try score(seed, left.y: 2, right.x: 3, right.y: 4, total: n, code: reason)
+  if !try score(seed, left.view: 2, right.x: 3, right.view: 4, total: n, code: reason)
     return reason
-  return n + adjusted(left.x: seed left.y: 2 right.x: 9 right.y: 4)?
+  return n + adjusted(left.x: seed left.view: 2 right.x: 9 right.view: 4)?
 """
     path.write_text(source)
     run_cases(path, 'labels', work, [(0, 9), (1, 2468), (2, 4508)])
     check_framed(path, 'labels')
     for text, diagnostic in [
         (source.replace('adjusted(left.x:', 'adjusted(x:'), b"missing required input 'left.x'"),
-        (source.replace('score(seed, left.y:', 'score(.., left.y:'), b"no visible place 'left.x'"),
+        (source.replace('score(seed, left.view:', 'score(.., left.view:'), b"no visible place 'left.x'"),
     ]:
         path.write_text(text)
         rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)

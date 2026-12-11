@@ -64,7 +64,7 @@ local macro "consuming" extra:term,* : tactic =>
     forward.block, forward.statement, forward.operators, forward.postfixes, $[$extra:term],*])
 
 theorem consumes_reference : Consumes reference := by
-  unfold reference referenceFields
+  unfold reference referenceFields dottedFields
   consuming
 
 theorem consumes_typeRef : Consumes typeRef := by

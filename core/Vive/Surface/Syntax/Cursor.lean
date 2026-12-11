@@ -74,10 +74,12 @@ def identifier : Parse Token := do
   return t
 
 /-- Read the maximal dotted suffix of a previously accepted name. -/
-def referenceFields (root : String) : Parse String := do
+@[inline] def dottedFields (read : Parse Token) (root : String) : Parse String := do
   let mut name := root
-  while ← accept "." do name := name ++ "." ++ (← identifier).text
+  while ← accept "." do name := name ++ "." ++ (← read).text
   return name
+
+def referenceFields (root : String) := dottedFields identifier root
 
 /-- A qualified argument label is a path ending in a colon. Stop at
     the first token that cannot continue the path without consuming it. -/
@@ -93,7 +95,7 @@ def Cursor.hasOperandLabel (s : Cursor) := operandLabelAt s.tokens s.pos
 
 def Parser.operandLabel : Parse (Token × Token) := do
   let root ← fieldLabel
-  let key ← referenceFields root.text
+  let key ← dottedFields fieldLabel root.text
   let colon ← peek
   expect ":"
   return ({root with text := key},colon)

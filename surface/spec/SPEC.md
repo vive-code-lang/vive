@@ -299,7 +299,8 @@ labels in a named suffix or after a range. Given `signature Point x y`
 and `fn score ..left:Point ..right:Point => left.x +% right.y`,
 `score(a, b, right.x: c, right.y: d)?` supplies the four inputs in
 order. A same-named group in the caller affects the operand expression
-only. The label identifies the callee's member. After a source group,
+only. The label names the callee's member. Each component is a field
+name and can use a contextual word such as `view`. After a source group,
 `score(..first, ..second, right.x: c)?` and
 `score(..first, ..second, x: c)?` both replace the first member of
 the second group. After several source groups expand, any omitted
