@@ -12,9 +12,6 @@ open Linked (Continuous)
 open FrameOccupancy.Composition (Inputs)
 variable {p : Checked} {q : CheckedProc} {driver : Driver σ} {args : Slots}
 
-def Supports (p : Checked) (q : CheckedProc) := q.decl.args.length ≤ 2^63 ∧ Covers p
-instance (p q) : Decidable (Supports p q) := by unfold Supports; infer_instance
-
 private theorem Covers.replies (h : Covers p) : Respondent p names driver := by
   intro name _ q site leaf
   have local_ := (h.body site).1
