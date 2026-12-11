@@ -3,7 +3,7 @@ import ViveProofs.Parser.Frames.Slots
 import ViveProofs.CoreSyntax.Header.Typed
 
 /-! A slot mode is contextual. A type, vacancy or separator keeps a
-    place named val or read from being interpreted as a mode. -/
+    place named val, read or edit from being interpreted as a mode. -/
 namespace ViveProofs.Parser.Frames
 open Vive.Source (SlotMode)
 open Vive.Surface (Cursor)

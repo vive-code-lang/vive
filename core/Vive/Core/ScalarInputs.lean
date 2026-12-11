@@ -154,7 +154,7 @@ def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,
       unless input.live do
         throw s!"{proc.decl.location}: readonly input '{input.name}' must be live"
       if input.ty.isScalar && !requestedInput ctx cache proc args share writes i then
-        throw s!"{input.location.getD proc.decl.location}: input '{input.name}' requires edit. {writeOrigin ctx proc i} For an in-place update, declare 'edit {input.name}' in fn or omit 'read' in proc. Use 'val {input.name}' to work on a copy."
+        throw s!"{input.location.getD proc.decl.location}: input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update the caller's place or 'val {input.name}' to work on a copy."
 
 def requireReadOnly {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     (target : CheckedProc) (share : Bool) (position : Nat) (actual : String) : Result Unit :=

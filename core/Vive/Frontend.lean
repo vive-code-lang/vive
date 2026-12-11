@@ -30,17 +30,19 @@ def rawSignature (raw : RawProc) : Result Vive.Source.Signature :=
   | some signature => .ok signature
   | none => problemAt raw.header.location (Vive.Source.Signature.parse raw.sig)
 
-/-- Physical region frames omit logical modes. Only a nominal owner needs
-    an edit, so interpret its spelling in the module's type vocabulary. -/
+/-- A region provider's unmarked nominal owner is an edit. Resolve the
+    type in the provider's module and preserve any explicit mode. -/
 def providerFrame (resolve : Resolve) (leaf : Option NativeLeaf) (frame : Vive.Source.Signature) : Vive.Source.Signature :=
-  let logical := match leaf, frame.logical with
-    | some (.region ..), none => do
-      let owner ← frame.formals.head?
-      let spelling ← owner.type <|> frame.resultType owner.name
-      guard (resolve [] spelling matches .ok (.named ..))
-      return {edits := [owner.name]}
-    | _, mode => mode
-  {frame with logical}
+  match leaf, frame.logical with
+  | some (.region ..), none => Id.run do
+    let (pre,slots) := frame.entry.span fun f => !(f matches .slot _)
+    let .slot owner :: rest := slots | return frame
+    if owner.mode != .place then return frame
+    let some spelling := owner.type <|> frame.resultType owner.name | return frame
+    unless resolve [] spelling matches .ok (.named ..) do return frame
+    let entry := pre ++ .slot {owner with mode := .edit} :: rest
+    return {frame with entry, logical := some {}}
+  | _, _ => frame
 
 def decorate (raw : RawProc) (p : Proc) : Proc :=
   let kind := if raw.isMethod then "method" else "proc"

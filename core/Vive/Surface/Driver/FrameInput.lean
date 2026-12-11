@@ -26,7 +26,7 @@ def capture (path : FilePath) (text : String) (r : Json) : IO Source.Files := do
       unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
   Source.load entry supplied
 
-/-- Export readonly obligations and the loans inferred from logical
+/-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
 private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Source.Module :=
   let args := Std.HashMap.ofList (procs.map fun p => (p.name,p.args))
@@ -34,7 +34,7 @@ private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Sou
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
     let inferred := (args[Source.Targets.name p.name]?).elim [] (inferredLoanTypes p.frame)
-    if inferred.isEmpty then return if p.frame.hasReads then d.writeFrame p.frame else d
+    if inferred.isEmpty then return if p.frame.hasAccessModes then d.writeFrame p.frame else d
     let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
     let entry := p.frame.entry.map fun
       | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}

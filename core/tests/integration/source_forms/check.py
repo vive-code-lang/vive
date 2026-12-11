@@ -97,6 +97,8 @@ end
         bounded = method_api(path, " in key:range<1,99> item?:T ok = item err =")
         assert bounded == method_api(path, "(key:range<1,99>,item?:T) ok = item err =")
         reject(path, "proc f(read x y:word) ok = err =\n  set x y\n  return ok\nend\n", "requires edit")
+        reject(path, "proc f(edit x?:word) ok x err -\n  set x 7\n  return ok\nend\n",
+               "edit input 'x' must be live")
         path.write_text(REPEATED_INPUT)
         actual = subprocess.check_output([VIVE, "run", path, "keep", "42"], text=True)
         assert json.loads(actual) == {"status": "ok", "result": 42}, actual

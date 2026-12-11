@@ -134,7 +134,7 @@ private def frameParts (d : Declaration) : List String × List String :=
     | frame => frame
   raw.span (fun w => w == "cold" || w == "deadlock_free")
 
-/-- Expanded physical spelling for API fingerprints and forwarding workers. -/
+/-- Canonical physical spelling for API fingerprints and forwarding workers. -/
 def Declaration.frameWords (d : Declaration) : List String :=
   let (flags,entry) := frameParts d
   flags ++ if entry.head? == some "(" then d.procedure.get!.frame.render (physical := true) else entry

@@ -35,11 +35,16 @@ def slot (resolve : Resolve) (params : List String) (location token : String) : 
 def distinct (kind : String) (names : List String) : Result Unit := do
   unless Vive.allDistinct names do throw s!"duplicate {kind}"
 
+def editBinding (f : Source.Formal) : Result (Option FormalBinding) :=
+  if f.mode != .edit then .ok none
+  else if f.live then .ok (some (.edit f.name))
+  else .error s!"edit input '{f.name}' must be live"
+
 def argument (resolve : Resolve) (params : List String) (loc : String)
-    (signature : Source.Signature) (edits : Std.HashSet String) (formal : Source.Formal) : Result Slot := do
+    (signature : Source.Signature) (formal : Source.Formal) : Result Slot := do
   let type := formal.type <|> signature.resultType formal.name
   let spelling := type.getD "word"
-  let binding := if edits.contains formal.name then some (FormalBinding.edit formal.name) else none
+  let binding ← editBinding formal
   return {(← slotType resolve params loc formal.name spelling formal.live) with brand := formal.brand, binding}
 
 def exitSlot (token : String) : Result (String × Option String) :=
@@ -129,9 +134,8 @@ private def resultLender? (logical : Source.LogicalCall) (receiver? : Option Str
   if let some receiver := receiver? then
     return fun slot => (Foreign.receiverLoan? (slot.ty,slot.methodMode)).map fun _ => receiver
   let taken := Std.HashSet.ofList logical.consumed
-  let edits := Std.HashSet.ofList logical.edits
   let retained := args.filter (fun x => x.live && !taken.contains x.name)
-  let owners := retained.any fun x => x.origins.isNone && edits.contains x.name && (x.ty matches .named ..)
+  let owners := retained.any fun x => x.origins.isNone && (x.binding matches some (.edit _)) && (x.ty matches .named ..)
   let source ← loanSource? (retained.filter (·.ty.isLoanResult))
   return fun slot => if owners && slot.ty.isWindow then none else source slot.ty
 
@@ -148,8 +152,7 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
     (isPrivate : Bool) (signature : Source.Signature) : Result Proc := do
   let declaration ← declaredProc name
   let params := declaration.params
-  let edits := Std.HashSet.ofList ((signature.logical.map (·.edits)).getD [])
-  let args ← signature.formals.mapM (argument resolve params loc signature edits)
+  let args ← signature.formals.mapM (argument resolve params loc signature)
   let find ← byName args
   checkDefaults signature find
   let yes ← exitNames resolve params find signature.entry signature.ok

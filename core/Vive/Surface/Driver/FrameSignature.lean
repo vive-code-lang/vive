@@ -43,9 +43,8 @@ private def slot (paths : Paths) (f : Source.Formal) :=
 
 private def entryText (physical : Bool) : Source.Field → String
   | .slot f =>
-    let mode := if f.byValue then "val " else if physical && f.mode == .read then "read " else ""
-    mode ++ displayPlace f.name ++
-      (if f.live then "" else "?") ++ (f.type.map (":" ++ ·) |>.getD "")
+    let slot := displayPlace f.name ++ (if f.live then "" else "?") ++ (f.type.map (":" ++ ·) |>.getD "")
+    if physical || f.byValue then " ".intercalate (f.mode.words slot) else slot
   | .group n | .capability n => n
 
 private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) :
@@ -75,7 +74,7 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
   if c.frame.logical.isNone then return c
   let d := if target.contains '<' then (scope.find? (Source.Targets.name target)).getD c else c
   let .ok aliases := scope.aliasScope.elim (pure {}) (·.get) | return c
-  let .ok args := d.frame.formals.mapM (Frontend.Header.argument aliases.resolve d.typeParams "" d.frame {}) | return c
+  let .ok args := d.frame.formals.mapM (Frontend.Header.argument aliases.resolve d.typeParams "" d.frame) | return c
   let inferred := inferredLoanTypes c.frame (Frontend.Header.resultOrigins d.frame args)
   if inferred.isEmpty then return c
   let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))

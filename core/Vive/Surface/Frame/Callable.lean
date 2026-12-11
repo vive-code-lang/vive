@@ -85,13 +85,13 @@ def logical (c : Callable) := c.frame.logical.isSome
 
 def mode (c : Callable) (f : Source.Formal) : CallMode :=
   if !f.live then .output
-  else if f.byValue then .value
-  else match c.frame.logical with
-    | none => if f.mode == .read then .read else .frame
-    | some m =>
-      if m.edits.contains f.name then .edit
-      else if m.consumed.contains f.name then .take
-      else .read
+  else match f.mode with
+    | .value => .value
+    | .edit => .edit
+    | .read => .read
+    | .place => match c.frame.logical with
+      | none => .frame
+      | some m => if m.consumed.contains f.name then .take else .read
 
 /-- A physical frame lends each live place. An opaque method can
     modify that place through its selected implementation. -/

@@ -14,21 +14,23 @@ structure Arguments where
   slots : Slots
   groups : Array (Array String) := #[]
   live : Array String := #[]
-  edits : Array String := #[]
   consumed : Array String := #[]
   contracts : Array WordContract := #[]
   ownerViews : Array Nat := #[]
+
+def inputMode (mode : ParamMode) (carrier : String) : Source.SlotMode :=
+  if mode == .edit then .edit
+  else if mode == .value && carrier == "word" then .value else .place
 
 def argument (env : TypeEnv) (ty : FunctionType) (loans : Array ResidentInput)
     (args : Arguments) (arg : ((String × Ty) × Nat) × ParamMode) : Arguments :=
   let (((name,t),i),mode) := arg
   let origin := (loans.find? (·.residentInput == i)).map (fun loan => ty.params[loan.parentInput]!.1)
   let (carrier,borrow) := Layout.inputCarrier env t mode origin
-  let (slots,names) := args.slots.group name carrier (Layout.carrierCount env t) true (mode == .value)
+  let (slots,names) := args.slots.group name carrier (Layout.carrierCount env t) true (inputMode mode carrier)
   {slots, groups := args.groups.push names,
    ownerViews := if borrow then args.ownerViews.push i else args.ownerViews,
    live := if mode == .take then args.live else args.live ++ names,
-   edits := if mode == .edit then args.edits ++ names else args.edits,
    consumed := if mode == .take then args.consumed ++ names else args.consumed,
    contracts := args.contracts ++ ranges env t args.slots.formals.size "entry"}
 

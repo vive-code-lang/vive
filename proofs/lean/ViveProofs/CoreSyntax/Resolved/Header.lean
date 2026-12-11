@@ -125,7 +125,7 @@ theorem formals :
 
 theorem argument {i : Nat} (at_ : s.formals[i]? = some f) :
     ∃ a, p.args[i]? = some a ∧ a.name = f.name ∧ a.live = f.live ∧ a.brand = f.brand ∧
-      a.binding = binding s f ∧ ∀ n ∈ a.roots, Header.Name n := by
+      a.binding = binding f ∧ ∀ n ∈ a.roots, Header.Name n := by
   obtain ⟨a,at_,arg⟩ := h.inputs.atIndex at_
   obtain ⟨name,live,brand,mode,_⟩ := arg.roles
   exact ⟨a,at_,name,live,brand,mode,arg.origins⟩
@@ -158,7 +158,7 @@ end Contract
 theorem Contract.typedAt (scope : TypeScope) (h : Contract scope.resolve imports loc file name private_ s n p)
     {i : Nat} (at_ : s.formals[i]? = some f) :
     ∃ a raw, p.args[i]? = some a ∧ Annotation (spelling s f) raw a.origins ∧ Types.Denotes scope p.params raw a.ty := by
-  obtain ⟨slot,hit,raw,ty,origins,ann,read,eq⟩ := h.inputs.atIndex at_
+  obtain ⟨slot,hit,raw,ty,origins,ann,read,_,eq⟩ := h.inputs.atIndex at_
   have params : p.params = n.params := congrArg Proc.params h.result
   refine ⟨slot,raw,hit,?_,?_⟩
   · rw [eq]; exact ann
