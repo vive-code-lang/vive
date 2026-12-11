@@ -27,7 +27,14 @@ The test supplies one initial authority per reactor and scripts completions thro
 
 ## Replay
 
-From a built Core checkout, run `python3 bench/resource/owned-read/check.py`. Use `--out DIR` to keep the inputs, raw reference and native observations, generated C, test binaries, counterexamples and Lean output. GCC and Clang need their sanitizer runtimes and Clang LTO uses GNU gold. The runner accepts `VIVE_CORE`, `VIVE_GCC`, `VIVE_CLANG` and `VIVE_CLANG_SAN` for an alternate built Core, compilers and a Clang with a complete sanitizer runtime.
+From `core/`, build the compiler commands and proof dependencies, then run the replay.
+
+```sh
+lake build vive nativeC declarations +Vive.DeviceGrants +Vive.Core.Reference.InstructionStep
+python3 bench/resource/owned-read/check.py
+```
+
+Use `--out DIR` to keep the inputs, raw reference and native observations, generated C, test binaries, counterexamples and Lean output. GCC and Clang need their sanitizer runtimes and Clang LTO uses GNU gold. The runner accepts `VIVE_CORE`, `VIVE_GCC`, `VIVE_CLANG` and `VIVE_CLANG_SAN` for an alternate built Core, compilers and a Clang with a complete sanitizer runtime.
 
 The full run also checks the caller proofs and runs all 72 receipt calls. To replay just these with the project's Lean toolchain, run the following command from `core/`. With `--out DIR`, `proof.log` lists each theorem's axioms and `receipts.tsv` records the provider variants and their terminal slots.
 

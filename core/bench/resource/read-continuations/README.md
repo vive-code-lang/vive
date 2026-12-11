@@ -23,9 +23,10 @@ The checked program has 25 procedures including provider and observation code. N
 
 ## Replay the four handlers
 
-For a general custody check, start with [the resource harness](../README.md). To replay the four handlers from `core/`, [build the compiler](../../../README.md#try-it) and run the following command.
+For a general custody check, start with [the resource harness](../README.md). To replay the four handlers, run these commands from `core/`.
 
 ```sh
+lake build vive nativeC +Vive.Core.Range.Restoration +Vive.Core.Reference.InstructionStep
 out=$(mktemp -d)
 python3 bench/resource/read-continuations/check.py . "$out" --cc gcc --sanitize
 ```

@@ -1,7 +1,8 @@
 import Vive.Compiler.Load
 import Vive.Frontend
 import Vive.Core.Check
-import Vive.Core.ScalarForwarding
+import Vive.Core.Range.Restoration
+import Vive.Core.Reference.InstructionStep
 
 open Vive.Core Vive.Core.Reference Vive.Core.Reference.Machine
 
@@ -21,7 +22,7 @@ structure Retained (caller : CheckedProc) (name : String) where
 
 private def Retained.continuation (site : Retained caller name) (before : Slots)
     (parents : List (Nat × ByteView)) : Continuation :=
-  ⟨⟨caller,site.pc,moveArgs before site.args⟩,site.args,parents,site.yes,site.no⟩
+  Frame.save ⟨caller,site.pc,before⟩ site.args parents site.yes site.no
 
 /-- Entry installs the ordinary call continuation with the original inputs.
     This is the real reference-machine transition. -/
@@ -30,7 +31,7 @@ theorem Retained.enter (site : Retained caller name) (before values : Slots)
     (found : findProc p name = .ok callee) (localBody : callee.decl.nativeLeaf.isSome = false) :
     advance p policy ⟨caller,site.pc,before⟩ stack mem =
       .ok (.next (frame callee values) (site.continuation before parents :: stack) mem) := by
-  simp [advance,site.call,prepared,found,localBody,Retained.continuation,bind,Except.bind,pure,Except.pure]
+  exact advance_call site.call prepared found localBody
 
 /-- On either ordinary return the chosen edge receives the identical unpassed
     slot, even if the callee changed every argument and all external memory. -/
@@ -39,12 +40,10 @@ theorem Retained.resume (site : Retained caller name) (before : Slots) (returned
     ∃ next, advance p policy returned (site.continuation before parents :: stack) mem =
         .ok (.next next stack mem) ∧ next.pc = (if ok then site.yes else site.no) ∧
       next.slots[site.slot]? = before[site.slot]? := by
-  let slots := restoreArgs (moveArgs before site.args) site.args (restoreParents parents returned.slots)
-  refine ⟨⟨caller,if ok then site.yes else site.no,slots⟩,?_,rfl,?_⟩
-  · simp [advance,ordinary,Retained.continuation,slots,bind,Except.bind,pure,Except.pure]
-  · apply ScalarInputs.restoreArgs_preserves_slot
-    intro j member
-    exact (site.separate (List.mem_iff_getElem?.mpr ⟨j,List.mem_zipIdx_iff_getElem?.mp member⟩)).elim
+  refine ⟨(site.continuation before parents).resume ok returned.slots,?_,rfl,?_⟩
+  · simp [advance,ordinary,pure,Except.pure]
+  · simp only [Continuation.resume, Retained.continuation, Frame.save, Range.restore_moved]
+    exact Range.restore_unpassed _ _ _ _ site.separate
 
 def retainedAt (caller : CheckedProc) (name localName : String) : Result (Retained caller name) := do
   let some slot := caller.decl.slots.findIdx? (·.name == localName) | throw s!"unknown slot {localName}"

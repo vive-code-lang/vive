@@ -1,4 +1,5 @@
 import Source
+import Vive.Core.Reference.InstructionStep
 
 namespace Vive.Core.OwnedRead
 open Reference Reference.Machine
@@ -49,25 +50,24 @@ private theorem stale_call {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc
     (restored : restoreArgs (moveArgs ready [4,notice]) [4,notice]
       (restoreParents [] (noticeArgs gen received ++ #[none])) = ready) :
     exec p policy (fuel+5) ⟨d,2,ready⟩ stack mem = exec p policy fuel ⟨d,route.no,ready⟩ stack mem := by
-  let k : Continuation := ⟨⟨d,2,moveArgs ready [4,notice]⟩,[4,notice],[],route.yes,route.no⟩
+  let k := Frame.save ⟨d,2,ready⟩ [4,notice] [] route.yes route.no
   have lookup : findProc p "matches" = .ok g.proc := by
     unfold findProc
     rw [g.found]
   have enter : advance p policy ⟨d,2,ready⟩ stack mem =
       .ok (.next (frame g.proc (noticeArgs gen received)) (k::stack) mem) := by
-    simp [advance,route.guardCall,prepared,lookup,g.internal,k,bind,Except.bind,pure,Except.pure]
+    exact advance_call route.guardCall prepared lookup (by simp [g.internal])
   rw [next_exec enter (fuel+4)]
   have miss : (gen == received) = false := beq_eq_false_iff_ne.mpr different
   unfold noticeArgs permit at restored
-  simpa only [k,noticeArgs,permit,miss,Bool.false_eq_true,if_false,restored] using
+  simpa only [k,Frame.save,noticeArgs,permit,miss,Bool.false_eq_true,if_false,restored] using
     g.resume policy mem gen received k stack fuel
 
 private def refused (p : Checked) (policy : RunPolicy) (fuel : Nat) (slots : Slots)
     (stack : List Continuation) (mem : Memory) : Result (Stop × Memory) :=
   match stack with
   | [] => .ok (.returned false slots,mem)
-  | k :: rest => exec p policy fuel ⟨k.caller.proc,k.no,
-      restoreArgs k.caller.slots k.args (restoreParents k.parents slots)⟩ rest mem
+  | k :: rest => exec p policy fuel (k.resume false slots) rest mem
 
 private theorem refuse {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc)
     (route : RefusalRoute d notice fields) (policy : RunPolicy) (mem : Memory)
@@ -173,7 +173,7 @@ theorem target_first_stale {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc
   let args : Slots := #[some view,some op,some (.record [.word received]),some (.word value),none,none]
   let input := args ++ #[none]
   let indices := [0,1,2,3,6,4]
-  let k : Continuation := ⟨⟨d,0,moveArgs input indices⟩,indices,[],c.yes,c.no⟩
+  let k := Frame.save ⟨d,0,input⟩ indices [] c.yes c.no
   have entry : frame d args = ⟨d,0,input⟩ := by
     unfold frame
     rw [entry_vacant_locals c.locals]
@@ -184,8 +184,7 @@ theorem target_first_stale {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc
   have prepared : prepareCall input [0,1,2,3,6,4] [] = .ok (some (args,[])) := rfl
   have enter : advance p policy (frame d args) [] mem = .ok (.next (frame c.worker args) [k] mem) := by
     rw [entry]
-    simp [advance,c.calls,prepared,lookup,c.internal,k,indices,
-      bind,Except.bind,pure,Except.pure]
+    exact advance_call c.calls prepared lookup (by simp [c.internal])
   have moved : moveArgs input indices = #[none,none,none,none,none,none,none] := by
     apply Array.toList_inj.mp
     simp only [moveArgs,indices,List.foldl_cons,List.foldl_nil,Array.set!_eq_setIfInBounds,Array.toList_setIfInBounds]
@@ -201,7 +200,7 @@ theorem target_first_stale {p : Checked} (g : ReceiptMatcher p) (d : CheckedProc
   have finish : refused p policy 1
       #[some view,some op,none,some (.word value),none,none,some (.word received),none] [k] mem =
       .ok (.returned false #[some view,some op,none,some (.word value),none,none,none],mem) := by
-    simp only [refused,k,restored]
+    simp only [refused, Continuation.resume, k, Frame.save, restored]
     simp [exec,advance,c.terminal,bind,Except.bind,pure,Except.pure]
   exact (next_exec enter 10).trans ((target_refusal g c.worker c.refuses policy mem view gen received value
     cap cells different [k] 1).trans finish)
