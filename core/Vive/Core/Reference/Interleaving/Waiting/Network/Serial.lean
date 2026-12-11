@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.CallStep
 import Vive.Core.Reference.Interleaving.DataStep
 import Vive.Core.Reference.Interleaving.Waiting.Network.Moves
 
@@ -14,44 +15,22 @@ abbrev Follows (p : Checked) (a : Activation) (w : World) (ins : Instr) (t : Tas
 
 private theorem call (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Follows p a w (.step (.call name ts xs ws) y n) t v := by
-  simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
-  obtain ⟨_,enter_,ran⟩ := Result.bind_ok ran
-  obtain ⟨choice,prep,more⟩ := Result.bind_ok enter_
-  cases choice with
-  | none =>
-    cases more
+  cases frame_call site ran with
+  | refused prep =>
     have nonempty : ws.isEmpty = false := by simpa using refusedWindow prep
-    simp only [nonempty,Bool.not_false,beq_self_eq_true,Bool.and_self,↓reduceIte,pure_bind] at ran
-    cases ran
     simp [Follows,edges,state,cursor,ordinary,nonempty]
-  | some pair =>
-    obtain ⟨_,parents⟩ := pair
-    obtain ⟨_,child,more⟩ := Result.bind_ok more
-    split at more <;> try contradiction
-    cases more
-    simp only [List.length_cons,Nat.add_one_ne_self,beq_iff_eq,Bool.and_eq_true,and_false,if_false,pure_bind] at ran
-    obtain ⟨⟨_,_⟩,parts,ran⟩ := Result.bind_ok ran
-    cases ran
-    have pass := splitReader parts
-    dsimp only [Machine.frame] at pass
+  | entered _ child _ parts =>
     simp only [Follows,edges]
     apply List.mem_append_right
-    simp only [enter,Authority.find_proc child,pass,bind,Option.bind,Option.pure_def]
+    simp only [enter,Authority.find_proc child,splitReader parts,bind,Option.bind,Option.pure_def]
     exact List.mem_cons_self
 
 private theorem ret (site : a.frame.proc.code[a.frame.pc]? = some (.ret b))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Follows p a w (.ret b) t v := by
-  simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
-  cases ks : a.stack <;> simp only [ks,pure_bind] at ran
-  · cases ran; simp [Follows,ks,edges,state,cursor,stack,exit]
-  cases saved : a.saved <;> simp only [saved] at ran
-  · contradiction
-  rename_i head tail
-  obtain ⟨_,joined,ran⟩ := Result.bind_ok ran
-  cases ran
-  have back := joinReader joined
-  cases done_ : head.tail <;>
-    simp [Follows,state,cursor,ks,saved,edges,stack,exit,back,done_]
+  cases frame_return site ran with
+  | returned ks => simp [Follows,ks,edges,state,cursor,stack,exit]
+  | @resumed _ _ head _ _ ks saved joined =>
+    cases done_ : head.tail <;> simp [Follows,state,cursor,ks,saved,edges,stack,exit,joinReader joined,done_]
 
 private theorem simple (plain : Authority.plain op) :
     edges p q pc reader ks s (.step op y n) =

@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.CallStep
 import Vive.Core.Reference.Interleaving.DataStep
 import Vive.Core.Reference.Interleaving.Authority.Observation
 import Vive.Core.Reference.Refusal
-import Vive.Core.Reference.InstructionStep
-import Vive.Core.Reference.Interleaving.Running
 
 /-! Control steps of the ordinary data machine inside a scheduled task.
     A window refusal stays in the caller. Entering a call pushes a pair
@@ -22,31 +21,12 @@ private theorem call {a : Activation} {w : World}
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts args ws) yes no))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (task,v)) :
     Steady plan id base q w.protocols task v.protocols cursor := by
-  simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,
-    pure,Except.pure,bind,Except.bind] at ran
-  cases prepared : prepareCall a.frame.slots args ws <;> simp only [prepared] at ran
-  · contradiction
-  rename_i preparedArgs
-  cases preparedArgs with
-  | none =>
-    have ws' := refusedWindow prepared
-    have nonempty : ws.isEmpty = false := by simpa using ws'
-    simp only [nonempty,Bool.not_false,beq_self_eq_true,Bool.and_self,↓reduceIte] at ran
-    cases ran
-    exact ⟨.active stack (point.declined site (by simpa using ws')),rfl⟩
-  | some pair =>
-    obtain ⟨values,parents⟩ := pair
-    cases resolved : Machine.findProc p name <;> simp only [resolved] at ran
-    · contradiction
-    rename_i callee
-    cases leaf : callee.decl.nativeLeaf.isSome <;>
-      simp only [leaf,Bool.false_eq_true,↓reduceIte,List.length_cons,Machine.frame] at ran
-    · obtain ⟨pass,keep,_,_,_,enter,fam,pc,park,resume⟩ := point.call valid site (find_proc resolved)
-      simp only [show (a.stack.length + 1 == a.stack.length) = false by simp,
-        Bool.and_false,Bool.false_eq_true,↓reduceIte,enter,Scheduler.privateBanks] at ran
-      cases ran
-      exact ⟨.active (.call point.member stack fam park resume) pc,rfl⟩
-    · contradiction
+  cases frame_call site ran with
+  | refused prep => exact ⟨.active stack (point.declined site (by simpa using refusedWindow prep)),rfl⟩
+  | entered _ child _ grants =>
+    obtain ⟨_,_,_,_,_,enter,fam,pc,park,resume⟩ := point.call valid site (find_proc child)
+    cases grants.symm.trans enter
+    exact ⟨.active (.call point.member stack fam park resume) pc,rfl⟩
 
 private theorem ret {a : Activation} {w : World}
     (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
@@ -56,19 +36,19 @@ private theorem ret {a : Activation} {w : World}
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (task,v)) :
     Steady plan id base q w.protocols task v.protocols cursor := by
   have done_ := point.returns site
-  simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,
-    pure,Except.pure,bind,Except.bind] at ran
-  rcases a with ⟨⟨f,pc,slots⟩,ks,held,banks,saved⟩
-  dsimp only at *
-  cases stack with
-  | root =>
-    cases ran
+  cases frame_return site ran with
+  | returned root =>
+    rw [root] at stack
+    generalize a.saved = saved at stack
+    cases stack
     exact ⟨.done done_,rfl⟩
-  | @call _ _ _ _ _ _ _ _ saved member stack family parked resume =>
-    obtain ⟨joined,back,next⟩ := resume.rejoin done_ parked family valid member saved.tail
-    simp only [back] at ran
-    cases ran
-    exact ⟨.active stack next,rfl⟩
+  | @resumed _ _ s _ _ ks saved joined =>
+    rw [ks,saved] at stack
+    cases stack with
+    | call member stack family parked resume =>
+      obtain ⟨_,back,next⟩ := resume.rejoin done_ parked family valid member s.tail
+      cases joined.symm.trans back
+      exact ⟨.active stack next,rfl⟩
 
 theorem allocation {d : Proc} {op : Op} (run : Scheduler.allocation? d (.step op y n) = some (i,no,issue)) :
     n = no ∧ op.canTakeFailure ∧ MayDeny op := by

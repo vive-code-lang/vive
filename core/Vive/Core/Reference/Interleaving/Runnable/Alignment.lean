@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.CallStep
 import Vive.Core.Reference.Interleaving.DataStep
 import Vive.Core.Reference.Interleaving.HostStep
 
@@ -24,39 +25,20 @@ variable {a : Activation} {w : World}
 
 private theorem ret (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]? = some (.ret b))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
-  have stack := ok.2
-  cases ks : a.stack <;> rw [ks] at stack
-  · simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,ks,pure_bind] at ran
-    cases ran; trivial
-  · cases saved : a.saved <;> rw [saved] at stack
-    · cases stack
-    · cases stack with
-      | cons width tail =>
-        simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,ks,saved,pure_bind] at ran
-        obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-        cases ran
-        exact ⟨by simpa only [restoreArgs_size] using width,tail⟩
+  cases frame_return site ran with
+  | returned _ => trivial
+  | resumed ks saved _ =>
+    have stack := ok.2
+    rw [ks,saved] at stack
+    cases stack with
+    | cons width tail => exact ⟨by simpa only [restoreArgs_size] using width,tail⟩
 
 private theorem call (ok : Aligned a)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
-  simp only [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,pure_bind] at ran
-  obtain ⟨_,enter,ran⟩ := Result.bind_ok ran
-  obtain ⟨choice,prep,more⟩ := Result.bind_ok enter
-  cases choice with
-  | none =>
-    cases more
-    have ws : ws.isEmpty = false := by simpa using refusedWindow prep
-    simp [ws,pure,Except.pure] at ran
-    cases ran.1; exact ok
-  | some pair =>
-    obtain ⟨_,parents⟩ := pair
-    obtain ⟨_,_,more⟩ := Result.bind_ok more
-    split at more <;> try contradiction
-    cases more
-    simp only [List.length_cons,Nat.add_one_ne_self,beq_iff_eq,Bool.and_eq_true,and_false,if_false,pure_bind] at ran
-    obtain ⟨⟨_,_⟩,_,ran⟩ := Result.bind_ok ran
-    cases ran
+  cases frame_call site ran with
+  | refused _ => exact ok
+  | entered prep _ _ _ =>
     refine ⟨?_,.cons ((moveArgs_size _ _).trans ok.1) ok.2⟩
     simp [Machine.frame,entrySlots,Scheduler.privateBanks,prepare_size prep]
 
