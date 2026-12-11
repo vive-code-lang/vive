@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export, load
+from surface.tests.native import Diagnostic, Provider, check, export, load, request
 from surface.tests.structured_support import type_name
 from surface.tests.fixtures.providers import owner_interface, OWNED, OWNER_PREFIX
 
@@ -12,6 +12,29 @@ HERE = Path(__file__).resolve().parents[1] / 'pattern-bindings'
 
 
 class PatternBindings(unittest.TestCase):
+    def test_return_branches_keep_the_selected_payload_and_scope(self):
+        source = """module reader;
+        domain N = 0..8;
+        sum Reading { Missing, Value(N) }
+        read(n:N)->Reading {
+            if n == 0 return Missing();
+            else return Value(n);
+        }
+        pub run(n:N)->N {
+            Value(x) := read(n) else return 8;
+            if x == 1 { return 5; }
+            else if x == 2 return x + 1;
+            else return x;
+        }
+        pub missing(n:N)->Bool {
+            Missing := read(n) else return false;
+            return true;
+        }"""
+        for entry, n, value in [('run', 0, 8), ('run', 1, 5), ('run', 2, 3),
+                                ('run', 4, 4), ('missing', 0, True), ('missing', 1, False)]:
+            result = request('run', path='reader.vive', source=source, entry=entry, inputs=[n])
+            self.assertEqual(result['observation'], {'status': 'ok', 'value': value})
+
     def test_frozen_nonprovider_refusals(self):
         cases = json.loads((HERE / 'rejections.json').read_text())['cases']
         selected = [c for c in cases if 'provider_fixture' not in c]

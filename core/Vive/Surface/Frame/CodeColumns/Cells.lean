@@ -1,21 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Surface.Frame.Scalar
-import Vive.Surface.Lexer
-import Vive.IEEE.Decimal
+import Vive.Surface.Lexer.Decimal
 
 namespace Vive.Surface.Frame.CodeColumns
 open Source (Line Declaration)
-
-/-- Lex the complete cell before rounding at the declared precision.
-    Normalized headers and the indexed table carry the same bit word. -/
-def decimalBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) := do
-  let negative := raw.startsWith "-"
-  let magnitude := if negative then raw.drop 1 else raw
-  let .ok #[t,_] := lexFrame "" magnitude 1 | none
-  guard (t.text == magnitude && t.isBase10)
-  let bits := IEEE.ofDecimal p magnitude
-  return if negative then IEEE.negate p bits else bits
 
 /-- Read a tight ratio of whole base-ten numbers in a floating data cell.
     The optional leading sign belongs to the whole value. -/
@@ -42,8 +31,7 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
     let family := raw.dropRight 4
     unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
     return 0
-  if let some n ← Core.wordLiteral? raw then return n.toNat
-  match integerMember? raw with
+  match ← integerConstant? raw with
   | some (.ofNat n) => return n
   | some (.negSucc _) => throw s!"'{raw}' is negative in an unsigned column"
   | none => throw "expected a code, word literal or integer-valued scalar member"

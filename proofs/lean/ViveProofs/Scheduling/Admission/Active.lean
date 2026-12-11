@@ -38,7 +38,7 @@ theorem active (ds : Mask) (fits : ds.matchesVote policy a choice) :
   cases c : gate a
   · have same := ds.unmasked c
     simp only [adjust,c,Bool.false_and,Bool.false_eq_true,↓reduceIte,
-      Scheduler.active,leaf,frame_proc,frame_pc,fetched same]
+      Scheduler.active,leaf,Relabel.leaf,Relabel.frame,relabel,fetched same]
     split
     · exact bank ds
     · exact protocol ds

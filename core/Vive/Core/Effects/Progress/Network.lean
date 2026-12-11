@@ -210,7 +210,13 @@ def successors (code : Network C) (w : World C) : Result (List (World C)) := do
 def progressing (code : Network C) (w : World C) : Result (List (World C)) := do
   let next ← successors code w
   if complete w || !next.isEmpty then .ok next
-  else .error "circular wait or unmatched channel operation"
+  else
+    -- Every boundary of a silent cursor would have contributed a successor.
+    let localCycle := w.actors.any fun (_,c) => match c with
+      | .run pc => (code.head pc matches .silent ..)
+      | _ => false
+    .error (if localCycle then "local cycle with no path to an interaction, fork or return"
+      else "circular wait or unmatched channel operation")
 
 def blockedChannel (code : Network C) (w : World C) : Bool :=
   !w.resources.channels.isEmpty && w.actors.any fun (id,cursor) =>

@@ -25,9 +25,11 @@ def ValueUse (ts : Array Token) (i : Nat) :=
   let j := keywordAt ts i
   let head := spelling ts j
   let after := spelling ts (j+1)
-  (after = "(" ∧ Vive.Surface.validName head ∧ RecordUse ts false (j+1) 0) ∨
-    (head = "sum" ∧ Vive.Surface.validName after ∧ RecordUse ts true (j+2) 0) ∨
-    (head = "record" ∧ ¬RecordLabel ts after ∧ RecordUse ts false (j+2) 0)
+  (after = "(" ∧ Vive.Surface.validName head ∧ TypeUse ts (RecordLabel ts) .function (j+1) 0) ∨
+    (head = "sum" ∧ Vive.Surface.validName after ∧ TypeUse ts (RecordLabel ts) .payload (j+2) 0) ∨
+    (head = "record" ∧
+      ((RecordLabel ts after ∧ TypeUse ts (ValueLabel ts) .field (j+2) 0) ∨
+        (¬RecordLabel ts after ∧ TypeUse ts (RecordLabel ts) .field (j+2) 0)))
 
 def ValueRecords (ts : Array Token) :=
   ∃ i, i+1 < ts.size ∧ boundary ts i ∧ ValueUse ts i
@@ -99,8 +101,19 @@ theorem hasValueRecord_iff : hasValueRecord ts ↔ ValueRecords ts := by
   unfold hasValueRecord ValueRecords
   apply hasDeclarationHead_iff
   intro i _
-  simp only [Thunk.get,Vive.Surface.startsSum,Bool.or_eq_true,Bool.and_eq_true,
-    Bool.not_eq_true',←Bool.not_eq_true,beq_iff_eq,usesRecord_iff,recordNames_iff]
+  have records := usesType_iff ts _ (recordNames_iff (ts := ts))
+  have values := usesType_iff ts _ (valueNames_iff (ts := ts))
+  let names := Vive.Surface.Frame.dataNames ts (hasValueTypes ts)
+  have field (n : String) (j : Nat) :
+      Vive.Surface.Frame.usesType ts (if names.records.contains n then names.values else names.records)
+        (Thunk.mk fun _ => Vive.Surface.Frame.knownTags? ts) .field j 0 ↔
+      (RecordLabel ts n ∧ TypeUse ts (ValueLabel ts) .field j 0) ∨
+        (¬RecordLabel ts n ∧ TypeUse ts (RecordLabel ts) .field j 0) := by
+    split
+    · rename_i h; simp [names,values,(recordNames_iff n).mp h]
+    · rename_i h; simp [names,records,mt (recordNames_iff n).mpr h]
+  unfold names at field
+  simp only [Thunk.get,Vive.Surface.startsSum,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,records,field]
   simp [ValueUse,head_eq,←spelling_bang,spelling,and_assoc,or_assoc]
 
 theorem hasPlaceHead_iff : hasPlaceHead ts places ↔ Fallback ts places := by

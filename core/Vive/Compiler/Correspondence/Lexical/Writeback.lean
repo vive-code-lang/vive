@@ -10,19 +10,6 @@ import Vive.Compiler.Correspondence.Lexical.Restoration
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
-theorem restored {saved returned : Slots} (inside : i < saved.size) (once : outs.Nodup) (seen : i ∈ outs) :
-    (restoreArgs saved (ins++outs) returned)[i]? = some returned[ins.length+outs.idxOf i]! := by
-  induction outs generalizing ins with
-  | nil => cases seen
-  | cons j js ih =>
-    obtain ⟨h,ok⟩ := List.nodup_cons.mp once
-    by_cases eq : j = i
-    · subst j
-      simpa using Range.restore_last_actual saved returned ins js i inside h
-    · have mem : i ∈ js := (List.mem_cons.mp seen).resolve_left (Ne.symm eq)
-      have r := ih (ins := ins++[j]) ok mem
-      simpa [List.idxOf_cons,show (j == i) = false by simp [eq],Nat.add_assoc,Nat.add_comm 1 (js.idxOf i)] using r
-
 def replyFacts (s : State) (mode : Option Row) :=
   let row := mode.getD []
   let k := row.length
@@ -104,14 +91,14 @@ theorem State.Valid.reply {value : Option Packet} {returned : Slots} (h : State.
     (mode : fitsReply r value) :
     (s.reply ins outs r code carried).Valid (v.next value) (writeback slots ins outs returned) width := by
   have count := Row.size mode.holds
-  refine ⟨?_,?_,by simpa [writeback,moveArgs_size,restoreArgs_size] using h.size,h.remeasure mode⟩
+  refine ⟨?_,?_,by simpa [writeback] using h.size,h.remeasure mode⟩
   · exact replyFacts_holds mode h
   · apply Bank.ofFn_holds
     intro i
     simp only [State.reply,←count,mode.flag]
     by_cases hit : i ∈ outs
     · have inside := (Array.getElem?_eq_some_iff.mp (fresh i hit)).1
-      rw [if_pos hit,writeback,restored (by simpa [moveArgs_size]) once hit]
+      rw [if_pos hit,writeback,SlotTransfer.restored_at ((Analysis.ListCounts.Last.idxOf once hit).prepend ins) inside]
       exact cell_ok (out _ (List.idxOf_lt_length hit))
     simp only [if_neg hit]
     by_cases input : i ∈ ins
@@ -122,7 +109,7 @@ theorem State.Valid.reply {value : Option Packet} {returned : Slots} (h : State.
         obtain ⟨w,word,found⟩ := arg known
         obtain ⟨fit,eq⟩ := List.getElem?_eq_some_iff.mp word
         simp [found,Cell.holds,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend,fit,eq]
-    rw [if_neg input,writeback,Range.call_other _ _ _ _ (by simp [input,hit])]
+    rw [if_neg input,writeback,SlotTransfer.outside (by simp [input,hit])]
     exact Cell.shift_holds (h.bank i)
 
 end Vive.Compiler.Correspondence.Lexical

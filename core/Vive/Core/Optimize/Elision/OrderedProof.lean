@@ -202,7 +202,7 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
         visited size supported.1 supported.2.1 supported.2.2.1 supported.2.2.2 (lhs:=lhs) (rhs:=rhs)
         (by simp [lhs,scale,Nat.mod_le]) (by simp [rhs,step,Nat.mod_le]) bound
     have read {arg x a b} (value : readArg s arg = .ok x)
-        (eq : Stream.unscaled arg span.base a b ∈ sched.trace.rows.getD pc []) :=
+        (eq : Stream.unscaled arg span.base a b ∈ sched.trace.rows.at pc) :=
       readUnscaled base value ((sched.trace.facts shape ready path).2 _ eq)
     unfold Stream.Fitted.terms? at issued
     split at issued <;> try contradiction

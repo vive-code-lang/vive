@@ -67,7 +67,7 @@ private theorem done (parents : Stack g space mem policy w cells ks cs) (out : H
     refine ⟨.next ⟨src.proc,if flag then y else n,after_⟩ rest mem,?_,?_⟩
     · simp [advance,site,continuation,restoreParents,after_,SlotTransfer.restored,pure,Except.pure]
     · simp only [Body.finish,route.1]
-      exact .running valid route.2.1 ((restored_size _ _ _).trans size)
+      exact .running valid route.2.1 ((SlotTransfer.restored_size ..).trans size)
         (path.next (.call used flag s)) (restored size route held kept out)
         (parents.update (Body.untouched worker _ _))
 

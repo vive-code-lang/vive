@@ -43,7 +43,7 @@ def InvocationPlan.Reassembled (plan : InvocationPlan) (p : Frame.Order.Program)
   ∀ (k : Nat) expr base keys, plan.arguments.expanded[k]? = some expr →
     Address.Direct p plan k expr (base,keys) → keys ≠ [] →
     ∃ f pos owner leaf j, plan.arguments.formals[k]? = some f ∧ inv.Argument plan.signature f.name pos leaf ∧
-      Address.Stored p (base,keys) owner leaf ∧ Address.Last inv.args leaf j ∧
+      Address.Stored p (base,keys) owner leaf ∧ Analysis.ListCounts.Last inv.args leaf j ∧
       let h := Address.track p q owner keys leaf
       ∀ v, h.published ok = true → reply[j]! = some v →
         Recovered p out owner keys v ∨ h.Interrupted p.graph policy v pc state log last out events
@@ -53,9 +53,9 @@ variable {start slots result : Slots} {p : Frame.Order.Program} {q : CheckedProc
 theorem InvocationPlan.Valid.reassembled (valid : plan.Valid src p q)
     (located : plan.call p.script = .ok inv) (size : slots.size = q.decl.slots.length)
     (call : q.code[pc]? = some (.step (.call n ts inv.args ws) y f))
-    (tail_ : Continuation p.graph q policy (if status then y else f) (after slots inv.args result) before last out events)
+    (tail_ : Continuation p.graph q policy (if status then y else f) (SlotTransfer.restored slots inv.args result) before last out events)
     (ret : q.code[last]? = some (.ret ok)) :
-    plan.Reassembled p q inv policy result (if status then y else f) (after slots inv.args result) before last out events ok := by
+    plan.Reassembled p q inv policy result (if status then y else f) (SlotTransfer.restored slots inv.args result) before last out events ok := by
   intro k expr base keys arg source active
   obtain ⟨x,a,input,formal,same⟩ := plan.arguments.atOperand arg
   obtain ⟨addresses,protect,_⟩ := valid.protection located
@@ -65,15 +65,15 @@ theorem InvocationPlan.Valid.reassembled (valid : plan.Valid src p q)
   have pass : leaf ∈ inv.args := by
     obtain ⟨_,_,_,_,hit⟩ := actual
     exact List.mem_of_getElem? hit
-  obtain ⟨j,used⟩ := Address.Last.exists_of_mem pass
+  obtain ⟨j,used⟩ := Analysis.ListCounts.Last.exists_of_mem pass
   refine ⟨a,pos,owner,leaf,j,formal,actual,stored,used,?_⟩
   dsimp only
   intro v publish contents
-  have held : liveAt (after slots inv.args result) leaf = .ok v := by
-    unfold after liveAt
-    rw [inv.restored used.1 (by rwa [size]) used.2, contents]
+  have held : liveAt (SlotTransfer.restored slots inv.args result) leaf = .ok v := by
+    unfold liveAt
+    rw [SlotTransfer.restored_at used (by rwa [size]), contents]
     rfl
-  have width : (after slots inv.args result).size = q.decl.slots.length := by simp [after,moveArgs_size,restoreArgs_size,size]
+  have width : (SlotTransfer.restored slots inv.args result).size = q.decl.slots.length := by simp [size]
   have position := protect expr (List.mem_of_getElem? arg) base keys source.1 active owner leaf stored
   exact position.returned call pass (FieldLoan.Opened.traced stored.2) held width tail_ ret publish
 
@@ -87,14 +87,14 @@ theorem Body.Properties.reassembled {ctx : Selection.Context} {graph : Checked} 
     (size : start.size = q.decl.slots.length) (prior : Actual graph q policy start pc slots log)
     (call : q.code[pc]? = some (.step (.call n ts args ws) y f))
     (head : Frame.Order.invocation slots n ts args ws = k) (reply : Reply graph policy k status result)
-    (tail_ : Continuation graph q policy (if status then y else f) (after slots args result)
+    (tail_ : Continuation graph q policy (if status then y else f) (SlotTransfer.restored slots args result)
       (log ++ [.returned k status result]) last out events)
     (ret : q.code[last]? = some (.ret ok)) :
     ∃ i, Reached (Frame.Expansion.source b) q i pc ∧
       ∀ site ∈ program.calls.toList, ∀ inv, site.call b.script = .ok inv → inv.pc = i →
         site.Executes src (Frame.Expansion.source b) q inv n ts args ws policy start slots log ∧
         site.Reassembled (Frame.Expansion.source b) q inv policy result (if status then y else f)
-          (after slots args result) (log ++ [.returned k status result]) last out events ok := by
+          (SlotTransfer.restored slots args result) (log ++ [.returned k status result]) last out events ok := by
   subst k
   obtain ⟨i,at_,_,inputs⟩ := checked.invocation written size prior call
   refine ⟨i,at_,?_⟩

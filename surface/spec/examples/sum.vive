@@ -7,8 +7,8 @@ pub sum_to(n: Count) -> Total {
     i := 0;
     total := 0;
     while i < n {
-        i = i + 1;
-        total = total + Total(i);
+        i++;
+        total += Total(i);
     }
     return total;
 }

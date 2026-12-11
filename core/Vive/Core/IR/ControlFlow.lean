@@ -16,13 +16,19 @@ structure ProcFlow where
   calls : List (String × List Ty)
   allReachable : Bool
 
-@[inline] def ProcFlow.selectLive (code : Array Instr) (live : Array Bool)
-    (select : Instr → Nat → Option α) : List α := Id.run do
-  let mut rows := []
+/-- Visit marked instructions in increasing program-counter order. -/
+@[inline] def ProcFlow.foldLive (code : Array Instr) (live : Array Bool) (init : α)
+    (step : α → Instr → Nat → α) : α := Id.run do
+  let mut out := init
   for h : pc in [:live.size] do
-    if live[pc] then
-      if let some row := select code[pc]! pc then rows := row :: rows
-  return rows.reverse
+    if live[pc] then out := step out code[pc]! pc
+  return out
+
+@[inline] def ProcFlow.selectLive (code : Array Instr) (live : Array Bool) (select : Instr → Nat → Option α) : List α :=
+  (foldLive code live [] fun rows ins pc =>
+    match select ins pc with
+    | some x => x :: rows
+    | none => rows).reverse
 
 def ProcFlow.ofCode (code : Array Instr) : Result ProcFlow := do
   let live ← (Vive.ControlFlow.reachable code.size fun pc => Instr.successors code[pc]!).mapError

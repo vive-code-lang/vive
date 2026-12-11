@@ -7,7 +7,6 @@ namespace Vive.Compiler.Service
 
 def prepare (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result Prepared := do
   let (root,grants) ← entry graph
-  Core.checkForeignOrigins graph trusted
   Core.checkNativeOrigins graph trusted
   let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options) (reportBanks := true)
   return ⟨root,grants,l⟩

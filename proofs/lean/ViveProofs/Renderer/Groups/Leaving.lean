@@ -21,9 +21,6 @@ variable {store child : Store} {ok : Bool} {i j : Nat} {v : Variable}
 
 abbrev resume (b : Bridge p texts) := b.site.restore b.caller.worker.address
 
-@[simp] theorem restored_size (s : Slots) (xs : List Nat) (out : Slots) :
-    (restored s xs out).size = s.size := by simp [restored,restoreArgs_size,moveArgs_size]
-
 theorem no_reference {f : Member p texts} {site : Invocation} {args : List Nat}
     (back : ∀ (j : Nat) arg, site.args[j]? = some arg →
       ∃ k ∈ args, ∃ src, binding f.worker k = some src ∧ src.place = arg.place)
@@ -81,7 +78,7 @@ theorem supplied_after {q : CheckedProc} {args : List Nat} {baseline after_ : Ty
     (sup : Bridge.ProvidesAfter args q.decl baseline after_ ok) :
     Supplied after_ (restored s args out) := by
   intro i need inside
-  rw [restored_size] at inside
+  rw [SlotTransfer.restored_size] at inside
   have bound : i < after_.size := by
     obtain ⟨_,found,_⟩ := need
     exact (Array.getElem?_eq_some_iff.mp found).1

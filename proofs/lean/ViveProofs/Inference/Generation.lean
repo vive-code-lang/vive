@@ -12,13 +12,14 @@ namespace ViveProofs.Inference
 open Vive.Surface Vive.Surface.Elaboration Unification
 
 inductive Restriction where
-  | numeric | scalar | wrapping | signed | assignable | bindable | count
+  | numeric | scalar | wrapping | signed | assignable | bindable | count | fullWord
   deriving DecidableEq
 
 def Restriction.test : Restriction → Site → Var → Constraint
   | .numeric => .numeric
   | .scalar => .scalar
   | .wrapping => .wrapping
+  | .fullWord => .fullWord
   | .signed => .signed
   | .assignable => .assignable
   | .bindable => .bindable
@@ -28,6 +29,7 @@ def restriction : Constraint → Restriction
   | .numeric .. => .numeric
   | .scalar .. => .scalar
   | .wrapping .. => .wrapping
+  | .fullWord .. => .fullWord
   | .signed .. => .signed
   | .assignable .. => .assignable
   | .bindable .. => .bindable

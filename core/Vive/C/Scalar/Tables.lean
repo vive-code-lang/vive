@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Values
 import Vive.C.Scalar.Expressions
 
 /-! Read a block-local static array of constant integers. Convert each

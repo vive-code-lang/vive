@@ -113,13 +113,6 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   facts : ∃ table, originGrants l.workers.graph = .ok table ∧
     ∀ n, Fact l.workers l.convention summaries table n (l.facts.read n)
 
-private theorem indexed (w : Workers) : ScalarInputs.Forwarding.indexed w.graph (Thunk.pure w.byName) =
-    ScalarInputs.Forwarding.indexed w.graph := by
-  unfold ScalarInputs.Forwarding.indexed
-  congr 1
-  funext n
-  exact (w.byName_eq n).trans (Vive.Core.Typing.Contracts.indexed w.graph n).symm
-
 variable {config : LinkConfig}
 
 private theorem configured (ran : Placement.prepare p exports trusted config = .ok l) :
@@ -141,7 +134,6 @@ private theorem configured (ran : Placement.prepare p exports trusted config = .
     rfl
   dsimp only
   rw [cached]
-  rw [indexed]
   apply made _ header
   exact ⟨rfl,rfl,rfl,⟨policies.faults,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨policies.workers,workers,rfl⟩,
     ⟨policies.isolation,isolation,rfl⟩,rfl⟩

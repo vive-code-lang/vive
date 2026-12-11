@@ -75,7 +75,7 @@ theorem namedProgram_iff (done : Coverage.report p (some name) origin evidence =
 
 /-- A source-program verdict for an admitted file reconstructs its actual
     source translation, including the selected original and compiled graph. -/
-theorem ReportsProgram.file (proved : ReportsProgram p (.standalone (some files)) root)
+theorem ReportsProgram.file (proved : ReportsProgram p (.standalone (some (.of files))) root)
     (loaded : fromFiles files configure = .ok p) :
     ∃ t, Surface.certify files root configure = .ok t := by
   obtain ⟨s,_,_⟩ := proved
@@ -137,7 +137,7 @@ theorem ReportsProgram.iff_select (checked : Vive.Core.check source = .ok p)
     from the captured files. It is proved exactly when their source
     translation reader succeeds for the procedure at ordinal i. -/
 theorem fileProgram_iff (loaded : fromFiles files configure = .ok p)
-    (done : Coverage.inventory p owned (.standalone (some files)) = .ok output)
+    (done : Coverage.inventory p owned (.standalone (some (.of files))) = .ok output)
     (at_ : (Coverage.inventoryEntries p owned)[i]? = some q) :
     Coverage.programVerdict? output i = some (.string "proved") ↔
       (Surface.certify files q.decl.name configure).isOk := by

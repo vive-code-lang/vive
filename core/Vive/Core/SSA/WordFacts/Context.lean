@@ -11,6 +11,7 @@ structure Context where
   formals : Array (Option UInt64)
   params : Std.HashMap SSA.Value SSA.Parameter
   incoming : Thunk (Array (Option Edge))
+  mayCycle : Thunk Bool
 
 abbrev Cache := Std.HashMap SSA.Value Known
 
@@ -27,8 +28,17 @@ private def incomingGuards (p : CheckedProc) : Array (Option Edge) := Id.run do
         if p.code[pc] matches .step (.cmp ..) .. then edges := edges.set! dst (some (.from pc exit))
   return edges
 
+private def hasBackwardEdge (p : CheckedProc) : Bool := Id.run do
+  for h : pc in [:p.code.size] do
+    match p.code[pc] with
+    | .jump dst => if dst ≤ pc then return true
+    | .step _ yes no => if yes ≤ pc || no ≤ pc then return true
+    | _ => pure ()
+  return false
+
 def contextOf (p : CheckedProc) (formals : Array (Option UInt64)) : Context :=
-  ⟨p,formals,p.graph.joins.get.byValue,Thunk.mk (fun _ => incomingGuards p)⟩
+  ⟨p,formals,p.graph.joins.get.byValue,Thunk.mk (fun _ => incomingGuards p),
+    Thunk.mk (fun _ => !p.graph.parameters.isEmpty && hasBackwardEdge p)⟩
 
 abbrev Predicate := IR.WordRelation × UInt64
 

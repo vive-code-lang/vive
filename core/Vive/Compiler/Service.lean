@@ -9,7 +9,10 @@ namespace Vive.Compiler.Service
 
 open Core
 
-def run (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) : Frontend.Result String := do
+/-- Project the final state of the stock scheduler without changing its launch or fuel. -/
+@[inline] def runWith (graph : Core.Checked) (cfg : Runtime.Service.RunOptions)
+    (read : Runtime.Service.Grants → Bool → Standard.Local → Standard.Shared 3 → Frontend.Result α) :
+    Frontend.Result α := do
   let graph := graph.declineAssembly
   let (root,grants) ← entry graph
   let count := root.decl.args.length
@@ -19,6 +22,9 @@ def run (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) : Fronten
   | .fault message => throw message
   | .returned ok slots =>
     let rows := (Core.Reference.Scheduler.physical slots out.banks).take count
-    return Vive.Runtime.Service.observe grants ok ((rows,out.held.1.2),out.held.2) out.protocols
+    read grants ok ((rows,out.held.1.2),out.held.2) out.protocols
+
+def run (graph : Core.Checked) (cfg : Runtime.Service.RunOptions) : Frontend.Result String :=
+  runWith graph cfg fun grants ok x g => .ok (Runtime.Service.observe grants ok x g)
 
 end Vive.Compiler.Service

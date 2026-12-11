@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.Proof
+import Vive.Core.Reference.Library.Adapter.Segment
 
 /-! Follow an adapter through its actual local instructions and selected
     callees. A library supplies a proved summary for each loop and facts
@@ -115,78 +115,80 @@ def effect? (r : Reader e p) (op : Op) (s : Template W V) (m : Nat) :
     | _ => r.primitive (.drop i) s m
   | op => r.primitive op s m
 
-/-- Assemble evidence while following one symbolic instruction path.
-    The same traversal builds a whole return or a segment up to a
-    designated loop boundary. -/
-structure PathOps (e : World I W V) (p : Checked) (q : CheckedProc)
-    (A : Nat → Template W V → Nat → Type) where
-  stop? : (pc : Nat) → (s : Template W V) → (m : Nat) → Option (A pc s m)
-  ret? : {pc : Nat} → {ok : Bool} → {s : Template W V} → {m : Nat} →
-    q.code[pc]? = some (.ret ok) → Option (A pc s m)
-  jump : {pc dst m : Nat} → {s : Template W V} → q.code[pc]? = some (.jump dst) → A dst s m → A pc s m
-  step : {pc y n m : Nat} → {s : Template W V} → {op : Op} → q.code[pc]? = some (.step op y n) →
-    (op_ : Effect e op s m) → A (if op_.ok then y else n) op_.out op_.final → A pc s m
-  call : {pc y n m : Nat} → {s : Template W V} → {name : String} → {types : List Ty} → {args : List Nat} →
-    {windows : List CallWindow} → {callee : CheckedProc} → q.code[pc]? = some (.step (.call name types args windows) y n) →
-    findProc p name = .ok callee → callee.decl.nativeLeaf.isSome = false →
-    (b : Binding e s args windows) → (worker : Summary e p (entry e callee b.passed) m) → args.length ≤ worker.out.size →
-    A (if worker.ok then y else n) (b.resumed worker.out) worker.final → A pc s m
+/-- Stop on a return, a chosen instruction, or a checked source boundary.
+    The segment already relates this frame to the starting frame. -/
+inductive Boundary (e : World I W V) (p : Checked) (q : CheckedProc) (first : I → Frame) (m : Nat) :
+    Type → Type 1 where
+  | returns : Boundary e p q first m (Summary e p first m)
+  | reaches (pc : Nat) : Boundary e p q first m (Segment e p q first m pc)
+  | test (check : ∀ pc s mem cost guarded, Progress e p q first m pc s mem cost guarded → Option α) :
+      Boundary e p q first m α
 
-@[nospecialize] def follow (r : Reader e p) (invoke : Summarize e p) {q : CheckedProc}
-    {A : Nat → Template W V → Nat → Type} (path : PathOps e p q A) :
-    Nat → Bool → (pc : Nat) → (s : Template W V) → (m : Nat) → Option (A pc s m)
-  | 0,_,_,_,_ => none
-  | fuel+1,again,pc,s,m => do
-    if !again then
-      if let some answer := path.stop? pc s m then return answer
+variable {q : CheckedProc} {first : I → Frame} {m : Nat}
+
+@[inline] private def Boundary.hit? (stop : Boundary e p q first m α)
+    (path : Progress e p q first m pc s mem cost guarded) : Option α :=
+  match stop with
+  | .returns =>
     match h : q.code[pc]? with
-    | some (.ret _) => path.ret? h
-    | some (.jump dst) => return path.jump h (← follow r invoke path fuel false dst s m)
-    | some (.step (.call name _ args windows) y n) =>
-      match target : findProc p name with
-      | .error _ => none
-      | .ok callee =>
-        if plain : callee.decl.nativeLeaf.isSome = false then
-          let b ← r.prepare? s args windows
-          let worker ← invoke callee b.passed m
-          if enough : args.length ≤ worker.out.size then
-            let rest ← follow r invoke path fuel false (if worker.ok then y else n) (b.resumed worker.out) worker.final
-            return path.call h target plain b worker enough rest
-        none
-    | some (.step op y n) =>
-      let effect ← effect? r op s m
-      let rest ← follow r invoke path fuel false (if effect.ok then y else n) effect.out effect.final
-      return path.step h effect rest
+    | some (.ret _) => some (path.segment.ret h)
     | _ => none
+  | .reaches dest => if h : pc = dest then some (h ▸ path.segment) else none
+  | .test check => check pc s mem cost guarded path
 
-private def returns (e : World I W V) (p : Checked) (q : CheckedProc) :
-    PathOps e p q (fun pc s m => Summary e p (site e q pc s) m) where
-  stop? _ _ _ := none
-  ret? h := some (.ret h)
-  jump h a := .jump h a
-  step h op a := .step h op a
-  call h target plain b worker enough a := .call h target plain b worker enough a
-
-private def walk (r : Reader e p) (invoke : Summarize e p) (q : CheckedProc) (fuel : Nat) :=
-  follow r invoke (returns e p q) fuel false
+/-- Carry the current slots separately from the path proof so each update
+    can reuse the array. Recursion on the instruction budget is tail recursive. -/
+@[nospecialize] def follow (r : Reader e p) (invoke : Summarize e p) (boundary : Boundary e p q first m α) :
+    Nat → Bool → ∀ {pc s mem cost guarded}, Progress e p q first m pc s mem cost guarded → Option α
+  | 0,_,_,_,_,_,_,_ => none
+  | fuel+1,again,pc,s,mem,_,_,path =>
+    match (if again then none else boundary.hit? path) with
+    | some a => some a
+    | none =>
+      match h : q.code[pc]? with
+      | some (.jump _) => follow r invoke boundary fuel false (path.jump h)
+      | some (.step (.call name _ args windows) ..) => do
+        match target : findProc p name with
+        | .error _ => none
+        | .ok callee =>
+          if plain : callee.decl.nativeLeaf.isSome = false then
+            let b ← r.prepare? s args windows
+            let worker ← invoke callee b.passed mem
+            if enough : args.length ≤ worker.out.size then
+              follow r invoke boundary fuel false (path.call h target plain b worker enough)
+            else none
+          else none
+      | some (.step op ..) => do
+        let effect ← effect? r op s mem
+        follow r invoke boundary fuel false (path.step h effect)
+      | _ => none
 
 private def run? (r : Reader e p) : Nat → Summarize e p
   | 0, _, _, _ => none
   | depth+1, q, s, m => do
     if let some summary := r.worker q s m then return summary
-    let count := q.decl.locals.length
-    if h : VacantLocals q count then
-      let summary ← walk r (run? r depth) q (q.code.size * (r.trips+1)) 0 (s.enter count) m
-      return summary.enter h
-    none
+    let start ← Segment.start? e p q s m
+    follow r (run? r depth) .returns (q.code.size * (r.trips+1)) false start.path
 
 /-- Inline acyclic adapter calls, stopping at any worker with a proven
     summary. One branch is followed for the entire class of inputs. -/
 def summarize? (r : Reader e p) : Summarize e p := run? r p.procs.length
 
 /-- Check the remainder of a procedure from an explicit local frame. -/
-def from? (r : Reader e p) (q : CheckedProc) (pc : Nat) (s : Template W V) (m : Nat) :=
-  walk r r.summarize? q q.code.size pc s m
+def from? (r : Reader e p) (q : CheckedProc) (pc : Nat) (s : Template W V) (m : Nat) :
+    Option (Summary e p (site e q pc s) m) :=
+  follow r r.summarize? .returns q.code.size false (.here pc s)
+
+/-- With `again`, take at least one instruction before stopping. This
+    checks the full path from a loop head back to that same head. -/
+@[nospecialize] def segment? (r : Reader e p) (q : CheckedProc) (pc stop : Nat) (s : Template W V)
+    (m := 0) (again := false) : Option (Segment e p q (site e q pc s) m stop) :=
+  follow r r.summarize? (.reaches stop) (q.code.size+1) again (.here pc s)
+
+@[nospecialize] def prelude? (r : Reader e p) (q : CheckedProc) (stop : Nat) (args : Template W V) (m := 0) :
+    Option (Segment e p q (entry e q args) m stop) := do
+  let start ← Segment.start? e p q args m
+  follow r r.summarize? (.reaches stop) (q.code.size+1) false start.path
 
 end Reader
 

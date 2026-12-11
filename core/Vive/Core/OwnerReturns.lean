@@ -76,7 +76,7 @@ private theorem received (passed : i ∈ args)
       exact Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp atArg).1 (Nat.le_add_right ..)
     exact .inr ⟨j,List.mem_zipIdx_iff_getElem?.mpr atArg,by rw [header_slot,header_slot,same room]⟩
   · have miss : (SlotTransfer.restored s args returned).size ≤ i := by
-      simpa [SlotTransfer.restored,restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt inside
+      simpa only [SlotTransfer.restored_size] using Nat.le_of_not_gt inside
     left
     simp [header_slot,Array.getElem?_eq_none miss,Array.getElem?_eq_none (Nat.le_of_not_gt inside),tag]
 

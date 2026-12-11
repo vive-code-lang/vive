@@ -1,27 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.SliceIssues.Order
-import ViveProofs.Diagnostics.Instructions
-import Vive.Core.ExclusiveSlices
+import Vive.Core.ExclusiveSlices.Parameters
 
 /-! First rejection of the production adapter discovery at its procedure and instruction index. -/
 namespace ViveProofs.Diagnostics.SliceIssues
 open Vive.Core
 
 open ExclusiveSlices
-open Instructions (visit visit_eq)
 
 abbrev Request (α : Type) := Proc → α → Line → Result α
 
 def marked (f : Request α) (d : Proc) (s : α) (line : Line) := Check.atSource line.location (f d s line)
 def section_ (f : Request α) (s : α) (d : Proc) := d.body.toList.foldlM (marked f d) s
 
-theorem sequence (f : Request α) (ps : List Proc) (start : α) : discover ps start f = ps.foldlM (section_ f) start := by
-  unfold discover
-  simp only [bind_pure]
-  change forIn ps start (visit (fun s d => forIn d.body s (visit (marked f d)))) = _
-  rw [visit_eq]
-  simp only [←Array.forIn_toList,visit_eq]
-  rfl
+theorem sequence (select : Proc → Line → Option β) (apply : Proc → α → β → Result α) :
+    discover ps start select apply = ps.foldlM (section_ (onRequest select apply)) start :=
+  discover_order select apply
 
 def report (location why : String) := s!"{location}: {why}"
 
@@ -42,7 +36,8 @@ structure Issue (f : Request α) (ps : List Proc) (start : α) (msg : String) wh
   rejected : f proc state line = .error cause
   issued : msg = report line.location cause
 
-theorem discover_iff : discover ps start f = .error msg ↔ Nonempty (Issue f ps start msg) := by
+theorem discover_iff : discover ps start select apply = .error msg ↔
+    Nonempty (Issue (onRequest select apply) ps start msg) := by
   rw [sequence]
   constructor
   · intro failed

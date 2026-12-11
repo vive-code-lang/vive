@@ -46,13 +46,31 @@ private theorem nonowning (a : Asset) (ids : List Nat) (vs : List Value) (s : Sl
       rw [set_other _ _ (show i ≠ j from fun eq => apart (eq.symm ▸ hj))]
       exact ready j (.tail _ hj)
 
+@[simp] theorem borrowedPayload?_eq (rs : List Record) (ty : Ty) (tag : Nat) :
+    borrowedPayload? rs ty tag = match layout rs ty with
+      | .choice tags => tags[tag]?
+      | _ => none := by
+  cases ty <;> try rfl
+  case integer d => by_cases h : d = .octet <;> simp [layout,Layout.integer,h,borrowedPayload?]
+  case host k => cases k <;> rfl
+  case named name args =>
+    simp only [layout,borrowedPayload?]
+    cases rs.find? (·.name == name) with
+    | none => rfl
+    | some r =>
+      by_cases host : r.isHostOwned
+      · simp [host]
+      by_cases empty : r.cases = []
+      · simp [host,empty]
+      simp [host,empty,Record.payloadTypes_at]
+
 theorem variants_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : variants rs a op = some e) :
     Handled rs args s m out e := by
   cases op <;> try contradiction
   case caseOf src tag ids shared =>
     cases shared <;> try contradiction
-    simp only [variants] at check
+    simp only [variants,borrowedPayload?_eq] at check
     split at check <;> try contradiction
     rename_i ty kind
     split at check <;> try contradiction

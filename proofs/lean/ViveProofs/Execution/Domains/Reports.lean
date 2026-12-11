@@ -13,6 +13,7 @@ open KeyLower (ports Port)
 open ViveProofs.CoreSyntax.Types (Each each_iff)
 
 def Encodes : Ty → UInt64 → Prop
+  | .fp p,w => ∃ bits : Vive.IEEE.Raw p, w = bits.toNat.toUInt64
   | .integer d,w => Representable d → Encodable d w
   | .boolean,w => w ≤ 1
   | .octet,w => Encodable .octet w
@@ -47,23 +48,31 @@ theorem octet (n : UInt8) : Encodable .octet n.toUInt64 := by
 open FrameOccupancy.Composition (Shaped layout)
 variable {r : Resources}
 
+private theorem scalar_carrier (carried : ObjectCodec.Carrier v w) (got : (s : Slots)[(i : Nat)]! = some v)
+    (read : readScalar s i = .ok n) : w = n := by
+  have live : liveAt s i = .ok v := by simp only [liveAt,←CallInventory.value_eq_join,got]
+  exact Except.ok.inj ((carried.read live).symm.trans read)
+
 theorem encoded (shape : @Shaped r rs (layout rs t) v) (h : Denotes t v) (held : (s : Slots)[(i : Nat)]! = some v)
-    (read : readInteger s (.reg i) = .ok w) : Encodes t w := by
+    (read : readScalar s i = .ok w) : Encodes t w := by
   cases t <;> try trivial
   case word => exact word _
+  case fp p =>
+    cases shape
+    exact ⟨_, (scalar_carrier .fp held read).symm⟩
   case octet =>
     cases shape with
     | octet =>
-      rw [←read_carrier .octet held read]
+      rw [←scalar_carrier .octet held read]
       exact octet _
   case boolean =>
     obtain ⟨word,valid,part⟩ := h.boolean
-    rw [←read_carrier part.carrier held read]
+    rw [←scalar_carrier part.carrier held read]
     exact valid
   case integer d =>
     intro fit
     obtain ⟨n,ok,part⟩ := h.integer fit
-    rw [←read_carrier part.carrier held read]
+    rw [←scalar_carrier part.carrier held read]
     simp only [Encodable,IntRep.decode_intWord d.rep n (range_of_contains fit ok),true_and]
     simpa [IntDomain.contains] using ok
 

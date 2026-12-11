@@ -31,72 +31,40 @@ structure Authorized (p : Checked) (trusted : List String) : Prop where
   storage : StorageGrants trusted p
   leaves : ∀ q ∈ p.procs, LeafGrants trusted q
 
-private theorem each (f : α → Unit → Result (ForInStep Unit)) (xs : List α) (P : α → Prop)
-    (step : ∀ x z, f x () = .ok z ↔ P x ∧ z = .yield ()) :
-    forIn xs () f = .ok () ↔ ∀ x ∈ xs, P x := by
-  induction xs with
-  | nil => simp [pure, Except.pure]
-  | cons x xs ih =>
-    rw [List.forIn_cons]
-    cases e : f x () with
-    | error msg =>
-      have no : ¬ P x := by
-        intro ok
-        have h := (step x (.yield ())).mpr ⟨ok, rfl⟩
-        rw [e] at h
-        cases h
-      simp [no, bind, Except.bind]
-    | ok z =>
-      obtain ⟨yes, rfl⟩ := (step x z).mp e
-      simpa [yes, bind, Except.bind] using ih
+private theorem leaf_iff (q : CheckedProc) (trusted : List String) :
+    NativeOrigins.leaf? trusted.contains q = none ↔ LeafGrants trusted q := by
+  cases k : q.decl.nativeLeaf with
+  | none => simp [NativeOrigins.leaf?, LeafGrants, k]
+  | some leaf => cases leaf <;> simp [NativeOrigins.leaf?, LeafGrants, CheckedProc.providerGrants, k]
+
+private theorem hook_iff (s : Record × StorageProvider) (trusted : List String) :
+    NativeOrigins.storage? trusted.contains s = none ↔
+      (s.2.callee? = none → s.1.origin ∈ trusted) := by
+  cases h : s.2.callee? <;> simp [NativeOrigins.storage?, h]
+
+theorem storageProviders_iff (p : Checked) (trusted : List String) :
+    StorageGrants trusted p ↔ ∃ storage, p.storageProviders = .ok storage ∧
+      ∀ pair ∈ storage, pair.2.callee? = none → pair.1.origin ∈ trusted := by
+  unfold StorageGrants Checked.storageProviders
+  cases StorageProvider.required? p.records <;> simp [pure, Except.pure]
 
 private theorem andThen (u v : Result Unit) :
     (u >>= fun _ => v) = .ok () ↔ u = .ok () ∧ v = .ok () := by
   cases u <;> simp [bind, Except.bind]
 
-private theorem grants (trusted needs : List String) :
-    needs.find? (fun x => !decide (x ∈ trusted)) = none ↔ ∀ grant ∈ needs, grant ∈ trusted := by simp
-
-theorem nativeOrigins_iff (trusted : List String) (p : Checked) :
-    checkNativeOrigins p trusted = .ok () ↔
-      StorageGrants trusted p ∧ ∀ q ∈ p.procs, LeafGrants trusted q := by
-  unfold checkNativeOrigins Checked.storageProviders
-  cases h : StorageProvider.required? p.records <;>
-    simp only [StorageGrants, h, reduceCtorEq, false_implies, implies_true, true_and,
-      Option.some.injEq, forall_eq', List.forIn_nil, pure_bind]
-  case' some select =>
-    rw [except_bind_ok_iff, ← exists_and_right]
-    apply exists_congr
-    intro pairs
-    rw [andThen, and_assoc]
-    refine and_congr Iff.rfl (and_congr ?_ ?_)
-    · apply each
-      intro pair z
-      cases worker : pair.2.callee? <;> by_cases h : pair.1.origin ∈ trusted <;>
-        simp [worker,h,pure,Except.pure,bind,Except.bind,eq_comm]
-  all_goals
-    rw [andThen]
-    simp only [pure, Except.pure, and_true]
-    apply each
-    intro q z
-    simp only [LeafGrants]
-    cases k : q.decl.nativeLeaf with
-    | none => simp [CheckedProc.providerGrants, k, pure, Except.pure, bind, Except.bind, eq_comm]
-    | some leaf =>
-      cases leaf <;> simp only [CheckedProc.providerGrants, k]
-      case linked worker =>
-        rw [← grants]
-        simp only [List.contains_eq_mem]
-        cases worker.grants.find? (fun x => !decide (x ∈ trusted)) <;>
-          simp [pure, Except.pure, bind, Except.bind, eq_comm]
-      case' assembly => by_cases has : "asm:" ++ q.decl.origin ∈ trusted
-      case' region => by_cases has : "region:" ++ q.decl.origin ∈ trusted
-      case' ambient => by_cases has : q.decl.origin ∈ trusted
-      all_goals simp [*, pure, Except.pure, bind, Except.bind, eq_comm]
-
 theorem authorized_iff (p : Checked) (trusted : List String) :
-    Authorized p trusted ↔ checkForeignOrigins p trusted = .ok () ∧ checkNativeOrigins p trusted = .ok () := by
-  rw [checkForeignOrigins_iff, nativeOrigins_iff]
-  exact ⟨fun h => ⟨h.foreign, h.storage, h.leaves⟩,fun ⟨f,a,l⟩ => ⟨f,a,l⟩⟩
+    Authorized p trusted ↔ checkNativeOrigins p trusted = .ok () := by
+  change Authorized p trusted ↔ (checkForeignOrigins p trusted >>= fun _ =>
+    p.storageProviders >>= fun storage =>
+    NativeOrigins.check storage (NativeOrigins.storage? trusted.contains) >>= fun _ =>
+    NativeOrigins.check p.procs (NativeOrigins.leaf? trusted.contains)) = .ok ()
+  rw [andThen, checkForeignOrigins_iff, except_bind_ok_iff]
+  simp only [andThen, NativeOrigins.check_iff, hook_iff, leaf_iff]
+  constructor
+  · rintro ⟨foreign, storage, leaves⟩
+    obtain ⟨providers, read, held⟩ := (storageProviders_iff p trusted).mp storage
+    exact ⟨foreign, providers, read, held, leaves⟩
+  · rintro ⟨foreign, providers, read, held, leaves⟩
+    exact ⟨foreign, (storageProviders_iff p trusted).mpr ⟨providers, read, held⟩, leaves⟩
 
 end ViveProofs.Exports

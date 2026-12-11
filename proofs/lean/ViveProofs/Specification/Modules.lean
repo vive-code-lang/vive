@@ -222,7 +222,7 @@ theorem ClientModuleCertificate.lookup (c : ClientModuleCertificate s) (mem : q 
     sourceProgram verdict, including rows for private helpers. -/
 theorem ModuleCertificate.programVerdict (c : ModuleCertificate files configure)
     (done : Coverage.inventory c.input (Coverage.ownedByFile files.texts.head!.1)
-      (.standalone (some files)) = .ok output)
+      (.standalone (some (.of files))) = .ok output)
     (at_ : (Coverage.inventoryEntries c.input (Coverage.ownedByFile files.texts.head!.1))[i]? = some q) :
     Coverage.programVerdict? output i = some (.string "proved") := by
   have mem : q.decl.name ∈ c.roots := List.mem_map_of_mem (f := fun q : CheckedProc => q.decl.name)
