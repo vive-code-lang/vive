@@ -4,6 +4,7 @@ import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from functools import cache
 import os
 from pathlib import Path
 import re
@@ -14,7 +15,7 @@ import tempfile
 from uuid import uuid4
 
 from native_artifacts import bind_rust
-from native_build_inputs import locked, publish_if_changed, replace_if_changed
+from native_build_inputs import locked, publish_if_changed, replace_if_changed, stamp
 from native_objects import assemble_archive, build_rust_tool, compile_object
 
 CORE = Path(__file__).resolve().parents[1]
@@ -58,7 +59,12 @@ mod target_views {{
 """
 
 
-def emit_sources(entries, directory, library, native, host, members, reuse):
+def map_batch(pool, action, items):
+    apply = map if len(items) == 1 else pool.map
+    return apply(action, items)
+
+
+def emit_sources(pool, entries, directory, library, native, host, members, reuse):
     """Emit one checked C implementation and Rust interface per exported root."""
     options = [*(["--host", host] if host else []), *(["--members", members] if members else [])]
     groups = defaultdict(list)
@@ -77,17 +83,20 @@ def emit_sources(entries, directory, library, native, host, members, reuse):
             subprocess.run([native, "bind-rust", *options, source, out, *pairs], check=True)
         return [(out / (symbol + ".c"), path) for _, symbol, path in roots]
 
-    with ThreadPoolExecutor() as pool:
-        return [root for batch in pool.map(emit, groups.items()) for root in batch]
+    return [root for batch in map_batch(pool, emit, groups.items()) for root in batch]
 
 
-def compile_workers(roots, cc, flags):
-    def compile_unit(source):
+def compile_workers(pool, roots, cc, flags):
+    # Workers share the compiler and runtime headers. Refresh their stamps for each build.
+    lookup = cache(stamp)
+
+    def compile_unit(root):
+        source, _ = root
         obj = source.with_suffix(".o")
-        compile_object(source, obj, cc, flags)
+        compile_object(source, obj, cc, flags, lookup=lookup)
         return obj
-    with ThreadPoolExecutor() as pool:
-        return list(pool.map(compile_unit, (source for source, _ in roots)))
+
+    return list(map_batch(pool, compile_unit, roots))
 
 
 def build(entries, libraries, library, native=NATIVE, cc=None, cflags=(), goal=None, host=None, target=None, members=None):
@@ -100,10 +109,10 @@ def build(entries, libraries, library, native=NATIVE, cc=None, cflags=(), goal=N
     archive = libraries / f"lib{library}.a"
     libraries.mkdir(parents=True, exist_ok=True)
     lock = locked(archive) if named else nullcontext()
-    with lock, tempfile.TemporaryDirectory(dir=libraries, prefix=".build-") as tmp:
+    with lock, tempfile.TemporaryDirectory(dir=libraries, prefix=".build-") as tmp, ThreadPoolExecutor() as pool:
         out = Path(tmp)
         units = libraries / ".vive" / library if named else out
-        roots = emit_sources(entries, units, library, native, host, members, named)
+        roots = emit_sources(pool, entries, units, library, native, host, members, named)
         if members:
             cflags = [*cflags, *member_flags(libraries, library, target, out)]
         cc = cc or os.environ.get("CC", "clang")
@@ -118,7 +127,7 @@ def build(entries, libraries, library, native=NATIVE, cc=None, cflags=(), goal=N
             modules[path] = source.replace('unsafe extern "C-unwind" {',
                 f'#[link(name = "{library}", kind = "static")]\nunsafe extern "C-unwind" {{')
 
-        objects = compile_workers(roots, cc, flags)
+        objects = compile_workers(pool, roots, cc, flags)
         # Scratch exports discard the object and archive receipts with the staging directory.
         assemble_archive(archive if named else out / archive.name, objects)
         if not named:
