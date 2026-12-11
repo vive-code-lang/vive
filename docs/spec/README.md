@@ -47,7 +47,7 @@ The full `make spec-check` also [checks retained research receipts](../../script
 
 ### Run executable cases
 
-Install the [Core toolchain](../../core/README.md#try-it) and the C and Rust compilers for the selected host. The Core harness builds its Lake targets. It writes a JSON report to `VIVE_SPEC_RESULTS`.
+Install the [Core toolchain](../../core/README.md#try-it) and the C and Rust compilers for the selected host. The [Core harness](../../scripts/spec_conformance.py) builds its Lake targets. It writes a JSON report to `VIVE_SPEC_RESULTS`.
 
 ```sh
 export VIVE_SPEC_RESULTS=$(mktemp -d)
