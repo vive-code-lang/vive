@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Projection.Contribution
 namespace ViveProofs.Parser.Family.Projection
 open Vive.Source (tokens)
 open Vive.Surface.Frame Vive.Surface.Frame.CodeProjection
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok of_mapError)
 
 abbrev Layout := Option (List String)
 
@@ -144,10 +144,6 @@ private theorem advanced {books : Prefix} (h : books.advance path previous = .ok
   cases h
   rfl
 
-private theorem mapped {e : Except String α} (h : e.mapError f = .ok x) : e = .ok x := by
-  cases e <;> simp [Except.mapError] at h ⊢
-  exact h
-
 theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .ok out) :
     Expansion path lines pos previous fs books out.books out.next out.rows.toList := by
   let layout := layoutAt lines pos
@@ -197,7 +193,7 @@ theorem expanded (h : CodeProjection.expand path lines pos previous books fs = .
     apply done
     simp only [Intro,lookup,↓reduceIte]
     refine ⟨labels,Lookup.expand_iff.mp ?_,rfl⟩
-    exact mapped ok
+    exact of_mapError ok
   next plain =>
     cases h
     apply done
