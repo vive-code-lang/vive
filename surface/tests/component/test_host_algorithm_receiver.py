@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.ordering_fixture import provider_interface
+
 e = import_module('surface.tests.host-ordering.algorithm.evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_algorithm')
 PLAN, OLD, BEHAVIOR = e.contracts()
@@ -18,14 +20,7 @@ OBJECTS = {name: format(i + 3, '040x') for i, name in enumerate(e.DEPENDENCIES)}
 
 
 def interface(item=None):
-    result = dict(nominals=[dict(name=row['name'], params=[], resource=False, hostOwned=False, anchor=None,
-                  constructible=True, hostView=True, fields=[dict(name=f['name'], ty=deepcopy(f['type'])) for f in row['fields']])
-                  for row in OLD['host_schema']], procedures=[dict(name='ordering_host')])
-    for name, inputs in e.SIGNATURES.items():
-        formals = [dict(name=n, ty={'kind': 'word'} if kind == 'word' else {'kind': 'host-record', 'name': kind},
-                        entry=True, ok=True, err=True, valueInput=True, loanFrom=None) for n, kind in inputs]
-        formals.append(dict(name='result', ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None))
-        result['procedures'].append(dict(name=name, params=[], keyParams=[], orderParams=[], formals=formals))
+    result = provider_interface(OLD['host_schema'])
     if item:
         result['procedures'].append(dict(name='surface_export', params=[], keyParams=[], orderParams=[], formals=[
             dict(name='order', ty={'kind': 'host-record', 'name': 'Order'}, entry=True, ok=True, err=True, valueInput=True, loanFrom=None),
