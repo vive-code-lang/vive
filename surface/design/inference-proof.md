@@ -121,6 +121,11 @@ order of bodies in the same prepared signature environment. The
 static equation proof is a specialization of the guarded proof.
 [Source clauses](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Clauses.lean) · [Expression profile](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Term.lean) · [Worklist](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Agenda.lean) · [Installed signatures](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Installed.lean)
 
+A direct return can use a name shared by an ordinary declaration
+and an outcome tag. [`returned_tag_waits`](../../proofs/lean/ViveProofs/Inference/Discovery/Script.lean)
+covers one scan step outside the unambiguous profile. For an unresolved
+result, the scan observes the shared slot without assigning a type.
+
 `Conditional.ground_obtains` gives a criterion in terms of
 individual assignments once the source gives each receiver an
 anchor. An anchor can arrive across any chain of ordinary
