@@ -13,6 +13,12 @@ SOURCE = Path(__file__).with_suffix('.vive')
 CASES = [(0, 7), (32, 2), (225, 13), (15, 2**64 - 15)]
 
 
+def check_framed(path, name):
+    report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
+    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+    assert proof['status'] == 'proved', proof['firstUnsupported']
+
+
 def run_cases(path, name, work, cases=CASES):
     unit = work / (name + '.c')
     with unit.open('w') as dest:
@@ -84,9 +90,7 @@ fn measured n -> out
 """)
     for name, success in [('named', 16), ('measured', 82)]:
         run_cases(path, name, work, [(0, 9), (4, success)])
-        report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
-        proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-        assert proof['status'] == 'proved', proof['firstUnsupported']
+        check_framed(path, name)
 
 
 def imported_split(work):
@@ -501,6 +505,10 @@ def main():
                           'proc client in val x:word out?:word ok = out err =\n'
                           '  call tagged x out ?\n  return ok\nend\n')
         run_cases(frame, 'rotate', work, [(1, 2), (1 << 63, 1)])
+        run_cases(frame, 'rebound', work, [(0, 0), (3, 6)])
+        check_framed(frame, 'rebound')
+        run_cases(frame, 'staged', work, [(9, 12 << 8 | 9), (256, 11 << 8 | 12)])
+        check_framed(frame, 'staged')
         run_cases(frame, 'tagged', work)
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
@@ -514,9 +522,7 @@ def main():
             ('positions', [(0, 141), (7, 841)]),
         ]:
             run_cases(live, name, work, cases)
-            report = subprocess.check_output([BIN/'vive', 'coverage', live, name])
-            proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-            assert proof['status'] == 'proved', proof['firstUnsupported']
+            check_framed(live, name)
         edit_origins(work)
         forwarded_values(work)
         converted_calls(work)

@@ -313,7 +313,7 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
            | "[", "]" | "[", frame-word, { ",", frame-word }, "]" | "[", frame-window, "]" ;
 frame-type-arguments = "<", frame-word, { ",", frame-word }, ">" ;
 frame-block = "{", { frame-statement }, "}" ;
-frame-statement = logical-statement | frame-local | frame-exit | frame-conditional | frame-guard | "while", logical-value, frame-block
+frame-statement = logical-statement | frame-exit | frame-conditional | frame-guard | "while", logical-value, frame-block
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block
                 | CORE-NAME, ":=", logical-value, ";" | frame-operation ;
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
@@ -546,8 +546,6 @@ logical-label = code-number | CORE-NAME ;
 place-bindings = "(", case-fields, ")" ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
-frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
-frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", logical-value ] ;
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
 frame-output = [ CORE-NAME, "=" ], ( logical-value | "move", "(", CORE-NAME, ")" ) ;

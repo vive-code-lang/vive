@@ -15,7 +15,7 @@ proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
 }
 
 proc tagged(val x:word, out?:word) ok(=, out) err(=) {
-  let box:Box<word>, item:word, key:ref<word>, low:word, high:word;
+  let box:Box<word>, item:word, key:ref<word>, low high:word;
   pack(box, x);
   invoke take_payload<word>(box, item) else clean;
   ref.local(key, item);
@@ -51,4 +51,24 @@ refused:
 
 proc rotate(val x:word, out?:word) ok(=, out) err(=) {
   return ok(out = (x <<% 65) | (x >>% 127));
+}
+
+proc rebound(val n:word, out?:word) ok(=, out) err(=) {
+  a b:word := n;
+  if n {
+    a:word := a +% 1;
+    a = b = a +% 1;
+  }
+  return ok(a ^ b);
+}
+
+private proc advance_pair(a:u8, b:u8, val n:word) ok(=) err(=) {
+  return ok(a = b, b = u8(n)?);
+}
+
+fn staged(n:word) -> result:word {
+  let a:u8 = 11, b:u8 = 12;
+  invoke advance_pair(a,b,n) -> done, done;
+done:
+  return word(a) <<% 8 | word(b);
 }
