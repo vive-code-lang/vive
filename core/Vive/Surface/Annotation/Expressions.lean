@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Core.ByteLayout
 import Vive.Surface.Annotation.Calls
 import Vive.Surface.Types.Cases
@@ -79,7 +80,7 @@ def bindings (ctx : Locals) (ns : Array Token) (fields : Array Ty) : Locals :=
 
 def Binds (c : Context) (ns : Array Token) (fields : Array Ty) : Prop :=
   ns.size = fields.size ∧
-    (ns.zip fields).all (fun (x,t) => x.text == "_" || c.fn.bindings[x.toSite.key]? == some t)
+    Analysis.Zipped.allArray ns fields (fun x t => x.text == "_" || c.fn.bindings[x.toSite.key]? == some t)
 
 instance : Decidable (Binds c ns fields) := by unfold Binds; infer_instance
 

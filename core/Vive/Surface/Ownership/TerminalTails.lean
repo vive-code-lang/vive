@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Lean.Data.Json
 import Vive.Surface.Lexer
 import Vive.Surface.Ownership.Model
@@ -48,7 +49,7 @@ private partial def sameReturn (c : Context) (a b : Expr) : Bool := Id.run do
     return op.text == op'.text && sameReturn c l l' && sameReturn c r r'
   | .call _ vs,.call _ ws =>
     return x.call.isSome && x.call == y.call && vs.size == ws.size &&
-      (vs.zip ws).all fun (v,w) => sameReturn c v w
+      Analysis.Zipped.allArray vs ws (sameReturn c)
   | _,_ => return false
 
 private structure Tail where
