@@ -198,6 +198,12 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
         if next != some (pc+1) then args.drops.push {location := loc, content := ["jump",label]} else args.drops
       | none => args.drops
 
+/-- Name and window lookup uses only the indexed slots. -/
+@[inline] def Frames.actual (f : Frames visible) (b : Builder) :=
+  let scope := if b.slots.size == b.originalArity then f.scope
+               else OperandScope.fromNames visible b.slots b.positions
+  scope.callActual
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) (frames : Frames visible := .ofProc visible) : Result Builder := do
@@ -206,24 +212,15 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   let callee ← scope.resolveCall d.layoutSite name
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
   let (b,boundNames) ← bindNames p.records d visible callee line b tokens
-  let frame := b.frame visible
-  let actualScope := frames.scope b
-  let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (actual,pos) => do
-    let some n := actual | return .discard
-    let (i,w) ← actualScope.callActual n pos
+  let actual := frames.actual b
+  let operands : List Operand ← boundNames.toList.zipIdx.mapM fun (word,pos) => do
+    let some n := word | return .discard
+    let (i,w) ← actual n pos
     return .place n i w
-  let read := Ordinals.ofArray frame actualScope.slots (by
-    simp only [actualScope, Frames.scope_eq, frame, OperandScope.ofProc])
-  let types ← callTypes callee frame spelled (operands.map Operand.actual?) methods read
-  let size := b.slots.size
+  let types ← callTypes callee (frames.read b) spelled (operands.map Operand.actual?) methods
   let args ← materializeArgs p.records callee name types line pc edge b operands
   let b ← args.rebindResults tokens matchResults
-  let final := if b.slots.size == size then frame else b.frame visible
-  let ordinals : Ordinals final :=
-    if h : b.slots.size == size then (show frame = final by simp [final,h]) ▸ read
-    else .ofArray final (frames.scope b).slots (by
-      simp [final,h,Frames.scope_eq,OperandScope.ofProc])
-  let op ← resolveCall p methods final callee types args.actuals.toList ordinals
+  let op ← resolveCall p methods (frames.read b) callee types args.actuals.toList
   let cleanup := args.cleanup d pc edge line.location
   let emitted := if !cleanup.isEmpty then edge.insertOnSuccess else edge
   let atCall := b.lines.size + b.before.size

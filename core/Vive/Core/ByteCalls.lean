@@ -60,7 +60,7 @@ theorem callArguments_slots {indices : List Nat} {formals : List Slot} (bindings
     The caller supplies the existing typed, compatible loans. `callArguments_slots`
     supplies the positional equality for the list produced by the compiler. -/
 theorem checked_call_loans (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
-    (slots : args.map Prod.fst = indices) (checked : checkCallArgs d indices args = .ok ())
+    (slots : args.map Prod.fst = indices) (checked : checkCallArgs (.ofProc d) indices args = .ok ())
     (frame : Nat → View)
     (typed : ∀ i, d.slots[i]!.ty.isByteView = true → d.slots[i]!.ty = byteTy (frame i).mode)
     (parents : ∀ i j, i ≠ j → d.slots[i]!.ty.isByteView = true → d.slots[j]!.ty.isByteView = true →
@@ -96,7 +96,7 @@ theorem checked_join_loans (s : Parallel.Site) (d : Proc) (frame : Nat → View)
     (parents : ∀ i j, i ≠ j → d.slots[i]!.ty.isByteView = true → d.slots[j]!.ty.isByteView = true →
       (frame i).loan.compatible (frame j).loan)
     {left right : List (Nat × Ty)} (ls : left.map Prod.fst = s.left.slots) (rs : right.map Prod.fst = s.right.slots)
-    (lc : checkCallArgs d s.left.slots left = .ok ()) (rc : checkCallArgs d s.right.slots right = .ok ())
+    (lc : checkCallArgs (.ofProc d) s.left.slots left = .ok ()) (rc : checkCallArgs (.ofProc d) s.right.slots right = .ok ())
     (la : a ∈ left) (rb : b ∈ right) (lx : a.2 = byteTy x) (ry : b.2 = byteTy y) :
     (callLoan frame a.1 x).compatible (callLoan frame b.1 y) := by
   have l := (checked_call_loans d _ _ ls lc frame typed parents).1 a la x lx

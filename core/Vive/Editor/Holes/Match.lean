@@ -159,7 +159,7 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
     indices := indices.push i
   let ts ← (Check.inferredCallTypes q.decl.name q.decl.params types).toOption
   let actuals := indices.toList.map fun i => (i,none)
-  let op ← (Check.resolveCall ctx.src ctx.program.checked.methods f.body q.decl ts actuals).toOption
+  let op ← (Check.resolveCall ctx.src ctx.program.checked.methods (.indexed f.body slots) q.decl ts actuals).toOption
   if f.held.used then guard (!ctx.effects.faults.names.contains q.decl.name)
   let (yes,no) ← (f.transfer ctx op).toOption
   let mut yes := yes

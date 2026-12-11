@@ -103,7 +103,7 @@ theorem call_disjoint_bytes (program : Checked) (policy : RunPolicy) (f : Machin
     formal that needs exclusive transfer. The resolved type can be generic. -/
 theorem plain_once {indices : List Nat} {formals : List Slot} (bindings : List (String × Ty))
     (arity : indices.length = formals.length)
-    (admitted : checkCallArgs d indices (callArguments indices formals bindings) = .ok ())
+    (admitted : checkCallArgs (.ofProc d) indices (callArguments indices formals bindings) = .ok ())
     (parameter : (i, formal) ∈ callArguments indices formals bindings)
     (linear : formal.requiresUniqueActual = true) : indices.count i = 1 := by
   have valid := (checkCallArg_admitted (checkCallArgs_member admitted _ parameter)).1
@@ -131,7 +131,7 @@ private theorem window_slots {actuals : List (Nat × Option CallWindow)} {formal
 theorem window_once {actuals : List (Nat × Option CallWindow)} {formals : List Slot}
     (bindings : List (String × Ty)) (arity : actuals.length = formals.length)
     (resolved : typed = actuals.zipWith (fun (i,w) (f : Slot) => ⟨i, f.ty.subst bindings, w⟩) formals)
-    (admitted : checkWindowArgs d typed = .ok ()) (parameter : a ∈ typed)
+    (admitted : checkWindowArgs (.ofProc d) typed = .ok ()) (parameter : a ∈ typed)
     (scalar : a.formal.isScalar = false) (view : a.formal.isByteView = false) :
     (actuals.map Prod.fst).count a.slot = 1 := by
   rw [← window_slots bindings arity, ← resolved]

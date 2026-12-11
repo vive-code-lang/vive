@@ -3,7 +3,7 @@ import Vive.Core.Check.Arguments
 import Vive.Core.Check.CallTyping.Windows
 
 /-! Argument checks establish each slot's permissions and preserve position roots.
-    Indexed and direct slot reads give the same call decisions. -/
+    Indexed multiplicity checks preserve refusal order. -/
 namespace Vive.Core
 
 open Check
@@ -11,10 +11,10 @@ open Check
 /-- The concrete invocation checker grants only the formal's permission, and
     an owning or exclusive whole-view formal cannot share a repeated actual. -/
 theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
-    (ok : checkCallArg d indices i formal = .ok ()) :
+    (ok : checkCallArg (.ofProc d) indices i formal = .ok ()) :
     (formal.requiresUniqueActual && indices.count i > 1) = false ∧
     formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, Ordinals.direct, slotAt_eq] at ok
+  simp only [checkCallArg, checkCallType, Caller.ofProc, slotAt_eq] at ok
   split at ok
   · cases ok
   · split at ok
@@ -35,9 +35,8 @@ private theorem multiplicities_count (indices : List Nat) (i : Nat) :
     · simp [Std.HashMap.getD_alter,same,ih]
 
 /-- The indexed checker returns the first refusal in declaration order. -/
-theorem checkCallArgs_eq (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
-    (read : Ordinals d) :
-    checkCallArgs d indices args read = args.forM fun (i,t) => checkCallArg d indices i t read := by
+theorem checkCallArgs_eq (d : Caller) (indices : List Nat) (args : List (Nat × Ty)) :
+    checkCallArgs d indices args = args.forM fun (i,t) => checkCallArg d indices i t := by
   induction args with
   | nil => rfl
   | cons arg rest ih =>
@@ -49,7 +48,7 @@ theorem checkCallArgs_eq (d : Proc) (indices : List Nat) (args : List (Nat × Ty
       rfl
 
 /-- Every argument in a checked call satisfied the actual slot check. -/
-theorem checkCallArgs_member {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
+theorem checkCallArgs_member {d : Caller} {indices : List Nat} {args : List (Nat × Ty)}
     (ok : checkCallArgs d indices args = .ok ()) :
     ∀ a ∈ args, checkCallArg d indices a.1 a.2 = .ok () := by
   rw [checkCallArgs_eq] at ok
@@ -69,7 +68,7 @@ theorem checkCallArgs_member {d : Proc} {indices : List Nat} {args : List (Nat �
     and the argument list uses its slot exactly once. Its field layout is irrelevant. -/
 theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
     {i : Nat} {name : String} {params : List Ty} (slots : args.map Prod.fst = indices)
-    (ok : checkCallArgs d indices args = .ok ()) (member : (i, .named name params) ∈ args) :
+    (ok : checkCallArgs (.ofProc d) indices args = .ok ()) (member : (i, .named name params) ∈ args) :
     d.slots[i]!.ty = .named name params ∧ indices.count i = 1 := by
   obtain ⟨unique, matchesTy⟩ := checkCallArg_admitted (checkCallArgs_member ok _ member)
   have atMost : indices.count i ≤ 1 := by simpa [Ty.requiresUniqueActual] using unique
@@ -126,14 +125,14 @@ theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat}
     List.any_eq_true.mpr ⟨w, hw, by simp [equal, atRoot, held]⟩
   simp [checkPositionWindows, Proc.projectsPosition_eq, conflict] at ok
 
-theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
+theorem checkWindowArgs_pairs {d : Caller} {args : List WindowActual}
     (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
   cases h : WindowSeparation.conflict args with
   | none => exact WindowSeparation.separated h
   | some clash => simp [checkWindowArgs,h,bind,Except.bind] at ok
 
 /-- An owning or reference actual stays unique even in a windowed call. -/
-theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}
+theorem checkWindowArgs_distinct {d : Caller} {args : List WindowActual} {a b : WindowActual}
     (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args)
     (other : a.formal.isByteView = false ∨ b.formal.isByteView = false)
     (nonScalar : a.formal.isScalar = false ∨ b.formal.isScalar = false) : a.slot ≠ b.slot := by
@@ -141,11 +140,5 @@ theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : Wi
   have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
   rcases other with h | h <;> rcases nonScalar with n | n <;>
     simp [WindowActual.compatible, same, h, n] at allowed
-
-theorem Check.resolveCall_direct (read : Ordinals d) :
-    resolveCall p m d f ts xs read = resolveCall p m d f ts xs := by rw [read.eq_direct]
-
-theorem Check.callTypes_direct (read : Ordinals d) :
-    callTypes f d ts xs m read = callTypes f d ts xs m := by rw [read.eq_direct]
 
 end Vive.Core

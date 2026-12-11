@@ -85,8 +85,8 @@ def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
   return elem
 
 /-- Check a single slot against the permission of a call formal. -/
-def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) (read : Ordinals d := .direct d) : Result Unit :=
-  let slot := read.val i
+def Check.checkCallType (d : Caller) (i : Nat) (formal : Ty) : Result Unit :=
+  let slot := d.slot i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
 
 end Vive.Core

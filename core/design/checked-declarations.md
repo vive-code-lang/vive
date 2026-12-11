@@ -106,12 +106,16 @@ The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
-Type inference and permission checks then read the current slot array
-by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
-show that these reads give the same types and call decisions as a
-direct lookup in the declaration. For a whole-slot call the checker counts
+The argument checker reads the caller's type parameters, lexical owner
+and slot array directly. A call with explicit operands skips the list of
+implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaboration/CallStages.lean)
+show that name, window and ordinal lookup agree with rebuilding the
+declaration from the current frame.
+
+For a whole-slot call the checker counts
 an actual directly when only one formal needs a unique slot. It builds a
-count table only when several formals need uniqueness. `checkCallArgs_eq`
+count table only when several formals need uniqueness.
+[`checkCallArgs_eq`](../Vive/Core/Check/CallTyping/Arguments.lean)
 proves that either path returns the same first error as individual checks in
 declaration order. The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
