@@ -349,6 +349,11 @@ def emit (site : Site) (words : List String) : Compile Unit := do
     if let some label ← failureTarget then return ← append site (.ofWords (words.dropLast ++ ["else",label]))
   append site (.ofWords words)
 
+/-- The binary form groups joined refusals and untouched launch refusal.
+    Core still checks the complete incoming frame on each of these edges. -/
+def emitBranch (site : Site) (words : List String) (yes no : String) : Compile Unit :=
+  emit site (words ++ ["->",yes,no] ++ (if words.head? == some "parallel" then [no,no,no] else []))
+
 def State.isScalar (st : State) (ty : String) : Bool :=
   st.shapes.isScalar ty (st.logical.bind (·.floatParam))
 

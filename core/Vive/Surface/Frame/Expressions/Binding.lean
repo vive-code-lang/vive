@@ -62,15 +62,22 @@ def expressionCall? (expr : Expr) (scalar := true) : Compile (Option ResolvedCal
 def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   let ⟨t,args,callee⟩ := call
   let inputs := callee.inputs
-  let args ← if args.any rangeArgument then do
-    unless callee.logical do problem t "forwarded expression inputs require a logical signature"
-    let s ← get
-    let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
-    let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
-    pure expanded.toArray
-  else if args.size < inputs.length then
-    pure (args ++ (callee.defaultInputs t.toSite args.size).toArray)
-  else pure args
+  let form := argumentForm args id
+  if !(form matches .positional) && !callee.logical then
+    problem t "named or forwarded expression inputs require a logical signature"
+  let args ← match form with
+    | .positional =>
+      if args.size < inputs.length then pure (args ++ (callee.defaultInputs t.toSite args.size).toArray)
+      else pure args
+    | .named =>
+      match callee.namedInputs t.toSite inputs args.toList id (fun _ e => e) id with
+      | .ok xs => pure xs.toArray
+      | .error why => problem t why
+    | .forwarded => do
+      let s ← get
+      let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
+      let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
+      pure expanded.toArray
   unless inputs.length == args.size do
     if let some values := callee.frame.logical.bind (·.defaults?) then
       problem t s!"{t.text} expects {inputs.length - values.length} to {inputs.length} inputs"

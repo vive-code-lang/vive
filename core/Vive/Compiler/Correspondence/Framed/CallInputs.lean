@@ -149,9 +149,13 @@ def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCa
     (fun i term => {i with term}) Input.fromPlace key mode lookup
 
 def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  if c.inputGroups.widths.isEmpty then return given
+  let form := Surface.Frame.argumentForm given Input.term
+  if form matches .positional then return given
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
+  if form matches .named then
+    return ← c.signature.namedInputs c.target.toSite fields given Input.term
+      (fun a term => {a with term}) (fun e => Input.fromPlace e "")
   Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode c.lookup
 
 def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do

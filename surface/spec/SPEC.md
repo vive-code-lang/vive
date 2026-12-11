@@ -762,6 +762,15 @@ value and an initialized `high` retains its previous value. A written
 destination list supplies all the bindings, including when the call
 also forwards inputs. [Result bindings](../../core/tests/integration/source_forms/logical_calls.py)
 
+In a logical expression call without a range, a positional prefix can be
+followed by named inputs in declaration order. This is the same rule as
+for a record constructor. Supply each required input, give each name
+once and keep explicit modes such as `dst: edit row`. Only a declared
+default can fill an omitted position. For a procedure with inputs
+`(seed:word, fee:word=7, scale:word=2)`, `price(seed, scale: 5)?` supplies
+7 for `fee` even when the caller has a visible `fee`. A method receiver
+supplies the first input. [Operand order](../../proofs/lean/ViveProofs/Parser/Arguments/Order.lean)
+
 Named operands immediately after a range override individual positions. In `request(.., count: limit)?`, the `count` input comes from `limit`. In `Row(1, ..bounds, middle: value, 2)`, the first and last positional operands select the ends of the record. The range fills the fields between them by name from `bounds`, using `value` for `middle`. Each named position must belong to the range and appear once, in declaration order. The source can omit the overridden field. Explicit operands keep their usual modes and evaluate once at their position. This rule also applies to constructor literals, as in `Row(..0, count: width)`. [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
 
 A logical call may repeat a scalar literal. In `port.read(1, ..0, count: n, 2)?`, the receiver and the first and last positional inputs bind as usual. Each intervening input takes the literal `0` except `count`, which takes `n`. Each copy of the literal is typed as if written at that position. For a `val` or `take` input, `..0` may initialize a fresh value using the same type evidence and initialization rules as a typed place. An earlier fresh owner is dropped if a later input refuses before the call. A fill cannot edit or move an existing place. Use a named operand with its mode for that position. [Executable cases](../../core/tests/integration/source_forms/logical_calls.py)
