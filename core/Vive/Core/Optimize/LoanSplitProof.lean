@@ -129,7 +129,7 @@ private theorem opened (raw : runOp policy before m (.openWindow win) = .ok out)
     intro w hit
     rcases (ByteOrigin.Present.here hit).set with ⟨_,here⟩ | ⟨bad,_⟩
     · cases here.view
-      exact ⟨v,ByteOrigin.readView read,ByteView.window_within range⟩
+      exact ⟨v,readByteView_iff.mp read,ByteView.window_within range⟩
     · contradiction
   · contradiction
 

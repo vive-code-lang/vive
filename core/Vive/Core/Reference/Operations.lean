@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.CallFrame
+import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Primitive.Eval
 
 /-! Reference operations and their byte-window projection and restoration laws. -/
@@ -195,22 +196,6 @@ theorem Reference.prepare_whole_source {v : Value} {j : Nat} (done : prepareCall
   | none => simp [gatherArgs, List.getElem?_toArray, List.getElem?_map, index] at original
   | some i => exact ⟨i, rfl, by simpa [gatherArgs, List.getElem?_toArray, List.getElem?_map, index] using original⟩
 
-theorem Reference.view_slot {slots : Slots} (h : readByteView slots i = .ok v) :
-    slots[i]! = some (.byteView v) := by
-  obtain ⟨value,live,done⟩ := Result.bind_ok h
-  cases value <;> try contradiction
-  case byteView other =>
-    cases done
-    rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
-    cases slot : slots[i]? with
-    | none => simp [liveAt,slot] at live
-    | some entry =>
-      cases entry with
-      | none => simp [liveAt,slot] at live
-      | some value =>
-        simp [liveAt,slot] at live
-        simpa using live
-
 private def ViewsFrom (source : Option Value) (entry : Option (Option Value)) : Prop :=
   ∀ child, entry = some (some (.byteView child)) →
     ∃ parent, source = some (.byteView parent) ∧ child.Within parent
@@ -239,7 +224,7 @@ private theorem projected_actual {slots : Slots} {args : List Nat} {i j : Nat}
       have original (same : w.position = j) : slots[i]! = some (.byteView parent) := by
         have atArg : args[w.position]! = i := by rw [same,List.getElem!_eq_getElem?_getD,arg]; rfl
         rw [atArg] at read
-        exact view_slot read
+        exact readByteView_iff.mp read
       apply ih step
       · by_cases same : w.position = j
         · right; exact ⟨parent,by simp [same]⟩
@@ -360,7 +345,7 @@ theorem Reference.prepare_exact (ws : List CallWindow) (ready : ∀ w ∈ ws, Wi
         · intro x hit
           rcases List.mem_cons.mp hit with eq|member
           · subst x
-            refine ⟨v,child,view_slot view,?_,i,n,start,count,narrowed⟩
+            refine ⟨v,child,readByteView_iff.mp view,?_,i,n,start,count,narrowed⟩
             rw [other w.position only]
             simp [updated,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room]
           · exact all x member

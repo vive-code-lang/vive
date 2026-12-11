@@ -114,7 +114,7 @@ theorem leave_window (site : f.proc.code[f.pc]? = some (.ret ok))
       next.slots[i]? = before.slots[i]? := by
   simp only [advance,site,windowReturn,pure,Except.pure]
   refine ⟨_,rfl,rfl,rfl,restored_slot arg noAlias callerSlot ?_⟩
-  rw [view_slot parentRead]
+  rw [readByteView_iff.mp parentRead]
   simp [restoreParents,workerSlot,getElem!_pos]
 
 end Machine

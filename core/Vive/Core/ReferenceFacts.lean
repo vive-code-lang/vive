@@ -6,6 +6,19 @@ theorem CallInventory.value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join :
   rw [getElem!_def]
   cases s[i]? <;> rfl
 
+/-- A successful operand read identifies the live value in its slot. -/
+theorem liveAt_iff {s : Slots} : liveAt s i = .ok v ↔ s[i]! = some v := by
+  rw [CallInventory.value_eq_join]
+  unfold liveAt
+  cases s[i]?.join <;> simp [throw]
+
+theorem readByteView_iff {s : Slots} : readByteView s i = .ok v ↔ s[i]! = some (.byteView v) := by
+  rw [← liveAt_iff]
+  unfold readByteView
+  cases liveAt s i with
+  | error _ => simp [bind,Except.bind]
+  | ok x => cases x <;> simp [bind,Except.bind,pure,Except.pure]
+
 theorem readArg_reg_congr (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s (.reg i) := by
   simp only [readArg,liveAt,same]
 
