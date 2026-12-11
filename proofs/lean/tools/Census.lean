@@ -119,11 +119,18 @@ private def specification (p : Checked) (evidence : Coverage.Evidence)
 
 /-- Record the starting point of the client proof. New readers replay both
     sets of captured sources. Earlier revisions start from the admitted graph. -/
-private def clientProbe (_client _library : String) (_admitted : Coverage.FileInput) :
+private def clientProbe (_client _library : String) (_admitted : Coverage.FileInput)
+    (configure : Program → Result Program) :
     IO (Probe × Value × List (String × Value)) := by
   first
   | exact do
       let s ← ViveProofs.Supplied.Snapshot.load _client _library
+      let supplied (reader : String) := object [("reader", encode reader),
+        ("client", object (s.client.logicalFiles.toList.map fun (label, path) => (label, encode path))),
+        ("library", encode (s.library.sourceTexts.map Prod.fst))]
+      -- A mixed client captures its providers inside one file graph.
+      if let .standalone _ := _admitted.evidence then
+        return (specification _admitted.program _admitted.evidence configure, supplied "Specification.certify", fileText _admitted)
       let fallback := fun (_ : Unit) =>
         direct fun root => match ViveProofs.Specification.certifyClient s root with
           | .ok c => selected c.certificate
@@ -133,11 +140,8 @@ private def clientProbe (_client _library : String) (_admitted : Coverage.FileIn
         | exact attempt fallback (ViveProofs.Specification.certifyClientModule s) fun c =>
             complete c.roots fun n h => selected (c.get n h).certificate
         | exact fallback ()
-      let libs := s.library.sourceTexts.map Prod.fst
-      return (probe, object [("reader", encode "Specification.certifyClient"),
-        ("client", object (s.client.logicalFiles.toList.map fun (label, path) => (label, encode path))),
-        ("library", encode libs)], clientText _admitted s)
-  | exact pure (specification _admitted.program _admitted.evidence,
+      return (probe, supplied "Specification.certifyClient", clientText _admitted s)
+  | exact pure (specification _admitted.program _admitted.evidence configure,
       object [("reader", encode "Specification.check")], [])
 
 private def classify (q : CheckedProc) : String :=
@@ -191,10 +195,10 @@ def query (job : Request) : IO Value := do
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
   let fields := [("grammar", ← grammar input)] ++ (← composition input) ++ sourceTasks input
-  if let some lib := job.provider then
-    let (probe, supplied, text) ← clientProbe job.path lib input
-    return scan probe (("supplied", supplied) :: fields ++ text)
   let configure := job.grants.elim pure HostOwned.bindMetadata
+  if let some lib := job.provider then
+    let (probe, supplied, text) ← clientProbe job.path lib input configure
+    return scan probe (("supplied", supplied) :: fields ++ text)
   return scan (specification input.program input.evidence configure) (fields ++ fileText input)
 end Census
 
