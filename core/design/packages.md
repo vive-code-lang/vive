@@ -3972,10 +3972,14 @@ executable or shared library and reuses its objects.
 Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
 include can select a different header.
 
-When linking an executable or shared library, pass a local provider object or
-archive with `--provider-object FILE` to track edits to that file. With
-`--ldflag=-lfoo` alone, replacing `libfoo.a` in place can leave the cached
-product using the old code.
+Pass `--provider-object FILE` to link a specific object or archive. When
+linking an executable or shared library with custom linker options on Linux
+or macOS, the driver also records the files selected by the linker. For
+example, if `--ldflag=-lfoo` selects `libfoo.a`, replacing that archive
+relinks the product and reuses the Vive objects. Use an explicit path if a
+new library could appear earlier in an unchanged search path. If a linker
+option such as `--verbose` mixes diagnostics into the input trace, Vive
+writes the product and relinks on subsequent builds.
 
 | Report fields | What caused work |
 | --- | --- |
