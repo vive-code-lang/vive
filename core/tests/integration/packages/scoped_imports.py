@@ -809,6 +809,14 @@ fn close(take c:Count)
 """)
     invoke(app, error="Pass 'move c'")
 
+    # A bare type parameter offers a method on every receiver, even when
+    # another provider uses a closed type.
+    generic = "namespace fallback for T\nfn step<T>(c:T) -> :word = 31\nnamespace\n"
+    probe = package(work, "fallback", generic + "fn stage(x:word) -> n:word = x.step()?\n", "counted")
+    assert invoke(probe, *args)["result"] == 31
+    (probe / "lib.vive").write_text(generic + source)
+    invoke(probe, error="ambiguous method 'step'")
+
 
 def qualified_receivers(work):
     service = package(work, "measures", """type Count = word

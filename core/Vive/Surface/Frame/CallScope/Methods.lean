@@ -18,8 +18,8 @@ def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Exc
   let mut found := none
   for r in keys do
     for protocol in s.associated.protocols.getD r {} do
-      for (label,_) in s.memberSpellings (.protocol protocol) do
-        let n := label ++ "_" ++ method
+      for member in s.interfaceNames protocol do
+        let n := member.qualifier ++ "_" ++ method
         let some c := s.find? n | continue
         let some id := c.frame.member | continue
         if id.name != method || id.protocol != protocol then continue
@@ -76,35 +76,49 @@ private def physicalName (root name : String) : Bool :=
 
 /-- A shared method list can include a sibling the caller cannot import
     or a spelling shadowed by a local declaration. -/
-private def provider? (s : Callables) (name owner : String) : Option Callable :=
-  (s.find? name).filter fun c => c.modulePath.getD "" == owner
+private def provider? (s : Callables) (entry : ProviderAlias) : Option Callable :=
+  (s.find? entry.name).filter fun c => c.modulePath.getD "" == entry.origin
 
 private def receiverType? (s : Callables) (c : Callable) : Option Core.Ty := do
   let arg ← c.frame.formals.find? (·.live)
   let ty := unanchored (← arg.type)
   return (← (s.typeScope.resolve c.typeParams ty).toOption).referent
 
-/-- Substitution preserves a closed type and the outer constructor of an open
-    type. Keep candidate order, including for different import qualifiers. -/
-private def providerIndex (s : Callables) (names : MemberSpellings) : Option (Core.Ty → MemberSpellings) := Id.run do
-  let mut exacts : Std.HashMap Core.Ty (List (Nat × (String × String))) := {}
-  let mut heads : Std.HashMap UInt64 (List (Nat × (String × String))) := {}
-  for n in names.reverse, i in [0:names.length] do
-    let some ty := (s.provider? n.1 n.2).bind s.receiverType? | continue
-    if ty matches .var _ then return none
-    if Core.TypeGrowth.isGround ty then
-      exacts := exacts.insert ty ((i,n) :: exacts.getD ty [])
+/-- Substitution preserves a closed type and the outer constructor of an
+    open type. A bare parameter can match any receiver. Keep the original
+    ordering of candidates for alias selection and ambiguity diagnostics. -/
+private def providerIndex (s : Callables) (names : List ProviderAlias) : ProviderIndex := Id.run do
+  let mut index : ProviderIndex := {}
+  for entry in names.reverse, i in [0:names.length] do
+    let some ty := (s.provider? entry).bind s.receiverType? | continue
+    let candidate := (i,entry)
+    if ty matches .var _ then
+      index := {index with anyType := candidate :: index.anyType}
+    else if Core.TypeGrowth.isGround ty then
+      index := {index with exacts := index.exacts.insert ty (candidate :: index.exacts.getD ty [])}
     else
-      heads := heads.insert ty.headHash ((i,n) :: heads.getD ty.headHash [])
-  return some fun ty => ((exacts.getD ty []).merge (heads.getD ty.headHash []) (·.1 ≥ ·.1)).map Prod.snd
+      let key := ty.headHash
+      index := {index with heads := index.heads.insert key (candidate :: index.heads.getD key [])}
+  return index
+
+private def providerNames (s : Callables) (method : String) (receiver : Core.Ty) : List ProviderAlias :=
+  s.memberNames fun members =>
+    let group := members.providers.getD method {}
+    match group.index? with
+    | none => group.names
+    | some delayed =>
+      let index := delayed.get
+      let typed := (index.exacts.getD receiver []).merge (index.heads.getD receiver.headHash []) (·.1 ≥ ·.1)
+      (typed.merge index.anyType (·.1 ≥ ·.1)).map Prod.snd
 
 /-- One lazy index per overloaded method, shared by procedures in the same file. -/
 def indexProviders (s : Callables) : Callables :=
   let scope (members : MemberNames) :=
-    members.fold (fun (out : MemberNames) key group =>
-      if key matches .provider _ && group.names matches _ :: _ :: _ then
-        let names := group.names
-        out.insert key {names, select? := Thunk.mk fun _ => s.providerIndex names}
+    members.providers.fold (fun (out : MemberNames) method group =>
+      let names := group.names
+      if names matches _ :: _ :: _ then
+        let index := Thunk.mk fun _ => s.providerIndex names
+        {out with providers := out.providers.insert method {names, index? := some index}}
       else out) members
   {s with members := scope s.members,
           package := s.package.map fun p => {p with members := p.members.map scope} }
@@ -114,8 +128,9 @@ def indexProviders (s : Callables) : Callables :=
 private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : String) : Except String (Option String) := do
   let stem := Source.Targets.name method
   let mut found := none
-  for (name,owner) in s.memberSpellings (.provider stem) (some receiver) do
-    let some c := s.provider? name owner | continue
+  for entry in s.providerNames stem receiver do
+    let name := entry.name
+    let some c := s.provider? entry | continue
     let some t := s.receiverType? c | continue
     unless (t.receiverBindings? receiver).isSome do continue
     -- A mixed module offers only callable source names. Import qualifiers

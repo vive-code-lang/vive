@@ -66,10 +66,10 @@ def Prepared.frameDirectory (p : Prepared) (peers : Frame.Callables) : FrameDire
   let find? := fun target => signatures[target]? <|> peers.find? target
   let providers := Thunk.mk fun _ => Id.run do
     let mut providers : Std.HashMap String (List (String × String)) := {}
-    for (key,group) in peers.members do
-      if let .provider method := key then
-        for (symbol,origin) in group.names do
-          providers := providers.insert symbol ((method,origin) :: providers.getD symbol [])
+    for (method,group) in peers.members.providers do
+      for entry in group.names do
+        let prior := providers.getD entry.name []
+        providers := providers.insert entry.name ((method,entry.origin) :: prior)
     return providers
   ⟨find?, providers⟩
 

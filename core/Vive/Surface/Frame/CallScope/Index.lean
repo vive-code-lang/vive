@@ -10,33 +10,52 @@ import Vive.Surface.Frame.TypeNames
 /-! Declarations, imports and the lexical names visible to a caller. -/
 namespace Vive.Surface.Frame
 
-/-- An interface needs its first member at each visible qualifier. A
-    provider contributes each explicitly bound operation under its local name. -/
-inductive MemberKey where
-  | protocol (name : String)
-  | provider (method : String)
-  deriving BEq, Hashable
+/-- The first method names the whole interface under this qualifier. -/
+structure InterfaceAlias where
+  qualifier : String
+  first : String
 
-abbrev MemberSpellings := List (String × String)
+/-- A namespace offers a method under one visible procedure name. -/
+structure ProviderAlias where
+  name : String
+  origin : String
 
-structure MemberGroup where
-  names : MemberSpellings := []
-  select? : Thunk (Option (Core.Ty → MemberSpellings)) := Thunk.pure none
+/-- Cache the tables themselves in the thunk. Each alias retains its
+    position among the candidates of the same method. -/
+structure ProviderIndex where
+  exacts : Std.HashMap Core.Ty (List (Nat × ProviderAlias)) := {}
+  heads : Std.HashMap UInt64 (List (Nat × ProviderAlias)) := {}
+  anyType : List (Nat × ProviderAlias) := []
 
-abbrev MemberNames := Std.HashMap MemberKey MemberGroup
+structure MethodGroup where
+  names : List ProviderAlias := []
+  index? : Option (Thunk ProviderIndex) := none
+
+structure MemberNames where
+  protocols : Std.HashMap String (List InterfaceAlias) := {}
+  providers : Std.HashMap String MethodGroup := {}
+  deriving Inhabited
 
 def MemberNames.addProvider (ns : MemberNames) (method name origin : String) : MemberNames :=
-  let key := MemberKey.provider method
-  ns.insert key {names := (name,origin) :: (ns.getD key {}).names}
+  let names := (ns.providers.getD method {}).names
+  {ns with providers := ns.providers.insert method {names := ⟨name,origin⟩ :: names}}
 
 def MemberNames.add (ns : MemberNames) (name : String) (c : Callable) : MemberNames := Id.run do
   if let some method := c.frame.providerMethod? then
     return ns.addProvider method name (c.modulePath.getD "")
   let some id := c.frame.member | return ns
   if id.siblings.head? != some id.name then return ns
-  let stem := name.dropRight (id.name.length + 1)
-  let key := MemberKey.protocol id.protocol
-  return ns.insert key {names := (stem,id.name) :: (ns.getD key {}).names}
+  let qualifier := name.dropRight (id.name.length + 1)
+  let names := ns.protocols.getD id.protocol []
+  return {ns with protocols := ns.protocols.insert id.protocol (⟨qualifier,id.name⟩ :: names)}
+
+/-- Local declarations precede imports. Index the combined method groups
+    only after the lexical scope is complete. -/
+def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
+  let protocols := own.protocols.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.protocols
+  let providers := own.providers.fold (fun m k group =>
+    m.insert k {names := group.names ++ (m.getD k {}).names}) shared.providers
+  {protocols,providers}
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
@@ -251,17 +270,20 @@ def resolveTarget (s : Callables) (shapes : RecordShapes) (sig : Source.Signatur
   let (target,absent) ← s.prefixTarget shapes sig name
   return ⟨target, missing ++ absent, if target == name then none else some (Source.Targets.name name)⟩
 
-def memberSpellings (s : Callables) (key : MemberKey) (receiver : Option Core.Ty := none) : MemberSpellings :=
-  let names (group : MemberGroup) := match receiver,group.select?.get with
-    | some ty,some index => index ty
-    | _,_ => group.names
-  names (s.members.getD key {}) ++ (s.package.map (fun p => names (p.members.get.getD key {}))).getD []
+def memberNames (s : Callables) (select : MemberNames → List α) : List α :=
+  let names := select s.members
+  match s.package with
+  | none => names
+  | some pkg => names ++ select pkg.members.get
+
+def interfaceNames (s : Callables) (protocol : String) : List InterfaceAlias :=
+  s.memberNames (·.protocols.getD protocol [])
 
 def firstMember? (s : Callables) (protocol : String) : Option Callable :=
-  (s.memberSpellings (.protocol (protocol.splitOn ".").getLast!)).findSome? fun (label,first) => do
-    guard (label == protocol)
-    let c ← s.find? (label ++ "_" ++ first)
-    guard (c.frame.member.any (·.name == first))
+  (s.interfaceNames (protocol.splitOn ".").getLast!).findSome? fun entry => do
+    guard (entry.qualifier == protocol)
+    let c ← s.find? (protocol ++ "_" ++ entry.first)
+    guard (c.frame.member.any (·.name == entry.first))
     return c
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
@@ -328,8 +350,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
 
 def withLocals (s declarations : Callables) :=
   let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
-  let members := declarations.members.fold (fun (m : MemberNames) k group =>
-    m.insert k {names := group.names ++ (m.getD k {}).names}) s.members
+  let members := s.members.withLocals declarations.members
   let nominals := if declarations.nominals.isEmpty then s.nominals else s.nominals.insertMany declarations.nominals
   let emptyOwners := declarations.localFills.foldl Std.HashSet.erase (s.emptyOwners.union declarations.emptyOwners)
   {s with own := declarations.own, emptyOwners, bindings := declarations.bindings, members,nominals,localTargets := declarations.localTargets,
