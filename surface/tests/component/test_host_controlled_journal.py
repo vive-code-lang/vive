@@ -114,6 +114,11 @@ class HostControlledJournal(unittest.TestCase):
             data = report(); data['protection']['source'] = directory + '/source'
             normalize = lambda value: runner._journal_decode(json.dumps(value).replace(directory, '$RUN_ROOT'))
             journal = runner.CheckpointJournal(directory, data, normalize)
+            journal.checkpoint(data)
+            data['protection']['source'] += '.vive'
+            journal.checkpoint(data)
+            state, _, _ = runner.recover_journal(journal.path)
+            self.assertEqual(state['protection']['source'], '$RUN_ROOT/source.vive')
             data['commands'] = [{'stdout': 'partial\nstdout'}, {'stdout': 'second'}]; data['status'] = 'passed'
             journal.finalize(data, validate); journal.close()
             self.assertEqual((Path(directory) / 'report.json').read_text(), json.dumps(normalize(data), indent=2) + '\n')

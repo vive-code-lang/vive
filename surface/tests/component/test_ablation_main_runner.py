@@ -120,12 +120,8 @@ class AblationMainRunner(unittest.TestCase):
                     answer = e.base.native_expected(spec['row'])
                 if answer is not None: text = json.dumps(answer)
                 return subprocess.CompletedProcess(args, 0, text, '')
-            def git_read(*argv):
-                if argv[:2] == ('rev-parse', '--verify'): return argv[2].removesuffix('^{commit}') + '\n'
-                if argv[:1] == ('diff',): return ''
-                return objects[argv[1].split(':', 1)[1]] + '\n'
             with (patch.object(r, 'run_process', side_effect=process),
-                  patch.object(e.rt, 'git_read', side_effect=git_read),
+                  patch.object(e.rt, 'git_read', side_effect=fixture.synthetic_git),
                   patch.object(r.shutil, 'which', side_effect=lambda value: '/test/' + Path(value).name),
                   patch.object(r.retirement, 'active_consumers', return_value=[]),
                   patch.dict(r.os.environ, {}, clear=True), patch('sys.stdout', io.StringIO()),
