@@ -1316,6 +1316,9 @@ sum, it checks both the sum and the tested addend **at the comparison**.
 The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
 these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
 and the entry facts that justify each merged window.
+The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
+and [arithmetic and field guards](../Vive/Core/Optimize/Loops/Ordered/Guards.lean)
+without importing the searches that select them.
 On each admitted lap, [`Approved.fitted_arithmetic`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 proves that the high word is zero (`highZero`) or that the sum is at
 least the base term (`aboveBase`) or the lap term (`aboveLap`). Every

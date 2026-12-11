@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.Optimize.Loops.Iteration
+import Vive.Core.Optimize.Loops.Ordered.Guards
 
 /-! Check modular recurrences against the original loop and its entry guards. -/
 namespace Vive.Core.Optimizer.Elision.Stream
@@ -160,16 +161,6 @@ def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
 
 def records (p : CheckedProc) (rows : Table) (s : Span) :=
   (fieldAt p s).any (fun g => (rows.getD s.pc []).contains g)
-
-inductive FittedKind where
-  | high | aboveBase | aboveLap
-  deriving BEq, DecidableEq
-
-/-- Identify the fitted span and the factor applied to an unscaled sum. -/
-structure Fitted where
-  field : Nat
-  unit : Nat
-  kind : FittedKind
 
 def Fitted.input? (q : Fitted) (a b : Arg) : Option Arg :=
   match a, b with
