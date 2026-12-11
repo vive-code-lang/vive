@@ -86,7 +86,7 @@ private def scan (src : String) (requests : Bool)
     if text.isEmpty then continue
     -- Skip rows without the delimiters in order before asking the lexer.
     let slot := (text.dropWhile (· != '<')).dropWhile (· != ',')
-    let mark := fun (s : Substring) => s.dropWhile (fun c => !":.+-*/%(".contains c)
+    let mark := fun (s : Substring) => s.dropWhile (fun c => !(c matches ':' | '.' | '+' | '-' | '*' | '/' | '%' | '('))
     unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do continue
     let .ok ts := lexFrame "" r.slice.toString r.number | continue
     for (i,stop) in dimensionUses ts do
