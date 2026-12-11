@@ -57,9 +57,9 @@ private theorem stationary (still : Waiting.allSelectable (unchanged s w) t) (me
   | nil => rfl
   | cons tick rest ih => rw [Schedule.run,idle]; exact ih
 
-private def loop {g : RunOptions → Result Stock} {goal : RunOptions → α} (admitted : Bool) (pick : Nat → Nat) (p : Checked) (finish : Continue domain g goal)
+@[specialize] private def loop {g : RunOptions → Result Stock} (both : Split F) (admitted : Bool) (pick : Nat → Nat) (p : Checked) (finish : Accept domain g F)
     (i n : Nat) (t : Task) (w : World) (s : Domain)
-    (sub : Refines s domain) (valid : ∀ cfg, s.has cfg → g cfg = playWith admitted pick p i n t w cfg) : Build s goal :=
+    (sub : Refines s domain) (valid : ∀ cfg, s.has cfg → g cfg = playWith admitted pick p i n t w cfg) : F s :=
   match t with
   | .returned stop held banks =>
     finish s (.ok (.returned stop held banks,w)) sub (fun cfg h => (valid cfg h).trans Schedule.idle)
@@ -67,7 +67,7 @@ private def loop {g : RunOptions → Result Stock} {goal : RunOptions → α} (a
     | 0 => finish s (.ok (node,w)) sub valid
     | k+1 =>
       let query := selected w.memory (pick i) node
-      resolve s query.tests fun next smaller known =>
+      divide both s query.tests fun next smaller known =>
         have refined : Refines next domain := fun cfg ok => sub cfg (smaller cfg ok)
         if steady : (query matches .fixed | .channel) && Waiting.allSelectable (unchanged next w) node then
           finish next (.ok (node,w)) refined (fun cfg ok =>
@@ -77,25 +77,18 @@ private def loop {g : RunOptions → Result Stock} {goal : RunOptions → α} (a
           finish next (.error why) refined (fun cfg ok => by
             rw [valid cfg (smaller cfg ok),move pick (Query.answer known ok),ran]; rfl)
         | .ok (child,z) =>
-          loop admitted pick p finish (i+1) k child z next refined (fun cfg ok => by
+          loop both admitted pick p finish (i+1) k child z next refined (fun cfg ok => by
             rw [valid cfg (smaller cfg ok),move pick (Query.answer known ok),ran]; rfl)
 
 /-- The continuation receives a representative result and a proof
 that every configuration in its domain computes exactly that result. -/
 def traceWith (admitted : Bool) (pick : Nat → Nat) (p : Checked) (i n : Nat) (t : Task) (w : World) (s : Domain)
     (finish : Continue s (playWith admitted pick p i n t w) f) : Build s f :=
-  loop admitted pick p finish i n t w s (fun _ h => h) (fun _ _ => rfl)
+  loop Profiles.collect admitted pick p finish i n t w s (fun _ h => h) (fun _ _ => rfl)
 
-def playAt (pick : Nat → Nat) (p : Checked) (i fuel : Nat) (t : Task) (w : World) (cfg : RunOptions) :=
-  playWith true pick p i fuel t w cfg
-
-def traceAt (pick : Nat → Nat) (p : Checked) (i n : Nat) (t : Task) (w : World) (s : Domain)
-    (finish : Continue s (playAt pick p i n t w) f) : Build s f :=
-  traceWith true pick p i n t w s finish
-
-def trace (p : Checked) (i n : Nat) (t : Task) (w : World) (s : Domain)
-    (finish : Continue s (play p i n t w) f) : Build s f :=
-  traceAt id p i n t w s fun part out sub seen => finish part out sub fun cfg ok => by
-    simpa [play,playAt,playWith] using seen cfg ok
+def trace (both : Split F) (p : Checked) (i n : Nat) (t : Task) (w : World) (s : Domain)
+    (finish : Accept s (play p i n t w) F) : F s :=
+  loop both true id p finish i n t w s (fun _ h => h)
+    (by intro cfg _; simp [play,playWith])
 
 end Vive.Compiler.Service.Launch

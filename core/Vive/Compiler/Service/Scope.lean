@@ -80,9 +80,14 @@ theorem contains (s : Domain) : s.has s.value := by
 
 theorem initially (c : RunOptions) : ({} : Domain).has c := by simp [has,permitted]
 
+/-- Has this exact bit been chosen, even if allocation is disabled? -/
+@[inline] def known (s : Domain) : Test → Bool
+  | .flag i => s.fixed i
+  | .deny k => s.value.deny.isSome || decide (k ∈ s.except)
+
 def fixedAt (s : Domain) : Test → Bool
   | .flag i => s.fixed i
-  | .deny k => (!s.value.allocation && s.fixed .allocation) || (s.value.deny.isSome || decide (k ∈ s.except))
+  | .deny k => (!s.value.allocation && s.fixed .allocation) || s.known (.deny k)
 
 /-- A decision must agree throughout the domain if any launch consults it. -/
 def uniform (s : Domain) (k : Test) :=
@@ -90,24 +95,39 @@ def uniform (s : Domain) (k : Test) :=
 
 variable {s t : Domain}
 
-theorem resolved (yes : s.fixedAt k) : s.uniform k := by
-  rintro c d ⟨left,lc⟩ ⟨right,rd⟩ enabled
+theorem read_known (yes : s.known k) (member : s.has cfg) : k.read cfg = k.read s.value := by
   cases k with
-  | flag i => exact (left i yes).trans (right i yes).symm
+  | flag i => exact member.1 i yes
   | deny key =>
-    rcases Bool.or_eq_true_iff.mp yes with disabled | known
-    · obtain ⟨off,fixed⟩ := Bool.and_eq_true_iff.mp disabled
-      have on : s.value.allocation = true := (left .allocation fixed).symm.trans enabled
-      simp [on] at off
+    have matches_ := member.2
+    simp only [known] at yes
     simp only [Test.read]
     cases h : s.value.deny with
     | some v =>
-      simp only [h,permitted] at lc rd
-      rw [lc,rd]
+      simp only [h,permitted] at matches_
+      rw [matches_]
     | none =>
-      simp only [h,permitted] at lc rd
-      have member : key ∈ s.except := by simpa [h] using known
-      rw [beq_eq_false_iff_ne.mpr (lc _ member),beq_eq_false_iff_ne.mpr (rd _ member)]
+      simp only [h,permitted] at matches_
+      have inside : key ∈ s.except := by simpa [h] using yes
+      exact beq_eq_false_iff_ne.mpr (matches_ _ inside)
+
+theorem unresolved (unset : s.fixedAt k = false) : s.known k = false := by
+  cases k
+  · exact unset
+  · exact (Bool.or_eq_false_iff.mp unset).2
+
+theorem resolved (yes : s.fixedAt k) : s.uniform k := by
+  intro c d left right enabled
+  have fixed : s.known k := by
+    cases k with
+    | flag i => exact yes
+    | deny key =>
+      rcases Bool.or_eq_true_iff.mp yes with disabled | chosen
+      · obtain ⟨off,fixed⟩ := Bool.and_eq_true_iff.mp disabled
+        have on : s.value.allocation = true := (left.1 .allocation fixed).symm.trans enabled
+        simp [on] at off
+      · exact chosen
+  exact (read_known fixed left).trans (read_known fixed right).symm
 
 def pick (s : Domain) (k : Test) (b : Bool) : Domain :=
   match k with
@@ -116,7 +136,7 @@ def pick (s : Domain) (k : Test) (b : Bool) : Domain :=
     if b then {s with value := {s.value with deny := some key}}
     else {s with except := s.except.insert key}
 
-theorem choice (s : Domain) (unset : s.fixedAt k = false) (b) :
+theorem split (s : Domain) (unset : s.known k = false) (b) :
     (s.pick k b).has c ↔ s.has c ∧ k.read c = b := by
   cases k with
   | flag i =>
@@ -136,7 +156,7 @@ theorem choice (s : Domain) (unset : s.fixedAt k = false) (b) :
       · simpa [h] using all j (by simpa [h] using seen)
   | deny key =>
     have none_ : s.value.deny = none ∧ key ∉ s.except := by
-      simpa using (Bool.or_eq_false_iff.mp unset).2
+      simpa [known] using unset
     cases b
     · simp only [has,pick,Bool.false_eq_true,↓reduceIte,Test.read,none_.1,permitted,Std.HashSet.mem_insert,beq_iff_eq,beq_eq_false_iff_ne]
       constructor
@@ -153,6 +173,9 @@ theorem choice (s : Domain) (unset : s.fixedAt k = false) (b) :
         refine ⟨⟨flags,fun v hit same => ?_⟩,eq⟩
         exact none_.2 ((Option.some.inj (same.symm.trans eq)) ▸ hit)
       · exact fun h => ⟨h.1.1,h.2⟩
+
+theorem choice (s : Domain) (unset : s.fixedAt k = false) (b) :
+    (s.pick k b).has c ↔ s.has c ∧ k.read c = b := split s (unresolved unset) b
 
 def Refines (sub s : Domain) := ∀ c, sub.has c → s.has c
 
