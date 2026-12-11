@@ -11,6 +11,7 @@ from unittest.mock import patch
 CORE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CORE / 'tools'))
 import native_objects
+from native_build_inputs import LinkerInputs
 
 
 class LinkInputs(unittest.TestCase):
@@ -31,8 +32,7 @@ class LinkInputs(unittest.TestCase):
         binary = self.staging / 'link'
         binary.with_suffix('.trace').write_text(text)
         binary.with_suffix('.ld').write_text('client:\n')
-        with patch.object(native_objects.sys, 'platform', 'linux'):
-            return native_objects._link_dependencies(binary, self.work)
+        return LinkerInputs(darwin=False).files(binary, self.work)
 
     def test_gnu_trace_tracks_selected_archive_and_startup_paths_with_spaces(self):
         archive = self.file('actual library/libscore.a', b'!<arch>\n')
