@@ -152,7 +152,7 @@ To replay a few modules through the kernel, name them from the checkout root.
 python3 scripts/check_lean.py --module Vive.Core.Result.Attach ViveProofs.Except
 ```
 
-Each named library contributes the selected modules and their imports within that library. The kernel also checks the declarations they depend on. This command skips the file clients and the whole-library import check. Add `--report /tmp/vive-proofs.json` to record the selected roots and the declarations checked.
+Each named library contributes the selected modules and their imports within that library. The kernel checks their logical declarations and dependencies, including proof terms in modules with only definitions. This command skips the file clients and the whole-library import check. Add `--report /tmp/vive-proofs.json` to record the selected roots and the declarations checked.
 
 Choose a clause and profile. State its observable behavior and hypotheses over the compiler’s syntax or machine states, and prove the property for the artifact the compiler selects. For a source example, add a file in `checks/` that loads the maintained source and exercises the reader. Make the proof reachable from its family’s entry module. If that import would create a cycle, import the proof from the [library entry point](ViveProofs.lean). Link the declaration here and run `make proof`, which checks that the kernel audit reaches every source module.
 
