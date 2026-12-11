@@ -238,7 +238,7 @@ private theorem Issued.solve (valid : Issued rows) :
     | cons pc rest => exact ih _ _ _ ran (ok.edges (fun e => ok.next) _ _)
 
 private theorem Issued.fresh (h : Issued rows) (indices : Array (Option Nat))
-    (seen : (⟨indices,rows⟩ : Backings p).at? pc i = some b) : b.splits.Fresh pc := by
+    (seen : (⟨indices,rows,⟨p.decl.slots.toArray,rfl⟩⟩ : Backings p).at? pc i = some b) : b.splits.Fresh pc := by
   simp only [Backings.at?,Option.bind_eq_bind,Option.bind_eq_some] at seen
   obtain ⟨r,got,j,_,v⟩ := seen
   intro side
@@ -246,21 +246,21 @@ private theorem Issued.fresh (h : Issued rows) (indices : Array (Option Nat))
   · rfl
   · exact False.elim ((h pc r got pc ⟨j,b,side,by simpa [Option.join, Option.bind_eq_some] using v,mark⟩).2 rfl)
 
+private theorem Issued.start (sel : Array Nat) :
+    Issued ((Array.replicate p.code.size none).set! 0 (some (sel.map (Backing.entry p slots)))) := by
+  have seed := (Issued.empty (n := p.code.size)).join (dst := 0) (initial (p := p) (slots := slots) sel)
+  rw [fetch,Array.getElem?_replicate] at seed
+  split at seed <;> exact seed
+
 /-- At every projected instruction, repeating a successful split cannot
     confuse a retained descriptor from that site with either new child. -/
 theorem atFresh (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat)
     (seen : (effects.backings p wanted).at? pc i = some b) : b.splits.Fresh pc := by
-  unfold EffectPlan.backings at seen
-  split at seen
-  dsimp only [Id.run,bind,pure] at seen
+  dsimp only [EffectPlan.backings,Id.run,bind,pure] at seen
   split at seen
   · exact Issued.empty.fresh _ seen
   · apply Issued.fresh _ _ seen
     apply Issued.solve
-    rename_i sel sites eq nonempty
-    have seed := (Issued.empty (n := p.code.size)).join (dst := 0)
-      (initial (p := p) (slots := p.decl.slots.toArray) sel)
-    rw [fetch,Array.getElem?_replicate] at seed
-    split at seed <;> exact seed
+    exact Issued.start _
 
 end Vive.Core.Loops.SplitHistory

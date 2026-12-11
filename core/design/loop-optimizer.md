@@ -1422,8 +1422,9 @@ successful byte borrow attached to its allocation. A nested window adds
 its start to its parent’s offset. A row selected by a signed pitch
 keeps its width, but its offset can vary. This matters when rows
 overlap. The [separation query](../Vive/Core/Optimize/Loops/Backing/Descriptor.lean)
-uses the known ranges and the caller’s loans. If neither establishes
-separation, the generated code checks it.
+uses the known ranges and the caller’s loans. The table retains the
+slot types used by the analysis, with a proof that they match the
+checked declaration. Unresolved byte views need a runtime check.
 
 For a counted byte append, the compiler first checks capacity and separation from
 the source. It can skip the separation test for a fresh allocation.

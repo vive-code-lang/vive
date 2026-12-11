@@ -53,6 +53,8 @@ structure Backing where
 structure Backings (p : CheckedProc) where
   private indices : Array (Option Nat)
   private rows : Array (Option (Array (Option Backing)))
+  /-- Separation reads the very same slot types used to construct the table. -/
+  private slots : {table : Array Slot // table = p.decl.slots.toArray}
 
 def Backings.at? (b : Backings p) (pc slot : Nat) : Option Backing := do
   let row ← (b.rows[pc]?).join
@@ -97,7 +99,7 @@ private def Backing.project (b : Backing) (p : CheckedProc) (pc : Nat) : Option 
     test the actual view ranges before entering its optimized schedule. -/
 def Backings.windowSeparationAt (b : Backings p) (pc : Nat)
     (admittedByteLoans : Bool) (left right : Window) : Separation := Id.run do
-  let slots := p.decl.slots.toArray
+  let slots := b.slots.val
   let byteViews := slots[left.slot]!.ty.isByteView && slots[right.slot]!.ty.isByteView
   let relative := windowsApart left.range right.range
   if left.slot == right.slot && relative then return .proved

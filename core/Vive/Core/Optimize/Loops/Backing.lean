@@ -25,9 +25,9 @@ private def splitSite? (effects : EffectPlan) (op : Op) : Option LoanSplit := do
   let cut ← (effects.summary name args.length).split?
   cut.actual? args windows
 
-private def dependencies (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) :
+private def dependencies (effects : EffectPlan) (p : CheckedProc) (width : Nat) (wanted : Array Nat) :
     Array Nat × SplitSites := Id.run do
-  let mut sources : Array (List Nat) := Array.replicate p.decl.slots.length []
+  let mut sources : Array (List Nat) := Array.replicate width []
   let mut sites : SplitSites := {}
   for pc in [:p.code.size] do
     if let .step op .. := p.code[pc]! then
@@ -127,13 +127,13 @@ partial_fixpoint
 def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings p := Id.run do
   let slots := p.decl.slots.toArray
   let cursor := effects.atProc p
-  let (selected,sites) := dependencies effects p wanted
+  let (selected,sites) := dependencies effects p slots.size wanted
   let mut indices : Array (Option Nat) := Array.replicate slots.size none
   for (i,j) in selected.toList.zipIdx do indices := indices.set! i (some j)
   let mut rows : Array (Option Row) := Array.replicate p.code.size none
-  if p.code.isEmpty || selected.isEmpty then return ⟨indices,rows⟩
+  if p.code.isEmpty || selected.isEmpty then return ⟨indices,rows,⟨slots,rfl⟩⟩
   rows := rows.set! 0 (some (selected.map (Backing.entry p slots)))
   let result := Backing.solve (Backing.transfer cursor p slots indices selected sites) p [0] rows
-  return ⟨indices, result.getD #[]⟩
+  return ⟨indices,result.getD #[],⟨slots,rfl⟩⟩
 
 end Vive.Core.Loops
