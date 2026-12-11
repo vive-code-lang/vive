@@ -32,9 +32,8 @@ def attributes (b : Body) := details b.decl b.decl.isPrivate b.excludesExplicitF
 theorem fields {b : Body} (valid : b.details? = some data) : Details.decode data = .ok (attributes b) := by
   have same : data = (attributes b).encode := by
     unfold Body.details? at valid
-    rcases b with ⟨d,_,_,_,_,_⟩
     simp only at valid
-    cases yes : d.locals.any (·.byteLiteral.isSome) <;> rw [yes] at valid
+    cases yes : b.decl.locals.any (·.byteLiteral.isSome) <;> rw [yes] at valid
     · exact (Option.some.inj valid).symm
     · contradiction
   rw [same,Details.read]

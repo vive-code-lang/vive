@@ -302,9 +302,9 @@ open ViveProofs.Expressions
 
 def fileText (input : Coverage.FileInput) : Text.Fields :=
   match input.evidence with
-  | .standalone (some files) =>
-    let src := Resources.Text.file (.capture files)
-    Text.rows input.program (Coverage.ownedByFile input.root) (fileCatalog files input.program) (Text.probe src) (Text.hosts src)
+  | .standalone (some source) =>
+    let src := Resources.Text.file (.capture source.toFiles)
+    Text.rows input.program (Coverage.ownedByFile input.root) (source.catalog input.program) (Text.probe src) (Text.hosts src)
   | _ => []
 
 def clientText (input : Coverage.FileInput) (snapshot : ViveProofs.Supplied.Snapshot) : Text.Fields :=

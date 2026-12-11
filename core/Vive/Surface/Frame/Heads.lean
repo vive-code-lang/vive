@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.TypeSyntax
+import Vive.Core.TypeConstructors
 import Vive.Source.HeaderKinds
 import Vive.Surface.Preamble
 import Vive.Surface.Intrinsic
@@ -64,13 +64,25 @@ def hasValueTypes (ts : Array Token) : Bool :=
     let name := ts[i]!.text
     name == "domain" || startsSum name ((ts[i+1]?.map (·.text)).getD "")
 
-/-- Collect records that the mixed reader would treat as places. A
-    reference to an ordinary nominal record cannot change their layout. -/
-def recordNames (ts : Array Token) (scalarRecords : Bool) (i := 0) (found : Std.HashSet String := {}) :
-    Std.HashSet String :=
+/-- Names that the mixed reader would interpret as place records
+    and names supplied exclusively by local value declarations. -/
+structure DataNames where
+  records : Std.HashSet String := {}
+  values : Std.HashSet String := {}
+
+/-- A value field can select the layout of its containing record.
+    A field named sum does not introduce a type. A primitive spelling
+    can still name a place type when a value declaration shadows it. -/
+def dataNames (ts : Array Token) (scalarRecords : Bool) (i := 0) (found : DataNames := {}) : DataNames :=
   if h : i+1 < ts.size then
-    let place := ts[i].text == "record" && recordHead ts i false scalarRecords Core.reservedTypeName
-    recordNames ts scalarRecords (i+1) (if place then found.insert ts[i+1].text else found)
+    let t := ts[i].text
+    let name := ts[i+1].text
+    let record := t == "record" && recordHead ts i false scalarRecords Core.reservedTypeName
+    let data := t == "record" || t == "domain" || (startsSum t name && ts[i+2]?.any (·.text == "{"))
+    let names := if record then {found with records := found.records.insert name}
+      else if data && !Core.reservedTypeName name then {found with values := found.values.insert name}
+      else found
+    dataNames ts scalarRecords (i+1) names
   else found
 termination_by ts.size - i
 
@@ -87,34 +99,55 @@ def sumTags (ts : Array Token) (i depth := 0) (tags : Std.HashSet String := {"Ok
   else tags
 termination_by ts.size - i
 
-/-- Scan one value declaration. In a sum, only the types inside a
-    case's parentheses refer to records. Case labels are independent. -/
-def usesRecord (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Std.HashSet String))
-    (payload : Bool) (i depth : Nat) : Bool :=
+/-- Imports can supply contextual tags whose declarations are in
+    another source file. Only a closed module has a complete tag set. -/
+def knownTags? (ts : Array Token) : Option (Std.HashSet String) :=
+  if ts.any (·.text == "import") then none else some (sumTags ts)
+
+/-- A fresh, unannotated binding gives its constructor no outcome
+    context. A typed binding, return or argument can supply one. -/
+def inferredBinding (ts : Array Token) (i : Nat) : Bool :=
+  ts[i-1]!.text == ":=" && ["{",";","}"].contains ts[i-3]!.text
+
+inductive TypeSite where
+  | function | field | payload
+  deriving DecidableEq
+
+/-- In a record, parentheses after a label can select nested fields.
+    In a sum, the type names appear inside case parentheses.
+    Only a function can use a constructor as an expression. -/
+def usesType (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Option (Std.HashSet String)))
+    (site : TypeSite) (i depth : Nat) : Bool :=
   if h : i+1 < ts.size then
     let t := ts[i].text
     let before := ts[i-1]!.text
     let after := ts[i+1].text
+    let call := site == .function && after == "("
     let reference := before != "." && after != "." &&
-      (if payload then depth > 1 else before == ":" || before == "->" || after == "(" ||
+      (if site == .payload then depth > 1 else before == ":" || before == "->" || call ||
         (before == "[" && ts[i-2]!.text == "Result") || (before == "," && after == "]"))
     let next := if t == "{" || t == "(" then depth+1
       else if t == "}" || t == ")" then depth-1 else depth
-    (reference && names.contains t && (payload || after != "(" || !tags.get.contains t)) ||
-      (!(next == 0 && (t == ";" || t == "}")) && usesRecord ts names tags payload (i+1) next)
+    (reference && names.contains t && (!call || inferredBinding ts i ||
+      tags.get.any (fun labels => !labels.contains t))) ||
+      (!(next == 0 && (t == ";" || t == "}")) && usesType ts names tags site (i+1) next)
   else false
 termination_by ts.size - i
 
+/-- A function or a sum can name a value record. A field also links
+    two types when the containing record or the field itself requires
+    a value layout. -/
 def hasValueRecord (ts : Array Token) : Bool :=
-  let names := Thunk.mk fun _ => recordNames ts (hasValueTypes ts)
-  let tags := Thunk.mk fun _ => sumTags ts
+  let names := Thunk.mk fun _ => dataNames ts (hasValueTypes ts)
+  let tags := Thunk.mk fun _ => knownTags? ts
   hasDeclarationHead ts fun start =>
     let i := headPosition ts start
     let head := ts[i]!.text
     let after := (ts[i+1]?.map (·.text)).getD ""
-    (after == "(" && validName head && usesRecord ts names.get tags false (i+1) 0) ||
-      (startsSum head after && usesRecord ts names.get tags true (i+2) 0) ||
-      (head == "record" && !names.get.contains after && usesRecord ts names.get tags false (i+2) 0)
+    (after == "(" && validName head && usesType ts names.get.records tags .function (i+1) 0) ||
+      (startsSum head after && usesType ts names.get.records tags .payload (i+2) 0) ||
+      (head == "record" && usesType ts
+        (if names.get.records.contains after then names.get.values else names.get.records) tags .field (i+2) 0)
 
 /-- A bare record of integers or Booleans can serve a value declaration.
     Other place syntax still selects the mixed reader. Without a local

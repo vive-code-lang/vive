@@ -32,7 +32,7 @@ def needsPreparation (d : Proc) (results : MatchResults) :=
     and the temporaries established so far. -/
 def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (matchResults : Std.HashSet String) (b : Builder) (pc : Nat) (line : Line)
-    (frames : Frames visible := .ofProc visible) : Result Builder := do
+    (frames : Frames visible d := .ofProc visible d) : Result Builder := do
   if let some invocation ← line.content.call? then
     return ← prepareCall p scope methods d visible b line pc invocation matchResults frames
   let mut b := b
@@ -41,7 +41,7 @@ def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
     let (updated,name) ← b.literal d line line.words[i]!
     b := updated
     resolved := {resolved with content := resolved.words.set i name}
-  let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder
+  let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder frames.declared
   return ({b with toBuilder := places} : Builder).addLine line
 
 /-- Visit each instruction at its own PC, stopping at the first error. -/
@@ -56,7 +56,7 @@ def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
     (matchResults : Std.HashSet String) : Result (Builder × Array Nat) :=
   let visible := ValueInputs.bodyScope d
   let initial := Builder.initial visible
-  let frames := Frames.ofScope visible (.fromNames visible initial.slots initial.positions) rfl
+  let frames := Frames.ofBody d (.fromNames visible initial.slots initial.positions) rfl
   foldLines d.body (initial,#[]) fun (b,starts) pc line => do
     let starts := starts.push b.lines.size
     let b ← problemAt line.location (prepareLine p scope methods d visible matchResults b pc line frames)

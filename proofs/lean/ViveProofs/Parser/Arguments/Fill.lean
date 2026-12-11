@@ -130,23 +130,56 @@ theorem fieldLabel_iff : Reads Parser.fieldLabel s x t ↔
     Vive.Identifier.valid (token s).text ∧ token s = x ∧ advance s = t := by
   simp [Parser.fieldLabel,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,and_assoc]
 
+/-- Labels describe the callee. Every component uses field-name
+    authority without consulting the caller's visible places. -/
+def LabelField (name : String) (s : Cursor) (out : ForInStep String) (t : Cursor) :=
+  if (token s).text = "." then
+    Vive.Identifier.valid (token (advance s)).text ∧
+      advance (advance s) = t ∧ .yield (name ++ "." ++ (token (advance s)).text) = out
+  else .done name = out ∧ s = t
+
+private theorem LabelField.span (h : LabelField name s out t) : Span s t := by
+  unfold LabelField at h
+  split at h
+  · rw [← h.2.1]; exact Span.advance.trans .advance
+  · rw [← h.2]; exact .refl
+
+private def labelStep (name : String) : Parse (ForInStep String) := do
+  if ← accept "." then return .yield (name ++ "." ++ (← Parser.fieldLabel).text)
+  return .done name
+
+private theorem labelStep_iff : Reads (labelStep name) s out t ↔ LabelField name s out t := by
+  rw [labelStep,accept_bind]
+  by_cases dot : (token s).text = "." <;>
+    simp [LabelField,reads_bind,fieldLabel_iff,dot,and_assoc,exists_and_left]
+
+private theorem labelFields_iff : Reads (dottedFields Parser.fieldLabel name) s text t ↔
+    Steps LabelField name s text t := by
+  have eq : dottedFields Parser.fieldLabel name = Pass.Recursion.loop labelStep name := by
+    unfold dottedFields labelStep
+    simp only [pure_bind,bind_pure]
+    rfl
+  rw [eq,loop_iff]
+  exact Steps.congr (fun _ _ _ _ => labelStep_iff)
+
 def OperandLabel (s : Cursor) (key : Token × Token) (t : Cursor) :=
-  ∃ xs u, Vive.Identifier.valid (token s).text ∧ Fields (advance s) xs u ∧
-    (token u).text = ":" ∧ key = ({token s with text := spelling (token s).text xs},token u) ∧ t = advance u
+  ∃ text u, Vive.Identifier.valid (token s).text ∧ Steps LabelField (token s).text (advance s) text u ∧
+    (token u).text = ":" ∧ key = ({token s with text},token u) ∧ t = advance u
 
 theorem OperandLabel.span (h : OperandLabel s key t) : Span s t := by
   obtain ⟨_,_,_,fields,_,_,rfl⟩ := h
-  exact (Span.advance.trans fields.span).trans .advance
+  have moved := fields.invariant (fun _ q => Span s q) .advance fun _ _ _ _ first step => first.trans step.span
+  exact moved.trans .advance
 
 theorem operandLabel_iff : Reads Parser.operandLabel s key t ↔ OperandLabel s key t := by
-  simp only [Parser.operandLabel,reads_bind,fieldLabel_iff,referenceFields_iff,reads_peek,reads_expect,
+  simp only [Parser.operandLabel,reads_bind,fieldLabel_iff,labelFields_iff,reads_peek,reads_expect,
     reads_pure,and_assoc,exists_and_left,exists_eq_left']
   unfold OperandLabel
   constructor
-  · rintro ⟨valid,_,_,⟨_,fields,rfl⟩,colon,rfl,_,rfl⟩
+  · rintro ⟨valid,_,_,fields,colon,rfl,_,rfl⟩
     exact ⟨_,_,valid,fields,colon,rfl,rfl⟩
   · rintro ⟨_,_,valid,fields,colon,rfl,rfl⟩
-    exact ⟨valid,_,_,⟨_,fields,rfl⟩,colon,rfl,(),rfl⟩
+    exact ⟨valid,_,_,fields,colon,rfl,(),rfl⟩
 
 def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
   if logical && s.hasOperandLabel then

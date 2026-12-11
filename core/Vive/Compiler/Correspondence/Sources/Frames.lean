@@ -5,6 +5,8 @@ import Vive.Compiler.Correspondence.FrameReader
 import Vive.Surface.Package.FramedText
 import Vive.Surface.Frame.Pending
 import Vive.Source.Comments
+import Vive.Source.Headers
+import Vive.Surface.Frame.Family.Arithmetic
 
 /-! Locate an authored frame or a generated helper in the retained
     declarations. Indented headers use the scope at their own row. -/
@@ -78,7 +80,7 @@ def FrameEntries.of (unit : Surface.Frame.Pending) : FrameEntries :=
     match declaredProc f.name with
     | .error e => return .error e
     | .ok sig =>
-      let body ← unit.bodies[(d.header.number,d.header.column)]?
+      let body ← unit.body? d
       return .ok (sig,{signature := f.frame,body,params := sig.params,declaration := d})
 
 /-- A reader keeps the same file and lexical scope across worker queries. -/

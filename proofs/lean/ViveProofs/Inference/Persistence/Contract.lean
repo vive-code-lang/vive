@@ -15,9 +15,8 @@ open Unification
 
 open ViveProofs.Parser (Reads)
 open Ownership.Signatures
-open Traversal (sequence pairs)
-
-abbrev InputSlot := Token × Var × ParamMode
+open Traversal (pairs)
+open Vive.Surface.Elaboration.Contract
 
 def InferredResult (env : TypeEnv) (d : Decl) (fn : FunctionDecl) :=
   fn.result = none ∧ env.signatures[d.name.text]? = none
@@ -37,15 +36,6 @@ def ValuePositions (w : Work) (sig : Signature) (f : Facts) (t : Ty) :=
 def Entry (w : Work) (sig : Signature) (f : Facts) (t : Ty) :=
   f.type sig.result = some t ∧ ViewPositions w sig f ∧ ValuePositions w sig f t
 
-private def viewInput (env : TypeEnv) (p : ParamDecl) (input : InputSlot) : Solve Unit := do
-  if p.type.isNone && p.mode == .view then
-    let t ← known p.name.toSite input.2.1 "unresolved private resource view; add an annotation"
-    unless inferredViewResource env t do
-      atSite p.name.toSite "S_RESOURCE" "inferred view inputs require an ordinary finalized resource"
-
-private def visitInputs (check : ParamDecl → InputSlot → Solve Unit) (ps : Array ParamDecl) (fs : Array InputSlot) : Solve Unit := do
-  for p in ps, input in fs do check p input
-
 private theorem visit_pairs (check : ParamDecl → InputSlot → Solve Unit) (ps : Array ParamDecl) (fs : Array InputSlot) :
     visitInputs check ps fs = pairs check ps fs := by
   unfold visitInputs pairs
@@ -56,53 +46,19 @@ private theorem visit_pairs (check : ParamDecl → InputSlot → Solve Unit) (ps
   | none => rfl
   | some p => rcases p with ⟨_, _⟩; rfl
 
-private def views (w : Work) (sig : Signature) : Solve Unit := do
-  let q ← get
-  if privateViewInference w.decl w.function then visitInputs (viewInput q.env) w.function.params sig.params
-
-private def value (t : Ty) (site : Site) (msg : String) : Solve Unit := do
-  unless inferredValue (← get).env t do atSite site "S_UNSUPPORTED" msg
-
-private def valueInput (p : ParamDecl) (input : InputSlot) : Solve Unit := do
-  if p.mode == .value then
-    let t ← known p.name.toSite input.2.1 "unresolved private parameter contract; add an annotation"
-    value t p.name.toSite "an inferred result requires copyable value inputs"
-
 private def resultName (w : Work) (t : Ty) : Solve Unit := do
   liftM <| w.checkResultName (← get).env w.path t
 
-private def values (w : Work) (sig : Signature) (t : Ty) : Solve Unit := do
-  if w.function.result.isNone && !(← get).env.signatures.contains w.decl.name.text then
-    value t w.decl.name.toSite "an inferred result must be a copyable value"
-    resultName w t
-    visitInputs valueInput w.function.params sig.params
-
-private def output (w : Work) (sig : Signature) :=
-  known w.decl.name.toSite sig.result "unresolved private result contract; add an annotation"
-
-private theorem if_bind {p : Prop} [Decidable p] (a b : Solve α) (k : α → Solve β) :
-    ((if p then a else b) >>= k) = if p then a >>= k else b >>= k := by split <;> rfl
-
-private theorem parts (w : Work) (sig : Signature) :
-    w.checkContract sig = (do
-      let t ← output w sig
-      views w sig
-      values w sig t
-      return t) := by
-  simp only [Work.checkContract, output, views, visitInputs, viewInput, values, valueInput, value, resultName,
-    bind_assoc, if_bind, pure_bind]
-  rfl
-
 private theorem view_test (env : TypeEnv) (p : ParamDecl) (input : InputSlot) :
-    Tests (viewInput env p input) (fun f => p.type = none → p.mode = .view →
+    Tests (checkView env p input) (fun f => p.type = none → p.mode = .view →
       ∃ t, f.type input.2.1 = some t ∧ Discovery.Retained env t) := by
-  unfold viewInput
+  unfold checkView
   refine (Tests.when _ (Decides.bind (u := fun _ ty _ => inferredViewResource env ty = true)
     (Decides.known ..) (fun ty => Tests.require ..))).congr ?_
   simp [Discovery.inferred_resource, beq_iff_eq, and_imp]
 
-private theorem views_test (w : Work) (sig : Signature) : Tests (views w sig) (ViewPositions w sig) := by
-  have all (env : TypeEnv) := Tests.series (act := fun item : ParamDecl × InputSlot => viewInput env item.1 item.2)
+private theorem views_test (w : Work) (sig : Signature) : Tests (checkViews w sig) (ViewPositions w sig) := by
+  have all (env : TypeEnv) := Tests.series (act := fun item : ParamDecl × InputSlot => checkView env item.1 item.2)
     (rule := fun item f => item.1.type = none → item.1.mode = .view →
       ∃ t, f.type item.2.2.1 = some t ∧ Discovery.Retained env t)
     (fun _ => view_test ..) (w.function.params.toList.zip sig.params.toList)
@@ -111,14 +67,14 @@ private theorem views_test (w : Work) (sig : Signature) : Tests (views w sig) (V
   exact (Decides.env needed).congr (by simp [ViewPositions, Discovery.private_header])
 
 private theorem value_test (t : Ty) (site : Site) (msg : String) :
-    Tests (value t site msg) (fun f => Discovery.Copyable f.env t) :=
+    Tests (requireValue t site msg) (fun f => Discovery.Copyable f.env t) :=
   (Decides.env (fun env => Tests.require (inferredValue env t = true) site "S_UNSUPPORTED" msg)).congr
     (by simp [Discovery.inferred_value])
 
 private theorem input_test (p : ParamDecl) (input : InputSlot) :
-    Tests (valueInput p input) (fun f => p.mode = .value →
+    Tests (checkValueInput p input) (fun f => p.mode = .value →
       ∃ ty, f.type input.2.1 = some ty ∧ Discovery.Copyable f.env ty) := by
-  unfold valueInput
+  unfold checkValueInput
   exact (Tests.when _ (Decides.bind (u := fun f ty _ => Discovery.Copyable f.env ty)
     (Decides.known ..) (fun ty => value_test ty ..))).congr (by simp [beq_iff_eq])
 
@@ -132,8 +88,8 @@ private theorem name_test (w : Work) (t : Ty) :
   (Decides.env (fun env => fixed_test (w.checkResultName env w.path t))).congr
     (by simp [Headers.result_name])
 
-private theorem values_test (w : Work) (sig : Signature) (t : Ty) : Tests (values w sig t) (fun f => ValuePositions w sig f t) := by
-  have inputs := Tests.series (act := fun item : ParamDecl × InputSlot => valueInput item.1 item.2)
+private theorem values_test (w : Work) (sig : Signature) (t : Ty) : Tests (checkValues w sig t) (fun f => ValuePositions w sig f t) := by
+  have inputs := Tests.series (act := fun item : ParamDecl × InputSlot => checkValueInput item.1 item.2)
     (rule := fun item f => item.1.mode = .value → ∃ ty, f.type item.2.2.1 = some ty ∧ Discovery.Copyable f.env ty)
     (fun _ => input_test ..) (w.function.params.toList.zip sig.params.toList)
   simp only [← Traversal.pairs_sequence, ← visit_pairs] at inputs
@@ -143,10 +99,10 @@ private theorem values_test (w : Work) (sig : Signature) (t : Ty) : Tests (value
   exact (Decides.env needed).congr (by simp [ValuePositions, ValueResult, InferredResult, Std.HashMap.contains_eq_isSome_getElem?, and_assoc])
 
 theorem entry_test (w : Work) (sig : Signature) : Decides (w.checkContract sig) (Entry w sig) := by
-  rw [parts]
+  unfold Work.checkContract
   have checks (t) := (views_test w sig).then (values_test w sig t)
   have returned (t) := Decides.bind (u := fun _ (_ : Unit) y => t = y) (checks t) (fun _ => Decides.pure t)
-  have result : Decides (output w sig) (fun f t => f.type sig.result = some t) := Decides.known ..
+  have result : Decides (readResult w sig) (fun f t => f.type sig.result = some t) := Decides.known ..
   have test := Decides.bind (u := fun f t y => ∃ _ : Unit, (ViewPositions w sig f ∧ ValuePositions w sig f t) ∧ t = y)
     result returned
   simp only [bind_assoc] at test

@@ -22,7 +22,7 @@ theorem Header.capabilities (h : Header a b) : a.decl.capabilities = b.decl.capa
 theorem Header.type (h : Header a b) (n : Nat) :
     a.decl.slots[n]!.ty = b.decl.slots[n]!.ty := by
   have slot := congrArg (fun xs : List Link.Place => (xs[n]?).map (·.ty)) h.1.2.1
-  simp only [Link.places, List.getElem?_map] at slot
+  simp only [Link.places_slots, List.getElem?_map] at slot
   rw [List.getElem!_eq_getElem?_getD,List.getElem!_eq_getElem?_getD]
   cases left : a.decl.slots[n]? <;> cases right : b.decl.slots[n]? <;> simp_all
 

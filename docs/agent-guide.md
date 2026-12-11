@@ -6,7 +6,7 @@ Start CPU code with an indented `fn`. Design and test **both** exits. Match the 
 
 ## 1. Choose a source form and run it
 
-From the checkout root run `./dev build` with Python 3.11+, Clang and elan’s `lake`. **`./vive check` takes a file or project directory.** The `vive-compiler` wheel provides `vive` without Lean. `opt` needs a checkout.
+From the checkout root run `./dev build` with Python 3.11+, Clang and elan’s `lake`. **`./vive check` takes a file or project directory.** The `vive-compiler` wheel provides `vive` without Lean. Full proof reports need a checkout.
 
 | Task | Source |
 | --- | --- |
@@ -40,7 +40,7 @@ fn test_score()
 
 ### Smallest useful project
 
-Add a manifest beside `lib.vive`, the default source.
+Add a manifest beside the default `lib.vive`.
 
 `demo/vive.toml`
 
@@ -218,9 +218,11 @@ fn from_wire(bits:word): word
   return y.bits
 ```
 
-`f32(n)` converts numerically. `f32.from_bits(raw)?` refuses nonzero upper bits. `f64.from_bits(raw)` accepts all 64. Match precision. `q:f32 := static(7 / 2)` gives 3.5, `f32(7 / 2)` gives 3. Multiply and add round separately. Use `fma(a, b, c)` for one rounding and `sqrt(x)` for a square root.
+`./vive run float.vive affine 1.5 2 1` returns 1082130432, the bits of 4.0. For exact inputs try `bits:0x3fc00000`.
 
-Default rounding is nearest, ties to even. IEEE division permits zero divisors. Arithmetic permits any quiet NaN for a NaN result. Reference canonicalizes it. Bit transport preserves signed zero and NaN payloads.
+`f32(n)` converts numerically. `f32.from_bits(raw)?` refuses nonzero upper bits. `f64.from_bits(raw)` accepts all 64. Match precision. `q:f32 := static(7 / 2)` gives 3.5, `f32(7 / 2)` gives 3. Multiply and add round separately. Use `fma(a, b, c)` for one rounding.
+
+By default, arithmetic including `sqrt(x)` rounds to nearest, ties to even. Division accepts zero. Any quiet arithmetic NaN is valid. Reference canonicalizes it. Copies preserve signed zero and NaN payloads.
 
 `fixed(raw, scale)?` takes two’s-complement words and returns bits for raw × 2^scale. Round once, ties to even. Overflow yields signed infinity. Subnormal results become signed zero **after rounding**.
 
@@ -1262,7 +1264,7 @@ fn bytes_between(a b:u8): word
   return Extent.length(&r)?
 ```
 
-Each instance subtracts at its own width. `bytes_between(8,3)` refuses. For representation-independent operations like lending a field, bind one generic procedure with `impl<T> Reader for Boxed<T>`.
+Each instance subtracts at its own width. `bytes_between(8,3)` refuses. To lend a field generically, bind `impl<T> Reader for Boxed<T>`.
 
 ### Capture a local operation
 
@@ -1497,7 +1499,7 @@ Expect `{"status":"ok","value":385}`. Input 11 prints `{"status":"trap"}` and ex
 - Domains are nominal even at equal bounds. `type Price = Amount;` aliases Amount. Inputs, casts `T(x)` and arithmetic trap outside bounds. Literals inherit their domain.
 - Widen before arithmetic, narrow once. In `Out(Wide(x) * Wide(rate) / scale)`, size Wide for the product plus any rounding bias.
 - `i < n` keeps `i + 1` in Count. `Total(n * n)` traps before widening at n=4. At n=10 the sum fits exactly.
-- Arithmetic and shifts check results. Signed division truncates toward zero. `& ^ | ~` act on bits. `~u8(x)` flips eight bits. Named unsigned domains use 64. `+% -% *% <<% >>%` wrap full-domain unsigned words. Masked shifts use counts modulo 64. Conditions require `Bool` (`if n != 0 { ... }`). Combine with `!`, `&&`, `||`.
+- Arithmetic and shifts check results. Signed division truncates toward zero. `& ^ | ~` act on bits. `~u8(x)` flips eight bits. Complement and checked shifts use 64 for named domains. `+% -% *% <<% >>%` wrap full-domain unsigned words. Masked shifts use counts modulo 64. Conditions require `Bool` (`if n != 0 { ... }`). Combine with `!`, `&&`, `||`.
 - Bind with `x := expr;` or `x:T := expr;`, assign with `x = expr;` or `row.total += cost;`. `if ... then ... else ...` evaluates one arm. Statements use braces, `break;`, `continue;`, `return expr;`. `for i in 0..n { ... }` evaluates n once. For nonzero starts use `while ... { ... }`.
 
 ### A refused operation, a tagged error and a trap are different
@@ -1614,7 +1616,7 @@ pub adjusted(raw:u.Volume) -> u.Volume {
 
 `./vive run ledger/use.vive --entry adjusted --inputs 7` gives 14. Use the import alias. Redeclaring the same name and range in the client creates a different type.
 
-Use `import std.order as o;` for `o.min(a,b)`, `o.max(a,b)`, `o.within(x,lo,hi)` in the caller’s domain. Standalone `std.*` imports select bundled Core providers. A local copy takes precedence. Supply its provider if needed. `--core-library FILE` replaces the entire provider selection. The package dependencies in §9 select Core libraries.
+`import std.order as o;` gives `o.min(a,b)`, `o.max(a,b)`, `o.within(x,lo,hi)` in your domain. Standalone `std.*` imports select bundled Core providers. A local copy takes precedence. Supply its provider if needed. `--core-library FILE` replaces the entire provider selection. The package dependencies in §9 select Core libraries.
 
 ### Match an opaque resource to its finalizer
 
@@ -1757,7 +1759,7 @@ Physical `mul`, `sub`, `add` wrap. Reject a nonzero high product and insufficien
 
 For `type Rows = owner[4]`, `locals p:array<Rows,prefix>` owns a prefix. `array.begin p` starts empty, `array.open p rows` takes a full array. `prefix.put p item` appends, `prefix.take p item` pops, `prefix.exchange p i item` swaps, `array.close rows p` takes a full prefix. Handle refusal with `else label` and operands retained. `drop p` disposes its elements.
 
-In parentheses, type and `val` cover a group, `?` one slot. Use `in` for untyped slots, frame references or grants. `in x y:word` leaves x vacant. `=` preserves **liveness**. Values can change. Delay success-only writes.
+In parentheses, types and modes cover a group, `?` one slot. `read x y:word` forbids edits to both. Use `in` for untyped slots, frame references or grants. `in x y:word` leaves x vacant. `=` preserves **liveness**. Values can change. Delay success-only writes.
 
 - `bytes.len n src` counts octets. `bytes.load x src i ?` and `bytes.store dst i x ?` access one. `bytes.read x src i u32be ?` and `bytes.write dst i u32be x ?` use byte offsets. Stores check extent and value first.
 - `owner.new data n ?` allocates n words. `owner.store data i x ?` writes a word. Read with `owner.load x data i ?` or `ref.load x loan i ?` on a shared reference. `drop data` disposes of a live owner.

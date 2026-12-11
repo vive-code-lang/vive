@@ -95,7 +95,7 @@ theorem count (h : Counted n s rows t) (tail : NoOpening t) : NoOpening s := by
   split at lo
   · rw [←lo.2] at last; exact last.head (by simp_all)
   · rw [←lo.2.2] at last
-    have mark : (token (advance s)).text = ".." := lo.1.1
+    have mark : (token (afterBound none s)).text = ".." := lo.1.1
     exact (last.head (by simp [mark])).head (bound lo.2.1)
 
 theorem excludes (h : NoOpening {path,tokens:=ts}) : ¬ Grammar.Layout.Spaced ts.toList.dropLast := by

@@ -46,11 +46,15 @@ private def States.ofArray (table : Array (Option Facts)) : States := Id.run do
       previous := value
   return ⟨table.size,changes⟩
 
-private def solve (p : CheckedProc) (uses : Array Demand) (basis : Slice) : Plan p := Id.run do
+private structure DemandSlice where
+  basis : Slice
+  widths : List Nat
+
+private def solve (p : CheckedProc) (batch : DemandSlice) : Plan p := Id.run do
+  let {basis,widths} := batch
   let graph := basis.project p
   let edges := graph.foldl (fun n row => n+row.length) 0
   let transfer := propagate graph
-  let widths := uses.foldl (fun ws u => ws.insert u.width) ([] : List Nat)
   let merge := fun pc dst => if dst ≤ pc then widen widths else meet
   let (visits,solution) := Analysis.iterateInSourceOrder p.code.size {} merge transfer
   let some table := solution | return {projectedEdges := edges, visits}
@@ -89,15 +93,12 @@ private def Answers.remember (s : Answers p) (c : Certificate p) (u : Demand) : 
         exact ⟨c,bound⟩
       · exact s.certified _ _ _ _ found⟩
 
-private structure DemandSlice where
-  uses : Array Demand
-  basis : Slice
-
 private def demandSlices (p : CheckedProc) (uses : Array Demand) : Array DemandSlice := Id.run do
   if uses.isEmpty then return #[]
   let dependencies := SSA.Dependencies.build p.graph
   let mut pending := [uses]
   let mut slices := #[]
+  let mut seen : Std.HashSet (Array Nat × Array Nat × List Nat) := {}
   while true do
     let batch :: rest := pending | break
     pending := rest
@@ -106,12 +107,21 @@ private def demandSlices (p : CheckedProc) (uses : Array Demand) : Array DemandS
       if let some (a,b) := splitDemands batch then
         pending := a :: b :: pending
         continue
-    slices := slices.push (⟨batch,basis.toSlice⟩ : DemandSlice)
+    let widths := batch.foldl (fun ws u => ws.insert u.width) ([] : List Nat)
+    let part : DemandSlice := ⟨basis.toSlice,widths⟩
+    if slices.isEmpty && pending.isEmpty then return #[part]
+    -- All slices share the procedure's SSA names. Only tracked homes,
+    -- extents and width thresholds on backedges affect the solve.
+    let ordered := fun (xs : Std.HashSet Nat) => xs.toArray.qsort (· < ·)
+    let key := (ordered basis.words,ordered basis.extents,widths)
+    let (duplicate,next) := seen.containsThenInsert key
+    seen := next
+    unless duplicate do slices := slices.push part
   return slices
 
 private def replaySlices (p : CheckedProc) (slices : Array DemandSlice) (hi lo : Value) :=
   slices.toList.reverse.flatMap fun batch =>
-    if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch.uses batch.basis).certificates else []
+    if batch.basis.tracks hi && batch.basis.tracks lo then (solve p batch).certificates else []
 
 private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) (noExtentBound : Std.HashSet Nat) : Replay p where
   noExtentBound
@@ -121,7 +131,7 @@ private def replay (p : CheckedProc) (slices : Thunk (Array DemandSlice)) (noExt
     for batch in slices.get do
       let relevant := uses.filter (fun u => batch.basis.tracks u.high && batch.basis.tracks u.low)
       if !relevant.isEmpty then
-        for c in (solve p batch.uses batch.basis).certificates do
+        for c in (solve p batch).certificates do
           result := relevant.foldl (fun a u => a.remember c u) result
     return result
 
@@ -143,7 +153,7 @@ private def Certificate.observeExtents (c : Certificate p) (unseen : Std.HashSet
 private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : Bool := false) : Plan p := Id.run do
   let slices := demandSlices p uses
   if slices.isEmpty then return {}
-  if let [single] := slices.toList then return solve p single.uses single.basis
+  if h : slices.size = 1 then return solve p slices[0]
   let mut unobserved : Std.HashSet Nat := {}
   unless closedDemands do
     for u in uses do
@@ -152,7 +162,7 @@ private def relational (p : CheckedProc) (uses : Array Demand) (closedDemands : 
   let mut edges := 0
   let mut visits := 0
   for batch in slices do
-    let part := solve p batch.uses batch.basis
+    let part := solve p batch
     edges := edges+part.projectedEdges
     visits := visits+part.visits
     for c in part.certificates do

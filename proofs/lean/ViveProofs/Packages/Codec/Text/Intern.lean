@@ -12,12 +12,12 @@ theorem Term.sound {a b : Term} : a.same b → a.text = b.text := by
   · exact sameText_sound
   · rename_i x y
     rintro ⟨⟨hs,hd⟩,hc⟩
-    obtain ⟨he,hf,hu,hm⟩ := of_decide_eq_true hs
+    obtain ⟨he,hf⟩ := of_decide_eq_true hs
     have d := sameText_sound hd
     have c := sameText_sound hc
     cases x; cases y
-    dsimp at he hf hu hm
-    cases he; cases hf; cases hu; cases hm
+    dsimp at he hf
+    cases he; cases hf
     exact d.trans c
 
 private theorem interned (h : State.intern s x = (u,i)) :

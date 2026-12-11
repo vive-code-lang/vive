@@ -79,7 +79,7 @@ theorem public_header (read : d.hostEntryResults (byteSlices:=true) = .ok out)
       unfold ExclusiveSlices.element?
       split <;> try rfl
       rename_i t repr
-      simp [repr,Ty.intDomain?,Ty.isMemoryView,Ty.isByteView,Ty.isHostBorrow] at allowed
+      simp [repr,Ty.isScalar,Ty.isMemoryView,Ty.isByteView,Ty.isHostBorrow] at allowed
     cases eq : d.args with
     | nil => simp [ExclusiveSlices.children,eq]
     | cons x xs =>

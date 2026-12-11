@@ -18,6 +18,10 @@ def value (arm : Arm) := arm.2.2.2
 def mention (binder : String) (name : Token) (prior : Tokens) :=
   if name.text = binder then prior else prior.push name
 
+theorem bound_read (path : String) (field : Token) (valid : Bool) (x z : α) :
+    Elaboration.Templates.boundRead path field valid x = .ok z ↔ valid ∧ x = z := by
+  cases valid <;> simp [Elaboration.Templates.boundRead,failAt]
+
 mutual
   inductive Term (b : String) : Tokens → Expr → Tokens → Prop where
     | literal : Term b r (.literal s n) r
@@ -28,6 +32,7 @@ mutual
     | call (args : Terms b (mention b n r) xs.toList z) : Term b r (.call n xs) z
     | matchValue (scrut : Term b r x s) (each : Terms b s (arms.toList.map value) z) :
         Term b r (.matchValue t x arms) z
+    | bound (head : (endpointHead? x n).isSome) : Term b r (.field x n) r
 
   inductive Terms (b : String) : Tokens → List Expr → Tokens → Prop where
     | nil : Terms b r [] r

@@ -53,14 +53,14 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
   Capabilities.checkCallable l.graph
-  let providers ← Native.checkForeignSymbols l symbol
+  let runtime := copied || l.frames.runtime
+  let providers ← Native.checkForeignSymbols l symbol runtime
   let concurrent := Native.Mask.required p
   let wrapper ← match binding with
     | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
     | none =>
       Native.HostABI.exportWrapper l.toModule decl symbol {protectCancellation := concurrent, embedded, byValue, workspace}
   let header := if embedded then [] else [l.layout.exportHeader l.fpEnvironment]
-  let runtime := copied || l.frames.runtime
   let header := (if runtime then ["#include \"vive_frame.h\""] else []) ++ header
   let header := if concurrent then header ++ ["#include <pthread.h>"] else header
   let results := decl.decl.args.countP fun s => !s.live && s.ty.isScalar &&

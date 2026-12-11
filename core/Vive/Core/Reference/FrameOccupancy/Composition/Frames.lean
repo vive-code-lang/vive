@@ -8,9 +8,6 @@ import Vive.Core.Check.SlotNames
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
-def gather {α : Type} [Inhabited α] (a : Array α) (xs : List Nat) : Array α :=
-  (xs.map (fun i => a[i]!)).toArray
-
 private def Basis.actual (actuals : Facts) : Basis → Option (List Basis)
   | .root i => actuals[i]!.root
   | .payload i => actuals[i]!.payload
@@ -23,7 +20,7 @@ def Fact.subst (actuals : Facts) : Fact → Fact
 /-- Read every substituted origin from the pre-call frame. Apply physical
     return writes in declaration order, even if actual arguments repeat. -/
 def resume (a : Facts) (xs : List Nat) (out : Facts) : Facts :=
-  let input := gather a xs
+  let input := gatherArgs a xs
   xs.zipIdx.foldl (fun f (i,j) => f.set! i (out[j]!.subst input)) (clear a xs)
 
 def Fits (records : List Record) (d : Proc) (actuals : Facts) : Prop :=

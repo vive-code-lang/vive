@@ -79,16 +79,17 @@ local macro "reads_only" : tactic => `(tactic| repeat' first
 private theorem list_fold (xs : List α) (act : β → α → Solve β) (h : ∀ b a, ChecksOnly (act b a)) (b : β) :
     ChecksOnly (xs.foldlM act b) := by simpa using Relates.array_fold xs.toArray act h b
 
-theorem sites (row : Inferred) : ChecksOnly row.resolveSites := by
-  unfold Inferred.resolveSites
+private theorem map (row : Inferred) (sites : SiteMap α) (slot : α → Var)
+    (build : α → Ty → β) : ChecksOnly (row.resolveMap sites slot build) := by
+  unfold Inferred.resolveMap
   rw [Std.HashMap.foldM_eq_foldlM_toList]
   apply list_fold
   reads_only
 
 theorem finalize (row : Inferred) : ChecksOnly (Elaboration.finish row) := by
-  have siteReads := sites row
-  unfold Elaboration.finish
-  simp only [Std.HashMap.forIn_eq_forIn_toList]
+  have sites : ChecksOnly row.resolveSites := map ..
+  have bindings : ChecksOnly row.resolveBindings := map ..
+  unfold Elaboration.finish resolveParameter
   reads_only
 
 theorem emit (plan : Instances) (ts row) : ChecksOnly (plan.emit ts row) := by

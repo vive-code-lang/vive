@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ExitMasks
 import Vive.Core.IR.Display
 import Vive.Core.IR.Lanes.Syntax
 import Vive.Core.IR.Program
@@ -74,9 +75,13 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
         s!"{w.position}[{w.start}, {w.count}]"))
   | o => return o.describe.replace "Vive.Core.Operation." "" |>.replace "\n" " "
 
+/-- A physical frame has no block map. Label each PC so every target
+    in the full listing has a corresponding header. -/
+private def Graph.displayHead (g : Graph) (pc : Nat) := g.heads[pc]?.getD pc
+
 private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat) : String :=
   let site := g.sites[pc]!
-  let head := g.heads[pc]!
+  let head := g.displayHead pc
   let name := valueName slot
   let text := match site.instruction with
     | .step op yes no => operationText slot op ++
@@ -89,9 +94,7 @@ private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat
       -- Named returns already carry the live formals in order. An allocated
       -- frame has only the exit mask and addresses.
       let results := match site.returns with
-        | [] =>
-          let live := decl.exitNames ok
-          decl.args.filterMap fun (s : Slot) => if live.contains s.name then some ("@" ++ s.name) else none
+        | [] => (decl.exitSlots ok).map fun i => "@" ++ slot i
         | uses => uses.map fun (u : Use) => slot u.home ++ " = " ++ name u.value
       "return " ++ (if ok then "ok" else "err") ++ " (" ++ String.intercalate ", " results ++ ")"
     | .fault => "fault"
@@ -109,7 +112,7 @@ def Graph.format (g : Graph) (decl : Proc) : String := Id.run do
   let name := valueName slot
   let mut lines := #[s!"proc {decl.name}"]
   for pc in [:g.sites.size] do
-    if g.heads[pc]! == pc then
+    if g.displayHead pc == pc then
       lines := lines.push s!"^{pc}"
       for p in (g.parametersAt pc).reverse do
         let incoming := p.incoming.map fun (edge,v) => edgeName edge ++ " " ++ name v

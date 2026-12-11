@@ -97,7 +97,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
         (slots := slots) (stack := stack) (banks := banks) (saved := saved) atPC (prepare_empty _ _) callee.found callee.plain cut
       have first := closed _ List.mem_cons_self
       refine ⟨_,v,did,.running (.here first
-        (.call frames path live atPC callee.found partition ?_) ((live.pick _).enter (c.ready first callee.found)) .entry),?_,?_⟩
+        (.call frames path live atPC callee.found partition ?_) ((live.gather _).enter (c.ready first callee.found)) .entry),?_,?_⟩
       · exact fun r member => closed _ (.tail _ (List.mem_map.mpr ⟨r,member,rfl⟩))
       · rw [same]; exact .refl
       · rw [same]; exact .same
@@ -114,7 +114,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
           (stack := ks) (banks := banks) (ret := previous) (tail := tail) (saved := ss) atPC
         have resumed := History.call history site (prepare_empty prior actuals) (procedure found) path atPC
         exact ⟨_,w,did,.running (.here (ret _ replied) rest
-          ((state.vacate actuals).install actuals live) resumed),.refl,.same⟩
+          ((state.vacate actuals).restore actuals live) resumed),.refl,.same⟩
     | fork gate =>
       cases authorized : (policy.admitParallel || current.decl.body[pc]!.totalFork)
       · have actual := (ParallelReturn.site_calls _ _ _ gate.found).2.1
@@ -129,8 +129,8 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
         have left := closed _ List.mem_cons_self
         have right := closed _ (.tail _ List.mem_cons_self)
         refine ⟨_,v,ran,.nested (.here seen frames live path) gate (serial_start gate.replay authorized) ?_
-          (.running (.here left (.root gate.left.found) ((live.pick _).enter (c.ready left gate.left.found)) .entry))
-          (.running (.here right (.root gate.right.found) ((live.pick _).enter (c.ready right gate.right.found)) .entry)),?_,?_⟩
+          (.running (.here left (.root gate.left.found) ((live.gather _).enter (c.ready left gate.left.found)) .entry))
+          (.running (.here right (.root gate.right.found) ((live.gather _).enter (c.ready right gate.right.found)) .entry)),?_,?_⟩
         · intro x own y other
           exact closed _ (.tail _ (.tail _ (.tail _ (List.mem_flatMap.mpr ⟨x,own,List.mem_map.mpr ⟨y,other,rfl⟩⟩))))
         · rw [same]; exact .refl
@@ -164,7 +164,7 @@ theorem Tree.step {c : Worker p q} (now : Tree c policy args base f input t)
             obtain ⟨b,hy,y,_⟩ := rhs.row
             have resume := both _ hx _ hy
             have returned := completed gate.found launch path gate.left.found gate.right.found lhs.path rhs.path
-            exact ⟨_,_,rfl,.running (.here resume frames (((live.vacate _).install _ x).install _ y) returned),.refl,.same⟩
+            exact ⟨_,_,rfl,.running (.here resume frames (((live.vacate _).restore _ x).restore _ y) returned),.refl,.same⟩
       | runLeft =>
         obtain ⟨after,n,step,tree,change,locality⟩ := il (tick := tick/2) (safe.child Inherits.child)
         have parent := change.weaken (fun _ _ hit => Inherits.child.writes hit)

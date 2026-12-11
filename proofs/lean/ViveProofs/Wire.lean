@@ -34,4 +34,10 @@ theorem observed_argument {i : Nat} (bound : boundWords env fn args = .ok words)
   subst u
   exact ⟨v, by simpa using hv, (observed_iff scalar raw).2 h⟩
 
+/-- The scheduler's direct scalar result recovers the same input value. -/
+theorem scalar_argument {i : Nat} (bound : boundWords env fn args = .ok words)
+    (param : fn.params[i]? = some (name, fn.result)) (word : words[i]? = some w) :
+    ∃ v, args[i]? = some v ∧ observeScalar env fn.result true [w.toNat] = .ok (success v) :=
+  observed_argument bound param word (response_observes w)
+
 end ViveProofs.Wire

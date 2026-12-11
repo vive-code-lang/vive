@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
     views at the selected instruction of a serial execution. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 open Frame.Order.Serial (Visit Entry Stack Joint)
 
 namespace Indexed.Views

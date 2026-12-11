@@ -88,7 +88,7 @@ theorem captures (ok : run g cfg = .ok text) : ∃ info, completed g cfg = some 
   unfold completed Launch.observeStock
   split
   · rename_i why missing
-    simp [run,missing,bind,Except.bind] at ok
+    simp [run,runWith,missing,bind,Except.bind] at ok
   · rename_i q grants hit
     rw [Launch.reads hit] at ok
     exact present ok

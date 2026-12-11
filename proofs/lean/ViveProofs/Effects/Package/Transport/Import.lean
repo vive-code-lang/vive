@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.Effects.Package.Transport.Member
 import ViveProofs.Signatures.Loading
 import ViveProofs.Signatures.Required
@@ -8,7 +9,7 @@ import ViveProofs.Signatures.Required
     private finalizers add only hidden keys. -/
 namespace ViveProofs.Effects.Package.Transport
 open Vive.Surface.Package
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok foldlM_array_inv)
 open Std (HashMap)
 
 def Stored (m : Interface) (f : Member) :=
@@ -44,15 +45,8 @@ private theorem finalizer {m : Interface} (ok : m.readFinalizer j = .ok out) : S
 
 theorem stable {p : Interface → Prop} (step : Interface → Lean.Json → Result Interface)
     (same : ∀ {j a b}, step a j = .ok b → (p b ↔ p a))
-    {xs : Array Lean.Json} (run : xs.foldlM step a = .ok b) : p b ↔ p a := by
-  rw [←Array.foldlM_toList] at run
-  generalize xs.toList = items at run
-  induction items generalizing a with
-  | nil => cases run; rfl
-  | cons x xs ih =>
-    rw [List.foldlM_cons] at run
-    obtain ⟨_,read,run⟩ := bind_ok run
-    exact (ih run).trans (same read)
+    {xs : Array Lean.Json} (run : xs.foldlM step a = .ok b) : p b ↔ p a :=
+  foldlM_array_inv run (fun s => p s ↔ p a) Iff.rfl fun _ _ _ _ prior next => (same next).trans prior
 
 private theorem scan {xs : Array Lean.Json} (run : xs.foldlM Interface.readMember m = .ok out)
     (empty : m.privateFinalizers = #[]) :

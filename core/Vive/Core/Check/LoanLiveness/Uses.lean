@@ -1,0 +1,72 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.BitMask
+import Vive.Core.IR.Declarations
+import Vive.Core.IR.Operands
+
+/-! A read, write or loan binding at one instruction, before lifetime insertion. -/
+namespace Vive.Core.Check.LoanLiveness
+
+/-- Reads before an operation and definitions on each exit. Failure of a primitive
+    preserves its inputs. Calls use the callee's two occupancy signatures. -/
+structure Edge where
+  written : BitMask := 0
+  live : BitMask := 0
+  deriving Inhabited
+
+structure Uses where
+  read : BitMask := 0
+  yes : Edge := {}
+  no : Edge := {}
+  parents : List (Nat × Nat) := []
+  deriving Inhabited
+
+open BitMask (bit)
+
+export Vive.BitMask (without)
+
+private def Edge.define (e : Edge) (i : Nat) (live : Bool) : Edge :=
+  ⟨e.written ||| bit i, if live then e.live ||| bit i else e.live⟩
+
+abbrev maskOf := BitMask.ofList
+
+def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : Instr → Uses
+  | .ret ok => {read := d.args.zipIdx.foldl (fun bits (s,i) =>
+      if d.liveOnExit ok s then bits ||| bit i else bits) 0}
+  | .step (.call name _ args windows) .. => Id.run do
+    let callee := callees.get! name
+    let mut info : Uses := {}
+    let actual := fun n => (callee.args.findIdx? (·.name == n)).bind (args[·]?)
+    for (formal,i) in callee.args.zip args do
+      if formal.live then info := {info with read := info.read ||| bit i}
+      let returned := fun ok => callee.liveOnExit ok formal
+      info := {info with yes := info.yes.define i (returned true), no :=
+        if windows.isEmpty then info.no.define i (returned false) else
+          {info.no with live := info.no.live ||| (if returned false then bit i else 0)}}
+      if slots[i]!.origins.isNone then
+        for n in formal.roots do
+          if let some parent := actual n then info := {info with parents := (i,parent) :: info.parents}
+    return info
+  | .step (.endLoans loans) .. =>
+    let read := maskOf loans
+    {read, yes := {written := read}}
+  | .step op .. =>
+    let read := fun (u : Uses) i => {u with read := u.read ||| bit i}
+    let info := op.foldOperands ({} : Uses) (fun u role i => match role with
+      | .read | .address | .actual => read u i
+      | .update => {(read u i) with yes := u.yes.define i true}
+      | .write => {u with yes := u.yes.define i true}
+      | .take => {(read u i) with yes := u.yes.define i false}
+      | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
+    let parents := match op with
+      | .host (.shareBytes dst src) | .lendOctets dst src | .object (.lend dst src ..) | .object (.view dst src ..) | .object (.project dst src ..)
+      | .borrow dst src _ | .borrowCell dst src _
+      | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
+      | .compactLast dst src | .move src dst => [(dst,src)]
+      | .host (.table dst home rows) => (home :: rows).map (dst, ·)
+      | .host (.get dst src _) => if slots[dst]!.ty == Ty.bytes then [(dst,src)] else []
+      | .caseOf src _ fields _ | .unpack src fields => fields.map (·,src)
+      | _ => []
+    {info with parents := parents.filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.origins.isNone}
+  | _ => {}
+
+end Vive.Core.Check.LoanLiveness

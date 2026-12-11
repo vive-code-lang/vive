@@ -39,18 +39,12 @@ def Shape.holds (o : Origin) : Shape → Option Value → Prop
 
 abbrev Shapes := Array Shape
 
-structure Fit (o : Origin) (row : Shapes) (s : Slots) : Prop where
-  size : row.size = s.size
-  slot : ∀ i : Nat, row[i]!.holds o s[i]!
+abbrev Fit (o : Origin) (row : Shapes) (s : Slots) :=
+  SlotRelation (Shape.holds o) row s
 
 private theorem Fit.put (h : Fit o a s) (i : Nat) (ok : shape.holds o value) :
-    Fit o (a.set! i shape) (s.set! i value) := by
-  refine ⟨by simp [Array.set!_eq_setIfInBounds,h.size], fun j => ?_⟩
-  have old := h.slot j
-  simp only [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
-    Array.getElem?_setIfInBounds,h.size] at old ⊢
-  split <;> try exact old
-  split <;> first | exact ok | rfl
+    Fit o (a.set! i shape) (s.set! i value) :=
+  SlotRelation.put h i ok
 
 private def localShape (a : Shapes) (slot : Slot) :=
   match slot.byteSource with
@@ -92,14 +86,9 @@ theorem Fit.enter (h : Fit o a s) (valid : initialized q a) :
         simp only [initialView,← CallInventory.value_eq_join,hv,Option.map_some]
         exact ⟨v,rfl,original.trans hv,same⟩
 
-def select (a : Shapes) (xs : List Nat) : Shapes := (xs.map (fun i => a[i]!)).toArray
-
-theorem Fit.gather (h : Fit o a s) (xs : List Nat) : Fit o (select a xs) ((xs.map (fun i => s[i]!)).toArray) := by
-  refine ⟨by simp [select], fun j => ?_⟩
-  simp only [select,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,List.getElem?_toArray,List.getElem?_map]
-  cases xs[j]? with
-  | none => rfl
-  | some i => simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
+theorem Fit.gather (h : Fit o a s) (xs : List Nat) :
+    Fit o (gatherArgs a xs) (gatherArgs s xs) :=
+  SlotRelation.gather h xs
 
 def Fits (i : Nat) : Shape → Cell → Prop
   | .empty, .empty => True
@@ -149,7 +138,7 @@ theorem Fit.receives (actual : Fit o a s) (ok : Receives p f a) : Realizes s (in
   · rw [getElem!_neg (inputs p f) i (ok.1.symm ▸ inside),getElem!_neg s i (actual.size ▸ inside)]
     rfl
 
-def Captures (c : Arm p arm) (a : Shapes) : Prop := Receives p c.proc (select a arm.slots)
+def Captures (c : Arm p arm) (a : Shapes) : Prop := Receives p c.proc (gatherArgs a arm.slots)
 
 instance (c : Arm p arm) (a : Shapes) : Decidable (Captures c a) := by unfold Captures; infer_instance
 
@@ -248,10 +237,8 @@ def word (a : Shapes) : Arg → Bool
 
 private def cleared (a : Shapes) (xs : List Nat) := xs.foldl (fun row i => row.set! i .empty) a
 
-private theorem Fit.clear (h : Fit o a s) (xs : List Nat) : Fit o (cleared a xs) (moveArgs s xs) := by
-  induction xs generalizing a s with
-  | nil => exact h
-  | cons i xs ih => exact ih (h.put i (shape := .empty) rfl)
+private theorem Fit.clear (h : Fit o a s) (xs : List Nat) : Fit o (cleared a xs) (moveArgs s xs) :=
+  SlotRelation.clear h xs Shape.empty none rfl
 
 theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v := by
   cases x with
