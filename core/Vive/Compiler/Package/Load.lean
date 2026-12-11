@@ -190,6 +190,10 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let rows ← IO.ofExcept (files.mapModules (some origin) fun src result => pure (src,result))
   for ((path,src),result) in rows do
     unless path.startsWith dir do
+      let std := ((← Surface.ModuleGraph.libraries).core / "std").toString ++ "/"
+      if path.startsWith std && path.endsWith ".vive" then
+        let name := (path.drop std.length).dropRight ".vive".length
+        throw (IO.userError s!"{path}: source lies outside package '{r.identity}'. Remove the file import and select \"{name}\" in std.modules under [dependencies] in vive.toml.")
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
     if !wanted.isEmpty && wanted.contains path then
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies path src)
