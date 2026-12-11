@@ -61,7 +61,7 @@ packed-word-byte-window passed (positive, native storage)
 packed-word-window-wrong-view passed (negative)
 ```
 
-A focused replay skips the paired readers, archived evidence and other clients. It leaves any existing conformance report untouched. For the full run, install C and Rust compilers for the selected host. The harness saves `conformance.json` in `VIVE_SPEC_RESULTS`.
+When a result differs, the harness names the fixture and shows the observed and expected values. A focused replay skips the paired readers, archived evidence and other clients. It leaves any existing conformance report untouched. For the full run, install C and Rust compilers for the selected host. The harness saves `conformance.json` in `VIVE_SPEC_RESULTS`.
 
 ```sh
 export VIVE_SPEC_RESULTS=$(mktemp -d)
