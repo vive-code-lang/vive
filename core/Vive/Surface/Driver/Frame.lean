@@ -120,6 +120,10 @@ private def Input.qualifier (i : Input) :=
   let owner := i.files.frames[i.root.file.get!]?.bind (·.sourceModule)
   owner.elim "" Source.FileNames.modulePrefix
 
+private def Input.exposesMain (i : Input) :=
+  let physical := i.physical.get
+  physical.retainSource && i.qualifier.isEmpty && physical.publishes "main"
+
 /-- Re-admission needs both the selected file and any explicit qualifier
     that gave its public procedures their module identity. -/
 private def relocated (i : Input) (out : FilePath) : Array Source.Declaration := Id.run do
@@ -193,12 +197,9 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     let args ← match ← i.valueEntry? name with
       | some (types,fn) => boundWords types fn values
       | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (frameInputText a)
-    let exposesMain := linked && qualifier.isEmpty && physical.publishes "main"
-    if exposesMain && name == "main" && args.isEmpty then
-      discard <| Compiler.checkExecutable i.checked
-      return Export.render "main" declarations
-    let imports := if exposesMain then physical.imported.insert "main" else physical.imported
-    let inner ← Export.boundName imports physical.occupied "_frame_main"
+    if i.exposesMain then
+      throw "The fixed-input caller needs its own 'main'. Rename this file's public 'main' or declare it in a typed module."
+    let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
     let target := if !linked && name == "main" then inner else qualifier ++ name
     let ds ← if !linked && physical.locals.contains "main" then renameMain declarations inner else pure declarations
     let main ← Export.wordMain target root args physical.locals[name]?
@@ -280,10 +281,17 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
     return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName")) mapped
   | "emit-core" | "build" =>
     let dir ← if op == "emit-core" then outputDir r else IO.currentDir
-    let p ← IO.ofExcept <| product i dir (← callEntry r) none (some (requestInputs r))
+    let entry ← callEntry r
+    let inputs := requestInputs r
+    -- A service can have several result slots or none. Its own executable
+    -- frame carries those rows and the original protocol grants.
+    let direct := entry == "main" && inputs.toOption.any (·.isEmpty) &&
+      (i.exposesMain || i.physical.get.locals[entry]?.any (fun p => !p.wordEntryResult.isOk))
+    let p ← IO.ofExcept <| product i dir entry none (if direct then none else some inputs)
+    if direct then IO.ofExcept <| Compiler.checkExecutable i.checked
     if op == "emit-core" then return productJson p mapped
-    let checked ← checkExecutableProduct p (Std.HashMap.ofList i.files.sourceTexts)
-    let out ← buildCore checked r
+    let checked ← if direct then pure i.checked else checkExecutableProduct p (Std.HashMap.ofList i.files.sourceTexts)
+    let out ← buildCore checked r (if direct then "frame" else "scalar-0")
     return executionJson r p out
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 

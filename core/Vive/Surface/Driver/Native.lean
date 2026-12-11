@@ -67,7 +67,7 @@ def debugInfo? (r : Json) : Option Core.DebugInfo :=
   let stepping := field? r "debug" == some (.bool true)
   if stepping || field? r "debugInfo" == some (.bool true) then some {stepping} else none
 
-def buildCore (graph : Core.Checked) (r : Json) : IO Json := do
+def buildCore (graph : Core.Checked) (r : Json) (profile := "scalar-0") : IO Json := do
   let target : FilePath := ← stringField r "output"
   let debug := debugInfo? r
   let opt := if debug.any (·.stepping) then "0" else (string? r "opt").getD "2"
@@ -94,7 +94,7 @@ def buildCore (graph : Core.Checked) (r : Json) : IO Json := do
     IO.Prim.setAccessRights binary 0o755
     let size := (← binary.metadata).byteSize
     IO.FS.rename binary target
-    return json [("status","built"),("profile","scalar-0"),("format","Core observation JSON executable"),("bytes",toJson size.toNat)]
+    return json [("status","built"),("profile",toJson profile),("format","Core observation JSON executable"),("bytes",toJson size.toNat)]
   finally
     IO.FS.removeDirAll stage
 

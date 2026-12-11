@@ -67,6 +67,15 @@ class RunCommand(unittest.TestCase):
             subprocess.check_output([ROOT / 'vive', 'request'], text=True, input=json.dumps(request))
             self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 8)
 
+    def test_closed_main_keeps_its_rows_and_receipts(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            program = Path(cwd) / 'service'
+            subprocess.check_output([ROOT / 'vive', 'build', ROOT / 'core/examples/service.vive', '-o', program])
+            result = json.loads(subprocess.check_output([program, '--lost-ack']))
+            self.assertEqual(result['status'], 'ok')
+            self.assertEqual([row['word'] for row in result['rows']], [713, 713, None])
+            self.assertEqual(result['transaction']['applied'], 1)
+
     def test_malformed_request_does_not_call_main(self):
         for text in ('module zero; pub main() -> Bool { return true; }',
                      'proc main(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):

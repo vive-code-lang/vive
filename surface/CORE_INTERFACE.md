@@ -66,6 +66,10 @@ Lean clients can import [`Vive.Compiler.Check`](../core/Vive/Compiler/Check.lean
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
 
+A closed service `main` can have several results or none. With no inputs
+to bind, `build` uses its checked graph and `emit-core` retains the
+executable frame. Both use [Core entry admission](../core/Vive/Compiler/Entry.lean).
+
 For `build`, `--debug` retains separate value workers and selects Core's
 stepping mode. `--debug-info` keeps the normal call and optimization choices.
 Both use the resolved source paths in the native line tables. In a JSON
