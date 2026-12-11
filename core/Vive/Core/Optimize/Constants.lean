@@ -34,19 +34,21 @@ private def meet (a b : Facts) : Facts :=
 private def repeatedFields (q : CheckedProc) (stable? : Option (Nat → Bool)) : Std.HashMap Nat SSA.Value := Id.run do
   let some stable := stable? | return {}
   if !q.decl.args.any Slot.sharedReferenceInput then return {}
-  let args := q.decl.args.toArray
-  let slots := q.decl.slots.toArray
+  let arity := q.decl.args.length
+  let types := q.decl.indexedSlots
   let mut first : Std.HashMap (SSA.Value × List Nat) (Nat × SSA.Value) := {}
   let mut fields : Std.HashMap Nat SSA.Value := {}
   for h : pc in [:q.graph.sites.size] do
     let .step (.scalar dst (.project source ⟨true,path⟩)) .. := q.graph.sites[pc].instruction | continue
     let some owner := source.input? | continue
     let .input i := owner | continue
-    unless stable i && args[i]?.any Slot.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
+    if i ≥ arity then continue
+    let slots := types.get
+    unless slots[i]!.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
     let some result := dst.output? true | continue
     let key := (owner,path)
     if let some (origin,value) := first[key]? then
-      fields := (fields.insert origin value).insert pc value
+      if stable i then fields := (fields.insert origin value).insert pc value
     else
       first := first.insert key (pc,result)
   return fields

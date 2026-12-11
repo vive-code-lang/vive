@@ -258,13 +258,13 @@ private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat �
   let mut copies := #[]
   for h : pc in [:p.code.size] do
     let .step (.scalar dst (.project root path)) .. := p.code[pc] | continue
-    unless root < args && stable root do continue
+    if root ≥ args then continue
     let input := if path.indirect then slots.get[root]!.sharedReferenceInput else p.graph.fixedInputs[root]!
     unless input && slots.get[dst]!.ty == .word do continue
     let key := (root,path.indirect,path.fieldsRev)
     if let some (start,home) := seen[key]? then
       if p.occupiedAt pc home then
-        if pc - start > budget then continue
+        if pc - start > budget || !stable root then continue
         let loops := info.get
         let some region := loops.directOwners[pc]?.bind (loops.regions[·]?) | continue
         if region.contains start then continue
