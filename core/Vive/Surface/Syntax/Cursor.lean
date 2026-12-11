@@ -22,6 +22,7 @@ structure Cursor where
   fieldNames : NamedPlaces := {}
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   frameHeaders : Frame.HeaderScope := {}
+  isTable : Token → Option String → Bool := fun _ _ => false
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
@@ -226,7 +227,21 @@ def Cursor.placeBefore (c : Cursor) : Nat → Bool
   | i+1 =>
     if i > 0 && c.tokens[i-1]!.text == "." then c.placeBefore (i-1) else
     let name := c.tokens[i]!.text
-    name == "]" || c.hasPlace name
+    name == "]" || c.shadows name
+
+/-- Static columns and scalar bits can be indexed without a local place. -/
+def Cursor.indexesValue (c : Cursor) (stop : Nat) : Bool := Id.run do
+  for i in [c.pos+2:stop] do
+    if c.tokens[i]!.text != "[" then continue
+    let key := c.tokens[i-1]!
+    if c.tokens[i-2]!.text == "." then
+      let owner := c.tokens[i-3]!
+      -- A literal or property can supply bits. A module can also export
+      -- a type called bits, as in pkg.bits[2].
+      if key.text == "bits" && (owner.text.front.isDigit || c.tokens[i-4]!.text == ".") then return true
+      if c.isTable owner (some key.text) then return true
+    else if key.isColumn || c.isTable key none then return true
+  return false
 
 /-- Form a specialized callee from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
@@ -240,7 +255,8 @@ def Parser.applicationName (root : Token) : Parse Token := do
   let words := (c.tokens.extract c.pos pos).toList.map (·.text)
   -- In f(n < cells[0], n > (1)), the two comparisons span a
   -- balanced angle pair. Indexed places remain value operands.
-  if words.contains "[" && words.contains "," && (c.placeBefore c.pos || words.any c.hasPlace) then return root
+  if words.contains "[" && words.contains "," &&
+      (c.placeBefore c.pos || words.any c.shadows || c.indexesValue pos) then return root
   let words := (c.tokens.extract c.pos pos).toList.map (·.callee.text)
   set {c with pos}
   let name := root.callee

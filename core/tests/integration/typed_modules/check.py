@@ -86,6 +86,14 @@ pub fn present(x:word) -> n:word { n = same("é","é")? +% x; }
                                         'present', '--emit', 'reference', '--', '4'])
     assert json.loads(restored) == {'status':'ok','result':5}
 
+    # The value and its private Core provider share a spelling.
+    (work / 'utfcheck.vive').write_text("""module utfcheck;
+import std.utf8;
+pub utf8_validate(view data:Bytes) -> Bool => utf8.valid(data);
+""")
+    app.write_text('import utfcheck\nfn checked(x:word) -> n:word = utfcheck.utf8_validate("é")? +% x\n')
+    run_native_and_reference(work, app, 'checked', [(4, 5)])
+
     for name in ('first', 'second'):
         (work / f'{name}.vive').write_text(f'module {name};\n' + """import std.vector as v;
 pub allocated() -> Bool {
@@ -102,6 +110,24 @@ both() -> Bool => first.allocated() && second.allocated();
 pub fn count(x:word) -> n:word = both()? +% x;
 """)
     run_native_and_reference(work, app, 'count', [(7, 8)])
+
+    (work / 'factory.vive').write_text("""module factory;
+import std.vector as v;
+pub create() -> Result[v.Vector,v.Refused] => v.init(4);
+""")
+    app.write_text("""module storage;
+import factory;
+import std.vector as v;
+allocated() -> Bool {
+  pending := factory.create();
+  match pending {
+    Err(_) => { return false; }
+    Ok(vec) => { gone := v.release(vec); return true; }
+  }
+}
+pub fn stored(x:word) -> n:word = allocated()? +% x;
+""")
+    run_native_and_reference(work, app, 'stored', [(7, 8)])
 
     for alias, provider in [('left', 'alpha'), ('right', 'beta')]:
         app.write_text(f"""import alpha as left

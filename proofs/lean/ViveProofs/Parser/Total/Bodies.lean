@@ -53,6 +53,12 @@ theorem After.block (term : Terminal base.tokens) (reads : Readers (Parser.advan
   rw [Vive.Surface.block]
   exact braces_lead term consumes_statement reads.stmt
 
+theorem After.branchBody (reads : Readers base) : After base Vive.Surface.branchBody := by
+  rw [Vive.Surface.branchBody.eq_def]
+  apply After.bind _ _ After.peek
+  intro t
+  split <;> resolve reads.body, reads.stmt
+
 theorem leading (q : Unit → Parse α) (next_ : ∀ x, After (advance base) (q x)) :
     After base (discard take >>= q) :=
   After.consumed _ _ (After.discard _ After.take) (Consumes.discard _ Consumes.take) next_
@@ -67,12 +73,13 @@ theorem After.statementFrom (term : Terminal base.tokens) (reads : Readers (Pars
   have e := reads.value 1 (by decide)
   have b := reads.body
   have child := reads.stmt
+  have branch := After.branchBody reads
   rw [Vive.Surface.statementFrom.eq_def]
   simp only [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp,
     Vive.Surface.Parser.returned,Vive.Surface.Parser.locatedStatement]
   split
   all_goals try (apply leading; intro _)
-  all_goals resolve namedStart, After.arms, After.typeRef, After.payloads
+  all_goals resolve namedStart, After.arms, After.typeRef, After.payloads, forward.branchBody
 
 theorem After.statement (term : Terminal base.tokens) (reads : Readers (Parser.advance base)) :
     After base Vive.Surface.statement := by

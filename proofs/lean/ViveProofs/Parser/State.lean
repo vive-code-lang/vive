@@ -73,6 +73,7 @@ structure Forward : Prop where
   primary : ∀ t l spelling, Advances (Vive.Surface.Parser.primary t l spelling)
   argument : ∀ l, Advances (Vive.Surface.Parser.argument l)
   block : Advances Vive.Surface.block
+  branchBody : Advances Vive.Surface.branchBody
   statement : Advances Vive.Surface.statement
   statementFrom : ∀ t, Advances (Vive.Surface.statementFrom t)
 
@@ -84,20 +85,24 @@ theorem forward : Forward := by
     (fun f => ∀ l e, Advances (f l e))
     (fun f => ∀ l, Advances (f l))
     (fun f => ∀ t l spelling, Advances (f t l spelling))
-    Advances Advances (fun f => ∀ t, Advances (f t))
+    Advances Advances (fun f => ∀ t, Advances (f t)) Advances
     (all_admissible (advances_admissible _))
     (all_admissible (all_admissible (all_admissible (all_admissible (advances_admissible _)))))
     (all_admissible (all_admissible (advances_admissible _)))
     (all_admissible (all_admissible (advances_admissible _)))
     (all_admissible (advances_admissible _))
     (all_admissible (all_admissible (all_admissible (advances_admissible _))))
-    (advances_admissible _) (advances_admissible _) (all_admissible (advances_admissible _))
-    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ with
-    | ⟨expr, op, member, post, arg, atom, block, stmt, from_⟩ =>
-      ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩
+    (advances_admissible _) (advances_admissible _) (all_admissible (advances_admissible _)) (advances_admissible _)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ with
+    | ⟨expr, op, member, post, arg, atom, block, stmt, from_, branch⟩ =>
+      ⟨expr, op, member, post, atom, arg, block, branch, stmt, from_⟩
   all_goals intros
   all_goals try simp only [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.windowPrefix?,
     Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
+  case refine_10 =>
+    apply Advances.bind _ _ Advances.peek
+    intro t
+    split <;> parser_motion []
   all_goals try parser_motion []
   all_goals intros; split <;> parser_motion []
 

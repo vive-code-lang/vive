@@ -108,6 +108,7 @@ private def Files.moduleImports (files : Files) : ImportBindings :=
 
 private structure ModuleNames where
   name : String
+  own : FileNames
   exports : FileNames
   qualified : Bool
 
@@ -129,8 +130,8 @@ private def Files.moduleNames (files : Files) (imports : ImportBindings) :
       match files.frames[file]? with
       | some p => p.sourceModule
       | none => if qualified then some name else none
-    let exports := FileNames.exports unit (owner.elim "" FileNames.modulePrefix)
-    providers := providers.insert file {name,exports,qualified := owner.isSome}
+    let (own,exports) := FileNames.ofModule unit (owner.elim "" FileNames.modulePrefix)
+    providers := providers.insert file {name,own,exports,qualified := owner.isSome}
   return providers
 
 /-- Resolve nominal identities before binding calls. The saved dependency
@@ -158,7 +159,7 @@ def Files.bindFileNames (files : Files) : Except String Files := do
         names := {names with imports := names.imports.insert alias path}
       else if let some provider := exported dep then
         names := names.includeAs provider.exports ""
-    if let some provider := own then names := names.includeAs provider.exports ""
+    if let some provider := own then names := names.includeAs provider.own ""
     if let some p := files.frames[file]? then
       for d in p.unit.declarations do
         if d.isPrivate || own.isNone then
