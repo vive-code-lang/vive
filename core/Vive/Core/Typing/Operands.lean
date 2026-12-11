@@ -3,6 +3,7 @@ import Vive.Core.Typing.Environment
 import Vive.Core.Typing.Records
 import Vive.Core.Typing.Objects
 import Vive.Core.IR.Object.Selection
+import Vive.Core.IR.PositionWindows
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
 import Vive.Core.Check.CallTyping.Windows
@@ -136,6 +137,56 @@ def actuals (q : Proc) (ts : List Ty) (args : List Nat) (windows : List CallWind
   (args.zip q.args).zipIdx.map fun ((i,s),n) =>
     ⟨i, s.ty.subst (q.params.zip ts), windows.find? (·.position == n)⟩
 
+private def preparedActuals (q : Proc) (ts : List Ty) (args : List Nat) (ws : List CallWindow) : List WindowActual :=
+  let pairs := args.zip q.args
+  let positions := if ws.tail.isEmpty then none else some (CallWindow.byPosition pairs.length ws id)
+  let bindings := q.params.zip ts
+  pairs.zipIdx.map fun ((i,s),n) =>
+    let window := match positions with
+      | none => ws.find? (·.position == n)
+      | some p => p[n]?.join
+    ⟨i,s.ty.subst bindings,window⟩
+
+@[csimp] private theorem actuals_eq : actuals = preparedActuals := by
+  funext q ts args ws
+  unfold actuals preparedActuals
+  apply List.map_congr_left
+  rintro ⟨⟨i,s⟩,n⟩ used
+  have inside : n < (args.zip q.args).length :=
+    (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp used)).1
+  by_cases small : ws.tail.isEmpty
+  · simp only [small,if_true]
+  · simp only [if_neg small,Option.map_id,id_eq,(CallWindow.byPosition_eq ws id inside).2]
+
+/-- A projected argument must be live and preserve every live position's backing. -/
+def Projectable (q : Proc) (w : CallWindow) : Prop :=
+  Found q.args[w.position]? fun root => root.live ∧
+    ∀ s ∈ q.args, !s.ty.isWindow ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots
+
+private theorem projectable_iff (q : Proc) (w : CallWindow) :
+    Projectable q w ↔ Found q.args[w.position]? (·.live = true) ∧
+      ¬q.args[w.position]?.any (fun root => q.positionUses root.name) := by
+  unfold Projectable
+  cases q.args[w.position]? with
+  | none => simp [Found]
+  | some root =>
+    have found (p : Slot → Prop) : Found (some root) p ↔ p root := by simp [Found]
+    simp only [found,Option.any_some,Proc.positionUses,List.any_eq_true,
+      Bool.and_eq_true,Bool.or_eq_true,or_assoc,List.contains_iff_mem]
+    constructor
+    · rintro ⟨live,ok⟩
+      exact ⟨live,fun ⟨s,hit,⟨pos,name⟩,held⟩ => ok s hit ⟨pos,held⟩ name⟩
+    · rintro ⟨live,free⟩
+      exact ⟨live,fun s hit ⟨pos,held⟩ name => free ⟨s,hit,⟨pos,name⟩,held⟩⟩
+
+private def decideProjections (q : Proc) (ws : List CallWindow) : Decidable (∀ w ∈ ws, Projectable q w) :=
+  match ws with
+  | [] => isTrue (by simp)
+  | w :: rest =>
+    let slots := q.args.toArray
+    decidable_of_iff ((∀ v ∈ w :: rest, Found slots[v.position]? (·.live = true)) ∧ q.projectsPosition (w :: rest) = false)
+      (by simp only [slots,List.getElem?_toArray,Proc.projectsPosition_eq,List.any_eq_false,projectable_iff,forall_and])
+
 private def ownedBrand (origin : String) (s : Slot) := s.brand.all (·.owner == origin)
 
 def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows : List CallWindow) : Prop :=
@@ -146,8 +197,7 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
     (actual.brand = formal.brand ∨ (g.caller.origin = q.origin ∧
       ownedBrand q.origin actual ∧ ownedBrand q.origin formal)) ∧
     (!formal.live ∧ actual.ty.isWindow → actual.ty = formal.ty.subst (q.params.zip ts))) ∧
-  (∀ w ∈ windows, Found q.args[w.position]? fun root => root.live ∧
-    ∀ s ∈ q.args, !s.ty.isWindow ∧ (s.live ∨ q.liveOnExit true s ∨ q.liveOnExit false s) → root.name ∉ s.roots) ∧
+  (∀ w ∈ windows, Projectable q w) ∧
   (∀ a ∈ actuals q ts args windows, (g.ty a.slot = a.formal ∨ (g.ty a.slot).sharedView? = some a.formal) ∧
     (a.window.isSome → a.formal.isByteView)) ∧
   (actuals q ts args windows).Pairwise (fun a b => a.compatible b)
@@ -155,6 +205,7 @@ def Application (g : Env) (q : Proc) (ts : List Ty) (args : List Nat) (windows :
 instance : Decidable (Application g q ts args ws) := by
   unfold Application
   generalize actuals q ts args ws = xs
+  letI := decideProjections q ws
   letI : Decidable (xs.Pairwise (fun a b => a.compatible b)) :=
     decidable_of_iff (WindowSeparation.conflict xs).isNone (by
       rw [Option.isNone_iff_eq_none,WindowSeparation.conflict_none_iff])
