@@ -3,7 +3,7 @@ import Vive.Core.Optimize.FiniteFma
 import Vive.Core.Optimize.Program
 import Vive.Core.Optimize.LinearByteFold
 import Vive.Core.Optimize.Loops.Observed
-import Vive.Core.Optimize.Loops.Select
+import Vive.Core.Optimize.Loops.Selection
 
 namespace Vive.Core.Loops.Worker
 

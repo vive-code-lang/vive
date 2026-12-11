@@ -1310,6 +1310,11 @@ specialized calls. The estimate of execution work omits moves and
 jumps. Each site contributes to its innermost loop, then each child
 loop adds its total to its parent.
 
+The [selection](../Vive/Core/Optimize/Loops/Selection.lean) keeps a
+[quote](../Vive/Core/Optimize/Loops/Cost.lean) for each offer. The
+renderer reads the quoted minimum trip count for the chosen offer or
+its fallback. A known trip count needs no guard.
+
 The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map
 can save a bounds check per remaining element. A short bulk copy can
