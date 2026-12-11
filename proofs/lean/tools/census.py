@@ -11,18 +11,17 @@ import platform
 import shutil
 import subprocess
 import sys
-import tarfile
 from tempfile import TemporaryDirectory
-
-import census_inputs as inputs
-import census_providers as providers
-import census_report as report
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT))
-from benchmarks.build import lake_for
 from benchmarks.inputs import PINS
+from proofs.lean.tools import census_archive as archive
+from proofs.lean.tools import census_inputs as inputs
+from proofs.lean.tools import census_providers as providers
+from proofs.lean.tools import census_report as report
+from scripts.lean_tools import lake_for
 
 
 def build(compiler, work, source, needs_pack, discover=False):
@@ -136,17 +135,6 @@ def query(source, prepared, exe, job):
     return dict(exit=run.returncode, **row)
 
 
-def repeat(previous, prepared):
-    with tarfile.open(previous) as f:
-        meta = json.load(f.extractfile('meta.json'))
-        cohort = json.load(f.extractfile('cohort.json'))
-        if prepared is not None:
-            for member in f:
-                if member.name.startswith('fixture/'):
-                    f.extract(member, prepared.parent, filter='data')
-        return meta, cohort
-
-
 def run(args, work):
     compiler = args.compiler.resolve()
     current = inputs.git(compiler, 'rev-parse', 'HEAD')
@@ -161,7 +149,7 @@ def run(args, work):
 
     previous = args.repeat or args.discover or args.imports
     if previous:
-        meta, cohort = repeat(previous, prepared if args.repeat else None)
+        meta, cohort = archive.repeat(previous, prepared if args.repeat else None)
         revision = meta['sourceRevision']
         built = meta['fixtureCompiler'] if args.repeat else current
         projects = meta.get('applications', {})
@@ -237,12 +225,7 @@ def run(args, work):
         summary = report.summary(map(json.loads, f))
     for name, data in [('meta', meta), ('cohort', cohort), ('summary', summary)]:
         (work / f'{name}.json').write_text(json.dumps(data, indent=2) + '\n')
-    with TemporaryDirectory(dir=args.report.parent) as d:
-        result = Path(d) / 'census.tar.xz'
-        with tarfile.open(result, 'w:xz', preset=1) as archive:
-            for name in ('meta.json', 'cohort.json', 'summary.json', 'fixture', 'results.jsonl'):
-                archive.add(work / name, arcname=name)
-        result.replace(args.report)
+    archive.save(work, args.report)
     report.print_totals(summary)
     return int(any(v['inputs'].get('failed') for v in summary.values()))
 

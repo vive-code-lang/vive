@@ -29,7 +29,7 @@ tar -xOf /tmp/before.tar.xz results.jsonl | jq -c '
   | {context: $context, entry: .procedure, reason: .specification.error}'
 ```
 
-The archive contains the exact queries in `cohort.json`. Every row in `results.jsonl` identifies the query and its result. The directory `fixture/` preserves generated sources and package archives. Diagnostics abbreviate the temporary working directory as `$CENSUS`. Use `meta.json` for the corpus, compiler and harness revisions, the producer of the package fixtures, and the Lean version. Use a committed compiler tree when sharing a result.
+The [archive](census_archive.py) stores the exact queries in `cohort.json` and the per-query observations in `results.jsonl`. The observations come last, so `--repeat` can restore the inputs without decompressing the previous results. The directory `fixture/` preserves generated sources and package archives. Diagnostics abbreviate the temporary working directory as `$CENSUS`. Use `meta.json` for the corpus, compiler and harness revisions, the producer of the package fixtures, and the Lean version. Use a committed compiler tree when sharing a result.
 
 | Context | Input and reader |
 | --- | --- |
