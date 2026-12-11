@@ -6,7 +6,7 @@ The erased program carries only the instructions and their destinations. -/
 
 namespace Vive.Language
 
-def pick (v : α × α) (b : Bool) : α := if b then v.1 else v.2
+@[inline] def pick (v : α × α) (b : Bool) : α := if b then v.1 else v.2
 
 inductive Instr (Op Cut : Type) where
   | step (op : Op) (yes no : Nat)
