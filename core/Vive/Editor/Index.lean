@@ -218,6 +218,15 @@ private def completionKind : SymbolKind → Nat
   | .function => 3 | .module => 9 | .field => 5 | .struct => 22 | .enum => 13
   | .enumMember => 20 | .typeParameter => 25 | .constant => 21 | _ => 6
 
+/-- The declaration stores a field's generic type. Follow the receiver's
+    actual arguments to recover the type of a nested place. -/
+private def Index.projectedType? (i : Index) (names : SymbolLookup) (owner : String) : Option Core.Ty := do
+  let base :: field :: rest := owner.splitOn "." | none
+  let ty ← (← names base).placeType?
+  let scope := i.properties
+  let (_,ty) ← (Core.FieldProjection.resolve scope.records ⟨scope.origin,some scope.origin⟩ ty (field::rest)).toOption
+  return ty
+
 def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json := Id.run do
   let (stem,start) := i.doc.before p
   let stop := ((i.doc.row (p.line+1)).find? fun t =>
@@ -231,12 +240,14 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   if let some (owner,_) := Identifier.qualified stem then
     let active := previous.getD i
     let lookup := active.memberScope i.doc (names[·]?) stem start
-    if let some s := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner) then
-      if let some ty := s.placeType? then
-        for name in active.properties.names ty do
-          let member := {name,kind := .field,detail := name ++ ": word" : Symbol}
-          names := names.insert (owner ++ "." ++ name) member
-      let fields := i.fields[s.typeName]? <|> previous.bind (·.fields[s.typeName]?)
+    let receiver := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner)
+    let ty? := active.projectedType? lookup owner <|> receiver.bind (·.placeType?)
+    if let some ty := ty? then
+      for name in active.properties.names ty do
+        let member := {name,kind := .field,detail := name ++ ": word" : Symbol}
+        names := names.insert (owner ++ "." ++ name) member
+    if let some key := ty?.map recordName <|> receiver.map (·.typeName) then
+      let fields := i.fields[key]? <|> previous.bind (·.fields[key]?)
       if let some fields := fields then
         for (name,f) in fields do names := names.insert (owner ++ "." ++ name) f
   let candidates := names.toList.filter fun (n,_) => n.startsWith stem
