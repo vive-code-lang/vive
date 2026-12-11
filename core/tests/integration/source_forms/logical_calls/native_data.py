@@ -93,6 +93,25 @@ fn caller(n:word):word = sizeof<Grid>() +% sizeof<t.Tile>() +% n
         assert observe(fn, 1)[0] == 141
         self.check_framed()
 
+    def test_braced_imported_dimensions(self):
+        (self.work / "tags.vive").write_text("codes Width = First=3 Last=7\n")
+        (self.work / "tiles.vive").write_text("""module tiles;
+import "tags.vive";
+pub type Tile = u8[(Width.len + Width::First) * 2];
+pub record Grid { cells:Tile[Width.len]; }
+""")
+        fn = self.export("import tiles as t\nfn caller -> size:word = sizeof<t.Grid>()\n", [])
+        assert observe(fn)[0] == 20
+
+    def test_count_token_boundaries(self):
+        file = self.work / "split.vive"
+        for source in (
+            "fn caller(n:word):word = sizeof<u8[1 2]>() +% n",
+            "type Row = u8[12+3]\nfn caller(row:&array<u8,1 2+3>):word = row.len",
+        ):
+            file.write_text(source + "\n")
+            self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], "operator")
+
     def test_trailing_dimensions(self):
         fn = self.export("""places: word
 codes Lane

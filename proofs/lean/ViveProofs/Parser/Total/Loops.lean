@@ -82,16 +82,16 @@ theorem After.typeRef (term : Terminal base.tokens) : After base Vive.Surface.ty
   resolve After.reference
 
 theorem After.application (root : Token) : After base (Vive.Surface.Parser.applicationName root) := by
-  intro s _
-  have found : ∃ tok t, Applications.Applied root s tok t := by
-    by_cases h : ∃ stop, Applications.Candidate s stop
-    · obtain ⟨_,kw⟩ := h
-      exact ⟨_,_,.typed kw⟩
-    · exact ⟨_,_,.same h⟩
-  obtain ⟨tok,t,shape⟩ := found
+  intro s before
   unfold Preserves
-  rw [Applications.application_iff.mpr shape]
-  exact shape.span
+  rw [Applications.application_step]
+  cases hit : Applications.find s with
+  | none => exact .refl
+  | some stop =>
+    dsimp only
+    cases gap : Vive.Surface.Parser.splitNumber? s.tokens s.pos stop with
+    | none => exact (Applications.Applied.typed (root := root) (Applications.find_iff.mp hit) ((splitNumber_iff ..).mp gap)).span
+    | some t => exact After.syntaxError t _ s before
 
 theorem After.recordCall (name : Token) : After base (Vive.Surface.Parser.recordCall name) := by
   unfold Vive.Surface.Parser.recordCall

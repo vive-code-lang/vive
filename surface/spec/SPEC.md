@@ -312,7 +312,11 @@ only. The label names the callee's member. Each component is a field
 name and can use a contextual word such as `view`. After a source group,
 `score(..first, ..second, right.x: c)?` and
 `score(..first, ..second, x: c)?` both replace the first member of
-the second group. After several source groups expand, the last
+the second group. In `score(..first ..second right.x: c)?`,
+the second `..` is separate from `first` and attached to `second`,
+so it starts another group. A trailing `..` as in `..first..` or
+`..first ..,` still requests lexical fallback.
+After several source groups expand, the last
 fixed group can be followed by ordinary positional operands and
 an ordered named suffix. Labels immediately after the group
 override its members first. For a later input with the same short
@@ -491,7 +495,9 @@ body, optionally followed by `?`. Write `within(x limits.high)?` or
 `within x limits.high ?`. A direct call can supply the whole returned
 value, as in `return next(x)?`, or the entire outcome test before an
 indented body, as in `if !try within x limits.high`.
-Each actual MUST be a direct formal place.
+Each actual MUST be a direct formal place. A local declaration in a
+nested private block can hide a formal. The local cannot supply that
+formal's type, and leaving the block restores the formal.
 In `valid(valid)?` only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any `edit`, `move` or
 `&` mode on an argument. Private inference does not
@@ -876,10 +882,13 @@ type arguments on frame calls. For example, `sizeof<u8[4]>()` and
 `sizeof<array<u8,4>>()` both return 4. A count in a call can use
 unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
 count, declare `type Row = u8[(Width.len + 1) * 2]` and use `Row` in the
-call. Spaces around operators and parentheses are optional.
-Aliases and fields in a braced module evaluate counts using integer
-literals, parentheses and the same exact arithmetic. For example,
-`pub type Row = u8[(2+3)*4];` declares a row of 20 octets.
+call. Spaces around operators and parentheses are optional. Each
+integer in a count is a single token. Write `u8[12]` for twelve octets
+or `u8[1 + 2]` for three. The value `[1 2]` contains two elements.
+Aliases and fields in a braced module use the same exact arithmetic.
+They can reference a code family visible through file imports. Given
+`codes Width = First=3 Last=7` in an imported file,
+`pub type Row = u8[(Width.len + Width::First) * 2];` declares 10 octets.
 
 Square brackets on a value select an element or window. If a comma
 separates two comparisons and the brackets index a visible place,
@@ -2531,8 +2540,8 @@ acquisition fails, the first pin is released.
 A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A qualified member and its projection, such as `Span::Last.stop` or `Span::Last.mask`, form one cell or template argument. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
 
 Static substitution accepts a symbolic cell or wildcard
-for a bare member in `row.field` or `Code::field`. Other cells leave
-that selector as written. In `static for bits in [4]`, `value.bits[..bits]`
+for a bare member in `row.field`, `Code::field` or `field: value`.
+Other cells leave that name as written. In `static for bits in [4]`, `value.bits[..bits]`
 reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
 `row.{field}` explicitly substitutes the cell.
@@ -2620,6 +2629,10 @@ Static rows can supply the whole property. Inside
 `static for prop in [Level.len u8.max]`, `static n := prop` binds 2
 in the first copy and 255 in the second. A number bound to `len`
 leaves `Level.len` unchanged.
+A bare name after `.` or `::`, or before a single label colon, accepts
+a symbolic alias. After `static Last := 1`, `maskof(Level, Last: Last)`
+sets bit 3. Use explicit interpolation to include a number in a spelling,
+as in `Level::Item{i}`.
 
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. An evaluated path cannot read a runtime value or call a procedure.
 
@@ -4576,7 +4589,18 @@ Adjacent field names share the type after the colon. In the
 the record. Construct it with `Interval(lo, hi)` and read
 `limits.lo` and `limits.hi`.
 
-In a [mixed module](examples/mixed-records.vive), each bare record
+A public, unmarked record whose fields all use unshadowed `word`,
+`bool` or integer widths is available to both value and place
+functions. For example, if `types` exports
+`pub record Count { value:word; }`, a client of `import types as t;`
+can read `c.value` from `c := t.Count(n);` in a value function.
+In a place function, write `let c:t.Count = t.Count(n);` and
+`unpack(c, out);`. The place declaration preserves field order and
+has the ordinary record permissions. The rule also applies through
+a package interface. Layout modifiers, field markers and nominal
+field types keep their own contracts.
+
+In a [mixed module](examples/mixed-records.vive), each remaining bare record
 has its own layout. A value use also selects the records reached
 through that record’s fields. Declaration order does not affect
 the choice. Place records with explicit layout markers, type
@@ -6272,6 +6296,12 @@ precedence. Write the input modes in the list. The result takes its
 type from the method, including the loan source under its local name.
 For a method returning `ref<word>@first`, the example borrows the first
 input `x`. Borrowing `y` fails the origin check.
+The input list expands named signatures before binding the result's
+lenders. Given `signature Loan data:ref<word>` and
+`signature Pair ..left:Loan ..right:Loan`, write
+`fn(..Pair) => &left.data` or put `return &left.data` in a block
+after `fn(..Pair) =>`. If the method takes `..Pair`, its inherited
+input names include the same qualified paths in both body forms.
 [Renamed inputs and result loan](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 #### Inspecting a checked declaration
@@ -8053,7 +8083,7 @@ Each target advertises supported numeric families, layouts, foreign capabilities
 #### Build an executable with fixed inputs
 
 <a id="s-build-001"></a>
-**S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. For a framed procedure, the generated `main` preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
+**S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. A framed scalar entry has raw word slots and one initially vacant result. Bind the resolved live inputs in declaration order. The result can occur anywhere and may get its type from an exit. The generated `main` preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
 
 `--opt s` selects `-Os` and removes unused sections at link time. Linux uses separate function and data sections with `--gc-sections`. macOS uses `-dead_strip`. The other optimization levels are `0` and `2` (default). All strategies MUST preserve the observation protocol and program outcomes. Unsupported flags must fail without silently switching strategies. The driver compiles and links to a temporary file beside the destination, sets executable permissions and renames it into place. A compiler or linker failure preserves any existing target's bytes and permissions. [Native build driver](../../core/Vive/Surface/Driver/Native.lean) · [Size and publication cases](../tests/build/size/README.md)
 

@@ -241,6 +241,8 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 
 For a framed procedure, `emit-core-export` keeps its name. To add a forwarding entry, pass `--export-name` with a fresh [Core name](spec/SPEC.md#s-export-001). For standalone `emit-core` or `build`, choose a concrete scalar procedure. To bind a generic procedure, call it from a concrete wrapper. The generated entry is `main`. When copying a local `main`, the compiler renames it and its calls. If an import publishes `main`, rename it or make it private in the provider.
 
+Supply values for the live word slots in order. The single vacant word can appear anywhere and can get its type from an exit. For `in left:word r right:word ok left r:word right err left right`, `--inputs 3 15` sets `left` to 3 and `right` to 15. [Example](tests/component/test_named_exports.py)
+
 The generated `main` carries the worker's protocol grants and preserves its result on each exit. For a [channel service](../core/tests/integration/linked_calls/service.vive), run `./vive run FILE` on the emitted file without an entry argument. Core supplies the initial grants and reports the channel activity and result rows. A callable host entry cannot supply these grants.
 
 Some frames need their defining file. For example, [`slice_match.vive`](../core/std/slice_match.vive) can call a private helper in a sibling file. Its export imports the original file, so keep that file and its dependencies in place. An export containing just an import has no new instructions to map. Select the original procedure by name with Core's `run` or `export` command.

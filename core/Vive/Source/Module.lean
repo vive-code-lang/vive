@@ -137,7 +137,7 @@ def Snapshot.collect (path : System.FilePath) (prior : Snapshot) (supplied : Std
   if let some graph := values then
     let files := if imports.isEmpty then input.toFiles else {input.toFiles with texts := input.texts.reverse}
     if graph.frames.isEmpty then
-      let m ← IO.ofExcept do (← files.admitValues graph).lowerLinked
+      let m ← IO.ofExcept (files.lowerValues graph)
       return {input with surfaceModules := input.surfaceModules.insert path.toString m}
     let (_,m,front) ← IO.ofExcept (files.admitFrame graph)
     let entryValues? := if prior.texts.isEmpty then front else input.entryValues?
@@ -274,7 +274,7 @@ def Files.restore (files : Files) (captures : Array (String × Surface.ModuleCap
     let graph ← Surface.ModuleGraph.restore c docs
     result := {result with surfaceCaptures := result.surfaceCaptures.insert root c}
     if graph.frames.isEmpty then
-      let m ← (← result.admitValues graph).lowerLinked
+      let m ← result.lowerValues graph
       result := {result with surfaceModules := result.surfaceModules.insert root m}
     else
       let (_,m,_) ← result.admitFrame graph
