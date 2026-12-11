@@ -91,6 +91,9 @@ and the [numeric control](numeric-control.md) for build options.
 
 ## Optional shorter forms
 
+In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
+You can use `sum` as a function, local or field name.
+
 In a concrete logical body, `expand Clamp(dst, n, limit)` can be
 `Clamp(dst, n, limit)` on its own line. Use `Name()` for a fragment without
 arguments. Omit `?` because the inserted statements use the caller’s refusal

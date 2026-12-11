@@ -16,7 +16,7 @@ def Parser.patternPayloads : Parse (Array Token) := do
 
 def Parser.closeBlock (opening : Token) : Parse Bool := do
   let t ← peek
-  if ["<eof>","module","import","pub","domain","sum","resource"].contains t.text ||
+  if ["<eof>","module","import","pub","domain","resource"].contains t.text ||
       (t.text == "core" && (← peekAt 1).text == "{") then
     let where_ := if t.text == "<eof>" then "end of input" else "'" ++ t.text ++ "'"
     syntaxError t s!"expected '}}' before {where_} (block opened at {opening.line}:{opening.column})"

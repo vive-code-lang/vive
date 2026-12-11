@@ -49,6 +49,9 @@ creates a queue only when the handle is empty.
 
 The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 
+`sum Choice { Empty, Item(N) }` declares a type. You can also name a
+function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
+
 ```vive
 pub run(n:N,mode:Mode)->Out {
   return match choose(n) {

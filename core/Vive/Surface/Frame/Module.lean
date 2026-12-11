@@ -70,20 +70,30 @@ def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : B
 def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) :=
   placeHead ts start scalarRecords true
 
-/-- Only a declaration head can select the mixed lexer. The value loader
-reads physical procedures. The graph loader also reads typed place declarations. -/
-def hasPlaceHead (ts : Array Token) (places : Bool) : Bool :=
+/-- Inspect declarations after the module header, skipping tokens inside bodies. -/
+def hasDeclarationHead (ts : Array Token) (test : Nat → Bool) : Bool :=
   walk 0 0 false
 where
   walk (i depth : Nat) (head : Bool) : Bool :=
     if h : i + 1 < ts.size then
-      if head && placeHead ts i true places then true
+      if head && test i then true
       else
         let t := ts[i].text
         let next := if t == "{" then depth+1 else if t == "}" then depth-1 else depth
         walk (i+1) next (next == 0 && (t == ";" || t == "}"))
     else false
   termination_by ts.size - i
+
+def hasPlaceHead (ts : Array Token) (places : Bool) : Bool :=
+  hasDeclarationHead ts (placeHead ts · true places)
+
+/-- A value type declaration selects scalar records. A local or a field
+    named sum has no bearing on the interpretation of a record. -/
+def hasValueTypes (ts : Array Token) : Bool :=
+  hasDeclarationHead ts fun start =>
+    let i := headPosition ts start
+    let name := ts[i]!.text
+    name == "domain" || startsSum name ((ts[i+1]?.map (·.text)).getD "")
 
 def typedHeads (ts : Array Token) := hasPlaceHead ts true
 
