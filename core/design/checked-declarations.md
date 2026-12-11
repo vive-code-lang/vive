@@ -704,7 +704,9 @@ one row. The scheduling check compares the actual worker actions and edges.
 
 For a service `main`, `serviceExecution` compares the public Reference reports
 before and after preparing the native workers. `serviceWorker` compares the
-Reference outcome with the parsed C worker. Check `pendingProfiles` for
+Reference outcome with the parsed C worker. The [schedule and creation checks](../Vive/Compiler/Service/Worker/Orders.lean)
+use the same verified caller. The [target reader](../Vive/Compiler/Service/Worker/Targets.lean)
+also checks that caller under each preprocessing profile. Check `pendingProfiles` for
 launches still pending at the [100,000-tick budget](../Vive/Compiler/Service/Launch.lean).
 The [Reference](../Vive/Compiler/Service/Trace.lean)
 and [parsed C](../Vive/Compiler/Service/Worker/Stationary.lean) readers
