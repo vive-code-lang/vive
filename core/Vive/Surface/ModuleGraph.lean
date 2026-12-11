@@ -101,13 +101,6 @@ def load (path : FilePath) (source : Option String := none) (files : Std.HashMap
   let graph ← IO.ofExcept (← (Traversal.collect reader (entry.fileName.getD entry.toString)).run)
   return {graph with requested}
 
-def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩
-
-open scoped Traversal in
-/-- Replay the same graph and admission rules using the canonical inputs captured on the host. -/
-def restore (c : ModuleCapture) (documents : Std.HashMap String String) : Except String ModuleGraph :=
-  Traversal.collect (Traversal.captured c documents) c.entry
-
 /-- Recheck bytes and link destinations for the disk-backed portion of the capture. -/
 def unchanged (g : ModuleGraph) : IO Bool := do
   if g.disk.isEmpty then return true
@@ -126,9 +119,5 @@ def unchanged (g : ModuleGraph) : IO Bool := do
         seen := seen.insert path
     return true
   catch _ => return false
-
-def single (file text : String) (parsed : ParsedModule) : ModuleGraph :=
-  let label := (FilePath.mk file).fileName.getD file
-  {root := parsed.name.text, modules := #[⟨file,label,text,parsed⟩], logicalFiles := #[(label,file)]}
 
 end Vive.Surface.ModuleGraph
