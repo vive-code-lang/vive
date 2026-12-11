@@ -108,6 +108,15 @@ private def initialLocal (args : Slots) (s : Slot) : Option Value :=
 def entrySlots (p : CheckedProc) (args : Slots) : Slots :=
   args ++ p.decl.locals.toArray.map (initialLocal args)
 
+/-- Initialize directly in the frame. Byte sources still read the original arguments. -/
+private def initializeSlots (p : CheckedProc) (args : Slots) : Slots :=
+  p.decl.locals.foldl (fun frame slot => frame.push (initialLocal args slot)) args
+
+@[csimp] private theorem entrySlots_eq_initialize : entrySlots = initializeSlots := by
+  funext p args
+  rw [entrySlots,initializeSlots,←List.foldl_map (f := initialLocal args) (g := Array.push),List.foldl_push]
+  simp
+
 /-- Local initialization preserves every formal, including vacant outputs. -/
 theorem entrySlots_arg {q : CheckedProc} {args : Slots} (room : i < args.size) :
     (entrySlots q args)[i]? = args[i]? := by rw [entrySlots,Array.getElem?_append_left room]
