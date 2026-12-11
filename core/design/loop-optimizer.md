@@ -36,11 +36,17 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. The [cost model](../Vive/Core/Optimize/Loops/Offers.lean) estimates setup, savings and growth. |
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 
-At a loop header the planner uses the checked frame and scalar SSA
-definitions. Folding a constant branch can expose a scalar initialized
-on every remaining path. When that result still occupies its own slot,
-the [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can
-reuse it. A join with different incoming values keeps its own selector.
+For a lane candidate, [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean)
+follows one iteration from the checked header and records its
+[terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
+The [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) decides which
+updates can run as a group. [Separation analysis](../Vive/Core/Optimize/Loops/Lanes/Separation.lean)
+determines when overlapping byte streams need a runtime check.
+
+Folding a constant branch can expose a scalar initialized on every
+remaining path. When that SSA result still occupies its own slot at
+the header, traversal can reuse it. A join with different incoming
+values keeps its own selector.
 Compare the two [field extractions](../tests/integration/typed_lanes/words.vive).
 
 An equality test on a word field can establish a constant for later reads
@@ -478,7 +484,7 @@ covers any constant shift and bounded per-lane origins and limits.
 
 In [`running_peak`](../tests/integration/typed_lanes/words.vive),
 each output depends on the largest key seen so far. The
-[prefix planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) accepts
+[prefix planner](../Vive/Core/Optimize/Loops/Lanes/Scan.lean) accepts
 one 32-bit stream of keys, one minimum or maximum and one output
 stream. The key can use typed unsigned comparisons, shifts, bit
 operations and wrapping arithmetic. A single loop can choose the
@@ -691,7 +697,7 @@ An address with a reverse stride may wrap on purpose. Reaching a valid
 cell that way cannot justify dropping a checked multiplication.
 The compiler collects the tightest bound for each cursor when a
 lane first needs one. Later terms share that table.
-[`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
+[`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Terms.lean)
 shows that each term gets the same bound as scanning every fitted span.
 
 The final lane can leave a pure binary word result for the scalar suffix.
@@ -925,7 +931,7 @@ field. It keeps the original loop for full words and for fields that
 need padding or a gather. The planner and emitter use the same width. See
 [`collect_bits`](../tests/integration/typed_lanes/maps.vive).
 
-A [lane map](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can select a
+A [lane map](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean) can select a
 different input stream according to a condition that is fixed for the
 whole loop. For example, in a byte map with `if mode < 7 then value ^=
 extra[i]`, one arm needs the extra view and the other can process an
