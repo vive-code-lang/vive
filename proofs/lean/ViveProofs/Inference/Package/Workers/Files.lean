@@ -10,7 +10,7 @@ namespace ViveProofs.Inference.Package.Workers
 
 open Vive.Surface Vive.Surface.Elaboration
 
-open Vive.Surface.Package (Inputs InputFile CompiledFiles localPath? annotate)
+open Vive.Surface.Package (Inputs InputFile CompiledFiles SourcePaths annotate)
 open Vive.Core.Result (bind_ok)
 open Vive.Source (Declaration)
 
@@ -20,7 +20,7 @@ def ordered (files : Array InputFile) (names : Labels) (sealed : Sealed) (ws : T
   rows.flatMap fun row => sent files names sealed ws row path
 
 private theorem collect {rows : List Row}
-    (ok : rows.foldlM (CompiledFiles.place files ws labels sealed) initial = .ok out) (h : Lookup initial groups) :
+    (ok : rows.foldlM (CompiledFiles.place (SourcePaths.ofFiles files) ws labels sealed) initial = .ok out) (h : Lookup initial groups) :
     (∀ r ∈ rows, Ready files ws r) ∧ Lookup out (fun path => groups path ++ ordered files labels sealed ws rows path) := by
   induction rows generalizing initial groups with
   | nil => cases ok; exact ⟨by simp,by simpa [ordered] using h⟩
@@ -34,7 +34,7 @@ structure Installed (files : Array InputFile) (ws : Tables) (labels : Labels) (s
   ready : ∀ r ∈ rows, Ready files ws r
   lookup : Lookup out (ordered files labels sealed ws rows.toList)
 
-theorem installed (ok : CompiledFiles.collect fs ws names sealed signatures rows = .ok out) :
+theorem installed (ok : CompiledFiles.collect (SourcePaths.ofFiles fs) ws names sealed signatures rows = .ok out) :
     Installed fs ws names sealed rows out := by
   rw [CompiledFiles.collect,←Array.foldlM_toList] at ok
   obtain ⟨ready,lookup⟩ := collect ok (groups := fun _ => []) (by simp [Lookup,pack])

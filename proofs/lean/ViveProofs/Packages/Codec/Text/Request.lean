@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Text.Files
+import Vive.Compiler.Package.Command
 
 namespace ViveProofs.Packages.Codec.Text
 open Lean (Json ToJson FromJson fromJson? toJson)
@@ -23,9 +24,29 @@ theorem Captured.unique {paths : α → List String} (h : Captured paths input u
   cases b.symm.trans y
   exact ⟨rfl,rfl,rfl⟩
 
+open Vive.Compiler.Package (readImage decodeImage)
+
+private theorem decoded (j : Json) (x : α) :
+    Returned (decodeImage j) u x v ↔ Returned (IO.ofExcept (fromJson? j)) u x v := by
+  unfold decodeImage
+  cases fromJson? (α := α) j <;> simp [Returned.impossible]
+
+private theorem imageReads (paths : List String) (xs : List Image) :
+    Returned (paths.mapM readImage) u xs v ↔ Returned (paths.mapM fetch) u xs v := by
+  letI : LawfulMonad IO := inferInstanceAs (LawfulMonad (EStateM IO.Error IO.RealWorld))
+  induction paths generalizing xs u v with
+  | nil => rfl
+  | cons p ps ih =>
+    simp only [List.mapM_cons, Returned.then_, ih, readImage, fetch, decoded]
+
+theorem images (paths : List String) (xs : List Image) :
+    Returned (paths.mapM readImage) u xs v ↔
+      ∃ docs, Returned (paths.mapM contents) u docs v ∧ docs.mapM read = .ok xs :=
+  (imageReads paths xs).trans (all paths xs)
+
 def process (paths : α → List String) (f : α → List Image → Result β) (input : String) : IO β := do
   let req ← fetch input
-  let units ← (paths req).mapM fetch
+  let units ← (paths req).mapM readImage
   IO.ofExcept (f req units)
 
 def applyTo (f : α → List Image → Result β) (r : α) (docs : List String) : Result β := docs.mapM read >>= f r
@@ -38,13 +59,13 @@ theorem processing (paths : α → List String) (f : α → List Image → Resul
     obtain ⟨units,_,files,finish⟩ := Returned.then_.mp more
     obtain ⟨sent,rfl⟩ := Returned.lifted.mp finish
     obtain ⟨d,one,left⟩ := (file _).mp got
-    obtain ⟨ds,many,right⟩ := (all _ _).mp files
+    obtain ⟨ds,many,right⟩ := (images _ _).mp files
     refine ⟨req,ds,⟨d,_,one,left,many⟩,?_⟩
     unfold applyTo; rw [right];exact sent
   · rintro ⟨req,docs,⟨d,mid,get,ran,all_⟩,yes⟩
     obtain ⟨units,us,reply⟩ := Result.bind_ok yes
     exact Returned.then_.mpr ⟨req,mid,(file _).mpr ⟨d,get,ran⟩,Returned.then_.mpr
-      ⟨units,v,(all _ _).mpr ⟨docs,all_,us⟩,Returned.lifted.mpr ⟨reply,rfl⟩⟩⟩
+      ⟨units,v,(images _ _).mpr ⟨docs,all_,us⟩,Returned.lifted.mpr ⟨reply,rfl⟩⟩⟩
 end Files
 
 end ViveProofs.Packages.Codec.Text

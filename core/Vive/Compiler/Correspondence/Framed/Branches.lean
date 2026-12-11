@@ -139,6 +139,10 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
   if !negated || target.isSome then
     if ← literalGuard? arg fail negated then return
   let x ← wordInput e
+  if (← typeOf x).any (← read).source.environment.shapes.signedInteger then
+    let (_,zero,_) ← operands e.site ⟨.eq,false,false⟩ x "0"
+    predicate "!=" x "0" (.branch none (some fail))
+    return ← effect e.site "eq" [zero,"0"] (.otherwise fail)
   predicate ">" x "0" (.branch none (some fail))
   effect e.site "lt" ["0", x] (.otherwise fail)
 

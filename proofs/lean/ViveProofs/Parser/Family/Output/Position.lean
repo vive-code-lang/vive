@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Locate an element in a concatenation by the number of
     elements emitted by the preceding groups. -/

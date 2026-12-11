@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive.Core.IndexedBuffer
 
 /-- Look only at the next `count` positions. -/

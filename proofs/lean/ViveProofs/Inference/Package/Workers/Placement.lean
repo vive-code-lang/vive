@@ -10,7 +10,7 @@ namespace ViveProofs.Inference.Package.Workers
 
 open Vive.Surface Vive.Surface.Elaboration
 
-open Vive.Surface.Package (Inputs RequiredUnits PhysicalMembers CompiledFiles Materialized SourceIndex localBodies materialize)
+open Vive.Surface.Package (Inputs RequiredUnits PhysicalMembers CompiledFiles Materialized SourceIndex SourcePaths localBodies materialize)
 open Vive.Core.Result (bind_ok)
 
 def stage (i : Inputs) (p : Pipeline) (targets : Std.HashMap String String) (providers : Provider.Plans) :=
@@ -23,7 +23,7 @@ def Lowering (i : Inputs) (m : PhysicalMembers) (r : RequiredUnits) (p : Pipelin
     (sealed : Std.HashSet String) (out : CompiledFiles) :=
   ∃ providers wrappers names rows,
     (stage i p targets providers).lowerUnits (frames i m r p targets) = .ok rows ∧
-      CompiledFiles.collect i.localSources wrappers names sealed m.signatures rows = .ok out
+      CompiledFiles.collect (SourcePaths.ofFiles i.localSources) wrappers names sealed m.signatures rows = .ok out
 
 def Emitted (i : Inputs) (m : PhysicalMembers) (r : RequiredUnits) (p : Option Pipeline) (targets : Std.HashMap String String)
     (sealed : Std.HashSet String) (out : CompiledFiles) :=

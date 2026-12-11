@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashMap.Lemmas
 import Vive.Surface.Elaboration.Unification
 
 /-! A solution assigns a Surface type to each variable. An equation means

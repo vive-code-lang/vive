@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Elab.Tactic.Conv.Delta
+import ViveProofs.CoreSyntax.StorageOp.Matcher
 import ViveProofs.CoreSyntax.StorageOp.Container
 import ViveProofs.CoreSyntax.SystemOp.Command
 
@@ -23,11 +23,6 @@ theorem Deferred.direct (h : Deferred k) : Direct k := by
   have word : ∀ k ∈ wordTags, Direct k := by decide
   have key : ∀ k ∈ keyTags, Direct k := by decide
   exact h.elim Container.direct (fun t => t.elim (word _) (key _))
-
-/-- Expose the outer matcher without depending on its generated name. -/
-scoped elab "unfold_head" : conv => do
-  let lhs ← Lean.Elab.Tactic.Conv.getLhs
-  Lean.Elab.Tactic.Conv.changeLhs (← Lean.Meta.deltaExpand lhs (fun name => lhs.getAppFn.isConstOf name))
 
 /-- Expose the selected reader and then its token matcher. -/
 macro "expose_reader" : conv => `(conv| (unfold_head; zeta; unfold_head))

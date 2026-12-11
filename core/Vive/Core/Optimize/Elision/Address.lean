@@ -60,6 +60,9 @@ def writes (inputs : Frames) (op : Op) (ok : Bool) : Option (List Nat) :=
   | .call name _ args ws => some (inputs.callWrites name args ws ok)
   | .store .. | .choice => some []
   | .bank (.copy d ..) => some [d]
+  -- Keep a local loan as a boundary for indexed access optimization.
+  -- Carrying bounds across it can duplicate a lookup loop to guard a span.
+  | .borrow _ _ ⟨false,_⟩ => none
   | _ => ScalarInputs.written ok op
 
 end Vive.Core.Optimizer.Elision

@@ -1,0 +1,208 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Reachable
+import Vive.Frontend.Body
+import Vive.Frontend.Bindings
+import Vive.Frontend.Inputs
+import Vive.Frontend.Layouts
+import Vive.Frontend.Nominal
+import Vive.Frontend.Provider
+import Vive.Core.Aliases
+import Vive.Core.ByteFields
+import Vive.Core.ByteMap
+import Vive.Core.Foreign.Parameters
+import Vive.Core.LayoutFamilies
+import Vive.Core.LiteralTable
+import Vive.Core.SourceScope
+import Vive.Core.Syntax.RawProc
+
+/-! Resolve a linked Core program. Each procedure has one signature, one lexical
+    scope and one body, including its data operations and library grants. -/
+namespace Vive.Frontend
+
+open Vive.Core
+
+open Vive.Core.Syntax (RawProc)
+
+open Header (Resolve)
+
+def rawSignature (raw : RawProc) : Result Vive.Source.Signature :=
+  match raw.frame with
+  | some signature => .ok signature
+  | none => problemAt raw.header.location (Vive.Source.Signature.parse raw.sig)
+
+/-- Physical region frames omit logical modes. Only a nominal owner needs
+    an edit, so interpret its spelling in the module's type vocabulary. -/
+def providerFrame (resolve : Resolve) (leaf : Option NativeLeaf) (frame : Vive.Source.Signature) : Vive.Source.Signature :=
+  let logical := match leaf, frame.logical with
+    | some (.region ..), none => do
+      let owner ← frame.formals.head?
+      let spelling ← owner.type <|> frame.resultType owner.name
+      guard (resolve [] spelling matches .ok (.named ..))
+      return {edits := [owner.name]}
+    | _, mode => mode
+  {frame with logical}
+
+def decorate (raw : RawProc) (p : Proc) : Proc :=
+  let kind := if raw.isMethod then "method" else "proc"
+  let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
+  let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
+  {p with
+    deadlockFree, issuedIn := raw.header.issuedIn, peer? := raw.peer?.map (Source.peerPath p.origin),
+    sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
+    cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
+
+def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFields)
+    (file : String) (imports : List Vive.Std.Library) (raw : RawProc) : Result Proc := do
+  let loc := raw.header.location
+  if let some spec := raw.byteMap then return spec.declaration raw.name file loc raw.isPrivate
+  if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
+  let signature := providerFrame resolve raw.nativeLeaf (← rawSignature raw)
+  let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
+  -- The open method and its indirect provider carry the same receiver contract.
+  let infer := (!raw.isMethod && raw.nativeLeaf.isNone) || signature.openReceiver?.isSome
+  let args := if infer then Header.resultOrigins signature p.args else p.args
+  let p := {p with args}
+  if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
+  if let some leaf := raw.nativeLeaf then
+    let callback ← raw.callback.mapM fun spec => problemAt loc (Provider.callback resolve p spec)
+    let callbackPrefix := (raw.callback.map (·.2.length)).getD 0
+    let effect ← raw.effect.mapM fun (instant,spec) => problemAt loc (Provider.read p instant spec)
+    let cCall? ← raw.abi.mapM fun spec => problemAt loc (Provider.cCall spec)
+    let firstOwnerEdit? := Foreign.firstOwnerEdit? records leaf p.args
+    return {p with nativeLeaf := some leaf, firstOwnerEdit?, foreignMode := raw.foreignMode, callback, callbackPrefix, providerEffect := effect, cCall?}
+  Body.read resolve records fields loc p raw.body
+
+/-- Byte layouts describe source spelling. Checked operations and host signatures remain in the program. -/
+structure SourceDeclarations where
+  program : Program
+  byteLayouts : List ByteFields
+
+def parseInputs (modules : List Vive.Source.Module) : Result (List Inputs) := do
+  let codes := modules.flatMap fun m => m.declarations.toList.filterMap fun d =>
+    if d.header.words.head? == some "codes" then some d.header.words else none
+  Identifier.distinct "code family" (codes.filterMap (·[1]?))
+  Identifier.distinct "code macro" (codes.filterMap (·[3]?))
+  modules.mapM parseModule
+
+structure Vocabulary where
+  types : TypeScope
+  records : List Record
+  sets : List LayoutSet
+  fields : List ByteFields
+  peers : Std.HashSet (String × String) := {}
+
+/-- A grant only applies where the owner is in the peer's import scope. Linking
+    recomputes the relation from the current sources and retained headers. -/
+private def callablePeers (files : List Inputs) : Result (Std.HashSet (String × String)) := do
+  let mut requests : Std.HashMap String (List (String × String)) := {}
+  for f in files do
+    for raw in f.procs do
+      if let some peer := raw.peer? then
+        unless Source.peerFilename peer && raw.header.issuedIn == some f.path && raw.isPrivate do
+          throw s!"{raw.header.location}: only the declaring source of a private procedure can name a sibling"
+        let target := Source.peerPath f.path peer
+        requests := requests.insert target ((f.path,peer) :: requests.getD target [])
+  if requests.isEmpty then return {}
+  let deps := Std.HashMap.ofList (files.map fun f => (f.path,f.dependencies))
+  return requests.fold (fun peers target batch =>
+    let visible := Source.importsFor deps target
+    batch.foldl (fun peers request => if visible.contains request.1 then peers.insert request else peers) peers) {}
+
+def Vocabulary.scoped (v : Vocabulary) (file : String) (raw : RawProc) : RawProc :=
+  {raw with peer? := raw.peer?.filter fun peer => v.peers.contains (file,peer)}
+
+private def checkSelectedFields (rawRecords : List RecordSource) (records : List Record) : Result Unit := do
+  let selects := fun raw : RecordSource => raw.fields.contains "("
+  if rawRecords.any selects then
+    let products := RecordSource.indexProducts records
+    for raw in rawRecords, parent in records do
+      if selects raw then problemAt raw.location (raw.checkSelectors parent products)
+
+def vocabulary (files : List Inputs) : Result Vocabulary := do
+  let aliases ← (files.flatMap (·.aliases.toList)).mapM fun ln =>
+    problemAt ln.location (parseAlias ln.location ln.words)
+  let rawRecords ← files.flatMapM fun f => f.records.toList.mapM fun ln =>
+    problemAt ln.location (RecordSource.header f.path ln)
+  let arities := rawRecords.map fun r => (r.name, r.params.length)
+  let hosts := (rawRecords.filter (·.isHostView)).map (·.name)
+  let types ← TypeScope.prepare aliases arities hosts
+  let resolve := types.resolve
+  let mut declared : Std.HashSet String := {}
+  let mut parsedRecords := #[]
+  for r in rawRecords do
+    let (present, next) := declared.containsThenInsert r.name
+    if present then throw s!"{r.location}: duplicate record '{r.name}'"
+    declared := next
+    parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
+  let records := parsedRecords.toList
+  checkSelectedFields rawRecords records
+  let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
+    problemAt ln.location (LayoutSet.parse ln.words)
+  Identifier.distinct "layout set" (sets.map (·.name))
+  let fields ← ByteFields.collect (files.flatMap (·.byteFields.toList))
+  let peers ← callablePeers files
+  return {types,records,sets,fields,peers}
+
+def Vocabulary.expand (v : Vocabulary) (d : RawProc) : Result (List RawProc) :=
+  match d.mapArgs with
+  | some args => problemAt d.header.location (RawProc.expandMap v.sets d.header d.isPrivate args)
+  | none => .ok [d]
+
+def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) := do
+  let raw ← f.procs.toList.flatMapM v.expand
+  raw.mapM fun d => procedure v.types.resolve v.records v.fields f.path f.imports (v.scoped f.path d)
+
+/-- Check a default against the resolved type, including aliases, before
+    publishing a source header. The checked record carries only its layout. -/
+def checkFieldDefaults (modules : List Vive.Source.Module) (records : List Record) : Result Unit := do
+  let byName := Thunk.mk fun _ => Std.HashMap.ofList (records.map fun r => (r.name,r))
+  for m in modules do
+    for d in m.declarations do
+      let some defaults := d.fieldDefaults? | continue
+      let (_,_, "record" :: name :: _) := Vive.Source.recordModifiers d.words
+        | d.header.problem "expected a record with defaults"
+      let some record := byName.get[name.takeWhile (· != '<')]?
+        | d.header.problem s!"unknown record '{name}'"
+      let fields := Std.HashMap.ofList (record.fields.map fun f => (f.name,f.ty))
+      if let some (k,n) := defaults.find? (fun (k,n) => !Header.integerDefaultFits fields[k]? n) then
+        d.header.problem s!"default {n} for '{k}' requires an integer field in range"
+
+def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
+  let files ← parseInputs modules
+  let scope ← vocabulary files
+  checkFieldDefaults modules scope.records
+  let procs ← files.flatMapM scope.procedures
+  ProcedureScope.checkNames procs
+  let bindings ← readBindings scope.types.resolve files
+  return ⟨{records := scope.records,procs,bindings},scope.fields⟩
+
+def declarations (modules : List Vive.Source.Module) : Result SourceDeclarations :=
+  Frontend.Layouts.resolve modules >>= parseLinked
+
+/-- Declarations that travel with a package and participate in name
+    resolution in each importer. Procedure bodies stay with the provider. -/
+def Vocabulary.retains (d : Vive.Source.Declaration) : Bool :=
+  let tag := d.words.headD ""
+  if tag == "static" then d.words[1]? == some "table"
+  else ["codes","frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains tag
+
+/-- Providers publish their resolved source vocabulary and frame headers. Their
+    procedure bodies and method bindings have already passed Core admission. -/
+def packageDeclarations (modules imports : List Vive.Source.Module) :
+    Result (SourceDeclarations × List Vive.Source.Module) := do
+  let all ← Frontend.Layouts.resolve (modules ++ imports)
+  let own := all.take modules.length
+  let imported := (all.drop modules.length).map fun m =>
+    {m with declarations := m.declarations.filter Vocabulary.retains}
+  let header := fun (d : Vive.Source.Declaration) => do
+    if Vocabulary.retains d then return some d
+    if let some ty := d.tableType? then
+      if d.isPrivate then return none
+      let line := {d.header with content := .text ["table",d.words[1]!,ty]}
+      return some {header := line}
+    let some p ← d.procedure? | return none
+    return some {d with procedure := some p, body := #[], missingCalls? := none, missingTypes? := none, memberLookups? := none}
+  let headers ← own.mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
+  return (← parseLinked (own ++ imported), headers)
+
+end Vive.Frontend

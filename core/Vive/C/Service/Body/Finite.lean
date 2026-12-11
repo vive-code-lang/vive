@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Std.Data.HashMap.Basic
 /-! Executable equality for finite inputs and for the concrete sparse
 maps representing storage. Equal maps here have identical buckets,
 which suffices when collapsing repeated states in a schedule search. -/

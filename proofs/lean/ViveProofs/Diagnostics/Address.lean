@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Origins
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 
 /-! VC-018. Diagnostic coordinates cross module boundaries as strings.
    Prove recovery of the primary address and the entire reason, including

@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lookup.Expand
 import ViveProofs.Codes.Lookup.Producer.Capacity
-import ViveProofs.Codes.Lookup
+import ViveProofs.Codes.Lookup.Origin
+import ViveProofs.Codes.Lookup.Run
 
 /-! The production key reader supplies distinct, nonempty labels
     carrying representable tags. Given the sizes of the produced

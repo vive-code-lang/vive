@@ -7,8 +7,9 @@ from pathlib import Path
 import subprocess
 from threading import Lock
 
-ROOT = Path(__file__).resolve().parents[2]
-BINARY = ROOT / 'core/.lake/build/bin/surfaceCompiler'
+from .native_driver import COMPILER, CORE, INSTALLED
+
+BINARY = COMPILER if INSTALLED else CORE / '.lake/build/bin/surfaceCompiler'
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,8 @@ class Frontend:
         data = json.dumps(dict(operation=operation, **fields), ensure_ascii=False, default=os.fspath)
         with self.lock:
             if self.process is None:
-                self.process = subprocess.Popen([str(BINARY), 'serve'], env=self.env, stdin=subprocess.PIPE,
+                args = [str(BINARY), 'surface', 'serve'] if INSTALLED else [str(BINARY), 'serve']
+                self.process = subprocess.Popen(args, env=self.env, stdin=subprocess.PIPE,
                                                 stdout=subprocess.PIPE, text=True, encoding='utf-8')
             try:
                 self.process.stdin.write(data + '\n')

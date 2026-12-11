@@ -9,19 +9,20 @@ open Vive.Surface
 open Vive.Surface.Frame (rowTemplate bindRow)
 open Vive.Surface.Frame.Logical.Static (expand enclose)
 
-def Earlier (codes : Frame.Family.Scope) (path : String) (n : Nat) :=
-  ∀ {ts out : Array Token}, ts.size < n → (expand codes path ts = .ok out ↔ Expansion codes path ts out)
+def Earlier (path : String) (n : Nat) :=
+  ∀ {codes} {ts out : Array Token}, ts.size < n → (expand codes path ts = .ok out ↔ Expansion codes path ts out)
 
 def Pattern.Ready (p : Pattern) (codes : Frame.Family.Scope) (path : String) :=
   ∀ {row bound out}, p.Binds row bound →
-    (expand codes path (bound.push p.marker) = .ok out ↔ Expansion codes path (bound.push p.marker) out)
+    (expand (codes.withRow p.names row) path (bound.push p.marker) = .ok out ↔
+      Expansion (codes.withRow p.names row) path (bound.push p.marker) out)
 
-theorem Selected.ready (h : Selected codes path ts i (.family f) first body) (prior : Earlier codes path ts.size) :
+theorem Selected.ready (h : Selected codes path ts i (.family f) first body) (prior : Earlier path ts.size) :
     (pattern ts i levels f first body).Ready codes path := fun bound => prior (h.smaller bound)
 
 def copy (codes : Frame.Family.Scope) (path : String) (p : Pattern) (out : Array Token) (row : Array String × Nat) := do
   let bound := bindRow p.names row.1 p.shift (rowTemplate p.source)
-  let nested ← expand codes path (bound.push p.marker)
+  let nested ← expand (codes.withRow p.names row.1) path (bound.push p.marker)
   return enclose out p.anchor p.splice nested (p.outer codes) row.2
 
 private theorem enclosed (codes : Frame.Family.Scope) (p : Pattern) (acc body : Array Token) :
@@ -30,7 +31,7 @@ private theorem enclosed (codes : Frame.Family.Scope) (p : Pattern) (acc body : 
 
 private theorem copy_iff (ready : Pattern.Ready p codes path) :
     copy codes path p acc row = .ok result ↔ ∃ bound body,
-      p.Binds row.1 bound ∧ Expansion codes path (bound.push p.marker) body ∧ enclose acc p.anchor p.splice body (p.outer codes) row.2 = result := by
+      p.Binds row.1 bound ∧ Expansion (codes.withRow p.names row.1) path (bound.push p.marker) body ∧ enclose acc p.anchor p.splice body (p.outer codes) row.2 = result := by
   unfold copy
   rw [bind_result]
   constructor

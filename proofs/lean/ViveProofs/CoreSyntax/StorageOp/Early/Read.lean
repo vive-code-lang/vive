@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.StorageOp.Cases
+import ViveProofs.CoreSyntax.StorageOp.Matcher
 import ViveProofs.CoreSyntax.StorageOp.Early.Effect
 
 /-! Exact effects of the production slice pass on non-call
@@ -17,6 +19,13 @@ private theorem get : lowerLine.get spans k = .ok c ↔ First spans Child.name k
   rw [←first_iff]
   cases spans.find? (·.name == k) <;> simp [Option.elim,pure,Except.pure,throw]
 
+private theorem emitted (src out : Line) : (pure src : Result Line) = .ok out ↔ out = src :=
+  ⟨fun e => (Except.ok.inj e).symm,fun e => congrArg Except.ok e.symm⟩
+
+private theorem child (emit : Child → Line) :
+    (lowerLine.get spans k >>= fun c => pure (emit c)) = .ok out ↔ ChildUse spans k emit out := by
+  simp only [Header.bind_iff,get,emitted,ChildUse]
+
 private theorem length (spans : List Child) (name dst : String) (rest : List String) (src out : Line) :
     (if let some c := spans.find? (·.name == name) then (pure {src with content := ["set",dst,c.count] ++ rest} : Result Line)
       else pure src) = .ok out ↔ measure spans name dst rest src out := by
@@ -26,15 +35,27 @@ private theorem length (spans : List Child) (name dst : String) (rest : List Str
 
 theorem lower_iff (no : ln.words.headD "" ∉ calls) :
     lowerLine records scope ids edits n d spans ln = .ok out ↔ Effect n spans ln out ln.words := by
-  unfold lowerLine
+  unfold lowerLine Effect
   generalize ln.words = ws at *
-  split
-  case h_1 => simp [Effect,pure,Except.pure,eq_comm]
-  case h_2 => simp [calls] at no
-  case h_3 | h_4 | h_5 | h_6 =>
-    simp only [Effect,Header.bind_iff,get,ChildUse,call,pure,Except.pure,Except.ok.injEq]
-    simp [eq_comm]
-  case h_7 | h_8 => exact length spans _ _ _ ln out
-  case h_9 => rw [skip no]; simp_all [Effect,eq_comm]
+  cases ws with
+  | nil => exact emitted _ _
+  | cons op args =>
+    have edit : op ≠ "edit.call" := by intro h; simp [calls,h] at no
+    -- Follow the shared opcode tests. Only the production reader
+    -- handles edit.call, which the premise excludes.
+    conv => lhs; lhs; unfold_head
+    conv => rhs; unfold_head
+    dsimp only
+    repeat' first
+      | apply Cases.tag <;> intro c <;> try subst op
+      | rw [dif_neg edit]
+    all_goals repeat' (apply Cases.args <;> try (intro hd rest))
+    -- The len field of read.place also selects an instruction.
+    all_goals repeat' (apply Cases.tag <;> intro c <;> try subst hd)
+    all_goals first
+      | exact emitted _ _
+      | exact child _
+      | exact length spans _ _ _ ln out
+      | rw [skip no]; exact emitted _ _
 
 end ViveProofs.CoreSyntax.StorageOp.Early
