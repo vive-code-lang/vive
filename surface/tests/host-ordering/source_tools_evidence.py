@@ -495,9 +495,7 @@ def _validate_report(data, plan, source_plan, behavior, providers):
         require(type(data[key]) is str and re.fullmatch('[0-9a-f]{40}', data[key]) is not None, 'non-immutable tools pin')
         same(runtime.git_read('rev-parse', '--verify', data[key] + '^{commit}').strip(), data[key], 'unknown tools source/build pin')
     same(runtime.git_read('diff', data['core_tools_built_from'], data['source_revision'], '--', 'core'), '', 'Core differs from actual tools build')
-    same(sorted(data['source_objects']), sorted(DEPENDENCIES), 'wrong tools dependency set')
-    for path in DEPENDENCIES:
-        same(runtime.git_read('rev-parse', data['source_revision'] + ':' + path).strip(), data['source_objects'][path], 'changed tools dependency identity')
+    runtime.check_source_objects(data, DEPENDENCIES)
     tools = data['tools']
     require(set(tools) == {'python', 'lake', 'rustc', 'target'} and all(type(v) is str and bool(v) for v in tools.values()), 'missing tools identity')
     require(re.fullmatch('[A-Za-z0-9_.-]+', tools['target']) is not None, 'invalid actual Rust target')

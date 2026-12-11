@@ -10,6 +10,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.receipts import revision_reader
+
 e = import_module('surface.tests.host-ordering.source_tools_evidence')
 PLAN, SOURCE, BEHAVIOR, PROVIDERS = e.contracts()
 REVISION, BUILD = '1' * 40, '2' * 40
@@ -124,13 +126,7 @@ def synthetic_receipt():
     return data
 
 
-def synthetic_git(*argv):
-    if argv[:2] == ('rev-parse', '--verify'):
-        revision = argv[2].removesuffix('^{commit}')
-        if revision in (REVISION, BUILD): return revision + '\n'
-    if argv == ('diff', BUILD, REVISION, '--', 'core'): return ''
-    if argv[0] == 'rev-parse' and argv[1].startswith(REVISION + ':'): return OBJECTS[argv[1].split(':', 1)[1]] + '\n'
-    raise ValueError('unknown synthetic Git evidence')
+synthetic_git = revision_reader(REVISION, BUILD, OBJECTS)
 
 
 class HostToolsReceiver(unittest.TestCase):
