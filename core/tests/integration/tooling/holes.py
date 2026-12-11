@@ -189,6 +189,17 @@ fn read(take a:owner, edit p:Pair) -> n:word ! a
     assert "x" in options(hole)
     assert not query(path, field="x")
 
+    path.write_text("""record Box data:owner count:word
+record Row box:Box
+fn size(edit data:owner) -> n:word = data.len
+fn read(edit row:Row) -> out:word
+  n = size(edit row.box.data)?
+  return ??answer
+""")
+    hole, = query(path)
+    assert "n" in options(hole)
+    assert not query(path, answer="n")
+
     path.write_text("""fn size(take x:owner) -> n:word
   using x
   using loan := &x
