@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Blocking.Edit
-import ViveProofs.Concurrency.External
+import ViveProofs.Concurrency.External.Receipt
 
 /-! # Physical frames in the wait analysis
 
