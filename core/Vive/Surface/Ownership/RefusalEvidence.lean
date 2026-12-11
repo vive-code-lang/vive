@@ -42,7 +42,7 @@ private def tokenJson (t : Token) := (siteJson t.toSite).setObjVal! "name" (toJs
 private def dutyJson (types : TypeEnv) (d : Duty) : Json :=
   Json.mkObj [("binding", tokenJson d.source), ("nominal", toJson d.ty.spelling),
     ("finalizer", toJson (types.finalizer? d.ty)), ("retained", toJson d.retained),
-    ("policy", toJson (d.policy.map fun p => match p with | .keep => "keep" | .replace => "replace"))]
+    ("policy", toJson (d.policy.map FailurePolicy.spelling))]
 
 /-- The entire bounded live duty stack, not a subset that can hide an obligation. -/
 def explain (path caller : String) (r : RefusalSite) (actual : Site) (call : Token) (formal : String)

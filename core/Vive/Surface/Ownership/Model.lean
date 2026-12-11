@@ -24,6 +24,15 @@ inductive FailurePolicy where
   | keep | replace
   deriving Inhabited, Repr, BEq
 
+def FailurePolicy.ofString? : String → Option FailurePolicy
+  | "keep" => some .keep
+  | "replace" => some .replace
+  | _ => none
+
+def FailurePolicy.spelling : FailurePolicy → String
+  | .keep => "keep"
+  | .replace => "replace"
+
 /-- A call operand is identified within its checked function, independently of
     authored binding names and generated source-site ordinals. -/
 abbrev OperandId := (Nat × Nat) × Nat

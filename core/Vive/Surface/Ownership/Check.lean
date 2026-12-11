@@ -383,9 +383,8 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
         if c.types.isLinear dest.type then problem c n.toSite "owned product fields cannot be assigned"
       flow ← eval c locals flow e
     | .usingOwner p n e =>
-      let policy ← match p.text with
-        | "keep" => pure FailurePolicy.keep | "replace" => pure FailurePolicy.replace
-        | _ => problem c p.toSite "failure scope requires an explicit keep or replace policy" "S_SCOPE"
+      let some policy := FailurePolicy.ofString? p.text
+        | problem c p.toSite "failure scope requires an explicit keep or replace policy" "S_SCOPE"
       let .result ownerType errorType := exprTy c locals e
         | problem c n.toSite "failure scope requires a direct owner acquisition" "S_SCOPE"
       unless c.types.isResource ownerType && !c.types.isPending ownerType do
