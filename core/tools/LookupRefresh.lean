@@ -81,11 +81,9 @@ private def execute (graph : ModuleGraph) : IO Json := do
     throw (IO.userError "missing checked run")
   unless fn.params.isEmpty && (p.checked.types.domain fn.result).isSome do
     throw (IO.userError "expected a nullary numeric result")
-  IO.FS.withTempDir fun dir => do
-    let prod ← IO.ofExcept do
-      let input ← p.exportInput "run" (some dir)
-      Export.bindWords input #[]
-    Driver.runCoreIn dir prod p.checked.types fn.result
+  let input ← IO.ofExcept <| p.exportInput "run" (some (← IO.currentDir))
+  let prod ← IO.ofExcept <| Export.bindWords input #[]
+  Driver.runCore prod p.checked.types fn.result
 
 private def revalidate (names : Resolve.Names) (scope : Resolve.Scope) (site : Token) (dep : Dependency)
     (old : Option Receipt) : Bool × Receipt :=

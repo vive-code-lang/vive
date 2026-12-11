@@ -115,7 +115,7 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 
 ## Build a fixed-input executable
 
-`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Calling the binary again repeats the same calculation.
+`run` executes a checked call in Core Reference without creating temporary files. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Its parent directory must exist. The compiler stages the build there and replaces the destination only on success. Calling the binary again repeats the same calculation.
 
 <!-- vive:run -->
 ```sh

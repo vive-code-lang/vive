@@ -34,10 +34,6 @@ private def mode (r : Json) : Except String CallPlan.Mode := do
   let some m := CallPlan.Mode.parse value | throw s!"unknown call strategy {value}"
   return m
 
-private def productJson (prod : Export.Product) : Json := json <|
-  [("core",toJson prod.text),("mappings",.arr prod.mapping),("core_entry",toJson prod.entry)] ++
-  prod.selection.toList.map (fun x => ("call_selection",x))
-
 private def exported (p : Program) (api : Interface) (entry : String) (r : Json) (symbol : Option String) : IO Export.Product := do
   let fn ← IO.ofExcept <| api.hostEntry entry
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
@@ -49,18 +45,17 @@ private def runCallable (p : Program) (fn : CheckedFunction) (args : Array Json)
   let types := p.checked.types
   let site := fn.decl.name.toSite
   let inputs ← IO.ofExcept <| bindInputs types fn args
-  IO.FS.withTempDir fun dir => do
-    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.FS.realPath dir))
-    let prod ← IO.ofExcept <| Export.produce input
-    let graph ← checkProduct dir prod
-    let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.Opt.ProbeABI.prepare graph prod.entry inputs)
-    let out ← IO.ofExcept <| abi.observeReference graph prod.entry
-    let result ← if out.ok then do
-      let value ← IO.ofExcept <| observeValue types fn.result out.words
-      pure (json [("status","ok"),("value",value)])
-    else pure (json [("status","trap")])
-    let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
-    return (productJson prod).setObjVal! "observation" result
+  let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
+  let prod ← IO.ofExcept <| Export.produce input
+  let graph ← checkProduct prod
+  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.Opt.ProbeABI.prepare graph prod.entry inputs)
+  let out ← IO.ofExcept <| abi.observeReference graph prod.entry
+  let result ← if out.ok then do
+    let value ← IO.ofExcept <| observeValue types fn.result out.words
+    pure (json [("status","ok"),("value",value)])
+  else pure (json [("status","trap")])
+  let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
+  return (productJson prod).setObjVal! "observation" result
 
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let root := p.graph.modules[0]!
@@ -217,17 +212,13 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
         throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"
       throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: fixed-input execution requires a scalar entry; use emit-core-export"
     let words ← IO.ofExcept <| boundWords types fn args
-    let bind := fun (dir : FilePath) => IO.ofExcept do
-      let input ← p.exportInput fn.decl.name.text (some dir)
-      Export.bindWords input words
-    if op == "emit-core" then
-      let dir := (← outputDir r).getD (← IO.currentDir)
-      return productJson (← bind dir)
-    IO.FS.withTempDir fun dir => do
-      let prod ← bind (← IO.FS.realPath dir)
-      let result ← if op == "run" then runCoreIn dir prod types fn.result
-        else buildCoreIn dir prod (← stringField r "output") ((string? r "opt").getD "2")
-      return (productJson prod).setObjVal! "observation" result
+    let dir ← if op == "emit-core" then outputDir r else pure none
+    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (dir.getD (← IO.currentDir)))
+    let prod ← IO.ofExcept <| Export.bindWords input words
+    if op == "emit-core" then return productJson prod
+    let result ← if op == "run" then runCore prod types fn.result
+      else buildCore prod (← stringField r "output") ((string? r "opt").getD "2")
+    return (productJson prod).setObjVal! "observation" result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
 end Vive.Surface.Driver
