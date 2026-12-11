@@ -14,7 +14,6 @@ abbrev Rows := Nat → Option Intervals.Row
 def blank : Rows := fun _ => none
 
 abbrev Incoming (p : Checked) (name : String) := Intervals.Program.Incoming p name .unrestricted
-def incoming (p : Checked) (name : String) := (Intervals.Program.tables p name .unrestricted).worker
 
 def Incoming.rows (w : Incoming p name q) (pc : Nat) := w.table.get.bind (Intervals.atPC · pc)
 
