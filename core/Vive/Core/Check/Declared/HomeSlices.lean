@@ -7,15 +7,15 @@ import Vive.Core.ExclusiveSlices.Generation
 namespace Vive.Core.Check.Homes
 open Result ExclusiveSlices
 
+private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Free xs := by
+  simpa only [Free,List.all_eq_true,Option.isNone_iff_eq_none] using ok
+
 private theorem edit (done : editWorker n sourceName name d kind = .ok (v,r)) (plain : Clean d) : Clean v := by
-  simp only [editWorker,pure_bind] at done
-  split at done <;> try contradiction
-  rename_i item extra args
+  obtain ⟨item,extra,args,_,rfl⟩ := edit_installed done
   have hi := plain.1
   rw [args,free_cons] at hi
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  cases kind <;> cases done <;> simp [Clean,hi] <;> repeat' first | exact hi.1 | rfl | constructor
+  cases kind <;> simp [Clean,Wrapper.install,residentWrapper,hi] <;>
+    repeat' first | exact hi.1 | exact every rfl | rfl | constructor
 
 private theorem fresh {d q : Proc} (run : atSource site (ValueInputs.addGenerated d names) = .ok q)
     (plain : Clean d) : Clean q := copy (of_mapError run) plain
@@ -71,9 +71,6 @@ private theorem group_plain (run : lowerProc records scope ids edits n pairs bou
     first | refine ⟨by simp [Clean,ordinary] <;> repeat' first | rfl | constructor | intro,?_⟩ | skip
     apply optional
     all_goals simp [Clean,ordinary] <;> repeat' first | rfl | constructor | intro
-
-private theorem every {xs : List Slot} (ok : xs.all (·.placeHome.isNone)) : Free xs := by
-  simpa only [Free,List.all_eq_true,Option.isNone_iff_eq_none] using ok
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : Clear p.procs) : Clear q.procs := by
   exact generation done input (fun made => ⟨every made.args,every made.locals⟩)

@@ -1,3 +1,4 @@
+import Vive.Analysis.ListCounts
 import Vive.Core.Reference.Machine
 
 /-! The owning leaves of a reference value determine the complete effect of its
@@ -218,17 +219,6 @@ structure Separated (m : Memory) (t : Inventory) : Prop where
   liveHandles : ∀ key ∈ t.handles, key ∉ m.hostReleased.toList
   capacity : t.capacity ≤ m.held
 
-private theorem count_once [BEq α] [LawfulBEq α] {xs : List α} (h : xs.Nodup) (a : α) (ha : a ∈ xs) :
-    xs.count a = 1 := by
-  induction xs with
-  | nil => simp at ha
-  | cons x xs ih =>
-    obtain ⟨fresh, rest⟩ := List.nodup_cons.mp h
-    rcases List.mem_cons.mp ha with rfl | later
-    · simp [List.count_eq_zero.mpr fresh]
-    · have ne : x ≠ a := by intro eq; subst x; exact fresh later
-      exact (List.count_cons_of_ne ne).trans (ih rest later)
-
 /-- Applying a separated inventory returns every live receipt exactly once and restores
     the reservation's entire capacity. -/
 theorem Separated.returned (sep : Separated m t) :
@@ -238,10 +228,10 @@ theorem Separated.returned (sep : Separated m t) :
   refine ⟨?_,?_,Nat.sub_add_cancel sep.capacity⟩
   · intro id live
     simp [Inventory.apply, List.count_append, List.count_eq_zero.mpr (sep.liveOwners id live),
-      count_once sep.uniqueOwners id live]
+      Analysis.ListCounts.count_one sep.uniqueOwners live]
   · intro key live
     simp [Inventory.apply, List.count_append, List.count_eq_zero.mpr (sep.liveHandles key live),
-      count_once sep.uniqueHandles key live]
+      Analysis.ListCounts.count_one sep.uniqueHandles live]
 
 /-- Under separate starting ownership, each initially owned identity has exactly one receipt
     at a fault. The specified capacities are returned in full. -/

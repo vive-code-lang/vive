@@ -108,15 +108,8 @@ theorem installed (input : claim.Inputs ds) (h : ProcedureScope.bind ds stable =
   exact input d member
 
 private theorem edit (done : editWorker n sourceName name d kind = .ok (v,r)) (plain : claim.Holds d) : claim.Holds v := by
-  simp only [editWorker,pure_bind] at done
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  rename_i local_ _
-  have h : d.nativeLeaf = none ∧ d.isMethod = false := by
-    simp at local_
-    exact local_.1
-  cases kind <;> cases done <;> refine worker plain h.1 ?_ ?_ ?_ ?_ <;> first | rfl | exact h.2
+  obtain ⟨_,_,_,leaf,rfl⟩ := edit_installed done
+  exact worker plain leaf rfl rfl rfl rfl
 
 private theorem pair (used : Bool) (l r : Proc) (a : claim.Holds l) (b : claim.Holds r) :
     claim.Inputs (if used then [l,r] else []) := by

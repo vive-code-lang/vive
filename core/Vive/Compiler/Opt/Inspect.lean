@@ -136,11 +136,11 @@ def report (source : Checked) (r : Request) : Result Json := do
     else
       pure (w.proc,decisions w r.site,Json.mkObj [("certificates",toJson (t.differences.certificates.length + t.differences.replayCount)),
       ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)])
-  let selected := (List.range p.code.size).filter fun pc => selectedSite p pc r.site
-  if r.site.isSome && selected.isEmpty then throw s!"no instruction matches {r.site.get!} in {resolved}"
-  let ir := p.graph.format p.decl
-  let ir := if r.site.isNone then ir else String.intercalate "\n" <|
-    (ir.splitOn "\n").filter fun line => selected.any fun pc => line.startsWith s!"  [{pc}]"
+  let ir ← if let some sel := r.site then do
+    let sites := (List.range p.code.size).filter fun pc => selectedSite p pc (some sel)
+    if sites.isEmpty then throw s!"no instruction matches {sel} in {resolved}"
+    pure (p.graph.formatSites p.decl sites)
+  else pure (p.graph.format p.decl)
   let fp ← if r.json && stage == "input" then
     pure [("default_fp_path", toJson (← defaultFPPath graph resolved))] else pure []
   return Json.mkObj (fp ++ [("stage",toJson stage),("worker",toJson resolved),("ssa",toJson ir),

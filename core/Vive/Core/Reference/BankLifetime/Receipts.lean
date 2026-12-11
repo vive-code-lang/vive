@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Outcome
+import Vive.Core.Reference.FrameOccupancy.Lifetime
 import Vive.Core.Reference.Interleaving.Closed
-import Vive.Core.Reference.Interleaving.Runnable.Certificate
+import Vive.Core.Reference.Interleaving.Runnable.Reader
 
 namespace Vive.Core.Reference.BankLifetime
 open Scheduler (Activation Task)

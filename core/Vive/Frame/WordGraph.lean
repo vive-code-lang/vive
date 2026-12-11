@@ -1,31 +1,53 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex
 import Vive.Certification
 import Vive.Model.Encoding
+import Vive.Elaborate
 import Vive.Core.Check.Capabilities
-import Vive.Model.Optimization.LiveBlocks
 
 namespace Vive.Frame.WordGraph
 
 abbrev Instruction := Language.Instr Standard.Op Standard.Cut
 
-/-- A scheduler-model certificate uses contiguous word and owner rows. -/
+/-- The model uses dense labels. `origins` maps each label back to the
+    instruction in the checked Core procedure. -/
 structure View where
-  proc : Core.CheckedProc
-  entry : Standard.Ctx
-  exits : Standard.Ctx × Standard.Ctx
-  code : Array (Option Instruction)
+  source : Elaborate.SourceProc Standard.Ctx Standard.Op Standard.Cut
+  origins : Array Nat
+
+private def compact (entry : Standard.Ctx) (exits : Standard.Ctx × Standard.Ctx)
+    (code : Array (Option Instruction)) : View := Id.run do
+  let mut blocks := #[]
+  let mut origins := #[]
+  for h : pc in [:code.size] do
+    if let some instr := code[pc] then
+      blocks := blocks.push instr
+      origins := origins.push pc
+  if blocks.size != code.size then
+    let mut targets := Array.replicate code.size 0
+    for h : i in [:origins.size] do
+      targets := targets.set! origins[i] i
+    blocks := blocks.map fun instr => instr.retarget (targets[·]!)
+  return ⟨⟨entry, exits, blocks.toList⟩, origins⟩
 
 open Core
 
-/-- Embed the data and protocol state of a checked boundary in the scheduler model. -/
-private def boundary (p : Proc) (live : Slot → Bool) (caps : Core.IR.Grants) : Result Standard.Ctx := do
+/-- Resolve slot kinds once. Equal return masks can still carry different protocol grants. -/
+private def boundaries (p : Proc) : Result (Standard.Ctx × Standard.Ctx × Standard.Ctx) := do
   let slots ← p.args.mapM fun s => do
     let kind ← match s.ty with
       | .word => pure System.Kind.word
       | .owner => pure System.Kind.owner
       | _ => throw s!"slot '{s.name}' has type {s.ty.spelling}, outside the scheduler's word and owner rows"
-    return if live s then kind else .vacant
-  return caps.model slots
+    return (s,kind)
+  let row := fun (live : Slot → Bool) =>
+    slots.map fun (s,kind) => if live s then kind else .vacant
+  let exit := fun names =>
+    Analysis.NameIndex.withMembers slots.length names fun live => row (fun s => live s.name)
+  let yes := exit p.yes
+  let no := if p.yes == p.no then yes else exit p.no
+  let c := p.capabilities
+  return (c.entry.model (row (·.live)), c.yes.model yes, c.no.model no)
 
 /-- Instructions that operate directly on a bank have the same operands in the model. -/
 private def operation (p : Proc) : Op → Option Standard.Op
@@ -85,11 +107,7 @@ partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : 
   if p.decl.isMethod then throw (failed none "method requires a selected implementation")
   if let some s := p.decl.locals.find? (fun s => s.live || s.byteSource.isSome) then
     throw (failed none s!"procedure has an initialized local slot '{s.name}'")
-  let c := p.decl.capabilities
-  let row := fun live grants => (boundary p.decl live grants).mapError (failed none)
-  let entry ← row (·.live) c.entry
-  let yes ← row (p.decl.liveOnExit true) c.yes
-  let no ← row (p.decl.liveOnExit false) c.no
+  let (entry, exits) ← (boundaries p.decl).mapError (failed none)
   let mut code : Array (Option Instruction) := Array.replicate p.code.size none
   let mut work := [0]
   while !work.isEmpty do
@@ -98,11 +116,19 @@ partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : 
     if code[pc]!.isSome then continue
     let lowered ← (instruction p lookup pc).mapError (failed (some pc))
     code := code.set! pc (some lowered)
-    work := Model.Optimization.Reach.successors code pc ++ work
-  return ⟨p, entry, (yes,no), code⟩
+    work := lowered.destinations ++ work
+  return compact entry exits code
+
+/-- Build the name table on the first call or fork. Keep thunk construction
+    outside the specialized lookup so all sites share that table. -/
+@[noinline] private def targets (graph : Core.Checked) : Thunk (Std.HashMap String (Nat × Proc)) :=
+  Thunk.mk fun _ => Std.HashMap.ofList (graph.procs.mapIdx fun id q => (q.decl.name, (id,q.decl)))
 
 def ofChecked (graph : Core.Checked) : Certification.Result (List View) :=
-  let targets := Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) => (q.decl.name,(id,q.decl)))
-  graph.procs.mapM (view · (fun n => (targets[n]?).elim (.error s!"unknown procedure '{n}'") .ok))
+  let byName := targets graph
+  let lookup := fun n => match byName.get[n]? with
+    | some q => .ok q
+    | none => .error s!"unknown procedure '{n}'"
+  graph.procs.mapM (view · lookup)
 
 end Vive.Frame.WordGraph

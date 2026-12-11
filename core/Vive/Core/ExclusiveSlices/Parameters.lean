@@ -17,13 +17,24 @@ private theorem generated {d r : Proc} (h : ValueInputs.addGenerated d names = .
   obtain ⟨⟨_,_⟩,_,h⟩ := bind_ok h
   cases h; exact ⟨rfl,rfl⟩
 
-set_option maxHeartbeats 1200000 in
-private theorem edit_regular (done : editWorker n sourceName name d kind = .ok (v,r)) : NoChildren v := by
+/-- All successful edit requests install one physical frame under the
+    original checked handler. Consumers need not unfold its seven storage
+    protocols to recover the handler or the common signature fields. -/
+theorem edit_installed (done : editWorker n sourceName name d kind = .ok (v,r)) :
+    ∃ item extra, d.args = item :: extra ∧ d.nativeLeaf = none ∧
+      v = (residentWrapper n sourceName name d kind item extra).1.install d := by
   simp only [editWorker,pure_bind] at done
   split at done <;> try contradiction
+  rename_i item extra args
   split at done <;> try contradiction
+  rename_i allowed
+  have local_ := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp allowed).1).1
   split at done <;> try contradiction
-  cases kind <;> cases done <;> rfl
+  exact ⟨item,extra,args,by simpa using local_,(congrArg Prod.fst (Except.ok.inj done)).symm⟩
+
+private theorem edit_regular (done : editWorker n sourceName name d kind = .ok (v,r)) : NoChildren v := by
+  obtain ⟨_,_,_,_,rfl⟩ := edit_installed done
+  cases kind <;> rfl
 
 theorem discover_inv {read : Proc → α → Line → Result α} (run : discover ps init read = .ok out)
     (P : α → Prop) (start : P init)

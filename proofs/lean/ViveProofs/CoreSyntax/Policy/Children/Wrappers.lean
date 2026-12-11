@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ExclusiveSlices
-import Vive.Core.Result.Lists
+import Vive.Core.ExclusiveSlices.Parameters
 
 /-! Generated slice and resident adapters supply their complete
     formal suffix as structured operands. A name that denotes a
@@ -90,24 +89,15 @@ def editPC : EditOwner → Nat
   | .view | .slots => 1
   | .array _ | .cell => 3
 
-private theorem beforeTail {xs ys : Array Line} {i : Nat} (h : xs[i]? = some call) :
-    (xs ++ ys)[i]? = some call := by
-  rw [Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp h).choose]
-  exact h
+private theorem called (a : AdapterBody) (d : Proc) :
+    (a.lines d)[a.before.length]? = some (wrapperCall d a.target a.args a.edge) := by
+  simp [AdapterBody.lines,List.getElem?_append]
 
 theorem editor (ok : editWorker n spelling sym d kind = .ok (out,r)) :
     out.body[editPC kind]? = some (wrapperCall d spelling (d.args.map (·.name)) (.branch "keep_yes" "keep_no")) := by
-  simp only [editWorker,pure_bind] at ok
-  split at ok <;> try contradiction
-  rename_i item extra eq
-  rw [eq]
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
-  rcases branch ok with ⟨_,ok⟩ | ⟨_,ok⟩ <;> try contradiction
-  cases kind <;> cases Except.ok.inj ok
-  all_goals
-    change ((_ ++ _) : Array Line)[_]? = _
-    apply beforeTail
-    first | rfl | apply beforeTail; rfl
+  obtain ⟨item,extra,_,_,rfl⟩ := edit_installed ok
+  have h := called (residentWrapper n spelling sym d kind item extra).1.code d
+  cases kind <;> exact h
 
 theorem read (d target names edge) :
     (wrapperCall d target names edge).content.call? = .ok (some ⟨target,⟨some names,[]⟩,edge⟩) := rfl

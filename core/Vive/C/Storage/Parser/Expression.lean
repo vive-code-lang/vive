@@ -11,7 +11,7 @@ namespace Vive.C.Storage.Parser
 open Scalar (Tokens)
 
 private def literal : Read Term := fun ts => do
-  let (.literal ty n,tail) ← Scalar.Parser.primary {} ts | none
+  let (.literal ty n,tail) ← Scalar.Parser.primaryWith (fun _ _ => none) ts | none
   guard (n ≤ ty.upper)
   return (.literal ⟨ty,n⟩,tail)
 
@@ -141,16 +141,9 @@ mutual
 
   private def suffix : Fuel → Nat → Term → Read Term
     | .done,_,_,_ => none
-    | .more next,n,x,ts => do
-      let .symbol sep :: tail := ts | return (x,ts)
-      if sep == "?" && n ≤ 1 then
-        let (yes,.symbol ":" :: rest) ← read (next ()) 1 tail | none
-        let (no,rest) ← read (next ()) 1 rest
-        return (.conditional x yes no,rest)
-      let some (prec,f) := binary sep | return (x,ts)
-      if prec < n then return (x,ts)
-      let (y,rest) ← read (next ()) (prec+1) tail
-      suffix (next ()) n (f x y) rest
+    | .more next,n,x,ts =>
+      Scalar.Parser.suffixWith binary Term.conditional (fun p rest => read (next ()) p rest)
+        (fun y rest => suffix (next ()) n y rest) n x ts
 end
 
 def expression (ts : Tokens) : Option (Term × Tokens) := read (.tokens 4 2 ts) 1 ts
