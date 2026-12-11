@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Plain
 import Vive.C.Scalar.Syntax
+import Vive.Analysis.Associations
 namespace Vive.Core.Native.ScalarC.Workers
 open Vive.C.Scalar
 
@@ -11,6 +12,20 @@ def localIndex? (v : Variable) : Option Nat :=
 
 def binding (w : Worker B) (slot : Nat) : Option Variable :=
   w.params[slot]? <|> w.locals.find? (localIndex? · == some slot)
+
+private theorem local_lookup (locals : List Variable) (i : Nat) :
+    (locals.map fun v => (localIndex? v, v)).lookup (some i) = locals.find? (localIndex? · == some i) := by
+  induction locals with
+  | nil => rfl
+  | cons v rest ih => simp only [List.map_cons,List.lookup_cons,List.find?_cons,Bool.beq_comm,ih]
+
+/-- Keep parameters positional and bind surviving locals by their original slot number. -/
+def indexedBinding (w : Worker B) : {read : Nat → Option Variable // read = binding w} :=
+  let params := w.params.toArray
+  let locals := Analysis.Associations.ofList (w.locals.map fun v => (localIndex? v, v))
+  ⟨fun i => params[i]? <|> locals.lookup (some i), by
+    funext i
+    simp [params,locals,Analysis.Associations.ofList,binding,local_lookup]⟩
 
 def layout (w : Worker) : Homes :=
   ⟨fun i => (binding w i).map Variable.place, fun _ => false⟩
