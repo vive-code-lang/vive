@@ -10,15 +10,16 @@ abbrev HeaderScopes := String → HeaderBindings
 
 /-- Bind names once, then fill the original visibility index with the resolved
     inputs. Provider identity survives re-export along two public paths. -/
-def Files.headerScopes (files : Files) (sources : ExpandedTexts) (types : String → Surface.Frame.TypeNames)
+def Files.headerScopes (files : Files) (sources : List ExpandedSource) (types : String → Surface.Frame.TypeNames)
     (templates : Surface.Frame.DeclarationFamilies) (edges : Thunk PublicImports) :
     Except String HeaderScopes := do
   let templates := templates.filter fun _ d => d.inputs?.isSome
   let mut providers := #[]
   let mut available : FamilyMap := {}
-  for ((file,src),_,expanded) in sources do
-    let e := expanded.get.toOption.join
-    let text := (e.map (·.source)).getD src
+  for input in sources do
+    let file := input.file
+    let e := input.expansion?
+    let text := e.elim input.source (·.source)
     unless Rows.any text InputGroups.publicHead do continue
     let locate := fun issue => e.elim issue fun v => v.locateError (some file) issue
     let some p ← (InputGroups.provider? file text (types file) e).mapError locate | continue
@@ -47,16 +48,16 @@ def Files.headerScopes (files : Files) (sources : ExpandedTexts) (types : String
     | some bound => bound.get
     | none => {types := types file, inputs? := some {imports := templates}}
 
-private def Files.nominalIndex (files : Files) (sources : ExpandedTexts) :
+private def Files.nominalIndex (files : Files) (sources : List ExpandedSource) :
     Std.HashMap String (List String) := Id.run do
   let mut index : Std.HashMap String (List String) := {}
-  for ((file,src),_,expanded) in sources do
-    let names := if let some m := files.declaredModule? file then
+  for input in sources do
+    let names := if let some m := files.declaredModule? input.file then
         m.declarations.filterMap Surface.Frame.TypeNames.declared?
       else
-        let src := (expanded.get.toOption.join.map Surface.Frame.Expansion.source).getD src
+        let src := input.expansion?.elim input.source (·.source)
         LocalNames.declared src (Comments.hidden src)
-    for n in names do index := index.insert n (file :: index.getD n [])
+    for n in names do index := index.insert n (input.file :: index.getD n [])
   return index
 
 private def nominalProvider? (seed : Surface.Frame.Callables)
@@ -71,7 +72,7 @@ structure NominalScope where
   index : Thunk (Std.HashMap String (List String))
   visible : Std.HashMap String (Thunk (Std.HashSet String))
 
-def Files.nominalScope (files : Files) (sources : ExpandedTexts)
+def Files.nominalScope (files : Files) (sources : List ExpandedSource)
     (scopes : List (String × Thunk (Std.HashSet String))) : NominalScope :=
   ⟨Thunk.mk fun _ => files.nominalIndex sources, .ofList scopes⟩
 
@@ -82,6 +83,41 @@ def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Fra
   let nominals := (localTypes.insertMany (types file)).insertMany (dimensions.getD file {})
   {nominals with provider? := nominalProvider? seed scope.index scope.visible[file]?}
 
+/-- The mixed-package declaration pass and the body binder use the
+    same lexical inputs. Each lazy index belongs to the whole source set. -/
+structure HeaderPlan where
+  publicImports : Thunk PublicImports
+  published : String → Surface.Frame.PublishedTemplates
+  templates : String → Surface.Frame.TemplateScope
+  codes : String → Surface.Frame.Codes
+  sources : List ExpandedSource
+  dimensions : Std.HashMap String Surface.Frame.TypeNames
+  scopes : List (String × Thunk Reachable.Paths)
+  visible : Std.HashMap String (Thunk Reachable.Paths)
+  bindings : HeaderScopes
+
+def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List String)
+    (templates : Surface.Frame.DeclarationFamilies) (codes : Surface.Frame.Codes := {})
+    (seed : Surface.Frame.Callables := {}) (types : String → Surface.Frame.TypeNames := fun _ => {}) :
+    Except String HeaderPlan := do
+  let publicImports := Thunk.mk fun _ => files.publicImports
+  let published := files.templateProviders templates available publicImports
+  let index := Thunk.mk fun _ => files.declarationIndex codes templates available published
+  let families := fun file => files.importedFamilies available file templates published
+  let imported := fun file => files.declarationCodes codes file index
+  let sources := files.expansions families imported
+  let dimensions := files.dimensions sources codes
+  let edges := files.dependencies
+  let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles edges file)
+  let scope := files.nominalScope sources scopes
+  let nominalTypes := files.headerTypes scope seed types dimensions
+  let bindings ← files.headerScopes sources nominalTypes templates publicImports
+  return {publicImports,published,templates := families,codes := imported,sources,
+          dimensions,scopes,visible := scope.visible,bindings}
+
+def ExpandedSource.headers (input : ExpandedSource) (exportedOnly : Bool) (bindings : HeaderBindings) :=
+  expandedHeaders input.source (some input.file) exportedOnly bindings input.expansion.get input.codes
+
 /-- Share the first header read between name publication and statement
     selection. A repeated source path retains each provisional frame until
     the last applicable declaration enters the cache. -/
@@ -90,14 +126,14 @@ inductive HeaderDraft where
   | logical (source : String) (bindings : HeaderBindings) (codes : Surface.Frame.Codes)
       (initial : Thunk (Except String FrameSource))
 
-def Files.headerDrafts (files : Files) (sources : ExpandedTexts) (plans : HeaderScopes) : List (String × HeaderDraft) :=
-  sources.map fun ((file,src),codes,expanded) =>
-    let draft := match files.declaredModule? file with
+def Files.headerDrafts (files : Files) (sources : List ExpandedSource) (plans : HeaderScopes) : List (String × HeaderDraft) :=
+  sources.map fun input =>
+    let draft := match files.declaredModule? input.file with
       | some m => HeaderDraft.declared m
       | none =>
-        let bindings := plans file
-        .logical src bindings codes (Thunk.mk fun _ => expandedHeaders src (some file) false bindings expanded.get codes)
-    (file,draft)
+        let bindings := plans input.file
+        .logical input.source bindings input.codes (Thunk.mk fun _ => input.headers false bindings)
+    (input.file,draft)
 
 def HeaderDraft.provider : HeaderDraft → Except String FrameInterface
   | .declared m => FrameInterface.ofModule m true
@@ -143,21 +179,13 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
   if callers.isEmpty then return files
   let available ← files.availableFamilies
-  let publicImports := Thunk.mk fun _ => files.publicImports
-  let published := files.templateProviders templates available publicImports
-  let sources := files.expansions available codes templates published
-  let dimensions := files.dimensions sources codes
-  let imports := files.dependencies
-  let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles imports file)
-  let scope := files.nominalScope sources scopes
-  let nominalTypes := files.headerTypes scope seed types dimensions
-  let bindings ← files.headerScopes sources nominalTypes templates publicImports
+  let plan ← files.planHeaders available callers templates codes seed types
   -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
   let members := seed.members.fold (fun m key rows =>
     if key matches .provider _ then m.insert key rows else m) seedCalls.members
   let mut publicCalls := {seedCalls with members}
-  let drafts := files.headerDrafts sources bindings
+  let drafts := files.headerDrafts plan.sources plan.bindings
   let mut headers : Std.HashMap String FrameInterface := {}
   let mut codeGroups : CodeOrigins := {}
   let mut shapes : Origins Surface.Frame.RecordShape := {}
@@ -176,7 +204,6 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   -- The header pass sees only the defining file. Attach any missing
   -- public alias shapes once the imports are known. Aliases and bodies
   -- in a file share the same lazy reachability walk.
-  let pathsByFile := Std.HashMap.ofList scopes
   for declaration in publicCalls.aliases do
     let some file := declaration.file | continue
     let ["type",lhs,_,_] := declaration.words | continue
@@ -185,7 +212,7 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let some aliases := publicCalls.aliasScope | continue
     let .ok scope := aliases.get | continue
     let .ok target := scope.resolve params lhs | continue
-    let some paths := pathsByFile[file]? | continue
+    let some paths := plan.visible[file]? | continue
     let visible : Surface.Frame.RecordShapes := {indirect := some (shapes.lookup? paths)}
     let expanded := visible.add ["type",lhs,"=",target.spelling]
     if let some shape := expanded.direct[name]? then
@@ -197,14 +224,14 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let selectedNames := shapes.fold (fun keys _ pair => pair.2.indexSelectors keys) {}
   let rowOrigins := headers.fold RowOrigins.addProvider {}
   let mut imported := {}
-  for (file,paths) in scopes do
+  for (file,paths) in plan.scopes do
     let deps := files.dependencies.getD file []
     let available := publicCalls.forPeer file files.dependencies
     let calls := {available with
       directImports := (Std.HashSet.ofList deps).insert file,
-      fileScope := some ⟨paths,deps,publicImports,!seed.own.isEmpty,seed.typeOrigins⟩}
+      fileScope := some ⟨paths,deps,plan.publicImports,!seed.own.isEmpty,seed.typeOrigins⟩}
     let calls := (files.names[file]?).elim calls (·.calls calls)
-    let calls := {calls with nominals := calls.nominals.insertMany (dimensions.getD file {})}
+    let calls := {calls with nominals := calls.nominals.insertMany (plan.dimensions.getD file {})}
     let env := FrameInterface.importProviders calls deps headers codeGroups paths
     let env := {env with shapes := env.shapes.withChildNames names}
     let env := if shapes.isEmpty || deps.isEmpty then env else
@@ -212,11 +239,10 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
     let env := {env with shapes := (peerLayouts[file]?).elim env.shapes env.shapes.includeDirect}
     let visibleRows := if rowOrigins.isEmpty then env.codes.inheritedRows? else rowOrigins.lookup? paths
     imported := imported.insert file
-      {env with published := published file,inputs? := (bindings file).inputs?,codes := {env.codes with inheritedRows? := visibleRows}}
-  let select := fun file => files.importedFamilies available file templates published
-  let preparedFrames ← bindStatements available select imported drafts
+      {env with published := plan.published file,inputs? := (plan.bindings file).inputs?,codes := {env.codes with inheritedRows? := visibleRows}}
+  let preparedFrames ← bindStatements available plan.templates imported drafts
   let readerInputs? : Option ReaderInputs := if retainReaderTypes then
-    some ⟨bindings, .ofList (sources.map fun ((file,_),groups,_) => (file,groups))⟩
+    some ⟨plan.bindings, .ofList (plan.sources.map fun input => (input.file,input.codes))⟩
     else none
   return {files with frameImports := imported, preparedFrames, publicCalls, readerInputs?}
 
