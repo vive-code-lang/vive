@@ -37,9 +37,9 @@ private theorem field (h : Typing.FieldType rs r f) : Names rs f.ty := by
 def Closed (rs : List Record) := ∀ r ∈ rs, ∀ f ∈ r.fields, Names rs f.ty
 
 theorem declared (h : Check.checkDeclarations p locals mode = .ok rs) : Closed rs := by
-  obtain ⟨_,read⟩ := Check.records_checked h
+  have scope := Check.records_checked h
   intro r mem f fm
-  have known := Check.record_fields (Check.record_checked read ((Check.declaration_records h).subset mem))
+  have known := Check.record_fields (scope.record (scope.perm.subset mem))
   have ty := Check.field_type (known.2.2 f fm)
   have all := field ty
   unfold Names at all ⊢

@@ -41,9 +41,6 @@ theorem item (call : Invocation args n k size) (within : j < k) :
   have actual : (args.drop n)[j]? = some _ := List.getElem?_drop.trans pos
   exact ⟨_,pos,call.inside _ (List.mem_of_getElem? pos),call.sole _ (List.mem_of_getElem? actual)⟩
 
-@[simp] theorem restored_size (slots : Slots) (args : List Nat) (out : Slots) :
-    (restored slots args out).size = slots.size := by simp [restored,restoreArgs_size,moveArgs_size]
-
 theorem returned (call : Invocation args n shape.width slots.size) (ok : Encoded shape out n) :
     Encoded shape (gatherArgs (restored slots args out) args) n := by
   obtain ⟨value,xs,enc,cells⟩ := ok

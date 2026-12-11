@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Bodies
 import Vive.Source.Module.Files
+import Vive.Source.Module.Frame
 import Vive.Source.ValueContracts
 
 /-! Translate standalone text or the prepared declarations of a captured
@@ -14,7 +15,7 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
   let mut declarations := #[]
   let mut helpers : Surface.GeneratedHelpers := {}
   for d in p.unit.declarations do
-    let body? := p.bodies[(d.header.number,d.header.column)]?
+    let body? := p.body? d
     let group ← match body? with
       | none =>
         if d.words.head? == some "codes" then do

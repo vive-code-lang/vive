@@ -30,6 +30,17 @@ fn sum(src:span) -> result:word = words.total(src)?
 
 The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search` to call Core procedures directly. The suffix `.vive` is optional on paths containing a slash.
 
+A braced module can use the same import in a value function and call it from a place procedure. The qualifier selects the public member even when a private Core provider uses the same name. Here `count` adds one for valid UTF-8.
+
+```vive
+module checked;
+import std.utf8;
+valid(view text:Bytes) -> Bool => utf8.valid(text);
+pub fn count(n:word) -> total:word { total = n +% valid("é")?; }
+```
+
+The same pattern works with owning collections. If a factory imports `std.vector as v` and returns `Result[v.Vector,v.Refused]`, the value caller can match the result directly or store it for a later match. On success, it owns the vector and must release it or transfer it to another owner.
+
 ## Choose a module and provider
 
 Some modules declare procedures implemented by a Core source file called a *provider*. A bundled value module selects the provider in the last column. If you import several modules, the compiler checks their providers together. Use `vive check FILE` to check the linked program, or `vive api FILE` to inspect the public Surface contract. A dash means the module supplies all its own definitions.

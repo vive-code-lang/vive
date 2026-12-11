@@ -98,15 +98,6 @@ theorem parked (selected : g.findProc? p.name = some q) (fits : Fits g p.stack k
     simp only [Provider.save]
     rw [show moveArgs (d.slots p.owner s) args = d.slots p.owner (moveArgs s args) from Visibility.move.symm,d.unwind]
 
-private theorem positioned (args : List Nat) (h : i ∈ args) : args[args.idxOf i]? = some i := by
-  induction args with
-  | nil => contradiction
-  | cons n xs ih =>
-    by_cases eq : n = i
-    · simp [eq]
-    · rw [List.idxOf_cons,show (n == i) = false by simp [eq]]
-      exact ih ((List.mem_cons.mp h).resolve_left (Ne.symm eq))
-
 inductive CallPath (g : Checked) (p : Site) (d : Patch)
     (name : String) (ts : List Ty) (args : List Nat) (y n : Nat) : List CallWindow → Prop
   | kept (read : Visibility.exposed p.visible (.call name ts args ws))
@@ -149,7 +140,7 @@ theorem callPath (hit : operation g d.before.size p (.call name ts args ws) y n 
   · rename_i passing
     obtain ⟨dest,entered,rfl⟩ := Option.map_eq_some'.mp hit
     obtain ⟨target,found,ordinary,one,rfl⟩ := child_spec entered
-    apply CallPath.sent found ordinary one (positioned args (List.contains_iff_mem.mp passing))
+    apply CallPath.sent found ordinary one (Analysis.ListCounts.at_index (List.contains_iff_mem.mp passing))
     · apply ok.pass; cases ws <;> simp
     · intro nonempty; apply ok.pass; cases ws <;> first | contradiction | simp
   · exact fallback _ hit

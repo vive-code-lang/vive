@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Core
-import Vive.Surface.Package.FramedText
+import Vive.Surface.Package.Prepared
 import Vive.Surface.Package.Materialize
 import Vive.Surface.Package.Manifest
 import Vive.Surface.Provider.Model
@@ -14,26 +13,6 @@ import Vive.Surface.Frame.Module
 namespace Vive.Surface.Package
 open Lean
 
-abbrev Templates := List (String × Frame.DeclarationFamily)
-
-structure Prepared where
-  localAliases : Array Source.LocalNames.Alias := #[]
-  templates : Templates := []
-  direct : Std.HashMap String FramedText := {}
-  lexical : Std.HashMap String Source.FrameInterface := {}
-  index? : Option SourceIndex := none
-  scope : Scope := {}
-  infos : Array SourceInfo := #[]
-  coreText : Array (String × String) := #[]
-  frames : Std.HashMap String Frame.Pending := {}
-  signatures : Std.HashMap String Frame.Callable := {}
-  privateNames : Std.HashMap String (Std.HashMap String String) := {}
-  compiled : Std.HashMap String Source.Module := {}
-  logical : Json := Json.mkObj []
-  uses : List String := []
-  rules : List Vive.Compiler.Package.CallContract := []
-  paths : Array String := #[]
-
 structure FrameDirectory where
   find? : String → Option Frame.Callable
   providers : Thunk (Std.HashMap String (List (String × String)))
@@ -45,8 +24,8 @@ def Prepared.frameDirectory (p : Prepared) (peers : Frame.Callables) : FrameDire
   let find? := fun target => signatures[target]? <|> peers.find? target
   let providers := Thunk.mk fun _ => Id.run do
     let mut providers : Std.HashMap String (List (String × String)) := {}
-    for (method,group) in peers.members.providers do
-      for entry in group.names do
+    for (method,entries) in peers.members.providers do
+      for entry in entries do
         let prior := providers.getD entry.name []
         providers := providers.insert entry.name ((method,entry.origin) :: prior)
     return providers

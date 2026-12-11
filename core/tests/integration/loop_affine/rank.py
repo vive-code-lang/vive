@@ -18,7 +18,7 @@ SOURCE = HERE / "rank.vive"
 MASK = (1 << 64) - 1
 
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.byte_frames import Frame, check_native, check_reference
+from core.tests.integration.reference_cases import Frame, check_native, check_reference
 
 
 def transform(src, dst, rows, cols, taps=range(8)):

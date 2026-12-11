@@ -1,10 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.EditCall.Operands
+import Vive.Compiler.Correspondence.Framed.EditCall.Roles
+import Vive.Compiler.Correspondence.Framed.CallOperands
 
 /-! A selected storage callback uses the complete ordered operand
     row and the method instance prescribed by its lexical target. -/
 namespace Vive.Compiler.Correspondence.Framed.EditCall
-open Core Reference
+open Core Reference CallOperands
+
+def Roles.values (r : Roles) (s : Slots) := (r.arguments.map (operand s)).toArray
 
 structure Dispatch (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (r : Roles) where
   name : String
@@ -17,7 +20,7 @@ structure Dispatch (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (r : R
   call : q.code[pc]? = some (.step (.call name types args []) yes no)
   found : p.graph.findProc? name = some callee
   ordinary : callee.decl.nativeLeaf = none
-  supplied : EditCall.supplied (available p.graph q pc) args r.arguments
+  supplied : CallOperands.supplied (available p.graph q pc) args r.arguments
   requested : Selection.instanceOf p.context.named callee.decl.name = some adapter
   params : r.handler.types ≠ [] → adapter.types = r.handler.types
 

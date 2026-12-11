@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Stable.Apply.Steps
-import Vive.Core.Reference.ReturnInventory
+import Vive.Core.Range.Restoration
 
 namespace ViveProofs.Libraries.Resident.Stable
 
@@ -11,7 +11,7 @@ namespace Apply
 private theorem returned (w : Window) (data values : Storage) (id_ : Nat) (xs : Table) (first i j : Nat) :
     restoreArgs (moveArgs (regs w data id_ xs first (reg i) (reg j)) [0,1,2,6,7]) [0,1,2,6,7]
         (w.swapArgs values i j) = regs w values id_ xs first (reg i) (reg j) := by
-  rw [ReturnInventory.restore_moved]
+  rw [Range.restore_moved]
   let dest := regs w values id_ xs first (reg i) (reg j)
   let src := regs w data id_ xs first (reg i) (reg j)
   let from_ := w.swapArgs values i j

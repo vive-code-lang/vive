@@ -100,6 +100,89 @@ theorem walked (run : walk edges seen todo done = some (after,result)) : Report 
     rw [begin eq] at run
     exact (ih run).first _ (by simp [Marked,eq])
 
+private def pending (todo : Stack) := (todo.filter Prod.snd).map Prod.fst
+
+private theorem pending_push : pending (push xs pc rest) = pc :: pending rest := by
+  simp [pending,push,push_eq,List.filter_map,Function.comp_def]
+
+/-- A leave marker reserves its vertex as soon as it is seen. -/
+private theorem walk_unique (run : walk edges seen todo done = some (after,result))
+    (distinct : (pending todo ++ done).Nodup)
+    (reserved : ∀ v ∈ pending todo ++ done, Marked seen v) : result.Nodup := by
+  fun_induction walk edges seen todo done
+  · rw [walk] at run
+    cases Option.some.inj run
+    exact distinct
+  · rename_i ih
+    rw [walk] at run
+    apply ih run (List.perm_middle.nodup_iff.mpr distinct)
+    exact fun v m => reserved v (List.perm_middle.mem_iff.mp m)
+  · rename_i bad
+    rw [absent bad] at run; contradiction
+  · rename_i eq ih
+    rw [revisit eq] at run
+    exact ih run distinct reserved
+  · rename_i eq updated ih
+    rw [begin eq] at run
+    apply ih run
+    · rw [pending_push,List.cons_append,List.nodup_cons]
+      exact ⟨fun h => by have := reserved _ h; simp [Marked,eq] at this, distinct⟩
+    rw [pending_push,List.cons_append]
+    intro v m
+    rcases List.mem_cons.mp m with rfl | old
+    · simp [updated]
+    · simp [updated, reserved _ old]
+
+private theorem last_push : (push xs pc rest).getLast? = ((pc,true)::rest).getLast? := by
+  simp [push,push_eq,List.getLast?_append,List.getLast?_cons]
+
+private theorem walk_first (run : walk edges seen todo done = some (after,result))
+    (last : todo.getLast? = some (root,true)) : result[0]? = some root := by
+  fun_induction walk edges seen todo done
+  · contradiction
+  · rename_i pc rest ih
+    rw [walk] at run
+    cases rest with
+    | nil => simp [walk] at run; rw [←run.2]; simpa using last
+    | cons _ _ => apply ih run; simpa using last
+  · rename_i bad
+    rw [absent bad] at run; contradiction
+  · rename_i pc rest eq ih
+    rw [revisit eq] at run
+    apply ih run
+    cases rest <;> simp_all
+  · rename_i pc rest eq updated ih
+    rw [begin eq] at run
+    apply ih run
+    rw [last_push]
+    cases rest <;> simp_all
+
+/-- The root finishes last. Each emitted vertex is in bounds, occurs
+    once, and has no successors outside the order. -/
+structure Rooted (edges : Graph) (root : Nat) (order : List Nat) : Prop where
+  first : order[0]? = some root
+  unique : order.Nodup
+  inside : ∀ pc ∈ order, pc < edges.size
+  closed : ∀ pc ∈ order, ∀ dst ∈ edges[pc]!, dst ∈ order
+
+theorem order_spec (run : order? edges root = some order) : Rooted edges root order := by
+  obtain ⟨⟨seen,tree⟩,ok,rfl⟩ := Option.map_eq_some.mp run
+  have report := walked ok
+  have fresh (pc : Nat) : ¬ Marked (Array.replicate edges.size false) pc := by
+    simp [Marked,Array.getElem?_replicate]
+  have inTree (pc : Nat) : pc ∈ tree ↔ Marked seen pc := by
+    simpa [fresh] using report.finished pc
+  refine ⟨?_,walk_unique ok (by simp [pending]) (by simp [pending]),?_,?_⟩
+  · have inside : root < edges.size := by
+      simpa [report.size] using index (report.entered root List.mem_cons_self)
+    have h : (Array.replicate edges.size false)[root]? = some false := by simp [inside]
+    rw [begin h] at ok
+    exact walk_first ok (by simp [last_push])
+  · intro pc m
+    simpa [report.size] using index ((inTree pc).mp m)
+  · intro pc m dst taken
+    exact (inTree dst).mpr (report.children pc (fresh pc) ((inTree pc).mp m) dst taken)
+
 def leaves (todo : Stack) := todo.countP Prod.snd
 
 @[simp] theorem leaves_push : leaves (push xs pc rest) = leaves rest + 1 := by

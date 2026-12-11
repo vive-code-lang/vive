@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Origins.Formals
+import ViveProofs.Parser.Path
 
 /-! The leaves that can introduce or refer to a local variable in a Surface syntax tree are tokens of the same lexical stream. -/
 namespace ViveProofs.Inference.Origins.Tokens
@@ -10,6 +11,8 @@ open ViveProofs.Effects.Generation (Relates)
 
 def Present (ts : Array Token) (t : Token) := t ∈ ts.toList ∧ validName t.text
 def Held (ts : Array Token) (xs : List Token) := ∀ t ∈ xs, Present ts t
+def LabelComponents (ts : Array Token) (xs : List Token) :=
+  ∀ t ∈ xs, t ∈ ts.toList ∧ Vive.Identifier.valid t.text
 def Pair (ts : Array Token) (k : Key) (t : Token) :=
   Present ts t ∧ ∃ use, Present ts use ∧ use.toSite.key = k ∧ use.text = t.text
 
@@ -36,11 +39,15 @@ theorem Held.addMany (h : Held ts bs) (args : Held ts ns.toList) : Held ts (exte
 
 mutual
   /-- The lexical variable and pattern tokens of an expression,
-      including those in its retained task body. -/
+      including those in its retained task body. A qualified argument label
+      retains each component and cannot resolve to a variable binding. -/
   inductive Term (ts : Array Token) : Expr → Prop where
     | literal : Term ts (.literal s n)
     | boolean : Term ts (.boolean s b)
     | reference (src : t ∈ ts.toList) : Term ts (.name t)
+    | qualified (src : t ∈ ts.toList) (components : LabelComponents ts (x :: xs))
+        (notName : ¬validName (ViveProofs.Parser.spelling t.text (x :: xs))) :
+        Term ts (.name {t with text := ViveProofs.Parser.spelling t.text (x :: xs)})
     | unary (arg : Term ts x) : Term ts (.unary t x)
     | binary (lhs : Term ts x) (rhs : Term ts y) : Term ts (.binary t x y)
     | call (args : ∀ x ∈ xs, Term ts x) : Term ts (.call t xs)

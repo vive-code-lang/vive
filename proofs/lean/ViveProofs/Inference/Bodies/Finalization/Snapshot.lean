@@ -23,47 +23,29 @@ def bindings (row : Inferred) (σ : Assignment) : SiteMap Ty :=
 
 def params (sig : Signature) (σ : Assignment) := sig.params.map fun p => (p.1.text,σ p.2.1)
 
-def location (row : Inferred) (k : Key) := row.synthetic.getD k (Site.atPosition k.1 k.2)
-
-def resolveBindings (row : Inferred) : Solve (SiteMap Ty) := do
-  let mut values := {}
-  for (k,v) in row.bindings do
-    let t ← known (location row k) v
-    values := values.insert k t
-  return values
-
-def resolveParams (sig : Signature) : Solve (Array (String × Ty)) :=
-  sig.params.mapM fun (t,v,_) => do
-    let ty ← known t.toSite v "unresolved private parameter contract; add an annotation"
-    return (t.text,ty)
+private theorem map_queries (row : Inferred) (sites : SiteMap α) (slot : α → Var) (build : α → Ty → β) :
+    Query (row.resolveMap sites slot build) (sites.toList.map (fun x => slot x.2))
+      (fun σ => sites.fold (fun m k item => m.insert k (build item (σ (slot item)))) {}) := by
+  let g (m : SiteMap β) (x : Key × α) (t : Ty) := m.insert x.1 (build x.2 t)
+  have h (m x) : Query (g m x <$> known (row.location x.1) (slot x.2)) [slot x.2]
+      (fun σ => g m x (σ (slot x.2))) := (Query.known ..).map _
+  unfold Inferred.resolveMap
+  simp only [Std.HashMap.foldM_eq_foldlM_toList,Std.HashMap.fold_eq_foldl_toList,bind_pure_comp]
+  exact Query.fold h sites.toList {}
 
 theorem expression_queries (row : Inferred) : Query row.resolveSites (exprVars row) (exprs row) := by
-  let g (m : SiteMap ExprInfo) (x : Key × Slot) (t : Ty) := m.insert x.1 ⟨t,none,x.2.2⟩
-  have h (m x) : Query (g m x <$> known (location row x.1) x.2.1) [x.2.1] (fun σ => g m x (σ x.2.1)) :=
-    (Query.known ..).map _
-  unfold Inferred.resolveSites exprs
-  simp only [Std.HashMap.foldM_eq_foldlM_toList,Std.HashMap.fold_eq_foldl_toList,bind_pure_comp]
-  exact Query.fold h row.exprs.toList {}
+  unfold Inferred.resolveSites exprVars exprs
+  exact map_queries (β := ExprInfo) row row.exprs Prod.fst (fun item ty => ⟨ty,none,item.2⟩)
 
-theorem binding_queries (row : Inferred) : Query (resolveBindings row) (bindingVars row) (bindings row) := by
-  let g (m : SiteMap Ty) (x : Key × Var) (t : Ty) := m.insert x.1 t
-  let a (x : Key × Var) (_ : SiteMap Ty) := known (location row x.1) x.2
-  have h (m x) : Query (g m x <$> a x m) [x.2] (fun σ => g m x (σ x.2)) :=
-    (Query.known ..).map _
-  unfold resolveBindings bindings
-  simp only [Std.HashMap.forIn_eq_forIn_toList,Std.HashMap.fold_eq_foldl_toList,bind_pure_comp]
-  have eq := List.forIn_yield_eq_foldlM (l := row.bindings.toList) a (fun x m => g m x) {}
-  change Query (id <$> (forIn row.bindings.toList {} fun x m => (fun t => ForInStep.yield (g m x t)) <$> a x m)) _ _
-  rw [eq,id_map]
-  exact Query.fold h row.bindings.toList {}
+theorem binding_queries (row : Inferred) : Query row.resolveBindings (bindingVars row) (bindings row) :=
+  map_queries row row.bindings id (fun _ ty => ty)
 
-theorem parameter_queries (sig : Signature) : Query (resolveParams sig) (paramVars sig) (params sig) := by
-  let msg := "unresolved private parameter contract; add an annotation"
-  let g (x : Token × Var × ParamMode) (t : Ty) := (x.1.text,t)
-  have h (x) : Query (g x <$> known x.1.toSite x.2.1 msg) [x.2.1] (fun σ => g x (σ x.2.1)) :=
-    (Query.known ..).map _
-  unfold resolveParams
-  simp only [bind_pure_comp]
+theorem parameter_queries (sig : Signature) :
+    Query (sig.params.mapM resolveParameter) (paramVars sig) (params sig) := by
+  have h (x) : Query (resolveParameter x) [x.2.1] (fun σ => (x.1.text,σ x.2.1)) := by
+    unfold resolveParameter
+    simp only [bind_pure_comp]
+    exact (Query.known ..).map _
   exact Query.array h sig.params
 
 end ViveProofs.Inference.Bodies.Finalization

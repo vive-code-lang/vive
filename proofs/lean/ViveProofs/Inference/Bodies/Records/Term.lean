@@ -101,16 +101,31 @@ theorem Term.covered (shape : Term allowed e) : Covered env allowed e := by
     refine covers ?_ rfl
     exact contextual rfl fun _ ctx expected =>
       call_core ctx use expected (fun a h => (inputs a h).reads.expected)
-  | @field n e g _ h =>
-    have proc q (ctx : Context env allowed q) := projects ctx g (h.places g q ctx) n
+  | @field n e g _ ordinary h =>
+    have local_ (q : Problem) : endpointType? q e n = none := by simp [endpointType?,TypeEnv.endpoint?,ordinary]
+    have proc q (ctx : Context env allowed q) := projects ctx g (h.places g q ctx) n (local_ q)
     refine ⟨?_,fun _ => proc⟩
-    exact contextual rfl fun q ctx expected => project_core ctx g (proc q ctx) expected
+    exact contextual rfl fun q ctx expected =>
+      project_core ctx g (proc q ctx) expected (local_ q)
 
 theorem Term.read (shape : Term allowed e) : Reads env allowed e := shape.covered.reads
 
 theorem infer_ground_iff (shape : Term allowed e) (ctx : Context env allowed q) (initial : FreshBody q) :
     Returns (inferValue e q) t ↔ PrincipalType (Alternatives q (world q)) (typing env e q.path) q.env t :=
   (shape.read.value q ctx).close_ground initial
+
+/-- A typed receiver permits any member, including a name that is also
+    a bound of a numeric type in the same scope. -/
+theorem infer_projection_iff (shape : Term allowed e) (stable : Grounded e)
+    (ctx : Context env allowed q) (initial : FreshBody q)
+    (receiver : Typed env q.path (world q σ) e ty ds) (member : Token) :
+    Returns (inferValue (.field e member) q) t ↔
+      PrincipalType (Alternatives q (world q)) (typing env (.field e member) q.path) q.env t := by
+  have local_ := typed_receiver (n := member) receiver
+  have read := projects ctx stable (shape.covered.places stable q ctx) member local_
+  have value := project_core ctx stable read none local_
+  rw [←expression_none] at value
+  exact value.close_ground initial
 
 theorem infer_ascribed_iff (shape : Term allowed e) (ctx : Context env allowed q)
     (initial : FreshBody q) (ordinary : Ordinary q.env ty) :

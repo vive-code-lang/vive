@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer.Rotation
 import Vive.Core.Reference.Library.WordDeque.Image.Blocks
 
 /-! The checked occupied-range rotation exchanges adjacent runs
@@ -49,7 +50,7 @@ theorem exchange (h : a+xs.length+ys.length ≤ cap) :
   have ba : a+(ys++xs).length ≤ cap := by simp; omega
   have rev : ys.length+xs.length = xs.length+ys.length := Nat.add_comm ..
   rw [physical ab,physical ba]
-  simp only [rotateOccupied,List.size_toArray,exact_size ab,List.toList_toArray,Nat.add_sub_cancel_left]
+  simp only [rotateOccupied_eq,List.size_toArray,exact_size ab,List.toList_toArray,Nat.add_sub_cancel_left]
   have good : a+(xs.length+ys.length) ≤ cap := by omega
   simp only [packed,List.append_assoc,prefix_take,prefix_drop,block_take,block_drop,live]
   simp only [filled_append,block_drop,block_take]

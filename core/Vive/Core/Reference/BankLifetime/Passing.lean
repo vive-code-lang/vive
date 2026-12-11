@@ -16,7 +16,7 @@ def route (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
 
 private theorem forward (unique : ids.Nodup) (p : route ids i x) (q : route ids i y) : x = y := by
   cases x <;> cases y
-  · exact congrArg Sum.inl (once unique p q)
+  · exact congrArg Sum.inl (Analysis.ListCounts.distinct_position unique p q)
   · exact (q.2 (List.mem_of_getElem? p)).elim
   · exact (p.2 (List.mem_of_getElem? q)).elim
   · exact congrArg Sum.inr (p.1.trans q.1.symm)

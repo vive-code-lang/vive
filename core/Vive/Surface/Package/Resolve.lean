@@ -103,6 +103,9 @@ def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
   ref.mapNamesM (ctx.typeToken parameters mode)
 
 def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
+  selector := endpointRole fun t => do
+    let ref ← ctx.scopedRef parameters (.named t)
+    return {t with text := ref.spelling}
   call := fun t => do
     if let some lane := Lanes.resolve? t (ctx.owner.imports.contains "lane") then return lane
     return {← ctx.scopedName parameters t with role := .spelling t.text}

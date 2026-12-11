@@ -30,7 +30,7 @@ theorem restore_supplied (wires : w.Connected kept) (parent : Physical w s store
     Physical w (restored s w.args out) (w.site.restore w.addr store result) := by
   refine ⟨parent.distinct, ?_, ?_⟩
   · intro i v hit
-    simpa [restored,restoreArgs_size,moveArgs_size] using parent.inside hit
+    simpa only [restored_size] using parent.inside hit
   intro i v var
   by_cases passed : i ∈ w.args
   · obtain ⟨j,pos,write⟩ := received (out := out) passed (parent.inside var)

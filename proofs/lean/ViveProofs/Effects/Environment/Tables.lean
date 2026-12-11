@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.Effects.Environment.Declarations.Tables
 
 /-! An incoming callable survives declaration registration at every
@@ -6,7 +7,7 @@ import ViveProofs.Effects.Environment.Declarations.Tables
     environment construction update nominal and layout metadata. -/
 namespace ViveProofs.Effects.Environment
 open Vive.Surface
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok foldlM_array_inv)
 open Std (HashMap)
 
 abbrev Units := Array (String × ParsedModule)
@@ -52,15 +53,9 @@ private theorem folded {f : α → β → α} {read : α → γ} (all_ : ∀ q x
   | cons x xs ih => rw [List.foldl_cons,ih,all_]
 
 private theorem fold {f : α → β → Except String α} {read : α → γ} {xs : Array β}
-    (ok : xs.foldlM f q = .ok t) (same : ∀ x ∈ xs, ∀ a b, f a x = .ok b → read b = read a) : read t = read q := by
-  rw [←Array.foldlM_toList] at ok
-  simp only [←Array.mem_toList] at same
-  generalize xs.toList = ys at ok same
-  induction ys generalizing q with
-  | nil => cases ok; rfl
-  | cons x xs ih =>
-    obtain ⟨_,one,more⟩ := bind_ok ok
-    exact (ih more (fun v h => same v (.tail _ h))).trans (same x (.head _) _ _ one)
+    (ok : xs.foldlM f q = .ok t) (same : ∀ x ∈ xs, ∀ a b, f a x = .ok b → read b = read a) : read t = read q :=
+  foldlM_array_inv ok (fun a => read a = read q) rfl fun x mem a b prior next =>
+    (same x mem a b next).trans prior
 
 theorem prepare_unlisted (ok : Elaboration.Environment.prepare env row = .ok out)
     (clear : ∀ d ∈ row.2.declarations, Unlisted k d) : out.signatures[k]? = env.signatures[k]? := by

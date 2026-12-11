@@ -117,7 +117,7 @@ theorem advances_useMember (t : Token) :
   Advances.modify _ fun _ => ⟨rfl, Nat.le_refl _⟩
 
 theorem advances_reference : Advances reference := by
-  unfold reference referenceFields
+  unfold reference referenceFields dottedFields
   cursor_motion
 
 theorem advances_close (opening : Token) : Advances (Vive.Surface.Parser.closeBlock opening) := by

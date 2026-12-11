@@ -130,7 +130,7 @@ def reserve (call : Token) (arg : Expr) (roots : Roots) (type? : Option Ty) : So
     if let some op := Lanes.parse? t then
       liftM <| Lanes.validate path t op args
       let v ← fresh
-      require (.wrapping t.toSite v)
+      require (.fullWord t.toSite v)
       for _mem : a in args do discard <| value a _mem (some v)
       return ← note t.toSite v (some .lanes)
     if tags.contains t.tagName then

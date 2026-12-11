@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Link.Directory.Values
-import ViveProofs.Effects.Link.Separate
+import ViveProofs.Effects.Link.Slots
 
 /-! Forwarding resolution keeps the ordered value declarations
     and the frame requirements. A resolved key identifies one

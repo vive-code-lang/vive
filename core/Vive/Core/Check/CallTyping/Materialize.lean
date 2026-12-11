@@ -101,7 +101,7 @@ theorem materialize (ok : Ready p scope ms d visible b)
     exact (in_ a m).bounds st.preserves.1.2 (by simp [Homes.frame])
   obtain ⟨origin,params⟩ := last.frame_header visible
   have issued : Issued p scope ms d visible (Homes.frame last.slots) op :=
-    .mk read seq limits origin params (by simp [cells]) checked
+    .mk (of_mapError read) seq limits origin params (by simp [cells]) checked
   have good := current.move grown
   cases Except.ok.inj final_
   exact holds good issued rfl rfl rfl

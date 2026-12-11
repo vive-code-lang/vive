@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.DeferredIndex
+import Vive.Core.Aliases
 import Vive.Core.Check.Elaboration.Builder
 import Vive.Core.Check.Arguments
 import Vive.Core.Check.ResultSlots
@@ -244,12 +245,19 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
     let (i,w) ← actual n pos
     return .place n i w
 
+/-- A mixed module can supply an inferred procedure after parsing the
+    caller. Suggest a local case only after final procedure resolution. -/
+private def calleeIssue (p : Program) (scope : ProcedureScope) (d : Proc) (name reason : String) :=
+  if !scope.names.contains name && p.records.any (fun r => r.origin == d.origin && r.cases.any (·.1 == name)) then
+    s!"{reason}. To construct this case, annotate the destination with its variant type"
+  else reason
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) (frames : Frames visible d := .ofProc visible d) : Result Builder := do
   let ⟨spec,source,edge⟩ := invocation
   let (name,spelled) ← readTarget d.params line spec
-  let callee ← scope.resolveCall d.layoutSite name
+  let callee ← (scope.resolveCall d.layoutSite name).mapError (calleeIssue p scope d name)
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
   let (b,boundNames) ← bindNames p.records frames callee line b tokens
   let operands ← frames.operands b boundNames

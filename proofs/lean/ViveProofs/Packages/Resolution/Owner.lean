@@ -28,7 +28,7 @@ theorem owner_iff (p : Program) (b : MethodBinding) (m : Proc) : checkOwner p b 
     | some ty =>
       cases ty <;> try simp [test,pure,Except.pure]
       rename_i n args
-      cases f : findDecl? p.records Record.name n <;> simp [Check.findRecord,f,test,pure,Except.pure,bind,Except.bind]
+      cases f : findDecl? p.records Record.name n <;> simp [Check.findRecord,Check.requireRecord,f,test,pure,Except.pure,bind,Except.bind]
   · simp [test,pure,Except.pure,bind,Except.bind,and_assoc]
     split <;> simp_all [and_assoc]
 

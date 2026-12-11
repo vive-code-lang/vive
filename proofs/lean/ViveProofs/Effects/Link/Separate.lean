@@ -10,15 +10,6 @@ open Vive.Surface
 open Inference.Persistence (original_of_name)
 open Inference.Templates (checkPrepared_scheme_name checkPrepared_original)
 
-private def allDecls (xs : Units) := xs.toList.flatMap (fun u => u.2.declarations.toList)
-
-theorem same_decl (ok : DistinctNames (linkedNames units)) (u_ : u ∈ units) (d_ : d ∈ u.2.declarations)
-    (v_ : v ∈ units) (e_ : e ∈ v.2.declarations) (eq : d.name.text = e.name.text) : d = e := by
-  have keys : ((allDecls units).map (·.name.text)).Nodup := by
-    simpa [allDecls,List.map_flatMap,linkedNames,labels] using ok.unique
-  exact unique_key _ _ keys (List.mem_flatMap.mpr ⟨_,Array.mem_toList.mpr u_,Array.mem_toList.mpr d_⟩)
-    (List.mem_flatMap.mpr ⟨_,Array.mem_toList.mpr v_,Array.mem_toList.mpr e_⟩) eq
-
 def Separate (m : CheckedModule) := ∀ f ∈ m.functions, ∀ s ∈ m.numericSchemes, s.decl.name.text ≠ f.decl.name.text
 
 theorem prepared_separate (ok : Elaboration.checkPrepared units env ext pub = .ok out)

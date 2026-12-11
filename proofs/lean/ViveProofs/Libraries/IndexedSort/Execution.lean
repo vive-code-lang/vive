@@ -129,20 +129,11 @@ theorem restore_bank {s t : Bank} {args : List Nat}
     (returned : (args.map fun i => (packed n t)[i]!).toArray = fields)
     (other : ∀ i, i ∉ args → s i = t i) :
     restoreArgs (moveArgs (packed n s) args) args fields = packed n t := by
-  change SlotTransfer.restored (packed n s) args fields = _
-  apply Array.ext
-  · simp [SlotTransfer.restored,restoreArgs_size,moveArgs_size]
-  intro i hs ht
-  have bound : i < n := by simpa using ht
-  have orig : i < (packed n s).size := by simpa
-  suffices same : (SlotTransfer.restored (packed n s) args fields)[i]? = (packed n t)[i]? by
-    simpa only [getElem?_pos (SlotTransfer.restored (packed n s) args fields) i hs,getElem?_pos (packed n t) i ht,Option.some.injEq] using same
-  by_cases present : i ∈ args
-  · obtain ⟨j,pos,one⟩ := SlotTransfer.received (out := fields) present orig
-    have room : j < fields.size := by simpa [← returned] using (List.getElem?_eq_some_iff.mp pos).1
-    rw [one room,←returned]
-    exact SlotTransfer.actuals_slot pos ht
-  · rw [SlotTransfer.outside present,packed_get _ bound,packed_get _ bound,other i present]
+  rw [←returned,Range.restore_moved]
+  apply Range.restore_gathered (by simp)
+  intro i inside away
+  have bound : i < n := by simpa using inside
+  rw [packed_get _ bound,packed_get _ bound,other i away]
 
 theorem restore_keep {args : List Nat} (passed : (args.map fun i => (packed n s)[i]!).toArray = fields) :
     restoreArgs (moveArgs (packed n s) args) args fields = packed n s :=

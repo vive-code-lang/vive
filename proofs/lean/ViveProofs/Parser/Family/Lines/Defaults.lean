@@ -10,7 +10,7 @@ open DeclarationFamily (Operand Use)
 open Diagnostics.Substitution (parts parts_source text_eq identifier Segment)
 
 private theorem token_clean {c : Char} {cs : List Char}
-    (h : (Diagnostics.Substitution.token env c cs).value? = some v) : '\n' ∉ (Diagnostics.Substitution.token env c cs).original := by
+    (h : (Diagnostics.Substitution.token q env c cs).value? = some v) : '\n' ∉ (Diagnostics.Substitution.token q env c cs).original := by
   have tail : '\n' ∉ cs.takeWhile identifier := by
     clear h
     induction cs with
@@ -28,8 +28,8 @@ private theorem token_clean {c : Char} {cs : List Char}
   repeat' first | split | solve | simp_all
 
 private theorem parts_clean (env : Substitution.Bindings) (cs : List Char)
-    (m : p ∈ parts env cs) (h : p.value? = some v) : '\n' ∉ p.original := by
-  fun_induction parts env cs
+    (m : p ∈ parts env cs q) (h : p.value? = some v) : '\n' ∉ p.original := by
+  fun_induction parts env cs q
   · simp [parts] at m
   · rename_i c xs part ih
     rw [parts,List.mem_cons] at m

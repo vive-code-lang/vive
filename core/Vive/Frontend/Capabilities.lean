@@ -1,14 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Delimited
 import Vive.Core.IR.Grants
 import Vive.Std.Primitives
 import Vive.Source.Signature.Types
 
 namespace Vive.Frontend
+open Source (hasMarker)
 
 /-- A type or loan annotation cannot change the leading @. Format
     just the marked fields when inheriting an exit's grants. -/
 def parseCapabilities (imports : List Std.Library) (s : Source.Signature) : Result Core.IR.CapabilityFrame := do
-  let markers := fun (ws : List String) => ws.filter (·.startsWith "@")
+  let markers := fun (ws : List String) => ws.filter (hasMarker · '@')
   let entry := s.entry.filter marked
   let input := entry.map (·.entryToken)
   let yes := markers (s.ok.tokens entry)
@@ -18,7 +20,7 @@ def parseCapabilities (imports : List Std.Library) (s : Source.Signature) : Resu
   return ⟨← grant input, ← grant yes, ← grant no⟩
 where
   marked : Source.Field → Bool
-    | .slot f => f.name.startsWith "@"
-    | .group w | .capability w => w.startsWith "@"
+    | .slot f => hasMarker f.name '@'
+    | .group w | .capability w => hasMarker w '@'
 
 end Vive.Frontend
