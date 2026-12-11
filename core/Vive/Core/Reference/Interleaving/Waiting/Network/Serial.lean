@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.DataStep
 import Vive.Core.Reference.Interleaving.Waiting.Network.Moves
 
 /-! Soundness of the projected control edges for ordinary data
@@ -55,9 +56,7 @@ private theorem ret (site : a.frame.proc.code[a.frame.pc]? = some (.ret b))
 private theorem simple (plain : Authority.plain op) :
     edges p q pc reader ks s (.step op y n) =
       [ordinary q.decl.name reader ks s y,ordinary q.decl.name reader ks s n] := by
-  unfold edges
-  dsimp only
-  split <;> first | rfl | (rename_i eq; cases eq <;> first | rfl | contradiction)
+  cases op <;> first | rfl | contradiction
 
 theorem choice {a : Activation} (plain : Authority.plain op) (b : Bool) :
     ordinary a.frame.proc.decl.name a.held.2.1 (stack a.stack a.saved) (signals w.protocols) (if b then y else n) ∈
@@ -66,26 +65,9 @@ theorem choice {a : Activation} (plain : Authority.plain op) (b : Bool) :
 
 private theorem data (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) (plain : Authority.plain op)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Follows p a w (.step op y n) t v := by
-  cases alloc : Scheduler.allocation? a.frame.proc.decl (.step op y n)
-  case' some pair =>
-    obtain ⟨i,no,issue⟩ := pair
-    obtain ⟨rfl,_,kind⟩ := Authority.allocation alloc
-    cases kind <;> try contradiction
-    all_goals
-      simp only [Scheduler.advanceFrame,hit site,alloc,pure_bind] at ran
-      split at ran
-      · cases ran; exact choice plain false
-  case' none =>
-    simp only [Scheduler.advanceFrame,hit site,alloc,pure_bind] at ran
-  all_goals
-    obtain ⟨_,step,done_⟩ := Result.bind_ok ran
-    obtain ⟨out,_,rfl⟩ := Authority.data_step site plain step
-    have edge := choice (p := p) (a := a) (w := w) (y := y) (n := n) plain out.ok
-    clear ran step
-    simp only [bind,Except.bind,pure,Except.pure] at done_
-    repeat' first
-      | solve | cases done_; exact edge
-      | split at done_ <;> rename_i eq <;> try cases eq <;> try contradiction
+  cases frame_data site (Authority.plain_no_call plain) ran with
+  | denied _ _ => exact choice (p := p) (a := a) (w := w) plain false
+  | applied _ _ => exact choice (p := p) (a := a) (w := w) plain _
 
 theorem serial (site : a.frame.proc.code[a.frame.pc]? = some ins) (inside : Authority.serial ins)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Follows p a w ins t v := by

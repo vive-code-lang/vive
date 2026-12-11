@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.DataStep
 import Vive.Core.Reference.Interleaving.HostStep
 
 /-! Each physical slot has a bank. The arrays follow the same call and
@@ -62,18 +63,12 @@ private theorem call (ok : Aligned a)
 private theorem primitive (ok : Aligned a) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (raw : runOp policy a.frame.slots w.memory op = .ok out)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
-  have size := (run_size raw).trans ok.1
-  cases op <;> try contradiction
-  all_goals
-    simp [Scheduler.advanceFrame,hit site,Scheduler.allocation?,Machine.advance,site,raw,
-      bind,Except.bind,pure,Except.pure] at ran
-    repeat' first
-      | obtain ⟨rfl,_⟩ := ran
-        exact ⟨by simpa only [Array.set!_eq_setIfInBounds,Array.size_setIfInBounds] using size,ok.2⟩
-      | cases ran
-        exact ⟨by simpa only [Array.set!_eq_setIfInBounds,Array.size_setIfInBounds] using size,ok.2⟩
-      | cases ran; exact ok
-      | split at ran
+  have ordinary : ∀ name ts args ws, op ≠ .call name ts args ws := by
+    rintro _ _ _ _ rfl
+    contradiction
+  cases frame_data site ordinary ran with
+  | denied _ _ => exact ok
+  | applied effect width => exact ⟨(run_size effect).trans (ok.1.trans width.symm),ok.2⟩
 
 private theorem frame (ok : Aligned a) (ran : Scheduler.advanceFrame p cfg policy a w = .ok (t,v)) : Widths t := by
   cases v

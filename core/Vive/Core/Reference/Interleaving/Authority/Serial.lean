@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.DataStep
 import Vive.Core.Reference.Interleaving.Authority.Observation
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.InstructionStep
@@ -71,22 +72,24 @@ private theorem ret {a : Activation} {w : World}
 
 theorem allocation {d : Proc} {op : Op} (run : Scheduler.allocation? d (.step op y n) = some (i,no,issue)) :
     n = no ∧ op.canTakeFailure ∧ MayDeny op := by
-  unfold Scheduler.allocation? at run
-  split at run <;> try contradiction
-  all_goals rename_i eq
-  all_goals cases eq
-  all_goals try split at run
-  all_goals cases run <;> exact ⟨rfl,rfl,by constructor⟩
+  obtain ⟨_,_,eq,can⟩ := Scheduler.allocation_refusal run
+  cases eq
+  have kind := Provider.mayDeny can
+  exact ⟨rfl,by cases kind <;> first | rfl | contradiction,kind⟩
+
+theorem plain_no_call (h : plain op) : ∀ name ts args ws, op ≠ .call name ts args ws := by
+  rintro _ _ _ _ rfl
+  cases h
 
 theorem data_step {f : Machine.Frame}
     (site : f.proc.code[f.pc]? = some (.step op y n)) (ordinary : plain op)
     (ran : Machine.advance p policy f stack mem = .ok next) :
     ∃ out, runOp policy f.slots mem op = .ok out ∧
       next = .next {f with slots := out.slots, pc := if out.ok then y else n} stack out.mem := by
-  cases InstructionStep.observed ran with
-  | op found raw => cases site.symm.trans found; exact ⟨_,raw,rfl⟩
-  | fault found | jump found | ret found | refused found _ | call found _ _ _ =>
-    cases site.symm.trans found <;> contradiction
+  rw [Machine.advance_primitive site (plain_no_call ordinary)] at ran
+  obtain ⟨out,raw,done⟩ := Result.bind_ok ran
+  cases done
+  exact ⟨out,raw,rfl⟩
 
 private theorem data {a : Activation} {w : World}
     (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
@@ -94,27 +97,10 @@ private theorem data {a : Activation} {w : World}
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) (ordinary : plain op)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (task,v)) :
     Steady plan id base q w.protocols task v.protocols cursor := by
-  cases alloc : Scheduler.allocation? a.frame.proc.decl (.step op y n)
-  case' some pair =>
-    obtain ⟨i,no,issue⟩ := pair
-    obtain ⟨rfl,eligible,kind⟩ := allocation alloc
-    cases kind <;> try contradiction
-    all_goals
-      simp only [Scheduler.advanceFrame,hit site,alloc,pure_bind] at ran
-      split at ran
-      · cases ran
-        exact ⟨.active stack (point.next (ok := false) site ordinary (.inr eligible)),rfl⟩
-  case' none =>
-    simp only [Scheduler.advanceFrame,hit site,alloc,pure_bind] at ran
-  all_goals
-    obtain ⟨_,step,done_⟩ := Result.bind_ok ran
-    obtain ⟨out,raw,rfl⟩ := data_step site ordinary step
-    have next := point.next site ordinary (runOp_outcome raw)
-    clear ran raw step
-    simp only [bind,Except.bind,pure,Except.pure] at done_
-    repeat' first
-      | solve | cases done_; exact ⟨.active stack next,rfl⟩
-      | split at done_ <;> rename_i eq <;> try cases eq <;> try contradiction
+  cases frame_data site (plain_no_call ordinary) ran with
+  | denied get _ =>
+    exact ⟨.active stack (point.next (ok := false) site ordinary (.inr (allocation get).2.1)),rfl⟩
+  | applied raw _ => exact ⟨.active stack (point.next site ordinary (runOp_outcome raw)),rfl⟩
 
 def serial : Instr → Bool
   | .step .joinStart .. | .step (.protocol ..) .. => false
