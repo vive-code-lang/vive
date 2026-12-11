@@ -6,6 +6,23 @@ from caller import BYTE, Caller, NATIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_forwarded_table_cells(self):
+        source = """static table Inputs
+  filled items, empty missing
+family Sums items missing
+  static for label values in Inputs
+    fn sum_{label} -> n:word
+      x := 0
+      static for i in values
+        x += i
+      return x
+instantiate Sums([2,3], [])
+fn caller -> a b c:word
+  return sum_filled()?, sum_empty()?, 0
+"""
+        for variant in (source, source.replace("in Inputs", "in [filled items, empty missing]")):
+            assert observe(self.export(variant, [])) == (5, 0, 0)
+
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
   static for n in [3]

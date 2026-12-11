@@ -2684,10 +2684,10 @@ have an empty list, so inspect the status. `RunReport.word` returns
 `some w` for exactly one reported word and `none` for an empty list or
 multiple results. Before execution, `runWords` requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The positional CLI accepts zero or more integer results in
-declaration order. It checks that every vacant formal is live on
-success. On refusal the CLI publishes no results, even if a vacant
-formal is live on both exits.
+success. The positional CLI accepts integer and Boolean results in
+declaration order. Every vacant formal must be live on success.
+On refusal the CLI publishes no results, even if a vacant formal
+is live on both exits.
 [Reference host API](../Vive/Core/Reference/Host.lean) · [Positional CLI](../Vive/Compiler/HostCall/Command.lean)
 
 ##### Borrowed memory
@@ -4496,8 +4496,9 @@ have different options and observation formats.
 | [Positional](../Vive/Compiler/HostCall/Command.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
 
 For a positional call, pass the procedure name followed by its live
-arguments in declaration order. Use decimal integers, `hex:0123` for
-a byte view and `span:10,20` for a read-only word span. `hex:` and
+arguments in declaration order. Use decimal integers, `true` or `false`
+for Booleans, `hex:0123` for a byte view and `span:10,20` for a
+read-only word span. `hex:` and
 `span:` denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
@@ -4532,8 +4533,9 @@ loan checking. [Signature query](../../surface/README.md)
 The Core `declarations` command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. [Declaration command](../design/checked-declarations.md)
 
 A positional call with one result returns `{"status":"ok","result":N}`
-on success. With zero or several results, `result` is an array in
-declaration order. Ordinary refusal returns `{"status":"err","result":null}`.
+on success. Boolean `false` publishes 0 and `true` publishes 1.
+With zero or several results, `result` is an array in declaration order.
+Ordinary refusal returns `{"status":"err","result":null}`.
 On either exit `mutableBytes` contains one byte array per editable
 input, in argument order. The field is absent without such inputs.
 [CLI and host examples](../bench/host-results/README.md#compare-success-refusal-and-fault)

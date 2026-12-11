@@ -128,7 +128,8 @@ theorem Qualified.span (q : Qualified bare stem s v t) : Span s t := by
   · exact q.span
 
 def Quoted (word : String) := word.startsWith "\""
-def NumericOrBound (word : String) := word.front.isDigit ∨ (Frame.Codes.qualified? word).isSome
+def NumericOrBound (word : String) :=
+  (word.front.isDigit ∨ (Frame.Codes.qualified? word).isSome) ∨ (word.front = '[' ∧ word.back = ']')
 
 def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text

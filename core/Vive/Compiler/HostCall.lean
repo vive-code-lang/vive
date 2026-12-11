@@ -2,6 +2,7 @@
 import Lean.Data.Json
 import Vive.InputArity
 import Vive.Core.Check
+import Vive.Core.HostEntry.Carrier
 import Vive.Core.Reference.Host
 
 namespace Vive.Compiler
@@ -50,6 +51,7 @@ private def span (text : String) : Result (Array UInt64) := do
 /-- The values shared by Reference and a generated C probe. -/
 inductive Value where
   | word (rep : IntRep) (n : UInt64)
+  | boolean (b : Bool)
   | bytes (data : ByteArray) (writable : Bool)
   | span (data : Array UInt64)
 
@@ -60,6 +62,7 @@ structure Argument where
 def Argument.input (a : Argument) : HostInput :=
   match a.value with
   | .word _ n => .word n
+  | .boolean b => .boolean b
   | .bytes data writable => if writable then .mutbytes data else .bytes data
   | .span data => .span data.toSubarray
 
@@ -78,6 +81,11 @@ def Argument.prepare (s : Slot) (text : String) : Result Argument := do
     let n ← decodeInt s.ty d text
     return ⟨s.name,.word d.rep n⟩
   match s.ty with
+  | .boolean =>
+    match text with
+    | "true" => return ⟨s.name,.boolean true⟩
+    | "false" => return ⟨s.name,.boolean false⟩
+    | _ => throw s!"{s.name} expects true or false"
   | .bytes | .mutbytes | .packedBytes .. =>
     unless text.startsWith "hex:" do throw s!"{s.name} expects hex: followed by byte pairs"
     let data ← decodeHex (text.drop 4)
@@ -101,12 +109,12 @@ namespace HostCall
 def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall := do
   let d := (← p.entry root).decl
   let outputs ← d.hostSuccessResults
-  unless outputs.all (fun (s,_) => s.ty.intDomain?.isSome) do
+  unless outputs.all (fun (s,_) => s.ty.hostResultCarrier.intDomain?.isSome) do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError root (live.map (·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,text) => Argument.prepare s text
-  return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.intDomain?.get!.rep)⟩
+  return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.hostResultCarrier.intDomain?.get!.rep)⟩
 
 /-- The output pointers are observable on both exits. On refusal the caller
     expects to find the sentinel it wrote before the call. -/
