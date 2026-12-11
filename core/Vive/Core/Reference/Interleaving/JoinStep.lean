@@ -19,6 +19,30 @@ def branches (l r : Task) : Branch :=
 
 def Branch.leftAt (b : Branch) (tick : Nat) : Prop := b = .left ∨ (b = .both ∧ tick%2 = 0)
 def Branch.rightAt (b : Branch) (tick : Nat) : Prop := b = .right ∨ (b = .both ∧ tick%2 ≠ 0)
+
+/-- Observe the result of the child selected by this tick, or the
+    completion event if neither child takes a turn. -/
+def Branch.pick (b : Branch) (tick : Nat) (finish left right : α) : α :=
+  match b with
+  | .finish => finish
+  | .left => left
+  | .right => right
+  | .both => if tick%2 == 0 then left else right
+
+theorem Branch.atTick (b : Branch) (tick : Nat) : b = .finish ∨ b.leftAt tick ∨ b.rightAt tick := by
+  cases b <;> simp [leftAt,rightAt]
+  exact Classical.em _
+
+theorem Branch.pick_left {b : Branch} (chosen : b.leftAt tick) : b.pick tick done_ l r = l := by
+  rcases chosen with rfl | ⟨rfl,even⟩
+  · rfl
+  · simp [pick,even]
+
+theorem Branch.pick_right {b : Branch} (chosen : b.rightAt tick) : b.pick tick done_ l r = r := by
+  rcases chosen with rfl | ⟨rfl,odd⟩
+  · rfl
+  · simp [pick,odd]
+
 end Waiting
 
 open Waiting (branches)

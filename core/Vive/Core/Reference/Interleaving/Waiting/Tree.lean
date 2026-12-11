@@ -15,22 +15,12 @@ open Runtime.Service (RunOptions)
   | .right => r
   | .both => l && r
 
-private def Branch.pick (tick : Nat) (l r : Bool) : Branch → Bool
-  | .finish => false
-  | .left => l
-  | .right => r
-  | .both => if tick%2 == 0 then l else r
-
 private theorem picked : blocked cfg g (.joining a site cut l r) tick =
-    (branches l r).pick tick (blocked cfg g l (tick/2)) (blocked cfg g r (tick/2)) := by
-  cases l
-  case' returned stop held banks => cases stop
-  all_goals
-    cases r
-    case' returned s held banks => cases s
-  all_goals first
-    | rfl
-    | by_cases even : tick%2 == 0 <;> simp [blocked,Authority.selected,branches,Branch.pick,even]
+    (branches l r).pick tick false (blocked cfg g l (tick/2)) (blocked cfg g r (tick/2)) := by
+  unfold blocked
+  rw [Authority.selected_join]
+  cases branches l r <;> try rfl
+  by_cases even : tick%2 = 0 <;> simp [Branch.pick,even]
 
 /-- Test every selectable activation. A fault or ready join is a step of
     its own, so it cannot block on a worker instruction. -/
@@ -50,16 +40,22 @@ theorem allBlocked_visit {advance : Scheduler.Activation → σ → Result (Task
   | returned => contradiction
   | joining a site cut l r il ir =>
     rw [allBlocked] at wait
-    unfold branches at wait
-    rw [Scheduler.visit.eq_def]
-    dsimp only at wait ⊢
-    split at wait <;> try contradiction
-    split at wait
-    all_goals simp_all [Branch.stalled,bind,Except.bind,pure,Except.pure]
+    rcases (branches l r).atTick tick with finished | left | right
+    · rw [finished] at wait; contradiction
+    · have pending : allBlocked test l := by
+        rcases left with side | ⟨side,_⟩ <;> rw [side] at wait
+        · exact wait
+        · exact (Bool.and_eq_true_iff.mp wait).1
+      exact JoinStep.runs (.left left (il pending))
+    · have pending : allBlocked test r := by
+        rcases right with side | ⟨side,_⟩ <;> rw [side] at wait
+        · exact wait
+        · exact (Bool.and_eq_true_iff.mp wait).2
+      exact JoinStep.runs (.right right (ir pending))
 
 private theorem agreement {f h : Nat → Bool} (b : Branch) (left : l = true ↔ ∀ tick : Nat, f tick = true)
     (right : r = true ↔ ∀ tick : Nat, h tick = true) :
-    b.stalled l r = true ↔ ∀ tick, b.pick tick (f (tick/2)) (h (tick/2)) = true := by
+    b.stalled l r = true ↔ ∀ tick, b.pick tick false (f (tick/2)) (h (tick/2)) = true := by
   have even (tick : Nat) : (2*tick) % 2 = 0 ∧ 2*tick/2 = tick := by omega
   have odd (tick : Nat) : (2*tick+1) % 2 = 1 ∧ (2*tick+1)/2 = tick := by omega
   cases b <;> simp only [Branch.stalled,Branch.pick]
