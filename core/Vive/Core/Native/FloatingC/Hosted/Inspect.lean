@@ -20,7 +20,7 @@ variable {p : Checked} {u : C.TranslationUnit}
 abbrev Resolve (p : Checked) (u : C.TranslationUnit) :=
   (n sym : String) → Result (Leaf p u n sym)
 
-private def connect (members : List (Member p u)) (claims : List Transfers.Formal)
+private def connect {members : List (Member p u)} (callees : WorkerIndex Member.key members) (claims : List Transfers.Formal)
     (bodies : Member.Index u.definitions) (read : Resolve p u) (caller : Member p u) (pc : Nat) :
     Result (PLift (Connects members claims caller pc)) := do
   match hit : caller.request pc with
@@ -28,8 +28,9 @@ private def connect (members : List (Member p u)) (claims : List Transfers.Forma
   | some site =>
     match present : bodies.get (·.name) site.site.symbol with
     | some _ =>
-      let some ⟨g,mem⟩ := members.attach.find? (·.val.key == site.key)
+      let some ⟨g,mem,key⟩ := callees.lookup site.key
         | throw s!"{caller.key.1} PC {pc}: missing ordinary target {site.name}"
+      letI : Decidable (g.key = site.key) := isTrue key
       if path : (Bridge.mk caller pc site g).Valid claims then
         return ⟨fun _ eq => by cases Option.some.inj (hit.symm.trans eq); exact .inl ⟨g,mem,path⟩⟩
       else throw s!"{caller.key.1} PC {pc}: unsupported ordinary route to {site.name}"
@@ -43,12 +44,8 @@ private def connect (members : List (Member p u)) (claims : List Transfers.Forma
 def inspect (p : Checked) (name sym : String) (u : C.TranslationUnit)
     (bodies : Member.Index u.definitions := .prepare _ u.definitions) : Result (Image p name sym u) := do
   let ms ← Member.gather p u (name,sym) (fun key => (bodies.get (·.name) key.2).isSome) bodies
-  match hit : ms.find? (·.key == (name,sym)) with
-  | none => throw "missing mixed root in the C unit"
-  | some first =>
-    let r ← Transfers.Retention.inspect p (Member.seeds ms)
-    let read := lookup p u
-    let cs ← Certification.all (fun f => Certification.all (connect ms r.claims bodies read f) f.pcs) ms
-    return ⟨ms,first,List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit,r,cs.down⟩
+  let read := lookup p u
+  Group.inspectMembers ms name sym "missing mixed root in the C unit" fun callees claims =>
+    connect callees claims bodies read
 
 end Vive.Core.Native.FloatingC.Hosted
