@@ -18,7 +18,7 @@ abbrev word := ref "code-name"
 abbrev cell := ref "family-constant"
 abbrev rowCell := ref "static-family-cell"
 def symbol := word ⋅ many (literal "." ⋅ ident)
-def qualified (member : Rule) := symbol ⋅ literal ":" ⋅ literal ":" ⋅ member
+def qualified (member : Rule) := symbol ⋅ literal ":" ⋅ literal ":" ⋅ member ⋅ many (literal "." ⋅ ident)
 def indexKey := Rule.alt word (ref "code-number")
 def selection := literal "[" ⋅ optional (literal "@") ⋅ indexKey ⋅ literal "]" ⋅ many (literal "." ⋅ ident)
 def adjacentItems (item : Rule) := item ⋅ many item
@@ -58,7 +58,7 @@ def suffix := Rule.alt word (.alt (.token "INT") hole)
 def templateName := optional word ⋅ hole ⋅ many suffix
 def part := Rule.alt word (ref "family-name")
 def parts := part ⋅ many (literal "." ⋅ ident)
-def composedCode := parts ⋅ literal ":" ⋅ literal ":" ⋅ Rule.alt word (.alt (ref "family-name") (literal "*"))
+def composedCode := parts ⋅ literal ":" ⋅ literal ":" ⋅ Rule.alt word (.alt (ref "family-name") (literal "*")) ⋅ many (literal "." ⋅ ident)
 
 def values : Rules := [
   ("family-name", templateName), ("family-symbol", parts ⋅ many selection), ("family-symbol", composedCode),

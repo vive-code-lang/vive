@@ -88,6 +88,23 @@ instantiate Read(3, 8)
 """, [])
         assert observe(fn) == (2, 255, 65544)
 
+    def test_qualified_column_cells(self):
+        fn = self.export("""codes Span columns stop:word
+  First 2
+  Last 6
+static table Bounds
+  Span::First.stop, Span::Last.stop
+family Total last
+  fn caller -> sum limit mask:word
+    acc := 0
+    static for bound in Bounds
+      static n := bound
+      acc +%= n
+    return acc, last, Span::Last.mask
+instantiate Total(Span::Last.stop)
+""", [])
+        assert observe(fn) == (8, 6, 2)
+
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
 static for i in Level::B..Level.len
