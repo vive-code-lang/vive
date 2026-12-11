@@ -20,6 +20,7 @@ structure Context where
   program : Edits.Program
   effects : Effects
   requirements : Requirements.Context
+  callers : Std.HashMap String (List Requirements.Call)
   src : Core.Program
   peers : List Peer
   typeNames : Std.HashMap String String
@@ -124,6 +125,9 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   for use in ctx.program.requirements.getD q.decl.name [] do
     let residual ← (caller.forward ctx.requirements ⟨q.decl.name,use⟩).toOption
     obligations := obligations ++ residual
+  unless obligations.isEmpty do
+    let graph : Requirements.Graph := ⟨obligations,ctx.callers⟩
+    guard (graph.facts ctx.requirements).isOk
   let text := if peer.emptyValue then "..0" else peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name

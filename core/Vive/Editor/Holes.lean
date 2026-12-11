@@ -80,11 +80,18 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
   let idx? := input.project?.bind (·.index? doc)
   let (peers,decls) ← bindings input doc idx?
   let marks := Analysis.toMapArray holes fun h => (h.marker,h)
+  let effects ← Effects.ofChecked p
+  let requirements := Requirements.Context.ofProgram p effects.faults (some effects.workers)
   let mut points := #[]
   let mut edges := []
+  let mut generic := []
   let mut unfinished := []
   for q in p.procs do
-    for (n,_) in ← q.callSites do edges := (q.decl.name,n) :: edges
+    for (n,types) in ← q.callSites do
+      edges := (q.decl.name,n) :: edges
+      unless types.isEmpty do
+        let params := requirements.procs[n]!.decl.params
+        generic := (n,Requirements.Call.mk q.decl.name q.decl.location (params.zip types)) :: generic
     let some decl := decls[q.decl.name]? | continue
     if marks.contains (short q.decl.sourceName) then
       unfinished := q.decl.name :: unfinished
@@ -107,8 +114,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
   let dependent := Std.HashSet.ofList (← Core.dependents edges unfinished)
   let eligible := peers.toList.filterMap fun (name,target) =>
     if dependent.contains name || target.worker.decl.capabilities.used then none else some target
-  let effects ← Effects.ofChecked p
-  let ctx : Context := ⟨input,effects,Requirements.Context.ofProgram p effects.faults (some effects.workers),
+  let ctx : Context := ⟨input,effects,requirements,Requirements.indexCalls generic,
     p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
     (idx?.map (·.typeNames)).getD {}, Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
   let mut reports : Std.HashMap String (Array Reply) := {}

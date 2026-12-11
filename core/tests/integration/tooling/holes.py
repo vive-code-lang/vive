@@ -114,6 +114,16 @@ fn use(x:word) -> y:word = ??use
     assert "duplicate(x)?" not in options(copy) and "duplicate(x)?" in options(use)
     query(path, copy="duplicate(x)?", reject="copying")
 
+    generic = """method Choose<T>(value?:T) ok value err -
+fn pick<T>(x:&T) -> n:word = ??choice
+fn wrap<T>(x:&T) -> n:word = pick(x)?
+"""
+    path.write_text(generic)
+    assert options(query(path)[0])["Choose()?"]["requirements"]
+    assert not query(path, choice="Choose()?")
+    path.write_text(generic + "fn use(x:&word) -> n:word = wrap(x)?\n")
+    assert "Choose()?" not in options(query(path)[0])
+
     path.write_text("import channel\nproc choose in x:word @tx ok x @tx err x\n  ??keep\nend\n")
     hole, = query(path)
     assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == ["return ok"]
