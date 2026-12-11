@@ -10,7 +10,7 @@ namespace Vive.Compiler.Coverage
 open Core
 
 inductive Evidence where
-  | standalone (files : Option Source.Files)
+  | standalone (source : Option Correspondence.FileSource)
   | client (catalog : Correspondence.Catalog)
   | package (units : List Package.Unit) (sources : List Package.Admitted)
 
@@ -50,18 +50,23 @@ def ProviderSource.bind (s : ProviderSource) (graph : Surface.ModuleGraph) : Res
   let sources ← Correspondence.clientCatalog s.files front checked
   return ⟨checked,origin,.client sources⟩
 
+def FileInput.admit (files : Source.Files) (configure : Program → Result Program := pure) : Result FileInput := do
+  let src := Correspondence.FileSource.of files
+  let checked ← src.parsed.get.bind fun modules => Compiler.check modules configure
+  return ⟨checked,files.texts.head!.1,.standalone (some src)⟩
+
 def loadFile (path : System.FilePath) (library : Option System.FilePath := none)
     (grants : Option String := none) : IO FileInput := do
   let configure := grants.elim pure HostOwned.bindMetadata
   let files ← Source.load (library.getD path)
   if library.isNone then
-    return ⟨← IO.ofExcept (Compiler.fromFiles files configure), files.texts.head!.1, .standalone (some files)⟩
+    return ← IO.ofExcept (FileInput.admit files configure)
   let provider ← IO.ofExcept (ProviderSource.admit files configure)
   IO.ofExcept (provider.bind (← Surface.ModuleGraph.load path))
 
 def publicEntry (evidence : Evidence) (origin? : Option String) : CheckedProc → Bool :=
   match evidence with
-  | .standalone files? => fileExports files? origin?
+  | .standalone src? => fileExports (src?.map (·.toFiles)) origin?
   | _ => fileExports none origin?
 
 def ownedByPackage (identity : String) (q : CheckedProc) : Bool :=

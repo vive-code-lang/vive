@@ -29,12 +29,29 @@ private def mixedSources (files : Source.Files) (names : Definitions) (file : St
   let (layouts,_) ← front.physical targets
   return ValueSources.of front.toPipeline layouts (names.resolve file ∘ scope.symbol)
 
-def fileTables (files : Source.Files) (p : Checked) : Tables.Pool :=
-  {names := Definitions.index p, modules := Thunk.mk fun _ => files.modules}
+/-- Admission and lexical replay read the same original modules. Holding
+    the parse with its inputs also prevents an edited file from reusing it. -/
+structure FileSource extends Source.Files where
+  parsed : Thunk (Result (List Source.Module))
+  retained : parsed = Thunk.mk fun _ => toFiles.modules
+
+instance : Coe FileSource Source.Files := ⟨FileSource.toFiles⟩
+
+def FileSource.of (files : Source.Files) : FileSource :=
+  ⟨files,deferredIndex fun _ => files.modules,rfl⟩
+
+theorem FileSource.of_files (src : FileSource) : FileSource.of src.toFiles = src := by
+  cases src with | mk files modules retained => cases retained; rfl
+
+def FileSource.tables (src : FileSource) (p : Checked) : Tables.Pool :=
+  {names := Definitions.index p,modules := src.parsed}
+
+abbrev fileTables (files : Source.Files) (p : Checked) := (FileSource.of files).tables p
 
 /-- Restore captured lexical source once per queried module. -/
-def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
-  let tables := fileTables files p
+def FileSource.catalog (src : FileSource) (p : Checked) : Catalog :=
+  let files := src.toFiles
+  let tables := src.tables p
   let names := tables.names
   let modules := tables.modules
   let layouts := Thunk.mk fun _ => modules.get.bind (frameLayouts p tables)
@@ -73,6 +90,8 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
         return some (.value c)
       let some doc := docs[origin]?.bind Thunk.get | return none
       directSource doc target (lookup.resolve names ∘ (files.names.getD origin {}).symbol)
+
+abbrev fileCatalog (files : Source.Files) (p : Checked) := (FileSource.of files).catalog p
 
 /-- Keep the client's admitted lexical types and provider call plans.
     Workers from the library still use their own defining files. -/
