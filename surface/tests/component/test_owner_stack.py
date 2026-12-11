@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.native import Diagnostic, Provider, export, load, request
 from surface.tests.component.test_nested_owners import interface as old_interface
 
 HERE = Path(__file__).parents[1] / 'resources/stack-four'
@@ -34,6 +34,38 @@ class OrdinaryOwnerStack(unittest.TestCase):
             with self.subTest(entry=entry):
                 export(checked, entry)
                 export(checked, entry, calls="shared")
+
+    def test_two_takes_preserve_an_interleaved_view(self):
+        source = """module transfer;
+        import std.vector as v;
+        settle(take a b:v.Vector) -> Result[v.Done,v.Done] {
+            released := v.release(b);
+            return v.release(a);
+        }
+        relay(take a:v.Vector, view kept:v.Vector, take b:v.Vector) -> Result[v.Count,v.Refused] {
+            released := settle(a,b);
+            return v.capacity(kept);
+        }
+        pub run(n:v.Count) -> Result[v.Count,v.Refused] {
+            Ok(kept) := v.init(n) else return Err(0);
+            Ok(a) := v.init(1) else { done := v.release(kept); return Err(0); }
+            Ok(b) := v.init(2) else { first := v.release(a); done := v.release(kept); return Err(0); }
+            count := relay(a,kept,b);
+            done := v.release(kept);
+            return count;
+        }"""
+        result = request("run", path="transfer.vive", source=source, entry="run", inputs=[7])
+        self.assertEqual(result["observation"], {"status": "ok", "value": {"tag": "Ok", "payload": [7]}})
+
+    def test_later_operand_cannot_consume_an_earlier_view(self):
+        source = """module stale;
+        import std.vector as v;
+        read(view xs:v.Vector, ignored:v.Count) -> Result[v.Count,v.Refused] => v.capacity(xs);
+        drop(take xs:v.Vector) -> v.Count { done := v.release(xs); return 0; }
+        relay(take xs:v.Vector) -> Result[v.Count,v.Refused] => read(xs,drop(xs));"""
+        with self.assertRaises(Diagnostic) as caught:
+            request("check", path="stale.vive", source=source)
+        self.assertEqual(caught.exception.code, "S_RESOURCE")
 
     def test_owner_stack_enforces_linear_use_across_calls(self):
         rows = json.loads((HERE / 'NEIGHBORS.json').read_text())['negative']

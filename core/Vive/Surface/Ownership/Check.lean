@@ -8,21 +8,26 @@ import Vive.Surface.Ownership.Check.Expressions
 namespace Vive.Surface.Ownership
 open Check
 
-private def join (c : Walk) (s : Site) (flows : Array (Option (List Duty))) : CheckM (Option (List Duty)) := do
-  let continuing := flows.filterMap id
-  let some first := continuing[0]? | return none
-  unless continuing.all (sameState first) do problem c s "continuing branches disagree about owner custody"
-  return some first
+private def join (c : Walk) (s : Site) (flows : Array (Option Live)) : CheckM (Option Live) := do
+  let mut merged := none
+  for flow in flows do
+    let some next := flow | continue
+    if let some first := merged then
+      unless Live.same first next do problem c s "continuing branches disagree about owner custody"
+    else merged := flow
+  return merged
 
-private def extend (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (ty : Ty)
-    (policy : Option FailurePolicy := none) : Locals × List Duty := Id.run do
+private def extend (c : Walk) (ls : Locals) (live : Live) (n : Token) (ty : Ty)
+    (policy : Option FailurePolicy := none) : Locals × Live := Id.run do
   let vars := declareLocal c ls n ty
-  return (vars, if c.types.isLinear ty then {source := n, ty, custody := .owned policy} :: live else live)
+  unless c.types.isLinear ty do return (vars,live)
+  let duty := {source := n, ty, custody := .owned policy}
+  return (vars,.ofStack c.types (duty :: live.stack))
 
 /-- An underscore discards a copyable pattern field. In an ordinary
     declaration it is a local name with the same duties as any other. -/
-private def extendPattern (c : Walk) (ls : Locals) (live : List Duty)
-    (names : Array Token) (fields : Array Ty) (kind := "payload") : CheckM (Locals × List Duty) := do
+private def extendPattern (c : Walk) (ls : Locals) (live : Live)
+    (names : Array Token) (fields : Array Ty) (kind := "payload") : CheckM (Locals × Live) := do
   let mut scope := (ls,live)
   for n in names, ty in fields do
     if n.text == "_" then
@@ -30,8 +35,8 @@ private def extendPattern (c : Walk) (ls : Locals) (live : List Duty)
     else scope := extend c scope.1 scope.2 n ty
   return scope
 
-private def applyBinding (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (e : Expr)
-    (annotation : Option Token := none) : CheckM (Locals × List Duty) := do
+private def applyBinding (c : Walk) (ls : Locals) (live : Live) (n : Token) (e : Expr)
+    (annotation : Option Token := none) : CheckM (Locals × Live) := do
   let ty := match c.checked with
     | some f => f.bindingType n
     | none => (annotation.map fun t => c.types.asType t.text).getD (exprTy c ls e)
@@ -42,7 +47,7 @@ private def applyBinding (c : Walk) (ls : Locals) (live : List Duty) (n : Token)
       after ← takeNamed c ls after e
   return extend c ls after n ty
 
-private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List Duty) : CheckM Unit := do
+private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : Live) : CheckM Unit := do
   let mut flow ← eval c ls live e
   if c.types.isLinear c.result then
     match e with
@@ -50,7 +55,7 @@ private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List
     | .call .. => pure ()
     | _ => problem c s "owning return requires a named value or a complete constructor"
   if let some loan := c.residents.head? then
-    unless c.residents.all (fun r => flow.any (fun d => d.identity == .inl r.parent)) do
+    unless c.residents.all (fun r => (flow.named? r.parent).isSome) do
       problem c s "return changes a live resident parent"
     unless c.types.isLinear c.result || residentReturnShape c.types c.result do
       problem c s "return from a resident arm requires an independent result"
@@ -59,21 +64,21 @@ private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List
   let failure := match e with | .call tag _ => tag.tagName == "Err" | _ => false
   checkExit c s flow failure "ordinary return must consume the live owner and retain exactly the borrowed inputs"
 
-private def openOutcome (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) (ty : Ty) :
-    CheckM (List Duty) := do
+private def openValue (c : Walk) (ls : Locals) (live : Live) (e : Expr) (ty : Ty) :
+    CheckM Live := do
   let entry ← eval c ls live e
   if c.types.isLinear ty && (e matches .name _) then takeNamed c ls entry e else pure entry
 
-private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : Array Stmt) :
-    CheckM (Option (List Duty)) := do
+private partial def block (c : Walk) (ls : Locals) (live : Live) (stmts : Array Stmt) :
+    CheckM (Option Live) := do
   let mut locals := ls
   let mut flow := live
   for st in stmts do
     let s := st.site
-    modify fun p => {p with entries := p.entries.insert s.key flow}
+    modify fun p => {p with entries := p.entries.insert s.key flow.stack}
     match st with
     | .ret _ none =>
-      unless sameState flow c.expected do problem c s "return leaves outstanding owner duties"
+      unless sameState flow.stack c.expected do problem c s "return leaves outstanding owner duties"
       return none
     | .ret _ (some e) => returned c locals s e flow; return none
     | .bind n annotation e =>
@@ -111,27 +116,25 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
       flow := next
     | .loop cond body | .count _ cond body =>
       let entry ← eval c locals flow cond
-      unless sameState flow entry do problem c s "loop header must preserve entry owner custody"
+      unless Live.same flow entry do problem c s "loop header must preserve entry owner custody"
       let loopLocals := match st, c.checked with
         | .count n .., none => declareLocal c locals n (exprTy c locals cond)
         | _, _ => locals
       let after ← block {c with loops := some flow} loopLocals flow body
       if let some back := after then
-        unless sameState back flow do problem c s "loop back edge must preserve entry owner custody"
+        unless Live.same back flow do problem c s "loop back edge must preserve entry owner custody"
     | .transfer _ =>
       if let some entry := c.loops then
-        unless sameState flow entry do problem c s "loop control must preserve entry owner custody"
+        unless Live.same flow entry do problem c s "loop control must preserve entry owner custody"
       return none
     | .unpack _ names e =>
       let ty := exprTy c locals e
-      flow ← eval c locals flow e
-      if c.types.isLinear ty && (e matches .name _) then
-        flow ← takeNamed c locals flow e
+      flow ← openValue c locals flow e ty
       let (ls',next) ← extendPattern c locals flow names ((c.types.fields ty).map (·.2)) "field"
       locals := ls'; flow := next
     | .patternBind tag names v bad =>
       let ty := exprTy c locals v
-      let entry ← openOutcome c locals flow v ty
+      let entry ← openValue c locals flow v ty
       let exit ← block c locals entry bad
       if exit.isSome then problem c tag.toSite "a failed pattern must leave its enclosing block" "S_MATCH"
       let payload := ((c.types.alternatives ty).find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
@@ -148,14 +151,13 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
               args.size == sig.params.size do problem c s "resident producer metadata differs"
           let some (.name root) := args[registered.parentInput]? | problem c s "resident parent must name its exact duty"
           let some binding := localAt? c locals root | problem c root.toSite "resident parent is unavailable"
-          let identity : DutyId := .inl binding.token.toSite.key
-          let some parent := flow.find? (·.identity == identity)
+          let some parent := flow.named? binding.token.toSite.key
             | problem c root.toSite "resident parent is unavailable"
           unless parent.ty == registered.parent && c.types.isResource parent.ty &&
               !c.types.isPending parent.ty do
             problem c root.toSite "resident match requires its exact ordinary finalized parent"
           let entry <- eval {c with residentAcquire := some e.site.key} locals flow e
-          unless sameState entry flow do problem c s "resident acquisition changes Source parent custody"
+          unless Live.same entry flow do problem c s "resident acquisition changes Source parent custody"
           let mut alternatives := #[]
           for (tag,names,body) in arms do
             if tag.text == "Ok" then
@@ -177,17 +179,18 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
           flow := next
           continue
       let ty := exprTy c locals e
-      let entry ← openOutcome c locals flow e ty
+      let entry ← openValue c locals flow e ty
       let mut alternatives := #[]
+      let variants := c.types.alternatives ty
       for (tag,ns,body) in arms do
-        let payload := ((c.types.alternatives ty).find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
+        let payload := (variants.find? fun arm => arm.1 == tag.text).map (·.2) |>.getD #[]
         let (armLocals,armLive) ← extendPattern c locals entry ns payload
         let scope := if c.diagnosticProviders.isSome then
           {c with refusal := RefusalEvidence.select c.diagnosticProviders c.types c.checked ty e tag}
           else c
         let exit ← block scope armLocals armLive body
         if let some remaining := exit then
-          if remaining.any (fun duty => ns.any fun n => duty.identity == .inl n.toSite.key) then
+          if ns.any (fun n => (remaining.named? n.toSite.key).isSome) then
             problem c tag.toSite "owner must be consumed before leaving its acquisition arm"
         alternatives := alternatives.push exit
       let some next ← join c s alternatives | return none
@@ -195,7 +198,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     | .capture _ e => flow ← eval c locals flow e
     | .store _ i e => flow ← eval c locals (← eval c locals flow i) e
     | .taskScope _ body =>
-      unless flow.isEmpty do problem c s "scalar task scope cannot retain a live owner"
+      unless flow.stack.isEmpty do problem c s "scalar task scope cannot retain a live owner"
       let some next ← block c locals flow body | return none
       flow := next
   return some flow
@@ -218,9 +221,9 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
       let parent := c.fn.params[input.parentInput]!.name.toSite.key
       anchors := anchors.insert c.fn.params[input.residentInput]!.name.toSite.key parent
   let c := expectedWalk {c with anchors} (initial.filter (·.retained))
-  let (endState,plan) ← (block c ls initial statements).run {}
+  let (endState,plan) ← (block c ls (.ofStack c.types initial) statements).run {}
   if let some flow := endState then
-    unless sameState flow c.expected do
+    unless sameState flow.stack c.expected do
       failAt c.path ((c.fn.params[0]?.map (·.name.toSite)).getD default)
         "S_RESOURCE" "function exit leaves outstanding owner duties"
   return plan
