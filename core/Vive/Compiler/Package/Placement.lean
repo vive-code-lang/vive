@@ -101,19 +101,19 @@ def Workers.headerEntries (w : Workers) (deps : CheckedProc → List String) (es
 def hostStateTypes (records : List Record) (d : Proc) :=
   Native.HostABI.storeTypes d ++ Native.HostABI.Snapshot.ownerTypes records d
 
-private def Body.descriptorAccess (b : Body) (headerLocals : Bool) : Bool := Id.run do
+private def descriptorAccess (d : Proc) (code : Array Instr) (headerLocals : Bool) : Bool := Id.run do
   -- Linked workers and open methods transfer descriptors under their
   -- checked exit masks. The package supplies any required disposers.
-  if b.decl.nativeLeaf matches some (.linked _) | some (.indirect _) then return true
+  if d.nativeLeaf matches some (.linked _) | some (.indirect _) then return true
   let owns := fun (s : Slot) => Foreign.isStore s.ty
-  if !b.decl.args.any owns && !b.decl.locals.any owns then return true
-  unless b.decl.args.all (fun s => !owns s ||
-      (s.live && b.decl.liveOnExit true s && b.decl.liveOnExit false s)) do
+  if !d.args.any owns && !d.locals.any owns then return true
+  unless d.args.all (fun s => !owns s ||
+      (s.live && d.liveOnExit true s && d.liveOnExit false s)) do
     return false
-  let arity := b.decl.args.length
-  let stores := b.decl.slots.zipIdx.filter fun (s,_) => owns s
+  let arity := d.args.length
+  let stores := d.slots.zipIdx.filter fun (s,_) => owns s
   let indices := Std.HashSet.ofList (stores.map Prod.snd)
-  return b.code.all fun
+  return code.all fun
     | .step (.drop i) .. => !indices.contains i || (headerLocals && i >= arity)
     | .step op .. =>
       if headerLocals && (ZeroConstruction.emptyStore? op).any (· >= arity) then true else
@@ -128,13 +128,13 @@ private def Body.descriptorAccess (b : Body) (headerLocals : Bool) : Bool := Id.
 
 /-- Header locals can start empty and use the imported disposer for
     explicit drops or fault cleanup. Keep store helpers in the library. -/
-def Body.headerStores (b : Body) := b.descriptorAccess true
+def Body.headerStores (b : Body) := descriptorAccess b.decl b.code true
 
 /-- Keep a generated indexed edit with its caller when the caller can
     take the store. Its temporary loans and resident layout stay private. -/
-def Body.linksStore (b : Body) (selected : Bool) (editors : Std.HashMap String ResidentCall) :=
-  !b.descriptorAccess false || b.decl.args.any (fun s => Native.HostABI.isState s.ty) &&
-    (selected || (!editors.isEmpty && b.code.any fun
+private def linksStore (q : CheckedProc) (selected : Bool) (editors : Std.HashMap String ResidentCall) :=
+  !descriptorAccess q.decl q.code false || q.decl.args.any (fun s => Native.HostABI.isState s.ty) &&
+    (selected || (!editors.isEmpty && q.code.any fun
       | .step (.call n ..) .. => editors.contains n
       | _ => false))
 
@@ -161,7 +161,7 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
     providers := workers.index.bindings.getD n []
     privateWorker := q.decl.isPrivate, materialized := (suppliedLeaf workers.graph.records q.decl).isNone
     stateTypes := Native.HostABI.storeTypes q.decl ++ handles
-    changesStore := (Body.pack q).linksStore false editors
+    changesStore := linksStore q false editors
     directEntry := entries.direct[n]?.getD (directEntry workers.graph deps q), price := importPrice q lookup
     carriesBanks := (flags.getD n 0).testBit 0, saves := hostOnly && saves closed q,
     calls := placementCalls (deps q) }
@@ -236,7 +236,7 @@ def Workers.headerWorkers (w : Workers) (editors : Std.HashMap String ResidentCa
   let selected := Std.HashSet.ofList (names (·.localBodies))
   let inspect := fun n =>
     let q := w.byName[n]!
-    if (Body.pack q).linksStore (selected.contains n) editors then (some n,[]) else (none,deps q)
+    if linksStore q (selected.contains n) editors then (some n,[]) else (none,deps q)
   let start := roots.flatMap fun n => deps w.byName[n]!
   let found := Analysis.Reachable.foldFromRoots start inspect (fun row => .ok row.2)
     (fun out row => row.1.elim out (· :: out)) []
@@ -324,7 +324,7 @@ structure Placement where
 def Placement.dependencies (l : Placement) := Package.dependencies l.editors
 
 def Placement.storeWorker (l : Placement) (n : String) : Bool :=
-  (Body.pack l.workers.byName[n]!).linksStore (l.localRoots.contains n) l.editors
+  linksStore l.workers.byName[n]! (l.localRoots.contains n) l.editors
 
 def Workers.addBoundEntry (w : Workers) (entries : Std.HashMap String (List BoundEntry)) (e : Export) :=
   match e.boundEntry? with
