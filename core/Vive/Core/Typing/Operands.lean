@@ -1,15 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Identifier.Distinct
-import Vive.Core.DeferredIndex
+import Vive.Core.Typing.Environment
+import Vive.Core.Typing.Records
 import Vive.Core.Typing.Objects
 import Vive.Core.IR.Object.Selection
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
 import Vive.Core.Check.CallTyping.Windows
-import Vive.Core.Typing.Records
-import Vive.Core.Check.Refusals
-import Vive.Core.CallFrame.Model
-import Vive.Core.IR.Operands
 import Vive.SystemViewCheck
 
 /-! Declarative typing for allocated instructions. Slot numbers, type arguments,
@@ -18,51 +14,6 @@ import Vive.SystemViewCheck
 namespace Vive.Core.Typing
 
 attribute [local instance] decideDistinct
-
-structure Env where
-  records : List Record
-  callee : String → Option Proc
-  withoutErr : String → Bool
-  caller : Proc
-  slots : Array Slot
-  plan : CallFrame.Plan
-
-abbrev Env.ofLookup (p : Checked) (plan : CallFrame.Plan)
-    (find : String → Option CheckedProc) (d : Proc) : Env :=
-  let quiet := fun n => (find n).any (fun q => q.decl.fixedExit q.code)
-  ⟨p.records,fun n => (find n).map (·.decl),
-    fun n => quiet n && (p.methods.lookup n).all (·.fixedExits quiet),
-    d,d.slots.toArray,plan⟩
-
-def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
-  Env.ofLookup p plan p.findProc? d
-
-/-- Share a first-match procedure index over a batch of workers. -/
-def environments (p : Checked) (plan : CallFrame.Plan) :
-    {get : Proc → Env // get = (env p · plan)} :=
-  let procs := deferredIndex fun _ => p.proceduresByName
-  let find := fun name => procs.get[name]?
-  ⟨Env.ofLookup p plan find, by
-    have same : find = p.findProc? := funext p.proceduresByName_eq
-    rw [same]; rfl⟩
-
-def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default
-def Env.ty (g : Env) (i : Nat) := (g.slot i).ty
-abbrev Env.record (g : Env) := findDecl? g.records Record.name
-
-def Env.projectField (g : Env) (t : Ty) (j : Nat) : Option Ty := do
-  let .named n args := t | none
-  let r ← g.record n
-  let f ← (r.fieldsAt args)[j]?
-  guard (r.cases.isEmpty && r.canReadFieldAt g.caller.layoutSite f.name)
-  return f.ty
-
-/-- Projection follows the actual indices from the outer record inwards. -/
-def Env.project (g : Env) (i : Nat) (path : PlacePath) : Option Ty := do
-  let base ← g.slots[i]?
-  guard (!path.indirect || base.ty matches .ref _)
-  let root := if path.indirect then base.ty.referent else base.ty
-  path.fieldsRev.reverse.foldlM g.projectField root
 
 def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
   if op.compares || op == .cast || op == .bits then
@@ -103,20 +54,6 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
   | .fma p a b c => dst = .fp p ∧ g.ty a = .fp p ∧ g.ty b = .fp p ∧ g.ty c = .fp p
 
 instance : Decidable (Scalar g t op) := by unfold Scalar; split <;> infer_instance
-
-def Env.fields (g : Env) (t : Ty) : Option (List Ty) := do
-  if let .array n elem := t then return List.replicate n elem
-  let .named n args := t | none
-  let r ← g.record n
-  guard (r.cases.isEmpty && r.canOpenAt g.caller.layoutSite)
-  return (r.fieldsAt args).map (·.ty)
-
-def Env.payload (g : Env) (t : Ty) (tag : Nat) (opening borrowed : Bool) : Option (List Ty) := do
-  guard ((t matches .ref _) == borrowed)
-  let .named n args := t.referent | none
-  let r ← g.record n
-  guard (tag < r.cases.length && (r.canOpenFrom (some g.caller.origin) || opening && r.openCases))
-  return (r.caseFields args tag).map fun (f,_) => if borrowed then .ref f.ty else f.ty
 
 private def element : Ty → Option Ty
   | .destinations t | .destination t | .array _ t | .arrayPrefix _ t | .cell t | .buf t | .slots t | .compact t | .view _ t | .slice t => some t
@@ -294,12 +231,6 @@ def Shape (g : Env) : Op → Prop
   | .call name ts args ws => Found (g.callee name) (fun q => Application g q ts args ws)
 
 instance : Decidable (Shape g op) := by unfold Shape; split <;> infer_instance
-
-/-- Numbered storage places and register operands in the allocated frame.
-    Integer expressions have typed register domains instead of plain words. -/
-def operands (op : Op) : List (IR.Role × Nat) × List Nat :=
-  op.foldOperands ([],[]) (fun s r i => ((r,i) :: s.1,s.2)) fun s w =>
-    match w with | .lit _ => s | .reg i => (s.1,i :: s.2)
 
 def HasOperands (g : Env) (op : Op) : Prop :=
   Shape g op ∧ (∀ v ∈ (operands op).1, v.2 < g.slots.size) ∧
