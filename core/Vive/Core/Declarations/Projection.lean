@@ -8,7 +8,8 @@ namespace Vive.Core.Declarations
 
 open JsonOutput (Value encode object)
 
-private def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
+/-- Distinguish a checked source refusal from failure to read its files. -/
+def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
   let origin ← if within then some <$> IO.FS.realPath path else pure none
   let input ← Vive.Source.load (origin.getD path)
   return ofFiles input (origin.map (·.toString))
