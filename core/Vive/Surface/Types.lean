@@ -118,8 +118,8 @@ def TypeEnv.asType (e : TypeEnv) (name : String) : Ty :=
 def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
   | .named n => do
     if let some d := e.domains[n]? then return d
-    let some (.integer d) := Intrinsic.lookup? n e.declared | none
-    return .integer d.rep
+    let some (.integer rep) := Intrinsic.lookup? n e.declared | none
+    return .integer rep
   | _ => none
 
 def TypeEnv.integerRep? (e : TypeEnv) (ty : Ty) : Option Core.IntRep :=
