@@ -106,8 +106,8 @@ end
         f.write_text(pair_source.replace('call text_pair first second pair', 'call text_pair ' + actuals + ' pair'))
         run(f.stem + '-check', [check, 'check', f], 1, crossed)
         run(f.stem + '-export', [native, 'export', f, 'right_first', 'vive_bad'], 1, crossed)
-    run('host-escape', [native, 'export', source, 'inverted_view', 'vive_escape'], 1,
-        'concrete scalar results and scalar or borrowed inputs')
+    run('host-escape', [native, 'export', paired, 'text_pair', 'vive_escape'], 1,
+        'has no inline host layout')
 
     for profile, flags in [('optimized', ['-O3']), ('sanitized', ['-O1', '-g',
                             '-fsanitize=address,undefined', '-fno-sanitize-recover=all'])]:
