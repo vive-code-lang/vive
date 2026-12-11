@@ -38,10 +38,7 @@ def remains (key : String) : Instr → Bool
   | .jump n => n != 0
   | .step op y n => y != 0 && n != 0 && (localOp op || localCall key op)
 
-def island (q : CheckedProc) (key : String) : Prop :=
-  q.code.toList.all (remains key) ∧ ∀ i ∈ List.range q.code.size, C.label i = C.label 0 → i = 0
-
-instance : Decidable (island q key) := by unfold island; infer_instance
+abbrev island (q : CheckedProc) (key : String) : Prop := q.code.all (remains key)
 
 def Ready (f : Member p ds) (k : Kernel) : Prop :=
   (∀ r ∈ k.data.samples, (recipe k.data).args[r.stream]? = some .view) ∧
