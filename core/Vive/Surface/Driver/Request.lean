@@ -174,7 +174,8 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let path ← stringField r "path"
   if op == "provider-snapshot" || op == "provider-sources" then
     let file := FilePath.mk path
-    match ← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") with
+    let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
+    match ← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk) with
     | .ok envelope => return toJson envelope
     | .error why => throw <| IO.userError (Provider.rejection file why).compress
   if op == "parse" || op == "lex" then
