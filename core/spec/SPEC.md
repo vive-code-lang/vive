@@ -2949,7 +2949,8 @@ A `slice<bytes>` parameter borrows an array of immutable byte views. `slice.get 
 Declare a borrowed record with `host Record field:Type ...` or indent its
 typed field groups below `host Record`. In a host field, `Row[]`,
 `slice<Row>` and `slice.Row` denote the same borrowed sequence of host
-records. Use `str[]` for a sequence of strings. Bind a read-only input
+records. Use `str[]` for a sequence of strings. Type aliases preserve
+the field type and its borrow. Bind a read-only input
 with `val` and declare scratch with `locals`. A procedure can project
 a field, call a scalar helper and write to an owned buffer in the same
 checked graph. The following procedure reads one word from an application

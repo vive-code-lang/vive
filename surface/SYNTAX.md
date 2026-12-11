@@ -2623,7 +2623,9 @@ on a call, write `sizeof<array<u8,4>>()` or use a named alias.
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
 typed fields below `host Group`. In a braced module, use
 `pub host Group { rows:Row[]; }`. Each `group.rows[i]` borrows a `Row`
-and refuses if `i` is outside the slice. [Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
+and refuses if `i` is outside the slice. You can name the borrow with
+`rows:Row[] := group.rows` and use an alias of `Row[]` in either annotation.
+[Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
 
 To keep a native region borrowed after a helper returns, name the
 retained owner on each result, as in `rows:mutview<u32>@book`.

@@ -14,7 +14,7 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   let some step := path.steps.back? | throw "expected a host selection"
   let some storage := Surface.Host.storage path.type | throw "unknown host field representation"
   let from_ ← base.eval none
-  let directly := (← target.mapM typeOf).join == some storage
+  let directly := (← target.mapM typeOf).join.bind (← read).source.environment.shapes.hostType? == some path.type
   let dst ← result (if directly then target else none) storage
   match step with
   | .field site owner field _ => effect site "field" [dst, from_, owner ++ "." ++ field]

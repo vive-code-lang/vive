@@ -5,7 +5,8 @@ import Vive.Source.Float
 import Vive.Surface.Bounds
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.ConstructorShape
-import Vive.Surface.Frame.Host
+import Vive.Surface.Frame.Projection
+import Vive.Surface.Host.Path
 import Vive.Surface.Frame.PlaceBinding
 
 namespace Vive.Compiler.Correspondence.Framed

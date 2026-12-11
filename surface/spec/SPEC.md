@@ -7248,7 +7248,7 @@ open.
 
 #### Borrowing application records in framed procedures
 
-Declare or import a `host` record with the fields the procedure needs. Put typed groups on the header or on indented lines. In a braced module, write `pub host Group { rows:Row[]; }`. The field types `Row[]`, `slice<Row>` and `slice.Row` select the same borrowed sequence. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.
+Declare or import a `host` record with the fields the procedure needs. Put typed groups on the header or on indented lines. In a braced module, write `pub host Group { rows:Row[]; }`. The field types `Row[]`, `slice<Row>` and `slice.Row` select the same borrowed sequence. A field or local capture may use an alias of its type, including an applied alias such as `Items<Row>` for `type Items<T> = T[]`. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.
 
 ```vive
 host Detail amount:word ready:bool

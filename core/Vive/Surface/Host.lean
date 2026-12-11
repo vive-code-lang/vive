@@ -1,17 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider.Model
 import Vive.Surface.Host.Path
+import Vive.Surface.Host.Types
 
 namespace Vive.Surface.Host
 
-def sourceType : Core.Ty → Except String Ty
-  | .word => pure .rawWord
-  | .boolean => pure (.named "Bool")
-  | .host (.record n) => pure (.host n)
-  | .host .text => pure .text
-  | .host (.slice .text) => pure (.hostSlice .text)
-  | .host (.slice (.record n)) => pure (.hostSlice (.host n))
-  | t => throw s!"unsupported Core host field '{t.spelling}'"
+def sourceType (t : Core.Ty) : Except String Ty :=
+  match sourceType? t with
+  | some ty => .ok ty
+  | none => .error s!"unsupported Core host field '{t.spelling}'"
 
 /-- Add one public root and its reachable records. Sharing the result across roots
     visits each record once and keeps errors with the original request. -/

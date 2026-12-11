@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.RecordShapes
+import Vive.Surface.Host.Types
 import Vive.Surface.Syntax.Scope
 
 /-! Project one stored field or traverse a complete layout for construction
@@ -23,10 +24,34 @@ def residentBorrow (kind : String) : String :=
 def residentExchange (kind : String) (nested : Bool) : Bool :=
   if kind == "array" || kind == "buffer" then nested else residentStore kind
 
-/-- A host projection uses the nominal declaration even through a local type alias. -/
-def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String := do
-  let .host name _ := (← shapes.lookup? ty).layout | none
-  return name
+/-- Read the written constructor or the shape recorded for its alias. -/
+private def RecordShapes.hostLayout? (shapes : RecordShapes) (ty : String) : Option RecordLayout := do
+  let (name,args) ← if ty.endsWith ">" || ty.startsWith "slice." then
+    (shapes.application ty).toOption else some (ty,[])
+  if let some t := Core.TypeExpr.builtinAtom name then return .atom t
+  if let ("slice",[elem]) := (name,args) then return .indexed "slice" elem
+  let shape ← shapes.lookup? name
+  if let .indexed "slice" elem := shape.layout then
+    if !args.isEmpty then
+      return .indexed "slice" (← (specializeType (shape.parameters.zip args) elem).toOption)
+  return shape.layout
+
+private def RecordLayout.hostAtom? : RecordLayout → Option Ty
+  | .host n _ => some (.host n)
+  | .atom t => Host.sourceType? t
+  | _ => none
+
+/-- A host slice has one level and borrows records or text. -/
+def RecordShapes.hostType? (shapes : RecordShapes) (ty : String) : Option Ty := do
+  if ty == "word" then return .rawWord
+  if ty == "bool" then return .named "Bool"
+  if ty == "str" then return .text
+  let layout ← shapes.hostLayout? ty
+  if let .indexed "slice" elem := layout then
+    let item ← (← shapes.hostLayout? elem).hostAtom?
+    guard (item matches .host _ | .text)
+    return .hostSlice item
+  layout.hostAtom?
 
 def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
   let .host _ fields := (← shapes.lookup? ty).layout | none
