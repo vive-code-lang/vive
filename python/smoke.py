@@ -204,6 +204,11 @@ def check_std_import(work):
     assert info["scope"] == "imported"
     assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
 
+    values = work / "values.vive"
+    values.write_text("module values; import std.order as o; pub domain N=0..9; "
+                      "pub larger(a:N,b:N)->N {return o.max(a,b);}")
+    assert signature(values, "larger")["success"][0]["type"] == "values.N"
+
     draft.write_text("""import std/byte_translate.vive
 places: word
 struct Grid width:u8 rows count:u32 pitch

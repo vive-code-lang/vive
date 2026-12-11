@@ -79,7 +79,8 @@ private def snapshotContext (path : String) (obj : Json) (options : Program.Load
     let prog ← Program.loadWith path options
     pure (prog, CapturedSources.ofGraph prog.graph)
   let value ← context prog obj
-  return (value.setObjVal! "files" files.filesJson).setObjVal! "imports" files.imports
+  let lib ← if prog.graph.frames.isEmpty then some <$> ModuleGraph.libraries else pure none
+  return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
 def request (operation : String) (obj : Json) : IO Json := do
