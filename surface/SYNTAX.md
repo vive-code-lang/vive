@@ -154,6 +154,10 @@ handles the iterator on success and the returned map on refusal.
 
 `sum Choice { Empty, Item(N) }` declares a type. You can also name a
 function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
+Use `v:Choice := Item(n);` or let `v := Choice.Item(n);` supply the type.
+A private helper such as `wrap(n) => Choice.Item(n);` can infer both types.
+For a public sum imported under `r`, write `r.Choice.Item(n)`.
+Match arms still use the short names `Empty` and `Item`.
 
 ```vive
 pub run(n:N,mode:Mode)->Out {
