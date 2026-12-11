@@ -93,6 +93,20 @@ def check(lean, out):
     report = json.loads(command(lean, '--run', '--', 'tests/integration/loop_plans/ValidateMotion.lean',
                                 HERE / 'motion.vive', DIVISION, out, stdin=json.dumps(inputs) + '\n'))
     assert report['reference'] == [list(row[-2]) for row in ROWS], report
+    # All-path reach is positive evidence but still does not authorize a moved divide.
+    expected = {
+        'same_site': ('original-site', True),
+        'div_guarded': ('exit-bypass', False),
+        'div_cycle': ('source-avoiding-cycle', False),
+        'div_call': ('unknown-call-completion', False),
+        'div_changed': ('changed-operand-definition', False),
+        'div_diamond': ('all-paths', False),
+        'exhausted_diamond': ('budget', False),
+        'total_guarded': ('total', True),
+    }
+    assert report['anticipation'] == {
+        key: {'class': kind, 'authorized': authorized} for key, (kind, authorized) in expected.items()
+    }, report['anticipation']
     selected = {row['worker']: row for row in report['plans']}
     assert len(report['plans']) == 2 and set(selected) == set(WORKERS), selected
     assert [(selected[n]['entry'], selected[n]['sites'], selected[n]['backedges']) for n in WORKERS] == [
@@ -122,6 +136,7 @@ def check(lean, out):
             word_call(getattr(build(source, opt)[0], symbol), cases, 1)
     print(f'Core placement: {len(ROWS)} Reference, {4 * len(ROWS)} untouched native, '
           f'{len(ROWS)} instrumented native; 4 Reference and 8 native checked-division controls')
+    print('Anticipation:', report['anticipation'])
     print('Selected:', report['plans'])
 
 

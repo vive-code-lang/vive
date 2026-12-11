@@ -292,6 +292,26 @@ control flow, general termination or the C compiler. The modeled checks
 are not a Lean refinement theorem; the trace is not a trace of untouched
 machine code. No new optimization or compiler fallback was installed.
 
+### Distinguish anticipation from permission
+
+On compiler source `85384239a3`, the fixture follows ordinary checked
+successors from a proposed placement to the original divide. A shared,
+completed suffix of a diamond is safe to visit twice; an active ancestor
+witnesses a path that can avoid the divide. A call is a separate obstacle
+even when both its continuations go directly to the divide. A write to
+either divide operand changes the reaching definition. An unsupported
+instruction or exhausted traversal budget gives no positive evidence.
+
+The focused runner above exited 0 on x86-64 Linux with Lean 4.19.0 and
+Clang 18.1.8. Its eight independent class/permission expectations passed:
+exit bypass, avoiding cycle, unknown call completion, changed operand,
+all-path diamond, exhausted diamond, original site and total XOR. Only
+the last two passed the placement check. The guarded and peeled workers
+each retained three replacement sites, with two and one backedges
+respectively. The replay also passed 13 Reference, 52 untouched native
+and 13 instrumented histories, plus four Reference and eight native
+division decisions. No operation was moved by this experiment.
+
 For the [replay](#replay-a-pilot), select `check_lookup_refresh.py` or `check_motion_placement.py`.
 
 The final checks ran on base `bc0b2c186` plus these pilots, pinned Lean

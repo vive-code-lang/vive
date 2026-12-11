@@ -371,16 +371,14 @@ distinguish a correct output with one corrupted copy from a correct full
 frame. The shared branch retains only the local site theorem. Consumed inputs,
 refusals, effects, and native correctness are outside this receipt.
 
-Next test the paper's checked anticipation condition in the loop-motion
-validator. The [existing checker](../core/tests/integration/loop_plans/ValidateMotion.lean)
-already rejects the guarded divider's concrete bypass and all other moved
-fallible candidates. Keep that policy. Add separate evidence for an
-exit bypass, a source-avoiding cycle, an intervening call with unproved
-completion, and an operand with a different reaching definition. Test a
-positive bounded all-path reach witness separately from a total operation:
-reaching a fallible operation is not permission to reorder its refusal.
-Use the checked CFG and verify the diagnostic classes against independently
-constructed controls before considering any optimizer change.
+The [bounded anticipation classifier](../core/tests/integration/loop_plans/ValidateMotion.lean)
+separates a terminal bypass, a source-avoiding cycle, a call without a
+completion argument and a redefined divide operand. An acyclic diamond
+with a shared suffix can establish all-path reach without authorizing
+the moved divide. A traversal that runs out of budget establishes neither.
+Keep the current placement restriction. Reopen it only for a concrete worker
+with an independent observation of the writes and refusals before the
+original instruction, not just a proof that the instruction will be reached.
 
 [RealCake](https://drops.dagstuhl.de/storage/00lipics/lipics-vol222-ecoop2022/LIPIcs.ECOOP.2022.1/LIPIcs.ECOOP.2022.1.pdf)
 is a different contract: tolerance against real-valued results, not strict IEEE

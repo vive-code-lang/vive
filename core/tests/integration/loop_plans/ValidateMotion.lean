@@ -81,24 +81,90 @@ private def atHeader (p : CheckedProc) (r : Region) : Env :=
   p.decl.slots.toArray.zipIdx.map fun (slot,i) =>
     if slot.ty == .word && p.occupiedAt r.header i then some (.affine i 1 0) else none
 
-/-- Refusals may stay at their original PC. A moved fallible operation must
-not run on a path bypassing its original site, and this pilot does not
-authorize reordering it even when the site is unavoidable. -/
-private def placementMove (p : CheckedProc) (anchor source : Nat) : Except String Unit := do
-  let some (.step op ..) := p.code[source]? | throw "unsupported initializer site"
-  if anchor == source || !op.canTakeFailure then return
-  let mut work := [anchor]
-  let mut seen : Std.HashSet Nat := {}
-  for _ in [:128] do
-    let pc :: rest := work | break
+private inductive Anticipation where
+  | originalSite | total | allPaths
+  | exitBypass | avoidingCycle | unknownCall | changedOperand | unsupported | budget
+
+private def Anticipation.label : Anticipation → String
+  | .originalSite => "original-site"
+  | .total => "total"
+  | .allPaths => "all-paths"
+  | .exitBypass => "exit-bypass"
+  | .avoidingCycle => "source-avoiding-cycle"
+  | .unknownCall => "unknown-call-completion"
+  | .changedOperand => "changed-operand-definition"
+  | .unsupported => "unsupported"
+  | .budget => "budget"
+
+private inductive Visit where
+  | enter (pc : Nat)
+  | leave (pc : Nat)
+
+/-- Follow the ordinary checked edges up to, but not through, the divide.
+Only jumps, comparisons and transparent word writes are modeled. A write
+to either input changes its reaching definition even if its value agrees.
+An active DFS ancestor witnesses a cycle; a completed suffix at a diamond
+does not. Calls need a completion argument, not just two continuations. -/
+private def anticipate (p : CheckedProc) (anchor source : Nat) (budget := 128) : Anticipation := Id.run do
+  let some (.step op ..) := p.code[source]? | return .unsupported
+  if anchor >= p.code.size then return .unsupported
+  if anchor == source then return .originalSite
+  if !op.canTakeFailure then return .total
+  let .divmod _ _ a b := op | return .unsupported
+  for arg in [a,b] do
+    if let .reg slot := arg then
+      unless p.occupiedAt anchor slot do return .unsupported
+  let mut work := [Visit.enter anchor]
+  let mut active : Std.HashSet Nat := {}
+  let mut complete : Std.HashSet Nat := {}
+  for _ in [:budget] do
+    let task :: rest := work | return .allPaths
     work := rest
-    if pc == source || seen.contains pc then continue
-    seen := seen.insert pc
-    let some ins := p.code[pc]? | throw "unavailable placement path"
-    let next := (SSA.successors ins).map Prod.fst
-    if next.isEmpty then throw s!"placement bypasses a checked refusal at {source}"
-    work := next ++ work
-  throw "unproved placement of a fallible operation"
+    match task with
+    | .leave pc =>
+      active := active.erase pc
+      complete := complete.insert pc
+    | .enter pc =>
+      if pc == source || complete.contains pc then continue
+      if active.contains pc then return .avoidingCycle
+      let some ins := p.code[pc]? | return .unsupported
+      match ins with
+      | .ret _ | .fault => return .exitBypass
+      | .step (.call ..) .. => return .unknownCall
+      | .step (.set dst _) .. | .step (.bin _ dst ..) .. =>
+        if a == .reg dst || b == .reg dst then return .changedOperand
+      | .jump _ | .step (.cmp ..) .. => pure ()
+      | _ => return .unsupported
+      active := active.insert pc
+      work := ins.successors.map Visit.enter ++ .leave pc :: work
+  return if work.isEmpty then .allPaths else .budget
+
+/-- Anticipation is diagnostic evidence, not permission to move a refusal.
+The selected plan must still pass the separate word availability/value checks. -/
+private def Anticipation.placement : Anticipation → Except String Unit
+  | .originalSite | .total => pure ()
+  | other => throw s!"unproved placement of a fallible or unsupported operation: {other.label}"
+
+private def placementMove (p : CheckedProc) (anchor source : Nat) : Except String Unit :=
+  (anticipate p anchor source).placement
+
+/-- Report what the validator found in each independently authored Core body;
+the host driver owns the expected class and authorization for each control. -/
+private def anticipationControls (program : Checked) : Except String Json := do
+  let mut rows := []
+  for name in ["div_guarded","div_cycle","div_call","div_changed","div_diamond","total_guarded"] do
+    let p ← program.entry name
+    let sites := p.code.toList.zipIdx.filterMap fun (ins,pc) =>
+      if ins matches .step (.divmod ..) .. | .step (.bin .xor ..) .. then some pc else none
+    let [source] := sites | throw s!"{name}: expected one candidate"
+    if source == 0 then throw s!"{name}: missing proposed move"
+    let row := fun (key : String) (anchor fuel : Nat) =>
+      let result := anticipate p anchor source fuel
+      (key, Json.mkObj [("class", toJson result.label), ("authorized", toJson result.placement.isOk)])
+    rows := row name 0 128 :: rows
+    if name == "div_guarded" then rows := row "same_site" source 128 :: rows
+    if name == "div_diamond" then rows := row "exhausted_diamond" 0 1 :: rows
+  return Json.mkObj rows
 
 private def reachable (edges : Array (List Nat)) (entry : Nat) : Std.HashSet Nat := Id.run do
   let mut work := [entry]
@@ -258,12 +324,7 @@ def main (args : List String) : IO Unit := do
   let symbol := "vive_motion_check"
   let program ← Vive.Compiler.load source
   let divProgram ← Vive.Compiler.load division
-  let guardProc ← IO.ofExcept (divProgram.entry "div_guarded")
-  let some divisionPC := guardProc.code.findIdx? (fun ins => ins matches .step (.divmod ..) ..) |
-    throw (IO.userError "missing checked division witness")
-  IO.ofExcept (placementMove guardProc divisionPC divisionPC)
-  expectError "speculative divide before bypass" "placement bypasses a checked refusal"
-    (placementMove guardProc 0 divisionPC)
+  let controls ← IO.ofExcept (anticipationControls divProgram)
   let (graph,_) ← IO.ofExcept (program.reachableNamed root)
   let tables := PreparedTables.forExports program false
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
@@ -286,12 +347,14 @@ def main (args : List String) : IO Unit := do
                 ("entry",toJson mode),("sites",toJson sites),("backedges",toJson edges)])
     let emit ← IO.ofExcept (prepareExports program [] (options := opts))
     let unit ← IO.ofExcept (emit root symbol .external)
-    let workerText ← IO.ofExcept (Native.WorkerBody.render selected
-      (if callable.fuseResultAdapter then some root else none) (Native.Scan.kernelDefinitions lower.toModule))
-    unless unit.unit.definitions == workerText ++ [callable.wrapper.code] do
+    let inlineRoot : Native.InlineRoot := ⟨root, if callable.fuseResultAdapter then .always else .host⟩
+    let workerText ← IO.ofExcept (Native.WorkerBody.render selected (some inlineRoot)
+      (Native.Scan.kernelDefinitions lower.toModule) [callable.wrapper.code]
+      (inlineWorkers := selected.requestedInlines {}))
+    unless unit.unit.definitions == workerText do
       throw (IO.userError "validated worker bodies differ from the exported ones")
     IO.FS.writeFile ((System.FilePath.mk output) / (if enabled then "on.c" else "off.c")) unit.code
   let req ← (← IO.getStdin).getLine
   let cases : List Case ← IO.ofExcept (Json.parse req >>= fromJson?)
   let observations ← IO.ofExcept (cases.mapM (reference program root))
-  IO.println (Json.mkObj [("plans",.arr plans),("reference",toJson observations)]).compress
+  IO.println (Json.mkObj [("anticipation",controls),("plans",.arr plans),("reference",toJson observations)]).compress

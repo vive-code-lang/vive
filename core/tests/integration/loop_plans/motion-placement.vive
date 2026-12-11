@@ -20,3 +20,66 @@ bypass:
 done:
   return ok
 end
+
+# One edge reaches the divide and another may spin forever without it.
+proc div_cycle in x:word y:word flag:word out?:word ok = out err =
+  locals rem:word
+spin:
+  eq flag 0 -> spin divide
+divide:
+  divmod out rem x y ?
+  return ok
+end
+
+private proc may_wait in flag:word ok = err =
+spin:
+  eq flag 0 -> spin done
+done:
+  return ok
+end
+
+# Both call continuations reach the divide, but the callee need not return.
+proc div_call in x:word y:word flag:word out?:word ok = out err =
+  locals rem:word
+  call may_wait flag -> divide divide
+divide:
+  divmod out rem x y ?
+  return ok
+end
+
+# No bypass here. Only the second branch changes a candidate operand.
+proc div_changed in x:word y:word flag:word out?:word ok = out err =
+  locals rem:word
+  eq flag 0 -> divide change
+change:
+  set y 0
+divide:
+  divmod out rem x y ?
+  return ok
+end
+
+# Both arms enter a shared suffix before the divide. Neither redefines x or y.
+proc div_diamond in x:word y:word flag:word out?:word ok = out err =
+  locals rem:word
+  eq flag 0 -> left right
+left:
+  set flag 7
+  jump joined
+right:
+  set flag 11
+joined:
+  add flag flag 1
+  divmod out rem x y ?
+  return ok
+end
+
+# A total candidate needs no all-path reach argument for refusal safety.
+proc total_guarded in x:word y:word out?:word ok = out err =
+  eq y 0 -> bypass combine
+combine:
+  xor out x y
+  return ok
+bypass:
+  set out 19
+  return ok
+end
