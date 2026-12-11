@@ -491,7 +491,9 @@ body, optionally followed by `?`. Write `within(x limits.high)?` or
 `within x limits.high ?`. A direct call can supply the whole returned
 value, as in `return next(x)?`, or the entire outcome test before an
 indented body, as in `if !try within x limits.high`.
-Each actual MUST be a direct formal place.
+Each actual MUST be a direct formal place. A local declaration in a
+nested private block can hide a formal. The local cannot supply that
+formal's type, and leaving the block restores the formal.
 In `valid(valid)?` only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any `edit`, `move` or
 `&` mode on an argument. Private inference does not

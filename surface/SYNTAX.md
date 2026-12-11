@@ -290,8 +290,9 @@ another input with a default.
 A fully typed public function can supply the same word types. At the
 outermost level of its body, write a direct call, return a call such as
 `return next(cfg.x)?`, or test its outcome with `if try within cfg.x cfg.high`.
-Use explicit private input types
-inside nested public scopes, where a local can shadow a formal place.
+Use explicit private input types inside nested public scopes. In a private
+caller, a formal can still supply its type inside a block until a local
+shadows it. To pass that local, declare the helper's input types.
 
 ## Read both exits of a procedure
 

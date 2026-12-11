@@ -88,7 +88,7 @@ pub fn probe(..arg:Bounds) -> word
             path.write_text(body.replace('n:word', 'n:u8'))
             self.assertNotEqual(self.check(path).returncode, 0)
 
-    def test_nested_place_cannot_supply_the_public_formals_type(self):
+    def test_nested_place_cannot_supply_a_formals_type(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'shadow.vive'
             body = """private fn valid(value)
@@ -103,6 +103,12 @@ pub fn probe(n:word) -> word
             self.assertNotEqual(self.check(path).returncode, 0)
             path.write_text(body.replace('fn valid(value)', 'fn valid(value:word)'))
             self.assertEqual(self.check(path).returncode, 0)
+            for binder in ('let n:u8 = 7', 'n side := 7 9'):
+                private = body.replace('pub fn probe', 'private fn relay').replace('let n:u8 = 7', binder)
+                path.write_text(private)
+                self.assertNotEqual(self.check(path).returncode, 0)
+                path.write_text(private.replace('    valid(n)?', '    guard n == 7\n  valid(n)?'))
+                self.assertEqual(self.check(path).returncode, 0)
 
     def test_explicit_default_and_holes_admit_same_seven_procedures(self):
         for name in ('explicit.vive', 'default.vive', 'type-holes.vive'):
