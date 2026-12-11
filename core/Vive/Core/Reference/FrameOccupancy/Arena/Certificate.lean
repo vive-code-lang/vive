@@ -24,13 +24,13 @@ private def verify (p : Checked) (names : List String) (d : Proc) (fs : Nat → 
     match ins with
     | .step (.destination op) y n =>
       if correct : Dest p.records d (fs pc) (fs y) (fs n) op then return ⟨correct⟩
-      throw s!"{d.name}:{pc}: incompatible destination, ticket or payload transfer"
+      throw "incompatible destination, ticket or payload transfer"
     | _ => throw "expected destination instruction"
   else
     let checked ← checkAt p names d fs pc ins
     if safe : safeAt p.records d (fs pc) ins then
       return ⟨by unfold Rule; split <;> first | contradiction | exact ⟨checked.down,safe⟩⟩
-    throw s!"{d.name}:{pc}: unproved ownership transfer"
+    throw "unproved ownership transfer"
 
 abbrev Body (source : Program) (p : Checked) (names : List String) (q : CheckedProc) (rows : Rows) :=
   CertifiedRows source p q rows fun facts pc ins =>

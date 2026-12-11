@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Cost.Specialization.Origins
 import ViveProofs.Cost.Worklist
+import Vive.Core.Result.Lists
 
 /-! The number of assignments at a call site is bounded by a product
     of cardinalities, one for each distinct source parameter used in
@@ -75,21 +76,11 @@ private theorem largest {xs : List Nat} (member : x ∈ xs) : x ≤ xs.foldr max
   | head => exact Nat.le_max_left ..
   | tail _ _ ih => exact Nat.le_trans ih (Nat.le_max_right ..)
 
-private theorem mapped {xs : List α} {f : α → Result β} {ys} (ok : xs.mapM f = .ok ys) : ys.length = xs.length := by
-  induction xs generalizing ys with
-  | nil => cases Except.ok.inj ok; rfl
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ok
-    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    obtain ⟨_,h,ok⟩ := Result.bind_ok ok
-    cases Except.ok.inj ok
-    simp [ih h]
-
 private theorem select_size {p : Checked} (ok : p.selectCallees xs = .ok ys) : ys.length = xs.length := by
   unfold Checked.selectCallees at ok
   split at ok
   · cases Except.ok.inj ok; rfl
-  · exact mapped ok
+  · exact Result.mapM_length ok
 
 def outbound (p : Checked) (n : String) :=
   (((p.findProc? n).bind (fun q => q.callSites.toOption)).getD []).length

@@ -84,8 +84,9 @@ abbrev annotation (s : Schema) (p : Parameter) := resolveType s.known p
 def slot (s : Schema) (p : Parameter) (vacant : Bool) : Source.Field :=
   let ty := s.annotation p
   let inferred := ty == "vacant" && p.name != anonymousResult
+  let mode := if !vacant && p.mode.isEmpty then .read else if p.mode == "val" then .value else .place
   .slot {name := p.name, type := if inferred then none else some ty,
-         live := !vacant && !inferred, byValue := p.mode == "val"}
+         live := !vacant && !inferred, mode}
 
 /-- Preserve the written formal order. Both exits inherit the live entry
     places unless the caller transfers one of them. -/
@@ -107,16 +108,13 @@ def readOnlyNames (inputs : List Parameter) : Std.HashSet String :=
   .ofList ((inputs.filter (·.mode.isEmpty)).map Parameter.name)
 
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
-  let ordinary := readOnlyNames s.inputs
-  let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
-    if ordinary.contains f.name then some i else none
   let logical : Source.LogicalCall := {
     inputPaths? := inputPaths? s.inputs
     edits := (s.inputs.filter (·.mode == "edit")).map Parameter.name
     consumed := s.taken.map Parameter.name
     defaults? := inputDefaults? s.declared
     success := s.outputs.map Parameter.name, failure := s.failure }
-  {frame with requiredReadOnly, logical := some logical}
+  {frame with logical := some logical}
 
 end Schema
 end Vive.Surface.Frame.Logical

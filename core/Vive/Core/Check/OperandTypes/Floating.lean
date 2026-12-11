@@ -37,7 +37,7 @@ theorem Matched.scalars (m : Matched d g) : Ensures (Typing.HasOperands g) (reso
   scalarCases (apply through m.floating; rintro ⟨i,p⟩ ⟨hi,ty⟩)
   all_goals typedReads m
     (OperandScope.float => apply through m.floating; rintro ⟨_,_⟩ ⟨_,_⟩)
-  all_goals apply operands
+  all_goals operandShape
   all_goals repeat' first | assumption | rfl | constructor
   exact Ne.symm (mt beq_iff_eq.mpr (by assumption))
 
@@ -46,7 +46,7 @@ theorem Matched.lane (m : Matched d g) : Ensures (Typing.HasOperands g) (resolve
   apply ensures_bind.mpr
   intro use _
   typedReads m
-  apply operands
+  operandShape
   all_goals repeat' first | assumption | rfl | constructor
 
 end Vive.Core.Check.OperandScope

@@ -29,68 +29,29 @@ private theorem retained (ok : Twins d) (plain : ¬d.locals.any (fun s => (eleme
   exact List.mem_map_of_mem (List.mem_append_right _ tail_)
 
 private theorem edit (done : editWorker n sourceName name d kind = .ok (v,r)) : Initial true v := by
-  simp only [editWorker,pure_bind] at done
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  cases kind <;> cases done <;> exact Initial.plain rfl rfl
+  obtain ⟨_,_,_,_,rfl⟩ := edit_installed done
+  exact Initial.plain rfl rfl
 
-private theorem add (ok : Initial true d) (run : atSource site (ValueInputs.addGenerated d names) = .ok q) :
-    Initial true q := by
-  have used := of_mapError run
-  cases ok with
-  | inl ok => exact .inl (generated used ok)
-  | inr exceptional =>
-    obtain ⟨⟨_,_⟩,_,used⟩ := bind_ok used
-    cases used
-    exact .inr exceptional
+private theorem add (inputs : BoundInputs d q) (ok : Initial true d) : Initial true q := by
+  cases inputs with
+  | same => exact ok
+  | copied run =>
+    cases ok with
+    | inl ok => exact .inl (generated run ok)
+    | inr exceptional =>
+      obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok run
+      cases done
+      exact .inr exceptional
 
-private theorem guard_ {c : Prop} [Decidable c] {next : Result α}
-    (done : (if c then Except.error reason else next) = .ok v) : ¬c ∧ next = .ok v := by
-  split at done <;> first | contradiction | exact ⟨by assumption,done⟩
-
-private theorem optional (flag : Bool) (a b : Proc) (first : Initial true a) (second : Initial true b) :
-    All true (if flag then [a,b] else []) := by
-  cases flag <;> simp [All,first,second]
-
-set_option maxHeartbeats 1200000 in
 private theorem group_registered (run : lowerProc records scope ids edits n pairs bound d = .ok group)
     (plain : Initial false d) : All true group.members := by
-  simp only [lowerProc,pure_bind] at run
-  obtain ⟨no,run⟩ := guard_ run
-  have keep (xs) : Initial true {d with args := xs ++ d.args.drop (children d).length} :=
-    plain.imp_left (fun h => retained h (by simp only [Bool.or_eq_true,not_or] at no; exact no.2) xs)
-  obtain ⟨_,_,run⟩ := bind_ok run
-  split at run
-  · obtain ⟨_,_,run⟩ := bind_ok run
-    cases run
-    simp only [All,Group.members,List.mem_singleton,forall_eq]
-    exact plain.promote
-  have run := (guard_ run).2
-  split at run <;> try contradiction
-  obtain ⟨spans,_,run⟩ := bind_ok run
-  obtain ⟨_,_,run⟩ := bind_ok run
-  split at run <;> try contradiction
-  obtain ⟨_,_,run⟩ := bind_ok run
-  obtain ⟨worker,hdr,run⟩ := bind_ok run
-  have first : Initial true worker := by
-    split at hdr
-    · apply add _ hdr
-      exact keep _
-    · cases hdr
-      exact keep _
-  obtain ⟨windows,_,run⟩ := bind_ok run
-  split at run
-  · cases run
-    simp only [All,Group.members,List.mem_singleton,forall_eq]
-    exact first
-  split at run <;> cases run
-  all_goals
-    simp only [All,Group.members,List.forall_mem_cons]
-    refine ⟨first,?_,?_⟩
-    · exact Initial.plain rfl rfl
-    first | refine ⟨Initial.plain rfl rfl,?_⟩ | skip
-    exact optional _ _ _ (Initial.plain rfl rfl) (Initial.plain rfl rfl)
+  cases group_origin run with
+  | ordinary _ _ => exact List.forall_mem_singleton.mpr plain.promote
+  | child f layout _ inputs =>
+    simp only [All,Group.members,List.forall_mem_cons,List.forall_mem_map]
+    have extend := add inputs
+    refine ⟨extend ?_,fun _ _ => Initial.plain rfl rfl⟩
+    exact plain.imp_left (fun h => retained h layout.locals (f.head n))
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : All false p.procs) : All true q.procs := by
   exact generation done (fun d hit => (input d hit).promote) (fun made => Initial.plain made.values made.staged)

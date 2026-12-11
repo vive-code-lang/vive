@@ -201,6 +201,12 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
     cli = [sys.executable, "-I", "-m", "vive"]
     call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
     assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
+    request = dict(operation="run", path=str(source), entry="choose", observationOnly=True)
+    lines = [json.dumps(dict(request, inputs=args)) for args in ([], [True, 34, 52])]
+    replies = subprocess.check_output([*cli, "serve"], input="\n".join(lines) + "\n", text=True)
+    bad, good = map(json.loads, replies.splitlines())
+    assert bad["error"]["diagnostic"]["code"] == "S_INPUT"
+    assert good["result"] == {"observation": {"status": "ok", "value": 34}}
     program = work / "choice"
     subprocess.run([*cli, "build", *call, "-o", program], check=True)
     assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
@@ -219,7 +225,7 @@ def check_std_import(work):
     fold = signature("std/fold.vive", "ViewFold", "templates")
     assert fold["calls"][0]["form"] == "instantiate"
     assert signature("std.search", "lower")["parameters"][0]["type"] == "Words"
-    assert signature("std/search.vive", "lower_bound")["parameters"][0]["type"] == "span"
+    assert signature("std/search", "lower_bound")["parameters"][0]["type"] == "span"
     info = signature(draft, "byte_lookup_rows")
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
@@ -228,7 +234,7 @@ def check_std_import(work):
     values = work / "values.vive"
     values.write_text("module values; import std.order as o; import std.bytes as b; "
                       "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
-    assert signature(values, "greatest")["success"][0]["type"] == "std.bytes.Count"
+    assert signature(values, "greatest")["success"][0]["type"] == "b.Count"
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", values], cwd=work, check=True)
 
     draft.write_text("""import std/byte_translate.vive

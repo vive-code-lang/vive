@@ -64,7 +64,7 @@ def main(argv):
 
 Checkout commands
   context FILE --entry NAME [--expand NAME] [--dependencies] [--format structured|source|auto]
-  build-lib | emit-core-exports | core-api | edit | request | serve
+  build-lib | emit-core-exports | core-api | edit
   opt | coverage | lsp
   docs | numeric | experiment | verify""")
         return

@@ -59,6 +59,36 @@ def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
   (shapes.integerFit (some source) (some target)).promotion?
 
+/-- A scalar receiver reads a shared integer reference through its
+    declared element type. Reference receivers keep the original loan. -/
+private def integerReferent? (ty : Core.Ty) : Option String := do
+  let .ref elem := ty | none
+  guard elem.intDomain?.isSome
+  return elem.spelling
+
+structure IntegerRead where
+  fit : IntegerFit
+  referent? : Option String := none
+
+def RecordShapes.integerRead (shapes : RecordShapes) (resolve : String → Option Core.Ty)
+    (source target : Option String) : IntegerRead := Id.run do
+  let fit := shapes.integerFit source target
+  if fit matches .checked then
+    if let some ty := (source.bind resolve).bind integerReferent? then
+      return ⟨shapes.integerFit (some ty) target, some ty⟩
+  return {fit}
+
+/-- A matching scalar already occupies the right place. An explicit
+    conversion is needed when the source domain exceeds the receiver. -/
+def IntegerRead.implicit (r : IntegerRead) : Bool :=
+  match r.fit with
+  | .identity => r.referent?.isSome
+  | .wider _ => true
+  | .checked => false
+
+def RecordShapes.convertsToWord (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
+  shapes.fixedInteger ty || ((resolve ty).bind integerReferent?).isSome
+
 /-- For a comparison against an in-domain literal, a total word promotion
     lets the test branch directly. Preserve contextual typing elsewhere. -/
 def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)

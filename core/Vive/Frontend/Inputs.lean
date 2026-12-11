@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SourceScope
 import Vive.Core.Syntax.RawProc
+import Vive.Source.Paths
 import Vive.Source.Procedure
 
 /-! Collect located declarations into their lexical module inventories
@@ -62,7 +63,7 @@ def nominalHead : List String → Bool
 
 def importItem (loc dep : String) : Result Item := do
   if let .ok lib := Vive.Std.Library.resolve dep then return .library lib
-  unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
+  unless Vive.Source.FileImport.isPath dep && (System.FilePath.mk dep).isRelative do
     throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
   return .skip
 

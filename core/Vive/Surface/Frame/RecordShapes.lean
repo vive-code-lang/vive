@@ -28,7 +28,7 @@ inductive RecordLayout where
   | host (name : String) (fields : ProductFields)
   | variant (cases : Std.HashMap String (List (String × String)))
   | indexed (kind element : String)
-  /-- A scalar or a parameter forwarding the entire type argument. -/
+  /-- An atomic type or a parameter forwarding the entire type argument. -/
   | atom (ty : Core.Ty)
   deriving Inhabited
 
@@ -199,7 +199,7 @@ private def RecordShapes.carrier? (shapes : RecordShapes) : Core.Ty → Option C
     let some i := shape.parameterIndex? | shape.aliasAtom
     let arg ← (args.attach)[i]?
     shapes.carrier? arg.val
-  | t => if t.isScalar || (t matches .var _) then some t else none
+  | t => if t.isScalar || (t matches .host .text | .var _) then some t else none
 decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
@@ -208,7 +208,7 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
   let head := ty.takeWhile (· != '<')
   guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
-  shapes.carrier? (← (Core.parseTy [] ty).toOption)
+  return ← (shapes.carrier? (← (Core.parseTy [] ty).toOption)).filter (·.isScalar)
 
 /-- A declared floating parameter has a scalar carrier at every instance.
     For other names, follow transparent aliases to a known scalar type. -/
@@ -243,8 +243,8 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
   let (_,_,words) := Source.recordModifiers words
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
-    if let some scalar := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
-      return shapes.insert alias {parameters := params, layout := .atom scalar}
+    if let some atom := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
+      return shapes.insert alias {parameters := params, layout := .atom atom}
     let .ok (target,args) := shapes.application rhs | return shapes
     if let some (kind,elem) := shapes.indexedApp? (target,args) then
       return shapes.insert alias {parameters := params, layout := .indexed kind elem}

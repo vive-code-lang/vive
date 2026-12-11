@@ -13,6 +13,11 @@ structure FreshSignature (d : Proc) : Prop where
   args : d.args.all (·.placeHome.isNone)
   locals : d.locals.all (·.placeHome.isNone)
   mapped : d.byteMap = none
+  leaf : d.nativeLeaf = none
+  private_ : d.isPrivate = true
+  method : d.isMethod = false
+  callback : d.callback = none
+  mode : d.foreignMode = .localCall
 
 private def moveWorker (packageName : String) (d : Proc) :=
   if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
@@ -37,7 +42,7 @@ theorem placed_shape (ns : String) (d : Proc) : placed ns d = {d with origin := 
 
 theorem generationWith {P : Proc → Prop} (done : lower p headers interfaces ns retain = .ok (q,ws,a,rs))
     (inputs : ∀ d ∈ p.procs, P d)
-    (kernel : ∀ {d}, FreshSignature d → d.nativeLeaf = none → d.isPrivate = true → P d)
+    (kernel : ∀ {d}, FreshSignature d → P d)
     (edited : ∀ {base scope n src name origin target d kind v r}, ProcedureScope.bind p.procs = .ok base →
       base.addImports (headers ++ interfaces.map (·.source)) = .ok scope → scope.resolve origin target = .ok d →
       editWorker n src name d kind = .ok (v,r) → P (placed ns v))
@@ -63,18 +68,19 @@ theorem generationWith {P : Proc → Prop} (done : lower p headers interfaces ns
       obtain ⟨_,_,_,_,_,selected,made⟩ := editTargets_produced added _ mem
       obtain ⟨_,selected⟩ := ProcedureScope.resolveCall_origin selected
       exact edited bind_ linked selected made
-    have builtin {d} (h : FreshSignature d) (leaf : d.nativeLeaf = none) (priv : d.isPrivate = true) : P (placed ns d) := by
+    have builtin {d} (h : FreshSignature d) : P (placed ns d) := by
       rw [placed_shape]
-      exact kernel ⟨h.values,h.staged,h.args,h.locals,h.mapped⟩ leaf priv
+      apply kernel
+      cases h; constructor <;> assumption
     cases done
     simp only [List.forall_mem_append,List.forall_mem_cons]
-    refine ⟨optionalHead _ _ _ (kernel ⟨rfl,rfl,rfl,rfl,rfl⟩ rfl rfl) ?_,workers⟩
+    refine ⟨optionalHead _ _ _ (kernel (by constructor <;> rfl)) ?_,workers⟩
     rw [placements,List.forall_mem_map]
     simp only [List.forall_mem_cons,List.forall_mem_append]
-    refine ⟨builtin ⟨rfl,rfl,rfl,rfl,rfl⟩ rfl rfl,?_,editors⟩
+    refine ⟨builtin (by constructor <;> rfl),?_,editors⟩
     split
     · simp only [List.mem_singleton,forall_eq]
-      exact builtin ⟨rfl,rfl,rfl,rfl,rfl⟩ rfl rfl
+      exact builtin (by constructor <;> rfl)
     · simp
   · cases done
     exact inputs
@@ -87,7 +93,7 @@ theorem generation {P : Proc → Prop} (done : lower p [] [] "" = .ok (q,ws,a,rs
     (grouped : ∀ {scope ids edits n pairs bound d group}, d ∈ p.procs →
       lowerProc p.records scope ids edits n pairs bound d = .ok group → ∀ q ∈ group.members, P q) :
     ∀ d ∈ q.procs, P d := by
-  refine generationWith done inputs (fun h _ _ => kernel h) ?_ grouped
+  refine generationWith done inputs kernel ?_ grouped
   intro base scope n src name origin target d kind v r bound extended found made
   cases Except.ok.inj (show Except.ok base = .ok scope from extended)
   exact edited bound ((ProcedureScope.bind_lexical bound).resolves found) made

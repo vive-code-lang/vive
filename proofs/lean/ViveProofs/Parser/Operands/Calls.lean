@@ -179,17 +179,19 @@ theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t :
   marked_using operand_iff
 
 def Actual (rule : Relation String) (s : Cursor) (x : Frame.FrameActual) (t : Cursor) :=
-  if s.logicalFrame && (token s 1).text == ":" then
-    Vive.Identifier.valid (token s).text ∧ x.label? = some (token s) ∧ Marked rule (advance (advance s)) (x.mode?,x.value) t
+  if s.logicalFrame && s.hasOperandLabel then
+    ∃ key u, OperandLabel s key u ∧ x.label? = some key.1 ∧ Marked rule u (x.mode?,x.value) t
   else x.label? = none ∧ Marked rule s (x.mode?,x.value) t
 
 theorem actual_using (root : ReadsRoot read rule) :
     Reads (Frame.frameActual read) s x t ↔ Actual rule s x t := by
   cases x
   unfold Frame.frameActual Actual
-  by_cases logical : s.logicalFrame = true <;> by_cases label : (token s 1).text = ":" <;>
-    simp [logical,label,reads_ite,fieldLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
-  all_goals try intro _
+  by_cases logical : s.logicalFrame = true <;> by_cases label : s.hasOperandLabel = true <;>
+    simp [logical,label,reads_ite,operandLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
+  · constructor
+    · rintro ⟨_,_,_,key,_,_,arg,rfl,rfl,at_⟩; exact ⟨_,_,_,key,at_.symm,arg⟩
+    · rintro ⟨_,_,_,key,at_,arg⟩; exact ⟨_,_,_,key,_,_,arg,rfl,rfl,at_.symm⟩
   all_goals
     constructor
     · rintro ⟨_,_,arg,rfl,rfl,at_⟩; exact ⟨at_.symm,arg⟩

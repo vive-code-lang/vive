@@ -42,12 +42,12 @@ private theorem below_models (p : Config) (desc : Describes p slots s)
 private theorem compared (p : Config) (desc : Describes p slots s) (fn : Cmp)
     (left : readArg slots a = .ok x) (right : readArg slots b = .ok y) :
     Models (p.compare fn a b (fn.eval x y)) p s slots := by
-  cases test : fn.eval x y <;> cases fn <;> try exact Models.keep desc
-  · apply below_models p desc right left
-    simp [IR.Cmp.eval,UInt64.le_iff_toNat_le] at test
-    omega
-  · apply below_models p desc left right
-    simpa [IR.Cmp.eval,UInt64.lt_iff_toNat_lt] using test
+  unfold Config.compare
+  split
+  · rename_i l h hit
+    obtain ⟨_,_,lo,hi,lt⟩ := Range.strict_reads left right hit
+    exact below_models p desc lo hi lt
+  · exact Models.keep desc
 
 private theorem run_models (p : Config) (distinct : p.slots.Nodup) (desc : Describes p slots s)
     (executed : runOp policy slots mem op = .ok out) :

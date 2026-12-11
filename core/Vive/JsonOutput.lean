@@ -1,31 +1,12 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.JsonOutput.Value
 import Std.Data.TreeMap.Basic
 
-/-! JSON output for the owning manifest and checked declaration projection. -/
+/-! Text rendering for checked compiler reports. -/
 namespace Vive.JsonOutput
 
-inductive Value where
-  | null | boolean (b : Bool) | number (n : Int) | string (s : String)
-  | array (items : List Value) | object (fields : List (String × Value))
-  deriving Inhabited
-
-export Value (object)
-
-class Encode (α : Type) where
-  encode : α → Value
-export Encode (encode)
-
-instance : Encode Value := ⟨id⟩
-instance : Encode String := ⟨.string⟩
-instance : Encode Nat := ⟨fun n => .number n⟩
-instance : Encode Int := ⟨.number⟩
-instance : Encode Bool := ⟨.boolean⟩
-instance [Encode α] : Encode (Option α) := ⟨fun x => x.elim .null encode⟩
-instance [Encode α] : Encode (List α) := ⟨fun xs => .array (xs.map encode)⟩
-instance [Encode α] : Encode (Array α) := ⟨fun xs => encode xs.toList⟩
-instance [Encode α] [Encode β] : Encode (α × β) := ⟨fun (a,b) => .array [encode a, encode b]⟩
-
-private def quoteString (s : String) : String :=
-  let escaped := s.foldl (init := "\"") fun out c =>
+private def appendQuoted (out s : String) : String :=
+  let escaped := s.foldl (init := out.push '"') fun out c =>
     if c == '"' || c == '\\' then (out.push '\\').push c
     else if c == '\n' then out ++ "\\n"
     else if c == '\x0d' then out ++ "\\r"
@@ -34,22 +15,36 @@ private def quoteString (s : String) : String :=
     else out.push c
   escaped.push '"'
 
-private partial def format (compact : Bool) : Value → Std.Format
+/-- Both renderers order keys alike and keep the last value of a repeated key. -/
+private def fields (xs : List (String × Value)) := (Std.TreeMap.ofList xs).toList.reverse
+
+private partial def format : Value → Std.Format
   | .null => "null"
   | .boolean b => toString b
   | .number n => toString n
-  | .string s => quoteString s
-  | .array xs => container "[" "]" (xs.map (format compact))
-  | .object xs => container "{" "}" <| (Std.TreeMap.ofList xs).toList.reverse.map fun (k,v) =>
-    let key := Std.Format.text (quoteString k ++ ":")
-    if compact then key ++ format compact v else .group (key ++ .line ++ format compact v)
+  | .string s => appendQuoted "" s
+  | .array xs => container "[" "]" (xs.map format)
+  | .object xs => container "{" "}" <| (fields xs).map fun (k,v) =>
+    .group (Std.Format.text (appendQuoted "" k ++ ":") ++ .line ++ format v)
 where
-  container (left right : String) (items : List Std.Format) : Std.Format :=
-    let sep := Std.Format.text ","
-    let body := Std.Format.joinSep items (if compact then sep else sep ++ .line)
-    if compact then .text left ++ body ++ .text right else Std.Format.bracket left body right
+  container (left right : String) (items : List Std.Format) :=
+    Std.Format.bracket left (Std.Format.joinSep items (Std.Format.text "," ++ .line)) right
 
-def Value.pretty (v : Value) := (format false v).pretty 80
-def Value.compress (v : Value) := (format true v).pretty
+@[specialize] private def appendItems (emit : String → α → String) (out : String) : List α → String
+  | [] => out
+  | first :: rest => rest.foldl (fun acc item => emit (acc.push ',') item) (emit out first)
+
+private partial def compact (out : String) : Value → String
+  | .null => out ++ "null"
+  | .boolean b => out ++ toString b
+  | .number n => out ++ toString n
+  | .string s => appendQuoted out s
+  | .array xs => (appendItems compact (out.push '[') xs).push ']'
+  | .object xs =>
+    let emit := fun acc (k,v) => compact ((appendQuoted acc k).push ':') v
+    (appendItems emit (out.push '{') (fields xs)).push '}'
+
+def Value.pretty (v : Value) := (format v).pretty 80
+def Value.compress (v : Value) := compact "" v
 
 end Vive.JsonOutput

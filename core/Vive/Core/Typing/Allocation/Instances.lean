@@ -12,7 +12,7 @@ private theorem unchanged_call (h : Dispatch.unchanged d previous ins) :
   rename_i op y z
   cases op <;> try rfl
   simp only [Dispatch.unchanged,Bool.and_eq_true,Option.isNone_iff_eq_none] at h
-  simp [calls,actualTypes,callTarget,Aliases.rename,h.1.1,h.1.2]
+  simp [calls,ProcInstance.ofCall_empty,callTarget,Aliases.rename,h.1.1,h.1.2]
 
 private theorem instruction_id (ins : Instr) : (ReadMap.mk id id).instruction ins = ins := by
   have slot : (ReadMap.mk id id).operand = fun _ => id := by funext r i; cases r <;> rfl

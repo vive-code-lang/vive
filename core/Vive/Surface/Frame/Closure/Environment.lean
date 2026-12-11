@@ -72,10 +72,9 @@ def header (e : Environment) (site : Source.Line) (name : String)
   let m := f.logical.get!
   let logical := {m with edits := rest m.edits, consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
-  let readonly := formals.zipIdx.filterMap fun (a,i) => if e.call.mode a == .read then some i else none
   let frame : Source.Signature := {
     entry := formals.map fun a => .slot {a with name := key a.name}
-    requiredReadOnly := readonly, logical := some logical
+    logical := some logical
     ok := {f.ok with fields := rest f.ok.fields}
     err := {f.err with fields := rest f.err.fields}}
   let param := fun (a : Source.Formal) =>
@@ -143,18 +142,16 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
 end Environment
 
 def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
-  let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
+  let fields := captures.map fun x => Source.Field.slot {
+    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else .place }
   let exit := fun (e : Source.Exit) (ok : Bool) =>
     let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
     let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
     if e.inheritEntry && retained.length == fields.length then e
     else ⟨false,e.tokens sig.entry ++ retained⟩
-  let readonly := captures.zipIdx.filterMap fun (x,i) =>
-    if x.mode == .read then some (sig.formals.length+i) else none
   let logical := sig.logical.map fun m => {m with
     edits := m.edits ++ (captures.filter (·.mode == .edit)).map (·.name)
     consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
-  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false,
-            requiredReadOnly := sig.requiredReadOnly ++ readonly, logical}
+  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 
 end Vive.Surface.Frame.Closure
