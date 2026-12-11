@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Snapshot.Visit
-import ViveProofs.Diagnostics.Captured.Binding
+import ViveProofs.Diagnostics.Captured.Scope
 
 /-! Canonical resolution, selected implementations and exact supplied text for every physical import closure. -/
 namespace ViveProofs.Diagnostics.Editor
