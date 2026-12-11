@@ -3209,7 +3209,8 @@ braced-provider = "extern", "c", [ provider-mode ], place-name, braced-signature
                   [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = ( lexical-head, frame-block | lexical-expression ), ";" ;
-lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":=" ), [ "move" ], "fn" ;
+lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":="
+                  | "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ) ), [ "move" ], "fn" ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
 lexical-expression = lexical-binding, ( braced-signature, "=", logical-body-results
                      | [ procedure-inputs ], "=>", logical-value ) ;
@@ -5760,6 +5761,15 @@ An indented declaration can start with `dynamic Name = Interface<Type>` and opti
 A local `f := fn(x:word) -> result:word { return x +% count; };` captures `count` at the function's declaration. `let f = fn ...` gives the same binding. An indented body or an expression body such as `f := fn => count` works too. Without a body, `x := fn`, `x:word := fn` and `let x = fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
 
 A stored `f:Transform<word> := fn { ... };` or `let f:Transform<word> = fn { ... };` constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A capture of a fragment's private local keeps its lexical identity and has a distinct environment field. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
+
+In a logical procedure, `using task:Read := fn { … };` declares a stored
+function and registers `using task` after construction. The variant
+`using on fail task:Read := fn { … };` registers cleanup only on refusal.
+The callable and its captures must permit disposal and remain live
+on every exit that runs the cleanup.
+Both forms allow `=` in place of `:=`. An indented function body belongs
+to the stored callable. Subsequent statements in the enclosing block
+can use the callable until its scope ends.
 
 #### Inspecting a checked declaration
 
