@@ -6,10 +6,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/scalar-reference-residents'
@@ -18,21 +17,8 @@ CORE = ROOT/'core/std/owned_hash_map.vive'
 LIBRARY = ROOT/'surface/std/hashmap.vive'
 
 
-class ScalarReferenceResidents(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-scalar-ref-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class ScalarReferenceResidents(ProviderTestCase):
+    provider_path = CORE
 
     @contextmanager
     def tree(self, treatment='candidate'):

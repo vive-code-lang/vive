@@ -8,7 +8,7 @@ import unittest
 from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
 import subprocess
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/stdlib/vector'
@@ -24,10 +24,7 @@ def edited(text, edits):
     return text
 
 
-class StandardVector(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class StandardVector(CoreTestCase):
     def test_public_library_preserves_vendored_contracts_and_bindings(self):
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))

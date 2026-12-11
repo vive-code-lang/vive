@@ -6,16 +6,13 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/record-payload-consumers'
 
 
-class RecordPayloadConsumers(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class RecordPayloadConsumers(CoreTestCase):
     def test_library_consumer_actors_preserve_exact_APIs_and_Core(self):
         apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:

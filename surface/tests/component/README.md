@@ -19,3 +19,7 @@ make test-surface-component PYTHON=.research-cache/dev/surface/bin/python
 ## Add a regression
 
 Keep source fixtures and independent expected results under the feature’s directory. Use the request client to exercise the real frontend and the common fixtures for shared providers and source transformations. Assert the observation the caller depends on, such as the diagnostic code and source location, provider selection or bytes after an edit. When the defect concerns emitted behavior, follow the component case through Core Reference and a native caller. Put validation of a previously saved report under `retained_evidence/`. [Frontend request helpers](../native.py) · [Shared fixtures](../fixtures/) · [Cross-layer runners](../cross_layer/README.md) · [Saved-report tests](../retained_evidence/)
+
+For a real provider, subclass [`CoreTestCase`](../fixtures/core.py). Pass the provider path and a temporary output directory to `self.provider(path, directory)`. It checks the provider with Core and loads its declaration snapshot for Surface. Use `self.core_admits(path)` to check an exported client. Keep expected APIs, diagnostics and outcomes in the client’s own test. [Worked example](test_resource_record_sites.py)
+
+If every test in the class uses the same provider, subclass `ProviderTestCase` and set `provider_path`. The class prepares `self.library` once, keeps generated files in `self.directory` and removes the directory after the last test. [Worked example](test_std_hashmap.py)

@@ -8,7 +8,7 @@ import unittest
 
 from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/record-match-sites'
@@ -28,10 +28,7 @@ def source(spec, folder):
     return text
 
 
-class ResourceRecordSites(unittest.TestCase):
-    core_admits = previous.UnchangedScalarMatch.core_admits
-    provider = previous.UnchangedScalarMatch.provider
-
+class ResourceRecordSites(CoreTestCase):
     def test_both_forms_keep_exact_scalar_API_and_checked_Core(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
@@ -55,7 +52,8 @@ class ResourceRecordSites(unittest.TestCase):
             path = ROOT / item['fixture']
             row = next(r for r in json.loads(path.read_text())['rows'] if r['id'] == item['id'])
             self.assertEqual(row['expected_code'], item['expected_code'])
-            row = dict(row, provider=row.get('provider', previous.COHORTS[0]['provider']))
+            if 'provider' not in row:
+                row['provider'] = json.loads(path.with_name('CASES.json').read_text())['provider']
             rows.append((row, path.parent))
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)

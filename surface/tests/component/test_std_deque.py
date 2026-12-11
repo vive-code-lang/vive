@@ -8,7 +8,7 @@ import unittest
 
 from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 LIBRARY = ROOT/'surface/std/deque.vive'
@@ -43,23 +43,14 @@ pub run(cap:d.Count,first:d.Value,second:d.Value)->Report {
 '''
 
 
-class StandardDeque(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
+class StandardDeque(ProviderTestCase):
+    provider_path = CORE
 
     @classmethod
     def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-std-deque-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
+        super().setUpClass()
         (cls.directory/'std').mkdir()
         shutil.copy2(LIBRARY, cls.directory/'std/deque.vive')
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
 
     def checked(self, source):
         return load(self.directory/'entry.vive', self.library, source=source)
