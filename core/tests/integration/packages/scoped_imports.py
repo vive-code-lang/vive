@@ -42,6 +42,8 @@ codes Plain
 codes Width
 imports Next echo
 pub signature Phantom
+family Example
+  expand Missing
 end
 pub signature Input x:word
 static codes Copy =
@@ -922,6 +924,24 @@ pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
     assert invoke(pkg, *run, "2")["result"] == 0
 
 
+def physical_import_qualifiers(work):
+    """Qualified package paths resolve locally and two targets cannot share an alias."""
+    pkg = package(work, "ports", "fn value(): word = 7\n")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="low"\ncore=["lib.vive"]\n'
+                       '[[module]]\nname="high"\ncore=["high.vive"]\n'
+                       '[[module]]\nname="reader"\ncore=["reader.vive"]\n')
+    (pkg / "high.vive").write_text("fn value(): word = 42\n")
+    caller = pkg / "reader.vive"
+    body = "fn get(): word = p.value()?\n"
+    caller.write_text("import ports.low as p\n" + body)
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
+    (pkg / "disk.vive").write_text("module disk; pub fn value(): word { return 17; }")
+    for target in ("low", "disk.vive"):
+        caller.write_text(f"import {target} as p\nimport high as p\n" + body)
+        invoke(pkg, error="ambiguous import qualifier 'p'")
+
+
 def logical_ambiguity(work):
     source = "module m; pub f(x:Bool)->Bool { return x; }"
     package(work, "one", source, module="m")
@@ -1062,6 +1082,7 @@ if __name__ == "__main__":
         conversion_input(Path(d))
         scope(Path(d))
         shared_numeric_predicate(Path(d))
+        physical_import_qualifiers(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))
         open_receiver(Path(d))

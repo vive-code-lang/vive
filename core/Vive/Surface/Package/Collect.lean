@@ -49,9 +49,8 @@ def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedM
   return ⟨source,isolated,← Elaboration.checkScheme path isolated d⟩
 
 def Interface.collectImport (path : String) (m : Interface) (i : ImportDecl) : Result Interface := do
-  if let some prior := m.imports[i.alias.text]? then
-    if prior != i.path.text then failAt path i.alias.toSite "S_IMPORT" s!"ambiguous shared type qualifier {i.alias.text}"
-  return {m with imports := m.imports.insert i.alias.text i.path.text}
+  let imports ← bindImport path i.alias.toSite m.imports i.alias.text i.path.text
+  return {m with imports}
 
 /-- Numeric declarations in the same unit share a lazily indexed document. -/
 def Interface.collectDeclaration (source : ParsedModule) (path : String) (body : Bool) (sourceText : String)

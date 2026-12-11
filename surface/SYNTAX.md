@@ -196,6 +196,11 @@ count, a byte and a word on refusal. Each failure name denotes its own
 place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
 after a type annotation.
 
+Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
+is required. Both words default to one. A type, default, field selection
+or signature splice ends an input group. Keep a comma to end an untyped
+group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
+
 ### Give success results a default
 
 Put related results in the final group of the signature. For example,
@@ -452,6 +457,10 @@ To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible
 procedure, put the overrides immediately after `..` in declaration
 order. You can rename an output on either exit the same way.
+When you supply the entire frame, you can omit `..` and name the
+trailing places. For `fn read(x:word) -> value:word ! code:word`,
+`if try read(x, value: n, code: reason)` binds `n` on success and
+`reason` on refusal.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
@@ -537,6 +546,10 @@ In `install`, the slot type supplies `Counts`. A place later in the
 argument list or a typed result can supply the type too. Calls still
 evaluate their inputs from left to right. If a later expression refuses,
 the caller disposes of a fresh owner that has yet to transfer.
+
+When you specify type arguments, give the complete list in declaration
+order. For example, `map_init<word,word>(n)?` supplies both `K` and `V`.
+If the count is wrong, the diagnostic shows the expected parameter list.
 
 A consuming parameter can take a literal, an arithmetic result or
 an indexed read directly. Passing `rows[i]` reads a copy and transfers
@@ -929,9 +942,17 @@ variant Token = End | Letter byte:u8
 
 fn letter(n:word): Token
   return Letter(n)?
+
+fn code(take token:Token): word
+  match token
+    End => return 256
+    Letter(..) => return word(byte)
 ```
 
 `letter(255)` produces `Letter(255)`. `letter(256)` refuses.
+In a match, `Letter(..)` binds `byte` by its declared name for this arm.
+For a larger case, `Data(first, .., last)` renames the two ends and
+keeps the declared names in between.
 
 ### Borrow or copy record fields
 
@@ -1835,7 +1856,9 @@ Use a named row to read one of its columns. For example,
 `::Scan.cost`. Opening the members with `codes: IOAction::*` also
 allows `Scan.cost`. For a computed row, write `IOAction.cost[index]`.
 The index is evaluated once. A local place called `IOAction` takes
-precedence. You can still name the generated table `IOAction_cost`.
+precedence. The qualified member `IOAction::Scan.cost` always reads
+the declared cost. To index a local place called `IOAction_cost`, write
+`IOAction_cost[IOAction::Scan]`.
 
 `Poll` and `Check` take the default mode and have distinct row
 numbers 0 and 1. `Scan` overrides `mode` in its declared position.
@@ -2318,6 +2341,8 @@ See the [signed samples and byte flags](../core/tests/integration/packages/recor
 Use `==` or `!=` on two byte ranges, including quoted byte literals.
 For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
+To measure a literal or take its suffix, count decoded bytes.
+`"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
 
 You can also compare typed integer windows. For example,
 use one function for different element widths.

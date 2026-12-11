@@ -31,7 +31,7 @@ private structure Member where
 /-- A selector identifies the source declaration even when another file
     defines a private procedure with the same name. -/
 private def members (i : Input) (labels : Std.HashMap String String) :
-    Except String (Std.HashMap String Member) := do
+    Except String (Std.HashMap String Member × Std.HashMap String String) := do
   let mut names : Std.HashMap String String := {}
   for q in i.checked.procs do
     let p := q.decl
@@ -44,7 +44,7 @@ private def members (i : Input) (labels : Std.HashMap String String) :
     let edges ← q.callSites
     let calls := edges.map fun (target,_) => names.get! target
     out := out.insert (names.get! q.decl.name) ⟨q.decl,(Std.HashSet.ofList calls).toArray.qsort⟩
-  return out
+  return (out,names)
 
 private structure FrameSources where
   labels : Std.HashMap String String
@@ -80,20 +80,24 @@ private def frameRow (s : FrameSources) (m : Member) (name : String) (selected :
 
 /-- A mixed module can also contain value functions. Their nominal contracts
     and template instances still belong to the value checker. -/
-def frameEntry (i : Input) (entry : String) : Bool :=
+def frameEntry (i : Input) (scope : Frame.Callables) (entry : String) : Bool :=
   match i.files.frames[i.root.file.get!]? with
   | none => true
-  | some m => entry.contains ':' || m.unit.declarations.any fun d =>
-      m.bodies.contains (d.header.number,d.header.column) &&
-        d.procedure.any (fun f => Source.Targets.name f.name == entry)
+  | some m => entry.contains ':' || (scope.find? entry).any fun c =>
+      c.modulePath != i.root.file || m.bodies.contains (c.origin.number,c.origin.column)
 
-def frameContext (i : Input) (files : CapturedSources) (entry : String) (expand : Array String)
-    (dependencies : Bool) : Except String Json := do
+def frameContext (i : Input) (scope : Frame.Callables) (files : CapturedSources)
+    (entry : String) (expand : Array String) (dependencies : Bool) : Except String Json := do
   let labels := Std.HashMap.ofList (files.capture.logicalFiles.toList.reverse.map fun (name,path) => (path,name))
-  let table ← members i labels
+  let (table,selectors) ← members i labels
+  let aliases := i.files.names[i.root.file.get!]?.map (·.procedures) |>.getD {}
+  let selector := fun name =>
+    if table.contains name || !scope.contains name then name
+    else selectors.getD (aliases.getD name name) name
+  let entry := selector entry
   let mut bodies : Std.HashSet String := {}
   let mut visible : Std.HashSet String := {}
-  let mut queue := entry :: expand.toList
+  let mut queue := entry :: (expand.toList.map selector)
   while !queue.isEmpty do
     let name := queue.head!
     queue := queue.tail
@@ -103,7 +107,7 @@ def frameContext (i : Input) (files : CapturedSources) (entry : String) (expand 
     visible := (visible.insert name).insertMany m.calls
     if dependencies then queue := m.calls.toList ++ queue
   let scopes := Std.HashMap.ofList <| i.files.texts.map fun (path,_) =>
-    (path,Thunk.mk fun _ => i.files.callScope path)
+    (path,Thunk.mk fun _ => if some path == i.root.file then .ok scope else i.files.callScope path)
   let documents := files.texts.map fun path src => Thunk.mk fun _ => frameDocument path src
   let ctx : FrameSources := ⟨labels,scopes,documents⟩
   let rows ← visible.toList.mapM fun name => do

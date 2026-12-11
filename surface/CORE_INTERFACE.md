@@ -42,6 +42,8 @@ A logical header [builds its typed frame](../core/Vive/Surface/Frame/Logical/Sch
 
 Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
 
+An emitted `codes` declaration keeps its source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
+
 For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
@@ -101,6 +103,15 @@ can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
 ## Direct runtime scalar export
 
 A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
+
+With a Core provider, choose an export name outside its public procedures.
+If the provider exports `surface_export`, pass another name with `--export-name`.
+The default name and generated helpers cannot overlap public procedures imported
+into the unit. A saved interface reserves each public name even if Surface
+cannot read its signature. You can still select another procedure.
+
+Fixed-input execution generates `main`. If an imported provider already exports
+`main`, rename that procedure or declare it `private` in the provider.
 
 For the triangle example the default C pointer interface has this shape. [Source declaration](spec/examples/sum.vive)
 

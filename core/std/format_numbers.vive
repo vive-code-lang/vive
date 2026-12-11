@@ -5,7 +5,7 @@ imports ascii_digits
 family FormatNumbers Sink
   static for method size in [decimal 20, hex 16]
     fn method edit dst:Sink value:word
-      let digits:u8[size] = ..0
+      digits:u8[size] := ..0
       first = ascii_{method}_suffix(digits value)?
       suffix := digits[first..size]
       dst.append(suffix)?
