@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.State
-import Vive.C.Scalar.Parser
-import Vive.C.Scalar.Function
 
 /-!
 # Calls between scalar workers
@@ -15,76 +13,6 @@ cell in the callee frame for the duration of the call and restore it
 to its address on either return.
 -/
 namespace Vive.C.Scalar
-
-structure Actual where
-  place : Place
-  pointer : Bool
-  deriving DecidableEq, Repr
-
-structure Invocation (A : Type := Actual) where
-  symbol : String
-  args : List A
-  yes : String
-  no : String
-  deriving DecidableEq, Repr
-
-def Invocation.exit (site : Invocation A) (ok : Bool) := if ok then site.yes else site.no
-
-namespace Parser
-
-def actual (ts : Tokens) : Option (Actual × Tokens) := do
-  let (pointer,rest) := match ts with
-    | .symbol "&" :: rest => (true,rest)
-    | ts => (false,ts)
-  let (.outer p,tail) ← object {} rest | none
-  return (⟨p,pointer⟩,tail)
-
-/-- Address of a scalar compound literal initialized by a variable
-    load. The separate temporary has the indicated integer carrier. -/
-def wordTemporary (ts : Tokens) : Option (CType × Place × Tokens) := do
-  let .name "vv_arg_address" :: .symbol "(" :: .name "VV_LITERAL" :: .symbol "(" :: .name ty :: .symbol ")" :: .symbol "{" :: ts := ts | none
-  let carrier ← match ty with
-    | "uint32_t" => some CType.u32
-    | "uint64_t" => some CType.u64
-    | _ => none
-  let (.load (.outer p), .symbol "}" :: .symbol ")" :: tail) ← operand {} ts | none
-  return (carrier,p,tail)
-
-def callHeadWith {α : Type} (read : TokenReader α) : Tokens → Option (String × List α × Tokens)
-  | .name symbol :: .symbol "(" :: ts => do
-    guard (Lexer.identifier symbol)
-    let (args,rest) ← TokenReader.arguments read ts
-    return (symbol,args,rest)
-  | _ => none
-
-def invocationWith {α : Type} (read : TokenReader α) : Tokens → Option (Invocation α × Tokens)
-  | .name "if" :: .symbol "(" :: ts => do
-    let (sym,args,.symbol ")" :: rest) ← callHeadWith read ts | none
-    let (yes,rest) ← jump rest
-    let (no,rest) ← jump rest
-    return (⟨sym,args,yes,no⟩,rest)
-  | ts => do
-    let (sym,args,.symbol ";" :: rest) ← callHeadWith read ts | none
-    let (label,rest) ← jump rest
-    return (⟨sym,args,label,label⟩,rest)
-
-/-- Read all three destinations of a signed worker reply. Both tests
-    must use the result of the same call. Zero takes the last jump. -/
-def signedJumps (status : String) (ts : Tokens) : Option (String × String × String × Tokens) := do
-  let (yes,ts) ← test ">" ts
-  let (fault,ts) ← test "<" ts
-  let (no,ts) ← jump ts
-  return (yes,no,fault,ts)
-where
-  test (op : String) : Tokens → Option (String × Tokens)
-    | .name "if" :: .symbol "(" :: .name id :: .symbol cmp :: .number 0 :: .symbol ")" :: ts =>
-      if id == status && cmp == op then jump ts else none
-    | _ => none
-
-def callHead := callHeadWith actual
-def invocation := invocationWith actual
-
-end Parser
 
 /-- C evaluates a value argument and applies the parameter conversion.
     A pointer argument transfers an object with its existing contents.

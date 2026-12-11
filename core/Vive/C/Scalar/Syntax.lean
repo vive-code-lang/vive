@@ -77,4 +77,18 @@ structure Fragment where
   next : String
   deriving DecidableEq, Repr
 
+structure Actual where
+  place : Place
+  pointer : Bool
+  deriving DecidableEq, Repr
+
+structure Invocation (A : Type := Actual) where
+  symbol : String
+  args : List A
+  yes : String
+  no : String
+  deriving DecidableEq, Repr
+
+def Invocation.exit (site : Invocation A) (ok : Bool) := if ok then site.yes else site.no
+
 end Vive.C.Scalar
