@@ -19,7 +19,7 @@ def play (p : Checked) (i fuel : Nat) (t : Task) (w : World) (cfg : RunOptions) 
 def playWith (admitted : Bool) (pick : Nat → Nat) (p : Checked) (i fuel : Nat) (t : Task) (w : World) (cfg : RunOptions) :=
   Schedule.run p cfg (policy cfg admitted) t w ((List.range' i fuel).map pick)
 
-private theorem move (pick : Nat → Nat) (same : restrict (selected w.memory (pick i) t) c = restrict (selected w.memory (pick i) t) d) :
+private theorem move (pick : Nat → Nat) (same : (selected w.memory (pick i) t).read c = (selected w.memory (pick i) t).read d) :
     playWith admitted pick p i (n+1) t w c = (Scheduler.step p d (policy d admitted) (pick i) w t >>= fun u => playWith admitted pick p (i+1) n u.1 u.2 c) := by
   unfold playWith
   rw [List.range'_succ,List.map_cons,Schedule.run,step_same same]

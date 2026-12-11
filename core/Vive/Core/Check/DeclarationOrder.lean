@@ -24,6 +24,13 @@ def fieldInstances (records : String → Option Record) (caller : String) (edges
   t.foldNamed (fun es name args =>
     TypeGrowth.add es caller name (((records name).map Record.params).getD []) args) edges
 
+private def recordGrowthError (names : String → Option Record) (e : TypeGrowth.Edge) : String := Id.run do
+  let detail := TypeGrowth.why e
+  let some r := names e.src.1 | return detail
+  let some field := r.fields.find? fun f => (fieldInstances names r.name [] f.ty).contains e | return detail
+  let issue := s!"{detail} in field '{r.name}.{field.name}'"
+  return field.location.elim issue fun loc => s!"{loc}: {issue}"
+
 private def grouped (rank : Array Nat) (rows : List (Record × Nat)) (levels : Array (List Record)) :=
   (rows.foldl (fun levels (r,i) => levels.modify rank[i]! (r :: ·)) levels).toList.flatMap List.reverse
 
@@ -85,7 +92,7 @@ def orderRecords (records : List Record) (names : String → Option Record) : Re
     let rank ← Inline.levels records
     let edges := records.foldl (fun acc r =>
       r.fields.foldl (fun acc f => fieldInstances names r.name acc f.ty) acc) []
-    TypeGrowth.check edges
+    TypeGrowth.check edges (recordGrowthError names)
     pure rank
   return byLevel records rank
 

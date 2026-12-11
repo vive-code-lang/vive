@@ -11,13 +11,13 @@ structure Returned (b : Case) (q : CheckedProc) (start : Given b → Point) (tag
   path : Trace b q start
   exit_ : q.code[path.pc]? = some (.ret tag)
   memory : path.memory = out
-  fields : path.slots.toList.take args.size = args.toList
+  fields : Prefix args path.slots
 
 def Trace.returned? (path : Trace b q start) (tag : Bool) (args : Frame) (out : Nat) :
     Option (Returned b q start tag args out) :=
   match found : q.code[path.pc]? with
   | some (.ret ok) =>
-    if h : ok = tag ∧ path.memory = out ∧ path.slots.toList.take args.size = args.toList then
+    if h : ok = tag ∧ path.memory = out ∧ Prefix args path.slots then
       some ⟨path,by rw [found,h.1],h.2.1,h.2.2⟩
     else none
   | _ => none
@@ -27,8 +27,7 @@ variable {b : Case} {start : Given b → Point} (r : Returned b q start tag args
 
 def slots := u.env.slots r.path.slots
 
-theorem outputs : Prefix (u.env.slots args) (r.slots u) := by
-  simp [Prefix,slots,Adapter.Env.slots,←List.map_take,r.fields]
+theorem outputs : Prefix (u.env.slots args) (r.slots u) := u.env.prefix r.fields
 
 theorem execution :
     Provider.Execution g u.x.policy oracle ((start u).frame q) [] (start u).mem host result final k ↔

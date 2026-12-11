@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ReferenceFacts
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.Reference.FrameOccupancy.Projections
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -202,10 +203,8 @@ theorem Matches.put (h : Matches records args a s) (i : Nat) (observed : Fact.Ho
   split <;> try exact old
   split <;> first | exact observed | trivial
 
-theorem source_slot (read : liveAt s i = .ok v) : s[i]! = some v := by
-  rw [CallInventory.value_eq_join]
-  unfold liveAt at read
-  split at read <;> cases read; assumption
+theorem source_slot (read : liveAt s i = .ok v) : s[i]! = some v :=
+  liveAt_iff.mp read
 
 theorem place_read (read : readPlace s i path = .ok v) :
     ∃ root, s[i]! = some root ∧ Projection root (.reference v) := by

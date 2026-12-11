@@ -14,8 +14,9 @@ open Vive.Frontend
 
 def Formals (d : Proc) := ∀ slot ∈ d.args, Ranged slot.ty
 
-private theorem argument (h : Templates s) (made : Vive.Frontend.Header.argument s.resolve ps loc signature edits x = .ok slot) :
+private theorem argument (h : Templates s) (made : Vive.Frontend.Header.argument s.resolve ps loc signature x = .ok slot) :
     Ranged slot.ty := by
+  obtain ⟨_,_,made⟩ := bind_ok made
   obtain ⟨_,type_,eq⟩ := bind_ok made
   cases eq
   obtain ⟨⟨_,_⟩,_,type_⟩ := bind_ok type_

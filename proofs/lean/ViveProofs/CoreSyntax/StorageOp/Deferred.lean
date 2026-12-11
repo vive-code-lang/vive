@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.StorageOp.Matcher
+import ViveProofs.CoreSyntax.StorageOp.Cases
 import ViveProofs.CoreSyntax.StorageOp.Container
 import ViveProofs.CoreSyntax.SystemOp.Command
 
@@ -23,9 +23,6 @@ theorem Deferred.direct (h : Deferred k) : Direct k := by
   have word : ∀ k ∈ wordTags, Direct k := by decide
   have key : ∀ k ∈ keyTags, Direct k := by decide
   exact h.elim Container.direct (fun t => t.elim (word _) (key _))
-
-/-- Expose the selected reader and then its token matcher. -/
-macro "expose_reader" : conv => `(conv| (unfold_head; zeta; unfold_head))
 
 theorem readWord (w : k ∈ wordTags) :
     resolveOp p s (k::args) = resolveWordOp s (k::args) := by

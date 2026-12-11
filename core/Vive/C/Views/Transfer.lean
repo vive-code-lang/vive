@@ -87,13 +87,17 @@ def conditions (op : Operands) : Option Expr → Option Checks
   | some test =>
     if op.fits = some test then some ⟨.omitted,true⟩ else (extent op test).map (⟨·,false⟩)
 
-/-- Consume exactly one byte transfer, leaving subsequent worker tokens. -/
-def parse (ts : Tokens) : Option (Transfer × Tokens) := do
+/-- Give a worker its exact guard and the transfer checked against that guard. -/
+def parseWith (make : Option Expr → Transfer → α) (ts : Tokens) : Option (α × Tokens) := do
   let (guard,ts) ← preamble ts
   let (op,ts) ← operands ts
   let (success,rest) ← jump ts
-  let checks ← conditions op (guard.map Prod.fst)
-  return (⟨op,checks,success,guard.map Prod.snd⟩,rest)
+  let test := guard.map Prod.fst
+  let checks ← conditions op test
+  return (make test ⟨op,checks,success,guard.map Prod.snd⟩,rest)
+
+def parse (ts : Tokens) : Option (Transfer × Tokens) :=
+  parseWith (fun _ t => t) ts
 
 /-- Read a complete transfer without any trailing statement. -/
 def read (text : String) : Option Transfer := do

@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Buffer.Meaning
 import ViveProofs.CoreSyntax.StorageOp.Cases
-import ViveProofs.CoreSyntax.StorageOp.Deferred
 
 /-! Exact success of the production buffer resolver. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Buffer
-open Vive.Core.Check (resolveBufferOp malformedInstruction)
+open Vive.Core.Check (resolveBufferOp)
 open SystemOp (typed_iff word_iff)
 open Header (bind_iff)
 open Args (one two three four)
@@ -26,11 +25,7 @@ private theorem from_cell_iff : resolveBufferOp s ["buffer.from_cell",dst,src] =
 theorem resolve_iff : resolveBufferOp s ws = .ok op ↔ Meaning s ws op := by
   rcases ws with _ | ⟨key,t⟩
   · change (Except.error (_ : String) = .ok op) ↔ False; simp
-  conv in (resolveBufferOp _ _) => delta resolveBufferOp; zeta; unfold_head
-  conv => rhs; delta Meaning; zeta; unfold_head
-  dsimp only
-  repeat' (apply Cases.tag <;> intro c <;> try subst key)
-  all_goals repeat' (apply Cases.args <;> try (intro hd rest))
+  select_cases key
   all_goals try { change (Except.error (_ : String) = .ok op) ↔ False; simp }
   all_goals try exact from_cell_iff
   all_goals try simp only [one,two,three,four,Visible,Input,←accessible,transfer_iff (kind:=id)]

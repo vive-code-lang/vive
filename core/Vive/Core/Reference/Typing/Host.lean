@@ -195,7 +195,7 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     rw [window_layout shape.1]
     constructor
     dsimp only
-    rw [(ByteView.window_within formed).1]
+    rw [(ByteView.window_within formed).region]
     exact valid
   case project =>
     obtain ⟨_, held, next⟩ := Result.bind_ok ran

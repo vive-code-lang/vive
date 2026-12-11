@@ -60,9 +60,11 @@ theorem refined (h : Holds i tags s) (valid : Holds i all t)
     (ran : Action.Agrees i s ok t (action i op))
     (keep : CallFrame.keeps {} i ok op → t[i]? = s[i]?) :
     ∃ mask, refine i all tags op ok = some mask ∧ Holds i mask t := by
-  have after {mask} (m : Holds i mask s) : Holds i (if CallFrame.keeps {} i ok op then mask else all) t := by
+  have after {mask} (m : Holds i mask s) :
+      Holds i (if mask != all && CallFrame.keeps {} i ok op then mask else all) t := by
     split
-    · exact copied (keep (by assumption)) m
+    · rename_i held
+      exact copied (keep (Bool.and_eq_true_iff.mp held).2) m
     · exact valid
   cases act : action i op <;> rw [act] at ran
   case write n => exact ⟨_,by rw [refine,act],ran⟩

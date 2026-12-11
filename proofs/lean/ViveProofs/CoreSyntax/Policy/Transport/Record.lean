@@ -1,10 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Policy.Transport.Resolution
+import Vive.Core.Check.Elaboration.Builder
+import Vive.Source.Call
+import Std.Data.TreeMap.Lemmas
 
 /-! An instruction and the plan for the same position form a
     single record. New calls start beyond the existing records. -/
 namespace ViveProofs.CoreSyntax.Policy.Transport
 open Vive.Core Check Elaboration
+
+def metadata (line : Line) := {line with content := .text []}
+
+open Vive.Source (Invocation)
+
+def sent (from_ : Invocation) (operands : Option (List String)) (cleanup : Bool) : Invocation :=
+  {from_ with binding := {from_.binding with operands},edge := if cleanup then from_.edge.insertOnSuccess else from_.edge}
+
+/-- Operand preparation can replace actuals and insert a success
+    cleanup. The request keeps its target and grant selectors. -/
+structure Written (source row : Line) (edge : Check.Continuation) : Prop where
+  notes : metadata row = metadata source
+  payload : ∃ request actuals cleanup, source.content.call? = .ok (some request) ∧
+    row.content = .invoke (sent request actuals cleanup) ∧ edge = (sent request actuals cleanup).edge
 
 abbrev Table := Std.TreeMap Nat (Op × Continuation)
 abbrev Stream := Array Line × Table

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Native.PackedLanes.Expressions
 import Vive.Core.Native.LaneSchedule
 import Vive.Core.Native.Floating
@@ -163,9 +164,9 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   let facts := plan.castFacts
   let early? := plan.conversionPreflight? used frame.writes
   let checks := if early?.isSome || direct && !foldsWord then none else some (plan.body.nonfiniteChecks used)
-  let wideChecks := Thunk.mk fun _ => plan.body.nonfiniteChecks used .binary64
+  let wideChecks := deferredIndex fun _ => plan.body.nonfiniteChecks used .binary64
   let shared := (checks.map (sharedExponents plan.body used)).getD {}
-  let records := Thunk.mk fun _ => (plan.body.recordReads used).filterMap fun stream reads => do
+  let records := deferredIndex fun _ => (plan.body.recordReads used).filterMap fun stream reads => do
     guard (reads.complete stream)
     return (reads.first, PackedTranspose.firstBlock stream.fields lanes reads.little reads.big)
   let inputs := LaneInputs.bind frame "packed_env" share

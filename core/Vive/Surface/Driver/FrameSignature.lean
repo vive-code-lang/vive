@@ -46,9 +46,8 @@ private def slot (paths : Paths) (f : Source.Formal) :=
 private def entryText (paths : Paths) (physical : Bool) : Source.Field → String
   | .slot f =>
     let (name,ty) := slot paths f
-    let mode := if f.byValue then "val " else if physical && f.mode == .read then "read " else ""
-    mode ++ name ++
-      (if f.live then "" else "?") ++ (if f.type.isSome then ":" ++ ty else "")
+    let place := name ++ (if f.live then "" else "?") ++ (if f.type.isSome then ":" ++ ty else "")
+    if physical || f.byValue then " ".intercalate (f.mode.words place) else place
   | .group n | .capability n => n
 
 private def exitText (paths : Paths) (token : String) : String :=
@@ -86,7 +85,7 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
   if c.frame.logical.isNone then return c
   let d := if target.contains '<' then (scope.find? (Source.Targets.name target)).getD c else c
   let .ok aliases := scope.aliasScope.elim (pure {}) (·.get) | return c
-  let .ok args := d.frame.formals.mapM (Frontend.Header.argument aliases.resolve d.typeParams "" d.frame {}) | return c
+  let .ok args := Frontend.Header.arguments aliases.resolve d.typeParams "" d.frame | return c
   let inferred := inferredLoanTypes c.frame (Frontend.Header.resultOrigins d.frame args)
   if inferred.isEmpty then return c
   let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))

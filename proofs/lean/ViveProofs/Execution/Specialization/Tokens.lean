@@ -1,34 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Execution.Specialization.Ground
 import ViveProofs.Execution.Specialization.Leaves
 
 /-! Lexical occurrences of structural keys in resolved source programs. -/
 namespace ViveProofs.Execution.Specialization
 open Vive.Core Check Result
-
-/-- Spellings expanded before or during specialization. -/
-def heads := ["dispatch","taildispatch","match call","stage","ref.eq","ref.cmp","value.eq","ref.hash","value.hash","value.cmp"]
-
-/-- A command with a structural spelling is an ordinary `value.cmp`
-    whose left operand is already known to have word type. -/
-def Ground (word : String → Prop) (words : List String) :=
-  words.headD "" ∈ heads → ∃ out a b rest, words = "value.cmp" :: out :: a :: b :: rest ∧ word a
-
-variable {word : String → Prop}
-
-theorem Ground.concrete (g : Ground word ("value.cmp" :: out :: a :: b :: rest)) : word a := by
-  obtain ⟨_,_,_,_,eq,h⟩ := g (by simp [heads])
-  cases eq
-  exact h
-
-theorem Ground.mono (g : Ground word words) (convert : ∀ name, word name → need name) : Ground need words := by
-  intro cond
-  obtain ⟨d,a,b,rest,eq,h⟩ := g cond
-  exact ⟨d,a,b,rest,eq,convert _ h⟩
-
-theorem Ground.plain (fresh : words.headD "" ∉ heads) : Ground word words := fun h => (fresh h).elim
-
-theorem Ground.order (ready : word a) : Ground word ("value.cmp" :: out :: a :: b :: rest) :=
-  fun _ => ⟨_,_,_,_,rfl,ready⟩
 
 def WordAt (scope : OperandScope) (name : String) := ∀ i, scope.index name = .ok i → (scope.slot i).ty = .word
 
@@ -69,7 +45,7 @@ private theorem ordinary (rows : Ground (WordAt d) (words ++ suffix)) : Ensures 
   all_goals ordinaryResult
   all_goals first | exact place | exact measure _
 
-theorem Ground.resolve (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOp p d words) := by
+theorem Ground.resolve {suffix : List String} (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOp p d words) := by
   unfold resolveOp
   repeat' first
     | simp only [pure_bind,bind_pure,Specialization.integer,Specialization.lane,Specialization.float,ordinary rows]

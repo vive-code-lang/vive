@@ -89,7 +89,9 @@ abbrev annotation (s : Schema) (p : Parameter) := resolveType s.known p
 def slot (s : Schema) (p : Parameter) (vacant : Bool) : Source.Field :=
   let ty := s.annotation p
   let inferred := ty == "vacant" && p.name != anonymousResult
-  let mode := if !vacant && p.mode.isEmpty then .read else if p.mode == "val" then .value else .place
+  let mode := if !vacant && p.mode.isEmpty then .read
+    else if p.mode == "val" then .value
+    else if p.mode == "edit" then .edit else .place
   .slot {name := p.name, type := if inferred then none else some ty,
          live := !vacant && !inferred, mode}
 
@@ -115,7 +117,6 @@ def readOnlyNames (inputs : List Parameter) : Std.HashSet String :=
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
   let logical : Source.LogicalCall := {
     inputPaths? := inputPaths? s.inputs
-    edits := (s.inputs.filter (·.mode == "edit")).map Parameter.name
     consumed := s.taken.map Parameter.name
     defaults? := inputDefaults? s.declared
     success := s.outputs.map Parameter.name, failure := s.failure }

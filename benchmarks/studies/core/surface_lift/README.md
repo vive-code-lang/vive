@@ -54,8 +54,8 @@ ladder. Compare each shape across builds because their frame widths differ.
 A record reference lends a field to the named result `held`. The procedure
 reads and drops that loan repeatedly, then returns a final loan. The two
 files differ only in whether the lender is the first or last input.
-The [transfer scope](../../../../core/Vive/Core/Check/Positions.lean)
-shares a name index when resolving declared origins.
+The [checker](../../../../core/Vive/Core/Check/LoanNames.lean) shares a
+name index when resolving declared origins during transfers and returns.
 
 ```sh
 work=$(mktemp -d)
