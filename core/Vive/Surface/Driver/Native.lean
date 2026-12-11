@@ -88,9 +88,10 @@ def buildCore (graph : Core.Checked) (r : Json) (profile := "scalar-0") : IO Jso
     let name := if dsym then target.fileName.getD "program" else "program"
     let c := stage / (name ++ ".c")
     let binary := stage / name
+    let math := if Platform.isOSX then "-lm" else "-Wl,--push-state,--as-needed,-lm,--pop-state"
     IO.FS.writeFile c unit.render
     discard <| command cc (#["-std=c11","-O" ++ opt] ++ flags ++ #["-DVIVE_OBSERVE=1","-pthread","-I",runtime.toString,
-      c.toString,(runtime / "runtime.c").toString,"-o",binary.toString])
+      c.toString,(runtime / "runtime.c").toString,math,"-o",binary.toString])
     IO.Prim.setAccessRights binary 0o755
     let size := (← binary.metadata).byteSize
     IO.FS.rename binary target

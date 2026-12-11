@@ -102,6 +102,10 @@ class RunCommand(unittest.TestCase):
 
     def test_floating_calls_preserve_precision_and_payloads(self):
         with tempfile.TemporaryDirectory() as cwd:
+            program = Path(cwd) / 'sqrt'
+            subprocess.check_output([ROOT / 'vive', 'build', ROOT / 'core/spec/examples/sqrt-zero.vive',
+                                     '--opt', '0', '-o', program])
+            self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 1 << 63)
             source = Path(cwd) / 'pair.vive'
             source.write_text('fn pair(x:f32, y:f64) -> a:f32, b:f64\n  return x, y\n')
             run = [ROOT / 'vive', 'run', source, '--entry', 'pair', '--inputs']
