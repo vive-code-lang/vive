@@ -96,8 +96,12 @@ name a local domain such as `Channel` alongside built-in widths.
 A [mixed module](spec/examples/mixed-records.vive) can use both layouts.
 Here `toggle` receives a `Sample` with a nested `Point`. The place
 function `count` packs and unpacks a separate `Counter`.
-You can import the value types from a module that only declares
-domains, records or sums.
+You can import value types from a module that only declares domains,
+records or sums. A public record of built-in widths, such as
+`pub record Count { value:word; }`, works in both kinds of function.
+After `import types as t;`, a value function can write
+`c := t.Count(n); return c.value;`. A place function can write
+`let c:t.Count = t.Count(n); unpack(c, out);`.
 
 <!-- vive:run -->
 ```sh

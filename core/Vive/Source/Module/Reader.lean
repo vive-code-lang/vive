@@ -102,7 +102,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
       let (m,calls) ← lowerFrame frame path (files.frameImports.getD path {})
       pure (m,some calls)
     | none => do
-      let m ← if let some linked := files.surfaceModules[path]? then pure linked.unit
+      let m ← if let some linked := files.surfaceModules[path]? then pure (files.valueUnit path linked.unit)
         else if let some imports := files.frameImports[path]? then
           parseCore text (some path) imports files.preparedFrames[path]?
         else parse text (some path)

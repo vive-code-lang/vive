@@ -4177,7 +4177,17 @@ a local sum tag nor one of the Result tags <code>Ok</code> and <code>Err</code>.
 <code>lo:u8; hi:u8;</code> in that order. All names must be distinct across
 the record. Construct it with <code>Interval(lo, hi)</code> and read
 <code>limits.lo</code> and <code>limits.hi</code>.</p>
-<p>In a <a href="examples/mixed-records.vive">mixed module</a>, each bare record
+<p>A public, unmarked record whose fields all use unshadowed <code>word</code>,
+<code>bool</code> or integer widths is available to both value and place
+functions. For example, if <code>types</code> exports
+<code>pub record Count { value:word; }</code>, a client of <code>import types as t;</code>
+can read <code>c.value</code> from <code>c := t.Count(n);</code> in a value function.
+In a place function, write <code>let c:t.Count = t.Count(n);</code> and
+<code>unpack(c, out);</code>. The place declaration preserves field order and
+has the ordinary record permissions. The rule also applies through
+a package interface. Layout modifiers, field markers and nominal
+field types keep their own contracts.</p>
+<p>In a <a href="examples/mixed-records.vive">mixed module</a>, each remaining bare record
 has its own layout. A value use also selects the records reached
 through that record’s fields. Declaration order does not affect
 the choice. Place records with explicit layout markers, type

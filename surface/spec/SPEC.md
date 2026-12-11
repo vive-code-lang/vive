@@ -4583,7 +4583,18 @@ Adjacent field names share the type after the colon. In the
 the record. Construct it with `Interval(lo, hi)` and read
 `limits.lo` and `limits.hi`.
 
-In a [mixed module](examples/mixed-records.vive), each bare record
+A public, unmarked record whose fields all use unshadowed `word`,
+`bool` or integer widths is available to both value and place
+functions. For example, if `types` exports
+`pub record Count { value:word; }`, a client of `import types as t;`
+can read `c.value` from `c := t.Count(n);` in a value function.
+In a place function, write `let c:t.Count = t.Count(n);` and
+`unpack(c, out);`. The place declaration preserves field order and
+has the ordinary record permissions. The rule also applies through
+a package interface. Layout modifiers, field markers and nominal
+field types keep their own contracts.
+
+In a [mixed module](examples/mixed-records.vive), each remaining bare record
 has its own layout. A value use also selects the records reached
 through that record’s fields. Declaration order does not affect
 the choice. Place records with explicit layout markers, type
