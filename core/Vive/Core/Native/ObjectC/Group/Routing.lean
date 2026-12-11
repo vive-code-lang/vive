@@ -71,10 +71,12 @@ def availableWindow (ctx : Scope) (a : Argument) :=
 variable {p : Checked} {u : C.TranslationUnit}
 variable (caller callee : Member p u) (required : Machine.Requirements)
 
+private abbrev accepts (source target : Scope) (formals : List Slot) (j : Nat) (a : Argument) :=
+  source.kind a.slot = target.kind j ∧ a.slot < source.vars.length ∧
+    availableWindow source a ∧ (a.writes = false → (formals[j]?).any (·.live))
+
 def fits (j : Nat) (a : Argument) :=
-  (caller.scope required).kind a.slot = (callee.scope required).kind j ∧
-    a.slot < caller.worker.worker.vars.length ∧
-    availableWindow (caller.scope required) a ∧ (a.writes = false → (callee.proc.decl.args[j]?).any (·.live))
+  accepts (caller.scope required) (callee.scope required) callee.proc.decl.args j a
 
 instance : Decidable (fits caller callee required j a) := by unfold fits; infer_instance
 
@@ -106,9 +108,11 @@ def edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (y n : Nat) 
     | .error why => throw why
     | .ok plan =>
       let arity := h.2.2.2.1
-      if routed : site.refusal = C.label n ∧ site.tests = plan.flatMap (tests (caller.scope required)) ∧
-           C.Objects.Group.routes caller.worker.worker.vars callee.worker.worker.params site = some (plan.map (route (caller.scope required))) ∧
-          ∀ pair ∈ plan.zipIdx, fits caller callee required pair.2 pair.1 then
+      let source := caller.scope required
+      let target := callee.scope required
+      if routed : site.refusal = C.label n ∧ site.tests = plan.flatMap (tests source) ∧
+          C.Objects.Group.routes source.vars callee.worker.worker.params site = some (plan.map (route source)) ∧
+          ∀ pair ∈ plan.zipIdx, accepts source target callee.proc.decl.args pair.2 pair.1 then
         match cert : reachableFromRoots (demands callee xs plan) (Transfers.children p) with
         | .error why => throw why
         | .ok claims => return ⟨h.1,h.2.1,h.2.2.1,routed.1,plan,routed.2.1,
