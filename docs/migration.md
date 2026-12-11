@@ -274,6 +274,14 @@ are 1 or 0, just as in C. One result keeps its scalar format. Zero or several re
 array. On refusal `result` is null. Earlier byte edits are still visible
 in `mutableBytes`. See [worked calls](../core/bench/host-results/README.md#compare-success-refusal-and-fault).
 
+For a procedure with `f32` or `f64` inputs, pass a decimal such
+as `1.5` or an exact bit pattern such as `bits:0x3fc00000` for
+`f32`. Floating results are unsigned IEEE bit patterns. Use
+`-0.0` for negative zero, or `"-0.0"` inside a JSON array.
+Your existing wrappers that pass and return integer bits still work.
+An ordered `--inputs -` now rejects a missing number. Pass `0`
+if the old call relied on that value.
+
 ### Read the status and the value
 
 For a braced value function, use `--entry NAME --inputs VALUE...`

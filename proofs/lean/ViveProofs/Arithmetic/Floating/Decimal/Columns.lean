@@ -19,7 +19,7 @@ actual C argument in the exported callback macro.
 namespace ViveProofs.Arithmetic.Floating.Decimal
 
 open Vive.IEEE (Precision Raw)
-open Vive.Surface (lex lexMixed Token)
+open Vive.Surface (lex lexMixed Token decimalBits?)
 open Vive.Surface.Frame.CodeColumns
 
 theorem lexed (read : lex path input line = .ok ts) (mem : t ∈ ts.toList) (dec : t.isDecimal) :
