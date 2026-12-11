@@ -1,6 +1,4 @@
-import swap.vive
-import owned_vector.vive
-import key_value.vive
+imports swap owned_vector key_value
 
 # The key may own storage. Payloads need no ordering and may require explicit
 # settlement. Only keys are borrowed while the permutation is computed.

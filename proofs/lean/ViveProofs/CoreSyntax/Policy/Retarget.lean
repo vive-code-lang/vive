@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Allocation.Instances
 import Vive.Core.Check.Requirements
 import ViveProofs.CoreSyntax.Policy.Sites
 
@@ -6,16 +7,15 @@ import ViveProofs.CoreSyntax.Policy.Sites
     PC. Selection can retarget it to a concrete implementation.
     The permit-bearing declaration and source row are intact. -/
 namespace ViveProofs.CoreSyntax.Policy
-open Vive.Core (Checked CheckedProc Instr)
+open Vive.Core (Checked CheckedProc Instr ProcInstance)
 open Vive.Core.AdmissionInstances (Dispatch calls bindCalls nameInstances dispatchFor prepare)
-open Vive.Core.Requirements (Application)
 open Inventory (Limited)
 
-def Picks (q : CheckedProc) (pc : Nat) (d : Dispatch) (app : Application) :=
+def Picks (q : CheckedProc) (pc : Nat) (d : Dispatch) (app : ProcInstance) :=
   ∃ ins args windows y n, q.code[pc]? = some ins ∧
     calls d.methods d.names [] ins (!q.decl.params.isEmpty) = .step (.call app.name app.types args windows) y n
 
-def Selection (p : Checked) (q : CheckedProc) (pc : Nat) (initial : Application) (target : CheckedProc) (next : Application) :=
+def Selection (p : Checked) (q : CheckedProc) (pc : Nat) (initial : ProcInstance) (target : CheckedProc) (next : ProcInstance) :=
   (target = q ∧ next = initial) ∨ ∃ insts, p.methodInstances p.needsLogicalInstances = .ok insts ∧
     let d := dispatchFor p (nameInstances p insts)
     target = bindCalls d [] q ∧ Picks q pc d next
@@ -23,7 +23,7 @@ def Selection (p : Checked) (q : CheckedProc) (pc : Nat) (initial : Application)
 theorem Selection.decl (picked : Selection p q pc a t b) : t.decl = q.decl := by
   rcases picked with ⟨rfl,_⟩ | ⟨_,_,rfl,_⟩ <;> rfl
 
-private theorem intended : ∃ (a : Application),
+private theorem intended : ∃ (a : ProcInstance),
     calls methods names [] (.step (.call n ts args windows) y z) symbolic =
       .step (.call a.name a.types args windows) y z := by
   unfold calls

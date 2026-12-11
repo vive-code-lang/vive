@@ -36,13 +36,45 @@ def Starts.lanes (how : Starts) (ticks : Nat → Nat) (i : Nat) := (how.select (
 @[simp] theorem lanes_either (pick : Nat → Nat × Bool) :
     Starts.either.lanes (packed ∘ pick) = Prod.fst ∘ pick := by funext i; simp [Starts.lanes]
 
+def Task.creation? : Task → Option Fork
+  | .active t g => t.fetch.bind (Scheduling.creation? g)
+  | .part _ b => Scheduling.creation? .effect b
+  | _ => none
+
+/-- A queued thread can immediately run its first label. For running
+    workers inspect only the next transfer, including suspended prefixes. -/
+def Task.mayStart : Task → Bool
+  | .queued => true
+  | .joined _ l r => l.mayStart || r.mayStart
+  | t => t.creation?.isSome
+
+private theorem not_pending (no : task.mayStart = false) : Task.pending task = false := by
+  cases task <;> first | rfl | contradiction
+
+theorem visit_same_start (task : Task) (no : task.mayStart = false) :
+    visit defs i before w task = visit defs i after w task := by
+  induction task generalizing i with
+  | queued | blocked | done | exit => rfl
+  | part t b =>
+    apply label_same_start
+    simpa [Task.mayStart,Task.creation?] using no
+  | active t g =>
+    simp only [Task.mayStart,Task.creation?,visit,active,Thread.activate] at no ⊢
+    cases get : t.fetch
+    · rfl
+    · apply label_same_start
+      simpa [get] using no
+  | joined scope l r left right =>
+    have both := Bool.or_eq_false_iff.mp no
+    simp only [visit,not_pending both.1,not_pending both.2,Bool.false_eq_true,if_false,
+      left both.1,right both.2]
+
 def Starts.indices (how : Starts) (t : Task) :=
   match how with
   | .fixed _ => t.selectors
-  | .either => t.selectors.flatMap fun i => [packed (i,true),packed (i,false)]
-
-private theorem allowed {t : Task} (mem : k ∈ t.selectors) (b : Bool) : packed (k,b) ∈ Starts.either.indices t :=
-  List.mem_flatMap.mpr ⟨k,mem,by cases b <;> simp⟩
+  | .either =>
+    if t.mayStart then t.selectors.flatMap fun i => [packed (i,true),packed (i,false)]
+    else t.selectors.map fun i => packed (i,true)
 
 def look (defs : Definitions) (how : Starts) (s : State) (tick : Nat) :=
   let choice := how.select tick
@@ -56,7 +88,15 @@ theorem selection (how : Starts) (s : State) (i : Nat) :
     let j := (Starts.either.select i).1
     let b := (Starts.either.select i).2
     obtain ⟨k,mem,seen⟩ := representative (defs := defs) (started := b) (w := s.2) s.1 j
-    refine ⟨packed (k,b),allowed mem b,?_⟩
-    simpa only [look,unpack] using seen
+    cases opens : s.1.mayStart
+    · refine ⟨packed (k,true),?_,?_⟩
+      · simp only [Starts.indices,opens,Bool.false_eq_true,if_false]
+        exact List.mem_map.mpr ⟨k,mem,rfl⟩
+      · simp only [look,unpack]
+        exact (visit_same_start _ opens).trans seen
+    · refine ⟨packed (k,b),?_,?_⟩
+      · simp only [Starts.indices,opens,if_true]
+        exact List.mem_flatMap.mpr ⟨k,mem,by cases b <;> simp⟩
+      · simpa only [look,unpack] using seen
 
 end Vive.C.Service.Body.Scheduling

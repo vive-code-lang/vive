@@ -4,7 +4,7 @@ import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.BufferFactories
 import Vive.Compiler.Rendered.ObjectArguments
 import Vive.Compiler.Rendered.ObjectStorage.Indexed
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport

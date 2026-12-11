@@ -1,0 +1,223 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Statement
+import Vive.Core.CByteIO
+import Vive.Core.Optimize.Loops.Ordered.Plan
+
+/-! Render entry tests and fitted transfers directly from ordered access plans. -/
+namespace Vive.Core.Native.LoopOrdered
+open Vive.C (Statement go)
+open Loops Ordered
+
+/-- C spellings supplied by the worker. Narrow scalar reads can differ
+    from their writable places. -/
+structure Operands where
+  place : Nat → String
+  arg : Arg → String
+  ctype : Ty → String
+
+def word (n : Nat) := s!"UINT64_C({n})"
+
+private def relation : IR.WordRelation → String
+  | .less => "VV_LOOP_LT" | .atMost => "VV_LOOP_LE" | .greater => "VV_LOOP_GT"
+  | .atLeast => "VV_LOOP_GE" | .equal => "VV_LOOP_EQ" | .different => "VV_LOOP_NE"
+
+private def countGuard (e : Operands) (c : Counted) (minimum : Nat) := Id.run do
+  let t := c.trip
+  let needed := word (max 1 minimum)
+  if let some (hi,lo) := t.distance? then
+    let a := e.arg hi
+    let b := e.arg lo
+    if let some {transfer := .fill _, destination := dst, ..} := c.bulk then
+      if dst.width > 1 then return s!"({a} > {b} && (laps = {a} - {b}) >= {needed})"
+    return s!"(laps = ({a} > {b} ? {a} - {b} : 0), true) && laps >= {needed}"
+  return s!"vv_loop_count({e.place t.counter}, {e.arg t.limit}, {decide (t.step < 0)}, {word t.step.natAbs}, " ++
+  s!"{decide (t.phase < 0)}, {word t.phase.natAbs}, {relation t.relation}, {t.postTest}, &laps) && laps >= {needed}"
+
+private def spanGuard (e : Operands) (s : Span) :=
+  s!"vv_loop_span(laps, {e.place s.view}.len, {s.width}, {e.arg s.base}, {decide (s.scale < 0)}, " ++
+  s!"{word s.scale.natAbs}, {decide (s.offset < 0)}, {word s.offset.natAbs}, {decide (s.step < 0)}, {word s.step.natAbs})"
+
+/-- Span fitting has already established that this unsigned expression equals
+    its mathematical index at every executed access. -/
+def firstIndex (e : Operands) (s : Span) :=
+  let coefficient := s.scale % (UInt64.size : Int)
+  let base := if coefficient == 0 then "0" else if coefficient == 1 then e.arg s.base
+    else "(" ++ e.arg s.base ++ " * " ++ word coefficient.toNat ++ ")"
+  if s.offset == 0 then base else
+    "(" ++ base ++ (if s.offset < 0 then " - " else " + ") ++ word s.offset.natAbs ++ ")"
+
+private def guarded (test : String) (body : List Statement) : List Statement :=
+  Statement.text ("if (" ++ test ++ ") {") :: body ++ [Statement.text "}"]
+
+open FillInput in
+/-- Copy a short, repeated field from registers. The last complete chunk
+    can overlap the previous stores at a whole-field boundary. -/
+private def repeatField (layout : ByteLayout) (dst : String) : Statement :=
+  let width := layout.bytes
+  let ty := s!"uint{8*width}_t"
+  let lanes := String.intercalate ", " (List.replicate (patternBytes/width) "lane")
+  let copies := (List.range copiesPerBlock).map fun i =>
+    s!"    (memcpy)(target + at + {patternBytes*i}, pattern, sizeof(pattern));"
+  let code := [s!"uint8_t *target = {dst};", ty ++ " lane;"] ++
+    writeElement layout "((uint8_t *)&lane)" ++ [
+    "if (!value) vv_fill_uniform(target, 0, bytes);",
+    s!"else if (bytes >= {blockBytes}) " ++ "{",
+    "  const " ++ ty ++ " pattern[] = {" ++ lanes ++ "};",
+    s!"  size_t at = 0, last = bytes - {blockBytes};",
+    "  for (;;) {"] ++ copies ++ [
+    "    if (at == last) break;",
+    s!"    at = last - at > {blockBytes} ? at + {blockBytes} : last;",
+    "  }",
+    "} else for (size_t i = 0; i < bytes; i += sizeof(lane)) (memcpy)(target + i, &lane, sizeof(lane));"]
+  Statement.text (String.intercalate "\n" code)
+
+/-- Fit the entire source range before replacing any lap. Short views resume the original checked path.
+    Fitted overlapping transfers preserve the iteration order of their stores. -/
+def bulkTransfer (e : Operands) (t : Trip) (b : Bulk) : Statement := Id.run do
+  let count := if b.complete then "laps" else "skip"
+  let address := fun (s : Span) (element : String) =>
+    let first := firstIndex e s
+    let low := if s.step < 0 then s!"({first} - ({count} - 1) * {s.width})" else first
+    s!"(({element} *){e.place s.view}.data + (size_t){low})"
+  let dst := match b.destination with
+    | .view span => address span "uint8_t"
+    | .append _ => "dst"
+  let recover := fun (homes : List Nat) (value : String) =>
+    Statement.text s!"const uint64_t tail = {value};" ::
+      homes.map (fun home => Statement.text s!"{e.place home} = tail;")
+  let tail := match b.remainder,b.destination with
+    | .lastOffset homes,.view span =>
+      let op := if span.step < 0 then "-" else "+"
+      recover homes s!"{firstIndex e span} {op} (bytes - {span.width})"
+    | .copied layout homes,destination =>
+      let reverse := match destination with | .view s => decide (s.step < 0) | .append _ => false
+      let last := if reverse then dst else s!"{dst} + (bytes - {layout.bytes})"
+      recover homes (readValue layout last)
+    | _,_ => []
+  let advance := b.advances.map fun (i,step) =>
+    Statement.text (e.place i ++ (if step < 0 then " -= " else " += ") ++
+      count ++ " * " ++ word step.natAbs ++ ";")
+  let finish := tail ++ advance ++ [go (if b.complete then t.exit else t.body)]
+  let commit := fun (stmt : Statement) => match b.destination with
+    | .append buf => Statement.text s!"{e.place buf}.len += bytes;" :: stmt :: finish
+    | .view _ => stmt :: finish
+  let action : List Statement := match b.transfer with
+    | .copy source =>
+      let src := address source "const uint8_t"
+      match b.destination with
+      | .view _ => commit s!"vv_copy_ordered({dst}, {src}, bytes, {b.destination.width}, {decide (source.step < 0)});"
+      | .append _ =>
+        let body := commit "vv_copy_disjoint(dst, src, bytes);"
+        let body := if b.disjoint then body else guarded "!vv_byte_ranges_overlap(dst, bytes, src, bytes)" body
+        Statement.text s!"const uint8_t *src = {src};" :: body
+    | .fill (.byte a) =>
+      if b.destination.width == 1 then
+        guarded (e.arg a ++ " <= UINT8_MAX") (commit s!"memset({dst}, (int){e.arg a}, bytes);")
+      else
+        commit s!"vv_fill_uniform({dst}, (uint8_t){e.arg a}, bytes);"
+    | .fill (.field layout a) =>
+      let body := commit (repeatField layout dst)
+      let body := if layout.bytes == 8 then body else guarded s!"value <= UINT64_C({layout.maxValue})" body
+      Statement.text s!"const uint64_t value = {e.arg a};" :: body
+  let copy := Statement.text s!"const size_t bytes = (size_t)({count} * {b.destination.width});" :: action
+  let fitted := match b.destination with
+    | .append buf =>
+      let owner := e.place buf
+      guarded s!"{count} <= {owner}.cap - {owner}.len"
+        (Statement.text s!"uint8_t *dst = ((uint8_t *){owner}.data + {owner}.len);" :: copy)
+    | .view _ => copy
+  return Statement.join "\n" (if b.complete then fitted else
+    guarded "laps > 1" (Statement.text "const uint64_t skip = laps - 1;" :: fitted))
+
+/-- Run the fitted prefix, then resume at the length read. If an input
+    or the capacity ran out, the original first failing lap owns the exit. -/
+private def appendObjects (e : Operands) (c : ObjectTransfer) (buf : Nat)
+    (lastIndex : Option Nat) : Statement := Id.run do
+  let dst := e.place buf
+  let limit := e.arg c.limit
+  let intro : List Statement := [
+    .text ("{ const size_t first = " ++ dst ++ ".len;"),
+    .text s!"size_t stop = {dst}.cap;",
+    .text s!"if ({limit} <= stop) stop = (size_t){limit};"]
+  let publish := Statement.text s!"{dst}.len = stop;"
+  let body := match c.input with
+    | .copy source =>
+      let src := e.place source
+      let test := s!"vv_try_copy_range({dst}.data, {dst}.cap, {src}.data, {src}.len, first, stop, {word c.shape.layout.size})"
+      let save := lastIndex.toList.map fun i => Statement.text s!"{e.place i} = stop - 1;"
+      Statement.text s!"if (stop > {src}.len) stop = {src}.len;" :: guarded test (save ++ [publish])
+    | .fill a =>
+      let ty := e.ctype c.element
+      let fill := if c.shape.layout.size == 1 then
+          "memset(data + first, (unsigned char)value, stop - first);"
+        else "for (size_t j = first; j < stop; ++j) data[j] = value;"
+      guarded "first < stop" [.text s!"{ty} *data = ({ty} *){dst}.data;",
+        .text s!"const {ty} value = {e.arg a};", .text fill, publish]
+  return Statement.join "\n" (intro ++ body ++ [.text "}"])
+
+/-- View writes use the original loop when the entire range does not fit. -/
+def transferObjects (e : Operands) (c : ObjectTransfer) : Statement := Id.run do
+  let (dst,i,exit) ← match c.destination with
+    | .append b last => return appendObjects e c b last
+    | .indexed v counter exit => pure (e.place v,e.place counter,exit)
+  let limit := e.arg c.limit
+  let args := s!"{i}, {limit}, {word c.shape.layout.size}"
+  let finish := [Statement.text s!"{i} = {limit};", go exit]
+  let target := s!"{dst}.data, {dst}.len"
+  match c.input with
+  | .copy source =>
+    let src := e.place source
+    let test := s!"vv_try_copy_range({target}, {src}.data, {src}.len, {args})"
+    return Statement.join "\n" (guarded test finish)
+  | .fill item =>
+    let init := s!"const {e.ctype c.element} value = {e.arg item};"
+    -- The original store uses memcpy so the caller need not align the view.
+    -- Prove the whole byte extent fits before forming any addresses.
+    if item matches .lit _ then
+      let test := s!"{i} < {limit} && {limit} <= {dst}.len && {limit} <= SIZE_MAX / sizeof({e.ctype c.element})"
+      let bytes := s!"uint8_t *bytes = {dst}.data;"
+      let fill := s!"for (size_t j = {i}; j < {limit}; ++j) memcpy(bytes + j * sizeof(value), &value, sizeof(value));"
+      return Statement.join "\n" (guarded test (Statement.text init :: Statement.text bytes :: Statement.text fill :: finish))
+    let test := s!"vv_try_fill_range({target}, &value, {args})"
+    return Statement.join "\n" ([Statement.text ("{ " ++ init)] ++ guarded test finish ++ [Statement.text "}"])
+
+private def windowGuard (e : Operands) (limit : Arg) (w : Ordered.Window) : String := Id.run do
+  let len := e.place w.view ++ ".len"
+  let base := word w.fixed
+  let fits := s!"{len} >= {base}"
+  if w.rate == 0 then return fits
+  let capacity := if w.fixed == 0 then len else s!"({len} - {base})"
+  let limit := s!"{e.arg limit} <= {capacity} / {word w.rate}"
+  return if w.fixed == 0 then limit else s!"({fits} && {limit})"
+
+/-- A high bound of the form 2^b-1 lets a single test cover the group. -/
+def fitsWords (xs : List String) (high : UInt64) :=
+  "(" ++ String.intercalate " | " xs ++ ") <= " ++ word high.toNat
+
+def countedGuard (e : Operands) (c : Counted) (minimum : Nat) (needsCount := true) : String :=
+  let count := if needsCount then [countGuard e c minimum] else []
+  let inputs := if c.fields.inputs.isEmpty then [] else [fitsWords (c.fields.inputs.map e.place) c.fields.high]
+  let conditions := inputs ++ (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
+    count ++ (if c.arithmetic.bounded then [s!"laps <= {word c.arithmetic.maxLaps}"] else []) ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
+    (c.fit.separate.toList.map (spanGuard e)).eraseDups
+  if conditions.isEmpty then "true" else String.intercalate " && " conditions
+
+def preflight (e : Operands) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
+  Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c minimum ++ ";\n}")
+
+/-- Each outstanding access is a cell at the same ordinal. Its capacity
+    is independent of the requested limit, even at a partial last cell. -/
+def clips (c : Counted) : Bool :=
+  c.trip.step == 1 && c.trip.distance?.isSome && !c.arithmetic.bounded &&
+    c.fields.inputs.isEmpty && c.guards.isEmpty && c.spans.all (counterCell c.trip.counter)
+
+def clippedGuard (e : Operands) (c : Counted) : Array Statement := Id.run do
+  let first := e.place c.trip.counter
+  let mut start : Array Statement := #[Statement.text ("{ uint64_t stop = " ++ e.arg c.trip.limit ++ ";")]
+  for s in c.spans do
+    let cap := s!"{e.place s.view}.len / {word s.width}"
+    start := start.push s!"if (stop > {cap}) stop = {cap};"
+  start := start.push s!"uint64_t laps = stop > {first} ? stop - {first} : 0;"
+  return start.push "if (laps) {"
+
+end Vive.Core.Native.LoopOrdered

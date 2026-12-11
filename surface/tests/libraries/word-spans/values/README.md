@@ -1,23 +1,22 @@
 # Words, without the wrapper
 
-Pure word-span policies can read a value or its element count directly. An
-explicit domain conversion checks the actual result; the input itself remains
-an unrestricted read-only span of unsigned words.
+A word span contains unsigned words. A read checks the selected value or
+length against the domain at its destination.
 
 ```vive
 module pick;
 pub domain Index=0..18446744073709551615;
 pub domain Value=0..255;
 pub run(view input:Words,index:Index)->Value {
-  return Value(input[index]);
+  return input[index];
 }
 ```
 
-`Index(input.len)` reads the element count. On `[7,256]`, selecting index0 above
-returns7; index1 traps at the Value guard. An absent position also traps. Other
-elements are not scanned. Use an explicitly full-word domain to accept maximal
-word values. Raw `input[index]` and `input.len` require their explicit conversion.
-There is no inferred numeric default or stored/escaping view.
+`Value` in the return contract supplies the checks in `Value(input[index])`.
+On `[7,256]`, index 0 returns 7 and index 1 traps. An absent position
+also traps. Other elements are never scanned. Use a full unsigned domain
+to accept every word. For an unannotated local, name the domain at the read,
+as in `n := Index(input.len);`. [Checked reads](../../../../spec/SPEC.md#s-library-018)
 
 Helpers may read their incoming roots, including checked children received
 through existing window calls. Coordinates are relative to the helper's span;

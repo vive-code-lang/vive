@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.LocalNames
+import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Prepared
 import Vive.Surface.Frame.Logical.Calls
 
@@ -21,7 +22,8 @@ def head? (row : Substring) : Option String := do
   let text := row.trimLeft
   let word := text.takeWhile Source.Bodies.namePart
   let gap := text.dropWhile Source.Bodies.namePart
-  guard (!word.isEmpty && !word.front.isDigit && FamilyDirective.gap gap && !gap.trimLeft.isEmpty)
+  guard (!word.isEmpty && !word.front.isDigit)
+  guard (gap.front == '(' || (FamilyDirective.gap gap && !gap.trimLeft.isEmpty))
   return word.toString
 
 def possible (scope : TemplateScope) (row : Substring) : Bool :=
@@ -30,10 +32,13 @@ def possible (scope : TemplateScope) (row : Substring) : Bool :=
 def selected (scope : TemplateScope) (allow : Permit) (ts : Array Token) (i j : Nat) : Bool := Id.run do
   let head := ts[i]!
   unless visible scope head.text do return false
-  if head.line != ts[j-1]!.line || Logical.Calls.reserved.contains head.text then return false
-  if i+1 == j then return false
-  if Logical.Calls.adjacent ts (i+1) || Logical.Calls.reservedHead ts i j then return false
+  if i+1 == j || head.line != ts[j-1]!.line || Logical.Calls.reservedHead ts i j then return false
   let arg := ts[i+1]!.text
+  -- The matching close must end the row so a match arm or continuation
+  -- after the argument list keeps its ordinary meaning.
+  if arg == "(" then
+    return allow head.text && elementEnd? ts head.line (i+2) [")"] == some (j-1)
+  if Logical.Calls.adjacent ts (i+1) then return false
   -- An indented fragment body disambiguates a spaced literal catalog
   -- from a subscript. A following operand completes the invocation.
   let catalog := arg == "[" && Template.bracketEnd ts (i+1) 0 < j &&
@@ -48,12 +53,13 @@ def binding? (ts : Array Token) (params : List String) : Option Permit := Id.run
     let head := (ts[i]?.map (·.text)).getD ""
     head == name || head == "{" || params.contains head ||
       (ts[i+1]?.any (·.text == "{") && name.startsWith head)
-  unless word 0 "let" do return none
+  let fresh := ts[1]?.any (fun t => t.text == ":" || t.text == ":=")
+  unless fresh || word 0 "let" do return none
   let next := fun i => Logical.Calls.through (ts.size-1) (Logical.Calls.adjacent ts) (i+1)
-  let target := next 0
+  let target := if fresh then 0 else next 0
   unless ts[target]?.any (fun t => t.text == "{" || Identifier.valid t.text) do return none
   for k in [target+1:ts.size-1] do
-    unless ts[k]!.text == "=" do continue
+    unless ts[k]!.text == (if fresh then ":=" else "=") do continue
     if Logical.Layout.Line.functionBinding ts k || word (k+1) "fn" ||
         (word (k+1) "move" && word (next (k+1)) "fn") then return some (word target)
   return none

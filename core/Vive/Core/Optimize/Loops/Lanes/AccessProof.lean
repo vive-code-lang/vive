@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Pitched
+import Vive.Core.Optimize.Loops.Lanes.SpanProof
 import Vive.Core.FieldSlice
 import Vive.Core.RowWindows
 import Vive.Core.ByteRanges
@@ -513,10 +514,17 @@ theorem Plan.window_bound (plan : Plan p) (issued : s ∈ plan.body.windows)
   apply plan.required _ active
   simp [Body.requiredSpans,Array.mem_toList_iff.mpr issued]
 
+theorem Body.fields_eq (b : Body) : b.fields = b.stores.flatMap Stores.fields := by
+  unfold Body.fields
+  generalize b.stores = stores
+  obtain ⟨_ | ⟨out, _ | ⟨_, _⟩⟩⟩ := stores <;> try rfl
+  exact (by simp : out.fields = #[out].flatMap Stores.fields)
+
 /-- Checking the furthest field suffices for every store, even if its
     source order differs from its order in memory. -/
 theorem Plan.store_bound (plan : Plan p) (issued : (s,v) ∈ plan.body.fields)
     (active : k < plan.clipped f n) : s.Fit f k := by
+  rw [Body.fields_eq] at issued
   obtain ⟨out,member,field⟩ := Array.mem_flatMap.mp issued
   have covered := out.covered (s,v) field
   have last : out.window.last ∈ plan.body.requiredSpans :=

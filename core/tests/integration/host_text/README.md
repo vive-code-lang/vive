@@ -16,10 +16,12 @@ From the repository root, use the [Core toolchain](../../../README.md#try-it), P
 )
 ```
 
-The [Rust host driver](../../../tools/rust_host.py) compiles C workers into static archives and links them to the Rust clients. `VIVE_RUST_LIB_DIR` directs the archives to scratch space. The runner removes its temporary Rust modules and binaries. Success prints `Generic host text policies and the reserved record name passed.` Run `./dev check host` for the surrounding host integration suite.
+The [Rust host driver](../../../tools/rust_host.py) compiles C workers into static archives and links them to the Rust clients. `VIVE_RUST_LIB_DIR` directs the archives to scratch space. The runner removes its temporary Rust modules and binaries. Success prints `Generic host text policies and Rust name resolution passed.` Run `./dev check host` for the surrounding host integration suite.
 
 ## What the clients compare
 
 The [equality client](driver.rs) uses Rust's complete byte-slice equality as the expected result for 4,490 input pairs. It runs every pair with the default `Host::INLINE_TEXT = false` and with the constant set to `true`, for 8,980 observations. Both settings call the same [native comparison](../../../runtime/host_text.h). Inputs cover lengths 0–40 and the boundaries around 64, 128 and 256 bytes, unequal lengths in both orders, a mismatch or NUL at each position, and multibyte UTF-8 across the 16-byte boundary.
 
-The host record is named `INLINE_TEXT`, which is also the name of the generated trait constant. To avoid the collision, the [binding generator](../../../Vive/HostView/Rust.lean) escapes the Rust associated type. The [second client](record_driver.rs) uses the same escaped name for a [record with a single word](record.vive), whose binding omits the constant. The two clients check that adding a text comparison preserves the associated type and ordinary accessor spellings. See the [host export contract](../../../spec/SPEC.md#vc-013) for the generated names and caller obligations.
+The host record is named `INLINE_TEXT`, which is also the name of the generated trait constant. To avoid the collision, the [binding generator](../../../Vive/HostView/Rust.lean) escapes the Rust associated type. The [second client](record_driver.rs) uses the same escaped name for a [record with a single word](record.vive), whose binding omits the constant. The two clients check that adding a text comparison preserves the associated type and ordinary accessor spellings.
+
+In the [accessor example](names.vive), both `A_b.c` and `A.b_c` would produce the method name `a_b_c`. The [Rust caller](names.rs) gives each escaped accessor a different calculation and checks that the worker calls the right one. See the [host export contract](../../../spec/SPEC.md#vc-013) for the generated names and caller obligations.

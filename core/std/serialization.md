@@ -102,4 +102,4 @@ The [example manifest](../tests/integration/packages/codecs/vive.toml) exports d
 ./vive build core/tests/integration/packages/codecs --kind static -o /tmp/libcodecs.a --header /tmp/codecs.h
 ```
 
-The `codecs` function in the [native integration test](../tests/integration/packages/check.py) shows the corresponding calls through Python's `ctypes`. It compares decimal output against Python integers and JSON string round trips against Python's JSON library, and checks frame boundaries, truncated payloads and malformed LEB128 input.
+The `codecs` function in the [native integration test](../tests/integration/packages/native_applications.py) shows the corresponding calls through Python's `ctypes`. It compares decimal output against Python integers and JSON string round trips against Python's JSON library, and checks frame boundaries, truncated payloads and malformed LEB128 input.

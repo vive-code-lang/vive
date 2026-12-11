@@ -16,6 +16,10 @@ private theorem refused (h : Tag k) : resolveKeyOrWordOp p s (k::args) = .ok op 
 
 theorem checked_iff (h : Tag k) : resolveOp p s (k::args) = .ok op ↔ Meaning p.records s (k::args) op := by
   rw [h.facts.1.ordinary]
+  have outside : Vive.Source.StorageOp.group? k = none := by
+    simp only [Tag,List.mem_cons,List.not_mem_nil,or_false] at h
+    rcases h with rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+  simp only [Check.resolveOrdinaryOp,List.headD_cons,outside]
   select_cases Meaning via Meaning.match_1 with h on k
   all_goals try rw [refused h]
   all_goals try rw [←transfer_iff]

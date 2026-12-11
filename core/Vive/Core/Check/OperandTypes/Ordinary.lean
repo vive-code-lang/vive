@@ -5,6 +5,7 @@ import Vive.Core.Check.OperandTypes.Places
 import Vive.Core.Check.OperandTypes.Aggregates
 import Vive.Core.Check.OperandTypes.Host
 import Vive.Core.Check.OperandTypes.Objects
+import Vive.Core.Check.Resolve.Opcode
 import Vive.Core.Typing.Traversal
 
 /-! Every ordinary opcode either issues correctly typed operand roles
@@ -156,8 +157,7 @@ set_option maxRecDepth 4096 in
 theorem Matched.ordinary (m : Matched d g) (tickets : RootNames d g) (origin : d.decl.layoutSite = g.caller.layoutSite)
     (lookup : SameLookup p.records g.records) :
     Ensures (Resolved g) (resolveOrdinaryOp p d words) := by
-  opcodeCases resolveOrdinaryOp
-  case fallback => exact m.keyOrWord tickets origin lookup
+  sectionCases resolveOrdinaryOp using m.keyOrWord tickets origin lookup
   case pack | unpack =>
     unfold Ensures; exact fun _ hit => .inl (m.product lookup origin hit)
   case inject | «case» =>

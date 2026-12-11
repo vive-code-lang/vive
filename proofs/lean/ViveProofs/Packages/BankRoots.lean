@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Dependents.Closure
 import Vive.Compiler.Package.Placement
 import ViveProofs.Packages.Objects
 
@@ -106,10 +107,10 @@ theorem components (nodes : Nodes) (external : Names) :
   refine ⟨found,solver.trans ok,fun n => ⟨fun m => ((allowed_ _).mp (within m)).2,?_⟩⟩
   intro reach
   induction reach with
-  | saved h => exact Classical.byContradiction fun no => (unaffected_calls ok no).1 (seeds.mpr (.inl h))
-  | imported h k => exact Classical.byContradiction fun no => (unaffected_calls ok no).1 (seeds.mpr (.inr ⟨h,k⟩))
-  | caller e _ ih => exact Classical.byContradiction fun no => (unaffected_calls ok no).2 _ (edges.mpr (.inl e)) ih
-  | callee e h _ ih => exact Classical.byContradiction fun no => (unaffected_calls ok no).2 _ (edges.mpr (.inr ⟨e,h⟩)) ih
+  | saved h => exact (dependents_closed ok).1 (seeds.mpr (.inl h))
+  | imported h k => exact (dependents_closed ok).1 (seeds.mpr (.inr ⟨h,k⟩))
+  | caller e _ ih => exact (dependents_closed ok).2 _ _ (edges.mpr (.inl e)) ih
+  | callee e h _ ih => exact (dependents_closed ok).2 _ _ (edges.mpr (.inr ⟨e,h⟩)) ih
 
 def sources (w : Workers) (objects : Std.HashMap String (List String)) :=
   nativeReferences w.byName (.ofList w.index.definitions) objects

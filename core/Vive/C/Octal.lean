@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std
+import Vive.C.Octal.Literal
 
 /-! Interpreting the octal escapes of the generated C literal. Every
     escape occupies a backslash and exactly three octal digits. -/
@@ -65,7 +66,7 @@ termination_by src.length
 
 theorem readBody_iff : readBody src = some (bytes,rest) ↔ Body src bytes rest := ⟨of_read,Body.read⟩
 
-def escape (b : UInt8) := ['\\', (b.toNat / 64).digitChar, (b.toNat / 8 % 8).digitChar, (b.toNat % 8).digitChar]
+def escape (b : UInt8) := (push "" b).data
 
 private theorem value (n : Nat) (h : n < 8) : n.digitChar.toNat = 48+n :=
   (by decide : ∀ n : Fin 8, n.val.digitChar.toNat = 48+n.val) ⟨n,h⟩
@@ -84,12 +85,28 @@ theorem no_newline (b : UInt8) : '\n' ∉ escape b := by
     change 10 = 48+n at this
     omega
   have bound := b.toNat_lt
-  simp [escape, digits (b.toNat / 64) (by omega),
+  simp [escape, push, digits (b.toNat / 64) (by omega),
     digits (b.toNat / 8 % 8) (by omega), digits (b.toNat % 8) (by omega)]
 
 theorem written (bytes : List UInt8) : Body (bytes.flatMap escape ++ '"' :: rest) bytes rest := by
   induction bytes with
   | nil => exact .endMark
   | cons b _ ih => exact .more (octet b) ih
+
+private theorem push_eq (s : String) (b : UInt8) :
+    (push s b).data = s.data ++ escape b := by
+  simp [push, escape, List.append_assoc]
+
+private theorem fold (bytes : List UInt8) (s : String) :
+    (bytes.foldl push s).data = s.data ++ bytes.flatMap escape := by
+  induction bytes generalizing s with
+  | nil => simp
+  | cons b bs ih => rw [List.foldl_cons, ih, push_eq, List.flatMap_cons, List.append_assoc]
+
+theorem literal_eq (data : Array UInt8) :
+    literal data = "\"" ++ String.mk (data.toList.flatMap escape) ++ "\"" := by
+  apply String.ext
+  rw [literal, String.data_push, ← Array.foldl_toList, fold]
+  rfl
 
 end Vive.C.Octal

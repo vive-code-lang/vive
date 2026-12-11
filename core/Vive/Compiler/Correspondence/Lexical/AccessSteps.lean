@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Ports
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 /-! Primitive steps for a supplied view. A packed read decodes the
     ordered octets mathematically. A store changes exactly the selected
@@ -25,8 +25,6 @@ theorem word_step (val : liveAt slots src = .ok (.span xs)) (idx : readArg slots
     runOp policy slots mem (.load dst src arg) = .ok (effect (apply .element (.words xs) mem [i]) (some dst) slots) := by
   cases read : xs[i.toNat]? <;>
     simp [runOp,readWords,val,idx,read,apply,effect,save,bind,Except.bind,pure,Except.pure]
-
-def fromLayout (l : ByteLayout) : Access := if l = .u8 then .element else .packed l
 
 @[simp] theorem selected : apply (fromLayout l) (.bytes b) m [i] = (Packet.atom (readPacked b m i l),m) := by
   unfold fromLayout; split <;> simp_all [apply]

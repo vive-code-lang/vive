@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.InputArity
 import Vive.Source.Signature
 import Vive.Source.Targets
+import Vive.Identifier.Fresh
+import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Export.Retained
 import Vive.Surface.Export.Symbols
 import Vive.Surface.Export.Estimate
@@ -38,28 +41,51 @@ structure Input where
 structure Product where
   entry : String
   declarations : Array Declaration
-  text : String
-  mapping : Array Lean.Json
+  document : Thunk (String × Array Lean.Json)
   selection : Option Lean.Json := none
-  deriving Inhabited
+
+def Product.text (p : Product) : String := p.document.get.1
+def Product.mapping (p : Product) : Array Lean.Json := p.document.get.2
 
 def nameOf (d : Declaration) := d.procedure.get!.name
 def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
-def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
+
+/-- The unnamed result uses a compiler-only place in memory. Give it a
+    fresh physical name in the header and every instruction of the text. -/
+private def renderWords (d : Declaration) : List String → String := Id.run do
+  let plain := String.intercalate " "
+  let some proc := d.procedure | return plain
+  unless proc.frame.ok.fields.contains Frame.anonymousResult do return plain
+  let locals := (leadingLocals d.body 0 []).1
+  let occupied := Std.HashSet.ofList (slotNames proc.frame locals)
+  let result := Identifier.fresh occupied.inner '_' "result"
+  return fun ws => plain (ws.map fun w =>
+    (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString))
+
+private def document (declarations : Array Declaration) (sourceFiles : Bool) :
+    String × Array Lean.Json := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
   for d in declarations do
-    text := text.push (String.intercalate " " d.header.words)
+    let words := renderWords d
+    text := text.push (words d.header.words)
     for ln in d.body do
       let (mark,op) := Source.statement ln.words
       let indent := if mark.isSome then "" else "  "
-      text := text.push (indent ++ String.intercalate " " ln.words)
+      text := text.push (indent ++ words ln.words)
       if !op.isEmpty && op.head? != some "locals" then
         let row := [("core_line",Lean.toJson text.size),("line",Lean.toJson ln.number),("column",Lean.toJson ln.column)]
         mapping := mapping.push (Lean.Json.mkObj (row ++ (if sourceFiles then ln.file.toList else []).map fun f => ("source",Lean.toJson f)))
-    if !d.body.isEmpty || ["proc","frame","table","asm"].contains (d.words.headD "") then
+    let kind := d.words.headD ""
+    if ["proc","frame","table","asm"].contains kind || (kind != "static" && !d.body.isEmpty) then
       text := text.push "end"
-  return ⟨entry,declarations,String.intercalate "\n" (text.push "").toList,mapping,selection⟩
+  return (String.intercalate "\n" (text.push "").toList,mapping)
+
+/-- Executing a closed product needs only the declarations. Text and source
+    positions share one traversal when a reader or an importer requests them. -/
+def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none)
+    (sourceFiles := true) : Product :=
+  ⟨entry,declarations,Thunk.mk fun _ => document declarations sourceFiles,selection⟩
 
 structure Graph where
   decls : Std.HashMap String Declaration
@@ -163,13 +189,23 @@ def outputName (input : Input) (g : Graph) (symbol : Option String) : Except Str
     .error "--export-name collides with a generated worker"
   else .ok entry
 
-def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option String := none) : Except String Product := do
-  let g ← buildGraph input
+/-- The callable frames before a client renders them or binds a main entry. -/
+structure Callable where
+  entry : String
+  reason : Reason
+  declarations : Array Declaration
+
+def Graph.callable (g : Graph) (input : Input) (mode : CallPlan.Mode)
+    (symbol : Option String) : Except String Callable := do
   let entry ← outputName input g symbol
   let reason := choose g input.entry mode
   let ds ← emitPlan input g entry symbol.isSome reason.selected (reason.foldLeaves mode)
-  let decision := reason.report mode g.source input.entry
-  return render entry ds decision input.sourceFiles
+  return ⟨entry,reason,ds⟩
+
+def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option String := none) : Except String Product := do
+  let g ← buildGraph input
+  let c ← g.callable input mode symbol
+  return render c.entry c.declarations (c.reason.report mode g.source input.entry) input.sourceFiles
 
 /-- Build the scalar executable entry for an already-checked callable frame. -/
 def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Except String Declaration := do
@@ -180,7 +216,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   let error := fun code msg => failAt (site.file.getD "<source>") (Site.atPosition site.number site.column) code msg
   unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
-  unless incoming.length == args.size do error "S_INPUT" s!"entry needs {incoming.length} input values"
+  unless incoming.length == args.size do
+    error "S_INPUT" (inputArityError root.procedure.get!.name (incoming.map (·.name)) args.size)
   let signature := Signature.words ["result?:word"] ["=","result"] ["="]
   let frame ← Signature.parse signature
   let names := args.mapIdx fun i _ => s!"a{i}"
@@ -203,11 +240,10 @@ def bindWords (input : Input) (args : Array UInt64) : Except String Product := d
   let g ← buildGraph input
   let mut internal := "_surface_bound"
   while input.reserved.contains internal do internal := internal ++ "_"
-  let exported ← produce input .inline (some internal)
+  let exported ← g.callable input .inline (some internal)
   let main ← wordMain internal g.root args
-  let mut ds := #[]
-  for d in exported.declarations do
-    ds := ds.push (if d.procedure.any (·.name == internal) then {d with header := {d.header with content := "private"::d.words}} else d)
+  let ds := exported.declarations.map fun d =>
+    if d.procedure.any (·.name == internal) then {d with header := {d.header with content := "private"::d.words}} else d
   return render "main" (ds.push main) none input.sourceFiles
 
 end Vive.Surface.Export

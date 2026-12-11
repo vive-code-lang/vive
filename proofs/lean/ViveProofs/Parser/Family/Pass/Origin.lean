@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Document
 import ViveProofs.Parser.Family.Lookup.Checked
+import ViveProofs.Parser.Family.Output.Source
 
 /-! Project a retained event to its branch-specific source proof.
     The emission keeps the selected template or static table and
@@ -15,6 +16,12 @@ namespace Pass
 open Collection (Origin site)
 open Codes.Lookup (Certificate)
 open Output (NamedRow SelectedRow Located)
+
+theorem Document.elected {files : Vive.Source.Files}
+    (h : Document path text deps p lines es last codes)
+    (loaded : Scope.Imports files path deps) :
+    p.families.lookup? name = some d ↔ Scope.Resolved files path text name d :=
+  Scope.resolved_iff loaded (Scope.layers_iff.mpr h.scope)
 
 private theorem Step.named (h : Step path lines mask fs s e t) (pick : e.cause = .instance_ u) :
     Declared.Document (Declared.UseSpec fs false) path lines[e.first]! (e.first+1) u ∧

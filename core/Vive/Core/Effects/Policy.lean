@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Effects.Flow
-import Vive.Core.Effects.Progress
+import Vive.Core.Effects.Progress.Network
 
 namespace Vive.Core.Effects
 

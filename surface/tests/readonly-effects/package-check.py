@@ -20,9 +20,9 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CORE = ROOT/'core'
-sys.path.insert(0,str(CORE/'tools/packages'))
-from cache import namespace, snapshot
-import distribution
+sys.path.insert(0, str(ROOT))
+from core.tools.packages import distribution
+from core.tools.packages.cache import namespace, snapshot
 
 KEEP = 'proc keep in x:word ok = err =\n  eq x x ?\n  return ok\nend\n'
 DEPENDENCY = KEEP+'''proc touch_ok in x:word ok = err =

@@ -1,3 +1,4 @@
+import Vive.Core.IR.ProcInstance
 import Vive.Core.IR.Program
 import Vive.Core.Requirements.Predicate
 
@@ -27,31 +28,6 @@ def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) :=
 def CheckedProc.allReachable (p : CheckedProc) : Result Bool := p.bodyFlow.map (·.allReachable)
 
 def CheckedProc.callSites (p : CheckedProc) : Result (List (String × List Ty)) := p.bodyFlow.map (·.calls)
-
-/-- An invocation after substituting its caller's concrete type arguments. -/
-structure ProcInstance where
-  name : String
-  types : List Ty
-  deriving BEq, Inhabited
-
-def ProcInstance.ofCall (name : String) (args : List Ty) (bindings : List (String × Ty)) : ProcInstance :=
-  ⟨name, args.map (·.subst bindings)⟩
-
-def ProcInstance.atSites (sites : List (String × List Ty)) (bindings : List (String × Ty)) : List ProcInstance :=
-  sites.map fun (name, args) => .ofCall name args bindings
-
-instance : LawfulBEq ProcInstance where
-  rfl := by
-    rintro ⟨name,types⟩
-    change (name == name && types == types) = true
-    simp
-  eq_of_beq := by
-    rintro ⟨name,types⟩ ⟨other,args⟩ equal
-    change (name == other && types == args) = true at equal
-    have both : name = other ∧ types = args := by simpa using equal
-    simp [both.1,both.2]
-
-instance : Hashable ProcInstance := ⟨fun inst => hash (inst.name,inst.types)⟩
 
 /-- For a plain procedure the existing instance is already the concrete target. -/
 def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance := do

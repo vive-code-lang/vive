@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Projection
-import Vive.Core.Optimize.Loops.Bulk
+import Vive.Surface.Frame.Numeric
+import Vive.Core.Optimize.Loops.Ordered.Body
 import ViveProofs.Arithmetic.Evaluation
 
 namespace ViveProofs.Arithmetic

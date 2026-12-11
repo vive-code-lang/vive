@@ -13,15 +13,9 @@ end Vive.Core.IR
 
 namespace Vive.Core
 
-/-- Index caller slots with multiple formal positions on first use. -/
-def repeatedSlots (args : List Nat) : Nat → Bool :=
-  let index := Thunk.mk fun _ => Id.run do
-    let mut seen : Std.HashSet Nat := {}
-    let mut duplicates : Std.HashSet Nat := {}
-    for i in args do
-      if seen.contains i then duplicates := duplicates.insert i else seen := seen.insert i
-    return duplicates
-  fun i => index.get.contains i
+/-- Does more than one formal refer to this caller slot? -/
+def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
+  args.count slot > 1
 
 @[specialize inst] def ScalarOp.traverse [inst : Monad m] (s : S → m T) (w : A → m B) :
     ScalarOp S A → m (ScalarOp T B)
@@ -218,5 +212,8 @@ private theorem map_state (xs : List α) (visit : α → StateM σ β) (init : �
     change ((windows.mapM (m := StateM σ) window).run ((args.mapM (m := StateM σ) actual).run init).2).2 = _
     rw [map_state,map_state]
     rfl
+
+-- Generate the instruction equations once for all proofs that use them.
+attribute [local simp] Operation.traverse ScalarOp.traverse
 
 end Vive.Core

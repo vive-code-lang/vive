@@ -1,5 +1,6 @@
 """Find the manual and its historical sources in a checkout or source archive."""
 
+from collections import Counter
 from functools import cache
 from html.parser import HTMLParser
 import os
@@ -109,15 +110,18 @@ class Page(HTMLParser):
         super().__init__()
         self.content = content
         self.toc = toc
-        self.ids = set()
+        self.ids = Counter()
         self.links = []
         self.feed(content)
         self.close()
 
     def handle_starttag(self, tag, attrs):
         for key, value in attrs:
-            if key == "id" or (tag == "a" and key == "name"):
-                self.ids.add(value)
+            if key == "id":
+                self.ids[value] += 1
+            elif tag == "a" and key == "name":
+                # Named anchors resolve fragments without declaring an ID.
+                self.ids.setdefault(value, 0)
             if key in ("href", "src", "poster"):
                 self.links.append(value)
             if key == "srcset":
@@ -146,10 +150,39 @@ def source_target(source, path):
     return target
 
 
-def local_links(source):
-    for link in read_page(source).links:
+def local_urls(links):
+    for link in links:
         url = urlsplit(link)
-        if url.netloc or url.scheme:
-            continue
-        target = source_target(source, unquote(url.path))
-        yield link, target, unquote(url.fragment)
+        if not url.netloc and not url.scheme:
+            yield link, unquote(url.path), unquote(url.fragment)
+
+
+def local_links(source):
+    for link, path, fragment in local_urls(read_page(source).links):
+        yield link, source_target(source, path), fragment
+
+
+def check_html_links(root, pages):
+    """Check generated pages against their shared tree and return the link count."""
+    root = root.resolve()
+
+    @cache
+    def resolve(base, path):
+        target = (base / path).resolve()
+        if target.is_relative_to(root) and (target in pages or target.exists()):
+            return target
+
+    ids = {path: page.ids for path, page in pages.items()}
+    count = 0
+    for source, page in pages.items():
+        folder = source.parent
+        for link, path, fragment in local_urls(page.links):
+            base = root if path.startswith("/") else folder
+            target = resolve(base, path.lstrip("/") if path else source.name)
+            assert target is not None, (source, link)
+            if fragment and target.suffix == ".html":
+                if target not in ids:
+                    ids[target] = Page(target.read_text()).ids
+                assert fragment in ids[target], (source, link)
+            count += 1
+    return count

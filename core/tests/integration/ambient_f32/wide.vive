@@ -5,9 +5,7 @@ import ../../../std/ambient_f64.vive
 places: word
 private ambient dot f64.expr x0*x1 + x2*x3
 private ambient subtract_product f64.expr x0 - x1 * (x2 + -x3)
-private ambient fused f64.fma
 private ambient compare f64.le
-private ambient square_root f64.sqrt
 private ambient add_values f64.add
 private ambient short_lrint f32.lrint
 private ambient short_llrint f32.llrint
@@ -61,8 +59,8 @@ fn evaluate64 op a b c d -> out
       invoke leaf w x result ?
       return result.bits
   if op == 10
-    invoke fused w x y result ?
-    return result.bits
+    with ambient
+      return fma(w, x, y).bits
   if op == 11
     invoke dot w x y z result ?
     return result.bits
@@ -70,8 +68,8 @@ fn evaluate64 op a b c d -> out
     invoke subtract_product w x y z result ?
     return result.bits
   if op == 13
-    invoke square_root w result ?
-    return result.bits
+    with ambient
+      return sqrt(w).bits
   if op == 14
     invoke ambient_f64_rint w result ?
     return result.bits

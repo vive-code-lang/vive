@@ -19,7 +19,7 @@ def Test.eval (t : Test) (selected other : UInt64) : Bool :=
 
 structure Consumer (p : CheckedProc) (next dst : Nat) where
   site : Nat
-  path : LiteralBranches.Hop p next site
+  path : p.DirectOrJump next site
   test : Test
   yes : Nat
   no : Nat
@@ -29,13 +29,11 @@ def Consumer.target (c : Consumer p next dst) (v operand : UInt64) : Nat :=
   if c.test.eval v operand then c.yes else c.no
 
 def consumer? (p : CheckedProc) (next dst : Nat) : Option (Consumer p next dst) := do
-  let ⟨site,hop⟩ := LiteralBranches.joinPoint p next
-  match ins : p.code[site]? with
-  | some (.step (.cmp cmp a b) y n) =>
-    if h : a = .reg dst then return ⟨site,hop,⟨cmp,b,true⟩,y,n,by simpa [Test.op,h] using ins⟩
-    if h : b = .reg dst then return ⟨site,hop,⟨cmp,a,false⟩,y,n,by simpa [Test.op,h] using ins⟩
-    none
-  | _ => none
+  let ⟨site,hop⟩ := p.followJump next
+  let ⟨.step (.cmp cmp a b) y n, ins⟩ ← p.instruction? site | none
+  if h : a = .reg dst then return ⟨site,hop,⟨cmp,b,true⟩,y,n,by simpa [Test.op,h] using ins⟩
+  if h : b = .reg dst then return ⟨site,hop,⟨cmp,a,false⟩,y,n,by simpa [Test.op,h] using ins⟩
+  none
 
 -- Count definitions and reads, including indirect uses of a home.
 private def references (p : CheckedProc) : Array Nat := Id.run do
@@ -47,10 +45,6 @@ private def references (p : CheckedProc) : Array Nat := Id.run do
       counts := op.foldOperands counts (fun a _ i => a.modify i (·+1)) fun a arg =>
         match arg with | .reg i => a.modify i (·+1) | .lit _ => a
   return counts
-
-private def incoming (p : CheckedProc) : Array Nat :=
-  p.code.foldl (init := (Array.replicate p.code.size 0).modify 0 (·+1)) fun counts ins =>
-    ins.successors.foldl (fun a i => a.modify i (·+1)) counts
 
 structure Branch where
   pc : Nat
@@ -71,7 +65,7 @@ private def proposals (p : CheckedProc) : List Branch := Id.run do
   if choices.isEmpty then return []
   let slots := p.decl.slots.toArray
   let uses := references p
-  let edges := incoming p
+  let edges := p.incomingCounts
   return choices.filterMap fun (next,site,d,branch) =>
     -- The result is local to the two instructions. No later edge can
     -- return to the test without evaluating the producer again.

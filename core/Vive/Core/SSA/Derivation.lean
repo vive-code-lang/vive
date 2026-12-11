@@ -1,18 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Builder
+import Vive.Core.SSA.Index
 import Vive.Core.SSA.Joins
-import Vive.Core.SSA.Substitution
-import Std.Data.TreeMap.Lemmas
+import Vive.Core.SSA.Columns
 
 /-! A derivation of a demanded SSA name before parameter normalization.
     Each definition belongs to an entry, an instruction exit, a copy
     or a join. Traversal within a block uses the indexed last write.
     A recursive query can terminate at its own provisional parameter. -/
 namespace Vive.Core.SSA.Builder
-
-@[inline] def CFG.previous (cfg : CFG) (pc slot : Nat) : Option (Nat × Definition) :=
-  let head := cfg.heads[pc]!
-  if head != pc then cfg.localWrite? head pc slot else none
 
 mutual
   inductive Named (cfg : CFG) : Nat → Nat → Value → Prop where
@@ -26,7 +21,7 @@ mutual
     | earlier (only_ : cfg.predecessors[pc]! = [e]) (src : Incoming cfg cfg.sharedIncoming[pc]! i v) : Named cfg pc i v
     | common (rows : List (Edge × Value)) (order : rows.map Prod.fst = cfg.predecessors[pc]!.reverse)
         (sources : ∀ e w, (e,w) ∈ rows → Incoming cfg e i w)
-        (eq : (Value.param pc i).commonIncoming? (rows.map Prod.snd) = some v) : Named cfg pc i v
+        (eq : (Value.param pc i).commonBy? Prod.snd rows = some v) : Named cfg pc i v
 
   inductive Incoming (cfg : CFG) : Edge → Nat → Value → Prop where
     | entry : Incoming cfg .entry i (if cfg.entry[i]! then .input i else .vacant)

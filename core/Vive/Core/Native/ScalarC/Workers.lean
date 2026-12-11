@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Instantiation.Callees
@@ -103,14 +104,6 @@ private def checkPoint (plan : Bounds q) (w : Worker) (pcs : List Nat) (pc : Nat
   | some i,some f => (checkRule plan pc w pcs i f).map fun r => ⟨i,f,a,b,r.down⟩
   | _,_ => none
 
-def each {P : α → Prop} (inspect : (x : α) → Result (PLift (P x))) :
-    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
-  | [] => .ok ⟨by simp⟩
-  | x :: xs => do
-    let h ← inspect x
-    let rest ← each inspect xs
-    return ⟨List.forall_mem_cons.mpr ⟨h.down,rest.down⟩⟩
-
 structure Certificate (q : CheckedProc) (w : Worker) where
   signature : Signature q w
   pcs : List Nat
@@ -126,7 +119,7 @@ def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
   let pcs := positions q w
   if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     let plan := bounds q
-    let sites ← each (fun pc => match checkPoint plan w pcs pc with
+    let sites ← Certification.all (fun pc => match checkPoint plan w pcs pc with
       | some pair => .ok pair
       | none => .error s!"PC {pc}: unproved C block or successor") pcs
     return ⟨h.1,pcs,h.2.1,h.2.2,sites.down⟩

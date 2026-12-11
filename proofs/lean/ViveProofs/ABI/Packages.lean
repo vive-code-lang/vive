@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Package
-import Vive.Compiler.Package.Native
+import Vive.Compiler.Package.Plan
 import Vive.Surface.Package.ABI
 import ViveProofs.ABI.Inputs
 
@@ -27,7 +27,7 @@ def memberInput (types : Vive.Surface.TypeEnv) (m : Interface) (n : String) :
   | none => throw s!"no member {m.name}.{n}"
   | some member =>
     if visible : member.public ∧ member.name.text = n then
-      let ⟨abi,built⟩ ← Inputs.get (memberABI types m member)
+      let ⟨abi,built⟩ ← Vive.Core.Result.attach (memberABI types m member)
       let checked ← packageInput types (memberName m.package m.name n) (entryRanges abi.contract)
       return ⟨member,found,visible,abi,built,checked⟩
     throw s!"{m.name}.{n} is not a public member"

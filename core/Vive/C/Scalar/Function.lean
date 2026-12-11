@@ -73,23 +73,31 @@ def variable? (form : PointerForm) : Tokens → Option (Variable × Tokens)
     return (⟨t, id, pointer⟩, tail)
   | _ => none
 
-def parametersWith {α : Type} (read : Tokens → Option (α × Tokens)) : Nat → Tokens → Option (List α × Tokens)
-  | 0, _ => none
-  | n+1, ts => do
-    let (param, rest) ← read ts
-    match rest with
-    | .symbol ")" :: tail => return ([param], tail)
-    | .symbol "," :: tail =>
-      let (params, tail) ← parametersWith read n tail
-      return (param :: params, tail)
-    | _ => none
+def parametersWith (read : Tokens → Option (α × Tokens)) (ts : Tokens) : Option (List α × Tokens) :=
+  go (.length ts) ts
+where
+  go : Fuel → Tokens → Option (List α × Tokens)
+    | .done, _ => none
+    | .more next, ts => do
+      let (param, rest) ← read ts
+      match rest with
+      | .symbol ")" :: tail => return ([param], tail)
+      | .symbol "," :: tail =>
+        let (params, tail) ← go (next ()) tail
+        return (param :: params, tail)
+      | _ => none
+
+/-- Calls can have an empty argument list. Function definitions spell it `void`. -/
+def argumentsWith (read : Tokens → Option (α × Tokens)) : Tokens → Option (List α × Tokens)
+  | .symbol ")" :: rest => some ([],rest)
+  | ts => parametersWith read ts
 
 /-- Parse the name and parameters after the storage class. -/
 def functionHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (String × List α × Tokens)
   | .name id :: .symbol "(" :: rest => do
     guard (Lexer.identifier id)
     if let .name "void" :: .symbol ")" :: tail := rest then return (id, [], tail)
-    let (params, tail) ← parametersWith read rest.length rest
+    let (params, tail) ← parametersWith read rest
     return (id, params, tail)
   | _ => none
 

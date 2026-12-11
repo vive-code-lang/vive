@@ -2,9 +2,8 @@
 """Check generated local paths, anchor references, and selected palette contrast."""
 import json
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 from build_theme import THEME, build as check_theme
-from documentation import Page
+from documentation import Page, check_html_links
 
 ROOT=Path(__file__).resolve().parents[1]
 SITE=ROOT/'site'
@@ -14,18 +13,8 @@ def main():
     pages={p:Page(p.read_text()) for p in SITE.rglob('*.html')}
     if not pages:
         raise ValueError('Build the local site before checking its links')
-    count=0
-    for source,page in pages.items():
-        for link in page.links:
-            parsed=urlsplit(link)
-            if parsed.scheme or parsed.netloc:continue
-            target=((SITE/parsed.path.lstrip('/')) if parsed.path.startswith('/') else (source.parent/parsed.path)) if parsed.path else source
-            target=Path(unquote(str(target))).resolve()
-            assert target.is_relative_to(SITE.resolve()),(source,link)
-            assert target.exists(),(source,link)
-            if parsed.fragment and target in pages:
-                assert unquote(parsed.fragment) in pages[target].ids,(source,link)
-            count+=1
+    count = check_html_links(SITE, pages)
+
     def luminance(color):
         rgb=[int(color[i:i+2],16)/255 for i in (1,3,5)]
         rgb=[v/12.92 if v<=0.04045 else ((v+.055)/1.055)**2.4 for v in rgb]

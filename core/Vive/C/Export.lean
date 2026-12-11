@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
 import Vive.C.TranslationUnit
-import Vive.Core.Native.HostABI
-import Vive.Core.Foreign.Parameters
+import Vive.Core.Native.HostABI.Interface
 
 namespace Vive.C
 

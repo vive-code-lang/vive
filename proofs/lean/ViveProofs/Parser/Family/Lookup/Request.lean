@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Lookup
-import ViveProofs.Codes.Lookup.Origin
+import ViveProofs.Codes.Lookup.Document
+import ViveProofs.Grammar.Identifier
 
 /-! The lookup suffix removes exactly its own words. Both an
     ordinary vocabulary and a C-exported one keep their prefix. -/

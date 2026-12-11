@@ -18,7 +18,7 @@ From the repository root, run `./dev build` with Python 3.11+, Clang and the pin
 -0.169087605
 ```
 
-The manifest maps `n-body` to `n_body_main`, which parses the step count and opens the output stream. In the simulation, `energy(&bodies)` borrows the buffer to read it and `advance(edit bodies,dt)` updates its records in place. [Manifest](vive.toml) · [Entry points](main.vive) · [Simulation](n-body.vive)
+The [manifest](vive.toml) maps `n-body` to [`n_body_main`](main.vive), which parses the step count and opens the output stream. In the [simulation](n-body.vive), `x y z vx vy vz mass:f64` gives all seven fields of a planet the same type. Each decimal coordinate, velocity and mass rounds to binary64 at compile time. `energy(&bodies)` borrows the buffer to read it and `advance(edit bodies,dt)` updates its records in place.
 
 ## Pipe FASTA through a second program
 
@@ -49,6 +49,8 @@ The study uses the sample and full inputs below. Give numeric sizes after `--` a
 | [regex-redux](regex-redux.vive) | Count nine patterns and apply five ordered replacements with a [byte matcher](byte-regex.vive). | `fasta 1000` | `fasta 5000000` | [Regexes][regexredux] |
 | [reverse-complement](reverse-complement.vive) | Preserve each header, reverse and complement its sequence, then wrap lines at 60 bases. | `fasta 1000` | `fasta 25000000` | [Sequences][revcomp] |
 | [spectral-norm](spectral-norm.vive) | Generate two matrix-vector products with `static for` and run the power method. | 100 | 5,500 | [Norm][spectralnorm] |
+
+Two kinds of compile-time loops appear in these programs. In `regex-redux`, `static for` generates one call per pattern, in order. In `spectral-norm`, `static expand` allocates three vectors in the enclosing scope. If a later allocation fails, the earlier vectors’ `on fail drop` handlers are still active.
 
 ## Verify and time
 

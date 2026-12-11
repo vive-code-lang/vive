@@ -18,7 +18,7 @@ private theorem masked {k : UInt64} (h : k < 64) : k % 64 = k :=
 
 private theorem divided {n m p q : Nat} (h : n ≤ m) (le : p ≤ q) (pos : 0 < p) :
     n / q ≤ m / p :=
-  Nat.le_trans (Nat.div_le_div_left le pos) (div_mono h pos)
+  Nat.le_trans (Nat.div_le_div_left le pos) (WordProducts.div_mono h)
 
 theorem shifted_right (p : Matches a x) (q : Matches b y) (ok : b.high < 64) :
     Matches (interval (a.low >>> b.high) (a.high >>> b.low)) (IR.Bin.eval .shr x y) := by
@@ -40,7 +40,7 @@ theorem window_zero {count mask : UInt64} (observed : Matches a x) (ok : a.prese
   change v &&& mask = 0 ↔ x = 0
   have monotone {u w : UInt64} (h : u ≤ w) : u >>> s ≤ w >>> s := by
     simp only [UInt64.le_iff_toNat_le, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
-    exact div_mono h (Nat.two_pow_pos _)
+    exact WordProducts.div_mono h
   simp only [Known.preservesZero, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq,
     bne_iff_ne] at ok
   have keep : v &&& mask = v := by

@@ -67,6 +67,22 @@ class LibraryCalls(unittest.TestCase):
         data = interface(); data['procedures'][0]['name'] = 'surface_export'
         self.refused(data, callee='surface_export')
 
+    def test_instance_and_input_diagnostics_identify_a_callable_binding(self):
+        data = interface()
+        proc = data['procedures'][0]
+        proc['params'] = ['T', 'U']
+        proc['formals'][1]['name'] = 'operand'
+        library = Provider(LIBRARY, data)
+        with self.assertRaises(Diagnostic) as caught:
+            check(SOURCE, library)
+        self.assertIn('= read[word,word]', caught.exception.message)
+        source = SOURCE.replace('Result[N,N];', 'Result[N,N] = read[word,word];')
+        with self.assertRaises(Diagnostic) as caught:
+            check(source, library)
+        self.assertIn('operand', caught.exception.message)
+        program = check(source.replace('read(n:N)', 'read(operand:N)'), library)
+        self.assertEqual(program.observation['providers']['read']['inputs'], [1])
+
     def test_plan_copies_facts_and_preserves_checked_order(self):
         data = interface(); plan = binding(data)
         data['procedures'][0]['formals'].clear()

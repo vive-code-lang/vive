@@ -164,7 +164,7 @@ private theorem closes (h : certify m = .ok ()) (reached : Visited m u) (mem : (
 
 private theorem exposes (ok : frontier m start = .ok xs) (walk : Reach [start] (quiet m) b) :
     (∃ j js, m.head b = .silent (j::js)) ∨ Cursor.run b ∈ xs := by
-  obtain ⟨reached,p,_⟩ := Result.bind_ok ok
+  obtain ⟨reached,p,_⟩ := frontier_order ok
   obtain ⟨_,paths,closed⟩ := reachableFromRoots_exact p
   obtain ⟨ys,taken,_⟩ := closed b ((paths b).2 walk)
   cases h : m.head b with
@@ -296,7 +296,7 @@ private theorem raw_enabled (picked : w.actors.lookup who = some c)
       | nil =>
         simp only [advance,val] at go
         obtain ⟨_,walk,_⟩ := Result.bind_ok go
-        obtain ⟨_,visit,_⟩ := Result.bind_ok walk
+        obtain ⟨_,visit,_⟩ := frontier_order walk
         obtain ⟨_,exact_,closed⟩ := reachableFromRoots_exact visit
         obtain ⟨_,taken,_⟩ := closed pc ((exact_ _).mpr (.root List.mem_cons_self))
         simp [quiet,val] at taken

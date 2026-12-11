@@ -1,6 +1,4 @@
-import swap.vive
-import slice_child_order.vive
-import stable_sort.vive
+imports swap slice_child_order stable_sort
 
 places: word
 
@@ -21,7 +19,7 @@ private fn bound<P,T> edit child edit policy val first end pivot upper -> cut
   next:
   guard lo < hi else done
   mid = lo +% (hi -% lo >> 1)
-  slice_order_code_at<P,T> .. mid pivot order ?
+  slice_order_code_at .. mid pivot order ?
   if order != 0
     guard order == 1, upper == 1 else before
   drop(order)
@@ -48,15 +46,15 @@ private fn reverse_run<T> edit child val first end
 # Rotating two adjacent blocks preserves the order of members within either block.
 private fn rotate_runs<T> edit child val first middle end
   guard first != middle, middle != end else done
-  reverse_run<T> .. middle ?
-  invoke reverse_run<T> child middle end ?
-  reverse_run<T>(..) ?
+  reverse_run .. middle ?
+  reverse_run .. middle end ?
+  reverse_run(..)?
   done:
 
 private fn merge_runs<P,T> edit child edit policy val first middle end
   guard first != middle, middle != end else done
   prior = middle -% 1
-  slice_order_code_at<P,T> .. prior middle order ?
+  slice_order_code_at .. prior middle order ?
   guard order == 2 else done
   drop(order)
   left = middle -% first
@@ -65,25 +63,25 @@ private fn merge_runs<P,T> edit child edit policy val first middle end
     slice.swap child first middle ?
     return
   last = end -% 1
-  slice_order_code_at<P,T> .. last first order ?
+  slice_order_code_at .. last first order ?
   if order == 0
-    rotate_runs<T>(..) ?
+    rotate_runs(..)?
     return
   drop(order)
   if right < left
     count = left >> 1
     cut_left = first +% count
-    bound<P,T> .. middle end cut_left 0 cut_right ?
+    bound .. middle end cut_left 0 cut_right ?
     goto rotate
   count = right >> 1
   cut_right = middle +% count
-  bound<P,T> .. middle cut_right 1 cut_left ?
+  bound .. middle cut_right 1 cut_left ?
   rotate:
-  invoke rotate_runs<T> child cut_left middle cut_right ?
+  rotate_runs .. cut_left middle cut_right ?
   count = cut_right -% middle
   boundary = cut_left +% count
-  merge_runs<P,T> .. cut_left boundary ?
-  merge_runs<P,T> .. boundary cut_right end ?
+  merge_runs .. cut_left boundary ?
+  merge_runs .. boundary cut_right end ?
   done:
 
 arithmetic wrapping
@@ -99,7 +97,7 @@ private fn in_place<P,T> edit child edit policy val n
     room = n - middle
     take = min(room, width)
     end = middle + take
-    merge_runs<P,T>(..) ?
+    merge_runs(..)?
     first = end
     goto next
   room = n - width
@@ -113,14 +111,14 @@ private fn run_end<P,T> edit data edit policy val first end -> stop backward
   let order
   i = first + 1
   if end > i
-    slice_view_order_code_at<P,T> .. first i order ?
+    slice_view_order_code_at .. first i order ?
     if order != 2
       drop(order)
       forward:
       i += 1
       guard i < end else ascending
       prior = i - 1
-      slice_view_order_code_at<P,T> .. prior i order ?
+      slice_view_order_code_at .. prior i order ?
       guard order != 2 else ascending
       drop(order)
       goto forward
@@ -129,7 +127,7 @@ private fn run_end<P,T> edit data edit policy val first end -> stop backward
     i += 1
     guard i < end else descending
     prior = i - 1
-    slice_view_order_code_at<P,T> .. prior i order ?
+    slice_view_order_code_at .. prior i order ?
     guard order == 2 else descending
     drop(order)
     goto reverse
@@ -149,7 +147,7 @@ private fn merge_indices<P,T> edit data edit policy edit src dst:owner val first
     if j < end
       left = src[i]?
       right = src[j]?
-      slice_view_order_code_at<P,T> .. left right order ?
+      slice_view_order_code_at .. left right order ?
       if order != 2
         drop(order)
         goto write_left
@@ -195,7 +193,7 @@ private fn index_plan<P,T> edit data edit policy edit p q:owner val n
     room = n - middle
     end = min(width, room)
     end = middle + end
-    merge_indices<P,T> data policy p q .. ?
+    merge_indices data policy p q .. ?
     first = end
   expand Swap p q temp
   room = n - width
@@ -226,27 +224,27 @@ fn slice_sort_by<P,T> edit child edit policy
   let data, cut stop left_back right_back, p q tmp:owner
   n = child.len
   slice.view data child ?
-  stable_run_end<P,T> .. 0 n cut left_back else bad_view
+  stable_run_end .. 0 n cut left_back else bad_view
   if cut == n
     drop(data)
     guard left_back != 0 else done
     reverse:
     slice.reverse child ?
     return
-  stable_run_end<P,T> .. cut n stop right_back else bad_view
+  stable_run_end .. cut n stop right_back else bad_view
   guard n > 16 else fallback
   owner.new p n else fallback
   owner.new q n else release_p
   if stop == n
     stable_run_indices p 0 cut left_back else bad_plan
     stable_run_indices p cut n right_back else bad_plan
-    stable_merge_indices<P,T> .. p q 0 cut n else bad_plan
+    stable_merge_indices .. p q 0 cut n else bad_plan
     expand Swap p q tmp
     goto apply
-  stable_index_plan<P,T>(..) else bad_plan
+  stable_index_plan(..) else bad_plan
   apply:
   drop q, data
-  stable_apply<T>(..) else bad_apply
+  stable_apply(..) else bad_apply
   drop(p)
   done:
   return
@@ -256,12 +254,12 @@ fn slice_sort_by<P,T> edit child edit policy
   drop(data)
   if stop == n
     if left_back != 0
-      invoke stable_reverse_run<T> child 0 cut ?
+      stable_reverse_run .. 0 cut ?
     if right_back != 0
-      invoke stable_reverse_run<T> child cut n ?
-    stable_merge_runs<P,T> .. 0 cut n ?
+      stable_reverse_run .. cut n ?
+    stable_merge_runs .. 0 cut n ?
     return
-  stable_in_place<P,T>(..) ?
+  stable_in_place(..)?
   return
   bad_plan:
   drop p, q
@@ -287,7 +285,7 @@ private fn cache_project_all<P,T,K:ord> edit data edit policy edit keys:Vector<K
   i = 0
   while i < n
     slice.get item data i else refused
-    invoke cache_key policy item key else failed_item
+    cache_key(..) else failed_item
     drop(item)
     pack(unit)
     pack pending key unit
@@ -305,9 +303,9 @@ private fn cache_project_all<P,T,K:ord> edit data edit policy edit keys:Vector<K
 # and carries no backing allocation.
 private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
   let direction, indices:owner
-  vector_key_run_direction<K,CacheUnit> keys direction?
+  vector_key_run_direction keys direction?
   if direction == 2
-    vector_key_permutation<K,CacheUnit> keys indices?
+    vector_key_permutation keys indices?
     goto ready
   owner.new indices 0 ?
   ready:
@@ -322,7 +320,7 @@ private fn apply_cached_plan<T> edit child take plan
     slice.reverse child ?
     return
   n = child.len
-  stable_apply<T> child indices n else release
+  stable_apply child indices n else release
   drop(indices)
   done:
   return
@@ -338,12 +336,12 @@ fn slice_sort_by_cached_key<P,T,K:ord> edit child edit policy
   if n > 1
     slice.view data child ?
     buffer.init keys n else close_view
-    cache_project_all<P,T,K>(..) else unplaced
+    cache_project_all(..) else unplaced
     drop(data)
     guard complete == 1 else release_keys
-    cached_order_plan<K>(..) else release_keys
+    cached_order_plan(..) else release_keys
     drop(keys)
-    apply_cached_plan<T>(..) ?
+    apply_cached_plan(..)?
   return
   unplaced:
   drop pending, keys
@@ -363,7 +361,7 @@ private fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit p
   buffer.take keys pair else empty
   unpack pair key unit
   drop(unit)
-  invoke settle_cached_key policy key -> next, declined
+  settle_cached_key(..) -> next, declined
   declined:
   accepted = 0
   goto next
@@ -380,20 +378,20 @@ fn slice_sort_by_cached_key_with_settlement<P,T,K:ord> edit child edit policy
   if n > 1
     slice.view data child ?
     buffer.init keys n else close_view
-    cache_project_all<P,T,K>(..) else unplaced
+    cache_project_all(..) else unplaced
     drop(data)
     guard complete == 1 else refused_keys
-    cached_order_plan<K>(..) else refused_keys
-    settle_cache<P,K>(..) else failed_plan
-    apply_cached_plan<T>(..) ?
+    cached_order_plan(..) else refused_keys
+    settle_cache(..) else failed_plan
+    apply_cached_plan(..)?
   return
   unplaced:
   drop(data)
   unpack pending key unit
   drop(unit)
-  invoke settle_cached_key policy key -> refused_keys, refused_keys
+  settle_cached_key(..) -> refused_keys, refused_keys
   refused_keys:
-  settle_cache<P,K>(..) -> refused, refused
+  settle_cache(..) -> refused, refused
   close_view:
   drop(data)
   refused:
@@ -553,7 +551,7 @@ private fn merge_word_runs edit keys val middle n left_reverse right_reverse -> 
 
 private fn word_plan edit keys -> plan
   let direction, indices:owner
-  vector_key_run_direction<word,CacheUnit> keys direction?
+  vector_key_run_direction keys direction?
   if direction == 2
     n = keys.len
     middle, left_reverse := word_run(.., 0, n)?
@@ -572,4 +570,4 @@ bind cached_order_plan<word> cached_word_plan
 namespace slice_sort_by_cached
 
 fn word_key<P,T> edit child edit policy
-  key<P,T,word>(..) ?
+  key<P,T,word>(..)?
