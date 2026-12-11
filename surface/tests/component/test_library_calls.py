@@ -40,6 +40,15 @@ class LibraryCalls(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 self.refused(data)
 
+    def test_packed_provider_types_keep_layout_and_write_permission(self):
+        source = SOURCE.replace('n:N', 'view n:Bytes')
+        for kind in ('bytes<u24be>', 'mutbytes<Packet>'):
+            with self.subTest(kind=kind):
+                data = interface()
+                data['procedures'][0]['formals'][1]['ty'] = {'kind': kind}
+                with self.assertRaisesRegex(Diagnostic, f'requires {kind}, got bytes'):
+                    check(source, Provider.for_source(LIBRARY, data), source_profile='readonly-bytes')
+
     def test_copied_word_inputs_can_be_consumed_independently_on_each_exit(self):
         for ok, err in ((True, True), (True, False), (False, True), (False, False)):
             data = interface(); data['procedures'][0]['formals'][1].update(ok=ok, err=err)
@@ -66,6 +75,22 @@ class LibraryCalls(unittest.TestCase):
                 self.refused(data)
         data = interface(); data['procedures'][0]['name'] = 'surface_export'
         self.refused(data, callee='surface_export')
+
+    def test_instance_and_input_diagnostics_identify_a_callable_binding(self):
+        data = interface()
+        proc = data['procedures'][0]
+        proc['params'] = ['T', 'U']
+        proc['formals'][1]['name'] = 'operand'
+        library = Provider(LIBRARY, data)
+        with self.assertRaises(Diagnostic) as caught:
+            check(SOURCE, library)
+        self.assertIn('= read[word,word]', caught.exception.message)
+        source = SOURCE.replace('Result[N,N];', 'Result[N,N] = read[word,word];')
+        with self.assertRaises(Diagnostic) as caught:
+            check(source, library)
+        self.assertIn('operand', caught.exception.message)
+        program = check(source.replace('read(n:N)', 'read(operand:N)'), library)
+        self.assertEqual(program.observation['providers']['read']['inputs'], [1])
 
     def test_plan_copies_facts_and_preserves_checked_order(self):
         data = interface(); plan = binding(data)

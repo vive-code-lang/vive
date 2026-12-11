@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Pipeline
+import Vive.Core.Optimize.Rewrite
 
 /-! VC-018. Local optimizer passes rewrite an instruction graph at
     the existing PC positions. The declaration includes the source

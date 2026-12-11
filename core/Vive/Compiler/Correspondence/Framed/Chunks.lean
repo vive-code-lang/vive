@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.FieldSlice
+import Vive.Core.ByteLayout
+import Vive.Core.FieldSlice.Packing
 
 /-! Packed literal fragments used when the destination has room for
     the complete write. Each fragment is a little-endian Core field. -/

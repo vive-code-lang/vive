@@ -9,7 +9,7 @@ import ViveProofs.Parser.Operands.Calls
     sealed and other declarations private. -/
 namespace ViveProofs.Parser.Frames.Nominals
 open Vive.Surface (Cursor Token)
-open Vive.Surface.Frame hiding name
+open Vive.Surface.Frame
 open Operands (Operand operand_iff)
 open Declarations (Name name_iff Series manyWhile_iff)
 

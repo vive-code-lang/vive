@@ -15,11 +15,11 @@ static for mode in [default, saved]
     drop worker
 
 fragment WithDefaultFP local worker
-  let worker:DefaultFPWorker = fn
+  worker:DefaultFPWorker := fn
     ..body
   run_in_default_fp(move worker)?
 
 fragment WithSavedFP local worker
-  let worker:DefaultFPWorker = fn
+  worker:DefaultFPWorker := fn
     ..body
   run_in_saved_fp(move worker)?

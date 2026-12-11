@@ -10,5 +10,5 @@ family BitCount name mask shift
     octets = (nibbles +% (nibbles >> 4)) & 0x0f0f0f0f0f0f0f0f
     return ((octets *% 0x0101010101010101) & mask) >> shift
 
-instantiate BitCount bits_count_ones 0xffffffffffffffff 56
-instantiate BitCount bits_count_ones32 0xffffffff 24
+instantiate BitCount bits_count_ones word.max 56
+instantiate BitCount bits_count_ones32 u32.max 24

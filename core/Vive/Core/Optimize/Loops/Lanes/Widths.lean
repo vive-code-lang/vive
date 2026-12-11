@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Expression
+import Vive.Core.Optimize.Loops.Lanes.Terms
 import Vive.Core.LowWordPlan
 
 namespace Vive.Core.Loops.Lanes
@@ -101,10 +101,6 @@ def WordRanges.compare32 (ranges : WordRanges) (test : Test) : Bool :=
   let y := test.right.range ranges.facts
   x.diameter / 2 + y.negativeRadius < UInt32.size && y.diameter / 2 + x.negativeRadius < UInt32.size
 
-private def demand (full : Array Bool) : Value → Array Bool
-  | .term i => full.set! i true
-  | _ => full
-
 /-- An observation of a low word can pass through modular operations
     (LowWord.modular_congr) and either arm of a selection. A comparison can use
     low words when they preserve its order (Plan.compare32_sound).
@@ -114,6 +110,7 @@ private def demand (full : Array Bool) : Value → Array Bool
     in UInt32 is already exact. -/
 def Body.fullWords (body : Body) (ranges : WordRanges) (reductions : Array Reduction)
     (writes : Array (Nat × Value)) : Array Bool := Id.run do
+  let demand := Value.markTerm true
   let mut full := Array.replicate body.terms.size false
   for (dst,v) in body.fields do
     if dst.layout.bytes > 4 then full := demand full v

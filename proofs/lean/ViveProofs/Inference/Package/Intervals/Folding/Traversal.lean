@@ -22,6 +22,7 @@ local macro "compose" : tactic => `(tactic|
     | with_reducible apply Computes.mapM
     | with_reducible apply Computes.array_for
     | with_reducible apply_assumption (config := {exfalso := false})
+    | (with_reducible apply Computes.observe; intro c eq; subst eq; simp only [typeAt,target])
     | with_reducible apply Computes.then_
     | (with_reducible intro)
     | simp only
@@ -35,7 +36,6 @@ private theorem readers (g : View) :
     (fun xs => Computes g (Constants.foldBlock xs) (body g xs))
   all_goals intros
   all_goals first | unfold Constants.foldExpr term | unfold Constants.foldBlock body
-  all_goals try (with_reducible apply Computes.observe; intro c eq; subst g; simp only [typeAt,target])
   all_goals compose
   all_goals try solve_by_elim only [*]
   all_goals try apply finish

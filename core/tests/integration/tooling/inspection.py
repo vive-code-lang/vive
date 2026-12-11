@@ -232,8 +232,7 @@ fn enclosing() -> n
     # The server's private recursive worker has an internal package name.
     # Query it as a root, including the generic store clients it dispatches.
     def package_proofs(package, name):
-        args = [VIVE.with_name("viveLsp"), "--coverage", CORE.parent / "examples" / package, name]
-        entry, = json.loads(subprocess.check_output(args))["exports"]
+        entry, = query("coverage", CORE.parent / "examples" / package, name)["exports"]
         return entry["proofs"]
 
     workers = package_proofs("durable-kv/service", "workers")

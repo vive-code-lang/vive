@@ -150,7 +150,7 @@ fn decode_four src dst table
   bits = c >> 8
   word |= bits
   dst.u64be[0] = word
-  dst.u32be[8] = (c <<% 24 | d) & 4294967295
+  dst.u32be[8] = (c <<% 24 | d) & u32.max
 
 # Decode the longest prefix of valid symbols, writing only bytes that fit.
 # Consumed counts input symbols and written counts actual destination bytes.

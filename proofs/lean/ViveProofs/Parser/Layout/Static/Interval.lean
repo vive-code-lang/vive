@@ -98,7 +98,7 @@ theorem Area.bounds (h : Area ts col first body) : first < body.stop ∧ body.st
 
 /-- The suffix of a binding includes siblings and can be empty. -/
 def Extent (ts : Array Token) (i first : Nat) (body : Region) :=
-  if ts[i+1]!.text = "let" then Interval ts (ts[i]!.column-1) first body.stop ∧ body.shift = 0
+  if Frame.FamilyDirective.operation ts i = "let" then Interval ts (ts[i]!.column-1) first body.stop ∧ body.shift = 0
   else Area ts ts[i]!.column first body
 
 theorem area_iff : Frame.Logical.Static.area path ts i first = .ok body ↔ Extent ts i first body := by

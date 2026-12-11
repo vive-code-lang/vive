@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // The target Rust compiler supplies these offsets for the exact standard-library types.
 #pragma once
-#include "vive_core.h"
+#include "vive_abi.h"
 #include <string.h>
 
 #ifdef VIVE_RUST_STRING_DATA

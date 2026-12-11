@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Order
-import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.Scheduler.Execution
 
 /-!
 For scheduler execution, a split is one dispatch. Visiting the three

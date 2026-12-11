@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Statement.Render
+import Vive.C.Octal.Literal
+import Vive.Core.Native.CSignatures
+import Vive.Core.Native.TableShape
+import Vive.Core.Native.Operands
+
+/-! Emit literal storage shared by checked instructions, loops and linked workers. -/
+namespace Vive.Core.Native
+
+def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : String :=
+  match literal.linked with
+  | some (symbol,extent) =>
+    s!"  extern const uint8_t {symbol}[{extent}];\n" ++
+      "  vv_bytes " ++ e.place i ++ " = { " ++ symbol ++ ", sizeof " ++ symbol ++ " };"
+  | none =>
+    "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ C.Octal.literal literal.data ++
+      ", " ++ toString literal.data.size ++ " };"
+
+/-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
+def tableDeclaration (words : Array UInt64) (width : WordWidth) (name : Option String := none) : String := Id.run do
+  let spec := "const uint" ++ toString width.bits ++ "_t "
+  let header := name.elim ("static " ++ spec ++ "table") (spec ++ ·)
+  let suffix := if width == .u64 then "ULL" else ""
+  let mut text := header ++ "[] = {\n"
+  for w in words, i in [:words.size] do
+    let sep := if i == 0 then "    " else if i % 24 == 0 then ",\n    " else ","
+    text := text ++ sep ++ toString w ++ suffix
+  return text ++ "\n  };"
+
+def TableShape.declaration (t : TableShape) (name : String) :=
+  HostABI.hidden s!"extern const uint{t.width.bits}_t {t.symbol name}[];"
+
+def tableDefinition (name : String) (t : WordTable) :=
+  let shape := TableShape.ofTable t
+  shape.declaration name ++ "\n" ++ tableDeclaration t.words t.width (some (shape.symbol name))
+
+def TableShape.getter (t : TableShape) (e : Emitter) (name prototype : String) : String :=
+  let index := e.place 0
+  C.function prototype [
+    .text s!"  if ({index} >= UINT64_C({t.count})) return false;",
+    .text s!"  {index} = {t.symbol name}[{index}];",
+    .text "  return true;"]
+
+end Vive.Core.Native

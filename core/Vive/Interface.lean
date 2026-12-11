@@ -1,5 +1,4 @@
-import Vive.Protocol.Types
-import Std
+import Vive.Interface.Settlement
 
 /-!
 A library can specify a protocol over arbitrary abstract states without adding
@@ -8,19 +7,6 @@ A proof for the library implementation supplies the meaning of each outcome.
 The caller's return type can distinguish which obligation was discharged.
 -/
 namespace Vive.Interface
-
-inductive Outcomes (S : Type) where
-  | only (value : Bool) (state : S)
-  | both (yes no : S)
-
-def Outcomes.after (o : Outcomes S) (b : Bool) : Option S :=
-  match o with
-  | .only v s => if v = b then some s else none
-  | .both l r => some (if b then l else r)
-
-structure Spec (S Op R : Type) where
-  rule : S → Op → Option (Outcomes S)
-  finish : S → R → Bool
 
 inductive Code (Op R : Type) where
   | ret (r : R)
@@ -77,37 +63,6 @@ theorem client_sound {api : Spec S Op R} {invoke : Op → X → E → Option (Bo
         · simpa [run, effect] using left holds typed.1 (pc+1)
 
 namespace Settlement
-
-def api : Spec Phase Action Outcome where
-  rule
-    | .fresh, .submit => some (.both .committed .uncertain)
-    | .fresh, .abandon => some (.only true .abandoned)
-    | .uncertain, .reconcile => some (.both .committed .fresh)
-    | _, _ => none
-  finish s r := decide ((s = .committed ∧ r = .applied) ∨ (s = .abandoned ∧ r = .unapplied))
-
-structure Network where
-  delivered : Bool
-  ack : Bool
-  deriving Repr
-
-/-- The raw state counts externally visible applications. Submitting twice
-    after a lost acknowledgment really can apply the operation twice.
-    Reconciliation assumes durable, *definitive* knowledge of this attempt:
-    a negative result excludes a future late delivery. -/
-def invoke : Action → Nat → Network → Option (Bool × Nat)
-  | .submit, n, e => some (e.delivered && e.ack, if e.delivered then n+1 else n)
-  | .reconcile, n, _ => some (decide (0 < n), n)
-  | .abandon, n, _ => some (true, n)
-
-def rep : Phase → Nat → Prop
-  | .fresh, n | .abandoned, n => n = 0
-  | .uncertain, n => n ≤ 1
-  | .committed, n => n = 1
-
-def post : Outcome → Nat → Prop
-  | .applied, n => n = 1
-  | .unapplied, n => n = 0
 
 theorem implements : Implements api invoke rep post where
   step := by

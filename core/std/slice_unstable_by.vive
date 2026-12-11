@@ -147,7 +147,7 @@ fn slice_select_nth_unstable_by<P,T> edit child edit policy val rank
     interior:
     zero = 0
     budget = n +% n
-    select.lt budget budget n 18446744073709551615 budget
+    select.lt budget budget n word.max budget
     child_select_range .. zero n rank budget ?
   return
   failed:

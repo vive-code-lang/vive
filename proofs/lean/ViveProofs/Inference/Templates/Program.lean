@@ -38,7 +38,7 @@ private theorem bodies (h : Sequence infer xs q ys z) : Progress q z ∧ ys.leng
   | cons one _ ih => exact ⟨((Persistence.infer_keeps _).success one).then ih.1, by simp [ih.2]⟩
 
 private theorem usable (first : Usable q) (stage : Progress q u) (solver : Reads solveConstraints u () z) : Usable z :=
-  ⟨solved solver (stage.carries.binder.trans first.ready.plain) (stage.carries.requests first.ready.required),
+  ⟨first.ready.solved stage solver,
     (stage.then (Persistence.solve_keeps.success solver)).update.interned first.cached⟩
 
 theorem before_queue {ws : Array Work} (init : Usable first) (input : Reads (privateInputs ds) first () u)
@@ -79,12 +79,12 @@ theorem usable_checker (ok : prepare work env ext ts = .ok checker) : Usable che
   have header := Headers.prepared ok
   have empty : checker.problem.templateCalls = #[] := congrArg Problem.templateCalls header.same
   have plain : checker.problem.binder? = none := congrArg Problem.binder? header.same
-  exact ⟨⟨plain, by simp [Persistence.HasRequirements, empty], by simp [empty]⟩, .valid header.catalog.frame.valid⟩
+  exact ⟨⟨plain, by simp [empty]⟩, .valid header.catalog.frame.valid⟩
 
 /-- Evidence ties the emitted workers to this preparation and the
     requested instance queue of the ordinary compiler. -/
 def Results (units : Array Input) (env : TypeEnv) (ext pub : Visible) (out : CheckedModule) :=
-  let ts := schemes units
+  let ts := schemes env units
   let ws := workList units
   ∃ checker s q log, Elaboration.Templates.collect units env pub = .ok ts ∧ prepare ws env ext ts = .ok checker ∧
     Report units ws ts pub checker.problem s q log out.functions

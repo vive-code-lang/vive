@@ -137,6 +137,8 @@ For an array or owned collection in the frame, the cursor may also
 be a scalar field of the same record or of another record. For example,
 `r.rows[r.cursor.at][next(edit r.cursor.at)?]` selects the outer row
 before `next` runs. The row can own a cell that cannot be copied.
+A numeric conversion, `sqrt` or `fma` in the index preserves the loan
+when its operands edit only the cursor.
 The [field check](../../../Vive/Surface/Frame/InputEdits.lean) requires
 an earlier copy if the edit can replace the whole record, reach the
 selected storage through another view, or name an unresolved place.

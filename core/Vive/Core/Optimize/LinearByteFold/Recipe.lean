@@ -20,6 +20,9 @@ structure Loop where
   source : Source
   exit : Exit
 
+/-- Bytes consumed by one table-driven group. -/
+def width := 16
+
 abbrev Kernel := Array UInt64
 
 structure Plan extends Loop where

@@ -1,5 +1,5 @@
 # A code unit is exactly two octets. Surrogates are valid code units.
-private record Utf16Unit low:u8 high:u8
+private record Utf16Unit low high:u8
 
 places: word
 

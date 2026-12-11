@@ -64,6 +64,16 @@ open Lean.Order in
   unfold Parser.selectMember
   repeat' first | assumption | apply monotone_const | monotonicity
 
+/-- A conditional in return position needs no temporary result or join.
+    Each continuation returns with the facts established by the condition. -/
+def Expr.returnAt (marker : Site) (e : Expr) : Stmt :=
+  match e with
+  | .matchValue {text := "if", ..} test ⟨[(_,_,then_,yes),(_,_,else_,no)]⟩ =>
+    .branch test #[yes.returnAt then_.toSite] #[no.returnAt else_.toSite]
+  | _ => .ret marker (some e)
+termination_by sizeOf e
+decreasing_by all_goals simp_wf; omega
+
 /-- Attach the original statement head even when a returned match
     places its control-flow node at a different token. -/
 @[inline] def Parser.locatedStatement (head : Token) (stmt : Stmt) : Parse Stmt := do
@@ -81,13 +91,13 @@ open Lean.Order in
       expect ";"
       -- Custody facts are keyed by statement site. Each arm needs its own
       -- authored site rather than sharing the outer return marker.
-      let arm ← Parser.locatedStatement arrow (.ret arrow.toSite (some result))
+      let arm ← Parser.locatedStatement arrow (result.returnAt arrow.toSite)
       return (tag,payload,#[arm])
     expect ";"
     return .matchValue matched value arms
   let e ← read
   expect ";"
-  return .ret head.toSite (some e)
+  return e.returnAt head.toSite
 
 open Lean.Order in
 @[partial_fixpoint_monotone] theorem Parser.returned_mono {γ : Type} [PartialOrder γ]
@@ -118,13 +128,17 @@ mutual
       expect "0"
       pure (.unary t (.literal zero 0))
     | "if" => do
-      unless logical do syntaxError t "expected an expression"
       discard take
       let test ← expression
+      let then_ ← peek
       expect "then"
       let yes ← expression
+      let else_ ← peek
       expect "else"
-      pure (.call {t with text := "if word"} #[test,yes,← expression])
+      let no ← expression
+      if logical then return .call {t with text := "if word"} #[test,yes,no]
+      return .matchValue t test #[({then_ with text := "true"},#[],then_,yes),
+                                  ({else_ with text := "false"},#[],else_,no)]
     | "!" | "-" | "~" => do discard take; pure (.unary t (← expression 12))
     | "match" => do
       if logical then parseError t "S_UNSUPPORTED" "scalar match values require ordinary Source expressions"
@@ -139,6 +153,9 @@ mutual
     | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block))
     | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
     | "(" => do discard take; let e ← expression; expect ")"; pure e
+    | "[" => do
+      unless logical do syntaxError t "expected an expression"
+      Parser.brackets expression
     | "." => do
       unless logical do syntaxError t "expected an expression"
       discard take

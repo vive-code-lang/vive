@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Codes.Lookup.Document
 import ViveProofs.Codes.Lookup.Labels
 import Vive.Compiler.Load
 import ViveProofs.Parser.Layout.Retained.Scope
@@ -8,24 +9,6 @@ namespace ViveProofs.Codes.Lookup
 open Vive Core Source
 open Vive.Surface.Frame.CodeColumns (vocabulary)
 open Vive.Surface.Frame (CodeGroup)
-
-def ended (line : String) : Bool := !line.front.isWhitespace && Source.tokens line == ["end"]
-
-def boundary (layout : Bool) (line : String) := Source.codeBoundary layout line.toSubstring
-
-/-- Capture the original vocabulary block at a zero-based source row. -/
-def document (path text : String) (index : Nat) : Source.Declaration :=
-  let lines := text.splitOn "\n"
-  let types := Thunk.mk fun _ => Vive.Surface.Frame.ColumnTypes.preceding lines.toArray index
-  let words := Vive.Surface.Frame.Codes.namedMacro (Source.tokens lines[index]!)
-  let body := fun (layout : Bool) => ((lines.drop (index+1)).takeWhile (!boundary layout ·)).zipIdx (index+2)
-  {
-    header := ⟨index+1, .text words, some path, 1⟩
-    body := Vive.Surface.Frame.CodeColumns.complete (Vive.Surface.Frame.ColumnTypes.capture types (Vive.Surface.Frame.CodeLookup.vocabulary path index words fun layout => ((body layout).filterMap fun (raw,n) => do
-      let xs := Source.tokens raw
-      guard (!xs.isEmpty)
-      return ⟨n, .text xs, some path, 1⟩).toArray))
-  }
 
 open Parser.Layout.Retained (prefixAt? prior preceding_prefix)
 
@@ -37,31 +20,6 @@ theorem qualified_scope (h : Vive.Compiler.Correspondence.LogicalSource.precedin
     (Vive.Source.Comments.hidden text) (prior text (index+1)) = .ok scope) :
     qualified text index op = some (scope.qualifier ++ op) := by
   rw [qualified,preceding_prefix h]; rfl
-
-def header? : List String → Option (String × String × Option String)
-  | ["codes",family,"lookup",name] => some (family,name,none)
-  | ["codes",family,"lookup",name,"by",field] => some (family,name,some field)
-  | ["codes",family,"c",_,"lookup",name] => some (family,name,none)
-  | ["codes",family,"c",_,"lookup",name,"by",field] => some (family,name,some field)
-  | _ => none
-
-def suffix (field : Option String) := (field.map (["by",·])).getD []
-
-theorem header_iff {family name : String} : header? xs = some (family,name,field) ↔
-    xs = ["codes",family,"lookup",name] ++ suffix field ∨
-    ∃ symbol, xs = ["codes",family,"c",symbol,"lookup",name] ++ suffix field := by
-  constructor
-  · intro h
-    unfold header? at h
-    split at h <;> try contradiction
-    all_goals cases Option.some.inj h
-    all_goals first | exact .inl rfl | exact .inr ⟨_,rfl⟩
-  · rintro (rfl|⟨_,rfl⟩) <;> cases field <;> simp [header?,suffix]
-
-def closed (path text : String) (index : Nat) :=
-  let words := (document path text index).header.words
-  !(Source.catalog words matches .block) ||
-    ((text.splitOn "\n").drop (index+1)).any ended
 
 structure Origin (files : Source.Files) (q : CheckedProc) where
   text : String

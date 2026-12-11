@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Block.Capture
     complete mixed scan of the physical line. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
-open Frame.DeclarationFamily (readLine header application)
+open Frame.DeclarationFamily (readLine)
 
 namespace Declared
 

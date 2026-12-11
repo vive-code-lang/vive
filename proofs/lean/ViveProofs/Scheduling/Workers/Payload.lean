@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Concurrency.Payload
+import ViveProofs.Surface.Intrinsic
 
 namespace ViveProofs.Scheduling.Workers
 open Vive.Surface Vive.Surface.Concurrency
@@ -12,7 +13,7 @@ def Unowned (env : TypeEnv) (t : Ty) := t.spelling ∉ env.ownerTypes
 /-- A worker payload has a finite derivation. Every nominal layer is
     unowned. The rule for a sum covers every arm, including empty payloads. -/
 inductive Copyable (env : TypeEnv) : Ty → Prop where
-  | scalar (free : Unowned env (.named n)) (decl : n = "Bool" ∨ n ∈ env.domains) :
+  | scalar (free : Unowned env (.named n)) (decl : n = "Bool" ∨ (env.domain (.named n)).isSome) :
       Copyable env (.named n)
   | record (free : Unowned env (.named n)) (decl : env.records[n]? = some fs)
       (fields : fs ≠ #[]) (all : ∀ f ∈ fs, Copyable env f.2) : Copyable env (.named n)
@@ -23,10 +24,10 @@ inductive Copyable (env : TypeEnv) : Ty → Prop where
 
 private theorem layer_named (env : TypeEnv) (f : Ty → Bool) (n) :
     Payload.layer env f (.named n) ↔ Unowned env (.named n) ∧
-      ((n = "Bool" ∨ n ∈ env.domains) ∨
+      ((n = "Bool" ∨ (env.domain (.named n)).isSome) ∨
        (∃ fs : Fields, env.records[n]? = some fs ∧ fs ≠ #[] ∧ ∀ t ∈ fs, f t.2) ∨
        (∃ arms : Variants, env.sums[n]? = some arms ∧ ∀ arm ∈ arms, ∀ t ∈ arm.2, f t)) := by
-  unfold Payload.layer TypeEnv.isScalar TypeEnv.isRecord TypeEnv.fields TypeEnv.isOutcome TypeEnv.alternatives TypeEnv.domain
+  unfold Payload.layer TypeEnv.isScalar TypeEnv.isRecord TypeEnv.fields TypeEnv.isOutcome TypeEnv.alternatives
   simp only [Std.HashMap.getD_eq_getD_getElem?,Std.HashMap.contains_eq_isSome_getElem?,
     Bool.and_eq_true,Bool.or_eq_true,Array.all_eq_true_iff_forall_mem]
   cases env.records[n]? <;> cases env.sums[n]? <;> simp [Unowned,or_assoc,and_assoc]
@@ -96,11 +97,22 @@ private theorem singleton (d : Option NumericDomain) :
   | none => simp
   | some v => cases v; simp
 
+private theorem declared_zero (env : TypeEnv) (n : String) :
+    env.domain (.named n) = some ⟨0,0⟩ ↔ env.domains[n]? = some ⟨0,0⟩ := by
+  simp only [TypeEnv.domain]
+  cases env.domains[n]? <;> simp
+  cases h : Intrinsic.lookup? n env.declared with
+  | none => simp
+  | some b =>
+    cases b with
+    | alias => simp
+    | integer d => simp [ViveProofs.Surface.Intrinsic.nonzero h]
+
 theorem parent_result_iff (env t) : parentResult env t ↔ Parent env t := by
   cases t with
   | result a b =>
     rw [parentResult,Bool.and_eq_true,copyable_iff,singleton]
-    cases b <;> simp [Parent,TypeEnv.domain,and_assoc]
+    cases b <;> first | solve | simp [Parent,declared_zero,and_assoc] | simp [Parent,TypeEnv.domain,and_assoc]
   | _ => simp [Parent,parentResult]
 
 end ViveProofs.Scheduling.Workers

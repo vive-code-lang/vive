@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Family.Cells
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Layout.Template.Parts
 import ViveProofs.Grammar.Integer
@@ -128,7 +128,8 @@ theorem Qualified.span (q : Qualified bare stem s v t) : Span s t := by
   · exact q.span
 
 def Quoted (word : String) := word.startsWith "\""
-def NumericOrBound (word : String) := word.front.isDigit ∨ (Frame.Codes.qualified? word).isSome
+def NumericOrBound (word : String) :=
+  (word.front.isDigit ∨ (Frame.Codes.qualified? word).isSome) ∨ (word.front = '[' ∧ word.back = ']')
 
 def Value (s : Cursor) (v : String) (t : Cursor) (bare := false) : Prop :=
   let w := (token s).text

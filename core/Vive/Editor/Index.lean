@@ -1,87 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.LanguageFeatures
-import Init.System.Uri
-import Vive.Editor.Changes
-import Vive.Surface.Frame.Operands.Words
+import Vive.Editor.Document
 import Vive.Surface.Syntax
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.CallScope.Views
 
 namespace Vive.Editor
 
-open Lean (FileMap Json toJson)
+open Lean (Json toJson)
 open Lean.Lsp (Location Range Position SymbolKind)
-open Surface (Site Token)
-
-/-- Lexer sites count Unicode scalars from one. LSP positions count UTF-16
-    units from zero. Keep that translation local to the document. -/
-structure Document where
-  path : String
-  map : FileMap
-  rows : Array (Array Token)
-  deriving Inhabited
-
-def Document.parse (path text : String) : Document := Id.run do
-  let map := Document.fileMap text
-  let mut rows := Array.replicate map.positions.size #[]
-  let tokens := Surface.lexFrame path text 1
-  if let .ok ts := tokens then
-    for t in ts do
-      unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
-  else
-    -- Preserve completion on intact lines around an unfinished literal.
-    for (line,i) in (text.splitOn "\n").zipIdx do
-      if let .ok ts := Surface.lexFrame path line (i+1) then rows := rows.set! i ts.pop
-  return {path,map,rows}
-
-def Document.uri (d : Document) := System.Uri.pathToUri d.path
-def Document.pos (d : Document) (line column : Nat) : Position :=
-  d.map.leanPosToLspPos ⟨line,column-1⟩
-
-def Document.start (d : Document) (t : Token) := d.pos t.line t.column
-def Document.stop (d : Document) (t : Token) := d.pos t.line (t.column+t.text.length)
-def Document.span (d : Document) (ts : Token × Token) : Range := ⟨d.start ts.1,d.stop ts.2⟩
-def Document.atToken (d : Document) (t : Token) : Location := ⟨d.uri,d.span (t,t)⟩
-def Document.row (d : Document) (line : Nat) := d.rows[line-1]?.getD #[]
-
-def Document.findName (d : Document) (name : String) (line column : Nat) : Option Token :=
-  (d.row line).findSome? fun t => do
-    guard (t.column >= column && name.startsWith t.text)
-    let at_ := Document.offset d.map (d.start t)
-    guard (d.map.source.extract at_ (at_ + name) == name)
-    return {t with text := name}
-
-/-- Find the consecutive parts of a frame word. The reader joins
-    their spellings across whitespace, comments and quoted parts.
-    The returned endpoints retain the full authored interval. -/
-def Document.nameSpan? (d : Document) (name : String) (row index : Nat) : Option (Token × Token) :=
-  if row < d.rows.size then
-    if h : index < (d.row (row+1)).size then
-      let t := (d.row (row+1))[index]
-      let part := Surface.Frame.symbolText t
-      if name == part then some (t,t)
-      else if name.startsWith part then
-        (d.nameSpan? (name.drop part.length) row (index+1)).map (fun rest => (t,rest.2))
-      else none
-    else d.nameSpan? name (row+1) 0
-  else none
-termination_by (d.rows.size-row, (d.row (row+1)).size-index)
-
-/-- The diagnostic header starts at the keyword. Definition links
-    select the spelling immediately after it, even for "proc proc". -/
-def Document.afterProc? (d : Document) (name : String) (line column : Nat) : Option (Token × Token) := do
-  let row := d.row line
-  let i ← row.findIdx? fun t => t.column >= column && t.text != "pub" && t.text != "private"
-  let keyword ← row[i]?
-  guard (keyword.text == "proc")
-  d.nameSpan? name (line-1) (i+1)
-
-def Document.findProcedure (d : Document) (name : String) (line column : Nat) : Option (Token × Token) :=
-  d.afterProc? name line column <|> (d.findName name line column).map fun t => (t,t)
-
-def Document.atSpan (d : Document) (ts : Token × Token) : Location := ⟨d.uri,d.span ts⟩
+open Surface (Token)
 
 structure Symbol where
   name : String
+  /-- The procedure key before a local spelling abbreviates it. -/
+  target : String := name
   kind : SymbolKind
   location : Option Location := none
   range : Range := (location.map (·.range)).getD default
@@ -97,6 +29,7 @@ def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : Str
   d.symbolAt t.text (t,t) kind detail
 
 abbrev Symbols := Std.HashMap String Symbol
+abbrev SymbolLookup := String → Option Symbol
 
 structure Binding where
   symbol : Symbol
@@ -126,21 +59,18 @@ def contains (r : Range) (p : Position) : Bool := r.start ≤ p && p < r.end
 def Index.scope (i : Index) (p : Position) : Symbols :=
   i.locals.foldl (fun visible b => if contains b.scope p then visible.insert b.symbol.name b.symbol else visible) i.globals
 
-def Index.lookup? (i : Index) (visible : Symbols) (name : String) : Option Symbol := do
-  if let some s := visible[name]? then return s
+/-- A cursor query needs only one name. Search the latest binding first,
+    without copying the full completion table for each occurrence. -/
+def Index.visible? (i : Index) (p : Position) (name : String) : Option Symbol :=
+  let b := i.locals.findRev? fun b => b.symbol.name == name && contains b.scope p
+  b.map (·.symbol) <|> i.globals[name]?
+
+def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
+  if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
-  let mut s ← visible[base]?
+  let mut s ← visible base
   for f in fields do s ← (← i.fields[s.typeName]?)[f]?
   return s
-
-def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
-
-/-- Include a module qualifier or place path when completing the last
-    component. The returned edit replaces the qualifier as well. -/
-def Document.before (d : Document) (p : Position) : String × Position :=
-  let prefix_ : Substring := ⟨d.map.source,0,Document.offset d.map p⟩
-  let name := prefix_.takeRightWhile referenceChar
-  (name.toString,d.map.utf8PosToLspPos name.startPos)
 
 def recordName : Core.Ty → String
   | .ref t => recordName t
@@ -170,9 +100,9 @@ private def Document.receiver? (doc : Document) (dot : Position) : Option Surfac
       return e
   none
 
-private def Index.declared? (i : Index) (names : Symbols) : Surface.Expr → Option Core.Ty
+private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr → Option Core.Ty
   | .name t => do
-    let s ← names[t.text]?
+    let s ← names t.text
     guard (s.kind == .variable)
     i.calls.storageType? s.typeName
   | .propagate _ e => i.declared? names e
@@ -185,22 +115,49 @@ private def Index.declared? (i : Index) (names : Symbols) : Surface.Expr → Opt
 
 /-- A dotted suffix following a cut or call has an empty leading component.
     Supply its receiver only for this lookup, preserving lexical bindings. -/
-def Index.memberScope (i : Index) (doc : Document) (names : Symbols) (name : String) (start : Position) : Symbols := Id.run do
+def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name : String) (start : Position) : SymbolLookup := Id.run do
   unless name.startsWith "." do return names
   let some e := doc.receiver? start | return names
   let declared := i.declared? names
   let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)
   let some ty := view.map Prod.snd <|> declared e | return names
-  return names.insertIfNew "" {name := "",kind := .variable,detail := "",typeName := recordName ty}
+  return fun key => names key <|>
+    if key.isEmpty then some {name := "",kind := .variable,detail := "",typeName := recordName ty} else none
 
-def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
-  let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
+def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
   if let some s := i.uses[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
-  let s ← i.lookup? (i.memberScope i.doc (i.scope p) name start) name
+  let s ← i.lookup? (i.memberScope i.doc (i.visible? p) name start) name
   return (s,⟨start,r.end⟩)
+
+def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
+  let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
+  i.resolveToken? t p
+
+/-- A declaration can be visible under several names, even in one file.
+    Collect candidate words, then disambiguate each use in its own scope. -/
+def Index.references (i : Index) (target : Symbol) (definition : Location) : Array Location := Id.run do
+  let last := fun (n : String) => (n.splitOn ".").getLast!
+  -- Several generated procedures can share one source range.
+  let same := fun (s : Symbol) => s.target == target.target && s.location == some definition
+  let mut names := Std.HashSet.ofList [last target.name]
+  for (n,s) in i.globals do
+    if same s then names := names.insert (last n)
+  let bindings := i.locals.filter fun b => same b.symbol
+  for b in bindings do names := names.insert (last b.symbol.name)
+  let mut found := #[]
+  for row in i.doc.rows do
+    for t in row do
+      unless names.contains t.text do continue
+      let p := i.doc.start t
+      -- An untracked variable use can only resolve inside its binding.
+      if target.kind == .variable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
+      let some (s,r) := i.resolveToken? t p | continue
+      let loc : Location := ⟨i.doc.uri,r⟩
+      if same s && loc != definition then found := found.push loc
+  return found
 
 private def completionKind : SymbolKind → Nat
   | .function => 3 | .module => 9 | .field => 5 | .struct => 22 | .enum => 13
@@ -217,9 +174,9 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   let previous := previous.filter fun _ => i.error.isSome
   let mut names := previous.elim current fun old => (old.scope p).insertMany current
   if let _ :: parts@(_ :: _) := (stem.splitOn ".").reverse then
-    names := (previous.getD i).memberScope i.doc names stem start
+    let lookup := (previous.getD i).memberScope i.doc (names[·]?) stem start
     let owner := String.intercalate "." parts.reverse
-    if let some s := i.lookup? names owner <|> previous.bind (·.lookup? names owner) then
+    if let some s := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner) then
       let fields := i.fields[s.typeName]? <|> previous.bind (·.fields[s.typeName]?)
       if let some fields := fields then
         for (name,f) in fields do names := names.insert (owner ++ "." ++ name) f
@@ -230,10 +187,10 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
 
 def Index.outline (i : Index) : Json :=
   let own := i.globals.toList.filterMap fun (name,s) =>
-    if s.name == name && s.location.any (·.uri == i.doc.uri) then some s else none
+    if s.target == name && s.location.any (·.uri == i.doc.uri) then some s else none
   toJson <| (own.mergeSort (fun a b => a.range.start < b.range.start)).map fun s =>
     Lean.Lsp.DocumentSymbol.mk {
-      name := s.name,detail? := some s.detail,kind := s.kind
+      name := s.target,detail? := some s.detail,kind := s.kind
       range := s.range,selectionRange := s.location.get!.range}
 
 end Vive.Editor

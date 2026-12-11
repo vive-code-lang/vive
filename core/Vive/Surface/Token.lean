@@ -14,12 +14,25 @@ structure Site where
 
 def Site.atPosition (line column : Nat) : Site := {line,column}
 
-/-- Name resolution retains an original spelling. Static expansion may
-    instead need the private binding of an authored literal selector. -/
+/-- A family and field identify a column even when two generated table
+    names coincide. Keep the pair through name resolution. -/
+structure ColumnName where
+  family : String
+  field : String
+  deriving Repr, DecidableEq
+
+def ColumnName.table (col : ColumnName) := col.family ++ "_" ++ col.field
+def ColumnName.qualified (col : ColumnName) := col.family ++ "." ++ col.field
+
+/-- Resolved names retain their authored spelling, the private binding of
+    a literal selector, or the family and field of a declared column. -/
 inductive TokenRole where
   | ordinary
   | spelling (name : String)
   | member (key : String)
+  | column (name : ColumnName)
+  /-- A resolved numeric type, including a specialized lexical binder. -/
+  | numeric
   deriving Inhabited, Repr, DecidableEq
 
 structure Token extends Site where
@@ -29,7 +42,13 @@ structure Token extends Site where
   width : Nat := text.length
   deriving Inhabited, Repr
 
+/-- A resolved column cannot denote a local place. -/
+@[inline] def Token.isColumn (t : Token) := t.role matches .column _
+
 def Site.token (s : Site) (text : String) : Token := {s with text}
+
+def ColumnName.token (col : ColumnName) (site : Site) : Token :=
+  {site.token col.table with role := .column col}
 
 /-- Exclusive end of the authored spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width
@@ -54,13 +73,16 @@ def Token.isDecimal (t : Token) :=
 def failAt (path : String) (site : Site) (code message : String) : Except String α :=
   .error s!"{path}:{site.line}:{site.column}: {code}: {message}"
 
-private def keywords : Std.HashSet String := .ofList ["module","import","pub","domain","sum","resource","type","record","interface",
+private def keywords : Std.HashSet String := .ofList ["module","import","pub","domain","resource","type","record","interface",
       "impl","const","view","edit","take","using","return","if","else","while","for","parallel","in","match",
       "scope","break","continue","unsafe","spawn","await","true","false"]
 
 def reserved (name : String) := keywords.contains name
 
 def validName (name : String) : Bool := Identifier.valid name && !reserved name
+
+/-- A following type name distinguishes a sum declaration from a function named sum. -/
+def startsSum (head next : String) : Bool := head == "sum" && validName next
 
 /-- A call's located token covers its complete, possibly qualified callee name. -/
 def callName (root : Token) (fields : Array Token) : Token :=

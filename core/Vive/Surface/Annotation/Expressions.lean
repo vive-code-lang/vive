@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLayout
 import Vive.Surface.Annotation.Calls
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Annotation
 open Elaboration
@@ -78,10 +79,10 @@ def Binds (c : Context) (ns : Array Token) (fields : Array Ty) : Prop :=
 instance : Decidable (Binds c ns fields) := by unfold Binds; infer_instance
 
 def Context.arm (c : Context) (ty : Ty) (tag : Token) :=
-  ((c.env.alternatives ty).find? (·.1 == tag.text)).map (·.2)
+  ((c.env.matchCases ty).find? (·.1 == tag.text)).map (·.2)
 
 def Context.Exhaustive (c : Context) (ty : Ty) (tags : Array String) :=
-  c.env.isOutcome ty ∧ tags.toList.Perm ((c.env.alternatives ty).map (·.1)).toList
+  !(c.env.matchCases ty).isEmpty ∧ tags.toList.Perm ((c.env.matchCases ty).map (·.1)).toList
 
 instance : Decidable (Context.Exhaustive c t ts) := by unfold Context.Exhaustive; infer_instance
 

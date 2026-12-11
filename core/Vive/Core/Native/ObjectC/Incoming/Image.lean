@@ -33,7 +33,7 @@ def Site (p : Checked) (q : CheckedProc) (c : Code) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ C.Objects.Group.lookup c (C.label pc) = some b ∧
     At p q pc (scope q p.records c) c.registry i b
 
-private def check (p : Checked) (q : CheckedProc) (analysis : Machine.Analysis q) (c : Code) (pc : Nat) : Check (PLift (Site p q c pc)) :=
+private def check (p : Checked) (q : CheckedProc) (analysis : Machine.Analysis q) (c : Code) (pc : Nat) : Certification.Result (PLift (Site p q c pc)) :=
   match read : q.code[pc]?, found : C.Objects.Group.lookup c (C.label pc) with
   | some i,some block =>
     match reader p q analysis pc (scope q p.records c) c.registry i block with
@@ -59,12 +59,12 @@ theorem Image.site (im : Image p root sym u) (read : im.proc.code[pc]? = some in
   cases Option.some.inj (got.symm.trans read)
   exact ⟨b,here,ok⟩
 
-def inspect (p : Checked) (root sym : String) (u : C.TranslationUnit) : Check (Image p root sym u) := do
+def inspect (p : Checked) (root sym : String) (u : C.TranslationUnit) : Certification.Result (Image p root sym u) := do
   match named : p.findProc? root, parsed : C.Objects.Machine.parse u sym with
   | some q,some w =>
     if h : Machine.layout q w ∧ Group.represented p.records then
       let types ← Machine.types p.records q w
-      let code ← ObjectC.visit (check p q {} w) (List.range q.code.size)
+      let code ← Certification.all (check p q {} w) (List.range q.code.size)
       return ⟨q,named,w,parsed,h.1,types.down,h.2,code.down⟩
     throw ⟨root,none,"invalid incoming worker signature or records"⟩
   | _,_ => throw ⟨root,none,"missing incoming slice worker"⟩

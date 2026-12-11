@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.Live
+import Vive.Core.Check.PlaceState
+import Vive.Core.IR.Cleanup
 import Vive.Core.IR.Operands
 
 /-! Construct the occupancy and exceptional cleanup masks recorded at a

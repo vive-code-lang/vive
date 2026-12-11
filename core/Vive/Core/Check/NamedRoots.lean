@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow
+import Vive.Core.Check.FrameBoundary
 import Vive.Core.Typing.Frame
 import Vive.Core.Result
 

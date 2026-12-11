@@ -1,43 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
+import Vive.Source.Float
 import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.Observe
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.IntegerOp
 
 /-! Scalar arithmetic, comparison and bit operations on evaluated operands. -/
 
 namespace Vive.Surface.Frame
-
-def predicateSyntax : Expr → Bool
-  | .unary op _ => op.text == "!"
-  | .binary op .. => op.text == "&&" || op.text == "||" || (comparison? op.text).isSome
-  | .call op _ => membership op.text
-  | _ => false
-
-inductive PredicateForm where
-  | bits | literals
-
-/-- Only unrestricted integer representations admit int.bits.
-    A range can receive both outcomes as literals if both fit. -/
-def RecordShapes.predicateForm? (shapes : RecordShapes) (ty : String) : Option PredicateForm := do
-  if shapes.boolean ty then return .literals
-  guard (shapes.fixedInteger ty)
-  let d ← shapes.integerDomain? ty
-  if d.unrestricted then return .bits
-  guard (d.contains 0 && d.contains 1)
-  return .literals
-
-private def contextualInteger : Expr → Bool
-  | .literal .. | .boolean .. => true
-  | .unary _ x => contextualInteger x
-  | .binary _ x y => contextualInteger x && contextualInteger y
-  | _ => false
-
-/-- Literals have no source domain and predicates already choose their
-    representation from the receiving field. Other integer fields of a
-    checked record receive a converted value after evaluation. -/
-def RecordShapes.checkedPayload (shapes : RecordShapes) (ty : String) (e : Expr) : Bool :=
-  shapes.isInteger ty && !contextualInteger e &&
-  !(predicateSyntax e && (shapes.predicateForm? ty).isSome)
 
 namespace Expressions
 
@@ -104,28 +75,6 @@ def byteSet (site : Site) (x : String) (literal : Token) (yes : Option String) (
     let bit ← byteSetBit site x masks
     emit site (["lt","0",bit] ++ refusal)
     if let some label := yes then jump site label
-
-/-- Evaluate only explicitly constant arithmetic, rounding at each node. -/
-private def constantBits (p : IEEE.Precision) (e : Expr) (atom := false) : Compile (IEEE.Raw p) := do
-  match e with
-  | .name t | .literal t _ =>
-    if t.isDecimal || (atom && t.isBase10) then return IEEE.ofDecimal p t.text
-  | .unary t x =>
-    if t.text == "-" then return IEEE.negate p (← constantBits p x atom)
-  | .binary t x y =>
-    let ops : List IEEE.Binary := [.add, .sub, .mul, .div]
-    if let some op := ops.find? (·.symbol == t.text) then
-      return op.apply p (← constantBits p x) (← constantBits p y)
-  | _ => pure ()
-  problem (e.site.token "") "static expects decimal literals and arithmetic with +, -, * or /"
-
-def floatConstant (t : Token) (e : Expr) (dest : Option String) (atom := false) : Compile String := do
-  let out ← match dest with | some x => pure x | none => freshSlot "f64"
-  let some p := (← placeType out).bind (← get).shapes.floatPrecision?
-    | problem t "decimal literal requires f32 or f64"
-  let bits ← constantBits p e atom
-  emit t.toSite ["fp.from_bits",out,toString bits.toNat]
-  return out
 
 private def compareSequence (site : Site) (op src : String) (ty : Core.Ty) : Compile String := do
   if let some (opening, count) := Callables.comparisonView? op ty then
@@ -280,17 +229,18 @@ private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Op
     return ← assignSlot s dest out
   return out
 
+def floatArithmetic (site : Site) (ty op : String) (args : List String) (dest : Option String) : Compile String := do
+  if (← get).ambientArithmetic then return ← ambient site ty op args ty dest
+  floatResult site ty dest ("fp." ++ op) args
+
 def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     (expected : Option String := none) (wordOnly := false) (test := false) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
     unless (← get).ambientArithmetic && (comparison? t.text).isSome do
-      let operation ← match t.text with
-        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul" | "/" => pure "div"
-        | _ => problem t "expected a floating arithmetic operator"
-      if (← get).ambientArithmetic then
-        return ← ambient s ty operation [x,y] ty dest
-      return ← floatResult s ty dest ("fp." ++ operation) [x,y]
+      let some op := IEEE.Binary.ofSymbol? t.text
+        | problem t "expected a floating arithmetic operator"
+      return ← floatArithmetic s ty op.spelling [x,y] dest
   if let some cmp := comparison? t.text then
     let out ← if test then conditionWord else resultPlace dest
     let (op,l,r) ← predicateOperands s cmp x y

@@ -2,7 +2,7 @@
 
 A Core program can read a big-endian integer from an unaligned byte view with `bytes.read word src offset u32be ?`. The compiler now emits a fixed-size `memcpy` into a host word when the size is 16, 32 or 64 bits. It swaps the word if the field and host have opposite byte orders and the compiler supports a swap builtin. Stores use the same conversion in reverse. One-byte and three-byte fields use their exact byte lanes. Unknown host byte order and unavailable swap builtins also use the lane implementation when necessary.
 
-The original range and value checks run before the memory operation. A short read leaves the result untouched. A store refuses an unrepresentable value, and a later refusal preserves earlier writes. The copy touches exactly the field width and accepts an ordinary unaligned byte view. [Field lowering](../../../Vive/Core/CByteIO.lean) · [Host conversion](../../../runtime/vive_core.h)
+The original range and value checks run before the memory operation. A short read leaves the result untouched. A store refuses an unrepresentable value, and a later refusal preserves earlier writes. The copy touches exactly the field width and accepts an ordinary unaligned byte view. [Field lowering](../../../Vive/Core/CByteIO.lean) · [Host conversion](../../../runtime/vive_words.h)
 
 ## Measured code
 

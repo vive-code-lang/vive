@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Program
+import Vive.Core.Declarations
+import Vive.Compiler.Opt.ProbeABI
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Operations.TypedUnit
 import Vive.Surface.Ownership.Product
 import Vive.Surface.Ownership.Reports
 import Vive.Surface.SyntaxJson
-import Vive.Surface.Authoring.Graph
-import Vive.Surface.Driver.FrameSignature
-import Vive.Surface.Driver.ScalarSignature
-import Vive.Surface.Driver.Interface
+import Vive.Surface.Driver.FileSignature
+import Vive.Surface.Driver.Values
+import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Frame
 
@@ -16,43 +16,10 @@ namespace Vive.Surface.Driver
 open Lean _root_.System
 
 def loadOptions (obj : Json) : IO Program.LoadOptions := do
-  let requested := string? obj "profile"
-  if let some name := requested then
+  if let some name := string? obj "profile" then
     unless ["control","readonly-bytes","scalar-0/readonly-bytes","scalar-0/internal-byte-views"].contains name do
       throw <| IO.userError s!"unknown Source profile '{name}'"
-  return {
-    provider := (string? obj "provider").map FilePath.mk
-    providerInterface := field? obj "providerInterface"
-    source := string? obj "source"
-    files := ← IO.ofExcept <| Authoring.fileOverrides obj
-    features := (field? obj "features").getD .null
-    providerOptions := (field? obj "providerOptions").getD .null
-    profile := requested
-  }
-
-def interface (p : Program) (opts : Program.LoadOptions) : Interface := Id.run do
-  let root := p.graph.modules[0]!.parsed
-  let single := p.graph.modules.size == 1
-  let mut names := {}
-  for d in root.declarations do
-    unless Resolve.isType d.value do continue
-    let qualified := root.name.text ++ "." ++ d.name.text
-    let name := if p.linked.origins.contains qualified then qualified else d.name.text
-    let standalone := match d.value with
-      | .domain .. => true
-      | .sum .. => !(p.checked.types.alternatives (.named name)).any fun (_,ts) => ts.any p.checked.types.isRecord
-      | _ => false
-    if d.isPublic || (single && standalone) then names := names.insert name
-  return {
-    moduleName := root.name.text
-    root
-    checked := p.checked
-    publicNames := p.linked.publicNames
-    publicTypes := names
-    provider := p.provider
-    internalBytes := opts.profile == some "scalar-0/internal-byte-views" ||
-      (opts.profile == some "control" && (opts.providerOptions.getObjValAs? Bool "experimentalByteViews").toOption.getD false)
-  }
+  IO.ofExcept (moduleOptions obj)
 
 private def outputDir (req : Json) : IO (Option FilePath) := do
   let dir := (string? req "outputDir").orElse fun _ => (field? req "providerOptions").bind (string? · "outputDirectory")
@@ -75,19 +42,47 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
   IO.ofExcept <| Export.produce input (← IO.ofExcept <| mode r) symbol
 
+/-- Call a typed export directly when a bound scalar main cannot carry
+    the inputs or the result. -/
+private def runCallable (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
+  let types := p.checked.types
+  let site := fn.decl.name.toSite
+  let inputs ← IO.ofExcept <| bindInputs types fn args
+  IO.FS.withTempDir fun dir => do
+    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.FS.realPath dir))
+    let prod ← IO.ofExcept <| Export.produce input
+    let graph ← checkProduct dir prod
+    let abi ← IO.ofExcept do
+      match Compiler.Opt.ProbeABI.prepare graph prod.entry inputs with
+      | .ok abi => return abi
+      | .error reason => failAt fn.path site "S_INPUT" reason
+    let out ← IO.ofExcept <| abi.observeReference graph prod.entry
+    let result ← if out.ok then do
+      let value ← IO.ofExcept <| observeValue types fn.result out.words
+      pure (json [("status","ok"),("value",value)])
+    else pure (json [("status","trap")])
+    let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
+    return (productJson prod).setObjVal! "observation" result
+
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let root := p.graph.modules[0]!
-  let some file := p.providerFile | throw <| IO.userError s!"{root.label}:1:1: S_LIBRARY: typed-unit emission requires a checked Core library"
-  let current ← IO.currentDir
-  let abs := current / file
-  let abs ← if ← abs.pathExists then IO.FS.realPath abs else pure abs
-  let to := (← outputDir r).getD current
-  let importPath := Program.relativeImport abs to
-  let (text,mappings) ← IO.ofExcept <| match p.operations with
-    | some ops => ops.emit entry importPath
+  if p.providerFiles.isEmpty then
+    throw <| IO.userError s!"{root.label}:1:1: S_LIBRARY: typed-unit emission requires a checked Core library"
+  let to := (← outputDir r).getD (← IO.currentDir)
+  let imports ← p.providerFiles.mapM fun file => do
+    let abs ← if ← file.pathExists then IO.FS.realPath file else pure file
+    return "import " ++ Program.relativeImport abs to
+  let (body,rows) ← IO.ofExcept <| match p.operations with
+    | some ops => Operations.Unit.emit <$> ops.member entry
     | none => do
       let some catalog := p.provider | failAt root.label {line := 1,column := 1} "S_OPERATION" "typed-unit emission requires an admitted Core library"
-      Operations.emitDuty p.checked p.providers catalog root.label entry importPath
+      Operations.emitDuty p.checked p.providers catalog root.label entry
+  let text := String.intercalate "\n" imports ++ "\n\n" ++ body
+  let offset := imports.length + 1
+  let mappings := rows.map fun row =>
+    match row.getObjValAs? Nat "core_line" with
+    | .ok n => row.setObjVal! "core_line" (toJson (n+offset))
+    | _ => row
   return json [("core",text),("mappings",.arr mappings),("core_entry",entry)]
 
 private def exportGroup (p : Program) (api : Interface) (r : Json) : IO Json := do
@@ -135,11 +130,23 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
   return json [("parseNs",toJson parses),("loadCheckNs",toJson checks),("lowerNs",toJson lowers),
     ("instructions",toJson instructions),("roots",toJson roots),("declarations",toJson declarations)]
 
+private def providerReply [ToJson α] (file : FilePath) : Except String α → IO Json
+  | .ok value => pure (toJson value)
+  | .error why => throw <| IO.userError (Provider.rejection file why).compress
+
 def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
   let path ← stringField r "path"
+  if op == "provider-interface" then
+    let file := FilePath.mk path
+    let within := (r.getObjValAs? Bool "within").toOption.getD false
+    return ← providerReply file (← Core.Declarations.queryFile file within)
+  if op == "provider-snapshot" || op == "provider-sources" then
+    let file := FilePath.mk path
+    let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
@@ -154,24 +161,22 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let opts ← loadOptions r
   let path' := FilePath.mk path
   let supplied := opts.source <|> opts.files[path]? <|> (path'.fileName.bind (opts.files[·]?))
-  let path ← if op == "signature" && supplied.isNone then do
-    let std ← ModuleGraph.bundledFile path path' opts.files
-    pure (std.getD path').toString
-  else pure path
+  let path ← if supplied.isNone then FilePath.toString <$> ModuleGraph.entryPath path' opts.files else pure path
+  let supplied := supplied <|> opts.files[path]?
   let entry ← match supplied with
     | some text => pure (some text)
     | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
   if let some text := entry then
     if op == "signature" && Source.isPhysicalSource text then
-      return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
+      return ← mixedSignatures path text r
     if Source.isPhysicalSource text then return ← FrameRequest.handle path text op r
   if op == "authoring-graph" then return ← authoring op r
   let standalone := (opts.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
-  let graph ← ModuleGraph.load path opts.source opts.files standalone (if supplied.isNone then entry else none)
+  let graph ← ModuleGraph.load path supplied opts.files standalone (if supplied.isNone then entry else none)
   if !graph.frames.isEmpty then
     let text := graph.modules[0]!.source
     if op == "signature" then
-      return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
+      return ← mixedSignatures path text r
     return ← FrameRequest.handle path text op r
   let p ← Program.ofGraph graph opts
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
@@ -182,9 +187,9 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     let physical := p.checked.functions.any fun f => f.decl.value matches .function {body := .framed ..,..}
     if physical then
       let unit ← IO.ofExcept p.toFrontend.lowerModule
-      let providers ← match p.providerFile with
-        | some file => do let docs ← Source.load file; IO.ofExcept docs.modules
-        | none => pure []
+      let providers ← if p.providerFiles.isEmpty then pure [] else do
+        let docs ← Source.loadRoots p.providerFiles
+        IO.ofExcept docs.modules
       discard <| IO.ofExcept (Compiler.check (unit :: providers))
     let functions := p.operations.elim p.checked.functions.size (·.members.size)
     let privateProfile := p.operations.map (·.profile) |>.filter (· != "private-operation-forwarding")
@@ -202,12 +207,16 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   | "measure" => measure path opts p entry r
   | "emit-core" | "run" | "build" =>
     let fn ← IO.ofExcept <| api.hostEntry entry
-    if fn.params.any fun (_,t) => t matches .view _ | .host _ then
-      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: byte roots require a checked typed export"
-    if !(p.checked.types.isScalar fn.result && fn.params.all fun (_,t) => p.checked.types.isScalar t) then
-      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: standalone execution requires a scalar entry; use emit-core-export"
+    let types := p.checked.types
     let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
-    let words ← IO.ofExcept <| boundWords p.checked.types fn args
+    let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t
+    if !scalar then
+      if op == "run" && fn.params.all (fun (_,t) => Ownership.copyableMatchField types t || (t matches .view _)) then
+        return ← runCallable p fn args
+      if fn.params.any fun (_,t) => t matches .view _ | .host _ then
+        throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"
+      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: fixed-input execution requires a scalar entry; use emit-core-export"
+    let words ← IO.ofExcept <| boundWords types fn args
     let bind := fun (dir : FilePath) => IO.ofExcept do
       let input ← p.exportInput fn.decl.name.text (some dir)
       Export.bindWords input words
@@ -216,8 +225,8 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
       return productJson (← bind dir)
     IO.FS.withTempDir fun dir => do
       let prod ← bind (← IO.FS.realPath dir)
-      let result ← if op == "run" then runCoreIn dir prod.text p.checked.types fn.result
-        else buildCoreIn dir prod.text (← stringField r "output") ((string? r "opt").getD "2")
+      let result ← if op == "run" then runCoreIn dir prod types fn.result
+        else buildCoreIn dir prod (← stringField r "output") ((string? r "opt").getD "2")
       return (productJson prod).setObjVal! "observation" result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
