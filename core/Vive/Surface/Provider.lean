@@ -47,6 +47,13 @@ def matchInputs (target : String) (formals : Array Formal) (args : Array (String
   unless live.isEmpty do throw s!"{target}: missing a live Core formal"
   return mapping
 
+/-- Both the signature binder and the declaration query use these permissions. -/
+def Access.checkView (access : Access) (ty : Core.Ty) : Except String Unit := do
+  if ty == .span && !access.spans then throw "word spans require the Source span binding option"
+  if ty == .bytes && !access.bytes then throw "byte views require the internal provider option"
+  if ty == .mutbytes && !access.mutableBytes then throw "mutable bytes require normal Source provider bindings"
+  if ty.isHostBorrow && !access.hosts then throw "host records require the Source host binding option"
+
 private def retained (f : Formal) := f.entry && f.ok && f.err
 
 private def memoryOrHostInputs (target : String) (formals : Array Formal) : Except String Unit := do
@@ -86,33 +93,27 @@ def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
   return ⟨i, f.ty, arms, n.uses.contains "copy" && n.uses.contains "forget"⟩
 
 /-- Bind a private Source signature to the public Core declaration selected by the caller. -/
-def bindCall (catalog : Catalog) (target : String) (typeArgs : Array Core.Ty)
+def bindSelected (catalog : Catalog) (callee : String) (proc : Procedure)
     (args : Array (String × Core.Ty)) (shape : ResultShape) : Except String CallPlan := do
-  let (callee,proc) ← catalog.select target typeArgs
   let formals := proc.formals.toArray
   let inputs ← matchInputs callee formals args
-  let mut plan : CallPlan := {callee,formals,inputs}
+  let plan : CallPlan := {callee,formals,inputs}
+  let words := fun okN errN okOne errOne => do
+    memoryOrHostInputs callee formals
+    for f in formals do
+      unless f.entry || f.ok || f.err do throw s!"{callee}: vacant '{f.name}' is unused by both exits"
+    pure {plan with ok := ← edge callee formals true okN okOne, err := ← edge callee formals false errN errOne}
   match shape with
   | .variant arms =>
     memoryOrHostInputs callee (formals.filter (·.entry))
     unless formals.all (fun f => !f.entry || retained f) do throw s!"{callee}: variant inputs must be retained"
     return {plan with stored := some (← storedVariant catalog proc arms)}
-  | .single _ _ | .words _ _ =>
-    memoryOrHostInputs callee formals
-    for f in formals do
-      unless f.entry || f.ok || f.err do throw s!"{callee}: vacant '{f.name}' is unused by both exits"
-    let (okN,errN,okOne,errOne) := match shape with
-      | .words ok err => (ok,err,none,none)
-      | .single ok err => (1,1,ok,err)
-      | .variant _ => (0,0,none,none)
-    plan := {plan with ok := ← edge callee formals true okN okOne, err := ← edge callee formals false errN errOne}
-    return plan
+  | .single ok err => words 1 1 ok err
+  | .words ok err => words ok err none none
 
-/-- Map Source argument homes onto a complete frame in Core order. Vacant entries
-    already have storage selected by the emitter; no owner is created or duplicated. -/
-def CallPlan.actuals (p : CallPlan) (arguments vacantHomes : Array String) : Array String := Id.run do
-  let mut homes := vacantHomes
-  for (actual,i) in arguments.zip p.inputs do homes := homes.set! i actual
-  return homes
+def bindCall (catalog : Catalog) (target : String) (typeArgs : Array Core.Ty)
+    (args : Array (String × Core.Ty)) (shape : ResultShape) : Except String CallPlan := do
+  let (callee,proc) ← catalog.select target typeArgs
+  bindSelected catalog callee proc args shape
 
 end Vive.Surface.Provider

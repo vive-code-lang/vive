@@ -90,6 +90,8 @@ structure CallPlan where
   stored : Option StoredVariant := none
   deriving Inhabited, Repr
 
+abbrev Plans := Std.HashMap String CallPlan
+
 def CallPlan.edge (p : CallPlan) (success : Bool) := if success then p.ok else p.err
 
 end Vive.Surface.Provider
