@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
-import tempfile
+
+from check import run_groups
 
 ROOT = Path(__file__).resolve().parents[4]
 FIXTURE = Path(__file__).with_name('mixed')
@@ -1303,8 +1304,7 @@ end
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix='vive-mixed-check-') as td:
-        tmp=Path(td)
+    def frames(tmp):
         framed_calls(tmp)
         renamed_edit(tmp)
         framed_call_graph(tmp)
@@ -1312,16 +1312,10 @@ def main():
         signed_view(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
-        native_returns(tmp)
-        open_edits(tmp)
-        archived_lender(tmp)
-        package_codes(tmp)
-        filtered_catalog(tmp)
-        replacements(tmp)
-        record_templates(tmp)
-        literal_row_templates(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
+
+    def policies(tmp):
         p=tmp/'lib'
         shutil.copytree(FIXTURE,p)
         cache=tmp/'cache'
@@ -1394,7 +1388,13 @@ packets={path="../lib"}
         command('check',p,cache)
         s.write_text('module packet; implements read(input,index) { return Found(index+1); }')
         command('check',p,cache,error='can trap')
-        print('Both body languages, 12 Reference observations, 42 native observations, compiled imports, and refinement/trap diagnostics passed.')
+
+    run_groups(
+        (frames,), (policies,), (package_codes,),
+        (native_returns, open_edits, archived_lender),
+        (filtered_catalog, replacements, record_templates, literal_row_templates),
+    )
+    print('Both body languages, 12 Reference observations, 42 native observations, compiled imports, and refinement/trap diagnostics passed.')
 
 
 if __name__=='__main__':
