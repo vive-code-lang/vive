@@ -242,7 +242,8 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
   let group := fun a => groupSource? scope (range a)
   unless args.any (fun a => (group a).isSome) do return args
   let paths := Std.HashMap.ofList ((target.bind (·.inputPaths?)).getD [])
-  let defaults := Std.HashMap.ofList ((target.bind (·.defaults?)).getD [])
+  let declared := (target.bind (·.defaults?)).getD []
+  let defaults := Std.HashMap.ofList declared
   let named := fun a => namedArgument? (term a)
   let several := (args.filter fun a => (range a).isSome).length > 1
   let width := fun a => if several then (group a).bind (fun (r,_) => scope.widths[r]?) else none
@@ -289,7 +290,21 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
               | throw s!"input group '{root}' has no member '{k}'"
             pure (defaultLiteral (term a).site n)
         return place e (operandMode (range a) (mode f e))
-      result ← groupMembers memberKey supply (slots.take n) overrides result
+      let selected := slots.take n
+      let finalGroup := holes == 0 && !(rest.any fun arg => (range arg).isSome)
+      -- Immediately following labels first override this group. Once its
+      -- width is fixed, later operands use ordinary named-suffix rules.
+      let within := if finalGroup && gap != 0 && !labels.isEmpty then
+        let keys := Std.HashSet.ofList (selected.map memberKey)
+        overrides.takeWhile (fun (label,_) => keys.contains label.text)
+      else overrides
+      result ← groupMembers memberKey supply selected within result
+      if finalGroup then
+        let trailing := labels.drop within.length ++ rest
+        if trailing.any (fun arg => (named arg).isSome) then
+          let suffix ← declaredOperands "input" (term a).site declared (slots.drop n) key
+            trailing term setTerm (fun e => place e "") (inputLabel (inputLabels target))
+          return result.toList ++ suffix
     else
       result := result.push a ++ labels.toArray
     pending := rest
