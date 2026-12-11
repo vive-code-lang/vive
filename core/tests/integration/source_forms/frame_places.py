@@ -112,9 +112,13 @@ fn labels seed -> out
     path.write_text(source)
     run_cases(path, 'labels', work, [(0, 9), (1, 2468), (2, 4508)])
     check_framed(path, 'labels')
-    path.write_text(source.replace('adjusted(left.x:', 'adjusted(x:'))
-    rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
-    assert rejected.returncode == 1 and b"missing required input 'left.x'" in rejected.stderr, rejected.stderr
+    for text, diagnostic in [
+        (source.replace('adjusted(left.x:', 'adjusted(x:'), b"missing required input 'left.x'"),
+        (source.replace('score(seed, left.y:', 'score(.., left.y:'), b"no visible place 'left.x'"),
+    ]:
+        path.write_text(text)
+        rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+        assert rejected.returncode == 1 and diagnostic in rejected.stderr, rejected.stderr
 
 
 def typed_inputs(work):

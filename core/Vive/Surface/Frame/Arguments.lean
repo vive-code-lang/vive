@@ -37,17 +37,16 @@ private def sourceName? (src : Expr) : Option String :=
 
 /-- The caller's visible name may open the selected field itself.
     Compare the resolved places before asking for an explicit choice. -/
-def suppliedOperand (s : State) (label : Token) : Option OperandRange → Except String Expr
+def suppliedOperand (s : State) (label : Token) : Option OperandRange → Except ForwardError Expr
   | some (.fill e) => .ok e
   | some (.fields parent fallback) => do
     let value := Expr.field parent label
     if fallback && s.cursor.hasPlace label.text then
       let name := sourceName? value
       if name.map s.path != some (s.path label.text) then
-        let selected := name.getD "selected field"
-        throw s!"ambiguous '{label.text}' between '{selected}' and local '{label.text}', supply a named operand"
+        throw (.ambiguous (name.getD "selected field"))
     return value
-  | _ => if s.cursor.hasPlace label.text then .ok (s.cursor.placeExpr label) else .error (missingForwardedPlace label.text)
+  | _ => if s.cursor.hasPlace label.text then .ok (s.cursor.placeExpr label) else .error .missing
 
 def State.sourceFields (s : State) := s.shapes.shapeOf? (fun n => s.types[s.path n]?)
 
@@ -80,9 +79,9 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
       problem label "expected one operand after the label"
     let defaults := frameDefaults c
     let names := inputLabels c.frame.logical
+    let fallback := fun key => defaults[key]?.map (FrameActual.defaultInput site.toSite)
     placeOverrides omitted overrides (fun f => inputLabel names f.name) fun field =>
-      forwardRole site field.name field.live FrameActual.place fun key =>
-        defaults[key]?.map (FrameActual.defaultInput site.toSite)
+      forwardRole site field.name field.live FrameActual.place fallback (inputLabel names)
 
 /-- A label fixes a frame position. Only a declared input default can
     fill a skipped position, never a vacant destination. -/
@@ -119,7 +118,8 @@ private def contextualInputs (windows : Callables.BufferWindows) (args : List Fr
 /-- A bare range can supply defaults. Scalar literals and buffer
     places can also need the type of the receiving input. -/
 def bindsFrameInputs (windows : Callables.BufferWindows) (args : List FrameActual) (c : Callable) :=
-  contextualInputs windows args c || ((c.frame.logical.bind (·.defaults?)).isSome && args.any FrameActual.range)
+  contextualInputs windows args c ||
+    (c.frame.logical.any (fun h => h.defaults?.isSome || h.inputPaths?.isSome) && args.any FrameActual.range)
 
 /-- Use the expression reader for typed literals. A named place is
     still read at dispatch, including a binding called true or false. -/
@@ -281,7 +281,7 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
         let e ← match member,localValue with
           | some r, some value =>
             if value.bareName?.any (·.text == r) then pure value
-            else throw s!"ambiguous '{k}' between '{path}' and local '{k}', supply a named operand"
+            else throw (ForwardError.message k (.ambiguous path))
           | some r, none => pure (.name (name.toSite.token r))
           | none, some value => pure value
           | none, none =>
@@ -316,7 +316,7 @@ def expandArguments (site : Token) (args : List Expr) (fields : List β)
     placeOverrides omitted overrides (inputLabel names ∘ key) fun field => do
       let label := gap.site.token (key field)
       match suppliedOperand (← get) label (select (key field)) with
-      | .error reason => problem label reason
+      | .error reason => problem label (reason.message (inputLabel names label.text))
       | .ok value =>
         let requested := mode field value
         let marker := operandMode range requested

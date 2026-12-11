@@ -1411,6 +1411,8 @@ input to `j`. A caller with both groups in scope can also use
 `difference(.., right.index: j)?`. After `..y` in
 `difference(..x, ..y, right.index: j)?`, the shorter `index: j`
 selects the same slot.
+If Vive reports `no visible place 'right.index' to forward`, supply
+`right.index: j` explicitly or pass a group that provides `index`.
 A local function can use the same groups and result syntax. Inside
 `difference`, write `let read = fn(..right:Cell) => right.values[right.index]`.
 Its own `right` hides the outer group. The enclosing `left` stays available
