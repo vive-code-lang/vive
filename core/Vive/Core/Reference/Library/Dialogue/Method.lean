@@ -20,6 +20,25 @@ def method? (p : Checked) (dst : Target) : Option (Method p dst) := do
   | .ok proc =>
     if h : target q.decl.name proc = dst then some ⟨_,proc,found,h⟩ else none
 
+abbrev Callees := List (String × Target)
+
+/-- Source names and dispatch targets of the selected direct calls. -/
+def callees (p : Checked) (q : CheckedProc) : Callees :=
+  q.code.toList.filterMap fun
+    | .step (.call name ..) .. =>
+      (p.findProc? name).map fun callee => (callee.decl.sourceName,target name callee)
+    | _ => none
+
+def Callees.named? (calls : Callees) (name : String) : Option Target :=
+  (calls.find? (·.1 == name)).map Prod.snd
+
+/-- Select a candidate call from the body and check the actual method at that target.
+    Graph readers can reuse an existing certificate for the same resolved procedure. -/
+structure Caller (p : Checked) (q : CheckedProc) {κ : CheckedProc → Type}
+    (check : (g : CheckedProc) → Option (κ g)) where
+  calls : Callees := callees p q
+  resolve : {dst : Target} → (m : Method p dst) → Option (κ m.proc) := fun m => check m.proc
+
 theorem Method.runs (f : Method p dst) :
     Invoked p oracle e h dst args stop mem k ↔ Invocation p e.policy oracle f.proc (e.slots args) e.mem h stop mem k := by
   rcases f with ⟨name,proc,found,rfl⟩

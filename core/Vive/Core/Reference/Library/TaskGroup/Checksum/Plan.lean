@@ -11,7 +11,6 @@ open Dialogue (Method Target)
 open Interleaving.CallTree (boundary Selection serial linear)
 
 abbrev Methods := Client Repeated.Linked
-def methods? := client? Repeated.certify?
 
 structure Plan (src : Program) (p : Checked) (q : CheckedProc) where
   methods : Methods src p
@@ -47,8 +46,9 @@ private def probe (phase : Phase) (p : Checked) (q : CheckedProc) (pt : Point) (
         if let some h := loop? phase (boundary p) q pt n ⟨l,i,counter,slot⟩ then return h
   none
 
-def select? (src : Program) (p : Checked) (q : CheckedProc) : Option (Plan src p q) := do
-  let f ← methods? src p q
+def select? (src : Program) (p : Checked) (q : CheckedProc) (caller : Caller src p q := {}) :
+    Option (Plan src p q) := do
+  let f ← caller.client? Repeated.link?
   let layout ← locate q f.submit.name
   let create ← selectVisit? .idle p q (first q) f.fresh.method.name unused 0
   if eq : linear p q ∧ VacantLocals q q.decl.locals.length ∧ create.call.pre.out = (first q).slots then

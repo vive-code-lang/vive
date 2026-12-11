@@ -59,8 +59,9 @@ structure Plan (src : Program) (p : Checked) (q : CheckedProc) where
   fill : Build c p q entry_.point f.signal.method.name layout pc
   submit : Submit c p q f layout pc
 
-def select? (src : Program) (p : Checked) (q : CheckedProc) : Option (Plan src p q) := do
-  let f ← methods? src p q
+def select? (src : Program) (p : Checked) (q : CheckedProc) (caller : Caller src p q := {}) :
+    Option (Plan src p q) := do
+  let f ← methods? caller
   let i ← sites? q f
   let c ← config? f q i
   if h : c.bad = f.linked.task.bad ∧ linear p q ∧ VacantLocals q q.decl.locals.length then
