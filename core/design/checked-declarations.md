@@ -784,7 +784,10 @@ representative with the same effect, route and parked peers.
 For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
 covers both success and refusal. When the reader rules out a fork on the
 next turn, it proves that both choices give the same transition and
-checks it once. The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
+checks it once. At effect granularity, entering a queued child only
+binds its inputs and updates the bank reservation. At label granularity
+the child can also run its first transfer, which may be a fork.
+The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
 checks sibling storage, publication and required launch failure against
 the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)

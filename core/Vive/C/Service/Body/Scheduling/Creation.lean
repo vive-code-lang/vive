@@ -41,15 +41,18 @@ def Task.creation? : Task → Option Fork
   | .part _ b => Scheduling.creation? .effect b
   | _ => none
 
-/-- A queued thread can immediately run its first label. For running
-    workers inspect only the next transfer, including suspended prefixes. -/
+/-- At label granularity a queued child can immediately run its first
+    transfer. An effect turn only binds its inputs. Running workers
+    consult the creation choice only at a fork. -/
 def Task.mayStart : Task → Bool
-  | .queued => true
-  | .joined _ l r => l.mayStart || r.mayStart
+  | .joined scope l r =>
+    l.mayStart || r.mayStart || (scope.granularity == .label && (l.pending || r.pending))
   | t => t.creation?.isSome
 
-private theorem not_pending (no : task.mayStart = false) : Task.pending task = false := by
-  cases task <;> first | rfl | contradiction
+private theorem initial_same {scope : Scope} (fine : scope.granularity = .effect) :
+    initialChild defs before scope w right peer = initialChild defs after scope w right peer := by
+  unfold initialChild
+  cases scope.enter defs w right peer <;> simp only [fine]
 
 theorem visit_same_start (task : Task) (no : task.mayStart = false) :
     visit defs i before w task = visit defs i after w task := by
@@ -65,9 +68,14 @@ theorem visit_same_start (task : Task) (no : task.mayStart = false) :
     · apply label_same_start
       simpa [get] using no
   | joined scope l r left right =>
-    have both := Bool.or_eq_false_iff.mp no
-    simp only [visit,not_pending both.1,not_pending both.2,Bool.false_eq_true,if_false,
-      left both.1,right both.2]
+    obtain ⟨both,pending⟩ := Bool.or_eq_false_iff.mp no
+    obtain ⟨ll,rr⟩ := Bool.or_eq_false_iff.mp both
+    cases kind : scope.granularity with
+    | label =>
+      simp [kind] at pending
+      simp only [visit,pending.1,pending.2,Bool.false_eq_true,if_false,left ll,right rr]
+    | effect =>
+      simp only [visit,initial_same (before := before) (after := after) kind,left ll,right rr]
 
 theorem Task.no_site (task : Task) (no : task.mayStart = false) :
     (task.locate path).bind Task.creation? = none := by
@@ -76,7 +84,7 @@ theorem Task.no_site (task : Task) (no : task.mayStart = false) :
     cases path with
     | nil => rfl
     | cons side tail =>
-      have both := Bool.or_eq_false_iff.mp no
+      have both := Bool.or_eq_false_iff.mp (Bool.or_eq_false_iff.mp no).1
       cases side <;> first | exact left both.1 | exact right both.2
   | active | part =>
     cases path <;> first | rfl | (simpa [Task.mayStart,Task.locate] using no)
