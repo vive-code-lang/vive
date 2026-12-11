@@ -349,6 +349,11 @@ For a literal table, the [lookup reader](../Vive/Core/Optimize/TableScans/Lookup
 checks the load and both returns. The [Reference proof](../Vive/Core/Optimize/TableScans/Execution.lean)
 shows that the worker returns in two steps. It replaces the key with the
 selected word on success and leaves the key in place on refusal.
+When the caller's SSA graph gives a literal key, the same reader can
+replace the call with a literal assignment or a jump to the refusal edge.
+[Table.constantRead](../Vive/Compiler/Correspondence/Iteration/Lookup.lean)
+shows that the replacement preserves the outcome and frame when that
+literal agrees with the live key.
 
 A local literal table or a packed result table can omit its array when
 every row equals `first + step * index` modulo 2⁶⁴. The
@@ -790,8 +795,12 @@ cursor, so the store keeps its range check. The
 uses the typed header frame and the program's input-retention facts.
 
 A [signed lane](../Vive/Core/Native/SignedLanes.lean) can keep the low
-32 bits of a sign-extended word. The generated C explicitly narrows
-it on assignment and restores the sign on a full-word read.
+32 bits of a sign-extended word. The generated C narrows it on assignment
+and restores the sign on a full-word read. The [width analysis](../Vive/Core/Optimize/Loops/Lanes/Widths.lean)
+uses each term’s unsigned bound to compute its signed range. It traces
+[tests, reductions, register outputs and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean)
+back to their operands. A store of at most four bytes needs only the low
+32 bits. Another use of the same value may still need all 64 bits.
 
 To size a comparison and its selected result, the emitter carries bounds
 of fixed words through the lane expressions. In `shift_fields`, one loop reads a
@@ -1316,6 +1325,9 @@ sum, it checks both the sum and the tested addend **at the comparison**.
 The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
 these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
 and the entry facts that justify each merged window.
+The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
+and [arithmetic and field guards](../Vive/Core/Optimize/Loops/Ordered/Guards.lean)
+without importing the searches that select them.
 On each admitted lap, [`Approved.fitted_arithmetic`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 proves that the high word is zero (`highZero`) or that the sum is at
 least the base term (`aboveBase`) or the lap term (`aboveLap`). Every

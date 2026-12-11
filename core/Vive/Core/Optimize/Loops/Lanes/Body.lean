@@ -5,6 +5,7 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.StoredWordPlan
+import Vive.Core.Requirements.Structural
 
 /-! Build schedules from complete laps. The constructors stay private so
 changes to a plan keep its cached bounds and transfer evidence in sync. -/
@@ -316,9 +317,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         | _,_ => none
     guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
     let body := lap.body
-    let bounds := Thunk.mk fun _ => body.upperBounds
+    let bounds := deferredIndex fun _ => body.upperBounds
     let tables ← body.tableExtents? bounds ty ok
-    let ranges := Thunk.mk fun _ => body.wordRanges
+    let ranges := deferredIndex fun _ => body.wordRanges bounds.get
     let plan : Plan p := {
       header := head, counter, limit, body, cursors, reductions, writebacks := writes,
       tables, origins := {}, expandedInstructions := start.mapperSteps - lap.mapperSteps, streams,
@@ -638,9 +639,7 @@ def Split.withBacking (s : Split p) (backing : Backings p) : Split p :=
 /-- Only emit DAG nodes that feed a guard, observable output or a reduction.
 Reads with dead values still contribute their required range to the preflight. -/
 def Plan.termsFor (plan : Plan p) (tests : Array Test) : Array Bool :=
-  let roots := tests.toList.flatMap (fun t => [t.left,t.right]) ++
-    plan.body.fields.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
-  plan.body.liveTerms roots
+  plan.body.closeTerms (plan.body.rootTerms tests plan.reductions plan.writebacks)
 
 def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool :=
   plan.termsFor (if includeTests then plan.body.tests else #[])

@@ -1,5 +1,6 @@
+import Vive.Core.ByteLayout.Bounds
 import Vive.Core.Optimize.RepeatedStores
-import Vive.Core.CopyBytes.Writes
+import Vive.Core.CopyBytes.Access
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Machine
 import Vive.Core.WordUpdateBounds
@@ -9,7 +10,7 @@ open Reference
 
 private theorem room {first len n : Nat} {layout : ByteLayout} (beginning : first ≤ len)
     (fits : n ≤ (len-first) / layout.bytes) : first+n*layout.bytes ≤ len := by
-  have width : 0 < layout.bytes := by cases layout <;> decide
+  have width := layout.width.1
   have prod := (Nat.le_div_iff_mul_le width).mp fits
   omega
 
@@ -43,33 +44,7 @@ theorem remaining (count : UInt64) (j : Nat) (within : j ≤ count.toNat) :
   change count.toNat-j = 0 ↔ j = count.toNat
   omega
 
-/-- Byte mutation of one complete, representable field in its original region. -/
-def writeField (view : ByteView) (m : Memory) (i : Nat) (word : UInt64) (layout : ByteLayout) : Memory :=
-  let bytes := CopyBytes.writeBytes m.regions[view.region]! (view.start+i)
-    (fun k => (word >>> (layout.shiftAt k).toUInt64).toUInt8) layout.bytes
-  {m with regions := view.region.set m.regions bytes}
-
 private theorem literal (s : Slots) (v : UInt64) : readArg s (.lit v) = .ok v := rfl
-
-/-- An immutable backing cannot receive even a single-byte store. -/
-theorem refused_immutable (descriptor : readByteView s dst = .ok view)
-    (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word)
-    (readonly : ¬ view.external) :
-    runOp policy s m (.byteStore dst cursor value layout) = .ok ⟨false,s,m⟩ := by
-  simp [runOp,descriptor,index,read,readonly,bind,Except.bind,pure,Except.pure]
-
-/-- The reference store writes exactly the layout's bytes and leaves the slots unchanged. -/
-theorem run_store_field (descriptor : readByteView s dst = .ok view)
-    (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word)
-    (inside : addr.toNat + layout.bytes ≤ view.length) (valueFits : word ≤ layout.maxValue) (external : view.external) :
-    runOp policy s m (.byteStore dst cursor value layout) =
-      .ok ⟨true,s,writeField view m addr.toNat word layout⟩ := by
-  have safe : ¬addr.toNat + layout.bytes > view.length := by omega
-  have fitsValue := UInt64.not_lt.mpr valueFits
-  simp only [runOp,external,Bool.not_true,Bool.or_false,descriptor,index,read,bind,Except.bind,decide_eq_false safe,decide_eq_false fitsValue,
-    Bool.false_or,Bool.false_eq_true,if_false]
-  cases layout <;> simp [writeField,CopyBytes.writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',
-    List.range',Id.run,bind,pure,Except.bind,Except.pure]
 
 /-- Each iteration uses the same byte update and lane order as the original
     reference store. All slots, other regions and prior successful writes are
@@ -179,7 +154,7 @@ private theorem Loop.lap (loop : Loop proc head) (program : Checked) (stack : Li
       exec program policy fuel ⟨proc,if left-1 == 0 then loop.finish else head,
         loop.exitSlots s (first+loop.layout.bytes).toUInt64 (left-1)⟩ stack
         (writeField view m first value loop.layout) := by
-  have w : 0 < loop.layout.bytes := by cases loop.layout <;> decide
+  have w := loop.layout.width.1
   have encoded : first.toUInt64.toNat = first := by
     rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (by omega : first ≤ view.length) wordSize)]
   have one : 1 ≤ (view.length-first)/loop.layout.bytes := (Nat.le_div_iff_mul_le w).mpr (by omega)
@@ -225,7 +200,7 @@ theorem Loop.exec_complete (loop : Loop proc head) (program : Checked) (stack : 
   induction n generalizing first s m with
   | zero => omega
   | succ n ih =>
-    have width : 0 < loop.layout.bytes := by cases loop.layout <;> decide
+    have width := loop.layout.width.1
     rw [Nat.succ_mul] at inside
     have inFirst : first+loop.layout.bytes ≤ view.length := by omega
     have sub : (n+1).toUInt64 - 1 = n.toUInt64 := by

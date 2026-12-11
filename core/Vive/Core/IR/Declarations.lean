@@ -153,6 +153,12 @@ def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSaf
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
+/-- Share the slot array across a pass without building it for a worker
+    that has no applicable instructions. Inlining reconstructs the array
+    at each lookup in the native compiler. -/
+@[noinline] def Proc.indexedSlots (p : Proc) : Thunk (Array Slot) :=
+  Thunk.mk fun _ => p.slots.toArray
+
 /-- Rebase logical obligations when generated wrappers replace argument prefixes.
     Only an erased exclusive-view root may disappear: its fixed non-scalar
     constructor cannot become a scalar under substitution. Other missing binders

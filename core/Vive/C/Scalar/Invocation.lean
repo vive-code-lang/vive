@@ -51,8 +51,7 @@ def wordTemporary (ts : Tokens) : Option (CType × Place × Tokens) := do
 def callHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (String × List α × Tokens)
   | .name symbol :: .symbol "(" :: ts => do
     guard (Lexer.identifier symbol)
-    if let .symbol ")" :: rest := ts then return (symbol,[],rest)
-    let (args,rest) ← parametersWith read ts.length ts
+    let (args,rest) ← argumentsWith read ts
     return (symbol,args,rest)
   | _ => none
 

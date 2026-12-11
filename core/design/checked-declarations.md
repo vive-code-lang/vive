@@ -422,6 +422,11 @@ a profile early when every selectable worker is waiting and all options those
 waits observe are fixed. Each reader proves that every remaining tick
 preserves its entire state.
 
+For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
+covers both success and refusal. When the reader rules out a fork on the
+next turn, it proves that both choices give the same transition and
+checks it once.
+
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
 It selects a record field on one branch and a stored row on the other.
@@ -804,6 +809,11 @@ positions. Use `ofSource` to retain byte layouts when querying loaded
 texts. `ofProgram` starts after expansion.
 
 ### Resolve generic requirements and returned loans
+
+If Vive cannot infer a call's type arguments, the diagnostic names the
+source procedure and the missing or conflicting parameter. For example,
+neither input of the [cached slice sorter](../bench/slice-bound-sort/README.md#cached-key-sorting)
+determines its key type. Supply the type arguments at the call.
 
 A helper using `ref.hash` on `ref<T>` requires `key(T)`. Passing `ref<A>`
 propagates `key(A)` to the caller. `keyParams` and `orderParams` include

@@ -141,6 +141,16 @@ private def rejoinedCalls : Bool := Id.run do
 
 #guard rejoinedCalls
 
+-- The same pair of guards encloses a new definition of x and forwards y
+-- unchanged. The XOR must see the intervening write.
+#guard Id.run do
+  let d : Proc := {(default : Proc) with args := [slot "key",slot "x",slot "y"], yes := ["key"]}
+  let gate := fun (pc : Nat) => (.step (.cmp .lt (.lit pc.toUInt64) (.reg 0)) (pc+1) 7 : Instr)
+  let code := #[step 0 (.set 1 (.lit 3)),step 1 (.set 2 (.lit 5)),gate 2,step 3 (.set 1 (.lit 11)),
+                gate 4,step 5 (.bin .xor 0 (.reg 1) (.reg 2)),.ret true,.ret false]
+  let g := SSA.build d code
+  return g.valueAt? 5 1 == some (.literal 11) && g.valueAt? 5 2 == some (.literal 5)
+
 -- Refusal can enter from any call. The middle two edges see the
 -- first call's success value. The later two and the final success see the intervening write.
 private def refusedCalls : Bool := Id.run do

@@ -189,4 +189,11 @@ theorem Span.covers (s : Span) {base count extent k : Nat}
     simp only [index, Int.natCast_zero, Int.mul_zero, Int.add_zero] at *
     omega
 
+/-- Advancing a private scratch word and recomputing the source expression
+    agree even when the counter or product wraps. -/
+theorem Motion.advance_linear (base step scale offset : UInt64) :
+    (scale*base+offset) + scale*step = scale*(base+step)+offset := by
+  rw [UInt64.mul_add]
+  ac_rfl
+
 end Vive.Core.Loops

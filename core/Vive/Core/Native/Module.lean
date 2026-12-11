@@ -90,7 +90,7 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
     -- Relocation only after successful growth is an amortized cold use.
     -- It cannot pay for a different membership representation on every put/take.
     let relocation := Thunk.mk fun _ => CallPlacement.relocation p
-    let slots := Thunk.mk fun _ => p.decl.slots.toArray
+    let slots := p.decl.indexedSlots
     for ins in p.code do
       let store : Option Nat := match ins with
         | .step (.smoveWithin i ..) .. | .step (.srotate i ..) .. => some i
