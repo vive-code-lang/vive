@@ -28,6 +28,8 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
+If a standalone client reports a missing provider, pass its Core library with `--core-library FILE`. The [resident lookup](RESOURCES.md#follow-two-owners-through-a-lookup) shows a client and its provider together.
+
 Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same value format on a public package function. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
 
 `run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.

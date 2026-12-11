@@ -1,8 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
+import Vive.Surface.Token
 
 namespace Vive.Surface.Provider
 open Lean (Json toJson)
+
+/-- A standalone client can select the checked Core library that supplies its bindings. -/
+def required (path : String) (site : Site) (reason : String) (code := "S_LIBRARY") : Except String α :=
+  failAt path site code s!"{reason}. For a standalone client, pass --core-library FILE."
 
 def rejection (file : System.FilePath) (message : String) : Json :=
   Json.mkObj [("code","S_CORE_REJECTED"),("source",toJson file.toString),
