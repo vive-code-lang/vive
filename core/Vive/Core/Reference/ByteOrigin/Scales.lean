@@ -11,7 +11,10 @@ def ScaledRoute (p : Checked) (q : CheckedProc) (s t : Slots) (i : Nat) (ids : L
 theorem Routed.scales (route : Routed s t i ids) (good : compatible p q i ids) : ScaledRoute p q s t i ids := by
   intro v seen
   obtain ⟨j, has, source⟩ := route v seen
-  exact ⟨j, has, source.scale _ _ (positive p q j) (of_decide_eq_true (List.all_eq_true.mp good j has))⟩
+  refine ⟨j, has, source.scale _ _ (positive p q j) ?_⟩
+  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp good j has) with same | bound
+  · simp only [beq_iff_eq.mp same,Nat.le_refl]
+  · exact of_decide_eq_true bound
 
 private theorem original (has : Present s[i]! v) (dst src : Nat) :
     ∃ j ∈ sources dst src i, Derived s[j]! (span p q i v) (stride p q j) :=
