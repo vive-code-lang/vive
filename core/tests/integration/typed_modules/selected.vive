@@ -1,0 +1,4 @@
+module mixed;
+import std.utf8;
+pub valid(view src:Bytes) -> Bool => utf8.valid(src);
+pub fn present(x:word) -> n:word { n = valid("ASCII")? +% x; }

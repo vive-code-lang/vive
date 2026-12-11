@@ -90,6 +90,7 @@ Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha`
 document = { import-line }, { frame | procedure } ;
 import-line = ( "import", ( library | PATH, [ "as", NAME ] | "proc", NAME | MODULE, [ "as", NAME ] )
               | "imports", ( NAME | PATH ), { NAME | PATH }
+              | "providers", ( NAME | PATH ), { NAME | PATH }
               | "pub", ( "import", PATH | "imports", ( NAME | PATH ), { NAME | PATH } ) ), NL ;
 library = "channel" | "publication" | "transaction" ;
 frame = "frame", NAME, field, { field }, NL, { frame-clause }, "end", NL ;
@@ -156,6 +157,8 @@ Write a dotted module name as one token in a line-based import. For example, `im
 If a file path contains spaces, parentheses or a comment marker, put it in double quotes. For example, write `import "my files/rows.vive"` or `imports bounds "my files/rows.vive"`. The path uses JSON string escapes, as it does in a brace module.
 
 At the left margin, `imports bounds detail/rows` expands to `import bounds.vive` and `import detail/rows.vive` in that order. Each member is a sibling file name or a relative path. The `.vive` suffix is optional on each member. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, `imports channel` loads `channel.vive`, and `import channel` selects the built-in protocol.
+
+Use `providers bounds detail/rows` to import checked implementations for value functions. It accepts the same paths as `imports`. The explicit files replace the providers that bundled modules would select. They also apply to value modules reached through ordinary imports. Each provider resolves its own dependencies independently. To supply several implementations, include all their files in one group or repeat the directive.
 
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 

@@ -9,38 +9,45 @@ import Vive.Surface.Frame.CallScope.Index
 
 namespace Vive.Source
 
+inductive ImportKind where
+  | plain | publish | provider
+  deriving BEq, DecidableEq
+
 structure FileImport where
   name : String
   alias : Option String
   line : Nat
-  public_ : Bool := false
+  kind : ImportKind := .plain
+
+def FileImport.public_ (d : FileImport) := d.kind == .publish
 
 def FileImport.parse? (line : Nat) : List String → Option FileImport
-  | ["import",name,"as",alias] => some ⟨name,some alias,line,false⟩
+  | ["import",name,"as",alias] => some ⟨name,some alias,line,.plain⟩
   | ["import",name] =>
-    if FileImport.isPath name then some ⟨name,none,line,false⟩ else
+    if FileImport.isPath name then some ⟨name,none,line,.plain⟩ else
       let parts := name.splitOn "."
       if !Vive.Std.Library.all.any (·.name == name) && parts.all (Identifier.valid · true) then
-        some ⟨name,some parts.getLast!,line,false⟩
+        some ⟨name,some parts.getLast!,line,.plain⟩
       else none
   | _ => none
 
 /-- Expand a group to the same paths as individual file imports. -/
-def FileImport.group? (line : Nat) (public_ : Bool) (names : List String) : Option (Array FileImport) :=
+def FileImport.group? (line : Nat) (kind : ImportKind) (names : List String) : Option (Array FileImport) :=
   if !names.isEmpty && names.all (fun n => Identifier.valid n true || FileImport.isPath n) then
     some (names.toArray.map fun n =>
       let path := PathLiteral.fileName n
-      ⟨path,none,line,public_⟩)
+      ⟨path,none,line,kind⟩)
   else none
 
 /-- Discovery and declaration lowering agree on the files in a source row.
     Each dependency keeps its defining path when the caller re-exports it. -/
 def fileGroup? (r : Rows.Row) : Option (Array FileImport) := do
   match ← (PathLiteral.read (lineTokens r.slice)).toOption with
-  | "imports" :: names => FileImport.group? r.number false names
-  | "pub" :: "imports" :: names => FileImport.group? r.number true names
+  | "imports" :: names => FileImport.group? r.number .plain names
+  | "providers" :: names => FileImport.group? r.number .provider names
+  | "pub" :: "imports" :: names => FileImport.group? r.number .publish names
   | ["pub","import",name] =>
-    if FileImport.isPath name then some #[⟨name,none,r.number,true⟩] else none
+    if FileImport.isPath name then some #[⟨name,none,r.number,.publish⟩] else none
   | _ => none
 
 def FileImport.fromRow (r : Rows.Row) : Option FileImport := do
