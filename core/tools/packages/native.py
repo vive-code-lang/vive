@@ -69,10 +69,10 @@ class NativeBuild:
             inputs.append({"together": workers.together})
         return key, inputs
 
-    def refresh(self, recipes, reads, index, source_dirs, archive_workers):
+    def refresh(self, recipes, reads, source_dirs, archive_workers):
         session, args, project = self.session, self.args, self.project
         started = time.perf_counter()
-        index = index or project.images.call_index(project.packages)
+        index = project.call_index
         requests, recent, previous = 0, {}, None
 
         def compile_plan(scope):
@@ -108,10 +108,9 @@ class NativeBuild:
         session, args, project = self.session, self.args, self.project
         store, stats = session.store, session.stats
         pack = args.action == "pack"
-        index = project.images.call_index(project.packages) if pack else None
-        archive_workers = index.archive_workers() if pack else []
+        archive_workers = project.call_index.archive_workers() if pack else []
         if self.root.reborrow and not project.installed and not pack and args.profile == "release":
-            index = self.exports.mark_exclusive_frames(self.workers, project.images, project.packages)
+            self.exports.mark_exclusive_frames(self.workers, project)
         source_dirs = [[p.identity, str(p.path.parent)] for p in project.packages if not p.binary] if args.debug_info else []
         base = [session.identity, args.debug_info, source_dirs, [[k, v] for k, v in sorted(project.structure.items())],
                 self.exports.roots + self.workers.roots, self.root.trusted, args.profile, archive_workers,
@@ -132,7 +131,7 @@ class NativeBuild:
         if reads.valid:
             link, recent, previous = store.json("link-plan", key), {}, None
         else:
-            link, recent, previous = self.refresh(recipes, reads, index, source_dirs, archive_workers)
+            link, recent, previous = self.refresh(recipes, reads, source_dirs, archive_workers)
         plan, linked = planning.linked_plan(link, project.installed, pack=pack)
         if args.action == "loops":
             return self.loop_report(link, plan, recipes, linked), None
@@ -145,7 +144,7 @@ class NativeBuild:
             emit_remarks(store, args.emit_dir, rendered)
         self.require_target(linked)
         if pack:
-            return stats, self.archive(rendered, linked, index)
+            return stats, self.archive(rendered, linked)
         if self.exports.signatures:
             self.data.signatures(self.exports.signatures,
                                  {u.key: u.receipt["signatures"] for u in rendered if u.spec["host"]})
@@ -166,13 +165,14 @@ class NativeBuild:
             if worker.target != target:
                 raise ValueError(f"{worker.archive} provides {worker.target} objects, requested {target}")
 
-    def archive(self, rendered, linked, index):
+    def archive(self, rendered, linked):
         artifacts = {name: (payload, linked[name].spec) for name, payload in distribution.objects(linked)}
         for unit in rendered:
             # Store lenders need the final link's disposer address. Re-emit their adapters.
             if not unit.spec["host"] and not unit.spec["states"]:
                 artifacts[unit.symbol] = (self.session.store.get("object", unit.key), unit.spec)
         # Downstream table evaluation can call separately compiled helpers.
+        index = self.project.call_index
         bodies = index.reachable(index.tables).union(self.args.body)
         return distribution.assemble(self.project, artifacts, bodies, summaries=not self.args.no_summaries,
                                      target=self.tools.target, sources=lock(self.project.packages), data=self.data,

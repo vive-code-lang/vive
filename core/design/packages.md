@@ -4034,7 +4034,10 @@ For an unchanged package graph, the driver can reuse admission without
 loading each declaration and its imported contracts. It compares the ordered
 package inputs, current source files and aliases, and each package's saved
 revision. If another checkout replaced a dependency in the shared cache,
-Vive checks that dependency before using it again.
+Vive checks that dependency before using it again. For a reborrowed worker,
+it remembers which procedures the entire graph calls. An
+[edit that adds a caller](../tests/integration/packages/plan_storage.py)
+can restore the worker's ordinary entry.
 
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
