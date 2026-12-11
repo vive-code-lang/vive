@@ -29,12 +29,6 @@ def Value.literal? : Value → Option UInt64
 @[inline] def Value.other? (known left right : Value) : Option Value :=
   if left == known then some right else if right == known then some left else none
 
-/-- The strict distance guard is sufficient for all three supported source
-tests, including an equality-terminated or inclusive loop. -/
-theorem group_progress {start stop width lane : Nat}
-    (fits : width ≤ stop - start) (active : lane < width) :
-    start + lane < stop ∧ start + width ≤ stop := by omega
-
 structure Test where
   cmp : Cmp
   left : Value
