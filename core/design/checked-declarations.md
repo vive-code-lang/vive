@@ -313,6 +313,10 @@ claims and the default export.
 
 Use `--core-library PROVIDER` with a standalone Surface client to select
 its Core provider. It works with a named entry, `--entries` and `--typing`.
+For a standard library, use the same name as in an import. From the checkout
+root, `./dev coverage std.search bounds --core-library std/search.vive`
+selects the value module and its physical provider. A local `std/search.vive`
+in the working directory takes precedence over either bundled source.
 For packaged imports use a project query. See [provider examples](../../surface/design/inference-proof.md).
 
 Append `--host-types METADATA` to a file query to bind native layout facts
