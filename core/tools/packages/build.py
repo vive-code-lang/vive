@@ -271,7 +271,7 @@ def main(args=None, *, compiler_path=None):
     target.add_argument("--bin", help="select a native program by name")
     target.add_argument("--test", help="select one native test by name")
     p.add_argument("--inputs", nargs="*", default=[])
-    p.add_argument("--surface", action="store_true", help="call a named package member with logical values")
+    p.add_argument("--surface", action="store_true", help="call a public module entry as declared")
     p.add_argument("--locked", action="store_true")
     p.add_argument("--profile", choices=("dev", "release"), default="release")
     p.add_argument("--target")
@@ -369,7 +369,7 @@ def main(args=None, *, compiler_path=None):
             return int(failures != 0)
         if ns.surface:
             record = results[0]
-            code = {"ok": 0, "trap": 1, "rejected": 2, "tool-error": 3}[record["status"]]
+            code = {"ok": 0, "err": 0, "trap": 1, "rejected": 2, "tool-error": 3}[record["status"]]
             print(json.dumps(record, separators=(",", ":"), ensure_ascii=False),
                   file=sys.stderr if code >= 2 else sys.stdout)
             return code

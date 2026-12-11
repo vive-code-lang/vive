@@ -113,7 +113,7 @@ def prepareWith (p : Checked) (root : String) (inputs : List α)
   unless outputs.all (fun (s,_) => s.ty.hostResultCarrier.intDomain?.isSome) do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
-  unless live.length == inputs.length do throw (inputArityError root (live.map (·.name)) inputs.length)
+  unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,value) => read s value
   return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.hostResultCarrier.intDomain?.get!.rep)⟩
 

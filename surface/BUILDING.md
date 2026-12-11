@@ -28,7 +28,7 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
-Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same value format on a public package function. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
+Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same format on a public module entry. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
 
 `run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
@@ -139,9 +139,20 @@ Use `signature PROJECT` to find the qualified name. An unknown name reports `S_E
 {"status":"ok","value":true}
 ```
 
-If a parameter or result carries an owner, a typed file or package call reports `S_ENTRY` at the declaration. Write a public function that keeps ownership inside Vive and returns a copyable result. The [vector client](../examples/stdlib/vector.vive) acquires and releases a vector in `run`.
+If a value function takes or returns an owner, a typed file or package call reports `S_ENTRY` at the declaration. Write a public function that keeps ownership inside Vive and returns a copyable result. The [vector client](../examples/stdlib/vector.vive) acquires and releases a vector in `run`.
 
-Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. A malformed value produces an `S_INPUT` diagnostic on stderr and exits 2. A packed header retains the implementation’s source location. Use `run PROJECT` for a physical frame or to inspect the raw carriers.
+Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. A malformed value produces an `S_INPUT` diagnostic on stderr and exits 2. A packed header retains the implementation’s source location.
+
+In the same package, `packet.accept` is a framed procedure that calls `packet.valid`. As in a file, its `value` repeats the physical `result`. Both `ok` and `err` exit 0 and retain any byte edits. Use `run PROJECT` to inspect the raw carriers of either declaration.
+
+<!-- vive:run -->
+```sh
+./vive surface run core/tests/integration/packages/mixed --entry packet.accept --inputs hex:01000000 0
+```
+
+```json
+{"status":"ok","result":1,"value":1}
+```
 
 ## Build a fixed-input executable
 

@@ -326,7 +326,9 @@ The first call returns `{"status":"ok","result":1}`. The reader found the little
 
 Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
 to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
-and uses the public declaration to decode results and split exits. To run
+and uses the public declaration to decode results and split exits. Select
+`packet.accept` to call a framed procedure with the same inputs. Its
+response repeats the physical `result` in `value` as in a file. To run
 a packed copy, include the reachable bodies with `pack --body '*'`.
 Both `run` forms accept the same qualified names in the archive.
 If a checked body is missing, Reference names the procedure, its
