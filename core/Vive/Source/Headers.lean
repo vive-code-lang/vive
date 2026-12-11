@@ -292,17 +292,17 @@ private def scan (src : String) (requests : Bool)
   let mut replacement := expanded
   let mut info : Dimensions := {}
   let mut cursor : Cursor := {}
-  let mut body := false
-  let hidden := Thunk.mk fun _ => Comments.hidden src
+  let mut section_ := Rows.Section.declarations
+  let hidden := Comments.hidden src
   while live : cursor.byte < src.utf8ByteSize do
     let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl,{}⟩
     cursor := r.toRow.after
-    let inside := procedureRow body r.slice
-    if inside != body && !hidden.get.contains r.number then body := inside
-    if !r.slice.front.isWhitespace then
+    let (next,header) := section_.advance r.slice (hidden.contains r.number)
+    section_ := next
+    if header then
       if (LocalNames.typeNamespace? r.slice).isSome then
-        info := {info with owned := LocalNames.owned src hidden.get}
-      if !body && (RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
+        info := {info with owned := LocalNames.owned src hidden}
+      if RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice then
         info := {info with groups := info.groups.push r}
       if Frame.variantHead r.slice then
         if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}

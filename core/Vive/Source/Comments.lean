@@ -196,6 +196,33 @@ def codeGroup (row : Substring) : Bool := Id.run do
 @[inline] def Rows.foldVisible (source : String) (step : α → Row → α) (init : α) : α :=
   (foldl source (visibleStep (Comments.hidden source) step) {} (false,init)).2
 
+namespace Rows
+
+inductive Section where
+  | declarations
+  | codes
+  | procedure
+
+/-- Classify one visible row and advance to the section containing the next.
+    At the left margin, code names and procedure labels can spell directives. -/
+def Section.advance (s : Section) (row : Substring) (masked := false) : Section × Bool :=
+  if masked then (s,false) else match s with
+  | .codes => (if codeEnd row then .declarations else s,false)
+  | .procedure => (if procedureRow true row then s else .declarations,false)
+  | .declarations =>
+    if !topLevel row then (s,false)
+    else if procedureRow false row then (.procedure,true)
+    else if codeGroup row then (.codes,true)
+    else (s,true)
+
+@[inline] def foldHeaders (source : String) (hidden : Std.HashSet Nat) (step : α → Row → α) (init : α) :=
+  let visit := fun (state : Section × α) (row : Row) =>
+    let (next,header) := state.1.advance row.slice (hidden.contains row.number)
+    (next, if header then step state.2 row else state.2)
+  (foldl source visit {} (.declarations,init)).2
+
+end Rows
+
 private def startsWord (row : Substring) (word : String) : Bool :=
   (row.dropPrefix? word.toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
 

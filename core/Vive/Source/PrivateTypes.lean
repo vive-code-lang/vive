@@ -120,8 +120,11 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
   let mut names := {}
   let mut ambiguous := {}
   let mut scope : Frame.HeaderScope := {defaults := {groups}}
+  let mut section_ := Rows.Section.declarations
   for (text,line) in spans do
-    unless top text do continue
+    let (next,header) := section_.advance text.toSubstring
+    section_ := next
+    unless header do continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy"].contains words.head! then words.drop 1 else words
@@ -266,11 +269,13 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
   let mut known : Std.HashMap String Ty := {}
   let mut out := #[]
   for (text,line) in spans do
+    let member := codes
+    codes := codeRegion codes text.toSubstring
+    if member then continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
-    let fileGroup := !codes && fileGroupDirective text.toSubstring
-    codes := codeRegion codes text.toSubstring
+    let fileGroup := fileGroupDirective text.toSubstring
     if top text && (fileGroup || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"

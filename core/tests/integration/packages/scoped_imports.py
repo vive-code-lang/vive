@@ -36,11 +36,15 @@ def invoke(pkg, action="check", *args, cache="cache", error=None):
 def sibling_files(work):
     body = "fn client(x:word) -> y:word = next(read(x)?)?\n"
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
-    # A member named imports can stand at the left margin, even when
-    # a family emits it or the file infers a private helper's type.
-    (pkg / "channel.vive").write_text("""codes Plain
-imports Next
+    # Code names and instruction labels can spell directives at the left margin.
+    (pkg / "channel.vive").write_text("""codes Width = Only
+codes Plain
+codes Width
+imports Next echo
+pub signature Phantom
 end
+pub signature Input x:word
+fn same x:array<word,Width.len> -> y:array<word,1> = x
 family Aliases(K)
   codes K
   imports Next
@@ -49,8 +53,8 @@ instantiate Aliases(Action)
 private fn echo(x) -> value:word
   return x
 proc read in x:word out?:word ok = out err =
-  call echo x out -> yes no
-yes: return ok
+  call echo x out -> signature no
+signature: return ok
 no: return err
 end
 """)
