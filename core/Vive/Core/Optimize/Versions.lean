@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Projection
-import Vive.Analysis.RangeVersion
+import Vive.Analysis.LoopGuard
 
 namespace Vive.Core.Optimizer
 
