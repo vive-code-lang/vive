@@ -56,9 +56,9 @@ def available (w : Optimizer.Procedure) (mode : Optimizer.Body) (banked : Bool)
   | .ordered _ | .affine _ | .lanes _ | .splitLanes _ | .callLanes .. | .channels _ => !banked
   | _ => true
 
-def folds (graph : Checked) (effects : EffectPlan) (p : CheckedProc) (info : Info p)
-    (read : TableReader) (prepared : LinearByteFold.PreparedKernels) (readFits : Nat → Bool) (derive : Bool) :=
+def folds (effects : EffectPlan) (p : CheckedProc) (info : Info p)
+    (tables : LinearByteFold.LocalTables) (readFits : Nat → Bool) (derive : Bool) :=
   let live := LinearByteFold.Transition.liveness p readFits
-  info.regions.toList.filterMap fun r => LinearByteFold.planAt? graph effects read prepared p info r live derive
+  info.regions.toList.filterMap fun r => LinearByteFold.planAt? effects tables p info r live derive
 
 end Vive.Core.Loops.Worker
