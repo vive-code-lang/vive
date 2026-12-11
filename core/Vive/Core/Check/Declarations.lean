@@ -234,7 +234,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       objects ← objects.require (.named r.name (r.params.map Ty.var))
     for use in r.derives do
       derived ← (derived.add index.get use (.named r.name (r.params.map Ty.var))).mapError
-        fun _ => s!"'{r.name}' cannot derive {repr use} from its fields"
+        fun ty => s!"'{r.name}' cannot derive {use.spelling} because '{ty}' lacks that permission"
   let declarations := localBodies.getD p.procs
   if let some instances := ObjectShape.instances? records then
     let roots := records.flatMap (fun r => r.fields.map (·.ty)) ++

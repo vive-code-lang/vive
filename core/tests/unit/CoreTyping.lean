@@ -573,4 +573,6 @@ private def boxes := "record Box<T> item:T derive copy
 record Numbers item:Box<word> derive copy"
 
 #guard (Vive.Compiler.fromSource boxes).isOk
-#guard !(Vive.Compiler.fromSource (boxes ++ "\nrecord Owners item:Box<owner> derive copy")).isOk
+#guard match Vive.Compiler.fromSource (boxes ++ "\nrecord Owners item:Box<owner> derive copy") with
+  | .error why => (why.splitOn "cannot derive copy because 'owner'").length > 1
+  | .ok _ => false

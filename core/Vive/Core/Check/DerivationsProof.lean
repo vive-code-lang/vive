@@ -6,7 +6,7 @@ namespace Vive.Core.Check.Derivations
 open Analysis.Reachable
 
 private abbrev admitted (rs : List Record) (use : ValueUse) :=
-  Closed (ParamStep.children (use.step (findDecl? rs Record.name)))
+  Closed (children (use.step (findDecl? rs Record.name)))
 
 def Valid (rs : List Record) (d : Derivations) : Prop :=
   admitted rs .duplicate d.duplicate ∧ admitted rs .forget d.forget ∧ admitted rs .share d.share
@@ -14,15 +14,22 @@ def Valid (rs : List Record) (d : Derivations) : Prop :=
 theorem empty (rs : List Record) : Valid rs {} := by
   simp [Valid,admitted,Closed]
 
+private theorem children_ok (step : Ty → Option ParamStep) (t : Ty) (fields : List Ty) :
+    children step t = .ok fields ↔ ParamStep.children step t = .ok fields := by
+  unfold children
+  cases ParamStep.children step t <;> simp [Except.mapError]
+
 private theorem advance (valid : admitted rs use seen)
     (update : Std.HashSet Ty → Derivations)
     (keep : ∀ next, admitted rs use next → Valid rs (update next)) (ty : Ty) :
-    let out := (extendFromRoots [ty] (ParamStep.children (use.step (findDecl? rs Record.name))) seen).map update
+    let out := (extendFromRoots [ty] (children (use.step (findDecl? rs Record.name))) seen).map update
     out.isOk = (ty.useParams rs use).isSome ∧ ∀ more, out = .ok more → Valid rs more := by
   dsimp only
   have success := extendFromRoots_iff (roots := [ty]) valid
-  rw [← Ty.collectParams_iff] at success
-  cases hit : extendFromRoots [ty] (ParamStep.children (use.step (findDecl? rs Record.name))) seen with
+  rw [admits_iff_finite_solution] at success
+  simp only [children_ok] at success
+  rw [← admits_iff_finite_solution, ← Ty.collectParams_iff] at success
+  cases hit : extendFromRoots [ty] (children (use.step (findDecl? rs Record.name))) seen with
   | error e =>
     have h : ¬(ty.useParams rs use).isSome := fun ok => by
       obtain ⟨_,found⟩ := success.mpr ok

@@ -201,7 +201,11 @@ remembers the field types it has already checked for each permission.
 `Box<word>` and `Box<owner>` are distinct specializations.
 [`Derivations.add_correct`](../Vive/Core/Check/DerivationsProof.lean)
 equates each decision with a fresh structural check and shows why the
-updated set is safe to reuse in the same record scope.
+updated set is safe to reuse in the same record scope. On refusal, the
+diagnostic names the first type that lacks the permission. For example,
+if `Box<T>` stores a `T` and derives `copy`, a record containing a
+`Box<owner>` cannot derive `copy`. The diagnostic identifies `owner`.
+Remove `copy` from the outer record and move or borrow that record.
 
 The typing reader starts at the resolved graph, assuming its layouts, primitive semantics,
 host and imported contracts, and concrete body selection. Open type
