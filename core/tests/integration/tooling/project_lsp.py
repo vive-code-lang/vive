@@ -223,7 +223,7 @@ pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(
     names = """fn value(x:word) -> y:word = x
 namespace alpha
 fn value(x:word) -> y:word = x
-fn one(x:word) -> y:word = value(x)?
+fn one(value:word) -> y:word = value(value)?
 namespace
 fn two(x:word) -> y:word = alpha_value(x)?
 fn three(x:word) -> y:word = value(x)?
@@ -237,7 +237,7 @@ calls alpha: *
 fn last(x:word) -> y:word = pick2(one(x)?)?
 """
     (project / "names.vive").write_text(names)
-    col = names.splitlines()[3].index("value")
+    col = names.splitlines()[3].index("value(")
     first = names.splitlines()[10].index("pick1")
     stream = [
         message("initialize", {"capabilities": {}}, 1), open_file("names"),
@@ -250,12 +250,14 @@ fn last(x:word) -> y:word = pick2(one(x)?)?
         ask(8, "definition", "names", 14, names.splitlines()[14].index("pick2")),
         ask(9, "definition", "names", 14, names.splitlines()[14].index("one(")),
         ask(10, "references", "names", 2, 9, context={"includeDeclaration": False}),
-        message("shutdown", id=11), message("exit"),
+        ask(11, "definition", "names", 3, col + len("value(")),
+        message("shutdown", id=12), message("exit"),
     ]
     for values in both_modes(stream):
         declared = {"start": at(2, 3), "end": at(2, 8)}
         assert values[2] == {**doc("names"), "range": declared}, values[2]
-        assert [r["range"]["start"] for r in values[3]] == [at(3, col), at(5, col)], values[3]
+        assert [r["range"]["start"] for r in values[3]] == [
+            at(3, col), at(5, names.splitlines()[5].index("alpha_value"))], values[3]
         assert "alpha_value" in values[4]["signatures"][0]["label"], values[4]
         outline = {s["name"]: s for s in values[5]}
         assert outline["alpha_value"]["selectionRange"] == declared
@@ -265,6 +267,7 @@ fn last(x:word) -> y:word = pick2(one(x)?)?
         assert values[8] == values[6], values[8]
         assert values[9]["range"]["start"] == at(3, 3), values[9]
         assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("x"))]
+        assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
 
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.
