@@ -67,7 +67,7 @@ private def unitExport (p : Program) (entry : String) (r : Json) (mapped : Bool)
       Operations.emitDuty p.checked p.providers catalog root.label entry preamble
   return documentJson (Operations.unitName entry) doc
 
-private def exportGroup (p : Program) (api : Interface) (r : Json) : IO Json := do
+private def exportGroup (p : Program) (api : Interface) (r : Json) (mapped : Bool) : IO Json := do
   let allowProvider := (r.getObjValAs? Bool "allowProvider").toOption.getD false
   if p.operations.isSome || (p.provider.isSome && !allowProvider) then
     throw <| IO.userError s!"{p.graph.modules[0]!.label}:1:1: S_EXPORT_GROUP: select a checked provider for provider-backed exports"
@@ -79,7 +79,7 @@ private def exportGroup (p : Program) (api : Interface) (r : Json) : IO Json := 
   let rows ← (entries.zip fns).mapIdxM fun idx (entry,fn) => do
     let sym := input.symbols.getD fn.decl.name.text fn.decl.name.text
     let product ← IO.ofExcept <| Export.produce {input with entry := sym} strategy (if bundle then some s!"bundle_entry_{idx}" else none)
-    return (productJson product).mergeObj (json [("entry",toJson entry),("result_width",toJson (p.checked.types.width fn.result)),("api",← IO.ofExcept <| api.api (some entry))])
+    return (productJson product mapped).mergeObj (json [("entry",toJson entry),("result_width",toJson (p.checked.types.width fn.result)),("api",← IO.ofExcept <| api.api (some entry))])
   return json [("entries",.arr rows),("bindings",json (p.providers.toList.map fun (n,plan) => (n,plan.toJson)))]
 
 @[noinline] private def parseCount (docs : Array UnitSource) : Except String Nat := do
@@ -147,7 +147,7 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
   | "emit-core-unit" => unitExport p entry r mapped
   | "emit-core-export" => return productJson (← exported p api entry r (string? r "exportName")) mapped
   | "owned-product" => return ← IO.ofExcept <| Ownership.Product.report p r
-  | "export-group" => exportGroup p api r
+  | "export-group" => exportGroup p api r mapped
   | "measure" => measure path opts p entry r
   | "emit-core" | "run" | "build" =>
     let fn ← IO.ofExcept <| api.hostEntry entry
@@ -171,7 +171,7 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
 def handle (r : Json) (authoring : String → Json → IO Json)
-    (session? : Option Core.Declarations.Session := none) (mapped := true) : IO Json := do
+    (session? : Option Core.Declarations.Session := none) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
@@ -204,6 +204,7 @@ def handle (r : Json) (authoring : String → Json → IO Json)
   let supplied := opts.source <|> opts.files[path]? <|> (path'.fileName.bind (opts.files[·]?))
   let path ← if supplied.isNone then FilePath.toString <$> ModuleGraph.entryPath path' opts.files else pure path
   let supplied := supplied <|> opts.files[path]?
+  let mapped := field? r "includeMap" != some (.bool false)
   let source ← FileInput.read path opts supplied
   if let .modules graph := source then
     if op == "authoring-graph" && !graph.frames.contains graph.root then
