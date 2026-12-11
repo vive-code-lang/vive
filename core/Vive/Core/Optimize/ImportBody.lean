@@ -102,7 +102,7 @@ private def collect (p : Sources) (caller : CheckedProc) (slots : Thunk (Array S
         leaves := leaves.insert n found
         pure found
     let some (q,leaf) := candidate | continue
-    let accepts (lengths : Bool) := args.Nodup && (args.zip q.decl.args).all fun (i,s) =>
+    let accepts (lengths : Bool) := allDistinct args && (args.zip q.decl.args).all fun (i,s) =>
       let ty := slots.get[i]!.ty
       ty == s.ty || (lengths && s.live && ty == .mutbytes && s.ty == .bytes)
     match leaf with
