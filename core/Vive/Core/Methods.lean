@@ -1,6 +1,7 @@
 import Vive.Core.IR.Program
 import Vive.Core.Methods.Diagnostic
 import Vive.Core.Methods.Promises
+import Vive.Core.Methods.Rows
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.SlotType
 import Vive.Core.SourceScope
@@ -21,7 +22,7 @@ private def tuples (row : ProcedureBindings) : Std.HashSet (List Ty) :=
 
 /-- A physical bind and a packaged provider obey the same interface as an impl.
     After resolving aliases, every sibling must be defined on the same tuples. -/
-private def checkGroups (scope : ProcedureScope) (table : MethodTable) : Result Unit := do
+private def checkGroups (scope : ProcedureScope) (table : Rows) : Result Unit := do
   let mut groups : Std.HashMap (String × String) (List String × Std.HashSet (List Ty)) := {}
   for m in scope.procs do
     let some id := m.interfaceMember | continue
@@ -117,7 +118,7 @@ def install (b : MethodBinding) (m dest : Proc) (receiver? : Option Ty)
     if !b.params.isEmpty then return ← installFamily b dest current
   installSingle b dest receiver? current
 
-def bindImplementation (p : Program) (scope : ProcedureScope) (table : MethodTable)
+def bindImplementation (p : Program) (scope : ProcedureScope) (table : Rows)
     (b : MethodBinding) (m : Proc) : Result ProcedureBindings := do
   let receiver? ← receiverType b m
   checkOwner p b m
@@ -127,18 +128,20 @@ def bindImplementation (p : Program) (scope : ProcedureScope) (table : MethodTab
   install b m dest receiver? current
 
 /-- Register a local method signature only when no import already supplies its row. -/
-@[inline] def localSignatures (decls : List Proc) (imported : MethodTable) : MethodTable :=
+@[inline] def localSignatures (decls : List Proc) (imported : Rows) : MethodTable :=
   decls.filterMap fun d =>
     if d.isMethod && (imported.lookup d.name).isNone then some (d.name, {hasDefault := false}) else none
 
 def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) : Result MethodTable := do
-  let mut table := imported ++ localSignatures scope.procs imported
+  let known := Rows.of imported
+  let mut rows := known.append (localSignatures scope.procs known)
   for b in p.bindings do
     let (name, implementations) ← problemAt b.location do
       let m ← scope.resolve b.origin b.method "procedure"
-      return (m.name, ← bindImplementation p scope table b m)
-    table := (name, implementations) :: table.filter (fun row => row.1 != name)
-  unless table.isEmpty do checkGroups scope table
+      return (m.name, ← bindImplementation p scope rows b m)
+    rows := rows.insert name implementations
+  let table := rows.table
+  unless table.isEmpty do checkGroups scope rows
   return table
 
 end Vive.Core.Methods
