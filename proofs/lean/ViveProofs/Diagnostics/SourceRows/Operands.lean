@@ -8,14 +8,6 @@ open Vive.Core Check
 
 open PlaceOperands
 
-private abbrev State := Builder × List String
-
-def resolveArg (rs : List Record) (d : Proc) (site : Line) (cmd : String)
-    (s : State) (item : String × Nat) : Result State := do
-  let snapshot := (cmd == "set" || cmd == "dup") && item.2 == 1
-  let (b,n) ← PlaceOperands.actual rs d site s.1 item.1 none snapshot
-  return (b,n :: s.2)
-
 private theorem resolved (source : Source base site) (start : All (Source base) b.before)
     (input : site.words = cmd :: args)
     (ok : (args.zipIdx).foldlM (resolveArg rs d site cmd) (b,[]) = .ok output) :
@@ -41,18 +33,11 @@ private theorem relocated (cmd dst root : String) (suffix : List String) (site :
 private theorem resolvePlaces (source : Source base site) (start : All (Source base) b.before)
     (ok : PlaceOperands.resolvePlaces records d site b = .ok pair) :
     All (Source base) pair.1.before ∧ Follows site pair.2 := by
-  unfold PlaceOperands.resolvePlaces at ok
-  repeat' first
-    | (cases Except.ok.inj ok
-       first
-         | exact ⟨start,.refl _⟩
-         | exact ⟨start,relocated ..⟩
-         | exact ⟨(placed work).symm ▸ start,.refl _⟩
-         | exact resolved source start (by assumption) work)
-    | obtain ⟨_,work,ok⟩ := Result.bind_ok ok
-    | simp only [pure_bind] at ok
-    | split at ok
-    | contradiction
+  cases resolvePlaces_cases ok with
+  | same => exact ⟨start,.refl _⟩
+  | projection => exact ⟨start,relocated ..⟩
+  | destination hit => exact ⟨(placed hit).symm ▸ start,.refl _⟩
+  | operands src ran => exact resolved source start src ran
 
 theorem operation (source : Source base site) (start : All (Source base) b.before)
     (ok : PlaceOperands.operation records d site b = .ok pair) :

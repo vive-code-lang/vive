@@ -104,45 +104,53 @@ private def readsSequence (site : Line) (token : String) (formal : Option Slot) 
       | _ => false
     | _ => false
 
+/-- Introduce a read or a loan for a projected operand. -/
+def Builder.project (b : Builder) (site : Line) (token name : String) (fields : List String)
+    (ty : Ty) (borrow : Bool) : Builder × String :=
+  let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
+  let slot : Slot := {name := temp, ty := if borrow then .ref ty else ty, location := some site.location}
+  let op := if borrow then "borrow.place" else "read.place"
+  let line := {site with content := [op,temp,name] ++ fields}
+  ({b.push slot with before := b.before.push line},temp)
+
+def Builder.borrow (b : Builder) (site : Line) (token : String) (ty : Ty) : Builder × String :=
+  let temp := s!"borrow {token} at {b.slots.size}"
+  let loan : Slot := {name := temp, ty := .ref ty, location := some site.location}
+  let line : Line := {location := site.location, content := ["ref.local",temp,token]}
+  ({b.push loan with before := b.before.push line},temp)
+
+/-- Opening leaves requires a writable product at every step. -/
+private def canOpen (records : List Record) (origin : LayoutSite) (ty : Ty) (fields : List String) :=
+  !(ty matches .ref _) && (fields.foldlM (m := Option) (init := ty) fun t f => do
+    let .named n args := t | none
+    let r ← records.find? (·.name == n)
+    guard (r.canOpenAt origin && r.cases.isEmpty)
+    return (← (r.fieldsAt args).find? (·.name == f)).ty).isSome
+
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   let some (name,fields) := unboundPath? d token | return (b,token)
   let some root := b.positions.val[name]? | return (b,token)
   let ty := b.slots[root]!.ty
-  unless (ty matches .named .. | .ref (.named ..)) do return (b,token)
-  let shared := ty matches .ref _
+  unless FieldProjection.acceptsReceiver ty do return (b,token)
   let wantsRef := formal.any (fun s => s.ty matches .ref _)
-  let mutable := !shared && (fields.foldlM (m := Option) (init := ty) fun t f => do
-    let .named n args := t | none
-    let r ← records.find? (·.name == n)
-    guard (r.canOpenAt d.layoutSite && r.cases.isEmpty)
-    return (← (r.fieldsAt args).find? (·.name == f)).ty).isSome
-  if mutable && !wantsRef && !byValue then
+  if !byValue && !wantsRef && canOpen records d.layoutSite ty fields then
     let (state,i) ← b.place records d root fields
     return (state,state.slots[i]!.name)
   let (_,t) ← FieldProjection.resolve records d.layoutSite ty fields
-  let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
   if wantsRef || readsSequence site token formal t then
-    let slot : Slot := {name := temp, ty := .ref t, location := some site.location}
-    let op := {site with content := ["borrow.place",temp,name] ++ fields}
-    return ({b.push slot with before := b.before.push op}, temp)
+    return b.project site token name fields t true
   if (t matches .array ..) && formal.any (fun f => f.ty.isExclusiveView) then
     throw s!"cannot edit the inline array '{token}' through a shared place"
   unless (t.useParams records .duplicate).isSome do throw s!"'{token}' cannot be copied from a shared place"
-  let slot : Slot := {name := temp, ty := t, location := some site.location}
-  let op := {site with content := ["read.place",temp,name] ++ fields}
-  return ({b.push slot with before := b.before.push op},temp)
+  return b.project site token name fields t false
 
 def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   if formal.any (fun s => s.live && (s.ty matches .ref _)) then
     if let some i := b.positions.val[token]? then
       let ty := b.slots[i]!.ty
-      if !(ty matches .ref _) then
-        let temp := s!"borrow {token} at {b.slots.size}"
-        let loan : Slot := {name := temp, ty := .ref ty, location := some site.location}
-        let line : Line := {location := site.location, content := ["ref.local",temp,token]}
-        return ({b.push loan with before := b.before.push line},temp)
+      if !(ty matches .ref _) then return b.borrow site token ty
   fieldActual records d site b token formal byValue
 
 def relevant (d : Proc) (line : Line) : Bool := match line.words with
@@ -151,6 +159,12 @@ def relevant (d : Proc) (line : Line) : Bool := match line.words with
   | _ :: args => args.any fun a => (unboundPath? d a).any fun (root,_) =>
       FieldProjection.recordReceiver d root
   | [] => false
+
+def resolveArg (records : List Record) (d : Proc) (line : Line) (cmd : String)
+    (state : Builder × List String) (item : String × Nat) : Result (Builder × List String) := do
+  let snapshot := (cmd == "set" || cmd == "dup") && item.2 == 1
+  let (b,n) ← actual records d line state.1 item.1 none snapshot
+  return (b,n :: state.2)
 
 def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder) : Result (Builder × Line) := do
   unless relevant d line do return (b,line)
@@ -166,10 +180,7 @@ def resolvePlaces (records : List Record) (d : Proc) (line : Line) (b : Builder)
     let some (root,fields) := unboundPath? d args.head! | return (b,line)
     let (state,_) ← b.place records d (← b.index root) fields
     return (state,line)
-  let (b,names) ← args.zipIdx.foldlM (init := (b,[])) fun (state,names) (tok,pos) => do
-    let snapshot := (cmd == "set" || cmd == "dup") && pos == 1
-    let (state,n) ← actual records d line state tok none snapshot
-    return (state,n :: names)
+  let (b,names) ← args.zipIdx.foldlM (resolveArg records d line cmd) (b,[])
   return (b,{line with content := cmd :: names.reverse})
 
 /-- A typed range on resident elements first borrows the same whole
