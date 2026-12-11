@@ -171,6 +171,12 @@ temporary slots. The last result remains visible.
 [`materialize_keeps`](../Vive/Core/Check/Elaboration/CallStages.lean)
 lets a proof establish a frame property for each kind of decision
 and carry it through the entire call.
+[`Materialization.layout`](../Vive/Core/Check/Elaboration/Materialization.lean)
+pairs each physical argument with its operand and formal. For a slot
+that existed when the operands were resolved, `Layout.original`
+recovers the same index and window at the same position. A discarded
+result uses a whole slot added for this call. A loan can share a new
+descriptor and retain the original window.
 The checker and [native argument emitter](../Vive/Core/Native/Arguments.lean)
 visit each actual and formal together. The [indexed traversal proofs](../Vive/Analysis/Indexed/Monadic.lean)
 equate these direct walks with pairing and numbering the inputs first.
