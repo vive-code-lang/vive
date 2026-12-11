@@ -25,9 +25,9 @@ of each write in C statement order. -/
 def transfer (vs : Vars) (f : Scalar.Fragment) : Option ProductMove := do
   guard f.declarations.isEmpty
   let ops ← f.body.mapM (member vs)
-  let op ← ops.head?
-  let first ← (op.label.drop 1).toNat?
-  guard (ops.zipIdx.all (fun (p,i) => p.pack == op.pack && p.object == op.object && p.label == memberName (first+i)))
+  let op :: more := ops | none
+  let first ← memberIndex? op.label
+  guard ((more.zipIdx (first+1)).all (fun (p,i) => p.pack == op.pack && p.object == op.object && p.label == memberName i))
   return ⟨op.pack,op.object,ops.map Member.variable_,first⟩
 
 def ProductMove.typed (op : ProductMove) (vs : Vars) :=

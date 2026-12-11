@@ -28,7 +28,7 @@ def fields (types : Resources.Types) : Nat → String → Path → Option (List 
       return [⟨root,ty,false⟩]
     let declared ← types.lookup ty
     let .product members := declared | return [⟨root,ty,false⟩]
-    let all ← members.zipIdx.mapM fun (name,i) => fields types fuel name (root++[Resources.memberName i])
+    let all ← members.zipIdx.mapM fun (name,i) => fields types fuel name (root++[memberName i])
     return all.flatten
 
 structure Exchange where

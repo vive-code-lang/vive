@@ -93,16 +93,15 @@ def Object.member (obj : Object) (id : String) : Option Object := do
     guard (id == "f0")
     return {obj with shape := .record inner 1}
   if let .aggregate _ fields := obj.shape then
-    let k ← (id.drop 1).toNat?
-    guard (id == Mapped.Body.memberName k)
+    let k ← memberIndex? id
     let part ← fields[k]?
     let offset := ((fields.take k).map Part.width).sum
     let shape := match part with | .buffer => Shape.buffer | .word => .word | .whole name => .whole name
     return ⟨shape,obj.start+offset,obj.mutable_⟩
   let .record _ n := obj.shape | none
   if n == 0 && id == "unused" then return {obj with shape := .unused}
-  let i ← (id.drop 1).toNat?
-  guard (i < n && id == Mapped.Body.memberName i)
+  let i ← memberIndex? id
+  guard (i < n)
   return ⟨.word,obj.start+i,obj.mutable_⟩
 
 abbrev Frame := List (Place × Object)

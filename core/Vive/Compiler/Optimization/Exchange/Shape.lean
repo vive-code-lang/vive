@@ -18,7 +18,7 @@ def sourceLeaves (e : Emitter) : Nat → Ty → Path → Option (List Leaf)
       guard (!record.isHostOwned)
       if !record.cases.isEmpty then return [⟨path,name,false⟩]
       let leaves ← (record.fieldsAt args).zipIdx.mapM fun (member,i) =>
-        sourceLeaves e n member.ty (path++[C.Resources.memberName i])
+        sourceLeaves e n member.ty (path++[C.memberName i])
       return leaves.flatten
     | .array .. | .cell _ => return [⟨path,name,false⟩]
     | _ => fields [] 2 name path

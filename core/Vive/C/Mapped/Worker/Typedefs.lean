@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.C.Scalar.Lexer
 
 /-! Each complete flat struct declaration names its word fields in
@@ -8,8 +9,6 @@ namespace Vive.C.Mapped.Body
 structure Products where
   declarations : List String := []
   entries : List (String × Nat) := []
-
-def memberName (i : Nat) := "f" ++ toString i
 
 private def members (ordinal : Nat) : Scalar.Tokens → Option ((String × Nat) × Scalar.Tokens)
   | .name "uint64_t" :: .name field :: .symbol ";" :: ts =>

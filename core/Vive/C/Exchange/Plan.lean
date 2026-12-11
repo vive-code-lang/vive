@@ -56,7 +56,7 @@ def Plan.places (p : Plan) : Home × Home :=
   let cell := Home.cell p.element p.store
   match p.action with
   | .exchange i other _ => (cell i,.var other)
-  | .field i position other => ((cell i).extend [Resources.memberName position],.var other)
+  | .field i position other => ((cell i).extend [memberName position],.var other)
   | .swap i j _ => (cell i,cell j)
   | .reverse .. => (cell low,cell high)
 
