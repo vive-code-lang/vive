@@ -91,7 +91,7 @@ class ByteView:
                     raise AssertionError(f"{context} byte {offset} expected {want}, got {got}")
 
 
-def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False):
+def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False, sentinel=0xfeed):
     # A refusing call must leave the caller's result slot untouched.
     with_output = {f.name for f in frames if f.result is not None}
     for index, f in enumerate(frames):
@@ -102,14 +102,34 @@ def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False
         views = [ByteView(data, left, right + b"\0", null_empty=null_empty) for data in inputs]
         args = [arg for view in views for arg in view.args]
         args.extend(f.words)
-        word = ct.c_uint64(0xfeed)
+        word = ct.c_uint64(sentinel)
         if f.name in with_output:
             call.argtypes += [ct.POINTER(ct.c_uint64)]
             args.append(ct.byref(word))
         context = f"byte frame {index}: {f.name} {f.words}, sizes {tuple(map(len, inputs))}"
         ok = call(*args)
         assert ok == f.ok, f"{context} expected ok={f.ok}, got {ok}"
-        expected_word = 0xfeed if f.result is None else f.result
+        expected_word = sentinel if f.result is None else f.result
         assert word.value == expected_word, f"{context} expected word {expected_word}, got {word.value}"
         for i, (view, expected) in enumerate(zip(views, (*f.reads, f.after))):
             view.check(expected, f"{context} view {i}")
+
+
+def check_accesses(core, cc, work, source, rows):
+    """Read or edit a byte view with two word arguments and a guarded word result."""
+    directory = work / source.stem
+    directory.mkdir()
+    frames = [Frame(name, (), data, (mode, value), result is not None, after, result)
+              for name, data, mode, value, result, after in rows]
+    check_reference(source, frames, directory / "cases", core)
+    names = dict.fromkeys(f.name for f in frames)
+    entries = [arg for name in names for arg in (name, "vive_probe_" + name)]
+    subprocess.run([core / ".lake/build/bin/nativeC", "export-many", source, directory, *entries], check=True)
+    lib = directory / "probes.so"
+    subprocess.run([cc, "-std=c11", "-O2", "-shared", "-fPIC", "-I", core / "runtime",
+                    *sorted(directory.glob("*.c")), "-o", lib], check=True)
+    image = ct.CDLL(str(lib))
+    for pad in (0, 1, 7):
+        check_native(image, "vive_probe_", frames, left=b"\xa5" * pad, right=b"\xb7" * 11,
+                     sentinel=0xface879abc218567)
+    print(f"{3 * len(frames)} native return, region and canary frames matched")
