@@ -1,4 +1,4 @@
-import Vive.Analysis.Membership
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Requirements.Structural
 import Vive.Identifier
 import Vive.Core.ByteRanges.Guards
@@ -145,9 +145,8 @@ private def admit (p : Checked) (owners : List Owner) (method : Method) : Result
       throw s!"{method.proc}: reachable foreign leaf '{f.decl.name}' is outside first owning profile"
   let d := (← lowered.procedure method.proc).decl
   unless !d.isPrivate && d.params.isEmpty do throw "owning entry must be public and concrete"
-  let width := d.args.length
-  let args ← d.withHostExit true width fun ok => d.withHostExit false width fun err =>
-    d.args.zipIdx.mapM fun (s, i) => admitSlot p owners d.name s i (ok s) (err s)
+  let args ← d.withExitMasks d.args.length fun ok err =>
+    d.args.mapIdxM fun i s => admitSlot p owners d.name s i (ok s.name) (err s.name)
   let receiver ← if method.receiver == "-" then pure none else do
     let some arg := args.find? (·.slot.name == method.receiver)
       | throw s!"{d.name}: no formal '{method.receiver}'"
