@@ -951,8 +951,9 @@ an existing destination keeps its type. A fresh destination is a
 
 When building a record, use `..` for fields with matching local
 names. Append a scalar literal to supply the same literal to those
-fields. Positional operands follow declaration order. If you supply
-too few fields, the diagnostic names the first missing field.
+fields. Positional operands follow declaration order. A field count
+error shows the constructor as written, including any import qualifier.
+If you supply too few fields, it names the first missing field.
 
 ```vive
 record Sample<T> tag:word low high:T scale:u8 derive copy forget
@@ -1104,7 +1105,8 @@ fresh local's type, name the family too, as in `t := Token.Letter(n)?`.
 Append `?` to check each integer field before evaluating the next one.
 For `variant Maybe<T> = Empty | Some value:T`, `m := Maybe.Some(n)`
 infers `T` from `n`. For an empty case, write `m:Maybe<u16> := Empty()`
-or `m := Maybe.Empty<u16>()`.
+or `m := Maybe.Empty<u16>()`. A declared destination also supplies
+unused type arguments when the qualifier names the same alias.
 
 ```vive
 variant Token = End | Letter byte:u8

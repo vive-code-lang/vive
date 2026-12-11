@@ -1630,8 +1630,10 @@ introducing a local whose type comes from its initializer.
 Use a bare case name when the expected type supplies the variant.
 A qualified case such as `Offset.Shift(first, last)` also names the
 family and can introduce a local with `:=`. The family uses the same
-visible type names and aliases as an annotation. The matching destination
-supplies any required borrow origin, even through an alias. Callable names and
+visible type names and aliases as an annotation. A matching destination
+supplies any required borrow origin. When the qualifier names the
+destination's alias, the written type arguments also supply parameters
+that the alias body omits. Callable names and
 record constructors keep their ordinary precedence. A qualifier grants
 no access to private or sealed constructors. `Offset::Shift` reads
 the case's ordinal. Explicit type arguments follow the case name, as
