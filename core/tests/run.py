@@ -134,6 +134,7 @@ CORRESPONDENCE = [
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
+CALLBACK_OWNERSHIP = compiled('foreign_callback/Ownership.lean', 'callbackOwnership')
 ELISION = compiled('checked_optimizer/Elision.lean', 'optimizerElision')
 DECISIONS = compiled('checked_optimizer/Decisions.lean', 'optimizerDecisions',
                      'tests/integration/checked_optimizer/accesses.vive')
@@ -149,7 +150,7 @@ SUITES = {
         lean(CORE / 'examples/check-interleaving.lean', run=False),
         lean(CORE / 'std/tests/sync/Arena.lean'),
         python('tooling/programs.py', 'viveCoverage'),
-        compiled('integers/Rendered.lean', 'renderedIntegers'), lean('foreign_callback/Ownership.lean'),
+        compiled('integers/Rendered.lean', 'renderedIntegers'), CALLBACK_OWNERSHIP,
         ELISION, NETWORK_CHECK,
     ],
     'core-packages': [
@@ -215,7 +216,7 @@ SUITES = {
         python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
     ],
     'core-host-integration': [
-        unit('HostTransport'), unit('OutputPlacement'), lean('foreign_callback/Ownership.lean'),
+        unit('HostTransport'), unit('OutputPlacement'), CALLBACK_OWNERSHIP,
         python('host_views.py', 'nativeC', imports('checked_optimizer/HostViews.lean')),
         python('host_storage/check.py', 'nativeC'), python('host_text/check.py', 'nativeC'),
         python('scan_views.py', 'nativeC'), python('initialization/check.py', 'nativeC'),

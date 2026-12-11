@@ -90,6 +90,11 @@ root = "checked_optimizer.Elision"
 moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
+name = "callbackOwnership"
+root = "tests.integration.foreign_callback.Ownership"
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
+
+[[lean_exe]]
 name = "renderedIntegers"
 srcDir = "tests/integration"
 root = "integers.Rendered"
