@@ -43,15 +43,23 @@ def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : Lis
     {env with codes := {env.codes with indirect := some indirect}}
   else env
 
+abbrev NominalIndex := Std.HashMap String (List String)
+
+def NominalIndex.lookup? (index : NominalIndex) (visible : String → Bool) (name : String) :=
+  if (index.getD name []).any visible then some name else none
+
 structure DeclarationIndex where
+  nominals : Thunk NominalIndex := .pure {}
   headers : Std.HashMap String FrameInterface := {}
   origins : CodeOrigins := {}
   rows : RowOrigins := {}
 
 def DeclarationIndex.add (index : DeclarationIndex) (file : String) (provider : FrameInterface) :=
   if provider.codes.direct.isEmpty && provider.codes.staticTables.isEmpty then index
-  else {headers := index.headers.insert file provider, origins := index.origins.addProvider file provider,
-        rows := index.rows.addProvider file provider}
+  else {index with
+    headers := index.headers.insert file provider
+    origins := index.origins.addProvider file provider
+    rows := index.rows.addProvider file provider}
 
 /-- The first phase indexes literal rows. Generated families are shared
     thunks ordered by imports and are forced only by a declaration that

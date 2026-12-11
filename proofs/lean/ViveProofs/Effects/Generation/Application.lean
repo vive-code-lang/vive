@@ -94,14 +94,15 @@ private theorem context_ok {entry : Problem} (expected : Option Var) (next : Opt
   | some v => exact Relates.bind (uniform (typeOf_records _)) ok
   | none => exact ok none
 
-local macro "application_steps" : tactic => `(tactic|
+local macro "header_steps" : tactic => `(tactic|
   repeat' first
     | (with_reducible apply call_records; assumption)
     | (with_reducible apply template_records <;> rfl)
+    | flow_control Relates.bind
     | (apply uniform; simp only [effect_steps, *]; done)
     | (apply uniform; with_reducible apply argument_records <;> preserves_scopes <;> done)
     | exact Change.fixed rfl rfl
-    | flow_step Relates.bind)
+    | flow_local)
 
 /-- An application records its procedure edge together with its typed site.
     Each nested actual may contribute its own edges. -/
@@ -121,8 +122,12 @@ theorem generate_records (t : Token) (args : Array Expr) (expected : Option Var)
   have sel := (scope.select ctx t).property
   generalize (scope.select ctx t).val = found at sel ⊢
   cases found
-  case' procedure f =>
+  case procedure f =>
     have ordinary : t.text ∉ q.templates := ordinary_name sel
-  all_goals application_steps
+    header_steps
+  case template => header_steps
+  -- Constructors and intrinsic calls only need the ordinary scope invariant.
+  all_goals apply uniform
+  all_goals preserves_scopes
 
 end ViveProofs.Effects.Generation

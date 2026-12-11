@@ -47,20 +47,20 @@ private fn render(edit dst:mutbytes, chars:bytes, thresholds:&buffer<f64>, edit 
       index = draw(edit state, thresholds)?
     else
       index = state
-      state += 1
+      state++
       if state == chars.len
         state = 0
     letter = chars[index]?
     dst[at] = letter
-    at += 1
-    col += 1
+    at++
+    col++
     if col == 60
       dst[at] = 10
-      at += 1
+      at++
       col = 0
   if col
     dst[at] = 10
-    at += 1
+    at++
   return at
 
 private fn sequence(edit out:Stream, chars:bytes, random, edit state, length)

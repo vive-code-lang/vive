@@ -2,6 +2,7 @@
 import ViveProofs.Inference.Package.Intervals.Operations
 import ViveProofs.Inference.Package.Intervals.Constants
 import ViveProofs.Inference.Package.Load
+import ViveProofs.Packages.Promises.Numeric
 
 /-! The rigid package check yields a canonical, satisfiable domain
     contract. Its compatibility decision is equivalent to preserving

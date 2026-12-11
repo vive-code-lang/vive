@@ -23,8 +23,7 @@ private def room (vs : List Variable) (name : String) (ptr : Bool) : Option Stri
   return v.ty
 
 def field (types : Types) (ty key : String) : Option String := do
-  let i ← (key.drop 1).toNat?
-  guard (memberName i = key)
+  let i ← memberIndex? key
   match ← types.lookup ty with
   | .product xs | .nullable xs => xs[i]?
   | .tagged _ cases => cases.flatten[i]?

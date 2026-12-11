@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Pieces
+import Vive.C.Mapped.Worker.Parser.Expressions
 
 /-! Read the allocation test, selected allocator and successful issue
 in an observed worker. All repeated slot, bank and size expressions
@@ -9,23 +10,12 @@ open Mapped.Body (Vars)
 open Scalar (Tokens Expr)
 open Scalar.Parser (jump)
 
-private def items : Nat → Parse (List Expr)
-  | 0,_ => none
-  | n+1,ts => do
-    let (x,ts) ← expression ts
-    match ts with
-    | .symbol "}" :: ts => return ([x],ts)
-    | .symbol "," :: ts =>
-      let (xs,ts) ← items n ts
-      return (x::xs,ts)
-    | _ => none
-
 private def make (fn : String) : Parse Allocation := fun ts =>
   match fn,ts with
   | "vv_owner_new",ts => some (.fresh .zeroed [],ts)
   | "vv_owner_overwrite",ts => some (.fresh .overwrite [],ts)
   | "vv_owner_from",.symbol "(" :: .name "const" :: .name "uint64_t" :: .symbol "[" :: .symbol "]" :: .symbol ")" :: .symbol "{" :: ts => do
-    let (xs,.symbol "," :: ts) ← items ts.length ts | none
+    let (xs,.symbol "," :: ts) ← Scalar.TokenReader.commaList "}" expression ts | none
     return (.values xs,ts)
   | _,_ => none
 
@@ -58,18 +48,10 @@ private def fill (vs : Vars) (dst : Nat) : Parse (Nat × Nat)
   | .symbol "(" :: .name "memset" :: .symbol ")" :: .symbol "(" :: ts => clearRun vs dst ts
   | ts => clearCell vs dst ts
 
-private def clears (vs : Vars) (dst : Nat) : Nat → Tokens → List (Nat × Nat) × Tokens
-  | 0,ts => ([],ts)
-  | k+1,ts =>
-    if let some (x,ts) := fill vs dst ts then
-      let (xs,tail) := clears vs dst k ts
-      (x::xs,tail)
-    else ([],ts)
-
 private def withClears (vs : Vars) (dst : Nat) (how : Allocation) (ts : Tokens) : Allocation × Tokens :=
   match how with
   | .fresh flavor _ =>
-    let (segments,tail) := clears vs dst ts.length ts
+    let (segments,tail) := Scalar.TokenReader.many (fill vs dst) ts
     (.fresh flavor segments,tail)
   | other => (other,ts)
 

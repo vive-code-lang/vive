@@ -7,7 +7,7 @@ import Vive.Core.Reference.Library.TaskGroup.Aggregate.Read
     and the token are retired. -/
 namespace Vive.Core.Reference.Library.TaskGroup.Aggregate
 
-open Interleaving.CallTree (cut projectedOracle Waiting boundary)
+open Interleaving.CallTree (Boundary cut projectedOracle Waiting boundary)
 open Interleaving.Hosted (Driver)
 variable {c : Config} {x : Request c} {d : Driver σ} {load : σ → Store} {h k : Store}
 
@@ -18,12 +18,12 @@ structure Drain (c : Config) (p : Checked) (q : CheckedProc) (l : Layout) (pc : 
   advance : Path c p q .take (l.drain at_) (l.remove at_ (w .more) (o .popped))
   finish : Terminal c p q (l.drain at_) .empty release true 2
 
-def drain? (c : Config) (p : Checked) (q : CheckedProc) (l : Layout) (pc : Nat) (query release : String) (at_ : Nat) :
+def drain? (c : Config) (view : Boundary p) (q : CheckedProc) (l : Layout) (pc : Nat) (query release : String) (at_ : Nat) :
     Option (Drain c p q l pc query release) := do
-  let check ← visit? c p q .idle (l.query pc) query poll
-  let enter ← path? c p q .idle (check.next true polled) (l.remove at_ (w .raised) (o .rest))
-  let advance ← path? c p q .take (l.drain at_) (l.remove at_ (w .more) (o .popped)) (again := true)
-  let finish ← terminal? c p q (l.drain at_) .empty release true 2
+  let check ← visit? c view q .idle (l.query pc) query poll
+  let enter ← path? c view q .idle (check.next true polled) (l.remove at_ (w .raised) (o .rest))
+  let advance ← path? c view q .take (l.drain at_) (l.remove at_ (w .more) (o .popped)) (again := true)
+  let finish ← terminal? c view q (l.drain at_) .empty release true 2
   return ⟨at_,check,enter.down,advance.down,finish⟩
 
 theorem Drain.walk (s : Drain c p q l pc sym sym')

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Joined.Table
 import Vive.C.Sync.Native.Recipe
 import Vive.C.Sync.Native.Simulation
 
@@ -9,9 +10,6 @@ open Callback.Workers (Mode Return Leaf Map Term)
 open Scheduled (Note)
 open Atomic (Heap Request Reply)
 open Joined (Sends)
-
-abbrev LiveHead := Head UInt64 Descriptor
-abbrev TestHead := Head Term Nat
 
 structure ReplyAt where
   value : Return UInt64 Descriptor

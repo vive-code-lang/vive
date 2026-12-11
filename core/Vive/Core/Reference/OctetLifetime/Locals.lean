@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.OctetLifetime.Plan
+import Vive.Core.Reference.Interleaving.Backing
 import Vive.Core.Reference.ObjectCodec.Layout
 import Vive.Core.Reference.OctetLifetime.Steady
 
@@ -7,6 +8,10 @@ namespace Vive.Core.Reference.OctetLifetime
 open Counts
 open Interleaving.Hosted (SameSlots)
 variable {q : CheckedProc} {s t : Slots} {live : List Nat} {i : Nat} {v : ByteView}
+
+/-- Count a temporary in bytes even when its descriptor counts elements. -/
+def physical (q : CheckedProc) (i : Nat) (v : ByteView) : ByteView :=
+  {v with length := (elements? q i).elim v.length (fun a => v.length * (a.1.element a.2).layout.size)}
 
 def claim (q : CheckedProc) (i : Nat) : Option Value → Counts
   | some (.byteView view) => view.region.stored?.elim empty fun r => ticket r (physical q i view).length

@@ -75,21 +75,18 @@ private theorem prepare (r : Ready lib) (body_ : Recipe rs (k,t) children) :
     all_goals apply r.base op
     all_goals simp [scalars]
 
-private theorem loop {step : α → β → Result (ForInStep β)} {xs : List α}
-    (each : ∀ x ∈ xs, ∀ prev, ∃ ack, step x prev = .ok ack) (start : β) :
-    ∃ out, forIn xs start step = .ok out := by
-  induction xs generalizing start with
+private theorem collected (ready : Ready lib) (req : List (Kind × Ty)) (rev : List Proc)
+    (seen : List (Template lib)) (values : ∀ key ∈ req, Concrete rs key.2) :
+    ∃ out, generateWorkers lib rs name helpers req rev seen = .ok out := by
+  induction req generalizing rev seen with
   | nil => exact ⟨_,rfl⟩
   | cons x xs ih =>
-    obtain ⟨ack,one⟩ := each x List.mem_cons_self start
-    rw [List.forIn_cons,one]
-    cases ack
-    · exact ⟨_,rfl⟩
-    exact ih (List.forall_mem_cons.mp each).2 _
-
-private theorem then_ {f : α → β} (read : ∃ x, got = .ok x) : ∃ y, (got >>= fun x => pure (f x) : Result β) = .ok y := by
-  obtain ⟨_,rfl⟩ := read
-  exact ⟨_,rfl⟩
+    obtain ⟨k,t⟩ := x
+    obtain ⟨valid,rest⟩ := List.forall_mem_cons.mp values
+    obtain ⟨_,recipe⟩ := valid.recipe
+    obtain ⟨⟨d,demands⟩,one,known⟩ := prepare (name:=name) (helper:=helpers) ready recipe
+    obtain ⟨more,got⟩ := Helpers.included ready.closed known seen
+    simpa only [generateWorkers,one,got,bind,Except.bind] using ih (d::rev) more rest
 
 theorem generates {input : Thunk (Result Program)} (loaded : input.get = .ok lib) (ready : Ready lib)
     (values : ∀ key ∈ req, Concrete rs key.2) : ∃ out, generateFrom input rs req name helpers = .ok out := by
@@ -97,14 +94,7 @@ theorem generates {input : Thunk (Result Program)} (loaded : input.get = .ok lib
   split
   · exact ⟨_,rfl⟩
   simp only [pure_bind,loaded]
-  apply then_
-  apply loop
-  rintro ⟨k,t⟩ mem ⟨ds,hs⟩
-  obtain ⟨_,recipe⟩ := (values _ mem).recipe
-  obtain ⟨⟨proc,demands⟩,one,known⟩ := prepare (name:=name) (helper:=helpers) ready recipe
-  obtain ⟨more,got⟩ := Helpers.included ready.closed known hs
-  simp only [one,got,bind,Except.bind]
-  exact ⟨_,rfl⟩
+  exact collected ready req [] [] values
 
 theorem supplied (library_ : Available) (values : ∀ key ∈ req, Concrete rs key.2) :
     ∃ out, generate rs req name helpers = .ok out := by

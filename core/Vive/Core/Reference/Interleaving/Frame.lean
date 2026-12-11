@@ -208,37 +208,29 @@ def withLocals (q : CheckedProc) (row : Row) := row ++ q.decl.locals.toArray.map
 
 theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
     Realizes args (withLocals q a) (entrySlots q s) := by
-  unfold withLocals entrySlots
-  refine ⟨by simp [h.size], fun i => ?_⟩
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,h.size]
-  split
-  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
-  simp only [Array.getElem?_map,List.getElem?_toArray]
-  cases found : q.decl.locals[i-s.size]? with
+  apply SlotRelation.enter h q (initializedCell a)
+  intro value declared
+  have legal := List.all_eq_true.mp valid value declared
+  unfold initializedCell initialLocal
+  cases chosen : value.byteSource with
   | none => rfl
-  | some value =>
-    change (initializedCell a value).holds args ((value.byteSource.bind (initialView s)).map Value.byteView)
-    have legal := List.all_eq_true.mp valid value (List.mem_of_getElem? found)
-    unfold initializedCell
-    cases chosen : value.byteSource with
-    | none => rfl
-    | some source =>
-      cases source with
-      | literal _ => simp_all
-      | input j =>
-        have shape := h.slot j
-        cases ty : a[j]! <;> simp [chosen,ty,Cell.shared?] at legal ⊢
-        case bytes k write =>
-          cases write <;> try contradiction
-          rw [ty] at shape
-          obtain ⟨v,hv,original⟩ := shape
-          simp only [Cell.shared?,initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
-          exact ⟨v,hv,hv.symm⟩
-        case alias =>
-          rw [ty] at shape
-          obtain ⟨v,hv,original⟩ := shape
-          simp only [initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
-          exact ⟨v,hv,hv.symm⟩
+  | some source =>
+    cases source with
+    | literal _ => simp_all
+    | input j =>
+      have shape := h.slot j
+      cases ty : a[j]! <;> simp [chosen,ty,Cell.shared?] at legal ⊢
+      case bytes k write =>
+        cases write <;> try contradiction
+        rw [ty] at shape
+        obtain ⟨v,hv,original⟩ := shape
+        simp only [Cell.shared?,initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
+        exact ⟨v,hv,hv.symm⟩
+      case alias =>
+        rw [ty] at shape
+        obtain ⟨v,hv,original⟩ := shape
+        simp only [initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
+        exact ⟨v,hv,hv.symm⟩
 
 theorem Realizes.gather (h : Realizes args a s) (xs : List Nat) :
     Realizes args (gatherArgs a xs) (gatherArgs s xs) :=

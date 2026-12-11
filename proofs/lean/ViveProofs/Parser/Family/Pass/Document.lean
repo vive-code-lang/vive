@@ -22,7 +22,7 @@ structure Document (path text : String) (deps : TemplateScope) (p : Prepared)
   input : Input text lines
   scope : Scope.Layers path text deps p.families
   hidden : p.hidden = (templateRows text).2
-  walk : Walk path lines (Protected text) p.families {books := {codes}} events last
+  walk : Walk path lines (Protected text) p.families {books := {groups := codes}} events last
   eof : last.pos = lines.size
   expanded : p.expanded = last.expanded
   emitted : p.rows = last.output.rows
@@ -32,7 +32,7 @@ private theorem mask (text : String) : Collection.Mask (templateMask (templateRo
 
 private theorem prepare_eq : prepare path text deps codes = (do
     let fs ← Scope.prepare path text deps
-    let t ← run path (templateRows text).1 (templateMask (templateRows text)) fs {books := {codes}}
+    let t ← run path (templateRows text).1 (templateMask (templateRows text)) fs {books := {groups := codes}}
     return ⟨fs,(templateRows text).2,t.expanded,t.output.rows,t.collections path⟩) := rfl
 
 theorem Document.prepare (h : Document path text deps p lines es last codes) :

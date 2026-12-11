@@ -88,6 +88,7 @@ private theorem edge (p : Plan) (g : Graph ops) (width : lines.size = ops.size) 
     exact source.prepend _ _
   · rename_i nonempty
     simp only [allowance, if_neg nonempty]
+    rw [Vive.BitMask.indices_inter]
     apply filtered (source.prepend _ _)
     rintro ⟨k,code,ls⟩ a i h
     dsimp only
@@ -164,14 +165,12 @@ theorem scope_width (d : Proc) : (ValueInputs.bodyScope d).slots.length = d.slot
   unfold ValueInputs.bodyScope
   split <;> simp [Id.run,Proc.slots]
 
-private theorem counted (d : Proc) (f : Slot × Nat → Option Nat) :
-    ((ValueInputs.bodyScope d).slots.toArray.toList.zipIdx.filterMap f).length ≤ d.slots.length := by
-  simpa [scope_width] using List.length_filterMap_le f (ValueInputs.bodyScope d).slots.toArray.toList.zipIdx
-
 theorem allowance_bound (d : Proc) : allowance (plan callees quiet d code) ≤ d.slots.length+1 := by
   have h : (plan callees quiet d code).locals.length ≤ d.slots.length := by
-    unfold plan
-    exact counted d _
+    unfold Plan.locals Vive.BitMask.indices
+    apply Nat.le_trans (List.length_filter_le _ _)
+    change (List.range (ValueInputs.bodyScope d).slots.toArray.size).length ≤ d.slots.length
+    simp [scope_width]
   unfold allowance
   split <;> omega
 

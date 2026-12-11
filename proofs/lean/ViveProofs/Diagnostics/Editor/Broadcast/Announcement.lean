@@ -30,7 +30,7 @@ theorem promises (ev : Event s params u method a) (run : Returned (s.notify out 
        index := {doc := Document.parse path.toString arg.textDocument.text}}
     exact replacement (s := s) (k := path.toString) (f := file_) send
   | @changed f arg decode found =>
-    simp only [Server.notify,decode,found,IO.ofExcept,proceed] at run
+    simp only [Server.notify,decode,found,IO.ofExcept,proceed,Position.snapshot] at run
     change emitted next out arg.textDocument.uri
     rw [←(findDoc found).1]
     let text := (Document.applyChanges arg.contentChanges f.index.doc.map).source

@@ -9,6 +9,7 @@ import Vive.Core.DeferredIndex
 import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package
+open scoped TreeCodec
 open Lean Core
 open Surface.Package (Templates)
 
@@ -120,8 +121,9 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
           tables := tables.insert column kind
   let imported := shapes
   let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
+  let declarationCodes := {codes with nominal? := fun key => if dependencies.knowsType key then some key else none}
   let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
-    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes templates retainReaderTypes)
+    (fun path => (logical[path]?).elim {} (·.2.typeNames)) declarationCodes templates retainReaderTypes)
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes ← IO.ofExcept (Source.Headers.importShape shapes d)
   let mut associated := files.publicCalls.associated
@@ -142,7 +144,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
       let calls := directory.frameScope ctx env.calls
       if let some frame := files.frames[path]? then
         let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
-        associated ← IO.ofExcept (Surface.Frame.Interface.index (calls.withLocals own.calls) own.calls.associated associated)
+        associated := Surface.Frame.Interface.index (calls.withLocals own.calls).firstMember? own.calls.associated associated
       frameImports := frameImports.insert path {env with calls,shapes := visibleShapes shapes env.shapes}
   if !associated.isEmpty then
     frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}

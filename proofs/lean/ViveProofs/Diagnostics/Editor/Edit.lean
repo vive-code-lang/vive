@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Version
+import ViveProofs.Diagnostics.Editor.Position.Map
 import ViveProofs.Effects.Api.Edits.Fragment
 
 /-! A checked body edit validates one revision and returns one proposed replacement. -/
@@ -68,7 +69,7 @@ def result (i : Index) : IO Json := do
 /-- The pending proposal fixes every operation in the remaining
     request, including the overlay used for both validation steps. -/
 theorem action : s.bodyEdit params = (p.refresh >>= fun project => p.inspect project >>= p.result) := by
-  simp only [Server.bodyEdit,p.current.accepted,p.nameRead,p.textRead,p.body,p.parsed,IO.ofExcept,proceed]
+  simp only [Server.bodyEdit,p.current.accepted,p.nameRead,p.textRead,p.body,p.parsed,IO.ofExcept,proceed,Position.snapshot]
   rfl
 
 end Proposal

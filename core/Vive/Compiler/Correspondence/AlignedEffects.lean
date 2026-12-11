@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Alignment
 import Vive.Compiler.Correspondence.ProviderEffects
 
 /-! Transport a caller's observations between aligned programs.

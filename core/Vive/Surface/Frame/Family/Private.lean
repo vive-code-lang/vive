@@ -1,12 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Identifier
+import Vive.SourceSlots.Names
 import Std.Data.TreeSet
 
 namespace Vive.Surface.Frame
 
-/-- A return without a label occupies a new typed slot. As with family
-    bindings, an authored symbol cannot include an unescaped backtick. -/
-def anonymousResult := "#`result"
+export SourceSlots (anonymousResult)
 
 def privateStem := "vvlocal_"
 abbrev privateName := Identifier.privateName

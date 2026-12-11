@@ -14,6 +14,7 @@ class StagedProvider:
     staged: provider_snapshot.ProviderSnapshot
     mapping: dict
     library_root: Path | None = None
+    source_root: Path | None = None
 
     def check_staged(self, **query):
         """Reload the staged closure before consuming its checked declarations."""
@@ -22,7 +23,7 @@ class StagedProvider:
         return self.staged.require_current(**query)
 
 
-def stage_provider(provider_path, directory, *, additional=(), lake=None, engine='interpreted', batch=None):
+def stage_provider(provider_path, directory, *, additional=(), source_root=None, lake=None, engine='interpreted', batch=None):
     """Copy captured bytes, then admit only the exact relocated Core closure.
 
     Core remains the import resolver. Absolute imports load outside this private
@@ -41,6 +42,8 @@ def stage_provider(provider_path, directory, *, additional=(), lake=None, engine
     directory = directory.resolve(strict=True)
     # A dotted import can climb above the directory shared by all its files.
     bases = [path.parent for path in paths] + list(original.module_roots)
+    if source_root is not None:
+        bases.append(source_root)
     root = installed_root()
     core = root if root == CORE else root / 'core'
     # Value modules select providers by installation path. Physical Core
@@ -77,4 +80,5 @@ def stage_provider(provider_path, directory, *, additional=(), lake=None, engine
             staged.aliases != redirects or
             any(not Path(name).is_relative_to(directory) for name, _ in staged.sources)):
         raise ValueError('provider staging requires the exact relocated source closure')
-    return StagedProvider(original, staged, mapping, library_root)
+    return StagedProvider(original, staged, mapping, library_root,
+                          relocate(source_root) if source_root is not None else None)

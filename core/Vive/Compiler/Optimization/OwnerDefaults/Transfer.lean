@@ -55,20 +55,16 @@ private theorem initial (d : Patch) (i) (s) : initialView (d.slots i s) = initia
 
 theorem entered (d : Patch) (inside : j < s.size) :
     entrySlots proc (d.slots j s) = d.slots j (entrySlots proc s) := by
-  let locals (xs : Slots) := proc.decl.locals.toArray.map (fun p => (p.byteSource.bind (initialView xs)).map Value.byteView)
-  have eq : locals (d.slots j s) = locals s := by simp only [locals,initial]
-  change d.slots j s ++ locals (d.slots j s) = d.slots j (s ++ locals s)
-  rw [eq]
   apply Array.ext_getElem?
   intro k
   have size : (d.slots j s).size = s.size := Visibility.size
-  by_cases left : k < s.size
-  · rw [Array.getElem?_append_left (by rw [size]; exact left)]
-    simp only [slots,Visibility.project,Array.getElem?_mapIdx,Array.getElem?_append_left left]
-  · have right : s.size ≤ k := by omega
-    rw [Array.getElem?_append_right (by rw [size]; exact right),size]
-    rw [show (d.slots j (s ++ locals s))[k]? = (s ++ locals s)[k]? from Visibility.get (by simp; omega)]
-    rw [Array.getElem?_append_right right]
+  by_cases formal : k < s.size
+  · rw [entrySlots_arg (by rw [size]; exact formal)]
+    simp only [slots,Visibility.project,Array.getElem?_mapIdx,entrySlots_arg formal]
+  · rw [show (d.slots j (entrySlots proc s))[k]? = (entrySlots proc s)[k]? from Visibility.get (by simp; omega),
+        entrySlots_local (by omega),entrySlots_local (by omega),size]
+    unfold initialLocal
+    rw [initial]
 
 private theorem byteView (d : Patch) (s : Slots) (i k : Nat) :
     readByteView (d.slots i s) k = readByteView s k := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeMap.Lemmas
 import Vive.Surface.Elaboration.PrivateInputs
 
 /-! Private-input discovery may inspect a match arm or a destructuring
@@ -65,11 +66,11 @@ private theorem Binds.next (h : Binds typeAt before state xs) (item : Token × N
   cases place : field xs key with
   | none =>
     rw [place] at found
-    simpa [Name, Std.HashMap.getElem?_insert, same] using found
+    simpa [Name, Std.TreeMap.getElem?_insert, same] using found
   | some idx =>
     rw [place] at found
     obtain ⟨v, hit, lo, hi, fixed⟩ := found
-    exact ⟨v, by simp [Std.HashMap.getElem?_insert, same, hit], lo,
+    exact ⟨v, by simp [Std.TreeMap.getElem?_insert, same, hit], lo,
       by simp only [Forest.push, Array.size_push]; exact Nat.lt_succ_of_lt hi, (cell_prior _ _ hi).trans fixed⟩
 
 private theorem bindings (typeAt : Nat → Option Ty) (state : Scope) (xs : Fields) :

@@ -19,7 +19,7 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
     ⟨visible.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
   let ⟨lexical,captures,outer,localCalls,fields,projections⟩ ← enclosing.inputs shadow storage fun _ => freshLabel
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
-  let types := types.insertMany (captures.map fun c => (c.name,c.ty))
+  let types := captureTypes types captures
   let child : State := {
     observed := s.observed.map fun _ => {}
     ambientArithmetic := logical.arithmetic.ambient
@@ -33,8 +33,8 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
   let (forward,compiled) ← liftM <| Pass.finish run child
   liftM compiled.checkMembers
-  let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
-  return (compiled,used,forward)
+  let used := captures.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
+  return (compiled,used.toList,forward)
 
 private def localName (cursor : Cursor) (name : String) : Cursor :=
   -- The expression reader accepts a fragment's internal spelling only

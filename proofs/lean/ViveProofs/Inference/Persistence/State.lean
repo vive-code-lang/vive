@@ -60,36 +60,22 @@ theorem Preserving.success (h : Preserving a) (ok : Reads a q x z) : Progress q 
 
 theorem Preserving.closing (h : Preserving a) : Closing a := ⟨fun ok => h.success ok⟩
 
-theorem Preserving.error (s : Site) (code msg : String) : Preserving (atSite (α := α) s code msg) := by
-  constructor
-  intro _ _ _ bad
-  cases bad
+theorem Preserving.error (s : Site) (code msg : String) : Preserving (atSite (α := α) s code msg) :=
+  Relates.atSite
 
-theorem Preserving.reject {f : α → Solve β} : Preserving (atSite site code msg >>= f) := by
-  constructor
-  intro _ _ _ bad
-  cases bad
+theorem Preserving.reject {f : α → Solve β} : Preserving (atSite site code msg >>= f) :=
+  Relates.reject
 
 register_simp_attr infer_steps
 
 scoped macro "retain_step" : tactic => `(tactic|
   first
-    | with_reducible apply Preserving.reject
     | exact Building.mk (Progress.fixed rfl rfl rfl rfl) rfl
     | exact Progress.fixed rfl rfl rfl rfl
-    | (intro)
-    | with_reducible apply Relates.bind
-    | with_reducible apply Relates.choose
-    | with_reducible apply Relates.dependent
-    | with_reducible apply Relates.array_fold
-    | with_reducible apply Relates.array_for'
-    | with_reducible apply Relates.array_for
-    | with_reducible apply Relates.list_for
-    | with_reducible apply Relates.modify
-    | with_reducible apply Relates.discard
+    | flow_control Relates.bind
     | (simp only [infer_steps, *]; done)
     | (with_reducible apply Preserving.closing; simp only [infer_steps, *]; done)
-    | flow_step Relates.bind)
+    | flow_local)
 
 scoped macro "retains_types" : tactic => `(tactic| repeat' retain_step)
 

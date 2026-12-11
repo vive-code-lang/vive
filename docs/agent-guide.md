@@ -1547,7 +1547,7 @@ pub distance(a b:N) -> N {
 }
 ```
 
-Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Disambiguate with `v:Choice := Both(Pair(a,b));`. Scalar generics use `larger[T](a b:T) -> T => if a > b then a else b;`. `T.min` and `T.max` use the caller’s interval. Private helpers infer copyable types. Annotate ambiguous constructors, predicate operands and borrowed inputs. After `import std.vector as v;`, `size(view xs) => v.len(xs);` infers both types.
+Follow field order. Set `pair.low = value;` or unpack `(lo, _) := pair;`. One-field patterns need a trailing comma. Use `v:Choice := Both(pair);` or `v := Choice.Both(pair);`. Imported sums take the qualifier, e.g. `r.Choice.Both(pair)`. Scalar generics use `larger[T](a b:T) -> T => if a > b then a else b;`. `T.min` and `T.max` use the caller’s interval. Private helpers infer copyable types. Annotate ambiguous constructors, predicate operands and byte or word views. After `import std.vector as v;`, `size(view xs) => v.len(xs);` infers both types.
 
 ## 14. Borrow data and bind operations in value modules
 

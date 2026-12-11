@@ -71,7 +71,7 @@ theorem edge {ops : Array Instr} {ls : Array Line} (p : Plan) (d : Proc) (pc dst
     exact .refl aligned
   rename_i present
   have need : ¬(ended p pc dst e == 0) = true := present
-  rw [if_neg need]
+  rw [if_neg need,Vive.BitMask.indices_inter]
   split
   · exact first
   · apply first.then_

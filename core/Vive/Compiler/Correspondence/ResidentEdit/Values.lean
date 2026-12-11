@@ -23,8 +23,8 @@ private theorem assemble (u : Given b) (header : head.map u.env.value = xs)
     List.map_congr_left fun i h => state i (List.mem_range.mp h)
   simp [public_,frame,Adapter.Env.slots,List.map_map,Function.comp_def,header,others]
 
-private theorem header (u : Given b) (owner : Atom) :
-    (b.kind.header owner).map u.env.value = u.x.owner.header (object u.x u.y owner) u.x.index := by
+private theorem header (u : Given b) (backing : Atom) :
+    (b.kind.header backing).map u.env.value = u.x.owner.header (object u.x u.y backing) u.x.index := by
   rw [←u.kind]
   obtain ⟨⟨c,_,_,_,_⟩,_,_,_,_⟩ := u
   cases c <;> rfl

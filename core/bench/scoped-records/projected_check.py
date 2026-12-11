@@ -70,11 +70,11 @@ end''', 'scoped record belongs to a different view'),
         for name, (body, why) in cases.items():
             rejected(tmp/(name+'.vive'), declarations+body+'\n', why)
         rejected(tmp/'wrong_type.vive', declarations.replace('Position anchored Leaf ', 'Position anchored Boxes '),
-                 'nested position must be scoped to the declared field type')
+                 "'LeftPosition.inner' needs an anchor of type 'Leaf' for 'via left'")
         rejected(tmp/'read_inner.vive', declarations.replace('via left inner:', 'via left read inner:'),
                  'nested position cannot be exposed')
         rejected(tmp/'missing.vive', declarations.replace('via left inner:', 'via absent inner:'),
-                 'unknown or private scoped projection')
+                 "unknown or private scoped projection 'absent' in 'LeftPosition'")
 
         # The owned-export path must reject the wrapper even with an all-word payload.
         metadata, api = tmp/'metadata', tmp/'api'

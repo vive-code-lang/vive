@@ -36,16 +36,18 @@ def validate_entries(entries):
 
 
 class ExportSource(Graph):
-    """A captured graph whose entry can be shadowed by a new project file."""
+    """Keep command spellings for source and provider lookup at publication."""
 
     def __init__(self, source, providers=()):
-        self.spelling, self.directory = source, Path.cwd()
-        path = entry_path(source, self.directory)
-        super().__init__(path, path.read_bytes(), providers=providers)
-        self.providers = providers or self.inferred_providers
+        self.directory = Path.cwd()
+        self.lookups = [(name, entry_path(name, self.directory)) for name in (source, *providers)]
+        path = self.lookups[0][1]
+        roots = tuple(root for _, root in self.lookups[1:])
+        super().__init__(path, path.read_bytes(), providers=roots)
+        self.providers = roots or self.inferred_providers
 
     def unchanged(self):
-        return entry_path(self.spelling, self.directory) == self.requested_entry and super().unchanged()
+        return all(entry_path(name, self.directory) == path for name, path in self.lookups) and super().unchanged()
 
 
 def prepare(source, entries, *, calls='inline', bundle=False, library=None,
@@ -158,7 +160,7 @@ def main(argv=None):
     parser.add_argument('--output-dir',type=Path,required=True)
     parser.add_argument('--calls',choices=('inline','shared','auto'),default='inline')
     parser.add_argument('--bundle',action='store_true',help='emit one importing Core module with distinct named roots')
-    parser.add_argument('--core-library', type=Path, help='use a checked Core provider for the group')
+    parser.add_argument('--core-library', help='use a checked Core provider for the group')
     args=parser.parse_args(argv)
     try:
         # A missing destination is part of this command's contract. Refuse

@@ -2,6 +2,7 @@
 import Vive.Compiler.CommandSource
 import Vive.Compiler.LoopProfile
 import Vive.Compiler.LoopReport.Profiles
+import Vive.Compiler.Opt.Selection
 import Vive.Core.Foreign.Origins
 import Vive.Core.Native.Callable
 import Vive.Core.Tabulate
@@ -49,14 +50,14 @@ private def Instance.json (i : Instance) :=
 
 /-- Resolve the type and call-context origin once, before expanding the
     requested worker into its ordinary and guarded profiles. -/
-private def instances (program : Checked) (r : Request) (policy : PolicyFile) (options : Optimizer.Options) :
+private def instances (input : Opt.Root) (r : Request) (policy : PolicyFile) (options : Optimizer.Options) :
     Result (List Instance) := do
-  let (graph,renamed) ← program.reachableNamed r.root
+  let (graph,renamed) ← input.concrete.get
   checkForeignOrigins graph r.trusted
   let entry ← Native.prepareCallable graph r.root "vive_loop_entry" false false policy options
   let plan := entry.lowering.planWorkers (PreparedTables.empty.words entry.lowering.graph) (fun _ => none)
   let origins := Std.HashMap.ofList (renamed.map Prod.swap)
-  let originals := program.proceduresByName
+  let originals := input.program.proceduresByName
   return plan.workers.map fun w =>
     let name := (w.callContext.map (·.source)).getD w.proc.decl.name
     let linked := origins[name]? <|> originals[name]?.map fun _ => ⟨name,[]⟩
@@ -73,9 +74,9 @@ private def failure (r : Request) (status diagnostic : String) (details : List (
   else IO.eprintln diagnostic
   return 1
 
-def runChecked (program : Checked) (r : Request) (policy : PolicyFile) (options : Optimizer.Options := {})
+def runChecked (input : Opt.Root) (r : Request) (policy : PolicyFile) (options : Optimizer.Options := {})
     (write : String → IO Unit := IO.println) : IO UInt32 := do
-  match instances program r policy options with
+  match instances input r policy options with
   | .error msg => failure r "export-error" msg
   | .ok all =>
     let details := if r.json then
@@ -103,7 +104,7 @@ def run (path : String) (r : Request) : IO UInt32 := do
       System.FilePath.toString <$> IO.FS.realPath file
     catch e => return ← failure r "input-error" (toString e)
   let policy ← try loopPolicy catch e => return ← failure r "input-error" (toString e)
-  runChecked program {r with trusted} policy
+  runChecked {program,name := r.root} {r with trusted} policy
 
 def command (args : List String) : IO UInt32 := do
   let path :: root :: options := args | IO.eprintln usage; return 2

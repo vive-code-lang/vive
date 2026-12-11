@@ -35,8 +35,9 @@ structure Both where
   homes : Std.HashMap String Home := {}
 
 def allocate (r : ResultSlots) (preferred carrier : String) : ResultSlots × Lane :=
+  let index := r.slots.formals.size
   let (slots,name) := r.slots.add ⟨preferred,some carrier,false,.place,none⟩
-  ({r with slots,outputs := r.outputs.push name},⟨name,r.slots.formals.size⟩)
+  ({r with slots,outputs := r.outputs.push name},⟨name,index⟩)
 
 /-- A previous exit's home is available when its nominal type agrees
     and its owner is absent from the current exit. -/
@@ -48,16 +49,19 @@ def outputLane (current : Std.HashMap String Ty) (owner carrier : String) (ty : 
     (acc : Both × Array Lane) (i : Nat) : Both × Array Lane :=
   let (plan,lanes) := acc
   let name := Allocation.lane owner i
-  let (result,pos) := match reusable plan current name ty with
-    | some free => (plan.result,free)
-    | none => allocate plan.result name carrier
-  let homes := plan.homes.insert name ⟨owner,ty,pos⟩
-  ({plan with result,homes},lanes.push pos)
+  let free := reusable plan current name ty
+  let ⟨result,assigned,homes⟩ := plan
+  let (result,pos) := match free with
+    | some pos => (result,pos)
+    | none => allocate result name carrier
+  let homes := homes.insert name ⟨owner,ty,pos⟩
+  (⟨result,assigned,homes⟩,lanes.push pos)
 
 def reserveOutput (env : TypeEnv) (current : Std.HashMap String Ty) (plan : Both) (name : String) (ty : Ty) :
     Both × Output :=
   let carrier := Layout.carrier env ty
-  let (next,lanes) := (Array.range (Layout.carrierCount env ty)).foldl (outputLane current name carrier ty) (plan,#[])
+  let (next,lanes) := Analysis.Indexed.foldlRange (Layout.carrierCount env ty) (plan,#[])
+    (outputLane current name carrier ty)
   let output := Output.mk ty lanes
   ({next with assigned := next.assigned.insert name output},output)
 

@@ -11,7 +11,7 @@ variable {g : Env} {t : Ty}
 private theorem anchors {rs : List Record} (lookup : findDecl? rs Record.name n = some r)
     (anchor : r.anchor.isSome) : ((Ty.named n args).scopedRoots? rs).isSome := by
   have hit : rs.find? (·.name == n) = some r := by simpa [findDecl?] using lookup
-  unfold Ty.scopedRoots?
+  unfold Ty.scopedRoots? ScopedRecords.roots?
   dsimp only
   change ((findDecl? rs Record.name n).bind _).isSome
   rw [lookup]

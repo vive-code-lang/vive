@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Analysis
+import Vive.Core.Reference.OctetLifetime
 
 namespace Vive.Core.Reference.ByteOrigin
 open Interleaving.Hosted (Stored)

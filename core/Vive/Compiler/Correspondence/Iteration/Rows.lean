@@ -6,6 +6,7 @@ import Vive.Compiler.Correspondence.Iteration.Lookup
     worker at consecutive keys. Each iteration calls a second worker
     with the current absolute index to obtain the authored binder. -/
 namespace Vive.Compiler.Correspondence.Iteration
+open Core.IR.Arg (onRegister)
 open Core Reference Frame Frame.Order
 
 def RowPoint.trace (r : Range) (row : Row) (s : Slots) (ok : Bool) (t : Slots) : RowPoint → List Mark

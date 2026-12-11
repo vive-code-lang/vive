@@ -19,7 +19,7 @@ theorem ordered_in (unique : (rs.map Record.name).Nodup) (h : Check.orderRecords
 theorem ordered (unique : (rs.map Record.name).Nodup) (h : Check.orderRecords rs ids = .ok sorted) :
     Layouts rs := (ordered_in unique h (.self unique)).layouts
 
-theorem records (scope : Check.CheckedRecords p sorted) : Layouts p.records :=
+theorem records (scope : Check.CheckedRecords source sorted) : Layouts source :=
   ordered scope.distinct scope.order
 
 theorem declarations_in (read : Check.checkDeclarations p locals concreteImage = .ok rs)

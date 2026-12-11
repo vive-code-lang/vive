@@ -5,25 +5,6 @@ import Vive.C.Service.Frame
 slots and fresh banks, then handles status, publication and disposal. -/
 namespace Vive.C.Service
 
-inductive InitialSlot where
-  | word (bits : UInt64)
-  | owner
-  deriving DecidableEq
-
-def TypeName.zero : TypeName → InitialSlot
-  | .word => .word 0
-  | .owner => .owner
-
-structure Inputs where
-  call : Invocation
-  slots : List InitialSlot
-  rows : List Row
-  channel : Option (Bool × Bool)
-  deriving DecidableEq
-
-def Wrapper.input (w : Wrapper) : Inputs :=
-  ⟨w.call,w.arguments.map (·.ty.zero),Row.initial w.initial,w.channel⟩
-
 def Success.read (code : Int) : Success → Bool
   | .positive => decide (0 < code)
   | .nonzero => code != 0

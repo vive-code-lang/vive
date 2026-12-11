@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.C.Resources.Declaration
 import Vive.C.Resources.Shape
 import Vive.C.Scalar.Header.Tokens
@@ -19,8 +20,6 @@ inductive Layout where
   deriving Repr,DecidableEq
 
 abbrev Types := List (String × Layout)
-def memberName (i : Nat) := "f" ++ toString i
-
 private def fields (offset : Nat) (acc : List String) : Tokens → Option (List String × Tokens)
   | .name ty :: .name field :: .symbol ";" :: ts =>
     if field = memberName offset then fields (offset+1) (ty :: acc) ts else none

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.TypeNames.Scope
+import Vive.Surface.Lexer.ASCII
 import Vive.Core.Aliases
 import Vive.Source.Syntax
 import Vive.Source.Targets
@@ -76,7 +77,24 @@ private def tracked (s : TypeNames) (d result : Source.Declaration) (body := fal
 
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
-def hasNotation (ty : String) := ty.any (fun c => c == '&' || c == '[')
+open Lexer (ascii byteAt digit) in
+/-- Recognize loans and dimensions before rewriting a type. In an
+    explicit array, look for a hexadecimal prefix or digit separator
+    in the count after a comma. -/
+def hasNotation (ty : String) : Bool := scan 0 false
+where
+  scan (i : Nat) (count : Bool) : Bool :=
+    if h : i < ty.utf8ByteSize then
+      let b := ty.getUtf8Byte i h
+      if b == ascii '&' || b == ascii '[' then true
+      else if count && (b == ascii 'x' || b == ascii '_') && digit (byteAt ty (i-1)) then true
+      else scan (i+1) (b == ascii ',' || (count && (digit b || b <= ascii ' ')))
+    else false
+  termination_by ty.utf8ByteSize - i
+
+private def arrayType (item width : String) : String :=
+  let count := if width.front.isDigit && !width.isNat then (number.value? width).elim width toString else width
+  "array<" ++ item ++ "," ++ count ++ ">"
 
 /-- A prefix loan borrows the complete following type. A trailing dimension
     wraps the type before it, including any earlier dimensions. -/
@@ -90,10 +108,12 @@ private def explicitType : Nat → String → String
       let width := (openType.takeRightWhile (· != '[')).toString
       let item := explicitType fuel (openType.dropRight (width.length+1)).toString
       if width.isEmpty then return "slice<" ++ item ++ ">"
-      return "array<" ++ item ++ "," ++ width ++ ">"
+      return arrayType item width
     let head := ty.takeWhile (· != '<')
     if head == ty then return ty
     let .ok args := Core.TypeExpr.applicationArgs ty head | return ty
+    if head == "array" then
+      if let [item,width] := args then return arrayType (explicitType fuel item) width
     return head ++ "<" ++ String.intercalate "," (args.map (explicitType fuel)) ++ ">"
 
 /-- A result origin belongs to the outermost loan. -/

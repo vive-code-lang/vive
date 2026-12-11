@@ -75,8 +75,8 @@ def argument (bare := false) : Parse String := do
   let s ← get
   if let some (stop,name) := composed? s.tokens s.pos then
     set {s with pos := stop}
-    return name
-  grouped "[" "]" argumentRow bare
+    referenceFields name
+  else grouped "[" "]" argumentRow bare
 
 /-- Mark tokens in the resulting value, including the spaces retained
     between cells of a compact table row. -/

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Transfers.Preflight
-import Vive.Core.Reference.Provider.Frame
-import Vive.Core.ByteInputsProof
+import Vive.Core.Range.Restoration
+import Vive.Core.Reference.Preparation
 
 namespace Vive.Core.Native
 namespace Transfers
@@ -35,36 +35,14 @@ theorem held (keep : Holds (demands xs plan) actual returned)
   apply keep.2 j (List.mem_filterMap.mpr ⟨(a,j),List.mem_zipIdx_iff_getElem?.mpr at_,?_⟩)
   exact if_pos need
 
-/-- A temporary window's captured parent overrides anything in its
-    callee slot. For a whole temporary the callee must preserve the value. -/
-theorem restoration (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
-    (room : actual.size ≤ returned.size) (arg : (i,j) ∈ xs.zipIdx)
-    (held : (∀ w ∈ ws, w.position ≠ j) → returned[j]! = actual[j]!) :
-    (restoreParents parents returned)[j]! = s[i]! := by
-  obtain ⟨indexed,agree⟩ := prepare_projection prepared arg
-  have inside := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp arg)).1
-  have bound : j < actual.size := by rwa [prepare_size prepared]
-  apply Provider.restored parents returned j (Nat.lt_of_lt_of_le bound room) _ agree
-  by_cases plain : ∀ w ∈ ws, w.position ≠ j
-  · rcases indexed with original | captured
-    · exact .inl (by rw [held plain,CallInventory.value_eq_join,original]; rfl)
-    · exact .inr captured
-  · obtain ⟨_,_,_,order⟩ := prepare_views prepared
-    right
-    have member : j ∈ parents.map Prod.fst := by
-      rw [order,List.mem_reverse]
-      apply Decidable.byContradiction
-      intro bad
-      exact plain (fun w used same => bad (List.mem_map.mpr ⟨w,used,same⟩))
-    obtain ⟨⟨_,parent⟩,found,rfl⟩ := List.mem_map.mp member
-    exact ⟨parent,found⟩
-
 private theorem Layout.unchanged {j : Nat} (shape : Layout xs ws plan)
     (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (keep : Holds (demands xs plan) actual returned) (pos : plan[j]? = some a)
     (skipped : a.writes = false ∨ Shared xs a.slot j) :
     (restoreParents parents returned)[j]! = s[a.slot]! := by
-  refine restoration prepared keep.1 (List.mem_zipIdx_iff_getElem?.mpr (shape.place j _ pos).1) ?_
+  have arg := (shape.place j _ pos).1
+  have bound : j < actual.size := by rw [prepare_size prepared]; exact (List.getElem?_eq_some_iff.mp arg).1
+  apply restore_retained prepared arg (Nat.lt_of_lt_of_le bound keep.1)
   intro plain
   have no : a.window.isNone := by
     cases h : a.window
@@ -79,8 +57,7 @@ private theorem Layout.written {j : Nat} (shape : Layout xs ws plan)
     (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (pos : plan[j]? = some a) (direct : a.writes = true) :
     (restoreParents parents returned)[j]! = returned[j]! := by
-  rw [CallInventory.value_eq_join,restoreParents_other _ _ (prepare_plain prepared (shape.plain pos (a.writes_plain direct))).2,
-      ←CallInventory.value_eq_join]
+  exact restore_plain_value prepared (shape.plain pos (a.writes_plain direct)) returned
 
 /-- The same result must satisfy every occurrence of a repeated actual.
     This is independent of the order used to copy formal slots back. -/
@@ -92,10 +69,9 @@ theorem Layout.resultAt {j : Nat} (shape : Layout xs ws plan)
       some (if a.writes then returned[j]! else s[a.slot]!) := by
   have hit := (shape.place j _ pos).1
   have atSlot : (a.slot,j) ∈ xs.zipIdx := List.mem_zipIdx_iff_getElem?.mpr hit
-  apply ByteInputs.call_restore (by rwa [moveArgs_size]) ⟨_,atSlot,rfl⟩
-  rintro ⟨i,k⟩ other same
-  change i = a.slot at same
-  subst i
+  obtain ⟨k,last⟩ := Analysis.ListCounts.Last.exists_of_mem (List.mem_of_getElem? hit)
+  rw [Range.restore_moved,Range.restore_at last valid]
+  have other : (a.slot,k) ∈ xs.zipIdx := List.mem_zipIdx_iff_getElem?.mpr last.1
   have equal : (restoreParents parents returned)[k]! = (restoreParents parents returned)[j]! := by
     by_cases eq : k = j
     · rw [eq]
@@ -103,8 +79,8 @@ theorem Layout.resultAt {j : Nat} (shape : Layout xs ws plan)
     have left := shape.unchanged prepared keep used (.inr ⟨_,atSlot,alias.symm,Ne.symm eq⟩)
     have right := shape.unchanged prepared keep pos (.inr ⟨_,other,rfl,eq⟩)
     rw [left,right,alias]
-  change (restoreParents parents returned)[k]! = _
   rw [equal]
+  apply congrArg some
   cases writes : a.writes with
   | true => exact shape.written prepared pos writes
   | false => exact shape.unchanged prepared keep pos (.inl writes)

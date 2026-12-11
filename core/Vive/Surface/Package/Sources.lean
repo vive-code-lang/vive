@@ -55,7 +55,8 @@ def FrameDirectory.frameScope (directory : FrameDirectory) (ctx : Names) (calls 
         names := add names owner (alias ++ ".")
     return names
   let qualifier := fun n => n == ctx.owner.name || ctx.owner.imports.contains n
-  {calls with package := some ⟨resolve,hidden,members,qualifier,symbol?⟩, nominals := ctx.typeNames}
+  {calls with package := some ⟨resolve,hidden,members,qualifier,symbol?⟩,
+              nominals := calls.nominals.insertMany ctx.typeNames}
 
 /-- The original typed declarations before frame materialization and value lowering. -/
 structure LocalDeclarations where

@@ -98,8 +98,9 @@ private theorem options (loaded : Returned (Driver.loadOptions obj) start opts s
       · exact (Diagnostics.Editor.Returned.impossible loaded).elim
     · exact (Diagnostics.Editor.Returned.lifted.mp loaded).1
   unfold Driver.moduleOptions at ok
-  split at ok <;> obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok <;>
-    obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok <;> cases ok <;> rfl
+  obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok
+  obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok
+  cases ok; rfl
 
 /-- Every successful outline for supplied text either reports only uneditable
     physical rows or preserves the lexical body spans in that text. -/

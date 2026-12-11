@@ -199,10 +199,7 @@ def check_standalone(work):
     source = work / "choice.vive"
     source.write_text("""module choice;
 domain Count = 0..100;
-pub choose(first: Bool, x: Count, y: Count) -> Count {
-    if first { return x; }
-    return y;
-}
+pub choose(first:bool, x y:Count) -> Count => if first then x else y;
 """)
     cli = [sys.executable, "-I", "-m", "vive"]
     call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]

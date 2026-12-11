@@ -61,30 +61,22 @@ def locals (q : CheckedProc) (a : Shapes) := a ++ q.decl.locals.toArray.map (loc
 
 theorem Fit.enter (h : Fit o a s) (valid : initialized q a) :
     Fit o (locals q a) (entrySlots q s) := by
-  unfold locals entrySlots
-  refine ⟨by simp [h.size], fun i => ?_⟩
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,h.size]
-  split
-  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
-  simp only [Array.getElem?_map,List.getElem?_toArray]
-  cases found : q.decl.locals[i-s.size]? with
+  apply SlotRelation.enter h q (localShape a)
+  intro value declared
+  have legal := List.all_eq_true.mp valid value declared
+  unfold localShape initialLocal
+  cases chosen : value.byteSource with
   | none => rfl
-  | some value =>
-    change (localShape a value).holds o ((value.byteSource.bind (initialView s)).map Value.byteView)
-    have legal := List.all_eq_true.mp valid value (List.mem_of_getElem? found)
-    unfold localShape
-    cases chosen : value.byteSource with
-    | none => rfl
-    | some source =>
-      cases source with
-      | literal _ => simp_all
-      | input j =>
-        cases ty : a[j]! <;> simp_all [Shape.origin?]
-        have shape := h.slot j
-        rw [ty] at shape
-        obtain ⟨v,hv,original,same⟩ := shape
-        simp only [initialView,← CallInventory.value_eq_join,hv,Option.map_some]
-        exact ⟨v,rfl,original.trans hv,same⟩
+  | some source =>
+    cases source with
+    | literal _ => simp_all
+    | input j =>
+      cases ty : a[j]! <;> simp_all [Shape.origin?]
+      have shape := h.slot j
+      rw [ty] at shape
+      obtain ⟨v,hv,original,same⟩ := shape
+      simp only [initialView,← CallInventory.value_eq_join,hv,Option.map_some]
+      exact ⟨v,rfl,original.trans hv,same⟩
 
 theorem Fit.gather (h : Fit o a s) (xs : List Nat) :
     Fit o (gatherArgs a xs) (gatherArgs s xs) :=

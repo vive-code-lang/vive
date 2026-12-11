@@ -44,7 +44,7 @@ theorem entry_project (q : CheckedProc) (a : Slots) : (entire a.size).project (e
   intro i h live
   rw [←getElem!_pos ((entire a.size).project (entrySlots q a)) i h,Projection.slot,if_pos (by simp [Projection.contains,entire,live])]
   rw [←getElem!_pos a i live]
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,entrySlots,Array.getElem?_append_left live]
+  exact entrySlots_value live
 
 abbrev Responses := Target → Projection
 

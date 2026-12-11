@@ -43,6 +43,8 @@ def partitioned_bounds(tmp):
     assert any('v39' in step['source'] for step in details['evidence'])
     separate = json.loads(opt('inspect', source, 'read_many', *site, '--without', 'accesses', '--json'))
     assert separate['accesses'][0]['certifiedGroups'][0]['gap'] >= 4
+    grouped = json.loads(opt('inspect', source, 'read_many', '--at', 'bytes.load', '--without', 'accesses', '--json'))
+    assert grouped['accesses'][len(views) - 1] == separate['accesses'][0]
     small = tmp/'views.vir'
     opt('reduce', source, 'read_many', *site, '--keep', 'proved', '--out', small)
     assert len(json.loads(small.read_text())['frames'][0]['blocks']) < len(views)
@@ -156,6 +158,21 @@ def word_guards(tmp):
                              '--at', ' 17', '--', 'hex:00', value))
         assert run['solver'] == report
         assert run['match'] and run['native']['result'] == result
+
+    hosts = os.path.relpath(CORE/'tests/integration/checked_optimizer/hosts.vive', tmp)
+    source = tmp/'fields.vive'
+    source.write_text(f'import "{hosts}"\n'
+                      'proc host in dst:mutbytes ready:word observed:word count:word ok = err =\n'
+                      '  locals pair:FieldPair view:ref<FieldPair> x:word y:word\n'
+                      '  set x ready\n  set y observed\n  pack pair x y\n  ref.local view pair\n'
+                      '  call observe_field dst view count ?\n  return ok\nend\n')
+    # With host loans, propagation replaces the stored value with a constant.
+    for flags, needs_table in [((), False), (('--without', 'constants'), True)]:
+        args = (source, 'host', '--proc', 'observe_field', '--through', 'guards', *flags)
+        solver = json.loads(opt('inspect', *args, '--json'))['solver']
+        run = json.loads(opt('probe', *args, '--', 'hex:ff', '1', str(2**64-1), '1'))
+        assert run['match'] and run['native']['mutableBytes'] == [[0]]
+        assert run['solver'] == solver and solver['boundsAvailableInProduction'] == needs_table
 
 
 def word_instructions():

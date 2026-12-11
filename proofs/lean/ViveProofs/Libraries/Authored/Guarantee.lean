@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Adapter.Cases
-import ViveProofs.Libraries.IndexedSort.Execution
+import ViveProofs.Libraries.IndexedSort.Target
 
 /-! Every functional contract establishes a finite Reference return.
     A counted contract additionally supplies an explicit linear

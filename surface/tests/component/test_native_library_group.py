@@ -10,6 +10,7 @@ from surface.tests.native import Diagnostic
 from surface.tools import cli
 from surface.tools import export_groups, native_library
 from surface.tools.native_library_group import Selection
+from surface.tools.native_frontend import request
 
 HERE = Path(__file__).resolve().parents[1] / 'build/library-group'
 
@@ -38,6 +39,17 @@ class NativeLibraryGroup(unittest.TestCase):
             self.assertNotEqual(entries[0]['api'], entries[1]['api'])
             self.assertEqual(len(plan['files']['exports.vive'].splitlines()), 4)
             export_groups.fresh(plan)
+
+    def test_single_frame_imports_resolve_from_the_build_directory(self):
+        path = HERE.parents[3] / 'core/tests/integration/tooling/entry.vive'
+        options = args(source=path, entries=None, entry='compute')
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory)
+            _, plan, _, _ = native_library.prepare(options, stage, Selection.from_args(options))
+            entry, = plan['manifest']['entries']
+            run = request('run', path=stage / entry['core'], source=plan['files'][entry['core']],
+                          entry=entry['core_entry'], inputs=[5])
+            self.assertEqual(run['observation']['result'], 12)
 
     def test_invalid_unknown_private_and_excess_selections_never_reach_tools(self):
         for selection in ([], ['increase'] * 2, ['increase', '../at'],

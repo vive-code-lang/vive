@@ -37,9 +37,8 @@ def check (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) (w : 
   let ok ← sites.each r.key _ (Indexed.approach p q sites r.key _ (called p q w r) q.code.size)
   return ⟨r,h,ok.down⟩
 
-def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) (sites : Thunk (Result (Indexed.Sites p q))) :
+def all (src : Frame.Source) (sites : Indexed.Sites p q) :
     (ws : List Plan) → Result (PLift (∀ w ∈ ws, Valid src p q w)) :=
-  Certification.all fun w => do
-    check src p q w (← sites.get)
+  Certification.all fun w => check src p q w sites
 
 end Vive.Compiler.Correspondence.Framed.EditCall

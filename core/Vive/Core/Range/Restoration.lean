@@ -109,6 +109,25 @@ theorem restore_moved (s values : Slots) (xs : List Nat) :
   · intro i j inside last
     rw [restore_at last (by rwa [restoreArgs_size] at inside)]
 
+/-- All formals at one actual agree on the projected value. This covers
+    repeated arguments and an actual outside the saved frame. -/
+theorem restore_observation (proj : Option Value → α) (s returned : Slots) (args : List Nat)
+    (same : ∀ j, (i,j) ∈ args.zipIdx → proj returned[j]! = proj s[i]!) :
+    ((restoreArgs (moveArgs s args) args returned)[i]?).map proj = (s[i]?).map proj := by
+  by_cases passed : i ∈ args
+  · by_cases inside : i < s.size
+    · obtain ⟨j,last⟩ := ListCounts.Last.exists_of_mem passed
+      rw [restore_moved,restore_at last inside,getElem?_pos s i inside,←getElem!_pos s i inside]
+      exact congrArg some (same j (List.mem_zipIdx_iff_getElem?.mpr last.1))
+    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt inside),Array.getElem?_eq_none]
+      simpa [restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt inside
+  · rw [call_other s returned args i passed]
+
+theorem restore_preserves_slot (s returned : Slots) (args : List Nat)
+    (same : ∀ j, (i,j) ∈ args.zipIdx → returned[j]! = s[i]!) :
+    (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
+  simpa using restore_observation id s returned args same
+
 /-- Returning the target's passed slots recovers the target when all other slots are unchanged. -/
 theorem restore_gathered [Inhabited α] {saved target : Array α} {ids : List Nat}
     (same : saved.size = target.size)

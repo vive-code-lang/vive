@@ -28,8 +28,7 @@ private theorem kept (rows : List Nat) (start : Group) (h : Reserved start.1.lab
     exact sep
 
 theorem group_keeps {s : Slots} (h : Reserved s.labels k) (ne : k ≠ hint) : Reserved (s.group hint carrier n live mode).1.labels k := by
-  unfold Slots.group
-  rw [←Array.foldl_toList]
+  rw [Slots.group,Vive.Analysis.Indexed.foldlRange_list]
   exact kept _ _ h ne
 
 private theorem retained (rows : List Nat) (start : Group) (h : start.2[0]? = some name) :
@@ -48,8 +47,7 @@ theorem group_first {s : Slots} (h : Reserved s.labels name) (size : 0 < width) 
   cases width with
   | zero => cases size
   | succ k =>
-    unfold Slots.group
-    rw [←Array.foldl_toList,Array.toList_range,List.range_succ_eq_map,List.foldl_cons]
+    rw [Slots.group,Vive.Analysis.Indexed.foldlRange_list,List.range_succ_eq_map,List.foldl_cons]
     apply retained
     change #[choose s.labels name true][0]? = some name
     rw [wanted]

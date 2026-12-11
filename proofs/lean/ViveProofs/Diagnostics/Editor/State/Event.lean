@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.State.Refresh
+import ViveProofs.Diagnostics.Editor.Position.Map
 
 /-! How each successfully processed notification changes the open source snapshot. -/
 namespace ViveProofs.Diagnostics.Editor
@@ -68,7 +69,7 @@ theorem notified {s : Server} (run : Returned (s.notify out method params) u nex
     rw [refreshed run]
     funext key
     unfold revision
-    rw [←(findDoc found).1]
+    rw [←(findDoc found).1,Position.snapshot]
     exact update s
   · obtain ⟨arg,decode,run⟩ := before.mp run
     obtain ⟨f,found,run⟩ := before.mp run

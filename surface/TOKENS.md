@@ -40,13 +40,16 @@ Choose files or directories to include, or omit them to count all regular
 It tokenizes each complete file separately, including comments and imports,
 with `cl100k_base` and `o200k_base`.
 
-To measure a syntax change, use `--omit-comments`. To separate fixed data
-from program logic, also name the literal tables to exclude. For example,
-compare the SHA-512 implementation with and without its round constants.
+To measure a syntax change across the libraries, packages and applications,
+exclude tests, comments and the six literal tables of hash constants and
+rotations. Replace `HEAD~1 HEAD` with the baseline and candidate revisions.
 
 ```sh
-python3 surface/authoring/source_tokens.py HEAD~1 HEAD core/std/sha512_rounds.vive --omit-comments
-python3 surface/authoring/source_tokens.py HEAD~1 HEAD core/std/sha512_rounds.vive --omit-comments --omit-tables sha512_constant
+python3 surface/authoring/source_tokens.py HEAD~1 HEAD \
+  core/std core/packages surface/std examples/benchmarks-game \
+  examples/durable-kv examples/stdlib python/examples \
+  --exclude core/std/tests --omit-comments --omit-tables \
+  md5_constant md5_rotation sha256_constant sha256_rotations sha512_constant sha512_rotations
 ```
 
 The [lexical filter](authoring/source_text.py) removes `#` and `//` line
@@ -58,7 +61,9 @@ endings and drops rows containing only a comment. Table
 exclusion matches a top-level `table NAME TYPE` through `end`, including
 private and policy tables. It keeps the declaration and `end`. Check
 `omitted_tables` for the number matched on each side. Generated tables
-and inline literals remain in the count.
+and inline literals remain in the count. If a rewrite changes the spelling
+of fixed inputs such as the initial positions in `n-body`, check that their
+values agree and report their effect on the totals separately.
 
 In the JSON report, `matched` totals the paths present in both commits.
 `shorter`, `tied` and `longer` count those files by token length.

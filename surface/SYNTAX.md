@@ -96,6 +96,8 @@ name a local domain such as `Channel` alongside built-in widths.
 A [mixed module](spec/examples/mixed-records.vive) can use both layouts.
 Here `toggle` receives a `Sample` with a nested `Point`. The place
 function `count` packs and unpacks a separate `Counter`.
+You can import the value types from a module that only declares
+domains, records or sums.
 
 <!-- vive:run -->
 ```sh
@@ -152,6 +154,10 @@ handles the iterator on success and the returned map on refusal.
 
 `sum Choice { Empty, Item(N) }` declares a type. You can also name a
 function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
+Use `v:Choice := Item(n);` or let `v := Choice.Item(n);` supply the type.
+A private helper such as `wrap(n) => Choice.Item(n);` can infer both types.
+For a public sum imported under `r`, write `r.Choice.Item(n)`.
+Match arms still use the short names `Empty` and `Item`.
 
 ```vive
 pub run(n:N,mode:Mode)->Out {
@@ -256,7 +262,7 @@ returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
 {"value":3,"status":"ok"}
 ```
 
-With inputs `[3,8]`, the result is 8. If no typed caller determines the result, add `-> Type` when returning a bare number or tag. If a tag shares a name with a function, record or numeric domain, the result type determines which one the return uses.
+With inputs `[3,8]`, the result is 8. If no typed caller determines the result, add `-> Type` when returning a bare number or tag. If an unqualified name denotes both a tag and a function, record or numeric domain, the result type determines which one the return uses. An imported module can introduce the tag.
 
 A conflict between two numeric domains can be resolved with a checked
 conversion such as `Digit(x)`. For records, sums and owners, check
@@ -609,6 +615,8 @@ For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
 success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)`,
 a visible `scale` takes precedence over 2. The same defaults and labels
 work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
+Names such as `view` can denote a field in `page.view` or a fresh
+destination in `if try page.read(value: view)`.
 
 For `fn process(take msg:Packet) -> msg ! msg`, both exits give the
 owner back. Test the call with `if try process(move msg)`. In the
@@ -654,7 +662,12 @@ from another argument or the result. Both literals must fit.
 With `fn first<T>(a b:T) -> value:T = a`, write
 `item := first(9, u16(n))?`. The second argument supplies the type
 of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
-The compiler reads the types first and evaluates arguments in order.
+Given `struct Cell value:word`, `first(.(9), Cell(n))?` returns a
+`Cell` whose value is 9. This also works in arrays and generic
+constructors, as in `cells := [Cell(n), .(7)]`. A row of literals
+can use the type of another row. With `b:u16`, `[[1 2], [b 4]]` has
+type `u16[2][2]`. The compiler reads the types first and evaluates
+arguments in order.
 
 An inferred arithmetic local keeps the chosen width. With `item:u16`
 and `fn second<T>(a b:T) -> value:T = b`, `v := second(9, item)? +% 1`
@@ -1957,6 +1970,12 @@ from left to right, even when a member repeats. In `Stop: Stop`,
 the label selects the code and the condition reads a local or field
 called `Stop`.
 
+Use the same masks during expansion. With the `Event` declaration
+above, `static bits := maskof(Event Resume Stop)` binds 132.
+Conditions must be static too. If a binding shares a member's name,
+write `static {Stop} := 1` and `maskof(Event, Stop: {Stop})` to
+substitute only the condition.
+
 Use a conditional mask when a flag comes from a narrow field.
 
 ```vive
@@ -2222,9 +2241,11 @@ refers to `LanePacket`. A declared `Packet` or a generic parameter
 named `Packet` has priority. If two families provide a `Packet`,
 choose one with `types Lane: Packet` or use the full name.
 
-The same prefix selects code families in a logical body. With
+The same prefix selects code families in a logical body and in
+declaration templates that follow the selection. With
 `codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
+A later `static codes` block can use `Phase.len` and `Phase::Done`.
 If two opened prefixes supply `Phase`, the diagnostic gives both names.
 Use `LanePhase` or select `types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
@@ -2430,7 +2451,8 @@ For a cell named `value`, an enclosing `static value := 3` supplies 3
 whether you visit the table in a block or use it for call arguments.
 If a fragment takes `value` as a parameter, the same cell uses
 the argument supplied to that invocation. A cell such as `item.x`
-can read a field of a record passed as `item`.
+can read a field of a record passed as `item`. Use `Span::Last.stop`
+as a cell or template argument to read the `stop` column of `Last`.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to
@@ -2763,13 +2785,16 @@ for a library owner that handles disposal.
 
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
+Counts can use hexadecimal or digit separators, as in `u8[0x10]` or `u8[1_024]`.
 `&u8[4]` borrows one complete row. A return type such as `u8[]@row`
 names the input that keeps the slice alive. Use the same notation in
 calls. For example, `sizeof<u8[4]>()` returns 4, and
 `keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
 With a receiver, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
-Use a type alias for a count that needs parentheses.
+In frame source, counts in aliases and fields can use parentheses.
+Keep the expression together. For example, declare
+`type Row = u8[(Width.len+1)*2]` and write `sizeof<Row>()`.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
 typed fields below `host Group`. In a braced module, use

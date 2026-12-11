@@ -29,6 +29,13 @@ fn caller() -> a b c:word
 """
         assert observe(self.export(source, [])) == (255, 3, 65535)
 
+    def test_named_inline_result_defaults(self):
+        source = """signature Stats n:word -> first second:word, limit:word=u8.max
+fn caller:Stats => n, n +% 1
+"""
+        assert observe(self.export(source, [WORD]), 2**64 - 1) == (2**64 - 1, 0, 255)
+        self.check_framed()
+
     def test_edit_defaults(self):
         source = """places: word
 struct Counter count
@@ -232,10 +239,16 @@ fn caller n -> a b c:word
             (".., answer, reason", ".., reason", "anonymous result positionally"),
             (".., answer, reason", ".., answer: answer, reason", "anonymous result positionally"),
             ("signature Input result", "signature Input result => result", "signature cannot have a body"),
-            ("keep ..Input", "keep: Input", "use '=' for the body of a named signature"),
+            ("keep ..Input", "keep: Input", "expected 0 return values"),
         ):
             bad.write_text(source.replace(old, new))
             self.assert_rejected([VIVE, "check", bad], diagnostic)
+
+    def test_bare_type_result_diagnostics(self):
+        self.source.write_text("fn count(src:bytes, n:word) -> bytes = n\n")
+        self.assert_rejected([VIVE, "check", self.source], "write '-> bytes:word'")
+        self.source.write_text("fn count(n:word) -> bytes = n\n")
+        self.assert_rejected([VIVE, "check", self.source], "borrowed result of type bytes needs an explicit origin")
 
     def test_forwarded_scope(self):
         # A nested function can need a hidden capture when its argument shadows the root.

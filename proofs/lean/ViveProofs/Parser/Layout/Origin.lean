@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.ResultRules
 import ViveProofs.Parser.Layout.ColumnTest
 import ViveProofs.Parser.Layout.StaticWord
+import ViveProofs.Parser.Layout.Separators
 import ViveProofs.Parser.Layout.Transform
 import ViveProofs.Parser.Layout.Marks
 import ViveProofs.Parser.Layout.Calls.Preservation
@@ -295,47 +296,20 @@ theorem prepare_iff : prepareBody path raw codes names inputs = .ok result ↔ P
     exact ⟨a,b,r,c,hc,j,hj,g,hg,d,hd,e,he,f,hf,end_⟩
 
 namespace Arguments
-open Frame.Logical.Arguments Static
+open Static
 
 /-- Every inserted marker carries the next operand's site. -/
-private theorem written (h : Traced source out.toList) (hit : t ∈ source) :
-    Traced source (write t marks out).toList ∧ (write t marks out).back? = some t := by
-  have keep : Origin source t := ⟨_, hit, .refl⟩
-  have mark (w) : Origin source (t.toSite.token w) := ⟨_,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
-  induction marks generalizing out with
-  | nil =>
-    simp only [write,Array.push_toList,Array.back?_push]
-    exact ⟨h.append (by simpa [Traced] using keep), trivial⟩
-  | cons word more ih =>
-    rw [write]
-    apply ih
-    rw [Array.push_toList]
-    exact h.append (by simpa [Traced] using mark word)
-
-private theorem traced (st : Traced source out.toList) (input : rest ⊆ source) :
-    Traced source (expand ts rest i out s outer).toList ∧
-      (expand ts rest i out s outer).back? = (rest.getLast? <|> out.back?) := by
-  induction rest generalizing out i s outer with
-  | nil => exact ⟨st, rfl⟩
-  | cons t rest ih =>
-    let next := enter ts i s outer
-    obtain ⟨more,last⟩ := written (marks := next.2.2) st (input (List.mem_cons_self ..))
-    obtain ⟨all,end_⟩ := ih (i := i+1) (s := next.1) (outer := next.2.1) more (fun _ m => input (List.mem_cons_of_mem _ m))
-    refine ⟨all,?_⟩
-    rw [expand,end_,last]
-    cases rest <;> simp [List.getLast?_cons]
-
 theorem marked (ts : Array Token) :
     Traced ts.toList (markedInputs ts).toList ∧ (markedInputs ts).back? = ts.back? := by
-  unfold markedInputs
-  split
-  · simpa [Array.emptyWithCapacity_eq] using traced (ts := ts) (i := 0)
-      (s := {}) (outer := []) (out := Array.emptyWithCapacity ts.size)
-      (by simp [Array.emptyWithCapacity_eq,Traced]) (List.Subset.refl ts.toList)
-  · exact ⟨Traced.refl, rfl⟩
+  have h := Separators.marked ts
+  constructor
+  · intro t mem
+    rcases h.member mem with original | ⟨source,hit,_,_,rfl⟩
+    · exact ⟨t,original,.refl⟩
+    · exact ⟨source,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+  · simpa using h.last
 
 end Arguments
-
 
 private theorem selector_site (mem : u ∈ Frame.selectorParts t) : Static.Located t u := by
   unfold Frame.selectorParts at mem

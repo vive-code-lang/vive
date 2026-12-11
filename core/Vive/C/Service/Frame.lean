@@ -3,7 +3,7 @@ import Vive.C.Service.Plan
 import Vive.C.Service.Report
 
 /-!
-# Publishing a closed C worker's result
+# Input and result frames of a closed C worker
 
 The native frame separates typed slot storage from its bank metadata.
 Releases occur in order in a separate list. Collection pushes each
@@ -45,6 +45,25 @@ structure Worker where
   libraries : Libraries
 
 def Row.initial (n : Nat) : List Row := (List.range n).map fun i => {bank := i.toUInt64,word := some 0}
+
+inductive InitialSlot where
+  | word (bits : UInt64)
+  | owner
+  deriving DecidableEq
+
+def TypeName.zero : TypeName → InitialSlot
+  | .word => .word 0
+  | .owner => .owner
+
+structure Inputs where
+  call : Invocation
+  slots : List InitialSlot
+  rows : List Row
+  channel : Option (Bool × Bool)
+  deriving DecidableEq
+
+def Wrapper.input (w : Wrapper) : Inputs :=
+  ⟨w.call,w.arguments.map (·.ty.zero),Row.initial w.initial,w.channel⟩
 
 def credit (bank epoch : UInt64) : List Row → List Row
   | [] => []

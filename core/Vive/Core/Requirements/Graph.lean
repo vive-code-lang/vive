@@ -28,12 +28,16 @@ structure Context where
   objects? : Option (List Ty → Result (List Ty))
   disposal : TypeQuery (Ty.dropParams program.records)
   objectParams : TypeQuery (ObjectShape.parametersOf program.records)
+  methods : Thunk (MethodIndex program.methods)
 
 def Context.ofProgram (p : Checked) (faults : CallRestrictions) (workers : Option CallRestrictions) : Context :=
   let procs := p.proceduresByName
   ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) .isolated),
     workers, procs, Thunk.mk (fun _ => BankEffects.index procs), ObjectShape.instances? p.records,
-    TypeQuery.nominals p.records (Ty.dropParams p.records), ObjectShape.parameterQuery p.records⟩
+    TypeQuery.nominals p.records (Ty.dropParams p.records), ObjectShape.parameterQuery p.records,
+    deferredIndex fun _ => p.methods.index faults.instances.length⟩
+
+abbrev Context.method? (ctx : Context) (name : String) := ctx.methods.get.read.lookup name
 
 def Context.isConcrete (ctx : Context) (name : String) : Bool :=
   ctx.procs[name]?.any (·.decl.params.isEmpty)
@@ -117,7 +121,7 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
       if ctx.isConcrete procedure then properties .dispose ty
       else return (guardedResidents program.records ty).map fun t => fact (.disposeOnFault app t)
   | .binding app =>
-    if program.methods.target? app.name app.types |>.isSome then return []
+    if ctx.methods.get.read.target? app.name app.types |>.isSome then return []
     -- A generic library can be linked to a policy supplied by its concrete client.
     if ctx.isConcrete procedure then
       discard <| (program.selectMethod app).mapError fun e => s!"{use.location}: {e}"
@@ -144,16 +148,16 @@ def Call.actuals (c : Call) : Predicate → List Predicate
     c.bindings.filterMap fun (param,t) => if param == n then some (.property k t) else none
   | g => [g.subst c.bindings]
 
-private def selection (p : Checked) (c : Call) (f : Fact) : Option ProcInstance :=
-  if (p.methods.lookup f.procedure).any (·.hasDefault) then
+private def selection (ctx : Context) (c : Call) (f : Fact) : Option ProcInstance :=
+  if (ctx.method? f.procedure).any (·.hasDefault) then
     let declared : Bool := match f.use.goal with
-      | .property k (.var n) => (p.findProc? f.procedure).any (fun q => (bounds q.decl).contains (k,n))
+      | .property k (.var n) => (ctx.program.findProc? f.procedure).any (fun q => (bounds q.decl).contains (k,n))
       | _ => false
     if declared then none else some ⟨f.procedure,c.bindings.map Prod.snd⟩
   else f.use.selectedBody.map (·.subst c.bindings)
 
 def Call.forward (c : Call) (p : Context) (fact : Fact) : Result (List Fact) := do
-  let body := selection p.program c fact
+  let body := selection p c fact
   return (← (c.actuals fact.use.goal).mapM fun goal =>
     reduce p c.caller ⟨goal, c.location, .call fact.procedure, body⟩).flatten
 

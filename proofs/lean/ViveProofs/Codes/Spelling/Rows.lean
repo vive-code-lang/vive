@@ -93,7 +93,7 @@ theorem ordered_members (members : Array Entry) :
 theorem spelling_order (g : CodeGroup) :
     let placed := NameIndex.arrange g.members
     g.spellings.1 = placed.2 ∧ g.spellings.2.size = placed.1.size := by
-  unfold CodeGroup.spellings
+  rw [CodeGroup.spellings,g.namePool.get.property,NameIndex.pack]
   cases NameIndex.arrange g.members
   exact ⟨rfl,rfl⟩
 

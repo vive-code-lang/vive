@@ -45,11 +45,16 @@ def Libraries.paths (lib : Libraries) (label : String) (lexical : Bool) : List F
 /-- Project files and overlays take precedence. A value import looks for
     the module with the matching dotted name before trying the Core library. -/
 def bundledFile (label : String) (project : FilePath) (files : Std.HashMap String String)
-    (lexical := false) : IO (Option FilePath) := do
+    (lexical := false) : IO (Option ResolvedFile) := do
   unless standardLabel label do return none
   if files.contains label || files.contains project.toString || (← project.pathExists) then return none
+  let mut redirects := []
   for path in (← libraries).paths label lexical do
-    if ← path.pathExists then return some (← IO.FS.realPath path)
+    if ← path.pathExists then
+      let selected ← IO.FS.realPath path
+      if selected != path then redirects := path.toString :: redirects
+      return some ⟨selected.toString,redirects.reverse⟩
+    redirects := path.toString :: redirects
   return none
 
 def entryLabel (name : String) : String :=
@@ -60,16 +65,22 @@ def entryLabel (name : String) : String :=
 
 /-- A direct command can name a standard module exactly as a caller imports
     it. Dotted names use lexical lookup, and file paths use Core lookup. -/
-def entryPath (path : FilePath) (files : Std.HashMap String String := {})
-    (project : Option FilePath := none) : IO FilePath := do
+def resolveEntry (path : FilePath) (files : Std.HashMap String String := {})
+    (project : Option FilePath := none) : IO ResolvedFile := do
   let name := path.toString
   let label := entryLabel name
-  unless standardLabel label do return path
+  unless standardLabel label do return {path := name}
   let lexical := name.startsWith "std." && label != name
   let dir ← project.elim IO.currentDir pure
-  if lexical && (files.contains name || (← (dir / path).pathExists)) then return path
+  if lexical && (files.contains name || (← (dir / path).pathExists)) then return {path := name}
   let target := dir / label
-  return (← bundledFile label target files lexical).getD (FilePath.mk label)
+  let original := if lexical then [(dir / path).toString] else []
+  let some file ← bundledFile label target files lexical | return ⟨label,original⟩
+  return {file with redirects := original ++ target.toString :: file.redirects}
+
+def entryPath (path : FilePath) (files : Std.HashMap String String := {})
+    (project : Option FilePath := none) : IO FilePath := do
+  return FilePath.mk (← resolveEntry path files project).path
 
 /-- The lexical reader keeps the source selected for the parser and
     any independently read disk contents used for freshness checks. -/
@@ -82,8 +93,8 @@ def filesystem (entry : FilePath) (source : Option String) (files : Std.HashMap 
     unless root.components.isPrefixOf actual.components do
       throwThe String s!"{atFile}:{site.line}:{site.column}: S_IMPORT: module path escapes the entry directory"
     unless files.contains logical.toString do
-      if let some std ← bundledFile label actual files true then return std.toString
-    return actual.toString
+      if let some std ← bundledFile label actual files true then return std
+    return {path := actual.toString : ResolvedFile}
   let read := fun atFile site label actual => do
     let supplied := files[label]? <|> files[(root / label).toString]? <|> files[actual]?
     let replacement := if label == entryLabel then source else none
@@ -121,7 +132,7 @@ def unchanged (g : ModuleGraph) : IO Bool := do
       let some original := g.disk[path]? | continue
       let current ← if label == rootFile.label then
         pure (← IO.FS.realPath (g.requested.getD rootFile.path)).toString
-      else IO.ofExcept (← (reader.resolve rootFile.label rootFile.parsed.name.toSite label).run)
+      else pure (← IO.ofExcept (← (reader.resolve rootFile.label rootFile.parsed.name.toSite label).run)).path
       unless current == path do return false
       unless seen.contains path do
         unless String.fromUTF8? (← Source.readRegularFile path) == some original do return false

@@ -25,13 +25,9 @@ def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit :
 def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
   let forgets := q.implicitForgets.map fun (pc,ty) =>
     ⟨.property .forget ty, q.decl.body[pc]!.location, .direct "discarded value", none⟩
-  let uses := declared q.decl ++ forgets
-  match q.decl.callback with
-  | some (name,types) =>
-    if (ctx.program.methods.lookup name).any (!·.hasDefault) then
-      ⟨.binding ⟨name,types⟩,q.decl.location,.call name,none⟩ :: uses
-    else uses
-  | none => uses
+  let callback := q.decl.callback.bind fun (name,types) =>
+    bindingUse? ctx.method? q.decl.location name types
+  callback.toList ++ (declared q.decl ++ forgets)
 
 private def residentUses (d : Proc) (ty : Ty) : List Use :=
   [.mobile,.dispose].map fun k => ⟨.property k ty, d.location, .direct "initialize", none⟩
@@ -98,7 +94,8 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
   let sites ← q.filterMapReachable choose
   let parallel ← ctx.workers.elim (pure []) fun _ => Parallel.requirements ctx.program q
   let objects ← objectUses ctx q sites
-  let uses := initialUses ctx q ++ parallel ++ sites.flatMap (Site.uses q ctx.program) ++ objects
+  let direct := sites.flatMap fun site => site.uses q ctx.program ctx.method?
+  let uses := initialUses ctx q ++ parallel ++ direct ++ objects
   let facts ← uses.mapM (reduce ctx q.decl.name)
   return ⟨facts.flatten,callbackCalls ctx q ++ sites.filterMap (Site.call q)⟩
 

@@ -216,7 +216,7 @@ theorem Watch.provider {p : Checked} {k : Watch p.records} {r : Request p a} (re
 theorem SameSlots.entry (size : args.size = q.decl.args.length) : SameSlots q args (entrySlots q args) := by
   intro i known
   by_cases valid : i < args.size
-  · rw [entrySlots,Array.getElem?_append_left valid]
+  · rw [entrySlots_arg valid]
   rw [size] at valid
   simp [Schedule.descriptor,List.getElem?_eq_none (Nat.le_of_not_gt valid)] at known
 

@@ -43,14 +43,12 @@ private def PositionLaw (p : Program) (d : Proc) (s : Slot) :=
   if (s.ty.scopedRoots? p.records).isNone then s.productRoots? = none
   else s.origins.isSome ∧ RootsMatch (declarationEnv p d) s ∧ (s ∈ d.args → AllRoots d s)
 
-private theorem checked_positions (hit : checkPositions p d xs = .ok ()) : ∀ s ∈ xs, PositionLaw p d s := by
-  unfold checkPositions at hit
-  obtain ⟨_,ok,_⟩ := bind_ok hit
-  refine each (p := PositionLaw p d) ok ?_
-  intro s prev ack ran
-  dsimp only at ran
-  constructor
-  · repeat' first | exact ⟨_,(Except.ok.inj ran).symm⟩ | obtain ⟨_,_,ran⟩ := bind_ok ran | split at ran | contradiction
+private theorem checked_positions {p : Program} (hit : checkPositions (findDecl? p.records Record.name) d xs = .ok ()) :
+    ∀ s ∈ xs, PositionLaw p d s := by
+  obtain ⟨_,all⟩ := registered_positions hit
+  intro s mem
+  obtain ⟨_,ran,_⟩ := all s mem
+  unfold checkPosition at ran
   unfold PositionLaw
   split at ran
   · rename_i left right eq
@@ -110,7 +108,7 @@ private theorem compatible (t v : Ty) (ok : (if t.isTypedView then
     exact ok
 
 private def NamedRoot (p : Program) (d : Proc) (s : Slot) (n : String) :=
-  Root d n ∧ Found (d.args.find? (·.name == n)) (fun parent => lends s.ty parent.ty ∨ d.regionLender p.records s parent)
+  Root d n ∧ Found (d.args.find? (·.name == n)) (fun parent => lends s.ty parent.ty ∨ d.regionLender (findDecl? p.records Record.name) s parent)
 
 private def BareInput (p : Program) (d : Proc) (s : Slot) :=
   (s.ty.isBorrowed → s.origins = none → s.live ∧ s.name ∈ d.yes ∧ s.name ∈ d.no) ∧ AllRoots d s ∧ (s.origins.isSome → s.ty.isBorrowed) ∧
@@ -161,7 +159,7 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
   rw [empty]
   exact fun _ => ⟨loan.1,vacant,by simp [product],.inl ⟨returns,fun n h => (all n h).2⟩⟩
 
-theorem local_roots_match (ready : checkPositions p d xs = .ok ()) (member : s ∈ xs)
+theorem local_roots_match {p : Program} (ready : checkPositions (findDecl? p.records Record.name) d xs = .ok ()) (member : s ∈ xs)
     (init : InitialLocal p.records d s) : RootsMatch (declarationEnv p d) s := by
   have pos := checked_positions ready s member
   unfold PositionLaw at pos
@@ -220,14 +218,8 @@ theorem slot_origins (hit : checkSlotDeclarations p d = .ok ()) : Described p.re
   obtain ⟨a,h,eq,_⟩ := names n name
   exact List.mem_map.mpr ⟨a,h,eq⟩
 
-theorem decl_origins (hit : checkDecl p d concrete = .ok ()) : Described p.records d := by
-  unfold checkDecl at hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨_,_,hit⟩ := bind_ok hit
-  obtain ⟨_,s,_⟩ := bind_ok hit
-  exact slot_origins s
+theorem decl_origins (hit : checkDecl p d concrete = .ok ()) : Described p.records d :=
+  slot_origins (decl_slots hit)
 
 theorem declaration_origins (hit : checkDeclarations p locals concrete = .ok rs) (mem : d ∈ locals.getD p.procs) :
     Described p.records d := decl_origins (local_decl (declaration_local hit mem)).1
