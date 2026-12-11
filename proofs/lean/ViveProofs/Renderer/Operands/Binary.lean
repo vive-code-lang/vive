@@ -79,7 +79,8 @@ theorem Infix.choose (test : Infix pc ts c scope) (first : Infix px xs x scope) 
   let alt := ys ++ .symbol ")" :: trailing
   let arms := xs ++ .symbol ":" :: alt
   have no : NoPostfix (.symbol "?" :: arms) := by simp [NoPostfix,Standalone,Closed]
-  have stop : Stop (pc+1) (.symbol "?" :: arms) := by simp [Stop,infix?]; omega
+  have stop : Stop (pc+1) (.symbol "?" :: arms) := by
+    simp [Stop,show infix? "?" = none from rfl]; omega
   simp only [List.length_append,List.length_cons] at room
   obtain ⟨k,budget,done⟩ := test.reduce (p := 1) (n := n) c_ (by omega) no stop
   cases k with

@@ -14,24 +14,14 @@ private def literal : Read Term := fun ts => do
   guard (n ≤ ty.upper)
   return (.literal ⟨ty,n⟩,tail)
 
-private def binary (symbol : String) : Option (Nat × (Term → Term → Term)) := do
-  let (prec,f) ← Scalar.Parser.infix? symbol
-  let dummy := Scalar.Expr.literal .int 0
-  match f dummy dummy with
-  | .binary op .. => return (prec,.binary op)
-  | .andAlso .. => return (prec,.logical true)
-  | .orElse .. => return (prec,.logical false)
-  | _ => none
+private abbrev binary := Scalar.Parser.infixOperator? Term.binary (Term.logical true) (Term.logical false)
 
 private def unary : String → Option (Term → Term)
   | "*" => some .deref
   | "&" => some .address
-  | "-" => some (.unary .negate)
-  | "!" => some (.unary .logicalNot)
-  | "~" => some (.unary .invert)
   | "++" => some (fun x => .bump x true false)
   | "--" => some (fun x => .bump x false false)
-  | _ => none
+  | symbol => (Scalar.Parser.unary? symbol).map Term.unary
 
 private def path : Read (List String)
   | .name id :: .symbol "." :: ts => do
