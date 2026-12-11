@@ -14,9 +14,16 @@ namespace Vive.Compiler.Service.Wrapper
 open Core Reference
 open Runtime.Service (RunOptions)
 open Scheduler (World)
-open C.Service (Worker)
+open C.Service (Report Response Worker)
 open Launch (Stock)
 variable {g : Checked} {cfg : RunOptions}
+
+/-- The unobserved wrapper publishes the Boolean exit as its process
+code. The observed wrapper publishes the entire structured report.
+A terminal fault uses the native failure exit in both modes. -/
+def expected (observe : Bool) : Result String → Result Response
+  | .ok text => (Report.decode text).map (Response.ordinary observe)
+  | .error _ => .ok .failure
 
 private def scalar : Option Value → Option UInt64
   | some (.word w) => some w
