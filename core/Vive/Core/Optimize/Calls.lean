@@ -1,12 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Entries
+import Vive.Core.Optimize.Calls.Facts
 import Vive.Core.Optimize.CallPlan
 import Vive.Core.Optimize.Prune
 import Vive.Core.Instantiation
-import Vive.Core.Parallel.Site
 import Vive.Analysis.Flow.Solver
-import Vive.Analysis.SavedSlots
-import Vive.Analysis.SilentReturns
 
 namespace Vive.Core.Optimizer
 
@@ -17,46 +14,17 @@ def Calls.reachable (p : Checked) (root : String) : Result Checked := do
   let live := Std.HashSet.ofList (instances.map (·.name))
   return {p with procs := p.procs.filter fun q => live.contains q.decl.name}
 
-def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : String) (fresh : Bool) : SavedSlots.Plan := Id.run do
-  let isEntry := (p.entryIndex root).contains
-  let mut seeds : SavedSlots.Slots := {}
-  for (q,id) in p.procs.zipIdx do
-    let linkedSaves := match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false
-    if linkedSaves || (!fresh && isEntry q.decl.name) then
-      for i in [:q.decl.args.length] do seeds := seeds.insert (id,i)
-    for ins in q.code do
-      if let .step (.bank (.save s _)) .. := ins then seeds := seeds.insert (id,s)
-  if seeds.isEmpty then return .marked {}
-  let mut aliases : SavedSlots.Adjacent := {}
-  for (q,id) in p.procs.zipIdx do
-    for ins in q.code do
-      match ins with
-      | .step (.move s d) .. => aliases := SavedSlots.connect aliases (id,s) (id,d)
-      | .step (.call name _ args _) .. =>
-        for (a,i) in args.zipIdx do aliases := SavedSlots.connect aliases (id,a) (ids.get! name,i)
-      | _ => pure ()
-  return SavedSlots.closure seeds aliases
-
-/-- A jump or a tail transfer performs no work before its callee. Other
-    instructions can have observable effects even when their return is known. -/
-def silentReturns (p : Checked) : Std.HashMap String Bool := Id.run do
-  unless p.procs.any (fun q => Parallel.hasGate q) do return {}
-  let procs := p.procs.toArray
-  let ids := Std.HashMap.ofList (p.procs.zipIdx.map fun (q,id) => (q.decl.name,id))
-  let graph : SilentReturns.Graph := fun (id,pc) => do
-    let q ← procs[id]?
-    match ← q.code[pc]? with
-    | .ret ok => some (.ret ok)
-    | .jump dst => some (.jump dst)
-    | .step (.call name _ _ []) .. =>
-      guard q.decl.body[pc]!.tailCall
-      return .tail (← ids[name]?)
-    | _ => none
-  let results := SilentReturns.entries procs.size graph
-  return Std.HashMap.ofList ((p.procs.zip results.toList).filterMap fun (q,b) => b.map (q.decl.name, ·))
-
 private def setBit (mask : BitMask) (i : Nat) (on : Bool) : BitMask :=
   if on then mask ||| BitMask.bit i else mask.without (BitMask.bit i)
+
+private def propagate (ins : Instr) (mask : BitMask) (possible : Nat → Bool) :=
+  Instr.edges ins mask fun op _ =>
+    match op with
+    | .bank (.save s _) => setBit mask s true
+    | .bank .cleanup => 0
+    | .move a b => setBit (setBit mask a (mask.contains b)) b (mask.contains a)
+    | .call _ _ args _ => args.foldl (fun out a => setBit out a (possible a)) mask
+    | _ => mask
 
 /-- Entry formals can carry saves from callers. Private banks start empty.
     The failure of a restore establishes that its own bank is empty. -/
@@ -65,13 +33,7 @@ private def restoreStates (q : CheckedProc) (initial : BitMask) (possible : Nat 
     match q.code[pc]! with
     | .step (.bank (.restore _ s)) yes no =>
       (if mask.contains s then [(yes,mask)] else []) ++ [(no,setBit mask s false)]
-    | ins => Instr.edges ins mask fun op _ =>
-      match op with
-      | .bank (.save s _) => setBit mask s true
-      | .bank .cleanup => 0
-      | .move a b => setBit (setBit mask a (mask.contains b)) b (mask.contains a)
-      | .call _ _ args _ => args.foldl (fun out a => setBit out a (possible a)) mask
-      | _ => mask
+    | ins => propagate ins mask possible
 
 def Calls.refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Bool)
     (returns : Std.HashMap String Bool) : Result (Option CheckedProc) := do
@@ -105,21 +67,17 @@ def Calls.refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Bool)
   if changed then return some (← prune (q.withCode code)) else return none
 
 def Calls.sweep (root : String) (fresh : Bool) (graph : Checked) (fuel : Nat) : Result CallPlan := do
-  let ids := Std.HashMap.ofList ((graph.procs.map (·.decl.name)).zipIdx)
-  let saved := savedSlots graph ids root fresh
-  let silent := silentReturns graph
-  let freshRoot := fresh && !graph.procs.any (fun q => q.code.any fun
-    | .step (.call name ..) .. => name == root | _ => false)
+  let facts := Calls.analyze graph root fresh
   if let remaining + 1 := fuel then
-    let mut changed := false
-    let mut procs := #[]
-    for (q,id) in graph.procs.zipIdx do
-      let next ← Calls.refine q (saved.mayHold id) (q.decl.name == root && freshRoot) silent
-      changed := changed || next.isSome
-      procs := procs.push (next.getD q)
-    if changed then return ← Calls.sweep root fresh (← Calls.reachable {graph with procs := procs.toList} root) remaining
-  return ⟨graph,Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) =>
-    (q.decl.name,(List.range q.decl.slots.length).filter (saved.mayHold id))),silent⟩
+    if facts.restores || facts.joined then
+      let mut changed := false
+      let mut procs := #[]
+      for (q,id) in graph.procs.zipIdx do
+        let next ← Calls.refine q (facts.saves.mayHold id) (q.decl.name == root && facts.freshRoot) facts.silent
+        changed := changed || next.isSome
+        procs := procs.push (next.getD q)
+      if changed then return ← Calls.sweep root fresh (← Calls.reachable {graph with procs := procs.toList} root) remaining
+  return ⟨graph,facts.masks graph,facts.silent⟩
 
 /-- Pruning a continuation can remove the last save that reaches another
     procedure. Recompute the call graph until every retained edge is stable. -/
