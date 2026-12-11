@@ -50,9 +50,10 @@ private def checkInstruction (g : Env) (notes : Notes) (size pc : Nat) (s : Poin
   | .ret ok => require (fault "return occupancy or declared origin") (Returns g s.frame ok)
   | .jump k => require (fault "jump disagrees with target context") (fits k s)
   | .step op a b => do
-    require (fault "operand type, projection, or call frame") (HasOperands g op)
+    -- Inline the type and occupancy decisions to share the traversal of the operands.
+    @require (fault "operand type, projection, or call frame") (HasOperands g op) (inline inferInstance)
     require (fault "returned window has no surviving lender") (Retirable g s.frame op)
-    require (fault "operand occupancy or conflicting loan") (Reads g (retire g s.frame op) op)
+    @require (fault "operand occupancy or conflicting loan") (Reads g (retire g s.frame op) op) (inline inferInstance)
     require (fault "success disagrees with target context") (fits a (advance g s op true))
     require (fault "refusal disagrees with target context") (refuses g pc s op → fits b (advance g s op false))
     require (fault "window preflight disagrees with target context") (preflight op → fits b s)
