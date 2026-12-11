@@ -3,6 +3,7 @@ import Vive.Core.Effects.Identity
 import Vive.Core.CallEffects.Restrictions
 import Vive.Core.CallEffects.Sources
 import Vive.Core.Instantiation.Callees
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Parallel.Site
 
 namespace Vive.Core.Effects
@@ -25,9 +26,8 @@ private def output (d : Proc) (input : State) (success : Bool) : State :=
   let names := if success then d.yes else d.no
   if names.isEmpty then Array.replicate d.args.length []
   else if allReturned d.args names then input.extract 0 d.args.length
-  else
-    let live := d.exitNames success
-    d.args.toArray.mapIdx fun i slot => if live.contains slot.name then input[i]! else []
+  else d.withExitMask success d.args.length fun live =>
+    d.args.toArray.mapIdx fun i slot => if live slot.name then input[i]! else []
 
 private def unknown (d : Proc) (kept : List Nat) : Flow :=
   let input := d.args.toArray.mapIdx fun i s =>

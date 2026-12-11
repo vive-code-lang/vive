@@ -155,7 +155,7 @@ theorem uses (h : Compatible p q code) (mem : ins ∈ code) :
       have no_ := congrArg Proc.no same
       simp only [frame_yes,frame_no] at yes_ no_
       simp only [Check.LoanLiveness.uses,Proc.withExitMasks,Proc.withExitMask,Vive.Analysis.withMembers,
-        Vive.Analysis.NameIndex.withFirst,Vive.Analysis.NameIndex.first,yes_,no_,found,Id.run,bind_pure]
+        deferredIndex,Thunk.get,Vive.Analysis.NameIndex.first,yes_,no_,found,Id.run,bind_pure]
       apply zipped args_
       intro ⟨arg,i⟩ z
       rfl

@@ -2,7 +2,7 @@
 import Vive.Analysis.NameIndex
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Correspondence.Selection.Instances
-import Vive.Compiler.Package.Unit
+import Vive.Compiler.Package.Frames
 
 /-! Restore a definition or a provider contract from the submitted
     archives before coalescing or specializing any worker. -/
