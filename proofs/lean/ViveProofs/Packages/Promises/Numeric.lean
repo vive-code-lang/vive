@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.NumericProof
 import Vive.Surface.Package.Interface
 
 /-! Numeric contracts describe the intervals on which a scheme can
