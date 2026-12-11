@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Inference
 import Vive.Core.Typing.Growth
+import Vive.Analysis.Indexed.Array
 
 /-! Structural permissions follow nominal components. An aliased scalar
     or storage bank follows the formals to which it is forwarded. -/
@@ -59,7 +60,7 @@ def roots (p : Checked) (n : Notes) (start : Env → List α)
   p.procs.flatMap fun q =>
     let g := get.val q.decl
     start g ++ if !body q then [] else
-      q.code.toList.zipIdx.flatMap fun (ins,pc) =>
+      Analysis.Indexed.flatMapArray q.code fun pc ins =>
         if n.active q.decl.name pc then site g n q pc ins else []
 
 omit [BEq α] [Hashable α] [LawfulBEq α] in
@@ -67,7 +68,7 @@ theorem all_roots (test : α → Prop) : (∀ x ∈ roots p n start site, test x
     ∀ q ∈ p.procs, let g := env p q.decl n.plan
       (∀ x ∈ start g, test x) ∧ ∀ pc ins, body q → n.active q.decl.name pc →
         q.code[pc]? = some ins → ∀ x ∈ site g n q pc ins, test x := by
-  simp only [roots,(environments p n.plan).property,List.forall_mem_flatMap,List.forall_mem_append]
+  simp only [roots,Analysis.Indexed.flatMapArray,(environments p n.plan).property,List.forall_mem_flatMap,List.forall_mem_append]
   apply forall_congr'; intro q
   apply forall_congr'; intro _
   apply and_congr_right; intro _
@@ -210,13 +211,14 @@ theorem forwarding_indexed (p : Checked) :
   exact indexed p name
 
 private def forwarded (procs : Std.HashMap String CheckedProc) (active : String → Nat → Bool) (key : Input) :=
-  procs[key.1]?.toList.flatMap fun q => q.code.toList.zipIdx.flatMap fun site =>
-    if active key.1 site.2 then forwards key.2 site.1 else []
+  procs[key.1]?.toList.flatMap fun q =>
+    Analysis.Indexed.flatMapArray q.code fun pc ins =>
+      if active key.1 pc then forwards key.2 ins else []
 
 private theorem forwarded_iff {p : Checked} {key : Input} (hit : p.findProc? key.1 = some q) :
     Contains s (forwarded p.proceduresByName active key) ↔
       ∀ site ∈ q.code.toList.zipIdx, active key.1 site.2 → Contains s (forwards key.2 site.1) := by
-  simp only [Contains,forwarded,indexed,hit,Option.toList_some,List.forall_mem_flatMap,List.forall_mem_singleton]
+  simp only [Contains,forwarded,Analysis.Indexed.flatMapArray,indexed,hit,Option.toList_some,List.forall_mem_flatMap,List.forall_mem_singleton]
   apply forall_congr'; intro here
   apply forall_congr'; intro _
   cases active key.1 here.2 <;> simp
@@ -279,12 +281,13 @@ private theorem bounded_inputs (p : Checked) (active : String → Nat → Bool) 
     forwarded p.proceduresByName active x ⊆ p.procs.flatMap (fun q => q.code.toList.flatMap actuals) := by
   intro y hy
   obtain ⟨q,hq,inside⟩ := List.mem_flatMap.mp hy
-  obtain ⟨site,member,hit⟩ := List.mem_flatMap.mp inside
+  obtain ⟨⟨ins,pc⟩,member,hit⟩ := List.mem_flatMap.mp inside
+  dsimp only at hit
   split at hit
   · have here : p.findProc? x.1 = some q := by simpa [indexed] using hq
     rw [Checked.findProc?_eq] at here
     exact List.mem_flatMap.mpr ⟨q,List.mem_of_find?_eq_some here,
-      List.mem_flatMap.mpr ⟨site.1,List.fst_mem_of_mem_zipIdx member,passed hit⟩⟩
+      List.mem_flatMap.mpr ⟨ins,List.fst_mem_of_mem_zipIdx member,passed hit⟩⟩
   · contradiction
 
 /-- Both finite worklists finish even on a graph with missing permissions
