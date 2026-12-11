@@ -1,7 +1,7 @@
 import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.ByteRanges.View
 import Vive.Core.Parallel.Site
-import Vive.Memory
+import Vive.Memory.Spans
 
 /-! A synchronous call inherits a compatible set of byte loans from its caller.
     Other argument types may occur anywhere in the complete argument list. -/
