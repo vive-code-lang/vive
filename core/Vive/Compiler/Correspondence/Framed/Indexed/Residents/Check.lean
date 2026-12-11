@@ -23,7 +23,7 @@ structure Located (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (r : R
 def Query.Valid (x : Query) (p : Frame.Order.Program) (q : CheckedProc) := ∃ r, Located x p q r
 
 def locatePath (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) : Result {r // Located x p q r} := do
-  let ⟨args,labels⟩ ← x.positions p q
+  let ⟨args,labels⟩ ← x.positions table.checks
   let start ← origin x p q table args.first.value.ready
   let ty := (FieldLoan.owner (Views.kind q start.val)).2
   let copy ← traverse p q table args.stop args.leaf ty start.val args.first args.rest

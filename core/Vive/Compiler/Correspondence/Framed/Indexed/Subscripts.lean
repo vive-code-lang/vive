@@ -39,7 +39,7 @@ theorem Subscripts.Ordered.prefix {initial slots : Slots} (ok : Ordered x p q r)
   obtain ⟨trail,run,sites⟩ := ok.order.visited at_ here
   exact ⟨trail,run,fun x h k member => sites k ⟨x,h,by simpa using member⟩⟩
 
-def PathRead.positions (x : PathRead) (p : Frame.Order.Program) (q : CheckedProc) :
+def PathRead.positions (x : PathRead) (checks : Frame.Lifetime.Checks p q) :
     Result {r // Subscripts.Ordered x p q r} := do
   let ⟨xs,labels,coords⟩ ← Indexed.resolve p.script x.selectors
   match xs,labels,coords with
@@ -48,6 +48,7 @@ def PathRead.positions (x : PathRead) (p : Frame.Order.Program) (q : CheckedProc
     match a : Capture.operand p.script x.output, b : Capture.lookup p.script x.ready with
     | .ok (.reg dst),.ok pc =>
       let r := Subscripts.mk first rest dst (Views.kind q dst) pc
+      letI := checks.phases
       if order : r.phases.Valid p ∧ dst < q.decl.slots.length then return ⟨r,h,k,order.1,a,b,rfl,order.2⟩
       else throw "subscripts may skip or repeat an evaluation position"
     | _,_ => throw "missing lookup result or final position"

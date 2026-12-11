@@ -23,11 +23,11 @@ def ReturnSite.Verified (site : ReturnSite) (s : Frame.Order.Program) (q : Check
   ∀ row, site.tuple? = some row → row.result.Verified s q
 
 def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc)
-    (checks : Thunk (Frame.Lifetime.Checks s q)) : Result (PLift (site.Verified s q)) := do
+    (checks : Frame.Lifetime.Checks s q) : Result (PLift (site.Verified s q)) := do
   match h : site.tuple? with
   | none => return ⟨by simp [Verified,h]⟩
   | some row =>
-    let valid ← row.result.verify s q checks.get
+    let valid ← row.result.verify s q checks
     return ⟨by simpa [Verified,h] using valid.down⟩
 
 /-- A top-level result list belongs to its original logical header.
@@ -156,9 +156,8 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
       rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let source := Frame.Expansion.source body
-    let checks := deferredIndex fun _ => Frame.Lifetime.Checks.prepare source q
-    let exits ← Certification.all (fun x => x.verify source q checks) plan.exits.toList
     let sites := Indexed.Sites.ofPositions positions
+    let exits ← Certification.all (fun x => x.verify source q sites.checks) plan.exits.toList
     let invocations ← InvocationPlan.all src sites plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList
     let lookup ← Indexed.Cells.all sites plan.lookups.toList
@@ -170,7 +169,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let callbacks ← EditCall.all src sites plan.editors.toList
     let repeats ← Repeat.all sites plan.repeats.toList
     let stores ← Indexed.all sites plan.stores.toList
-    let windows ← Windows.all src source q plan.windows.toList
+    let windows ← Windows.all src sites.checks plan.windows.toList
     let tests ← Condition.all source plan.conditions.toList
     let members ← Collection.all source q plan.members.toList
     if well : plan.Declared src ∧ plan.Signatures src then

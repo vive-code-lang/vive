@@ -47,7 +47,7 @@ private def checkInput (pool : List Producer) (p : Frame.Order.Program) (q : Che
 private def check (pool : List Producer) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) :
     (z : Producer) → Result (PLift (z.valid pool p q))
   | .cell x => do
-    let l ← Cells.layout x p q
+    let l ← Cells.layout x table.checks
     let input ← checkInput pool p q table x l.val
     return ⟨fun _ h => l.property.unique h ▸ input.down⟩
   | .field x => do
