@@ -1,0 +1,111 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Composition.Rules
+import Vive.Certification
+import Vive.Certification.Traversal
+
+/-! Check ordinary transitions and validate flow rows under a profile-specific rule. -/
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Check
+
+private def returns (proc : CheckedProc) (ok : Bool) :=
+  proc.decl.nativeLeaf.isSome || proc.code.any fun | .ret b => b == ok | _ => false
+
+private theorem can_return (hit : .ret ok ∈ proc.code ∨ proc.decl.nativeLeaf.isSome) : returns proc ok = true := by
+  apply Bool.or_eq_true_iff.mpr
+  rcases hit with returned | foreign
+  · exact .inr (Array.any_eq_true'.mpr ⟨_,returned,by simp⟩)
+  · exact .inl foreign
+
+private def checkStep (program : Checked) (names : List String) (d : Proc) (a yes no : Facts)
+    (op : Op) : Result (PLift (Step program names d a yes no op)) := do
+  match op with
+  | .call name _ xs ws =>
+    if member : name ∈ names then
+      match found : program.findProc? name with
+      | none => throw s!"unknown callee '{name}'"
+      | some callee =>
+        if fits : Fits program.records callee.decl (gather a xs) then
+          if preflight : ws.isEmpty = false → Refines a no then
+            if windows : Windowed program.records callee.decl ws (gather a xs) then
+              if restored : ∀ ok : Bool, returns callee ok = true →
+                  Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no) then
+                if aliases : Aliases program.records callee.decl a xs then
+                  return ⟨.call member found fits preflight windows aliases (fun ok hit => restored ok (can_return hit))⟩
+                throw "repeated argument may carry an owner"
+              throw s!"return from '{name}' does not establish the caller's frame"
+            throw s!"window passed to '{name}' lacks a retained descriptor"
+          throw s!"window refusal before '{name}' does not establish the caller's frame"
+        throw s!"arguments to '{name}' have unproved occupancy, byte descriptor or product shape"
+    throw s!"callee '{name}' is outside the inspected graph"
+  | other =>
+    match computed : primitive program.records d a other with
+    | none => throw "unsupported primitive"
+    | some edges =>
+      if good : Refines edges.yes yes then
+        if bad : ∀ b ∈ edges.no, Refines b no then return ⟨.op computed good bad⟩
+        throw "refusal does not establish the successor frame"
+      throw "success does not establish the successor frame"
+
+def checkAt (program : Checked) (names : List String) (d : Proc)
+    (facts : Nat → Facts) (pc : Nat) (instr : Instr) :
+    Result (PLift (At program names d facts pc instr)) := do
+  match instr with
+  | .step op yes no => checkStep program names d (facts pc) (facts yes) (facts no) op
+  | .ret ok =>
+    if valid : Refines (facts pc) (outputs program.records d ok) then return ⟨valid⟩
+    throw "return does not establish the declared occupancy or reference origin"
+  | .jump dst =>
+    if valid : Refines (facts pc) (facts dst) then return ⟨valid⟩
+    throw "jump does not establish the successor frame"
+  | .fault => return ⟨True.intro⟩
+
+/-- Reuse the two whole-graph analyses for every procedure in a certificate. -/
+structure FlowPlan (p : Checked) where
+  total : Std.HashSet String
+  calls : CallFrame.Plan
+  total_eq : total = p.withoutErr
+  calls_eq : calls = CallFrame.infer p
+
+def FlowPlan.infer (p : Checked) : FlowPlan p := ⟨p.withoutErr,CallFrame.infer p,rfl,rfl⟩
+
+/-- Successors can share a row, and later checks may never run after
+    a refusal. Cache each observed frame on demand for this body. -/
+private def snapshot (records : List Record) (d : Proc) (rows : Rows) (read : Ordinals d) :
+    { facts : Nat → Facts // facts = factsAt records d rows } :=
+  let row (i : Nat) := observed records d (state rows i) read
+  let table := Array.ofFn fun i : Fin rows.size => Thunk.mk fun _ => row i
+  ⟨fun i => if h : i < table.size then table[i].get else row i, by
+    funext i
+    split <;> simp [table,Thunk.get,row,factsAt,Ordinals.eq_direct]⟩
+
+def FlowPlan.inspect (plan : FlowPlan p) (src : Program) (q : CheckedProc) (entryGap : String)
+    {rule : SiteRule} (check : ∀ facts pc instr, Result (PLift (rule facts pc instr))) :
+    Certification.Result (PLift (∃ rows, CertifiedRows src p q rows rule)) := do
+  let fail := Certification.Failure.mk q.decl.name
+  match declared : Check.checkSlotDeclarations src q.decl with
+  | .error e => throw (fail none e)
+  | .ok () =>
+  match flow : Check.flowStates src q.decl q.code plan.total plan.calls with
+  | .error e => throw (fail none e)
+  | .ok rows =>
+  let slots := q.decl.slots.toArray
+  match init : slots.mapM (Check.entrySlot q.decl) with
+  | .error e => throw (fail none e)
+  | .ok first =>
+  let ⟨facts,agree⟩ := snapshot p.records q.decl rows (.ofArray q.decl slots rfl)
+  if start : Refines (initial p.records q.decl first) (facts 0) then
+    let sites ← Certification.indices
+      (P := fun i : Fin q.code.size => (state rows i).size = (state rows 0).size → rule facts i q.code[i])
+      fun i => do
+        if live : (state rows i).size = (state rows 0).size then
+          let point ← (check facts i q.code[i]).mapError (fail (some i))
+          return ⟨fun _ => point.down⟩
+        else return ⟨fun same => (live same).elim⟩
+    return ⟨⟨rows,plan.calls_eq ▸ plan.total_eq ▸ flow,declared,⟨first,init,agree ▸ start⟩,by
+      intro pc instr hit
+      obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
+      rw [← agree]
+      exact sites.down ⟨pc,inside⟩⟩⟩
+  throw (fail none entryGap)
+
+end Vive.Core.Reference.FrameOccupancy.Composition

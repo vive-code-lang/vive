@@ -313,13 +313,13 @@ theorem build_layout {d e : Proc}
     (scope : scopedReads d.slots.toArray = scopedReads e.slots.toArray)
     (entry : d.slots.toArray.map (·.live) = e.slots.toArray.map (·.live))
     (returns : Builder.returned d = Builder.returned e) (release : Builder.cleanup d = Builder.cleanup e)
-    (body : d.body = e.body) (params : d.params = e.params) (children : d.childWindows = e.childWindows) :
+    (body : d.body = e.body) (children : d.childWindows = e.childWindows) :
     build d code calls retained = build e code calls retained := by
   have same : Builder.configure (Builder.deferredLiteral d) d.slots.toArray = Builder.configure (Builder.deferredLiteral e) e.slots.toArray := by
     funext code live ret clean calls kept
     have literals : Builder.deferredLiteral d = Builder.deferredLiteral e := by
       funext pc
-      simp only [Builder.deferredLiteral,params,body]
+      simp only [Builder.deferredLiteral,body]
     simp only [Builder.configure,literals,entry]
   simp only [build,same,body,children,preserve_congr types,returns,release]
   simp only [assemble,assign_congr types,scope]

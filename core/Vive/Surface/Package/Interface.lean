@@ -4,7 +4,7 @@ import Vive.Identifier.Qualified
 import Vive.Surface.Intrinsic
 import Vive.Source.Visibility
 import Vive.Surface.Elaboration.Numeric
-import Vive.Surface.Frame.TypeNames
+import Vive.Surface.Frame.TypeNames.Scope
 
 /-! Logical package members, their physical names and the scope that resolves
     imported procedures and types. -/
@@ -61,6 +61,9 @@ structure Interface where
 
 def Interface.origin (m : Interface) := m.package ++ "/" ++ m.name
 
+/-- A file-local procedure has a fourth component for its source path. -/
+def unitSymbol (m : Interface) (path name : String) := physicalName [m.package,m.name,path,name]
+
 def Interface.noteProcedure (m : Interface) (name path : String) (site : Site) (isPrivate : Bool) : Interface :=
   if isPrivate && m.procedureSites.contains name then m
   else {m with procedureSites := m.procedureSites.insert name (path,site)}
@@ -108,27 +111,41 @@ structure Scope where
   names : Std.HashMap String (List String) := {}
   deriving Inhabited
 
-def Interface.qualifiedName (m : Interface) := (m.package.splitOn "@").head! ++ "." ++ m.name
+def Interface.qualifiedName (m : Interface) := m.package.takeWhile (· != '@') ++ "." ++ m.name
+
+/-- The index retains only the highest-priority dependency spellings.
+    Ties stay ambiguous. Entries under a key are either all qualified
+    or all short, so the first supplier determines their priority. -/
+def Scope.dependencyChoices (s : Scope) (name origin : String) (qualified : Bool) : List String :=
+  let choices := s.names.getD name []
+  let priorQualified := (choices.head?.bind (s.modules[·]?)).any (·.qualifiedName == name)
+  if priorQualified == qualified then choices.insert origin
+  else if qualified then [origin] else choices
 
 /-- An authored local module owns its exact name, including a dotted
     name that is also another module's generated package qualifier. -/
-def Scope.qualify (s : Scope) (m : Interface) (localModule : Bool) :=
+@[inline] def Scope.qualify (s : Scope) (m : Interface) (localModule : Bool) :=
   let alias := m.qualifiedName
   if localModule && s.modules.contains (m.package ++ "/" ++ alias) then s.names
-  else s.names.insert alias [m.origin]
+  else s.names.insert alias (if localModule then [m.origin] else s.dependencyChoices alias m.origin true)
 
-def Scope.add (s : Scope) (m : Interface) (localModule : Bool) : Scope := Id.run do
-  let full := m.origin
+def Scope.add (s : Scope) (m : Interface) (localModule : Bool) : Scope :=
+  -- Read the short-name index before consuming it in the two inserts.
+  let short := if localModule then [m.origin] else s.dependencyChoices m.name m.origin false
   let names := s.qualify m localModule
-  let choices := names.getD m.name []
-  let names := names.insert m.name (if localModule then [full] else full :: choices)
-  return {modules := s.modules.insert full m, names}
+  {modules := s.modules.insert m.origin m, names := names.insert m.name short}
 
 def Scope.module? (s : Scope) (name : String) : Result Interface := do
   match s.names.getD name [] with
   | [k] => return s.modules[k]!
   | [] => throw s!"unknown imported module {name}"
-  | _ => throw s!"ambiguous imported module {name}"
+  | owners =>
+    let candidates := owners.map fun k =>
+      let m := s.modules[k]!
+      let alternate := if name == m.name then m.qualifiedName else m.name
+      if s.names.getD alternate [] == [k] then s!"{k} (import {alternate})" else k
+    let providers := String.intercalate ", " candidates.mergeSort
+    throw s!"ambiguous imported module {name}. Providers include {providers}. Use a unique import path or align dependency versions."
 
 abbrev qualified := Identifier.qualified
 

@@ -48,7 +48,7 @@ def checkExtent (types : TypeEnv) (fn : CheckedFunction) (setup : Array Stmt) (p
   unless field.text == "len" && incomingEdit fn root && origin fn root == origin fn p.root do
     badPartition fn root.toSite
   let site : Site := witness.2.site
-  let some (.convert ty) := (fn.exprs[site.key]?).bind (·.call) | badPartition fn site
+  let some ty := (fn.exprs[site.key]?).bind ExprInfo.conversion? | badPartition fn site
   unless (types.domain ty).isSome && !changesExtent fn witness.1 setup do badPartition fn witness.1.toSite
 
 def checkParent (types : TypeEnv) (fn : CheckedFunction) (site : Site) : Except String Unit := do

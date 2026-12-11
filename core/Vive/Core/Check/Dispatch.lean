@@ -3,7 +3,8 @@ import Vive.Identifier.Fresh
 import Vive.Source.Dispatch
 import Vive.Source.Targets
 import Vive.Std.Primitives
-import Vive.Core.Methods
+import Vive.Core.Methods.Frame
+import Vive.Core.SourceScope
 
 namespace Vive.Core.Check
 

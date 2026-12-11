@@ -19,11 +19,8 @@ private record PolicyMap<K,V,P> cells:slots<PolicyCell<K,V>> meta:owner mask top
 private record SetMember
 private record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
 
-places key:K
-places builder:P
-places map:PolicyMap<K,V,P>
-places set:PolicySet<K,P>
-places query:ref<K>
+places key:K builder:P
+places map:PolicyMap<K,V,P> set:PolicySet<K,P> query:ref<K>
 signature ReadMap edit map:&PolicyMap<K,V,P>
 signature ReadSet edit set:&PolicySet<K,P>
 
@@ -165,7 +162,7 @@ fn map_try_insert<K,V,P> edit map take key take value:V ! key, value, duplicate:
     chained_capacity_grow cap growth else refused
     rehash .. cap else refused
   i = top
-  top = top +% 1
+  top +%= 1
   at = mask +% 1 +% i
   put:
   pred = hash & mask

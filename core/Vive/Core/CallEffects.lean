@@ -147,10 +147,11 @@ def CallRestrictions.bodyEffect (r : CallRestrictions) (f : OpenCallEffects) (na
 def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : List Ty) : EffectVerdict := Id.run do
   let some f := r.openEffects | return if r.contains name types then .excluded else .safe
   if let some b := f.methods[name]? then
-    if let some target := b.targets.lookup types then return r.bodyEffect f target []
-    if let some target := b.fixedReceiver? types then return r.bodyEffect f target types.tail
-    if let some (target,args) := b.familyTarget? types then return r.bodyEffect f target args
-    if !b.hasDefault || b.mayOverride types then return .conditional
+    match b.choose types ProcedureBindings.fixedReceiver? with
+    | .exact target => return r.bodyEffect f target []
+    | .forward target => return r.bodyEffect f target.name target.types
+    | .missing => return .conditional
+    | .original => if b.mayOverride types then return .conditional
   return r.bodyEffect f name types
 
 def CallPolicy.openEffects (p : Checked) (direct : List String) (edges : Edges)

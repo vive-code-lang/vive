@@ -119,7 +119,7 @@ variable {v : Selection.Validation src linked graph named root}
 
 def Translated (ctx : Selection.Context) (p : Checked) (q source : CheckedProc) (named : Selection.Names) :
     Authored → Prop
-  | .framed s => ∃ body : Frame.Translation {s with inst := []} ctx p q, body.proc = source
+  | .framed s => ∃ body : Frame.Translation (s.specialize []) ctx p q, body.proc = source
   | .value s => ∃ body : Values.Translation (s.concrete named) ctx p q, body.checked.proc = source
 
 theorem Certificate.authored (all_ : Certificate catalog v)

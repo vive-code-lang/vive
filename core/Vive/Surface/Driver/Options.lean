@@ -10,25 +10,18 @@ structure Options where
   operation : String
   path : String
   entry : Option String := none
-  entries : Array String := #[]
   output : Option System.FilePath := none
   sourceMap : Option System.FilePath := none
-  outputDir : Option System.FilePath := none
   exportName : Option String := none
   provider : Option String := none
   inputs : Array Json := #[]
   calls : String := "inline"
   opt : String := "2"
-  linkLayout : Option String := none
   lake : Option String := none
   coreQuery : Option String := none
-  select : Array String := #[]
-  within_ : Bool := false
-  bundle : Bool := false
   deriving Inhabited
 
-def commands := ["check","api","signature","core-api","emit-core","emit-core-export","emit-core-unit",
-  "emit-core-exports","run","build","build-lib"]
+def commands := ["check","api","signature","emit-core","emit-core-export","emit-core-unit","run","build"]
 
 private def argument (text : String) : Bool := !text.startsWith "--" && text != "-o"
 
@@ -44,20 +37,14 @@ private def inputArray (args : List String) : Except String (Array Json) := do
 
 private partial def flags (o : Options) : List String → Except String Options
   | [] => return o
-  | "--within" :: rest => flags {o with within_ := true} rest
-  | "--bundle" :: rest => flags {o with bundle := true} rest
+  | "--within" :: _ => throw "--within requires core-api"
   | "--inputs" :: rest => do
     let (values,rest) := rest.span argument
     flags {o with inputs := ← inputArray values} rest
-  | "--entries" :: rest => do
-    let (names,rest) := rest.span argument
-    if names.isEmpty then throw "--entries requires at least one entry name"
-    flags {o with entries := o.entries ++ names.toArray} rest
   | key :: v :: rest => do
     let o ← match key with
-      | "--entry" => pure (if o.operation == "emit-core-exports" then {o with entries := o.entries.push v} else {o with entry := some v})
+      | "--entry" => pure {o with entry := some v}
       | "-o" | "--output" => pure {o with output := some ⟨v⟩}
-      | "--output-dir" => pure {o with outputDir := some ⟨v⟩}
       | "--map" => pure {o with sourceMap := some ⟨v⟩}
       | "--export-name" => pure {o with exportName := some v}
       | "--core-library" => pure {o with provider := some v}
@@ -67,14 +54,12 @@ private partial def flags (o : Options) : List String → Except String Options
       | "--opt" => do
         unless ["0","2","s"].contains v do throw "expected --opt 0, 2 or s"
         pure {o with opt := v}
-      | "--link-layout" => do
-        unless v == "compact" do throw "expected --link-layout compact"
-        pure {o with linkLayout := some v}
+      | "--entries" | "--link-layout" => throw s!"{key} requires build-lib"
       | "--core-query" => do
         unless ["compiled","interpreted"].contains v do throw "expected --core-query compiled or interpreted"
         pure {o with coreQuery := some v}
       | "--lake" => pure {o with lake := some v}
-      | "--select" => pure {o with select := o.select.push v}
+      | "--select" => throw "--select requires core-api"
       | _ => throw s!"unknown option {key}"
     flags o rest
   | [key] => throw s!"missing value for {key}"
@@ -83,28 +68,22 @@ def options (args : List String) : Except String Options := do
   let op :: path :: rest := args | throw usage
   unless commands.contains op do throw usage
   let o ← flags {operation := op,path} rest
-  if o.exportName.isSome && !["emit-core-export","build-lib"].contains op then
+  if o.exportName.isSome && op != "emit-core-export" then
     throw "--export-name is supported only by emit-core-export or build-lib"
-  if !o.select.isEmpty && op != "core-api" then throw "--select requires core-api"
-  let providerQuery := o.provider.isSome || op == "core-api" || op == "build-lib"
-  if o.lake.isSome && !providerQuery then throw "--lake requires core-api, build-lib or --core-library"
-  if o.within_ && op != "core-api" then throw "--within requires core-api"
-  if o.coreQuery.isSome && !providerQuery then throw "--core-query requires core-api, build-lib or --core-library"
-  if !o.entries.isEmpty && !["build-lib","emit-core-exports"].contains op then throw "--entries requires build-lib"
-  if o.linkLayout.isSome && op != "build-lib" then throw "--link-layout requires build-lib"
-  if o.calls != "inline" && !["emit-core-export","emit-core-exports","build-lib"].contains op then
-    throw s!"--calls {o.calls} is supported only by emit-core-export or build-lib"
+  if o.lake.isSome && o.provider.isNone then throw "--lake requires core-api, build-lib or --core-library"
+  if o.coreQuery.isSome && o.provider.isNone then throw "--core-query requires core-api, build-lib or --core-library"
+  if o.calls != "inline" && op != "emit-core-export" then
+    throw "use --calls with emit-core-export, emit-core-exports or build-lib"
   if op == "build" && o.output.isNone then throw "build requires --output"
-  if op == "build-lib" && o.output.isNone then throw "build-lib requires --output DIR"
   if o.provider.isSome && ["emit-core-export","emit-core-unit"].contains op && o.output.isNone then
     throw "library emission requires --output to anchor relative Core imports"
-  if ["emit-core-export","emit-core-unit","build-lib"].contains op && !o.inputs.isEmpty then
+  if ["emit-core-export","emit-core-unit"].contains op && !o.inputs.isEmpty then
     throw s!"{op} binds inputs at runtime; omit --inputs"
   return o
 
 def Options.request (o : Options) : Json :=
   Json.mkObj ([("operation",toJson o.operation),("path",toJson o.path),("inputs",toJson o.inputs),
-    ("calls",toJson o.calls)] ++ [("entry",o.entry),("provider",o.provider),("exportName",o.exportName),
+    ("observationOnly",toJson o.sourceMap.isNone),("calls",toJson o.calls)] ++ [("entry",o.entry),("provider",o.provider),("exportName",o.exportName),
     ("outputDir",(o.output.map fun f => (f.parent.getD ".").toString))].filterMap fun (n,v) => v.map (fun s => (n,toJson s)))
 
 end Vive.Surface.Driver

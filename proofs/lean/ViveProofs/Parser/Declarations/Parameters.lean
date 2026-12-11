@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Declarations.Collect
 import ViveProofs.Parser.Declarations.Names
 import ViveProofs.Parser.TypeSyntax
 
@@ -23,8 +22,6 @@ inductive Origin (s : Cursor) : Option Token → Cursor → Prop
   | none (end_ : (token s).text ≠ "@") : Origin s none s
   | named (at_ : (token s).text = "@") (name : Named (advance s) (token (advance s)).text) :
       Origin s (some (token (advance s))) (advance (advance s))
-
-abbrev MoreNames := Series (fun s => Vive.Surface.validName (token s).text) LocatedName
 
 inductive ParamGroup (pub : Bool) (s : Cursor) : Array ParamDecl → Cursor → Prop
   | inferred (access : Access s mode name) (ident : Named name (token name).text)
@@ -54,7 +51,7 @@ theorem mode_iff : Reads parseMode s m t ↔ Access s m t := by
     cases h <;> simp_all
 
 theorem paramGroup_iff : Reads (parseParamGroup pub) s ps t ↔ ParamGroup pub s ps t := by
-  simp [parseParamGroup, mode_iff, manyWhile_iff locatedName_iff, typeRef_iff, reads_ite, and_assoc, exists_and_left, -Array.map_append]
+  simp [parseParamGroup, Vive.Surface.Parser.adjacentNames, mode_iff, manyWhile_iff locatedName_iff, typeRef_iff, reads_ite, and_assoc, exists_and_left, -Array.map_append]
   constructor
   · rintro ⟨m,u,mode,id,ns,w,more,(⟨end_,priv,rfl,rfl⟩ | ⟨colon,ty,v,ct,origin⟩)⟩
     · exact .inferred mode id more priv end_
@@ -119,12 +116,6 @@ private theorem Origin.syntax (o : Origin s origin t) (plain : PlainNames s) :
   cases o with
   | none => exact .absent
   | named at_ name => exact ((Syntax.literal at_).seq (Syntax.ident (plain.advance _ name))).present
-
-theorem MoreNames.syntax (h : MoreNames s ns t) (plain : PlainNames s) :
-    Syntax g (Rule.many (Rule.token "IDENT")) s t := by
-  induction h with
-  | stop => exact .none
-  | next _ first _ ih => exact (first.syntax plain).more (ih (plain.span first.span))
 
 theorem ParamGroup.syntax (h : ParamGroup pub s ps t)
     (forms : Supplies g paramShapes) (types : Supplies g typeShapes) (plain : PlainNames s) :

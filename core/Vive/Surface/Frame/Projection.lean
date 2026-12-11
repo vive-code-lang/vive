@@ -31,16 +31,15 @@ private def RecordShapes.applied (shapes : RecordShapes) (ty : String) (throughR
   let some shape := shapes.lookup? name | throw s!"unknown record '{name}'"
   return (name,shape,← bindTypeArguments name shape.parameters args)
 
-def RecordShapes.constructorFields (shapes : RecordShapes) (ty : String) (tag : Option String) :
-    Except String (List (String × String) × List (String × Int)) := do
-  let (name,shape,bindings) ← shapes.applied ty
-  let fields ← match tag with
-    | some n => (shape.case? n).elim (throw s!"unknown {name} alternative '{n}'") pure
-    | none => shape.product.elim (throw s!"'{name}' has no visible product fields") (pure ∘ ProductFields.ordered)
-  return (← specializeFields bindings fields,shape.constructorDefaults)
+def RecordShape.fields (shape : RecordShape) (name : String) (tag : Option String) :
+    Except String (List (String × String)) :=
+  match tag with
+  | some n => (shape.case? n).elim (throw s!"unknown {name} alternative '{n}'") pure
+  | none => shape.product.elim (throw s!"'{name}' has no visible product fields") (pure ∘ ProductFields.ordered)
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
-  return (← shapes.constructorFields ty tag).1
+  let (name,shape,bindings) ← shapes.applied ty
+  specializeFields bindings (← shape.fields name tag)
 
 /-- Repetition can share a temporary only if it can be copied and forgotten. -/
 inductive ZeroShape where

@@ -1,39 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Summary
 import Vive.Core.Optimize.Loops.Lanes.Body
-import Vive.Core.Optimize.Loops.Lanes.Frontier
 
 namespace Vive.Core.Loops.Lanes
 
-def unitCursors (facts : Facts p) : Array Nat :=
-  facts.recurrences.filterMap fun r => if r.step == 1 then some r.home else none
-
 def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
     (admit : RowAdmission) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p := none)
-    (retained : HeaderBounds := Thunk.pure none) (helperSelected := false) : Option (Plan p ⊕ Split p) := do
-  let cursors := unitCursors facts
+    (retained : HeaderBounds := Thunk.pure none) (helperSelected := false) : Option (Choice p) := do
+  let cursors := facts.unitCursors
   guard (!cursors.isEmpty)
-  let slots := Thunk.mk fun _ => p.decl.slots.toArray
+  let slots := p.decl.indexedSlots
   guard (region.members.any fun pc => match p.code[pc]! with
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) .. => true
     | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
     | _ => false)
   compileChoice? effects p region.header region.members cursors known stored retained admit helperSelected
-
-/-- Plans for a literal supplied to a helper by an invariant scalar.
-    Each option can retain its usual choice of publication expression. -/
-structure CallChoices (p : CheckedProc) where
-  selector : Nat
-  variants : Array (UInt64 × (Plan p ⊕ Split p))
-
-private def branches (v : Plan p ⊕ Split p) := Sum.elim (fun p => [p]) Split.arms v
-
-def CallChoices.arms (choices : CallChoices p) :=
-  choices.variants.toList.flatMap (fun v => branches v.2)
-
-def CallChoices.withBacking (choices : CallChoices p) (backing : Backings p) : CallChoices p :=
-  {choices with variants := choices.variants.map fun (key,v) =>
-    (key, v.map (fun p => p.withBacking backing) (fun s => s.withBacking backing))}
 
 private abbrev Key := Nat × UInt64
 
@@ -84,7 +65,7 @@ def selectorIndex (effects : EffectPlan) (p : CheckedProc) : SelectorIndex := Id
       if helpers.contains name then continue
       let some q := effects.procedure? name | continue
       let n := q.decl.args.length
-      let hints := Thunk.mk fun _ => q.code.filterMap (fun op => (literalTest? op).filter (·.1 < n))
+      let hints := deferredIndex fun _ => q.code.filterMap (fun op => (literalTest? op).filter (·.1 < n))
       let forwarded := Thunk.mk fun _ => forwardedKeys effects q hints.get
       helpers := helpers.insert name ⟨q.code.size,hints,forwarded⟩
   return ⟨p.decl.slots.toArray,chosen,helpers⟩
@@ -125,13 +106,13 @@ private def withSingletons (keys : Array Key) : Array Key := Id.run do
     exhausted its facts. All arms must cover this same loop, keep the
     selector and publish a prefix. -/
 def callChoices? (index : Thunk SelectorIndex) (p : CheckedProc) (r : Region) (known : List (Nat × UInt64))
-    (choose : Bool → List (Nat × UInt64) → Option (Plan p ⊕ Split p)) : Option (CallChoices p) := do
+    (choose : Bool → List (Nat × UInt64) → Option (Choice p)) : Option (CallChoices p) := do
   guard (r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) ..)
   guard (r.members.any fun pc => p.code[pc]! matches .step (.byteStore ..) ..)
   let (keys,helperSize) := selectorHints index p r known
   let mut budget := Lap.allowance (r.members.size + p.decl.slots.length + helperSize)
   let mut selector := none
-  let mut variants : Array (UInt64 × (Plan p ⊕ Split p)) := #[]
+  let mut variants : Array (UInt64 × Choice p) := #[]
   -- Extend only a dispatch that already has a packed arm, preserving
   -- the selected counter, selector and ordinary fallback.
   for ordered in [false,true] do
@@ -146,7 +127,7 @@ def callChoices? (index : Thunk SelectorIndex) (p : CheckedProc) (r : Region) (k
       let some plan := choose ordered ((slot,x) :: known) | continue
       let eligible := fun (arm : Plan p) =>
         arm.stableInput slot && arm.storedPrefix.isSome
-      let arms := branches plan
+      let arms := Choice.arms plan
       budget := arms.foldl (fun b a => b - a.expandedInstructions) budget
       unless arms.all eligible do continue
       if ordered && !arms.any (fun a => a.storedPrefix matches some .ordered) then continue

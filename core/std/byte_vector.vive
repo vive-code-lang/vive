@@ -10,8 +10,7 @@ private fn rounded_capacity val requested =>
   if requested > i64.max fail
   return (requested + 7) & 0xfffffffffffffff8
 
-places vec:ByteVector
-places part:slice<u8>
+places vec:ByteVector part:slice<u8>
 
 namespace byte_vector
 

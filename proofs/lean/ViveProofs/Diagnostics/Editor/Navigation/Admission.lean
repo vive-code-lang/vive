@@ -16,7 +16,7 @@ theorem documents (load_ : Returned (ModuleGraph.load path original tab standalo
   obtain ⟨i⟩ := h.closure.sources u hit
   exact ⟨_,ViveProofs.Parser.Modules.readGraphUnit_iff.mp i.parsed⟩
 
-theorem of_graph (run : Returned (Vive.Surface.Program.ofGraph g opts) u prog v) :
+theorem of_graph (run : Returned (Vive.Surface.Program.ofGraph g opts session) u prog v) :
     ∃ catalog, Frontend.admit g catalog opts.toOptions = .ok prog.toFrontend := by
   unfold Vive.Surface.Program.ofGraph at run
   obtain ⟨_,_,_,run⟩ := Returned.then_.mp run

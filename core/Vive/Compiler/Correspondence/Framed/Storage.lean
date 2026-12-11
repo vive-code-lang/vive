@@ -127,6 +127,7 @@ where
 
 def bitSlice? (source start : Input) (count : Expr) : Read (Option Input) := do
   let .field base {text := "bits", ..} := source.term | return none
+  if (← indexedTable? source.term).isSome then return none
   let owner ← source.resultPath?.elim (typeFor base) ResultPath.parentType
   unless (← encodingType? owner).isSome do return none
   let .literal _ n := count | throw "expected a literal bit count"
@@ -215,6 +216,7 @@ private def readSnapshot (edits : Expr → Bool) (site : Site) (src : Expr) (sel
 private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   let root := base.element?.getD base.toInput
+  let held := (root.term matches .window ..) || (← Surface.Frame.readsByteColumn indexedTable? root.term)
   if let some (src,ty) ← byteProjection? base.term then
     if let some array@(.array _ .octet) ← declaredType? src then
       let whole := (← selected? src).map fun p => wholeArray src p base.coordinates
@@ -228,12 +230,14 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         if key.text == "len" || key.text == "stride" then
           if let some w := whole then return ← extent e.site w ty (key.text == "stride") dst
   if let .field _ key := e then
-    if root.term matches .window .. then
+    if held then
       if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
         let some fmt := Surface.Frame.PackedLayout.access? src | throw "unknown packed field"
         return ← readWindow site root fmt (pure (toString offset)) dst
-      if let some (.window ..,ty) ← byteProjection? e then
-        return ← projectWindow e.site root ty dst
+      if let some (src,ty) ← byteProjection? e then
+        if src matches .window .. then return ← projectWindow e.site root ty dst
+        if ← Surface.Frame.readsByteColumn indexedTable? src then
+          return ← root.eval (some (← result dst ty.spelling))
       if key.text == "len" || key.text == "stride" then
         if let some ty := (← read).calls.storageType? (← typeFor base.term) then
           if ty.isByteView then return ← extent e.site root ty (key.text == "stride") dst
@@ -256,7 +260,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         return out
   let some pos := index | projection e dst
   if let some bits ← bitSlice? base.toInput pos (.literalAt e.site 1) then return ← bits.eval dst
-  if root.term matches .window .. then
+  if held then
     let (typed,width) ← byteAccess base.term
     if let some fmt := Surface.Frame.PackedLayout.access? typed then
       return ← readWindow e.site root fmt (do byteOffset e.site (← pos.coordinateInput) width) dst

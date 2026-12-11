@@ -50,7 +50,7 @@ private def space (index : Place) (limit : Expr) (ts : Tokens) : Option (Place �
 
 private def destination (view index : Place) (ts : Tokens) : Option Tokens := do
   let rest ← consume ") { memset(((uint8_t *)" ts
-  let (.load (.outer (.field data "data")),rest) ← Scalar.Parser.head (2*rest.length+1) {} rest | none
+  let (.load (.outer (.field data "data")),rest) ← Scalar.Parser.operand {} rest | none
   let rest ← consume "+ (size_t)" rest
   let (.outer first,rest) ← object {} rest | none
   guard (data = view ∧ first = index)
@@ -74,7 +74,7 @@ private def write (view index : Place) (ts : Tokens) : Option (Expr × String ×
   return (color,label,rest)
 
 private def hint (ts : Tokens) : Option (Expr × UInt64 × Tokens) := do
-  let (.binary .eq val (.literal .u64 n),.symbol "&&" :: rest) ← Scalar.Parser.read (2*ts.length+1) {} 4 ts | none
+  let (.binary .eq val (.literal .u64 n),.symbol "&&" :: rest) ← Scalar.Parser.read (.tokens 2 1 ts) {} 4 ts | none
   guard (0 ≤ n ∧ n < 2^64)
   return (val,n.toNat.toUInt64,rest)
 

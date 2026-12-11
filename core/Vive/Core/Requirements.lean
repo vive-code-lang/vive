@@ -41,7 +41,7 @@ private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
   let some (name,types) := d.callback | return []
   let target := ctx.procs[name]!.decl
   let subst := target.params.zip types
-  if let some (.region "construct" "-") := d.nativeLeaf then
+  if let some (.region .construct) := d.nativeLeaf then
     return residentUses d (target.args[1]!.ty.subst subst)
   if d.isRegion then
     let unwind := ctx.isConcrete d.name && ctx.faults.callEffect name types != .safe
@@ -62,7 +62,7 @@ private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
 /-- A generic layout constant has already become a word in the graph.
     Its lexical type still determines which parameters must admit C objects. -/
 private def objectQueries (d : Proc) : List Use :=
-  if let some (.region "initialize" "-") := d.nativeLeaf then
+  if let some (.region .initialize) := d.nativeLeaf then
     residentUses d d.args[1]!.ty
   else if d.params.isEmpty then [] else Array.toList <| d.body.filterMap fun row => do
     let some [t] := row.resolvedCall | none

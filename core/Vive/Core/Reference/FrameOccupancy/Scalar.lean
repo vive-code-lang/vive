@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Values
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.FrameOccupancy.Projection
 import Vive.Core.Reference.FrameOccupancy.Inventory
@@ -6,16 +7,6 @@ import Vive.Core.Reference.FrameOccupancy.Inventory
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
 variable {resources : Resources}
-
-/-- Copies retain the source, so they must never carry owned storage.
-    A whole-slot copy also keeps its input origin. -/
-def scalarPlace (rs : List Record) (a : Facts) : ScalarInstr → Fact
-  | .copy i => a[i]!
-  | .project i p => ((selected rs a[i]! p).map Fact.store).getD .unknown
-  | .integer op .. => .data (.integer op.dst)
-  | .octetOfWord _ => .data .octet
-  | .convert _ p _ | .fromBits p _ | .ofWord p _ | .neg p _ | .sqrt p _ | .binary p .. | .fma p .. => .data (.fp p)
-  | .tag .. | .boolSet .. | .boolXor .. | .wordOfBool .. | .wordOfOctet .. | .bits .. => .data .word
 
 theorem Matches.scalar (seen : Matches rs args a slots)
     (ran : scalarResult slots op = .ok (some x)) : (scalarPlace rs a op).Holds rs args (some x) := by
@@ -52,23 +43,6 @@ theorem Matches.scalar (seen : Matches rs args a slots)
     repeat' obtain ⟨_,_,done⟩ := Result.bind_ok done
     cases done
     constructor
-
-def projection (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
-  | .borrow dst src path => do
-    let .reference ty := typed dst | none
-    if selected rs a[src]! path = some (layout rs ty) then
-      return {yes := a.set! dst (a[src]!.borrow (.reference ty))}
-    none
-  | .borrowCell dst src _ => do
-    let .reference ty := typed dst | none
-    if residentOf rs a[src]! ty then
-      return ⟨a.set! dst (a[src]!.borrow (.reference ty)),some a⟩
-    none
-  | .scalar dst op =>
-    if Ownership.disposable rs (scalarPlace rs a op) then
-      some ⟨a.set! dst (scalarPlace rs a op), if ScalarInstr.canTakeFailure op then some a else none⟩
-    else none
-  | _ => none
 
 theorem projection_sound (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : projection records a typed op = some edges) :

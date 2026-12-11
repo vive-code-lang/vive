@@ -50,7 +50,9 @@ theorem Rules.provider (r : Rules g) (shape : Header.Foreign ws b) (l : Lexical 
   | provider symbol _ =>
     exact framed (r.introduction l symbol) frame r.methods (r.forms _ foreign (by simp [shapes]))
   | region _ _ _ =>
-    have fields : Written g _ _ := (Written.lit "region").seq ((Written.name l.target.1).seq ((writtenExtent l.target.2).seq (via l.callback)))
+    have names := l.target
+    simp only [Target, Vive.Core.RegionOp.fields_ofFields] at names
+    have fields : Written g _ _ := (Written.lit "region").seq ((Written.name names.1).seq ((writtenExtent names.2).seq (via l.callback)))
     have proc := (Written.lit "proc").seq ((Written.generic (.inr l.declaration)).seq fields)
     have mode := (Written.lit "nounwind").seq ((Written.lit "noescape").seq proc)
     have intro_ := (visible hidden).seq ((Written.lit "foreign").seq ((Written.lit "trusted").seq mode))

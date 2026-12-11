@@ -9,21 +9,6 @@ open Vive.Core.Typing
 theorem resultSize (g : Env) (f : Frame) (op : Vive.Core.Op) (ok) : (result g f op ok).size = f.size :=
   List.foldlRecOn (motive:=fun a : Frame => a.size = f.size) _ _ rfl (fun a h _ _ => by simpa)
 
-private theorem cleaned {d : Proc} (h : i ∈ (Builder.cleanup d).get) :
-    i < d.slots.length ∧ cleanSlot (env p d plan) i := by
-  simp only [Builder.cleanup,List.toList_toArray] at h
-  obtain ⟨⟨s,j⟩,mem,eq⟩ := List.mem_filterMap.mp h
-  split at eq <;> try contradiction
-  rename_i yes
-  cases eq
-  have at_ := List.mem_zipIdx_iff_getElem?.mp mem
-  simp only [Nat.sub_zero] at at_
-  have bound := (List.getElem?_eq_some_iff.mp at_).1
-  refine ⟨bound,?_⟩
-  simp only [cleanSlot,Env.ty,Env.slot,env,List.getElem?_toArray,at_,Option.getD_some]
-  rw [Bool.and_comm]
-  exact yes
-
 theorem cleanup (size : f.size = d.slots.length) :
     let g := env p d plan
     Evidence (labels g code) (mark f) (mark (result g f (.bank .cleanup) true)) (effect d calls pc (.step (.bank .cleanup) y n)) := by
@@ -32,7 +17,7 @@ theorem cleanup (size : f.size = d.slots.length) :
   intro i v mem
   obtain ⟨_,which,eq⟩ := List.mem_map.mp mem
   cases eq
-  obtain ⟨inside,ok⟩ := cleaned (p:=p) (plan:=plan) which
+  obtain ⟨inside,ok⟩ := (cleanup_iff (p:=p) (plan:=plan) d i).mp which
   change mark (applyChanges f (((List.range f.size).filter (cleanSlot g)).map (·,SlotState.vacant))) _ = false
   refine paint (size ▸ inside) ?_ (.inr ⟨.vacant,List.mem_map_of_mem (List.mem_filter.mpr ⟨List.mem_range.mpr (size ▸ inside),ok⟩)⟩)
   intro s hit

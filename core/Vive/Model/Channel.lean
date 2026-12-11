@@ -62,15 +62,7 @@ theorem executable_safe {p : Checked} (e : Executable p) (turns : List (Language
   intro b x out
   have fit := ret b x out
   obtain ⟨noOwner, noEnds⟩ := e.terminal b
-  have ch := fit.2
-  have tx := ch.link .tx rfl
-  have rx := ch.link .rx rfl
-  rw [noEnds] at tx rx
-  have closedEnds : g.2.ends = {} := by
-    cases ends : g.2.ends with
-    | mk a z =>
-      simp [ends, Channel.Rights.has] at tx rx
-      simp [tx,rx]
-  exact ⟨receipts fit.1 noOwner, closedEnds, world.2.drained rx⟩
+  have closedEnds := (Vive.Channel.Fits.ends fit.2).trans noEnds
+  exact ⟨receipts fit.1 noOwner, closedEnds, world.2.drained (by rw [closedEnds])⟩
 
 end Vive.Model.Channel

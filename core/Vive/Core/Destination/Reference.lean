@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Destination.History
+import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Machine
 
 namespace Vive.Core.Destination
@@ -27,11 +28,7 @@ private theorem live (h : liveAt s i = .ok v) : s[i]?.join = some v := by
   · cases h
 
 private theorem operand (h : readArg s (.reg i) = .ok v) : ticketIndex s i = some v.toNat := by
-  obtain ⟨_, got, read⟩ := Result.bind_ok h
-  split at read
-  · cases read
-    rw [ticketIndex,live got]
-  · cases read
+  simp [ticketIndex, readArg_reg_iff.mp h]
 
 def Holds (s : Slots) (ticket : Nat) (held : Bool) : Prop :=
   if held then ∃ i, s[ticket]? = some (some (.word i)) else s[ticket]? = some none
@@ -39,13 +36,6 @@ def Holds (s : Slots) (ticket : Nat) (held : Bool) : Prop :=
 def issued (ok : Bool) : DestinationOp Nat Arg → Bool
   | .claim .. => ok
   | _ => false
-
-private theorem bound_of_word (h : readArg s (.reg i) = .ok v) : i < s.size := by
-  have read := operand h
-  by_cases inside : i < s.size
-  · exact inside
-  · rw [ticketIndex,Array.getElem?_eq_none (Nat.le_of_not_gt inside)] at read
-    cases read
 
 variable {cells : Array (Cell Value)} {m : Memory} {id : Nat}
 
@@ -93,7 +83,7 @@ theorem projects (site : Site s view ticket op)
     obtain ⟨value,got,rest⟩ := Result.bind_ok rest
     simp only [lookup present,pure,Except.pure, Except.ok.injEq] at rest
     subst out
-    have bound := bound_of_word read
+    have bound := readArg_reg_inside read
     have empty : ((s.set! ticket none).set! item none)[ticket]? = some none := by
       by_cases eq : item = ticket <;> simp [Array.getElem?_setIfInBounds,eq,bound]
     refine ⟨_, Std.HashMap.getElem?_insert_self,?_,empty,others _⟩
@@ -104,7 +94,7 @@ theorem projects (site : Site s view ticket op)
   case cancel =>
     simp only [lookup present,pure,Except.pure, Except.ok.injEq] at rest
     subst out
-    have empty : (s.set! ticket none)[ticket]? = some none := by simp [bound_of_word read]
+    have empty : (s.set! ticket none)[ticket]? = some none := by simp [readArg_reg_inside read]
     refine ⟨_, Std.HashMap.getElem?_insert_self,?_,empty,others _⟩
     have clear : ticketIndex (s.set! ticket none) ticket = none := by rw [ticketIndex,empty]; rfl
     simpa only [operand read,clear,publication,Option.map] using

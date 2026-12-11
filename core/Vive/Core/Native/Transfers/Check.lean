@@ -5,7 +5,7 @@ import Vive.Core.Native.Transfers.Prefix
 import Vive.Core.Native.Transfers.Unwind
 import Vive.Core.Native.Prepare
 import Vive.Core.Native.WorkerSelection
-import Vive.Core.Requirements.Closure
+import Vive.Core.Result.Lists
 import Vive.Core.Reference.ParallelReturn
 import Vive.Core.Reference.Typing.Control
 
@@ -90,9 +90,9 @@ theorem Certificate.call (c : Certificate l) (frame : f ∈ l.workerFrames) {pc 
     (site : f.proc.code[pc]? = some (.step (.call name ts xs ws) y z)) :
     ∃ q plan, Call c (l.emitter f) name xs ws q plan := by
   obtain ⟨rows,gather,all⟩ := Result.bind_ok c.workers
-  obtain ⟨worker,present,frameOk⟩ := Requirements.mapM_member gather frame
+  obtain ⟨worker,present,frameOk⟩ := Result.mapM_keeps gather frame
   obtain ⟨parts,walk,joined⟩ := Result.bind_ok frameOk
-  obtain ⟨needs,inside,callOk⟩ := Requirements.mapM_member walk
+  obtain ⟨needs,inside,callOk⟩ := Result.mapM_keeps walk
     (Array.mem_toList.mpr (Array.mem_of_getElem? site))
   obtain ⟨q,target,check⟩ := Result.bind_ok callOk
   obtain ⟨plan,lowered,required⟩ := Result.bind_ok check

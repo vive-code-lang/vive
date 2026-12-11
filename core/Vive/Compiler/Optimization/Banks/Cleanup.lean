@@ -70,7 +70,7 @@ private theorem clearing (d : Proc) (terms : List (Slot × Nat)) (s : Swept) :
   | nil => rfl
   | cons h t ih =>
     rw [List.map_cons,List.foldl_cons,ih,List.filterMap_cons]
-    simp only [flush,stamp,Provider.clearing]
+    simp only [flush,stamp,Provider.clearing,ValueInputs.clearedSlot?]
     cases ValueInputs.retained d h.2 <;> cases (h.1.ty == Ty.word || h.1.ty == Ty.owner) <;> rfl
 
 theorem accounted (d : Proc) (mem : Memory) (s : Slots) :

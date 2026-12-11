@@ -1,4 +1,5 @@
 """Run the native project checks against the checkout package driver."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
@@ -25,6 +26,14 @@ def run(*cases):
         work = Path(directory)
         for case in cases:
             case(work)
+
+
+def run_groups(*groups):
+    """Run independent checkouts concurrently, keeping each group's edits in order."""
+    with ThreadPoolExecutor() as pool:
+        jobs = [pool.submit(run, *group) for group in groups]
+        for job in jobs:
+            job.result()
 
 
 def replay(script):

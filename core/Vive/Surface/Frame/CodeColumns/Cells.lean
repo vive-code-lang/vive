@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Source
+import Vive.Surface.Frame.Scalar
 import Vive.Surface.Lexer
 import Vive.IEEE.Decimal
 
@@ -41,8 +42,11 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
     let family := raw.dropRight 4
     unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
     return 0
-  let some n ← Core.wordLiteral? raw | throw "expected a code or word literal"
-  return n.toNat
+  if let some n ← Core.wordLiteral? raw then return n.toNat
+  match integerMember? raw with
+  | some (.ofNat n) => return n
+  | some (.negSucc _) => throw s!"'{raw}' is negative in an unsigned column"
+  | none => throw "expected a code, word literal or integer-valued scalar member"
 
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg

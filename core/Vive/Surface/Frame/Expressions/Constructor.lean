@@ -51,30 +51,50 @@ partial def zeroField (s : Site) (layout : ZeroShape) (dest : Option String := n
     emit s (["pack",out] ++ operands)
   return out
 
+private def fieldHints (ctx : State) (hint : Expr → Compile String) : FieldHints Compile Expr :=
+  let lookup := fun n => ctx.shapes.placeType? ctx.types (ctx.path n)
+  ⟨ctx.calls,ctx.shapes.placeEvidence lookup,hint⟩
+
+private def fieldLift (t : Token) : MonadLiftT (Except String) Compile :=
+  ⟨fun r => match r with | .ok x => pure x | .error why => problem t why⟩
+
+def arrayType (hint : Expr → Compile String) (t : Token) (args : Array Expr) : Compile String := do
+  letI := fieldLift t
+  (fieldHints (← get) hint).arrayType args.toList
+
+def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr) (ty : String) (record : NamedConstructor) :
+    Compile (String × List (Expr × String)) := do
+  let ctx ← get
+  let expand := fun fields defaults => do
+    let target := constructorCall? defaults
+    let args ← match constructorOperands t.toSite defaults fields args.toList id (fun _ e => e) id with
+      | .ok xs => pure xs
+      | .error msg => problem t msg
+    let args ← if args.any rangeArgument then expandArguments t args fields (·.1) (target := target)
+      else pure args
+    unless args.length == fields.length do problem t "wrong number of record fields"
+    pure args
+  letI := fieldLift t
+  record.prepare ty (fieldHints ctx hint) expand
+
 /-- Evaluate fields from left to right before packing. A named moved field
     stays in its source until every fallible operand has succeeded. -/
-def construct? (evalField : Expr → String → Bool → Compile String)
+def construct? (evalField : Expr → String → Bool → Compile String) (hint : Expr → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
     (dest : Option String) (checked : Bool) : Compile (Option String) := do
   let ctx ← get
+  let expected ← if t.text == "[]" && expected.isNone then some <$> arrayType hint t args else pure expected
   let some (ty,layout) := constructorType? ctx.shapes ctx.calls t.text expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
     if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
     return none
-  let (tag,items) ← match layout with
-    | .named tag =>
-      let (fields,defaults) ← liftM <| ctx.shapes.constructorFields ty tag
-      let target := constructorCall? defaults
-      let args ← match constructorOperands t.toSite defaults fields args.toList id (fun _ e => e) id with
-        | .ok xs => pure xs
-        | .error msg => problem t msg
-      let args ← if args.any rangeArgument then expandArguments t args fields (·.1) (target := target)
-        else pure args
-      unless args.length == fields.length do problem t "wrong number of record fields"
-      pure (tag, args.zip (fields.map Prod.snd))
+  let (ty,tag,items) ← match layout with
+    | .named record =>
+      let (ty,items) ← recordItems hint t args ty record
+      pure (ty,record.tag,items)
     | .elements n elem =>
       unless args.size == n && !args.any rangeArgument do problem t s!"{ty} requires {n} positional elements"
-      pure (none, args.toList.map (·, elem))
+      pure (ty,none, args.toList.map (·, elem))
   let operands ← stageOperands <| items.mapM fun (arg,fieldType) => do
     if let some src := movedField? arg then return ← resolve src.text
     let field ← freshSlot fieldType

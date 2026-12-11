@@ -8,6 +8,7 @@ import ViveProofs.Concurrency.Interference
 import ViveProofs.Concurrency.Bridge
 import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
+import ViveProofs.Concurrency.External
 import ViveProofs.Concurrency.Fairness
 import ViveProofs.Concurrency.Interference.Choices
 import ViveProofs.Concurrency.WorkerProgress

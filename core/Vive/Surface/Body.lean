@@ -164,7 +164,7 @@ def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout
   let c : Context := {
     path, name := fn.decl.name.text, peers := {}, reserved, result := layout.outputs[0]?.getD ""
     assigned, types, fn := some fn, layout, links, providers, procedureNames, ownerOperands
-    hasOwners := !types.resources.isEmpty || !types.ownerTypes.isEmpty || !types.privateCarriers.isEmpty
+    hasOwners := types.hasOwners
     hasHosts := fn.params.any fun (_,t) => t matches .host _ | .hostSlice _
   }
   let (entryChecks,b) ← Pass.finish (compile.run c) {observed := if observe then some {} else none}

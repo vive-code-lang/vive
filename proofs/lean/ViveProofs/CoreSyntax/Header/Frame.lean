@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Header.Fields
+import ViveProofs.CoreSyntax.Header.Typed
 
 /-! C-LEX-001. The entry and both ordinary exits of a physical
     procedure are read in declaration order. The proof covers the header
@@ -62,28 +62,45 @@ inductive Frame : List String → Signature → Prop
       (names : Contents raw tokens) (places : Entry tokens items)
       (success : ExitClause yes ok) (failure : ExitClause no err) :
       Frame ("in" :: (raw ++ "ok" :: (yes ++ "err" :: no))) {entry := items, ok, err}
+  | grouped (noClose : ")" ∉ raw) (noErr : "err" ∉ yes)
+      (places : GroupedEntry raw formals)
+      (success : ExitClause yes ok) (failure : ExitClause no err) :
+      Frame ("(" :: (raw ++ ")" :: "ok" :: (yes ++ "err" :: no))) {entry := formals.map Field.slot, ok, err}
 
 theorem Frame.read (h : Frame words f) : Signature.parse words = .ok f := by
   cases h with
   | @frame raw yes tokens items ok no err noOk noErr names places success failure =>
     have a := splitClause_iff.mpr (show Split "ok" (raw ++ "ok" :: (yes ++ "err" :: no)) raw _ from ⟨rfl, noOk⟩)
     have b := splitClause_iff.mpr (show Split "err" (yes ++ "err" :: no) yes no from ⟨rfl, noErr⟩)
-    rw [Signature.parse.eq_1, a]
-    simp [b, items_iff.mpr names, places.read, exit_iff.mpr success, exit_iff.mpr failure,
-      bind, Except.bind, pure, Except.pure]
+    simp [Signature.parse, Signature.readEntry, a, b, items_iff.mpr names, places.read,
+      exit_iff.mpr success, exit_iff.mpr failure, bind, Except.bind, pure, Except.pure]
+  | @grouped raw yes formals ok no err noClose noErr places success failure =>
+    have a := splitClause_iff.mpr (show Split ")" (raw ++ ")" :: "ok" :: (yes ++ "err" :: no)) raw _ from ⟨rfl,noClose⟩)
+    have b := splitClause_iff.mpr (show Split "err" (yes ++ "err" :: no) yes no from ⟨rfl,noErr⟩)
+    simp [Signature.parse, Signature.readEntry, a, b, grouped_iff.mpr places,
+      exit_iff.mpr success, exit_iff.mpr failure, bind, Except.bind, pure, Except.pure]
 
 theorem signature_iff : Signature.parse words = .ok f ↔ Frame words f := by
-  constructor
-  · intro read
-    unfold Signature.parse at read
-    split at read
-    · simp only [bind_iff, pure, Except.pure, Except.ok.injEq] at read
-      obtain ⟨⟨raw,tail⟩,arg,⟨yes,no⟩,exits,_,entry,_,items,_,ok,_,err,rfl⟩ := read
-      obtain ⟨rfl,first⟩ := splitClause_iff.mp arg
-      obtain ⟨rfl,next⟩ := splitClause_iff.mp exits
-      exact .frame first next (items_iff.mp entry) (fields_iff.mp items) (exit_iff.mp ok) (exit_iff.mp err)
+  refine ⟨?_,Frame.read⟩
+  intro read
+  simp only [Signature.parse,bind_iff,pure,Except.pure,Except.ok.injEq] at read
+  obtain ⟨⟨args,rest⟩,entry,⟨yes,no⟩,exits,_,ok,_,err,rfl⟩ := read
+  obtain ⟨rfl,last⟩ := splitClause_iff.mp exits
+  unfold Signature.readEntry at entry
+  split at entry
+  · simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq] at entry
+    obtain ⟨⟨raw,tail⟩,cut,_,names,_,slots,rfl,rfl⟩ := entry
+    obtain ⟨rfl,first⟩ := splitClause_iff.mp cut
+    exact .frame first last (items_iff.mp names) (fields_iff.mp slots) (exit_iff.mp ok) (exit_iff.mp err)
+  · obtain ⟨⟨raw,tail⟩,cut,done⟩ := bind_iff.mp entry
+    dsimp only at done
+    split at done
+    · simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq] at done
+      obtain ⟨_,slots,rfl,rfl⟩ := done
+      obtain ⟨rfl,first⟩ := splitClause_iff.mp cut
+      exact .grouped first last (grouped_iff.mp slots) (exit_iff.mp ok) (exit_iff.mp err)
     · contradiction
-  · exact Frame.read
+  · contradiction
 
 theorem EntryItem.slot (h : EntryItem token value (.slot f)) : Name f.name ∧ f.byValue = value := by
   generalize e : Field.slot f = item at h
@@ -110,9 +127,24 @@ theorem Entry.names (h : Entry tokens items) (member : Field.slot f ∈ items) :
     · exact head.slot.1
     · exact ih after
 
+theorem TypedEntry.names (h : TypedEntry mode words slots) (member : f ∈ slots) : Name f.name := by
+  induction h with
+  | done => cases member
+  | value _ ih => exact ih member
+  | share _ name _ ih =>
+    rcases List.mem_cons.mp member with rfl | after
+    · exact name.1
+    · exact ih after
+  | typed _ slot _ _ ih =>
+    rcases List.mem_cons.mp member with rfl | after
+    · exact slot.slot.1
+    · exact ih after
+
 theorem Frame.names (h : Frame words sig) (member : f ∈ sig.formals) : Name f.name := by
   obtain ⟨field,here,result⟩ := List.mem_filterMap.mp member
   cases field <;> cases result
-  cases h with | frame _ _ _ entry => exact entry.names here
+  cases h with
+  | frame _ _ _ entry => exact entry.names here
+  | grouped _ _ entry => exact entry.slots.names (by simpa using here)
 
 end ViveProofs.CoreSyntax.Header

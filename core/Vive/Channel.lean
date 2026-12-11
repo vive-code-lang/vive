@@ -72,6 +72,10 @@ structure Fits (k : Kind) (d t : Rights) (x : Local) (g : Queue) : Prop where
   link : ∀ s, d.has s = true → g.ends.has s = t.has s
   payload : ∀ v, x.last = some v → v.kind = k
 
+/-- A territory covering both endpoints determines the whole queue's open ends. -/
+theorem Fits.ends (fit : Fits k .both t x g) : g.ends = t :=
+  congr (congrArg Rights.mk (fit.link .tx rfl)) (fit.link .rx rfl)
+
 def Acts (d : Rights) (g h : Queue) : Prop :=
   ∀ side, d.has side = false → g.ends.has side = h.ends.has side
 
@@ -336,10 +340,8 @@ theorem checked_channel (p : Language.Program Rights Op Rights) (k : Kind) (capa
   refine ⟨m, g, run, valid, ?_⟩
   intro b x stop
   have fit : Fits k .both {} x g := by simpa [exits, Language.pick] using result b x stop
-  have tx : g.ends.tx = false := fit.link .tx rfl
-  have rx : g.ends.rx = false := fit.link .rx rfl
-  have closed : g.ends = {} := by cases h : g.ends; simp_all
-  have empty := valid.drained rx
+  have closed := fit.ends
+  have empty := valid.drained (by rw [closed])
   exact ⟨closed, empty, by simpa [empty] using valid.ordered⟩
 
 namespace Examples

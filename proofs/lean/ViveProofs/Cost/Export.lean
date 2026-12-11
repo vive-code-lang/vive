@@ -33,9 +33,7 @@ theorem reported (m : Mode) (reason : Reason) :
 theorem rendered (entry ds report labels) :
     (render entry ds report labels).entry = entry ∧
     (render entry ds report labels).declarations = ds ∧ (render entry ds report labels).selection = report := by
-  unfold render
-  simp only [Id.run,bind,pure]
-  split <;> exact ⟨rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl⟩
 
 def Emitted (i : Input) (g : Graph) (m : Mode) (sym : Option String) (why : Reason) (product : Product) :=
   let n := requested sym

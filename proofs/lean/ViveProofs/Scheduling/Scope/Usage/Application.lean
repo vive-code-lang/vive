@@ -82,8 +82,6 @@ theorem generate_checks {args : Array Expr}
     · exact abort
     split
     · exact abort
-    split
-    · exact abort
     with_reducible apply Checks.before (fresh_still _)
     intro v
     with_reducible apply Checks.before (require_still _)

@@ -68,11 +68,10 @@ private def Chain.extend (prior : Chain cfg prev) (pc : Nat)
 
 private abbrev Chains (cfg : CFG) := Std.DHashMap Nat (Chain cfg)
 
-private def parent? (cfg : CFG) (pc : Nat) : Option {prev // Follows cfg pc prev} :=
+@[inline] private def parent? (cfg : CFG) (pc : Nat) : Option {prev // Follows cfg pc prev} :=
   match h : cfg.predecessors[pc]! with
   | [.from a x] =>
-    -- Calls can define new names on both exits. Straight-line writes already have an index.
-    if a < pc && !cfg.effects[a]!.refusal.isEmpty then some ⟨a,.inl ⟨x,h⟩⟩ else none
+    if a < pc then some ⟨a,.inl ⟨x,h⟩⟩ else none
   | [.from a x,.from b y] =>
     if same : a = b ∧ a < pc then some ⟨a,.inr ⟨x,y,by simpa only [same.1] using h⟩⟩ else none
   | _ => none
@@ -131,8 +130,8 @@ private abbrev Current (cfg : CFG) := Option (Sigma (Chain cfg))
   let ⟨k,chain⟩ ← c
   if h : k = pc then some (h ▸ chain) else none
 
-/-- A call and the preceding join may be separated by ordinary writes.
-    Extend the same last-write index over the intervening block. -/
+/-- Two forward edges may be separated by ordinary writes. Extend
+    the same last-write index over the intervening block. -/
 private def Chain.through (c : Chain cfg pc) (last : Nat) : Chain cfg last :=
   if done : pc = last then done ▸ c else
   match path : cfg.predecessors[pc+1]! with
@@ -149,9 +148,9 @@ private def Renaming.advance (r : Renaming s) (pc : Nat) (c : Current r.cfg) : S
   let some p := parent? r.cfg pc | return c
   let head := r.cfg.heads[p.val]!
   unless (parent? r.cfg head).isSome do return c
-  let arity := r.cfg.predecessors[pc]!.length
-  if r.cfg.predecessors[head]!.length != arity then return c
-  if arity == 1 then
+  let single := r.cfg.predecessors[pc]! matches [_]
+  if (r.cfg.predecessors[head]! matches [_]) != single then return c
+  if single then
     let prior := (c.at? head).getD (beginChain r.cfg head)
     return some ⟨pc,(prior.through p.val).extend pc p.property⟩
   let prior ← r.chains.modifyGet fun seen =>

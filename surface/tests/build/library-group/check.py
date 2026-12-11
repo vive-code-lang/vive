@@ -34,7 +34,7 @@ from surface.tools import native_library
 config=json.loads(pathlib.Path(sys.argv[2]).read_text())
 def record(row):
     with open(config['log'],'a') as stream:stream.write(json.dumps(row)+'\\n')
-def command(args,*,timeout=60):
+def command(args,*,timeout=60,env=None):
     args=list(map(str,args));mode=config['mode']
     if mode=='wrong-entry' and 'export-many' in args:
         original=list(args);start=args.index('export-many')+3
@@ -45,7 +45,7 @@ def command(args,*,timeout=60):
         target=pathlib.Path(config['target']);before=target.read_bytes()
         target.write_bytes(before+b'\\n// original changed during C compilation\\n')
         record(dict(event='mutated',target=str(target),before=hashlib.sha256(before).hexdigest(),after=hashlib.sha256(target.read_bytes()).hexdigest()))
-    result=subprocess.run(args,cwd=native_library.CORE,capture_output=True,text=True,timeout=timeout)
+    result=subprocess.run(args,cwd=native_library.CORE,capture_output=True,text=True,timeout=timeout,env=env)
     record(dict(argv=args,cwd=str(native_library.CORE),exit=result.returncode,stdout=result.stdout,stderr=result.stderr))
     if result.returncode:raise RuntimeError(f'tool failed ({result.returncode}): {args[0]}\\n{result.stderr[-3000:]}')
     return result.stdout

@@ -15,24 +15,18 @@ def Named (d : Proc) (ln : Line) (spec key : String) (types : List Ty) : Prop :=
   | some ts => key = spec.takeWhile (· != '<') ∧ types = ts
   | none => ∃ spellings : List String, Vive.Core.nameArg spec = Except.ok (key,spellings) ∧ spellings.mapM (Vive.Core.parseTy d.params) = Except.ok types
 
-theorem named {f : String × List Ty → Result α} {ln : Line} {spec : String} {d : Proc}
-    (ok : (match ln.resolvedCall with
-      | some [] => pure (spec,[]) >>= f
-      | some ts => pure (spec.takeWhile (· != '<'),ts) >>= f
-      | none => do
-        let (name,spellings) ← Vive.Core.nameArg spec
-        pure (name,← spellings.mapM (Vive.Core.parseTy d.params)) >>= f) = .ok value) :
-    ∃ key ts, Named d ln spec key ts ∧ f (key,ts) = .ok value := by
+theorem named (ok : Elaboration.readTarget d.params ln spec = .ok (key,types)) :
+    Named d ln spec key types := by
   cases e : ln.resolvedCall with
   | none =>
-    rw [e] at ok
-    obtain ⟨⟨key,ts⟩,at_,ok⟩ := Result.bind_ok ok
-    obtain ⟨tys,parsed,ok⟩ := Result.bind_ok ok
-    exact ⟨key,tys,by simp only [Named,e]; exact ⟨ts,at_,parsed⟩,ok⟩
-  | some types =>
-    cases types with
-    | nil => rw [e] at ok; exact ⟨spec,[],by simp [Named,e],ok⟩
-    | cons ty ts => rw [e] at ok; exact ⟨_,ty::ts,by simp [Named,e],ok⟩
+    simp only [Elaboration.readTarget,e] at ok
+    obtain ⟨⟨_,spellings⟩,raw,ok⟩ := Result.bind_ok ok
+    obtain ⟨_,parsed,ok⟩ := Result.bind_ok ok
+    cases Except.ok.inj ok
+    simp only [Named,e]
+    exact ⟨spellings,raw,parsed⟩
+  | some ts =>
+    cases ts <;> simp only [Elaboration.readTarget,e] at ok <;> cases Except.ok.inj ok <;> simp [Named,e]
 
 abbrev Actual := Nat × Option CallWindow
 

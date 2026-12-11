@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Linked
+import ViveProofs.Concurrency.Entry
 import ViveProofs.Concurrency.External.Receipt
 import ViveProofs.Concurrency.External.Observed
 import ViveProofs.Concurrency.External.Custody
-import Vive.Compiler.Load
-import Vive.Core.KeyLower
 
 /-! # Local progress at foreign calls from a source entry
 
@@ -40,17 +39,9 @@ theorem Plan.progress (plan : Plan p name src) (bond : σ → Credit) (host : σ
   (plan.starts bond host args mem needs cfg policy allow).guarantee
 
 def Verified (files : Vive.Source.Files) (name : String) :=
-  ∃ program p deps, Vive.Compiler.fromFiles files = .ok program ∧
-    program.prepareRoots name = .ok (p,deps) ∧ Nonempty (Plan p name)
+  ForEntry files name fun p => Nonempty (Plan p name)
 
 def certifyFiles (files : Vive.Source.Files) (name : String) : Result (PLift (Verified files name)) :=
-  match loaded : Vive.Compiler.fromFiles files with
-  | .error why => .error why
-  | .ok program =>
-    match roots : program.prepareRoots name with
-    | .error why => .error why
-    | .ok (p,deps) => do
-      let plan ← certify p.declarations p name
-      return ⟨program,p,deps,loaded,roots,⟨plan⟩⟩
+  certifyEntry files name fun p => certify p.declarations p name
 
 end ViveProofs.Concurrency.External
