@@ -204,6 +204,19 @@ fn change(edit row:Row) -> n:word
     assert {"box.count", "box.data.len"} <= options(updated).keys()
     assert not query(path, field="row.box.data.len", updated="box.count")
 
+    path.write_text("""record Count value:word
+record Box saved:Count next:word
+record Row box:Box id:word
+fn update(edit row:Row, x:word)
+  with edit row
+    row.box.next = ??value
+""")
+    field, = query(path)
+    assert field["expected"] == [dict(name="row.box.next", type="word", origins=[])]
+    assert "row.box.saved.value" in options(field)
+    assert "move row.box.saved.value" not in options(field)
+    assert not query(path, value="row.box.saved.value")
+
     pair = "private record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)
     make = "fn make(x:&i16, y:i16) -> out:Pair = ??both\n"

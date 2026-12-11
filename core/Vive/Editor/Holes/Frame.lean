@@ -249,7 +249,7 @@ def Frame.simple (f : Frame) : Array String := Id.run do
     let some record := f.src.records.find? (·.name == name) | continue
     if let [field] := record.fields then
       let ty := field.ty.subst (record.params.zip args)
-      if ty == target.ty && !s.ty.isBorrowed && record.cases.isEmpty &&
+      if ty == target.ty && !s.name.contains '.' && !s.ty.isBorrowed && record.cases.isEmpty &&
           record.canOpenAt f.body.layoutSite && !f.worker.decl.requiredReadOnly.contains i then
         members := members.push ("move " ++ n ++ "." ++ field.name,some (.unpack i [dst]))
     if projects then
