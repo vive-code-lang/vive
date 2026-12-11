@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Project.Linked
+import Vive.Compiler.Entries
 import Vive.Compiler.Inspect
 import Vive.Compiler.Inspect.Replacements
 import Vive.Core.Declarations
@@ -8,15 +9,8 @@ namespace Vive.Editor
 
 open Compiler.Inspect
 
-private def symbol (graph : Core.Checked) (file entry : String) : Core.Result String := do
-  let candidates := graph.procs.filter fun q =>
-    q.decl.origin == file && (q.decl.name == entry || q.decl.sourceName == entry ||
-      (q.decl.sourceName.splitOn ".").getLast! == entry)
-  if let some named := candidates.find? (·.decl.name == entry) then return named.decl.name
-  match candidates with
-  | [q] => return q.decl.name
-  | [] => throw s!"unknown procedure '{entry}' in {file}"
-  | _ => throw s!"select a concrete procedure: {String.intercalate ", " (candidates.map (·.decl.name))}"
+private def symbol (graph : Core.Checked) (file entry : String) : Core.Result String :=
+  Compiler.Entries.select (graph.procs.filter (·.decl.origin == file)) file entry
 
 /-- The selected line belongs to an indented body. Replay through that
     declaration, so cached offsets for later headers are never reused. -/

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage
+import Vive.Compiler.Entries
 
 namespace Vive.Compiler.Coverage
 open Core
@@ -15,12 +16,9 @@ private def FileInput.resolve (input : FileInput) (name : String) : Result Strin
     unless input.owned q || publicEntry input.evidence (some input.root) q do
       throw s!"procedure '{name}' is outside the public interface of '{input.root}'"
     return name
-  let candidates := input.program.procs.filter fun q =>
-    input.owned q && (q.decl.name == name || q.decl.sourceName == name)
-  let [entry] := candidates | do
-    let kind := if input.evidence matches .package .. then "root package member" else "Surface entry"
-    throw s!"unknown or ambiguous {kind} '{name}'"
-  return entry.decl.name
+  let selector := if input.evidence matches .package .. then Entries.packageSelector input.root
+    else Proc.name
+  Entries.select (input.program.procs.filter input.owned) input.root name selector
 
 /-- Compare only the public C export produced with these pass settings. -/
 private def FileInput.external (input : FileInput) (name : String) (passes : List String) :
