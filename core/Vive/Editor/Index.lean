@@ -1,83 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.LanguageFeatures
-import Init.System.Uri
-import Vive.Editor.Changes
-import Vive.Surface.Frame.Operands
+import Vive.Editor.Document
 import Vive.Surface.Frame.CallScope
 
 namespace Vive.Editor
 
-open Lean (FileMap Json toJson)
+open Lean (Json toJson)
 open Lean.Lsp (Location Range Position SymbolKind)
-open Surface (Site Token)
-
-/-- Lexer sites count Unicode scalars from one. LSP positions count UTF-16
-    units from zero. Keep that translation local to the document. -/
-structure Document where
-  path : String
-  map : FileMap
-  rows : Array (Array Token)
-  deriving Inhabited
-
-def Document.parse (path text : String) : Document := Id.run do
-  let map := Document.fileMap text
-  let mut rows := Array.replicate map.positions.size #[]
-  let tokens := Surface.lexFrame path text 1
-  if let .ok ts := tokens then
-    for t in ts do
-      unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
-  else
-    -- Preserve completion on intact lines around an unfinished literal.
-    for (line,i) in (text.splitOn "\n").zipIdx do
-      if let .ok ts := Surface.lexFrame path line (i+1) then rows := rows.set! i ts.pop
-  return {path,map,rows}
-
-def Document.uri (d : Document) := System.Uri.pathToUri d.path
-def Document.pos (d : Document) (line column : Nat) : Position :=
-  d.map.leanPosToLspPos ⟨line,column-1⟩
-
-def Document.start (d : Document) (t : Token) := d.pos t.line t.column
-def Document.stop (d : Document) (t : Token) := d.pos t.line (t.column+t.text.length)
-def Document.span (d : Document) (ts : Token × Token) : Range := ⟨d.start ts.1,d.stop ts.2⟩
-def Document.atToken (d : Document) (t : Token) : Location := ⟨d.uri,d.span (t,t)⟩
-def Document.row (d : Document) (line : Nat) := d.rows[line-1]?.getD #[]
-
-def Document.findName (d : Document) (name : String) (line column : Nat) : Option Token :=
-  (d.row line).findSome? fun t => do
-    guard (t.column >= column && name.startsWith t.text)
-    let at_ := Document.offset d.map (d.start t)
-    guard (d.map.source.extract at_ (at_ + name) == name)
-    return {t with text := name}
-
-/-- Find the consecutive parts of a frame word. The reader joins
-    their spellings across whitespace, comments and quoted parts.
-    The returned endpoints retain the full authored interval. -/
-def Document.nameSpan? (d : Document) (name : String) (row index : Nat) : Option (Token × Token) :=
-  if row < d.rows.size then
-    if h : index < (d.row (row+1)).size then
-      let t := (d.row (row+1))[index]
-      let part := Surface.Frame.symbolText t
-      if name == part then some (t,t)
-      else if name.startsWith part then
-        (d.nameSpan? (name.drop part.length) row (index+1)).map (fun rest => (t,rest.2))
-      else none
-    else d.nameSpan? name (row+1) 0
-  else none
-termination_by (d.rows.size-row, (d.row (row+1)).size-index)
-
-/-- The diagnostic header starts at the keyword. Definition links
-    select the spelling immediately after it, even for "proc proc". -/
-def Document.afterProc? (d : Document) (name : String) (line column : Nat) : Option (Token × Token) := do
-  let row := d.row line
-  let i ← row.findIdx? fun t => t.column >= column && t.text != "pub" && t.text != "private"
-  let keyword ← row[i]?
-  guard (keyword.text == "proc")
-  d.nameSpan? name (line-1) (i+1)
-
-def Document.findProcedure (d : Document) (name : String) (line column : Nat) : Option (Token × Token) :=
-  d.afterProc? name line column <|> (d.findName name line column).map fun t => (t,t)
-
-def Document.atSpan (d : Document) (ts : Token × Token) : Location := ⟨d.uri,d.span ts⟩
+open Surface (Token)
 
 structure Symbol where
   name : String
@@ -131,15 +61,6 @@ def Index.lookup? (i : Index) (visible : Symbols) (name : String) : Option Symbo
   let mut s ← visible[base]?
   for f in fields do s ← (← i.fields[s.typeName]?)[f]?
   return s
-
-def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
-
-/-- Include a module qualifier or place path when completing the last
-    component. The returned edit replaces the qualifier as well. -/
-def Document.before (d : Document) (p : Position) : String × Position :=
-  let prefix_ : Substring := ⟨d.map.source,0,Document.offset d.map p⟩
-  let name := prefix_.takeRightWhile referenceChar
-  (name.toString,d.map.utf8PosToLspPos name.startPos)
 
 def recordName : Core.Ty → String
   | .ref t => recordName t

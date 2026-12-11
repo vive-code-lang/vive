@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Editor.Index
+import Vive.Editor.Document
 import Vive.Source.Module
 
 namespace Vive.Editor.Holes
