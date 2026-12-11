@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.IR.TypeTuple
 
 namespace Vive.Core
 
@@ -15,7 +15,11 @@ def ProcInstance.spelling (i : ProcInstance) : String :=
     i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
 
 def ProcInstance.ofCall (name : String) (args : List Ty) (bindings : List (String × Ty)) : ProcInstance :=
-  ⟨name, args.map (·.subst bindings)⟩
+  ⟨name, TypeBindings.substTuple args bindings⟩
+
+theorem ProcInstance.ofCall_empty (name : String) (types : List Ty) :
+    ofCall name types [] = ⟨name,types⟩ := by
+  simp [ofCall,TypeBindings.substTuple,Ty.subst_empty]
 
 def ProcInstance.subst (i : ProcInstance) (bindings : List (String × Ty)) : ProcInstance :=
   .ofCall i.name i.types bindings
