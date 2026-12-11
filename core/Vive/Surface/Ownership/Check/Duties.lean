@@ -79,10 +79,10 @@ def declareLocal (c : Walk) (ls : Locals) (n : Token) (ty : Ty) : Locals :=
 def problem (c : Walk) (s : Site) (message : String) (code := "S_RESOURCE") : CheckM α :=
   liftM <| failAt c.path s code message
 
-private def blocked (c : Walk) (s : Site) (live : List Duty) (atName top : Duty)
-    (target : Option (Token × String × String)) : CheckM Unit := do
+private def blockedMessage (c : Walk) (s : Site) (live : List Duty) (atName top : Duty)
+    (target : Option (Token × String × String)) : String :=
   let message := "consume the innermost live owner first"
-  let details := do
+  let details : Option Lean.Json := do
     let refusal ← c.refusal
     let (invocation,callee,formal) ← target
     let checked ← c.checked
@@ -91,13 +91,11 @@ private def blocked (c : Walk) (s : Site) (live : List Duty) (atName top : Duty)
     let plan ← c.diagnosticProviders.bind (·[callee]?)
     guard (c.types.finalizer? atName.ty == some callee)
     RefusalEvidence.explain c.path checked.decl.name.text refusal s invocation formal plan c.types live atName top
-  if let some d := details then
-    liftM <| (failAt c.path s "S_RESOURCE" message : Except String Unit).mapError (Operations.Diagnostics.withDetails · d)
-  else problem c s message
+  details.elim message (Operations.Diagnostics.withDetails message)
 
 /-- Taking operands transfer together in cleanup order. Keep borrowed
     inputs in place. The first skipped owner blocks any older take. -/
-private def consume (c : Walk) (live : Live) (count : Nat) (move : DutyId → Option Site)
+def consume (c : Walk) (live : Live) (count : Nat) (move : DutyId → Option Site)
     (target : Option (Token × String × String)) : CheckM Live := do
   if count == 0 then return live
   return .ofStack c.types (← walk [] none live.stack count)
@@ -112,7 +110,8 @@ where
       if c.residents.any (fun loan => key == .inl loan.parent) then
         problem c site "the parent cannot be edited or taken while its resident is live"
       if d.retained then problem c site "a retained input cannot be consumed"
-      if let some top := held then blocked c site (kept.reverse ++ d :: rest) d top target
+      if let some top := held then
+        problem c site (blockedMessage c site (kept.reverse ++ d :: rest) d top target)
       walk kept held rest n
 
 private def namedDuty (c : Walk) (ls : Locals) (live : Live) (t : Token) : CheckM Duty := do

@@ -1,0 +1,173 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Ownership.Check.Duties
+import Vive.Core.Result
+import Std.Data.HashMap.Lemmas
+
+/-! Surface transfers operate on the logical duty stack after argument evaluation.
+    These theorems concern the checker's decisions at that point. -/
+namespace Vive.Surface.Ownership.Check
+
+private theorem lookup_older (xs : List Duty) (m : SiteMap Duty) (key : Nat × Nat) :
+    (xs.foldl (fun names d =>
+      match d.identity with
+      | .inl k => names.insertIfNew k d
+      | .inr _ => names) m)[key]? =
+    m[key]?.or (xs.find? (·.identity == .inl key)) := by
+  induction xs generalizing m with
+  | nil => simp
+  | cons d ds ih =>
+    simp only [List.foldl_cons, ih, List.find?_cons]
+    cases d.identity with
+    | inr _ => rfl
+    | inl k =>
+      have test : ((.inl k : DutyId) == .inl key) = (k == key) := rfl
+      rw [test]
+      rw [Std.HashMap.getElem?_insertIfNew]
+      by_cases same : k = key
+      · subst k
+        simp only [Std.HashMap.mem_iff_contains, Std.HashMap.contains_eq_isSome_getElem?]
+        cases m[key]? <;> simp
+      · simp [beq_eq_false_iff_ne.mpr same]
+
+/-- The first occurrence of the original binder wins. A temporary has no
+    binding site, even if it shares its producer's source coordinates. -/
+theorem Live.named?_eq (types : TypeEnv) (stack : List Duty) (key : Nat × Nat) :
+    (Live.ofStack types stack).named? key = stack.find? (·.identity == .inl key) := by
+  cases stack with
+  | nil => rfl
+  | cons d ds =>
+    cases top : (d.identity == .inl key) with
+    | true => simp [Live.ofStack, Live.named?, List.find?_cons, top]
+    | false =>
+      simpa [Live.ofStack, Live.named?, List.find?_cons, top, Thunk.get] using lookup_older ds {} key
+
+theorem Live.pending_eq (types : TypeEnv) (stack : List Duty) :
+    (Live.ofStack types stack).pending.get = stack.any (fun d => !d.retained && types.isPending d.ty) := by
+  cases stack <;> rfl
+
+variable (c : Walk) (move : DutyId → Option Site) (target : Option (Token × String × String))
+
+private theorem walk_prefix (stack kept : List Duty) (held : Option Duty) (count : Nat)
+    (p q : FunctionPlan) (out : List Duty)
+    (ok : (consume.walk c move target kept held stack count).run p = .ok (out, q)) :
+    ∃ front rest, stack = front ++ rest ∧ out = kept.reverse ++ front.filter Duty.retained ++ rest ∧
+      (held.isSome → front = []) ∧
+      front.countP (!·.retained) = min count (stack.countP fun d => (move d.identity).isSome) ∧
+      ∀ d ∈ front, (move d.identity).isSome = !d.retained ∧
+        (d.retained = false → c.residents.any (fun loan => d.identity == .inl loan.parent) = false) := by
+  induction stack generalizing count kept held with
+  | nil =>
+    cases count <;> simp [consume.walk, StateT.run_pure] at ok
+    all_goals cases ok; exact ⟨[], [], by simp⟩
+  | cons d stack ih =>
+    cases count with
+    | zero =>
+      simp [consume.walk, StateT.run_pure] at ok
+      cases ok; exact ⟨[], d :: stack, by simp⟩
+    | succ n =>
+      rw [consume.walk.eq_3] at ok
+      cases m : move d.identity with
+      | some site =>
+        simp only [m] at ok
+        cases parent : c.residents.any (fun loan => d.identity == .inl loan.parent) with
+        | true => simp only [parent, ↓reduceIte] at ok; cases ok
+        | false =>
+          simp only [parent, Bool.false_eq_true, ↓reduceIte, pure_bind] at ok
+          cases mode : d.retained with
+          | true => simp only [mode, ↓reduceIte] at ok; cases ok
+          | false =>
+            simp only [mode, Bool.false_eq_true, ↓reduceIte, pure_bind] at ok
+            cases held with
+            | some top => cases ok
+            | none =>
+              obtain ⟨front, rest, parts, result, _, size, eligible⟩ := ih kept none n ok
+              refine ⟨d :: front, rest, by simp [parts], by simp [mode, result], by simp, ?_, ?_⟩
+              · simp [List.countP_cons, mode, m, size, Nat.succ_min_succ]
+              · rw [List.forall_mem_cons]
+                exact ⟨⟨by simp [m, mode], fun _ => parent⟩, eligible⟩
+      | none =>
+        simp only [m] at ok
+        let next := if d.retained then held else held <|> some d
+        obtain ⟨front, rest, parts, result, stop, size, eligible⟩ := ih (d :: kept) next (n+1) ok
+        by_cases blocked : next.isSome
+        · have := stop blocked
+          subst front
+          exact ⟨[], d :: stack, by simpa [m, List.countP_cons, ←parts] using And.intro result size⟩
+        · have borrowed : d.retained = true := by
+            cases role : d.retained
+            · cases held <;> simp [next, role] at blocked
+            · rfl
+          refine ⟨d :: front, rest, by simp [parts], by simp [borrowed,result], ?_, ?_, ?_⟩
+          · simp [next, borrowed] at blocked
+            simp [blocked]
+          · simp [List.countP_cons, borrowed, m, size]
+          · rw [List.forall_mem_cons]
+            exact ⟨by simp [borrowed,m], eligible⟩
+
+private theorem stack_ofStack (types : TypeEnv) (stack : List Duty) :
+    (Live.ofStack types stack).stack = stack := by cases stack <;> rfl
+
+/-- On a successful transfer the checker removes a prefix of the owed owners.
+    Borrowed inputs keep their order, and no removed owner is a live resident's parent. -/
+theorem consume_prefix (live after : Live) (count : Nat) (p q : FunctionPlan)
+    (ok : (consume c live count move target).run p = .ok (after,q)) :
+    ∃ front rest, live.stack = front ++ rest ∧ after.stack = front.filter Duty.retained ++ rest ∧
+      front.countP (!·.retained) = min count (live.stack.countP fun d => (move d.identity).isSome) ∧
+      ∀ d ∈ front, (move d.identity).isSome = !d.retained ∧
+        (d.retained = false → c.residents.any (fun loan => d.identity == .inl loan.parent) = false) := by
+  by_cases zero : count = 0
+  · simp [consume, zero, StateT.run_pure] at ok
+    cases ok
+    exact ⟨[],live.stack,by simp [zero]⟩
+  · simp only [consume, beq_iff_eq, zero, ↓reduceIte, StateT.run_bind, StateT.run_pure, pure_bind] at ok
+    obtain ⟨⟨stack,plan⟩,step,done⟩ := Core.Result.bind_ok ok
+    cases done
+    simpa [stack_ofStack] using walk_prefix c move target live.stack [] none count p plan stack step
+
+/-- If the count covers every selected duty, exactly the unselected stack survives. -/
+theorem consume_all {live after : Live} {count p q}
+    (ok : (consume c live count move target).run p = .ok (after,q))
+    (bound : (live.stack.countP fun d => (move d.identity).isSome) ≤ count) :
+    after.stack = live.stack.filter (fun d => !(move d.identity).isSome) := by
+  obtain ⟨front,rest,parts,result,size,chosen⟩ := consume_prefix c move target live after count p q ok
+  have marked : (front.countP fun d => (move d.identity).isSome) = front.countP (!·.retained) :=
+    List.countP_congr fun d h => by rw [(chosen d h).1]
+  have unused : (rest.countP fun d => (move d.identity).isSome) = 0 := by
+    rw [Nat.min_eq_right bound, parts, List.countP_append, marked] at size
+    omega
+  rw [result, parts, List.filter_append]
+  congr 1
+  · exact List.filter_congr fun d h => by simp [(chosen d h).1]
+  · symm
+    exact List.filter_eq_self.mpr fun d h => by simp [List.countP_eq_zero.mp unused d h]
+
+/-- Borrowed inputs keep their positions relative to every surviving duty.
+    Only an unpinned prefix of the other duties may leave the stack. -/
+def TakesPrefix (residents : List ResidentSite) (before after : List Duty) : Prop :=
+  ∃ front rest, before = front ++ rest ∧ after = front.filter Duty.retained ++ rest ∧
+    ∀ d ∈ front, d.retained = false → residents.any (fun loan => d.identity == .inl loan.parent) = false
+
+private theorem consume_order {c : Walk} {live after : Live} {count move target p q}
+    (ok : (consume c live count move target).run p = .ok (after,q)) :
+    TakesPrefix c.residents live.stack after.stack := by
+  obtain ⟨front,rest,parts,result,_,chosen⟩ := consume_prefix c move target live after count p q ok
+  exact ⟨front,rest,parts,result,fun d h => (chosen d h).2⟩
+
+theorem transfer_order {live after : Live} {ls operands p q}
+    (ok : (transfer c ls live operands target).run p = .ok (after,q)) :
+    TakesPrefix c.residents live.stack after.stack := by
+  simp only [transfer, StateT.run_bind] at ok
+  obtain ⟨⟨⟨count,inputs⟩,plan⟩,_,done⟩ := Core.Result.bind_ok ok
+  exact consume_order done
+
+theorem takeNamed_order {live after : Live} {ls e p q}
+    (ok : (takeNamed c ls live e).run p = .ok (after,q)) :
+    TakesPrefix c.residents live.stack after.stack := by
+  unfold takeNamed at ok
+  split at ok
+  · rw [StateT.run_bind] at ok
+    obtain ⟨_,_,done⟩ := Core.Result.bind_ok ok
+    exact consume_order done
+  · cases ok
+
+end Vive.Surface.Ownership.Check
