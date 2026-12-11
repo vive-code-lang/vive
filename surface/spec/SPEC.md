@@ -1455,7 +1455,8 @@ The address of that scalar input cannot escape as a borrowed result.
 The same conversion rules apply when a logical call produces one fresh
 integer reference on success and leaves its slot vacant on refusal.
 For a call returning `&i16`, `r := get(&box)?` binds the reference.
-`x:i32 := get(&box)?` copies and widens the integer.
+`x:i32 := get(&box)?` copies and widens the integer. An assignment
+to a record field uses the field's declared type.
 [Native and source checks](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 If `key` is already a shared `ref<T>`, `&key` reborrows the same

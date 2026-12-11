@@ -602,7 +602,9 @@ private fn wide(n:i16): i32
 fn caller(n:i16) -> a b c:word
   widened := wide(n)?
   using box := Box<i16>(n)
-  x:i16 := get(&box)?
+  using saved := Box<i32>(0)
+  saved.value = get(&box)?
+  x:i32 := get(&saved)?
   box.value += 1
   on fail return widened.bits x.bits 0
   y := word(get(&box)?)?

@@ -399,7 +399,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
       let place := storage f
       let st ← get
       let dst := bound[f.name]?.filter fun n =>
-        let target := st.types[n]?
+        let target := st.shapes.placeType? st.types n
         place.directTo callee st.shapes target || (reuse.get n && target.any (calls.inlineResult place.ty))
       let tmp ← match dst with
         | some n => do

@@ -3494,7 +3494,8 @@ To narrow a value, write `fn narrow(src:&u16): u8 = u8(src)?`.
 Suppose `get(&box)?` returns an `&i16` on success. Write
 `r := get(&box)?` to keep the loan or `x:i32 := get(&box)?` to copy
 and widen the integer. In a procedure returning `i32`, you can write
-`return get(&box)?` directly.
+`return get(&box)?` directly. To update an `i32` field, write
+`saved.value = get(&box)?`.
 [Integer reference example](../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 An assignment can follow several record fields. For example, with `edit b:Box`,

@@ -92,7 +92,7 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
     let place := storage f
     let env ← get
     let dst := (destinations.bind (·.lookup f.name)).filter fun n =>
-      let target := env.types[n]?
+      let target := ctx.source.environment.shapes.placeType? env.types n
       physical || place.directTo callee ctx.source.environment.shapes target ||
         (reuse.get n && target.any (calls.inlineResult place.ty))
     let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) fun n => do
