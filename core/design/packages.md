@@ -3965,6 +3965,17 @@ checkouts keep their own copies, and staged files remain usable.
 
 Repeat a build with the same cache and inspect its JSON report. For a no-op
 build the driver can validate the output with a file stat and report `cache_hit`.
+For GNU-style options such as `--cflag=@compile.rsp` and `--ldflag=-Wl,@link.rsp`,
+the driver tracks the response files, including nested `@file` arguments.
+Changing a linker response file, `LIBRARY_PATH` or `LD_RUN_PATH` relinks an
+executable or shared library and reuses its objects.
+Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
+include can select a different header.
+
+When linking an executable or shared library, pass a local provider object or
+archive with `--provider-object FILE` to track edits to that file. With
+`--ldflag=-lfoo` alone, replacing `libfoo.a` in place can leave the cached
+product using the old code.
 
 | Report fields | What caused work |
 | --- | --- |

@@ -1,5 +1,6 @@
 """Saved link-input/parser and mocked cache checks; never invoke a compiler."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -27,10 +28,11 @@ class LinkInputs(unittest.TestCase):
         return path
 
     def read(self, text):
-        trace = self.work / 'link.trace'
-        trace.write_text(text)
-        return native_objects._trace_dependencies(trace, cwd=self.work,
-                                                  temporary=self.staging)
+        binary = self.staging / 'link'
+        binary.with_suffix('.trace').write_text(text)
+        binary.with_suffix('.ld').write_text('client:\n')
+        with patch.object(native_objects.sys, 'platform', 'linux'):
+            return native_objects._link_dependencies(binary, self.work)
 
     def test_gnu_trace_tracks_selected_archive_and_startup_paths_with_spaces(self):
         archive = self.file('actual library/libscore.a', b'!<arch>\n')
@@ -71,37 +73,43 @@ class LinkInputs(unittest.TestCase):
         inputs = self.read(str(path)+'\n')
         self.assertEqual([p.resolve() for p in inputs], [archive.resolve()])
 
-    def test_incomplete_depfile_is_complemented_before_cache_publication(self):
+    def test_library_selection_when_depfile_omits_archive(self):
         source = self.file('main.c', b'int main(void);\n')
         archive = self.file('selected libraries/libscore.a', b'!<arch>\nfirst')
         output = self.work / 'main'
         calls = []
 
         def command(binary):
-            return [sys.executable, source, '-o', binary]
+            return [sys.executable, source, '-lscore', '-o', binary]
 
         def link(argv, *, cwd, env, stdout, check):
             calls.append(argv)
             self.assertEqual(argv.count('--trace'), 2)
             binary = Path(argv[argv.index('-o')+1])
-            binary.write_bytes(archive.read_bytes())
+            selected = Path(env['LIBRARY_PATH']) / archive.name
+            binary.write_bytes(selected.read_bytes())
             Path(str(binary)+'.d').write_text('client: main.c\n')
             # Model the original GNU omission: no archive in the ld depfile.
             Path(str(binary)+'.ld').write_text('client:\n')
-            stdout.write((str(archive)+'\n'+str(binary.parent/'temporary.o')+'\n').encode())
+            stdout.write((str(selected)+'\n'+str(binary.parent/'temporary.o')+'\n').encode())
             return subprocess.CompletedProcess(argv, 0)
 
         with patch.object(native_objects.sys, 'platform', 'linux'), \
+                patch.dict(os.environ, LIBRARY_PATH=str(archive.parent)), \
                 patch.object(native_objects.subprocess, 'run', side_effect=link):
             self.assertTrue(native_objects.build_client(output, command, cwd=self.work))
             self.assertFalse(native_objects.build_client(output, command, cwd=self.work))
             archive.write_bytes(b'!<arch>\nchanged-selected-member')
             self.assertTrue(native_objects.build_client(output, command, cwd=self.work))
             self.assertFalse(native_objects.build_client(output, command, cwd=self.work))
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(output.read_bytes(), archive.read_bytes())
+            self.assertEqual(output.read_bytes(), archive.read_bytes())
+            other = self.file('alternate/libscore.a', b'!<arch>\nalternate')
+            os.environ['LIBRARY_PATH'] = str(other.parent)
+            self.assertTrue(native_objects.build_client(output, command, cwd=self.work))
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(output.read_bytes(), other.read_bytes())
         receipt = json.loads((self.work/'.vive/main.build.json').read_text())
-        self.assertIn(str(archive), receipt['files'])
+        self.assertIn(str(other), receipt['files'])
 
     def test_darwin_dependency_info_still_uses_its_recorded_inputs(self):
         source = self.file('main.c')

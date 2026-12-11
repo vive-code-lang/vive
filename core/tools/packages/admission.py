@@ -7,7 +7,7 @@ import time
 
 import dependencies
 import distribution
-from cache import file_stamps, stamp
+from cache import file_stamps, files_current, stamp
 from compiler import write
 from images import Images, SavedFrames, admission_bodies
 from manifest import SDK_ROOT, closure, encode
@@ -178,10 +178,12 @@ def declaration_versions(index, old, revision):
     return dict(static_version=static, structure_version=located, layout_version=native)
 
 
-def source_aliases(root, files):
+def source_aliases(files, root=None):
     # Redirecting either a directory or a file after a rename can change a
     # declaration's origin while os.stat still sees the same file.
-    paths = {os.path.dirname(f) for f in files} - {str(root)}
+    paths = {os.path.dirname(f) for f in files}
+    if root is not None:
+        paths.discard(str(root))
     paths.update(f for f in files if os.path.islink(f))
     return {p: resolved for p in paths if (resolved := os.path.realpath(p)) != p}
 
@@ -208,7 +210,7 @@ def moved_files(base, target, original):
                         return None
                 moved[str(dst)] = current
         for files in (original, moved):
-            if any(Path(p).resolve(strict=True) != Path(p) or stamp(p) != s for p, s in files.items()):
+            if source_aliases(files) or not files_current(files):
                 return None
     except (OSError, ValueError):
         return None
@@ -322,11 +324,8 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
         local_files = old.get("local_files", False)
         if compiler_id == old.get("compiler") and inputs == old["inputs"]:
             if manifest == old["manifest"]:
-                try:
-                    same_inputs = (file_stamps(old["files"]) == old["files"] and
-                                   source_aliases(p.path.parent, old["files"]) == old["aliases"])
-                except FileNotFoundError:
-                    pass
+                same_inputs = (files_current(old["files"]) and
+                               source_aliases(old["files"], p.path.parent) == old["aliases"])
             elif local_files and not located:
                 moved = moved_files(Path(old["manifest"]).parent, p.path.parent, old["files"])
                 if moved is not None:
@@ -456,7 +455,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                         for n, v in summaries.items()}
             opened = {n: revision if n in changed_procs else opened.get(n, revision) for n in admission_bodies(image)}
             updated = dict(compiler=compiler_id, manifest=manifest, inputs=inputs, files=files,
-                           aliases=source_aliases(p.path.parent, files), local_files=local_files,
+                           aliases=source_aliases(files, p.path.parent), local_files=local_files,
                            opened=opened, index=index,
                            versions=versions, summaries=summaries, uses=uses, native_uses=observed,
                            edges=edges, revision=revision, **declaration_versions(index, old, revision))
