@@ -139,20 +139,6 @@ private def residentHeader (site : Token) (file : Option String) (defaults : Pla
   let schema := (← Logical.readExits defaults [p]).schema defaults
   schema.header file site ["private"] worker false
 
-/-- Read the authored input names before assigning the method's types.
-    Unannotated places remain vacant in this name-only pass. -/
-private def Binding.arrowInputs? (b : Binding) (defaults : PlaceTypes) : Option (List String) := do
-  guard (b.params.any (·.text == "=>"))
-  let parse : Parse (List String) := do
-    let paren ← Surface.accept "("
-    let stop := if paren then ")" else "=>"
-    let inputs ← Logical.parameters [stop] .inputs {defaults with defaultType := some "vacant"}
-    if paren then Surface.expect ")"
-    Surface.expect "=>"
-    return inputs.map (·.name)
-  let tokens := b.params.push (b.fn.toSite.token "<eof>")
-  return (← (Pass.finish parse {path := "", tokens}).toOption).1
-
 def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls : Callables)
     (defaults : PlaceTypes) (parent : LogicalExits) (ty? : Option String) (env : Option Environment)
     (worker : String) : Core.Result Logical.Header := do
@@ -164,7 +150,9 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     if b.params.isEmpty then return enclose (e.header site worker)
     if b.params[0]!.text == "=>" then
       return enclose (e.header site worker (some (b.params.extract 1 b.params.size)))
-    if let some names := b.arrowInputs? scope.defaults then scope := e.expressionScope scope names
+    if let some arrow := b.params.findIdx? (·.text == "=>") then
+      let h ← Logical.provisionalHeader origin scope b.fn (b.params.extract 0 (arrow+1))
+      scope := e.expressionScope scope (h.inputs.map (·.name))
   let h ← if let some selection := b.selection? then do
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}

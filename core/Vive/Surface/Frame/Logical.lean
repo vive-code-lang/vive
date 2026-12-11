@@ -153,6 +153,12 @@ def CodeScope.forHeader (codes : Codes) (types : TypeNames) (h : Header) :=
 def normalizeBody (path : String) (ts : Array Token) : Except String (Array Token) := do
   Updates.expand path (← ColumnTest.expand path ts)
 
+/-- Discover shadowing and qualified inputs before a stored callable
+    supplies any missing types. Only names survive this first read. -/
+def provisionalHeader (path : String) (scope : HeaderScope) (fn : Token) (params : Array Token) :=
+  let defaults := {scope.defaults with defaultType := scope.defaults.defaultType <|> some "vacant"}
+  localHeader path none {scope with defaults} fn "local_fn" params
+
 namespace InputGroup
 
 /-- Match just the parameter prefix. Remaining record fields, views and
@@ -190,7 +196,7 @@ private def nestedScopes (path : String) (h : Header) (braced : Bool)
               else (Layout.scan ts token.line false (i+1) false).1
       let params := ts.extract (i+1) body
       if !visible.widths.isEmpty || params[0]?.any (·.text == ":") || params.any (·.text == "..") then
-        if let .ok local_ := localHeader path none h.headers token "local_fn" params then
+        if let .ok local_ := provisionalHeader path h.headers token params then
           stack := (level,local_.visibleInputs visible) :: stack
     result := result.push visible
   return result

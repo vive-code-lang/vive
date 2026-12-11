@@ -518,9 +518,12 @@ fn caller(n:word) -> observed original other:word
   drop(borrowed)
   return observed n m
 """
-        fn = self.export(source, [WORD])
-        assert observe(fn, 7) == (7, 7, 10)
-        self.check_framed()
+        groups = "signature Loan data:ref<word>\nsignature Pair ..left:Loan ..right:Loan\n"
+        block = source.replace("fn(x, y) => &x", "fn(..Pair) =>\n    return &left.data")
+        for variant in (source, groups + block):
+            fn = self.export(variant, [WORD])
+            assert observe(fn, 7) == (7, 7, 10)
+            self.check_framed()
         self.source.write_text(source.replace("=> &x", "=> &y"))
         self.assert_rejected([VIVE, "check", self.source], "must derive from 'x'")
 
