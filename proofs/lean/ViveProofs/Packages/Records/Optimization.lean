@@ -9,32 +9,6 @@ open Diagnostics.Debug.Optimization (optimizer)
 
 def slots (g : Checked) := g.procs.flatMap (·.decl.slots.map (·.ty))
 
-private theorem reachable (ok : Calls.reachable g root = .ok out) : out.records = g.records := by
-  unfold Calls.reachable at ok
-  obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  cases Except.ok.inj ok
-  rfl
-
-private theorem sweep (done : Calls.sweep root fresh g fuel = .ok plan) : plan.graph.records = g.records := by
-  induction fuel generalizing g with
-  | zero =>
-    rw [Calls.sweep] at done <;> try simp
-    cases done; rfl
-  | succ n ih =>
-    rw [Calls.sweep] at done
-    obtain ⟨⟨changed,rows⟩,_,done⟩ := Result.bind_ok done
-    dsimp only at done
-    split at done
-    · obtain ⟨_,reduces,done⟩ := Result.bind_ok done
-      simp only [bind_pure] at done
-      have same := reachable reduces
-      exact (ih done).trans same
-    · cases done; rfl
-
-private theorem calls (done : Optimizer.calls g root fresh = .ok plan) : plan.graph.records = g.records := by
-  obtain ⟨_,reduces,loop⟩ := Result.bind_ok done
-  exact (sweep loop).trans (reachable reduces)
-
 private theorem through (ran : Optimizer.throughCalls g root fresh opts ctx = .ok plan) :
     plan.called.graph.records = g.records := by
   unfold Optimizer.throughCalls at ran
@@ -48,7 +22,7 @@ private theorem through (ran : Optimizer.throughCalls g root fresh opts ctx = .o
     · rfl
   obtain ⟨_,select,ran⟩ := Result.bind_ok ran
   cases Except.ok.inj ran
-  exact (calls select).trans eq
+  exact (Diagnostics.Debug.CallPruning.selected select).records.trans eq
 
 theorem optimized (ok : Optimizer.run g root fresh policy opts ctx = .ok out) :
     out.graph.records = g.records ∧ slots out.graph ⊆ slots g := by

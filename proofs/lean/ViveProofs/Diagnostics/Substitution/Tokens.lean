@@ -31,11 +31,11 @@ def Segment.output (part : Segment) : Chars :=
   | none => part.original
   | some value => value.data
 
-def token (env : Bindings) (c : Char) (cs : Chars) : Segment :=
+def token (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) : Segment :=
   let name := cs.takeWhile identifier
   if c == '#' || (c == '/' && cs.head? == some '/') then ⟨c::cs,none⟩
   else if c == '"' || c == '`' then ⟨c::quoted c cs,none⟩
-  else if c.isAlpha || c == '_' then ⟨c::name,env[String.mk (c::name)]?⟩
+  else if c.isAlpha || c == '_' then ⟨c::name,q.binding? env (String.mk (c::name))⟩
   else if c == '{' then
     if (cs.dropWhile identifier).head? == some '}' then
       match interpolation env (String.mk name) with
@@ -47,8 +47,8 @@ def token (env : Bindings) (c : Char) (cs : Chars) : Segment :=
 private theorem quoted_prefix (q : Char) (cs : Chars) : quoted q cs <+: cs := by
   fun_induction quoted <;> rw [quoted.eq_def] <;> simp_all
 
-theorem consumes (env : Bindings) (c : Char) (cs : Chars) :
-    (token env c cs).original ≠ [] ∧ (token env c cs).original <+: (c::cs) := by
+theorem consumes (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) :
+    (token q env c cs).original ≠ [] ∧ (token q env c cs).original <+: (c::cs) := by
   have word : cs.takeWhile identifier <+: cs := ⟨_,List.takeWhile_append_dropWhile ..⟩
   have close (h : (cs.dropWhile identifier).head? = some '}') : cs.takeWhile identifier ++ ['}'] <+: cs := by
     obtain ⟨rest,eq⟩ := List.head?_eq_some_iff.mp h
@@ -58,12 +58,16 @@ theorem consumes (env : Bindings) (c : Char) (cs : Chars) :
 
 /-- A replacement stands for the exact name (possibly braced) that
     resolved to the supplied value. This also covers longer bindings. -/
-theorem symbol (env : Bindings) (c : Char) (cs : Chars) (matched : (token env c cs).value? = some v) :
+theorem symbol (q : Qualifier) (env : Bindings) (c : Char) (cs : Chars) (matched : (token q env c cs).value? = some v) :
     ∃ name : String, env[name]? = some v ∧
-      ((token env c cs).original = name.data ∨ (token env c cs).original = '{'::name.data ++ ['}']) := by
+      ((token q env c cs).original = name.data ∨ (token q env c cs).original = '{'::name.data ++ ['}']) := by
   simp only [token] at *
   repeat' first | split | simp_all only [ite_true,ite_false,Bool.false_eq_true,reduceCtorEq,Option.some.injEq]
-  · exact ⟨_,matched,.inl rfl⟩
+  · refine ⟨_,?_,.inl rfl⟩
+    unfold Qualifier.binding? at matched
+    split at matched
+    · exact (Option.filter_eq_some.mp matched).1
+    · exact matched
   · cases h : env["{" ++ String.mk (cs.takeWhile identifier) ++ "}"]? with
     | none => refine ⟨String.mk (cs.takeWhile identifier),?_,Or.inr ?_⟩ <;> simp_all [interpolation]
     | some v => refine ⟨"{" ++ String.mk (cs.takeWhile identifier) ++ "}",?_,Or.inl ?_⟩ <;> simp_all [interpolation]
@@ -127,8 +131,8 @@ def Segment.atByte (t : Segment) (i : Nat) : Step :=
 
 /-- The actual UTF-8 scanner consumes precisely the model token and
     returns its character width and optional binding. -/
-theorem step_eq (env : Bindings) (input : Suffix s i (c::cs)) :
-    step s env ⟨i⟩ = (token env c cs).atByte i := by
+theorem step_eq (q : Qualifier) (env : Bindings) (input : Suffix s i (c::cs)) :
+    step s env ⟨i⟩ q = (token q env c cs).atByte i := by
   let j := i + c.utf8Size
   let name := cs.takeWhile identifier
   let more := cs.dropWhile identifier

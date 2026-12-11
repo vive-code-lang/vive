@@ -96,14 +96,15 @@ def callInfo (p : Checked) (e : Effects) (target : CheckedProc) (types : List Ty
   let d := target.decl
   let pairs := d.args.zip actuals
   let actualName := fun n => ((pairs.find? (·.1.name == n)).map Prod.snd).getD n
-  let mapping := d.withExitMasks pairs.length fun ok err => pairs.mapIdx fun i (formal,actual) =>
-    let from_ := declaredOrigin formal actualName
-    let readOnly := if formal.live && formal.ty.isScalar then
-      some (ScalarInputs.acceptsReadOnly p target i) else none
-    object [("formal",encode formal.name),("actual",encode actual),("origin",encode from_),
-      ("scalarReadOnly",encode readOnly),
-      ("entry",encode formal.live),("ok",encode (ok formal.name)),
-      ("err",encode (err formal.name))]
+  let reader : ScalarInputs.Reader p := {}
+  let mapping := d.withExitMasks pairs.length fun ok err =>
+    reader.withInputs target fun readOnly => pairs.mapIdx fun i (formal,actual) =>
+      let from_ := declaredOrigin formal actualName
+      let scalar := if formal.live && formal.ty.isScalar then some (readOnly i) else none
+      object [("formal",encode formal.name),("actual",encode actual),("origin",encode from_),
+        ("scalarReadOnly",encode scalar),
+        ("entry",encode formal.live),("ok",encode (ok formal.name)),
+        ("err",encode (err formal.name))]
   [("procedure",encode d.name),("types",encode (types.map Ty.spelling)),
    ("bindings",encode mapping),("effects",e.report target types)]
 

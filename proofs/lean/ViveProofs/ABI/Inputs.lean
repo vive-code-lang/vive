@@ -3,7 +3,7 @@ import Vive.Core.Result.Attach
 import Vive.Compiler.ValueABI
 import Vive.Compiler.ValueABI.Results.Sources
 import Vive.Compiler.Load
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Files
 import Vive.Core.Native
 import ViveProofs.ABI.Tuple.Publication
 

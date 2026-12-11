@@ -25,6 +25,16 @@ private theorem component (valid : validName word) : '.' ∉ word.toList := by
     · exact first ok.1
     · exact other (ok.2 _ mem)
 
+theorem qualified_not_name (root : String) (field : Token) (rest : List Token) :
+    ¬validName (spelling root (field :: rest)) := by
+  have dotted (base : String) (fields : List Token) (dot : '.' ∈ base.toList) :
+      '.' ∈ (spelling base fields).toList := by
+    induction fields generalizing base with
+    | nil => exact dot
+    | cons t ts ih => exact ih (base ++ "." ++ t.text) (by simp)
+  intro name
+  exact component name (dotted (root ++ "." ++ field.text) rest (by simp))
+
 theorem split_same (h : n.contains '.' = false) : (n : String).splitOn "." = [n] :=
   (Text.splitOn_one n '.').mpr ⟨rfl,no_char.mp h⟩
 

@@ -24,10 +24,10 @@ def keeps (i : Nat) : Instr → Bool
 def eligible (callee : CheckedProc) (i : Nat) : Bool :=
   if callee.decl.nativeLeaf.isSome then Foreign.retainedInput callee.decl i
   else if callee.decl.isMethod then
-    -- Linking requires every interface implementation to submit these
+    -- Linking requires every method implementation to submit these
     -- positions to the ordinary read-only check, including after substitution.
     (callee.decl.args[i]?).any (fun s => callee.decl.valueInputs.contains s.name ||
-      (s.ty.isScalar && callee.decl.interfaceMember.isSome && callee.decl.requiredReadOnly.contains i))
+      (s.ty.isScalar && callee.decl.requiredReadOnly.contains i))
   else (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
 
 /-- Prepare the eligibility tests once for the selected worker's entire walk. -/

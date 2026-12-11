@@ -16,7 +16,7 @@ private theorem key_assigned (h : Codes.Assigned raw n k v) : key raw = k := by
   unfold Codes.Assigned at h
   by_cases explicit : raw.contains '='
   · rw [if_pos explicit] at h
-    obtain ⟨_,_,eq,_⟩ := h
+    obtain ⟨_,eq,_⟩ := h
     unfold key
     rw [eq]
     rfl

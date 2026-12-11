@@ -9,10 +9,14 @@ import shlex
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import positional_calls
+
 NATIVE = CORE / ".lake/build/bin/nativeC"
 WORD = (1 << 64) - 1
 EDGES = [0, 1, 13, 31, 32, 63, 64, 65, 255, 256, 1 << 32, 1 << 63, WORD - 1, WORD]
@@ -163,8 +167,8 @@ def compare(folder, args):
                 (folder / "failure.json").write_text(json.dumps(failure, indent=2))
                 raise AssertionError(json.dumps(failure))
 
-    lines = "".join(json.dumps(case["inputs"]) + "\n" for case in cases)
-    reference = run(folder, ["lake", "env", "lean", "--run", HERE / "Reference.lean", path, "transform"], lines.encode())
+    command, data = positional_calls(path, (("transform", case["inputs"]) for case in cases))
+    reference = run(folder, command, data)
     check("reference", map(json.loads, reference))
 
     payload = bytearray()

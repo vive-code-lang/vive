@@ -13,7 +13,7 @@ SOURCE = HERE / 'rows.vive'
 WORD = C.c_uint64
 
 sys.path.insert(0, str(HERE.parents[3]))
-from core.tests.integration.byte_frames import Frame, check_native, check_reference
+from core.tests.integration.reference_cases import Frame, check_native, check_reference
 
 
 def layouts():

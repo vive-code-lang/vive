@@ -16,8 +16,12 @@ def addressInstr : Instr → Instr
   | .step op yes no => .step (addressOp op) yes no
   | instr => instr
 
+/-- Keep the original frame if the address projection would change nothing. -/
+@[inline] def addressCode (code : Array Instr) :=
+  if code.any (· matches .step (.store ..) ..) then code.map addressInstr else code
+
 def addressBodies (lookup : CallFrame.Bodies) : CallFrame.Bodies :=
-  fun name => (lookup name).map (·.map addressInstr)
+  fun name => (lookup name).map addressCode
 
 def addressKept (plan : CallFrame.Plan) (i : Nat) (ok : Bool) (op : Op) :=
   CallFrame.keeps plan i ok (addressOp op)
@@ -28,14 +32,16 @@ structure Frames where
 
 def Frames.opaque : Frames := ⟨{},Thunk.mk fun _ => {}⟩
 
+/-- Request every position of an actual whose whole input may change. -/
+def Frames.requests (inputs : InputPlan) (p : CheckedProc) : List CallFrame.Formal :=
+  CallFrame.forwardsWith p.code (fun name args => Std.HashSet.ofList (inputs.writes name args)) (·.contains ·)
+
+@[inline] def Frames.infer (lookup : CallFrame.Bodies) (inputs : InputPlan)
+    (request : Unit → List CallFrame.Formal) : Frames :=
+  ⟨inputs,Thunk.mk fun _ => CallFrame.inferFrom (addressBodies lookup) (request ())⟩
+
 def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : CheckedProc) : Frames :=
-  ⟨inputs,Thunk.mk fun _ =>
-    let missing := p.code.toList.flatMap fun
-      | .step (.call name _ args _) .. =>
-        let changed := Std.HashSet.ofList (inputs.writes name args)
-        Analysis.Indexed.filterMap args fun pos slot => if changed.contains slot then some (name,pos) else none
-      | _ => []
-    CallFrame.inferFrom (addressBodies lookup) missing⟩
+  Frames.infer lookup inputs fun _ => Frames.requests inputs p
 
 /-- Index the actuals with at least one unprotected formal position.
     A retained alias cannot hide a replacement through another position. -/

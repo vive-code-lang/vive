@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.SystemViewCheck
 import Vive.Core.Check.Positions
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Check.Operands
 import Vive.Core.ValueInputs
 import Vive.Core.Check.ChildLoans
@@ -138,7 +139,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     need src; fresh dst
     let moved := mark s src false
     if let some named := (slot dst).origins then
-      let origins ← declaredLoan d named
+      let origins ← scope.names.resolve named
       match origins with
       | .product a b => ScopedRecords.checkPair s[src]! a b
       | _ => ScopedRecords.checkSource s[src]! origins.first
@@ -155,7 +156,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     let moved := moveFields s dst fields
     let target := slot dst
     let some root := target.exactRoot? | return mark moved dst true
-    let parent ← slotIndex d root
+    let parent ← scope.names.index root
     requireParent scope moved dst parent false
     for i in fields do
       let ty := (slot i).ty
@@ -173,7 +174,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       let f := slot i
       if f.ty.isLoan || (f.ty.scopeRoot? p.records).isSome then
         let some root := (slot src).exactRoot? | throw "a borrowed case needs an anchored variant"
-        let parent ← slotIndex d root
+        let parent ← scope.names.index root
         ScopedRecords.checkSource s[src]! parent
         if (f.ty.scopeRoot? p.records).isSome then
           unless f.exactRoot? == some root do throw "a stored position must retain its exact view"
@@ -218,17 +219,17 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       fresh dst; fields.forM need
     let moved := moveFields s dst fields
     if let some named := (slot dst).origins then
-      let origins ← declaredLoan d named
+      let origins ← scope.names.resolve named
       let parent := origins.first
       let restored := inplace && (s[dst]! matches .partitioned ..)
       requireParent scope moved dst parent restored
       if let .product _ second := origins then
         requireState d moved second true
-        for (member,root) in ← pairedMembers p d dst parent second fields do
+        for (member,root) in ← pairedMembers p d dst parent second fields scope.names do
           ScopedRecords.checkSource s[member]! root
         return moved.set! dst (.paired parent second)
       checkPayloads scope s parent fields "record"
-      for (inner, child) in ← nestedPositions p d s dst parent fields do
+      for (inner, child) in ← nestedPositions p d s dst parent fields scope.names do
         ScopedRecords.checkSource s[inner]! child
       pure (moved.set! dst (.borrowed parent))
     else pure (mark moved dst true)
@@ -293,24 +294,23 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     let callee ← findProc p name
     let bindings := args.zip callee.args
     let roots : CallRoots callee args := {}
-    let success := callee.exitNames true
-    let refusal := callee.exitNames false
-    let mut yes := s
-    let mut no := s
-    for (actual, formal) in bindings do
-      requireState d s actual formal.live
-      mutableLoans scope pc s bindings actual formal
-      if let some named := formal.origins then
-        let held ← callLoan scope s available callee args actual formal named roots
-        yes := if success.contains formal.name then yes.set! actual held else mark yes actual false
-        no := if refusal.contains formal.name then no.set! actual held else mark no actual false
-      else if !formal.ty.isBorrowed then
-        if callee.args.head?.any (·.name == formal.name) then
-          availableIn actual (ChildLoans.callWindows? d callee args)
-        else available actual
-        yes := mark yes actual (success.contains formal.name)
-        no := mark no actual (refusal.contains formal.name)
-    return (yes, no)
+    callee.withExitMasks (2 * callee.args.length) fun success refusal => do
+      let mut yes := s
+      let mut no := s
+      for (actual, formal) in bindings do
+        requireState d s actual formal.live
+        mutableLoans scope pc s bindings actual formal
+        if let some named := formal.origins then
+          let held ← callLoan scope s available callee args actual formal named roots
+          yes := if success formal.name then yes.set! actual held else mark yes actual false
+          no := if refusal formal.name then no.set! actual held else mark no actual false
+        else if !formal.ty.isBorrowed then
+          if callee.args.head?.any (·.name == formal.name) then
+            availableIn actual (ChildLoans.callWindows? d callee args)
+          else available actual
+          yes := mark yes actual (success formal.name)
+          no := mark no actual (refusal formal.name)
+      return (yes, no)
 
 def effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
   transfer {program := p, decl := d, slot := slotAt d} 0 (SlotState.hasLoan s) s op

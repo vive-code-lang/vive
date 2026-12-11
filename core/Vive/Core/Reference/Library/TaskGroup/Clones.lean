@@ -7,7 +7,8 @@ import Vive.Core.Reference.Library.TaskGroup.Token
     the counts of the enclosing scope. -/
 namespace Vive.Core.Reference.Library.TaskGroup
 
-open SharedCell (handle reveal)
+open SharedCell (handle)
+open Dialogue (reveal)
 open SharedCell.Edit (Endpoint)
 open Cancellation (packed Change Response)
 open Dialogue (Target)

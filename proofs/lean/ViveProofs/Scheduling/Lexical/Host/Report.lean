@@ -16,7 +16,7 @@ def labels (d : Proc) (params : List Slot) (values : Packet) : List (String × U
 
 def readFields (d : Proc) (slots : Slots) (index : Nat) (params : List Slot) : Result (List (String × UInt64)) :=
   ((vacantParams (params.zipIdx index)).filter (fun (s,_) => d.liveOnExit true s)).mapM
-    fun (s,i) => do return (s.name,← readInteger slots (.reg i))
+    fun (s,i) => do return (s.name,← readScalar slots i)
 
 private theorem read_labels (ss : List Slot) {ws : Packet}
     (abi : ss.map Slot.live = List.replicate n true ++ List.replicate ws.length false)
@@ -41,8 +41,8 @@ private theorem read_labels (ss : List Slot) {ws : Packet}
           intro j h
           simpa [Nat.add_assoc,Nat.add_comm 1] using ready (j+1) (by simp [h]))
         have h : slots[index]? = some (some (.word w)) := ready 0 (by simp)
-        have value : readInteger slots (.reg index) = .ok w := by
-          simp [readInteger,liveAt,h,bind,pure,Except.bind,Except.pure]
+        have value : readScalar slots index = .ok w := by
+          simp [readScalar,ObjectCodec.raw?,liveAt,h,bind,pure,Except.bind,Except.pure]
         cases emit : d.liveOnExit true s
         · simpa [readFields,labels,vacantParams,vacant,emit] using next
         · simp [readFields,labels,vacantParams,bind,pure,Except.bind,Except.pure] at next

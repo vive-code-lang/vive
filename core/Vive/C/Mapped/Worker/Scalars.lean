@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.State
 import Vive.C.Mapped.Worker.Syntax
 
 /-! A braced scalar statement has its own temporary cells. It can

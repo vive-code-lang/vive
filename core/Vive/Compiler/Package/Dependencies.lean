@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Compiler.Package.Propagation
 
 /-! A package worker inherits ABI requirements from its callees. Index
@@ -60,8 +61,22 @@ def flags : Dependencies Nat where
 def names : Dependencies (List String) where
   empty := []
   extend prior offer :=
-    let extra := offer.filter (!prior.contains ·)
-    if extra.isEmpty then none else some (extra ++ prior)
+    match prior with
+    | [] => if offer.isEmpty then none else some offer
+    | _ :: rest =>
+      let width := if rest.isEmpty then 0 else offer.length
+      let extra := Analysis.withMembers width prior fun known => offer.filter (!known ·)
+      if extra.isEmpty then none else some (extra ++ prior)
+
+theorem names_extend (prior offer : List String) :
+    names.extend prior offer =
+      (let extra := offer.filter (!prior.contains ·)
+       if extra.isEmpty then none else some (extra ++ prior)) := by
+  cases prior with
+  | nil =>
+    have all : offer.filter (fun _ => true) = offer := List.filter_eq_self.mpr (fun _ _ => rfl)
+    simp [names, all]
+  | cons _ _ => rfl
 
 end Dependencies
 end Vive.Compiler.Package

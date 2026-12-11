@@ -19,9 +19,11 @@ private def checkPairBudget (planes : Nat) (expected : Option String) : IO Unit 
   let p ← IO.ofExcept (g.entry "fill")
   let info := Loops.discover p
   let effects := EffectPlan.build g (InputPlan.analyze g)
-  let facts := info.regions.map (Loops.Definitions.build p effects info).facts
-  let reordered := (Loops.Affine.select g p info facts effects).any (·.kind == .interchange)
-  let assessments := Loops.Affine.assess p info facts effects
+  let defs := Loops.Definitions.build p effects info
+  let facts := info.regions.map defs.facts
+  let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
+  let reordered := (projection.select info facts).any (·.kind == .interchange)
+  let assessments := projection.assess info facts
   unless reordered == expected.isNone && expected.all (fun why => assessments.any (·.reason == why)) do
     throw (IO.userError s!"incorrect unrolled-plane schedule for {planes} planes")
 
@@ -37,7 +39,8 @@ def main (args : List String) : IO Unit := do
     let info := Loops.discover p
     let defs := Loops.Definitions.build p effects info
     let facts := info.regions.map defs.facts
-    let plans := Loops.Affine.select g p info facts effects
+    let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
+    let plans := projection.select info facts
     let choices := plans.map (·.kindName)
     unless choices.contains kind do throw (IO.userError s!"{name}: expected {kind}, got {choices}")
   let tags ← IO.ofExcept (g.procedure "tag_digest")
@@ -49,8 +52,10 @@ def main (args : List String) : IO Unit := do
   unless ranged do throw (IO.userError "missing runtime bound on the tag table")
   let p ← IO.ofExcept (g.procedure "shifted_pair")
   let info := Loops.discover p
-  let facts := info.regions.map (Loops.Definitions.build p effects info).facts
-  let plans := Loops.Affine.select g p info facts effects
+  let defs := Loops.Definitions.build p effects info
+  let facts := info.regions.map defs.facts
+  let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
+  let plans := projection.select info facts
   if plans.any (·.kind == .fusion) then throw (IO.userError "fused a read of a future producer byte")
   checkPairBudget 2 none
   checkPairBudget 12 (some "affine dependence pair budget exceeded (144 > 128)")

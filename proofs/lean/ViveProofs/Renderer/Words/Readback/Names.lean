@@ -19,6 +19,17 @@ private theorem reversed (text post : String) :
   · rintro ⟨before,h⟩
     exact ⟨before.reverse,by simpa using congrArg List.reverse h.symm⟩
 
+open Text in
+private theorem back (s : String) : s.back = s.toList.reverse.head?.getD default := by
+  obtain ⟨xs⟩ := s
+  rcases List.eq_nil_or_concat xs with rfl | ⟨before,c,last⟩
+  · rfl
+  · rw [List.concat_eq_append] at last
+    subst xs
+    have tail : Suffix (String.mk (before ++ [c])) (width before) [c] := ⟨before,rfl,rfl⟩
+    rw [String.back,String.endPos,tail.size,width_cons,width_nil,Nat.add_zero,tail.prev,tail.char]
+    simp [String.toList]
+
 private theorem lane_suffix (n : String) (op : LaneOp) (w : LaneWidth) :
     laneName n op w = n ++ ("lane_" ++ op.name) ++ ("_" ++ toString w.bits) := by
   change "" ++ n ++ "lane_" ++ op.name ++ "_" ++ toString w.bits ++ "" = _
@@ -43,14 +54,16 @@ private theorem shift_width (w : WordWidth) (n : String) :
 theorem lane_dispatch (op : LaneOp) (w : LaneWidth) (n : String) :
     WordHelper.Kind.parse? (laneName n op w) = some (.packed op w) := by
   unfold WordHelper.Kind.parse?
-  rw [lane_width,Renderer.Packed.read_name]
-  rfl
+  rw [lane_width,Renderer.Packed.read_name,lane_suffix,back]
+  simp only [String.toList,String.data_append,List.reverse_append]
+  cases w <;> rfl
 
 theorem shift_dispatch (w : WordWidth) (n : String) :
     WordHelper.Kind.parse? (signedShiftName n w) = some (.shift w) := by
   unfold WordHelper.Kind.parse?
-  rw [shift_width]
-  rfl
+  rw [shift_width,shift_suffix,back]
+  simp only [String.toList,String.data_append,List.reverse_append]
+  cases w <;> rfl
 
 def Prefix (p : String) := p = "" ∨ Name p
 
@@ -100,7 +113,7 @@ theorem named (ok : WordHelper.Kind.parse? id_ = some fn) : Named id_ := by
     · cases hp : Vive.C.Scalar.Packed.parse? id_
       · unfold WordHelper.Kind.parse? at ok
         rw [hs,hp] at ok
-        contradiction
+        cases digit : id_.back.isDigit <;> simp [digit,guard] at ok
       · rfl
     · rfl
   simp only [SignedShift.width?,reversed] at seen

@@ -13,14 +13,14 @@ pub sum_to(n: Count) -> Total {
     i := 0;
     total := 0;
     while i < n {
-        i = i + 1;
-        total = total + Total(i);
+        i++;
+        total += Total(i);
     }
     return total;
 }
 ```
 
-`i := 0` and `total := 0` introduce local variables. The compiler infers that `i` is a `Count` from the comparison `i < n` and that `total` is a `Total` from the return. Inside the loop, `=` updates a variable. Each iteration increments `i` and adds `Total(i)` to the running sum. The explicit conversion gives both operands of the addition the same domain.
+`i := 0` and `total := 0` introduce local variables. The compiler infers that `i` is a `Count` from the comparison `i < n` and that `total` is a `Total` from the return. Each iteration adds one to `i` with `i++`, then adds `Total(i)` to the running sum with `+=`. The explicit conversion gives both operands of the addition the same domain.
 
 Check that the function body agrees with its declared types.
 

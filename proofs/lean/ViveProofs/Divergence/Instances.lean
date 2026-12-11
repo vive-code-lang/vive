@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Instances.Provider
-import ViveProofs.Divergence
-import ViveProofs.Divergence.Stuck
+import ViveProofs.Divergence.Serial
 
 /-! A live frame can correspond to any specialization of its named
 body. Its continuation retains the caller's particular instance. -/

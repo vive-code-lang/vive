@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Resolve.References
+import Vive.Core.ExclusiveSlices.Children
 
 namespace Vive.Editor
 
@@ -12,6 +13,7 @@ structure PropertyScope where
 
 def PropertyScope.names (s : PropertyScope) (ty : Core.Ty) : List String := Id.run do
   if ty.isScalar then return []
+  if (Core.ExclusiveSlices.element? ty).isSome then return ["len"]
   let mut names := ["len","capacity"].filter fun n => (Core.Check.storageMeasure? ty.byteCarrier n).isSome
   if (ty.tagAccess? (Core.findDecl? s.records Core.Record.name) s.origin).isSome then
     names := names ++ ["tag"]

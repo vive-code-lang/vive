@@ -10,7 +10,7 @@ structure Region where
   first : Nat
   stop : Nat
   private body : Thunk (Array Nat) := Thunk.mk fun _ => #[]
-  private hasPC : Nat → Bool
+  private positions : Array Nat
   /-- Original instruction PCs of backedges into the header. -/
   latches : Array Nat
   entries : Array Continuation
@@ -20,7 +20,7 @@ structure Region where
   parent : Option Nat
   children : Array Nat
 
-instance : Inhabited Region := ⟨⟨0,0,0,Thunk.mk fun _ => #[],fun _ => false,#[],#[],#[],#[],none,#[]⟩⟩
+instance : Inhabited Region := ⟨⟨0,0,0,Thunk.pure #[],#[],#[],#[],#[],#[],none,#[]⟩⟩
 
 /-- Sorted original instruction PCs, including nested regions. Materialized
     only when an analysis requests the complete body. -/
@@ -29,7 +29,7 @@ instance : Inhabited Region := ⟨⟨0,0,0,Thunk.mk fun _ => #[],fun _ => false,
 @[inline] def Region.size (region : Region) := region.stop-region.first
 
 @[inline] def Region.contains (region : Region) (pc : Nat) : Bool :=
-  region.hasPC pc
+  (region.positions[pc]?).any (fun rank => region.first ≤ rank && rank < region.stop)
 
 instance : Repr Region where
   reprPrec r n := reprPrec (r.header,r.members,r.latches,r.entries,r.backedges,r.exits,r.parent,r.children) n
@@ -54,17 +54,21 @@ def Info.ranks (info : Info p) : Array Nat :=
 /-- Index of each site's innermost natural loop, or the region count outside loops. -/
 @[inline] def Info.directOwners (info : Info p) := info.innermost
 
+/-- Return the innermost natural loop at an original instruction. -/
+@[inline] def Info.owner? (info : Info p) (pc : Nat) : Option Region :=
+  info.innermost[pc]?.bind (info.regions[·]?)
+
 /-- A natural loop owns its own header. Look it up without walking
     unrelated loops or materializing any member lists. -/
 def Info.atHeader? (info : Info p) (pc : Nat) : Option Region := do
-  let region ← info.innermost[pc]?.bind (info.regions[·]?)
+  let region ← info.owner? pc
   guard (region.header == pc)
   return region
 
 /-- Coverage of a site-local candidate in a natural loop, a residual cyclic
     component or a single acyclic instruction. -/
 def Info.membersAt (info : Info p) (pc : Nat) : Array Nat :=
-  match info.innermost[pc]?.bind (info.regions[·]?) with
+  match info.owner? pc with
   | some r => r.members
   | none => (info.irreducible.find? (·.binSearchContains pc (· < ·))).getD #[pc]
 
@@ -142,7 +146,7 @@ def discover (p : CheckedProc) : Info p := Id.run do
     let hi := boundaries[loop.stop]!
     regions := regions.push {
       header := heads[loop.header]!, first := lo, stop := hi, body := Thunk.mk fun _ => pcs loop.blocks,
-      hasPC := fun pc => (ranks[pc]?).any (fun pos => lo ≤ pos && pos < hi),
+      positions := ranks,
       latches := latches[i]!.qsort (· < ·),
       entries := entries[i]!, backedges := backs[i]!, exits := exits[i]!,
       parent := loop.parent.map (heads[·]!), children := loop.children.map (heads[·]!) }

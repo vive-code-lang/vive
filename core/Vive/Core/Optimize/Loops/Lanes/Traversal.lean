@@ -2,6 +2,8 @@
 import Vive.Core.Optimize.Loops.Lanes.Helpers
 import Vive.Core.Optimize.Loops.Lanes.PackedWord
 import Vive.Core.Optimize.LiteralBranches
+import Vive.Core.Optimize.Loops.Info
+import Vive.Core.SlotTable
 
 /-! Symbolically execute one path from a loop header to its backedge. A
 split retains the lap at each branch so its matching arm can resume there. -/
@@ -166,8 +168,19 @@ private def Lap.streamReads? (lap : Lap) (p : CheckedProc) (head : Nat)
     byView := byView.insert c.view c
   return { fitsPresence := !present.isEmpty && !endpoint, choices, byView }
 
-def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors : Array Nat) (known : List (Nat × UInt64))
-    (size : Nat) : Lap := Id.run do
+/-- All paths through this lap start at the same edge. Compute joins
+    only when an unresolved branch needs them. -/
+structure Traversal (p : CheckedProc) where
+  effects : EffectPlan
+  table : SlotTable p
+  region : Region
+  first : Nat
+  private post : Helpers.Joins := Thunk.mk fun _ => Helpers.lapJoins? p region.contains region.header first
+
+def Traversal.enter (walk : Traversal p) (unitCursors : Array Nat)
+    (known : List (Nat × UInt64) := []) : Lap := Id.run do
+  let head := walk.region.header
+  let slots := walk.table.val
   -- Resume each batch with the scalar homes live at the header.
   -- A formal or addressable place can also be observable by the caller.
   let arity := p.decl.args.length
@@ -185,21 +198,21 @@ def Lap.enter (p : CheckedProc) (head : Nat) (slots : Array Slot) (unitCursors :
   let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
-  return {frame := initial, views, cursors := unitCursors, mapperSteps := Lap.allowance size}
+  return {frame := initial, views, cursors := unitCursors, mapperSteps := Lap.allowance walk.region.size}
 
 /-- A source cell read borrows, copies its scalar, and ends the loan. The
     group's table test admits every possible key before it starts. -/
-private def Lap.cellImage? (lap : Lap) (p : CheckedProc) (slots : Array Slot) (inside : Nat → Bool)
-    (head next loan view : Nat) (key : Arg) : Option (Lap × Nat) := do
-  guard (p.occupiedAt head view)
-  let (elem,limit) ← match slots[view]!.ty with
+private def Traversal.cellImage? (walk : Traversal p) (lap : Lap)
+    (next loan view : Nat) (key : Arg) : Option (Lap × Nat) := do
+  guard (p.occupiedAt walk.region.header view)
+  let (elem,limit) ← match walk.table.val[view]!.ty with
     | .array n elem | .ref (.array n elem) => some (elem,some n)
     | .slice elem | .buf elem | .ref (.buf elem) => some (elem,none)
     | _ => none
   let rep := (← elem.intDomain?).rep
-  guard (!rep.signed && inside next)
+  guard (!rep.signed && walk.region.contains next)
   let .step (.scalar dst (.project home ⟨true,[]⟩)) dropPC _ ← p.code[next]? | none
-  guard (home == loan && inside dropPC)
+  guard (home == loan && walk.region.contains dropPC)
   let .step (.drop released) finish _ ← p.code[dropPC]? | none
   guard (released == loan)
   let lap := lap.withLimits
@@ -209,17 +222,19 @@ private def Lap.cellImage? (lap : Lap) (p : CheckedProc) (slots : Array Slot) (i
   return (lap.load dst (.imageRead (.cells view) count rep value), finish)
 
 /-- Follow one lap and retain each checked exit in source order. -/
-def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
-    (slots : Array Slot) (inside : Nat → Bool) (count head first : Nat)
-    (arm : Option Arm) (onCell : Option (Lap → Op → Option Lap) := none)
-    (ordinal : Option Nat := none) (post : Helpers.Joins := Thunk.mk fun _ => Helpers.lapJoins? p inside head first)
-    (joinStore := false) :
+def Traversal.run? (walk : Traversal p) (start : Lap) (arm : Option Arm)
+    (onCell : Option (Lap → Op → Option Lap) := none)
+    (ordinal : Option Nat := none) (joinStore := false) :
     Option (Lap × SplitTrace × StreamReads) := do
+  let slots := walk.table.val
+  let head := walk.region.header
+  let count := walk.region.size
+  let inside := walk.region.contains
   let ty := fun (i : Nat) => slots[i]!.ty
   let budget := Lap.allowance (count + slots.size)
   let (entry,trace) : LapEntry × SplitTrace := match arm with
     | some (.matching test atTest) => (atTest,{cases := #[(test,atTest)]})
-    | _ => ({lap := start,pc := first},{})
+    | _ => ({lap := start,pc := walk.first},{})
   let mut endpoint := entry.endpoint
   let mut present := entry.present
   let mut choices := #[]
@@ -247,7 +262,7 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
         lap ← lap.test c x y false
         pc := other
       else if ordinal.any t.ordinalZero then
-        let (result,finish) ← Helpers.branchAt? effects p slots post pc lap
+        let (result,finish) ← Helpers.branchAt? walk.effects p slots walk.post pc lap
         guard (inside finish)
         lap := result
         pc := finish
@@ -272,11 +287,11 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
           pc := join
         else
           guard joinStore
-          let (result,finish) ← Helpers.branchAt? effects p slots post pc lap true
+          let (result,finish) ← Helpers.branchAt? walk.effects p slots walk.post pc lap true
           guard (inside finish)
           lap := result
           pc := finish
-      else if let some (result,finish) := Helpers.branchAt? effects p slots post pc lap then
+      else if let some (result,finish) := Helpers.branchAt? walk.effects p slots walk.post pc lap then
         guard (inside finish)
         lap := result
         pc := finish
@@ -286,12 +301,12 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
         present := present.push (← t.equalExtent? lap.body (.literal 0))
         pc := other
     | .step (.call name _ actuals windows) next _ =>
-      if let some expanded := Helpers.expand effects name lap actuals windows (allowAmbient := true) then
+      if let some expanded := Helpers.expand walk.effects name lap actuals windows (allowAmbient := true) then
         lap := expanded
       else
         let path ← arm
         let want := path matches .matching ..
-        let (nextLap,test) ← Helpers.expandEntry? effects name lap actuals windows want
+        let (nextLap,test) ← Helpers.expandEntry? walk.effects name lap actuals windows want
         let condition ← Condition.ofTest? nextLap.body test
         let (take,tests) ← path.follow? decision condition
           ⟨lap,pc,visited-1,present,endpoint,branched⟩ budget
@@ -302,7 +317,7 @@ def Lap.run? (start : Lap) (effects : EffectPlan) (p : CheckedProc)
     | .step op next _ =>
       if let .borrowCell loan view key := op then
         if onCell.isNone then
-          let (result,finish) ← lap.cellImage? p slots inside head next loan view key
+          let (result,finish) ← walk.cellImage? lap next loan view key
           lap := result
           pc := finish
           continue

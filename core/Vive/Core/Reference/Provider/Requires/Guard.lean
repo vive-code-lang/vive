@@ -41,8 +41,8 @@ theorem Trail.preceding {path : Interleaving.Hosted.Path p policy q start pc s}
     ∃ i : Nat, ∃ ts no saved before after child out,
       q.code[i]? = some (.step (.call name ts xs []) pc no) ∧
       (∃ path : Interleaving.Hosted.Path p policy q start i saved, Trail path before) ∧
-      p.findProc? name = some child ∧ Returned p policy child (gather saved xs) true out after ∧
-      s = putBack saved xs out ∧ log = before ++ after := by
+      p.findProc? name = some child ∧ Returned p policy child (gatherArgs saved xs) true out after ∧
+      s = SlotTransfer.restored saved xs out ∧ log = before ++ after := by
   cases seen with
   | entry => simp [guarded] at yes
   | @jump _ _ _ _ _ _ _ site _ =>

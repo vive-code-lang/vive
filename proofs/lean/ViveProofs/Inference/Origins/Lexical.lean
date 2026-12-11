@@ -9,10 +9,10 @@ open Vive.Surface Vive.Surface.Elaboration
 open ViveProofs.Parser (Reads reads_bind)
 open ViveProofs.Effects.Generation (Relates)
 
-open ViveProofs.Effects.Link (Documents DistinctNames workNames linked_distinct unique_key restored_documents)
+open ViveProofs.Effects.Link (Documents DistinctNames workNames linked_distinct unique_array_key restored_documents)
 
 theorem distinct_work (ok : DistinctNames (workNames ws)) : Headers.UniqueNames ws :=
-  fun _ a _ b key => unique_key _ _ ok.unique (Array.mem_toList.mpr a) (Array.mem_toList.mpr b) key
+  fun _ a _ b key => unique_array_key ok.unique a b key
 
 theorem frontend_unique (docs : Documents graph) (run : Frontend.admit graph provider opts = .ok front) :
     Headers.UniqueNames (workList front.linked.units) := by

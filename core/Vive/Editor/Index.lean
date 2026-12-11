@@ -102,9 +102,23 @@ def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
 def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
   if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
-  let mut s ← visible base
-  for f in fields do s ← (← i.fields[s.typeName]?)[f]?
-  return s
+  -- A qualified signature member can itself be a record. Resolve the
+  -- named place before traversing its stored fields.
+  let mut path := base
+  let mut owner := visible path
+  for f in fields do
+    path := path ++ "." ++ f
+    owner := (owner.bind fun s => (i.fields[s.typeName]?).bind (·[f]?)) <|> visible path
+  owner
+
+/-- Prefer an imported name. Otherwise use the selected receiver call
+    from lowering, including during an edit of its arguments. -/
+def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option (String × Symbol) := do
+  let p := i.doc.start callee
+  if let some s := i.callee? p name then return (name,s)
+  let s ← i.uses[p]?
+  guard (s.kind == .function && (i.doc.before (i.doc.stop callee)).1 == name)
+  return (s.name,s)
 
 def recordName : Core.Ty → String
   | .ref t => recordName t
@@ -115,27 +129,14 @@ def recordName : Core.Ty → String
 def Symbol.withPlace (s : Symbol) (ty : Core.Ty) :=
   {s with typeName := recordName ty, placeType? := some ty}
 
-/-- Find the beginning of a same-line receiver. The Surface reader decides
-    whether the bracket is a cut or an index and checks the whole expression. -/
+/-- The Surface reader distinguishes a cut from an index. -/
 private def Document.receiver? (doc : Document) (dot : Position) : Option Surface.Expr := do
+  let (j,stop) ← doc.receiverBounds? dot
   let row := doc.row (dot.line + 1)
-  let column := (doc.map.toPosition (Document.offset doc.map dot)).column + 1
-  let stop ← row.findIdx? fun t => t.column == column && t.text == "."
-  let mut depth := 0
-  for k in [:stop] do
-    let j := stop-1-k
-    let text := row[j]!.text
-    if text == ")" || text == "]" then depth := depth + 1
-    else if depth > 0 then
-      if text == "(" || text == "[" then depth := depth - 1
-    else if text != "?" && text != "." then
-      guard (Identifier.valid text)
-      if j > 0 && row[j-1]!.text == "." then continue
-      let tokens := (row.extract j stop).push {row[stop]! with text := "<eof>"}
-      let (e,c) ← ((Surface.expression 1).finish {path := doc.path,tokens,logicalFrame := true}).toOption
-      guard (c.pos == stop-j)
-      return e
-  none
+  let tokens := (row.extract j stop).push {row[stop]! with text := "<eof>"}
+  let (e,c) ← ((Surface.expression 1).finish {path := doc.path,tokens,logicalFrame := true}).toOption
+  guard (c.pos == stop-j)
+  return e
 
 private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr → Option Core.Ty
   | .name t => do
@@ -187,6 +188,11 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
   let mut names := Std.HashSet.ofList [Identifier.short target.name]
   for (n,s) in i.globals do
     if same s then names := names.insert (Identifier.short n)
+  if target.kind == .function then
+    for (p,s) in i.uses do
+      unless same s do continue
+      if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then
+        names := names.insert t.text
   let bindings := i.locals.filter fun b => same b.symbol
   for b in bindings do names := names.insert (Identifier.short b.symbol.name)
   let localVariable := target.kind == .variable

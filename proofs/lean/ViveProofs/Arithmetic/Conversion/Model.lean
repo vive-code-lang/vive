@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Conversion.Actions
-import ViveProofs.Arithmetic.Floating.Worker
+import Vive.Core.ReferenceFacts
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
+import ViveProofs.Arithmetic.Floating.Instruction
 
 /-!
 # Realizing symbolic conversion operands in a physical frame

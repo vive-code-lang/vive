@@ -2,15 +2,18 @@
 import Vive.Source.TypeGroups
 import Vive.Source.Word
 import Vive.Source.Comments.Spans
-import Vive.Surface.Frame.Logical
+import Vive.Surface.Frame.Logical.Header
+import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Elaboration.Problem
 import Vive.Core.IR.Word
 
-/-! A bounded private header overlay, not body, mode, result or generic inference.
-    Only exact header annotations and typed physical callers supply ground evidence. Source text is never edited. -/
+/-! Typed local callers can determine missing word types for
+    monomorphic private inputs. The resulting defaults retain the
+    original source sites, modes and exits. -/
 namespace Vive.Source.PrivateTypes
 
 open Surface
+open Surface.Frame.Logical (placeToken)
 
 private def unmarked : List String → List String
   | "private" :: rest | "policy" :: rest | "pub" :: rest => rest
@@ -26,6 +29,7 @@ private structure Header where
   line : Nat
   params : Array Parameter
   inputs : Array Nat
+  required : Nat
   holes : Array Nat
   positions : Std.HashMap String Nat
   deriving Inhabited
@@ -44,11 +48,6 @@ private structure Equality where
 
 private def physical (spelling : String) : Ty :=
   if spelling == "word" then .rawWord else .named spelling
-
-private def place : Parse Token := do
-  let t ← Surface.take
-  unless Identifier.valid t.text (allowHyphen := true) do syntaxError t "expected a place name"
-  return t
 
 /-- The grouped reader retains the source site of every omission.
     Vacant places and taken inputs require a type at that site. -/
@@ -70,11 +69,13 @@ private def inputs (defaults : Frame.PlaceTypes) : Parse InputProfile := do
     let (names,annotation) ← if Frame.Logical.opensInput first (← peekAt 1) then do
       let token ← if first.text == ".." then peekAt 1 else pure first
       let p ← Frame.Logical.openedParameter [")"] .inputs mode defaults
-      pure (#[token],some p.ty)
+      pure ([token],some p.ty)
     else do
-      let mut names := #[← place]
-      while ![":",",",")"].contains (← peek).text do names := names.push (← place)
-      pure (names,← Frame.Logical.annotation [")"])
+      let stop := ["=",")"]
+      let names ← Frame.Logical.parameterNamesWith stop placeToken
+      let ty ← Frame.Logical.annotation stop
+      discard Frame.Logical.integerDefault?
+      pure (names,ty)
     for token in names do
       let ty := annotation <|> defaults.lookup token.text
       if ty.isNone && ["out","take"].contains mode then return .required token
@@ -118,11 +119,13 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
       positions := positions.insert f.name all.size
       all := all.push ⟨token,f.type⟩
   let mut live := #[]
+  let mut required := 0
   for input in checked.inputs do
     let some i := positions[input.name]? |
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
-  return some ⟨name,line,all,live,holes,positions⟩
+    if input.defaultValue?.isNone then required := live.size
+  return some ⟨name,line,all,live,required,holes,positions⟩
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -158,10 +161,10 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
 
 private def readCall : Parse (Token × Array Token) := do
   expect "call"
-  let target ← place
+  let target ← placeToken
   let mut actuals := #[]
-  while (← peek).text != "->" do actuals := actuals.push (← place)
-  expect "->"; discard place; discard place; expect "<eof>"
+  while (← peek).text != "->" do actuals := actuals.push (← placeToken)
+  expect "->"; discard placeToken; discard placeToken; expect "<eof>"
   return (target,actuals)
 
 /-- A parsed type supplies evidence for each name in its group. An untyped
@@ -322,7 +325,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
           for node in #[hs[from_]!,h] do
             unless node.params.all (fun p => p.annotation.all (· == "word")) do
               failAt path target.toSite "S_UNSUPPORTED" "private graph calls require word formal contracts"
-          unless actuals.size == h.inputs.size do
+          unless h.required <= actuals.size && actuals.size <= h.inputs.size do
             failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored inputs"
           for i in [:actuals.size] do
             let actual := actuals[i]!

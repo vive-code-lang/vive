@@ -1,12 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Regions
 import Vive.Core.Reference.Provider.Call
+import Vive.Core.Reference.Span
 
 /-! A target region starts at a Reference state. Its host state can
     include the observations of arbitrary providers. During ordinary
     instructions every provider agrees on the unique next state. -/
 namespace Vive.Compiler.Correspondence.Region.Reference
 open Vive.Core Vive.Core.Reference
+open Core.Reference.Machine (Span)
 
 abbrev State (σ : Type) := Machine.Next × σ
 
@@ -66,24 +68,13 @@ theorem exec_iff :
   rw [←execution_iff]
   exact ⟨fun ⟨_,w⟩ => .of_exec w, fun w => w.closed.2⟩
 
-/-- A span of instructions for which Reference itself determines every step. -/
-inductive Span (p : Checked) (policy : RunPolicy) : Nat → Machine.Next → Machine.Next → Prop where
-  | nil : Span p policy 0 x x
-  | next (actual : Machine.advance p policy f ks m = .ok y) (rest : Span p policy n y z) :
-      Span p policy (n+1) (.next f ks m) z
-
-theorem Span.append (a : Span p policy n x y) (b : Span p policy k y z) : Span p policy (n+k) x z := by
-  induction a with
-  | nil => simpa using b
-  | next h _ ih => simpa only [Nat.succ_add] using Span.next h (ih b)
-
-theorem Span.walk (run : Span p policy n x y) :
+theorem walk_span (run : Span p policy n x y) :
     Walk (step p policy oracle) n (x,host) [] (y,host) := by
   induction run with
   | nil => exact .nil
   | next h _ ih => exact Walk.cons (left := []) ⟨rfl,.ordinary h⟩ ih
 
-theorem Span.cut (run : Span p policy n x y)
+theorem cut_span (run : Span p policy n x y)
     (path : Walk (step p policy oracle) k (x,host) trace z) (done : ended z) :
     ∃ j, k = n+j ∧ Walk (step p policy oracle) j (y,host) trace z := by
   induction run generalizing k trace with
@@ -109,11 +100,11 @@ theorem determined {pre : α → State σ → Prop} {post : β → State σ → 
   forward := by
     rintro a ⟨x,h⟩ _ _ ready ⟨rfl,rfl⟩
     obtain ⟨n,y,span,out,bound⟩ := runs ready
-    exact ⟨n,_,span.walk,out,bound⟩
+    exact ⟨n,_,walk_span span,out,bound⟩
   backward := by
     rintro a ⟨x,h⟩ n trace z ready path terminal
     obtain ⟨l,y,span,out,bound⟩ := runs ready
-    obtain ⟨j,count,rest⟩ := span.cut path terminal
-    exact ⟨f a,l,_,[],j,trace,⟨rfl,rfl⟩,out,span.walk,rest,count,rfl,bound⟩
+    obtain ⟨j,count,rest⟩ := cut_span span path terminal
+    exact ⟨f a,l,_,[],j,trace,⟨rfl,rfl⟩,out,walk_span span,rest,count,rfl,bound⟩
 
 end Vive.Compiler.Correspondence.Region.Reference

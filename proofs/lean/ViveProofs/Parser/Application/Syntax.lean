@@ -16,6 +16,8 @@ private def part := Rule.ref "frame-part"
 private def word := Rule.ref "frame-word"
 private def group := Rule.ref "frame-type-arguments"
 private def trailing := Rule.many (.literal "," ⋅ word)
+private def emptyCount := Rule.literal "[" ⋅ .literal "]"
+private def count := Rule.literal "[" ⋅ word ⋅ trailing ⋅ .literal "]"
 private def suffix (started : Bool) := (if started then Rule.many part else word) ⋅ trailing
 private def closer (marked : Bool) := if marked then Rule.token "" else Rule.literal ">"
 private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ closer marked
@@ -25,8 +27,9 @@ private def angled (marked : Bool) := Rule.literal "<" ⋅ suffix false ⋅ clos
 def argumentShapes (marked : Bool) : Rules := [
   ("frame-word", part ⋅ .many part),
   ("frame-part", .token "INT"), ("frame-part", .token "FLOAT"), ("frame-part", .token "CORE-NAME"),
-  ("frame-part", .literal "&"), ("frame-part", .literal "."), ("frame-part", .literal "-"),
-  ("frame-part", group), ("frame-type-arguments", angled marked)]
+  ("frame-part", .literal "&"), ("frame-part", emptyCount), ("frame-part", count),
+  ("frame-part", group), ("frame-type-arguments", angled marked)] ++
+  punctuation.map (fun symbol => ("frame-part",.literal symbol))
 
 structure ArgumentForms (g : Rules) : Prop where
   ordinary : Supplies g (argumentShapes false)
@@ -76,12 +79,35 @@ private theorem right {c : Mark} (ok : c.token.text = ">") : ReadsAs g marked (c
 
 private theorem atom (forms : Supplies g (argumentShapes marked)) (d : Data t) :
     ReadsAs g marked part [.raw t] := by
-  rcases d with name | num | fl | dot | minus
+  rcases d with name | num | fl | mark
   · exact forms _ _ (by simp [argumentShapes]) _ (classified (by decide) name)
   · exact forms _ _ (by simp [argumentShapes]) _ (classified (by decide) num)
   · exact forms _ _ (by simp [argumentShapes]) _ (classified (by decide) fl)
-  · exact forms _ _ (by simp [argumentShapes]) _ (symbol dot)
-  · exact forms _ _ (by simp [argumentShapes]) _ (symbol minus)
+  · exact forms "frame-part" (.literal t.text)
+      (List.mem_append_right _ (List.mem_map.mpr ⟨_,mark,rfl⟩)) _ (symbol rfl)
+
+private theorem atoms (forms : Supplies g (argumentShapes marked)) (data : ∀ t ∈ ws, Data t) :
+    ReadsAs g marked (.many part) (List.map Mark.raw ws) := by
+  induction ws with
+  | nil => exact .nil
+  | cons t ts ih =>
+    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp data
+    exact .more (atom forms head) (ih tail)
+
+private theorem bracketed {right : Token} (forms : Supplies g (argumentShapes marked)) (start : t.text = "[")
+    (data : ∀ v ∈ ws, Data v) (finish : right.text = "]") :
+    ReadsAs g marked part (.raw t :: List.map Mark.raw ws ++ [.raw right]) := by
+  cases ws with
+  | nil => exact forms _ emptyCount (by simp [argumentShapes]) _ (.seq (symbol start) (symbol finish))
+  | cons v vs =>
+    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp data
+    have width : ReadsAs g marked word (.raw v :: vs.map Mark.raw) :=
+      forms _ _ (by simp [argumentShapes]) _ (.seq (atom forms head) (atoms forms tail))
+    have end_ : ReadsAs g marked (trailing ⋅ .literal "]") [.raw right] :=
+      .seq (xs := []) .nil (symbol finish)
+    have body : ReadsAs g marked count ([.raw t] ++ (.raw v :: vs.map Mark.raw ++ [.raw right])) :=
+      .seq (symbol start) (.seq width end_)
+    exact forms _ count (by simp [argumentShapes]) _ body
 
 private theorem morePart (forms : Supplies g (argumentShapes marked))
     (p : ReadsAs g marked part xs) (h : ReadsAs g marked (suffix true) ys) :
@@ -120,6 +146,10 @@ private theorem extract (forms : Supplies g (argumentShapes marked)) (h : TrailP
   | atom piece next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
     exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,morePart forms (atom forms piece) parts,last,rest⟩
+  | dimension start data finish next =>
+    obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
+    refine ⟨_,_,_,?_,morePart forms (bracketed forms start data finish) parts,last,rest⟩
+    simp [eq,List.append_assoc]
   | comma sep next =>
     obtain ⟨xs,_,_,eq,parts,last,rest⟩ := extract forms next
     exact ⟨.raw _ :: xs,_,_,by rw [eq]; rfl,moreArgs sep parts,last,rest⟩

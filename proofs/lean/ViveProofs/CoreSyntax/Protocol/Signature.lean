@@ -1,11 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature.ResultTypes
 import Vive.Frontend.Capabilities
 import ViveProofs.CoreSyntax.Protocol.Grants
+import ViveProofs.Text.Split
 
 /-! Markers in a physical header and its result lists. Filling
     a bare result's type leaves its protocol markers intact. -/
 namespace ViveProofs.CoreSyntax.Protocol
-open Vive.Source (Signature Exit Field Formal)
+open Vive.Source (Signature Exit Field Formal splitFields)
 
 def signs := matching "@"
 
@@ -59,6 +61,36 @@ private theorem filled {s : Signature} (ws : List String) : signs (ws.map (fill 
   exact stable.map ws
 
 theorem exit_fields (s : Signature) (x : Exit) : signs (s.exitFields x) = outgoing s x := filled (x.tokens s.entry)
+
+private def fieldName (w : String) := (splitFields w ':').head!
+
+private theorem fieldName_typed (name ty : String) : fieldName (name ++ ":" ++ ty) = fieldName name := by
+  change ((name ++ ":" ++ ty).splitOn (String.singleton ':')).head! = (name.splitOn (String.singleton ':')).head!
+  rw [Text.splitOn_head,Text.splitOn_head]
+  apply congrArg String.mk
+  simp only [String.toList,String.data_append,List.append_assoc]
+  change ((name.data ++ ':' :: ty.data).takeWhile (· != ':')) = name.data.takeWhile (· != ':')
+  induction name.data with
+  | nil => simp
+  | cons c cs ih => by_cases same : c = ':' <;> simp [same,ih]
+
+/-- Adding type annotations to bare exit names preserves every return destination. -/
+theorem exit_names (s : Signature) (e : Exit) :
+    (s.exitFields e).map (fun w => (splitFields w ':').head!) =
+      (e.tokens s.entry).map (fun w => (splitFields w ':').head!) := by
+  change (s.exitFields e).map fieldName = (e.tokens s.entry).map fieldName
+  simp only [Signature.exitFields,List.map_map]
+  apply List.map_congr_left
+  intro w _
+  dsimp only [Function.comp_apply]
+  split
+  · rfl
+  split
+  · rename_i f _
+    cases f.type
+    · rfl
+    · exact fieldName_typed w _
+  · rfl
 
 def identities (fields : List Field) := fields.filterMap fun
   | .capability w => some w

@@ -154,21 +154,21 @@ private theorem complete {rows seen : List Row} (index : Indexed names seen)
 theorem succeeds : (∃ ps, Provider.collect rule items = .ok ps) ↔ Allowed rule items ∧ Coherent items :=
   ⟨fun ⟨_,ok⟩ => (issued ok).compatible,fun ⟨a,b⟩ => complete Indexed.empty a b (fun _ h => h) (by simp)⟩
 
-private theorem check_eq (l : Lowering) (sym : String) :
-    checkForeignSymbols l sym = (providerCalls l.graph >>= fun calls =>
-      Provider.collect (l.providerRule sym).check (calls ++ l.layout.storageProviders)) := by
+private theorem check_eq (l : Lowering) (sym : String) (runtime : Bool) :
+    checkForeignSymbols l sym runtime = (providerCalls l.graph >>= fun calls =>
+      Provider.collect (l.providerRule sym runtime).check (calls ++ l.layout.storageProviders)) := by
   unfold checkForeignSymbols
   congr 1
   funext calls
   cases calls ++ l.layout.storageProviders <;> rfl
 
-theorem checked (h : checkForeignSymbols l sym = .ok ps) :
-    ∃ calls, providerCalls l.graph = .ok calls ∧ Catalog (l.providerRule sym).check (calls ++ l.layout.storageProviders) ps := by
+theorem checked (h : checkForeignSymbols l sym runtime = .ok ps) :
+    ∃ calls, providerCalls l.graph = .ok calls ∧ Catalog (l.providerRule sym runtime).check (calls ++ l.layout.storageProviders) ps := by
   rw [check_eq] at h
   obtain ⟨cs,listed,ok⟩ := Result.bind_ok h
   exact ⟨cs,listed,issued ok⟩
 
-theorem available {l : Lowering} (h : (l.providerRule sym).check name shape = .ok ()) :
+theorem available {l : Lowering} (h : (l.providerRule sym runtime).check name shape = .ok ()) :
     name ≠ sym ∧ name ∉ l.layout.typeNames := by
   unfold ProviderRule.check Lowering.providerRule at h
   dsimp only at h
@@ -182,7 +182,9 @@ theorem available {l : Lowering} (h : (l.providerRule sym).check name shape = .o
   · cases h
   split at h
   · cases h
-  rename_i _ denied _ _ occupied
+  split at h
+  · cases h
+  rename_i _ denied _ _ _ occupied
   constructor
   · intro eq
     apply denied
@@ -193,9 +195,9 @@ theorem available {l : Lowering} (h : (l.providerRule sym).check name shape = .o
       simpa [Layout.typeIndex, Layout.typeIndex.runtime, Layout.typeNames, Std.HashSet.contains_ofList] using mem
     exact occupied found
 
-theorem checked_iff (l : Lowering) (sym : String) :
-    (∃ ps, checkForeignSymbols l sym = .ok ps) ↔
-    ∃ calls, providerCalls l.graph = .ok calls ∧ Allowed (l.providerRule sym).check (calls ++ l.layout.storageProviders) ∧
+theorem checked_iff (l : Lowering) (sym : String) (runtime : Bool) :
+    (∃ ps, checkForeignSymbols l sym runtime = .ok ps) ↔
+    ∃ calls, providerCalls l.graph = .ok calls ∧ Allowed (l.providerRule sym runtime).check (calls ++ l.layout.storageProviders) ∧
       Coherent (calls ++ l.layout.storageProviders) := by
   constructor
   · rintro ⟨_,hit⟩
@@ -205,7 +207,7 @@ theorem checked_iff (l : Lowering) (sym : String) :
     obtain ⟨ps,h⟩ := succeeds.mpr valid
     exact ⟨ps,by rw [check_eq,raw]; exact h⟩
 
-theorem selected_type (h : checkForeignSymbols l sym = .ok ps) (provider : (name,p) ∈ ps)
+theorem selected_type (h : checkForeignSymbols l sym runtime = .ok ps) (provider : (name,p) ∈ ps)
     (decl : t ∈ l.layout.types) : name ≠ l.layout.ctype t := by
   obtain ⟨_,_,c⟩ := checked h
   intro e
@@ -215,7 +217,7 @@ theorem selected_type (h : checkForeignSymbols l sym = .ok ps) (provider : (name
     contract. The issued prototypes are unique by name and clear of type names. -/
 theorem callable (ok : Native.prepareCallable g proc sym nested value policy options workspace binding host = .ok entry) :
     ∃ calls, providerCalls entry.lowering.graph = .ok calls ∧
-      Catalog (entry.lowering.providerRule sym).check (calls ++ entry.lowering.layout.storageProviders) entry.providers ∧
+      Catalog (entry.lowering.providerRule sym entry.runtime).check (calls ++ entry.lowering.layout.storageProviders) entry.providers ∧
       ∀ row ∈ entry.providers, row.1 ≠ sym ∧ row.1 ∉ entry.lowering.layout.typeNames := by
   obtain ⟨calls,listed,c⟩ := checked (Names.callable ok).2
   exact ⟨calls,listed,c,fun x hx => available (c.allowed x hx)⟩
