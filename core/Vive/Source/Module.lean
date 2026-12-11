@@ -155,7 +155,7 @@ private def Snapshot.checkProviders (s : Snapshot) (choices : Implementations) :
           let (_,_,front) ← IO.ofExcept (frameWithValues file text (some file))
           pure (front.map (·.graph))
     if let some graph := graph? then
-      if graph.frames.isEmpty || hasValueFunctions graph then
+      if graph.checksValues then
         let selected := (s.providerRoots file (graphImports graph).size).eraseDups
         let roots ← graph.selectProviders context.providers
         let requested ← roots.mapM fun path => do
