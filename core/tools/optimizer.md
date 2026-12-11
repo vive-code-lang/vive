@@ -266,13 +266,19 @@ A single native call can be shorter than the clock resolution. For a calibrated 
 
 ### Probe a Surface entry
 
-Use `--surface` to map a line in a value function or a framed procedure to checked Core instructions. The probe uses `core_entry` from the source map to run the exported procedure. `--expect` can expose a lowering error that affects both executors.
+Use `--line N` to map a line in a value function or a framed procedure to checked Core instructions. The probe uses `core_entry` from the source map to run the exported procedure. `--expect` can expose a lowering error that affects both executors.
 
 ```sh
-./dev probe --surface surface/tests/numeric/shifts/candidate.vive keep 2 \
+./dev probe surface/tests/numeric/shifts/candidate.vive keep 2 \
   --line 11 --assembly --expect '{"status":"ok","result":2}'
 ```
 
-The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path. Use `--core-library FILE` to supply a provider or `--calls shared` to investigate helper boundaries. With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the Surface probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
+The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--line`, `--assembly`, `--out-dir`, `--core-library` and `--calls` each request a mapped export. Use `--surface` alone to retain the same artifacts with default options. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path.
+
+If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` and any `diagnostic` it wrote to stderr. A completed comparison can still fail. Check `firstMismatch` and `firstDifference` alongside `reference` and `native`.
+
+Use `--core-library FILE` to supply a provider. For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
+
+With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
 Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. To rerun only the optimizer decisions on the checked fixture, use `./dev check optimizer --match Decisions.lean`. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).
