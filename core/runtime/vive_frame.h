@@ -4,20 +4,6 @@
 
 #include "vive_buffers.h"
 
-/* Exclusive caller-owned storage for snapshots whose checked owner header
-   stays fixed throughout the call. Zero initialization creates an empty workspace. */
-typedef struct {
-    uint64_t *data;
-    size_t capacity;
-    void (*release)(void *);
-} vv_word_workspace;
-
-static inline void vv_word_workspace_dispose(vv_word_workspace *workspace) {
-    if (workspace->release) workspace->release(workspace->data);
-    const vv_word_workspace empty = {NULL, 0, NULL};
-    *workspace = empty;
-}
-
 #ifndef __cplusplus
 #include "runtime.h"
 
