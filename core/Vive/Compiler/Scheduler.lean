@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Model.Scheduler
-import Vive.Compiler.Load
+import Vive.Model.Scheduler.Check
 import Vive.Frame.WordGraph
 
 namespace Vive.Compiler.Scheduler
