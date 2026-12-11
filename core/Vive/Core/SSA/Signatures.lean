@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.IR
 import Vive.Core.IR.ExitMasks
-import Vive.Analysis.Indexed
 
 /-! Convert procedure declarations to callee occupancy and ordered return
     slots. The graph itself stores these facts without source declarations. -/
@@ -36,10 +35,7 @@ def ExitSlots.read (slots : ExitSlots) : Core.Instr → List Nat
   | .ret true => slots.success.get | .ret false => slots.refusal.get | _ => []
 
 def ExitSlots.ofDecl (d : Proc) : ExitSlots :=
-  let onExit := fun ok => Thunk.mk fun _ =>
-    d.withExitMask ok d.args.length fun kept =>
-      Analysis.Indexed.filterMap d.args fun i s => if kept s.name then some i else none
-  ⟨onExit true,onExit false⟩
+  ⟨Thunk.mk fun _ => d.exitSlots true, Thunk.mk fun _ => d.exitSlots false⟩
 
 abbrev Builder.returned (d : Proc) : Core.Instr → List Nat := (ExitSlots.ofDecl d).read
 
