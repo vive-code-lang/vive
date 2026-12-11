@@ -13,6 +13,18 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_imported_value_helpers_preserve_local_frame_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root.vive"
+            (root.parent / "helpers.vive").write_text(
+                "module helpers; pub identity(b:Bool)->Bool { return b; }")
+            root.write_text("module root; import helpers;\n"
+                            "pub fn surface_link_0(val n:word)->value:word { value = 42; }\n"
+                            "pub run(flag:Bool)->Bool { return helpers.identity(flag); }")
+            for entry, value in [("run", 1), ("surface_link_0", 42)]:
+                outcome = request("run", path=root, entry=entry, inputs=[1])["observation"]
+                self.assertEqual((outcome["status"], outcome["value"]), ("ok", value))
+
     def test_concise_body_returns_the_selected_imported_outcome(self):
         source = """module entry;
         import units as u;

@@ -125,6 +125,9 @@ The default name and generated helpers cannot overlap public procedures imported
 into the unit. A saved interface reserves each public name even if Surface
 cannot read its signature. You can still select another procedure.
 
+In a mixed source file, generated value helpers also avoid every local
+`fn` and `proc` name, including declarations the value entry never calls.
+
 Fixed-input execution generates `main`. If an imported provider already exports
 `main`, rename that procedure or declare it `private` in the provider.
 

@@ -87,10 +87,10 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     let name := f.decl.name.text
     let mut symbol := name
     if !Identifier.valid name || occupied.contains name then
-      repeat
-        symbol := s!"surface_local_{serial}"
-        serial := serial+1
-        unless occupied.contains symbol || functions.contains symbol do break
+      let (i,fresh) := NameSupply.first (fun n => occupied.contains n || functions.contains n)
+        "surface_local_" serial
+      symbol := fresh
+      serial := i+1
     occupied := occupied.insert symbol
     symbols := symbols.insert name symbol
     layouts := layouts.insert name (defaultLayout p.checked.types f symbol true)
