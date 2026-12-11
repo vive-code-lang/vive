@@ -10,7 +10,8 @@ local infixr:60 " ⋅ " => Rule.seq
 
 namespace MethodRules
 
-def signature := literal "in" ⋅ token "TYPED-SLOTS" ⋅ literal "ok" ⋅ token "LIVE-NAMES" ⋅
+def signature := Rule.alt (literal "in" ⋅ token "TYPED-SLOTS")
+  (literal "(" ⋅ token "GROUPED-SLOTS" ⋅ literal ")") ⋅ literal "ok" ⋅ token "LIVE-NAMES" ⋅
   literal "err" ⋅ token "LIVE-NAMES" ⋅ token "NL"
 
 def head := token "GENERIC-NAME" ⋅ Rule.optional (literal "cold") ⋅

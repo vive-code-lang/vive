@@ -16,6 +16,7 @@ def clauses : Grammar.Vocabulary (List String) where
   literal key xs := xs == [key]
   token kind xs := match kind with
     | "TYPED-SLOTS" => (Signature.items xs >>= Signature.fields).isOk
+    | "GROUPED-SLOTS" => (Signature.typedFields none xs).isOk
     | "LIVE-NAMES" => (Signature.exit xs).isOk
     | _ => match xs with
       | [w] => vocabulary.token kind w
@@ -36,24 +37,51 @@ theorem atom : Grouped g (.token kind) ws ↔ ∃ xs, ws = [xs] ∧ clauses.toke
   · intro h; cases h with | token ok => exact ⟨_,rfl,ok⟩
   · rintro ⟨_,rfl,h⟩; exact .token h
 
-theorem singleton (slots : kind ≠ "TYPED-SLOTS") (names : kind ≠ "LIVE-NAMES") :
+theorem singleton (slots : kind ≠ "TYPED-SLOTS") (names : kind ≠ "LIVE-NAMES")
+    (typed : kind ≠ "GROUPED-SLOTS") :
     clauses.token kind xs ↔ ∃ w, xs = [w] ∧ vocabulary.token kind w := by
   simp only [clauses]
   cases xs with
-  | nil => simp [slots,names]
-  | cons w rest => cases rest <;> simp [slots,names]
+  | nil => simp [slots,names,typed]
+  | cons w rest => cases rest <;> simp [slots,names,typed]
 
 theorem slots (raw : List String) : clauses.token "TYPED-SLOTS" raw ↔ ∃ xs, Slots raw xs := by
   change (Signature.items raw >>= Signature.fields).isOk ↔ _
   simp only [isOk_iff, Header.bind_iff, Header.items_iff, Header.fields_iff, Slots]
+
+theorem typed (raw : List String) :
+    clauses.token "GROUPED-SLOTS" raw ↔ ∃ fs, Header.TypedEntry none raw fs := by
+  change (Signature.typedFields none raw).isOk ↔ _
+  simp only [isOk_iff,Header.typedFields_iff]
 
 theorem live (raw : List String) : clauses.token "LIVE-NAMES" raw ↔ ∃ e, Header.ExitClause raw e := by
   change (Signature.exit raw).isOk ↔ _
   simp only [isOk_iff, Header.exit_iff]
 
 theorem name (xs : List String) : clauses.token "GENERIC-NAME" xs ↔ ∃ w, xs = [w] ∧ Generic w := by
-  rw [singleton (by decide) (by decide)]
+  rw [singleton (by decide) (by decide) (by decide)]
   simp only [genericWord]
+
+theorem choice : Grouped g (.seq (.alt a b) c) ws ↔
+    Grouped g (.seq a c) ws ∨ Grouped g (.seq b c) ws := by
+  constructor
+  · intro proof
+    cases proof with
+    | seq first rest => cases first with
+      | left h => exact .inl (.seq h rest)
+      | right h => exact .inr (.seq h rest)
+  · rintro (left | right)
+    · cases left with | seq head tail => exact .seq (.left head) tail
+    · cases right with | seq head tail => exact .seq (.right head) tail
+
+theorem reassoc : Grouped g (.seq (.seq a b) c) ws ↔ Grouped g (.seq a (.seq b c)) ws := by
+  constructor
+  · intro proof
+    cases proof with | seq first rest => cases first with
+      | seq x y => rw [List.append_assoc]; exact .seq x (.seq y rest)
+  · intro proof
+    cases proof with | seq first rest => cases rest with
+      | seq x y => rw [←List.append_assoc]; exact .seq (.seq first x) y
 
 theorem next : Grouped g (.seq (.token kind) right) (xs :: rest) ↔
     clauses.token kind xs ∧ Grouped g right rest := by

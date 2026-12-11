@@ -121,14 +121,17 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
   let words := d.header.words.set (d.header.words.idxOf kind + 1) name
   {d with header := {d.header with content := .text words}, procedure := d.procedure.map fun p => {p with name}}
 
+/-- Expanded physical spelling for API fingerprints and forwarding workers. -/
 def Declaration.frameWords (d : Declaration) : List String :=
-  match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
-  | "region" :: _ :: _ :: frame => (ForeignBinding.readCallback frame).2
-  | "c" :: _ :: frame | "vtable" :: _ :: frame =>
-    let (_,frame) := ForeignBinding.readCallback frame
-    let (_,frame) := ForeignBinding.readEffect frame
-    (ForeignBinding.readABI frame).2
-  | frame => frame
+  let raw := match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
+    | "region" :: _ :: _ :: frame => (ForeignBinding.readCallback frame).2
+    | "c" :: _ :: frame | "vtable" :: _ :: frame =>
+      let (_,frame) := ForeignBinding.readCallback frame
+      let (_,frame) := ForeignBinding.readEffect frame
+      (ForeignBinding.readABI frame).2
+    | frame => frame
+  let (flags,entry) := raw.span (fun w => w == "cold" || w == "deadlock_free")
+  if entry.head? == some "(" then flags ++ d.procedure.get!.frame.render else raw
 
 /-- Reconstruct the physical contract for a generated logical worker. The
     structured signature keeps logical modes and ordered results as well. -/

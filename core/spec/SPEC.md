@@ -103,7 +103,9 @@ entry-item = formal | frame-ref | capability ;
 signature-list = "-" | entry-item, { entry-item } ;
 exit-item = NAME, [ ":", TYPE ] | frame-ref | capability ;
 exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
-procedure = [ "private" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ], "in", signature-list,
+typed-slot-group = [ "val" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
+procedure = [ "private" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
+            ( "in", signature-list | "(", { typed-slot-group }, ")" ),
             "ok", exit-list, "err", exit-list, NL, { line }, "end", NL ;
 line = [ NAME, ":" ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
@@ -1063,7 +1065,23 @@ proc forward<T> in item:T output?:T ok output err -
 end
 ```
 
-Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All exit names must be unique and refer to arguments.
+A typed entry can use parentheses. Each group ends with a type.
+`proc divide(n d out?:word) ok = out err =` declares three word slots.
+Only `out` starts vacant. `=` keeps the live inputs on that exit, so
+success also publishes `out` and refusal leaves it vacant. A retained
+input can change value. Each exit name must be unique and refer to an
+argument.
+
+- `(val x y:word, low? high?:word)` passes both inputs by value and
+  reserves two results. The mode and type apply to the whole group.
+  The vacancy marker `?` belongs to one name. Groups are separated by
+  whitespace and may end in a comma. `()` is an empty entry.
+- With `in`, each annotation applies to one slot. `in x y:word`
+  starts `x` vacant and `y` live. `(x y:word)` starts both live.
+  Use `in` for untyped places, frame references and protocol grants.
+- Both spellings use the same `ok` and `err` clauses. The storage
+  grammar uses `GROUPED-SLOTS` for the sequence of typed groups in
+  parentheses. [Two byte-order results](examples/borrowed-fields.vive)
 
 Before the first instruction or label, declare scratch slots with `locals`.
 In `locals i j:word left right:owner`, the first two slots hold words and
@@ -1456,7 +1474,8 @@ vtable-member = NAME, { [ "edit" ], typed-slot } ;
 vtable-members = vtable-member, { "|", vtable-member } ;
 storage-vtable = [ "private" ], "record", NAME, "vtable", vtable-members, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
-storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
+storage-signature = ( "in", TYPED-SLOTS | "(", GROUPED-SLOTS, ")" ),
+                    "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
 storage-proc-header = [ "private" | "policy" ], "proc", storage-header ;
 storage-proc = storage-proc-header, storage-body, "end", NL ;
