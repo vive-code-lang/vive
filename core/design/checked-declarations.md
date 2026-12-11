@@ -218,6 +218,7 @@ whether the selected edits preserve the checked program.
 ## Check proof coverage
 
 Use `./dev coverage` to build and run the proof reader for the current checkout.
+Once built, run `./vive coverage FILE NAME` to reuse the reader without invoking Lake.
 If you call `core/.lake/build/bin/vive coverage` directly, build both tools with
 `./dev build vive viveCoverage` after changing the compiler. The separate reader
 keeps proof dependencies out of routine compiler and language server builds.
