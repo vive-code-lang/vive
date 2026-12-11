@@ -100,11 +100,11 @@ def lake_target(target):
     from scripts.lean_tools import module_name
     path = (ROOT / target).resolve()
     modules, trees = lake_sources()
-    if path in modules:
-        _, base = modules[path]
+    owner = modules.get(path) or next((trees[p] for p in path.parents if p in trees), None)
+    if owner:
+        _, base = owner
     else:
-        base = next((source for tree, (_, source) in trees.items() if path.is_relative_to(tree)),
-                    PROOFS if path.is_relative_to(PROOFS) else CORE)
+        base = PROOFS if path.is_relative_to(PROOFS) else CORE
     return '+' + module_name(path.relative_to(base))
 
 
