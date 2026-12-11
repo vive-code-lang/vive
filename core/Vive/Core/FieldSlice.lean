@@ -1,5 +1,5 @@
 import Vive.Core.CopyBytes.Fields
-import Vive.Core.Reference.Primitive.Eval
+import Vive.Core.CopyBytes.Access
 import Vive.Core.FieldSlice.Packing
 
 /-! Packed fields are storage representations of one machine word. -/
@@ -120,9 +120,7 @@ theorem load_region (get : readByteView slots src = .ok v) (atWord : readArg slo
         .ok ⟨true, slots.set! dst (some (.word (packLE (regionOctets v m off.toNat l)).toUInt64)), m⟩
       else .ok ⟨false, slots, m⟩ := by
   have roundtrip (x : UInt64) : x.toNat.toUInt64 = x := UInt64.ofNat_toNat
-  rw [pack_wordAt, roundtrip]
-  by_cases inside : off.toNat+l.bytes ≤ v.length <;>
-    simp [runOp, get, atWord, inside, bind, Except.bind, pure, Except.pure]
-  all_goals omega
+  rw [pack_wordAt, roundtrip, EqualFields.checked_load get atWord]
+  by_cases inside : off.toNat+l.bytes ≤ v.length <;> simp [inside]
 
 end Vive.Core.FieldSlice

@@ -28,11 +28,8 @@ theorem Probe.load (x : Probe) (view : readByteView slots source = .ok x.view)
     (idx : readArg slots arg = .ok x.index) :
     runOp x.policy slots x.mem (.byteLoad dst source arg .u8) =
       .ok ⟨x.readable, if x.readable then slots.set! dst (word x.prior) else slots, x.mem⟩ := by
-  by_cases h : x.index.toNat < x.view.length
-  · have room : ¬x.index.toNat + ByteLayout.u8.bytes > x.view.length := by change ¬ _ + 1 > _; omega
-    simp [runOp,view,idx,room,load_byte,bind,Except.bind,pure,Except.pure,readable,prior,h]
-  · have miss : x.index.toNat + ByteLayout.u8.bytes > x.view.length := by change _ + 1 > _; omega
-    simp [runOp,view,idx,miss,bind,Except.bind,pure,Except.pure,readable,h]
+  rw [EqualFields.checked_load view idx,load_byte]
+  rfl
 
 theorem Probe.store (x : Probe) (view : readByteView slots dst = .ok x.view)
     (idx : readArg slots arg = .ok x.index) (val : readArg slots src = .ok x.value) :

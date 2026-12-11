@@ -323,17 +323,18 @@ theorem step_of_reads {bounds : StoredWord.Plan p} {mask : Mask}
       by simp [runOp,project_length mask read,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case byteLoad dst src idx layout =>
     obtain ⟨v,get,more⟩ := Result.bind_ok run
-    obtain ⟨off,read,done⟩ := Result.bind_ok more
+    obtain ⟨off,read,_⟩ := Result.bind_ok more
     have eq : [(idx,Need.full)] = uses := by simpa [reads] using found
     subst uses
     have arg := project_read mask read
     rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
-    dsimp only at done
-    split at done <;> rename_i edge <;> cases done
-    · exact ⟨⟨false,project mask s,mem⟩,
-        by simp [runOp,project_view mask get,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,project_twice ..⟩
-    · exact ⟨⟨true,(project mask s).set! dst (some (.word (v.wordAt mem off.toNat layout))),mem⟩,
-        by simp [runOp,project_view mask get,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
+    rw [EqualFields.checked_load get read] at run
+    cases run
+    refine ⟨_,EqualFields.checked_load (project_view mask get) arg,rfl,rfl,?_⟩
+    dsimp only
+    split
+    · exact updated _ _ _ rfl
+    · exact project_twice ..
   case octetLoad dst src idx layout =>
     obtain ⟨view,get,more⟩ := Result.bind_ok run
     cases view <;> try cases more

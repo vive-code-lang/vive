@@ -5,12 +5,23 @@ import Vive.Core.Reference.Primitive.Eval
 namespace Vive.Core
 open Reference
 
+/-- A complete load replaces just its destination. A short load leaves
+    every slot in place. Neither outcome changes memory. -/
+theorem EqualFields.checked_load (descriptor : readByteView s source = .ok view) (cursor : readArg s idx = .ok i) :
+    let ok := decide (i.toNat + layout.bytes ≤ view.length)
+    runOp policy s m (.byteLoad dst source idx layout) =
+      .ok ⟨ok,if ok then s.set! dst (some (.word (view.wordAt m i.toNat layout))) else s,m⟩ := by
+  by_cases fits : i.toNat + layout.bytes ≤ view.length
+  · simp [runOp,descriptor,cursor,fits,Nat.not_lt.mpr fits,bind,pure,Except.bind,Except.pure]
+  · simp [runOp,descriptor,cursor,fits,Nat.lt_of_not_ge fits,bind,pure,Except.bind,Except.pure]
+
 /-- A certified complete read advances without a refusal or memory change. -/
 theorem EqualFields.run_field (descriptor : readByteView s source = .ok view) (cursor : readArg s idx = .ok i)
     (fits : i.toNat + layout.bytes ≤ view.length) :
     runOp policy s m (.byteLoad dst source idx layout) =
       .ok ⟨true,s.set! dst (some (.word (view.wordAt m i.toNat layout))),m⟩ := by
-  simp [runOp,descriptor,cursor,Nat.not_lt.mpr fits,bind,pure,Except.bind,Except.pure]
+  rw [EqualFields.checked_load descriptor cursor]
+  simp only [decide_eq_true fits,↓reduceIte]
 
 namespace RepeatedStores
 
