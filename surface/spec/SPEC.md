@@ -1653,7 +1653,7 @@ In a logical body `drop(x, y)` and `drop x, y` perform the same ordered disposal
 
 ### Share named integer codes
 
-A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. The standalone `=` ends the header. It MUST be followed by at least one member on the same row. The following row starts a new declaration. The compiler admits and exports the same code family as the corresponding block with `end`.
+A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. When a member follows the standalone `=` on the header row, the enumeration ends on that row. If `=` ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, `import Blue as Sky` in the list declares four members. These forms admit and export the same family as the corresponding block with `end`.
 
 <a id="s-frame-003"></a>
 **S-FRAME-003 - Named integer codes.** A `codes` declaration assigns a word to each member. By default the values start at zero and increase by one. The following logical procedure returns 2.
