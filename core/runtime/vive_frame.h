@@ -2,7 +2,7 @@
 #ifndef VIVE_FRAME_H
 #define VIVE_FRAME_H
 
-#include "vive_core.h"
+#include "vive_buffers.h"
 
 /* Exclusive caller-owned storage for snapshots whose checked owner header
    stays fixed throughout the call. Zero initialization creates an empty workspace. */

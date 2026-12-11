@@ -267,7 +267,7 @@ def renderUnit (recipe : Recipe) (graph : Checked) (l : Native.Lowering)
   let root := recipe.root
   let symbol := recipe.symbol
   let routed ← recipe.workerContexts l protect
-  let mut decls := [Native.exportHeader l.fpEnvironment]
+  let mut decls := [l.layout.exportHeader l.fpEnvironment]
   let cleanup := recipe.host && symbol.startsWith StorageProvider.cleanupPrefix
   let cleanupFP := cleanup && (l.entryFP || (recipe.flags.testBit 4 && !symbol.startsWith StorageProvider.effectPrefix))
   if protect || cleanupFP then decls := decls ++ ["#include \"ieee_control.h\""]
