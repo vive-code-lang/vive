@@ -22,12 +22,11 @@ open Frame.Order (Actual Reached Projected)
 def ReturnSite.Verified (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc) : Prop :=
   ∀ row, site.tuple? = some row → row.result.Verified s q
 
-def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc)
-    (checks : Frame.Lifetime.Checks s q) : Result (PLift (site.Verified s q)) := do
+def ReturnSite.verify (site : ReturnSite) (checks : Frame.Lifetime.Checks s q) : Result (PLift (site.Verified s q)) := do
   match h : site.tuple? with
   | none => return ⟨by simp [Verified,h]⟩
   | some row =>
-    let valid ← row.result.verify s q checks
+    let valid ← row.result.verify checks
     return ⟨by simpa [Verified,h] using valid.down⟩
 
 /-- A top-level result list belongs to its original logical header.
@@ -150,15 +149,13 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
   | .error e => throw e
   | .ok plan =>
     let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
-    let ⟨body,positions,checks⟩ : (x : Body src ctx g q) ×
-        Frame.Order.Positions (Frame.Expansion.source x) q × Frame.Lifetime.Checks (Frame.Expansion.source x) q := by
-      unfold Body
+    let ⟨body,positions,checks⟩ : Frame.CheckedCommands (script src ctx.linked q.decl.name q.decl.origin) ctx g q := by
       rw [script_eq read]
       rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let source := Frame.Expansion.source body
     let sites := Indexed.Sites.ofPositions positions checks
-    let exits ← Certification.all (fun x => x.verify source q sites.checks) plan.exits.toList
+    let exits ← Certification.all (fun x => x.verify checks) plan.exits.toList
     let invocations ← InvocationPlan.all src sites plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList
     let lookup ← Indexed.Cells.all sites plan.lookups.toList
@@ -170,7 +167,7 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let callbacks ← EditCall.all src sites plan.editors.toList
     let repeats ← Repeat.all sites plan.repeats.toList
     let stores ← Indexed.all sites plan.stores.toList
-    let windows ← Windows.all src sites.checks plan.windows.toList
+    let windows ← Windows.all src checks plan.windows.toList
     let tests ← Condition.all source plan.conditions.toList
     let members ← Collection.all source q plan.members.toList
     if well : plan.Declared src ∧ plan.Signatures src then
