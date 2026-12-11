@@ -16,16 +16,16 @@ namespace Vive.C.Service.Body.Scheduling
 open Runtime.Service (RunOptions)
 variable (defs : Definitions) (cfg : RunOptions) (started : Starts) (goal : Goal)
 
-def inspect (s : State) : Option (List State) :=
-  if goal.always s then do
-    let xs ← expand defs cfg started s
-    if xs.isEmpty && !goal.finish s then none else some xs
+def Node.inspect (node : Node) : Option (List State) :=
+  if goal.always node.state then do
+    let xs ← node.expand cfg
+    if xs.isEmpty && !goal.finish node.state then none else some xs
   else none
 
-def layer : List State → Option (List State)
+def layer : List Node → Option (List State)
   | [] => some []
-  | s::rest => do
-    let moves ← inspect defs cfg started goal s
+  | node::rest => do
+    let moves ← node.inspect cfg goal
     let more ← layer rest
     return moves ++ more
 
@@ -45,16 +45,16 @@ def search : Nat → List State → Option Nat
   | _,[] => some 0
   | 0,_ => none
   | k+1,states => do
-    let next ← layer defs cfg started goal states
+    let next ← layer cfg goal (states.map (Node.ofState defs started))
     let cost ← search k (unique next)
     return breadth states + cost
 
 variable {defs cfg started goal}
 
-theorem checked (ok : inspect defs cfg started goal s = some xs)
+theorem checked (ok : (Node.ofState defs started s).inspect cfg goal = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :
     Resolves defs cfg started goal (s.1.width+k) s := by
-  unfold inspect at ok
+  unfold Node.inspect at ok
   split at ok <;> try contradiction
   rename_i safe
   obtain ⟨children,found,guarded⟩ := Option.bind_eq_some.mp ok
@@ -67,7 +67,7 @@ theorem checked (ok : inspect defs cfg started goal s = some xs)
     obtain ⟨valid,which⟩ := expansion found
     exact .work safe valid ⟨t,(which _).mp (by simp)⟩ (fun y h => next y ((which y).mpr h))
 
-theorem layer_ok (ok : layer defs cfg started goal states = some xs)
+theorem layer_ok {states : List State} (ok : layer cfg goal (states.map (Node.ofState defs started)) = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :
     ∀ s ∈ states, Resolves defs cfg started goal (s.1.width+k) s := by
   induction states generalizing xs with
