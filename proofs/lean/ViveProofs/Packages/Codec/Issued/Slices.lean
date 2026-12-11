@@ -10,17 +10,9 @@ open Check (WorkerOrigin)
 
 private def Adapter (q : Proc) := q.nativeLeaf = none ∧ q.isPrivate = true
 
-set_option maxHeartbeats 1200000 in
 private theorem edit_regular (done : editWorker n sourceName name d kind = .ok (v,r)) : Adapter v := by
-  simp only [editWorker,pure_bind] at done
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  rename_i allowed
-  have leaf : d.nativeLeaf = none := by
-    have flags := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp allowed).1).1
-    simpa using flags
-  split at done <;> try contradiction
-  cases kind <;> cases done <;> exact ⟨leaf,rfl⟩
+  obtain ⟨_,_,_,leaf,rfl⟩ := edit_installed done
+  exact ⟨leaf,rfl⟩
 
 private theorem pass {c : Prop} [Decidable c] {next : Result α}
     (done : (if c then Except.error reason else next) = .ok v) : next = .ok v := by

@@ -29,11 +29,8 @@ private theorem retained (ok : Twins d) (plain : ¬d.locals.any (fun s => (eleme
   exact List.mem_map_of_mem (List.mem_append_right _ tail_)
 
 private theorem edit (done : editWorker n sourceName name d kind = .ok (v,r)) : Initial true v := by
-  simp only [editWorker,pure_bind] at done
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  cases kind <;> cases done <;> exact Initial.plain rfl rfl
+  obtain ⟨_,_,_,_,rfl⟩ := edit_installed done
+  exact Initial.plain rfl rfl
 
 private theorem add (ok : Initial true d) (run : atSource site (ValueInputs.addGenerated d names) = .ok q) :
     Initial true q := by

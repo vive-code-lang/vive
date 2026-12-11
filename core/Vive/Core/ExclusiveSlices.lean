@@ -1,7 +1,6 @@
 import Vive.Core.SourceScope
 import Vive.Core.Aliases
-import Vive.Core.ExclusiveSlices.Lines
-import Vive.Core.IR.ResidentCall
+import Vive.Core.ExclusiveSlices.Resident
 import Vive.Core.BufferRepeat
 import Vive.Core.ValueInputs
 
@@ -11,13 +10,7 @@ import Vive.Core.ValueInputs
     the backing, and ordinary call return/refusal restores the single owner. -/
 namespace Vive.Core.ExclusiveSlices
 
-private def slot (name : String) (ty : Ty) : Slot := {name,ty,live := true}
 private def loc (d : Proc) (words : List String) : Line := {location := d.location, content := .text words}
-
-/-- Generated adapters already know the complete operand list and
-    exits. Keep them separate even for formals named `with` or `else`. -/
-def wrapperCall (d : Proc) (target : String) (args : List String) (edge : Check.Continuation) : Line :=
-  {location := d.location, content := .invoke ⟨target,⟨some args,[]⟩,edge⟩, resolvedCall := some (d.params.map Ty.var)}
 
 private def childWorker (name operation : String) (args locals : List Slot)
     (steps : Array (List String)) : Proc :=
@@ -28,16 +21,16 @@ private def childWorker (name operation : String) (args locals : List Slot)
    location := site,origin := "<mutslice>",isPrivate := true,childWindows := [⟨1,2⟩]}
 
 private def childArgs : List Slot :=
-  [slot "root" (.buf (.var "T")), slot "first" .word, slot "count" .word]
+  [liveSlot "root" (.buf (.var "T")), liveSlot "first" .word, liveSlot "count" .word]
 
 private def exchange (name : String) : Proc :=
-  childWorker name "exchange" (childArgs ++ [slot "i" .word, slot "item" (.var "T")])
+  childWorker name "exchange" (childArgs ++ [liveSlot "i" .word, liveSlot "item" (.var "T")])
     [{name := "pos", ty := .word}]
     #[["lt","i","count","else","refused"],["add","pos","first","i"],
       ["buffer.exchange","root","pos","item","else","refused"],["return","ok"],["return","err"]]
 
 private def swap (name : String) : Proc :=
-  childWorker name "swap" (childArgs ++ [slot "i" .word, slot "j" .word])
+  childWorker name "swap" (childArgs ++ [liveSlot "i" .word, liveSlot "j" .word])
     [{name := "left", ty := .word}, {name := "right", ty := .word}]
     #[["lt","i","count","else","refused"],["lt","j","count","else","refused"],
       ["add","left","first","i"],["add","right","first","j"],
@@ -54,129 +47,6 @@ private partial def freshPrefix (procs : List Proc) (n := 0) : String :=
     occurs d.name || d.slots.any (fun s => occurs s.name) || d.labels.any (fun label => occurs label.1) ||
       d.body.any (fun ln => ln.words.any occurs)
   if used then freshPrefix procs (n+1) else stem
-
-/-- Lower a checked resident signature to its storage-specific transfers. -/
-private def residentWorker (n : Names) (sourceName name : String) (d : Proc)
-    (kind : EditOwner) (item : Slot) (extra : List Slot) : Proc × Option ResidentCall := Id.run do
-  let owner := match kind with
-    | .array count | .ownedArray count => [slot n.root (.array count item.ty)]
-    | .buffer => [slot n.root (.buf item.ty)]
-    | .view => [slot n.root (.view true item.ty)]
-    | .slots => [slot n.root (.slots item.ty)]
-    | .cell => [slot n.root (.cell item.ty)]
-    | .child => [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
-  let fixed := owner ++ [slot n.cut .word]
-  let args := fixed ++ extra
-  let success := Std.HashSet.ofList d.yes
-  let refused := Std.HashSet.ofList d.no
-  let cur := n.root ++ "_cursor"
-  let pos := n.root ++ "_position"
-  let invoke := wrapperCall d sourceName (item.name :: extra.map (·.name)) (.branch "keep_yes" "keep_no")
-  -- The original callback has no children and remains independently checked.
-  -- Its exact first actual is the moved resident on both call continuations;
-  -- discharge only that request here, never requests on ordinary extra inputs.
-  let wrapperInputs := {d with requiredReadOnly := d.requiredReadOnly.filter (· != 0)}
-  let requiredReadOnly := wrapperInputs.requiredReadOnlyFor args
-  let worker : Proc := {d with
-    name, args, requiredReadOnly, locals := [{item with live := false}],
-    yes := fixed.map (·.name) ++ (extra.filter fun s => success.contains s.name).map (·.name),
-    no := fixed.map (·.name) ++ (extra.filter fun s => refused.contains s.name).map (·.name), isPrivate := true,
-    tabulate := none, byteMap := none, valueInputs := [], stagedResults := []}
-  let resident : ResidentCall := {
-    target := sourceName, root := 0, window := if kind == .child then some (1,2) else none, index := owner.length
-    stateArgs := List.range' (owner.length+1) extra.length }
-  -- Before dispatch, the editor owns every supplied input. Match the
-  -- handler's refusal mask by disposing the same missing inputs once.
-  let settle := (extra.reverse.filterMap fun s =>
-    if s.live && !refused.contains s.name then some (loc d ["drop",s.name]) else none).toArray
-  let fail := loc d ["return","err"]
-  let early := settle.push fail
-  let failed := if settle.isEmpty then #[] else #[fail]
-  -- Before dispatch, a parked owner must be restored before disposing inputs.
-  -- Share the handler's close exactly when both exits have the same custody.
-  let restore (pc : Nat) (label : String) (close : String → Line) :=
-    if settle.isEmpty then (label, [(n.refusal,pc)], early)
-    else ("restore", [("restore",pc+1),(n.refusal,pc+2)], #[fail,close "restore"] ++ early)
-  if let .ownedArray count := kind then
-    -- Park the prefix and keep the final resident outside it. For an
-    -- interior edit exchange that item with the selected one, returning
-    -- each to its original position on both ordinary callback exits.
-    let select := fun label => loc d ["prefix.exchange",cur,n.cut,item.name,"else",label]
-    let put := fun label => loc d ["prefix.put",cur,item.name,"else",label]
-    let close := fun label => loc d ["array.close",n.root,cur,"else",label]
-    let (preflight,labels,tail) := restore 12 "close_no" close
-    return ({worker with
-      locals := {name := cur, ty := .arrayPrefix count item.ty} :: worker.locals,
-      labels := [("invoke",4),("keep_yes",5),("put_yes",6),("close_yes",7),
-                 ("keep_no",9),("put_no",10),("close_no",11)] ++ labels,
-      body := #[loc d ["lt",n.cut,toString count,"else",n.refusal], loc d ["array.open",cur,n.root],
-        loc d ["prefix.take",cur,item.name,"else",preflight], select "invoke", invoke,
-        select "put_yes", put "put_yes", close "close_yes", loc d ["return","ok"],
-        select "put_no", put "put_no", close "close_no"] ++ tail}, some resident)
-  if kind == .view || (kind matches .array _) then
-    -- The root and index stay parked while the callback edits the element.
-    -- Byte-backed views validate the snapshot and preserve padding on write.
-    -- An array exchanges the edited value back and forgets the displaced copy.
-    let view := kind matches .view
-    let loan := n.root ++ "_item"
-    let get := if view then #[loc d ["view.read",item.name,n.root,n.cut,"else",n.refusal]]
-      else #[loc d ["array.get",loan,n.root,n.cut,"else",n.refusal],
-        loc d ["dup",item.name,loan], loc d ["drop",loan]]
-    let write := if view then "view.write" else "array.exchange"
-    let put := fun dest => loc d [write,n.root,n.cut,item.name,"else",dest]
-    let discard := loc d [if view then "drop" else "clear",item.name]
-    return ({worker with
-      locals := if view then worker.locals else {name := loan, ty := .ref item.ty} :: worker.locals,
-      labels := [("keep_yes",get.size+1),("keep_no",get.size+4),(n.refusal,get.size+6+failed.size)],
-      body := get ++ #[invoke,
-        put "keep_yes", discard, loc d ["return","ok"], put "keep_no", discard] ++ failed ++ early},
-      if view then none else some resident)
-  if kind == .cell then
-    -- The singleton's allocation stays owned even while the handler owns its
-    -- item. Putting the item back restores length one on either ordinary exit.
-    let put := fun label => loc d ["buffer.put",cur,item.name,"else",label]
-    let finish := fun label => loc d ["cell.from_buffer",n.root,cur,"else",label]
-    let (preflight,labels,tail) := restore 9 "finish_no" finish
-    return ({worker with
-      locals := {name := cur, ty := .buf item.ty} :: worker.locals,
-      labels := [("keep_yes",4),("finish_yes",5),("keep_no",7),("finish_no",8)] ++ labels,
-      body := #[loc d ["lt",n.cut,"1","else",n.refusal], loc d ["buffer.from_cell",cur,n.root],
-        loc d ["buffer.take",cur,item.name,"else",preflight], invoke,
-        put "keep_yes", finish "finish_yes", loc d ["return","ok"],
-        put "keep_no", finish "finish_no"] ++ tail},some resident)
-  if kind == .slots then
-    -- The callback cannot access the owner or index. After a successful
-    -- take the same position is vacant, so both restoring puts succeed.
-    let put := fun dest => loc d ["slots.put",n.root,n.cut,item.name,"else",dest]
-    return ({worker with
-      labels := [("keep_yes",2),("keep_no",4),(n.refusal,5+failed.size)],
-      body := #[loc d ["slots.take",n.root,n.cut,item.name,"else",n.refusal], invoke,
-        put "keep_yes", loc d ["return","ok"], put "keep_no"] ++ failed ++ early},some resident)
-  -- A cursor parks a dense buffer while the handler owns its selected item.
-  let (bounds,address) := if kind == .buffer then
-    (#[loc d ["buffer.len",pos,n.root], loc d ["lt",n.cut,pos,"else",n.refusal]],n.cut)
-    else (#[loc d ["lt",n.cut,n.count,"else",n.refusal], loc d ["add",pos,n.first,n.cut]],pos)
-  return ({worker with
-    locals := {name := pos, ty := .word} :: {name := cur, ty := .compact item.ty} :: worker.locals,
-    childWindows := if kind == .child then [⟨1,2⟩] else [],
-    labels := [("keep_yes",5),("close_yes",6),("keep_no",8),("close_no",9),("restore",11),(n.refusal,12)],
-    body := bounds ++ #[loc d ["compact.open",cur,n.root,address,"else",n.refusal],
-      loc d ["compact.next",cur,item.name,"else","restore"], invoke,
-      loc d ["compact.keep",cur,item.name,"else","keep_yes"],
-      loc d ["compact.close",n.root,cur,"else","close_yes"], loc d ["return","ok"],
-      loc d ["compact.keep",cur,item.name,"else","keep_no"],
-      loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
-      loc d ["compact.close",n.root,cur,"else","restore"]] ++ early}, some resident)
-
-def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwner) : Result (Proc × Option ResidentCall) := do
-  let item :: extra := d.args | throw "edit.call requires a resident parameter"
-  unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
-    throw "edit.call requires an ordinary checked resident procedure"
-  let refusal := Std.HashSet.ofList d.no
-  unless item.live && d.yes.contains item.name && refusal.contains item.name &&
-      extra.all (fun a => a.live || !refusal.contains a.name) do
-    throw "edit.call must retain the resident on both exits and add no outputs on refusal"
-  return residentWorker n sourceName name d kind item extra
 
 /-- Adapter discovery checks instructions in declaration order. All failures
     belong to the source operation requesting the adapter. -/
@@ -258,8 +128,8 @@ private def rangeWrappers (d template : Proc) (n : Names) (name : String) (root 
   let e := n.first++"_e"
   let leftWidth := n.cut++"_width"
   let rightWidth := n.right++"_width"
-  let endpoints := [a,b,c,e].map fun key => slot key .word
-  let parent := [root,slot n.first .word,slot n.count .word] ++ endpoints
+  let endpoints := [a,b,c,e].map fun key => liveSlot key .word
+  let parent := [root,liveSlot n.first .word,liveSlot n.count .word] ++ endpoints
   let outer := root :: endpoints
   let pass := n.first++"_pass"
   let other := n.first++"_other"
@@ -319,8 +189,8 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
       unless element? right.ty == some t do throw (header "the children of one split must have the same element type")
       pure [⟨left.name,n.first,n.count,t⟩,⟨right.name,n.cut,n.right,t⟩]
     | _ => throw (header "a scoped callee takes one child or one pair of children"))
-  let root := slot n.root (.buf t)
-  let head := root :: spans.flatMap fun c => [slot c.first .word, slot c.count .word]
+  let root := liveSlot n.root (.buf t)
+  let head := root :: spans.flatMap fun c => [liveSlot c.first .word, liveSlot c.count .word]
   let outputs := fun (formals : List Slot) (xs : List String) =>
     formals.map (·.name) ++ xs.filter (fun name => !cs.any (·.name == name))
   let linked ← Check.atSource d.location (scope.resolve d.origin d.name)
@@ -339,7 +209,7 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
     pure (⟨first,count⟩ : ChildWindow)
   let worker := {worker with childWindows := windows}
   if cs.length == 1 then return ⟨worker, []⟩
-  let splitHead := [root,slot n.cut .word]
+  let splitHead := [root,liveSlot n.cut .word]
   let invoke := fun args => wrapperCall d name (args ++ ordinary.map (·.name)) (.otherwise n.refusal)
   let call := invoke [n.root,"0",n.cut,n.cut,n.right]
   let wrapper := {d with
@@ -353,7 +223,7 @@ def lowerProc (records : List Record) (scope : ProcedureScope) (ids : List (Stri
   let ranges := if pairs.ranges.contains linked.name then
     rangeWrappers d wrapper n name root ordinary outputs else []
   if !pairs.nestedSplits.contains linked.name then return ⟨worker, wrapper :: ranges⟩
-  let rangeHead := [root,slot n.first .word,slot n.count .word,slot n.cut .word]
+  let rangeHead := [root,liveSlot n.first .word,liveSlot n.count .word,liveSlot n.cut .word]
   let boundary := n.first++"_end"
   let reborrow := {wrapper with
     name := name++"_split_child", args := rangeHead++ordinary

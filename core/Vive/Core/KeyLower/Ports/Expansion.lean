@@ -60,11 +60,8 @@ theorem parallel (input : All p.procs) (done : parallelProviders p [] = .ok q) :
     exact Coherent.plain rfl
 
 private theorem edit (done : editWorker n sourceName name d kind = .ok (v,r)) : Coherent v := by
-  simp only [editWorker,pure_bind] at done
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  cases kind <;> cases done <;> exact Coherent.plain rfl
+  obtain ⟨_,_,_,_,rfl⟩ := edit_installed done
+  exact Coherent.plain rfl
 
 private theorem generated (h : ∀ spec, d.byteMap = some spec → d.floatFamily = false → False) (run : atSource site (ValueInputs.addGenerated d ns) = .ok q) : Coherent q := by
   obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok (of_mapError run)
