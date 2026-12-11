@@ -4,7 +4,8 @@ import Vive.Core.Check.Flow.Products
 import Vive.Core.Check.Flow.Unpack
 import Vive.Core.Check.Flow.Calls
 
-namespace Vive.Core.Check.Flow
+namespace Vive.Core.Check
+namespace Flow
 open Edits
 
 private theorem edits : Result.Ensures (Both c op s) (transfer c pc held s op) := by
@@ -21,7 +22,7 @@ private theorem edits : Result.Ensures (Both c op s) (transfer c pc held s op) :
     | exact call
     | contradiction
 
-/-- Both outcomes of the actual transfer preserve all untouched
+/-- Both outcomes preserve the width of the frame and its untouched
     slots. Every fresh partition belongs to a nominal place. -/
 theorem transfer_edits (run : transfer c pc held s op = .ok (a,b)) :
     Edited c op s a ∧ Edited c op s b := by
@@ -37,5 +38,12 @@ theorem Edited.placed (ok : Placed c s) (step : Edited c op s t) : Placed c t :=
   · rw [same]; exact ok i
   exact fresh.2
 
-end Vive.Core.Check.Flow
+end Flow
+
+theorem transfer_width (h : transfer scope pc held s op = .ok (yes,no)) :
+    yes.size = s.size ∧ no.size = s.size := by
+  obtain ⟨a,b⟩ := Flow.transfer_edits h
+  exact ⟨a.width,b.width⟩
+
+end Vive.Core.Check
 
