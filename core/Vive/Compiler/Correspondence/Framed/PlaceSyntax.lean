@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Phrases
-import Vive.Source.Signature
+import Vive.Source.Signature.Types
 
 /-! A place starts at a lexical binding and alternates field lists
     with subscripts. Rebuilding a parsed path recovers every selector,
