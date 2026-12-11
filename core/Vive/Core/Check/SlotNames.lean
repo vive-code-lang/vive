@@ -74,7 +74,26 @@ abbrev Table := Std.HashMap String Nat
 def add (xs : List (String × Nat)) (t : Table) :=
   xs.foldl (fun (t : Table) (x : String × Nat) => t.insertIfNew x.1 x.2) t
 
-def build (slots : Array Slot) : Table := add (slots.toList.map (·.name)).zipIdx {}
+@[inline] private def insertName (s : Table × Nat) (slot : Slot) :=
+  (s.1.insertIfNew slot.name s.2, s.2 + 1)
+
+/-- Add slots in source order, keeping the first occurrence of each name. -/
+private def addSlots (slots : Array Slot) (offset : Nat) (t : Table) :=
+  (slots.foldl insertName (t,offset)).1
+
+private theorem addSlots_eq (slots : Array Slot) (offset : Nat) (t : Table) :
+    addSlots slots offset t = add ((slots.toList.map (·.name)).zipIdx offset) t := by
+  have loop (xs : List Slot) (t : Table) (i : Nat) :
+      (xs.foldl insertName (t,i)).1 = add ((xs.map (·.name)).zipIdx i) t := by
+    induction xs generalizing t i with
+    | nil => rfl
+    | cons x xs ih =>
+      rw [List.foldl_cons,insertName,ih,List.map_cons,List.zipIdx_cons]
+      rfl
+  unfold addSlots
+  rw [←Array.foldl_toList,loop]
+
+def build (slots : Array Slot) : Table := addSlots slots 0 {}
 
 theorem first (xs : List (String × Nat)) (t : Table) (key : String) :
     (add xs t)[key]? = (t[key]? <|> xs.lookup key) := by
@@ -102,7 +121,7 @@ private theorem lookup (xs : List String) (i : Nat) (w : String) :
 /-- The table selects the first matching slot, including in a growing frame. -/
 theorem position (slots : Array Slot) (name : String) :
     (build slots)[name]? = slots.toList.findIdx? (·.name == name) := by
-  rw [build,first,lookup,List.findIdx?_map]
+  rw [build,addSlots_eq,first,lookup,List.findIdx?_map]
   simp [Function.comp_def]
 
 theorem index_eq (d : Proc) (name : String) :
@@ -120,11 +139,11 @@ def ofSlots (slots : Array Slot) : SlotNames slots := ⟨build slots, rfl⟩
 
 @[inline] def push (t : SlotNames slots) (s : Slot) : SlotNames (slots.push s) :=
   ⟨t.val.insertIfNew s.name slots.size, by
-    simp [t.property,build,add,List.zipIdx_append]⟩
+    simp [t.property,build,addSlots_eq,add,List.zipIdx_append]⟩
 
 @[inline] def append (t : SlotNames slots) (rest : Array Slot) : SlotNames (slots ++ rest) :=
-  ⟨add ((rest.toList.map (·.name)).zipIdx slots.size) t.val, by
-    simp [t.property,build,add,List.zipIdx_append]⟩
+  ⟨addSlots rest slots.size t.val, by
+    simp [t.property,build,addSlots_eq,add,List.zipIdx_append]⟩
 
 theorem projected_modify (xs : Array Slot) (i : Nat) (f : Slot → Slot) (proj : Slot → α)
     (keep : ∀ s, proj (f s) = proj s) :
@@ -137,7 +156,7 @@ theorem projected_modify (xs : Array Slot) (i : Nat) (f : Slot → Slot) (proj :
 
 def update (t : SlotNames slots) (i : Nat) (f : Slot → Slot) (keep : ∀ s, (f s).name = s.name) :
     SlotNames (slots.modify i f) :=
-  ⟨t.val, by simp only [t.property,build,projected_modify slots i f (·.name) keep]⟩
+  ⟨t.val, by simp only [t.property,build,addSlots_eq,projected_modify slots i f (·.name) keep]⟩
 
 end SlotNames
 end Vive.Core.Check
