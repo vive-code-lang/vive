@@ -293,18 +293,21 @@ private def scan (src : String) (requests : Bool)
   let mut info : Dimensions := {}
   let mut cursor : Cursor := {}
   let mut section_ := Rows.Section.declarations
-  let hidden := Comments.hidden src
+  let hidden := Thunk.mk fun _ => Comments.hidden src
   while live : cursor.byte < src.utf8ByteSize do
     let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl,{}⟩
     cursor := r.toRow.after
-    let (next,header) := section_.advance r.slice (hidden.contains r.number)
-    section_ := next
-    if header then
-      if (LocalNames.typeNamespace? r.slice).isSome then
-        info := {info with owned := LocalNames.owned src hidden}
-      if RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice then
-        info := {info with groups := info.groups.push r}
-      if Frame.variantHead r.slice then
+    let (next,header) := section_.advance r.slice
+    let owner := header && (LocalNames.typeNamespace? r.slice).isSome
+    let group := header &&
+      (RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice)
+    let variant := header && Frame.variantHead r.slice
+    -- Compute the file-wide comment mask only if this row can change the index or section.
+    if (next != section_ || owner || group || variant) && !hidden.get.contains r.number then
+      section_ := next
+      if owner then info := {info with owned := LocalNames.owned src hidden.get}
+      if group then info := {info with groups := info.groups.push r}
+      if variant then
         if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
         else info := {info with groups := info.groups.push r}
     if !requests then continue

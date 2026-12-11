@@ -202,11 +202,12 @@ inductive Section where
   | declarations
   | codes
   | procedure
+  deriving BEq
 
 /-- Classify one visible row and advance to the section containing the next.
     At the left margin, code names and procedure labels can spell directives. -/
-def Section.advance (s : Section) (row : Substring) (masked := false) : Section × Bool :=
-  if masked then (s,false) else match s with
+@[inline] def Section.advance (s : Section) (row : Substring) : Section × Bool :=
+  match s with
   | .codes => (if codeEnd row then .declarations else s,false)
   | .procedure => (if procedureRow true row then s else .declarations,false)
   | .declarations =>
@@ -217,7 +218,8 @@ def Section.advance (s : Section) (row : Substring) (masked := false) : Section 
 
 @[inline] def foldHeaders (source : String) (hidden : Std.HashSet Nat) (step : α → Row → α) (init : α) :=
   let visit := fun (state : Section × α) (row : Row) =>
-    let (next,header) := state.1.advance row.slice (hidden.contains row.number)
+    if hidden.contains row.number then state else
+    let (next,header) := state.1.advance row.slice
     (next, if header then step state.2 row else state.2)
   (foldl source visit {} (.declarations,init)).2
 

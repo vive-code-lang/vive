@@ -9,6 +9,7 @@ namespace Vive.Source
 namespace RowHead
 
 def after? (s : Substring) (key : String) : Option Substring := do
+  guard (key.isEmpty || s.front == key.front)
   let tail ← s.dropPrefix? key.toSubstring
   if !tail.isEmpty && tail.front.isWhitespace then some tail.trimLeft else none
 
