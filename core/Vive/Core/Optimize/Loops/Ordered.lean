@@ -1,86 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Ordered.Plan
 import Vive.Core.Optimize.Elision.Stream
-import Vive.Core.Optimize.Loops.Arithmetic
-import Vive.Core.Optimize.Loops.FieldRanges
 import Vive.Core.Optimize.EffectSummary
-import Vive.Core.Optimize.Loops.Elements
-import Vive.Core.Optimize.Loops.Bulk
-import Vive.Core.Optimize.Loops.Objects
-import Vive.Core.Optimize.Loops.Motion
 
+/-! Propose, check and select schedules for loops that preserve the scalar order. -/
 namespace Vive.Core.Loops.Ordered
-
-deriving instance DecidableEq for Span
-deriving instance BEq for Trip, Transfer, Destination, Bulk
-open Optimizer.Elision (Form)
-
-/-- All accesses in a monotone stream fit if the view has at least
-    `fixed + rate * limit` elements. The lowerer tests this by division. -/
-structure Window where
-  view : Nat
-  fixed : Nat
-  rate : Nat
-  deriving Inhabited
 
 private def Window.stream (view start slope step width : Nat) : Window :=
   ⟨view, start + width - step, slope + step⟩
 
 private def Window.union (a b : Window) : Window :=
   ⟨a.view, max a.fixed b.fixed, max a.rate b.rate⟩
-
-/-- The same external-entry guard covers every lap, including a prefix that
-    exits early. Word arithmetic can wrap only outside this fitted range. -/
-theorem Window.covers (w : Window) {start slope step width limit lap extent : Nat} (inside : lap < limit)
-    (fixed : start + width - step ≤ w.fixed) (rate : slope + step ≤ w.rate)
-    (fits : w.fixed ≤ extent ∧ (w.rate = 0 ∨ limit ≤ (extent-w.fixed)/w.rate)) :
-    start + slope*limit + step*lap + width ≤ extent := by
-  have upper : w.fixed + w.rate*limit ≤ extent := by
-    rcases fits with ⟨lo,zero | high⟩
-    · simp [zero,lo]
-    · by_cases z : w.rate = 0
-      · simp [z,lo]
-      · have h := (Nat.le_div_iff_mul_le (Nat.pos_of_ne_zero z)).mp high
-        rw [Nat.mul_comm] at h
-        omega
-  have next := Nat.mul_le_mul_left step (show lap + 1 ≤ limit by omega)
-  have slopes := Nat.mul_le_mul_right limit rate
-  simp only [Nat.add_mul] at slopes
-  simp only [Nat.mul_add,Nat.mul_one] at next
-  omega
-
-/-- A span based on the counter visits the absolute sample at the
-    header, so its first expression needs just the field offset. -/
-theorem Window.covers_counter (w : Window) {first lap step offset width limit extent : Nat}
-    (inside : first + lap < limit) (fixed : offset + width - step ≤ w.fixed) (rate : step ≤ w.rate)
-    (fits : w.fixed ≤ extent ∧ (w.rate = 0 ∨ limit ≤ (extent-w.fixed)/w.rate)) :
-    step * first + offset + step * lap + width ≤ extent := by
-  have h := w.covers (start := offset) (slope := 0) (width := width) (step := step) inside fixed (by simpa using rate) fits
-  simp only [Nat.mul_add,Nat.zero_mul,Nat.add_zero] at h
-  omega
-
-/-- This access takes one complete cell at the current loop coordinate. -/
-def counterCell (counter : Nat) (s : Span) : Bool :=
-  decide (s.base = .reg counter ∧ 0 < s.width ∧ s.scale = (s.width : Int) ∧
-    s.step = s.scale ∧ s.offset = 0)
-
-/-- Clipping the limit never moves the origin of a counter cell. -/
-theorem counterCell_bound (s : Span) {counter first lap stop extent : Nat}
-    (cell : counterCell counter s) (active : lap < stop - first)
-    (fits : stop ≤ extent / s.width) :
-    0 ≤ s.index first lap ∧ s.index first lap + s.width ≤ (extent : Int) := by
-  obtain ⟨_,_,scale,step,offset⟩ := of_decide_eq_true cell
-  have bound := Window.covers_counter ⟨s.view,0,s.width⟩ (first := first)
-    (lap := lap) (step := s.width) (width := s.width) (offset := 0) (limit := stop)
-    (extent := extent) (by omega) (by simp) (by simp) ⟨by simp, Or.inr fits⟩
-  simp only [Span.index,step,scale,offset,← Int.natCast_mul]
-  omega
-
-structure Preflight where
-  windows : Array Window := #[]
-  separate : Array Span := #[]
-  deriving Inhabited
-
-def Preflight.size (f : Preflight) := f.windows.size + f.separate.size
 
 private def window? (counter : Nat) (s : Span) (base : Option Linear) : Option Window := do
   guard (s.scale ≥ 0 && s.offset ≥ 0 && s.step ≥ 0)
@@ -112,19 +42,6 @@ private def preflight (defs : Definitions p) (r : Region) (trip : Trip) (spans :
     else result := {result with separate := result.separate.push s}
   return result
 
-/-- A scalar schedule retains all original operations and side exits. Its span
-    proofs apply only after the entry tests and this variant's word guards. -/
-structure Counted where
-  trip : Trip
-  spans : Array Span
-  fit : Preflight
-  guards : List (Nat × UInt64) := []
-  bulk : Option Bulk := none
-  motion : Motion.Plan := {}
-  arithmetic : Arithmetic.Plan := {}
-  fields : FieldRanges.Plan := {}
-  deriving Inhabited
-
 private def Window.includes (w part : Window) :=
   w.view == part.view && part.fixed ≤ w.fixed && part.rate ≤ w.rate &&
   w.fixed < UInt64.size && w.rate < UInt64.size
@@ -154,57 +71,26 @@ def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool :
     unless bulk? p r f c.trip c.spans == some {b with disjoint := false} do return false
   return true
 
-/-- Excluding the final iteration leaves this many elements of slack
-    at the entry. The gate contributes `fixed + rate * limit`. -/
-def Window.margin (w : Window) (t : Trip) (s : Span) : Form :=
-  let left := (Form.literal ((w.fixed : Int) + s.step - s.offset - s.width)).plus (.arg t.limit) (w.rate - s.step)
-  (left.plus (.term (.word t.counter)) s.step).plus (.arg s.base) (-s.scale)
-
-def Window.eligible (w : Window) (t : Trip) (s : Span) :=
-  decide (t.postTest = false ∧ t.phase = 0 ∧ t.step = 1 ∧ t.relation = .less ∧
-    w.view = s.view ∧ 0 ≤ s.scale ∧ 0 ≤ s.step ∧ 0 ≤ s.offset)
-
-abbrev members (r : Region) := Std.HashSet.ofList r.members.toList
-
-def Window.protects (p : CheckedProc) (r : Region) (t : Trip) (s : Span) (w : Window) :=
-  w.eligible t s && (Optimizer.Elision.verifyEntry p r.header (members r) [w.margin t s]).isSome
-
-def Preflight.protects (fit : Preflight) (p : CheckedProc) (r : Region) (t : Trip) (s : Span) :=
-  decide (s ∈ fit.separate.toList) || fit.windows.toList.any (Window.protects p r t s)
-
-/-- The bulk renderer moves the destination width on each lap. Both
-    addresses must belong to the preflight and traverse contiguous fields. -/
-def Bulk.coveredBy (spans : Array Span) (b : Bulk) : Bool :=
-  let covered := fun (s : Span) => decide (s ∈ spans.toList) && s.step.natAbs == b.destination.width &&
-    s.width == b.destination.width
-  (match b.destination with | .view d => covered d | .append _ => true) &&
-    (match b.transfer with | .copy src => covered src | .fill _ => true)
-
 private theorem Bulk.covered_backing (b : Bulk) :
     (b.withBackings origins header).coveredBy spans = b.coveredBy spans := by
   unfold withBackings
   dsimp only [Id.run,bind,pure,Id.instMonad]
   repeat' first | rfl | split
 
-def representable (s : Span) :=
-  s.scale.natAbs < UInt64.size && s.step.natAbs < UInt64.size && s.offset.natAbs < UInt64.size
-
-def Counted.parameters (c : Counted) :=
-  c.trip.step != 0 && c.trip.step.natAbs < UInt64.size && c.trip.phase.natAbs < UInt64.size &&
-    c.spans.toList.all representable
-
-structure Approved (p : CheckedProc) (r : Region) extends Counted where
-  requires : List CallFrame.Claim
-  projection : Optimizer.Elision.Stream.Certified p r.header (members r) trip guards spans.toList
-    (Optimizer.Elision.Stream.frame requires) arithmetic.facts.toList
-  coverage : spans.toList.all (fit.protects p r trip)
-  contiguous : bulk.all (Bulk.coveredBy spans)
-  literals : toCounted.parameters
-
-instance : CoeOut (Approved p r) Counted := ⟨Approved.toCounted⟩
-
-def Approved.supported (c : Approved p r) (local_ : Thunk CallFrame.Plan) :=
-  c.requires.all fun k => local_.get.contains k
+/-- Each field must have a separate gate or a window with a proved entry margin. -/
+private def Counted.coverage? (c : Counted) (p : CheckedProc) (r : Region) :
+    Option (PLift (∀ s ∈ c.spans.toList, c.fit.protects p r c.trip s)) :=
+  let covered := fun s => decide (s ∈ c.fit.separate.toList) || c.fit.windows.toList.any fun w =>
+    w.eligible c.trip s && (Optimizer.Elision.verifyEntry p r.header (members r) [w.margin c.trip s]).isSome
+  if all : c.spans.toList.all covered then some ⟨by
+    intro s member
+    rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp all s member) with own | merged
+    · exact .inl (of_decide_eq_true own)
+    · obtain ⟨w,used,ok⟩ := List.any_eq_true.mp merged
+      obtain ⟨eligible,entry⟩ := Bool.and_eq_true_iff.mp ok
+      obtain ⟨fact,_⟩ := Option.isSome_iff_exists.mp entry
+      exact .inr ⟨w,used,eligible,fact.down⟩⟩
+  else none
 
 /-- A merged gate may depend on an entry constant. If that constant
     cannot be proved, test the actual stream endpoints instead. -/
@@ -212,10 +98,7 @@ private def individual (p : CheckedProc) (r : Region) (c : Counted) (requires : 
     (ok : Optimizer.Elision.Stream.Certified p r.header (members r) c.trip c.guards c.spans.toList
       (Optimizer.Elision.Stream.frame requires) c.arithmetic.facts.toList)
     (contiguous : c.bulk.all (Bulk.coveredBy c.spans)) (literals : c.parameters) : Approved p r :=
-  ⟨{c with fit := {separate := c.spans}},requires,ok,by
-    apply List.all_eq_true.mpr
-    intro span member
-    exact Bool.or_eq_true_iff.mpr (.inl (decide_eq_true member)),contiguous,literals⟩
+  ⟨{c with fit := {separate := c.spans}},requires,ok,fun _ member => .inl member,contiguous,literals⟩
 
 /-- Retain only the concrete formals and outcomes that can carry one
     of the indexed descriptors to another instruction in this loop. -/
@@ -237,8 +120,8 @@ private def Counted.check? (p : CheckedProc) (r : Region) (c : Counted)
     let accept := fun (claims : List CallFrame.Claim) => do
       let ok ← Optimizer.Elision.Stream.validate p r.header (members r) c.trip c.guards c.spans.toList
         (Optimizer.Elision.Stream.frame claims) c.arithmetic.facts.toList
-      if covered : c.spans.toList.all (c.fit.protects p r c.trip) then
-        return Approved.mk c claims ok.down covered valid.1 valid.2
+      if let some covered := c.coverage? p r then
+        return Approved.mk c claims ok.down covered.down valid.1 valid.2
       return individual p r c claims ok.down valid.1 valid.2
     if let some raw := accept [] then return raw
     let claims := c.claims p r local_
@@ -259,23 +142,6 @@ def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted)
     if let some ready := retry (facts.filter fun _ f => f.kind == .high) then return ready
   retry {}
 
-structure Shared (p : CheckedProc) (r : Region) extends Approved p r where
-  single : Optimizer.Elision.Stream.singleEntry p r.header (members r)
-  covered : spans.toList.all (fun s => (members r).contains s.pc)
-
-instance : CoeOut (Shared p r) (Approved p r) := ⟨Shared.toApproved⟩
-
-inductive Plan (p : CheckedProc) where
-  | elements (region : Region) (map : Elements)
-  | objects (region : Region) (transfer : ObjectTransfer) (accepted : objectTransfer? p region.header = some transfer)
-  | counted (region : Region) (variants : Array (Approved p region))
-  | shared (region : Region) (preflight : Shared p region)
-  | motion (region : Region) (scratch : Motion.Plan)
-  deriving Inhabited
-
-def Plan.region : Plan p → Region
-  | .objects r _ _ | .elements r _ | .counted r _ | .motion r _ | .shared r _ => r
-
 def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Plan p) := do
   match plan with
   | .counted r candidates =>
@@ -286,18 +152,6 @@ def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Pla
     guard (c.validates defs.get r)
     return plan
   | _ => return plan
-
-def allAccesses (p : CheckedProc) (region : Region) (covered : Nat → Bool) : Bool :=
-  region.members.all fun pc => (Optimizer.Access.atInstr p.code[pc]!).isNone || covered pc
-
-/-- Does an unguarded variant hoist every unresolved indexed access? -/
-def Plan.coversAccesses (plan : Plan p) (proved : Nat → Bool) : Bool :=
-  match plan with
-  | .counted r variants => variants.any fun v => Id.run do
-    unless v.guards.isEmpty do return false
-    let sites := v.spans.foldl (fun (sites : Std.HashSet Nat) span => sites.insert span.pc) {}
-    return allAccesses p r fun pc => sites.contains pc || proved pc
-  | _ => false
 
 /-- An entry preflight can remove checks while retaining the original loop
     body. Keeping one call site lets the native compiler inline the same

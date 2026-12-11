@@ -236,7 +236,12 @@ shows that neither shortcut rules out a bound the verifier could justify
 at a reachable instruction. That result covers the two structural tests
 above. Sampling and search order can still miss a proof. To remove a check,
 the validator must still establish every required fact on every incoming
-edge in the [checked frame](../Vive/Core/Optimize/Elision/Flow.lean).
+edge. The [search](../Vive/Core/Optimize/Elision/Flow.lean) proposes a table of inequalities.
+The [checker](../Vive/Core/Optimize/Elision/Certificate.lean) tests the table against
+the [address effects](../Vive/Core/Optimize/Elision/Address.lean) and
+[instruction rules](../Vive/Core/Optimize/Elision/Rule.lean).
+The [reduction proof](../Vive/Core/Optimize/Elision/RuleProof.lean)
+justifies subtracting a rule from a required inequality.
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
 or [measure compilation](../bench/optimizer/README.md).
 
@@ -1228,7 +1233,7 @@ lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
 cells uses `stop <= len(view) / 4` even when the first cell seeds a
 reduction and the loop starts at cell one. A view of exactly `stop`
 cells then reaches the fitted loop. The bound also covers a field
-offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Loops/Ordered.lean)
+offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 
 An integer map can start at any index and visit consecutive cells of
 different widths. If each stream uses the same index, take the smallest
@@ -1267,6 +1272,9 @@ multiplying a 64-bit index by two discards its top bit. The
 [stream validator](../Vive/Core/Optimize/Elision/Stream.lean) checks a
 second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
+The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
+these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
+and the entry facts that justify each merged window.
 On each admitted lap, [`Approved.fitted_arithmetic`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 proves that the high word is zero (`highZero`) or that the sum is at
 least the base term (`aboveBase`) or the lap term (`aboveLap`). Every
