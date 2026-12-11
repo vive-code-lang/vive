@@ -738,96 +738,92 @@ one row. The scheduling check compares the actual worker actions and edges.
 | `protocolExecution` | For graphs with grants, protocol instructions, or joined work, every successful [Reference scheduler path](../Vive/Core/Reference/Interleaving/Authority/Path.lean) preserves the grants held by active tasks and saved callers. Replaying the selected protocol instructions with their actual inputs yields the same FIFO, publication, and transaction stores. |
 | `protocolProgress` | From fresh grants, every state reached by a successful Reference or hosted prefix has a selector tick that avoids an internal FIFO or publication wait. One full selector period covers every choice at that state. The [analysis](../Vive/Core/Reference/Interleaving/Waiting/Certificate.lean) checks the assembled graph and the actual nested calls and joins. When `sufficientTicks` is present, the [completion proof](../Vive/Core/Reference/Interleaving/Waiting/Network/Completion.lean) establishes a declared return by that scheduler budget from typed inputs. Provider responses depend on the environment. |
 | [`workerService`](../Vive/Compiler/Coverage/WorkerService.lean) | For a live worker tree of depth $d$, does the stock scheduler take a non-waiting turn within $2^d$ ticks? A conditional verdict lists the provider assumptions. A refutation identifies the stranded workers. The reader infers payload origins for [channel senders](../bench/concurrency/typed-wire/delegate_receiver.vive). Without a sender it checks the modeled interactions directly, so an unsupported verdict can identify an unknown handle or wait mode. |
+| [`serviceExecution`](../Vive/Compiler/Coverage/Service.lean) | For a service `main`, do the linked and prepared graphs give the same public Reference report or diagnostic for every launch? |
+| [`serviceWrapper`](../Vive/Compiler/Service/Wrapper/Verify.lean) | Does the emitted `main` call the worker and report its result with `VIVE_OBSERVE` enabled or disabled? |
+| [`serviceWorker`](../Vive/Compiler/Coverage/Service/Worker.lean) | Does the parsed C service reproduce the Reference outcome? Check which targets, schedules and creation outcomes the proof covers. |
 | `protocolRetirement` | With fresh grants at `main`, both exits checked and the fault classification verified, every reported stop retires the grants. A transaction or publication excludes explicit faults. The [custody proof](../../proofs/lean/ViveProofs/Protocols/Reference/Custody.lean) accounts for one live transaction owner or one receipt across parked callers and workers. The [request grammar](../Vive/Protocol/Completion.lean) requires reconciliation after an uncertain attempt and before a retry. When delivery succeeds but the acknowledgment is lost, the remaining operations are reconciliation and settlement as applied, interspersed with cancellation polls. This assumes definitive reconciliation. |
 | `workerSafety`, `isolation` | The [verdicts](../Vive/Compiler/Coverage/Policies.lean) decide whether every procedure reachable from a concrete root by calls or callbacks satisfies its [effect policy](../std/sync.md). The query analyzes the selected bodies in a module that also registers other methods. [Storage restrictions](../Vive/Core/CallEffects/Storage/Resolve.lean) follow nested type arguments and record fields to their provider. A [refuted static policy](../../proofs/lean/ViveProofs/Diagnostics/Policies.lean) carries the policy name and a path in `firstUnsupported.path`. Each hop records a feasible call PC or a declared callback. The final diagnostic identifies the offending worker, its source name, location and reason. An instruction issue includes its PC and source words. |
 | `progress`, `projectedProgress` | Whether any reachable state can consist entirely of disabled waits and unfinished joins. [Opt in](../std/sync.md#check-for-deadlock) with `deadlock_free`, or inspect a concrete entry using `--waits`. Unknown waits can prevent certification. |
 
-For a service `main`, `serviceExecution` compares the public Reference reports
-before and after preparing the native workers. [`serviceWrapper`](../Vive/Compiler/Service/Wrapper/Verify.lean)
-checks how the emitted `main` calls the worker and reports its result
-with `VIVE_OBSERVE` enabled or disabled. `serviceWorker` compares the
-Reference outcome with the parsed C worker. The [schedule and creation checks](../Vive/Compiler/Service/Worker/Orders.lean)
-use the same verified caller. The [target reader](../Vive/Compiler/Service/Worker/Targets.lean)
-also checks that caller under each preprocessing profile. Check `pendingProfiles` for
-launches still pending at the [100,000-tick budget](../Vive/Compiler/Service/Launch.lean).
-The [Reference](../Vive/Compiler/Service/Trace.lean)
-and [parsed C](../Vive/Compiler/Service/Worker/Stationary.lean) readers
-can finish a pending profile early when they prove every remaining tick
-preserves the entire state for every launch in that profile. Both a disabled
-wait and a jump to the current label can satisfy this test. The Reference
-scheduler still counts the jump as a non-waiting turn.
+For a [service entry](../examples/service.vive), read **`targetProfiles`**
+and **`launchProfiles`** separately. The [target reader](../Vive/Compiler/Service/Worker/Targets.lean)
+checks the caller and workers under 18 combinations of observation,
+optimization and word helpers. If only the observed portable target
+is proved, `targetProfiles` is 1, `targetFailure` explains the gap
+and only the label schedule is reported.
+The little-endian LP64 model assumes successful configuration and IEEE
+preflight. The C compiler, runtime helpers and OS are trusted.
 
-The [parsed worker reader](../Vive/Compiler/Service/Worker/Trace.lean)
-can also skip whole periods of a loop. It does so when the complete
-state recurs and every selector chooses the same effect at each step
-in the period. It runs the remaining ticks and proves that they give
-the same state as the full prefix for every launch represented here.
+In `serviceWorker`, `launchProfiles` counts representatives of the
+observed portable label execution. `faultProfiles` counts terminal
+faults (exit 2). `pendingProfiles` counts representatives still live after the
+[100,000-tick stock budget](../Vive/Compiler/Service/Launch.lean).
+A pending worker may be spinning. Use `--waits` to inspect deadlock.
 
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
-and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
-The readers split a profile only on the [options queried by an instruction](../Vive/Compiler/Service/Step.lean).
-A cancellation poll reads `--cancel`. Submission reads `--undelivered` and
-`--lost-ack`. Reconciliation uses the stored application count, so it
-needs no new host input. Sending and receiving query `--channel-io-error`.
-Closing an endpoint needs no I/O decision. `launchProfiles` counts the
-resulting representatives. Each stands for every launch with the same
-answers along that execution.
+and the parsed worker share [launch domains](../Vive/Compiler/Service/Scope.lean).
+Each representative covers launches with the same [answers along that path](../Vive/Compiler/Service/Step.lean).
+A cancellation poll reads `--cancel`, submission reads `--undelivered`
+and `--lost-ack`, and FIFO send and receive read `--channel-io-error`.
+Reconciliation and close need no new host input. All workers share
+one allocation flag and at most one `--deny BANK EPOCH` key.
+With `--allocation-fails`, changing the key creates no extra profiles.
+The [service tests](../../proofs/lean/checks/ServiceOrders.lean) rule out
+a FIFO race that would require two distinct denials after a successful allocation.
 
-The label and effect comparisons share a [decision tree](../Vive/Compiler/Service/Answers.lean)
-for the stock Reference order. The tree records each launch decision
-and the public response at each leaf. All native targets use the
-same tree. A check that already knows a decision
-visits only the matching branch. The [ordinary process status](../Vive/Compiler/Service/Worker/Status.lean)
-comes from the same observed report. Faults and pending workers remain
-distinct in both modes.
+**`workerSchedule`** describes whole-label turns. **`effectSchedule`**
+allows a switch at child activation, each prefix operation and the final
+transfer. Each reports the [common guarantee](../Vive/Compiler/Service/Worker/Guarantees.lean)
+across the proved targets with successful pthread creation.
 
-The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
-across all workers. With `--allocation-fails`, every bank is refused, so
-changing the denial key creates no extra profiles. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
-show how this rules out a FIFO race that would require two distinct
-denials after a successful allocation.
+| Value | What the schedule establishes |
+| --- | --- |
+| `stock` | The result agrees on the stock sequence of selectors (0, 1, 2, …). |
+| `any-selector` | Every selector gives the same result at the checked budget. |
+| `recurrent` | Every recurrent selector eventually reproduces each terminating source outcome. |
+| `all-orders` | Every finite return agrees with the source. If the source terminates, recurrent selection reaches its outcome and `promptTurns` or `effectPromptTurns` bounds prompt selection. If the source is pending, no order returns and recurrent selection reaches a stationary blocked state. |
 
-At a join, the [selector](../Vive/C/Service/Body/Scheduling/Selectors.lean)
-uses one bit to choose a child. If a sibling has finished or the launch
-fell back to serial execution, both bit values can select the same side.
-The search enumerates that side once. Every selector still has a
-representative with the same effect, route and parked peers.
+A [recurrent selector](../Vive/C/Service/Body/Scheduling/Fairness.lean)
+revisits every lane at every depth. A prompt selector visits each lane
+within $2^d$ turns at depth $d$.
+At each join, [one bit](../Vive/C/Service/Body/Scheduling/Selectors.lean)
+chooses a child. If a sibling has finished or execution is serial, both
+bit values can select the same side. The reader checks that side once.
 
-For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
-covers both success and refusal. When the reader rules out a fork on the
-next turn, it proves that both choices give the same transition and
-checks it once. At effect granularity, entering a queued child only
-binds its inputs and updates the bank reservation. At label granularity
-the child can also run its first transfer, which may be a fork.
-The [effect reader](../Vive/C/Service/Body/Scheduling/Shield.lean)
-checks sibling storage, publication and required launch failure against
-the same successor state.
-The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
-shares native turns across launches until a quiet worker needs a Reference
-response. At effect granularity, the [order and history checks](../Vive/Compiler/Service/Worker/Schedules/Verify.lean)
-also share the turns they both accept. Each [frontier node](../Vive/C/Service/Body/Scheduling/Choices.lean)
-records the selected lane and creation choice with its deferred effect.
-The [monitors](../Vive/C/Service/Body/Scheduling/Edges.lean) use those
-same effects before the search expands the node. The reader proves
-that the checks agree with enumerating the turns afresh.
-For example, a local arithmetic step
-must preserve the FIFO and transaction records without consulting a
-transport setting. Each check can resume independently at the first
-unverified layer. The reader proves that resuming preserves
-the result and selector budget of a fresh search for each configuration.
-A rejected history therefore leaves the schedule verdict intact.
+**`observedPthreadCreation`** and **`ordinaryPthreadCreation`** report
+[startup coverage](../Vive/Compiler/Service/Worker/Creation.lean) in each
+mode. `assumed` requires successful creation. `solo` covers every selector
+and creation sequence. Under `independent`, every completed order
+agrees with the stock source even when each attempt can succeed or fail. `admission` equates the possible completed reports with those
+of the two stock source admission policies. Both `independent` and
+`admission` identify exit 70 with a refused mandatory creation.
+The [creation check](../Vive/C/Service/Body/Scheduling/Creation.lean)
+can ignore this choice on effect turns that only bind a queued child's
+inputs and bank reservation. A label turn can also execute its first fork.
 
-A live pthread lease records its owner and the lifetime IDs of the cells
-it borrows. For a nested owner, [`Child.origin`](../Vive/C/Service/Body/Scheduling/Threads/Owners.lean)
-identifies the parallel scope whose right arm contains the child. That
-scope’s path is strictly shorter, so the ownership graph has no cycle.
+The [schedule checks](../Vive/Compiler/Service/Worker/Orders.lean)
+reuse the verified caller. All targets share a [decision tree](../Vive/Compiler/Service/Answers.lean)
+of source outcomes. The [ordinary process status](../Vive/Compiler/Service/Worker/Status.lean)
+is 0 on success or 1 on ordinary refusal.
+Each [frontier node](../Vive/C/Service/Body/Scheduling/Choices.lean)
+supplies the same turns to [sibling and publication checks](../Vive/C/Service/Body/Scheduling/Shield.lean)
+and [history monitors](../Vive/C/Service/Body/Scheduling/Edges.lean).
+The [order and history checks](../Vive/Compiler/Service/Worker/Schedules/Verify.lean)
+resume independently with the same results and budgets as fresh searches.
+Look for `pthreadLifetime`, `channelHistory` and `transactionHistory`
+to see which histories were proved. A live [pthread lease](../Vive/C/Service/Body/Scheduling/Threads/Owners.lean)
+retains the lifetime IDs of borrowed cells. Nested ownership follows the
+enclosing parallel right arm and cannot cycle.
 
-If a later productive layer contains every state from an earlier
-nonempty layer, the [checker](../Vive/C/Service/Body/Scheduling/Checker.lean)
-proves that no search depth can settle every order. It compares full
-worker states, including the heap. To catch longer cycles, the [reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
-retains one earlier layer for successively doubled intervals. A spinning
-worker remains active for the deadlock check.
+The [Reference](../Vive/Compiler/Service/Trace.lean) and [parsed C](../Vive/Compiler/Service/Worker/Stationary.lean)
+readers can finish a pending profile early if all turns preserve the
+complete state. The [C prefix reader](../Vive/Compiler/Service/Worker/Trace.lean)
+also skips whole periods when the state recurs and every selector chooses
+the same effect at each step. It executes the remaining ticks. In the [all-order search](../Vive/Compiler/Service/Worker/Schedules/Options.lean),
+a productive layer containing every state from an earlier nonempty
+layer [rules out a finite bound](../Vive/C/Service/Body/Scheduling/Checker.lean).
+These comparisons include the heap. A self-jump still counts as a
+non-waiting turn.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
