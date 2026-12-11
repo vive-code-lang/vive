@@ -44,6 +44,9 @@ python -m vive --version
 The version includes the Git commit used to build the wheel. The installed
 `vive` command and `python -m vive` accept the same arguments. Use
 `python -m vive package --help` for the [package commands](../core/design/packages.md).
+When scripting repeated commands, use `python -I -m vive`. Isolated mode
+keeps project modules off Python's search path and lets the package and
+editor drivers reuse that interpreter.
 
 ## Run a standalone program
 

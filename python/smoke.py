@@ -97,7 +97,10 @@ def exercise(work):
     shutil.copytree(FIXTURES / "packages/mixed", package)
     call = [sys.executable, "-I", "-m", "vive", "surface", "run", package, "--cache", work / "cache",
             "--entry", "packet.valid", "--inputs", "hex:01000000", "0"]
-    assert json.loads(subprocess.check_output(call)) == {"status": "ok", "value": True}
+    env = dict(os.environ, VIVE_PACKAGE_CORE=str(work / "missing compiler"))
+    assert json.loads(subprocess.check_output(call, env=env)) == {"status": "ok", "value": True}
+    bad = subprocess.run([*call[:-1], "false"], env=env, capture_output=True)
+    assert bad.returncode == 2 and json.loads(bad.stderr)["diagnostic"]["code"] == "S_INPUT"
     # The C++ caller embeds the same export that ctypes uses by address.
     # Editing its Surface callee must rebuild the caller in the same Ninja run.
     with (package / "vive.toml").open("a") as manifest:

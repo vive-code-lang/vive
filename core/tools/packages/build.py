@@ -248,7 +248,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     return result
 
 
-def main(args=None):
+def main(args=None, *, compiler_path=None):
     p = argparse.ArgumentParser(prog="vive package")
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "calls", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
@@ -346,7 +346,7 @@ def main(args=None):
         if ns.action == "deps":
             print(json.dumps(lock(packages), indent=2))
             return 0
-        binary = Path(os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
+        binary = Path(compiler_path or os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
         if not binary.is_file():
             raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
         jobs = targets(ns, root)
