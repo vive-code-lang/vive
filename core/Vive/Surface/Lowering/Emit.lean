@@ -270,13 +270,28 @@ def bind (t : Token) (v : Binding) : Emit Unit := do
     {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes, observed}
 
 def withScope (action : Emit Bool) : Emit Bool := do
-  let before ← get
+  let {vars, scope, toCleanup, ..} ← get
   modify fun b => {b with scope := {}}
   let r ← action
-  modify fun b => {b with
-    vars := before.vars, scope := before.scope
-    toCleanup := if r then b.toCleanup else before.toCleanup}
+  modify fun b => {b with vars, scope, toCleanup := if r then b.toCleanup else toCleanup}
   return r
+
+/-- Start each arm with the same bounds and cleanup duties. The checker
+    requires continuing arms to agree on their duties. Saving only these
+    fields lets the emitted lines and slots grow in place. -/
+def joinArms (site : Site) (arms : Array (Token × Array Token × Array Stmt))
+    (arm : Token → Array Token → Array Stmt → Emit Bool) : Emit Bool := do
+  let {toCleanup, bounds, ..} ← get
+  let done_ ← fresh
+  let mut joined := none
+  for (tag,names,body) in arms do
+    modify fun b => {b with toCleanup, bounds}
+    if ← withScope (arm tag names body) then
+      joined := some (← get).toCleanup
+      jump tag.toSite done_
+  if joined.isSome then mark site done_
+  modify fun b => {b with toCleanup := joined.getD toCleanup, bounds := bounds.afterWrite}
+  return joined.isSome
 
 def typed (s : Site) (v : Value) (k : Kind) : Emit Value := do
   unless v.kind == k do problem s "S_TYPE" "operand has the wrong Surface type"
