@@ -55,11 +55,15 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
-A worker’s lane candidates share the slot array built for its loop facts.
+Lane candidates, affine schedules and regional effect checks share the
+slot array built for each worker’s loop facts.
 The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
 the array lists exactly the slots from the checked declaration. The
 [proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses that equality when applying bounds from the loop header.
+The [affine checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
+uses it to recover the exact frame size. It still reconstructs the
+addresses of each proposed schedule from the original instructions.
 
 Lane maps and [stream folds](../Vive/Core/Optimize/Loops/StreamFold.lean)
 use the same [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean).
