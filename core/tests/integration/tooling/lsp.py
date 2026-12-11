@@ -157,6 +157,14 @@ def session(work):
     ask(33, "hover", "cells", 2, len("  guard raw."))
     ask(34, "definition", "cells", 3, len("  return octets."))
     ask(35, "completion", "cells", 3, len("  return octets.LE"))
+    props = ("record Box data:buffer<u8>\nvariant Flag = Idle | Active\n"
+             "fn size(input:bytes, box:&Box, state:&Flag): word\n")
+    body = "  return box.data.capacity + input.len + state.tag"
+    open_file("props", props + body)
+    ask(42, "completion", "props", 3, body.index("len"))
+    ask(43, "completion", "props", 3, body.index("tag"))
+    change("props", 2, props + "  return box.data.")
+    ask(44, "completion", "props", 3, len("  return box.data."))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -191,7 +199,8 @@ def session(work):
     assert "u16le at byte 3" in values[21]["contents"]["value"], values[21]
     assert [s["label"] for s in values[22]] == ["raw.Packet.marker", "raw.Packet.samples"], values[22]
     assert values[23] == values[19] and values[24]["contents"] == values[21]["contents"]
-    sample, = values[25]
+    assert {".len", ".stride"} <= {item["label"] for item in values[25]}
+    sample = next(item for item in values[25] if item["label"] == ".samples")
     assert sample["textEdit"] == dict(range=dict(start=at(3, len(select) - 1), end=at(3, len(select))),
                                       newText=".samples")
     assert not values[26], values[26]
@@ -201,6 +210,9 @@ def session(work):
     row = (work / "byte_layouts.vive").read_text().splitlines()[start["line"]]
     assert row[start["character"]:end["character"]] == "LE{width}"
     assert "octets.LE32" in [s["label"] for s in values[35]], values[35]
+    assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
+    assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
+    assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]
     for id in (27, 28):
         assert values[id]["activeParameter"] == 2, values[id]
         inputs = values[id]["signatures"][0]["parameters"]

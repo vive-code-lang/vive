@@ -13,15 +13,25 @@ structure ValueEntry where
   params : Array (String × Ty)
   result : Ty
 
+/-- Value exports transport scalars as words. Borrowed arguments keep their
+    source names for diagnostics and use the ordinary Core view reader. -/
+inductive InputLane where
+  | word (bits : UInt64)
+  | view (name text : String)
+
+def InputLane.prepare (s : Core.Slot) : InputLane → Except String Compiler.HostCall.Argument
+  | .word bits => .ok ⟨s.name, .word Core.IntDomain.word.rep bits⟩
+  | .view name text => Compiler.HostCall.Argument.prepare {s with name} text
+
 /-- Flatten one source value in the same order as its callable layout.
     Inactive outcome lanes are zero even if the inactive domain excludes zero. -/
 private partial def appendInput (types : TypeEnv) (fn : ValueEntry) (name : String)
-    (ty : Ty) (value : Json) (inputs : Array String) : Except String (Array String) := do
+    (ty : Ty) (value : Json) (inputs : Array InputLane) : Except String (Array InputLane) := do
   let site := fn.name.toSite
   let reject := fun why => inputError fn.path site (name ++ " " ++ why)
   if ty matches .view _ then
     let .str text := value | reject "expects a view input"
-    return inputs.push text
+    return inputs.push (.view name text)
   if types.isRecord ty then
     let fields := Layout.recordFields types ty
     let .obj object := value |
@@ -41,14 +51,14 @@ private partial def appendInput (types : TypeEnv) (fn : ValueEntry) (name : Stri
     let some (.arr payload) := field? value "payload" | reject "expects a payload array"
     unless object.size == 2 do reject "contains an unknown field"
     unless payload.size == arm.fields.size do reject s!"expects {tag} with a payload of length {arm.fields.size}"
-    let mut result := inputs.push (toString arm.ordinal)
+    let mut result := inputs.push (.word arm.ordinal.toUInt64)
     for field in arm.fields, v in payload do
       result ← appendInput types fn s!"{name}.{tag}[{field.name}]" field.type v result
-    return result ++ Array.replicate (types.width ty - (arm.width + 1)) "0"
+    return result ++ Array.replicate (types.width ty - (arm.width + 1)) (.word 0)
   let word ← bindWord types fn.path site name ty value
-  return inputs.push (toString word)
+  return inputs.push (.word word)
 
-def ValueEntry.bind (fn : ValueEntry) (types : TypeEnv) (args : Array Json) : Except String (List String) := do
+def ValueEntry.bind (fn : ValueEntry) (types : TypeEnv) (args : Array Json) : Except String (List InputLane) := do
   unless args.size == fn.params.size do
     inputError fn.path fn.name.toSite (inputArityError fn.name.text (fn.params.toList.map Prod.fst) args.size)
   let mut inputs := #[]

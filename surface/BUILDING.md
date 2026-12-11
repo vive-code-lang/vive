@@ -58,7 +58,7 @@ For a value function, pass decimal integers and `true` or `false`. Type large in
 {"status":"ok","value":"-9223372036854775807"}
 ```
 
-Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. If the prefix is wrong, the diagnostic names the parameter and expected prefix. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
 
 <!-- vive:run -->
 ```sh

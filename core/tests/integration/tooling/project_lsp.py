@@ -166,13 +166,31 @@ def main(project):
     (project / "arithmetic.vive").write_text("module arithmetic;\npub fn increment(x:word) -> y:word { return x +% 1; }\n")
     (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\n"
                                        "pub fn calculate(x:word) -> y:word {\n  return a.increment(x)?;\n}\n")
-    stream = [
-        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
-        ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
-        message("shutdown", id=3), message("exit"),
-    ]
-    for values in both_modes(stream):
-        assert [r["range"]["start"] for r in values[2]] == [at(1, 7), at(1, 21), at(3, 9)]
+
+    def check_imports(sites):
+        stream = [
+            message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+            ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
+            ask(3, "references", "arithmetic", 1, 7, context={"includeDeclaration": False}),
+            message("shutdown", id=4), message("exit"),
+        ]
+        for values in both_modes(stream):
+            assert [r["range"]["start"] for r in values[2]] == sites, values[2]
+            assert [r["range"]["start"] for r in values[3]] == [sites[-1]], values[3]
+
+    check_imports([at(1, 7), at(1, 21), at(3, 9)])
+    manifest.write_text(manifest.read_text().replace('surface = ["middle.vive"]', 'core = ["middle.vive"]'))
+    (project / "middle.vive").write_text("""import arithmetic as a
+proc a in x:word out?:word ok = out err =
+  set out 5
+  return ok
+end
+proc calculate in x:word out?:word ok = out err =
+  call a.increment x out ?
+  return ok
+end
+""")
+    check_imports([at(0, 7), at(0, 21), at(6, 7)])
 
     # File-private helpers also take precedence after another file
     # publishes a procedure with the same spelling.

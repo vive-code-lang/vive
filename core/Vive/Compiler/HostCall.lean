@@ -106,15 +106,19 @@ namespace HostCall
 
 /-- Like the external C wrapper, publish vacant slots only on success,
     including slots that an internal caller can also read on refusal. -/
-def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall := do
+def prepareWith (p : Checked) (root : String) (inputs : List α)
+    (read : Slot → α → Result Argument) : Result HostCall := do
   let d := (← p.entry root).decl
   let outputs ← d.hostSuccessResults
   unless outputs.all (fun (s,_) => s.ty.hostResultCarrier.intDomain?.isSome) do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError root (live.map (·.name)) inputs.length)
-  let args ← (live.zip inputs).mapM fun (s,text) => Argument.prepare s text
+  let args ← (live.zip inputs).mapM fun (s,value) => read s value
   return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.hostResultCarrier.intDomain?.get!.rep)⟩
+
+def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall :=
+  prepareWith p root inputs Argument.prepare
 
 /-- The output pointers are observable on both exits. On refusal the caller
     expects to find the sentinel it wrote before the call. -/
