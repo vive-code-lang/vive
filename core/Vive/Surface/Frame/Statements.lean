@@ -34,6 +34,14 @@ private def cleanupPlaces (site : Site) (op : String) (places : List String) : C
   expect ";"
   for place in places do emit site [op,place]
 
+private def readCleanup (t : Token) : Compile Unit := do
+  discard take
+  let mut places := #[]
+  repeat
+    places := places.push (← resolve (← name).text)
+    if !(← accept ",") then break
+  cleanupPlaces t.toSite t.text places.toList
+
 private def operation : Compile Unit := do
   let (site,words) ← operationHead callOperands
   let codes := (← get).codes
@@ -82,6 +90,51 @@ private def recoveryHandler (site : Site) (body : Compile Unit) : Compile Unit :
   modify fun s => {s with pastLabel := past}
   mark site after
   installRecovery handler
+
+private def bindStaticBytes (t : Token) : Compile Unit := do
+  discard take; discard take
+  let symbol ← name
+  let binding ← if ← accept "as" then name else pure symbol
+  unless Identifier.valid symbol.text && placeName binding.text do
+    problem t "a static byte binding requires a local name and a data symbol"
+  expect ";"
+  discard <| declare binding "bytes" (some symbol.text)
+
+private def usingPlace (t : Token) (closure : Compile Token) : Compile Unit := do
+  discard take
+  let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
+  if failureOnly then discard take; discard take
+  let place ← if Closure.stored (← get).cursor then closure else scopedPlace
+  let action := ["drop",← resolve place.text]
+  if failureOnly then recoveryHandler t.toSite (emit place.toSite action)
+  else closeOnExit place.toSite action
+
+private def readHandler (t : Token) (statement : Compile Unit) : Compile Unit := do
+  discard take; discard take
+  if ← accept "goto" then
+    let label ← name
+    expect ";"
+    installRecovery label.text
+  else recoveryHandler t.toSite (scopedBody statement)
+
+private def retryBlock (t : Token) (block : Compile Unit) : Compile Unit := do
+  discard take
+  let again ← freshLabel
+  let outer := (← get).retryLabel
+  mark t.toSite again
+  modify fun s => {s with retryLabel := some ⟨again,s.mark⟩}
+  block
+  modify fun s => {s with retryLabel := outer}
+
+private def withBlock (contents block : Compile Unit) : Compile Unit := do
+  discard take
+  if ← accept "ambient" then
+    let outer := (← get).ambientArithmetic
+    modify fun s => {s with ambientArithmetic := true}
+    block
+    modify fun s => {s with ambientArithmetic := outer}
+    return
+  openPlace contents
 
 private def procedureStatement? (head : Token) : Compile Bool := do
   let s ← get
@@ -205,13 +258,7 @@ mutual
     else if form == .indexed || next == "[" &&
         (logical.isNone || !Logical.Terminal.exitHead t.text || (← get).cursor.hasPlace t.text) then
       store false
-    else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then
-      discard take
-      let mut places := #[]
-      repeat
-        places := places.push (← resolve (← name).text)
-        if !(← accept ",") then break
-      cleanupPlaces t.toSite t.text places.toList
+    else if logical.isSome && ["drop","clear"].contains t.text && next != "(" then readCleanup t
     else if logical.isSome && Logical.Terminal.exitHead t.text then
       let call ← if t.text == Logical.Terminal.contextual then hasCall (← callTarget next) else pure false
       logicalExit (← syntaxP (Logical.Terminal.readExit call)) logical.get!
@@ -220,52 +267,17 @@ mutual
     else if t.text == "goto" && next != "(" then
       discard take; let n ← name; expect ";"; jump t.toSite n.text
     else if t.text == "guard" then guardEdges
-    else if logical.isSome && t.text == "static" && next == "bytes" then
-      discard take; discard take
-      let symbol ← name
-      let binding ← if ← accept "as" then name else pure symbol
-      unless Identifier.valid symbol.text && placeName binding.text do
-        problem t "a static byte binding requires a local name and a data symbol"
-      expect ";"
-      discard <| declare binding "bytes" (some symbol.text)
+    else if logical.isSome && t.text == "static" && next == "bytes" then bindStaticBytes t
     else if logical.isSome && t.text == "edit" && placeName next then discard closure
     else if t.text == "let" && next != "(" then localPlaces
-    else if logical.isSome && t.text == "using" && next != "(" then
-      discard take
-      let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
-      if failureOnly then discard take; discard take
-      let place ← if Closure.stored (← get).cursor then closure else scopedPlace
-      let action := ["drop",← resolve place.text]
-      if failureOnly then recoveryHandler t.toSite (emit place.toSite action)
-      else closeOnExit place.toSite action
-    else if logical.isSome && t.text == "on" && next == "fail" then
-      discard take; discard take
-      if ← accept "goto" then
-        let label ← name
-        expect ";"
-        installRecovery label.text
-      else recoveryHandler t.toSite (scopedBody statement)
+    else if logical.isSome && t.text == "using" && next != "(" then usingPlace t closure
+    else if logical.isSome && t.text == "on" && next == "fail" then readHandler t statement
     else if logical.isSome && t.text == "match" && next != "(" then
       readMatch t (contents true) block
     else if logical.isSome && t.text == "case" && next != "(" then
       readCase t block
-    else if logical.isSome && t.text == "retry" then
-      discard take
-      let again ← freshLabel
-      let outer := (← get).retryLabel
-      mark t.toSite again
-      modify fun s => {s with retryLabel := some ⟨again,s.mark⟩}
-      block
-      modify fun s => {s with retryLabel := outer}
-    else if logical.isSome && t.text == "with" then
-      discard take
-      if ← accept "ambient" then
-        let outer := (← get).ambientArithmetic
-        modify fun s => {s with ambientArithmetic := true}
-        block
-        modify fun s => {s with ambientArithmetic := outer}
-        return
-      openPlace contents
+    else if logical.isSome && t.text == "retry" then retryBlock t block
+    else if logical.isSome && t.text == "with" then withBlock contents block
     else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
     else if t.text == "{" then block
     else if t.text == ";" then
