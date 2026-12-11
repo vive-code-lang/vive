@@ -26,8 +26,11 @@ theorem Entry.slot_count (entry : Entry p q g) : g.slots = 0 := by
 
 theorem entry_spec (ran : Compiler.Service.entry p = .ok (q,g)) : Entry p q g := by
   unfold Compiler.Service.entry at ran
-  obtain ⟨_,lookup,rest⟩ := Result.bind_ok ran
-  have found := find_proc lookup
+  obtain ⟨root,lookup,rest⟩ := Result.bind_ok ran
+  have found : p.findProc? "main" = some root := by
+    unfold Checked.procedure at lookup
+    cases h : p.findProc? "main" <;> rw [h] at lookup <;> cases lookup
+    rfl
   dsimp only at rest
   split at rest <;> try contradiction
   split at rest <;> try contradiction

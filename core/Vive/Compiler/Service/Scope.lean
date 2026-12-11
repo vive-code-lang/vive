@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Runtime.Observation
+import Vive.Runtime.Inputs
 import Std.Data.HashSet.Lemmas
 
 /-!

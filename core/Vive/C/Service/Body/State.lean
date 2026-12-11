@@ -3,7 +3,7 @@ import Vive.C.Service.Body.Syntax
 import Vive.C.Service.Body.Finite
 import Vive.C.Storage.Value
 import Vive.C.Service.Banks
-import Vive.Runtime.Observation
+import Vive.Runtime.Inputs
 
 /-!
 # Storage of a running C service worker

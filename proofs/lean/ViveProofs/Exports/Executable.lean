@@ -30,7 +30,7 @@ def Config.body (cfg : Config) (p : Checked) :=
   renderExport p "main" "vive_core_main" cfg.trusted .external cfg.policy cfg.options
 
 theorem generated (cfg : Config) (visible : p.entry "main" = .ok q)
-    (plain : Vive.Compiler.Service.selected p = false) (checked : checkMain p = .ok ())
+    (plain : Vive.Compiler.Service.selected p = false) (checked : Vive.Compiler.checkWordMain p = .ok ())
     (built : cfg.body p = .ok product) : cfg.emit p = .ok (program product) := by
   unfold Config.body at built
   simp [Config.emit,Vive.Compiler.executable,visible,plain,checked,built,discard,program,bind,Except.bind,pure,Except.pure]
@@ -58,7 +58,7 @@ def read (p graph : Checked) (cfg : Config := {}) : Result (Main p graph cfg) :=
   | .error why => throw why
   | .ok _ =>
     if plain : Vive.Compiler.Service.selected p = false then
-      match checked : checkMain p with
+      match checked : Vive.Compiler.checkWordMain p with
       | .error why => throw why
       | .ok () =>
         let code ← Vive.Compiler.Rendered.readArtifact graph "main" (cfg.body p)
