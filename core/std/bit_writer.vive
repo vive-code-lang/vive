@@ -10,7 +10,7 @@ private fn bits_output_fits dst pos length
     guard at >= n else done
     guard at == n else failed
     guard pos & 7 == 0 -> done, failed
-  guard pos <= 0xffffffffffffffff -% length else failed
+  guard pos <= word.max -% length else failed
   at = pos +% length -% 1 >> 3
   guard at < n else failed
   done:
@@ -44,7 +44,7 @@ fn bits_write edit dst edit pos, width value
 # Emit zeroes followed by one. The preflight covers both the prefix and marker.
 fn bits_write_unary edit dst edit pos, zeroes
   on fail goto failed
-  guard zeroes < 0xffffffffffffffff
+  guard zeroes < word.max
   n = zeroes +% 1
   bits_output_fits .. n ?
   value = 0

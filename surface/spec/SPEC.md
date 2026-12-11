@@ -291,12 +291,14 @@ A static loop can declare `signature Pair{i}(edit row{i}:mutbytes, size{i}:word)
 
 A logical procedure or named signature can list its input groups directly after its name. In `fn grow edit cap val shift`, `cap` names the caller's edited place and `shift` names a detached value. A mode begins a new group. A type annotation, field selection or named splice completes a group. For example, `fn inspect ..Bounds row(first last) limit` takes the inputs of `Bounds`, the record `row` whose fields it selects, and an ordinary `limit`. A comma can end a group explicitly, including when an ordinary input follows untyped edited names. Grouped names before a type annotation share that type. Procedures with empty frames can use `()`. The reader normalizes both header forms before expanding named inputs, so they share the same type defaults, ownership on both exits and caller ABI.
 
-Both input spellings accept adjacent typed groups on either exit. After `->`,
-a type annotation applies to every name in its group. After `!`, each
-name denotes one failure place. In `-> low high:u8 count:word ! count code:u8 limit:word`,
-`low` and `high` are bytes. On refusal `count` keeps its declared type
-because only `code` has the `:u8` annotation. A comma can separate groups
-on success and individual places on refusal.
+Both exits accept groups of names sharing a type. After `->`, an annotation
+applies to every name in the group. After `!`, it applies to the last name
+and all earlier names without a declared type. In
+`-> low high:u8 count:word ! count tag code:u8`, `low`, `high`, `tag`
+and `code` are bytes. Both exits use the same word `count`. An explicit
+annotation on a shared place must match its type. Earlier names from
+named place declarations also keep their type. With `places: word`,
+use `! tag, code:u8` to give a fresh `tag` the module default.
 
 Parenthesized inputs can omit the comma after a type, default, field
 selection or signature splice. In `fn mix(x:u8 y z:word=1)`, `x` is
@@ -437,6 +439,12 @@ when both modules export a value function named `value`. The
 calls `left.value(x)?` and `right.value(x)?` select their respective
 providers using the lowered signatures. With `import alpha.vive`,
 the caller and files that import it can use `value(x)?` directly.
+
+In a standalone file, `import std.utf8 as u` looks for a local module,
+then the bundled value module and its checked provider. A dotted name
+without a bundled value module can select a named Core module such as
+`std.map`. A path such as `import std/utf8.vive` selects a local file
+or the bundled Core file.
 
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
@@ -823,7 +831,16 @@ its trailing operands. Supply every input and destination, even if a
 logical input has a default. The names must be unique and in declaration
 order. For `fn read(x:word) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` binds the same frame as
-`if try read(x, n, reason)`. [Both exits](../../core/tests/integration/source_forms/frame_places.py)
+`if try read(x, n, reason)`.
+
+A tested receiver call binds its live inputs as a logical call, including
+declared defaults. Supply the vacant places after those inputs. You can
+name a suffix of these places or forward them with `..`. For a method
+with inputs `n, step=2` and exits `-> value ! code`,
+`if try meter.read(n, value: first, code: reason)` uses step 2.
+`if try meter.read(.., step: 3, value: second)` uses the visible `n`
+and binds `second` on success or `code` on refusal.
+[Both exits](../../core/tests/integration/source_forms/frame_places.py)
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
 
@@ -1653,7 +1670,7 @@ In a logical body `drop(x, y)` and `drop x, y` perform the same ordered disposal
 
 ### Share named integer codes
 
-A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. The standalone `=` ends the header. It MUST be followed by at least one member on the same row. The following row starts a new declaration. The compiler admits and exports the same code family as the corresponding block with `end`.
+A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. When a member follows the standalone `=` on the header row, the enumeration ends on that row. If `=` ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, `import Blue as Sky` in the list declares four members. These forms admit and export the same family as the corresponding block with `end`.
 
 <a id="s-frame-003"></a>
 **S-FRAME-003 - Named integer codes.** A `codes` declaration assigns a word to each member. By default the values start at zero and increase by one. The following logical procedure returns 2.
@@ -1979,7 +1996,7 @@ A top-level `fragment Name(parameters)` defines a reusable sequence of source li
 
 In a logical function, a visible statement fragment can occupy a whole row as `Name(args...)` or `Name arg ...`. Use `Name()` for no arguments. In the parenthesized form, separate arguments with commas as in `expand Name(args...)`. In the spaced form, the first argument is a name, literal or forwarded `..`. A bracketed literal table can come first if another argument follows on the same row and the call has an indented body. For example, `Cases [4 8] bits width` selects rows that match `width`. `EachBit(i, mask)` and `EachBit i mask` enter the body once per selected bit.
 
-Ordinary procedure names, local functions, instructions, labels and match arms retain their usual meaning. Use `expand` for a shared or computed name, in a catalogue or assembly row, and in reusable templates where a client’s procedure could shadow the fragment. All forms use the same capture, local-name and source-location rules.
+Ordinary procedure names, local functions, instructions, labels and match arms retain their usual meaning. A bare static binding takes precedence over an implicit fragment call in its scope. A braced-only parameter leaves the bare name available. Use `expand` for a shared or computed name, in a catalogue or assembly row, and in reusable templates where a client’s procedure could shadow the fragment. All forms use the same capture, local-name and source-location rules.
 
 
 An `asm fragment` or an `instructions` block in an assembly declaration or assembly fragment can select source rows. Each instruction block introduces a scope and inherits the enclosing bindings, including those of a declaration family. A selected `expand` call receives its enclosing bindings, and an inactive branch makes no calls. At each scope’s margin, `static for` visits a literal list, range or named table in order. A parameter may supply a literal list or a table name from the expanded module, including its imports. `static if` and `static else` use the same condition and indentation rules as in a procedure. `static let` binds a checked unsigned word or a code member’s name for subsequent siblings in that scope. Nested selectors can use the enclosing bindings. In an `instructions` block, including rows supplied by a fragment, a bound `{name}` interpolates even after an immediate marker such as `#`. Register roles, named operands and unbound braces retain their machine syntax. Call the fragment with `expand`. See the [native assembly guide](../../core/tools/native.md) for a complete example.
@@ -2088,8 +2105,9 @@ families and assembly fragments. In `static for {n} in ..{n}`,
 the outer `{n}` supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. Dedenting restores the
 outer binding. A literal list can refer to outer parameters.
-Cells read from a named collection keep their selected values even
-if a member shares an outer parameter’s name.
+A named static table resolves symbolic cells at each use. A list
+argument occupies one cell when forwarded. Code-family members
+keep their spelling even if an outer parameter has the same name.
 
 An unmarked family or fragment parameter substitutes its argument at each
 use. Enclose an expression in parentheses to supply it as one argument,
@@ -2741,7 +2759,7 @@ package-exit = ( "ok" | "err" ), [ "(", [ IDENT, { ",", IDENT } ], ")" ], "=", I
 import-decl = "import", ( path | STRING ), [ "as", IDENT ], ";" ;
 declaration = braced-declaration | projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;
-domain-decl = "domain", IDENT, "=", ( signed-integer, "..", signed-integer | "word" | integer-type ), ";" ;
+domain-decl = "domain", IDENT, "=", ( signed-integer, [ "..", signed-integer ] | "word" | integer-type ), ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
@@ -2929,7 +2947,7 @@ place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
             | "..", CORE-NAME, ":", CORE-NAME ;
-logical-error = CORE-NAME, [ ":", frame-word ] ;
+logical-error = CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
@@ -3226,6 +3244,10 @@ indented-variant = [ "private" | "sealed" ], "variant", place-name, [ anchor ], 
 <a id="s-expr-001"></a>
 **S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `~`, `await`; `* / %`; `+ -`; `<< >>`; `&`; `^`; `|`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic, numeric bitwise and shift operators associate left. Operators within either comparison precedence level do not chain: `a < b < c` and `a == b == c` require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
 
+In `if test then a else b`, each arm is a full expression. Use
+`(if test then a else b) + c` to add `c` to the selected value.
+[Conditional evaluation](#vc-002)
+
 A range `a..b` is half-open: it visits `a` through `b - 1`, or no elements if `b <= a`. Iteration MUST NOT wrap its index. A pair or larger tuple uses commas; `()` is unit and `(x)` is grouping. Array literals are homogeneous and require an inferred or explicit element contract. An uncontextualized empty array is an error.
 
 ## Values, domains and representation
@@ -3270,6 +3292,27 @@ a homogeneous `Vector[T]`, moving each element that requires a transfer.
 Construction carries the `alloc` effect and traps on allocation failure.
 Use a fallible constructor to recover. Availability of each library type
 depends on the [selected target](../../docs/spec/CPU.md).
+
+#### Built-in value types
+
+In a value function, `word` spans 0 through 2⁶⁴ − 1. For widths
+`w` of 8, 16, 32 and 64 bits, `u8` through `u64` span 0 through
+2ʷ − 1. Their signed counterparts `i8` through `i64` span −2ʷ⁻¹
+through 2ʷ⁻¹ − 1. Each is a distinct domain, including `word`
+and `u64`. The [value ABI](#s-numeric-005) carries each in a word.
+As with a declared domain, check every arithmetic intermediate.
+To subtract two `u8` values and retain a negative result, write
+[`i16(a) - i16(b)`](examples/value-widths.vive).
+
+The prelude accepts `word` or `Word`, `bool` or `Bool`, `bytes`
+or `Bytes`, and `words` or `Words`. Byte inputs require `view` or
+`edit`. Word spans require `view`. A lexical type parameter or
+nominal declaration shadows its exact spelling. The module reserves
+`Bool`, which remains available as a lexical type parameter. With
+`domain Word = 0..7;`, `Word(n)` checks that interval and `word`
+still spans the full unsigned range. A helper named `u8` takes
+precedence over the intrinsic conversion in its own module. Imported
+conversions and numeric type parameters keep their original meaning.
 
 #### Nominal integer domains
 
@@ -3318,6 +3361,9 @@ In a scalar-0 value function, the declaration `domain Name = lo..hi;` gives
 an integer a name and two inclusive bounds. Two domains with the same bounds
 are distinct types. The lower bound determines how to interpret a word during
 arithmetic, comparison and conversion.
+
+A single integer sets both bounds. For example, `domain Done = 0;` and
+`domain Missing = -1;` each admit one value. The same carrier limits apply.
 
 For the full interval of a built-in integer, use `word`, `u8`, `i8`,
 `u16`, `i16`, `u32`, `i32`, `u64` or `i64` in place of the endpoints.
@@ -3883,6 +3929,14 @@ still declares `-> Type`. A private helper may [infer its scalar result](#s-infe
 An effect annotation precedes either body. The marker `=` keeps its meaning
 for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) · [Body grammar and source positions](../../proofs/lean/ViveProofs/Parser/DefinitionBody.lean)
 
+In a value function, `if test then a else b` evaluates the `Bool` test
+once. Only the selected arm runs. The checker requires the same type
+for both arms and checks both arms for effects and ownership. In return
+position each arm returns directly. Inside another expression the result
+must be copyable. An enclosing type or a typed arm can determine its
+type. For example, in `n + (if flag then 1 else 2)` both literals have
+the type of `n`.
+
 #### Binding a value and updating a place
 
 In a value function, `name := expression;` evaluates the initializer
@@ -4221,7 +4275,7 @@ Only the original eligible parameter can receive that inferred resource type. It
 [Earlier infer rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-infer-003)
 
 <a id="s-infer-007"></a>
-**S-INFER-007 - Numeric predicates with intrinsic Bool results.** A private template, public Surface scheme or required self-contained package definition MAY return intrinsic Bool. Each route retains its parameter and closure restrictions. A lexical binder named `Bool` denotes the numeric binder. A separately declared type named `Bool` shadows the intrinsic type. This predicate rule excludes other fixed numeric results, Results, records, owners, views and additional effects or custody.
+**S-INFER-007 - Numeric predicates with intrinsic Bool results.** A private template, public Surface scheme or required self-contained package definition MAY return intrinsic Bool. Each route retains its parameter and closure restrictions. In `less[Bool](a b:Bool) -> bool`, the inputs share the numeric binder and the result is intrinsic Bool. A declared type named `bool` shadows the lowercase spelling. This predicate rule excludes other fixed numeric results, Results, records, owners, views and additional effects or custody.
 
 The call in `run` below requests `earlier` with `T = N` because both arguments have type `N`. The expression has type Bool.
 
@@ -4241,7 +4295,7 @@ In [std.order](../std/order.vive), `min` and `max` return the caller's exact nom
 #### Shipping a numeric definition in a package
 
 <a id="s-infer-005"></a>
-**S-INFER-005 - Required numeric definitions in package artifacts.** A package interface MAY carry a public scheme as a required source definition when the function is pure and self-contained, with one explicit numeric binder. Every parameter is a value of that binder or an intrinsic Bool under S-INFER-006. The result is the binder or an intrinsic Bool under S-INFER-007. A zero-parameter definition needs an exact caller or result context. This package profile excludes helper, import, provider and effect dependencies, other fixed types, record, outcome, owner or view contracts, and bodyless schemes. Private and source-only schemes have their own profiles.
+**S-INFER-005 - Required numeric definitions in package artifacts.** A package interface MAY carry a public scheme as a required source definition when the function is pure and self-contained, with one explicit numeric binder. Every parameter is a value of that binder or an intrinsic Bool under S-INFER-006. The result is the binder or an intrinsic Bool under S-INFER-007. A zero-parameter definition needs an exact caller or result context. Free type names in the header and body must still denote intrinsics in the completed module. A nominal declaration that would capture one is rejected before packing or restoring the definition. This package profile excludes helper, import, provider and effect dependencies, other fixed parameter and result types, and bodyless schemes. Private and source-only schemes have their own profiles.
 
 1. **Pack.** Each required row MUST contain exactly one authored definition and its canonical package and module origin. Unicode source coordinates MUST select the original declaration bytes. Several schemes and ordinary members can share an interface. Serialization sorts the rows deterministically and preserves the wire format of scheme-free interfaces. Required definitions MUST survive packing without optional summaries or concrete bodies.
 2. **Load.** Before any request, reload MUST use the ordinary parser and check the row name, origin, module, unique declaration and supported form. Malformed payloads, duplicate or conflicting names and lexical failures reject even with zero requests. Dependent typing waits for a concrete domain.
@@ -4249,7 +4303,7 @@ In [std.order](../std/order.vive), `min` and `max` return the caller's exact nom
 4. **Rebuild.** The logical `module/*` dependencies MUST include the required definition bytes. A body edit invalidates requested instances and dependent cache output even if the header is identical. Optional summaries cannot authorize stale reuse. [Package design](../design/package-numeric-schemes.md) · [Frozen cases](../../surface/tests/inference/package-numeric-schemes/README.md) · [Qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md)
 
 <a id="s-infer-006"></a>
-**S-INFER-006 - Intrinsic Bool package auxiliaries.** A required numeric definition MAY interleave fixed intrinsic Bool parameters with its numeric binder parameters. Every parameter MUST have an explicit value type. A binder named `Bool` takes precedence over intrinsic Bool. A fixed Bool argument is evaluated as an ordinary value and must match its parameter type. Its value has no part in the specialization key. Numeric arguments require the exact nominal binder type. The result MUST be the binder unless S-INFER-007 applies. The package follows the same packing, preflight, routing and freshness rules. The six manual histories use two-input wrappers that compute Bool in Surface. Their coverage is limited to that call form. [Frozen cases](../../surface/tests/inference/package-bool-auxiliaries/README.md) · [Manual expectations](../../surface/tests/inference/package-bool-auxiliaries/EXPECTED.json) · [Adopted case](../../surface/tests/inference/package-bool-auxiliaries/ADOPTION.json) · [Qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md)
+**S-INFER-006 - Intrinsic Bool package auxiliaries.** A required numeric definition MAY interleave fixed intrinsic Bool parameters with its numeric binder parameters. Every parameter MUST have an explicit value type. A binder named `Bool` or `bool` takes precedence for that spelling only. A fixed Bool argument is evaluated as an ordinary value and must match its parameter type. Its value has no part in the specialization key. Numeric arguments require the exact nominal binder type. The result MUST be the binder unless S-INFER-007 applies. The package follows the same packing, preflight, routing and freshness rules. The six manual histories use two-input wrappers that compute Bool in Surface. Their coverage is limited to that call form. [Frozen cases](../../surface/tests/inference/package-bool-auxiliaries/README.md) · [Manual expectations](../../surface/tests/inference/package-bool-auxiliaries/EXPECTED.json) · [Adopted case](../../surface/tests/inference/package-bool-auxiliaries/ADOPTION.json) · [Qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md)
 
 For the original inference cohorts, refusal histories and implementation notes, consult the [archived outcomes chapter](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#functions-outcomes-and-failure).
 
@@ -4834,6 +4888,9 @@ indexing a byte checks the window first.
 A quoted byte literal has the same read-only properties and window bounds
 as a `bytes` place. Its `.len` counts decoded bytes and its `.stride` is 1.
 For example, `"é.\0".len` is 4 and `"é.\0"[2..]` selects the last two bytes.
+A direct call can pass such a window to a `bytes` parameter. If the
+evaluated offset and count exceed the literal’s extent, the call takes
+its refusal edge without entering the callee.
 
 A conditional can provide the shared receiver of a window. In
 `(if use then data[start..] else rows[i])[..n]`, only the selected
@@ -5703,7 +5760,7 @@ An indented declaration can start with `dynamic Name = Interface<Type>` and opti
 
 #### Capturing places in a function
 
-A local `f := fn(x:word) -> result:word { return x +% count; };` captures `count` at the function's declaration. `let f = fn ...` gives the same binding. An indented body or an expression body such as `f := fn => count` works too. Without a body, `x := fn` and `x := fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
+A local `f := fn(x:word) -> result:word { return x +% count; };` captures `count` at the function's declaration. `let f = fn ...` gives the same binding. An indented body or an expression body such as `f := fn => count` works too. Without a body, `x := fn`, `x:word := fn` and `let x = fn(arg)?` read a place or call a procedure named `fn`. Read and edit captures refer to their original places even under shadowing. A consuming use transfers the capture at declaration and consumes it on invocation. `move fn` transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
 
 A stored `f:Transform<word> := fn { ... };` or `let f:Transform<word> = fn { ... };` constructs a private nominal environment implementing a single-method interface. An indented procedure puts the body beneath the binding. The closure inherits the method signature without its receiver, or can declare an explicit procedure signature. Associated types and captured fields can use enclosing type parameters that specialization later resolves. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver, and consuming one requires a taking receiver. The environment and its uses must satisfy ownership and mobility checks. A capture of a fragment's private local keeps its lexical identity and has a distinct environment field. [Private captures](../../core/tests/integration/callable/private.vive) · [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
 

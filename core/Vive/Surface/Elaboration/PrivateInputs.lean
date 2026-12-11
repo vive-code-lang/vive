@@ -3,6 +3,7 @@ import Vive.Surface.IntegerOp
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Lanes
 import Vive.Surface.Ownership.Signatures
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Elaboration.PrivateInputs
 
@@ -220,8 +221,9 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
   | .propagate _ a => project (← probe a) successType expected
   | .index a _ b => discard <| probe a; discard <| probe b; allocate
   | .window a _ lo hi => discard <| probe lo; discard <| probe hi; probe a
-  | .matchValue _ value arms =>
-    let input ← probe value
+  | .matchValue keyword value arms =>
+    let target ← (conditionType? keyword).mapM fun ty => allocate (some ty)
+    let input ← probe value target
     let ty ← observe input
     let result ← attach (← allocate) expected
     let visible := (← get).locals

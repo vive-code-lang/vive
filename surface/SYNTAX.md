@@ -53,6 +53,24 @@ order. The [signed example](spec/SPEC.md#s-numeric-005) gives −2 for
 `adjust(-5, 3)`. A comma starts a new group, so `value, delta:Balance`
 leaves `value` untyped.
 
+Use `word`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`
+and `bool` directly. Integer widths set the checked range. For a
+[signed difference of two bytes](spec/examples/value-widths.vive),
+convert both inputs to `i16` before subtracting.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/value-widths.vive --entry difference --inputs '[4,254]'
+```
+
+```json
+{"status":"ok","value":-250}
+```
+
+`i16(a - b)` would trap when `a < b` because the subtraction uses
+`u8`. Use `domain` for a distinct named interval. For borrowed inputs,
+write `view src:bytes`, `edit dst:bytes` or `view values:words`.
+
 The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.
 In the [complete example](spec/examples/concise.vive), the public signature
 determines the input and result type of the private helper.
@@ -63,6 +81,7 @@ domain N = 0..10;
 
 twice(n) => n+n;
 pub run(n:N) -> N => twice(n);
+pub quotient(n d:N) -> N => if d == 0 then n else n/d;
 ```
 
 <!-- vive:run -->
@@ -76,6 +95,11 @@ pub run(n:N) -> N => twice(n);
 
 Input 6 traps because 12 exceeds the upper bound of `N`. Write an effect
 annotation before `=>`. Use `= target;` only to bind a provider.
+
+In `quotient`, `d == 0` selects the first arm, so the division cannot
+trap on zero. Both arms must meet the result contract. Put parentheses
+around a conditional used as an operand, as in
+`n + (if d == 0 then 1 else 1/d)`.
 
 A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 
@@ -114,6 +138,8 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 ```
 
 Use explicit bounds for a restricted domain, as in `domain Count = 0..20;`.
+For a single value, write `domain Done = 0;` or `domain Missing = -1;`.
+The [set API](std/hashset.vive) uses distinct singletons for `Done` and `Refused`.
 For a whole integer range, write [`domain Tick = word;`](spec/examples/full-word-domain.vive)
 or name a fixed width, as in `domain Delta = i16;`. Each declaration gives
 the integers a distinct type. Even if two domains have the same bounds, use
@@ -190,11 +216,11 @@ must handle refusal or delay initializing `left`. The
 [package edit test](../core/tests/integration/packages/plan_values.py)
 shows how changing the dependency affects a cached caller.
 
-With either input spelling, write `-> low high:u8 count:word` for two
-bytes and a word. Use `! count code:u8 limit:word` to return the same
-count, a byte and a word on refusal. Each failure name denotes its own
-place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
-after a type annotation.
+Write `-> low high:u8 count:word ! count tag code:u8` for two bytes
+and a word on success. Refusal returns the same word `count` and two new
+bytes, `tag` and `code`. Earlier declared names keep their types on
+refusal. Under `places: word`, write `! tag, code:u8` if a fresh `tag`
+should take the default word type.
 
 Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
 is required. Both words default to one. A type, default, field selection
@@ -460,7 +486,9 @@ order. You can rename an output on either exit the same way.
 When you supply the entire frame, you can omit `..` and name the
 trailing places. For `fn read(x:word) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` binds `n` on success and
-`reason` on refusal.
+`reason` on refusal. A tested method such as
+`if try meter.read(x, value: n, code: reason)` also accepts these labels.
+Its inputs use the usual method defaults.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
@@ -2346,6 +2374,7 @@ For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
 To measure a literal or take its suffix, count decoded bytes.
 `"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
+Pass that range directly to a reader with `read("é.\0"[2..])?`.
 
 You can also compare typed integer windows. For example,
 use one function for different element widths.
@@ -2967,8 +2996,9 @@ fn observe(edit total:Tally, edit rows:mutview<Tally>, i size:word)
 In a logical function, write `Count(total, size)` or `Count total size`
 on its own row. Use `Name()` for a fragment without arguments. Omit
 the trailing `?`. The inserted statements use the caller’s refusal path.
-A procedure or local function of the same name takes precedence. Use
-`expand` for shared or computed names and in reusable templates.
+A procedure, local function or bare static binding of the same name
+takes precedence. Use `expand` for shared or computed names and in
+reusable templates.
 
 In the second expansion each statement reads the current `i` and
 updates one field of the borrowed row. Earlier writes survive a later
@@ -3428,6 +3458,7 @@ The caller's own `read` stays in scope in the caller's block.
 A stored closure can use `task:Read := fn` followed by an indented body.
 It can capture a private local even if the caller has a place with the
 same name. [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
+Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.
 For more examples, see the [binary search](../core/std/partition_point.vive)

@@ -2,7 +2,7 @@
 import Vive.Surface.Package.Resolve
 import ViveProofs.Effects.Package.Names
 import ViveProofs.Effects.Link.Claims
-import ViveProofs.Text.Split
+import ViveProofs.Text.Qualified
 
 /-! A shared declaration receives its canonical package key. The
     lexical declaration reader excludes dotted labels and the
@@ -20,9 +20,7 @@ theorem label (h : Document path text role m) (seen : d ∈ m.declarations) (val
     Simple d.name.text :=
   Effects.Link.value_labels h seen _ (by simp [namesOf,value,Vive.Surface.Parser.entries])
 
-theorem unqualified (h : Simple name) : qualified name = none := by
-  have same : name.splitOn "." = [name] := (Text.splitOn_one name '.').mpr ⟨rfl,h.2⟩
-  simp [qualified,same]
+theorem unqualified (h : Simple name) : qualified name = none := Text.unqualified h.2
 
 def Shared (m : Interface) (n : String) := m.members.contains n ∨ m.schemes.contains n
 

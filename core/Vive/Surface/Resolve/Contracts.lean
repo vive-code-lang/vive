@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unseen
+import Vive.Identifier.Qualified
 import Vive.Surface.Resolve.Names
 import Vive.Surface.Resolve.Parameters
 import Vive.Surface.Resident.Syntax
@@ -50,7 +51,7 @@ private def ownerLeaves (ds : Declarations) (ty : TypeRef) : Array Token := Id.r
 
 private def closedLeaf (ds : Declarations) (owner : Scope) (at_ ref : Token) : Except String Unit := do
   if let some d := ds[ref.text]? then
-    unless d.decl.isPublic do
+    if isType d.decl.value && !d.decl.isPublic then
       let category := if d.decl.value matches .resource _ then "resource" else "type"
       owner.problem at_ "S_VISIBILITY" s!"public signature exposes private {category} {ref.text}"
 
@@ -74,7 +75,7 @@ private def resultTags (ds : Declarations) (r : Option TypeRef) : Array String :
   return #[]
 
 def checkResultName (ds : Declarations) (s : Scope) (d : Decl) (f : FunctionDecl) : Except String Unit := do
-  let short := (d.name.text.splitOn ".").getLast!
+  let short := Identifier.short d.name.text
   if (resultTags ds f.result).contains short then
     s.problem d.name "S_DUPLICATE" "function name also names its result alternative"
 

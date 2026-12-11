@@ -74,8 +74,20 @@ def codeGroup (row : Substring) := catalogAt? row matches some .block
   if layout then Rows.topLevel row else codeEnd row
 
 /-- At the left margin, a member of a code family may look like an import. -/
-@[inline] def codeRegion (inside : Bool) (row : Substring) (masked := false) : Bool :=
-  if inside then !codeEnd row else codeGroup row && !masked
+@[inline] def codeRegion (inside : Bool) (row : Substring) : Bool :=
+  if inside then !codeEnd row else codeGroup row
+
+inductive Catalog.Position where
+  | outside
+  | member
+  | terminator
+
+/-- An explicit end belongs to the block. A dedent starts the next declaration. -/
+@[inline] def Catalog.position (form : Option Catalog) (row : Substring) : Position :=
+  match form with
+  | some .block => if codeBoundary false row then .terminator else .member
+  | some (.layout ..) => if codeBoundary true row then .outside else .member
+  | _ => .outside
 
 /-- Keep ordinary catalog members literal during template processing.
     The data of a static projection is handled by its own selector. -/
@@ -86,16 +98,11 @@ def codeGroup (row : Substring) := catalogAt? row matches some .block
   for h : i in [:lines.size] do
     if hidden.contains (i+1) then continue
     let row := (text lines[i]).toSubstring
-    if let some form := body then
-      let layout := form.schema?.isSome
-      if !codeBoundary layout row then
-        members := (i+1) :: members
-        continue
-      body := none
-      if !layout then continue
-    if RowHead.begins row ["codes"] then
-      let form := catalog (lineTokens row)
-      if !form.isInline then body := some form
+    match Catalog.position body row with
+    | .member => members := (i+1) :: members
+    | .terminator => body := none
+    | .outside =>
+      body := if RowHead.begins row ["codes"] then some (catalog (lineTokens row)) else none
   return members
 
 end Vive.Source

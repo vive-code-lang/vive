@@ -12,7 +12,7 @@ open Vive.Source (Line)
 namespace Projection
 open Vive.Surface (Token)
 open Vive.Surface.Frame (rowTemplate)
-open Vive.Surface.Frame.FamilyDirective (bound selectionTokens)
+open Vive.Surface.Frame.FamilyDirective (bindToken selectionTokens)
 open Vive.Surface.Frame.Substitution (text)
 open Diagnostics.Substitution (text_eq parts parts_source parts_symbol)
 open Parser.Layout.Template (letters preserved)
@@ -49,22 +49,16 @@ theorem rejoined (scan : Vive.Surface.lexFrame p src n = .ok ts) : ∀ x ∈ (ro
   · rw [done] at bad; exact (by decide : Single "<eof>") bad
   · exact real.line _ bad rfl
 
-private theorem bounded (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
-    Stream {path,tokens := bound env (rowTemplate ts) start} := by
-  apply whole
-  rw [bound,Array.toList_mapIdx]
-  intro x mem
-  obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
-  have clean := rejoined (scanned_iff.mpr s) _ (List.getElem_mem hi)
+theorem boundToken {t : Token} (h : Environment env) (clean : Single t.text) :
+    Single (bindToken env t).text := by
+  unfold bindToken
+  dsimp only
   split
-  · exact clean
-  · dsimp only
-    split
-    · exact substituted_text clean h
-    · rw [Std.HashMap.getD_eq_getD_getElem?]
-      cases hit : env[(rowTemplate ts).toList[i].text]? with
-      | none => exact clean
-      | some v => exact h _ _ hit
+  · exact substituted_text clean h
+  · rw [Std.HashMap.getD_eq_getD_getElem?]
+    cases hit : env[t.text]? with
+    | none => exact clean
+    | some v => exact h _ _ hit
 
 private theorem supplied {nm : String} (s : Staged.Supply src env nm codes) (h : Available src) : Books codes := by
   unfold Staged.Supply at s
@@ -78,12 +72,37 @@ private theorem selector (s : Scanned path line n ts) (h : Environment env) (sta
   unfold selectionTokens
   split
   · exact whole (rejoined (scanned_iff.mpr s))
-  · exact bounded s h start
+  · apply whole
+    rw [Array.toList_mapIdx]
+    intro x mem
+    obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
+    have clean := rejoined (scanned_iff.mpr s) _ (List.getElem_mem hi)
+    split
+    · exact clean
+    · exact boundToken h clean
+
+private theorem contextual (bounds : Environment env) (clean : ∀ vs ∈ rows.toList, Written vs.toList) :
+    ∀ vs ∈ (Vive.Surface.Frame.FamilyDirective.contextualRows scope env key rows).toList, Written vs.toList := by
+  unfold Vive.Surface.Frame.FamilyDirective.contextualRows
+  dsimp only
+  split
+  · rw [Array.toList_map]
+    intro vs mem
+    obtain ⟨raw,from_,rfl⟩ := List.mem_map.mp mem
+    rw [Array.toList_map]
+    intro x hx
+    obtain ⟨v,has,rfl⟩ := List.mem_map.mp hx
+    rw [Std.HashMap.getD_eq_getD_getElem?]
+    cases hit : env[v]? with
+    | none => exact clean raw from_ v has
+    | some x => exact bounds _ _ hit
+  · exact clean
 
 theorem loopValues (h : Staged.Loop books path (rowTemplate ts) env f) (scan : Scanned path line n ts)
     (available : Available books) (bounds : Environment env) : ∀ vs ∈ f.rows.toList, Written vs.toList := by
   obtain ⟨b,t,codes,_,_,⟨_,_,_,head,_⟩,supply,rows,_,rfl⟩ := h
   apply positions b
+  apply contextual bounds
   rcases rows with limit | ⟨_,lit | ⟨_,same,sel⟩⟩
   · exact counted limit
   · exact literal lit head.fields ⟨(selector scan bounds t.pos).safe⟩

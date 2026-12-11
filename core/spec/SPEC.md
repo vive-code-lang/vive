@@ -153,7 +153,7 @@ At the left margin, `imports bounds detail/rows` expands to `import bounds.vive`
 
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
-Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
+Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. For a standalone dotted standard name, lookup checks the project first, then the [bundled value modules](../../surface/std/README.md), then Core. A bundled value module also selects its checked provider. For example, `import std.search as s` supplies `s.lower` and `import std/search.vive` supplies `lower_bound`. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
 
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
@@ -187,6 +187,11 @@ A fixed array dimension uses [constant arithmetic over member values and family 
 With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. A `u16<Event.mask>` column uses that value as a bit position and accepts `0` for the empty mask. An unsigned attribute generates a table of its declared width. The backing numeric worker for `Family.column[row]` or `Family::Member.column` is `Family_column`. A named member keeps its family even if a local place shares the worker’s name. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
+
+[Built-in integer domains](../../surface/spec/SPEC.md#built-in-value-types)
+in Surface value functions use the same word transport and range checks as
+declared domains. A logical procedure with a fixed-width place uses the
+object layout of that width.
 
 The [word product module](../std/word_product.vive) also supplies `wide_divmod hi lo divisor`. It divides `hi * 2^64 + lo` by an unsigned word. It returns a word quotient and remainder when `hi < divisor` and refuses when the divisor is zero or the quotient exceeds a word.
 
@@ -264,6 +269,8 @@ A program is a finite procedure table. Each procedure declares an entry context,
 
 A Surface value function with [one expression](../../surface/spec/SPEC.md#vc-002)
 lowers to an ordinary return with the same Core exit obligations.
+For a returned conditional, each branch returns directly. Core checks
+both exits. Only the selected branch runs.
 
 #### Reading an entry and its exits
 
@@ -868,6 +875,12 @@ For linked typed storage sources with named layouts, the declaration query inclu
 In typed storage, an ordinary synchronous `call` can pass a double-quoted argument to a `bytes` parameter. The callee receives an immutable view over exactly the decoded bytes. The view adds no terminator. `""` supplies a view of length zero. Spaces, `#` and angle brackets inside the quotes are data. Unescaped characters use UTF-8. The escapes `\"`, `\\`, `\n`, `\r`, `\t` and `\0` denote a double quote, a backslash, LF, CR, tab and NUL. `\xHH` supplies one byte from two hexadecimal digits and can represent a value outside UTF-8.
 
 For example, `call ascii_prefix text 0 "<window" 1 matched ?` supplies the seven bytes of the pattern without adding a parameter to the enclosing procedure. The callee may pass the view to further synchronous reads. A `mutbytes` formal rejects the literal. The existing backing rules also apply when a callee validates its input locally. A literal cannot stand in for the incoming descriptor of a position rooted in another view. [Checked byte-input example](../bench/byte-inputs/aliases.vive)
+
+For a read-only window, attach `[offset,count]` to the closing quote.
+In `call write_read dst "[é\0"[offset,2] result ?`, the first bracket
+is a data byte. At offset 2 the callee sees the bytes `0xA9, 0`. At
+offset 3 the window exceeds the literal and the call refuses before
+the callee can write to `dst`.
 
 ### Immutable package data
 
@@ -1632,7 +1645,8 @@ storage-target = GENERIC-NAME | NAME, ".", storage-target
 storage-index = NAME | WORD-LITERAL ;
 storage-window = NAME, "[", storage-index, ",", storage-index, "]" ;
 storage-projection = NAME, ".", NAME, { ".", NAME } ;
-storage-operand = storage-projection | storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
+storage-operand = storage-projection | storage-index | storage-window | frame-ref | CUT-CAPABILITY
+                | QUOTED-BYTES, [ "[", storage-index, ",", storage-index, "]" ] ;
 storage-argument = storage-operand | storage-index, "=>", NAME ;
 storage-cut = "-" | storage-argument, { storage-argument } ;
 storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),

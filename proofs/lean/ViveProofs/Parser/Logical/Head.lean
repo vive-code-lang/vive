@@ -11,10 +11,7 @@ open Vive.Surface
 open Vive.Surface.Parser (primary)
 open Grammar.Lexical (Integer)
 
-def Choose (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
-  ∃ cond u, child 1 (advance s) cond u ∧ (token u).text = "then" ∧
-    ∃ yes v, child 1 (advance u) yes v ∧ (token v).text = "else" ∧
-      ∃ no, child 1 (advance v) no t ∧ e = .call {token s with text := "if word"} #[cond,yes,no]
+abbrev Choose := Choice true
 
 def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   match word with
@@ -33,12 +30,6 @@ def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e :
 
 def Atom (child : ExprRule) (body : BlockRule) (s : Cursor) (e : Expr) (t : Cursor) :=
   ∃ base u, Head child body (keyword s) s base u ∧ Suffix true child base u e t
-
-theorem choose_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
-    Lifts (Choose child) (Choose other) lo hi := by
-  rintro s x t ⟨cond,u,a,then_,yes,v,b,else_,no,c,eq⟩
-  exact (((f a).after .advance).seq (((f b).after .advance).seq (f c) And.intro)
-    fun a ⟨b,c⟩ => ⟨cond,u,a,then_,yes,v,b,else_,no,c,eq⟩).lead
 
 theorem head_lifts (f : Substitution child other body body' lo hi) (word) :
     Lifts (Head child body word) (Head other body' word) lo hi := by
@@ -81,7 +72,7 @@ theorem head_iff : Reads (primary (token s) true word) s e t ↔ Head ReadExpr (
   all_goals try exact bracket_iff
   all_goals try solve
     | rw [primary]
-      simp [Choose,Initial,reads_bind,reads_discard,ReadExpr,and_assoc,exists_and_left,eq_comm] <;>
+      simp [Choose,Choice,Initial,reads_bind,reads_discard,ReadExpr,and_assoc,exists_and_left,eq_comm] <;>
         simp [and_comm,and_assoc,and_left_comm]
   split
   · rename_i quoted

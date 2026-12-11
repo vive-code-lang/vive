@@ -13,7 +13,7 @@ open Vive.Surface Vive.Surface.Elaboration
 open Vive.Surface.Package (singleton? schemeForm schemeSlot schemeHeader isolatedScheme)
 open Templates (Allowed Form Visible)
 
-def Slot (b : Token) (ref : Option TypeRef) := Allowed (· = "Bool") b.text ref
+def Slot (b : Token) (ref : Option TypeRef) := Allowed (fun n => n = "Bool" ∨ n = "bool") b.text ref
 
 def Contract (d : Decl) (fn : FunctionDecl) (b : Token) :=
   d.value = .function fn ∧ d.isPublic = true ∧ Form fn b ∧ fn.exits = #[] ∧ Slot b fn.result ∧
@@ -25,7 +25,7 @@ def Header (src : ParsedModule) (d : Decl) :=
 theorem slot_iff (b : Token) (ref : Option TypeRef) : schemeSlot b ref = true ↔ Slot b ref := by
   cases ref with
   | none => simp [schemeSlot, Slot, Allowed]
-  | some r => cases r <;> simp [schemeSlot, Slot, Allowed]
+  | some r => cases r <;> simp [schemeSlot, Slot, Allowed, Intrinsic.boolean]
 
 private theorem body_iff (body : FunctionBody) :
     (body matches .statements _) = true ↔ ∃ xs, body = .statements xs := by cases body <;> simp
@@ -90,17 +90,17 @@ theorem Contract.candidate (h : Contract d fn b) : Templates.candidate d = some 
   (Templates.candidate_iff ..).mpr ⟨h.1,by simp [h.2.2.1.1]⟩
 
 theorem Contract.valid (h : Contract d fn b) (pub : Visible) : Templates.Valid {} pub d fn b := by
-  have intrinsic : Templates.Intrinsic {} "Bool" := ⟨rfl,by simp [TypeEnv.declared]⟩
-  have known_ {rule : String → Prop} {ref} (ok : rule "Bool") (s : Slot b ref) : Allowed rule b.text ref := by
+  have intrinsic {ref} (s : Slot b ref) : Allowed (Templates.Intrinsic {}) b.text ref := by
     obtain ⟨n,eq,slot⟩ := s
-    exact ⟨n,eq,slot.imp_right (fun (yes : n.text = "Bool") => yes.symm ▸ ok)⟩
-  refine ⟨h.2.2.1,known_ intrinsic h.2.2.2.2.1,?_⟩
+    exact ⟨n,eq,slot.imp_right (fun name => ⟨name,by simp [TypeEnv.declared]⟩)⟩
+  refine ⟨h.2.2.1,intrinsic h.2.2.2.2.1,?_⟩
   intro p mem
   have pos := h.2.2.2.2.2 p mem
-  exact ⟨pos.1,known_ ⟨.inl rfl,fun _ => .inl intrinsic⟩ pos.2⟩
+  obtain ⟨n,eq,slot⟩ := intrinsic pos.2
+  exact ⟨pos.1,n,eq,slot.imp_right (fun x => ⟨.inl x.type,fun _ => .inl (by simp [TypeEnv.declared])⟩)⟩
 
 theorem Contract.table (h : Contract d fn b) (one : src.declarations = #[d]) (path : String) :
-    Templates.schemes #[(path,src)] = ({} : Templates.Table).insert d.name.text (Templates.plan path d fn b) := by
+    Templates.schemes {} #[(path,src)] = ({} : Templates.Table).insert d.name.text (Templates.plan {} path d fn b) := by
   simp [Templates.schemes,one,Templates.group,Templates.add,Templates.described,h.candidate]
 
 end ViveProofs.Inference.Package

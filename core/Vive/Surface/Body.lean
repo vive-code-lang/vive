@@ -35,10 +35,7 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
         | _ => pure none
       publish s (← valueInto expr dest)
       falls := false
-    | .bind t _ e =>
-      let v ← value e
-      bindResult t v
-      unless (← read).assigned.contains t.text do forwardFacts (← findVar t).name v.operand
+    | .bind t _ e => bindResult t (← value e)
     | .assign t e =>
       let prior ← findVar t
       if prior.immutable then problem t.toSite "S_CONTROL" "count iteration indices cannot be assigned"
