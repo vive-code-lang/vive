@@ -2,7 +2,6 @@
 from graphlib import TopologicalSorter, CycleError
 import json
 
-from . import distribution
 from .compiler import write
 from .manifest import closure, encode, exported_member
 
@@ -44,9 +43,11 @@ class Regions:
                 self.store.save("data-c", name, source)
 
     def archive(self, pkg):
+        from .distribution import payloads
+
         key = {"archive": [pkg.key, self.store.expected("header", pkg.key)]}
         changed = {name: "data/" + name for name in pkg.data if self.store.json("data-inputs", name) != key}
-        for name, payload in distribution.payloads(pkg.path, changed):
+        for name, payload in payloads(pkg.path, changed):
             self.publish(name, key, payload)
 
     def signatures(self, name, units):
