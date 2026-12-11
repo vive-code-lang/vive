@@ -218,6 +218,11 @@ correctness on arbitrary programs. For a formal comparison use the
 
 From the repository root, run `make setup` for the documentation dependencies. `make docs-check` checks local files, images and heading fragments across the maintained guides. It also checks that both generated language references match their sources. The site and the checker discover Markdown guides throughout the repository, including component guides that a reader finds through search. Link a new guide from its parent so someone can browse to it as well. [Guide discovery](../scripts/documentation.py) · [Specification checks](spec/README.md#normal-commands)
 
+While editing, run `.venv/bin/python scripts/check_docs.py docs/first-program.md`
+to check links from that page, including fragments on other pages. Pass more
+filenames to check them together. After renaming a page or heading, run
+`make docs-check` to catch broken links from other guides.
+
 ### Run the examples
 
 `make docs-examples` builds the tools and runs the marked examples. Run the full set in a Git checkout with a Unix shell, the [pinned Lean toolchain](../core/README.md#try-it), C and C++ build tools (`cc`, `clang`, `clang++`, `ar`) and `rustc` 1.82 or later. The benchmark example reads the Git revision, and the server example uses a loopback connection. To run just one page, install its prerequisites, run `./dev build`, then use `.venv/bin/python scripts/check_doc_examples.py docs/first-program.md`. For an unmarked procedure, run the affected commands in order from the stated directory and inspect the result against the text. Verify steps that require a clean directory or an installed wheel in that environment.
