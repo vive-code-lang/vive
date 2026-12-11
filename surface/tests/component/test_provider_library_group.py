@@ -1,4 +1,4 @@
-"""Synthetic authority controls for complete ordered native provider groups."""
+"""Staging and publication of ordered native provider groups."""
 from pathlib import Path
 import shutil
 from types import SimpleNamespace
@@ -24,6 +24,20 @@ def args(**changes):
 
 
 class ProviderLibraryGroup(unittest.TestCase):
+    def test_frontend_reloads_private_provider_imports_before_publication(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', LAKE=''):
+            stage = Path(directory)
+            original = shutil.copytree(PROVIDER, stage / 'original')
+            options = args(core_query=None, lake=None, core_library=original / 'root.vive')
+            plan, _, _, recheck = native_library.prepare_provider(options, stage, Selection.from_args(options))
+            leaf = original / 'left.vive'
+            leaf.write_text(leaf.read_text().replace('set out 11', 'set out 12'))
+            output = stage / 'output'
+            with self.assertRaises(export_groups.ExportGroupError) as error:
+                native_library.publish(plan, output, {}, {}, freshness=recheck)
+            self.assertEqual(error.exception.code, 'S_STALE')
+            self.assertFalse(output.exists())
+
     def stage(self, original, directory, **options):
         # No real Core query: these independently labelled metadata controls
         # cannot establish authoritative provider/native qualification.
