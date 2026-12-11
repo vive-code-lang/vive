@@ -186,6 +186,10 @@ def typeFor : Expr → Read String
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
   | e@(.call t ⟨args⟩) => do
     if let some ty ← heldDescriptor? e then return ty.spelling
+    if t.text == "if word" then
+      let [_,a,b] := args | throw "expected a ternary conditional"
+      let shapes := (← read).source.environment.shapes
+      return (shapes.selectionType? true a b (← typeFor a) (← typeFor b)).getD "word"
     if staticFloat (← read) t.text then return "f64"
     let target := resolveTarget (← read) t.text
     if intrinsicName (← read) target then return "bytes"
@@ -204,7 +208,7 @@ where
     | [] => pure lhs
     | b :: bs => do
       let shapes := (← read).source.environment.shapes
-      let ty := shapes.extremum? (← get).scope.ambient a b lhs (← typeFor b)
+      let ty := shapes.selectionType? (← get).scope.ambient a b lhs (← typeFor b)
       extremumFor t (.call t #[a,b]) (ty.getD "word") bs
 
 def boolPlace (place : String) : Read Bool := do

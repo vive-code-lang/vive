@@ -561,6 +561,17 @@ fn caller(flag:word) -> wide small ok:word
     check_framed(work)
 
 
+def check_inferred_choices(work):
+    fn = export(work, """fn caller(flag raw:word, small:i8) -> wide low bits:word
+  left := if flag then small else -2
+  selected := if flag then f32.from_bits(raw)? else -0.0
+  return (if flag then left else i16(256)).bits, left.bits, selected.bits
+""", [WORD, WORD, c.c_int8])
+    assert observe(fn, 1, 0x7fc00003, -4) == (WORD(-4).value, WORD(-4).value, 0x7fc00003)
+    assert observe(fn, 0, 1 << 40, 0) == (256, WORD(-2).value, 0x80000000)
+    check_framed(work)
+
+
 def check_generic_order(work):
     fn = export(work, """private fn first<A,T>(owner:A, n y:T) -> value:T = n
 private fn keep<A,T>(owner:A, edit n:T, next:T) -> saved:T
@@ -5132,7 +5143,7 @@ def main():
         check_result_selection, check_selected_window, check_inline_statement, check_inline_alternate, check_direct_fragments, check_fragment_bodies, check_tuple_ranges,
         check_local_types, check_open_types, check_local_calls, check_result_cells, check_unsigned_extrema, check_extremum_order, check_tuple_binding, check_tuple_columns, check_column_predicates, check_column_methods, check_trailing_dimensions, check_opened_members,
         check_edit_defaults, check_qualified_inputs, check_typed_result, check_anonymous_results, check_terminal_results, check_ordered_value, check_ordered_assignment, check_indexed_assignment, check_braced_assignment, check_early_rules, check_rule_fallback_names, check_braced_rules, check_alias_order, check_generic_order,
-        check_integer_choices,
+        check_integer_choices, check_inferred_choices,
         check_result_lifetimes, check_tested_operands, check_positional_groups, check_range_groups,
         check_refusal_branch, check_variant_retry, check_constructor_ranges,
         check_imported_field_defaults, check_field_initializers, check_contextual_constructor, check_static_elements, check_static_table, check_array_constructor, check_owned_array, check_checked_constructor,
