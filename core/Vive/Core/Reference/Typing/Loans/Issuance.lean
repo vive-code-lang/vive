@@ -71,12 +71,10 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
   case' returnOctets _ _ edit | object.restore _ _ _ _ edit => cases edit
   all_goals
     operand_facts at write
-    try simp [mutates,Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at write
+    try simp [Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at write
+  all_goals try exact write
   all_goals
-    first | exact write | skip
-  all_goals
-    operand_facts at bounds
-    simp only [Shape,Destination,Typing.Object] at shape
+    dsimp only [Shape,Destination,Typing.Object] at shape
     try subst i
   case host.field => rw [host_plain (host_field rule.fields rule.types.1)] at read; contradiction
   case host.get _ _ x => rw [host_plain (host_get (x:=x) rule.types.1)] at read; contradiction
@@ -111,6 +109,7 @@ theorem Rule.issues (rule : Rule g f op) (read : readType (g.ty i))
     contradiction
   case' object.popPrefix => obtain ⟨_,shape⟩ := pop_prefix_type (g := g) shape
   case object.popPrefix | cellTake | take | stake | compactNext | compactNextBack =>
+    operand_facts at bounds
     have form := (rule.sig.declared bounds.2).1
     rw [shape] at form
     cases form
