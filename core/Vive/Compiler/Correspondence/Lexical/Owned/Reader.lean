@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Owned.Representation
 import Vive.Compiler.Correspondence.Marked.Markers
 import Vive.Compiler.Correspondence.Whole
@@ -51,15 +52,6 @@ private def here (catalog : Catalog) (named : Selection.Names) (graph : Checked)
       cases src
       exact ⟨cert⟩⟩
 
-private def members (catalog : Catalog) (named : Selection.Names) (graph : Checked) : (qs : List CheckedProc) →
-    Result (PLift (∀ q ∈ qs, ∀ c, (program catalog named graph.records).source q.decl.name = some c →
-      Nonempty (Member c graph q)))
-  | [] => .ok ⟨by simp⟩
-  | q :: qs => do
-    let h ← (here catalog named graph q).mapError (fun why => s!"{q.decl.name}: {why}")
-    let t ← members catalog named graph qs
-    return ⟨List.forall_mem_cons.mpr ⟨h.down,t.down⟩⟩
-
 structure Certificate (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) where
   worker : CheckedProc
   selected : graph.findProc? root = some worker
@@ -81,7 +73,8 @@ def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Name
     | some c =>
       if available : Available graph then do
         let shape ← typed.mapError (fun reason => reason.reason)
-        let local_ ← members catalog named graph graph.procs
+        let local_ ← Certification.all (xs := graph.procs) fun q =>
+          (here catalog named graph q).mapError fun why => s!"{q.decl.name}: {why}"
         let checked := Family.mk (prog := program catalog named graph.records) (p := graph) rfl
           (fun {q} found {c} h => local_.down q found c h)
         return ⟨q,selected,c,src,checked,available,shape.1,shape.2⟩

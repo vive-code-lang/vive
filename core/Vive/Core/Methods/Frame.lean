@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Membership
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.ExitMasks
+import Vive.Core.Check.LenderNames
 
 /-! Positional procedure frames shared by static bindings, dispatch and callbacks. -/
 namespace Vive.Core.Methods
@@ -15,8 +15,7 @@ structure Formal where
   brand : Option Vive.Core.IR.FieldIdentity
   deriving BEq, DecidableEq
 
-private def positionalOrigin (args : List Slot) (origins : LoanOrigin String) : LoanOrigin Nat :=
-  let index := fun (name : String) => args.findIdx (·.name == name)
+@[specialize] private def positionalOrigin (index : String → Nat) (origins : LoanOrigin String) : LoanOrigin Nat :=
   match origins.map index with
   | o@(.alternatives ..) =>
     match o.roots.mergeSort with
@@ -27,11 +26,11 @@ private def positionalOrigin (args : List Slot) (origins : LoanOrigin String) : 
 /-- Prepare the slot projection once for a traversal or a comparison. -/
 @[inline] private def withFormals (width : Nat) (d : Proc) (bindings : List (String × Ty))
     (read : (Slot → Formal) → α) : α :=
-  Analysis.withMembers width d.yes fun yes =>
-  Analysis.withMembers width d.no fun no =>
+  d.withExitMasks width fun yes no =>
   Analysis.withMembers width d.valueInputs fun value =>
+  d.withLenderPositions width fun index =>
     read fun s => ⟨s.ty.subst bindings, s.live, yes s.name, no s.name, value s.name,
-      s.origins.map (positionalOrigin d.args), s.brand⟩
+      s.origins.map (positionalOrigin index), s.brand⟩
 
 /-- Names belong to each declaration. Returned loans and both exit masks are
     compared in terms of the original formal positions. -/

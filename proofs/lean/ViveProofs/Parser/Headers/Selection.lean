@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Number
 import ViveProofs.Parser.Headers.Fields
 
 /-! A selected place keeps its root, the initial named path and each
@@ -37,10 +38,8 @@ def PlaceIndex (s : Cursor) (i : Expr) (t : Cursor) :=
   else ∃ key, PlaceToken s key t ∧ Expr.name key = i
 
 private theorem index_iff : Reads placeIndex s i t ↔ PlaceIndex s i t := by
-  have number {x u n v} : Reads (Vive.Surface.number x) u n v ↔ Grammar.Lexical.Integer x.text n ∧ u = v :=
-    finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
   by_cases digit : (token s).text.front.isDigit <;>
-    simp [placeIndex,PlaceIndex,placeToken_iff,number,digit,and_assoc,exists_and_left]
+    simp [placeIndex,PlaceIndex,placeToken_iff,integer_read,digit,and_assoc,exists_and_left]
 
 theorem PlaceIndex.span (h : PlaceIndex s i t) : Span s t := by
   unfold PlaceIndex at h

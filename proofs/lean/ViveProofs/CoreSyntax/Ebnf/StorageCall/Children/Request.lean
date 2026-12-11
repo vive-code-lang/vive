@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.Types.NameArgs
     The separate edit route selects a resident worker. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc Line ProcedureScope Record nameArg)
-open Vive.Core.ExclusiveSlices (Child Names EditTargets children editOwner lowerLine)
+open Vive.Core.ExclusiveSlices (Child Names ChildTargets EditTargets children editOwner lowerLine)
 namespace Children
 
 inductive Access where
@@ -58,8 +58,8 @@ def Request.worker (r : Request) (internal : String) (child : Option Child) :=
 def Chosen (scope : ProcedureScope) (d : Proc) (target : String) (callee : Proc) :=
   ∃ name args, Types.NameArgs target name args ∧ scope.resolveCall d.layoutSite name = .ok callee
 
-def Request.borrow (r : Request) (ids : List (String × String)) (callee : Proc) (spans : List Child) : Option (String × Option Child) := do
-  let internal ← ids.lookup callee.name
+def Request.borrow (r : Request) (ids : ChildTargets) (callee : Proc) (spans : List Child) : Option (String × Option Child) := do
+  let internal ← ids[callee.name]?
   guard ((children callee).length == 2)
   let c := r.receiver spans
   return (r.worker internal c,c)
@@ -71,13 +71,13 @@ def Request.edit (r : Request) (records : List Record) (d callee : Proc) (edits 
   if kind != .child then return (worker,none)
   return (worker,some (←r.receiver spans))
 
-def Request.choose (r : Request) (records : List Record) (d callee : Proc) (ids : List (String × String)) (edits : EditTargets)
+def Request.choose (r : Request) (records : List Record) (d callee : Proc) (ids : ChildTargets) (edits : EditTargets)
     (spans : List Child) :=
   match r.access with
   | .edit _ => r.edit records d callee edits spans
   | _ => r.borrow ids callee spans
 
-def Result (records : List Record) (scope : ProcedureScope) (ids : List (String × String)) (edits : EditTargets)
+def Result (records : List Record) (scope : ProcedureScope) (ids : ChildTargets) (edits : EditTargets)
     (n : Names) (d : Proc) (spans : List Child) (line : Line) (r : Request) (out : Line) :=
   ∃ callee worker c, Chosen scope d r.target callee ∧ r.choose records d callee ids edits spans = some (worker,c) ∧
     out = r.line n line worker c

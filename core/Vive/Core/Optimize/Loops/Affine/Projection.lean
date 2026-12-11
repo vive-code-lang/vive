@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.DeferredIndex
+import Vive.Core.Optimize.Loops.Affine.Solver
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.AccessSummary
@@ -77,7 +78,7 @@ private def pitchCaps (caps : Caps) (accesses : Array Access) : Caps := Id.run d
 
 private structure Word where
   address : Option Index := none
-  maximum : Nat := UInt64.size - 1
+  maximum : Nat := StoredWord.wordMax
   deriving Inhabited
 
 private def Word.literal (n : Nat) : Word := ⟨some {offset := n},n⟩
@@ -88,14 +89,12 @@ private def word (values : Array Word) : Arg → Word
   | .lit n => Word.literal n.toNat
   | .reg i => values[i]!
 
-private def Word.binary (op : Bin) (a b : Word) : Word := Id.run do
-  if let some x := a.constant then
-    if let some y := b.constant then
-      return Word.literal (op.eval x.toUInt64 y.toUInt64).toNat
-  let bound := StoredWord.binaryUpper op (a.constant.map Nat.toUInt64) (b.constant.map Nat.toUInt64)
-    a.maximum b.maximum
-  let address := do (← a.address).binary? op (← b.address)
-  return ⟨address,bound⟩
+private def Word.binary (op : Bin) (a b : Word) : Word :=
+  match a.constant.map Nat.toUInt64, b.constant.map Nat.toUInt64 with
+  | some x, some y => Word.literal (op.eval x y).toNat
+  | x,y =>
+    let address := do (← a.address).binary? op (← b.address)
+    ⟨address,StoredWord.binaryUpper op x y a.maximum b.maximum⟩
 
 /-- All point projections in a search interpret scalar slots in the same
     checked frame. Validation builds its own index from that procedure. -/
@@ -183,6 +182,13 @@ private def Projection.read (q : Projection) (arg : Arg) := word q.words arg
 private def Projection.assign (q : Projection) (i : Nat) (v : Word) :=
   {q with words := q.words.set! i v}
 
+/-- Capture the index before writing a destination that may hold it.
+    Width is in the storage descriptor's units. -/
+private def Projection.access (q : Projection) (view : Nat) (index : Arg)
+    (width : Nat) (write : Bool) : Option Projection := do
+  let address ← (q.read index).address
+  return {q with accesses := q.accesses.push ⟨view,address,width,write⟩}
+
 private def Projection.call (q : Projection) (frame : Projector p)
     (name : String) (args : List Nat) (windows : List CallWindow) : Option Projection := do
   let actuals := args.toArray
@@ -231,26 +237,18 @@ private def projectStep (frame : Projector p) (q : Projection) (pc : Nat) :
     let v : AccessSummary.Word := ⟨src.constant.map fun k => ⟨none,k⟩,src.maximum⟩
     let result ← v.lookup? table
     return q.assign i ⟨result.constant?.map (fun n => {offset := n.toNat}),result.maximum⟩
-  | .load d view i | .byteLoad d view i .u8 =>
-    let address ← (q.read i).address
-    let bound := if op matches .byteLoad .. then 255 else UInt64.size - 1
-    return {(q.assign d ⟨none,bound⟩) with accesses := q.accesses.push ⟨view,address,1,false⟩}
+  | .load d view i => return (← q.access view i 1 false).assign d {}
   | .byteLoad d view i layout =>
-    let address ← (q.read i).address
-    let bound := 2^(8*layout.bytes) - 1
-    return {(q.assign d ⟨none,bound⟩) with accesses := q.accesses.push ⟨view,address,layout.bytes,false⟩}
-  | .store view i _ =>
-    let address ← (q.read i).address
-    return {q with accesses := q.accesses.push ⟨view,address,1,true⟩}
+    return (← q.access view i layout.bytes false).assign d ⟨none,layout.maxValue.toNat⟩
+  | .store view i _ => q.access view i 1 true
   | .byteStore view i value layout =>
-    let address ← (q.read i).address
-    guard ((q.read value).maximum < 2^(8*layout.bytes))
-    return {q with accesses := q.accesses.push ⟨view,address,layout.bytes,true⟩}
+    guard ((q.read value).maximum ≤ layout.maxValue.toNat)
+    q.access view i layout.bytes true
   | .call name _ args windows => q.call frame name args windows
   | _ => none
 
 private def axisWord (dim : Dimension) (i : Nat) : Word :=
-  ⟨some (Index.coordinate i),dim.maximum.elim (UInt64.size-1) (·-1)⟩
+  ⟨some (Index.coordinate i),dim.maximum.elim StoredWord.wordMax (·-1)⟩
 
 private def initial (p : CheckedProc) (region : Loops.Region) (known : List (Nat × UInt64)) : Projection :=
   let empty := Array.replicate (p.decl.args.length + p.decl.locals.length) ({} : Word)

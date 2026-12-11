@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.ByteMap
 import Vive.Core.Check.Parameters
@@ -84,16 +85,16 @@ def Check.checkRecord (p : Program) (find : String → Result Record) (r : Recor
   checkCases r
   r.fields.forM fun f => atSource (f.location.getD s!"{r.name}.{f.name}") (checkField p find r f)
 
-def Check.indexedRecord (names : Std.HashMap String Record) (n : String) : Result Record :=
-  names[n]?.elim (.error s!"unknown record '{n}'") .ok
+def Check.indexedRecord (names : String → Option Record) (n : String) : Result Record :=
+  (names n).elim (.error s!"unknown record '{n}'") .ok
 
 def Check.checkRecords (p : Program) : Result (List Record) := do
-  Identifier.distinct "record name" (p.records.map (·.name))
-  let names := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let index ← Analysis.NameIndex.checked "record name" Record.name p.records
+  let names := index.get
   p.records.forM (checkRecord p (indexedRecord names))
   orderRecords p.records names
 
-private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
+theorem Check.checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
   unfold checkRecords at checked
   obtain ⟨_, _, checked⟩ := Result.bind_ok checked
   obtain ⟨_, _, sorted⟩ := Result.bind_ok checked
@@ -123,11 +124,11 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Uni
     unless d.params.contains n do throw s!"unknown constrained type parameter '{n}'"
   Identifier.distinct "slot name" (d.slots.map (·.name))
   checkSlotDeclarations p d
-  let formals := Std.HashSet.ofList (d.args.map (·.name))
-  for names in [d.yes, d.no] do
-    Identifier.distinct "argument in return signature" names
-    for name in names do
-      unless formals.contains name do throw s!"unknown return argument '{name}'"
+  Analysis.withMembers d.args.length (d.args.map (·.name)) fun formal => do
+    for names in [d.yes, d.no] do
+      Identifier.distinct "argument in return signature" names
+      for name in names do
+        unless formal name do throw s!"unknown return argument '{name}'"
   for s in d.args do
     completeType s.ty
     if !s.live && s.ty.isHostBorrow && (d.liveOnExit true s || d.liveOnExit false s) then
@@ -159,12 +160,13 @@ def Check.checkCallLoanSource (concreteImage : Bool) (d : Proc) : Result Unit :=
     if let some l := d.body.find? Line.callLoanAction then
       throw s!"{l.location}: temporary views are issued by call elaboration"
 
-def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Unit := do
+def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc)
+    (objects : Option (ObjectShape.Admissions p.records) := none) : Result Unit := do
   checkCallLoanSource concreteImage d
   if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
   atSource d.location (checkDecl p d concreteImage)
   atSource d.location (checkWorkingNames d)
-  d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)
+  d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty objects)
 
 def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty : Ty) (mode : MethodMode) : Result Unit := do
   if Foreign.isStore ty || (Foreign.receiverStore? (ty,mode)).isSome then
@@ -214,7 +216,8 @@ def Check.checkDisposalWorker (p : Program) (r : Record) (concreteImage : Bool) 
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
-  let index := RecordIndex.prepare records
+  -- Ordering permutes distinct records. The slot checker uses this source scope.
+  let index := RecordIndex.prepare p.records
   let mut objects := ObjectShape.Admissions.start index
   let mut derived : Derivations := {}
   for r in records do
@@ -242,7 +245,8 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       declarations.flatMap (fun d => d.slots.map (·.ty))
     for t in ← instances roots do
       objects ← (objects.require t).mapError fun e => s!"{t.spelling}: {e}"
-  declarations.forM (checkLocal p concreteImage)
+  let layouts := objects.reuse?
+  declarations.forM fun d => checkLocal p concreteImage d layouts
   return records
 
 /-- Declaration checking can reorder nominal types for dependency resolution.

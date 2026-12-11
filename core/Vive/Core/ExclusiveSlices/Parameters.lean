@@ -63,6 +63,7 @@ theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (
   intro d mem line has seen next prev run
   simp only [editRequest,pure_bind] at run
   split at run <;> try {cases run;exact prev}
+  rename_i target parent rest text
   obtain ⟨⟨spelling,args⟩,name,run⟩ := bind_ok run
   obtain ⟨callee,resolve,run⟩ := bind_ok run
   obtain ⟨old,ws⟩ := seen
@@ -71,7 +72,7 @@ theorem editTargets_produced (done : editTargets records scope n stem ps = .ok (
   obtain ⟨v,made,run⟩ := bind_ok run
   cases run
   exact List.forall_mem_cons.mpr ⟨⟨d,spelling,callee,_,
-    ⟨mem,line,has,_,_,_,args,by assumption,name,rfl⟩,resolve,made⟩,prev⟩
+    ⟨mem,line,has,_,_,_,args,congrArg Vive.Source.Instruction.words text,name,rfl⟩,resolve,made⟩,prev⟩
 
 private theorem edit_all (done : editTargets records scope n stem ps = .ok (ids,edits)) :
     ∀ d ∈ edits, NoChildren d.1 := by
@@ -88,7 +89,7 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
     rw [inputs.shape]
     refine ⟨rfl,by rfl,?_⟩
     intro k _
-    cases k <;> rfl
+    rcases k with (op | op) <;> cases op <;> rfl
 
 /-- A worker replacing an authored entry takes the same type parameters. -/
 theorem worker_params (run : lowerProc records scope ids edits n pairs bound d = .ok group) :

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Optimize.ResultTables.Plan
 
 /-! Replay the dispatch once, checking each literal against its row.
@@ -89,17 +90,13 @@ inductive Route (q : CheckedProc) (ends : Finish) (p : Plan) (key : UInt64) : Bo
   | test (site : Comparison q pc p.slot k yes no) (rest : Route q ends p key false (if key == k then yes else no) n) :
       Route q ends p key first pc (n+1)
 
-private def covered (p : Plan) (seen : Std.HashSet UInt64) :=
-  Nat.all p.data.words.size fun i _ =>
-    decide (UInt64.ofNat i + p.base ∈ seen ∨ p.decode p.data.words[i] = p.fallback)
+private abbrev Covered (p : Plan) (seen : Std.HashSet UInt64) :=
+  Certification.Every p.data.words fun i word => UInt64.ofNat i + p.base ∈ seen ∨ p.decode word = p.fallback
 
-private theorem defaulted (h : covered p seen) (passed : key ∉ seen) : p.outcome key = p.fallback := by
+private theorem defaulted (h : Covered p seen) (passed : key ∉ seen) : p.outcome key = p.fallback := by
   by_cases valid : (key-p.base).toNat < p.data.words.size
-  · let i : Fin p.data.words.size := ⟨_,valid⟩
-    rw [covered,Nat.all_eq_finRange_all] at h
-    have mem : i ∈ List.finRange p.data.words.size := List.mem_ofFn.mpr ⟨i,rfl⟩
-    have atKey := of_decide_eq_true (List.all_eq_true.mp h i mem)
-    simp only [i,UInt64.ofNat_toNat,UInt64.sub_add_cancel] at atKey
+  · have atKey := h (Array.getElem?_eq_getElem valid)
+    simp only [UInt64.ofNat_toNat,UInt64.sub_add_cancel] at atKey
     exact (inside p key valid).trans (atKey.resolve_left passed)
   · exact outside p key valid
 
@@ -109,7 +106,7 @@ private def routes? (q : CheckedProc) (finish : Find ends) (p : Plan) (seen : St
   | n+1 => do
     if h : first = false ∧ pc = p.miss then
       let done ← tail? q finish p.fallback.1 pc p.fallback.2 (n+1)
-      if ok : covered p seen then
+      if ok : Covered p seen then
         return ⟨fun key passed => h.1 ▸ .end_ (by rw [defaulted ok passed]; exact done.down)⟩
       else none
     if let some t := test? q pc then

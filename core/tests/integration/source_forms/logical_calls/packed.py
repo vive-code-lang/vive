@@ -2,7 +2,7 @@
 import ctypes as c
 import unittest
 
-from caller import BYTE, CORE, Caller, WORD, observe
+from caller import BYTE, CORE, Caller, VIVE, WORD, observe
 
 
 class Packed(Caller):
@@ -55,6 +55,38 @@ fn caller(rows:bytes[], src:bytes, use at size) -> used steps value
         assert observe(fn, rows, 2, data, 3, 1, 2, 2) == (0, 1, 0)
         assert observe(fn, rows, 2, data, 3, 0, 1, 0) == (0, 12, 0)
         self.check_framed()
+
+    def test_byte_table_selectors(self):
+        fn = self.export(r"""type Row = bytes
+type Table = Row[]
+private fn tick(edit seen:word, x:word) -> v:word
+  seen = 10 * seen + x + 1
+  return x
+
+fn caller(i j:word) -> seen size data:word
+  seen = 0
+  on fail return seen 55 66
+  rows:Table := ["é.\0", "longer"]
+  size = rows[tick(edit seen, i)?].len
+  data = rows[tick(edit seen, i)?][tick(edit seen, j)?]
+  return seen size data
+""", [WORD, WORD])
+        assert observe(fn, 0, 3) == (114, 4, 0)
+        assert observe(fn, 1, 1) == (222, 6, 111)
+        assert observe(fn, 2, 0) == (3, 55, 66)
+        assert observe(fn, 1, 6) == (227, 55, 66)
+        self.check_framed()
+
+        bad = self.work / "bad.vive"
+        bad.write_text("""private fn touch(edit data:u8[2]) -> index:word
+  data[0] = 9
+  return 0
+fn caller() -> result:word
+  data:u8[2] := [4 7]
+  rows:bytes[] := [data]
+  return rows[0][touch(edit data)?]
+""")
+        self.assert_rejected([VIVE, "check", bad], "live read span or reference")
 
     def test_byte_table_lengths(self):
         fn = self.export("""places: word

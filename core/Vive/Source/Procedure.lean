@@ -124,8 +124,7 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
   let words := d.header.words.set (nameIndex d) name
   {d with header := {d.header with content := .text words}, procedure := d.procedure.map fun p => {p with name}}
 
-/-- Expanded physical spelling for API fingerprints and forwarding workers. -/
-def Declaration.frameWords (d : Declaration) : List String :=
+private def frameParts (d : Declaration) : List String × List String :=
   let raw := match d.header.words.drop (nameIndex d + 1) with
     | "region" :: _ :: _ :: frame => (ForeignBinding.readCallback frame).2
     | "c" :: _ :: frame | "vtable" :: _ :: frame =>
@@ -133,8 +132,19 @@ def Declaration.frameWords (d : Declaration) : List String :=
       let (_,frame) := ForeignBinding.readEffect frame
       (ForeignBinding.readABI frame).2
     | frame => frame
-  let (flags,entry) := raw.span (fun w => w == "cold" || w == "deadlock_free")
-  if entry.head? == some "(" then flags ++ d.procedure.get!.frame.render else raw
+  raw.span (fun w => w == "cold" || w == "deadlock_free")
+
+/-- Canonical physical spelling for API fingerprints and forwarding workers. -/
+def Declaration.frameWords (d : Declaration) : List String :=
+  let (flags,entry) := frameParts d
+  flags ++ if entry.head? == some "(" then d.procedure.get!.frame.render (physical := true) else entry
+
+/-- Print the checked frame, keeping procedure modifiers and native bindings. -/
+def Declaration.writeFrame (d : Declaration) (frame : Signature) : Declaration :=
+  let words := d.header.words
+  let pre := words.take (words.length - (frameParts d).2.length)
+  { d with header := {d.header with content := .text (pre ++ frame.render (physical := true))}
+           procedure := d.procedure.map fun p => {p with frame} }
 
 /-- Reconstruct the physical contract for a generated logical worker. The
     structured signature keeps logical modes and ordered results as well. -/

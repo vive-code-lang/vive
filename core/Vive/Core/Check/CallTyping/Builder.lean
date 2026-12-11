@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.Homes
+import Vive.Core.Check.Elaboration.CallStages
 import Vive.Core.Check.CallTyping.Inputs
 
 /-! Frame growth during materialization. A window retains the original
@@ -15,9 +16,6 @@ theorem At.initial (d : Proc) : At d (Builder.initial d) := by
 
 private theorem equal {xs ys : List α} (pref : xs <+: ys) (n : xs.length = ys.length) : xs = ys := by
   simpa [n] using List.prefix_iff_eq_take.mp pref
-
-theorem prefix_same (h : Homes.frame a <+: Homes.frame b) (width : a.size = b.size) :
-    Homes.frame a = Homes.frame b := equal h (by simpa [Homes.frame] using width)
 
 theorem At.frame (h : At d b) : Homes.cells (b.frame d) = Homes.frame b.slots := by
   unfold Builder.frame

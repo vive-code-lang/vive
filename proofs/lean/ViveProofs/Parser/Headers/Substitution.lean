@@ -9,23 +9,27 @@ import ViveProofs.Parser.Declarations.Module
     location and the last token of the array. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token)
-open Vive.Surface.Frame.Logical (Signatures groupTokens? expandNamed qualify substitute nameIndex)
+open Vive.Surface.Frame.Logical (Signatures groupTokens? namedPrefix expandNamed qualify substitute nameIndex argumentStart)
 open Direct (word word_test)
 open Declarations (except_bind_ok)
 
 def Replaced (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (tokens : Array Token) (i : Nat) (out : Array Token) :=
   if word tokens i = some ":" then
     ∃ sig, (groupTokens? table defaults tokens[i+1]! = some sig ∧ word tokens (i+2) ≠ some "=>") ∧
-      out = tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
+      ¬(word tokens (nameIndex tokens+1) = some "<" ∧ word sig 0 = some "<") ∧
+      out = namedPrefix tokens i sig ++ tokens.extract (i+2) tokens.size
   else out = tokens
 
 theorem replaced_iff : expandNamed path table defaults tokens i = .ok out ↔ Replaced table defaults tokens i out := by
   unfold expandNamed Replaced
-  simp only [word_test]
+  simp only [Bool.and_eq_true,word_test]
   by_cases mark : word tokens i = some ":"
   · cases eq : groupTokens? table defaults tokens[i+1]! <;> by_cases arrow : word tokens (i+2) = some "=>" <;>
       simp [mark,eq,arrow,pure,Except.pure,bind,Except.bind,Vive.Surface.failAt]
-    exact eq_comm
+    split
+    · rename_i both
+      simp [both.1,both.2]
+    · simp_all [eq_comm]
   · simp [mark,pure,Except.pure,eq_comm]
 
 def qualifyAt (tokens : Array Token) (index : Nat) (qualifier : String) (j : Nat) :=
@@ -70,7 +74,7 @@ theorem qualified_iff : qualify ts i q = out ↔ Qualified ts i q out := by
     exact qualify_at.trans (h j).symm
 
 def Substituted (ts : Array Token) (table : Signatures) (defaults : Vive.Surface.Frame.PlaceTypes) (q : String) (out : Array Token) :=
-  ∃ raw, Replaced table defaults ts (nameIndex ts+1) raw ∧ ∃ expanded, Grouped table defaults raw expanded ∧ Qualified expanded (nameIndex ts) q out
+  ∃ raw, Replaced table defaults ts (argumentStart ts) raw ∧ ∃ expanded, Grouped table defaults raw expanded ∧ Qualified expanded (nameIndex ts) q out
 
 theorem substituted_iff : substitute path ts table defaults q = .ok out ↔ Substituted ts table defaults q out := by
   simp only [substitute,except_bind_ok,pure,Except.pure,Except.ok.injEq,replaced_iff,grouped_iff,qualified_iff,Substituted]

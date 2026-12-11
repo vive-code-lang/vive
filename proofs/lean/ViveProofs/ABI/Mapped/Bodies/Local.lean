@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Local
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.ABI.Mapped.Bodies.Division
 import ViveProofs.ABI.Mapped.Bodies.Products
 import ViveProofs.ABI.Mapped.Bodies.Index
@@ -16,9 +16,8 @@ variable {w : Context} {p : Checked} {policy : RunPolicy}
 theorem ordinary (site : w.proc.code[pc]? = some (.step op yes no))
     (ok : runOp policy s mem op = .ok e) :
     advance p policy ⟨w.proc,pc,s⟩ stack mem = .ok (.next ⟨w.proc,if e.ok then yes else no,e.slots⟩ stack e.mem) ∧
-    RawStep w.proc policy pc s (if e.ok then yes else no) e.slots := by
-  refine ⟨?_,.op site ok⟩
-  cases op <;> first | contradiction | simp [advance,site,ok,pure,Except.pure,bind,Except.bind]
+    RawStep w.proc policy pc s (if e.ok then yes else no) e.slots :=
+  ⟨advance_of_runOp site ok,.op site ok⟩
 
 /-- Every validated local pair advances to related frames. The input
 record storage and logical byte regions are unchanged. -/

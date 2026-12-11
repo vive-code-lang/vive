@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Sites.Issued
-import ViveProofs.Typing.Allocation
+import Vive.Core.IR.ReadTypes
 
 /-! Every resolved operation and its complete row occur in the
     same span of the field placement. Lifetime insertion keeps
@@ -51,17 +51,11 @@ theorem step (s : Path o) (h : StepAt s.resolver.decl s.code pc ln op) : ∃ i, 
   exact ⟨i,h,range_,lower,lifetime s lower⟩
 
 theorem Passage.emitted {s : Path o} (h : Passage s pc i ln op) (f : o.Frame q s.candidate) :
-    ∃ r : ReadMap, StepAt q.decl q.code i ln (r.operation op) := by
+    ∃ r : ReadMap, r.Typed q.decl.slots.toArray ∧ StepAt q.decl q.code i ln (r.operation op) := by
   obtain ⟨row,y,n,code⟩ := h.candidate
-  obtain ⟨r,issued⟩ := f.reads i
+  obtain ⟨r,typed,issued⟩ := f.typed_reads i
   have keep := congrArg Proc.body f.decl
   change q.decl.body = s.candidate.decl.body at keep
-  exact ⟨r,keep.symm ▸ row,y,n,by simp [issued,code,ReadMap.instruction]⟩
-
-theorem Passage.call {s : Path o} (h : Passage s pc i ln (.call name ts args ws)) (f : o.Frame q s.candidate) :
-    ∃ windows, StepAt q.decl q.code i ln (.call name ts args windows) := by
-  obtain ⟨r,made⟩ := h.emitted f
-  rw [Typing.Allocation.map_call] at made
-  exact ⟨_,made⟩
+  exact ⟨r,typed,keep.symm ▸ row,y,n,by simp [issued,code,ReadMap.instruction]⟩
 
 end ViveProofs.CoreSyntax.Policy.Transport

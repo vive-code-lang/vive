@@ -91,7 +91,9 @@ private, locally indexed tables.
 
 ## Select a stage or worker
 
-Use `--at` with a program counter (PC), source location or instruction fragment. Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
+Use `--at` with a zero-based program counter (PC), `line:N`, a source location or an instruction fragment. As in [call inspection](../design/checked-declarations.md#inspect-a-call), `line:N` selects every instruction on line N of the worker's source file, counting from 1. If a line produces several instructions, use the PC to edit just one block.
+
+Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
 
 To see the packed operations in a [sum of absolute differences](../tests/integration/source_forms/packed_words.vive), select their shared prefix.
 
@@ -201,7 +203,9 @@ the same complete elements before returning failure.
 ./dev opt inspect benchmarks/studies/core/scoped_history/records/source/root_partial.vive root_partial --through loops --json
 ```
 
-`compare` shows how disabling a pass changes the result. Repeat
+`compare` shows how disabling a pass changes the result. For SSA and
+bounds reports, both runs start from the same [concrete worker selection](../Vive/Compiler/Opt/Selection.lean)
+and compute their own optimizer decisions. Repeat
 `--without` to disable several passes. You can select `borrows`,
 `constants`, `accesses`, `contexts`, `variants`, `difference-bounds`
 or any of the passes below. The [native exporter](native.md) takes
@@ -237,14 +241,16 @@ A `.vir` contains editable JSON with the linked declarations, module choices, ty
 
 | Change | How to make it |
 | --- | --- |
-| Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Use the saved frame's slot names, including compiler-generated names beginning with `%`. Admission can insert cleanup and renumber PCs. |
+| Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Copy the saved slot names, including `%0` or ``#`result`` for a generated place. Single quotes keep the backtick literal in the shell. Admission can insert cleanup and renumber PCs. |
 | Change control flow | Edit block edges in the JSON, then replay it. |
 | Change a declaration, type, frame layout or capability | Edit the saved module text. Run `./dev opt refresh FILE.vir --out NEW.vir` to regenerate frames. |
 | Preserve a decision | `--keep proved` or `--keep kept` follows one access by source location as PCs change, preserving its inequality and deciding pass. |
 | Preserve a failure | `--keep mismatch` follows the first differing stage, field and kind, including a mutable byte offset, exit direction or native process exit code. |
 | Preserve an application-specific symptom | `--oracle /path/to/executable` passes the candidate, root and input arguments to an external test. Exit 0 keeps the candidate, exit 1 discards it, and any other code reports an oracle failure. |
 
-The reducer removes source ranges or blocks and rechecks each candidate. It retains existing graph edits when shrinking blocks. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
+An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd with fd` allows a read on input 0. The `with` marker is optional here. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
+
+When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
 
 ## Compare behavior and measure performance
 

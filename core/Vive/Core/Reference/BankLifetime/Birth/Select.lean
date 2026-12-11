@@ -78,11 +78,9 @@ private theorem Tree.visit (before : Tree p need t) (handles : Selected p limit 
       | returned left =>
         cases r with
         | returned right =>
-          refine ⟨.live (parent.here rfl (resume _ _) (by simp [Scheduler.restore_size]) rfl rfl),?_⟩
-          have flow := merged (s := v.frame.slots) (banks := v.banks) (tail := callers p v.stack v.saved)
+          refine ⟨.live (parent.here rfl (resume _ _) (by simp [restoreArgs_size]) rfl rfl),?_⟩
+          exact merged (s := v.frame.slots) (banks := v.banks) (tail := callers p v.stack v.saved)
             (xs := xs) (ys := ys) (n := limit w) site.separate (reserve.2.2 lt rt) left right
-          simp only [←CallSlots.restore_eq] at flow
-          exact flow
     · split at ran
       all_goals try split at ran
       all_goals
@@ -93,7 +91,6 @@ private theorem Tree.visit (before : Tree p need t) (handles : Selected p limit 
           exact ⟨.fork parent resume reserve next r,flow.left _⟩
         | obtain ⟨next,flow⟩ := ir did from_.2 check.2
           exact ⟨.fork parent resume reserve l next,(flow.left _).right _⟩
-
 
 theorem Tree.step (before : Tree p need t) (plan : Covers p)
     (ran : Interleaving.Hosted.step driver p cfg policy tick (w,host) t admit = .ok (u,z,after))

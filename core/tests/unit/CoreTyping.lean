@@ -166,6 +166,32 @@ end"
   | .error reason => (reason.splitOn "'p' has a live read span or reference").length > 1
   | .ok _ => false
 
+-- Both views retain the same backing. Only b prevents editing second.
+private def childOverlap := "proc edit_children in first:mutslice<word> second:mutslice<word> ok = err =
+  locals a:slice<word> b:slice<word>
+  slice.view a first ?
+  slice.view b second ?
+  slice.swap second 0 1 ?
+  drop b
+  drop a
+  return ok
+end"
+
+#guard match Vive.Compiler.fromSource childOverlap with
+  | .error reason => (reason.splitOn "'second' has a live read span or reference. Finish using 'b'").length > 1
+  | .ok _ => false
+
+-- A propagated refusal checks the source procedure's exit at the failing label.
+private def childRefusal := "proc guarded in part:mutslice<word> held:owner ok part held err part
+test: eq 0 1 ?
+  return ok
+end"
+
+#guard match Vive.Compiler.fromSource childRefusal with
+  | .error reason =>
+    (reason.splitOn "'held' must be vacant when '?' returns err from procedure 'guarded' (guarded/test:").length > 1
+  | .ok _ => false
+
 -- Reified field slots can have different names for one address.
 -- A loan through either name protects the same storage.
 private def sharedField (source : String) : Result Checked := do

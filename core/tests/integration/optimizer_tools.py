@@ -167,6 +167,32 @@ def word_instructions():
     assert ' = sar ' in shift and shift.rstrip().endswith(' 0 16')
 
 
+def edit_anonymous_result(tmp):
+    source = tmp/'generic.vive'
+    source.write_text('private fn plus<T>(tag:T, x:word): word = x +% 7\n'
+                      'fn main(tag x:word): word = plus(tag,x)?\n')
+    captured, changed = tmp/'generic.vir', tmp/'changed.vir'
+    opt('repro', source, 'main', '--out', captured)
+    frames = json.loads(captured.read_text())['frames']
+    add = next(b['instruction'] for f in frames for b in f['blocks'] if b['instruction'].startswith('add '))
+    opt('edit', captured, '--proc', 'plus<word>', '--at', add,
+        '--replace', add.removesuffix('7') + '11 # new offset', '--out', changed)
+    run = json.loads(opt('probe', changed, '--', '5', '3'))
+    assert run['match'] and run['native']['result'] == 14
+
+
+def edit_call_policy(tmp):
+    source = tmp/'reader.vive'
+    source.write_text('private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =\n'
+                      'proc entry in fd:word ok = err =\n  call read_fd fd ?\n  return ok\nend\n')
+    saved = tmp/'reader.vir'
+    opt('repro', source, 'entry', '--out', saved)
+    edit = ('edit', saved, '--at', '0', '--out', saved, '--replace')
+    assert 'isolated call' in opt(*edit, '  call.isolated\tread_fd fd', fail=True)
+    opt(*edit, 'call.permit[read@fd] read_fd with fd')
+    opt('replay', saved, '--through', 'input')
+
+
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -182,6 +208,10 @@ def host_probes(tmp):
     # in the captured block, then run the same multi-result host entry.
     f = json.loads(snap.read_text())['frames'][0]
     pc, b = next((i,b) for i,b in enumerate(f['blocks']) if b['instruction'].endswith(' header 9'))
+    line = f'line:{b["sourceLine"]}'
+    sites = json.loads(subprocess.check_output([VIVE, 'inspect', opus, 'opus_head', line]))['sites']
+    replay = opt('replay', snap, '--through', 'input', '--at', line)
+    assert [row.split()[0] for row in replay.splitlines()] == [f'[{s["pc"]}]' for s in sites]
     edited = tmp/'opus-edited.vir'
     opt('edit', snap, '--at', str(pc), '--replace', b['instruction'].rsplit(' ',1)[0]+' 8', '--out', edited)
     run = json.loads(opt('probe', edited, '--', packet, '0', '19'))
@@ -320,7 +350,7 @@ def main():
         original = opt('inspect', src, 'apply', '--through', 'input', '--proc', 'plus')
         dep.write_text("invalid replacement\n")
         assert opt('replay', snap, 'apply', '--through', 'input', '--proc', 'plus') == original
-        opt('edit', snap, 'apply', '--proc', 'plus', '--at', 'add y x', '--replace', 'add y x 11', '--out', changed)
+        opt('edit', snap, 'apply', '--proc', 'plus', '--at', 'line:2', '--replace', 'add y x 11', '--out', changed)
         probe = json.loads(opt('probe', changed, 'apply', '--', '3'))
         assert probe['match'] and probe['native']['result'] == 14
         assert json.loads(opt('replay', snap, 'apply', '--emit', 'reference', '--', '3'))['result'] == 10
@@ -360,6 +390,8 @@ def main():
         assert any(x['proved'] for x in reduced['accesses'])
         word_guards(tmp)
         word_instructions()
+        edit_anonymous_result(tmp)
+        edit_call_policy(tmp)
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)

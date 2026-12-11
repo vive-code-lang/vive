@@ -119,7 +119,8 @@ theorem raw_header (read : Inputs.classify path d = .ok (.proc root)) (origin : 
 theorem unlinked (read : Inputs.classify path d = .ok (.proc root)) (origin : CoreSyntax.Linked.Expands v root raw) :
     Unlinked raw.nativeLeaf := (raw_header read origin).1
 
-private theorem argument (read : Header.argument resolve params loc sig edits formal = .ok arg) : arg.derivedForget = none := by
+private theorem argument (read : Header.argument resolve params loc sig formal = .ok arg) : arg.derivedForget = none := by
+  obtain ⟨_,_,read⟩ := bind_ok read
   obtain ⟨_,base,read⟩ := bind_ok read
   obtain ⟨⟨_,_⟩,_,base⟩ := bind_ok base
   obtain ⟨_,_,base⟩ := bind_ok base

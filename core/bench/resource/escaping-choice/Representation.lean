@@ -30,7 +30,6 @@ private def consume (policy : RunPolicy) (ch : Value) (mem : Memory) :
   let r ← runOp policy l.slots l.mem (.releaseEmpty 2)
   return (left.ok,value.ok,l.ok && r.ok,r.slots,r.mem)
 
-set_option maxHeartbeats 2200000 in
 /-- Both alternatives discharge just the one unit of carrier capacity and
     retain the exact arbitrary payload in its corresponding output slot. -/
 theorem consume_one (left : Bool) (v : Value) (mem : Memory) (prior : Nat) :
@@ -38,7 +37,9 @@ theorem consume_one (left : Bool) (v : Value) (mem : Memory) (prior : Nat) :
       .ok (left,true,true,
         (if left then #[none,none,none,some v,none] else #[none,none,none,none,some v]),
         {mem with held := prior}) := by
-  cases left <;> rfl
+  cases left <;>
+    simp [consume, carrier, single, empty, runOp, readBuffer, liveAt,
+      bind, Except.bind, pure, Except.pure]
 
 end Vive.Core.EscapingChoice
 

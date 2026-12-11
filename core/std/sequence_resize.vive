@@ -30,7 +30,7 @@ fn resize_put<T>(edit edit, take item) -> remaining ! item
   guard need == 0 -> refused, append
   append:
   deque_push_back ring item else refused
-  need -= 1
+  need--
   remaining = need
   pack edit ring need
   return

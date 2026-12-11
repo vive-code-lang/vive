@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.InstructionStep
+import Vive.Core.Reference.Scheduler.FrameStep
 import Vive.Core.Reference.Interleaving.Bank
 import Vive.Core.Reference.Interleaving.Protocol
 import Vive.Core.Reference.Interleaving.Host
@@ -83,27 +84,13 @@ private theorem machine {a : Activation} (loc : Resolved p a.frame a.stack)
 theorem frame {a : Activation} (loc : Resolved p a.frame a.stack)
     (ran : Scheduler.advanceFrame p cfg policy a w = .ok (next,out)) :
     Located p (Raised p a w.memory) next := by
-  unfold Scheduler.advanceFrame at ran
-  dsimp only at ran
-  cases alloc : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! <;> simp only [alloc] at ran
-  case' some spec =>
-    obtain ⟨i,n,issue⟩ := spec
-    split at ran
-    · cases ran; exact .active loc
-  all_goals
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨next,step,rest⟩ := Result.bind_ok ran
-    have item := machine loc step
-    cases next with
-    | stop stop mem =>
-      cases rest
-      cases stop with
-      | fault => exact .fault item
-      | returned => exact .done
-    | next f stack mem =>
-      simp only [bind,Except.bind,pure,Except.pure] at rest
-      repeat' first
-        | cases rest; exact .active item
-        | split at rest <;> try contradiction
+  cases out
+  cases Scheduler.frame_step ran with
+  | denied _ _ => exact .active loc
+  | @stop stop _ step =>
+    cases stop with
+    | fault => exact .fault (machine loc step)
+    | returned => exact .done
+  | next step => exact .active (machine loc step)
 
 end ViveProofs.Scheduling.Fault

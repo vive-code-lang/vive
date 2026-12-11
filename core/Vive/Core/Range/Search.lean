@@ -14,7 +14,7 @@ namespace Search
 /-- These bounds limit candidate enumeration. Each selected use still
     requires a certificate from its analysis. -/
 def eligible (proc : CheckedProc) : Bool :=
-  proc.code.size ≤ 96 && proc.decl.args.length + proc.decl.locals.length ≤ 32
+  proc.code.size ≤ 96 && proc.decl.slotCount ≤ 32
 
 def limit := 8
 

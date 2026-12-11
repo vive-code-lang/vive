@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Slot
 import Vive.Core.SSA.IR
 
 /-! A value name can occur at several positions in the input frame.

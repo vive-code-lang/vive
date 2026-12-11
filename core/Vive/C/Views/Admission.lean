@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Ranges
+import Vive.Core.ByteRanges.Overlap
 
 namespace Vive.C.Views
 open Core.ByteRanges

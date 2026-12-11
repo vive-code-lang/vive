@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Protocol.Form
+import ViveProofs.CoreSyntax.Protocol.Resolve
 import ViveProofs.CoreSyntax.Ebnf.Instructions
 
 /-! The C-LEX-001 library-op production and the physical protocol
@@ -12,22 +13,6 @@ open Vive.Std (Library)
 open Vive.Std.Primitives (lower)
 local infixr:50 " ∥ " => Rule.alt
 local infixr:60 " ⋅ " => Rule.seq
-
-def alternatives : (ws : List String) → ws ≠ [] → Rule
-  | [], h => (h rfl).elim
-  | [x], _ => literal x
-  | x::y::ys, _ => literal x ∥ alternatives (y::ys) (by simp)
-
-theorem alternatives_iff {names : List String} {nonempty : names ≠ []} :
-    Accepts g (alternatives names nonempty) ws ↔ ∃ n ∈ names, ws = [n] := by
-  induction names with
-  | nil => contradiction
-  | cons x xs ih =>
-    cases xs with
-    | nil => simp [alternatives,literal_iff]
-    | cons y ys =>
-      rw [alternatives,choice,ih,literal_iff]
-      simp
 
 def libraryOp :=
   alternatives Protocol.slotCommands (by decide) ⋅ token "NAME" ∥

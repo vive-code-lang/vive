@@ -17,7 +17,7 @@ fn skip_space src at edit next
   c = src.u8[pos]
   if c != 32
     guard (c - 9) < 5 else done
-  pos += 1
+  pos++
   goto loop
   done:
   next = pos
@@ -38,7 +38,7 @@ private fn scan_uint src at limit saturate -> next value overflow
   if saturate != 0
     n, large = limit, 1
     advance:
-    pos += 1
+    pos++
     goto loop
     finish:
     guard at < pos

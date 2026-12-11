@@ -2,7 +2,7 @@
 import os
 import sys
 
-from . import _package, compiler
+from . import _ROOT, _package, compiler
 from .commands import USAGE, dispatch
 
 
@@ -19,6 +19,9 @@ def main():
     if route == "package":
         command, env = _package(*args)
         os.execve(command[0], command, env)
+    if route == "host":
+        script = _ROOT / "surface/tools/driver_host.py"
+        os.execv(sys.executable, [sys.executable, "-I", script, *args])
     if route == "surface":
         args = ["surface", *args]
     os.execv(compiler, [compiler, *args])

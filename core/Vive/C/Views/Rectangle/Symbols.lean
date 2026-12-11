@@ -29,7 +29,7 @@ def operand (vars : Vars) (env : Env) (x : Input) := match x with
   | .literal k => some (Atom.value (.constant k.toNat))
   | .cell v => (word? vars v).bind env.lookup
 
-def binary : Core.Bin → Atom → Atom → Option Atom
+def binary : Core.IR.Bin → Atom → Atom → Option Atom
   | .add,.value a,.value b => some (.value (a.add b))
   | .mul,.value a,.value ⟨0,0,k⟩ => some (.value (a.scale k))
   | .band,.value a,.value ⟨0,0,k⟩ => some (.masked a k.toUInt64)

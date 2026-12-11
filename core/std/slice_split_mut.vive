@@ -55,12 +55,12 @@ private fn find<P,T> edit view:slice<T> edit policy, back inclusive -> index fou
     test .. pos yes ?
     guard yes == 0 else separated
     drop(yes)
-    pos += 1
+    pos++
     goto front
   pos = end - inclusive
   backward:
   guard pos != 0 else whole
-  pos -= 1
+  pos--
   test .. pos yes ?
   guard yes == 0 else separated
   drop(yes)

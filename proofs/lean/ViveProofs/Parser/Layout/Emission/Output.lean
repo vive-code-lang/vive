@@ -61,7 +61,7 @@ def Tokens (ts : Array Token) (form : Form) (out : Array Token) :=
 
 def endOf (ts : Array Token) : Form → Ending
   | .arm _ true => .block ts[0]!
-  | .plain true => if ts[0]!.text = "using" then .binding ts[0]! else .block ts[0]!
+  | .plain true => if ts[0]!.text = "using" ∧ ¬ StoredHeader ts then .binding ts[0]! else .block ts[0]!
   | .plain false => if ts.back!.text = ":" then .complete else .semi ts[0]!.toSite
   | _ => .complete
 
@@ -89,7 +89,7 @@ theorem spell_iff : spell path ts form = .ok e ↔ Output ts form e := by
     · rw [spell,immediate,caseHead_eq]; rfl
   | plain open_ =>
     rw [spell,immediate,updated]
-    cases open_ <;> simp [Output,Tokens,endOf,ending]
+    cases open_ <;> simp [Output,Tokens,endOf,ending,Bool.eq_false_iff,storedHeader_iff]
 
 def Simple (ts : Array Token) (deep : Bool) (e : Emission) :=
   ∃ form, Classified ts deep form ∧ Output ts form e

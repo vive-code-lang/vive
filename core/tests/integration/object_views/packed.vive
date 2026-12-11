@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private fn copy_field(src:bytes<u16le>, edit dst:mutbytes<u16le>)
+  dst[0] = src[0]
+fn duplicate(edit data:array<u8,5>)
+  copy_field(data[0,2], edit data[2,2])?
+  invoke copy_field(data[1..3], edit data[3..5]) ?

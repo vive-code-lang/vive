@@ -33,16 +33,16 @@ fn byte_move(edit data, val src dst count)
     src += count
     dst += count
     while count
-      src -= 1
-      dst -= 1
+      src--
+      dst--
       data[dst] = data[src]
-      count -= 1
+      count--
   else
     while count
       data[dst] = data[src]
-      src += 1
-      dst += 1
-      count -= 1
+      src++
+      dst++
+      count--
 
 namespace byte
 
@@ -75,7 +75,7 @@ private fn fill_view data value
 # bytes untouched. The implementation does not read the existing contents.
 fn fill(edit data, first count value)
   guard value <= 255
-  invoke fill_view data[first,count] value ?
+  fill_view data[first,count] value ?
 
 # Fill a view by repeating its initialized prefix, including a final partial copy.
 fn repeat_prefix(edit data, prefix)

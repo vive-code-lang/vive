@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Core.Check.Operands
 
 /-! Resolve floating arithmetic and packed lanes. -/

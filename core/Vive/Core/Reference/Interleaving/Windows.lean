@@ -94,23 +94,20 @@ theorem projected (done : prepareCall s xs ws = .ok (some (actual,parents)))
   exact (value ▸ views j).parent
 
 theorem Portion.within (r : Portion s parent child w) :
-    child.region = parent.region ∧ parent.start ≤ child.start ∧
-      child.start + child.length ≤ parent.start + parent.length := by
+    ByteOrigin.Within parent child := by
   cases w with
-  | none => cases r; simp
+  | none => cases r; exact .refl _
   | some win =>
     obtain ⟨_,_,_,_,view⟩ := r
     exact ByteView.window_within view
 
 theorem Portion.backed (r : Portion s parent child w) (ok : Interleaving.valid m parent) :
-    Interleaving.valid m child := by
-  unfold Interleaving.valid at *
-  rw [r.within.1]
-  exact ⟨ok.1,Nat.le_trans r.within.2.2 ok.2.1,ok.2.2⟩
+    Interleaving.valid m child :=
+  r.within.backed ok
 
 theorem Portion.inside (r : Portion s parent child w) (hit : covers child region offset) :
     covers parent region offset :=
-  ⟨r.within.1.symm.trans hit.1,Nat.le_trans r.within.2.1 hit.2.1,Nat.lt_of_lt_of_le hit.2.2 r.within.2.2⟩
+  covers.inside r.within hit
 
 private theorem touched (r : WindowSlice s win parent child) (hit : covers child region offset) :
     ∃ start count, readArg s win.start = .ok start ∧ readArg s win.count = .ok count ∧

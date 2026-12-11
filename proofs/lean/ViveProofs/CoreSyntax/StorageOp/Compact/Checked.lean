@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Inline
+import ViveProofs.CoreSyntax.StorageOp.Signature
 import ViveProofs.CoreSyntax.StorageOp.Compact.Access
 
 /-! Resolve the compaction commands on an owned buffer or
@@ -17,7 +18,7 @@ private theorem input_iff : Buffer.Target s src i ∧ (s.slot i).ty = .buf elem 
 private theorem selected_iff (no : ¬Deferred k) :
     Check.resolveCompactOp rs s (k::args) = .ok op ↔ Meaning s (k::args) op := by
   conv => lhs; lhs; expose_reader
-  delta Meaning Meaning.match_1
+  conv => rhs; expose_reader
   dsimp only
   have refused := Deferred.storage_refused (rs:=rs) (s:=s) (args:=args) (op:=op) no
   generalize Check.resolveStorageOp rs s (k::args) = fallback at refused ⊢
@@ -40,16 +41,13 @@ theorem checked_iff (h : Active bufferOps k) :
   exact selected_iff h.excluded
 
 theorem tagged (h : Meaning s ws op) : Tagged bufferOps ws := by
-  prove_tagged Meaning via Meaning.match_1 with h on ws
+  prove_tagged Meaning with h on ws
 
 theorem lexical_on (names : NamesOn s ws) : Meaning s ws op → Form ws := by
-  form_cases Meaning via Meaning.match_1 on ws as h
+  form_cases Meaning in bufferOps on ws as h
   all_goals simp only [Open,Visit,Args.one,Args.two] at h
   all_goals repeat' rcases h with ⟨_,h⟩
-  all_goals repeat' apply And.intro
-  all_goals try rfl
-  all_goals expose_names names
-  all_goals solve_by_elim [Named.typed,Named.word,Named.visible,Named.ref]
+  all_goals lexical_operands names
 
 theorem lexical (names : Names s) : Meaning s ws op → Form ws :=
   lexical_on (names.on _)

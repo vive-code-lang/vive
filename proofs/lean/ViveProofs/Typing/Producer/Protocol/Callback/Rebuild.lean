@@ -64,7 +64,7 @@ private theorem clones {p : CheckedProc} (ok : claim.Holds p.decl) (bindings : L
       locals := p.decl.locals.map (fun s=>{s with ty := s.ty.subst bindings})} :=
   mapped ok _ _ (fun _=>rfl) (fun _=>rfl)
 
-private theorem cloned (src : claim.Issued p) (read : clone p syms nm inst key gen = .ok dst) : claim.Holds dst := by
+private theorem cloned (src : claim.Issued p) (read : clone (.build p syms gen) nm inst key = .ok dst) : claim.Holds dst := by
   unfold clone at read
   obtain ⟨q,hit,read⟩ := bind_ok read
   have orig := src q (procedure_member hit)

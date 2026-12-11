@@ -108,9 +108,6 @@ private def proposal (p : CheckedProc) (bounds : StoredWord.Plan p) : Option Mas
   let n := p.decl.args.length
   Array.replicate n false ++ p.decl.locals.toArray.mapIdx fun j slot => slot.ty == .word && pick (n+j)
 
-abbrev LocalWord (p : CheckedProc) (i : Nat) : Prop :=
-  p.decl.args.length ≤ i ∧ (p.decl.locals[i-p.decl.args.length]?).any (·.ty == .word)
-
 theorem localMask_formal (formal : i < p.decl.args.length) : narrow (localMask p pick) i = false := by
   simp [narrow,localMask,Array.getElem?_append_left,formal]
 

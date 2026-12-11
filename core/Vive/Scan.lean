@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive.Scan
 
 /-- A frame always starts with a byte. Its remaining fields may bind further bytes,

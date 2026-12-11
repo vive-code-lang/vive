@@ -40,7 +40,7 @@ private theorem prior (done : Instructions.prior (Preparation.step p scope metho
     have past := ih step_
     obtain ⟨next,read,result⟩ := Result.bind_ok one
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj result)
-    obtain ⟨extend,hits⟩ := line (ControlFlow.explained read)
+    obtain ⟨extend,hits⟩ := line (Result.of_mapError read)
     refine ⟨by simp [past.count],fun j lt ln found request => ?_⟩
     by_cases same : j = k
     · subst j

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Fault
-import ViveProofs.Surface
+import ViveProofs.Surface.Traces
 
 /-! Recover the stack of worker names from the finite Reference trace.
     Each call action names its target. Its effect on the frame depth

@@ -15,12 +15,12 @@ variable {u : Slots} {l r : Rows} {tail : Bool}
 variable {f : Parallel.Site} {c' d' : CheckedProc}
 
 def childFrame (proc : CheckedProc) (xs : List Nat) (s : Slots) (h : Standard.Local) (bs : Rows) :=
-  Task.active (atFrame proc 0 (entrySlots proc (actuals s xs)) h bs)
+  Task.active (atFrame proc 0 (entrySlots proc (gatherArgs s xs)) h bs)
 
 def spawned (a : Context) (pc : Nat) (s : Slots) (held : Standard.Local) (ls : Rows) (w : World) (f : Parallel.Site)
     (one two : CheckedProc) (cut : Standard.Cut) (first second : Standard.Local) : Process :=
-  let (lb,mid) := privateBanks w (child ls f.left.slots) one.decl.locals.length
-  let (rb,last) := privateBanks mid (child ls f.right.slots) two.decl.locals.length
+  let (lb,mid) := privateBanks w (gatherArgs ls f.left.slots) one.decl.locals.length
+  let (rb,last) := privateBanks mid (gatherArgs ls f.right.slots) two.decl.locals.length
   some (.joining (parked a pc s held ls f) f cut (childFrame one f.left.slots s first lb)
     (childFrame two f.right.slots s second rb),last)
 
@@ -43,8 +43,8 @@ theorem fork_tick (gate : a.proc.code[pc]? = some (.step .joinStart y n))
 private theorem Callee.launched (worker : Callee p q env (name,xs.length)) (bound : Binding env b.proc pc full name xs)
     (old : Match env policy a.proc b.proc pc full s ls rs) :
     Tree env policy (some name)
-      (childFrame worker.before xs s held (privateBanks w (child ls xs) worker.before.decl.locals.length).1)
-      (childFrame worker.after xs s held (privateBanks w (child rs xs) worker.before.decl.locals.length).1) := by
+      (childFrame worker.before xs s held (privateBanks w (gatherArgs ls xs) worker.before.decl.locals.length).1)
+      (childFrame worker.after xs s held (privateBanks w (gatherArgs rs xs) worker.before.decl.locals.length).1) := by
   have eq : due true worker.after = some name := by simp [due,Methods.bound,worker.label]
   rw [←eq]
   simp only [childFrame,←Correspondence.Link.entrySlots_eq worker.accepted.layout]

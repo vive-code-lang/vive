@@ -14,9 +14,8 @@ import subprocess
 import sys
 
 from .core_declarations import validate_interface
+from .native_driver import CORE, INSTALLED, ROOT
 from .native_frontend import Frontend, request
-
-CORE = Path(__file__).resolve().parents[2] / 'core'
 
 
 @dataclass(frozen=True)
@@ -89,11 +88,15 @@ class _Queries:
 
 def provider_engine(engine, lake):
     """Use the running frontend unless the caller selected a separate Lake query."""
+    if INSTALLED:
+        if engine or lake:
+            raise ValueError('--core-query and --lake require a source checkout')
+        return 'surface'
     return engine or ('interpreted' if lake or os.environ.get('LAKE') else 'surface')
 
 
 def installed_root():
-    return Path(os.environ.get('VIVE_LIBRARY_ROOT', CORE.parent)).resolve()
+    return Path(os.environ.get('VIVE_LIBRARY_ROOT', ROOT)).resolve()
 
 
 def read_projection(source, *additional, within=False, lake=None, engine='interpreted',

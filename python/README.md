@@ -81,6 +81,27 @@ profile and `vive ssa FILE PROCEDURE` to inspect the checked graph.
 [Surface build and export](../surface/BUILDING.md) covers call and input
 forms. Run `vive --help` for commands available in the wheel.
 
+## Inspect, edit and export a function
+
+Use `vive context choice.vive --entry choose --format auto` to see the
+checked function in context. For a [checked edit](../surface/EDITING.md),
+run `vive edit inspect choice.vive --entry choose`. Supply its revision
+and a new body in `vive edit apply choice.vive --entry choose --expect REV --body-file BODY`.
+
+On Linux, build a [callable shared library](../surface/BUILDING.md#build-a-callable-linux-library)
+in a new directory.
+
+```sh
+vive build-lib choice.vive --entry choose --export-name vive_choose -o choice-lib
+```
+
+Include `choice-lib/vive_choose.h` and link `choice-lib/libvive.so`.
+To emit several Core files and source maps together, use `vive emit-core-exports`.
+Use `vive core-api` to inspect their physical declarations. Install Git
+for the source revisions used by `context`, `edit`, `emit-core-exports`
+and `build-lib`. The external `--lake` and `--core-query` options
+require a source checkout.
+
 ## Send several file requests
 
 Use `vive serve` to keep the frontend open for newline-delimited JSON.
@@ -120,11 +141,15 @@ default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-on
 Use the dotted name for a [value module](../surface/std/README.md).
 `vive signature std.search --entry lower` shows a `Words` input,
 a `Value` key and an `Index` result. The Core query
-`vive signature std/search.vive --entry lower_bound` shows a `span`
+`vive signature std/search --entry lower_bound` shows a `span`
 and its physical exits. Both queries first look for `std/search.vive`
 in the working directory. Use the same spelling with `check`, `run`
 and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
 returns `{"status":"ok","result":1}` with the bundled library.
+
+In a [package Surface unit](../core/design/packages.md#select-standard-value-modules),
+select `"std.search"` in `std.modules` and keep `import std.search;`.
+The wheel supplies the value module and its checked provider.
 
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`

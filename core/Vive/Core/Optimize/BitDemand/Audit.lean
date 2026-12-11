@@ -13,9 +13,6 @@ def validate (p : Checked) (root : String) (r : Reads) (t : Table) : Option (Cer
     else none
   else none
 
-private abbrev State := List (String × Points)
-private def table (s : State) : Table := ⟨Std.HashMap.ofList s⟩
-
 private def extend (prev : Row) (need : Need) : Row := prev.mapIdx (fun i m => m ||| need i)
 
 private def start (q : CheckedProc) (root : String) : Points :=
@@ -23,43 +20,60 @@ private def start (q : CheckedProc) (root : String) : Points :=
   let exit_ := if q.decl.name = root then extend zeros (public q.decl) else zeros
   ⟨Array.replicate q.code.size zeros,exit_,exit_⟩
 
-private def returns (p : Checked) (t : Table) : Std.HashMap String (Row × Row) := Id.run do
-  let mut exits := {}
-  for q in p.procs do
-    let point := t q.decl.name
-    for ins in q.code do
-      let .step (.call child _ args _) y n := ins | continue
-      let old := t child
-      let (yes,no) := exits.getD child (old.success,old.refusal)
-      let wants := fun pc => returning args (Row.need (point.atPC pc))
-      exits := exits.insert child (extend yes (wants y),extend no (wants n))
-  return exits
+/-- Propagate the current exit and callee demands back through one worker. -/
+private def localDemands (q : CheckedProc) (t : Table) (now : Points) : Points :=
+  let transfer := fun pc labels =>
+    let points := {now with labels}
+    extend (points.atPC pc) (points.required t q.code[pc]!)
+  let labels := Analysis.Backward.solve q.code.size (fun pc => q.code[pc]!.successors) transfer now.labels
+  {now with labels}
 
-private def propagate (p : Checked) (s : State) : State :=
-  let t := table s
-  let out := returns p t
-  p.procs.map fun q =>
-    let name := q.decl.name
-    let now := t name
-    let (yes,no) := out.getD name (now.success,now.refusal)
-    let labels := q.code.mapIdx fun pc ins => extend (now.atPC pc) (required t name ins)
-    (name,⟨labels,yes,no⟩)
+private abbrev Parents := Std.HashMap String (List String)
 
-private def iterate (p : Checked) : Nat → State → State
-  | 0,s => s
+private def callers (p : Checked) : Parents :=
+  p.procs.foldl (fun parents q => q.code.foldl (fun m ins => match ins with
+    | .step (.call child ..) .. => m.alter child (fun old => some (q.decl.name :: old.getD []))
+    | _ => m) parents) {}
+
+private structure Round where
+  table : Table
+  pending : Std.HashSet String := {}
+
+/-- A growing entry mask schedules callers. A change to either requested
+    exit schedules the callee. Each worker is visited once per round. -/
+private def visit (parents : Parents) (s : Round) (q : CheckedProc) : Round := Id.run do
+  let name := q.decl.name
+  let old := s.table name
+  let now := localDemands q s.table old
+  let mut pending := s.pending
+  if now.atPC 0 != old.atPC 0 then
+    for caller in parents.getD name [] do pending := pending.insert caller
+  let mut rows := s.table.procedures.insert name now
+  for ins in q.code do
+    let .step (.call child _ args _) y n := ins | continue
+    let prior := rows.getD child {}
+    let wants := fun pc => returning args (now.atPC pc).need
+    let success := extend prior.success (wants y)
+    let refusal := extend prior.refusal (wants n)
+    if success != prior.success || refusal != prior.refusal then
+      rows := rows.insert child {prior with success,refusal}
+      pending := pending.insert child
+  return ⟨⟨rows⟩,pending⟩
+
+private def iterate (workers : Std.HashMap String CheckedProc) (parents : Parents) : Nat → Round → Table
+  | 0,s => s.table
   | n+1,s =>
-    let next := propagate p s
-    if next == s then s else iterate p n next
+    if s.pending.isEmpty then s.table else
+    let next := s.pending.fold (init := {table := s.table}) fun r name => visit parents r (workers.get! name)
+    iterate workers parents n next
 
 /-- Each row has at most 64 unset bits per declared slot to propagate. -/
 def closure (p : Checked) (root : String) : Table :=
   let bits := p.procs.foldl (fun n q => n + (q.code.size+2) * q.decl.slots.length * 64) 0
-  table (iterate p bits (p.procs.map fun q => (q.decl.name,start q root)))
+  let rows := Std.HashMap.ofList (p.procs.map fun q => (q.decl.name,start q root))
+  iterate p.proceduresByName (callers p) bits ⟨⟨rows⟩,Std.HashSet.ofList rows.keys⟩
 
 def audit (p : Checked) (root : String) (r : Reads) : Option (Certificate p root r) :=
   validate p root r (closure p root)
-
-def compiled (p : Checked) (root : String) (inputs : String → Array (Option UInt64)) :=
-  audit p root (selected (BitDemand.program p root inputs))
 
 end Vive.Core.BitDemand.Flow
