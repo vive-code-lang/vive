@@ -777,8 +777,12 @@ cursor, so the store keeps its range check. The
 uses the typed header frame and the program's input-retention facts.
 
 A [signed lane](../Vive/Core/Native/SignedLanes.lean) can keep the low
-32 bits of a sign-extended word. The generated C explicitly narrows
-it on assignment and restores the sign on a full-word read.
+32 bits of a sign-extended word. The generated C narrows it on assignment
+and restores the sign on a full-word read. The [width analysis](../Vive/Core/Optimize/Loops/Lanes/Widths.lean)
+uses each term’s unsigned bound to compute its signed range. It traces
+[tests, reductions, register outputs and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean)
+back to their operands. A store of at most four bytes needs only the low
+32 bits. Another use of the same value may still need all 64 bits.
 
 To size a comparison and its selected result, the emitter carries bounds
 of fixed words through the lane expressions. In `shift_fields`, one loop reads a
