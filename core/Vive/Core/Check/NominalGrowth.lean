@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Declared
+import Vive.Core.Check.Nominals
 import Vive.Core.Typing.Growth
 import Vive.Core.TypeGrowth.Terms
 import Vive.ControlFlow.Levels.Complete
@@ -161,8 +161,8 @@ theorem CheckedRecords.ranked (scope : CheckedRecords source sorted) :
   obtain ⟨r,ranked⟩ := NominalGrowth.ordered scope.distinct (fun _ => rfl) scope.order
   exact ⟨r,ranked,NominalGrowth.perm ranked scope.distinct scope.perm.symm⟩
 
-theorem records_admitted (ok : checkDeclarations p locals recheck = .ok rs) : Typing.Nominals.Admitted rs := by
-  obtain ⟨_,_,ranked⟩ := (records_checked ok).ranked
+theorem CheckedRecords.admitted (scope : CheckedRecords source rs) : Typing.Nominals.Admitted rs := by
+  obtain ⟨_,_,ranked⟩ := scope.ranked
   exact ranked.admitted
 
 end Vive.Core.Check
