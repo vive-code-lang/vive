@@ -74,6 +74,10 @@ def movement(directory):
     b.write_text('fn less(val x:word) -> y:word = x - 1\n')
     (directory/'c.vive').write_text('import a.vive\nimport b.vive\nfn go() -> y:word = plus(0xffffffffffffffff)?\n')
     snapshot = batch.inspect(manifest, ['plus', 'less'])
+    checks = dict(edits={}, checks=[case('plus', [2**64-2], 2**64-1)])
+    current = batch.apply(manifest, snapshot, checks, preview=True)
+    assert current['tests']['reference'][0]['actual']['result'] == str(2**64-1)
+    assert not current['files']
     moves = dict(edits={'a.vive::plus': {'move_to': 'b.vive'}, 'b.vive::less': {'move_to': 'a.vive'}},
                  checks=[case('go', [], 0), case('less', [0], None)])
     rejected(manifest, 'E_ARGUMENT', moves)

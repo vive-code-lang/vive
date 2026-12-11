@@ -1,7 +1,8 @@
 """Inspect, preview or apply definition edits against the current checked program."""
 import argparse
 from collections import defaultdict
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -28,27 +29,31 @@ def exchange(process, data):
     line = process.stdout.readline()
     if not line:
         raise RuntimeError(f'editor closed its response stream (exit {process.wait()})')
-    row = json.loads(line)
+    row = json.loads(line, parse_int=lambda number: encode(int(number)))
     if 'diagnostic' in row:
         raise Rejected('E_ADMISSION', 'program did not pass admission', **row)
-    return encode(row)
+    return row
 
 
 class Program:
     """Keep compiler symbols inside one snapshot. Source selectors survive reordering."""
 
     def __init__(self, directory, report):
-        self.directory = directory
-        self.texts = {self.relative(p): text for p, text in report['files'].items()}
+        @cache
+        def relative(file):
+            return os.path.relpath(file, directory) if os.path.isabs(file) else file
+
+        self.texts = {relative(p): text for p, text in report['files'].items()}
         self.paths = {Path(p): Path(p).resolve() for p in report['paths']}
         self.symbols = {}
         self.rows = defaultdict(list)
+        self.public = defaultdict(list)
         self.spans = {}
         self.contracts = {}
         self.calls = defaultdict(set)
         self.interfaces = {}
         for row in report['procedures']:
-            file = self.relative(row['file'])
+            file = relative(row['file'])
             span = row['range']
             name = span['name'] if span else row['name']
             if span and row['name'].endswith('_' + name):
@@ -56,6 +61,8 @@ class Program:
             key = file + '::' + name
             self.symbols[row['symbol']] = key
             self.rows[key].append(row)
+            if row['contract']['public']:
+                self.public[row['name']].append(row)
             if span:
                 self.spans[key] = span
         for key, rows in self.rows.items():
@@ -67,26 +74,26 @@ class Program:
                 self.calls[key].update(self.symbols.get(s, s) for s in row['calls'])
             self.contracts[key] = contracts[0] if len(contracts) == 1 else {'instances': contracts}
         for row in report['interfaces']:
-            key = self.relative(row['file']) + '::' + row['range']['name']
+            key = relative(row['file']) + '::' + row['range']['name']
             if row['target'] in self.symbols:
                 self.spans[key] = row['range']
                 self.interfaces[key] = self.symbols[row['target']]
 
-    def relative(self, file):
-        return os.path.relpath(file, self.directory) if os.path.isabs(file) else file
+        self.names = defaultdict(list)
+        for key in self.spans:
+            self.names[key.partition('::')[2]].append(key)
 
     def select(self, name):
         if name in self.spans:
             return name
-        matches = [k for k in self.spans if k.endswith('::' + name)]
+        matches = self.names.get(name, ())
         if len(matches) != 1:
             raise Rejected('E_ENTRY', f'select one authored declaration for {name}', matches=sorted(matches))
         return matches[0]
 
     def entry(self, name):
         key = self.interfaces.get(name, name)
-        rows = self.rows.get(key) or [
-            r for group in self.rows.values() for r in group if r['name'] == name and r['contract']['public']]
+        rows = self.rows.get(key) or self.public.get(name, ())
         if len(rows) != 1:
             raise Rejected('E_ENTRY', f'select one procedure for {name}')
         return rows[0]['symbol']
@@ -96,7 +103,7 @@ class Program:
 
     def revision(self, key):
         span = self.spans[key]
-        text = self.texts[key.split('::')[0]]
+        text = self.texts[key.partition('::')[0]]
         target = self.interfaces.get(key, key)
         return dict(header=text[span['start']:span['body']], body=text[span['body']:span['stop']],
                     contract=self.contracts[target], calls={c: self.contracts.get(c) for c in sorted(self.calls[target])},
@@ -140,10 +147,14 @@ class Project:
                 raise Rejected('E_STALE', f'source changed during validation: {file}')
 
     def targets(self, program):
-        public = {r['symbol']: key for key, rows in program.rows.items()
-                  for r in rows if r['contract']['public']}
-        qualified = {(r['origin'].partition('/')[0], r['name']): key
-                     for key, rows in program.rows.items() for r in rows if r['contract']['public']}
+        if not self.packages:
+            return {}
+        public, qualified = {}, {}
+        for name, rows in program.public.items():
+            for row in rows:
+                key = program.symbols[row['symbol']]
+                public[row['symbol']] = key
+                qualified[row['origin'].partition('/')[0], name] = key
         targets = {}
         for p in self.packages:
             for field, names in [('test', p.tests.items()), ('bin', p.binaries.items()),
@@ -348,14 +359,19 @@ def apply(path, *plans, preview=False, features=()):
     edits, checks = combine(plans)
     with edit.edit_lock():
         project = Project(path, features)
-        with project.check() as (before, _):
-            updated, targets, moves = propose(before, edits)
         files = {}
-        for name, text in updated.items():
-            file = project.directory / name
-            old, info = edit.read_source(file)
-            files[file] = (old, text.encode(), info)
-        with project.check(before.texts | updated) as (after, proc):
+        with ExitStack() as compiler:
+            before, proc = compiler.enter_context(project.check())
+            updated, targets, moves = propose(before, edits)
+            after = before
+            if updated:
+                # Only one compiler needs to keep a checked program alive at a time.
+                compiler.close()
+                for name, text in updated.items():
+                    file = project.directory / name
+                    old, info = edit.read_source(file)
+                    files[file] = (old, text.encode(), info)
+                after, proc = compiler.enter_context(project.check(before.texts | updated))
             verify_definitions(before, after, targets, moves)
             result = evidence(project, before, after, targets, moves, checks, proc)
 
