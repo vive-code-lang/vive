@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Floating.Ambient.Leaves.Binding
+import ViveProofs.Renderer.Floating.Ambient.Leaves.Execution
 import ViveProofs.Renderer.Floating.Group.Cells
 
 /-!

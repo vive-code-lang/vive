@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Ambient.Formula.Install
-import ViveProofs.Renderer.Floating.Ambient.File
 
 /-!
 # Observations of a complete emitted ambient formula call
