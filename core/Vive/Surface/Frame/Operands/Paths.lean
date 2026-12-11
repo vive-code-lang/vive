@@ -47,10 +47,6 @@ def siblingWindows : Expr → Expr → Bool
   | .window root .., .window other .. => sameSelector (fieldPath root).1 (fieldPath other).1
   | _, _ => false
 
-def editsWindow (arg : Expr) : Expr → Bool
-  | .unary op e => op.text == "edit" && siblingWindows arg e
-  | _ => false
-
 private def firstResident : Expr → Option Expr
   | e@(.index base ..) => (firstResident base).orElse fun _ => some e
   | .field base .. | .window base .. => firstResident base
