@@ -287,6 +287,30 @@ fn row""")
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
 
 
+def concurrent_generations(work):
+    """A plan can consume a body revision without fetching the body itself."""
+    import sys
+    from unittest.mock import patch
+    with patch.object(sys, "path", [str(driver.parent), *sys.path]):
+        from core.tools.packages.cache import CacheRace, Store
+
+    def snapshot():
+        return closing(Store(work, "demo", "compiler"))
+
+    with snapshot() as plan, snapshot() as edit, snapshot() as other:
+        plan.save("plan", "bump", plan.expected("body", "bump"))
+        edit.save("body", "bump", "new body")
+        other.save("body", "sum", "independent edit")
+        edit.commit()
+        other.commit()
+        try:
+            plan.commit()
+        except CacheRace:
+            pass
+        else:
+            raise AssertionError("published a plan for a stale body revision")
+
+
 def checkouts(work):
     # Same public symbols, different implementation, one shared cache.
     other = work / "other"
@@ -455,5 +479,6 @@ if __name__ == "__main__":
     run(image_ownership)
     run(spelling_edits)
     run(toolchain_edits)
+    run(concurrent_generations)
     # checkouts starts from the final source and manifest written by loop.
     run(shared, loop, checkouts, report_sites, shared_targets)
