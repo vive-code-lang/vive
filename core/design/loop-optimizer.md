@@ -337,6 +337,11 @@ For a literal table, the [lookup reader](../Vive/Core/Optimize/TableScans/Lookup
 checks the load and both returns. The [Reference proof](../Vive/Core/Optimize/TableScans/Execution.lean)
 shows that the worker returns in two steps. It replaces the key with the
 selected word on success and leaves the key in place on refusal.
+When the caller's SSA graph gives a literal key, the same reader can
+replace the call with a literal assignment or a jump to the refusal edge.
+[Table.constantRead](../Vive/Compiler/Correspondence/Iteration/Lookup.lean)
+shows that the replacement preserves the outcome and frame when that
+literal agrees with the live key.
 
 A local literal table or a packed result table can omit its array when
 every row equals `first + step * index` modulo 2⁶⁴. The
