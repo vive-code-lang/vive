@@ -56,8 +56,6 @@ def _preview(path, entry, line, column, *, provider, lake, expected, payload=Non
 def _draft(graph, span, entry, line, column, *, captured, expected, payload):
     root = graph.root
     body_start, body_end = span
-    extras = (dict(provider=str(captured.entry), providerInterface=captured.interface)
-              if captured is not None else {})
     if captured is None:
         revision = edit.source_revision(graph, root)
         scope = edit.revision_scope(root).get('revision_scope', 'entry-source')
@@ -67,10 +65,7 @@ def _draft(graph, span, entry, line, column, *, captured, expected, payload):
     if expected is not None and revision != expected:
         raise edit.EditError('E_STALE', 'source or provider changed; inspect again')
 
-    index = request('authoring-sites', path=str(graph.entry), entry=entry, capture=graph.capture,
-                    sourceName=root.path.name,
-                    files={str(graph.entry.parent / name): text for name, text in graph.sources().items()},
-                    **graph.options, **extras)
+    index = graph.authoring_request('authoring-sites', entry, captured, sourceName=root.path.name)
     selected = [row for row in index['statements']
                 if row['function']['file'] == root.path.name and row['function']['name'] == entry
                 and row['kind'] == 'return'

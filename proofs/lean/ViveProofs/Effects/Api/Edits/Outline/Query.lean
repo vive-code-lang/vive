@@ -43,7 +43,7 @@ theorem parse_request (run : Returned (parseRequest "authoring-parse" obj) start
   exact ⟨path,src,m,p,s,parse,single parse⟩
 
 theorem graph_root {g : ModuleGraph} (loc : g.modules[0]? = some unit) :
-    Json.field? (graphJson g) "root" = some (outline unit.parsed) := by
+    Json.field? (graphJson g lib) "root" = some (outline unit.parsed) := by
   obtain ⟨b,e⟩ := Array.getElem?_eq_some_iff.mp loc
   unfold graphJson
   rw [Json.get,getElem!_pos g.modules 0 b,e]
@@ -56,6 +56,7 @@ theorem graph_request (run : Returned (parseRequest "authoring-graph" obj) start
   obtain ⟨path,_,run⟩ := before.mp run
   obtain ⟨files,_,run⟩ := before.mp run
   obtain ⟨g,_,loaded,run⟩ := then_.mp run
+  obtain ⟨lib,_,_,run⟩ := then_.mp run
   cases (given.mp run).1
   change Returned (ModuleGraph.load path (Driver.string? obj "source") files) _ g _ at loaded
   rw [source] at loaded
