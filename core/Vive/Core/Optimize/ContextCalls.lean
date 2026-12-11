@@ -4,7 +4,7 @@ import Vive.Core.Optimize.CallPlan
 import Vive.Core.Optimize.ContextCalls.Index
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Constants
-import Vive.Core.Optimize.Loops.Pricing
+import Vive.Core.Optimize.Loops.Work
 import Vive.Core.Optimize.CallPlacement
 import Vive.Core.Optimize.Loops.Info
 
@@ -41,9 +41,7 @@ theorem Traced.indexed (given : Traced g q) : Indexed g q := by
 private abbrev Sourced (g : Checked) := {q : CheckedProc // Traced g q}
 
 private def issued (code : List (Instr × Nat)) : Nat :=
-  code.foldl (fun n (ins,_) => n + match ins with
-    | .step op yes no => max 1 (Loops.Work.operation op (yes != no && op.canTakeFailure)).units
-    | _ => 1) 0
+  code.foldl (fun n (ins,_) => n + Loops.Work.issued ins) 0
 
 /-- Formal inputs shared by every incoming site of an earlier worker. -/
 private abbrev SharedInputs := Std.HashMap String (Std.HashMap Nat UInt64)

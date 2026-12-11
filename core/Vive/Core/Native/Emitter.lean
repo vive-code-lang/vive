@@ -9,7 +9,7 @@ import Vive.Core.Native.Arguments
 import Vive.Core.Native.Module
 import Vive.Core.Native.ByteTable
 import Vive.Core.Optimize.FixedScalars
-import Vive.Core.Optimize.Workers
+import Vive.Core.Optimize.Workers.Frame
 
 /-! Inputs used to render a specialized C worker. -/
 namespace Vive.Core.Native

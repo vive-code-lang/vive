@@ -14,7 +14,7 @@ import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.CountedAccess.Plan
 import Vive.Core.Optimize.BoundedCopy
 import Vive.Core.Optimize.StructuredLoop.Plan
-import Vive.Core.Optimize.FiniteFma
+import Vive.Core.Optimize.FiniteFma.Plan
 import Vive.Core.Optimize.RecordValidation
 import Vive.Core.Optimize.LinearByteFold.Recipe
 import Vive.Core.StripLoop
