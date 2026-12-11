@@ -79,12 +79,13 @@ fn loan(x:ref<Pair>,y:ref<Pair>) -> result:ref<word>@x
     (path.parent / "pair.vive").write_text("private record Pair read value:i16 hidden:i16\n")
     path.write_text("""import pair.vive
 fn borrow(src other:&i16) -> out:&i16@src = ??loan
-fn scalar(src:&Pair): i16 = ??field
+fn scalar(src:&Pair, value:&i16): i16 = ??field
 """)
     loan, field = query(path)
     assert "&src" in options(loan) and "&other" not in options(loan)
-    assert "src.value" in options(field) and "src.hidden" not in options(field)
+    assert {"src.value", "value"} <= options(field).keys() and "src.hidden" not in options(field)
     assert not query(path, loan="&src", field="src.value")
+    assert not query(path, loan="&src", field="value")
 
     path.write_text("""fn pass<T>(take x:T, flag:word) -> y:T ! x
   if flag fail x

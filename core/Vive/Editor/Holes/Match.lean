@@ -112,21 +112,21 @@ private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
   let project (name : String) (i : Nat) (path : PlacePath) : String × Option Op :=
     if target.ty.isScalar then (name,some (Op.readPlace dst i target.ty path))
     else ("&" ++ name,some (.borrow dst i path))
+  let projects := target.ty.isScalar || (target.ty matches .ref _)
   let operands := Thunk.mk fun _ => Check.OperandScope.ofProc f.body
   let properties : PropertyScope := ⟨ctx.src.records,f.body.origin⟩
   for (n,i) in f.available do
     let s := f.slots[i]!
     if i == dst && f.exits.isSome then options := options.push (n,none)
-    else if target.ty == .ref s.ty.referent then
+    else if projects && target.ty.referent == s.ty.referent then
       options := options.push (project n i {indirect := s.ty matches .ref _})
-    else if s.ty == target.ty then
-      if s.ty.isScalar then options := options.push (project n i {})
-      else if !s.ty.isBorrowed && !f.worker.decl.requiredReadOnly.contains i then options := options.push ("move " ++ n, some (.move i dst))
+    else if s.ty == target.ty && !s.ty.isBorrowed && !f.worker.decl.requiredReadOnly.contains i then
+      options := options.push ("move " ++ n,some (.move i dst))
     if target.ty == .word then
       for property in properties.names s.ty do
         if let .ok op := Check.resolveOp ctx.src operands.get ["read.place",target.name,s.name,property] then
           options := options.push (n ++ "." ++ property,some op)
-    if target.ty.isScalar || (target.ty matches .ref _) then
+    if projects then
       let .named name args := s.ty.referent | continue
       let some record := ctx.src.records.find? (·.name == name) | continue
       for field in record.fieldsAt args do
