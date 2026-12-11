@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects.Permissions
 import Vive.Core.Requirements.Graph
 import Vive.Core.Requirements.Sites
 import Vive.Core.Parallel
@@ -104,8 +105,16 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
 def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport || q.decl.deadlockFree ||
   q.decl.body.any (fun line => line.isolatedCall || line.effectLimit.isSome)
 
-def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
-  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _ | .restricted ..) then some <$> p.callRestrictions instances .concurrent else pure none
+def needsWorkers (p : Checked) (seeds : List Fact) : Bool :=
+  hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _ | .restricted ..)
+
+def Context.forInference (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result Context :=
+  if needsWorkers p seeds then
+    p.withCallPolicies instances fun faults workers isolation =>
+      .ok { Context.ofProgram p faults (some workers) with isolation }
+  else do
+    let faults ← p.callRestrictions instances .noFault
+    return Context.ofProgram p faults none
 
 -- Intrinsic destinations require settlement even in a monomorphic program
 -- with no declared resources. Generic nominal arguments can own them too.
@@ -138,10 +147,8 @@ def hasDestinations (p : Checked) :=
 
 def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
   if needsInference p then do
-    let faults ← p.callRestrictions instances .noFault
-    let workers ← workerRestrictions p instances seeds
-    let ctx := Context.ofProgram p faults workers
-    let nodes ← p.procs.mapM (prepare ctx (select ctx.procs faults))
+    let ctx ← Context.forInference p instances seeds
+    let nodes ← p.procs.mapM (prepare ctx (select ctx.procs ctx.faults))
     (Graph.seeded nodes seeds).solve ctx
   else pure {}
 

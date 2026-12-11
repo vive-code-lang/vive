@@ -20,17 +20,23 @@ def CallPolicies.add (native : Std.HashSet String) (q : CheckedProc)
   if (← q.violation? .noFault {}).isNone then return direct
   return {direct with faults := q.decl.name :: direct.faults}
 
-/-- Equal local exclusions produce identical transitive restrictions. Only
-    the two worker policies consult the storage provider index. -/
-def Checked.callPolicies (p : Checked) (instances : List ProcInstance) : Result CallPolicies := do
+/-- Share the local scan. Equal exclusions need one transitive closure.
+    Inference may never request the isolation result. -/
+@[specialize finish] def Checked.withCallPolicies (p : Checked) (instances : List ProcInstance)
+    (finish : CallRestrictions → CallRestrictions → Thunk (Result CallRestrictions) → Result α) : Result α := do
   let native ← CallPolicy.Storage.resolve p.records
   let (missing,edges) := CallPolicy.Methods.collect p.methods
   let (direct,edges) ← CallPolicy.collect (CallPolicies.add native) p.procs ⟨[],[],[]⟩ edges
   let faults ← CallPolicy.propagate p instances {} missing direct.faults edges
   let workers ← (if direct.workers == direct.faults then pure {faults with nativeTypes := native}
     else CallPolicy.propagate p instances native missing direct.workers edges)
-  let isolation ← (if direct.isolation == direct.workers then pure workers
-    else CallPolicy.propagate p instances native missing direct.isolation edges)
-  return ⟨faults, workers, isolation⟩
+  let isolation := Thunk.mk fun _ =>
+    if direct.isolation == direct.workers then pure workers
+    else CallPolicy.propagate p instances native missing direct.isolation edges
+  finish faults workers isolation
+
+def Checked.callPolicies (p : Checked) (instances : List ProcInstance) : Result CallPolicies :=
+  p.withCallPolicies instances fun faults workers isolation => do
+    return ⟨faults, workers, ← isolation.get⟩
 
 end Vive.Core
