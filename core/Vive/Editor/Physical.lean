@@ -107,13 +107,13 @@ private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Positi
 
 /-- Attach method sites after the file's private headers are visible. -/
 def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String) : Index := Id.run do
-  let mut uses := idx.uses
+  let mut methodSites := idx.methodSites
   for unit in units do
     for d in unit.declarations do
       unless d.procedure.isSome && d.header.file == some origin do continue
       for line in d.body do
-        if let some (point,sym) := idx.methodUse? line then uses := uses.insert point sym
-  return {idx with uses}
+        if let some (point,sym) := idx.methodUse? line then methodSites := methodSites.insert point sym
+  return {idx with methodSites}
 
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
