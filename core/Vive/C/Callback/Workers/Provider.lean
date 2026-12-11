@@ -9,15 +9,22 @@ open Scalar.Foreign (Handler)
 
 private def formal (v : Scalar.Variable) : Formal := ⟨⟨"uint64_t",false,v.pointer⟩,v.name⟩
 
+/-- An adapter calls the provider, publishes the selected list of
+    staged cells, then returns that status. -/
+def adapterWorker (name symbol : String) (params locals : List Formal) (args : List Actual)
+    (yes no : List Assignment) : Scalar.Worker Block Formal :=
+  let call_ := Call.mk ⟨symbol,args,"yes","no"⟩ none none
+  let blocks := [("request",Block.call call_),("yes",.set yes "success"),("no",.set no "failure"),
+    ("success",.ret .success),("failure",.ret .failure)]
+  {name,params,locals,entry := "request",blocks}
+
 def adapter (h : Handler) : Code :=
   let start := h.params.length
   let args := h.operands.zipIdx.map fun (index,j) => Actual.mk ⟨.word,index.isNone⟩ (index.getD (start+j))
   let assign_ := fun ok => (h.writes ok).map fun (dst,src) => (dst,Term.cell (start+src))
   let modes_ := h.params.map fun v => Mode.mk .word v.pointer
-  let call_ := Call.mk ⟨h.symbol,args,"yes","no"⟩ none none
-  let blocks := [("request",Block.call call_),("yes",.set (assign_ true) "success"),("no",.set (assign_ false) "failure"),
-    ("success",.ret .success),("failure",.ret .failure)]
-  ⟨{name := h.name,params := h.params.map formal,locals := [],entry := "request",blocks},modes_,start + h.operands.length,false⟩
+  let worker := adapterWorker h.name h.symbol (h.params.map formal) [] args (assign_ true) (assign_ false)
+  ⟨worker,modes_,start + h.operands.length,false⟩
 
 def wordAdapter (declarations : List String) (ts : Scalar.Tokens) : Option Code := do
   let h ← Scalar.Foreign.Parser.fromTokens ts
