@@ -262,7 +262,7 @@ returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
 {"value":3,"status":"ok"}
 ```
 
-With inputs `[3,8]`, the result is 8. If no typed caller determines the result, add `-> Type` when returning a bare number or tag. If a tag shares a name with a function, record or numeric domain, the result type determines which one the return uses.
+With inputs `[3,8]`, the result is 8. If no typed caller determines the result, add `-> Type` when returning a bare number or tag. If an unqualified name denotes both a tag and a function, record or numeric domain, the result type determines which one the return uses. An imported module can introduce the tag.
 
 A conflict between two numeric domains can be resolved with a checked
 conversion such as `Digit(x)`. For records, sums and owners, check
