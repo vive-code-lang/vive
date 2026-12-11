@@ -3408,7 +3408,9 @@ count. Left shift discards bits above bit 63. Right shift fills the high
 bits with zeros. For example, with a full unsigned data domain, `4 <<% 66`
 is 16 and `16 >>% 66` is 4. For a narrower domain, convert the data to a
 full unsigned word before shifting and convert the result back to check
-its bounds. [Value function cases](../tests/component/test_shifts.py)
+its bounds. In `x >> (k & 63)`, the intermediate result of `&` must fit
+the domain of `k`. For `k = 64` in `1..127`, that result is zero, so the
+expression traps before shifting. [Value function cases](../tests/component/test_shifts.py)
 
 The CRC-32 examples combine bitwise arithmetic and shifts with borrowed
 bytes, count loops and checked windows. The direct client reuses sixteen

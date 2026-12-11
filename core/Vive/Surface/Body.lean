@@ -13,6 +13,11 @@ namespace Vive.Surface
 open Vive.Source (Line)
 open Lowering
 
+/-- Masking cannot invalidate the count when its domain contains all six-bit
+    values or when every member already fits in six bits. -/
+private def fitsMaskedCount (d : NumericDomain) : Bool :=
+  (d.lower ≤ 0 && 63 ≤ d.upper) || (0 ≤ d.lower && d.upper ≤ 63)
+
 private def literalValue (s : Site) (n : Nat) : Emit Value := do
   if n > limit then problem s "S_CONSTANT" "literal exceeds the unsigned word range"
   return constant n
@@ -137,7 +142,8 @@ mutual
       -- range for guarding overflow, and feed the shift its original count.
       if let .binary mask base (.literal _ 63) := b then
         if let some shift := IntegerOp.shift? op.text then
-          if mask.text == "&" && !shift.wraps && !signed (ty.bind c.types.domain) then
+          if mask.text == "&" && !shift.wraps && !signed (ty.bind c.types.domain) &&
+              ((← typeOf? b).bind c.types.domain).any fitsMaskedCount then
             let count ← typed mask.toSite (← Observe.hold left (value base)) .word
             let reduced := if let some n := count.literal then constant (n % 64) else {count with upper := min 63 count.upper}
             return ← constrain op.toSite ty (← unsignedArithmetic op.toSite shift left reduced)
