@@ -132,6 +132,9 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
   let working := ValueInputs.bodyScope p.decl
   let print := printNames (working.slots.map (·.name)) original.slots
   let read := Std.HashMap.ofList ((original.slots.map (·.name)).zip (p.decl.slots.map (·.name)))
+  let edited := fun (location text : String) => do
+    let line ← readLine p.decl read location (← wordsOf text)
+    pure (line, false)
   let mut body := #[]
   let mut labels := []
   for h : pc in [:f.blocks.size] do
@@ -139,16 +142,17 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
     labels := (label pc,body.size) :: labels
     for dst in b.success.toList ++ b.refusal.toList do
       unless dst < f.blocks.size do throw s!"{f.name} [{pc}]: edge outside the procedure"
-    let (location,words,infallible) ← match b.template with
-      | none => pure (s!"{f.name}:{pc}", ← wordsOf b.instruction, false)
+    let (line,infallible) ← match b.template with
+      | none => edited s!"{f.name}:{pc}" b.instruction
       | some i => do
         let some template := original.blocks[i]? | throw s!"{f.name} [{pc}]: unknown instruction template"
         unless b.sourceLine == template.sourceLine do throw s!"{f.name} [{pc}]: template source line differs"
         let old := p.decl.body[i]!
         match b.instruction == template.instruction, p.code[i]! with
-        | true, .step op .. => pure (old.location, issuedWords old op print, !op.mayFail)
-        | _, _ => pure (old.location, ← wordsOf b.instruction, false)
-    let line ← readLine p.decl read location words
+        | true, .step op .. =>
+          let line ← readLine p.decl read old.location (issuedWords old op print)
+          pure ({line with resolvedCall := old.resolvedCall, literalTable := old.literalTable}, !op.mayFail)
+        | _, _ => edited old.location b.instruction
     for item in ← b.lines f.name pc line infallible do body := body.push item
   -- The blocks already include entry copies and result publication.
   -- Keep the physical formal's role so cleanup still retains value inputs.

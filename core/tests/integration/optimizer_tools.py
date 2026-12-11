@@ -224,6 +224,19 @@ def edit_banked_worker(tmp):
     assert run['match'] and run['native']['result'] == [33, 35]
 
 
+def edit_layout_and_table(tmp):
+    source, saved = tmp/'lookup.vive', tmp/'lookup.vir'
+    source.write_text('table values u8\n  4 7\nend\nrecord Pair x:word y:word\n'
+                      'proc main in n:word out?:word ok = out err =\n'
+                      '  call values n ?\n  type.size out Pair\n  add out out n\n  return ok\nend\n')
+    opt('repro', source, 'main', '--out', saved)
+    source.unlink()
+    opt('edit', saved, '--proc', 'values', '--at', 'return err', '--replace', 'return ok', '--out', saved)
+    opt('edit', saved, '--at', 'add out', '--replace', 'mul out out n', '--out', saved)
+    run = json.loads(opt('probe', saved, '--', '1'))
+    assert run['match'] and run['native']['result'] == 16 * 7
+
+
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -426,6 +439,7 @@ def main():
         edit_control_flow(tmp)
         edit_borrowed_comparison(tmp)
         edit_banked_worker(tmp)
+        edit_layout_and_table(tmp)
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)
