@@ -87,7 +87,7 @@ private structure ModuleNames where
     exposes its original symbols throughout the file closure. If callers
     use only aliases, give the provider a namespace independent of the alias. -/
 private def Files.moduleNames (files : Files) (imports : ImportBindings) :
-    Except String (Std.HashMap String ModuleNames) := do
+    Std.HashMap String ModuleNames := Id.run do
   let mut aliasesOnly : Std.HashMap String Bool := {}
   for (_,rows) in imports do
     for (decl,dep) in rows do
@@ -96,7 +96,7 @@ private def Files.moduleNames (files : Files) (imports : ImportBindings) :
   for (file,src) in files.texts do
     let some qualified := aliasesOnly[file]? | continue
     let some unit := files.declaredModule? file | continue
-    let name ← Surface.Frame.moduleName file src
+    let name := Surface.Frame.moduleName file src
     let owner := if file == files.texts.head!.1 then none else
       match files.frames[file]? with
       | some p => p.sourceModule
@@ -111,7 +111,7 @@ def Files.bindFileNames (files : Files) : Except String Files := do
   if !files.names.isEmpty || (files.frames.isEmpty && files.surfaceModules.isEmpty) || files.dependencies.isEmpty then
     return files
   let imports := files.moduleImports
-  let providers ← files.moduleNames imports
+  let providers := files.moduleNames imports
   let exported := fun file => (providers[file]?).filter (·.qualified)
   let mut linked := files
   for (file,rows) in imports do
