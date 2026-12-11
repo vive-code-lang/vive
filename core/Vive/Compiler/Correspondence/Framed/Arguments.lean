@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Frame.Contract
 import Vive.Compiler.Correspondence.Framed.Outputs
 import Vive.Compiler.Correspondence.Framed.Protection
@@ -193,12 +194,8 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     exact ⟨marker,past,pre,cv.initialized size h,same,plain⟩
 
 def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
-    (xs : List InvocationPlan) → Result (PLift (∀ x ∈ xs, x.Valid src p q))
-  | [] => .ok ⟨by simp⟩
-  | x :: xs => do
-    let h ← (x.certify src p q).mapError (fun e => s!"{x.target.text}: {e}")
-    let rest ← all src p q xs
-    return ⟨List.forall_mem_cons.mpr ⟨h.down,rest.down⟩⟩
+    (xs : List InvocationPlan) → Result (PLift (∀ x ∈ xs, x.Valid src p q)) :=
+  Certification.all fun x => (x.certify src p q).mapError (fun e => s!"{x.target.text}: {e}")
 
 end InvocationPlan
 end Vive.Compiler.Correspondence.Framed
