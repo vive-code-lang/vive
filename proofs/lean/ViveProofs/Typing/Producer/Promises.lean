@@ -116,7 +116,7 @@ theorem Preserving.checks (valid : Preserving q) (enc : SSA.Encodes q.graph raw)
     rw [hit]
     cases raw[pt.1]? <;> try rfl
     rename_i ins; cases ins <;> rfl
-  simp only [CallFrame.checks,before,after,Option.any_some,valid.edges enc map_,same]
+  exact CallFrame.checks_congr before after (valid.edges enc map_) same
 
 abbrev Supply := CallFrame.Claim → Bool
 

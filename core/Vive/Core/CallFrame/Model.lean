@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
+import Vive.ControlFlow.Reachable
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.Reachable.Fold
 
@@ -67,9 +68,14 @@ def intact (code : Array Instr) (ok : Bool) (at_ : Nat × Bool) : Bool :=
   | some _ => true
   | none => false
 
+/-- A visited state pairs the instruction with whether it still holds the input. -/
+@[inline] def pointIndex (pt : Nat × Bool) : Nat :=
+  2 * pt.1 + pt.2.toNat
+
 def checks (lookup : Bodies) (plan : Plan) (key : Claim) : Bool :=
   (lookup key.1).any fun code =>
-    allFromRoots [(0,true)] (edges code plan key.2.1) (intact code key.2.2)
+    ControlFlow.allIndexed (2 * code.size) pointIndex [(0,true)]
+      (fun pt => advance code plan key.2.1 pt.1 pt.2) (intact code key.2.2)
 
 def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup plan)
 
