@@ -231,7 +231,7 @@ private theorem admitted_arc (step : RawStep p policy pc s dst t) (site : p.code
 
 def Trace.observes (c : Trace p head members given views inputs) (init : Slots) (j pc : Nat) (s : Slots) :=
   (∀ v ∈ views, extent s v = extent init v) ∧
-    ∀ g ∈ c.rows.getD pc [], g.holds (values s) (values init) j
+    ∀ g ∈ c.rows.at pc, g.holds (values s) (values init) j
 
 theorem Trace.facts (c : Trace p head members given views inputs) (shape : p.decl.slots.length ≤ init.size)
     (passed : Guarded given init) (path : Path inputs p policy members head init j pc s) :
@@ -376,7 +376,7 @@ theorem Schedule.visits (c : Schedule p head members t given spans inputs fitted
 theorem Schedule.site (c : Schedule p head members t given spans inputs fitted) (member : span ∈ spans)
     (code : Access.streamAt p span.pc = some a) :
     span.pc ≠ t.test ∧ a.owner = span.view ∧ a.width = span.width ∧
-      atField span a ∈ c.trace.rows.getD span.pc [] := by
+      atField span a ∈ c.trace.rows.at span.pc := by
   have no : span.pc ≠ t.test := by
     intro h; unfold Access.streamAt at code; rw [h,c.test.site] at code; cases code
   have record := c.indexed span member
