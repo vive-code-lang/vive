@@ -38,10 +38,10 @@ theorem of_validation {source : Checked} (compiled : Vive.Compiler.fromFiles fil
 
 def verifyFiles (files : Vive.Source.Files) (root : String) (req : Request := {symbol := "vive_entry"}) :
     Result (File files root req) := do
-  let ⟨p,compiled⟩ ← Inputs.get (Vive.Compiler.fromFiles files)
-  let ⟨(g,names),selected⟩ ← Inputs.get (p.reachableNamed root)
-  let ⟨e,ready⟩ ← Inputs.get (req.prepare g root)
-  let ⟨code,issued⟩ ← Inputs.get (req.emit p root)
+  let ⟨p,compiled⟩ ← Result.attach (Vive.Compiler.fromFiles files)
+  let ⟨(g,names),selected⟩ ← Result.attach (p.reachableNamed root)
+  let ⟨e,ready⟩ ← Result.attach (req.prepare g root)
+  let ⟨code,issued⟩ ← Result.attach (req.emit p root)
   let proof ← (validate e.lowering code.unit).mapError (fun h => s!"{h.procedure}: {h.reason}")
   return ⟨p,compiled,g,⟨names,selected⟩,e,code,issued,emitted selected ready issued,proof.down⟩
 

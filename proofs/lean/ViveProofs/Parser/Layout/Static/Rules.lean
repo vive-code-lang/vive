@@ -14,7 +14,8 @@ open Vive.Surface.Frame.Logical.Static (Level Region Directive scope)
 def HasStatic (ts : Array Token) := ∃ t ∈ ts.toList, t.text = "static"
 
 def At (ts : Array Token) (i : Nat) :=
-  ts[i]!.text = "static" ∧ (ts[i+1]!.text = "for" ∨ ts[i+1]!.text = "expand" ∨ ts[i+1]!.text = "if" ∨ ts[i+1]!.text = "let" ∨
+  let op := Frame.FamilyDirective.operation ts i
+  ts[i]!.text = "static" ∧ (op = "for" ∨ op = "expand" ∨ op = "if" ∨ op = "let" ∨
     (ts[i+1]!.text = "else" ∧ ts[i+1]!.line = ts[i]!.line ∧ (i = 0 ∨ ts[i-1]!.line ≠ ts[i]!.line)))
 
 structure Selected (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat)
@@ -24,7 +25,7 @@ structure Selected (codes : Frame.Family.Scope) (path : String) (ts : Array Toke
   header : Header codes path ts i kind first
   interval : Extent ts i first body
 
-theorem Selected.indented (s : Selected codes path ts i kind first body) (block : ts[i+1]!.text ≠ "let") :
+theorem Selected.indented (s : Selected codes path ts i kind first body) (block : Frame.FamilyDirective.operation ts i ≠ "let") :
     Area ts ts[i]!.column first body := by simpa [Extent,block] using s.interval
 
 theorem Selected.bounds (s : Selected codes path ts i kind first body) :

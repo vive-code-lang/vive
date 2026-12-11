@@ -3,15 +3,15 @@ import ViveProofs.Inference.Persistence.Queries
 import Vive.Surface.Elaboration.Calls
 
 /-! A restriction on a numeric binder forces its cell to a
-    declared domain before specialization. Every live template
-    request carries such a restriction from its call site. -/
+    declared domain before specialization. The store retains this
+    answer across batches, including after the restriction is discharged. -/
 
 namespace ViveProofs.Inference.Templates
 
 open Vive.Surface Vive.Surface.Elaboration
 
 open ViveProofs.Parser (Reads reads_bind)
-open Persistence (Progress HasRequirements Preserving)
+open Persistence (Progress)
 
 def Numeric (q : Problem) (v : Var) :=
   ∃ t, (q.store.typeOf v).1 = some t ∧ (q.env.domain t).isSome = true
@@ -78,21 +78,18 @@ private theorem restrictions (ok : Reads solveConstraints q () z) (plain : q.bin
 
 structure Ready (q : Problem) : Prop where
   plain : q.binder? = none
-  required : HasRequirements q
   numeric : ∀ req ∈ q.templateCalls, Numeric q req.variable
 
-theorem solved (ok : Reads solveConstraints q () z) (plain : q.binder? = none) (init : HasRequirements q) :
-    Ready z := by
-  have step := (Persistence.solve_keeps.success ok).carries
-  have valid := step.requests init
-  refine ⟨step.binder.trans plain, valid, ?_⟩
+theorem Ready.solved (h : Ready q) (body : Progress q u) (solve : Reads solveConstraints u () z) : Ready z := by
+  have stage := body.then (Persistence.solve_keeps.success solve)
+  refine ⟨stage.carries.binder.trans h.plain, ?_⟩
   intro req mem
-  obtain ⟨path, bound⟩ := valid req mem
-  exact restrictions ok plain path req.site _ (Array.mem_toList.mpr bound)
+  rcases stage.carries.requests req mem with old | ⟨path, bound⟩
+  · exact (h.numeric req old).grow stage
+  · exact restrictions solve (body.carries.binder.trans h.plain) path req.site _ (Array.mem_toList.mpr bound)
 
 theorem Ready.grow (h : Ready q) (later : Progress q z) (requests : z.templateCalls = q.templateCalls) : Ready z :=
-  ⟨later.carries.binder.trans h.plain, later.carries.requests h.required,
-    fun r hit => (h.numeric r (requests ▸ hit)).grow later⟩
+  ⟨later.carries.binder.trans h.plain, fun r hit => (h.numeric r (requests ▸ hit)).grow later⟩
 
 def Argument (q : Problem) (req : TemplateCall) (a : Ty) :=
   (q.env.domain a).isSome = true ∧ ∀ σ, Model q.store σ → σ req.variable = a

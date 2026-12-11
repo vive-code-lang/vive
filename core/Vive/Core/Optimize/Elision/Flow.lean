@@ -349,18 +349,18 @@ def verifyEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts
   if all : facts.all Form.obvious then return ⟨.inl all⟩
   let rows ← entryRows p head inside facts
   let c ← verify p .opaque {} {} rows
-  if h : external p head inside facts c.rows then some ⟨.inr ⟨c,h⟩⟩ else none
+  if h : External p head inside facts c.rows then some ⟨.inr ⟨c,h⟩⟩ else none
 
 /-- Every individual margin can use the same checked table of entry facts. -/
 theorem AtEntry.member (h : AtEntry p head inside facts) (mem : g ∈ facts) :
     AtEntry p head inside [g] := by
-  simp only [AtEntry,external,Bool.and_eq_true,Bool.or_eq_true,List.all_eq_true,
-    List.mem_singleton,forall_eq] at h ⊢
-  rcases h with obvious | ⟨c,start,checked⟩
-  · exact .inl (obvious g mem)
-  · refine .inr ⟨c,start.imp_right (fun all => all g mem),?_⟩
-    intro pc here
-    exact (checked pc here).imp_right fun edges edge hit =>
-      (edges edge hit).imp_right fun all => all g mem
+  have obvious (all : facts.all Form.obvious) : [g].all Form.obvious := by
+    simpa using List.all_eq_true.mp all g mem
+  rcases h with all | ⟨c,start,checked⟩
+  · exact .inl (obvious all)
+  · refine .inr ⟨c,fun here => obvious (start here),?_⟩
+    intro pc ins atPC outside edge hit toHead fact one
+    cases List.mem_singleton.mp one
+    exact checked atPC outside edge hit toHead g mem
 
 end Vive.Core.Optimizer.Elision

@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Word
 import Vive.Core.Check.Operands
 
-/-! Resolve floating arithmetic, packed lanes and direct word primitives. -/
+/-! Resolve floating arithmetic and packed lanes. -/
 namespace Vive.Core.Check
 
 def resolveScalar (d : OperandScope) (name dst : String) (args : List String) : Result Op := do
@@ -33,19 +32,5 @@ def resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
     (args : List String) : Result Op := do
   let use ← op.arguments args "0" IR.LaneWidth.parse?
   return .bin (.lanes op use.width) (← scope.typed target .word) (← scope.word use.left) (← scope.word use.right)
-
-def resolvePrimitiveWord (next : OpReader) (p : Program) (d : OperandScope) (words : List String) : Result Op := do
-  let w := d.word
-  let dst := fun n => d.typed n .word
-  match words with
-  | ["set", x, a] => return .set (← dst x) (← w a)
-  | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
-  | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
-  | ["sext", x, a, bits] => return .bin (.ashr (← IR.WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
-  | ["sar", x, a, count, bits] => return .bin (.ashr (← IR.WordWidth.parseBits bits)) (← dst x) (← w a) (← w count)
-  | ["divmod", q, r, a, b] =>
-    if q == r then throw "divmod requires two distinct result slots"
-    return .divmod (← dst q) (← dst r) (← w a) (← w b)
-  | _ => next p d words
 
 end Vive.Core.Check

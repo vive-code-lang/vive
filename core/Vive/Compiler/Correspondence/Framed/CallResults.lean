@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.CallInputs
+import Vive.Surface.Frame.CallRole
 
 /-! Calls have one ordered physical frame and two publication plans.
     On refusal an unbound fresh result is disposed. A bound result is

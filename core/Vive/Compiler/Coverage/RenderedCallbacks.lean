@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.ProviderUnit
+import Vive.Compiler.Coverage.Products
 import Vive.Compiler.Coverage.CallbackClients
 
 /-! Report each foreign adapter selected in a checked graph. The default query can inspect the lowered unit even when emitting a public export requires an explicit foreign-module grant. -/
@@ -33,7 +33,7 @@ private def adapters (graph : Checked) (rows : List CheckedProc) (m : Native.Mod
 def renderedCallbackReports (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   let rows := graph.procs.filter (·.decl.callback.isSome)
   if rows.isEmpty then [] else
-  let (summary,client) := match providerUnit graph root units with
+  let (summary,client) := match units.providerUnit with
     | .error why =>
       let issue := unsupported graph root none why
       (issue,issue)

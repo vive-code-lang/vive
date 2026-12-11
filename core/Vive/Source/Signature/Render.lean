@@ -4,12 +4,14 @@ import Vive.Source.Clauses
 
 namespace Vive.Source
 
+def Formal.render (f : Formal) :=
+  f.name ++ (if f.live then ":" else "?:") ++ f.type.getD "vacant"
+
 /-- Render the physical frame alongside a generated procedure. Its structured
     signature also keeps the source permissions, defaults and result order. -/
 def Signature.render (sig : Signature) : List String :=
   let inputs := sig.entry.flatMap fun
-    | .slot f => (if f.byValue then ["val"] else []) ++
-      [f.name ++ (if f.live then ":" else "?:") ++ f.type.getD "vacant"]
+    | .slot f => (if f.byValue then ["val"] else []) ++ [f.render]
     | f => [f.entryToken]
   let exit := fun (e : Exit) => if e.inheritEntry then "=" :: e.fields else e.fields
   let ok := exit sig.ok

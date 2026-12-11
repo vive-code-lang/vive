@@ -8,7 +8,7 @@ open Mapped.Body (Vars)
 open Scalar (Tokens Expr)
 open Scalar.Parser (jump)
 
-abbrev Parse (α : Type) := Tokens → Option (α × Tokens)
+abbrev Parse := Scalar.TokenReader
 
 def slot (vs : Vars) : Parse Nat := fun ts => do
   let (p,ts) ← Mapped.Body.Parser.place ts

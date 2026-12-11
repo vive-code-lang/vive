@@ -141,4 +141,4 @@ Keep the original errno for diagnostics. `os_error_message code dst → size` wr
 | 4 | Already exists | 9 | Out of memory |
 | 5 | Permission denied | 10 | Out of space |
 
-Kind 0 covers other platform errors. The platform fixture exercises lock refusal, a timed accept, a loopback transfer, and child exit and termination. Its driver checks that the resulting file contains `data`. [Native tests](../tests/integration/packages/platform/lib.vive) · [Package test driver](../tests/integration/packages/check.py)
+Kind 0 covers other platform errors. The platform fixture exercises lock refusal, a timed accept, a loopback transfer, and child exit and termination. Its driver checks that the resulting file contains `data`. [Native tests](../tests/integration/packages/platform/lib.vive) · [Package test driver](../tests/integration/packages/native_applications.py)

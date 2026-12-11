@@ -39,6 +39,17 @@ private theorem separate (term : Generates (expression e) (typing env e) (basis 
   rw [eq,←expression_none]
   exact (term q ctx).congr (by simp [seeded,Basis.withType,no])
 
+private theorem contextual (no : isLiteral e = false)
+    (read : ∀ q, Context env allowed q → ∀ expected,
+      Defines variableRead q (world q) (typing env e q.path) (expressionCore e expected q)) :
+    Reads env allowed e := by
+  constructor
+  · intro q ctx
+    rw [expression_none]
+    exact read q ctx none
+  · intro q i ctx _
+    exact (read q ctx (some i)).congr (by simp [seeded,Basis.withType,basis,no])
+
 theorem call_core (ctx : Context env allowed q) (use : allowed n) (expected : Option Var)
     (args_ : ∀ a ∈ args, InContext a (typing env a) (basis env allowed)) :
     Defines variableRead q (world q) (typing env (.call n args) q.path) (expressionCore (.call n args) expected q) := by
@@ -88,23 +99,12 @@ theorem Term.covered (shape : Term allowed e) : Covered env allowed e := by
     · intro i; rw [expressionCore.eq_def,expressionCore.eq_def]
   | call use _ inputs =>
     refine covers ?_ rfl
-    constructor
-    · intro q ctx
-      rw [expression_none]
-      exact call_core ctx use none (fun a h => (inputs a h).reads.expected)
-    · intro q i ctx _
-      exact (call_core ctx use (some i) (fun a h => (inputs a h).reads.expected)).congr
-        (by simp [seeded,Basis.withType,basis,isLiteral])
-
+    exact contextual rfl fun _ ctx expected =>
+      call_core ctx use expected (fun a h => (inputs a h).reads.expected)
   | @field n e g _ h =>
     have proc q (ctx : Context env allowed q) := projects ctx g (h.places g q ctx) n
     refine ⟨?_,fun _ => proc⟩
-    apply separate
-    · intro q ctx
-      rw [expression_none]
-      exact project_core ctx g (proc q ctx) none
-    · rfl
-    · intro i; rw [expressionCore.eq_def,expressionCore.eq_def]
+    exact contextual rfl fun q ctx expected => project_core ctx g (proc q ctx) expected
 
 theorem Term.read (shape : Term allowed e) : Reads env allowed e := shape.covered.reads
 

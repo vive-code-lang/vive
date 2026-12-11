@@ -6,6 +6,24 @@ import Vive.Surface.Frame.Family.Private
     expanding static family rows. The leading token supplies the
     source site for each resulting template token. -/
 namespace Vive.Surface.Frame
+
+/-- Find the end of a template argument list or inline sequence
+    on one physical line. Nested calls and windows stay intact. -/
+def elementEnd? (ts : Array Token) (line i : Nat) (closing : List String) : Option Nat :=
+  if h : i < ts.size then
+    let t := ts[i]
+    if t.line != line then none else
+    match t.text with
+    | "(" => elementEnd? ts line (i+1) (")" :: closing)
+    | "[" => elementEnd? ts line (i+1) ("]" :: closing)
+    | ")" | "]" =>
+      if closing.head? != some t.text then none
+      else if closing.tail.isEmpty then some i
+      else elementEnd? ts line (i+1) closing.tail
+    | _ => elementEnd? ts line (i+1) closing
+  else none
+termination_by ts.size-i
+
 namespace Template
 
 /-- End of a bracketed static selector. An indexed cell can itself

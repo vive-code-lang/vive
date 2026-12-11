@@ -52,7 +52,7 @@ private structure Call (p : Checked) (name : String) where
 private def clampedCalls (p : Checked) : Std.DHashMap String (fun name => List (Call p name)) := Id.run do
   let mut calls := {}
   for member : caller in p.procs do
-    if caller.code.size > 96 || caller.decl.slots.length > 32 then continue
+    unless Range.Search.eligible caller do continue
     unless caller.code.any (fun | .step (.select .lt ..) .. | .step (.select .le ..) .. => true | _ => false) do continue
     for pc in [:caller.code.size] do
       match atPC : caller.code[pc]? with

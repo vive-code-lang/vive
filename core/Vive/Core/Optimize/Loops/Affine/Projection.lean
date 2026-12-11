@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.AccessSummary
-import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Summary
 import Vive.Core.StoredWord.Scalar
 
 namespace Vive.Core.Loops.Affine
@@ -439,11 +439,6 @@ private def order? (r : Region) : Option Kind := do
   -- The source-contiguous coordinate and all reduction updates keep their order.
   guard (r.dimensions.size > 2 && accesses.size ≥ 2 && (r.dimensions[2]!.maximum).any (· ≥ 4))
   return .strip
-
-private def invariant (r : Loops.Region) : SSA.Value → Bool
-  | .input _ | .literal _ | .boolean _ => true
-  | .param pc _ | .result pc .. => !r.contains pc
-  | .vacant => false
 
 /-- Version an invariant mode switch only when it divides the loop body.
     The original edge still decides the mode on a miss. Keep the ordinary

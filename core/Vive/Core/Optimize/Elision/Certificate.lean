@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Optimize.Elision.Address
 import Vive.Core.Optimize.Elision.Rule
 import Std.Data.TreeMap.Basic
@@ -50,28 +51,41 @@ structure Scope where
   scope.entry.isEmpty && (if g.terms.isEmpty then hints.isEmpty && g.offset < 0
     else g.terms.any Terms.negativeSize)
 
+/-- Each fact at the target of a selected edge must follow from its source row.
+    Passing the slot count keeps its computation outside the instruction loop. -/
+def Transfers (len : Nat) (inputs : Frames) (code : Array Instr)
+    (src dst : Nat → Prop) (rows : Rows) (facts : Nat → Row) (hints : Nat → List Nat) : Prop :=
+  Certification.Every code fun pc ins => src pc →
+    ∀ edge ∈ edges len inputs ins, dst edge.1 →
+      ∀ g ∈ facts edge.1, ∃ needs ∈ edge.2.alternatives g (hints pc),
+        ∀ f ∈ needs, (rows.getD pc []).entails f
+
+-- Inline each implication so skipping a PC or edge needs no closure.
+attribute [local instance high] instDecidableForall in
+@[inline] instance [DecidablePred src] [DecidablePred dst] :
+    Decidable (Transfers len inputs code src dst rows facts hints) := by
+  unfold Transfers
+  infer_instance
+
 /-- Validate all predecessor obligations using only checked frame code.
     A cyclic argument is legitimate only if every entering edge establishes
     it and every backedge preserves it. -/
-def closed (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints) (rows : Rows) :=
-  let len := p.decl.slots.length
-  (rows.getD scope.start []).all scope.entry.entails &&
-    (List.range p.code.size).all fun pc => !scope.member pc ||
-      (edges len inputs p.code[pc]!).all fun (dst,e) => !scope.member dst ||
-        (rows.getD dst []).all fun g => (e.alternatives g (hints.getD pc [])).any fun needs =>
-          needs.all (rows.getD pc []).entails
+abbrev Closed (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints) (rows : Rows) : Prop :=
+  let inside := fun pc => scope.member pc = true
+  (∀ g ∈ rows.getD scope.start [], scope.entry.entails g) ∧
+    Transfers p.decl.slots.length inputs p.code inside inside rows (rows.getD · []) (hints.getD · [])
 
 structure Certificate (p : CheckedProc) (inputs : Frames) (scope : Scope) where
   rows : Rows
-  checked : ∃ hints, closed p inputs scope hints rows
+  checked : ∃ hints, Closed p inputs scope hints rows
 
 def Certificate.admits (proof : Certificate p inputs scope) (pc : Nat) (a : Access) :=
   (proof.rows.getD pc []).entails (.fits a)
 
 def verify (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (rows : Rows) : Option (Certificate p inputs scope) :=
-  if rows.isEmpty then some ⟨{},hints,by simp [closed]⟩
-  else if ok : closed p inputs scope hints rows then some ⟨rows,hints,ok⟩ else none
+  if rows.isEmpty then some ⟨{},hints,by simp [Closed,Transfers,Certification.Every]⟩
+  else if ok : Closed p inputs scope hints rows then some ⟨rows,hints,ok⟩ else none
 
 /-- Only an inspected worker retains the rows behind its approved PCs. -/
 structure Sites (p : CheckedProc) (frames : Frames) (scope : Scope := {}) where
@@ -83,14 +97,12 @@ structure Sites (p : CheckedProc) (frames : Frames) (scope : Scope := {}) where
 /-- Facts established on every external edge to a loop can differ from
     the values at its backedges. The supporting table still closes on
     the entire graph, so earlier exits and later re-entry are covered. -/
-def external (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) (rows : Rows) :=
-  let len := p.decl.slots.length
-  (head != 0 || facts.all Form.obvious) &&
-    (List.range p.code.size).all fun pc => inside.contains pc ||
-      (edges len .opaque p.code[pc]!).all fun (dst,e) => dst != head ||
-        facts.all fun g => (e.alternatives g []).any fun needs => needs.all (rows.getD pc []).entails
+abbrev External (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) (rows : Rows) : Prop :=
+  (head = 0 → facts.all Form.obvious) ∧
+    Transfers p.decl.slots.length .opaque p.code (fun pc => inside.contains pc = false) (· = head)
+      rows (fun _ => facts) (fun _ => [])
 
 def AtEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) : Prop :=
-  facts.all Form.obvious ∨ ∃ c : Certificate p .opaque {}, external p head inside facts c.rows
+  facts.all Form.obvious ∨ ∃ c : Certificate p .opaque {}, External p head inside facts c.rows
 
 end Vive.Core.Optimizer.Elision

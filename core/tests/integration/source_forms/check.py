@@ -93,6 +93,8 @@ end
         lookup = method_api(path, "(key item?:T) ok = item err =")
         assert lookup == method_api(path, " in key:T item?:T ok = item err =")
         assert lookup["fingerprint"] != method_api(path, "(key item?:T) ok = item err = item")["fingerprint"]
+        bounded = method_api(path, " in key:range<1,99> item?:T ok = item err =")
+        assert bounded == method_api(path, "(key:range<1,99>,item?:T) ok = item err =")
         path.write_text(REPEATED_INPUT)
         actual = subprocess.check_output([VIVE, "run", path, "keep", "42"], text=True)
         assert json.loads(actual) == {"status": "ok", "result": 42}, actual

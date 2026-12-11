@@ -16,7 +16,7 @@ open Vive.Core (WordTable)
 open Vive.Frontend (locatedLine)
 
 theorem Sound.header (ok : Sound c) : Physical.Tables.HeaderForm (Vive.Source.tokens c.header) c.name c.table.width :=
-  ⟨.inr (c.header_tokens ok.name),c.named ok.name⟩
+  ⟨_,.inr (c.header_tokens ok.name),.inl rfl,c.named ok.name⟩
 
 theorem Sound.nonempty_row (ok : Sound c) : Vive.Source.tokens (text c.ns) ≠ [] := by
   have := List.length_pos_iff.mp ok.nonempty
@@ -54,7 +54,7 @@ theorem Sound.contents (h : Sound c) (src : Source c d) :
 theorem Sound.image (h : Sound c) (src : Source c d) :
     Vive.Compiler.Correspondence.Tables.image d = .ok c.table := by
   apply Physical.Tables.image_iff.mpr
-  refine ⟨[c.table.words.toList],⟨c.name,?_,?_⟩,by simp⟩
+  refine ⟨[c.table.words.toList],⟨c.name,_,?_,.inl rfl,?_⟩,by simp⟩
   · simp [Declaration.words,h.head src]
   · obtain ⟨_,row,one,lex⟩ := src
     rw [one]
@@ -79,15 +79,8 @@ theorem Sound.read (h : Sound c) (src : Source c d) :
 theorem Sound.agrees (h : Sound c) (src : Source c d) (typed : Physical.Tables.Typed path d p) :
     p = c.proc path d := by
   obtain ⟨n,w,form,contents⟩ := typed
-  rcases form.1 with direct | priv
-  · simp [h.head src] at direct
-  rw [h.head src] at priv
-  obtain ⟨name,shape⟩ : c.name = n ∧ Physical.Tables.spelling c.table.width = Physical.Tables.spelling w := by simpa using priv
+  obtain ⟨name,type_⟩ := form.unique (src.1.symm ▸ h.header)
   cases name
-  have type_ : c.table.width = w := by
-    have t := Physical.Tables.width_iff.mpr shape
-    have this := Physical.Tables.width_iff.mpr (rfl : Physical.Tables.spelling c.table.width = _)
-    exact Except.ok.inj (this.symm.trans t)
   cases type_
   have proc := (Physical.Tables.procedure_iff _).mpr contents
   rw [h.private_ src] at proc

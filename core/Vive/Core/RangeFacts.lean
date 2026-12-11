@@ -51,11 +51,6 @@ def Effect.apply (e : Effect) (f : Facts) : Facts :=
 def Rule.writes (r : Rule) (destinations : List Nat) : Effect :=
   ⟨!destinations.contains r.storage,!destinations.contains r.index,!destinations.contains r.limit,false,false⟩
 
-/-- The strict arm of either comparison establishes `index < limit`. -/
-def indexLimit? : Instr → Option (Nat × Nat)
-  | .step (.cmp .lt (.reg i) (.reg n)) .. | .step (.cmp .le (.reg n) (.reg i)) .. => some (i,n)
-  | _ => none
-
 def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
   | .lt,.reg i,.reg n,true | .le,.reg n,.reg i,false => i == r.index && n == r.limit
   | _,_,_,_ => false

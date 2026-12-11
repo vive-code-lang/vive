@@ -15,14 +15,8 @@ MASK = (1 << 64) - 1
 
 
 def load(work, bin_dir):
-    products = []
-    for name in ("copy_forward", "copy_backward", "copy_words", "copy_range", "fill", "mark_records", "pretested", "posttested", "strided_xor",
-                 "record_low", "strided_f32", "observe_spans", "append_window", "append_runs", "append_slice", "decimal_window", "scatter", "signed_zip", "sample_runs"):
-        c = work / (name + ".c")
-        with c.open("w") as stream:
-            subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
-                           stdout=stream, check=True)
-        products.append(c)
+    subprocess.run([bin_dir / "nativeC", "export-many", SOURCE, work, "--public-prefix", "vive_test_"], check=True)
+    products = sorted(work.glob("vive_test_*.c"))
     lib = work / "transfers.so"
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", "-shared", "-fPIC",
                     "-I", CORE / "runtime", *products, CORE / "runtime/runtime.c", "-o", lib], check=True)

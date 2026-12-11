@@ -197,10 +197,23 @@ The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
 before resolving procedure bodies. A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
 and a type used in a layout query pass the same
-[slot type check](../Vive/Core/Check/SlotType.lean). A typed view, for example,
-requires both a [storable element type](../Vive/Core/Typing/Type.lean) and
-a C object layout for that element. [Loan checking](../Vive/Core/Loans.lean)
+[slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
+a storable element type and a C object layout for that element.
+[`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
+the recursive type check with `Typing.Formed` for a supplied record lookup
+and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
 tracks the backing place separately.
+
+When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
+remembers the field types it has already checked for each permission.
+`Box<word>` and `Box<owner>` are distinct specializations.
+[`Derivations.add_correct`](../Vive/Core/Check/DerivationsProof.lean)
+equates each decision with a fresh structural check and shows why the
+updated set is safe to reuse in the same record scope. On refusal, the
+diagnostic names the first type that lacks the permission. For example,
+if `Box<T>` stores a `T` and derives `copy`, a record containing a
+`Box<owner>` cannot derive `copy`. The diagnostic identifies `owner`.
+Remove `copy` from the outer record and move or borrow that record.
 
 The typing reader starts at the resolved graph, assuming its layouts, primitive semantics,
 host and imported contracts, and concrete body selection. Open type

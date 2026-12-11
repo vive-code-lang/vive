@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Export
+import Vive.Compiler.Rendered.Request
 
 /-! The grant names of one selected public worker table. A preview
     retains the C product of the request parameterized by exactly

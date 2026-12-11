@@ -112,7 +112,7 @@ decreasing_by
   simp only [advance] at a
   omega
 
-private theorem closed (h : Profile mode s) (t : Cursor) :
+theorem Profile.blocks {mode : Bool} (h : Profile mode s) (t : Cursor) :
     Lifts (Reads block) (BlockAt mode) s t ∧ Lifts (BlockAt mode) (Reads block) s t := by
   rw [readBlock_eq, BlockAt]
   constructor
@@ -124,13 +124,13 @@ private theorem closed (h : Profile mode s) (t : Cursor) :
     exact ⟨StatementAt.framed tree, fun a _ => (statementAt_iff (h.next (Span.advance.trans a))).mpr tree⟩
 
 theorem blockAt_iff (h : Profile mode s) : Reads block s xs t ↔ BlockAt mode s xs t :=
-  ⟨fun r => ((closed h t).1 r).get,fun d => ((closed h t).2 d).get⟩
+  ⟨fun r => ((h.blocks t).1 r).get,fun d => ((h.blocks t).2 d).get⟩
 
 /-- All value forms, including spawned tasks, use the closed grammar. -/
 theorem valueAt_iff (h : Profile mode s) (low : 0 < m) (high : m ≤ 12) :
     ReadExpr m s x t ↔ ValueAt mode m s x t := by
   rw [phrase_iff h low high]
-  obtain ⟨f,g⟩ := closed h t
+  obtain ⟨f,g⟩ := h.blocks t
   exact ⟨fun r => (f.phrase mode m r).get, fun d => (g.phrase mode m d).get⟩
 
 theorem statement_iff (h : Ordinary s) : Reads statement s x t ↔ Statement s x t := statementAt_iff h

@@ -137,7 +137,7 @@ try:
     require(fresh['functions']['read']['body']==plan['edit']['replacement_body'],'fresh edited context body')
     stale=cli('stale-apply',['edit','apply',edit,'--entry','read','--expect',inspected['revision'],'--body-file',body],True,expected=2)
     require(stale['code']=='E_STALE' and edit.read_bytes()==changed,'expected stale/no mutation')
-    body.write_text('{return input[index];}')
+    body.write_text('{return input[index] + 1;}')
     invalid=cli('invalid-apply',['edit','apply',edit,'--entry','read','--expect',applied['revision'],'--body-file',body],True,expected=2)
     require(invalid['diagnostic']['code']=='S_UNSUPPORTED' and edit.read_bytes()==changed,'expected raw projection refusal')
     program=OUT/'edited.vive'

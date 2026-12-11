@@ -1,4 +1,5 @@
 import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.Loops.EntrySpan

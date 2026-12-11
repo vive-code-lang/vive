@@ -55,7 +55,7 @@ structure File (files : Vive.Source.Files) (name : String) (req : Request) where
 
 def verifyFiles (files : Vive.Source.Files) (name : String) (req : Request := {symbol := "vive_entry"}) :
     Result (File files name req) := do
-  let ⟨p,built⟩ ← ABI.Inputs.get (Vive.Compiler.fromFiles files)
+  let ⟨p,built⟩ ← Result.attach (Vive.Compiler.fromFiles files)
   return ⟨p,built,← Vive.Compiler.Rendered.Host.Profile.read p name req (req.emit p name)⟩
 
 end ViveProofs.ABI.Mapped.Host.Profile

@@ -2,7 +2,7 @@ import utf8_search.vive
 
 # The iterator retains the two exact input loans. Each yielded view belongs
 # only to the haystack and can outlive the iterator and its pattern.
-private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word pos:word direction:word
+private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str width key pos direction:word
 
 places: word
 

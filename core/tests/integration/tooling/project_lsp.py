@@ -20,8 +20,15 @@ def main(project):
         text = text or (project / (name + ".vive")).read_text()
         return message("textDocument/didOpen", {"textDocument": {**doc(name), "languageId": "vive", "text": text, "version": version}})
 
-    def ask(id, request, file, line, column):
-        return message("textDocument/" + request, {"textDocument": doc(file), "position": at(line, column)}, id)
+    def ask(id, request, file, line, column, **options):
+        return message("textDocument/" + request, {"textDocument": doc(file), "position": at(line, column), **options}, id)
+
+    def both_modes(stream):
+        for args in [[SERVER], [SERVER, "--project", project]]:
+            proc = subprocess.run(args, input=b"".join(stream), capture_output=True, check=True)
+            responses = list(replies(BytesIO(proc.stdout)))
+            assert not any(m.get("params", {}).get("diagnostics") for m in responses), responses
+            yield {m["id"]: m["result"] for m in responses if "id" in m}
 
     reader = (project / "reader.vive").read_text()
     stream = [
@@ -207,14 +214,60 @@ pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(
         ask(3, "definition", "braces", 6, calls.index("proc(")),
         message("shutdown", id=4), message("exit"),
     ]
-    for args in [[SERVER], [SERVER, "--project", project]]:
-        proc = subprocess.run(args, input=b"".join(stream), capture_output=True)
-        assert proc.returncode == 0, proc.stderr
-        responses = list(replies(BytesIO(proc.stdout)))
-        assert not any(m.get("params", {}).get("diagnostics") for m in responses), responses
-        values = {m["id"]: m["result"] for m in responses if "id" in m}
+    for values in both_modes(stream):
         for id, start, end in [(2, at(3, 7), at(4, 8)), (3, at(5, 9), at(5, 13))]:
             assert values[id] == {"uri": doc("braces")["uri"], "range": {"start": start, "end": end}}, values[id]
+
+    # Short procedure names shadow the enclosing file only in their namespace.
+    manifest.write_text('[package]\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')
+    names = """fn value(x:word) -> y:word = x
+namespace alpha
+fn value(value:word) -> y:word = value
+fn one(value:word) -> y:word = value(value)?
+namespace
+fn two(x:word) -> y:word = alpha_value(x)?
+fn three(x:word) -> y:word = value(x)?
+namespace numbers
+static for i in [1, 2]
+  fn pick{i}(x:word) -> y:word = x
+fn probe(x:word) -> y:word = pick1(pick2(x)?)?
+namespace
+calls numbers: pick2
+calls alpha: *
+fn last(x:word) -> y:word = pick2(one(x)?)?
+"""
+    (project / "names.vive").write_text(names)
+    col = names.splitlines()[3].index("value(")
+    first = names.splitlines()[10].index("pick1")
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), open_file("names"),
+        ask(2, "definition", "names", 3, col),
+        ask(3, "references", "names", 2, 3, context={"includeDeclaration": False}),
+        ask(4, "signatureHelp", "names", 3, col + len("value(")),
+        ask(5, "documentSymbol", "names", 0, 0),
+        ask(6, "definition", "names", 10, first),
+        ask(7, "references", "names", 10, first, context={"includeDeclaration": False}),
+        ask(8, "definition", "names", 14, names.splitlines()[14].index("pick2")),
+        ask(9, "definition", "names", 14, names.splitlines()[14].index("one(")),
+        ask(10, "references", "names", 2, 9, context={"includeDeclaration": False}),
+        ask(11, "definition", "names", 3, col + len("value(")),
+        message("shutdown", id=12), message("exit"),
+    ]
+    for values in both_modes(stream):
+        declared = {"start": at(2, 3), "end": at(2, 8)}
+        assert values[2] == {**doc("names"), "range": declared}, values[2]
+        assert [r["range"]["start"] for r in values[3]] == [
+            at(3, col), at(5, names.splitlines()[5].index("alpha_value"))], values[3]
+        assert "alpha_value" in values[4]["signatures"][0]["label"], values[4]
+        outline = {s["name"]: s for s in values[5]}
+        assert outline["alpha_value"]["selectionRange"] == declared
+        assert outline["numbers_pick1"]["range"] == outline["numbers_pick2"]["range"]
+        assert values[6]["range"] == {"start": at(9, 5), "end": at(9, 12)}, values[6]
+        assert [r["range"]["start"] for r in values[7]] == [at(10, first)], values[7]
+        assert values[8] == values[6], values[8]
+        assert values[9]["range"]["start"] == at(3, 3), values[9]
+        assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("value"))]
+        assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
 
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.

@@ -43,7 +43,7 @@ def width : Precision → Nat
   | .binary64 => 64
 
 @[simp] theorem bits_iff : bitConstant p n = .ok out ↔ n < 2 ^ width p ∧ Expression.bits n.toUInt64 = out := by
-  cases p <;> simp [bitConstant,width] <;> split <;> simp_all <;> try omega
+  cases p <;> simp [bitConstant,width,Precision.width,Precision.exponentBits,Precision.fractionBits] <;> split <;> simp_all <;> try omega
 
 theorem bits_value (fits : n < 2 ^ width p) : n.toUInt64.toNat = n := by
   apply Nat.mod_eq_of_lt

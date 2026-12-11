@@ -1,11 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Syntax
-import Vive.Surface.Lexer.Lines
 
 /-! Streaming the physical rows of a source file. Crossing a line
     boundary advances by one byte past the end of its content. A
     reader of a multi-line declaration can consume additional rows. -/
-namespace Vive.Source.Rows
+namespace Vive.Source
+
+def lineEnd (s : String) (i : Nat) : Nat :=
+  if h : i < s.utf8ByteSize then
+    if s.getUtf8Byte i h == '\n'.toNat.toUInt8 then i else lineEnd s (i+1)
+  else i
+termination_by s.utf8ByteSize - i
+
+namespace Rows
 
 theorem lineEnd_ge (source : String) (pos : Nat) : pos ≤ lineEnd source pos := by
   rw [lineEnd]
@@ -42,6 +48,14 @@ def Cursor.extent (start stop : Cursor) : Extent := ⟨stop.byte - start.byte,st
 @[inline] def Cursor.advance (start : Cursor) (skip : Extent) : Cursor :=
   ⟨start.byte + skip.bytes,start.number + skip.lines⟩
 
+/-- Reading a row advances the cursor even when the content is empty.
+    A declaration can consume more bytes after the row. -/
+theorem Cursor.progress (c : Cursor) {source : String} (inside : c.byte < source.utf8ByteSize)
+    (extra : Nat := 0) :
+    source.utf8ByteSize - ((c.row source).after.byte + extra) < source.utf8ByteSize - c.byte :=
+  have next : c.byte < (c.row source).after.byte := Nat.lt_succ_of_le (lineEnd_ge source c.byte)
+  Nat.sub_lt_sub_left inside (Nat.lt_of_lt_of_le next (Nat.le_add_right ..))
+
 /-- Continue with the state returned for each row. The first row with
     no successor state terminates the search. -/
 @[specialize] def seekBy (source : String) (step : Row → α → Option α) (cursor : Cursor)
@@ -53,10 +67,7 @@ def Cursor.extent (start stop : Cursor) : Extent := ⟨stop.byte - start.byte,st
     | some next => seekBy source step row.after next
   else (cursor,none)
 termination_by source.utf8ByteSize - cursor.byte
-decreasing_by
-  have := lineEnd_ge source cursor.byte
-  simp only [row,Cursor.row,Row.after]
-  omega
+decreasing_by exact cursor.progress _h
 
 /-- Return the cursor at the first row satisfying the predicate, or
     the final cursor at EOF. The caller may consume the matched row. -/
@@ -75,46 +86,25 @@ def any (source : String) (pred : Substring → Bool) := (seek source pred {}).2
     foldM source step (row.after.advance skip) a
   else return acc
 termination_by source.utf8ByteSize - cursor.byte
-decreasing_by
-  have := lineEnd_ge source cursor.byte
-  simp only [row,Cursor.row,Row.after,Cursor.advance]
-  omega
+decreasing_by exact cursor.progress _h _
 
-/-- Collect selected rows from the original stream in order. -/
-@[specialize] def collectWith (source : String) (pick : Row → Option α) (c : Cursor) (out : Array α) : Array α :=
+/-- Fold physical rows in source order without retaining the row array. -/
+@[specialize] def foldl (source : String) (step : α → Row → α) (c : Cursor) (acc : α) : α :=
   if _h : c.byte < source.utf8ByteSize then
     let row := c.row source
-    let next := match pick row with | some x => out.push x | none => out
-    collectWith source pick row.after next
-  else out
+    foldl source step row.after (step acc row)
+  else acc
 termination_by source.utf8ByteSize - c.byte
-decreasing_by
-  have := lineEnd_ge source c.byte
-  simp only [row,Cursor.row,Row.after]
-  omega
+decreasing_by exact c.progress _h
+
+/-- Collect selected rows from the original stream in order. -/
+@[inline] def collectWith (source : String) (pick : Row → Option α) (c : Cursor) (out : Array α) : Array α :=
+  foldl source (fun a row => match pick row with | some x => a.push x | none => a) c out
 
 @[inline] def collect (source : String) (c : Cursor) (out : Array Row) := collectWith source some c out
 
 /-- Physical rows in file order, each referencing its original substring. -/
 def all (source : String) := collect source {} #[]
 
-def topLevel (row : Substring) :=
-  !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' &&
-    (row.dropPrefix? "/*".toSubstring).isNone && (row.dropPrefix? "//".toSubstring).isNone
-
-def indentStep (row : Row) (pending : Nat) : Option Nat :=
-  if pending > 0 then some (pending-1)
-  else if topLevel row.slice then none
-  else some (Surface.Lexer.continued row.slice)
-
-def endIndented (source : String) (start : Cursor) := (seekBy source indentStep start 0).1
-
-/-- The exact source after an indented declaration's header and before
-    the next top-level row or EOF. A separating LF belongs to the body. -/
-def indented (header : Row) : String × Cursor :=
-  let source := header.slice.str
-  let start := header.after
-  let stop := endIndented source start
-  (source.extract ⟨start.byte⟩ ⟨stop.byte⟩,stop)
-
-end Vive.Source.Rows
+end Rows
+end Vive.Source

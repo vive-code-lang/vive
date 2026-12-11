@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Resources
-import Vive.Compiler.Coverage.Public
+import Vive.Compiler.ProofReport.Claims
 
 /-! Per-helper provenance and release semantics for the exact
 destructor set of an issued default public export. -/
@@ -8,7 +8,7 @@ namespace Vive.Compiler.Coverage
 
 open Core ProofReport
 open JsonOutput (Value encode object)
-open Rendered.Resources (Attempt selection inspectAll)
+open Rendered.Resources (Attempt inspectAll)
 open C.Resources (Registry)
 
 private def typeInfo (item : Attempt r l law) : Value :=
@@ -101,12 +101,5 @@ def destructorReport (r : Registry) (l : Native.Lowering) (name : String) : Valu
     let items := Rendered.Resources.inspectAllWith (Rendered.Resources.sparse r l)
     withField (summary name items none .runs) "occupancy" (encode "runs")
   else summary name (inspectAll r l) none
-
-def renderedDestruction (graph : Checked) (name : String) (units : Products) : Option Value := do
-  if let .ok trial := units.lowering.get then guard (!(selection trial).isEmpty)
-  let product ← units.external.get.toOption
-  let entry ← (publicRequest.prepare graph name).toOption
-  guard (!(selection entry.lowering).isEmpty)
-  return destructorReport (C.Resources.read product.unit.declarations) entry.lowering name
 
 end Vive.Compiler.Coverage
