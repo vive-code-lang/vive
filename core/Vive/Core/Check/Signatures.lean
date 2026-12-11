@@ -62,8 +62,8 @@ theorem Origin.Produces.argument {o : Origin} (done : o.Produces p concrete excl
 theorem records_distinct (done : prepareBindings p recheck imports memo excluded = .ok unit) :
     (unit.checked.records.map Record.name).Nodup := by
   obtain ⟨source,_,_,_,declared⟩ := prepared_records done
-  obtain ⟨_,ok⟩ := Check.records_checked declared
-  exact ((Check.declaration_records declared).map Record.name).nodup_iff.mpr (Check.records_distinct ok)
+  have scope := Check.records_checked declared
+  exact (scope.perm.map Record.name).nodup_iff.mpr scope.distinct
 
 theorem nominals_iff (done : prepareBindings p recheck imports memo excluded = .ok unit) :
     (∀ r ∈ unit.checked.records, Typing.Nominal unit.checked.records r) ↔ ∀ r ∈ p.records, Check.CaseShape r := by

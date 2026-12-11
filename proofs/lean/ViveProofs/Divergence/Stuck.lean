@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Divergence.Serial
 import ViveProofs.Divergence.Matching
 import ViveProofs.Surface.Traces
 import Vive.Core.Reference.Provider.Interruption
@@ -10,15 +11,6 @@ import ViveProofs.Diagnostics.Linking.Frames
 namespace ViveProofs.Divergence
 open Vive.Core Reference Reference.Machine
 open Vive.Compiler.Correspondence Alignment
-
-/-- Some finite path ends in a live frame with no permissible step.
-    Ordinary refusal and fault both have a transition. -/
-inductive CanBlock (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :
-    Machine.Frame → List Continuation → Memory → σ → Prop where
-  | stop (blocked : ∀ n h, ¬ Provider.Step p policy oracle f ks m state n h) :
-      CanBlock p policy oracle f ks m state
-  | next (first : Provider.Step p policy oracle f ks m state (.next g ls mem) host)
-      (rest : CanBlock p policy oracle g ls mem host) : CanBlock p policy oracle f ks m state
 
 /-- Observe the action that was about to run and require that neither
     the interpreter nor the provider can supply a next state. -/

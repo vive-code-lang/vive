@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Progress
     effect in this state. -/
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Operations
 open Core Reference
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 open Frame.Order.Serial (Entry Stack Visit)
 
 structure Execution (σ : Type) where

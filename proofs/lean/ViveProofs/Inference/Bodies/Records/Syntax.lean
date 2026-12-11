@@ -39,7 +39,8 @@ inductive Term (allowed : Token → Prop) : Expr → Prop
       Term allowed (.binary op a b)
   | predicate (operator : Predicates.Operator op.text) (left : Term allowed a) (right : Term allowed b) :
       Term allowed (.binary op a b)
-  | field {root : Expr} (stable : Grounded root) (input : Term allowed root) : Term allowed (.field root member)
+  | field {root : Expr} (stable : Grounded root) (input : Term allowed root)
+      (ordinary : endpointHead? root member = none) : Term allowed (.field root member)
   | call (ordinary : allowed fn) (inputs : ∀ a ∈ args, Term allowed a) : Term allowed (.call fn args)
 
 mutual

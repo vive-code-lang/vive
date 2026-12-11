@@ -86,7 +86,7 @@ theorem body_of {p : Checked} (found : bodies p n = some code) :
 
 theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
     (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ f i := by
-  unfold forwards
+  unfold forwards forwardsWith
   rw [List.mem_flatMap]
   constructor
   · rintro ⟨ins,site,use⟩

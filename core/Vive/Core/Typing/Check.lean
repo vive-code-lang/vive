@@ -7,11 +7,13 @@ import Vive.Core.Typing.Rules
     bound on the number of times an instruction can execute. -/
 namespace Vive.Core.Typing
 
+attribute [local instance] decideDistinct
+
 export Certification (Failure)
 
 private abbrev Verdict := Except Failure Unit
 
-private def require (why : Failure) (claim : Prop) [Decidable claim] : Verdict :=
+@[inline] private def require (why : Failure) (claim : Prop) [Decidable claim] : Verdict :=
   if claim then .ok () else .error why
 
 @[simp] private theorem require_iff [Decidable claim] : require why claim = .ok () ↔ claim := by
@@ -21,7 +23,7 @@ private def require (why : Failure) (claim : Prop) [Decidable claim] : Verdict :
     (a >>= fun _ => b) = .ok () ↔ a = .ok () ∧ b = .ok () := by
   cases a <;> simp [bind,Except.bind]
 
-private def each (test : α → Verdict) : List α → Verdict
+@[specialize] private def each (test : α → Verdict) : List α → Verdict
   | [] => .ok ()
   | a :: rest => do test a; each test rest
 
@@ -94,8 +96,8 @@ private theorem checkSite_iff :
   cases point : notes.point q.decl.name pc <;> cases ins : q.code[pc]? <;>
     simp [checkSite,Site,point,ins,checkInstruction_iff]
 
-private def checkProc (p : Checked) (notes : Notes) (q : CheckedProc) : Verdict := do
-  let g := env p q.decl notes.plan
+private def checkProc (get : Proc → Env) (notes : Notes) (q : CheckedProc) : Verdict := do
+  let g := get q.decl
   let issue := Certification.Failure.mk q.decl.name none
   require (issue "ill-formed slot or signature") (Boundary g notes)
   if body q then
@@ -103,7 +105,7 @@ private def checkProc (p : Checked) (notes : Notes) (q : CheckedProc) : Verdict 
     each (checkSite g notes q) (List.range q.code.size)
   else require (issue "expected a declaration without a body") (q.code.isEmpty = true)
 
-private theorem checkProc_iff : checkProc p notes q = .ok () ↔ Procedure p notes q := by
+private theorem checkProc_iff : checkProc (env p · notes.plan) notes q = .ok () ↔ Procedure p notes q := by
   cases present : body q <;> simp [checkProc,Procedure,present,checkSite_iff,and_assoc]
 
 private def checkProtocols (p : Checked) (notes : Notes) : Verdict :=
@@ -125,11 +127,11 @@ def check (p : Checked) (root : String) (notes : Notes) : Except Failure Unit :=
   require ⟨root,none,"a stored component lacks a required permission"⟩ (Closed p.records notes.permissions)
   require ⟨root,none,"an aliased input or its forwarded bank is writable"⟩ (Retains p notes.active notes.shared)
   checkProtocols p notes
-  each (checkProc p notes) p.procs
+  each (checkProc (environments p notes.plan).val notes) p.procs
 
 /-- Both success and rejection agree with the independent typing judgment. -/
 theorem check_iff : check p root notes = .ok () ↔ WellTyped p root notes := by
-  simp only [check,sequence_iff,require_iff,each_iff,checkProtocols_iff,checkProc_iff,and_assoc]
+  simp only [check,(environments p notes.plan).property,sequence_iff,require_iff,each_iff,checkProtocols_iff,checkProc_iff,and_assoc]
   exact ⟨fun ⟨a,b,c,d,e,f,g,h,i⟩ => ⟨a,b,c,d,e,f,g,h,i⟩,
     fun t => ⟨t.entry,t.procedures,t.records,t.fields,t.preservation,t.permissions,t.shared,t.grants,t.atProc⟩⟩
 

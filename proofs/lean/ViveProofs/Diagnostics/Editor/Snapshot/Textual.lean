@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Snapshot.Roots
+import ViveProofs.Diagnostics.Captured.Binding
 
 /-! Each physical Core document reaches the parser with its original rows and header cache, including in a mixed closure. -/
 namespace ViveProofs.Diagnostics.Editor

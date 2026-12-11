@@ -33,7 +33,7 @@ theorem Certificate.denial (c : Certificate p q) (no : (Reference.request policy
   obtain ⟨slots,ran,values⟩ := c.denied.runs (initial item no)
   have vis : visible q.decl.args.length (.returned false slots) = refused item := by
     rw [← c.ready.arity false]
-    exact Transfer.visible_eq values
+    exact Dialogue.visible_prefix values
   constructor
   · rintro ⟨raw,run,rfl⟩
     obtain ⟨rfl,rfl,rfl⟩ := (Execution.ordinary_iff ran).mp run

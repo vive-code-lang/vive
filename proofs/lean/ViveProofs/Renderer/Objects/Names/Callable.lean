@@ -9,7 +9,7 @@ open Vive.Core Native
 
 theorem callable (ok : Native.prepareCallable g proc sym nested value policy options workspace binding host = .ok c) :
     c.lowering.layout.namePrefix = scope (if nested then some sym else none) ∧
-    Native.checkForeignSymbols c.lowering sym = .ok c.providers := by
+    Native.checkForeignSymbols c.lowering sym c.runtime = .ok c.providers := by
   have eq : (if nested then embeddedPrefix sym else "vv_") = scope (if nested then some sym else none) := by
     cases nested <;> rfl
   unfold Native.prepareCallable at ok

@@ -75,6 +75,15 @@ abbrev world := Adapter.World.structured parameters
 
 abbrev Env.slots (e : Env) (s : Cells) := (world e).slots s
 
+theorem Env.extract (e : Env) (s : Cells) :
+    e.slots (s.extract 0 n) = (e.slots s).extract 0 n := by
+  apply Array.toList_inj.mp
+  simp [slots,Adapter.Env.slots]
+
+theorem Env.publicSlots (e : Env) (s : Cells) (n : Nat) :
+    Prefix (e.slots (s.extract 0 n)) (e.slots s) := by
+  simp [e.extract,Prefix]
+
 def shiftNumber : Number Scalar → Number Scalar
   | .lit w => .lit w
   | .ref x => .ref x.shift

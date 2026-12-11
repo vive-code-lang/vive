@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Authoring.Query
 import Vive.Surface.Document
 import Vive.Surface.Driver.Wire
@@ -155,7 +156,7 @@ def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) (frames? : Opt
     Except String (Json × Array String) := do
   let m := if let some frames := frames? then valueBodies m frames else m
   let frames := (frames?.map (·.members)).getD {}
-  let byName := Std.HashMap.ofList (m.functions.toList.map fun f => (f.decl.name.text,f))
+  let byName := checkedIndex m.functions
   let schemes := Std.HashMap.ofList (m.numericSchemes.toList.map fun scheme => (scheme.decl.name.text,scheme))
   let lookup := fun name => do
     if let some f := frames[name]? then return Member.frame f

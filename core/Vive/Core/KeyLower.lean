@@ -64,10 +64,9 @@ structure RootReader where
 /-- All roots of a batch share source-body decisions and the lexical index.
     A parameterized callee still resolves its own substitution and dispatch. -/
 def Checked.rootReader (p : Checked) : RootReader :=
-  let bodies := p.procs.foldr (fun q m => m.insert q.decl.name
-      (q, Thunk.mk fun _ => KeyLower.reusableBody p q,
-       Thunk.mk fun _ => do p.selectCallees (← q.calleesAt [])))
-    ({} : Std.HashMap String (CheckedProc × Thunk Bool × Thunk (Result (List ProcInstance))))
+  let bodies := p.indexByName fun q =>
+    (q, Thunk.mk fun _ => KeyLower.reusableBody p q,
+     Thunk.mk fun _ => do p.selectCallees (← q.calleesAt []))
   let find := fun (n : String) => bodies[n]?.elim (.error s!"unknown procedure '{n}'") .ok
   ⟨fun entry => do
     let root ← find entry

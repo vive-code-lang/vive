@@ -24,9 +24,11 @@ def Grant.check (g : Grant) (declaration : Option Record) : Result Unit := do
     order. Only the opaque type's declaring module can receive drop authority. -/
 def bind (p : Program) (grants : List Grant) : Result Program := do
   unless allDistinct (grants.map Grant.declaration) do throw "duplicate opaque host grant"
-  let lookup := if grants.tail.isEmpty then fun name => p.records.find? (·.name == name)
-    else (Analysis.NameIndex.first Record.name p.records).get
-  grants.forM fun g => g.check (lookup g.declaration)
+  let check := fun (lookup : String → Option Record) =>
+    grants.forM fun g => g.check (lookup g.declaration)
+  let validation := if grants.tail.isEmpty then check (fun name => p.records.find? (·.name == name))
+    else check (Analysis.NameIndex.first Record.name p.records).get
+  validation
   let records := match grants with
     | [] => p.records
     | [g] => p.records.map fun r =>

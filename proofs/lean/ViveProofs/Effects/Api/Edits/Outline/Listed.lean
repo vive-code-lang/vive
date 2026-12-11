@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Authoring.Syntax
 import ViveProofs.Json.Object
-import ViveProofs.Effects.Link.Graph
+import ViveProofs.Effects.Link.Distinct
+import ViveProofs.Parser.Declarations.Sections
 
 /-! A parsed outline reports one function row under the authored name.
     The body field carries the stored token pair with both coordinates. -/

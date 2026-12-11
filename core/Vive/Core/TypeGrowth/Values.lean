@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 import Vive.Core.TypeGrowth.Terms
 
 /-! Each parameter receives literal values and template applications
@@ -131,7 +132,7 @@ decreasing_by exact smaller hp
 /-- Cache the numeric recurrence for variable positions appearing in
     call arguments. Uncached lookups evaluate the defining function. -/
 private def index (keys : List Vertex) (f : Vertex → α) : Std.HashMap Vertex α :=
-  keys.foldr (fun k table => table.insert k (f k)) {}
+  Analysis.Associations.indexBy id f keys
 
 structure Table (α : Type) where
   known : Std.HashMap Vertex α
@@ -145,13 +146,10 @@ def Table.read (table : Table α) (key : Vertex) :=
 instance : CoeFun (Table α) (fun _ => Vertex → α) := ⟨Table.read⟩
 
 private theorem valid {f : Vertex → α} {k : Vertex} (hit : (index keys f)[k]? = some t) : t = f k := by
-  induction keys with
-  | nil => simp [index] at hit
-  | cons x xs ih =>
-    change ((index xs f).insert x (f x))[k]? = some t at hit
-    by_cases same : x = k
-    · simpa [same] using hit.symm
-    exact ih (by simpa [Std.HashMap.getElem?_insert,same] using hit)
+  rw [index,Analysis.Associations.lookup_indexBy] at hit
+  obtain ⟨x,matched,value⟩ := Option.map_eq_some'.mp hit
+  have same : x = k := by simpa using List.find?_some matched
+  simpa [same] using value.symm
 
 @[simp] theorem memo_eq (keys) (f : Vertex → α) : (memo keys f).read = f := by
   funext k

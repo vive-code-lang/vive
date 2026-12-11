@@ -1,14 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Worker
-import Vive.Core.Reference.Scheduler.Execution
+import Vive.Core.Reference.Interleaving.Launch
 import Vive.Core.Reference.ParallelReturn
 import Vive.Core.ReferenceHistory
 
 namespace Vive.Core.Reference.Interleaving
 open Scheduler (Activation World Task)
-
-theorem hit {q : CheckedProc} {pc : Nat} {ins : Instr} (site : q.code[pc]? = some ins) : q.code[pc]! = ins := by
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site,Option.getD_some]
 
 theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
     (atPC : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
@@ -32,9 +29,6 @@ def heldSlots (current : Slots) : List Machine.Continuation → Slots
   | [] => current
   | parent :: rest => heldSlots (current ++ parent.caller.slots) rest
 
-def gather (caller : Slots) (arm : Parallel.Arm) : Slots :=
-  gatherArgs caller arm.slots
-
 theorem gather_right (fork : Parallel.Site) (s xs : Slots) :
     gather (restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs) fork.right = gather s fork.right := by
   unfold gather
@@ -44,14 +38,9 @@ theorem gather_right (fork : Parallel.Site) (s xs : Slots) :
   have same := (ParallelReturn.sibling_captures fork s xs #[]).1 i member
   simp only [CallInventory.value_eq_join,same]
 
-def suspend (a : Activation) (s : Parallel.Site) : Activation :=
-  {a with frame := {a.frame with slots := moveArgs a.frame.slots (s.left.slots ++ s.right.slots)}}
-
 def joined (a : Activation) (s : Parallel.Site) (l r : Bool) (xs ys : Slots) (banks : Array System.Row) : Activation :=
   let slots := restoreArgs (restoreArgs (suspend a s).frame.slots s.left.slots xs) s.right.slots ys
   {a with frame := {a.frame with slots,pc := s.continuation l r},banks}
-
-def launches (policy : RunPolicy) (a : Activation) := policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork
 
 theorem serial_start (gate : serialGate total y n) (start : (allowed || total) = true) :
     (if allowed then y else n) = y := by
@@ -160,11 +149,11 @@ theorem launchAt {a : Activation} (site : Parallel.site a.frame.proc a.frame.pc 
         (.active {frame := Machine.frame rp (gather a.frame.slots fork.right),held := noGrants,banks := r}),n) ∧
           n.memory = w.memory := by
   have gate := hit (ParallelReturn.site_calls _ _ _ site).2.1
-  have allow : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = false := by
-    simpa [launches,← Bool.not_or] using allowed
-  simp only [Scheduler.step,Scheduler.visit,Scheduler.active,gate,allow,Bool.false_eq_true,if_false,
-    site,lf,rf,Machine.frame,cut,suspend,authority,split,bind,Except.bind,pure,Except.pure]
-  exact ⟨_,_,_,rfl,rfl⟩
+  have grants : Scheduler.partition (Capabilities.forkCut a.frame.proc fork lp.decl rp.decl) a.held =
+      .ok (noGrants,noGrants) := by rw [cut,authority,split]
+  have ran := LaunchStep.runs (cfg := cfg) (w := w) gate (.started allowed site lf rf grants)
+  rw [cut] at ran
+  exact ⟨_,_,_,ran,rfl⟩
 
 inductive Ordinary : Task → Prop where
   | active : Ordinary (.active a)

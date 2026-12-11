@@ -81,7 +81,7 @@ theorem Partition.moved (parts : Partition select before entered saved args)
     rw [parts.callee]
     constructor
     · rintro ⟨n, arg, carrying⟩
-      exact CallCustody.unique_position once ((single n).mp carrying ▸ arg) position
+      exact Analysis.ListCounts.unique_position once ((single n).mp carrying ▸ arg) position
     · rintro rfl
       exact ⟨i, position, (single i).mpr rfl⟩
   · intro k carrying

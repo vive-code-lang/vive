@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Driver.Fingerprint
 import Vive.Surface.Effects
@@ -74,10 +75,10 @@ private def sumJson (alts : Array (String × Array Ty)) :=
   Json.arr (alts.map fun (n,ts) => .arr #[toJson n,.arr (ts.map typeJson)])
 
 def Interface.lookup (i : Interface) (name : String) : Except String CheckedFunction := do
-  let canonical := i.publicNames.getD name name
-  let some fn := i.checked.functions.find? (fun f => f.decl.name.text == canonical) |
-    failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
-  unless i.publicNames.contains name do failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
+  let found := i.publicNames[name]?.bind fun canonical =>
+    i.checked.functions.find? (fun f => f.decl.name.text == canonical)
+  let some fn := found |
+    failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" s!"no public function named '{name}'. Use vive signature FILE to see the callable names."
   return fn
 
 def hasRecordBoundary (env : TypeEnv) (fn : CheckedFunction) : Bool :=
@@ -156,7 +157,7 @@ def Interface.selectApi (i : Interface) (entry : Option String) :
       else functions := #[(n,← i.lookup n)]
     else functions := #[(n,← i.lookup n)]
   else
-    let byName := Std.HashMap.ofList (i.checked.functions.toList.map fun f => (f.decl.name.text,f))
+    let byName := checkedIndex i.checked.functions
     for (localName,canonical) in i.publicNames do
       if let some fn := byName[canonical]? then functions := functions.push (localName,fn)
       if let some scheme := schemeIndex[canonical]? then schemes := schemes.push (localName,scheme)

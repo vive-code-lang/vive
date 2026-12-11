@@ -37,9 +37,9 @@ theorem workers (lib : Library) (b : NativeWorkers.Basis p roots grants pub w g 
 
 theorem basis (b : NativeWorkers.Basis p roots grants pub w g prov) :
     Workers.prepare p roots grants pub = .ok w := by
-  obtain ⟨foreign,native⟩ := (Exports.authorized_iff _ _).mp b.authorized
+  have native := (Exports.authorized_iff _ _).mp b.authorized
   unfold Workers.prepare
-  simp only [b.selected,foreign,native,b.decisions,bind,Except.bind,←b.indexed,←b.renamed,←b.lookup]
+  simp only [b.selected,native,b.decisions,bind,Except.bind,←b.indexed,←b.renamed,←b.lookup]
   rfl
 
 end ViveProofs.Packages.Preparation

@@ -307,7 +307,7 @@ where
       if exposes op then continue
       if (WordDemand.reads op).isNone then return []
       if let some d := WordNarrow.accumulator? ins then
-        if info.directOwners[pc]! < info.regions.size then ids := d :: ids
+        if (info.owner? pc).isSome then ids := d :: ids
     return ids
 
 /-- A table bypasses the tested keys and literal writes. Keep any arm

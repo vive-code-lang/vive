@@ -14,14 +14,13 @@ def eval (s : Values) : Terms → Int
   | (x,k) :: xs => k * s x + eval s xs
 
 theorem frame (unchanged : ∀ x : Variable, x.slot ∉ writes → s x = t x)
-    (keep : untouched writes xs) : eval s xs = eval t xs := by
+    (keep : Untouched writes xs) : eval s xs = eval t xs := by
   induction xs with
   | nil => rfl
   | cons pair tail ih =>
     obtain ⟨x,k⟩ := pair
-    obtain ⟨here,rest⟩ := Bool.and_eq_true_iff.mp keep
-    have apart : x.slot ∉ writes := by simpa [List.contains_iff_mem] using here
-    simp only [eval,unchanged x apart,ih rest]
+    obtain ⟨here,rest⟩ := List.forall_mem_cons.mp keep
+    simp only [eval,unchanged x here,ih rest]
 
 private theorem eval_insert (s : Values) (xs : Terms) (x : Variable) (k : Int) :
     eval s (insert x k xs) = k * s x + eval s xs := by
@@ -183,7 +182,7 @@ theorem obvious_sound {f : Form} (range : Ranges s) (yes : f.obvious = true) : 0
   omega
 
 theorem frame (unchanged : ∀ x : Variable, x.slot ∉ writes → s x = t x)
-    (keep : untouched f writes = true) : f.eval s = f.eval t :=
+    (keep : Untouched f writes) : f.eval s = f.eval t :=
   congrArg (f.offset + ·) (Terms.frame unchanged keep)
 
 end Form

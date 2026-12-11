@@ -24,10 +24,20 @@ structure ExitTypes where
 def ExitTypes.contains (types : ExitTypes) (n : String) :=
   types.known.contains n || types.defaults.named.contains n
 
+def typeSuffix (next : String) := ["<","[","@"].contains next
+
+def groupResult (known : PlaceTable) (s : Cursor) : Bool :=
+  match memberPath s with
+  | .ok path t => !t.tokens[t.pos]?.any (typeSuffix ·.text) && (known.member? path).isSome
+  | _ => false
+
 /-- A declared place wins over a bare type name. Constructed types cannot
     name places, and a list or annotated group still names its results. -/
-def arrowType (stop : List String) (types : ExitTypes) (first next : String) : Bool :=
-  first == "&" || ["<","[",".","@"].contains next ||
+@[inline] def arrowType (stop : List String) (types : ExitTypes) : Parse Bool := do
+  let first := (← Surface.peek).text
+  let next := (← Surface.peekAt 1).text
+  let s ← get
+  return first == "&" || typeSuffix next || (next == "." && !groupResult types.known s) ||
     (stop.contains next && !types.contains first &&
       (first.front.isUpper || (Core.TypeExpr.builtinAtom first).isSome))
 
@@ -38,7 +48,8 @@ def results (types : ExitTypes) : Parse (List Parameter) := do
     return [{name := anonymousResult, ty}]
   let arrow ← Surface.accept "->"
   let stop := ["!","=","<eof>"]
-  if (← Surface.accept ":") || (arrow && arrowType stop types (← Surface.peek).text (← Surface.peekAt 1).text) then
+  let typed ← if ← Surface.accept ":" then pure true else if arrow then arrowType stop types else pure false
+  if typed then
     let ty ← typeWord ("," :: stop)
     return [{name := anonymousResult, ty}]
   unless arrow do return []
@@ -58,7 +69,7 @@ def failureFields (types : ExitTypes) (outputs : List Parameter)
     (n,if declared then none else ty)
 
 def failureGroup (types : ExitTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
-  let names ← parameterNames ["=","<eof>"]
+  let names ← parameterNames ["=","<eof>"] (.results types.known)
   let ty ← annotation ["=","<eof>"]
   discard <| Surface.accept ","
   return failureFields types outputs names ty
