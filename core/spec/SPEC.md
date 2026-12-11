@@ -182,7 +182,7 @@ An indexed Surface selection supplies its position as a decimal literal in each 
 
 In an indented or braced logical procedure, `n +%= step` reads `n`, adds `step` with wrapping arithmetic and writes the result to the same place. A static row can substitute an infix operator. Core checks the resulting expression or update under the same operand types, arithmetic policy and refusal rules as the written operator.
 
-A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. Dynamic lookups index spelling offsets by value, using a sorted key table when values have gaps. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
+A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. For equally spaced tags, [the index](../../proofs/lean/ViveProofs/Codes.lean) is the distance from the first tag divided by the spacing. A nonzero remainder or an out-of-range index takes the refusal path. The spelling offsets use the smallest of 1, 2, 4 or 8 bytes that can hold the end of the literal. Irregular tags use a sorted word table and word offsets. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
 
 A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
 

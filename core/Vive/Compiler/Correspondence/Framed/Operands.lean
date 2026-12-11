@@ -18,6 +18,7 @@ def address (e : Expr) : Read (String × List String) := do
 
 def declaredType? (e : Expr) : Read (Option Core.Ty) := do
   let calls := (← read).calls
+  if ← Surface.Frame.readsByteColumn indexedTable? e then return some .bytes
   if let some path := components e then
     return (← nameType (".".intercalate path)).bind calls.storageType?
   let some p ← selected? e | return none
@@ -56,7 +57,8 @@ def byteAccess (e : Expr) : Read (Expr × Nat) := do
   if let some (src,field) ← packedMember? e then
     if field.offset.isNone then
       return (.field src (e.site.token field.format.spelling),field.format.layout.bytes)
-  let extent ← if e matches .window .. then (← read).calls.byteReceiver? declaredType? e
+  let extent ← if ← Surface.Frame.readsByteColumn indexedTable? e then pure (some (e,Core.Ty.bytes))
+    else if e matches .window .. then (← read).calls.byteReceiver? declaredType? e
     else byteProjection? e
   if let some (base,.bytes) := extent then
     return (.field base (base.site.token "u8"), 1)
@@ -71,8 +73,10 @@ def initialType (ty : String) (e : Expr) : Read String := do
   let s ← get
   return ctx.calls.initialType ctx.source.signature s.scope.names.place (s.types[·]?) ty e
 
-def heldDescriptor? (e : Expr) : Read (Option Core.Ty) :=
-  return ← (← read).calls.heldDescriptor? declaredType? e
+def heldDescriptor? (e : Expr) : Read (Option Core.Ty) := do
+  if let some (src,ty) ← byteProjection? e then
+    if ← Surface.Frame.readsByteColumn indexedTable? src then return some ty
+  (← read).calls.heldDescriptor? declaredType? e
 
 def borrowType (e : Expr) : Read String := do
   if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"

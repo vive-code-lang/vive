@@ -316,16 +316,20 @@ where
       selection (.field base.term key) base none
     | _ => view
 
+private def valuePlace (site : Site) (value : String) : Read String := do
+  if value.startsWith "\"" then return ← put site (some (← temporary "bytes")) value
+  return value
+
 private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (first count : Input) : Term :=
   let parent : Read SequencePlace := do
-    if (← heldDescriptor? base).isSome then return ⟨← root.eval none,[]⟩
+    if (← heldDescriptor? base).isSome then return ⟨← valuePlace base.site (← root.eval none),[]⟩
     if let some src ← sequencePlace base root.coordinates then return src
     let (place,keys) ← address base
     return ⟨".".intercalate (place::keys),[]⟩
   let acquire : Option Site → Read String := fun edit => do
     let value ← receiveWindow root edit.isSome
-    let some at_ := edit | return ← value.eval none
+    let some at_ := edit | return ← valuePlace value.term.site (← value.eval none)
     let mark := at_.token "edit"
     (unaryTerm (.unary mark value.term) mark value.term value).eval none
   let window : WindowRead := ⟨base,parent,i,first.coordinateInput,n,count.coordinateInput,acquire,
@@ -459,7 +463,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
     let receive := fun expected dst => do application t (← operandTerms t args) checked expected dst
     let acquire := do
       if let some out ← invoke (some .temporary) then return some out
-      return some (← receive none none)
+      return some (← valuePlace e.site (← receive none none))
     let hint := fun producing => do callHint e t ((← operandTerms t args).map Term.toInput) producing
     let bind := fun slot => named (e.site.token slot)
     let path? := if !checked && (Surface.Frame.PackedLayout.access? e).isSome then none

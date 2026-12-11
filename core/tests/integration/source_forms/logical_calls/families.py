@@ -456,7 +456,7 @@ struct Current cost:word
 
     def test_indexed_columns(self):
         # The two byte columns share the flattened name DeviceBook_code_text.
-        fn = self.export(r"""codes DeviceBook columns code_text:bytes u8:u8
+        fn = self.export(r"""codes DeviceBook columns code_text:bytes u8:u8 bits:u8=4
   Red "A\0" 12
   Blue "X" 21
 codes DeviceBook_code columns text:bytes
@@ -465,21 +465,36 @@ codes DeviceBook_code columns text:bytes
 types Device: Book
 codes: Book::*
 places: word
+private fn byte_length(data:bytes): word = data.len
 private fn step(edit n) -> index
   index = n
   n +%= 1
 fn caller(i) -> first second last
   n := i
   DeviceBook := "ab"
-  fixed := Red.code_text
-  guard fixed.len == 2
-  left := Book.code_text[step(edit n)?]
-  right := DeviceBook_code.text[i]
-  return left.len, right.len, n + DeviceBook.u8[i]
+  guard Red.code_text.u16le[..][0] == 65
+  guard byte_length(nameof(Book, Red)[1..])? == 2
+  guard Book.bits[i] == 4
+  left := byte_length(Book.code_text[step(edit n)?][..])?
+  return left, DeviceBook_code.text[i].len, n + DeviceBook.u8[i]
 """, [WORD])
         assert observe(fn, 0) == (2, 3, 98)
         assert observe(fn, 1) == (1, 0, 100)
         assert not fn(2, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
+    def test_spelling_ranges(self):
+        fn = self.export("""codes Role = Write=10 Read=7 Idle=4
+codes Edge = Low High=0xffffffffffffffff
+fn caller(i edge:word) -> first size last:word
+  name := nameof(Role, i)
+  boundary := nameof(Edge, edge)
+  return name[0], name.len, boundary[0]
+""", [WORD, WORD])
+        assert observe(fn, 10, 2**64 - 1) == (ord("W"), 5, ord("H"))
+        assert observe(fn, 4, 0) == (ord("I"), 4, ord("L"))
+        for i, edge in [(3, 0), (5, 0), (4, 1)]:
+            assert not fn(i, edge, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
 
     def test_member_masks(self):

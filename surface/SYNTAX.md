@@ -1950,6 +1950,9 @@ codes Task c lookup task by label columns label:bytes=.. cost:u16
 ```
 
 Here `task("Poll")` returns 1 and `task("done")` returns 2.
+Read a byte column directly with `Task.label[i].len` or
+`Task::Finish.label[0]`. The latter yields 100, the byte for `d`.
+`Task.label[i][1..]` borrows the suffix after the first byte.
 To give each name the same prefix, write the first row as
 `(Scan Poll) label: ("task-" ..) 4`. The two keys are now
 `"task-Scan"` and `"task-Poll"`. Vive decodes each quoted piece
