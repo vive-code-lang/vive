@@ -26,14 +26,14 @@ Two [regression inputs](../tests/integration/typed_lanes/check.py) show why the 
 
 ## From a checked graph to a schedule
 
-If an expected schedule is missing, find the first stage that lacks the fact you need. Each worker's `plan.regions` describes the original loops. Its `plan.offers` describes proposed replacements. A selected offer can still take a scalar path on a particular input.
+If an expected schedule is missing, find the first stage that lacks the fact you need. Each [worker schedule](../Vive/Core/Optimize/Loops/Schedule.lean) retains the original loops in `plan.regions` and proposed replacements in `plan.offers`. A selected offer can still take a scalar path on a particular input.
 
 | Question | Where to look |
 | --- | --- |
 | Did Core recognize the loop? | [Discovery](../Vive/Core/Optimize/Loops/Info.lean) builds a forest using dominance and checked edges. Inspect the header, latches, children, entry and exit arguments, and `irreducible`. Refusal and call preflight can introduce additional exits. |
 | What can vary between iterations? | [Recurrences](../Vive/Core/Optimize/Loops/Facts.lean) identify the initial value, stride and trip test. [Entry spans](../Vive/Core/Optimize/Loops/EntrySpan.lean) combine guards on original paths with extent and difference facts. [Call summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) project a callee's accesses into the caller. |
 | Was there a candidate? | [Planning](../Vive/Core/Optimize/Loops/Plan.lean) constructs [typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) for the checked worker. Match `entry` and `members` to the original instruction positions. Read the specific `recipe` and `guards`. |
-| Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. Setup, savings and growth are estimates. |
+| Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. The [cost model](../Vive/Core/Optimize/Loops/Offers.lean) estimates setup, savings and growth. |
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 
 At a loop header the planner uses the checked frame and scalar SSA
@@ -1253,7 +1253,7 @@ lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
 cells uses `stop <= len(view) / 4` even when the first cell seeds a
 reduction and the loop starts at cell one. A view of exactly `stop`
 cells then reaches the fitted loop. The bound also covers a field
-offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Loops/Ordered.lean)
+offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 
 An integer map can start at any index and visit consecutive cells of
 different widths. If each stream uses the same index, take the smallest
@@ -1292,6 +1292,9 @@ multiplying a 64-bit index by two discards its top bit. The
 [stream validator](../Vive/Core/Optimize/Elision/Stream.lean) checks a
 second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
+The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
+these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
+and the entry facts that justify each merged window.
 On each admitted lap, [`Approved.fitted_arithmetic`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 proves that the high word is zero (`highZero`) or that the sum is at
 least the base term (`aboveBase`) or the lap term (`aboveLap`). Every
@@ -1760,7 +1763,7 @@ column stays the same for either sign of pitch. The last two register
 groups can overlap within a row because they compute the same result and
 flags on the duplicate cells.
 
-The [planner](../Vive/Core/Optimize/Loops/Plan.lean) starts at a selected
+The [column planner](../Vive/Core/Optimize/Loops/Columns.lean) starts at a selected
 copy and looks for the update inside the following row loop. The update
 can use checked arithmetic. If a row fits, the sum of its byte offset and
 the scaled column index fits too. The [address proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)

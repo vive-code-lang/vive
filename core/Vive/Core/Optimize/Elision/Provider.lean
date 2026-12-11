@@ -45,7 +45,7 @@ theorem Arrival.size {root : CheckedProc} (h : Arrival p policy grant root initi
     have checked := Array.all_eq_true.mp (List.all_eq_true.mp arity _ (outer.member member)) _ bound
     have match_ := List.find?_some found
     have name : proc.decl.name = _ := beq_iff_eq.mp match_
-    simp [code,name] at checked
+    simp [acceptsArity,code,name] at checked
     simp [entrySlots,Proc.slots,prepare_size prepared,checked]
 
 end Vive.Core.Reference.Provider

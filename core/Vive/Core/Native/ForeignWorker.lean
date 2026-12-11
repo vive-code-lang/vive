@@ -7,6 +7,7 @@ import Vive.Core.Native.Integer
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Callback
+import Vive.Core.Foreign
 import Vive.Core.Native.HostABI.Ranges
 
 /-! Render trusted foreign providers with the selected native worker calling convention. -/
