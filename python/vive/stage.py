@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -50,9 +51,22 @@ def _literal(value: str) -> str:
     return f"[{fence}[{value}]{fence}]"
 
 
+def _emit_isolated(project, output, *, cache_key, reuse_from, seed_from):
+    from .tools.packages.build import main as package_main
+
+    options = vive._cache_options(None, cache_key, reuse_from, seed_from)
+    args = ["emit", str(project), "-o", str(output), *map(str, options)]
+    report = {}
+    status = package_main(args, compiler_path=vive.compiler, report=report.update)
+    if status:
+        raise SystemExit(status)
+    return report
+
+
 def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | None = None,
           *, timings: Path | None = None, cache_key: str | None = None,
-          reuse_from: Path | None = None, seed_from: Path | None = None) -> list[Path]:
+          reuse_from: Path | None = None, seed_from: Path | None = None,
+          emit=vive.export_package) -> list[Path]:
     if timings is not None:
         start, cpu = time.perf_counter(), sum(os.times()[:4])
     licenses = vive._licenses()
@@ -69,8 +83,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
             for path in generated.iterdir():
                 publish_if_changed(output / path.name, path.read_bytes())
     else:
-        report = vive.export_package(source, output, cache_key=cache_key,
-                                     reuse_from=reuse_from, seed_from=seed_from)
+        report = emit(source, output, cache_key=cache_key, reuse_from=reuse_from, seed_from=seed_from)
         units, runtime = report["units"], report["runtime"]
         exports = report["unit_exports"]
         inputs.extend((tools / "packages").glob("*.py"))
@@ -145,7 +158,8 @@ def main() -> None:
         parser.error("--cache-key, --reuse-from and --seed-from require a package")
     try:
         inputs = stage(args.source, args.output, symbols, args.depfile, timings=args.timings,
-                       cache_key=args.cache_key, reuse_from=args.reuse_from, seed_from=args.seed_from)
+                       cache_key=args.cache_key, reuse_from=args.reuse_from, seed_from=args.seed_from,
+                       emit=_emit_isolated if sys.flags.isolated else vive.export_package)
     except subprocess.CalledProcessError as err:
         parser.exit(err.returncode, err.stderr)
     if args.print_inputs:
