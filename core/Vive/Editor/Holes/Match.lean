@@ -155,11 +155,15 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
   let mut options : List Suggestion := []
   if let some live := site.live then
     let slots := body.slots.toArray
+    -- Explicit lexical bindings follow projections in the label snapshot.
+    -- Prefer the binding when both refer to the same opened field.
+    let bySlot := Std.HashMap.ofList (aliases.map Prod.swap)
+    let shadowed := Std.HashSet.ofList (aliases.map Prod.fst)
     let available := body.slots.zipIdx.filterMap fun (s,i) => do
       guard (live[i]!.present == some true)
-      if let some (name,_) := aliases.find? (·.2 == s.name) then return (name,i)
+      if let some name := bySlot[s.name]? then return (name,i)
       let name := Surface.Frame.inputLabel labels s.name
-      guard ((labels.contains s.name || ctx.names.contains s.name) && (aliases.lookup name).isNone)
+      guard ((labels.contains s.name || ctx.names.contains s.name) && !shadowed.contains name)
       return (name,i)
     let places := Check.Places.ofSlots slots
     let f : Frame := {
