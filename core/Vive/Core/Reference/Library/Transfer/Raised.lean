@@ -48,7 +48,7 @@ theorem Exchange.raised (t : Exchange e p q symbol args ins replies tag result)
   have crash : Raised s p (e x).policy (site e q t.visit.call.pc t.visit.call.pre.out x) [] ((e x).memory 0)
       h (.fault why) (disposed req [] n) k := .here req sent
   rw [dispose_] at crash
-  obtain ⟨_,pre⟩ := t.visit.call.pre.span x
+  obtain ⟨_,_,pre⟩ := t.visit.call.pre.path.span x []
   rw [t.visit.memory_] at pre
   have before := raised_before pre crash
   have eq : (Point.first q args).at q (e x) = Machine.frame q ((e x).slots args) := by

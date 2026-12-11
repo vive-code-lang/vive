@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Transfer.Body
+import Vive.Core.Reference.Library.Transfer.Segment
+import Vive.Core.Reference.Provider.Attempt
 import Vive.Core.Reference.Library.Dialogue.Visible
 
 /-! Exact provider runs of a checked transfer body. The last response

@@ -24,4 +24,14 @@ theorem Span.uncons (path : Span p policy (n+1) (.next f ks m) (.next g ps mem))
     | stop => cases rest
     | next => exact ⟨_,_,_,edge,rest⟩
 
+/-- Deduct exactly the instructions in the span from the remaining budget. -/
+theorem Span.exec_eq (path : Span p policy steps (.next f ks m) (.next g ps n)) :
+    exec p policy (steps+fuel) f ks m = exec p policy fuel g ps n := by
+  induction steps generalizing f ks m with
+  | zero => cases path; rw [Nat.zero_add]
+  | succ _ ih =>
+    obtain ⟨_,_,_,edge,rest⟩ := path.uncons
+    rw [Nat.succ_add,Machine.exec,edge]
+    exact ih rest
+
 end Vive.Core.Reference.Machine
