@@ -161,7 +161,7 @@ def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
     if let some eq := typedBinding? ts i then
       let acc := out ++ ts.extract copied i
       let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
-      let acc := (acc ++ ts.extract i eq).push (ts[eq]!.toSite.token "=")
+      let acc := (acc ++ ts.extract i eq).push ((tokenAt ts eq).toSite.token "=")
       scan path ts (max (i+1) (eq+1)) (eq+1) acc
     else if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i
