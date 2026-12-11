@@ -106,6 +106,24 @@ def localTable (g : Checked) (root : String) (plan : Thunk CallFrame.Plan) (q : 
     (entries := inputs g root plan) : Option (Option Table) :=
   (atPC entries (index g root q.decl.name)).map (solve plan q)
 
+structure Incoming (g : Checked) (root : String) (mode : Assumptions) (q : CheckedProc) where
+  table : Thunk (Option (Option Table))
+  computed : table.get = localTable g root (Optimization.preserved g mode) q
+
+/-- A batch of workers shares the preservation plan and program-wide entry
+    solution. Each worker solves its local ranges only when a site needs them. -/
+structure Tables (g : Checked) (root : String) (mode : Assumptions) where
+  worker : (q : CheckedProc) → Incoming g root mode q
+
+private def workerTable (g : Checked) (root : String) (plan : Thunk CallFrame.Plan)
+    (entries : Thunk (Option Table)) (q : CheckedProc) :=
+  Thunk.mk fun _ => localTable g root plan q entries.get
+
+def tables (g : Checked) (root : String) (mode : Assumptions) : Tables g root mode :=
+  let plan := Optimization.preserved g mode
+  let entries := Thunk.mk fun _ => inputs g root plan
+  ⟨fun q => ⟨workerTable g root plan entries q,rfl⟩⟩
+
 def facts (g : Checked) (root : String) (mode : Assumptions) (q : CheckedProc) (pc : Nat) :=
   (localTable g root (Optimization.preserved g mode) q).bind (atPC · pc)
 

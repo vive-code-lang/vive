@@ -12,13 +12,16 @@ open Flow (survives Valid)
 open SSA.WordFacts (Known Matches)
 variable {s t : Slots} {fs : Row} {plan : Thunk CallFrame.Plan} {q : CheckedProc}
 
+/-- Share the write set of the edge across all retained facts. -/
+private def overlay (old new : Row) (keep : Nat → Bool) :=
+  new.filter (·.2 != {}) ++ old.filter fun p => (new.lookup p.1).isNone && keep p.1
+
 def update (plan : Thunk CallFrame.Plan) (fs : Row) (op : Op) (ok : Bool) :=
-  let new := learn fs op ok
-  new.filter (·.2 != {}) ++ fs.filter fun p => (new.lookup p.1).isNone && survives plan op ok p.1
+  overlay fs (learn fs op ok) (survives plan op ok)
 
 private theorem updated (h : Holds fs s) (new : Holds (learn fs op ok) t)
     (keep : ∀ i, survives plan op ok i → t[i]? = s[i]?) : Holds (update plan fs op ok) t := by
-  unfold update
+  unfold update overlay
   refine Holds.append (new.filter (fun _ _ => rfl)) (h.filter ?_)
   exact fun _ retained => keep _ (Bool.and_eq_true_iff.mp retained).2
 
