@@ -48,7 +48,7 @@ lake exe vive ssa examples/split-view.vive main
 
 At block `^5`, the line `%buffer.5 = phi(^1.err %buffer.0.ok, ^2.err %buffer.1.ok)` selects the buffer state from the incoming edge. A refused view uses the state after allocation. A refused load uses the state after the writes. The block releases whichever state arrived, exactly once. The allocation refusal goes straight to `^6` because there is nothing to release. The [SSA builder](Vive/Core/SSA/Build.lean) distinguishes these outcomes even when they share a destination. Its [frame allocation](Vive/Core/SSA/Correctness.lean) assigns a storage location to each use.
 
-The [name reader](Vive/Core/SSA/Renaming.lean) gives each join a provisional name so it can follow loop backedges. If the incoming definitions agree and no lookup used a parameter of this block during that walk, the reader returns the common name directly. Otherwise it keeps the incoming values for substitution, including any earlier uses of the provisional name.
+When a slot is read at a join, the [SSA builder](Vive/Core/SSA/Renaming.lean) installs a provisional name before following backedges. It ignores the provisional name when comparing the inputs. If the remaining definitions have a common name, the builder returns it and keeps the substitution when a recursive lookup used a parameter of this block. Otherwise the provisional binding stays in place until parameter normalization. The first parameter that needs incoming values records the block’s edge order. All other parameters there share that list.
 
 ## Concurrency and resource identity
 
