@@ -378,10 +378,13 @@ the saved value through the move. This lets `sourceFramed` check a store
 that uses the destination of the move for both the index and the value.
 
 The [SSA builder](../Vive/Core/SSA/Builder.lean) preserves the identity
-of each size, alignment and view-stride query when it specializes a
-procedure. For instance, `sizeof<T>()` and `alignof<T>()` both yield
-2 for `u16`. `selectedLink` can still match a comparison of those
-two results to the comparison in the generic body.
+of each layout query when it specializes a procedure. For instance,
+`sizeof<T>()` and `alignof<T>()` both yield 2 for `u16`.
+`selectedLink` can still match a comparison of those
+two results to the comparison in the generic body. The same rule
+covers `all_bits_valid<T>()` and view stride. Folded arithmetic keeps
+its literal value, so a loop over fixed-width cells can still use
+that width when selecting a lane map.
 
 A private `product<T:float>` can appear twice in the selected graph.
 `sourceProgram` binds its original signature to each requested precision,
