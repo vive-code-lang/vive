@@ -92,6 +92,9 @@ mutual
     | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block))
     | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
     | "(" => do discard take; let e ← expression; expect ")"; pure e
+    | "[" => do
+      unless logical do syntaxError t "expected an expression"
+      Parser.brackets expression
     | "." => do
       unless logical do syntaxError t "expected an expression"
       discard take

@@ -36,14 +36,10 @@ structure Operation where
 def Operation.windows? (op : Operation) := op.selections?.filter fun args =>
   !args.any (· matches .resident ..)
 
-inductive LocalInitial where
-  | value (expr : Expr)
-  | list (items : List Expr)
-
 structure Local where
   token : Token
   ty? : Option String
-  initial : Option LocalInitial
+  initial : Option Expr
 
 inductive Value where
   | scalar (expr : Expr)
@@ -160,10 +156,7 @@ private def locals (logical : Bool) : Parse Statement := do
     if logical then
       while ![":", ",", "<eof>", "="].contains (← peek).text do places := places.push (← named)
     let ty? ← if ← accept ":" then some <$> Frame.parseWord [",", "="] else pure none
-    let initial ← if places.size == 1 && (← accept "=") then do
-      if (← peek).text == "[" then pure (some (LocalInitial.list (← Frame.listLiteral)))
-      else pure (some (LocalInitial.value (← Frame.valueExpression)))
-    else pure none
+    let initial ← if places.size == 1 && (← accept "=") then some <$> Frame.localInitializer else pure none
     return places.toList.map (fun n => Local.mk n ty? initial)
   return .locals (← commaList group).flatten
 
@@ -357,11 +350,11 @@ private def statement (ctx : SyntaxContext) : Parse Statement := do
     if ← accept ":" then
       let ty ← Frame.parseWord ["="]
       expect "="
-      return .usingPlace ⟨place,some ty,some (.value (← Frame.valueExpression))⟩ failureOnly true
+      return .usingPlace ⟨place,some ty,some (← Frame.valueExpression)⟩ failureOnly true
     let op := (← peek).text
     let initial ← if op == ":=" || op == "="
       then take *> (some <$> Frame.valueExpression) else pure none
-    return .usingPlace ⟨place,none,initial.map LocalInitial.value⟩ failureOnly (op == ":=")
+    return .usingPlace ⟨place,none,initial⟩ failureOnly (op == ":=")
   if first == "let" && next != "(" then discard take; return ← locals logical
   if first == "goto" && next != "(" then discard take; return .goto (← named).text
   if logical && Frame.Logical.Terminal.exitHead first then

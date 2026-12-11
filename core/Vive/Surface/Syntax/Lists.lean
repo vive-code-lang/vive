@@ -58,6 +58,23 @@ open Lean.Order in
   repeat' first | assumption | apply monotone_const | monotonicity
   exact fun a b h => hf a b h _ _ _
 
+/-- Read the ordered elements of an array or a local byte descriptor table. -/
+@[inline] def Parser.brackets (read : Parse Expr) : Parse Expr := do
+  let opening ← take
+  let mut items := #[]
+  while !(← accept "]") do
+    let t ← peek
+    if t.text == "<eof>" then syntaxError t "expected ']'"
+    items := items.push (← read)
+    let _ ← accept ","
+  return .call {opening with text := "[]"} items
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.brackets_mono {γ : Type} [PartialOrder γ]
+    (read : γ → Parse Expr) (hf : monotone read) : monotone (fun k => Parser.brackets (read k)) := by
+  unfold Parser.brackets
+  repeat' first | assumption | apply monotone_const | monotonicity
+
 @[inline] def Parser.arguments (read : Parse α) : Parse (Array α) := do
   if ← accept ")" then return #[]
   let mut args := #[]

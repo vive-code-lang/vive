@@ -24,12 +24,22 @@ inductive ConstructorFields where
   | named (tag : Option String)
   | elements (count : Nat) (ty : String)
 
+def contextualConstructor (name : String) := name == "." || name == "[]"
+
+/-- Byte tables borrow each row into storage local to this declaration. -/
+def Callables.descriptorTable? (calls : Callables) (ty : Option String) (e : Expr) : Option (String × List Expr) := do
+  let .call {text := "[]", ..} items := e | none
+  let type ← ty
+  guard (calls.storageType? type == some (.slice .bytes))
+  return (type,items.toList)
+
 /-- A concrete array supplies the element type even through a local alias. -/
 def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
     (expected : Option String) : Option (String × ConstructorFields) := do
-  if let some (ty, tag) := namedConstructor? shapes calls.nominals name expected then
-    return (ty, .named tag)
-  guard (name == ".")
+  if name != "[]" then
+    if let some (ty, tag) := namedConstructor? shapes calls.nominals name expected then
+      return (ty, .named tag)
+    guard (name == ".")
   let ty ← expected
   let .array n elem ← calls.storageType? ty | none
   return (ty, .elements n elem.spelling)
