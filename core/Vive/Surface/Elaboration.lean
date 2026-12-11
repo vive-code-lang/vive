@@ -4,6 +4,7 @@ import Vive.Surface.Pass.Recursion
 import Vive.Surface.Elaboration.Constants
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Elaboration.PrivateInputs
+import Vive.Surface.Elaboration.Statements
 import Vive.Surface.Elaboration.Templates
 import Vive.Surface.Ownership.Signatures
 

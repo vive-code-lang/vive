@@ -2693,7 +2693,7 @@ lexical-call = [ "core", "." ], IDENT, "(", [ role-binding, { ",", role-binding 
 operation-action = IDENT, ":=", INT, ";" | "drop", "(", IDENT, ")", ";"
                  | "exchange", "(", IDENT, ",", INT, ",", IDENT, ")", "else", "{", "}" ;
 arguments = argument, { ",", argument } ;
-argument = [ mode ], IDENT, [ ":", type, [ "@", IDENT ] ] ;
+argument = [ mode ], IDENT, { IDENT }, [ ":", type, [ "@", IDENT ] ] ;
 mode = "view" | "edit" | "take" ;
 effects = "!", "{", [ effect, { ",", effect } ], "}" ;
 effect = path | "spawn" | "unsafe" ;
@@ -3246,7 +3246,7 @@ bound of `Balance`.
 
 ```vive
 pub domain Balance = -1000..1000;
-pub adjust(value:Balance, delta:Balance)->Balance { return value + delta; }
+pub adjust(value delta:Balance)->Balance { return value + delta; }
 ```
 
 The scalar-0 native interface transports each integer as a `uint64_t`.
@@ -3879,6 +3879,13 @@ In the [returned-match example](examples/returned-match.vive), `choose(0)` retur
 #### Declaring and calling a value function
 
 A value function starts with its name. The `fn` keyword introduces a [logical procedure](#s-frame-002). Ordinary public value functions MUST expose closed parameter and result types. An explicit [numeric scheme](#s-infer-003) closes its dependent types at each requested instance. A private function can use [monomorphic inference](#s-infer-001) when the module determines one exact contract. The S0 candidate assigns unit to an omitted result. In the scalar-0 profile, [S-INFER-004](#s-infer-004) permits an omitted private scalar result under specific conditions. A declaration without a body must identify an interface requirement, a declared host binding or an explicit [checked library binding](#s-library-001).
+
+Adjacent parameter names share the group's mode, type and any origin.
+For example, `view left right:Bytes, lo hi:N` declares four inputs in
+that order, with read access to both byte views. A comma ends the group.
+In `x, y:N`, only `y` has an explicit type. The usual inference rules
+apply to each untyped parameter separately. Calls still separate their
+arguments with commas.
 
 An argument that transfers ownership changes who must settle the resource. A call proceeds in this order.
 

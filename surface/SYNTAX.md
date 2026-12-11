@@ -47,6 +47,12 @@ creates a queue only when the handle is empty.
 
 ## Read a value function
 
+Group adjacent names with the same type and mode, as in
+`adjust(value delta:Balance)`. The caller passes two arguments in
+order. The [signed example](spec/SPEC.md#s-numeric-005) gives −2 for
+`adjust(-5, 3)`. A comma starts a new group, so `value, delta:Balance`
+leaves `value` untyped.
+
 The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 
 `sum Choice { Empty, Item(N) }` declares a type. You can also name a

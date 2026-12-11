@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Package.Archive.Header
 import ViveProofs.Inference.Package.Archive.Names
 import ViveProofs.Json.Decode
 
@@ -8,7 +9,7 @@ import ViveProofs.Json.Decode
 
 namespace ViveProofs.Inference.Package.Archive
 
-open Vive.Surface Vive.Surface.Elaboration
+open Vive.Surface
 
 open Vive.Surface.Package (Interface SourceScheme schemeRow)
 

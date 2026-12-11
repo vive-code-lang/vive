@@ -2309,7 +2309,7 @@ lexical-call = [ &quot;core&quot;, &quot;.&quot; ], IDENT, &quot;(&quot;, [ role
 operation-action = IDENT, &quot;:=&quot;, INT, &quot;;&quot; | &quot;drop&quot;, &quot;(&quot;, IDENT, &quot;)&quot;, &quot;;&quot;
                  | &quot;exchange&quot;, &quot;(&quot;, IDENT, &quot;,&quot;, INT, &quot;,&quot;, IDENT, &quot;)&quot;, &quot;else&quot;, &quot;{&quot;, &quot;}&quot; ;
 arguments = argument, { &quot;,&quot;, argument } ;
-argument = [ mode ], IDENT, [ &quot;:&quot;, type, [ &quot;@&quot;, IDENT ] ] ;
+argument = [ mode ], IDENT, { IDENT }, [ &quot;:&quot;, type, [ &quot;@&quot;, IDENT ] ] ;
 mode = &quot;view&quot; | &quot;edit&quot; | &quot;take&quot; ;
 effects = &quot;!&quot;, &quot;{&quot;, [ effect, { &quot;,&quot;, effect } ], &quot;}&quot; ;
 effect = path | &quot;spawn&quot; | &quot;unsafe&quot; ;
@@ -2860,7 +2860,7 @@ MUST satisfy −2⁶³ ≤ lo ≤ hi ≤ 2⁶³ − 1. A domain containing both 
 returns −2. <code>adjust(-1000, -1)</code> traps because −1001 lies below the lower
 bound of <code>Balance</code>.</p>
 <pre><code class="language-vive">pub domain Balance = -1000..1000;
-pub adjust(value:Balance, delta:Balance)-&gt;Balance { return value + delta; }
+pub adjust(value delta:Balance)-&gt;Balance { return value + delta; }
 </code></pre>
 <p>The scalar-0 native interface transports each integer as a <code>uint64_t</code>.
 A signed integer <em>x</em> travels as <em>x</em> modulo 2⁶⁴. For example, the word with
@@ -3559,6 +3559,12 @@ scalar and borrowed-byte host signatures.
 <p>In the <a href="examples/returned-match.vive">returned-match example</a>, <code>choose(0)</code> returns <code>Err(0)</code>. Its caller enters the <code>Err</code> arm and computes a quotient. With <code>mode = 0</code> the quotient is 10. With <code>mode = 1</code> the denominator is zero, so evaluating the arm traps. A nonzero input selects the <code>Ok</code> arm and skips the division.</p>
 <h4 id="declaring-and-calling-a-value-function">Declaring and calling a value function</h4>
 <p>A value function starts with its name. The <code>fn</code> keyword introduces a <a href="#s-frame-002">logical procedure</a>. Ordinary public value functions MUST expose closed parameter and result types. An explicit <a href="#s-infer-003">numeric scheme</a> closes its dependent types at each requested instance. A private function can use <a href="#s-infer-001">monomorphic inference</a> when the module determines one exact contract. The S0 candidate assigns unit to an omitted result. In the scalar-0 profile, <a href="#s-infer-004">S-INFER-004</a> permits an omitted private scalar result under specific conditions. A declaration without a body must identify an interface requirement, a declared host binding or an explicit <a href="#s-library-001">checked library binding</a>.</p>
+<p>Adjacent parameter names share the group's mode, type and any origin.
+For example, <code>view left right:Bytes, lo hi:N</code> declares four inputs in
+that order, with read access to both byte views. A comma ends the group.
+In <code>x, y:N</code>, only <code>y</code> has an explicit type. The usual inference rules
+apply to each untyped parameter separately. Calls still separate their
+arguments with commas.</p>
 <p>An argument that transfers ownership changes who must settle the resource. A call proceeds in this order.</p>
 <ol>
 <li>The caller evaluates the arguments in source order. A nested call may return an owner that the caller holds temporarily while evaluating the remaining arguments.</li>
