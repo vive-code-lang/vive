@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Index
-import Vive.Source.Module
+import Vive.Surface.Frame.Logical.Provider
+import Vive.Surface.Preamble
 
 namespace Vive.Editor.Holes
 
@@ -28,7 +29,7 @@ private def adjacent (a b : Token) := a.line == b.line && a.column + a.text.leng
     the ordinary lexer. Distinct names survive changes to neighboring branches. -/
 def discover (doc : Document) : Except String (Array Hole) := do
   let tokens := doc.rows.flatten
-  let braced := Source.isSurface doc.map.source || Surface.Frame.explicitModule doc.map.source
+  let braced := Surface.Preamble.present doc.map.source
   let mut depth := 0
   let mut frame := !braced
   let mut raw := false
