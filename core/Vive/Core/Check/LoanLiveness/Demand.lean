@@ -11,15 +11,14 @@ namespace Vive.Core.Check.LoanLiveness
 
 open BitMask (bit)
 
-def parentsOf (slots : Array Slot) (info : Array Uses) : Array (List Nat) := Id.run do
+def parentsOf (slots : Array Slot) (info : Array Uses) : Analysis.Links :=
   let byName := deferredIndex fun _ => SlotNames.build slots
-  let mut parents := Array.replicate slots.size []
-  for (s,i) in slots.toList.zipIdx do
-    for n in s.roots do
-      if let some j := byName.get[n]? then parents := parents.modify i (j :: ·)
-  for u in info do
-    for (child,parent) in u.parents do parents := parents.modify child (parent :: ·)
-  return parents
+  let declared : Analysis.Links := Analysis.Indexed.foldlArray slots (Array.replicate slots.size []) fun ps i s =>
+    s.roots.foldl (fun ps n =>
+      match byName.get[n]? with
+      | some j => ps.modify i (j :: ·)
+      | none => ps) ps
+  info.foldl (fun ps u => u.parents.foldl (fun ps (child,parent) => ps.modify child (parent :: ·)) ps) declared
 
 def canRefuse (withoutErr : Std.HashSet String) : Op → Bool
   | .call name _ _ [] => !withoutErr.contains name
@@ -32,7 +31,7 @@ abbrev Table := Array (Option Nat)
 
 def select (slots : Array Slot) (tracked : BitMask) :=
   Analysis.Indexed.foldlArray slots 0 fun bits i s =>
-    if tracked.contains i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits
+    if s.origins.isSome && !s.ty.isLoan && tracked.contains i then bits ||| bit i else bits
 
 def entry (d : Proc) (positions : BitMask) :=
   Analysis.Indexed.foldl d.args 0 fun bits i s =>
@@ -120,8 +119,10 @@ def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses
     (parents children : Analysis.Links) : Array Nat :=
   backwardBits code (transfer canRefuse code info parents children)
 
-def localLoans (d : Proc) (slots : Array Slot) := slots.toList.zipIdx.filterMap fun (s,i) =>
-  if i ≥ d.args.length && s.ty.isLoan && s.byteSource.isNone then some i else none
+def localLoans (d : Proc) (slots : Array Slot) :=
+  let arity := d.args.length
+  Analysis.Indexed.filterMapArray slots fun i s =>
+    if i ≥ arity && s.ty.isLoan && s.byteSource.isNone then some i else none
 
 def restrictParents (tracked : BitMask) (parents : Analysis.Links) : Analysis.Links :=
   parents.mapIdx fun i roots => if tracked.contains i then roots.filter tracked.contains else []
