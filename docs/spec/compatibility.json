@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.490",
+  "edition": "0.1-draft.491",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 502,
-  "core_reviewed_commit": "c5a555af1fc07a9c177a09f238bf620364a42eec",
+  "contract_revision": 503,
+  "core_reviewed_commit": "5b54cc6de4267a390b1e92d80f81709b233f1de0",
   "surface_implementation": "value-and-typed-procedures",
   "automatic_surface_lowering": "checked-core-profiles",
   "contracts": [
@@ -349,7 +349,7 @@
         }
       },
       "title": "Every outcome has a contract",
-      "surface_status": "Products, alternatives and refusal",
+      "surface_status": "Named and anonymous results, products, alternatives and refusal",
       "core_status": "Calls and matches track the type and live places on each exit.",
       "connector_status": "checked procedures",
       "profiles": [
@@ -4192,6 +4192,7 @@
       "contracts": [
         "VC-001",
         "VC-003",
+        "VC-007",
         "VC-016"
       ]
     },
@@ -13978,10 +13979,69 @@
       "contracts": [
         "VC-001",
         "VC-002",
+        "VC-003",
+        "VC-004",
         "VC-012",
         "VC-015",
         "VC-017"
       ]
+    },
+    {
+      "id": "integer-domains",
+      "path": "surface/tests/component/test_integer_domains.py",
+      "contracts": [
+        "VC-001",
+        "VC-012",
+        "VC-015"
+      ],
+      "unittest": true
+    },
+    {
+      "id": "private-value-signatures",
+      "path": "surface/tests/component/test_private_value_signatures.py",
+      "contracts": [
+        "VC-002",
+        "VC-003",
+        "VC-007",
+        "VC-012",
+        "VC-015"
+      ],
+      "unittest": true
+    },
+    {
+      "id": "frame-places",
+      "path": "core/tests/integration/source_forms/frame_places.py",
+      "contracts": [
+        "VC-002",
+        "VC-003",
+        "VC-004",
+        "VC-005",
+        "VC-012",
+        "VC-013",
+        "VC-015"
+      ]
+    },
+    {
+      "id": "ieee-bits",
+      "path": "core/tests/integration/ieee_bits/check.py",
+      "contracts": [
+        "VC-001",
+        "VC-002",
+        "VC-013",
+        "VC-015"
+      ]
+    },
+    {
+      "id": "package-signatures",
+      "path": "surface/tests/component/test_package_signatures.py",
+      "contracts": [
+        "VC-003",
+        "VC-012",
+        "VC-015",
+        "VC-018",
+        "VC-019"
+      ],
+      "unittest": true
     }
   ]
 }

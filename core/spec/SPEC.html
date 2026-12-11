@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#typed-cpu-programs">Typed CPU programs</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="../README.md">Core guide</a><a href="../../docs/README.md">Documentation map</a><a href="../../docs/spec/README.md">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.490 / contract 502<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/c5a555af1fc07a9c177a09f238bf620364a42eec">c5a555a</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">How Core checks a procedure, tracks its resources and runs the resulting graph.</p><p class="edition">C0 / 0.1-draft.491 / contract 503<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/5b54cc6de4267a390b1e92d80f81709b233f1de0">5b54cc6</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. <a href="../../surface/spec/SPEC.html">Surface</a> lowers its procedures to this same graph.</p>
 <p>Start with the <a href="#a-complete-ordinary-program">split-view example</a> to follow one allocation from acquisition to release. If you already have a program, use the <a href="#typed-cpu-programs">rule map</a> to find its contract or the <a href="#running-the-reference-tools">reference tools</a> to inspect it. The <a href="../README.md">Core guide</a> covers setup.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -415,9 +415,11 @@ a fresh place, and the checked frame governs its state on either exit.</p>
 <p>In the example, <code>src</code> and <code>pos</code> are live at entry. The Surface body reads a big-endian 32-bit value and publishes it to the fresh <code>out</code> slot on success. The surrounding Core declaration sets the parameters, visibility, symbol and both exits. <code>return expression;</code> initializes the fresh word. <code>return;</code> takes the refusal exit with the result vacant. A <code>surface -&gt; place {</code> body targets an already live writable word. It publishes the replacement on success and preserves the original on refusal. Other scalar parameters become local copies. The implicit <code>Word</code> domain spans the unsigned 64-bit carrier.</p>
 <p>A value expression can call a procedure in the same file, including a later or private declaration. It evaluates word arguments into temporaries and preserves the extent of borrowed views. A refused call follows the caller's failure exit. The checker resolves the signatures used by the body. For multiple incoming views and other result layouts, consult the corresponding <a href="../../surface/spec/SPEC.html#resolved-frame-calls">Surface call form</a>.</p>
 <p>Logical signatures retain the input modes and ordered results for both
-exits alongside the physical frame. The Surface forms <code>fn f(x:T): U</code>
-and <code>fn f(x:T) -&gt; :U</code> share one anonymous slot of type <code>U</code>. It is
-vacant on entry and live only on success. An imported call uses the declaring
+exits alongside the physical frame. For a built-in or capitalized type <code>U</code>, the
+Surface form <code>fn f(x:T) -&gt; U</code> supplies one anonymous slot unless <code>U</code>
+already names a parameter or a place with a named default. Use
+<code>fn f(x:T): U</code> or <code>fn f(x:T) -&gt; :U</code> to force the type. The anonymous
+slot is vacant on entry and live only on success. An imported call uses the declaring
 module's signature, including the order of a returned taken input among
 the results. A wildcard in a Surface input opens direct field paths after
 reserving the explicit parameter, result and field names of the header.
@@ -2002,7 +2004,7 @@ kernel short return, durability or general native refinement.</p>
 <p>The header requires a name and at least one field. A live state can list declared <code>word</code> and <code>owner</code> fields. A bare field or an explicitly <code>vacant</code> field keeps its physical position in every layout and cannot be listed as live. For example, <code>frame Buffer pending:vacant</code> followed by <code>state filled pending</code> rejects at the state clause. Declare the intended live type for <code>pending</code> if <code>filled</code> holds a value. Each explicit state emits its live mask over the same physical fields, and two distinct explicit states must have distinct masks. <a href="../../proofs/lean/ViveProofs/CoreSyntax/Frame/Mask.lean">Frame schema proof</a></p>
 <p>A frame's defining file may use its representation. Other files cannot directly name hidden members, manufacture a differently branded result layout or call private procedures. Only word fields can be exposed as ordinary arguments. Calls/cuts still include the hidden physical storage, preserving its ownership checks.</p>
 <p><code>Vive.Compiler.check</code> admits parsed modules, including their source origins, frame identities and private visibility. <code>Vive.Compiler.fromSource</code> admits one in-memory source module. Surface must preserve its nominal and private boundaries when it lowers source. The numeric control’s API fingerprint applies to that control.</p>
-<p>A typed private record or resource reserves its representation for the defining module. An ordinary private record can grant one sibling file access to its layout. For example, <code>private record Row open in edit-row.vive value:word</code> permits procedures and anchored declarations authored in <code>edit-row.vive</code> to use the fields when <code>Row</code> is in the compilation scope. The grant imports neither file. The stem must be a <code>NAME</code>, and the full path must match a sibling of the declaring file in the same package. The owner can be imported alone. Both the record and the sibling declaration must originate in the named files. This excludes headers generated by imported declaration families, including ones supplied under a local filename. Private procedures, resource layouts, native allocation and disposal, and foreign region providers retain their own module boundaries. <a href="../tests/integration/packages/scoped_imports.py">Package example</a></p>
+<p>A typed private record or resource reserves its representation for the defining module. An ordinary private record can grant one sibling file access to its layout. For example, <code>private record Row open in edit-row.vive value:word</code> permits procedures and anchored declarations authored in <code>edit-row.vive</code> to use the fields when <code>Row</code> is in the compilation scope. The grant imports neither file. The stem must be a <code>NAME</code>, and the full path must match a sibling of the declaring file in the same package. The owner can be imported alone. Both the record and the sibling declaration must originate in the named files. This excludes headers generated by imported declaration families, including ones supplied under a local filename. Private procedures, resource layouts, native allocation and disposal, and foreign region providers retain their own module boundaries. <a href="../tests/integration/packages/import_files.py">Package example</a></p>
 <p>To share a private procedure with one sibling, add <code>open in</code> after
 the procedure name and any type parameters. For example, <code>row.vive</code>
 can declare <code>private adjust open in edit-row.vive x:word -&gt; y:word = x +% 1</code>.
@@ -2419,7 +2421,7 @@ The mode follows the logical formal to its physical position, including after
 a flattened product or a rename and when loading a package archive. To publish
 a scalar edit, export a wrapper that takes a <code>val</code> input and returns the
 updated local. To publish it on refusal, handle the refusal in the wrapper and
-return a status and the value together. <a href="../tests/integration/packages/mixed_check.py">Mixed implementation</a> · <a href="../tests/integration/packages/check.py">Source and archive cases</a></p>
+return a status and the value together. <a href="../tests/integration/packages/interop_policies.py">Mixed implementation</a> · <a href="../tests/integration/packages/native_ownership.py">Source and archive cases</a></p>
 <h5 id="result-publication-and-visible-writes">Result publication and visible writes</h5>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
@@ -2679,7 +2681,7 @@ from every writer, including the frame and results. The
 establishes equivalence to full admission given a previously admitted
 frame and matching intervals. Native address comparisons and host
 storage lifetimes remain trusted.</p>
-<p>A <code>slice&lt;bytes&gt;</code> parameter borrows an array of immutable byte views. <code>slice.get block entries index ?</code> supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a <code>const vv_bytes *</code> and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. A bound call checks every row at bind time. Keep every row's address, length and backing storage valid until reset. Payload bytes can change between calls. Watching the table compares only its address and row count. Reset before editing any descriptor in place. A call site cannot cache a descriptor table. An explicitly granted assembly leaf can consume the descriptor pointer and count. <a href="../tests/integration/native_assembly/segments.vive">Segmented inputs</a> · <a href="../tests/integration/packages/check.py">Native and inline clients</a></p>
+<p>A <code>slice&lt;bytes&gt;</code> parameter borrows an array of immutable byte views. <code>slice.get block entries index ?</code> supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a <code>const vv_bytes *</code> and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. A bound call checks every row at bind time. Keep every row's address, length and backing storage valid until reset. Payload bytes can change between calls. Watching the table compares only its address and row count. Reset before editing any descriptor in place. A call site cannot cache a descriptor table. An explicitly granted assembly leaf can consume the descriptor pointer and count. <a href="../tests/integration/native_assembly/segments.vive">Segmented inputs</a> · <a href="../tests/integration/packages/native_exports.py">Native and inline clients</a></p>
 <h4 id="reading-a-host-record">Reading a host record</h4>
 <p>Declare a borrowed record with <code>host Record field:Type ...</code> or indent its
 typed field groups below <code>host Record</code>. In a host field, <code>Row[]</code>,
@@ -3563,7 +3565,7 @@ private wrapper to a C callback or C++ template, use
 translation unit. Both wrappers have the same C signature, check the
 caller's inputs and publish results on the declared exits. Recompile
 the caller when an embedded callee changes.
-<a href="../design/packages.md#inline-an-export-in-a-c-or-c-caller">Package example</a> · <a href="../tests/integration/packages/check.py">C and C++ clients</a></p>
+<a href="../design/packages.md#inline-an-export-in-a-c-or-c-caller">Package example</a> · <a href="../tests/integration/packages/native_exports.py">C and C++ clients</a></p>
 <p>For a C++17 host, <code>vive::entry&lt;Function&gt;</code> is a typed pointer to
 the locally visible header entry or, if there is none, the external
 function. Include the desired bodies before instantiating the selector.
@@ -4218,7 +4220,7 @@ transport across a native boundary, use the selected <a href="#vc-013">host ABI<
 </section><section class="chapter"><h2 id="editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</h2>
 <p><a id="vc-020"></a></p>
 <h3 id="vc-020-both-layers-evolve-under-one-contract"><span class="rule-id"><a href="#vc-020">VC-020</a> · <a href="../../surface/spec/SPEC.html#vc-020" aria-label="Surface rule VC-020">Surface rule</a></span>Both layers evolve under one contract</h3>
-<p>Follow the <a href="../../docs/spec/CPU.md">CPU compatibility policy</a> for source upgrades, native headers, archives and persistent data. Source edition, build target and native ABI are separate compatibility choices.</p>
+<p>For changes to draft 490 programs and checkout commands, see the <a href="../../docs/migration.md">source migration guide</a>. Follow the <a href="../../docs/spec/CPU.md">CPU compatibility policy</a> for source upgrades, native headers, archives and persistent data. Source edition, build target and native ABI are separate compatibility choices.</p>
 <p>The paired specs and shared manifest describe one reviewed contract revision. Any change to observable semantics, input/output contexts, capabilities, private visibility, host transport or supported admission paths requires a paired review and conformance update. Pure placement/performance changes may preserve the contract but must not inherit unrelated new proof claims.</p>
 <p>The edition identifies a pair of documents. The <a href="../../docs/spec/sources.lock.json">source review</a>
 names inspected paths at a Git revision. For a change to an interface,
@@ -4251,7 +4253,7 @@ Executable fixtures exercise the named cases at the tested revision.</p>
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-003">VC-003</a> - Every outcome has a contract</td>
-<td>Products, alternatives and refusal</td>
+<td>Named and anonymous results, products, alternatives and refusal</td>
 <td>Calls and matches track the type and live places on each exit.</td>
 <td>checked procedures</td>
 </tr>
@@ -4503,7 +4505,27 @@ Executable fixtures exercise the named cases at the tested revision.</p>
 </tr>
 <tr>
 <td><a href="../tests/integration/source_forms/logical_calls.py">family-arithmetic</a></td>
-<td><a href="#vc-001">VC-001</a>, <a href="#vc-002">VC-002</a>, <a href="#vc-012">VC-012</a>, <a href="#vc-015">VC-015</a>, <a href="#vc-017">VC-017</a></td>
+<td><a href="#vc-001">VC-001</a>, <a href="#vc-002">VC-002</a>, <a href="#vc-003">VC-003</a>, <a href="#vc-004">VC-004</a>, <a href="#vc-012">VC-012</a>, <a href="#vc-015">VC-015</a>, <a href="#vc-017">VC-017</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/component/test_integer_domains.py">integer-domains</a></td>
+<td><a href="#vc-001">VC-001</a>, <a href="#vc-012">VC-012</a>, <a href="#vc-015">VC-015</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/component/test_private_value_signatures.py">private-value-signatures</a></td>
+<td><a href="#vc-002">VC-002</a>, <a href="#vc-003">VC-003</a>, <a href="#vc-007">VC-007</a>, <a href="#vc-012">VC-012</a>, <a href="#vc-015">VC-015</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/source_forms/frame_places.py">frame-places</a></td>
+<td><a href="#vc-002">VC-002</a>, <a href="#vc-003">VC-003</a>, <a href="#vc-004">VC-004</a>, <a href="#vc-005">VC-005</a>, <a href="#vc-012">VC-012</a>, <a href="#vc-013">VC-013</a>, <a href="#vc-015">VC-015</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/ieee_bits/check.py">ieee-bits</a></td>
+<td><a href="#vc-001">VC-001</a>, <a href="#vc-002">VC-002</a>, <a href="#vc-013">VC-013</a>, <a href="#vc-015">VC-015</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/component/test_package_signatures.py">package-signatures</a></td>
+<td><a href="#vc-003">VC-003</a>, <a href="#vc-012">VC-012</a>, <a href="#vc-015">VC-015</a>, <a href="#vc-018">VC-018</a>, <a href="#vc-019">VC-019</a></td>
 </tr>
 </tbody>
 </table></div>
@@ -4556,8 +4578,8 @@ covers the paired editions and conformance fixtures.</p>
 </section><section class="chapter"><h2 id="interface-source-appendix">Interface source appendix</h2>
 <p>Standalone Lean clients import <code>Vive.Compiler.Load</code> to load and check a Core program, <code>Vive.Source.Module</code> to read its source files, or <code>Vive.Core.SourceScope</code> for procedure lookup and diagnostics. <code>Vive.Core.ByteRanges.Guards</code> contains the host overlap rows and their coverage theorem. The full byte-range model is available from <code>Vive.Core.ByteRanges</code>.</p>
 <!-- sources:start -->
-<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/c5a555af1fc07a9c177a09f238bf620364a42eec/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
-<pre><code class="language-sh">git show c5a555af1fc07a9c177a09f238bf620364a42eec:core/Vive/Core/Check.lean
+<p>Browse the <a href="https://github.com/vive-code-lang/vive/tree/5b54cc6de4267a390b1e92d80f81709b233f1de0/core">Core tree at the reviewed revision</a>. To read a reviewed file locally, take its repository path from <code>files</code> in the <a href="../../docs/spec/sources.lock.json">review record</a>. In a checkout containing that commit, use <code>git show</code> with the recorded revision and path. For example, this prints the Core checker as it stood at review time.</p>
+<pre><code class="language-sh">git show 5b54cc6de4267a390b1e92d80f81709b233f1de0:core/Vive/Core/Check.lean
 </code></pre>
 <!-- sources:end -->
 
@@ -4606,5 +4628,5 @@ covers the paired editions and conformance fixtures.</p>
 </table></div>
 <p>The <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/spec/SPEC.md#qualification-notes">full qualification notes at <code>6110b259</code></a> retain the original descriptions, counts, pins, failure cases and references for these studies, including package reports, call planning and declaration catalogs. The <a href="../../docs/spec/CHANGES.md">edition history</a> records changes to shared contracts.</p></section></article><footer class="endnote"><a href="../../docs/spec/CPU.md">Supported CPU targets</a><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: c5a555af1fc07a9c177a09f238bf620364a42eec -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 5b54cc6de4267a390b1e92d80f81709b233f1de0 -->
 </body></html>

@@ -4,6 +4,323 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 491 / contract 503 — Declarations, calls and standalone files
+
+Use the [source migration guide](../migration.md) for worked upgrades
+from draft 490. Start with these changes to existing programs.
+
+### Declarations and access
+
+| Check | How to keep the intended behavior | Rules |
+| --- | --- | --- |
+| [One result after `->`](../migration.md#preserve-named-procedure-results) | A built-in type, capitalized name or compound type supplies one anonymous result. An input or place default with that name takes precedence. A path such as `-> m.Item` returns the input member if it exists. Use `-> :m.Item` to select an imported place type. Under `places: word`, write `-> word:word` or `-> bytes:word` to keep an output named `word` or `bytes`. Under `places: u16`, write `-> word:u16`. Compare names and types on both exits. A borrowed result `-> bytes@src` must come from the input `src`. | VC-003, VC-012 |
+| Fresh places after `!` | Both names in `! tag code:u8` use `u8`. Write `! tag, code:u8` to keep the default for `tag`. Already typed places retain their types. | VC-003, VC-004 |
+| [Grouped names](../migration.md#check-grouped-names-in-braced-core-procedures) | A braced procedure with `(a b:word)` takes two live inputs. A variant case `Shift(a b:word)` likewise has two fields. Write `ab:word` for one name. Physical `in a b:word` still starts `a` vacant. | VC-003, VC-004, VC-007 |
+| [Logical input modes](../migration.md#name-an-input-called-view) | `view g:Group` declares one read-only input and overrides an inherited `edit` mode. For two inputs named `view` and `g`, write `view:Group, g:Group`. | VC-003, VC-005 |
+| [Edited records in generated C](../migration.md#regenerate-c-callers-of-emitted-core) | When you use `emit-core-export` followed by `nativeC`, regenerate the declarations. For an inline record, `edit state:State` now takes a pointer as it does in a direct export. Pass `&s` so the caller keeps the edit. | VC-003, VC-013 |
+| Read-only methods | If a method promises to read an input, mark that position read-only in every implementation and keep it unchanged on both exits. For a physical procedure, use `read` in the typed header. | VC-003, VC-005 |
+| [Modes in calls](../migration.md#separate-a-destination-named-edit-or-move) | In a call without parentheses, `edit dst` or `move msg` marks one visible operand. An existing place named `edit` or `move` keeps its name. To give a fresh destination that name before an existing one, write `invoke pair(n, edit, saved)?`. | VC-003, VC-005 |
+| Host descriptor bindings | `view row := rows[i]` binds one descriptor. Write `view, size := pair()?` when the first of two result places is named `view`. Copies still share the callback lifetime. | VC-003, VC-005 |
+| [Jump labels](../migration.md#put-a-jump-label-on-a-separate-line) | Put `retry:` on its own line. In a logical or physical procedure, `retry: x := value` declares a local named `retry` with type `x`. | VC-002, VC-004 |
+
+### Integer behavior
+
+| Check | How to keep the intended behavior | Rules |
+| --- | --- | --- |
+| [Untyped negative integers](../migration.md#keep-unsigned-bit-patterns-explicit) | Without a destination or typed peer, a negative literal in a logical procedure infers `i64`. Even in wrapping arithmetic, `-1 < 0` holds. Write `word.max` for the unsigned mask. | VC-001 |
+| [Generic numeric calls](../migration.md#give-a-wider-local-its-intended-type) | Given `fn second<T>(a b:T) -> value:T = b` and `item:u16`, `v := second(9, item)? +% 1` retains `u16`. For `item = 65534`, the next `v +% 1` produces zero. Write `v:word := second(9, item)? +% 1` to widen the result of the 16-bit addition. | VC-001, VC-003 |
+| Array counts | Write each integer as one token. Replace `u8[1 2]` with `u8[12]` for twelve octets or `u8[1 + 2]` for three. In a value, `[1 2]` still contains two elements. | VC-001, VC-007 |
+| Typed operands | With `v:u8` equal to 255, `1 +% v` wraps to zero. A conversion or call retains its result type, so `word(1) +% v` yields 256. Leave the literal untyped to keep the narrower width. | VC-001 |
+| [Word conversions](../migration.md#choose-the-checked-integer-conversion) | In a logical or physical procedure, a visible function named `word` or `Word` wins for its exact spelling. Use the unshadowed spelling for the unsigned conversion. For signed `n:i16`, `x:i32 := n` preserves negative values. `x := i32(word(n)?)?` refuses them. | VC-001, VC-012 |
+| Shifts in logical procedures | Any integer type can supply the count. A nonnegative literal can use the full word range even with narrow data. Checked shifts require a nonnegative count smaller than the data width. Masked shifts reduce the count modulo that width. With `x:i8` equal to −128 and `k:word` equal to 9, `x >>% k` yields −64 and `x >> k` refuses. | VC-001, VC-016 |
+| Checked shifts in value functions | Built-in integers use their declared width. For a dynamic `x:u8`, `x >> 8` traps even for zero. Use `word(x) >> 8` to shift a 64-bit word. Named intervals still use 64 bits. | VC-001, VC-016 |
+| [Masked shifts in value functions](../migration.md#review-masked-shifts-in-value-functions) | Draft 490 could shift right for `<<%`. Use `<<%` for left and `>>%` for right, with a full unsigned word and the low six count bits. For `x >> (k & 63)`, the masked value must fit the domain of `k`. Retest generic shifts even if an old archive loads. Before accepting `numeric.fixedWidth` in a saved promise, check the types callers pass. | VC-001, VC-016 |
+
+### Name resolution
+
+| Check | How to keep the intended behavior | Rules |
+| --- | --- | --- |
+| [Code families](../migration.md#check-qualified-column-reads) | `Shape::Red.count` reads the family column. Use `Shape_count[Shape::Red]` to read a local array. Keep declarations outside a code list, where `codes Width` names two members. | VC-001, VC-012 |
+| [Nested static scopes](../migration.md#distinguish-nested-static-loop-variables) | An inner `static for n` binds its own `n`. A named table cell sees surrounding static bindings. To keep a cell named `value` bound to a runtime input, write `static let {value} = 3` and use `{value}` for the constant. | VC-002, VC-007 |
+| [Fragment locals](../migration.md#pass-fragment-outputs-explicitly) | With `local ..`, every group in a `let` is private, including after a multiline initializer. To share a name with the caller, make it a parameter. A private place declared as `key:word` keeps its private name. The label in `key: key` keeps its public spelling. | VC-002, VC-012 |
+| [Private helper inputs](../migration.md#type-a-helper-called-with-a-shadowing-local) | If `let n:u8 = 7` or `for n in 0..2` hides a private caller’s input `n:word`, a call with that local no longer supplies the outer input’s type. Declare the helper’s input types or pass the original `n` after the block ends. | VC-002, VC-003 |
+| Static iteration | If a record and a code family share a short name, use the full name in `static for`. Imported templates and loops can supply competing names. Inside an import cycle, their generated names reach other procedure bodies after declaration expansion. Use `Family.len` for the member count. | VC-001, VC-007, VC-012 |
+| Open families | With `LanePacket` and `SignalPacket` in scope, qualify `Packet` in an annotation, constructor or variant case. For example, write `LanePacket` or introduce `types Lane: Packet`. | VC-007, VC-012 |
+| [Imported interfaces](../migration.md#check-imported-methods) | With `import accumulate as lib`, `impl lib.Accumulate for Total` binds the imported declaration. A receiver call now selects the imported method ahead of a free procedure. Private bindings stay in their declaring file. To keep a free procedure, call it directly with the receiver as the first argument. | VC-012 |
+| [Receiver calls](../migration.md#check-method-calls-with-explicit-type-arguments) | Explicit type arguments no longer bypass the selected method. Use `total.push<Total,word>(n)?` to specify both receiver and item types. To select a different procedure, call its full name with the receiver as its first argument. | VC-002, VC-012 |
+| [Short names from typed files](../migration.md#qualify-names-shared-by-typed-files) | Local declarations take precedence, including public procedures in other files of the same registered module. To keep calling the import, qualify it. If two imports supply `value` or `Cell`, write `import alpha as a` in the file that needs it. Use `a.value(x)?` or `a.Cell`. Distinct paths to the same module count once. | VC-012 |
+| [File and package names](../migration.md#give-conflicting-imports-distinct-names) | Both `import alpha` and `import "alpha"` bind the name `alpha`. In the same file, `import tools as alpha` then conflicts, even if `tools` is a package module. Use `import tools as t` and change calls into that module to `t.value(x)?`. | VC-012, VC-015 |
+| [Import collisions](../migration.md#disambiguate-dependency-paths) | Give distinct modules distinct aliases. Each alias is one identifier, even for `import util.steps as steps`. Among dependencies an exact package-qualified name wins over a short name. Resolve duplicate providers by aligning versions or renaming a module. An alias cannot select a provider. | VC-012, VC-015 |
+
+For Lean clients, [`Inference.Origins.Tokens.suffix`](../../proofs/lean/ViveProofs/Inference/Origins/Tokens/Reference.lean)
+now takes a `Suffix false` witness, the form used by the value parser.
+A named frame operand can recover a private fragment’s spelling,
+so the token-origin result does not extend to every logical selector.
+
+### Commands and diagnostics
+
+- The root `./vive` accepts standalone files and packages. Insert
+  `numeric` before the command to retain the arithmetic research control.
+  A procedure named `main` can take borrowed inputs or return a
+  float. With no live inputs to bind, a [service `main`](../../surface/BUILDING.md#build-a-service-with-no-inputs)
+  can have protocol grants, several result slots or none. Build it
+  without `--inputs`. Its `frame` executable reports status, rows
+  and protocol receipts.
+  Standalone builds link the system math library for operations such as
+  `sqrt` (S-BUILD-001).
+  Typed calls accept ordered inputs, including borrowed views and copyable
+  records or alternatives. Positional calls publish results in declaration
+  order, with Booleans as 0 or 1. For an `f32` or `f64`, supply
+  a decimal value or `bits:WORD`. In JSON, quote negative zero
+  as `"-0.0"`. The result is the unsigned IEEE bit pattern. On refusal,
+  read `status` even if the process exits 0. Earlier byte edits
+  persist (VC-013, VC-017, VC-018).
+- With `--entry` in a mixed file, a public value function keeps its
+  declared inputs and results. Supply `true` or `false` for a Boolean.
+  Read `value` on success. A trap exits 1. A positional call still
+  uses the physical frame. In `./vive surface run PROJECT`,
+  an executable public frame reports its physical `result` in `value`.
+  Refusal exits 0 and preserves byte edits (VC-013, VC-017, VC-018).
+- For a [value request](../../surface/BUILDING.md), omit `entry` to
+  call `main` and omit `inputs` for an empty argument list. An explicit
+  `null` returns `S_ENTRY` or `S_INPUT`, respectively (VC-018).
+- For a framed scalar entry in [standalone builds](../../surface/spec/SPEC.md#s-build-001),
+  bind the live word inputs in declaration order. Leave out the
+  single initially vacant result wherever it occurs. The executable
+  emits Core observation JSON. Use `run` for Surface JSON or
+  `build-lib` to pass inputs at each call. For fixed inputs,
+  [`--debug`](../../core/design/debugging.md#step-through-an-imported-call)
+  maps imported calls to their original source at `-O0`. Use
+  `--debug-info` to keep the selected optimization level
+  (VC-013, VC-018).
+- If Core rejects a captured frame, the Surface command exits 2
+  with `status` set to `rejected`. Read `diagnostic.code` for
+  `S_CORE_REJECTED` and `diagnostic.message` for the reason.
+  In `request` and `serve`, read `error`. A file I/O failure keeps
+  exit 3 (VC-018).
+- A value signature from `./vive signature FILE` uses the local name
+  or shortest visible qualifier. With `import std.bytes as b`, scripts
+  can see `b.Count` in place of `std.bytes.Count`. Use the value API
+  or structured context for qualified nominal identities. If a private
+  provider shares the name, the public qualified call keeps its
+  source spelling (VC-012, VC-018).
+- If an [optimizer snapshot](../migration.md#refresh-a-saved-optimizer-case)
+  reports a changed frame or instruction template, keep the original.
+  This can affect `rank_idct`, bit masks and CRC32 workers. Also
+  refresh draft 490 captures of `nameof(Kind, i)` with a runtime tag,
+  even if replay accepts them. A saved block can read a wider offset
+  than the rebuilt name table holds and refuse a valid tag. Run
+  `./dev opt refresh FILE.vir --out NEW.vir`, then reapply any
+  block edits to the new file and replay it (VC-019).
+- In [wait analysis](../../core/std/sync.md), `coverage --waits`
+  reports a local cycle if no worker can advance and one has no
+  path to an interaction, fork or return. Read `firstUnsupported.reason`
+  before treating an unsupported result as a circular wait (VC-008).
+
+### Linking and exports
+
+- Group file paths with `imports` and quote paths containing spaces.
+  Line-based procedures can qualify value module calls and select
+  [bundled providers](../migration.md#use-bundled-value-modules).
+  An explicit `--core-library` replaces all automatically selected
+  providers. In `emit-core-exports` and `build-lib`,
+  `--core-library std/utf8` tries the working directory first.
+  Use `./std/utf8.vive` to require a local file. Keep the relative
+  `providers` paths when moving mixed exports. If two paths
+  reach the same value module, select the same provider files
+  in the same order along both paths. In a [file request](../../surface/BUILDING.md),
+  use `files` to supply unsaved text for indirect imports. These
+  edits apply to the current check, run or build only.
+  In `std.modules`, `"std.utf8"` selects a value module with its
+  provider. `"utf8"` selects the physical file
+  (VC-012, VC-013, VC-015).
+- A module that only [forwards private operations](../../surface/spec/SPEC.md#s-owner-008)
+  is checked on its own with a provider. Importing it from a value
+  or place module fails. Remove any unused import (VC-012).
+- A [mixed package](../../core/design/packages.md#mix-surface-and-core-procedures)
+  reports both unsigned word intervals for a signed domain that
+  spans zero. Guard the word on each path to the call (VC-001, VC-012).
+- [Package signatures](../../surface/spec/SPEC.md#s-tool-002) include
+  public procedures with admitted frames in source and archives.
+  In a mixed package, use `--entry valid` for the procedure in
+  `[package].sources` and `--entry packet.valid` for the member of
+  the module `packet`. Both appear in the complete report.
+  Ask for a generic procedure without its type arguments. The
+  result includes its type parameters and declared types. An
+  older logical projection without the frame reports `S_UNSUPPORTED`
+  for that export. Refresh stored API fingerprints for public physical
+  methods, which now contribute their entry and both exits. For a
+  generic method in `package interface`, read `binding.call.name`
+  and `binding.call.types` in place of `binding.method` and
+  `binding.types`. Saved `package contract` requirements still use
+  `binding.method` and `binding.types`
+  (VC-012, VC-018, VC-019).
+- Rebuild Python 3.11 extensions that inspect tracebacks. After Python
+  clears an exception’s traceback, the [CPython adapter](../../core/packages/cpython/README.md)
+  now treats it as absent.
+- If you called the removed [Benchmarks Game helper](../../examples/benchmarks-game/README.md)
+  `append_bytes(edit dst,src)?`, use `dst.extend_bytes(src)?` from
+  `std`’s `owned_vector` module. Remove only the helper’s row from
+  saved promises for that example package.
+- Give a framed export an alias that avoids all local and imported
+  public procedure names. A generic alias keeps its original type
+  parameters and bounds. When requesting generated Core, set `outputDir`
+  to the destination directory. If you omit it, imports resolve
+  relative to the compiler's working directory. For a private
+  grant, a private capture or an interface binding, the product
+  can import the defining file. Keep it available. A product
+  consisting of an import can have an empty source map
+  (VC-012, VC-013, VC-015).
+- If any export needs the frame runtime, choose another C name for
+  an export called `vive_init` or `vive_pair_first`. You can keep
+  its Vive procedure name. See [C exports](../migration.md#avoid-runtime-symbols-in-c) (VC-013).
+- For a plugin table named `vive_scale`, rename any provider
+  called `vive_scale_type`, `VV_PLUGIN_vive_scale` or
+  `VV_HOST_TYPES` (VC-013).
+- Ship [runtime headers](../../core/runtime/README.md#include-the-host-or-worker-header)
+  together. Generated host declarations include their required layouts.
+  Include `vive_core.h` for direct use of worker helpers (VC-013).
+
+### Repack compiled dependencies
+
+A logical signature can succeed on a draft 490 `.vpkg` whose physical
+slots lack the access modes required for linking. `package interface`
+no longer stores `logicalCall.edits`. In saved `package contract`
+promises, keep `frame.logical.edits` even when it is empty. The
+list records which inputs the caller permits the procedure to edit.
+Repack compiled dependencies from source
+with the consumer's compiler, using the dependency path in the client
+manifest. Keep explicit body selections, such as `--body digits.id`.
+An unavailable selection fails without replacing the archive. If a
+checked body is missing at run time, Reference reports the name and
+`--body` argument for repacking the declaring package.
+
+```sh
+./vive package pack ./wire -o ./wire.vpkg
+./vive package lock ./client
+./vive package build ./client --locked
+```
+
+If you only have the archive, obtain a replacement from the publisher
+or keep the matching compiler. A private worker can now receive a
+directly borrowed input word by address. The package metadata change preserves
+the ABI of direct C exports (VC-005, VC-012, VC-013, VC-019).
+
+### Optional source forms
+
+The [migration guide](../migration.md#optional-shorter-forms) compares
+the new spellings with working draft 490 programs.
+
+- A field path can name either operand of
+  `read.place p.serial other.serial`. An `else` after a dot, as
+  in `page.else`, stays part of the field path (VC-005).
+- After opening `row` and `row.box`, write `move row.box.data` to take
+  the [opened field](../../core/tests/integration/source_forms/opened_moves.vive).
+  A constructor waits for the other operands before taking that slot,
+  so it can restore the original record if an operand refuses (VC-005).
+- Value modules accept `word`, `bool`, `bytes`, `words`, their capitalized
+  forms and built-in integer widths. Local declarations shadow their
+  exact spellings. `word` and `u64` have equal bounds and distinct
+  types. `domain Delta = i16;` and `domain Done = 0;` each declare
+  a new nominal domain. Use built-in limits in a domain bound or a
+  default such as `cap:word=u8.max`. For `domain Octet = u8;`,
+  use `Octet(~u8(x))` to complement eight bits of its 64-bit carrier
+  (VC-001, VC-012, VC-016).
+- Adjacent parameters, record fields, variant fields and physical
+  locals can share a type. Write `fn next n:word -> word => n +% 1`
+  for an inline body or `first second := pair(x 3)?` for two results.
+  A constructor or numeric operation such as `min(a,b)` can supply
+  the inline result just as in a written `return`. When
+  `fn next:Step => n +% 1` uses a named signature, it retains
+  each exit and its declared defaults. A method can default
+  trailing inputs with or without parentheses.
+  `a b:T := x` evaluates `x` once and copies the value. Each
+  slot initializer in `locals` stays independent
+  (VC-002, VC-003, VC-007).
+- In physical headers use `read` for read-only access, `val` for
+  a copy and `edit` for a retained place. A scalar passed to C
+  by value cannot publish an edit. A name such as `edit:T` is
+  literal (VC-003, VC-005, VC-013).
+- A private monomorphic helper without declared effects can infer
+  exact copyable inputs and results. Public and generic contracts
+  stay explicit. For a [finalized resource view](../../surface/spec/SPEC.md#s-infer-008),
+  the compiler can also infer the input type. After `import std.vector as v;`, try
+  `size(view xs) => v.len(xs);`. Keep explicit types for byte and
+  word views, `edit` and `take`. If `Fresh(n)` names both a function
+  and a tag, qualify the tag, declare the result or use a typed caller
+  (VC-002, VC-003, VC-012).
+- A concise value body can return one expression or a match.
+  `if test then a else b` evaluates one arm. An alternative
+  binding can exit directly, as in
+  `Ok(v) := get(k) else return fallback;` (VC-002, VC-003).
+- The finalizer in `using keep` can have a different error type
+  because cleanup preserves the original error. For `using replace`,
+  the finalizer’s error type must match the enclosing Result
+  (VC-005, VC-007).
+- A refutable binding can take named owners from one alternative
+  when every other alternative is copyable. In a place function,
+  `return move msg` or `fail move msg` can give a live, taken
+  input back in its original slot (VC-003, VC-005, VC-007).
+- After fixed signature groups, supply a positional prefix and
+  named suffix. A matching label immediately after the last group
+  overrides its member. Write `score(..a ..b right.x:7)?` to
+  supply two groups and override one member. Keep `..a..` for
+  lexical fallback. Omitted inputs and trailing success results
+  use their declared defaults.
+  In a private helper, a named input such as `ceiling:limits.bound`
+  can supply its own type while skipping a defaulted input.
+  A stored function can return a loan from a named input.
+  For `signature Loan data:ref<word>` and
+  `signature Pair ..left:Loan ..right:Loan`, write
+  `fn(..Pair) => &left.data` (VC-012).
+  If a later return operand refuses, earlier fresh loans end
+  unless retained on refusal (VC-002, VC-003, VC-005).
+- In a complete frame call, even a single group has its declared
+  width. For example, `if try read(..src, value: n, code: why)`
+  names both destinations. A further bare `..` forwards matching
+  locals into the remaining positions (VC-003, VC-004).
+- In `match call`, ordinary arguments and destinations for case
+  payloads can determine omitted type arguments. Passing a window
+  checks its bounds before either arm runs (VC-002, VC-003).
+- A lexical function can name its inputs and use the enclosing
+  method’s parameter and result types. Its input groups shadow
+  outer groups with the same name. For a method returning
+  `ref<word>@first`, `fn(x, y) => &x` borrows its first input
+  (VC-002, VC-005).
+- During [static expansion](../../surface/spec/SPEC.md#expand-declarations-at-compile-time),
+  numeric and byte constants preserve a field or argument label of
+  the same name. After `static Last := 1`, `maskof(Level, Last: Last)`
+  keeps the label `Last` and supplies `1` as its value (VC-002).
+- A statement call can expand a visible fragment. Ordinary calls take
+  priority. Use `:=` with lexical functions, static bindings, `using`
+  and `using on fail`. The experimental `emit-core-unit` profile
+  requires a settled [view duty](../../surface/spec/SPEC.md#s-owner-007)
+  before checked arithmetic or conversion (VC-002, VC-004, VC-015).
+- In a [mixed module](../../surface/spec/examples/mixed-records.vive),
+  an unmarked public record whose fields all use unshadowed
+  `word`, `bool` or integer widths can serve both value and place
+  functions, including through a package.
+  For other bare records, a value use selects the records reached
+  through their fields. A place-only record keeps its physical
+  layout. Value functions can
+  import a module that declares only domains, records or sums
+  (VC-007, VC-012).
+- A nonempty bracket list can supply an array's length and element type.
+  Use grouped integer arithmetic in a field or alias, such as
+  `pub type Row = u8[(2+3)*4];`. With an imported family
+  `codes Width = First=3 Last=7`, `u8[(Width.len+Width::First)*2]`
+  has ten elements. Use the alias in a call.
+  A computed argument in a generic call can fix the type of a
+  literal row or an anonymous record, as in `first(.(9), Cell(n))?`.
+  Append `?` for checked integer conversions in a record, variant or
+  array constructor. Match `Tag(..)` to bind fields by name. Read a
+  code column with `Family.column[row]`. Static word expressions
+  can use `maskof(Level First Last)` (VC-001, VC-007).
+- Floating expressions accept whole decimal literals, `sqrt(x)`
+  and `fma(a, b, c)`, including in `static(...)`. The fused
+  operation rounds once. Braced bodies accept compound updates, `i++;` and `row.count--;`
+  with ordinary destination checks (VC-001, VC-002).
+
 ## Draft 490 / contract 502 — Declare host effects at disposal
 
 Use `dispose clobbers_fp c` or `dispose clobbers_fp via` when release
@@ -10754,3 +11071,5 @@ Interface review at `c461f3557781ba7defe90433d287c3fbc68a4ec1`: Reviewed VC-001 
 Interface review at `12a8eded5c82c8b29c2bb36e27339444db4ee3b5`: Reviewed VC-001, VC-007, VC-009 and VC-013. Disposal effects follow owned type arguments and worker calls. Saved scopes retain accrued flags. Native entries defer cancellation through threaded disposal.
 
 Interface review at `c5a555af1fc07a9c177a09f238bf620364a42eec`: Reviewed VC-009 and VC-013. Native link plans include implicit releases when protecting enclosing control scopes. Ordinary cleanup keeps its effect-free exit path.
+
+Interface review at `5b54cc6de4267a390b1e92d80f81709b233f1de0`: Reviewed draft 491 source, slot access and package changes across the compiler, interface readers, runtime headers, proof modules and their independent clients.
