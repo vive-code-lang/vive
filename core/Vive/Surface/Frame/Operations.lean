@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Arguments
-import Vive.Surface.Frame.CallRole
-import Vive.Surface.Frame.PlaceBinding
+import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.Forwarding
 
 /-! Elaborate physical calls, worker launches and primitive operations.
     A logical caller can use a fresh destination of the inferred type. -/
@@ -105,7 +104,7 @@ def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : Reco
   match shape with
   | .range =>
     guard (ty matches .view ..)
-    return [(spelling.splitOn "@").head!]
+    return [unanchored spelling]
   | .slice => return [(Core.Ty.slice (← ty.sliceElement?)).spelling]
   | .copy => return [ty.referent.spelling]
   | .cell =>
@@ -133,7 +132,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
   let needed ← args.anyM fun (f,n) => do
     unless ← needsDeclaration f n do return false
     let ty := (f.type <|> c.frame.resultType f.name).getD "word"
-    return needsTypeArgument c.typeParams (ty.splitOn "@").head!
+    return needsTypeArgument c.typeParams (unanchored ty)
   unless needed do return c
   let mut evidence := (← get).calls.residentEvidence c (← store.mapM nameType).join
   for (f,n) in args do
@@ -150,15 +149,6 @@ def permitActual (args : List String) (item : String) : Except String Core.Effec
         return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
   Core.Effects.parsePermit args item
 
-def integerInto (site : Site) (promotion : Option Core.IntDomain) (dst src : String) : Compile Unit := do
-  if promotion.any (·.unrestricted) then emit site ["int.bits",dst,src]
-  else emit site ["int.cast",dst,src,"?"]
-
-def promoteInteger (site : Site) (src ty : String) (domain : Core.IntDomain) : Compile String := do
-  let out ← freshSlot ty
-  integerInto site (some domain) out src
-  return out
-
 def widenFrameInputs (site : Site) (c : Callable) (args : List String) : Compile (List String) := do
   c.widenInputs (← get).shapes args nameType fun x ty d => do
     promoteInteger site (← resolve x) ty d
@@ -170,7 +160,7 @@ def declareCallOutputs (start : Token) (c : Callable) (formals : List Source.For
     if ← needsDeclaration f n then
       let spelling := f.type <|> c.frame.resultType f.name
       let ty := spelling.getD "word"
-      let ty ← if needsTypeArgument c.typeParams (ty.splitOn "@").head! then
+      let ty ← if needsTypeArgument c.typeParams (unanchored ty) then
         ((← get).placeTypes.named[n]?).elim
           (problem start s!"declare '{n}' or supply the call's type arguments") pure
         else pure ty
@@ -193,7 +183,7 @@ private def callPlaces (start : Token) (target : String) (args : List String)
   let expanded := c.frame.entry.length == c.frame.formals.length
   let formals := c.frame.formals.drop skip
   if named && !expanded then problem start "forward named places from an expanded frame"
-  let actuals ← if named then forwardActuals start args (formals.map fun f => (f.name,f.live)) id id else pure args
+  let actuals ← if named then forwardActuals start args formals (·.name) (·.live) else pure args
   if expanded && logical then
     let layout ← inferOutputStorage c formals actuals store
     let values ← if store.isNone then widenFrameInputs start.toSite c actuals else pure actuals
@@ -262,7 +252,7 @@ private def singleOperation (callArgs : Token → Compile CallArguments) (worker
         some <$> liftM (shapes.fields ty)
         else pure (ty.bind fun t => (shapes.fields t).toOption)
       if let some fields := fields then
-        let names ← forwardActuals start parts (fields.map fun f => (f.1,op == "pack")) id id
+        let names ← forwardActuals start parts fields Prod.fst (fun _ => op == "pack")
         if op == "unpack" && (← get).logical.isSome then
           for (n,(_,ty)) in names.zip fields do
             if ← needsPlace n then discard <| bindOutput (start.toSite.token n) ty

@@ -120,55 +120,70 @@ inductive CallRole where
   | expression
   | result
 
+private structure CallShape where
+  arity : Nat := 0
+  bareRange? : Option Nat := none
+  ranges : Nat := 0
+  marked : Bool := false
+  places : Bool := true
+  compound : Bool := false
+  suffix : String := ""
+
+private def CallShape.read (s : CallShape) (ts : Array Token) (i : Nat) (t : String) : CallShape :=
+  match t with
+  | "," => {s with arity := s.arity + 1}
+  | "." | ")" | "]" => s
+  | "[" | "if" | "in" => {s with compound := true}
+  | ".." | "edit" | "move" | "&" =>
+    -- A bare range occupies a whole operand. A mode precedes a place.
+    let first := ["(",","].contains ts[i-1]!.text
+    let last := ts[i+1]?.any fun n => n.text == ")" || n.text == ","
+    if t == ".." then
+      {s with ranges := s.ranges + 1, bareRange? := if first && last then some (s.arity - 1) else s.bareRange?}
+    else {s with marked := s.marked || (first && !last), places := s.places && t != "&"}
+  | _ => {s with places := s.places && (placeName t || t.front.isDigit || t.startsWith "\"")}
+
+/-- Only top-level operands choose the call convention. A window's bounds
+    and the arguments of a nested call have their own commas and modes. -/
+private def callShape? (cursor : Cursor) : Option CallShape := Id.run do
+  let ts := cursor.tokens
+  let mut depth := 0
+  let mut shape : CallShape := {}
+  for i in [cursor.pos+1:ts.size] do
+    let t := ts[i]!.text
+    if t == ";" || t == "<eof>" then return none
+    if depth == 0 then
+      if t == "(" then
+        depth := 1
+        if !ts[i+1]?.any (·.text == ")") then shape := {shape with arity := 1}
+      continue
+    if depth == 1 then shape := shape.read ts i t
+    if t == "(" || t == "[" then depth := depth+1
+    else if t == ")" || t == "]" then
+      depth := depth-1
+      if depth == 0 then
+        let suffix := (ts[i+1]?.map (·.text)).getD ""
+        return some {shape with suffix}
+  return none
+
 /-- An outcome edge or a complete list of places selects a frame call.
     A logical call can forward inputs alongside computed operands. -/
 def argumentRole (cursor : Cursor) (callee : Callable) (terminal : Bool) : CallRole := Id.run do
   let value := if terminal then CallRole.result else .expression
-  let ts := cursor.tokens
-  let mut i := cursor.pos + 1
-  while ts[i]?.any (fun t => t.text != "(" && t.text != ";" && t.text != "<eof>") do i := i+1
-  unless ts[i]?.any (·.text == "(") do return value
-  let mut depth := 1
-  i := i+1
-  let mut count := if ts[i]?.any (·.text == ")") then 0 else 1
-  let mut places := true
-  let mut compound := false
-  let mut ranges := 0
-  let mut forwarded := none
-  let mut mode := false
-  while i < ts.size do
-    let t := ts[i]!.text
-    if t == ".." && depth == 1 then ranges := ranges + 1
-    if t == ".." && depth == 1 && ["(",","].contains ts[i-1]!.text &&
-        ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then forwarded := some (count-1)
-    if depth == 1 && ["(",","].contains ts[i-1]!.text && ["edit","move","&"].contains t &&
-        !ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then mode := true
-    if t == "," && depth == 1 then count := count+1
-    if depth == 1 && ["[","if","in"].contains t then compound := true
-    if depth == 1 && !([",",".","..","[","]",")"].contains t || placeName t ||
-        t.front.isDigit || t.startsWith "\"") then places := false
-    if ["(","["].contains t then depth := depth+1
-    if [")","]"].contains t then
-      depth := depth-1
-      if depth == 0 then
-        let suffix := ts[i+1]?.map (·.text)
-        if suffix.any (fun n => ["else","->","either"].contains n) then return .frame
-        if let some before := forwarded then
-          if mode then return value
-          if !callee.logical then return .frame
-          if places && !compound then
-            unless (terminal || suffix == some "?") && callee.logicalGap before (count-1-before) terminal do return .frame
-            unless ranges == 1 do return value
-            let some names := callee.directTupleNames? before cursor.hasPlace | return value
-            return .tuple names
-          return if evaluatesForwarded cursor then value else .frame
-        if suffix != some "?" || !places || count != callee.frame.entry.length then return value
-        let frame := callee.frame.entry.all (fun f => f matches .slot _) &&
-          callee.frame.entry.any (fun f => match f with | .slot formal => !formal.live | _ => false)
-        return if frame then .frame else value
-    if t == ";" || t == "<eof>" then return value
-    i := i+1
-  return value
+  let some shape := callShape? cursor | return value
+  if ["else","->","either"].contains shape.suffix then return .frame
+  let some before := shape.bareRange? | do
+    unless shape.suffix == "?" && shape.places && shape.arity == callee.frame.entry.length do return value
+    let frame := callee.frame.entry.all (fun f => f matches .slot _) &&
+      callee.frame.entry.any (fun f => match f with | .slot formal => !formal.live | _ => false)
+    return if frame then .frame else value
+  if shape.marked then return value
+  if !callee.logical then return .frame
+  if !shape.places || shape.compound then return if evaluatesForwarded cursor then value else .frame
+  unless (terminal || shape.suffix == "?") && callee.logicalGap before (shape.arity - 1 - before) terminal do return .frame
+  unless shape.ranges == 1 do return value
+  let some names := callee.directTupleNames? before cursor.hasPlace | return value
+  return .tuple names
 
 /-- Decide whether the forwarded tuple can use the caller's vacant places. -/
 def CallRole.physical (role : CallRole) : Compile Bool := do

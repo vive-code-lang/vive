@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Views
+import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.PackedLayout
 import Vive.Surface.Frame.InputEdits
