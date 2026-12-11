@@ -88,6 +88,19 @@ private def descending : CheckedProc := check #[
   return t.postTest && t.phase == -2 && t.step == -2 && t.count? 8 2 == some 3 &&
     t.count? 2 8 == some 1 && (t.count? 1 8).isNone && s.fits 8 3 10 && !s.fits 8 3 9
 
+-- A two-entry cycle can stay inside one lap without creating a child loop.
+-- Removing its refusal edge back to instruction 2 makes the trip exact.
+#guard Id.run do
+  let exact := fun (refusal : Nat) =>
+    let p := check #[
+      .step (.cmp .lt (.reg 0) (.reg 1)) 1 6,
+      .step (.cmp .eq (.reg 2) (.lit 0)) 2 3,
+      .step (.cmp .eq (.reg 2) (.lit 1)) 3 4,
+      .step (.cmp .eq (.reg 2) (.lit 2)) 4 refusal,
+      step 4 (.bin .add 0 (.reg 0) (.lit 1)), .jump 0, .ret true]
+    exactLaps p (discover p).regions[0]! 0
+  return !exact 2 && exact 4
+
 -- At the end of the unsigned word domain, a stride which skips the stop
 -- may wrap into another full pass. Equality termination also needs divisibility.
 private def limitTrip (relation : IR.WordRelation) (stride : Int) : Trip :=
