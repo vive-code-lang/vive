@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Operands
 import Vive.Core.Reference.FrameOccupancy.Ready.StorageInputs
-import Vive.Core.Typing.Rules
+import Vive.Core.Typing.Signature
 
 /-! A well-formed referent can contain owning storage. Its type
     excludes another borrowed descriptor as a referent. -/
