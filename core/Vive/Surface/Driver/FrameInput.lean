@@ -50,7 +50,7 @@ def load (path : FilePath) (text : String) (r : Json) : IO Input := do
   let program := (← IO.ofExcept (Frontend.declarations modules)).program
   let checked ← IO.ofExcept (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨← IO.ofExcept (Frame.moduleName path.toString text),root,files,values?,checked,
+  return ⟨Frame.moduleName path.toString text,root,files,values?,checked,
     Thunk.mk (fun _ => physicalModule root program.procs)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
