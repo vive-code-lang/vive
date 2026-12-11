@@ -1319,7 +1319,9 @@ bound these visits even when a side exit ends the loop early. For a
 view of four-byte cells indexed by `i`, the coalesced guard uses `stop <= len(view) / 4` even when the first cell seeds a
 reduction and the loop starts at cell one. A view of exactly `stop`
 cells then reaches the fitted loop. The bound also covers a field
-offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)
+offset within each cell. The [indexed-row proof](../Vive/Core/Optimize/IndexedRows/Proof.lean)
+shows that wrapping word arithmetic respects the proposed row bounds.
+[Absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 
 An integer map can start at any index and visit consecutive cells of
 different widths. If each stream uses the same index, take the smallest
