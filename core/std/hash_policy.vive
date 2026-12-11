@@ -165,7 +165,7 @@ fn map_try_insert<K,V,P> edit map take key take value:V ! key, value, duplicate:
     chained_capacity_grow cap growth else refused
     rehash .. cap else refused
   i = top
-  top = top +% 1
+  top +%= 1
   at = mask +% 1 +% i
   put:
   pred = hash & mask
