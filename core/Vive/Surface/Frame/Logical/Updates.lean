@@ -152,23 +152,9 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
-/-- A name or call spelled `fn` is still an expression. A lexical
-    function supplies a block or an expression body after its header. -/
-private def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
-  unless Layout.Line.functionHead ts start do return false
-  let mut depth := 0
-  for i in [start+1:ts.size] do
-    let word := ts[i]!.text
-    if depth == 0 then
-      if [";", "}"].contains word then return false
-      if ["{", "=", "=>"].contains word then return true
-    if word == "(" || word == "[" then depth := depth + 1
-    if word == ")" || word == "]" then depth := depth - 1
-  return false
-
 private def freshBinding? (ts : Array Token) (i : Nat) : Option Nat := do
   guard (atHead ts i)
-  if Layout.Line.word ts (i+1) ":=" && functionBody ts (i+2) then return i+1
+  if Layout.Line.word ts (i+1) ":=" && Layout.Line.functionBody ts (i+2) then return i+1
   let head := ts[i]!.text
   if head == "using" then return ← typedInitializer? ts (Layout.Line.usingName ts i)
   if Layout.Line.word ts (i+1) ":" then return ← typedInitializer? ts i
