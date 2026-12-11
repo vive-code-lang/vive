@@ -58,7 +58,20 @@ For a value function, pass decimal integers and `true` or `false`. Type large in
 {"status":"ok","value":"-9223372036854775807"}
 ```
 
-For a framed procedure, use `hex:` followed by byte pairs for bytes and `span:` followed by comma-separated decimal words for a word span. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function with a scalar result can borrow these inputs. This [word-span function](std/words.vive) returns their sum.
+
+<!-- vive:run -->
+```sh
+./vive run surface/std/words.vive --entry total --inputs span:2,3,5
+```
+
+```json
+{"status":"ok","value":10}
+```
+
+For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. Use `emit-core-export` for a value function with a structured result. Fixed-input `build` and `emit-core` accept only scalars.
+
+The same input forms work for framed procedures. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
 
 <!-- vive:run -->
 ```sh

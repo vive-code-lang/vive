@@ -40,6 +40,8 @@ Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on 
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
 
+For a standalone value function returning a scalar, `run` can supply [byte and word views](BUILDING.md#pass-inputs-to-an-entry) to the checked callable. Reference borrows each input for the call and reports editable bytes on either exit. Scalar arguments and the result retain their Surface types.
+
 ## Follow a call across both languages
 
 The packet example calls from Core into Surface and back into Core. The interface tells Surface how to interpret the reader’s two exits. [Package manifest](../core/tests/integration/packages/mixed/vive.toml) · [interface](../core/tests/integration/packages/mixed/interface.vive)
