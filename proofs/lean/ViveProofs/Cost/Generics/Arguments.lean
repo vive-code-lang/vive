@@ -35,12 +35,12 @@ private theorem supplied_some : supplied caller ((f,some (i,w)) :: rest) =
     (f.ty,(Check.slotAt caller i).ty) :: supplied caller rest := by
   simp [supplied]
 
-private theorem plus : evidence ((p,t)::pairs) = trace p t ++ evidence pairs := by simp [evidence,traces]
+private theorem plus : evidence ((p,t)::pairs) = trace p t ++ evidence pairs := rfl
 
 private theorem checked (rows : List Pair) :
     rows.foldlM (check name caller) seed = (read seed (evidence (supplied caller rows))).mapError (issue name) := by
   induction rows generalizing seed with
-  | nil => simp [evidence,supplied,traces,Except.mapError,pure,Except.pure]
+  | nil => rfl
   | cons x rows ih =>
     rcases x with ⟨formal,v⟩
     cases v with

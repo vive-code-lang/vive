@@ -58,7 +58,7 @@ theorem localImports (n : String) : r.localImports n = l.localImports n := by
 theorem importSet (opt : Bool) (n : String) : Same (r.copies opt n).1 (l.copies opt n).1 ∧
     (r.copies opt n).2 = (l.copies opt n).2 := by
   unfold Placement.copies
-  rw [h.workers,h.dependencies,h.prices,h.facts,h.images,h.localImports,h.single,funext h.copies,loopBodies_congr h.boundaries]
+  rw [h.workers,h.dependencies,h.prices,h.facts,h.images,h.localImports,h.single,funext h.copies,funext h.boundaries]
   split
   · exact ⟨h.copies,rfl⟩
   · exact ⟨fun _ => rfl,rfl⟩
