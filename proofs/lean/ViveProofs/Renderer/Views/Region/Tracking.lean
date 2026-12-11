@@ -95,12 +95,12 @@ private theorem tracks (cur : Position p root notes policy f.proc initial pc s)
       cases Except.ok.inj selected
       exact h_
     have lookup : p.procs.find? (·.decl.name == code.key) = some code.callee := by simpa using found
-    obtain ⟨out,served,rfl⟩ := (Step.native_iff hit SlotTransfer.prepare code.resolved code.leaf).mp h
+    obtain ⟨out,served,rfl⟩ := (Step.native_iff hit (prepare_empty ..) code.resolved code.leaf).mp h
     obtain ⟨params,stage⟩ := supplied found code.leaf t.declared served
-    have promise : Typed.PromisedExit code.callee.decl (SlotTransfer.actuals s args) out.ok out.slots := by
+    have promise : Typed.PromisedExit code.callee.decl (gatherArgs s args) out.ok out.slots := by
       simp [Typed.PromisedExit,Proc.withoutRefusal,code.leaf]
-    exact ⟨_,_,rfl,rfl,cur.typed.foreign typed control concrete hit SlotTransfer.prepare lookup code.leaf promise params,
-      .native cur.history hit SlotTransfer.prepare lookup code.leaf stage⟩
+    exact ⟨_,_,rfl,rfl,cur.typed.foreign typed control concrete hit (prepare_empty ..) lookup code.leaf promise params,
+      .native cur.history hit (prepare_empty ..) lookup code.leaf stage⟩
 
 private theorem follow (run : Execution p policy (Native.ViewC.Ambient.serve registry env) frame_ ks m st out mem last)
     (at_ : Located (Position p root notes policy f.proc start_) f.proc frame_ ks) :

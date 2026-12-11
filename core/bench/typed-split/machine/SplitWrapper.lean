@@ -134,7 +134,7 @@ theorem forwards (p : Checked) (policy : RunPolicy) (d callee : CheckedProc) (re
     rw [entry_vacant_locals locals]
     rfl
   rw [entry]
-  cases reversed <;> simp [exec, advance, body, forwardCode, pairOrder, prepare_empty, linked,
+  cases reversed <;> simp [exec, advance, body, forwardCode, pairOrder, prepare_empty, gatherArgs, linked,
     ordinary, children, extra, bind, pure, Except.bind, Except.pure]
 
 /-- Restore reads only the formal prefix of a callee frame. Its private locals

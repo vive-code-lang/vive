@@ -20,8 +20,8 @@ theorem prepared (prep : prepareCall s ids ws = .ok (some (args,parents))) (has 
     exact .same has
   · rw [CallInventory.value_eq_join,which] at has
     cases has.view
-    obtain ⟨parent,src,same,lo,hi⟩ := prepare_byte_view prep pos which
-    exact ⟨parent,Present.here src,⟨same,lo,hi⟩⟩
+    obtain ⟨parent,src,part⟩ := prepare_byte_view prep pos which
+    exact ⟨parent,Present.here src,part⟩
 
 theorem Every.prepare [Measure] (h : Every p caller (scope p caller params live s) (roots r) s)
     (agree : aligned p caller q ids) (prep : prepareCall s ids ws = .ok (some (args,parents))) :

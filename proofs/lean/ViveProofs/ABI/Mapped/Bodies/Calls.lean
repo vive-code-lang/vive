@@ -23,8 +23,8 @@ theorem restored_size (s : Slots) (xs : List Nat) (out : Slots) :
   simp [SlotTransfer.restored,restoreArgs_size,moveArgs_size]
 
 theorem passed (send : passes src dest r xs call) (current : Holds schema space mem r c s) :
-    call.ready c ∧ (SlotTransfer.actuals s xs).size = dest.proc.decl.args.length ∧
-      Holds schema space mem (inputs dest.proc) (call.passed c) (SlotTransfer.actuals s xs) := by
+    call.ready c ∧ (gatherArgs s xs).size = dest.proc.decl.args.length ∧
+      Holds schema space mem (inputs dest.proc) (call.passed c) (gatherArgs s xs) := by
   obtain ⟨_,_,size,_,ready,items⟩ := send
   refine ⟨?_,by simpa using size,?_⟩
   · intro a h
@@ -42,8 +42,8 @@ theorem passed (send : passes src dest r xs call) (current : Holds schema space 
     simpa [Invocation.passed,pos] using current supply.2
 
 theorem entered (send : passes src dest r xs call) (current : Holds schema space mem r c s) :
-    call.ready c ∧ (entrySlots dest.proc (SlotTransfer.actuals s xs)).size = dest.proc.decl.slots.length ∧
-      Holds schema space mem (inputs dest.proc) (call.passed c) (entrySlots dest.proc (SlotTransfer.actuals s xs)) := by
+    call.ready c ∧ (entrySlots dest.proc (gatherArgs s xs)).size = dest.proc.decl.slots.length ∧
+      Holds schema space mem (inputs dest.proc) (call.passed c) (entrySlots dest.proc (gatherArgs s xs)) := by
   obtain ⟨ready,sz,live⟩ := passed send current
   refine ⟨ready,entry_size sz,?_⟩
   intro i ty fact

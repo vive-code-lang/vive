@@ -80,7 +80,7 @@ private theorem source_call (site : Call b types) :
     have h := b.callee.entry.1
     simp [Typing.body] at h
     simp [h.1]
-  simp [advance,site,prepare,findProc,found_member,ordinary,parked,frame,input,pure,Except.pure,bind,Except.bind]
+  simp [advance,site,prepare_empty,findProc,found_member,ordinary,parked,frame,input,pure,Except.pure,bind,Except.bind]
 
 theorem calling (typed : Typing.WellTyped p root notes) (known : b.callee ∈ img.members)
     (site : Call b types) (valid : b.Valid notes img.retains.claims types)
@@ -116,7 +116,7 @@ theorem returningFrom (typed : Typing.WellTyped p root notes) (source : Ready p 
     apply Related.next _ earlier
     refine ⟨before.member,end_.2.1,ready_resume before.source callAt valid seen required,
       Cells.start (aligned_resume valid (before.objects.at_call callAt) objects history),?_⟩
-    exact .call before.history callAt prepare (found_member b.callee) history site
+    exact .call before.history callAt (prepare_empty ..) (found_member b.callee) history site
 
 theorem returning (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
     (stack : Stack img policy f initial rawStack saved_) (site : f.proc.code[pc]? = some (.ret flag)) :
