@@ -3841,8 +3841,20 @@ Place the archive beside the client directory and change the dependency to `wire
 
 Each saved source slot carries a `mode` of `place`, `read` or `value`.
 Core derives the required readonly positions from those slots after
-expanding the layout. Repack older archives that lack slot modes from
-source with `vive package pack`.
+expanding the layout. If a compiled package cannot be decoded, the
+diagnostic includes the decoder error. Older archives that lack slot modes
+need a new build. Use the consumer’s compiler to repack the library at
+the path its clients reference, then refresh the client lock and build.
+
+```sh
+./vive package pack ./wire -o ./wire.vpkg
+./vive package lock ./client
+./vive package build ./client --locked
+```
+
+If you only have the archive, ask its publisher for a build with your
+compiler. An archive can omit worker bodies, so it cannot replace the
+library sources in the pack command.
 
 An [archive](../Vive/Compiler/Package/Image.lean) carries its dependencies' declarations and native workers,
 including a worker first called by a later client. For example, two
