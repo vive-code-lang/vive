@@ -62,6 +62,10 @@ The [Lean specification](../proofs/lean/README.md) imports the Core compiler wit
 
 From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules under `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`, including their imports. To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
 
+To build the modules Lean last recorded as defining or using a declaration, run `./dev build --uses Vive.Core.Reference.gatherArgs`. Use the name in the defining namespace. Lean records that name even when the client uses a shorter spelling or a re-export. Repeat `--uses` to include more declarations or add `--changed` to include new and edited files.
+
+The search reads this checkout’s compiled `.ilean` indexes for `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`. The results reflect the last build of each module. They omit unbuilt modules, deleted files, unrecorded uses and clients outside those directories. When renaming a declaration, look up the old name before rebuilding its clients.
+
 You can also build a registered Lean client by path, including names with hyphens. For example, `./dev build core/examples/check-service.lean` builds the [service example](../core/examples/check-service.lean). Use `./dev check formal --test core/examples/check-service.lean` to replay it even when the build is up to date.
 
 Select an executable with `./dev build nativeC` or `./dev build surfaceCompiler`. Use `./dev build` for the [default tools](../dev), or go straight to `./dev check` with the suites that exercise the change. The driver builds their prerequisites in the same Lake cache. Core checks use the checkout’s `.venv/bin/python` when present. Linked worktrees can also use the main checkout’s environment. Without either environment, including in a source archive, the checks use the Python that started `./dev`. Pass `./dev --lake /path/to/lake` before the subcommand to select a toolchain explicitly.
