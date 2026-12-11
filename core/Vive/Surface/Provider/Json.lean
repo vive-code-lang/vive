@@ -8,14 +8,6 @@ namespace Vive.Surface.Provider
 
 open Lean (Json toJson)
 
-/-- The command-line file loader uses the normal Source profile. Explicit saved
-    projections can request the historical scalar control and opt into individual bindings. -/
-def Access.ofJson (opts : Json) : Access := Id.run do
-  if opts == .null then return {}
-  let on := fun key => (opts.getObjValAs? Bool key).toOption.getD false
-  return {outcomes := on "experimentalWordOutcomes", bytes := on "sourceByteBindings" || on "experimentalByteViews",
-          mutableBytes := on "sourceByteBindings", spans := on "sourceSpanBindings", hosts := on "sourceHostBindings"}
-
 partial def typeJson (t : Core.Ty) : Json := Id.run do
   let unary := fun (k : String) (t : Core.Ty) => Json.mkObj [("kind",toJson k),("element",typeJson t)]
   match t with

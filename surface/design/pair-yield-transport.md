@@ -31,6 +31,6 @@ The provider binder requires each argument of a carrier for a borrowed
 iterator to be a word. The Core projections `MapOnlyKeys` and
 `MapOnlyValues` introduce a third, nominal mode argument. The binder
 therefore refuses those carriers before registering a role for the brace
-facade. [Carrier checks](../../core/Vive/Surface/Provider/Prepare.lean)
+facade. [Carrier checks](../../core/Vive/Surface/Provider/Residents.lean)
 
 [Earlier design and implementation notes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/design/pair-yield-transport.md)
