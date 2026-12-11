@@ -118,6 +118,7 @@ class CheckpointJournal:
         self.lengths = {key: len(normalized[key]) for key in self.collections}
         self.tails = {key: (len(normalized[key])-1, _journal_dump(normalized[key][-1])) for key in self.collections if normalized[key]}
         self.meta = _journal_dump({key: value for key, value in normalized.items() if key not in self.collections})
+        self.encodings = {}
         descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
         self.stream = os.fdopen(descriptor, 'wb')
         try:
@@ -138,22 +139,34 @@ class CheckpointJournal:
             raise
         self.seq += 1
 
+    def _encode(self, key, value):
+        # The metadata and each collection tail can change in place.
+        raw = _journal_dump(value)
+        cached = self.encodings.get(key)
+        if cached is not None and cached[0] == raw:
+            return cached[1]
+        encoded = _journal_dump(self.normalize(value))
+        self.encodings[key] = raw, encoded
+        return encoded
+
     def checkpoint(self, report):
         _journal_require(not self.sealed and not self.poisoned, 'journal sealed or poisoned')
-        ops = []; normalized_meta = self.normalize({key: value for key, value in report.items() if key not in self.collections})
-        encoded = _journal_dump(normalized_meta)
+        ops = []
+        meta = {key: value for key, value in report.items() if key not in self.collections}
+        encoded = self._encode('meta', meta)
         if encoded != self.meta:
-            ops.append(dict(op='meta', value=_journal_decode(encoded))); self.meta = encoded
+            ops.append(dict(op='meta', value=_journal_decode(encoded)))
+            self.meta = encoded
         for key in self.collections:
             rows = report[key]; old = self.lengths[key]
             _journal_require(type(rows) is list and len(rows) >= old, 'collection shrank')
             if old:
-                encoded = _journal_dump(self.normalize(rows[old-1]))
+                encoded = self._encode(key, rows[old-1])
                 if self.tails[key] != (old-1, encoded):
                     ops.append(dict(op='row', collection=key, index=old-1, value=_journal_decode(encoded)))
                     self.tails[key] = (old-1, encoded)
             for index in range(old, len(rows)):
-                encoded = _journal_dump(self.normalize(rows[index]))
+                encoded = self._encode(key, rows[index])
                 ops.append(dict(op='append', collection=key, index=index, value=_journal_decode(encoded)))
                 self.tails[key] = (index, encoded)
             self.lengths[key] = len(rows)
