@@ -15,10 +15,8 @@ structure Products (scope : TransferScope) (g : Env) : Prop where
   ty : ∀ i, (scope.slot i).ty = g.ty i
   record : ∀ n, findDecl? scope.program.records Record.name n = g.record n
 
-theorem Products.lookup (h : Products c g) (found : findRecord c.program n = .ok r) : g.record n = some r := by
-  unfold findRecord at found
-  rw [h.record] at found
-  cases e : g.record n <;> simp_all
+theorem Products.lookup (h : Products c g) (found : findRecord c.program n = .ok r) : g.record n = some r :=
+  (h.record n).symm.trans (findRecord_iff.mp found)
 
 theorem retaining (s : Live) (i : Nat) :
     SlotState.orderedParents s.size s[i]!.parents = (List.range s.size).filter (s[i]?.getD .vacant).parents.contains := by

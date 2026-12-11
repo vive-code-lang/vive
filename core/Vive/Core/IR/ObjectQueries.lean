@@ -147,7 +147,7 @@ private abbrev Memo (f : Fold α) (rs : List Record) :=
 
 /-- A flat record needs one lookup. Build the name index on the first nested product. -/
 private def locate (rs : List Record) (dir : Thunk (RecordIndex rs)) (nested : Bool) : RecordIndex rs :=
-  if nested then dir.get else ⟨findDecl? rs Record.name, findDecl?_eq rs Record.name⟩
+  if nested then dir.get else .direct rs
 
 private instance (q : Result α) : Inhabited (Answer q) := ⟨⟨q,rfl⟩⟩
 

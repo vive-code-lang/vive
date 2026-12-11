@@ -118,13 +118,10 @@ private theorem host_record (hit : (do
     unless r.isHostView do throw err : Result Unit) = .ok ()) :
     Typing.Found (findDecl? p.records Record.name n) (·.isHostView = true) := by
   obtain ⟨r,h,view⟩ := bind_ok hit
-  unfold findRecord at h
-  cases eq : findDecl? p.records Record.name n <;> rw [eq] at h <;> try contradiction
-  cases Except.ok.inj h
-  refine ⟨_,rfl,?_⟩
+  refine ⟨r,findRecord_iff.mp h,?_⟩
   split at view <;> first | assumption | contradiction
 
-theorem host_type (hit : checkHostKind (findRecord p) kind = .ok ()) : Typing.SlotType p.records params (.host kind) := by
+theorem host_type {p : Program} (hit : checkHostKind (findDecl? p.records Record.name) kind = .ok ()) : Typing.SlotType p.records params (.host kind) := by
   unfold checkHostKind at hit
   split at hit <;> first | trivial | exact host_record hit
 

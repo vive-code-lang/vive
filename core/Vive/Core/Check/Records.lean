@@ -15,7 +15,7 @@ def checkCaseAnchor (p : Program) (r : Record) (t : Ty) : Result Unit := do
       let .single root := roots | throw "a stored position needs each of its exact roots"
       unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
 
-def checkField (p : Program) (find : String → Result Record) (r : Record) (f : Field) : Result Unit := do
+def checkField (p : Program) (find : String → Option Record) (r : Record) (f : Field) : Result Unit := do
   completeType f.ty
   let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
   let position := r.anchorField.isSome || role || r.sameRootField p.records f
@@ -33,7 +33,7 @@ def checkField (p : Program) (find : String → Result Record) (r : Record) (f :
       validType find r.params (position || !r.cases.isEmpty) t
   else validType find r.params position f.ty
 
-private def checkAttributes (find : String → Result Record) (r : Record) : Result Unit := do
+private def checkAttributes (find : String → Option Record) (r : Record) : Result Unit := do
   if r.isHostView && !r.params.isEmpty then throw "a host record has no type parameters"
   if r.isHostOwned && (r.isResource || !r.fields.isEmpty || !r.params.isEmpty) then
     throw s!"opaque host type '{r.name}' cannot have fields, parameters or a resource declaration"
@@ -66,7 +66,7 @@ def checkCases (r : Record) : Result Unit := do
   unless total == r.fields.length do
     throw s!"variant '{r.name}' declares {total} payload fields but contains {r.fields.length}"
 
-def checkRecord (p : Program) (find : String → Result Record) (r : Record) : Result Unit := do
+def checkRecord (p : Program) (find : String → Option Record) (r : Record) : Result Unit := do
   if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
   checkParams r.params
   checkAttributes find r
@@ -78,7 +78,7 @@ def checkRecord (p : Program) (find : String → Result Record) (r : Record) : R
 /-- Facts retained by both source and concrete declaration checks. -/
 structure CheckedRecords (p : Program) (ordered : List Record) : Prop where
   distinct : (p.records.map Record.name).Nodup
-  fields : p.records.forM (checkRecord p (findRecord p)) = .ok ()
+  fields : p.records.forM (checkRecord p (findDecl? p.records Record.name)) = .ok ()
   order : orderRecords p.records (findDecl? p.records Record.name) = .ok ordered
 
 theorem CheckedRecords.perm (ok : CheckedRecords p ordered) : ordered.Perm p.records :=
@@ -89,20 +89,17 @@ structure RecordScope (p : Program) where
   index : RecordIndex p.records
   checked : CheckedRecords p ordered
 
-private theorem indexedRecord_eq {p : Program} (index : RecordIndex p.records) :
-    indexedRecord index.val = findRecord p := by rw [index.lookup_eq]; rfl
-
 /-- Share both readers across the procedure declarations in this scope. -/
 def RecordScope.slotChecks (scope : RecordScope p) (objects : ObjectShape.Admissions p.records) : SlotChecks p :=
-  ⟨⟨indexedRecord scope.index.val, indexedRecord_eq scope.index⟩,objects.validator⟩
+  ⟨scope.index,objects.validator⟩
 
 def checkRecords (p : Program) : Result (RecordScope p) := do
   let table ← Result.attach (Analysis.NameIndex.checked "record name" Record.name p.records)
   have facts := Analysis.NameIndex.checked_iff.mp table.property
   let index : RecordIndex p.records := ⟨table.val.get, by rw [←facts.2]; intro _; rfl⟩
-  let fields ← Result.attach (p.records.forM (checkRecord p (indexedRecord index.val)))
+  let fields ← Result.attach (p.records.forM (checkRecord p index.val))
   let ordered ← Result.attach (orderRecords p.records index.val)
   return ⟨ordered.val, index,
-    {distinct := facts.1, fields := indexedRecord_eq index ▸ fields.property, order := index.lookup_eq ▸ ordered.property}⟩
+    {distinct := facts.1, fields := index.lookup_eq ▸ fields.property, order := index.lookup_eq ▸ ordered.property}⟩
 
 end Vive.Core.Check

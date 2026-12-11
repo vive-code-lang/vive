@@ -22,14 +22,14 @@ private theorem slot_iff : Check.checkSlotType p ps t = .ok () ↔ QueryType p.r
   case host kind =>
     unfold Check.checkSlotType QueryType
     simp only [Check.checkHostKind,Typing.SlotType]
-    split <;> simp [Typing.Found,Check.findRecord,bind,Except.bind,pure,Except.pure]
+    split <;> simp [Typing.Found,Check.requireRecord,RecordIndex.direct,bind,Except.bind,pure,Except.pure]
     all_goals rename_i n; cases findDecl? p.records Record.name n <;> simp [throw]
   case view w elem =>
-    simp [QueryType,Typing.SlotType,Check.checkSlotType,ObjectShape.validate,←Check.validTy_iff,Check.validTy]
-    cases Check.validType (Check.findRecord p) ps false elem <;> cases ObjectShape.ofType p.records elem <;>
+    simp [QueryType,Typing.SlotType,Check.checkSlotType,ObjectShape.validate,←Check.validType_iff,RecordIndex.direct]
+    cases Check.validType (findDecl? p.records Record.name) ps false elem <;> cases ObjectShape.ofType p.records elem <;>
       simp [bind,Except.bind,discard,Functor.mapConst,Functor.map,Except.map,Except.isOk,Except.toBool]
   case' slice elem => cases elem
-  all_goals simp [QueryType,Typing.SlotType,Check.checkSlotType,←Check.validTy_iff,Check.validTy,pure,Except.pure]
+  all_goals simp [QueryType,Typing.SlotType,Check.checkSlotType,Check.validType_iff,RecordIndex.direct,pure,Except.pure]
 
 def Measurement (rs : List Record) (s : OperandScope) (types : Option (List Ty))
     (q : LayoutQuery) (dst arg : String) (op : Op) :=

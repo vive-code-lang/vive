@@ -239,8 +239,9 @@ this gives the same answer as validating the layout from scratch.
 `SlotChecks.eq_direct` proves that the shared name and layout lookups
 return the same values and errors as the direct slot check.
 [`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
-the recursive type check with `Typing.Formed` for a supplied record lookup
-and for the program's record table.
+the recursive type check with `Typing.Formed`. Both use the same lookup
+from a name to an optional declaration. The [name checker](../Vive/Core/Check/Lookup.lean)
+reports an unknown record when a rule requires that declaration.
 
 Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
 lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact

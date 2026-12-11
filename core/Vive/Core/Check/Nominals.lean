@@ -16,7 +16,7 @@ theorem params_distinct (hit : checkParams xs = .ok ()) : xs.Nodup := by
   exact Identifier.distinct_iff.mp ok
 
 theorem CheckedRecords.record (scope : CheckedRecords p rs) (member : r ∈ p.records) :
-    checkRecord p (findRecord p) r = .ok () := forM_ok scope.fields member
+    checkRecord p (findDecl? p.records Record.name) r = .ok () := forM_ok scope.fields member
 
 private theorem layout (hit : checkRecord p find r = .ok ()) :
     checkCases r = .ok () ∧ r.params.Nodup ∧ (r.fields.map Field.name).Nodup ∧ ∀ f ∈ r.fields, checkField p find r f = .ok () := by
@@ -68,7 +68,7 @@ theorem prefix_not_field (ok : checkField p find r f = .ok ()) : f.ty ≠ .array
   obtain ⟨_,good,_⟩ := bind_ok ok
   intro eq; rw [eq] at good; contradiction
 
-theorem field_type (hit : checkField p (findRecord p) r f = .ok ()) : Typing.FieldType p.records r f := by
+theorem field_type (hit : checkField p (findDecl? p.records Record.name) r f = .ok ()) : Typing.FieldType p.records r f := by
   unfold checkField at hit
   obtain ⟨_,_,hit⟩ := bind_ok hit
   unfold Typing.FieldType
