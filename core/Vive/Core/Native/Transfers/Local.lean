@@ -147,3 +147,13 @@ theorem Live.published [DecidableEq α] (live : Live e address cells s)
 
 end Transfers
 end Vive.Core.Native
+
+namespace Vive.Core.SlotRestore
+
+/-- Loan returns are the exceptional payload edges in the analysis. Their
+    native instructions leave every field of the descriptor untouched. -/
+theorem loanStatement :
+    Native.Instructions.emitOp e plans pc (.returnOctets loan src edit) y n body gate fp fit =
+      .ok (C.go y) := rfl
+
+end Vive.Core.SlotRestore
