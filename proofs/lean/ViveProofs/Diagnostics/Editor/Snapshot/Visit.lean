@@ -13,6 +13,11 @@ open Lean.Order
 open scoped Vive.Analysis.IOOrder
 open _root_.System (FilePath)
 
+/-- Reusing the projected header for the provider catalog yields the
+    same admission as independently requesting the catalog and frame. -/
+theorem admit_frame (files : Files) (g : Vive.Surface.ModuleGraph) :
+    files.admitFrame g = (files.valueCatalog g >>= fun provider => frameGraph g provider) := rfl
+
 def FromGraph (g : Vive.Surface.ModuleGraph) (f : Vive.Surface.Frontend) :=
   ∃ provider file frame, frameGraph g provider = .ok (file,frame,some f)
 
@@ -121,6 +126,7 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
           rcases seed with bad | eq
           · cases bad
           cases Option.some.inj eq
+          rw [admit_frame] at loaded
           obtain ⟨provider,_,read⟩ := Result.bind_ok loaded
           exact ⟨provider,_,_,by simpa [hit] using read⟩
         · exact kept
