@@ -259,9 +259,9 @@ def Snapshot.edit (s : Snapshot) (r : Request) (replacement : String) : Result S
   let some i := s.frames.findIdx? (·.name == name) | throw s!"unknown concrete worker {name}"
   let blocks := s.frames[i]!.blocks
   let some site := r.site | throw "select an instruction with --at"
-  let selected := selectSites blocks.size site fun pc =>
-    let b := blocks[pc]!
-    (b.instruction.splitOn site).length > 1 || b.template.any (matchesSource p site)
+  let selected := selectSites p.decl.origin site blocks.size
+    (fun pc => blocks[pc]!.template.bind (p.decl.body[·]?))
+    (fun pc => some blocks[pc]!.instruction)
   let [pc] := selected
     | throw "edit needs exactly one saved block; use --at PC or a unique source selector"
   return {s with frames := s.frames.modify i fun f => {f with blocks := f.blocks.modify pc fun b => {b with instruction := replacement}}}

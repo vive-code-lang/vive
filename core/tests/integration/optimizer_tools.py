@@ -182,6 +182,10 @@ def host_probes(tmp):
     # in the captured block, then run the same multi-result host entry.
     f = json.loads(snap.read_text())['frames'][0]
     pc, b = next((i,b) for i,b in enumerate(f['blocks']) if b['instruction'].endswith(' header 9'))
+    line = f'line:{b["sourceLine"]}'
+    sites = json.loads(subprocess.check_output([VIVE, 'inspect', opus, 'opus_head', line]))['sites']
+    replay = opt('replay', snap, '--through', 'input', '--at', line)
+    assert [row.split()[0] for row in replay.splitlines()] == [f'[{s["pc"]}]' for s in sites]
     edited = tmp/'opus-edited.vir'
     opt('edit', snap, '--at', str(pc), '--replace', b['instruction'].rsplit(' ',1)[0]+' 8', '--out', edited)
     run = json.loads(opt('probe', edited, '--', packet, '0', '19'))
@@ -320,7 +324,7 @@ def main():
         original = opt('inspect', src, 'apply', '--through', 'input', '--proc', 'plus')
         dep.write_text("invalid replacement\n")
         assert opt('replay', snap, 'apply', '--through', 'input', '--proc', 'plus') == original
-        opt('edit', snap, 'apply', '--proc', 'plus', '--at', 'add y x', '--replace', 'add y x 11', '--out', changed)
+        opt('edit', snap, 'apply', '--proc', 'plus', '--at', 'line:2', '--replace', 'add y x 11', '--out', changed)
         probe = json.loads(opt('probe', changed, 'apply', '--', '3'))
         assert probe['match'] and probe['native']['result'] == 14
         assert json.loads(opt('replay', snap, 'apply', '--emit', 'reference', '--', '3'))['result'] == 10

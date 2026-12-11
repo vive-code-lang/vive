@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.SiteSelector
 import Vive.Core.KeyLower
 
 namespace Vive.Compiler.Opt
@@ -22,18 +23,23 @@ def Selection.resolve (source : Checked) (root : String) (worker : Option String
     | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => i.spelling))
   return ⟨graph,root,resolved,names.map fun (i,n) => (i.spelling,n)⟩
 
-def matchesSource (p : CheckedProc) (sel : String) (pc : Nat) :=
-  (p.decl.body[pc]?).any fun line => line.location == sel || ((String.intercalate " " line.words).splitOn sel).length > 1
+/-- A saved block can also match by its edited text, independently of
+    the checked source instruction that supplied its template. -/
+def selectSites (origin sel : String) (size : Nat) (lineAt : Nat → Option Line)
+    (edited : Nat → Option String := fun _ => none) : List Nat :=
+  match SiteSelector.parse? origin sel with
+  | some address => address.pcs size lineAt
+  | none =>
+    let contains := fun (s : String) => (s.splitOn sel).length > 1
+    (List.range size).filter fun pc => (edited pc).any contains || (lineAt pc).any fun line =>
+      line.location == sel || contains (String.intercalate " " line.words)
 
-/-- Decimal selectors address the current graph directly. Other selectors
-    match source locations or instruction fragments in graph order. -/
-def selectSites (size : Nat) (sel : String) (bySource : Nat → Bool) : List Nat :=
-  if let some pc := sel.toNat? then if pc < size then [pc] else []
-  else (List.range size).filter bySource
+def matchingPCs (p : CheckedProc) (sel : String) : List Nat :=
+  selectSites p.decl.origin sel p.code.size (p.decl.body[·]?)
 
 def selected (p : CheckedProc) (site : Option String) : Result (Option (List Nat)) := do
   let some sel := site | return none
-  let pcs := selectSites p.code.size sel (matchesSource p sel)
+  let pcs := matchingPCs p sel
   if pcs.isEmpty then throw s!"no instruction matches {sel} in {p.decl.name}"
   return some pcs
 

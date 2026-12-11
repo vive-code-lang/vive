@@ -93,8 +93,8 @@ def Selection.inspect (s : Selection) (r : Request) : Result Report := do
   let w ← s.plan r true
   let some t := w.inspection | throw "missing optimizer inspection"
   if r.stage == "frontier" then
-    let some sel := r.site | throw "frontier inspection requires --at PC|SOURCE"
-    let pcs := some (selectSites w.proc.code.size sel (matchesSource w.proc sel))
+    let some sel := r.site | throw "frontier inspection requires --at PC|line:N|SOURCE"
+    let pcs := some (matchingPCs w.proc sel)
     let [(_,q)] := (accessSites w.proc pcs).filter (·.1.kind == .bytes)
       | throw "frontier inspection requires exactly one typed byte access"
     let frontier := (descriptorFrontier w.proc t.differences q).setObjVal! "ordinaryProved" (toJson (w.inBounds q.pc))

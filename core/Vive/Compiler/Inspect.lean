@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Inspect.Difference
 import Vive.Compiler.Inspect.Site
+import Vive.Compiler.SiteSelector
 import Vive.Compiler.CommandSource
 import Vive.Core.DebugInfo
 
@@ -19,16 +20,12 @@ def options? : List String → Option (Bool × List String)
   | _ => none
 
 private def select (q : CheckedProc) (selector : String) : Result (List Nat) := do
-  if let some pc := selector.toNat? then
-    if pc < q.code.size then return [pc]
-    throw s!"no PC {pc} in '{q.decl.name}'"
-  if let ["line",n] := selector.splitOn ":" then
-    if let some number := n.toNat? then
-      let loc := s!"{q.decl.origin}:{number}"
-      let pcs := (List.range q.code.size).filter (q.decl.body[·]!.location == loc)
-      unless pcs.isEmpty do return pcs
-      throw s!"no instruction in '{q.decl.name}' at {loc}"
-  throw "expected a zero-based PC or line:N"
+  let some address := SiteSelector.parse? q.decl.origin selector | throw "expected a zero-based PC or line:N"
+  let pcs := address.pcs q.code.size (q.decl.body[·]?)
+  unless pcs.isEmpty do return pcs
+  match address with
+  | .pc pc => throw s!"no PC {pc} in '{q.decl.name}'"
+  | .line loc => throw s!"no instruction in '{q.decl.name}' at {loc}"
 
 def replaceLine (sources : Source.Texts) (loc replacement : String) : Result (String × String) := do
   if replacement.contains '\n' then throw "expected one replacement line"

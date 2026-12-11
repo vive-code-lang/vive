@@ -9,7 +9,7 @@ import Vive.Compiler.Opt.Probe
 namespace Vive.Compiler.Opt
 open Core Lean
 
-def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) FILE [ROOT] [--proc NAME] [--at PC|SOURCE] [--through STAGE] [--without PASS] [--emit ssa|bounds|c|reference] [--out FILE] [--keep proved|kept|mismatch] [--expect JSON] [--save-case FILE.vir] [--oracle EXECUTABLE] [--json] [-- INPUTS...]"
+def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) FILE [ROOT] [--proc NAME] [--at PC|line:N|SOURCE] [--through STAGE] [--without PASS] [--emit ssa|bounds|c|reference] [--out FILE] [--keep proved|kept|mismatch] [--expect JSON] [--save-case FILE.vir] [--oracle EXECUTABLE] [--json] [-- INPUTS...]"
 
 private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO String := do
   let lines ← IO.mkRef #[]
