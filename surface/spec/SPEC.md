@@ -2823,6 +2823,12 @@ In the value grammar, `IDENT` excludes exactly the spellings in `reserved-word`,
 
 Physical and logical procedures use `CORE-NAME` for places. A frame expression can read a reserved spelling when it names a place in scope. In the parameter `edit edit` of [`resize_clone_seed`](../../core/std/sequence_resize.vive), the first `edit` sets the access mode and the second names the place read by `edit.remaining`. The [Lean specification](../../proofs/lean/README.md) checks the reserved words against the parser and characterizes this scope rule.
 
+Logical field selectors and fresh method destinations use place names.
+For example, `page.view` reads a field and `if try page.read(value: view)`
+can introduce `view` in the caller. At the start of an expression,
+an unbound `true` or `false` is still a Boolean literal.
+[Field and destination names](../../core/tests/integration/source_forms/logical_calls/places.py)
+
 `C-BASE` is an unquoted ASCII C identifier excluding C11 keywords, or one of `char`, `void`, `short`, `int`, `long`, `unsigned`, `signed`, `float` and `double`. It names the type pointed to by a C argument.
 
 In a braced module, semicolons terminate simple statements and the indicated declarations. There is no automatic insertion, implicit line continuation rule or silent spelling correction. Braces delimit blocks.

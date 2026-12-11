@@ -38,7 +38,7 @@ private theorem Plain.terminal (h : Plain ts) (site : Site) : Terminal (ts.push 
 private theorem termResult (h : Plain ts) (site : Site) :
     Result path (Pass.finish (expression <* expect "<eof>") (input path ts site)) := by
   let s := input path ts site
-  have source : Total.Input s := ⟨h.terminal _,by simp [Named,Total.marker_invalid,s,input,Cursor.hasPlace]⟩
+  have source : Total.Input s := ⟨h.terminal _,by simp [s,input,Cursor.hasPlace]⟩
   have term := source.readers.value 1 (by decide)
   have read : After s (expression <* expect "<eof>") := by
     change After s (expression >>= fun e => expect "<eof>" >>= fun _ => pure e)
