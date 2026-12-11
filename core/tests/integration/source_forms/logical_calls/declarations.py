@@ -520,7 +520,10 @@ fn caller(n:word) -> observed original other:word
 """
         groups = "signature Loan data:ref<word>\nsignature Pair ..left:Loan ..right:Loan\n"
         block = source.replace("fn(x, y) => &x", "fn(..Pair) =>\n    return &left.data")
-        for variant in (source, groups + block):
+        method = groups + source.replace("first second:ref<word>", "..Pair").replace("@first", "@left.data")
+        inline = method.replace("fn(x, y) => &x", "fn(..Pair) => &left.data")
+        inherited = method.replace("fn(x, y) => &x", "fn =>\n    return &left.data")
+        for variant in (source, groups + block, inline, inherited):
             fn = self.export(variant, [WORD])
             assert observe(fn, 7) == (7, 7, 10)
             self.check_framed()

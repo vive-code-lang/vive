@@ -6255,7 +6255,8 @@ The input list expands named signatures before binding the result's
 lenders. Given `signature Loan data:ref<word>` and
 `signature Pair ..left:Loan ..right:Loan`, write
 `fn(..Pair) => &left.data` or put `return &left.data` in a block
-after `fn(..Pair) =>`.
+after `fn(..Pair) =>`. If the method takes `..Pair`, its inherited
+input names include the same qualified paths in both body forms.
 [Renamed inputs and result loan](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 #### Inspecting a checked declaration
