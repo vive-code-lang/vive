@@ -58,7 +58,7 @@ theorem Trail.checked (h : Trail out ts pub k) (seeded : ∀ f ∈ out.functions
     · exact .inr (.follow h source present (by simp))
 
 theorem checkPrepared_reachable (ok : checkPrepared src env ext pub = .ok out)
-    (path : Trail out (schemes src) pub n) :
+    (path : Trail out (schemes env src) pub n) :
     ∃ f ∈ out.functions, f.decl.name.text = n ∧ (checkedIndex out.functions)[n]? = some f ∧
       Admissible out.types none none f ∧ ¬LocalScope f := by
   have all := (check_prepared ok).1.seeded

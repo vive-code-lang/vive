@@ -1,3 +1,4 @@
+import Vive.Compiler.CommandSource
 import Vive.Compiler.LoopReport
 import Vive.Compiler.Options
 import Vive.Compiler.Reference
@@ -97,7 +98,7 @@ def run (args : List String) : IO UInt32 := do
     let r ← if let some s := saved then IO.ofExcept (s.resolveWorker r) else pure r
     let start ← IO.monoNanosNow
     let input ← if let some s := saved then pure (ProgramInput.snapshot s)
-      else ProgramInput.files <$> Source.load path (choices := native.modules)
+      else pure <| ProgramInput.files (← CommandSource.capture path native.modules).files
     if ["repro","refresh","edit","reduce"].contains mode then
       let some out := r.output | throw (IO.userError "supply --out FILE.vir")
       let s ← IO.ofExcept (input.capture r)

@@ -508,7 +508,7 @@ private fn ascii_space val octet -> yes
 private record AsciiLaneCache base mask:word
 
 private fn empty_ascii_cache() -> cache:AsciiLaneCache
-  base, mask = 0xffffffffffffffff, 0
+  base, mask = word.max, 0
   pack cache ..
 
 private fn ascii_cached_edge edit text val lo hi reverse spaces edit cache:AsciiLaneCache -> edge
@@ -552,7 +552,7 @@ private fn ascii_cached_edge edit text val lo hi reverse spaces edit cache:Ascii
     select.nz edge reverse stop first
     return
     empty_cache:
-    base, mask = 0xffffffffffffffff, 0
+    base, mask = word.max, 0
     held:
     fail
 

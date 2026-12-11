@@ -11,7 +11,7 @@ pub read(view input:Bytes,width:Width)->Result[Word,Error] {
     i:Word := 0;
     while i < end {
         value = (value << 8) | Word(input[i]);
-        i = i+1;
+        i += 1;
     }
     return Ok(value);
 }
@@ -25,9 +25,9 @@ pub write(edit output:Bytes,width:Width,value:Word)->Result[Width,Error] {
     i := end;
     remaining := value;
     while i > 0 {
-        i = i-1;
+        i -= 1;
         output[i] = Byte(remaining & 255);
-        remaining = remaining >> 8;
+        remaining >>= 8;
     }
     return Ok(width);
 }

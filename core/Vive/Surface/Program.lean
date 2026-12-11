@@ -24,7 +24,7 @@ structure LoadOptions extends Frontend.Options where
 private def LoadOptions.providerFiles (options : LoadOptions) (graph : ModuleGraph) : IO (List FilePath) := do
   unless options.providers.isEmpty do
     let dir ← IO.currentDir
-    return options.providers.map (dir / ·)
+    return ← options.providers.mapM fun file => do return dir / (← ModuleGraph.entryPath file)
   if options.providerInterface.isSome then return []
   return (← ModuleGraph.libraries).providers graph
 
@@ -72,7 +72,7 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     reachable := reachable.insert name
     for n in f.calls do
       if functions.contains n then pending := n :: pending
-  let reserved := (p.provider.map fun c => Std.HashSet.ofList (c.procedures.toList.map (·.1))).getD {}
+  let reserved := (p.provider.map fun c => Std.HashSet.ofList c.procedures.keys).getD {}
   -- Keep authored Core identifiers when available. Linked Source identities (e.g.
   -- library.member) receive unit-local spellings independently of the selected root.
   let mut occupied := reserved
@@ -117,14 +117,12 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     for d in bodies do
       if d.procedure.isSome then declarations := declarations.push d
       else preamble := preamble.push d
-  let t := p.checked.types
   return Export.Input.prepare {
     entry := (entries[0]?.bind fun n => symbols[n]?).getD ""
     procedures := declarations
     symbols, preamble, reserved, imported, calls, entryChecks
     authored := some authored
     sourceFiles := p.graph.modules.size > 1 || p.failureScopes.marked
-    hostSchemas := !t.hosts.isEmpty
     path := root.label
   }
 

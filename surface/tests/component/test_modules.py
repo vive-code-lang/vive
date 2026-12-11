@@ -52,6 +52,26 @@ class Modules(unittest.TestCase):
             request('check', path=path, source=source.replace('then 1', 'then u.E(1)'))
         self.assertEqual(caught.exception.code, 'S_TYPE')
 
+    def test_mixed_signatures_preserve_value_contracts_and_logical_calls(self):
+        path = HERE.parents[2] / 'core/tests/integration/typed_modules/mixed.vive'
+        rows = {s['name']: s for s in request('signature', path=path)['signatures']}
+        self.assertEqual(rows['round']['parameters'][0]['type'], 'Temp')
+        self.assertEqual(rows['next']['kind'], 'logical')
+        call = rows['round']['calls'][0]['text']
+        source = path.read_text().replace('invoke round(x, answer)?;', f'answer = {call}?;')
+        result = request('run', path=path, source=source, entry='test', inputs=[2])
+        self.assertEqual(result['observation']['value'], 3)
+
+    def test_mixed_value_aliases_hide_generated_workers(self):
+        fields = dict(path='mixed.vive', files={
+            'a.vive': 'module a; pub maybe(x:Bool)->Bool !{spawn} { return x; }',
+        }, source=('module mixed; import a as h; pub run(x:Bool)->Bool !{spawn} { return h.maybe(x); }'
+                   'pub fn copy(x:word) -> y:word { y = x; }'))
+        rows = {s['name']: s for s in request('signature', **fields)['signatures']}
+        self.assertEqual(set(rows), {'run', 'h.maybe', 'copy'})
+        self.assertEqual(rows['h.maybe']['effects'], ['spawn'])
+        self.assertEqual(request('signature', **fields, entry='h.maybe')['signatures'], [rows['h.maybe']])
+
     def test_value_library_import_and_project_override(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -70,6 +90,11 @@ class Modules(unittest.TestCase):
             (root / 'std/order.vive').write_text(replacement)
             self.assertFalse(graph.unchanged())
             self.assertEqual(request('run', **call)['observation']['value'], 2)
+
+    def test_named_library_query_respects_an_unsaved_project_module(self):
+        files = {'std/search.vive': 'module std.search; pub ready()->Bool {return true;}'}
+        response = request('run', path='std.search', files=files, entry='ready')
+        self.assertTrue(response['observation']['value'])
 
     def test_bundled_owners_share_a_checked_provider_closure(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -100,6 +125,20 @@ pub main() -> Bool {
             captured = Graph(outer, outer.read_bytes())
             providers = Graph(entry, entry.read_bytes()).inferred_providers
             self.assertLessEqual(set(providers), {path for path, _ in captured.files.values()})
+
+    def test_named_and_file_imports_capture_distinct_bundled_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / 'valid.vive'
+            entry.write_text('import std.utf8 as u\nimport std/utf8.vive\n'
+                             'fn valid() -> result:word = u.valid("é")?\n')
+            captured = Graph(entry, entry.read_bytes())
+            self.assertTrue(captured.unchanged())
+            self.assertEqual({path.parent.parent.name for path, _ in captured.files.values()
+                              if path.name == 'utf8.vive'}, {'surface', 'core'})
+            local = entry.parent / 'std/utf8.vive'
+            local.parent.mkdir()
+            local.write_text('module std.utf8; pub valid(view src:Bytes)->Bool { return false; }')
+            self.assertFalse(captured.unchanged())
 
     def test_physical_library_override_invalidates_a_transitive_capture(self):
         with tempfile.TemporaryDirectory() as directory:

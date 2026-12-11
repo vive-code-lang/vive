@@ -24,7 +24,7 @@ def Separate (m : CheckedModule) := ∀ f ∈ m.functions, ∀ s ∈ m.numericSc
 theorem prepared_separate (ok : Elaboration.checkPrepared units env ext pub = .ok out)
     (names : DistinctNames (linkedNames units)) : Separate out := by
   intro f member s hit eq
-  obtain ⟨_,t,u,here,d,mem,key,desc⟩ := (checkPrepared_scheme_name ok _).mp ⟨s,hit,eq⟩
+  obtain ⟨_,u,here,d,mem,key,desc⟩ := (checkPrepared_scheme_name ok _).mp ⟨s,hit,eq⟩
   have name : f.decl.name.text ∈ linkedNames units :=
     List.mem_flatMap.mpr ⟨u,Array.mem_toList.mpr here,List.mem_map.mpr ⟨d,Array.mem_toList.mpr mem,key⟩⟩
   obtain ⟨_,slot⟩ := Array.mem_iff_getElem?.mp member
@@ -32,7 +32,7 @@ theorem prepared_separate (ok : Elaboration.checkPrepared units env ext pub = .o
   obtain ⟨v,owner,e,position,fn,decl,closed,rfl⟩ := (Generation.work_iff ..).mp (Array.mem_of_getElem? source)
   have same := same_decl names here mem owner position (key.trans (congrArg (fun x : Decl => x.name.text) value))
   have empty : fn.typeParameters = #[] := by simpa using closed
-  simp [Inference.Templates.described,Inference.Templates.candidate,same,decl,empty] at desc
+  simp [Inference.Templates.candidate,same,decl,empty] at desc
 
 private theorem retained (h : Separate a) (views : SameBodies a b) (schemes : a.numericSchemes = b.numericSchemes) :
     Separate b := by

@@ -18,7 +18,7 @@ def intrinsicName (ctx : Context) (target : String) : Bool :=
 
 def indexedTable? (base : Expr) : Read (Option Surface.Frame.TableRead) := do
   let some (root,field) := Surface.Frame.tableBase? base | return none
-  if (← nameType root.text).isSome then return none
+  if !root.isColumn && (← nameType root.text).isSome then return none
   let env := (← read).source.environment
   let columns := (← get).columns
   let known := fun key => env.tables[key]? <|> columns[key]?
