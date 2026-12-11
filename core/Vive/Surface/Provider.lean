@@ -63,6 +63,18 @@ private def edge (callee : String) (formals : Array Formal) (success : Bool) (ar
   if arity == 1 && outputs.isEmpty && constant.isSome then return {singleton := constant}
   throw s!"{callee}: {if success then "success" else "refusal"} needs {arity} output words, found {outputs.size}"
 
+private def differentArms (proc : String) (ty : Core.Ty) (n : Nominal) (arms : Alternatives) : String :=
+  let expected := Std.HashSet.ofList (n.alternatives.map Prod.fst)
+  let supplied := Std.HashSet.ofList (arms.toList.map Prod.fst)
+  let extra := arms.find? fun (tag,_) => !expected.contains tag
+  let missing := n.alternatives.find? fun (tag,_) => !supplied.contains tag
+  let unknown := extra.elim "" fun (tag,_) => s!" Core has no '{tag}'."
+  let needed := missing.elim "" fun (tag,_) => s!" The Surface sum needs '{tag}'."
+  s!"{proc}: alternative names differ for '{ty.spelling}'.{unknown}{needed}"
+
+private def payload (types : Array Core.Ty) : String :=
+  "(" ++ ",".intercalate (types.toList.map (·.spelling)) ++ ")"
+
 /-- Validate the declared Core variant by constructor name (its declaration order can
     differ from that in Source) and fully substituted payload types. -/
 def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
@@ -74,11 +86,13 @@ def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
   unless f.ok && !f.err && !(hasLoan f) && !n.alternatives.isEmpty && n.params.length == args.length do
     throw s!"{p.name}: variant requires one concrete success-only output"
   let substitution := n.params.zip args
-  unless n.alternatives.length == arms.size do throw s!"{p.name}: alternative names differ"
+  unless n.alternatives.length == arms.size do throw (differentArms p.name f.ty n arms)
   let alternatives := Analysis.Associations.ofList n.alternatives
   for (tag,types) in arms do
-    let some fields := alternatives.lookup tag | throw s!"{p.name}: missing Core alternative '{tag}'"
-    unless (fields.map (·.subst substitution)).toArray == types do throw s!"{p.name}: incompatible payload for '{tag}'"
+    let some fields := alternatives.lookup tag | throw (differentArms p.name f.ty n arms)
+    let expected := (fields.map (·.subst substitution)).toArray
+    unless expected == types do
+      throw s!"{p.name}: incompatible payload for '{tag}'. Core '{f.ty.spelling}' uses {payload expected}. Surface binds {payload types}."
   return ⟨i, f.ty, arms, n.uses.contains "copy" && n.uses.contains "forget"⟩
 
 /-- Bind a private Source signature to the public Core declaration selected by the caller. -/

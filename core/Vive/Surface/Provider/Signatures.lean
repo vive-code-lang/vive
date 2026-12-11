@@ -51,6 +51,10 @@ private def ownerInputs (callee : String) (fs : Array Formal) (env : TypeEnv) (s
     throw s!"{callee}: scalar owner-operation inputs must be retained"
   return ({callee,formals := fs,inputs,ownerViews,wordViews},taken)
 
+private def wrongCarrier (callee : String) (success : Bool) (t : Ty) (expected actual : Core.Ty) : String :=
+  let exit := if success then "success" else "refusal"
+  s!"{callee}: incorrect returned owner carrier. On {exit} Core returns '{actual.spelling}'. Surface '{t}' uses '{expected.spelling}'."
+
 /-- A Source take can return its physical input. Collect surviving takes
     alongside fresh outputs, then project them in constructor-field order. -/
 private def ownerEdge (env : TypeEnv) (owners : Owners) (sig : FunctionType) (plan : CallPlan)
@@ -72,8 +76,8 @@ private def ownerEdge (env : TypeEnv) (owners : Owners) (sig : FunctionType) (pl
       let acquisition := success && ts.size == 1 && wordOuts.size ≤ 1 && !sig.params.any (env.isResource ·.2)
       let constant := if wordOuts.isEmpty then singleton env (ts.filter (!env.isResource ·)) else none
       if acquisition || constant.isSome then
-        unless carrier == (← physical env owners resource) do
-          throw s!"{callee}: incorrect returned owner carrier"
+        let expected ← physical env owners resource
+        unless carrier == expected do throw (wrongCarrier callee success resource expected carrier)
         return {outputs := #[i], singleton := constant}
   unless wordOuts.size + ownerOuts.size == ts.size do
     let exit := if success then "success" else "refusal"
@@ -89,7 +93,7 @@ private def ownerEdge (env : TypeEnv) (owners : Owners) (sig : FunctionType) (pl
       pure slot
     else do
       let some (slot,carrier) := ownerOuts[oi]? | throw s!"{callee}: missing owner output"
-      unless carrier == ty do throw s!"{callee}: incorrect exit carrier for {t}"
+      unless carrier == ty do throw (wrongCarrier callee success t ty carrier)
       oi := oi+1
       pure slot
     outputs := outputs.push slot
