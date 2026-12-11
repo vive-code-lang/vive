@@ -11,7 +11,7 @@ private theorem Ends.join_before {x y : Ends} (ok : (x.join y).before window = t
   | some w =>
     cases h : w.start with
     | lit k =>
-      cases l : x.literal <;> cases r : y.literal <;> simp_all [join,before,h] <;> omega
+      cases l : x.literal <;> cases r : y.literal <;> simp_all [join,before,h,Nat.max_le]
     | reg k =>
       by_cases same : x.symbol = y.symbol <;> simp_all [join,before,h]
 
@@ -25,18 +25,21 @@ private theorem Ends.sound {a b : Option CallWindow} (ok : (ofWindow a).before b
     cases b with
     | none => cases ok
     | some b =>
-      cases i : a.start <;> cases n : a.count <;> cases j : b.start <;>
-        simp_all [ofWindow,before,windowsApart,windowBefore] <;> split at * <;> simp_all
+      have forward : windowBefore a.start a.count b.start := by
+        cases i : a.start <;> cases n : a.count <;> cases j : b.start <;>
+          simp_all [ofWindow,before,windowBefore] <;> split at ok <;> simp_all
+      simp [windowsApart,forward]
+
+private theorem windowsApart_comm (a b : Option CallWindow) : windowsApart a b = windowsApart b a := by
+  cases a <;> cases b <;> simp only [windowsApart,or_comm,Bool.or_right_comm]
 
 private theorem add_fits {x : WindowEnds} {a b : Option CallWindow}
     (accepted : fits (addEnd x a) b = true) :
     fits x b = true ∧ windowsApart a b = true := by
   have empty_left {l r : Option CallWindow} (h : emptyWindow l) : windowsApart l r = true := by
     cases l <;> cases r <;> simp_all [emptyWindow, windowsApart]
-  have empty_right {l r : Option CallWindow} (h : emptyWindow r) : windowsApart l r = true := by
-    cases l <;> cases r <;> simp_all [emptyWindow, windowsApart]
   by_cases e : emptyWindow b
-  · exact ⟨by simp [fits,e],empty_right e⟩
+  · exact ⟨by simp [fits,e], (windowsApart_comm a b).trans (empty_left e)⟩
   by_cases f : emptyWindow a
   · exact ⟨by simpa [addEnd,f] using accepted,empty_left f⟩
   cases x with
@@ -47,6 +50,17 @@ private theorem add_fits {x : WindowEnds} {a b : Option CallWindow}
       simpa [fits,addEnd,e,f] using accepted)
     exact ⟨by simp [fits,left], Ends.sound right⟩
 
+private theorem WindowGroup.views_step {all exclusive : WindowEnds} {a b : WindowActual}
+    (view : a.formal.isByteView)
+    (ok : ((views all exclusive).add a).accept b = true) :
+    (views all exclusive).accept b = true ∧ a.compatible b = true := by
+  by_cases ra : a.formal.byteCarrier = .bytes <;> by_cases rb : b.formal.byteCarrier = .bytes <;>
+    simp only [add,accept,beq_iff_eq,ra,rb,ite_true,ite_false,Bool.and_eq_true] at ok ⊢
+  · exact ⟨ok, by simp [WindowActual.compatible,view,ok.1,ra,rb]⟩
+  all_goals
+    obtain ⟨earlier,apart⟩ := add_fits ok.2
+    exact ⟨⟨ok.1,earlier⟩, by simp [WindowActual.compatible,view,ok.1,apart]⟩
+
 private theorem WindowGroup.accept_add {g : WindowGroup} {a b : WindowActual}
     (old : g.accept a = true) (ok : (g.add a).accept b = true) :
     g.accept b = true ∧ a.compatible b = true := by
@@ -55,26 +69,14 @@ private theorem WindowGroup.accept_add {g : WindowGroup} {a b : WindowActual}
     by_cases scalar : a.formal.isScalar
     · simp [add,accept,scalar] at ok
       simp [accept,WindowActual.compatible,scalar,ok]
-    by_cases byte : a.formal.isByteView
-    · have allowed : b.formal.isByteView && fits (if b.formal.byteCarrier == .bytes then
-          (if a.formal.byteCarrier == .bytes then none else addEnd none a.window) else addEnd none a.window) b.window := by
-        simpa [add,accept,scalar,byte] using ok
-      obtain ⟨bView,proof⟩ := Bool.and_eq_true_iff.mp allowed
-      refine ⟨rfl,?_⟩
-      by_cases ra : a.formal.byteCarrier = .bytes <;> by_cases rb : b.formal.byteCarrier = .bytes
-      · simp [WindowActual.compatible,ra,rb,byte,bView]
-      all_goals
-        have apart := (add_fits (x := none) (a := a.window) (b := b.window)
-          (by simpa [ra,rb] using proof)).2
-        simp [WindowActual.compatible,byte,bView,apart]
-    · simp [add,accept,scalar,byte] at ok
+    by_cases view : a.formal.isByteView
+    · have first : empty.add a = (views none none).add a := by simp [add,scalar,view]
+      rw [first] at ok
+      exact ⟨rfl, (views_step view ok).2⟩
+    · simp [add,accept,scalar,view] at ok
   | scalars => simp_all [accept,add,WindowActual.compatible]
   | unique => cases old
-  | views all exclusive =>
-    by_cases ra : a.formal.byteCarrier = .bytes <;> by_cases rb : b.formal.byteCarrier = .bytes <;>
-      simp only [add,accept,beq_iff_eq,ra,rb,ite_true,ite_false,Bool.and_eq_true] at old ok ⊢ <;>
-      simp only [WindowActual.compatible,ra,rb,Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] <;>
-      first | exact ⟨ok,Or.inr ⟨old.1,ok.1,Or.inl ⟨ra,rb⟩⟩⟩ | grind [add_fits]
+  | views all exclusive => exact views_step (Bool.and_eq_true_iff.mp old).1 ok
 
 private theorem sweepConflict_sound {p : WindowIndex} {xs : List WindowActual}
     (ok : sweepConflict p xs = none) :
@@ -83,13 +85,11 @@ private theorem sweepConflict_sound {p : WindowIndex} {xs : List WindowActual}
   induction xs generalizing p with
   | nil => simp
   | cons a rest ih =>
-    have accepted : (p.getD a.slot .empty).accept a = true := by
-      by_cases h : (p.getD a.slot .empty).accept a = true
-      · exact h
-      · simp [sweepConflict,h] at ok
-    have tail : sweepConflict (p.insert a.slot ((p.getD a.slot .empty).add a)) rest = none := by
-      simpa [sweepConflict,accepted] using ok
-    obtain ⟨pairs,previous⟩ := ih tail
+    simp only [sweepConflict] at ok
+    split at ok
+    case isFalse => cases ok
+    rename_i accepted
+    obtain ⟨pairs,previous⟩ := ih ok
     have step {b} (member : b ∈ rest) :
         (p.getD b.slot .empty).accept b = true ∧ a.compatible b = true := by
       have earlier := previous b member
@@ -103,10 +103,7 @@ private theorem sweepConflict_sound {p : WindowIndex} {xs : List WindowActual}
 
 private theorem compatible_symmetric {a b : WindowActual} (h : a.compatible b = true) :
     b.compatible a = true := by
-  cases aw : a.window <;> cases bw : b.window <;>
-    simp only [WindowActual.compatible,aw,bw,windowsApart,Bool.or_eq_true,Bool.and_eq_true,
-      bne_iff_ne,beq_iff_eq,decide_eq_true_eq] at *
-    <;> grind
+  simpa only [WindowActual.compatible,windowsApart_comm,bne_comm,Bool.and_comm] using h
 
 theorem separated {xs : List WindowActual} (ok : conflict xs = none) :
     xs.Pairwise (fun a b => a.compatible b = true) :=
