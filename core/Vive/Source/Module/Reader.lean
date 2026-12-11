@@ -10,11 +10,12 @@ namespace Vive.Source
 
 private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : FrameInterface := {}) :
     Except String (Module × Surface.Frame.Callables) := do
-  let env := imports.includeProvider (← FrameInterface.ofModule p.unit)
+  let unit := p.unit.bindCounts imports.calls.nominals
+  let env := imports.includeProvider (← FrameInterface.ofModule unit)
   let calls := env.calls.indexProviders
   let mut declarations := #[]
   let mut helpers : Surface.GeneratedHelpers := {}
-  for d in p.unit.declarations do
+  for d in unit.declarations do
     let body? := p.body? d
     let group ← match body? with
       | none =>
