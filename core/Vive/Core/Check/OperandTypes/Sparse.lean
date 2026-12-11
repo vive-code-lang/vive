@@ -18,9 +18,6 @@ theorem Matched.slotElem (m : Matched d g) : Ensures (fun t => g.ty i = .slots t
   · apply (ensures_pure _).mpr; assumption
   exact ensures_throw _
 
-theorem Matched.checksType (m : Matched d g) : Ensures (fun _ => g.ty i = t) (expectTy (d.slot i) t) := by
-  unfold Ensures; exact fun _ h => m.expected h
-
 theorem Matched.destination (m : Matched d g) (tickets : RootNames d g) :
     Ensures (fun (v,j,t) => v < g.slots.size ∧ j < g.slots.size ∧ g.ty j = .destination t ∧ Typing.Ticket g j v)
       (d.destination view claim) := by
@@ -58,7 +55,7 @@ theorem Matched.sparse (m : Matched d g) (tickets : RootNames d g) (origin : d.d
     (OperandScope.destination => apply through (m.destination tickets); rintro ⟨_,_,_⟩ ⟨_,_,_,_⟩)
     (Check.slotsElem => apply through m.slotElem; intro _ _)
     (expectTy => apply through m.checksType; intro _ _)
-  all_goals apply operands
+  all_goals operandShape
   all_goals try dsimp only [Typing.Shape]
   all_goals try simp_all [Typing.Destination,m.ty]
   all_goals repeat' first | assumption | rfl | constructor
