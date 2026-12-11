@@ -129,7 +129,9 @@ class ContextFormats(unittest.TestCase):
             'entry.vive': 'module entry; import units as u; pub fn run(n:word) -> r:word = u.inc(n)?;',
             'units.vive': 'module units; pub fn inc(n:word) -> r:word = n + 1;',
         }
-        for files in (FILES, framed):
+        mixed = {**FILES, 'entry.vive': FILES['entry.vive'] + 'pub fn copy(n:word) -> r:word = n;'}
+        bridge = {**framed, 'entry.vive': 'module entry; import units as u; pub run(n:Word)->Word {return u.inc(n);}'}
+        for files in (FILES, framed, mixed, bridge):
             with tempfile.TemporaryDirectory() as directory:
                 path = write_files(Path(directory), files)
                 caller = context.inspect(path, 'run', expand=['u.inc'])
@@ -146,6 +148,21 @@ class ContextFormats(unittest.TestCase):
         self.assertEqual(arm['parameters'][0], ['job', 'Job', 'take'])
         self.assertEqual(arm['success'], [['ok', 'Accepted']])
         self.assertEqual(arm['failure'], [['error', 'Rejected']])
+
+    def test_dependencies_cross_value_and_place_calls_in_both_directions(self):
+        path = ROOT/'core/tests/integration/typed_modules/mixed.vive'
+        result = context.inspect(path, 'test', dependencies=True)
+        self.assertEqual(result['omitted_functions'], 0)
+        self.assertEqual(result['functions']['test']['calls'], ['round'])
+        value = result['functions']['round']
+        self.assertEqual((value['result'], value['calls']), ('Temp', ['next']))
+        self.assertEqual(result['domains']['Temp'], [0, 9])
+        self.assertIn('x +% 1', result['functions']['next']['body'])
+        selected = context.inspect(path, 'round')
+        self.assertEqual(selected['callers'], ['test'])
+        self.assertEqual(selected['functions']['round'], value)
+        self.assertEqual(selected['boundaries']['core_admission'], 'checked')
+        self.assertEqual(selected['revision'], result['revision'])
 
     def test_value_selection_still_checks_frame_bodies(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -272,6 +272,19 @@ Each logical parameter lists its name, type, passing mode and, when declared, it
 
 Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
 
+In a [mixed module](../core/tests/integration/typed_modules/mixed.vive),
+`--dependencies` follows calls in both directions. Here the logical `test`
+calls the value function `round`, which calls the private logical `next`.
+
+```sh
+./vive context core/tests/integration/typed_modules/mixed.vive --entry test --dependencies
+```
+
+The reply includes the `Temp` domain, the value signature of `round` and
+the logical success roles of `next`. Selecting `round` also checks the
+linked Core program. A value-only file that imports a place procedure
+uses the same check.
+
 ## Checked callable requirements
 
 For value functions, `signature` and structured `context` include `effects` when the checked contract requires them. In the [effects fixture](tests/queries/package-signatures/effects-source.vive), both `run` and its private callee `relay` require `spawn`.
