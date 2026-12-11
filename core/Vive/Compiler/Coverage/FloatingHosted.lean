@@ -72,7 +72,8 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
   let ext := (providers source).eraseDups
   let numeric := numerical source
   let ops := (w.primitives.map C.Floating.Primitive.spelling).eraseDups
-  let forward := decide w.Forward
+  let budget := w.budget?
+  let forward := budget.isSome
   let names := theorems mode changed ops.isEmpty forward
   let facts := ["The C worker and the selected source agree in both directions on every completed execution, including status, live arguments, and final service state"] ++
     (if changed then ["The optimizer certificate compares the reconstructed mixed graph to the selected source under the same numerical and word provider environment"] else []) ++
@@ -89,7 +90,7 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
     publicationPremises mode
   let fields := parameters mode ++ [("workers",encode w.members.length),("blocks",encode (w.members.map (·.pcs.length)).sum),
     ("providers",encode ext),("ambient",encode numeric),("primitives",encode ops),("forward",encode forward),("optimized",encode changed)]
-  let fields := if forward then ("budget",encode w.budget) :: fields else fields
+  let fields := if let some steps := budget then ("budget",encode steps.val) :: fields else fields
   counted (proved names facts assumptions) fields
 
 def mixedServices? (graph : Checked) (l : Native.Lowering) (name : String)

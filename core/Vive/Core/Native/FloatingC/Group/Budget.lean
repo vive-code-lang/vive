@@ -49,9 +49,21 @@ def Image.weights (c : Image p n sym u links) : Weights :=
 
 def Image.budget (c : Image p n sym u links) := remaining c.weights c.root 0
 
-abbrev Image.Forward (c : Image p n sym u links) :=
+abbrev Weights.Covers (table : Weights) (members : List (Member p u)) :=
+  ∀ f ∈ members, ∀ pc ∈ f.pcs, charge table f pc ≤ remaining table f pc
+
+-- Take the proposal before traversing the members, so each PC checks
+-- the same table instead of repeating the sweeps for the whole group.
+instance (table : Weights) (members : List (Member p u)) : Decidable (table.Covers members) := by
+  unfold Weights.Covers
+  infer_instance
+
+abbrev Image.Forward (c : Image p n sym u links) := c.weights.Covers c.members
+
+/-- Recover the root's bound from the table that passed the check. -/
+def Image.budget? (c : Image p n sym u links) : Option {steps : Nat // c.Forward ∧ steps = c.budget} :=
   let table := c.weights
-  ∀ f ∈ c.members, ∀ pc ∈ f.pcs, charge table f pc ≤ remaining table f pc
+  if checked : table.Covers c.members then some ⟨remaining table c.root 0, checked, rfl⟩ else none
 
 theorem continuation (weights : Weights) {f : Member p u} (fetch : f.proc.code[i]? = some ins) (edge : j ∈ Instr.successors ins) :
     remaining weights f j ≤ future weights f i := by
