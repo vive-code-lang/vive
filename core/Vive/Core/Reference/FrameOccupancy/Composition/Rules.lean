@@ -54,6 +54,18 @@ def dispatchable (program : Checked) (names : List String) (q : CheckedProc)
     | .error _ => true
   | _ => true
 
+/-- Each profile supplies its own local transfer rule over the same flow rows. -/
+abbrev SiteRule := (Nat → Facts) → Nat → Instr → Prop
+
+structure CertifiedRows (source : Program) (program : Checked) (proc : CheckedProc)
+    (rows : Rows) (valid : SiteRule) : Prop where
+  flow : Check.flowStates source proc.decl proc.code program.withoutErr (CallFrame.infer program) = .ok rows
+  declared : Check.checkSlotDeclarations source proc.decl = .ok ()
+  start : ∃ first, proc.decl.slots.toArray.mapM (Check.entrySlot proc.decl) = .ok first ∧
+    Refines (initial program.records proc.decl first) (factsAt program.records proc.decl rows 0)
+  site : ∀ pc instr, proc.code[pc]? = some instr → (state rows pc).size = (state rows 0).size →
+    valid (factsAt program.records proc.decl rows) pc instr
+
 namespace Rules
 
 /-- A literal put into a proved vacancy cannot take the refusal edge.
@@ -65,17 +77,13 @@ def edge (v : Option (VacantSuffix.Certificate code plan)) (pc : Nat) : Instr �
   | .step op y n => .step op y (if impossible v pc op then pc else n)
   | ins => ins
 
-structure Body (source : Program) (program : Checked) (names : List String)
-    (proc : CheckedProc) (rows : Rows) : Prop where
-  flow : Check.flowStates source proc.decl proc.code program.withoutErr (CallFrame.infer program) = .ok rows
-  declared : Check.checkSlotDeclarations source proc.decl = .ok ()
-  start : ∃ first, proc.decl.slots.toArray.mapM (Check.entrySlot proc.decl) = .ok first ∧
-    Refines (initial program.records proc.decl first) (factsAt program.records proc.decl rows 0)
-  site : ∀ pc instr, proc.code[pc]? = some instr →
-    (state rows pc).size = (state rows 0).size →
-    At program names proc.decl (factsAt program.records proc.decl rows) pc (edge (VacantSuffix.analyze proc.code (CallFrame.infer program)) pc instr) ∧
-      dispatchable program names proc (factsAt program.records proc.decl rows pc) pc instr ∧
-      Ownership.safeAt program.records proc.decl (factsAt program.records proc.decl rows pc) instr
+def Ordinary (program : Checked) (names : List String) (proc : CheckedProc)
+    (vacancies : Option (VacantSuffix.Certificate proc.code plan)) : SiteRule := fun facts pc instr =>
+  At program names proc.decl facts pc (edge vacancies pc instr) ∧
+    dispatchable program names proc (facts pc) pc instr ∧ Ownership.safeAt program.records proc.decl (facts pc) instr
+
+abbrev Body (source : Program) (program : Checked) (names : List String) (proc : CheckedProc) (rows : Rows) :=
+  CertifiedRows source program proc rows (Ordinary program names proc (VacantSuffix.analyze proc.code (CallFrame.infer program)))
 
 def Covered (source : Program) (program : Checked) (names : List String) (name : String) : Prop :=
   ∃ proc rows, program.findProc? name = some proc ∧ Body source program names proc rows
