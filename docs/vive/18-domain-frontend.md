@@ -27,10 +27,10 @@ pub fn kernel(n: Count) -> Total {
 ```
 
 ```sh
-./vive check examples/domains/kernel.vive
-./vive api examples/domains/kernel.vive
-./vive run examples/domains/kernel.vive --input 10
-./vive build examples/domains/kernel.vive --target wasm
+./vive numeric check examples/domains/kernel.vive
+./vive numeric api examples/domains/kernel.vive
+./vive numeric run examples/domains/kernel.vive --input 10
+./vive numeric build examples/domains/kernel.vive --target wasm
 ./vive verify
 ```
 

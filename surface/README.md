@@ -14,15 +14,15 @@ Open the [sum program](spec/examples/sum.vive). Its public function `sum_to(n: C
 
 <!-- vive:run -->
 ```sh
-./surface/vive check surface/spec/examples/sum.vive
-./surface/vive api surface/spec/examples/sum.vive --entry sum_to
+./vive check surface/spec/examples/sum.vive
+./vive api surface/spec/examples/sum.vive --entry sum_to
 ```
 
-`check` reports `status: checked` for the Surface module. For this example it also reports `core_admission: not-run`. `api` shows what a caller can depend on, including the parameter, result and their numeric domains. To lower the function, check it in Core and evaluate it, supply the arguments in declaration order as a JSON array.
+`check` lowers the module and reports one checked Core procedure. `api` shows the public function’s parameter, result and numeric domains. To evaluate the function, supply its arguments in declaration order as a JSON array.
 
 <!-- vive:run -->
 ```sh
-./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[20]'
+./vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[20]'
 ```
 
 ```json
@@ -36,7 +36,7 @@ Try `[10]` to get 55. With `[21]`, the input exceeds `Count`, so the program ret
 Use `signature` in the file where you are writing the call. It reports the declaration, inputs, values available on each exit and suggested call syntax. Omit `--entry` to list the visible names.
 
 ```sh
-./surface/vive signature core/tests/integration/source_forms/logical_calls.vive --entry pair
+./vive signature core/tests/integration/source_forms/logical_calls.vive --entry pair
 ```
 
 In [this example](../core/tests/integration/source_forms/logical_calls.vive), `low, high = pair(x)` binds the results in their declared order. The explicit form `invoke pair(low, x, high) else refused` passes the places in frame order and branches to `refused` on failure. See [querying a file or package](BUILDING.md#inspect-a-call) for imports and generic procedures.

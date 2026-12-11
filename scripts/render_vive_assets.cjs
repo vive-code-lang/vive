@@ -36,9 +36,9 @@ async function main() {
     await page.emulateMedia({reducedMotion:'reduce'});
     const transcript=[];
     for(const command of [
-      ['./vive','--version'],
-      ['./vive','check','examples/prototype/kernel.vive'],
-      ['./vive','run','examples/prototype/kernel.vive','--input','10']
+      ['./vive','numeric','--version'],
+      ['./vive','numeric','check','examples/prototype/kernel.vive'],
+      ['./vive','numeric','run','examples/prototype/kernel.vive','--input','10']
     ]) {
       const result=spawnSync(command[0],command.slice(1),{cwd:root,encoding:'utf8'});
       if(result.status!==0)throw new Error(result.stderr || 'CLI command failed');
