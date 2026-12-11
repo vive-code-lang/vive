@@ -6,7 +6,9 @@ import Vive.C.Scalar.SignedShift
 /-! Word helpers declared in the worker's translation unit. -/
 namespace Vive.C.Scalar.WordHelper
 
+/-- Both helper families end in the decimal bit width. -/
 def Kind.parse? (name : String) : Option Kind := do
+  guard name.back.isDigit
   if let some w := SignedShift.width? name then return .shift w
   let (op,w) ← Packed.parse? name
   return .packed op w
