@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Iteration.Order
 
 namespace Vive.Compiler.Correspondence.Iteration
+open Core.IR.Arg (onRegister)
 open Core Reference Frame Frame.Order
 
 def RowPhase.holds (r : Range) (row : Row) (s : Slots) (cursor : Cursor) : RowPhase → Prop
