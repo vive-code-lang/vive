@@ -41,22 +41,15 @@ private def localGroup (dir : System.FilePath) (inlineRoots : List String) (with
 private def sharedProviders (units : List ExportNames) (checkName : String → Result Unit) :
     Result (List (String × Core.Native.Provider)) := do
   let frame := units.any (·.frameRuntime)
-  let mut known : Std.HashMap String Core.Native.Provider := {}
-  let mut ordered := #[]
-  for unit in units do
-    -- Another unit can introduce runtime.h or link its function definitions.
-    let inherited := frame && !unit.frameRuntime
-    if inherited then Core.Native.HostABI.checkSymbol unit.symbol true
-    for (name,params) in unit.providers do
-      checkName name
-      if inherited && params != .header && Core.Native.HostABI.runtimeSymbol name true then
-        throw s!"foreign C symbol '{name}' is reserved by the native runtime"
-      if let some prior := known[name]? then
-        unless prior == params do throw s!"foreign C symbol '{name}' has incompatible declarations across exports"
-      else
-        known := known.insert name params
-        ordered := ordered.push (name,params)
-  return ordered.toList
+  -- Another root can introduce runtime.h or link its function definitions.
+  if frame then
+    for unit in units do
+      unless unit.frameRuntime do Core.Native.HostABI.checkSymbol unit.symbol true
+  let check := fun name (shape : Core.Native.Provider) => do
+    checkName name
+    if frame && shape != .header && Core.Native.HostABI.runtimeSymbol name true then
+      throw s!"foreign C symbol '{name}' is reserved by the native runtime"
+  Core.Native.Provider.collect check (units.flatMap (·.providers)) "declarations across exports"
 
 /-- The external roots and all their providers share the library's C
     symbol namespace even when emitted into separate translation units. -/
