@@ -43,7 +43,10 @@ For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.v
 checks the two libraries together. When you supply several files, `roots`
 lists their canonical paths in command order and `entry` names the first one.
 The loader preserves each file’s private scope and includes each dependency
-once in `sources`.
+once in `sources`. If a requested import resolves to a different path, both
+queries also return `aliases` as ordered `[requested, selected]` path pairs.
+For example, a symlink can switch between two already loaded files without
+changing `sources`. Compare `aliases` as well when checking freshness.
 
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
@@ -56,8 +59,12 @@ the declaration module.
 
 ```sh
 lake build Vive.Core.Declarations
-lake env lean --run tools/declarations.lean examples/resource/cursor.vive
+VIVE_LIBRARY_ROOT=.. lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
+
+When invoking Lean directly from `core/`, set `VIVE_LIBRARY_ROOT` to the
+checkout root so the loader can find both `core/std` and `surface/std`.
+The Surface query commands supply the location automatically.
 
 For [file queries](../Vive/Core/Declarations/Projection.lean), import
 `Vive.Core.Declarations` in Lean. Use `fromFile path` for the public view
