@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Composition.Frames
 import ViveProofs.Arithmetic.Conversion.Model
 
 /-!
@@ -22,7 +21,6 @@ open Vive.Compiler.Correspondence.Lexical (Term Test)
 open Floating (word_exact)
 
 variable {vars : Vive.Compiler.Correspondence.Lexical.Inputs} {tbl : Table} {slots : Slots} {i : Nat}
-open FrameOccupancy.Composition (gather)
 
 private theorem get_join (a : Array (Option α)) (i : Nat) : a[i]! = a[i]?.join := by
   rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
@@ -42,10 +40,10 @@ theorem Model.move (h : Model vars tbl slots relation) (xs : List Nat) :
   | cons i _ ih => exact ih (h.clear i)
 
 theorem Model.gathered (h : Model vars tbl slots relation) (xs : List Nat) :
-    Model vars (CallSlots.gather tbl xs) (gather slots xs) relation := by
+    Model vars (CallSlots.gather tbl xs) (gatherArgs slots xs) relation := by
   rw [← CallSlots.gather_eq]
-  refine ⟨by simp [gather], fun j x hit => ?_⟩
-  simp only [Table.get, gather, List.getElem?_toArray, List.getElem?_map] at hit ⊢
+  refine ⟨by simp [gatherArgs], fun j x hit => ?_⟩
+  simp only [Table.get, gatherArgs, List.getElem?_toArray, List.getElem?_map] at hit ⊢
   cases at_ : xs[j]? with
   | none => simp [at_] at hit
   | some i =>
@@ -64,7 +62,7 @@ private theorem Model.extend (h : Model vars tbl slots relation) (extra : Slots)
     split at hit <;> contradiction
 
 theorem Model.child (h : Model vars tbl slots relation) (xs : List Nat) (q : CheckedProc) :
-    Model vars (entered tbl q xs) (entrySlots q (gather slots xs)) relation := by
+    Model vars (entered tbl q xs) (entrySlots q (gatherArgs slots xs)) relation := by
   unfold entered entrySlots
   apply (h.gathered xs).extend
   simp
@@ -92,10 +90,9 @@ theorem enter_call {q child : CheckedProc} {pc : Nat}
     (site : q.code[pc]? = some (.step (.call name ts xs []) y z)) (found : p.findProc? name = some child)
     (ordinary : child.decl.nativeLeaf.isNone) :
     Machine.advance p policy ⟨q,pc,slots⟩ stack m =
-      .ok (.next (Machine.frame child (gather slots xs)) (⟨⟨q,pc,moveArgs slots xs⟩,xs,[],y,z⟩ :: stack) m) := by
-  have prep : prepareCall slots xs [] = .ok (some (gather slots xs, [])) := rfl
+      .ok (.next (Machine.frame child (gatherArgs slots xs)) (⟨⟨q,pc,moveArgs slots xs⟩,xs,[],y,z⟩ :: stack) m) := by
   have local_ := Option.isNone_iff_eq_none.mp ordinary
-  simp only [Machine.advance, site, prep, Machine.findProc, found, local_,
+  simp only [Machine.advance, site, prepare_empty, Machine.findProc, found, local_,
     Option.isSome_none, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
 
 end ViveProofs.Arithmetic.Conversion
