@@ -199,10 +199,10 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
 }
 """)
     cli = [sys.executable, "-I", "-m", "vive"]
-    call = [source, "--entry", "choose", "--inputs", "[false,34,52]"]
+    call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
     assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
     program = work / "choice"
-    subprocess.run([*cli, "build", *call, "--output", program], check=True)
+    subprocess.run([*cli, "build", *call, "-o", program], check=True)
     assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
 
 
