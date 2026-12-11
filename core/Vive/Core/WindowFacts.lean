@@ -41,7 +41,8 @@ def Role.covered : Role → Role → Bool
 
 def Config.rebase (p : Config) (f : Facts) : Facts :=
   if Role.covered (role f (.reg p.base)) (role f (.reg p.count)) then
-    ⟨f.tags.mapIdx (fun j _ => if j = p.base then .base else if j = p.count then .count else .unknown),false⟩
+    let tags := Array.replicate f.tags.size Role.unknown
+    ⟨(tags.setIfInBounds p.count .count).setIfInBounds p.base .base,false⟩
   else empty p.slots
 
 inductive Expr where
@@ -75,6 +76,6 @@ def Action.apply (slots : Nat) (f : Facts) : Action → Facts
   | .reset => empty slots
   | .keep => f
   | .positive a => { f with positive := f.positive || role f a == .count }
-  | .write d e => { f with tags := f.tags.mapIdx fun j t => if j = d then e.infer f else t }
+  | .write d e => { f with tags := f.tags.setIfInBounds d (e.infer f) }
 
 end Vive.Core.Window

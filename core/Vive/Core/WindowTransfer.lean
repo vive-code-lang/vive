@@ -58,6 +58,13 @@ private theorem covered_sound {s t : Role} (a : s.holds b n len v) (c : t.holds 
     (fits : b + n ≤ len) (allowed : Role.covered s t = true) : v + w ≤ len := by
   cases s <;> cases t <;> simp_all [Role.covered,Role.holds] <;> omega
 
+private theorem updated {tags : Array Role} {tag : Role} (hit : (tags.setIfInBounds i tag)[j]? = some t) :
+    (j = i ∧ t = tag) ∨ (j ≠ i ∧ tags[j]? = some t) := by
+  by_cases same : j = i
+  · subst j
+    simp_all [Array.getElem?_setIfInBounds]
+  · simp_all [Ne.symm same]
+
 theorem Config.rebase_sound (p : Config) (valid : Valid f x) : Valid (p.rebase f) x := by
   obtain ⟨b,n,fit⟩ := valid
   unfold rebase
@@ -65,9 +72,13 @@ theorem Config.rebase_sound (p : Config) (valid : Valid f x) : Valid (p.rebase f
   · refine ⟨(x.word p.base).toNat,(x.word p.count).toNat,
       covered_sound (role_sound fit (.reg p.base)) (role_sound fit (.reg p.count)) fit.1 (by assumption),by simp,?_⟩
     intro j t hit
-    simp only [Array.getElem?_mapIdx] at hit
-    obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp hit
-    by_cases hb : j = p.base <;> by_cases hn : j = p.count <;> simp_all [Role.holds]
+    rcases updated hit with ⟨rfl,rfl⟩ | ⟨_,rest⟩
+    · rfl
+    rcases updated rest with ⟨rfl,rfl⟩ | ⟨_,rest⟩
+    · rfl
+    simp only [Array.getElem?_replicate] at rest
+    split at rest <;> cases rest
+    trivial
   · exact empty_sound
 
 def Expr.means (x : State) (w : UInt64) : Expr → Prop
@@ -184,12 +195,10 @@ theorem Action.apply_sound {a : Action} (valid : Valid f x) (effect : a.permits 
     obtain ⟨b,n,fit⟩ := valid
     refine ⟨b,n,same ▸ fit.1,fit.2.1,?_⟩
     intro j t hit
-    simp only [apply,Array.getElem?_mapIdx] at hit
-    obtain ⟨old,found,rfl⟩ := Option.map_eq_some'.mp hit
     rw [same]
-    by_cases h : j = d
-    · subst j
-      simpa using Expr.infer_sound fit written
-    · simpa [h,others _ h] using fit.2.2 found
+    rcases updated hit with ⟨rfl,rfl⟩ | ⟨away,found⟩
+    · exact Expr.infer_sound fit written
+    · rw [others _ away]
+      exact fit.2.2 found
 
 end Vive.Core.Window
