@@ -1,17 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallEffects
 import Vive.Core.Instantiation.ReachProof
+import Vive.Core.Instantiation.Diagnostic
 
 /-! Locate a diagnostic edge in the calling worker. Only edges on
     the selected diagnostic path need an instruction search. -/
 namespace Vive.Core.CallRestrictions.Hop
 
-private abbrev pick (h : Hop) := Instr.callPC? (h.worker.decl.params.zip h.caller.types) (· == h.child)
+private abbrev matchChild (h : Hop) (request : ProcInstance) (i : Nat) :=
+  if request == h.child then some i else none
 
-def pc (h : Hop) : Option Nat := h.worker.callPC? h.caller.types (· == h.child)
+private abbrev pick (h : Hop) := Instr.atCall? (h.worker.decl.params.zip h.caller.types) h.matchChild
+
+def pc (h : Hop) : Option Nat := h.worker.firstCall? h.caller.types h.matchChild
 
 private theorem pc_eq (h : Hop) : h.pc = (h.worker.filterMapReachable h.pick).toOption.bind List.head? := by
-  rw [pc,CheckedProc.callPC?,CheckedProc.firstReachable?_eq]
+  rw [pc,CheckedProc.firstCall?,CheckedProc.firstReachable?_eq]
   cases h.worker.filterMapReachable h.pick <;> rfl
 
 def Call (h : Hop) (i : Nat) :=
@@ -31,7 +35,7 @@ private theorem points {h : Hop} (flow : ProcFlow.ofCode h.worker.code = .ok f) 
   rw [ProcFlow.selectLive_iff flow]
   constructor
   · rintro ⟨k,_,live,read,sel⟩
-    unfold pick Instr.callPC? at sel
+    unfold pick Instr.atCall? matchChild at sel
     split at sel
     · split at sel
       · rename_i hit
@@ -40,7 +44,7 @@ private theorem points {h : Hop} (flow : ProcFlow.ofCode h.worker.code = .ok f) 
       cases sel
     cases sel
   · rintro ⟨n,ts,x,y,a,b,live,op,dest⟩
-    exact ⟨i,_,live,op,by simp [pick,Instr.callPC?,dest]⟩
+    exact ⟨i,_,live,op,by simp [pick,Instr.atCall?,matchChild,dest]⟩
 
 theorem located (h : Hop) (ok : h.worker.violation? policy native = .ok none)
     (called : h.worker.Invokes n ts) (dst : h.child = ProcInstance.ofCall n ts (h.worker.decl.params.zip h.caller.types)) :

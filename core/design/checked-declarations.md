@@ -873,6 +873,8 @@ checks the layout after substituting the caller's type arguments.
   diagnostic points to the call and names both concrete instances. In the
   [missing-policy example](../spec/examples/static-missing-policy.vive),
   `helper<Unbound>` needs a binding for `mix<Unbound>` at line 4.
+  If a generated split or range adapter needs the binding, the diagnostic
+  names the source method and points to its declaration.
 
 An `anchor` names the referent type that a scoped record needs. In the
 [position example](../bench/scoped-records/host-boundary.vive), `HostPosition`

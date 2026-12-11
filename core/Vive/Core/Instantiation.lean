@@ -1,4 +1,4 @@
-import Vive.Core.Instantiation.Callees
+import Vive.Core.Instantiation.Diagnostic
 import Vive.Core.TypeBindings
 import Vive.Core.TypeGrowth
 import Vive.Analysis.Reachable.Fold
@@ -40,15 +40,6 @@ abbrev Checked.instanceReader (p : Checked) : InstanceReader :=
   funext p
   simp only [Checked.instanceReader,indexedReader,Checked.proceduresByName_eq]
   rfl
-
-/-- On refusal, visit calls in the same PC order as `callSites`. Successful
-    instantiations need only the cached requests. -/
-def Checked.methodError (p : Checked) (q : CheckedProc) (types : List Ty) (why : String) : String :=
-  let pc := q.callPC? types fun request => !(p.selectMethod request).isOk
-  let row := pc.bind (q.decl.body[·]?)
-  let location := (row.map (·.location)).getD q.decl.location
-  let caller := ProcInstance.mk q.decl.sourceName types
-  s!"{location}: {why} in '{caller.spelling}'"
 
 /-- The selected direct callees of one concrete method instance. -/
 def Checked.methodCallees (p : Checked) (inst : ProcInstance) (find := p.findProc?) : Result (List ProcInstance) := do

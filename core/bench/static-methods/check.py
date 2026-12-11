@@ -225,6 +225,9 @@ end
         refused(tools, source, "no implementation for 'required<Free>'")
         refused(tools, CORE / "spec/examples/static-missing-policy.vive",
                 ":4: no implementation for 'mix<Unbound>' in 'helper<Unbound>'")
+        pair = (CORE / "bench/slice-chunks/mutable/pair-binding.vive").read_text()
+        source.write_text(pair.replace("bind visit_siblings<ExchangeState,word> firsts", ""))
+        refused(tools, source, "no implementation for 'visit_siblings<ExchangeState,word>'")
         source = temp / "outside.vive"
         ordering = os.path.relpath(CORE / "std/ordering.vive", temp)
         source.write_text(f"import {ordering}\nproc fabricate in tag:word out?:Ordering ok out err tag\n"
