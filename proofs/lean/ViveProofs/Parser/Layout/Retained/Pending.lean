@@ -51,33 +51,34 @@ theorem Registered.source (h : Registered unit file proc s) :
     change s.body = _ at body
     exact ⟨owner.declaration,installed.present,by rw [body]; exact installed.lookup,by simp [enclosing]⟩
 
-theorem registered (ok : frameSource schemas env unit file target types resolve = .ok (some (.framed s))) :
+theorem registered (ok : frameSource schemas env (FrameEntries.of unit) file target types resolve = .ok (some (.framed s))) :
     Registered unit file target.name s := by
   unfold frameSource at ok
-  obtain ⟨name,raw,parent,⟨decl,mem,hit⟩,made,related⟩ := choose_origin ok
-  dsimp only at hit
-  split at hit
-  · rename_i p proc_
-    obtain ⟨sig,declared,hit⟩ := bind_ok hit
-    split at hit
-    · rename_i body stored
-      cases hit
-      let src : Frame.Source := {
-        signature := p.frame,body,types,resolve,params := sig.params
-        inst := familyTypes sig target,declaration := decl,environment := env}
-      have valid : Raw unit src := by
-        refine ⟨⟨mem,stored,rfl,rfl,p,sig,proc_,declared,rfl,fun _ => rfl⟩,?_⟩
-        intro d h
-        cases Option.some.inj (proc_.symm.trans h)
-        rfl
-      have k : Bound src parent := bound made
-      have installed := install valid k
-      refine ⟨parent,installed,?_⟩
-      rw [bare_self (related.clean installed.plain)]
-      rcases related with ⟨resolved,same⟩ | helper
-      · exact .inl ⟨same,p,sig,by rw [k.decl]; exact proc_,declared,resolved⟩
-      · exact .inr helper
-    · cases hit
-  · cases hit
+  obtain ⟨name,raw,parent,⟨item,mem,hit⟩,made,related⟩ := choose_origin ok
+  obtain ⟨⟨sig,snapshot⟩,rfl,hit⟩ := bind_ok hit
+  cases hit
+  simp only [FrameEntries.of,Array.toList_filterMap,List.mem_filterMap] at mem
+  obtain ⟨decl,present,entry⟩ := mem
+  obtain ⟨p,proc_,entry⟩ := Option.bind_eq_some.mp entry
+  split at entry
+  · cases entry
+  · rename_i foundSig declared
+    obtain ⟨body,stored,entry⟩ := Option.bind_eq_some.mp entry
+    cases entry
+    let src : Frame.Source := {
+      signature := p.frame,body,types,resolve,params := sig.params,
+      inst := familyTypes sig target,declaration := decl,environment := env}
+    have valid : Raw unit src := by
+      refine ⟨⟨present,stored,rfl,rfl,p,sig,proc_,declared,rfl,fun _ => rfl⟩,?_⟩
+      intro d h
+      cases Option.some.inj (proc_.symm.trans h)
+      rfl
+    have k : Bound src parent := bound made
+    have installed := install valid k
+    refine ⟨parent,installed,?_⟩
+    rw [bare_self (related.clean installed.plain)]
+    rcases related with ⟨resolved,same⟩ | helper
+    · exact .inl ⟨same,p,sig,by rw [k.decl]; exact proc_,declared,resolved⟩
+    · exact .inr helper
 
 end ViveProofs.Parser.Layout.Retained

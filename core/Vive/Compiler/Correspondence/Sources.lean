@@ -142,7 +142,7 @@ def directSource (doc : LogicalSource.Document) (target : Proc)
       signature := p.frame,body := {tokens},params := sig.params
       expansion := captured.expansion
       declaration := d,types := captured.names.types,environment := {env with shapes},imports,resolve}
-    return some (sig.name,source)
+    return (sig.name,source)
   if let some body := selected then return some body
   if blocks.values.isEmpty then return none
   let bodies ← Surface.mapFramedValues file unit.declarations blocks.values env.calls
@@ -216,7 +216,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     let imports := files.frameImports.getD file {}
     let env := (Source.FrameInterface.ofModule unit.unit).map imports.includeProvider
     let values := Thunk.mk fun _ => mixedSources files names file
-    (unit,env,values)
+    (FrameEntries.of unit,env,values)
   let docs := indexDocuments files.texts fun file text =>
     let prepared := files.preparedFrames.getD file {}
     if prepared.headers.isEmpty && !Source.hasEmbedded text then none else
@@ -234,8 +234,8 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       if let some doc := pending[origin]? then
-        let (unit,env,module) := doc.get
-        if let some source ← frameSource layouts (← env) unit origin target scope.types resolve then return some source
+        let (entries,env,module) := doc.get
+        if let some source ← frameSource layouts (← env) entries origin target scope.types resolve then return some source
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
       let some doc := docs[origin]?.bind Thunk.get | return none
@@ -266,6 +266,7 @@ structure PackageSources where
   admitted : Package.Admitted
   children : Thunk (Result Slices.Index)
   documents : Std.HashMap String (Thunk LogicalSource.Document)
+  frames : List (String × Thunk FrameEntries)
 
 def packageSource (layouts : Thunk (Result Layouts)) (unit : PackageSources) (q : CheckedProc)
     (target : Proc) (resolve : String → Option String) : Result (Option Authored) := do
@@ -282,15 +283,13 @@ def packageSource (layouts : Thunk (Result Layouts)) (unit : PackageSources) (q 
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
   let values := valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
   if let some c := values.lookup target.name then return some (.value c)
-  for file in index.units do
-    let some unit := file.framed | continue
-    let some info := a.sources.infos.find? (·.disk == file.disk) | continue
+  unit.frames.findSomeM? fun (disk,frames) => do
+    let some info := a.sources.infos.find? (·.disk == disk) | return none
     let ctx ← info.names a.sources.scope
-    if q.decl.origin != ctx.owner.package ++ "/" ++ file.disk then continue
-    let ctx := {ctx with privateNames := a.sources.privateNames.getD file.disk {}}
-    let some definition ← frameSource layouts env unit q.decl.origin target ctx.typeNames (inModule ctx) | missing
+    if q.decl.origin != ctx.owner.package ++ "/" ++ disk then return none
+    let ctx := {ctx with privateNames := a.sources.privateNames.getD disk {}}
+    let some definition ← frameSource layouts env frames.get q.decl.origin target ctx.typeNames (inModule ctx) | missing
     return some definition
-  return none
 
 private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
   let some (identity,deps) := a.sliceImports? | return {}
@@ -301,7 +300,9 @@ private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
 def PackageSources.of (layouts : Thunk (Result Layouts)) (a : Package.Admitted) : PackageSources :=
   let docs := indexDocuments a.sources.direct.toList fun file =>
     LogicalSource.prepare layouts (a.sources.lexical.getD file {}) file
-  ⟨a,Thunk.mk fun _ => packageSlices a,docs⟩
+  let frames := a.sources.index?.elim [] fun index => index.units.toList.filterMap fun file =>
+    file.framed.map fun unit => (file.disk, Thunk.mk fun _ => FrameEntries.of unit)
+  ⟨a,Thunk.mk fun _ => packageSlices a,docs,frames⟩
 
 def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=

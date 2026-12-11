@@ -65,28 +65,40 @@ where
 /-- Prefer a directly named frame to its generated workers. Rebuild
     enclosing frames only when the direct scan has no match. -/
 def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (target : Proc) (entries : Array α)
-    (read : α → Result (Option (String × Frame.Source))) : Result (Option Authored) := do
-  let mut scopes := []
-  for item in entries do
-    let some (name,source) ← read item | continue
-    if source.resolve name == some target.name then return some (.framed (← bindLayouts layouts file source))
-    if mayLift target source then scopes := source :: scopes
-  scopes.findSomeM? fun s => do lifted file target (← bindLayouts layouts file s)
+    (read : α → Result (String × Frame.Source)) : Result (Option Authored) := do
+  let direct ← entries.findSomeM? fun item => do
+    let (name,s) ← read item
+    return if s.resolve name == some target.name then some s else none
+  if let some s := direct then return some (.framed (← bindLayouts layouts file s))
+  entries.findSomeRevM? fun item => do
+    let (_,s) ← read item
+    unless mayLift target s do return none
+    lifted file target (← bindLayouts layouts file s)
 
 def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
   if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
   else []
 
-def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (unit : Surface.Frame.Pending)
+/-- Keep the declarations with bodies in source order, including any
+    name error at its original position. A later error cannot mask an
+    earlier match. The resolver still belongs to the requesting worker. -/
+abbrev FrameEntries := Array (Result (ProcedureName × Frame.Source))
+
+def FrameEntries.of (unit : Surface.Frame.Pending) : FrameEntries :=
+  unit.unit.declarations.filterMap fun d => do
+    let f ← d.procedure
+    match declaredProc f.name with
+    | .error e => return .error e
+    | .ok sig =>
+      let body ← unit.bodies[(d.header.number,d.header.column)]?
+      return .ok (sig,{signature := f.frame,body,params := sig.params,declaration := d})
+
+def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (frames : FrameEntries)
     (file : String) (target : Proc) (types : Surface.Frame.TypeNames) (resolve : String → Option String) :
     Result (Option Authored) :=
-  chooseFrame layouts file target unit.unit.declarations fun d => do
-    let some f := d.procedure | return none
-    let sig ← declaredProc f.name
-    let some body := unit.bodies[(d.header.number,d.header.column)]? | return none
-    return some (sig.name,{
-      signature := f.frame,body,types,resolve,params := sig.params
-      inst := familyTypes sig target,declaration := d,environment})
+  chooseFrame layouts file target frames fun frame => do
+    let (sig,source) ← frame
+    return (sig.name,{source with environment,types,resolve,inst := familyTypes sig target})
 
 namespace LogicalSource
 
