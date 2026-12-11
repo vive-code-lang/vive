@@ -118,7 +118,7 @@ private def loopCalls (p : CheckedProc) : Array String := Id.run do
   let mut hot := #[]
   for h : pc in [:p.code.size] do
     if let .step (.call n ..) .. := p.code[pc] then
-      if info.directOwners[pc]! < info.regions.size then hot := hot.push n
+      if (info.owner? pc).isSome then hot := hot.push n
   return hot
 
 private def knownWord? (p : CheckedProc) (pc : Nat) : Arg → Option Nat

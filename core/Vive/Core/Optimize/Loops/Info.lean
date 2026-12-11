@@ -54,17 +54,21 @@ def Info.ranks (info : Info p) : Array Nat :=
 /-- Index of each site's innermost natural loop, or the region count outside loops. -/
 @[inline] def Info.directOwners (info : Info p) := info.innermost
 
+/-- Return the innermost natural loop at an original instruction. -/
+@[inline] def Info.owner? (info : Info p) (pc : Nat) : Option Region :=
+  info.innermost[pc]?.bind (info.regions[·]?)
+
 /-- A natural loop owns its own header. Look it up without walking
     unrelated loops or materializing any member lists. -/
 def Info.atHeader? (info : Info p) (pc : Nat) : Option Region := do
-  let region ← info.innermost[pc]?.bind (info.regions[·]?)
+  let region ← info.owner? pc
   guard (region.header == pc)
   return region
 
 /-- Coverage of a site-local candidate in a natural loop, a residual cyclic
     component or a single acyclic instruction. -/
 def Info.membersAt (info : Info p) (pc : Nat) : Array Nat :=
-  match info.innermost[pc]?.bind (info.regions[·]?) with
+  match info.owner? pc with
   | some r => r.members
   | none => (info.irreducible.find? (·.binSearchContains pc (· < ·))).getD #[pc]
 

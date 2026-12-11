@@ -67,7 +67,7 @@ structure Emitter extends Optimizer.Workers.Frame, Module where
       let .step (.bin op _ a b) .. := proc.code[pc] | continue
       let fits := fun x => (storedWords.upper? pc x).any (· < UInt32.size)
       unless LowWord.bitwise32 fits op a b do continue
-      let some loop := loops.info.directOwners[pc]?.bind (loops.info.regions[·]?) | continue
+      let some loop := loops.info.owner? pc | continue
       for operand in [a,b] do
         let .reg i := operand | continue
         match proc.graph.valueAt? pc i with
