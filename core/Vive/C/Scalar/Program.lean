@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Execution
+import Vive.C.Scalar.Invocation
 import Vive.C.Scalar.Definitions
 
 /-! Small-step execution of the actual scalar C function definitions
