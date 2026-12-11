@@ -24,10 +24,10 @@ private theorem drop_one (h : text.toList = c :: cs) : (text : String).drop 1 = 
   rw [String.drop, at_.drop_one]
   exact window
 
-private theorem opens (text : String) : text.startsWith "`" ↔ text.toList.head? = some '`' := by
-  rw [Text.startsWith_iff]
-  change (∃ cs, text.toList = '`' :: cs) ↔ _
-  cases text.toList <;> simp
+private theorem opens (text : String) : (text.front == '`') ↔ text.toList.head? = some '`' := by
+  have head : text.front = text.toList.head?.getD default := (Text.Suffix.start text).get
+  rw [head]
+  cases text.toList <;> simp [beq_iff_eq]
 
 theorem symbol_eq (t : Token) : (Frame.symbolText t).toList = spelling t := by
   unfold Frame.symbolText spelling
