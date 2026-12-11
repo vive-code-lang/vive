@@ -98,6 +98,13 @@ other use. The checked slots keep their separate ownership histories.
 
 A successful four-byte read establishes that a two-byte read at the same offset fits the same descriptor. A subsequent call may write the index or replace that descriptor. The [address analysis](Vive/Core/Optimize/Elision/Flow.lean) tracks whether that fact survives each call exit. [Load forwarding](Vive/Core/Optimize/Access.lean) also tracks writes to the payload and the slot holding the saved value. The [difference planner](Vive/Core/Difference/Plan.lean) answers questions of the form `offset + width ≤ length` at the instruction that needs the answer. When it exhausts its analysis budget, the access keeps its check. The [optimizer guide](tools/optimizer.md) shows how to inspect decisions. The [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md) measures the cost of producing plans separately from native execution.
 
+In the [histogram example](bench/optimizer/call-effects/histogram.vive),
+`walk` saves `links[cursor]` before `bump` updates `bins`. The helper
+receives only scalars and exclusive owners, so the optimizer discards
+saved cells that depend on any of those arguments. The link table, cursor
+and saved word stay with the caller, so `walk` reuses the word. A possible
+write through an alias or an external effect discards all saved cells.
+
 ### Loop planning and lowering
 
 The [loop planner](Vive/Core/Optimize/Loops/Plan.lean) identifies a header and its backedges, derives bounds from the loop parameters, and checks which effects can be reordered. Reordering stores can change the bytes a caller sees if a later iteration refuses. A plan must preserve that visible prefix. If an entry guard fails, execution starts with the scalar body. If a speculative group fails validation, execution resumes at its first uncommitted iteration. The [loop guide](design/loop-optimizer.md) explains how to inspect the selected plan for an export and the alternatives it rejected.

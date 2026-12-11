@@ -24,8 +24,13 @@ private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPl
       if slots[s]!.ty != .owner then .unknown else if ok then .store s i a else .unchanged
     | .call name _ args _ =>
       let e := cursor.get.onOp op (if ok then .success else .refusal)
-      if e.external || e.writes != 0 then .unknown else
+      if e.external then .unknown
+      else if e.writes == 0 then
         frame ((inputs.writes name args).filter fun i => slots[i]!.ty.isScalar || e.descriptors.testBit i)
+      -- With only scalars and exclusive owners, a payload write cannot
+      -- reach an owner left in the caller. Forget every actual on this edge.
+      else if args.all (fun i => slots[i]!.ty.isScalar || slots[i]!.ty == .owner) then frame args
+      else .unknown
     | .bank _ | .move .. | .object (.write ..) | .byteStore .. | .copyFromSlice .. => .unknown
     | .set d _ | .countZeros _ d _ | .bin _ d .. | .clear d | .alloc d _ | .fromWords d _
     | .openSpan d .. | .openSlice d .. | .octetFind d .. | .reserve d _ | .shrinkTo d _
