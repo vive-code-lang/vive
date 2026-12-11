@@ -16,6 +16,9 @@ ROOT = CORE.parent
 INTEGRATION = CORE / 'tests/integration'
 UNITS = CORE / 'tests/unit'
 
+sys.path.insert(0, str(ROOT))
+from scripts.lean_tools import module_name
+
 
 @dataclass(frozen=True)
 class Check:
@@ -35,9 +38,7 @@ def unit(name):
 
 
 def imports(path):
-    parts = (INTEGRATION / path).relative_to(CORE).with_suffix('').parts
-    module = '.'.join(p if p.isidentifier() else f'«{p}»' for p in parts)
-    return f'+{module}:deps'
+    return f'+{module_name((INTEGRATION / path).relative_to(CORE))}:deps'
 
 
 def lean(path, *args, run=True):

@@ -8,6 +8,11 @@ import subprocess
 import tempfile
 
 
+def module_name(path):
+    """Spell a Lean source path relative to its module root as a Lake module name."""
+    return '.'.join(p if p.isidentifier() else f'«{p}»' for p in path.with_suffix('').parts)
+
+
 def lake_for(project, requested):
     """Find the selected Lake, or the pinned toolchain cached by the main checkout."""
     lake = requested or os.environ.get('VIVE_BENCH_LAKE') or shutil.which('lake')

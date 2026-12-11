@@ -32,12 +32,13 @@ def edited_modules():
 def lake_target(target):
     if not target.endswith('.lean'):
         return target
+    from scripts.lean_tools import module_name
     path = (ROOT / target).resolve()
     if path.is_relative_to(PROOFS):
         base = PROOFS
     else:
         base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
-    return '+' + '.'.join(path.relative_to(base).with_suffix('').parts)
+    return '+' + module_name(path.relative_to(base))
 
 
 def surface_target(name):

@@ -59,6 +59,8 @@ The [Lean specification](../proofs/lean/README.md) imports the Core compiler wit
 
 From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules under `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`, including their imports. To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
 
+You can also build a registered Lean client by path, including names with hyphens. For example, `./dev build core/examples/check-service.lean` builds the [service example](../core/examples/check-service.lean). Use `./dev check formal --test core/examples/check-service.lean` to replay it even when the build is up to date.
+
 Select an executable with `./dev build nativeC` or `./dev build surfaceCompiler`. Use `./dev build` for the [default tools](../dev), or go straight to `./dev check` with the suites that exercise the change. The driver builds their prerequisites in the same Lake cache. Pass `./dev --lake /path/to/lake` before the subcommand to select a toolchain explicitly.
 
 For a rebuild-time investigation, the [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a disposable copy of a selected Git revision. It measures elapsed time through the edited module and through its downstream tools. With the pinned Lake on `PATH`, run `python3 benchmarks/studies/core/lean_rebuild.py HEAD --cases call ssa`.
