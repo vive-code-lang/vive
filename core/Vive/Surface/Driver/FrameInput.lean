@@ -2,6 +2,8 @@
 import Vive.Compiler.Load
 import Vive.Surface.Authoring.Graph
 import Vive.Surface.Program
+import Vive.Surface.Driver.Origins
+import Vive.Source.Signature.Render
 
 namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
@@ -11,6 +13,7 @@ structure Input where
   root : Source.Module
   files : Source.Files
   checked : Core.Checked
+  physical : Thunk Source.Module
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
 def capture (path : FilePath) (text : String) (r : Json) : IO Source.Files := do
@@ -23,12 +26,30 @@ def capture (path : FilePath) (text : String) (r : Json) : IO Source.Files := do
       unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
   Source.load entry supplied
 
+/-- The physical reader has no logical argument modes for inferring loans.
+    Use the admitted generic declarations before specialization. -/
+private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Source.Module :=
+  let args := Std.HashMap.ofList (procs.map fun p => (p.name,p.args))
+  let declarations := root.declarations.map fun d => Id.run do
+    let some p := d.procedure | return d
+    if p.frame.logical.isNone then return d
+    let some slots := args[Source.Targets.name p.name]? | return d
+    let inferred := inferredLoanTypes p.frame slots
+    if inferred.isEmpty then return d
+    let spellings := Std.HashMap.ofList (inferred.map fun (f,t) =>
+      (f.render, ({f with type := some t} : Source.Formal).render))
+    let words := d.header.words.map fun word => spellings.getD word word
+    return {d with header := {d.header with content := .text words}}
+  {root with declarations}
+
 def load (path : FilePath) (text : String) (r : Json) : IO Input := do
   let files ← capture path text r
   let modules ← IO.ofExcept files.modules
-  let checked ← IO.ofExcept (Compiler.check modules)
+  let program := (← IO.ofExcept (Frontend.declarations modules)).program
+  let checked ← IO.ofExcept (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨← IO.ofExcept (Frame.moduleName path.toString text),root,files,checked⟩
+  return ⟨← IO.ofExcept (Frame.moduleName path.toString text),root,files,checked,
+    Thunk.mk (fun _ => physicalModule root program.procs)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
     associate the checked text with a different destination. -/

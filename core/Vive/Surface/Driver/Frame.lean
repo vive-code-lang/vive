@@ -58,6 +58,7 @@ private def relocated (i : Input) (out : FilePath) : Array Source.Declaration :=
     relocated output, imports continue to resolve to the same physical files. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
     (bound : Option (Array UInt64) := none) : Except String Export.Product := do
+  let i := {i with root := i.physical.get}
   let root ← entryDecl i name
   let alias := alias.getD name
   if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
@@ -109,7 +110,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
     let rows ← entries.mapIdxM fun idx n => do
       let alias := if bundled then some s!"bundle_entry_{idx}" else none
       let p ← IO.ofExcept <| if let some target := alias then do
-        let d ← entryDecl i n
+        let d ← entryDecl {i with root := i.physical.get} n
         let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
         let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
         if i.root.declarations.any (·.procedure.any (·.name == target)) then

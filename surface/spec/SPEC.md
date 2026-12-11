@@ -164,7 +164,9 @@ that omit it when those callers are rebuilt.
 
 A private logical procedure can start with `private` and its name. For instance, `private identity n => n` declares the same procedure as `private fn identity n => n`. Use the explicit `fn` if the name starts with a declaration keyword such as `table`, or with a quoted token. The same rule applies in braced modules.
 
-A logical procedure can publish one value without giving its destination a name. `fn identity n => n` uses the module’s `places:` default as the result type. An indented body can follow `=>` on the next line. A colon after parenthesized inputs specifies the result type, as in `fn identity(n:word): word` or `fn empty(): Row`. The form `-> :Type` also works with bare inputs. Both typed forms accept an indented body or an expression introduced by `=`. An unannotated `-> Row` always names a place, even if `Row` is a visible type. An explicit refusal clause can follow the result type. An expression call receives the value normally. A frame call supplies its destination by position, as in `if try identity(.., answer)`. The destination is vacant on entry and becomes live on success.
+A logical procedure can return one anonymous value. Write `fn identity n:word -> word = n`, or use `fn identity n => n` when `places: word` supplies the type. An indented body can follow either header. An explicit refusal clause can follow a written result type. An expression call receives the value. A frame call supplies its destination by position, as in `if try identity(.., answer)`. That destination is vacant on entry and live only on success.
+
+For a single bare name after `->`, a parameter or named place default takes precedence. Otherwise a builtin type such as `word` or a name starting with an uppercase letter such as `Row` denotes an anonymous result type. Other bare names denote output places. A compound type such as `Box<T>`, `u8[]` or `&Row@src` is anonymous. A list of outputs always names places. Write `-> :Type` or, after parenthesized inputs, `): Type` to force a type, including a lowercase alias. Write `-> bytes:word` to keep an output named `bytes` whose type is `word`. These distinctions apply before nominal type resolution. [Pixel encoder](../../core/examples/byte_pixels.vive)
 
 With several named results, the last outermost line may supply the
 values in order. A comma after the first expression begins a tuple.
@@ -2824,8 +2826,13 @@ parenthesized-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-
 procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
 grouped-signature = procedure-inputs, [ logical-exits ]
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
-logical-exits = "->", ( ":", frame-word | named-outputs ), [ logical-refusal ]
+(* A single bare name denotes a declared place first, then a builtin
+   or capitalized type, otherwise a named output. A leading colon forces a type. *)
+logical-exits = "->", ( logical-result-type | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
+logical-result-type = ":", frame-word
+                    | [ "&" ], ( place-path | family-name ), [ frame-type-arguments ],
+                      { "[", [ dimension ], "]" }, [ "@", place-path, { "|", place-path } ] ;
 named-outputs = logical-output, { [ "," ], logical-output }
               | required-output, { required-output }, logical-output, "=", signed-integer ;
 required-output = logical-output, "," | output-names, ":", plain-frame-word ;

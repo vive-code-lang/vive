@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
 import Vive.Source.Targets
+import Vive.Identifier.Fresh
+import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Export.Retained
 import Vive.Surface.Export.Symbols
 import Vive.Surface.Export.Estimate
@@ -44,19 +47,34 @@ structure Product where
 
 def nameOf (d : Declaration) := d.procedure.get!.name
 def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
+
+/-- The unnamed result uses a compiler-only place in memory. Give it a
+    fresh physical name in the header and every instruction of the text. -/
+private def renderWords (d : Declaration) : List String → String := Id.run do
+  let plain := String.intercalate " "
+  let some proc := d.procedure | return plain
+  unless proc.frame.ok.fields.contains Frame.anonymousResult do return plain
+  let locals := (leadingLocals d.body 0 []).1
+  let occupied := Std.HashSet.ofList (slotNames proc.frame locals)
+  let result := Identifier.fresh occupied.inner '_' "result"
+  return fun ws => plain (ws.map fun w =>
+    (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString))
+
 def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
   for d in declarations do
-    text := text.push (String.intercalate " " d.header.words)
+    let words := renderWords d
+    text := text.push (words d.header.words)
     for ln in d.body do
       let (mark,op) := Source.statement ln.words
       let indent := if mark.isSome then "" else "  "
-      text := text.push (indent ++ String.intercalate " " ln.words)
+      text := text.push (indent ++ words ln.words)
       if !op.isEmpty && op.head? != some "locals" then
         let row := [("core_line",Lean.toJson text.size),("line",Lean.toJson ln.number),("column",Lean.toJson ln.column)]
         mapping := mapping.push (Lean.Json.mkObj (row ++ (if sourceFiles then ln.file.toList else []).map fun f => ("source",Lean.toJson f)))
-    if !d.body.isEmpty || ["proc","frame","table","asm"].contains (d.words.headD "") then
+    let kind := d.words.headD ""
+    if ["proc","frame","table","asm"].contains kind || (kind != "static" && !d.body.isEmpty) then
       text := text.push "end"
   return ⟨entry,declarations,String.intercalate "\n" (text.push "").toList,mapping,selection⟩
 
@@ -180,7 +198,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
   unless incoming.length == args.size do error "S_INPUT" s!"entry needs {incoming.length} input values"
-  let frame ← Signature.parse ["in","result?:word","ok","=","result","err","="]
+  let signature := Signature.words ["result?:word"] ["=","result"] ["="]
+  let frame ← Signature.parse signature
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]
   if !names.isEmpty then body := body.push {site with content := "locals" :: names.toList.map (· ++ ":word")}
@@ -191,7 +210,7 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   body := body.push {site with content := ["return","ok"]}
   body := body.push {site with content := ["refused:","return","err"]}
   return {
-    header := {site with content := ["proc","main","in","result?:word","ok","=","result","err","="]}
+    header := {site with content := ["proc","main"] ++ signature}
     body
     procedure := some ⟨"main",frame,false⟩ }
 
