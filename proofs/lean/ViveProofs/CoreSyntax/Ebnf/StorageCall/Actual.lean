@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Arguments
-import Vive.Core.Check.OperandTypes
-import ViveProofs.CoreSyntax.SystemOp.Scope
+import ViveProofs.CoreSyntax.Ebnf.StorageCall.Slots
 import ViveProofs.CoreSyntax.Ebnf.StorageCall.Window
 
 /-! Exact successful outcomes of the typed call-argument reader.
@@ -9,7 +8,7 @@ import ViveProofs.CoreSyntax.Ebnf.StorageCall.Window
     same owner index, its argument position and both checked bounds. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc CallWindow Result)
-open Vive.Core.Check (OperandScope slotIndex slotAt indexedSlot wordArg typedSlot typedSlot_iff)
+open Vive.Core.Check (OperandScope slotIndex slotAt indexedSlot)
 open Vive.Core.Result (bind_ok)
 
 namespace Window
@@ -17,24 +16,13 @@ namespace Window
 private theorem slot (d : Proc) (i : Nat) :
     (OperandScope.ofProc d).slot i = slotAt d i := indexedSlot d i
 
-private theorem typed :
-    (OperandScope.ofProc d).typed w ty = .ok i ↔ typedSlot d w ty = .ok i := by
-  rw [SystemOp.typed_iff,SystemOp.Typed,SystemOp.Place,OperandScope.index_iff,slot,typedSlot_iff]
-
-private theorem word_iff :
-    (OperandScope.ofProc d).word w = .ok a ↔ wordArg d w = .ok a := by
-  simp only [OperandScope.word,wordArg,Header.bind_iff]
-  cases e : Vive.Core.wordLiteral? w with
-  | error msg => simp
-  | ok x => cases x <;> simp only [Except.ok.injEq,exists_eq_left',pure_bind,Header.bind_iff,typed]
-
 def Suitable (d : Proc) (i : Nat) :=
   let ty := (slotAt d i).ty
   ty.isWindow || ty.sliceElement?.isSome
 
 def Resolved (d : Proc) (w : Window) (position index : Nat) (view : CallWindow) :=
   slotIndex d w.owner = .ok index ∧ Suitable d index ∧ view.position = position ∧
-    wordArg d w.start = .ok view.start ∧ wordArg d w.count = .ok view.count
+    Bound d w.start view.start ∧ Bound d w.count view.count
 
 private def admit (d : Proc) (pos : Nat) (w : Window) : Result (Nat × Option CallWindow) := do
   let i ← (OperandScope.ofProc d).index w.owner
@@ -51,10 +39,10 @@ private theorem admit_iff : admit d pos w = .ok (i,view) ↔ ∃ v, view = some 
       obtain ⟨a,ha,rest⟩ := bind_ok rest
       obtain ⟨b,hb,rest⟩ := bind_ok rest
       cases rest
-      exact ⟨_,rfl,(OperandScope.index_iff ..).mp own,ty,rfl,word_iff.mp ha,word_iff.mp hb⟩
+      exact ⟨_,rfl,(OperandScope.index_iff ..).mp own,ty,rfl,bound_iff.mp ha,bound_iff.mp hb⟩
     · simp [ty] at rest; cases rest
   · rintro ⟨⟨p,a,b⟩,rfl,owner,ty,rfl,start,count⟩
-    simp [admit,(OperandScope.index_iff ..).mpr owner,ty,word_iff.mpr start,word_iff.mpr count,bind,Except.bind,pure,Except.pure]
+    simp [admit,(OperandScope.index_iff ..).mpr owner,ty,bound_iff.mpr start,bound_iff.mpr count,bind,Except.bind,pure,Except.pure]
 
 private theorem factor (d : Proc) (word : String) (pos : Nat) :
     (OperandScope.ofProc d).callActual word pos = if !word.contains '[' then (do return (←(OperandScope.ofProc d).index word,none))
