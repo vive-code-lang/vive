@@ -2,6 +2,7 @@
 import Vive.Identifier.Distinct
 import Vive.Core.DeferredIndex
 import Vive.Core.Typing.Objects
+import Vive.Core.IR.Object.Selection
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
 import Vive.Core.Check.CallTyping.Windows
