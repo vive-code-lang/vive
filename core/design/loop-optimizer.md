@@ -1132,7 +1132,7 @@ Read `facts.effects.during` for everything observed during an iteration, includi
 
 ## Which schedules share an implementation
 
-Look up an offer's `kind` in the [recipe definitions](../Vive/Core/Optimize/Loops/Implementation.lean). Related schedules reuse analyses while making different demands on the same source loop.
+The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds used in reports and saved profiles. The [recipe definitions](../Vive/Core/Optimize/Loops/Implementation.lean) map each schedule to its `kind`.
 
 | Report names | Why the alternatives differ |
 | --- | --- |
