@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from surface.tools.json_wire import encode
-from surface.tools.authored_source import Graph, Module
+from surface.tools.authored_source import Graph, Module, SourceLines
 from surface.tools.native_frontend import Diagnostic, request
 from surface.tools.source_file import NotRegularFile, open_regular
 
@@ -71,29 +71,17 @@ def read_source(path):
 def body_span(source, entry, *, experimental_failure_scopes=False):
     outline = request('authoring-parse', path='', source=source,
                       experimental_failure_scopes=experimental_failure_scopes)
-    return parsed_body_span(source, Module.from_outline(None, source, outline).functions, entry)
+    return parsed_body_span(Module.from_outline(None, source, outline), entry)
 
 
-def parsed_body_span(source, functions, entry, *, selection_error=None):
-    fn = functions.get(entry)
+def parsed_body_span(root, entry):
+    fn = root.functions.get(entry)
     if fn is None:
-        raise EditError('E_ENTRY', selection_error or 'function does not exist')
+        raise EditError('E_ENTRY', f'{entry} is not a function in the entry file')
     if fn.body_span is None:
         raise EditError('E_ENTRY', f'{entry} has no brace-delimited body. '
                         f'For a framed procedure, use ./dev edit inspect FILE {entry}')
-    return SourceLines(source).offsets(fn.body_span)
-
-
-class SourceLines:
-    """Convert inclusive parser token positions to half-open authored-source ranges."""
-
-    def __init__(self, source):
-        self.starts = [0, *[i + 1 for i, char in enumerate(source) if char == '\n']]
-
-    def offsets(self, span):
-        first, last = span
-        return (self.starts[first.line - 1] + first.column - 1,
-                self.starts[last.line - 1] + last.column)
+    return SourceLines(root.text).offsets(fn.body_span)
 
 
 @contextmanager
@@ -198,7 +186,7 @@ class BodySource:
         self.graph, self.root = source_graph(self.path, self.data)
 
     def span(self, entry):
-        return parsed_body_span(self.root.text, self.root.functions, entry)
+        return parsed_body_span(self.root, entry)
 
     def propose(self, replacement, span):
         source = replacement.splice(self.root.text, *span)

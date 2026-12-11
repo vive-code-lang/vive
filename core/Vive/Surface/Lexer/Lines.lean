@@ -6,7 +6,7 @@ import Vive.Surface.Lexer
     inside a maximal lexical span belongs to its enclosing comment. -/
 namespace Vive.Surface.Lexer
 
-def opensBlock (source : String) (pos : Nat) := byteAt source pos == ascii '/' && byteAt source (pos+1) == ascii '*'
+@[inline] def opensBlock (source : String) (pos : Nat) := byteAt source pos == ascii '/' && byteAt source (pos+1) == ascii '*'
 
 /-- Find an opener in a byte range before starting a token scan. -/
 def mayOpenBlock (source : String) (pos stop : Nat) : Bool :=

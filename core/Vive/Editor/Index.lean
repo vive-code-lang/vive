@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.LanguageFeatures
 import Vive.Editor.Document
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Syntax
+import Vive.Surface.Frame.CallScope.Views
 
 namespace Vive.Editor
 
@@ -11,6 +12,8 @@ open Surface (Token)
 
 structure Symbol where
   name : String
+  /-- The procedure key before a local spelling abbreviates it. -/
+  target : String := name
   kind : SymbolKind
   location : Option Location := none
   range : Range := (location.map (·.range)).getD default
@@ -26,6 +29,7 @@ def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : Str
   d.symbolAt t.text (t,t) kind detail
 
 abbrev Symbols := Std.HashMap String Symbol
+abbrev SymbolLookup := String → Option Symbol
 
 structure Binding where
   symbol : Symbol
@@ -55,10 +59,16 @@ def contains (r : Range) (p : Position) : Bool := r.start ≤ p && p < r.end
 def Index.scope (i : Index) (p : Position) : Symbols :=
   i.locals.foldl (fun visible b => if contains b.scope p then visible.insert b.symbol.name b.symbol else visible) i.globals
 
-def Index.lookup? (i : Index) (visible : Symbols) (name : String) : Option Symbol := do
-  if let some s := visible[name]? then return s
+/-- A cursor query needs only one name. Search the latest binding first,
+    without copying the full completion table for each occurrence. -/
+def Index.visible? (i : Index) (p : Position) (name : String) : Option Symbol :=
+  let b := i.locals.findRev? fun b => b.symbol.name == name && contains b.scope p
+  b.map (·.symbol) <|> i.globals[name]?
+
+def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
+  if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
-  let mut s ← visible[base]?
+  let mut s ← visible base
   for f in fields do s ← (← i.fields[s.typeName]?)[f]?
   return s
 
@@ -90,9 +100,9 @@ private def Document.receiver? (doc : Document) (dot : Position) : Option Surfac
       return e
   none
 
-private def Index.declared? (i : Index) (names : Symbols) : Surface.Expr → Option Core.Ty
+private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr → Option Core.Ty
   | .name t => do
-    let s ← names[t.text]?
+    let s ← names t.text
     guard (s.kind == .variable)
     i.calls.storageType? s.typeName
   | .propagate _ e => i.declared? names e
@@ -105,22 +115,49 @@ private def Index.declared? (i : Index) (names : Symbols) : Surface.Expr → Opt
 
 /-- A dotted suffix following a cut or call has an empty leading component.
     Supply its receiver only for this lookup, preserving lexical bindings. -/
-def Index.memberScope (i : Index) (doc : Document) (names : Symbols) (name : String) (start : Position) : Symbols := Id.run do
+def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name : String) (start : Position) : SymbolLookup := Id.run do
   unless name.startsWith "." do return names
   let some e := doc.receiver? start | return names
   let declared := i.declared? names
   let view := Id.run (i.calls.byteReceiver? (fun v => pure (declared v)) e)
   let some ty := view.map Prod.snd <|> declared e | return names
-  return names.insertIfNew "" {name := "",kind := .variable,detail := "",typeName := recordName ty}
+  return fun key => names key <|>
+    if key.isEmpty then some {name := "",kind := .variable,detail := "",typeName := recordName ty} else none
 
-def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
-  let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
+def Index.resolveToken? (i : Index) (t : Token) (p : Position) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
   if let some s := i.uses[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
-  let s ← i.lookup? (i.memberScope i.doc (i.scope p) name start) name
+  let s ← i.lookup? (i.memberScope i.doc (i.visible? p) name start) name
   return (s,⟨start,r.end⟩)
+
+def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
+  let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
+  i.resolveToken? t p
+
+/-- A declaration can be visible under several names, even in one file.
+    Collect candidate words, then disambiguate each use in its own scope. -/
+def Index.references (i : Index) (target : Symbol) (definition : Location) : Array Location := Id.run do
+  let last := fun (n : String) => (n.splitOn ".").getLast!
+  -- Several generated procedures can share one source range.
+  let same := fun (s : Symbol) => s.target == target.target && s.location == some definition
+  let mut names := Std.HashSet.ofList [last target.name]
+  for (n,s) in i.globals do
+    if same s then names := names.insert (last n)
+  let bindings := i.locals.filter fun b => same b.symbol
+  for b in bindings do names := names.insert (last b.symbol.name)
+  let mut found := #[]
+  for row in i.doc.rows do
+    for t in row do
+      unless names.contains t.text do continue
+      let p := i.doc.start t
+      -- An untracked variable use can only resolve inside its binding.
+      if target.kind == .variable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
+      let some (s,r) := i.resolveToken? t p | continue
+      let loc : Location := ⟨i.doc.uri,r⟩
+      if same s && loc != definition then found := found.push loc
+  return found
 
 private def completionKind : SymbolKind → Nat
   | .function => 3 | .module => 9 | .field => 5 | .struct => 22 | .enum => 13
@@ -137,9 +174,9 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
   let previous := previous.filter fun _ => i.error.isSome
   let mut names := previous.elim current fun old => (old.scope p).insertMany current
   if let _ :: parts@(_ :: _) := (stem.splitOn ".").reverse then
-    names := (previous.getD i).memberScope i.doc names stem start
+    let lookup := (previous.getD i).memberScope i.doc (names[·]?) stem start
     let owner := String.intercalate "." parts.reverse
-    if let some s := i.lookup? names owner <|> previous.bind (·.lookup? names owner) then
+    if let some s := i.lookup? lookup owner <|> previous.bind (·.lookup? lookup owner) then
       let fields := i.fields[s.typeName]? <|> previous.bind (·.fields[s.typeName]?)
       if let some fields := fields then
         for (name,f) in fields do names := names.insert (owner ++ "." ++ name) f
@@ -150,10 +187,10 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
 
 def Index.outline (i : Index) : Json :=
   let own := i.globals.toList.filterMap fun (name,s) =>
-    if s.name == name && s.location.any (·.uri == i.doc.uri) then some s else none
+    if s.target == name && s.location.any (·.uri == i.doc.uri) then some s else none
   toJson <| (own.mergeSort (fun a b => a.range.start < b.range.start)).map fun s =>
     Lean.Lsp.DocumentSymbol.mk {
-      name := s.name,detail? := some s.detail,kind := s.kind
+      name := s.target,detail? := some s.detail,kind := s.kind
       range := s.range,selectionRange := s.location.get!.range}
 
 end Vive.Editor

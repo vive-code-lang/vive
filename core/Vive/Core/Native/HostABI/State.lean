@@ -8,6 +8,10 @@ namespace Vive.Core.Native.HostABI
 def stateSlots (d : Proc) :=
   d.args.zipIdx.filter fun (s,_) => s.live && isState s.ty
 
+/-- Count a store type once per host, even if several formals use it. -/
+def storeTypes (d : Proc) : List Ty :=
+  ((stateSlots d).map (·.1.ty.referent)).eraseDups
+
 def opaqueDeclarations (elements : List Ty) : List String :=
   if elements.isEmpty then [] else [wrappedDeclarations (elements.map opaqueAlias)]
 

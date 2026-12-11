@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Banks
-import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.Scheduler.Execution
 import Vive.Core.CallSlots
 
 /-!

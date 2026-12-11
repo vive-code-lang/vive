@@ -25,7 +25,7 @@ Use Python 3.11+, the [Core toolchain](../core/lean-toolchain) and a C compiler.
 ./dev probe --surface surface/spec/examples/sum.vive sum_to 10 --expect '{"status":"ok","result":55}'
 ```
 
-The [probe](../scripts/surface_probe.py) prints a JSON report. Both `reference` and `native` should contain `{"status":"ok","result":55}`. The command fails if either disagrees with the expected result. It prints the location of a new directory with the intermediate files. Open them in execution order to locate the first divergence.
+The [probe](../scripts/probe.py) prints a JSON report. Both `reference` and `native` should contain `{"status":"ok","result":55}`. The command fails if either disagrees with the expected result. It prints the location of a new directory with the intermediate files. Open them in execution order to locate the first divergence.
 
 | Stage | Inspect | Question |
 | --- | --- | --- |
@@ -43,11 +43,13 @@ The Surface implementation is under `core/Vive/Surface/`. The top-level `surface
 | --- | --- | --- |
 | Parse syntax or report a source location | [Surface syntax](../core/Vive/Surface/Syntax.lean), [declarations](../core/Vive/Surface/Declarations.lean) | Located syntax enters the resolver. |
 | Resolve a name, infer a type or check a source obligation | [Frontend](../core/Vive/Surface/Frontend.lean), [pipeline](../core/Vive/Surface/Pipeline.lean) | Checked functions, ownership plans and provider declarations feed lowering and authoring queries. |
-| Lower a body or adapt a signature | [Bodies](../core/Vive/Surface/Body.lean), [frames](../core/Vive/Surface/Framed.lean), [package sources](../core/Vive/Surface/Package/Sources.lean), [export](../core/Vive/Surface/Export.lean) | File and package loading pass located declarations to Core. Explicit export renders the selected entry and its helpers with a source map. |
+| Lower a body or adapt a signature | [Value bodies](../core/Vive/Surface/Body.lean), [framed declarations](../core/Vive/Surface/Framed.lean), [frame expressions](../core/Vive/Surface/Frame/Expressions/Lower.lean), [exports](../core/Vive/Surface/Export.lean) | Value and call emitters lower each framed expression into the caller’s places. An explicit export renders the selected entry and its helpers with a source map. |
+| Change the representation of an instruction | [Source declarations](../core/Vive/Core/IR/Declarations.lean), [resolved operations](../core/Vive/Core/IR/Operation.lean), [checked program](../core/Vive/Core/IR/Program.lean) | Each checked procedure retains the source declaration alongside instructions that refer to slot indices. Reference and native planning share this representation. |
 | Check loans, grants or the state on return | [Core frontend](../core/Vive/Frontend.lean), [checker](../core/Vive/Core/Check.lean), [loader](../core/Vive/Compiler/Load.lean) | The checker admits a graph with actual slots for each call and obligations on success and refusal. |
 | Change modeled execution | [Reference entry](../core/Vive/Compiler/Reference.lean), [machine](../core/Vive/Core/Reference/Machine.lean), [scheduler certificate](../core/Vive/Compiler/Scheduler.lean) | Reference observes the checked graph. The certificate covers the operations represented by its scheduler model. |
-| Change a native optimization | [SSA builder](../core/Vive/Core/SSA/Build.lean), [pass pipeline](../core/Vive/Core/Optimize/Pipeline.lean), [native lowering](../core/Vive/Core/Native/Lowering.lean) | SSA names slot contents across branches and loops while a loan refers to a place. The emitter consumes the selected bounds and loop plans. |
-| Change a host ABI or link a package | [Native exports](../core/Vive/Compiler/Native.lean), [Rust bindings](../core/Vive/Core/Native/BorrowedABI.lean), [package command](../core/Vive/Compiler/Package/Command.lean), [Python bindings](../python/vive/__init__.py) | An export defines the callable signature and ordinary exits. The host supplies storage and the target toolchain compiles and links the workers. |
+| Change a native optimization | [SSA builder](../core/Vive/Core/SSA/Build.lean), [allocation proofs](../core/Vive/Core/SSA/Allocation.lean), [pass pipeline](../core/Vive/Core/Optimize/Pipeline.lean), [worker preparation](../core/Vive/Core/Native/Prepare.lean) | SSA names slot contents across branches and loops while a loan refers to a place. The selected bounds and loop plans guide C emission. |
+| Change a host ABI | [Native exports](../core/Vive/Compiler/Native.lean), [C declarations](../core/runtime/vive_abi.h), [Rust bindings](../core/Vive/Core/Native/BorrowedABI.lean), [Python bindings](../python/vive/__init__.py) | An export defines the callable signature and ordinary exits. The host supplies storage. |
+| Build or link a package | [Package sources](../core/Vive/Surface/Package/Sources.lean), [checked recipes](../core/Vive/Compiler/Package/Recipes.lean), [native build](../core/tools/packages/native.py), [toolchain](../core/tools/packages/toolchain.py) | Lean selects workers and records how to render them. Python compiles the changed [translation units](../core/tools/packages/units.py), assembles [public headers](../core/tools/packages/headers.py) and links the requested products. |
 | Change an editor or agent query | [Authoring projections](../core/Vive/Surface/Authoring.lean), [editor server](../core/Vive/Editor/Server.lean), [host tools](../surface/tools/), [editor guide](../editors/vive/README.md) | The compiler supplies checked declarations and diagnostics for a source snapshot. Host tools handle file access and applying edits. |
 | Add a library operation or OS adapter | [Surface library](../surface/std/README.md), [Core library](../core/std/README.md), [protocol adapters](../core/Vive/Std/), [native runtime](../core/runtime/) | Library callers see the typed operation. The adapter implements the protocol against host storage, allocation or OS resources. |
 | Integrate an application | [Application repositories](ports.md) | Each project builds a pinned Vive compiler and tests its host bindings through the public caller. |
@@ -57,11 +59,17 @@ The [Lean specification](../proofs/lean/README.md) imports the Core compiler wit
 
 ## Iterate on the compiler
 
-From the checkout root, `./dev build --changed` asks Lake to build modified, staged and new Lean modules under `core/Vive/` and `core/tests/unit/`, including their imports. To select one module explicitly, run `./dev build core/Vive/Core/SSA/Build.lean`. This gives quick feedback on that module. A change to a shared declaration also needs a build of its consumers.
+From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules under `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`, including their imports. To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
 
 Select an executable with `./dev build nativeC` or `./dev build surfaceCompiler`. Use `./dev build` for the [default tools](../dev), or go straight to `./dev check` with the suites that exercise the change. The driver builds their prerequisites in the same Lake cache. Pass `./dev --lake /path/to/lake` before the subcommand to select a toolchain explicitly.
 
 For a rebuild-time investigation, the [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a disposable copy of a selected Git revision. It measures elapsed time through the edited module and through its downstream tools. With the pinned Lake on `PATH`, run `python3 benchmarks/studies/core/lean_rebuild.py HEAD --cases call ssa`.
+
+### Keep a compiler edit local
+
+Import the Lean module that defines the type or operation you need. Lake rebuilds downstream importers even if they use only a small part of the changed module. For example, the editor uses the [Surface preamble](../core/Vive/Surface/Preamble.lean) to recognize a module before the rest of its source parses. Path operations live in [Source.Paths](../core/Vive/Source/Paths.lean). Neither task needs the full file loader.
+
+Use the same distinction for executable code and proofs. [Coverage.Input](../core/Vive/Compiler/Coverage/Input.lean) admits source and selects entries. [Coverage.File](../core/Vive/Compiler/Coverage/File.lean) reads their certificates. The ordinary command invokes the separate [coverage executable](../core/CoverageMain.lean) so changing a certificate can leave all five daily tools up to date. Run `./dev coverage FILE NAME` to build that reader and query a procedure. Run `./dev check formal` to rebuild and audit the Lean declarations.
 
 ## Put a test where its failure can be diagnosed
 
@@ -73,14 +81,21 @@ Name the observation in the report. A retained-corpus check exercises its valida
 
 Run the commands in this table from the checkout root. `./dev check calls source host` builds the combined prerequisites once and runs the independent clients concurrently. Choose any combination of Core and standard-library suites listed by `./dev check --help`. The [suite runner](../core/tests/run.py) lists the precise build targets and clients. Use `lake build CoreUnits` in `core/` for all compile-time unit assertions.
 
+To narrow a run, pass one or more test paths after `--test` or filter the paths with `--match` and a substring or quoted glob. The runner builds only the selected checks’ prerequisites and supplies each client’s arguments. This example compares the C loop guards with Lean’s trip counts and span checks.
+
+<!-- vive:run -->
+```sh
+./dev check loops --test core/tests/integration/ordered_loops/Guards.lean
+```
+
 | What changed | Command | What to inspect |
 | --- | --- | --- |
 | Focused Surface behavior | `./dev check surface --test component.test_byte_forwarding` | List unittest names or test files to share a build. Unit tests alone need only the frontend and Python's standard library. [Surface tests](../surface/TESTING.md) |
 | Surface discovery or retained fixtures | `./dev check surface` | Full discovery includes unit, component and evidence suites and restores their retained inputs. Use `--match NAME` for a name pattern. |
 | Surface output consumed by Core or Rust | `make test-surface-core` or `make test-surface-exports` | [Cross-layer runners](../surface/tests/cross_layer/) exercise fresh generated code. The callable export tests need rustc. |
-| Core source, packages or editor | `./dev check source packages tooling` | [Source forms](../core/tests/integration/source_forms/README.md), [mixed packages](../core/tests/integration/packages/) and [editor fixtures](../core/tests/integration/tooling/) exercise the selected consumer. |
+| Core source, packages or editor | `./dev check source packages tooling` | [Source forms](../core/tests/integration/source_forms/README.md), [package clients](../core/tests/integration/packages/README.md) and [editor fixtures](../core/tests/integration/tooling/) exercise the selected consumer. |
 | Linked calls and host storage | `./dev check calls host differential` | Check argument transfer, both exits and observable memory. The [differential suite](../core/tests/integration/differential/README.md) compares Reference and native executions. |
-| Word SSA, byte bounds or loops | `./dev check words bounds loops` | [Lean units](../core/tests/unit/) check local transfer rules. Integration cases exercise the selected worker and its behavior. Use `./dev check optimizer` separately for optimizer tooling. |
+| Word SSA, byte bounds, loops or optimizer tooling | `./dev check words bounds loops optimizer` | [Lean units](../core/tests/unit/) check local transfer rules. Integration cases exercise the selected worker and its behavior. |
 | Lean specification or compiler proof | `make proof` or `./dev check formal` | The first builds the specification, audits its axioms and checks the source examples. The second includes those checks, the [Core audit](../core/Audit.lean) and the correspondence fixtures. |
 | Storage or collections | `./dev check stdlib` | [Library clients](../core/std/tests/) observe mutation, growth, refusal and cleanup. For rebuilding an embedded source, use `make test-core-build-inputs`. |
 | Python distribution | Follow the [wheel guide](../python/README.md) | The [installed-wheel smoke test](../python/smoke.py) exercises the compiler and a native caller outside the source package. |

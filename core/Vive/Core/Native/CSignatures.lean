@@ -330,7 +330,7 @@ def providerHeaderStart (symbol : String) : String :=
     parameter additionally needs the Core runtime descriptor. -/
 def providerDeclarations (providers : List (String × Provider)) : String :=
   let buffers := providers.any fun (_,provider) => provider.params.any fun p => p == .bufferIn || p == .bufferOut
-  let includes := if buffers then "#include \"vive_core.h\"\n" else ""
+  let includes := if buffers then HostABI.hostInclude ++ "\n" else ""
   if providers.isEmpty then "" else
     includes ++ HostABI.cLinkage (String.intercalate "\n" (providers.map fun (name,params) => foreignPrototype name params))
 

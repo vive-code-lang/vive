@@ -124,7 +124,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
     discard <| IO.ofExcept <| entryDecl i entry
-    let abi ← IO.ofExcept <| Compiler.Opt.ProbeABI.prepare i.checked {root := entry,inputs := args.toList.map inputText}
+    let abi ← IO.ofExcept <| Compiler.Opt.ProbeABI.prepare i.checked entry (args.toList.map inputText)
     let result ← IO.ofExcept <| abi.reference i.checked entry
     return json [("observation",result.setObjVal! "value" ((field? result "result").getD .null))]
   | "emit-core-export" | "emit-core-unit" =>
@@ -134,7 +134,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
     if op == "emit-core" then return emitted (← IO.ofExcept <| product i (← directory r) entry none (some words))
     return ← IO.FS.withTempDir fun tmp => do
       let p ← IO.ofExcept <| product i tmp entry none (some words)
-      let out ← buildCoreIn tmp p.text (← stringField r "output") ((string? r "opt").getD "2")
+      let out ← buildCoreIn tmp p (← stringField r "output") ((string? r "opt").getD "2")
       return (emitted p).setObjVal! "observation" out
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 

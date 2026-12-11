@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Expression
+import Vive.Core.Optimize.Loops.Lanes.Terms
+import Vive.Core.IR.Comparison
 
 namespace Vive.Core.Loops.Lanes
 
@@ -43,6 +44,22 @@ def Test.addends? (test : Test) (body : Body) : Option (Value × Value) := do
   guard (lower == x || lower == y)
   return (x,y)
 
+/-- A typed cell subscript checks that the high word of
+    (origin + cursor) × width is zero before reading the low address. -/
+def Test.cellProduct? (t : Test) (body : Body) : Option (Nat × Nat × UInt64) := do
+  let ⟨.eq,.term high,.literal 0,true⟩ := t | none
+  let .binary .mulHi (.term sum) (.literal k) ← body.terms[high]? | none
+  let .binary .add (.input a) (.input b) ← body.terms[sum]? | none
+  return (a,b,k)
+
+def Span.matchesProduct (s : Span) (test : Nat × Nat × UInt64) : Bool :=
+  let (a,b,k) := test
+  s.scale == k.toNat && s.divisor == 1 &&
+    ((s.base == some (.cell a k) && s.cursor == b) || (s.base == some (.cell b k) && s.cursor == a))
+
+def Test.fittedProduct (t : Test) (body : Body) (spans : List Span) : Bool :=
+  (t.cellProduct? body).any fun product => spans.any (·.matchesProduct product)
+
 /-- The admitted address also bounds the addition that forms the
     cell index, before the checked multiply to convert it to bytes. -/
 def Test.fittedCells (test : Test) (body : Body) (spans : List Span) : Bool :=
@@ -71,6 +88,19 @@ def Body.addressSum (body : Body) (x y : Value) (spans : List Span) : Bool :=
 def Test.fittedMap (test : Test) (body : Body) (bounds : StoredWord.Bounds) : Bool :=
   test.fitted bounds || (test.addends? body).any fun (x,y) =>
     StoredWord.argBound bounds (x.boundArg bounds) + StoredWord.argBound bounds (y.boundArg bounds) < UInt64.size
+
+/-- A reverse transfer clips from its first wrapped address. Only the
+    other spans guarantee that the mathematical address fits. -/
+def Body.fittedSpans (body : Body) : List Span :=
+  body.requiredSpans.filter (!·.descending)
+
+/-- Try the bounds shared with ordinary lanes before using a prefix. -/
+def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
+  !body.stores.isEmpty && !body.readsAfterStore &&
+    (body.tests.all (·.fittedMap body bounds.get) ||
+      let spans := body.fittedSpans
+      let fitted := body.upperBounds spans
+      body.tests.all fun t => t.fittedMap body fitted || t.fittedCells body spans)
 
 private def Test.fittedTransfer (test : Test) (body : Body) (bounds : StoredWord.Bounds)
     (t : Transfer) (counter : Nat) : Bool :=

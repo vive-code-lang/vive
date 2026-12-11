@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.TableScans
+import Vive.Core.Optimize.TableScans.Lookup
 import Vive.Core.LiteralTable
 import Vive.Source.Syntax
 

@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 CORE = Path(__file__).resolve().parents[2]
@@ -16,6 +17,13 @@ def opt(*args, fail=False, status=0):
         return result.stderr
     assert result.returncode == status, (result.stderr, result.stdout)
     return result.stdout
+
+
+def dev_probe(*args):
+    run = subprocess.run([sys.executable, CORE.parent/'dev', 'probe', *args],
+                         capture_output=True, text=True)
+    assert run.returncode == 0, (run.stderr, run.stdout)
+    return json.loads(run.stdout)
 
 
 def partitioned_bounds(tmp):
@@ -228,7 +236,7 @@ def reduce_observation(tmp):
     assert reduced['reference']['result'][0] == 12
     saved = json.loads(small.read_text())['probe']['failure']
     assert saved == dict(stage='reference', difference=reduced['firstDifference'])
-    assert json.loads(opt('probe', small, '--expect', 'null', '--', '7'))['native']['result'][0] == 16
+    assert dev_probe(small, '--expect', 'null', '--', '7')['native']['result'][0] == 16
 
 
 def surface_import_snapshot(tmp):
@@ -242,6 +250,9 @@ def surface_import_snapshot(tmp):
                         'pub apply(x:v.N)->v.N{return v.twice(x);}')
     source.write_text('import calc.vive\nproc enter in val x:word y?:word ok = y err =\n'
                       '  call apply x y ?\n  return ok\nend\n')
+    mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp)
+    assert mapped['match'] and mapped['native']['result'] == 6
+    assert any(row['instruction'].startswith('call apply ') for row in mapped['mappedInstructions'])
     snapshot = tmp / 'surface.vir'
     opt('repro', source, 'enter', '--out', snapshot)
     original = opt('inspect', source, 'enter', '--through', 'input')

@@ -91,9 +91,13 @@ def borrowed (symbol ret : String) (params : List Parameter) (embedded : Bool) (
   let entry := if embedded && form == Form.ordinary then
     [s!"#ifdef VV_SPANS_{symbol}", s!"VV_HEADER_ENTRY(::vive::borrowed::, {symbol})", "#endif"]
     else []
+  -- Ordinary ranges borrow only for the call. A returned loan or a bound
+  -- call also needs the full lender and handle adapters.
+  let plain := form == Form.ordinary && params.all (· matches .single .. | .pointer .. | .range _ _ _ false)
+  let header := if plain then "#include \"vive_spans.h\"" else "#include \"vive_borrowed.h\""
   String.intercalate "\n" ([
     s!"{cppSpans} && !defined({guardName})",
-    "#define " ++ guardName, "extern \"C++\" {", "#include \"vive_borrowed.h\"",
+    "#define " ++ guardName, "extern \"C++\" {", header,
     "namespace vive::borrowed {",
     "VV_BORROWED_INLINE " ++ ret ++ " " ++ name ++ "(" ++ cParameters formals ++ ") {",
     "  return " ++ target ++ "(" ++ String.intercalate ", " (params.flatMap Parameter.args) ++ ");",
@@ -136,7 +140,7 @@ def projection (symbol : String) (inputs outputs : List Parameter) (body : Optio
        "  }"]
   return String.intercalate "\n" ([
     cppSpans ++ " && !defined(" ++ unique ++ ")", "#define " ++ unique,
-    "extern \"C++\" {", "#include \"vive_borrowed.h\"", "namespace vive::borrowed {"] ++
+    "extern \"C++\" {", "#include \"vive_results.h\"", "namespace vive::borrowed {"] ++
     reader ++ ["};", "} }", "#endif", ""])
 
 /-- Fields saved by the binder. For a fresh loan these contain integers only. -/
@@ -319,7 +323,7 @@ def header (b : BoundFrame) (protectCancellation : Bool) :=
   let ranges := borrowed b.symbol "bool" b.addresses false (.bound .whole) b.calls b.loans
   String.intercalate "\n" [
     s!"#ifndef VV_BOUND_CALL_{b.symbol}",
-    s!"#define VV_BOUND_CALL_{b.symbol}", "#include \"vive_core.h\"",
+    s!"#define VV_BOUND_CALL_{b.symbol}", hostInclude,
     b.storage, cLinkage (b.bindSignature ++ ";"),
     "#ifdef __cplusplus", "extern \"C\" " ++ b.runSignature ++ spec ++ ";",
     "#else", b.runSignature ++ ";", "#endif",

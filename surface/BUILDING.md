@@ -58,7 +58,20 @@ For a value function, pass decimal integers and `true` or `false`. Type large in
 {"status":"ok","value":"-9223372036854775807"}
 ```
 
-For a framed procedure, use `hex:` followed by byte pairs for bytes and `span:` followed by comma-separated decimal words for a word span. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function with a scalar result can borrow these inputs. This [word-span function](std/words.vive) returns their sum.
+
+<!-- vive:run -->
+```sh
+./vive run surface/std/words.vive --entry total --inputs span:2,3,5
+```
+
+```json
+{"status":"ok","value":10}
+```
+
+For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. Fixed-input `build` and `emit-core` accept only scalars.
+
+The same input forms work for framed procedures. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
 
 <!-- vive:run -->
 ```sh
@@ -70,6 +83,33 @@ For a framed procedure, use `hex:` followed by byte pairs for bytes and `span:` 
 ```
 
 Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+
+## Read a record or tagged result
+
+A typed file call returns a copyable record as an object with named fields. For a `Result` or named sum, `tag` gives the constructor and `payload` lists its active values. An alternative without arguments has an empty payload.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/records/outcomes/public/packets.vive --entry make_result --inputs 7 true
+```
+
+```json
+{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+```
+
+With `--inputs 7 false`, the same function returns `{"status":"ok","value":{"tag":"Err","payload":[0]}}`. With `--inputs 18 true`, the conversion to `Count` exceeds its upper bound of 17. The command reports `{"status":"trap"}` and exits 1.
+
+To pass a copyable record or alternative as an argument, give `--inputs` the same JSON object you would read from `value`. Use the declared field names in any order. A `payload` array follows the constructor’s argument order. Quote large integers inside these objects as you would in a JSON input array.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/records/outcomes/public/packets.vive --entry copy_result \
+  --inputs '{"tag":"Ok","payload":[{"ready":true,"left":7}]}'
+```
+
+```json
+{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+```
 
 ## Build a fixed-input executable
 
@@ -135,14 +175,15 @@ Use `--opt s` for size optimization and `--link-layout compact` for the compact 
 
 ## Export runtime inputs
 
-Use `emit-core-export` when you want to inspect or compile the lowered procedure yourself. Omitting `--inputs` leaves the count as a runtime parameter. `--map` records the originating Surface locations.
+Use `emit-core-export` to inspect or compile a procedure with runtime inputs. Its `--map` file records the exported name in `core_entry` and the originating Surface locations in `mappings`. Use `core_entry` when passing generated files to Core tools.
 
 ```sh
 out=$(mktemp -d)
 ./vive emit-core-export surface/spec/examples/sum.vive --entry sum_to \
   --output "$out/sum.vive" --map "$out/sum.map.json"
 ./vive check "$out/sum.vive"
-./vive export "$out/sum.vive" surface_export vive_sum_to > "$out/sum.c"
+entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])' < "$out/sum.map.json")
+./vive export "$out/sum.vive" "$entry" vive_sum_to > "$out/sum.c"
 ```
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow
+import Vive.Core.Check.Flow.Walk
 
 /-! The source worklist observes refusal and sparse-preservation facts
     through a vector of enabled refusal edges. This vector is local to

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.TypeGroups
 import Vive.Surface.CallPlan
 import Vive.Surface.NameSupply
 import Vive.Surface.Pass.Recursion
@@ -37,7 +38,7 @@ def leadingLocals (body : Array Line) (i : Nat) (names : List String) : List Str
   if h : i < body.size then
     match Source.statement body[i].words with
     | (none,"locals" :: xs) =>
-      let names := xs.foldl (fun names x => if x != "-" then x :: names else names) names
+      let names := (localTypes (xs.filter (· != "-"))).reverseAux names
       leadingLocals body (i+1) names
     | _ => (names.reverse,i)
   else (names.reverse,i)

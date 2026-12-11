@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CodeColumns
+import Vive.Source.TypeGroups
+import Vive.Surface.Frame.CodeColumns.Schema
 import Vive.Source.Comments
 
 namespace Vive.Surface.Frame
@@ -23,9 +24,7 @@ def field (types : ColumnTypes) (entry : String × Option String) (suffix := ":"
 /-- The next written type fills names without a lexical binding.
     Defaults stay with their own names and never supply a type. -/
 def group (types : ColumnTypes) (fields : List (String × Option String)) : List String :=
-  (fields.foldr (fun entry (suffix,rest) =>
-    let next := if entry.1.contains ':' then entry.1.dropWhile (· != ':') else suffix
-    (next,types.field entry suffix :: rest)) (":",[])).2
+  Source.groupTypes Prod.fst (fun entry suffix => types.field entry suffix) fields ":"
 
 def read (site : Line) : Except String ColumnTypes := do
   let "columns:" :: fields := site.words | site.problem "expected columns: NAME:TYPE ..."

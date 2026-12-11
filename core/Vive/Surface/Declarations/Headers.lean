@@ -8,11 +8,6 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface.Parser
 open scoped Pass.Recursion
 
-def signedNumber : Parse Int := do
-  let neg ← accept "-"
-  let n : Int := Int.ofNat (← number (← take))
-  return if neg then -n else n
-
 def parseDomain (n : Token) : Parse DeclValue := do
   expect "="; let low ← signedNumber; expect ".."; let high ← signedNumber; expect ";"
   if low > high then parseError n "S_DOMAIN" "domain lower bound exceeds upper bound"
@@ -118,16 +113,18 @@ def parseMode : Parse ParamMode := do
   | "take" => discard take; return .take
   | _ => return .value
 
-def parseParam (isPublic : Bool) : Parse ParamDecl := do
+def parseParamGroup (isPublic : Bool) : Parse (Array ParamDecl) := do
   let mode ← parseMode
-  let p ← identifier
+  let first ← identifier
+  let names := #[first] ++ (← manyWhile (fun t => validName t.text) identifier)
   unless ← accept ":" do
-    if isPublic then parseError p "S_SIGNATURE" "public parameters require explicit contracts"
-    return {name := p, mode}
+    if isPublic then parseError first "S_SIGNATURE" "public parameters require explicit contracts"
+    return names.map fun name => {name, mode}
   let ty ← typeRef
   let origin ← if ← accept "@" then some <$> identifier else pure none
-  return ⟨p,mode,some ty,origin⟩
+  return names.map fun name => ⟨name,mode,some ty,origin⟩
 
-def parseParams (isPublic : Bool) : Parse (Array ParamDecl) := parens (parseParam isPublic)
+def parseParams (isPublic : Bool) : Parse (Array ParamDecl) := do
+  return (← parens (parseParamGroup isPublic)).flatten
 
 end Vive.Surface.Parser

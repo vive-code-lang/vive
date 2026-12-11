@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
 
-/-! Expand a written member list before the ordinary typed statement
+/-! Normalize bindings and field updates before the typed statement
     reader and its independent correspondence reader. Each operand keeps
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
@@ -145,9 +145,25 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
+/-- A colon at the end of a source line is still a label. An annotation
+    followed by `:=` uses the same initializer as a typed `let` or `using`. -/
+private def typedBinding? (ts : Array Token) (i : Nat) : Option Nat := do
+  let name := if ts[i]!.text == "using" then Layout.Line.usingName ts i else i
+  guard (Layout.Line.word ts (name+1) ":" && atHead ts i)
+  guard ((← ts[name+2]?).line == ts[name+1]!.line)
+  let .ok _ c := parseWord [":=",",","=",":",";","{","}"] {path := "", tokens := ts, pos := name+2}
+    | none
+  guard (Layout.Line.word ts c.pos ":=")
+  return c.pos
+
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
+    if let some eq := typedBinding? ts i then
+      let acc := out ++ ts.extract copied i
+      let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
+      let acc := (acc ++ ts.extract i eq).push ((tokenAt ts eq).toSite.token "=")
+      scan path ts (max (i+1) (eq+1)) (eq+1) acc
+    else if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i
       match callAssignment i {path,tokens:=ts,pos:=start,logicalFrame:=true} with
       | .error e _ => .error e

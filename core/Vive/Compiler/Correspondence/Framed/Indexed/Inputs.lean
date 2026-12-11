@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow
+import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Compiler.Correspondence.Framed.Indexed.Prepare
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
-import Vive.Core.Reference.Interleaving.Bridge
+import Vive.Core.Declarations.Linked
 
 /-! The active frame realizes these slot facts. At the position
     following operand evaluation they identify the entire set of
@@ -9,10 +11,9 @@ import Vive.Core.Reference.Interleaving.Bridge
 namespace Vive.Compiler.Correspondence.Framed.Indexed
 open Core Reference
 open FrameOccupancy.Composition (Rows state factsAt WordOperand)
-open Interleaving.Bridge (declarations)
 
 def states (graph : Checked) (q : CheckedProc) : Rows :=
-  ((Check.flowStates (declarations graph) q.decl q.code graph.withoutErr (CallFrame.infer graph)).toOption.getD #[])
+  ((Check.flowStates graph.declarations q.decl q.code graph.withoutErr (CallFrame.infer graph)).toOption.getD #[])
 
 structure Sites (p : Frame.Order.Program) (q : CheckedProc) where
   pcs : Frame.Order.Positions p q
@@ -55,7 +56,7 @@ open FrameOccupancy
 
 theorem Usable.operands {g : Checked} {q : CheckedProc} {pc : Nat} {slots : Slots}
     (h : Usable a g q (states g q) pc receiver) (size : slots.size = q.decl.slots.length)
-    (cert : Composition.Certificate (declarations g) g name hosted) (resolved : g.findProc? name = some top)
+    (cert : Composition.Certificate g.declarations g name hosted) (resolved : g.findProc? name = some top)
     (ok : Composition.Inputs g.records top.decl args)
     (path : Provider.Current g policy (Composition.Supply g.records) top (entrySlots top args) ⟨q,pc,slots⟩ ks) :
     Supplied a slots receiver := by

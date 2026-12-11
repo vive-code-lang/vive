@@ -298,7 +298,7 @@ def directSource (schemas : Thunk (Result Layouts)) (environment : Source.FrameI
     fun _ types fn _ layouts => pure (types,fn,layouts)
   let some (types,_,layouts) := bodies[0]? | return none
   let checked : Surface.CheckedModule := {types,functions := bodies.map (·.2.1)}
-  return (valueSources ⟨#[],checked,{},#[]⟩ layouts resolve target.name).map fun s =>
+  return (valueSources ⟨#[],checked,{},{}⟩ layouts resolve target.name).map fun s =>
     Authored.value {s with expansion := captured.expansion}
 
 private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
@@ -522,20 +522,5 @@ def Expression.Source.concrete (c : Expression.Source) (named : Selection.Names)
       | some symbol => m.insert key symbol
       | none => m) {}
     {c with names}
-
-open Core.Reference FrameOccupancy in
-theorem Expression.Certificate.returned {i : Nat} {f : Link.Place} (cert : Certificate c q)
-    (actual : Composition.Returned q.decl args ok slots)
-    (header : Expression.formals c = .ok fields) (field : fields[i]? = some f) :
-    slots[i]?.join.isSome = (if ok then f.success else f.refusal) := by
-  rw [cert.frame] at header
-  cases header
-  have inside := (List.getElem?_eq_some_iff.mp field).1
-  have bound : i < q.decl.args.length := Nat.lt_of_lt_of_le inside (by simp [Nat.min_le_left])
-  rw [List.getElem?_take_of_lt bound, Link.places, List.getElem?_map] at field
-  simp only [Proc.slots,List.getElem?_append_left bound,Option.map_eq_some'] at field
-  obtain ⟨slot,get,rfl⟩ := field
-  have h := actual.present i slot get
-  cases ok <;> simpa using h
 
 end Vive.Compiler.Correspondence

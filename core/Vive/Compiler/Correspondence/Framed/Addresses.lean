@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Invocations
 
 /-! Edit and move operands identify storage in the caller's frame.
@@ -96,7 +97,7 @@ abbrev Borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (
 
 def borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig : Source.Signature)
     (place : String × List String) (formal : String) : Result (PLift (Borrowed inv p q sig place formal)) := do
-  let ⟨(pos,slot),hit⟩ ← Capture.checked (inv.argument sig formal)
+  let ⟨(pos,slot),hit⟩ ← Result.attach (inv.argument sig formal)
   if plain : ∀ w ∈ inv.windows, w.position ≠ pos then
     let proof ← Custody.check p q slot place.1 (some (.loan,place.2))
     return ⟨pos,slot,Invocation.position hit,plain,proof.down⟩

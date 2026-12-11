@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallEnvironment
+import Vive.Core.CallEffects.Permissions
+import Vive.Core.Optimize.Inputs
 import Vive.Core.TypeLabel
 import Vive.Core.ScalarInputs
-import Vive.Core.StorageProvider
+import Vive.Core.Foreign.Grants
 import Vive.Identifier
 import Vive.Compiler.Package.Dependencies
 
@@ -85,15 +87,9 @@ def environment (p : Checked) : Std.HashMap String Nat :=
 abbrev StorageLookup := Option (List Ty → Result (List (Record × StorageProvider)))
 
 def grantSite (policies : StorageLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
-  let grants := match q.decl.nativeLeaf with
-    | some (.assembly _) => ["asm:" ++ q.decl.origin]
-    | some (.region ..) => ["region:" ++ q.decl.origin]
-    | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
-    | some (.linked w) => w.grants
-    | none => []
   let storage ← policies.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
   let targets := storage.filterMap (·.2.callee?)
-  return ⟨q.decl.name,calls q ++ targets,(grants ++ StorageProvider.hostOrigins storage).eraseDups⟩
+  return ⟨q.decl.name,calls q ++ targets,(q.providerGrants ++ StorageProvider.hostOrigins storage).eraseDups⟩
 
 /-- An ABI exposes a set of provider grants. Its serialized order
     is independent of root traversal and dependency order. -/
@@ -105,5 +101,32 @@ def canonicalGrants (w : LinkedWorker) := {w with grants := orderedGrants w.gran
 def originGrants (p : Checked) : Result (Std.HashMap String (List String)) :=
   let policies := StorageProvider.required? p.records
   Dependencies.names.analyzeM p.procs (grantSite policies)
+
+/-- Facts shared by every worker in a checked graph. Placement can keep an
+    otherwise observable bank private to a closed host. -/
+structure WorkerABIs (graph : Checked) where
+  byName : Std.HashMap String CheckedProc
+  inputs : InputPlan
+  flags : Std.HashMap String Nat
+  grants : Std.HashMap String (List String)
+  policies : CallPolicies
+  banked : String → Bool
+  bankWrites : Std.HashMap String (List Nat)
+  forwarding : ScalarInputs.Forwarding graph := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
+
+/-- Admission publishes the source worker's symbol and resource effects.
+    Placement names a concrete worker at an object boundary. -/
+def WorkerABIs.entry (a : WorkerABIs graph) (name symbol : String)
+    (resourceFlow : Option Effects.Flow := none) : LinkedWorker :=
+  let bits := a.flags.getD name 0
+  let retained := a.inputs.getD name []
+  { symbol, retained, resourceFlow
+    readOnly := scalarPermissions graph a.byName[name]! retained a.forwarding
+    mayFault := a.policies.faults.blocked.contains name
+    banks := a.banked name, byteBankWrites := a.bankWrites.getD name []
+    fp := bits.testBit 1, clobbersFP := bits.testBit 4, parallel := bits.testBit 2
+    workerSafe := !a.policies.workers.blocked.contains name
+    isolated := !a.policies.isolation.blocked.contains name
+    grants := orderedGrants (a.grants.getD name []) }
 
 end Vive.Compiler.Package

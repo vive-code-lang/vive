@@ -37,16 +37,16 @@ private theorem found (mem : (p,s) ∈ ordered i ps) : focus i p.sourceName = s.
   obtain ⟨_,read,_,rfl,rfl⟩ := hit
   simp [focus,read]
 
-private theorem step (i : MProd Index Lean.Lsp.Position) : (ForInStep.yield i).value = i := rfl
+private theorem step (i : MProd Lean.Lsp.Range Index) : (ForInStep.yield i).value = i := rfl
 
 /-- Assigning body bounds and indexing frame-local slots leaves the
     location of every global definition intact. -/
 theorem frames (i : Index) : focus (i.frames ps) n = focus i n := by
   unfold Index.frames
   index_loops
-  change focus (forIn (ordered i ps) _ _ : Id (MProd Index Lean.Lsp.Position)).run.1 n = _
-  apply State.preserves (fun t : MProd Index Lean.Lsp.Position => focus t.1 n = focus i n) rfl
-  rintro ⟨p,s⟩ mem ⟨prev,stop⟩ same
+  change focus (forIn (ordered i ps) _ _ : Id (MProd Lean.Lsp.Range Index)).run.2 n = _
+  apply State.preserves (fun t : MProd Lean.Lsp.Range Index => focus t.2 n = focus i n) rfl
+  rintro ⟨p,s⟩ mem ⟨bounds,prev⟩ same
   have original := found mem
   change focus prev n = focus i n at same
   simp only [Id.run]

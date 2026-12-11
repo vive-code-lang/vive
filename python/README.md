@@ -58,11 +58,11 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
 }
 ```
 
-Use `--entry` and a JSON array of `--inputs` to run a typed call.
+Use `--entry` and pass the values in declaration order after `--inputs`.
 
 ```sh
 vive check choice.vive
-vive run choice.vive --entry choose --inputs '[false,34,52]'
+vive run choice.vive --entry choose --inputs false 34 52
 ```
 
 The call returns `{"status":"ok","value":52}`. To compile an executable with
@@ -70,7 +70,7 @@ those inputs fixed, run the following commands. The executable reports `52`
 in `rows[0].word`.
 
 ```sh
-vive build choice.vive --entry choose --inputs '[false,34,52]' --output choice
+vive build choice.vive --entry choose --inputs false 34 52 -o choice
 ./choice
 ```
 
@@ -651,6 +651,10 @@ output relative to the build directory. To select a single procedure, use
 to `python -m vive.stage`. The depfile targets `OUTPUT/sources.cmake` and
 belongs on the generator machine. Declare the generated C and headers as
 additional outputs and use `restat = 1`.
+
+Adding a local `std/` file can replace a bundled import. CMake watches
+for that file. A depfile watches its nearest existing directory until
+the file exists, so adding other entries there can also trigger staging.
 
 ## Build and test the wheel
 
