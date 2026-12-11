@@ -11,18 +11,18 @@ open Compiler.Inspect
 private def symbol (graph : Core.Checked) (file entry : String) : Core.Result String :=
   Compiler.Entries.select (graph.procs.filter (·.decl.origin == file)) file entry
 
-/-- The selected line belongs to an indented body. Replay through that
-    declaration, so cached offsets for later headers are never reused. -/
+/-- Cached headers include inline body tokens. Reuse a header only for edits
+    below it, and stop before any later header whose offsets may have moved. -/
 private def identicalCaller (project : Project) (doc : Document) (file : String) (site : Point) (text : String) : Bool := Id.run do
+  if site.location == site.original.decl.location then return false
   let some row := site.header? | return false
   let some capture := project.images.toList.findSome? (fun (_,image) => do
     let a ← (← image.toOption).admitted
     a.sources.direct[file]?) | return false
   let some (imports,prepared) := capture.bodyInputs? | return false
   unless capture.text == doc.map.source && prepared.headers.contains row.number do return false
-  let start : Source.Rows.Cursor := ⟨row.slice.startPos.byteIdx,row.number-1⟩
   let read := fun src =>
-    let stop := Source.Rows.endIndented src (start.row src).after
+    let stop := Source.Rows.endIndented src row.after
     Source.parseCore (src.extract 0 ⟨stop.byte⟩) (some doc.path) imports prepared
   let .ok before := read capture.text | return false
   let .ok after := read text | return false

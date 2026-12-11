@@ -220,9 +220,9 @@ frame and instructions, `shorter` gives the replacement `text`, its span in
 `source` and the full `trial`. The offsets `start` and `stop` count Unicode
 characters from zero and exclude `stop`. Ambiguous or unsupported lines
 have no `shorter` field. In a project, the server can reuse the checked
-program if the edited body lowers to exactly the same declarations in the
-saved file scope. Other candidates use the usual trial. Nothing is written
-to disk.
+program if an edited indented body lowers to exactly the same declarations
+in the saved file scope. An inline edit also rechecks the header containing
+its expression. Nothing is written to disk.
 
 Use [`vive package inspect --edits`](../../surface/EDITING.md#try-shorter-spellings-in-a-package)
 to try several replacements together in a source package. It reports
