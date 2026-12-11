@@ -95,7 +95,7 @@ def BorrowedTail (driver tail : Slots) (a b : Nat → Nat := fun _ => 1) :=
 private theorem sameReceiver [Measure] (cb : Provider.Callback p q.decl handler) :
     stride p q 0 = stride p handler 0 := by
   obtain ⟨_, _, parent, current, ty, _⟩ := Foreign.callback_context cb.checked
-  simp only [List.zip_nil_right, Disposal.subst_empty] at ty
+  simp only [List.zip_nil_right, Ty.subst_empty] at ty
   simp only [stride, Hosted.width, formalSlot current, formalSlot parent, ty]
 
 theorem Backing.delegate (init : Backing p args m a) (tail : BorrowedTail args offered a b) (receiver : a 0 = b 0) :
