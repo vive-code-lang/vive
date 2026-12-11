@@ -133,11 +133,13 @@ private def transferMethods (graph : Checked) (root : String) (units : Products)
   | .error why => return unsupported graph root none why
   | .ok (m,u,pub) =>
     let mut methods := []
+    let mut programs : Programs u := {}
     for (q,op) in rows do
       let sym := m.symbol q.decl.name
       let ref_ ← C.Sync.Source.reference p q.decl.name
-      let some linked := link? ref_.found u sym op
+      let some (linked,next) := linkWith ref_.found u sym op programs
         | return unsupported graph q.decl.name none "expected the same shared-cell transfer and live outcomes in the typed and emitted methods"
+      programs := next
       let name := [("procedure",encode q.decl.name),("provider",encode op.symbol),("worker",encode sym)]
       let details := if op.payload.isSome then [("element",encode linked.target.ty.name),("elementBytes",encode linked.target.ty.size.toNat)] else []
       methods := object (name ++ details) :: methods
