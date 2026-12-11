@@ -60,9 +60,10 @@ private theorem forget_sound (valid : Holds facts x)
     (stable : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y :=
   retained_sound valid fun j h => stable j (bne_iff_ne.mp h)
 
-private theorem insert_sound (old : Holds facts x) (added : HoldsCell f x) :
-    Holds (facts.insert f) x := fun g member =>
-  (List.mem_insert_iff.mp member).elim (fun eq => eq ▸ added) (old g)
+private theorem remember_sound (old : Holds (forget dst facts) x) (added : HoldsCell f x) :
+    Holds (remember dst facts f) x := by
+  rw [remember_eq]
+  exact fun g member => (List.mem_cons.mp (List.mem_of_mem_take member)).elim (fun eq => eq ▸ added) (old g)
 
 /-- On a successful load the destination carries the word read, unless writing
 it also replaces the owner or its index. A failed load changes no slots. -/
@@ -74,11 +75,11 @@ private theorem load_sound (valid : Holds facts x)
   | true =>
     have kept := forget_sound valid changed.1
     change Holds (if s != dst && i.onRegister (· != dst) then
-      (forget dst facts).insert ⟨s, i, .reg dst⟩ else forget dst facts) y
+      remember dst facts ⟨s, i, .reg dst⟩ else forget dst facts) y
     split
     · rename_i independent
       have ⟨separate, idx⟩ : s ≠ dst ∧ i.onRegister (· != dst) := by simpa using independent
-      apply insert_sound kept
+      apply remember_sound kept
       intro index v hi hv
       have indexBefore := (arg_unchanged idx (fun j h => changed.1 j (bne_iff_ne.mp h))).symm.trans hi
       simp only [exec, indexBefore, Option.bind_eq_bind, Option.some_bind, Option.bind_eq_some] at step
@@ -104,7 +105,7 @@ private theorem store_sound (valid : Holds facts x)
   cases Bounds.store_effect step with
   | refused => exact valid
   | written offset word row e cells hi hv hit owner bound =>
-    apply insert_sound (forget_sound valid fun _ other => List.getElem?_set_ne other.symm)
+    apply remember_sound (forget_sound valid fun _ other => List.getElem?_set_ne other.symm)
     let out := {row with val := Val.owner e (cells.setIfInBounds offset.toNat word)}
     have found : (x.set s out)[s]? = some out := List.getElem?_set_self (List.getElem?_eq_some_iff.mp hit).choose
     intro idx v hidx hval
@@ -151,7 +152,7 @@ theorem analyze_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut}
     have initial : Holds [] startState := fun _ h => by cases h
     obtain ⟨facts, atBlock, valid⟩ := FlowGraph.onVisit solved initial
       (fun old f hf => old f (List.contains_iff_mem.mp (List.mem_filter.mp hf).2))
-      (fun valid taken f h => effect_sound _ valid taken f (List.mem_of_mem_take h)) trace
+      (fun valid taken => effect_sound _ valid taken) trace
     simp only [solved, Array.getElem?_mapIdx, List.getElem?_toArray, atPC, atBlock] at selected
     have picked : select facts (·.typed ctx.1.1) s i = some a := Option.some.inj selected
     obtain ⟨cell, found, rfl⟩ := Option.map_eq_some'.mp picked
