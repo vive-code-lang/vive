@@ -156,7 +156,7 @@ theorem property_reduced {use : Use} (goal : use.goal = .property kind ty)
     exact ⟨_,included _ (List.mem_map_of_mem needed),rfl,rfl⟩
 
 /-- A selected non-faulting call imposes no disposal obligation on a retained slot. -/
-theorem safe_guard {ctx : Context} {app : Application} (safe : ctx.faults.callEffect app.name app.types = .safe) :
+theorem safe_guard {ctx : Context} {app : ProcInstance} (safe : ctx.faults.callEffect app.name app.types = .safe) :
     reduce ctx name ⟨.disposeOnFault app ty, loc, why, selected⟩ = .ok [] := by
   simp [reduce, safe, pure, Except.pure]
 

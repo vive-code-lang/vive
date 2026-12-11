@@ -9,7 +9,7 @@ import Vive.Core.Effects.Policy
     An explanation names the direct operation or forwarding call in that procedure. -/
 namespace Vive.Core.Requirements
 
-private abbrev Semantic := String × Predicate × Option Application
+private abbrev Semantic := String × Predicate × Option ProcInstance
 private def Fact.semantic (f : Fact) : Semantic := (f.procedure,f.use.goal,f.use.selectedBody)
 
 structure Graph where
@@ -68,20 +68,20 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     return []
   | .sharedBank app i =>
     let pending := if ctx.isConcrete procedure then fun _ => false else BankEffects.conditional program.methods
-    let reached ← (BankEffects.shared program.methods ctx.banks.get (⟨app.name,app.types⟩,i) pending).mapError
+    let reached ← (BankEffects.shared program.methods ctx.banks.get (app,i) pending).mapError
       fun why => s!"{use.location}: {use.origin.describe} shares its auxiliary bank with {why}"
     return reached.filterMap fun key =>
-      if pending key then some (fact (.sharedBank ⟨key.1.name,key.1.types⟩ key.2)) else none
+      if pending key then some (fact (.sharedBank key.1 key.2)) else none
   | .restricted app policy =>
     if !ctx.isConcrete procedure && !app.types.isEmpty then return [fact use.goal]
     let some workers := ctx.workers | throw "missing worker effects"
     let name := if policy == .deadlockFree then "deadlock_free" else "restricted call"
     let explain := fun reason => s!"{use.location}: {name} '{app.name}': {reason}"
     unless workers.callEffect app.name app.types == .safe && !workers.external app.types do
-      let detail ← workers.explain program .concurrent ⟨app.name,app.types⟩
+      let detail ← workers.explain program .concurrent app
       throw (explain ("requires a worker-safe target" ++ detail))
     let analysis : Effects.Context := ⟨program,ctx.procs,← ctx.isolation.get⟩
-    (Effects.check analysis ⟨app.name,app.types⟩ policy).mapError explain
+    (Effects.check analysis app policy).mapError explain
     return []
   | .isolated app | .workerSafe app =>
     let isolated := use.goal matches .isolated _
@@ -103,7 +103,7 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
       let reason := if isolated then "can fault, communicate or use a native provider"
         else "can fault or reach a foreign provider without the threadsafe contract"
       let policy := if isolated then CallPolicy.isolated else .concurrent
-      let detail ← effects.explain program policy ⟨app.name,app.types⟩
+      let detail ← effects.explain program policy app
       throw s!"{use.location}: {kind} '{app.name}' {reason}{detail}"
   | .disposeOnFault app ty =>
     match ctx.faults.callEffect app.name app.types with
@@ -142,7 +142,7 @@ def Call.actuals (c : Call) : Predicate → List Predicate
     c.bindings.filterMap fun (param,t) => if param == n then some (.property k t) else none
   | g => [g.subst c.bindings]
 
-private def selection (p : Checked) (c : Call) (f : Fact) : Option Application :=
+private def selection (p : Checked) (c : Call) (f : Fact) : Option ProcInstance :=
   if (p.methods.lookup f.procedure).any (·.hasDefault) then
     let declared : Bool := match f.use.goal with
       | .property k (.var n) => (p.findProc? f.procedure).any (fun q => (bounds q.decl).contains (k,n))
@@ -219,7 +219,7 @@ theorem Graph.facts_scan (g : Graph) (p : Context) (ok : g.facts p = .ok fs) :
   ((traverse g p g.roots [] ⟨{},fun _ => by simp⟩ {}).getD
     ⟨.error "",fun _ h => by cases h⟩).property _ ok
 
-private instance : Hashable (Sum Predicate Application) where
+private instance : Hashable (Sum Predicate ProcInstance) where
   hash
     | .inl p => mixHash 0 (hash p)
     | .inr a => mixHash 1 (hash a)
@@ -227,7 +227,7 @@ private instance : Hashable (Sum Predicate Application) where
 def Table.ofFacts (facts : List Fact) : Table :=
   Id.run do
     let mut rows : Table := {}
-    let mut seen : Std.HashSet (String × Sum Predicate Application) := {}
+    let mut seen : Std.HashSet (String × Sum Predicate ProcInstance) := {}
     for f in facts do
       let key := (f.procedure,f.use.reported)
       unless seen.contains key do
