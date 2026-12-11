@@ -267,10 +267,11 @@ def value_constructors(work):
 pub domain N = 0..99;
 pub record Pair { low high:N; }
 pub sum Choice { Empty, Both(Pair) }
+pub empty() -> Choice => Choice.Empty();
 """)
     (work / "helper.vive").write_text("module helper; import types as t; pub read(c:t.Choice) -> word => 7;")
     path = work / "client.vive"
-    path.write_text("""module client; import types as t;
+    path.write_text("""module client; import types as t; import types as data;
 pub pair(low high:t.N) -> t.Pair => ??pair;
 pub choose(p:t.Pair) -> t.Choice => ??choice;
 pub result(n:t.N) -> Result[t.N,t.N] => ??result;
@@ -280,7 +281,7 @@ pub result(n:t.N) -> Result[t.N,t.N] => ??result;
     for context in ((), ("--project", work)):
         pair, choice, result = query(path, *context)
         assert "t.Pair(low, high)" in options(pair)
-        assert {"t.Choice.Empty()", "t.Choice.Both(p)"} <= options(choice).keys()
+        assert {"t.Choice.Empty()", "t.Choice.Both(p)", "t.empty()"} <= options(choice).keys()
         assert result["expected"][0]["type"] == "Result[t.N,t.N]"
         assert {"Ok(n)", "Err(n)"} <= options(result).keys()
         assert not query(path, *context, pair="t.Pair(low, high)", choice="t.Choice.Both(p)", result="Err(n)")

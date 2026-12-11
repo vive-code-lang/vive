@@ -269,7 +269,9 @@ def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatal
   let shown := (Surface.Package.frameTypeNames ctx.scope ctx.owner).insertMany idx.typeNames
   let origins := Thunk.mk fun _ => publicTypes ctx
   let mut idx := {idx with typeNames := shown.bindings, typeOrigin? := fun n => origins.get[n]?}
-  let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: ctx.owner.imports.toList
+  -- Keep every global alias. The last spelling of a type becomes its label.
+  let imports := ctx.owner.imports.toList.mergeSort fun a b => Surface.Driver.preferredSpelling a.1 b.1 == b.1
+  let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: imports
   for (alias,key) in aliases do
     let .ok m := ctx.scope.module? key | continue
     idx := idx.qualifier alias ((catalog.origins[m.origin]?).map (·.symbol))

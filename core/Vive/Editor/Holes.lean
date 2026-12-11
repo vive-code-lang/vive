@@ -15,17 +15,18 @@ private def headSite (d : Source.Declaration) :=
 /-- Resolve source spellings against the same imports and implementations as
     ordinary navigation. An unrelated private helper is never a candidate. -/
 private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap (String × Nat × String) String) := do
+  let choose := fun n (previous : Option String) => some (previous.elim n (Surface.Driver.preferredSpelling n))
   let mut names := {}
   if let .file _ files _ := p.admission then
     let scope ← files.callScope doc.path
     for (n,c) in scope.toList do
       if let some path := c.modulePath then
-        names := names.insert (path,c.origin.number,short n) n
+        names := names.alter (path,c.origin.number,short n) (choose n)
   if let some idx := idx? then
     for (n,sym) in idx.globals do
       let some location := sym.location | continue
       let some path := System.Uri.fileUriToPath? location.uri | continue
-      names := names.insert (path.toString, location.range.start.line+1, short n) n
+      names := names.alter (path.toString,location.range.start.line+1,short n) (choose n)
   return names
 
 private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap String Peer × Std.HashMap String Source.Declaration) := do
