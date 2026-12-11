@@ -44,4 +44,15 @@ def ProcInstance.unbound (inst : ProcInstance) : String :=
 def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result ProcInstance :=
   (methods.choice inst ProcedureBindings.receiverTarget?).resolve inst
 
+/-- Read the bindings for a name, select an implementation or query one exact tuple. -/
+structure MethodLookup where
+  lookup : String → Option ProcedureBindings
+  choice : ProcInstance → ReceiverLookup → MethodChoice
+  target? : String → List Ty → Option String
+
+abbrev MethodTable.direct (methods : MethodTable) : MethodLookup :=
+  ⟨fun n => methods.lookup n, methods.choice, methods.target?⟩
+
+instance : Coe MethodTable MethodLookup := ⟨MethodTable.direct⟩
+
 end Vive.Core

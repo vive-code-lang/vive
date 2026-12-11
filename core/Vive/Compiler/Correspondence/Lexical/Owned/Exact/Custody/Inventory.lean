@@ -40,7 +40,7 @@ private theorem items (vs : List Value) :
       simp [Inventory.followedBy,Inventory.apply,Array.append_assoc,Nat.sub_sub]
 
 private theorem frame (saved : Machine.Continuation) :
-    ∃ inv : Inventory, amounts inv = stock saved ∧ ∀ m, inv.apply m = ParallelReturn.unwind [saved] m := by
+    ∃ inv : Inventory, amounts inv = stock saved ∧ ∀ m, inv.apply m = Machine.unwindStack [saved] m := by
   let slots := saved.caller.slots.toList.filterMap id
   obtain ⟨inv,count,spent⟩ := items slots.reverse
   refine ⟨inv,?_,?_⟩
@@ -48,9 +48,11 @@ private theorem frame (saved : Machine.Continuation) :
     change a.units inv = _
     rw [count,weight.perm _ (List.reverse_perm slots)]
     exact a.filter _
-  · simpa [slots,ParallelReturn.unwind,Destruction.unwindValues] using spent
+  · intro m
+    rw [Destruction.unwind_in_order]
+    simpa [slots,Destruction.unwindValues] using spent m
 
-theorem inventories (ks : Stack) : ∃ releases, releases.map amounts = ks.map stock ∧ apply releases = ParallelReturn.unwind ks := by
+theorem inventories (ks : Stack) : ∃ releases, releases.map amounts = ks.map stock ∧ apply releases = Machine.unwindStack ks := by
   induction ks with
   | nil => exact ⟨[],rfl,rfl⟩
   | cons saved tail ih =>
@@ -60,13 +62,13 @@ theorem inventories (ks : Stack) : ∃ releases, releases.map amounts = ks.map s
     funext m
     change apply out (inv.apply m) = _
     rw [step,done]
-    simp [ParallelReturn.unwind,Destruction.unwindValues]
+    rfl
 
 def Fits (input : Focus σ) (events : List (Event σ)) (origin : Origin σ) (releases : List Inventory) :=
   releases.map amounts = reserves input input origin events
 
 theorem releases (credit : Funding ctx) (proof : Interruption.Unwind p ctx (Location.initial ctx) events origin stack msg) :
-    ∃ bills, Fits (Interruption.Input ctx) events origin bills ∧ apply bills = ParallelReturn.unwind stack := by
+    ∃ bills, Fits (Interruption.Input ctx) events origin bills ∧ apply bills = Machine.unwindStack stack := by
   obtain ⟨receipts,stocks,run⟩ := inventories stack
   exact ⟨receipts,stocks.trans (unwind credit proof).symm,run⟩
 

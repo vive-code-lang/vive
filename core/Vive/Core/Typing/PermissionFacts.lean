@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Anchors
+import Vive.Core.Typing.Rules
 
 /-! The permissions of an admitted instruction and its declaration
     exclude implicit removal of descriptors and copying of scoped positions. -/

@@ -13,7 +13,6 @@ variable {e : Engine σ} {p : Checked} {pol : RunPolicy} {f : Frame}
 open Interleaving (gather)
 open ViveProofs.Concurrency.Serial (restored)
 open Machine (findProc frame)
-open Provider (save)
 
 namespace Engine
 
@@ -38,12 +37,12 @@ theorem resolve_step {x : Memory × σ} (body_ : e.Body p arm.name) (go : e.step
 
 theorem enter {x : Memory × σ} (child : findProc p arm.name = .ok q) (local_ : q.decl.nativeLeaf.isNone) :
     e.step p pol f stack x.1 x.2
-      (.next (frame q (gather f.slots arm)) (save f arm.slots [] y n :: stack) x.1) x.2 := by
+      (.next (frame q (gather f.slots arm)) (f.save arm.slots [] y n :: stack) x.1) x.2 := by
   have prep : prepareCall f.slots arm.slots [] = .ok (some (gather f.slots arm,[])) := rfl
   have plain : request f = false := by simp [request,site]
   have raw : Machine.advance p (e.choose pol f x.2) f stack x.1 =
-      .ok (.next (frame q (gather f.slots arm)) (save f arm.slots [] y n :: stack) x.1) := by
-    simp [Machine.advance,site,prep,child,Option.isNone_iff_eq_none.mp local_,save,bind,Except.bind,pure,Except.pure]
+      .ok (.next (frame q (gather f.slots arm)) (f.save arm.slots [] y n :: stack) x.1) := by
+    simp [Machine.advance,site,prep,child,Option.isNone_iff_eq_none.mp local_,Machine.Frame.save,bind,Except.bind,pure,Except.pure]
   simpa [Engine.after,plain] using local_step raw
 
 /-- A completed serial call preserves the remaining grant stream

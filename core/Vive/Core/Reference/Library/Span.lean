@@ -10,12 +10,12 @@ open ParallelReturn
 theorem Span.returned (done : exec p policy fuel f ks m = .ok (.returned ok slots,after))
     (saved : Continuation) (tail : List Continuation) :
     ∃ steps ≤ fuel, Span p policy steps (.next f (ks ++ saved :: tail) m)
-      (.next (resumeCaller saved ok slots) tail after) := by
+      (.next (saved.resume ok slots) tail after) := by
   induction fuel generalizing f ks m with
   | zero => contradiction
   | succ fuel ih =>
     obtain ⟨next,ran,rest⟩ := Result.bind_ok done
-    have lift_ := advance_with_caller p policy f ks m saved tail
+    have lift_ := Machine.advance_stack p policy f ks m (saved :: tail)
     simp only [ran,Except.map] at lift_
     cases next with
     | stop out state =>

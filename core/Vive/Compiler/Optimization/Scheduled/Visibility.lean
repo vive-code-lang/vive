@@ -22,7 +22,7 @@ theorem args (eq : Agree m s t) (ok : ∀ i ∈ xs, m.visible i) : gatherArgs s 
   apply List.map_congr_left
   exact fun i h => slot eq (ok i h)
 
-private theorem projected : dispose (m.view s)[i]! mem = dispose s[i]! mem := by
+private theorem projected : releaseSlot (m.view s)[i]! mem = releaseSlot s[i]! mem := by
   simp only [CallInventory.value_eq_join,Hidden.view,Visibility.project,Array.getElem?_mapIdx]
   cases s[i]? with
   | none => rfl
@@ -31,14 +31,14 @@ private theorem projected : dispose (m.view s)[i]! mem = dispose s[i]! mem := by
     cases value with
     | none => rfl
     | some v =>
-      change dispose (Hidden.forget v) mem = release v mem
+      change releaseSlot (Hidden.forget v) mem = release v mem
       unfold Hidden.forget
       split
       · rename_i h
         rw [h]; rfl
       · rfl
 
-theorem releases (eq : Agree m s t) : dispose s[i]! mem = dispose t[i]! mem := by
+theorem releases (eq : Agree m s t) : releaseSlot s[i]! mem = releaseSlot t[i]! mem := by
   rw [←projected (m := m) (s := s),←projected (m := m) (s := t),eq]
 
 theorem installed (eq : Agree m s t) : Agree m (s.set! i u) (t.set! i u) := by

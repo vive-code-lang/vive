@@ -47,7 +47,7 @@ private theorem effect {x : Sample true init} {s : Claim.State}
     have eq := Except.ok.inj (act.destination.symm.trans raw)
     rw [eq]
     cases r.ok <;> simp only [after,Bool.false_eq_true,↓reduceIte,Adapter.Env.put]; rfl
-  · simp [observe,instruction,Interleaving.CallTree.portable,arena_,pos]
+  · dsimp only [observe,instruction]; rw [arena_,pos]; rfl
 
 private theorem next_ {s : Claim.State} (here : q.code[pc]? = some (.step (.destination (.claim dst pool i)) y n))
     (from_ : s.object? pool = some .arena) (at_ : s.number? i = some (.ref .index))

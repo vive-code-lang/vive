@@ -23,7 +23,7 @@ variable {r : Replies} {q : CheckedProc} {s : Cells} {args : List Nat} {e : Env}
 theorem Resume.continues (body : Resume p q s args y n stack r ok ending) (size : r.covers args.length)
     (valid : (r.on ok).holds (e.slots (s.gather args)) slots)
     (supplied : Supplied p oracle body.script (e.bind slots m) host) :
-    Continues p e.policy oracle (Provider.save (site q pc s e) args [] y n) (e.stack stack)
+    Continues p e.policy oracle ((site q pc s e).save args [] y n) (e.stack stack)
         (.returned ok slots) m host stop mem final ↔
       Then ending p oracle body.script (e.bind slots m) host stop mem final := by
   have h := body.follows (stop := stop) (mem := mem) (final := final) supplied

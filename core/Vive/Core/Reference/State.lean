@@ -183,6 +183,13 @@ decreasing_by
     simp +arith at h ⊢
     omega
 
+@[inline] def releaseSlot (v : Option Value) (mem : Memory) : Memory :=
+  v.elim mem (fun x => release x mem)
+
+/-- Release present values in reverse slot order. -/
+def releaseSlots (s : Slots) (mem : Memory) : Memory :=
+  s.foldr releaseSlot mem
+
 end Reference
 
 end Vive.Core

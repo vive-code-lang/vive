@@ -2,7 +2,7 @@
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Recipes
 import Vive.Compiler.Correspondence.Physical
-import Vive.Compiler.Correspondence.Alignment.Graph
+import Vive.Compiler.Correspondence.Selection.Expansion
 
 namespace Vive.Compiler.Correspondence.Selection
 open Core
@@ -78,39 +78,8 @@ def Context.frame (c : Context) (i : ProcInstance) (n : String) (raw : Package.B
 
 def Context.expansion (c : Context) := action c.keys c.source c.linked c.named
 
-/-- A dead call can target a worker absent from the concrete instance
-    graph. The placeholder preserves PC numbering and is never visited. -/
-def materialize (raw : Array Instr) (pc : Nat) : Option Action → Result Action
-  | some a => .ok a
-  | none =>
-    if (raw[pc]? matches some (.step (.call ..) ..)) && Alignment.unreachable raw pc then
-      .ok ⟨[],.fault⟩
-    else .error s!"unresolved source action {pc}"
-
 def Context.actions (c : Context) (i : ProcInstance) (raw : Package.Body) : Result (Array Action) :=
-  raw.code.mapIdxM fun pc ins => materialize raw.code pc (c.expansion i raw pc ins)
-
-theorem materialize_omitted (h : materialize raw pc none = .ok placeholder) :
-    (raw[pc]? matches some (.step (.call ..) ..)) ∧ ¬ Alignment.Live raw pc := by
-  by_cases both : ((raw[pc]? matches some (.step (.call ..) ..)) && Alignment.unreachable raw pc) = true
-  · obtain ⟨call,dead⟩ := Bool.and_eq_true_iff.mp both
-    exact ⟨call,Alignment.unreachable_sound dead⟩
-  · simp only [materialize,both,↓reduceIte,reduceCtorEq] at h
-
-/-- Check reachability again in the assembled graph, independently of
-    the placement of prelude instructions. -/
-def Implements (code : Array Instr) (pc : Nat) (action : Option Action) (can : Op → Bool := fun _ => true) : Prop :=
-  match action with
-  | some a => Sequence code pc a.last a.pre
-  | none => Alignment.unreachable code pc can = true
-
-instance : Decidable (Implements code pc a can) := by cases a <;> unfold Implements <;> infer_instance
-
-theorem Implements.visited (h : Implements code pc a can) (live : Alignment.Live code pc can) :
-    ∃ op, a = some op ∧ Sequence code pc op.last op.pre := by
-  cases a with
-  | some op => exact ⟨op,rfl,h⟩
-  | none => exact False.elim (Alignment.unreachable_sound h live)
+  expand raw.code (c.expansion i raw) (deadCall raw.code)
 
 abbrev Faithful (c : Context) (i : ProcInstance) (raw : Package.Body) (q : CheckedProc) :=
   raw.decl.name = i.name ∧ raw.decl.params.length = i.types.length ∧
@@ -150,6 +119,7 @@ def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := d
           let rows := layout acts
           let q := physical (c.frame i name raw cb rows) (rows.map Prod.snd)
             (.explicit raw.unwind) (raw.occupied.map Occupancy.narrow)
+          letI := decideExpansion (code := q.code) built physical_code
           if valid : Faithful c i raw q then
             return ⟨q,.inl ⟨i,raw,selected,found,recipe,callback,valid,acts,built,rfl,physical_code⟩⟩
           else throw s!"{i.name}: invalid selected instance, literal, or typed instruction"

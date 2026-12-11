@@ -17,7 +17,7 @@ theorem Worker.invocation (w : Worker k n p q) (x : Input) (kind : x.owner.kind 
     (supply : Provider.Supplies p oracle (Composition.Supply p.records)) :
     Provider.Execution p x.policy oracle f stack x.mem host result mem final ↔
       ∃ reply mid observed, w.behavior x kind valid oracle host reply mid observed ∧
-        Provider.Continues p x.policy oracle (Provider.save f args [] yes no) stack reply mid observed result mem final := by
+        Provider.Continues p x.policy oracle (f.save args [] yes no) stack reply mid observed result mem final := by
   exact PublicInvocation.invoke (fun _ _ _ => w.correct x kind valid cert found inputs supply) site prep found ordinary
 
 /-- At a reached source caller, the enclosing graph's certificate
@@ -31,7 +31,7 @@ theorem Worker.atCall {entry : String} (w : Worker k n p q) (x : Input) (kind : 
     (at_ : Provider.Current p x.policy (Composition.Supply p.records) root (entrySlots root initial) f stack) :
     Provider.Execution p x.policy oracle f stack x.mem host result mem final ↔
       ∃ reply mid observed, w.behavior x kind valid oracle host reply mid observed ∧
-        Provider.Continues p x.policy oracle (Provider.save f args [] yes no) stack reply mid observed result mem final := by
+        Provider.Continues p x.policy oracle (f.save args [] yes no) stack reply mid observed result mem final := by
   have local_ : Machine.findProc p name = .ok q := by rw [Machine.findProc,found]
   obtain ⟨child⟩ := cert.forChild resolved inputs at_ site found (by simp [ordinary])
   have supplied_ := cert.called resolved inputs at_ site local_ prep

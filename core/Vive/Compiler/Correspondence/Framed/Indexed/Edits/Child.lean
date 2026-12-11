@@ -99,7 +99,8 @@ def check (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignmen
   match child : p.script.childBounds? q.decl w.receiver,
       yes : Capture.lookup p.script w.committed, no : Capture.lookup p.script w.refused with
   | some window,.ok (site+1),.ok refuse =>
-    if held : (item a site).Available p q ∧ ∀ i ∈ a.indices, i.value.Valid p q site then
+    letI := sites.checks.available
+    if held : (item a site).Available p q ∧ ∀ i ∈ a.indices, i.value.Valid p q site then do
       let all ← sites.each site _ (approach p q sites site _ (dispatch w sites a window (site+1) refuse) q.code.size)
       return ⟨fun _ => ⟨window,site,refuse,child,yes,no,held.1,held.2,all.down⟩⟩
     else throw "child assignment operands changed before dispatch"

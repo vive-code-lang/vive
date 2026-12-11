@@ -51,7 +51,9 @@ private def collect (reg : Registry) (lines : List String) (depth : Nat) : List 
     let item := if depth = 0 then (candidate lines).bind fun part => read reg (String.intercalate "\n" part) else none
     item.toList ++ collect reg xs (Declarations.level x depth)
 
-def parse (reg : Registry) (headers : List String) := headers.flatMap fun header => collect reg (header.splitOn "\n") 0
+def readHeader (reg : Registry) (lines : List String) := collect reg lines 0
+
+def parse (reg : Registry) (headers : List String) := headers.flatMap fun header => readHeader reg (header.splitOn "\n")
 
 private def Written (reg : Registry) (d : Definition) (xs : List String) (depth : Nat) :=
   ∃ before body after_, before ++ body ++ after_ = xs ∧ before.foldl (fun n line => Declarations.level line n) depth = 0 ∧

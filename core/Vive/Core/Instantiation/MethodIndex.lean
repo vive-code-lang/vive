@@ -5,15 +5,6 @@ import Vive.Core.DeferredIndex
 
 namespace Vive.Core
 
-/-- Open and concrete calls use the same bindings and exact tuple index. -/
-structure MethodLookup where
-  lookup : String → Option ProcedureBindings
-  choice : ProcInstance → ReceiverLookup → MethodChoice
-  target? : String → List Ty → Option String
-
-abbrev MethodTable.direct (methods : MethodTable) : MethodLookup :=
-  ⟨fun n => methods.lookup n, methods.choice, methods.target?⟩
-
 /-- A saved index belongs to the ordered bindings from which it was built. -/
 abbrev MethodIndex (methods : MethodTable) := {lookup : MethodLookup // lookup = methods.direct}
 

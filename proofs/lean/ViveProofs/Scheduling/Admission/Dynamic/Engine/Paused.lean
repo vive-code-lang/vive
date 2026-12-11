@@ -14,8 +14,6 @@ open Confluence (Job Thread)
 open Interference (Move)
 open Serial (pulse Steps current final stop parked resumed enabled)
 variable {cfg : RunOptions} {x : Memory × σ}
-open ParallelReturn (resumeCaller)
-open Provider (save)
 
 open Machine (frame findProc)
 open Serial (restored)

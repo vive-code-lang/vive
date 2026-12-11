@@ -67,36 +67,25 @@ theorem collect_index {pool : Pool} (h : x ∈ pool) : (collect pool xs).idxOf x
     · rfl
     · rw [Array.push_eq_append_singleton, Array.idxOf_append, if_pos h]
 
-private def Indexed (r : Regions) :=
-  ∀ x, r.first[x]? = if x ∈ r.data then some (r.data.idxOf x) else none
-
-private theorem inserted (good : Indexed r) (bytes : Payload) :
-    Indexed ⟨register r.data bytes, r.first.insertIfNew bytes r.data.size⟩ := by
-  intro x
-  have seen : bytes ∈ r.first ↔ bytes ∈ r.data := by
-    rw [Std.HashMap.mem_iff_contains, Std.HashMap.contains_eq_isSome_getElem?, good bytes]
-    split <;> simp_all
-  simp only [Std.HashMap.getElem?_insertIfNew, beq_iff_eq, seen, good x, mem_register]
-  by_cases same : bytes = x
-  · subst bytes
-    rw [register_index]
-    by_cases h : x ∈ r.data <;> simp [h, Array.idxOf_eq_size]
-  by_cases h : x ∈ r.data
-  · have stable : (register r.data bytes).idxOf x = r.data.idxOf x := collect_index (xs := [bytes]) h
-    simp [h, stable, same]
-  simp [h, same, Ne.symm same]
-
 private def Produces (result : α × Regions) (x : α) (pool : Pool) :=
-  ∃ out, result = (x, out) ∧ out.data = pool ∧ Indexed out
+  ∃ out, result = (x, out) ∧ out.data = pool
 
-private theorem assign (r : Regions) (bytes : Payload) (good : Indexed r) :
+private theorem assign (r : Regions) (bytes : Payload) :
     Produces (r.register bytes) (r.data.idxOf bytes) (register r.data bytes) := by
-  refine ⟨_, ?_, rfl, inserted good bytes⟩
-  have both : r.first.getThenInsertIfNew? bytes r.data.size =
-      (r.first[bytes]?, r.first.insertIfNew bytes r.data.size) :=
-    Prod.ext Std.HashMap.getThenInsertIfNew?_fst Std.HashMap.getThenInsertIfNew?_snd
-  simp only [Regions.register, both, good bytes]
-  by_cases h : bytes ∈ r.data <;> simp [register, h, Array.idxOf_eq_size]
+  have both := r.record_eq bytes (fun _ => bytes) (fun _ _ => rfl)
+  have hit : r.data.findIdx? (· == bytes) = if bytes ∈ r.data then some (r.data.idxOf bytes) else none := by
+    split
+    · rename_i h
+      exact Array.findIdx?_eq_some_iff_findIdx_eq.mpr ⟨Array.idxOf_lt_length h, rfl⟩
+    · rename_i h
+      exact Array.findIdx?_eq_none_iff_findIdx_eq.mpr (Array.idxOf_eq_size h)
+  unfold Regions.register
+  generalize r.record bytes (fun _ => bytes) _ = result at both ⊢
+  obtain ⟨i, out⟩ := result
+  dsimp only at both
+  rw [hit] at both
+  refine ⟨out, ?_⟩
+  by_cases h : bytes ∈ r.data <;> simpa [register, h, Array.idxOf_eq_size] using both
 
 /-- A region assigned to an item is stable under later registrations. -/
 private def Stable (values : α → List Payload) (reindex : Pool → α → α) :=
@@ -108,20 +97,20 @@ private def Stable (values : α → List Payload) (reindex : Pool → α → α)
     descriptors match indexing all the items in that final pool. -/
 private theorem batch {values : α → List Payload} {reindex : Pool → α → α}
     (stable : Stable values reindex) (step : α → StateM Regions α)
-    (run : ∀ x r, Indexed r → let next := collect r.data (values x)
+    (run : ∀ x r, let next := collect r.data (values x)
       Produces ((step x).run r) (reindex next x) next)
-    (items : List α) (good : Indexed r) :
+    (items : List α) (r : Regions) :
     let final := collect r.data (items.flatMap values)
     Produces ((items.mapM step).run r) (items.map (reindex final)) final := by
   induction items generalizing r with
-  | nil => exact ⟨r, rfl, rfl, good⟩
+  | nil => exact ⟨r, rfl, rfl⟩
   | cons x xs ih =>
-    obtain ⟨next, one, bound, mapped⟩ := run x r good
-    obtain ⟨last, later, final, ok⟩ := ih mapped
+    obtain ⟨next, one, bound⟩ := run x r
+    obtain ⟨last, later, final⟩ := ih next
     rw [bound] at later final
     have same := stable x (collect r.data (values x)) (xs.flatMap values) (fun _ h => mem_collect.mpr (.inr h))
     simp only [List.flatMap_cons, collect_append, List.map_cons, same]
-    refine ⟨last, ?_, final, ok⟩
+    refine ⟨last, ?_, final⟩
     simp [List.mapM_cons, StateT.run_bind, StateT.run_pure, one, later]
 
 def values (s : Slot) : List Payload := (s.byteLiteral.map (·.data)).toList
@@ -181,30 +170,30 @@ private theorem procs_empty (h : contents p = []) : p.procs.map (relocate pool) 
     _ = p.procs.map id := List.map_inj_left.mpr fun q m => relocate_empty (List.flatMap_eq_nil_iff.mp h q m)
     _ = _ := List.map_id _
 
-private theorem slot_run (s : Slot) (r : Regions) (good : Indexed r) :
+private theorem slot_run (s : Slot) (r : Regions) :
     let next := collect r.data (values s)
     Produces ((ByteLiterals.internSlot s).run r) (reindex next s) next := by
   cases lit : s.byteLiteral with
   | none =>
     simp only [StateT.run, internSlot, values, reindex, lit, Option.map_none, Option.toList_none, collect_nil]
-    exact ⟨r, rfl, rfl, good⟩
+    exact ⟨r, rfl, rfl⟩
   | some b =>
-    obtain ⟨out, one, data, ok⟩ := assign r b.data good
-    refine ⟨out, ?_, ?_, ok⟩
+    obtain ⟨out, one, data⟩ := assign r b.data
+    refine ⟨out, ?_, ?_⟩
     · simp [StateT.run, internSlot, values, reindex, lit, one, register_index]
     · simpa [values, lit] using data
 
-private theorem proc_run (q : CheckedProc) (r : Regions) (good : Indexed r) :
+private theorem proc_run (q : CheckedProc) (r : Regions) :
     let next := collect r.data (literals q)
     Produces ((ByteLiterals.internProc q).run r) (relocate next q) next := by
   unfold ByteLiterals.internProc
   split
-  · obtain ⟨out, slots, data, ok⟩ := batch stable_slot _ slot_run q.decl.locals good
-    exact ⟨out, by simp [slots, literals, relocate], data, ok⟩
+  · obtain ⟨out, slots, data⟩ := batch stable_slot _ slot_run q.decl.locals r
+    exact ⟨out, by simp [slots, literals, relocate], data⟩
   · rename_i no
     have absent := (missing q).mp (Bool.eq_false_iff.mpr no)
     simp only [absent, collect_nil, relocate_empty absent]
-    exact ⟨r, rfl, rfl, good⟩
+    exact ⟨r, rfl, rfl⟩
 
 /-- The single-pass production interner is equivalent to first collecting
     all payloads, then assigning their indices in the final pool. -/
@@ -214,8 +203,7 @@ theorem intern_eq (p : Checked) :
   by_cases none : contents p = []
   · simp [(empty p).mpr none, none, procs_empty none]
   · have any := Bool.ne_false_iff.mp (mt (empty p).mp none)
-    have initial : Indexed {} := by simp [Indexed]
-    obtain ⟨out, workers, data, _⟩ := batch stable_proc _ proc_run p.procs initial
+    obtain ⟨out, workers, data⟩ := batch stable_proc _ proc_run p.procs .empty
     simp only [if_neg none, any, if_true, workers, data]
     rfl
 

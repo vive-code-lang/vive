@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.SharedCell.ABI
-import Vive.Core.Reference.Provider.Shared.Schedule
+import Vive.Core.Reference.Provider.Shared.Port
 
 /-! Connect a selected public handler to the shared bank using the actual
     provider's declared role, descriptor slot, key and element type. -/

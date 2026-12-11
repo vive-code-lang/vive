@@ -319,14 +319,15 @@ private def interleavings (graph : Checked) (root : String) (checks : EntryCheck
 
 def executionReports (graph : Checked) (root : String) (checks : EntryChecks graph root) :
     List (String × Value) :=
+  let storage := StorageChecks.ofGraph graph
   [("referenceFrame",referenceFrame graph root checks.frame)] ++
     checks.hosted.toList.map (fun r => ("hostedFrame",hostedFrame graph root r)) ++
     checks.tree.toList.map (fun r =>
       (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
         hostedExecution graph root r checks.hosted.isSome)) ++
     checks.arena.toList.map (fun a => ("destinationOwnership",arenaReport graph root a)) ++
-    retainedLocators graph root checks ++ octetLoans graph root checks ++
-    byteOrigins graph root checks ++ objectEncoding graph root checks ++ byteReports graph root checks ++
+    retainedLocators graph root checks ++ octetLoans checks storage ++
+    byteOrigins checks storage ++ objectEncoding checks storage ++ byteReports graph root checks ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks
 

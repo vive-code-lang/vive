@@ -29,7 +29,7 @@ private theorem release_empty (seen : Matches rs args row s) (plain : safeOp rs 
     (funds : Asset.capacity.frame s ≤ m.held)
     (raw : runOp policy s m (.releaseEmpty src) = .ok out) : Step s m out := by
   obtain ⟨v,read,more⟩ := Result.bind_ok raw
-  simp only [safeOp] at plain
+  dsimp only [safeOp] at plain
   split at plain <;> try contradiction
   all_goals
     rename_i t shape
@@ -142,7 +142,7 @@ theorem simple_balance (seen : Matches rs args row s) (guard : safeOp rs row op)
        (by rw [omitted a (seen.slot d) guard]; simp)
     exact ⟨by simp [same.1],fun a => by simp only [eq]; cases a <;> simp [Asset.held,Asset.released,same]⟩
   all_goals
-    simp only [safeOp] at guard
+    dsimp only [safeOp] at guard
     apply ensured raw
     simp only [runOp]
     repeat' first

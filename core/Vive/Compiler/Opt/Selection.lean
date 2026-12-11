@@ -21,15 +21,31 @@ structure Root where
   concrete : Thunk (Result NamedGraph) :=
     Thunk.mk fun _ => program.reachableNamed name
 
+def matchesInstance (name : String) (i : ProcInstance) :=
+  i.name == name || i.spelling == name
+
+/-- Imported declarations can have both a module-local spelling and
+    a distinct linked name, even when no generic worker was generated. -/
+private def authored (graph : Checked) (names : InstanceNames.Rows) (name : String) : InstanceNames.Rows :=
+  let origin := InstanceNames.reader names
+  graph.procs.filterMap fun q => do
+    let i ← origin.get q.decl.name
+    let source := {i with name := q.decl.sourceName}
+    guard (matchesInstance name source)
+    return (source,q.decl.name)
+
 def Root.select (entry : Root) (worker : Option String := none) : Result Selection := do
   let root := entry.name
   let (graph,names) ← entry.concrete.get
   let name := worker.getD root
   let resolved ← if (graph.findProc? name).isSome then pure name else
-    match names.filter (fun (i,_) => i.spelling == name || i.name == name) with
+    let linked := names.filter fun (i,_) => matchesInstance name i
+    match (if linked.isEmpty then authored graph names name else linked) with
     | [(_,symbol)] => pure symbol
     | [] => pure name
-    | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => i.spelling))
+    | hits =>
+      let choices := hits.map fun (i,symbol) => s!"{i.spelling} ({symbol})"
+      throw ("ambiguous instance: " ++ String.intercalate ", " choices)
   return ⟨graph,root,resolved,names.map fun (i,n) => (i.spelling,n)⟩
 
 /-- A saved block can also match by its edited text, independently of
