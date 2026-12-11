@@ -274,7 +274,9 @@ the audit revisits its callers. If a caller needs more bits on a
 success or refusal edge, the audit revisits that callee. It combines
 entry masks for formals that use the same caller slot and keeps the
 two exit masks separate. Once the masks stabilize, the audit checks
-every site's demands and selected window against the table.
+every site's demands and selected window against the table. It uses
+the [indexed range check](../Vive/Core/Typing/Indexed.lean) to visit
+slots and bytes without allocating their index lists.
 
 For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
