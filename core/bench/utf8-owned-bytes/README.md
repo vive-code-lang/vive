@@ -11,12 +11,12 @@ From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
-lake env python3 bench/utf8-owned-bytes/check.py "$PWD" "$out/transfer"
+python3 bench/utf8-owned-bytes/check.py "$PWD" "$out/transfer"
 ```
 
 ## Ownership and validation
 
-Rust 1.88 uses actual `String::from_utf8`, `FromUtf8Error::into_bytes`, `String::into_bytes` and the ordinary tail-edit methods. The release and sanitizer hosts compare the full result bytes, scalar, error offset and length, capacity and the allocator's attempts. A parameterized run grows the vector, stores an invalid byte beyond the logical end, then validates the shortened vector. Malformed leads and continuations are also placed in each of the four two-byte lanes at different word offsets. [Rust caller](stock.rs) · [Allocator observer](native.c) · [Reference](Reference.lean)
+Rust 1.88 uses actual `String::from_utf8`, `FromUtf8Error::into_bytes`, `String::into_bytes` and the ordinary tail-edit methods. The release and sanitizer hosts compare the full result bytes, scalar, error offset and length, capacity and the allocator's attempts. A parameterized run grows the vector, stores an invalid byte beyond the logical end, then validates the shortened vector. Malformed leads and continuations are also placed in each of the four two-byte lanes at different word offsets. [Rust caller](stock.rs) · [Allocator observer](native.c) · [Reference](../../tests/integration/ReferenceCases.lean)
 
 Across 15,412 ordinary histories and 1,475 injected failures, 15,738 cases reached transfer. Every live allocation kept its address, byte size and original ordinal through conversion and tail editing. There were 1,149 initial allocation refusals and 326 refused growths that kept the original vector. The interpreter reproduced 153 full frames. A separate corpus passed through the consuming constructor in optimized and fatal-sanitizer builds. Each matched Rust on 1,362,076 inputs, including all Unicode scalar values and every byte pair. Both the returned bytes and Rust's exact error position and length agreed, including 907,991 inputs at protected page edges. [History receiver](check.py) · [Complete corpus](check_corpus.py)
 

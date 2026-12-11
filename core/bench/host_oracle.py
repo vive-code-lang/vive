@@ -64,11 +64,23 @@ def check_history(issuer, source, out, samples):
     return len(check_calls(source.resolve(), calls, issuer))
 
 
+def packed_words(words):
+    return struct.pack(f"<{len(words)}Q", *words)
+
+
 def word_view(words, slots):
     """Prepare an all-ones view and its expected little-endian contents, including untouched bytes."""
     size = 8 * slots
-    data = struct.pack(f"<{len(words)}Q", *words)
-    return "hex:" + "ff" * size, data.ljust(size, b"\xff")
+    return "hex:" + "ff" * size, packed_words(words).ljust(size, b"\xff")
+
+
+def scalar_copy(entry, args, result, source, after):
+    """Replay a byte-for-byte scalar copy without creating an owner."""
+    from core.tests.integration.reference_cases import Call
+
+    inputs = ("hex:" + source.hex(), "hex:" + "ff" * len(after), *args)
+    call = Call(entry, inputs, result, after=after, fuel=100_000, owners=0)
+    return (*args, result, *source, *after), call
 
 
 def check_word_images(issuer, source, entry, out, samples, *, fuel):

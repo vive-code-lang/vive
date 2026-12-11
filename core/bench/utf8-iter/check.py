@@ -8,6 +8,9 @@ import sys
 
 here=Path(__file__).resolve().parent
 core=here.parents[1]
+sys.path.insert(0, str(core.parent))
+from core.tests.integration.reference_cases import Call, check_calls
+
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 def run(args):
@@ -39,6 +42,7 @@ assert version.startswith('rustc 1.88.0 ')
 run([rustc,'--edition=2021','-O',here/'stock.rs','-o',out/'stock'])
 stock=run([out/'stock',out/'inputs.bin',out/'oracle.bin']).strip()
 samples=0
+calls = []
 with (out/'inputs.bin').open('rb') as inputs,(out/'oracle.bin').open('rb') as oracle,(out/'reference.tsv').open('w') as refs:
     i=0
     while header:=inputs.read(5):
@@ -47,6 +51,14 @@ with (out/'inputs.bin').open('rb') as inputs,(out/'oracle.bin').open('rb') as or
         items=oracle.read(16*count)
         if i<4 or (i<scalar_cases and i%112193==0) or (i>=scalar_cases and (i-scalar_cases)%113==0):
             print(n,lo,hi,style,family,state,count,*raw,*items,file=refs);samples+=1
+            dst = b"\xa5" * (16 * n + 1)
+            args = ("hex:" + raw.hex(), "hex:" + dst.hex(), lo, hi, style, family)
+            attempts = int(state != 0 and n != 0)
+            for deny in (-1, 0):
+                ok = state == 2 and (deny < 0 or not attempts)
+                after = items + dst[len(items):] if ok else dst
+                calls.append(Call("iterate", args, count if ok else None, after=after,
+                                  fuel=500_000, deny=deny, attempts=attempts))
         i+=1
     assert not oracle.read(1)
 bins=issuer/'.lake/build/bin'
@@ -59,7 +71,8 @@ for name,flags in [('release',['-O3']),('sanitized',['-O2','-fsanitize=address,u
     run([cc,*flags,'-std=c11','-I',issuer/'runtime','-I',out,here/'native.c','-o',out/name])
     profiles[name]=run([out/name,out/'inputs.bin',out/'oracle.bin']).strip()
 assert profiles['release']==profiles['sanitized']
-reference=run(['lean','--run',here/'Reference.lean',source,out/'reference.tsv']).strip()
+observed = check_calls(source, calls, issuer)
+reference = f"{len(observed)} reference iterator outcomes with exact byte streams"
 q=dict(source=run(['git','-C',core,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),
        rust=version,checked=checked,scalar_queries=scalar_cases,stock=stock,native=profiles,reference=reference,samples=samples)
 (out/'qualification.json').write_text(json.dumps(q,indent=2)+'\n')

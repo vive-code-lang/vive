@@ -28,6 +28,8 @@ Some probes take two directories. The **issuer** is the `core/` checkout supplyi
 
 The [deque reserve](../deque-exact/README.md), [resize](../sequence-resize/README.md), [vector extension](../vector-extend-within/README.md), [mutable map](../map-mut/README.md) and [sparse move](../sparse-run/README.md) probes run `lake exe referenceCases` in the issuer. You can run them directly with Python. For each source they save a `reference.tsv` containing the scalar inputs, expected result and expected bytes in order. The [reader](../../tests/integration/ReferenceCases.lean) starts each call with a fresh view filled with `0xff` and checks owner release. The [Python client](../host_oracle.py) compares the result and all the bytes, including those the procedure left untouched.
 
+Some probes also compare allocation counts. For example, the [UTF-8 range checker](../utf8-view/check.py) expects one allocation attempt for a valid nonempty input, including when the allocator refuses it. The [scalar extension checker](../scalar-extend/check.py) expects zero owners. In a Python [test call](../../tests/integration/reference_cases.py), set `attempts` or `owners` to the exact count you expect. Every call checks that the program released its owners and held elements.
+
 ## Measure a change
 
 From the repository root, list the maintained cases and run the two vector capacity policies on the same payloads. The [suite guide](../../../benchmarks/README.md) covers comparing two revisions, inspecting the generated C and replaying a saved observation.

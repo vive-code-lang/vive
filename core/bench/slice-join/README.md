@@ -36,6 +36,8 @@ The original word provider copied each resident through a separate borrow and pu
 
 ## Bulk word join
 
+From `core/`, run `CC=gcc python3 bench/slice-join/bulk/check.py "$PWD" "$(mktemp -d)/append"` to check the scalar copy used by bulk append. It compares word, f32 and f64 bits and checks that the copy created no owner.
+
 The checked word provider copies complete rows and separators from immutable slices into a reserved destination. A join whose output consists only of repeated one-word separators reads that word once. The generic clone cursor still visits every original element and handles a fallible clone individually.
 
 On a Xeon Platinum 8573C, `64e489ec` with the `6ad9f112` native issuer used 73,298 instructions for 256 × 256 words with a four-word separator. The original word provider used 869,473, Rust 68,789 and matched Clang++ 95,125. For 4,096 empty rows and a one-word separator, the word provider used 22,625 instructions, down from 127,191. [All seven shapes and four workers](results/bulk-instructions.tsv)

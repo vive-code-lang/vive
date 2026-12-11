@@ -2,7 +2,7 @@
 
 `OctetText` validates UTF-8 and owns a contiguous `buffer<u8>`. Its checked string range returns a shared `slice<u8>` into that allocation. The split endpoints are byte offsets into the original owner, and an empty slice still keeps the owner borrowed. This benchmark exercises a candidate representation for the library. The public `Utf8String` still used packed words when this prototype was measured, including at `6f5511d9`. [Checked consumer](text.vive) · [Rust comparison](check.py)
 
-The normal issuer at `22cb32b56` compiled the original consumer at `d207d3b11`. All 6,782 Rust comparisons agreed, including 118 injected allocation failures and 478 Reference frames. An independent native observer inspected 1,619 slices, including 322 empty slices. Each nonempty view started at the owner base plus the checked offset. Its stride and capacity were in physical bytes. The test covered all 256 octets. [Native observer](observer.h) · [Reference replay](Reference.lean)
+The normal issuer at `22cb32b56` compiled the original consumer at `d207d3b11`. All 6,782 Rust comparisons agreed, including 118 injected allocation failures and 478 Reference frames. An independent native observer inspected 1,619 slices, including 322 empty slices. Each nonempty view started at the owner base plus the checked offset. Its stride and capacity were in physical bytes. The test covered all 256 octets. [Native observer](observer.h) · [Reference replay](../../tests/integration/ReferenceCases.lean)
 
 The append consumer at `954e6dd43` uses the ordinary checked buffer extension from a typed slice. It matched Rust 1.88 on 18 append cases and all 64 source and destination alignment pairs. The marked 64 KiB shifted copy used 65,565 guest instructions against Rust's 65,552 with reserved capacity, and 65,972 against 65,806 with growth. [Append operation](measure.vive) · [Marked Rust comparison](profile_append.py)
 
@@ -68,5 +68,5 @@ The earlier growing-block trial measured 8,168 instructions for the reverse miss
 The runner saves the Rust answers, native traces and sampled Reference inputs. Read `qualification.json` in the output directory for the slice counts and rejection diagnostics. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
 
 ```sh
-lake env python3 bench/owned-octets/check.py "$PWD" "$(mktemp -d)/owned-octets"
+python3 bench/owned-octets/check.py "$PWD" "$(mktemp -d)/owned-octets"
 ```

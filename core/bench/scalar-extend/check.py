@@ -3,11 +3,13 @@ from itertools import product
 from pathlib import Path
 import json
 import os
-import struct
 import subprocess
 import sys
 
 here=Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_history, packed_words, scalar_copy
+
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 def run(argv,data=None):
     p=subprocess.run(argv,input=data,text=True,capture_output=True)
@@ -15,8 +17,6 @@ def run(argv,data=None):
     return p.stdout
 def tape(rows):
     return "".join(" ".join(map(str,row))+"\n" for row in rows)
-def packed(words):
-    return b"".join(struct.pack("<Q",word) for word in words)
 maximum=(1<<64)-1
 bins=issuer/".lake/build/bin"
 salts={"word":[0,maximum,1<<63,0x5432109876543210],
@@ -46,13 +46,13 @@ for kind,patterns in salts.items():
             accepted+=valid
             cases.append((n,cap,first,stop,*original)); expected.append((result,*items))
             if n in (0,4,8) and first in (0,n//2,n,maximum) and stop in (0,n,n+1):
-                image=packed(items)+bytes([255])*((cap-len(items))*8)
-                refs.append((n,cap,first,stop,result,*packed(original),*image))
+                image = packed_words(items).ljust(8 * cap, b"\xff")
+                refs.append(scalar_copy("extend_case", (n, cap, first, stop), result, packed_words(original), image))
     normal=run([directory/"release"],tape(cases))
     assert normal==tape(expected) and run([directory/"sanitized"],tape(cases))==normal
     (directory/"native.tsv").write_text(normal)
-    (directory/"reference.tsv").write_text(tape(refs))
-    reference=run(["lean","--run",here/"Reference.lean",src,directory/"reference.tsv"]).strip()
+    count = check_history(issuer, src, directory, refs)
+    reference = f"{count} exact scalar extensions and refusals"
     summary[kind]=dict(cases=len(cases),accepted=accepted,refused=len(cases)-accepted,reference=reference,checked=checked)
     print(kind,summary[kind],flush=True)
 for name,body,reason in (
