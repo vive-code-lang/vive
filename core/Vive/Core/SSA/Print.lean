@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Display
 import Vive.Core.IR.Program
 
 namespace Vive.Core.SSA
@@ -70,7 +71,7 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
   | .call f _ args windows => return "call " ++ f ++ " (" ++ String.intercalate ", " args ++ ")" ++
       (if windows.isEmpty then "" else " windows " ++ String.intercalate ", " (windows.map fun w =>
         s!"{w.position}[{w.start}, {w.count}]"))
-  | o => return (reprStr o).replace "Vive.Core.Operation." "" |>.replace "\n" " "
+  | o => return o.describe.replace "Vive.Core.Operation." "" |>.replace "\n" " "
 
 private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat) : String :=
   let site := g.sites[pc]!
