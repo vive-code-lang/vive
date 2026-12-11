@@ -2001,6 +2001,10 @@ fields named <code>f32le</code> or <code>f64be</code> keep their ordinary indexe
 <td>Bind scalar arguments from <code>--inputs</code> to a generated Core <code>main</code> with a scalar result. <code>emit-core</code> produces inspectable source and optional maps. <code>run</code> admits and interprets the graph. <code>build</code> admits it and compiles a native observation executable.</td>
 </tr>
 <tr>
+<td><code>run</code> with view inputs</td>
+<td>Calls the checked export in Reference. A value function with a scalar result may take scalar arguments, <code>view data:Bytes</code>, <code>edit data:Bytes</code> and <code>view data:Words</code>. Pass <a href="../BUILDING.md#pass-inputs-to-an-entry">byte pairs or words</a>. Editable buffers appear in <code>mutableBytes</code> in argument order on success and on a trap.</td>
+</tr>
+<tr>
 <td><code>emit-core-export</code></td>
 <td>Generates a procedure taking arguments at call time. Its default name is <code>surface_export</code>. Set <a href="#s-export-001">an explicit name</a> or select a <a href="#s-export-002">group of exports</a>. See <a href="#vc-013">host admission</a> for structured arguments and results.</td>
 </tr>
