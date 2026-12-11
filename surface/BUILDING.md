@@ -91,7 +91,7 @@ The client prints `55` and `210` on separate lines. Read payload fields only whe
 
 The output directory must be new, with an existing parent. It contains `libvive.so`, the C header, `api.json`, `manifest.json` and license notices. A single entry defaults to the C symbol `vive_entry`. With `--export-name`, use an ASCII C identifier beginning with `vive_`.
 
-To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest.
+To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. For either form, `nativeC export-many` checks the entire generated Core module before emitting the selected entries.
 
 ```sh
 out=$(mktemp -d)

@@ -3,13 +3,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import sys
 import tempfile
 
 from surface.tools.native_driver import command, tool, CORE
 from surface.tools import export_groups, native_link_layout
+from surface.tools.native_library_group import Selection
 
 
 def publish(plan, output, files, manifest, *, freshness=None):
@@ -48,7 +48,7 @@ def publish(plan, output, files, manifest, *, freshness=None):
         raise
 
 
-def prepare_provider(args, stage, *, entries=None, bundle=False):
+def prepare_provider(args, stage, selection):
     """Bind original inputs, then check and emit only an immutable staged tree."""
     from surface.tools.core_interface import query_batch
     from surface.tools.provider_stage import stage_provider
@@ -56,10 +56,7 @@ def prepare_provider(args, stage, *, entries=None, bundle=False):
     engine = args.core_query or 'interpreted'
     with query_batch() as queries:
         provider = stage_provider(args.core_library, stage / 'provider', lake=args.lake, engine=engine, batch=queries)
-    original_library = provider.original
-    entries = [args.entry or 'main'] if entries is None else entries
-    original = export_groups.prepare(args.source, entries, calls=args.calls, bundle=bundle,
-                                      library=original_library, allow_provider=True, output_dir=stage)
+    original = selection.prepare(args.source, args.calls, library=provider.original, output_dir=stage)
     source_root = stage / 'source'
     source_root.mkdir()
     sources = original['graph'].source_files()
@@ -71,9 +68,7 @@ def prepare_provider(args, stage, *, entries=None, bundle=False):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
     entry = source_root / original['graph'].entry.name
-    staged_library = provider.staged
-    staged = export_groups.prepare(entry, entries, calls=args.calls, bundle=bundle,
-                                    library=staged_library, allow_provider=True, output_dir=stage)
+    staged = selection.prepare(entry, args.calls, library=provider.staged, output_dir=stage)
     if (original['bindings'] != staged['bindings'] or
             [(item['entry'], item['api']) for item in original['manifest']['entries']] !=
             [(item['entry'], item['api']) for item in staged['manifest']['entries']]):
@@ -96,6 +91,20 @@ def prepare_provider(args, stage, *, entries=None, bundle=False):
     return original, staged, provenance, fresh
 
 
+def emit(plan, selection, exports):
+    """Core admits the entire graph once in export-many before emitting any root."""
+    products = plan['manifest']['entries']
+    core = plan['manifest'].get('core_module', products[0]['core'])
+    for name, text in plan['files'].items():
+        if name.endswith('.vive'):
+            (exports.parent / name).write_text(text)
+    pairs = [part for product, symbol in zip(products, selection.symbols)
+             for part in (product['core_entry'], symbol)]
+    flags = [part for symbol in selection.symbols for part in ('--value-root', symbol)]
+    command([tool('nativeC'), 'export-many', exports.parent / core, exports, *pairs, *flags])
+    return selection.interface(products, exports)
+
+
 def build(args):
     if not args.output:
         raise ValueError('build-lib requires --output DIR')
@@ -107,62 +116,40 @@ def build(args):
         raise ValueError('build-lib takes runtime inputs; omit --inputs')
     if args.source_map:
         raise ValueError('build-lib does not accept --map')
-    symbol = args.export_name or 'vive_entry'
-    if not re.fullmatch(r'vive_[A-Za-z_0-9]*', symbol):
-        raise ValueError("build-lib export name must be an ASCII C identifier starting with 'vive_'")
+    selection = Selection.from_args(args)
     output = args.output.absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError('build-lib never replaces an existing destination')
     cc = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
     if not cc:
         raise RuntimeError('C compiler unavailable')
-    if getattr(args, 'entries', None) is not None:
-        from surface.tools import native_library_group
-        return native_library_group.build(args, output, cc)
-    plan = None if args.core_library else export_groups.prepare(
-        args.source, [args.entry or 'main'], calls=args.calls)
     with tempfile.TemporaryDirectory(prefix='vive-native-library-') as directory:
         stage = Path(directory)
         provenance, freshness = None, None
-        emitted = plan
         if args.core_library:
-            plan, emitted, provenance, freshness = prepare_provider(args, stage)
-        product, = emitted['manifest']['entries']
-        core = stage / 'program.vive'
-        core.write_text(emitted['files'][product['core']])
-        command([tool('vive'), 'check', core])
+            plan, emitted, provenance, freshness = prepare_provider(args, stage, selection)
+        else:
+            plan = emitted = selection.prepare(args.source, args.calls)
         exports = stage / 'exports'
-        command([tool('nativeC'), 'export-many', core, exports,
-                 product['core_entry'], symbol, '--value-root', symbol])
-        header = exports / (symbol + '.h')
-        if not header.is_file():
-            raise RuntimeError('Core did not produce a complete value-root C header')
+        files, description = emit(emitted, selection, exports)
         library = stage / 'libvive.so'
-        command(native_link_layout.shared_library_command(cc, args.opt, CORE / 'runtime', header,
-            [exports / (symbol + '.c')], library, link_flags))
-        export_groups.fresh(plan)
-        api = stage / 'api.json'
-        api.write_text(json.dumps(product['api'], indent=2) + '\n')
-        files = {'libvive.so': library, symbol + '.h': header, 'api.json': api,
-                 'VIVE-LICENSE.txt': CORE.parent / 'LICENSE',
-                 'VIVE-NOTICE.txt': CORE.parent / 'NOTICE'}
-        manifest = dict(schema_version=1, status='built-native-library',
-            format='Linux shared library with Core-generated value-root C header',
-            entry=product['entry'], symbol=symbol, header=symbol + '.h', library='libvive.so',
-            api='api.json', calls=args.calls, optimization=args.opt,
-            source_revision=plan['manifest']['revision'], fingerprint=product['api']['fingerprint'],
+        command(native_link_layout.shared_library_command(cc, args.opt, CORE / 'runtime',
+            files[description['header']], [exports / (s + '.c') for s in selection.symbols],
+            library, link_flags))
+        files.update({'libvive.so': library, 'VIVE-LICENSE.txt': CORE.parent / 'LICENSE',
+                      'VIVE-NOTICE.txt': CORE.parent / 'NOTICE'})
+        manifest = dict(schema_version=1, library=library.name, **description,
+            calls=args.calls, optimization=args.opt, source_revision=plan['manifest']['revision'],
             files={name: dict(bytes=path.stat().st_size,
-                             sha256=hashlib.sha256(path.read_bytes()).hexdigest())
-                   for name, path in files.items()},
-            transport='Use the generated header; result payloads are meaningful only when result.ok is true')
-        if 'call_selection' in product:
-            manifest['call_selection'] = product['call_selection']
+                              sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+                   for name, path in files.items()})
         if provenance:
             manifest['provider'] = provenance
         manifest.update(native_link_layout.metadata(layout))
         publish(plan, output, files, manifest, freshness=freshness)
-    print(json.dumps(dict(status='built', format=manifest['format'],
-        output=str(output), symbol=symbol, bytes=manifest['files']['libvive.so']['bytes'])))
+    roots = 'entries' if selection.grouped else 'symbol'
+    print(json.dumps(dict(status='built', format=manifest['format'], output=str(output),
+                          **{roots: manifest[roots]}, bytes=manifest['files']['libvive.so']['bytes'])))
     return 0
 
 
