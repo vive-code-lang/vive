@@ -413,6 +413,10 @@ A private helper reads the same preceding signatures as a fully typed
 procedure. After `signature edit: saved:word`, a private header
 `remember(value, saved)` declares an edited word for `saved`. A physical
 caller can determine the missing type of `value` (VC-004, VC-012).
+A logical call can omit a trailing defaulted input. A parameter written
+`limit:word=7` supplies its declared type to the component. A parameter
+written `limit=7` still needs its type from a declaration or a caller
+that supplies the argument.
 
 The private-call extension accepts a separate body containing bare direct
 parenthesized call statements, optionally followed by `?`. A call such as

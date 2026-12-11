@@ -7,10 +7,12 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface.Frame.Logical
 open Parser (manyWhile commaList)
 
-def symbol : Parse String := do
+@[inline] def placeToken : Parse Token := do
   let t ← Surface.take
   unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
-  return t.text
+  return t
+
+def symbol : Parse String := do return (← placeToken).text
 
 abbrev PlaceTable := Std.HashMap String Parameter
 
@@ -35,10 +37,12 @@ def parameterMode : HeaderPart → Parse String
       return (← Surface.take).text
     return ""
 
-def parameterNames (stop : List String) : Parse (List String) := do
-  let first ← symbol
-  let rest ← manyWhile (fun t => !(":" :: "," :: stop).contains t.text) symbol
+@[specialize] def parameterNamesWith (stop : List String) (read : Parse α) : Parse (List α) := do
+  let first ← read
+  let rest ← manyWhile (fun t => !(":" :: "," :: stop).contains t.text) read
   return first :: rest.toList
+
+def parameterNames (stop : List String) := parameterNamesWith stop symbol
 
 def annotation (stop : List String) : Parse (Option String) := do
   if ← Surface.accept ":" then return some (← typeWord ("," :: stop))
@@ -141,11 +145,14 @@ def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val
 def resultInitializer (s : Cursor) :=
   (Direct.afterDefault? s.tokens s.pos).any (["<eof>","!","="].contains ·)
 
+@[inline] def integerDefault? : Parse (Option (Token × Int)) := do
+  unless ← Surface.accept "=" do return none
+  let site ← Surface.peek
+  return some (site,← Parser.signedNumber)
+
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
   unless (part matches .inputs) || ((part matches .suffix _) && resultInitializer (← get)) do return ps
-  unless ← Surface.accept "=" do return ps
-  let site ← Surface.peek
-  let v ← Parser.signedNumber
+  let some (site,v) ← integerDefault? | return ps
   unless ps.all Parameter.acceptsDefault do
     Surface.syntaxError site s!"default {v} requires ordinary inputs"
   return ps.map fun p => {p with defaultValue? := some v}

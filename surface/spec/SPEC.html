@@ -354,7 +354,11 @@ exactly <code>word</code>; exact conflicting contracts or unresolved cells MUST 
 <p>A private helper reads the same preceding signatures as a fully typed
 procedure. After <code>signature edit: saved:word</code>, a private header
 <code>remember(value, saved)</code> declares an edited word for <code>saved</code>. A physical
-caller can determine the missing type of <code>value</code> (VC-004, VC-012).</p>
+caller can determine the missing type of <code>value</code> (VC-004, VC-012).
+A logical call can omit a trailing defaulted input. A parameter written
+<code>limit:word=7</code> supplies its declared type to the component. A parameter
+written <code>limit=7</code> still needs its type from a declaration or a caller
+that supplies the argument.</p>
 <p>The private-call extension accepts a separate body containing bare direct
 parenthesized call statements, optionally followed by <code>?</code>. A call such as
 <code>within(x cap)?</code> can separate plain formal names with spaces. Each actual MUST be a

@@ -19,7 +19,7 @@ open Grammar.Lexical (Name name_iff)
 def Symbol (s : Cursor) (n : String) (t : Cursor) := (token s).text = n ∧ Name n true ∧ advance s = t
 
 theorem symbol_iff : Reads symbol s n t ↔ Symbol s n t := by
-  simp [symbol,reads_ite,Symbol,name_iff,and_assoc,exists_and_left]
+  simp [symbol,Vive.Surface.Frame.Logical.placeToken,reads_ite,Symbol,name_iff,and_assoc,exists_and_left]
   by_cases eq : (token s).text = n <;> simp [eq]
 
 theorem Symbol.span (h : Symbol s n t) : Span s t := by rw [←h.2.2]; exact .advance
@@ -67,7 +67,8 @@ inductive Names (stop : List String) (s : Cursor) : List String → Cursor → P
 
 theorem names_iff : Reads (parameterNames stop) s xs t ↔ Names stop s xs t := by
   have no (xs : List String) (x : String) : xs.contains x = false ↔ x ∉ xs := by simp
-  simp only [parameterNames,reads_bind,symbol_iff,manyWhile_iff symbol_iff,reads_pure,Bool.not_eq_true',no]
+  simp only [parameterNames,Vive.Surface.Frame.Logical.parameterNamesWith,reads_bind,symbol_iff,
+    manyWhile_iff symbol_iff,reads_pure,Bool.not_eq_true',no]
   constructor
   · rintro ⟨_,_,n,_,_,rest,rfl,rfl⟩
     exact .group n rest
