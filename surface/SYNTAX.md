@@ -96,8 +96,12 @@ name a local domain such as `Channel` alongside built-in widths.
 A [mixed module](spec/examples/mixed-records.vive) can use both layouts.
 Here `toggle` receives a `Sample` with a nested `Point`. The place
 function `count` packs and unpacks a separate `Counter`.
-You can import the value types from a module that only declares
-domains, records or sums.
+You can import value types from a module that only declares domains,
+records or sums. A public record of built-in widths, such as
+`pub record Count { value:word; }`, works in both kinds of function.
+After `import types as t;`, write `c := t.Count(n);` in either
+function. A value function can `return c.value;`. A place function
+can consume `c` with `unpack(c, out);`.
 
 <!-- vive:run -->
 ```sh
@@ -211,6 +215,9 @@ A numeric helper can use its caller's interval. For example,
 `last[T](x:T)->Bool => x == T.max;` tests the upper bound of each
 requested `T`.
 
+Use `row.total = amount;` to replace an existing field. Use
+`total := row.total;` to bind its value to a new local.
+
 Write `total += amount;` for `total = total + amount;`. A single numeric
 record field can also be updated. For example, `row.total -= price + fee;`
 subtracts the sum of `price` and `fee`. Use `total++;` to add one or
@@ -290,8 +297,9 @@ another input with a default.
 A fully typed public function can supply the same word types. At the
 outermost level of its body, write a direct call, return a call such as
 `return next(cfg.x)?`, or test its outcome with `if try within cfg.x cfg.high`.
-Use explicit private input types
-inside nested public scopes, where a local can shadow a formal place.
+Use explicit private input types inside nested public scopes. In a private
+caller, a formal can still supply its type inside a block until a local
+shadows it. To pass that local, declare the helper's input types.
 
 ## Read both exits of a procedure
 
@@ -518,6 +526,10 @@ Ranges and overrides with simple values can share a group. For example,
 belongs to the projection from `packet.data`. To follow the bare range
 with a positional value, write `count(.., n)?`. Use commas around
 compound operands, as in `count(..packet, limit: n + 1)?`.
+
+For two signature groups, write `score(..a ..b)?` or
+`score(..a, ..b)?`. The space before `..b` starts a new operand.
+Keep a fallback marker with its source, as in `..a..`.
 
 To pass the same literal to several inputs, write `..3` or `..0`.
 For a method with four scalar inputs, `pair.score(..3 5)?` means
@@ -1992,9 +2004,11 @@ called `Stop`.
 
 Use the same masks during expansion. With the `Event` declaration
 above, `static bits := maskof(Event Resume Stop)` binds 132.
-Conditions must be static too. If a binding shares a member's name,
-write `static {Stop} := 1` and `maskof(Event, Stop: {Stop})` to
-substitute only the condition.
+Conditions must be static too. After `static Stop := 1`,
+`maskof(Event, Stop: Stop)` uses the name before the colon and
+the number after it. To keep bare `Stop` elsewhere, as in
+`maskof(Event Stop)`, bind `static {Stop} := 1` and use
+`{Stop}` where you want the number.
 
 Use a conditional mask when a flag comes from a narrow field.
 
@@ -2106,7 +2120,8 @@ Use commas if you qualify individual values, as in
 
 An explicit code can use a nonnegative built-in scalar member.
 For example, `codes Edge = Prefix=u8.max Next Last=word.max` assigns
-255, 256 and the largest unsigned word.
+255, 256 and the largest unsigned word. A member assignment can have
+spaces around `=`, as in `Prefix = u8.max`.
 
 Write `codes Mode =` to put member names on indented rows. For a
 catalog with metadata, put `columns` after its C and lookup options.
@@ -2806,20 +2821,23 @@ for a library owner that handles disposal.
 
 For a typed view, you can declare `type Item<T> = Row<T>` before
 `record Row<T> repr C amount:T derive copy forget`. A function with
-`edit rows:mutview<Item<word>>` can write `rows[i].amount += 1`.
+`edit rows:mutview<Item<word>>` can write `rows[i].amount += 1`. To name the
+whole view, write `type Items = Writable<Item<word>>`. The declaration
+`type Writable<T> = mutview<T>` can follow it.
 
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
-Counts can use hexadecimal or digit separators, as in `u8[0x10]` or `u8[1_024]`.
+Keep each integer together. Counts can use hexadecimal or digit separators,
+as in `u8[0x10]` or `u8[1_024]`.
 `&u8[4]` borrows one complete row. A return type such as `u8[]@row`
 names the input that keeps the slice alive. Use the same notation in
 calls. For example, `sizeof<u8[4]>()` returns 4, and
 `keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
 With a receiver, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
-In aliases and fields, counts can use parentheses. A braced module can
-declare `pub type Row = u8[(2+3)*4];`. In frame source, a count can
-also use named values, as in `type Row = u8[(Width.len + 1) * 2]`.
+In aliases and fields, counts can use parentheses and members of an
+imported code family. Write `type Row = u8[(Width.len + 1) * 2]` or,
+in a braced module, `pub type Row = u8[(Width.len + 1) * 2];`.
 Use `sizeof<Row>()` in a call.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
@@ -3792,10 +3810,13 @@ Each call inside `static expand` gets its own locals and typed inputs,
 even when two rows have the same value. Pass an enclosing accumulator
 by name to update the same place on every row.
 Inside the fragment, `saved = row.saved` reads the field into a
-private place. `Code::saved` also keeps its member name. A template
-parameter or an enclosing static binding still supplies its value
-in a selector. To keep bare `saved` literal everywhere,
-list `local .. {saved}` and use `{saved}` for the private name.
+private place. `Code::saved` also keeps its member name. In
+`value(saved: saved)?`, the first `saved` names the callee's input and
+the second reads the private place. The same rule applies in
+`maskof(Code saved: saved)`. A template parameter or an enclosing
+static binding still supplies its value in a selector. To keep bare
+`saved` literal everywhere, list `local .. {saved}` and use `{saved}`
+for the private name.
 Inside `static expand {i} in ..count`, use `{saved}{i}` to name one
 private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
@@ -3819,6 +3840,13 @@ To rename the inputs of a method with one fresh result, write
 Write `edit` or `take` on inputs that need those modes.
 The [loan example](../core/tests/integration/source_forms/logical_calls/declarations.py)
 uses `fn(x, y) => &x` to borrow the first input.
+You can also splice a signature in the list. If `Pair` supplies
+`left.data` and `right.data`, write `fn(..Pair) => &left.data`.
+If the method already takes `..Pair`, you can omit the input list
+and use `left.data` in either an expression or a block.
+An input group of the method shadows the enclosing group of the same name.
+For example, the method can borrow `left.box.data` while its caller uses
+`left.box` as a word.
 Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.

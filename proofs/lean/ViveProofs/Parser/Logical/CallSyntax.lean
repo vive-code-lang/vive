@@ -92,6 +92,7 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
     have step := label.span
     obtain ⟨span,_,val,extra⟩ := actualValue read forms (scope.next step) value
     obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
+    rw [scope.labels .refl] at key
     have name : AngleSyntax g core s (advance s) := lexicalName key
     have path := (name.seq (labelLinks fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
     exact ⟨step.trans span,_,((path.seq (.literal mark)).present.seq val).grant explicit,extra⟩
@@ -108,7 +109,7 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
       have key : AngleSyntax g core _ _ := lexicalName (Bool.and_eq_true_iff.mp root).1
       have item := (key.seq (links scope.advance.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
       rcases ending with ⟨dot,_,rfl⟩ | ⟨_,_,rfl⟩
-      · exact start.seq (item.seq (AngleSyntax.literal dot).present).right.present
+      · exact start.seq (item.seq (AngleSyntax.literal dot.1).present).right.present
       · exact start.seq (item.seq .absent).right.present
     | pos arg =>
       have item := fieldLiteral forms scope.advance arg .absent (fun _ => rfl)
@@ -158,7 +159,7 @@ private theorem Pending.all (h : Pending g s t) : AngleSyntax g (optional spec) 
 private theorem applied (scope : Scope g body s) (h : Applied root s n t) : Pending g s t := by
   cases h with
   | same _ => exact .inl rfl
-  | typed candidate =>
+  | typed candidate _ =>
     obtain ⟨_,inside,op⟩ := candidate.call
     exact .inr ⟨scope.args .refl candidate,by simpa [token,inside] using op⟩
 

@@ -29,8 +29,10 @@ def main():
         sys.path.insert(0, str(_ROOT))
         from surface.tools.driver_host import main as host_main
         return host_main(args)
-    if route == "surface":
-        args = ["surface", *args]
+    if route == "lsp":
+        os.environ["VIVE_EDITOR_PYTHON"] = sys.executable
+    if route in ("surface", "lsp"):
+        args = [route, *args]
     os.execv(compiler, [compiler, *args])
 
 

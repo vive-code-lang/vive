@@ -2,6 +2,7 @@
 import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Typing.Positions
 import Vive.Core.Typing.Positions.Scope
+import Vive.Core.Typing.Rules
 
 /-! Call signatures bind a scoped actual to the same number of
     descriptors as its formal. An already-live descriptor stays

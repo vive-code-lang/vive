@@ -96,9 +96,9 @@ test-root:
 	$(PYTHON) -m unittest discover -s tests
 
 test-surface-unit:
-	$(PYTHON) -m unittest discover -s surface/tests/unit
+	$(PYTHON) scripts/surface_tests.py surface/tests/unit
 
-.PHONY: surface-compiler surface-tools
+.PHONY: surface-compiler surface-tools surface-collections
 surface-compiler:
 	cd core && lake build surfaceCompiler
 
@@ -106,7 +106,11 @@ surface-tools:
 	./dev build
 
 test-surface-unit test-surface-core test-surface-exports: surface-compiler
-test-surface test-surface-component test-surface-evidence: surface-tools
+test-surface-evidence: surface-tools
+test-surface test-surface-component: surface-collections
+
+surface-collections: surface-tools
+	./dev build collectionCases
 
 .PHONY: research-evidence
 research-evidence:

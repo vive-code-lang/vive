@@ -1,5 +1,5 @@
 import Vive.Core.Difference.Certificate
-import Vive.Core.Optimize.Elision.Certificate
+import Vive.Core.Optimize.Elision.Alternatives
 import Vive.Core.StoredWordPlan
 import Vive.Compiler.Opt.Report
 
@@ -41,26 +41,53 @@ private def inequality (slot : Nat → String) (g : Form) : String :=
   side (-1) ++ " <= " ++ side 1
 
 open Optimizer.Elision in
+structure AccessGraph where
+  private mk ::
+  predecessors : Array (List Nat)
+  private proc : CheckedProc
+  private frames : Frames
+  private outgoing : Option (Thunk (Array (List (Nat × Thunk Edge))))
+
+open Optimizer.Elision in
+/-- Keep feasible predecessors in report order. For several selected
+    accesses, index the exit labels on the first scalar proof. -/
+def AccessGraph.prepare (p : CheckedProc) (frames : Frames) (shared : Bool) : AccessGraph := Id.run do
+  let mut preds := Array.replicate p.code.size []
+  for h : i in [:p.code.size] do
+    for dst in p.code[i].successors do preds := preds.modify dst (i :: ·)
+  let outgoing := if shared then
+    some (Thunk.mk fun _ => p.code.map (searchEdges p.decl.slots.length frames))
+    else none
+  return ⟨preds,p,frames,outgoing⟩
+
+open Optimizer.Elision in
 /-- Follow the validated premises of the selected access, including those
     on other incoming edges. Skip steps that just carry the same fact. -/
-def accessEvidence (p : CheckedProc) (slot : Nat → String) (frames : Frames) (rows : Rows)
-    (preds : Array (List Nat)) (pc : Nat) (access : Optimizer.Access) : List Transition := Id.run do
+def AccessGraph.evidence (paths : AccessGraph) (slot : Nat → String) (rows : Rows)
+    (pc : Nat) (access : Optimizer.Access) : List Transition := Id.run do
   let mut result := #[]
   let mut seen : Std.HashSet (Nat × Form) := {}
   let mut pending := [(pc,Form.fits access)]
+  let p := paths.proc
+  let outgoing := paths.outgoing.map (·.get)
   let count := p.decl.slots.length
   while !pending.isEmpty do
     let (dst,need) :: rest := pending | break
     pending := rest
     if need.obvious then continue
-    let some goal := (rows.getD dst []).find? (fun g => Row.entails [g] need) | continue
+    let some goal := (rows.getD dst []).find? (·.subsumes need) | continue
     if seen.contains (dst,goal) then continue
     seen := seen.insert (dst,goal)
-    for src in preds[dst]!.eraseDups do
+    for src in paths.predecessors[dst]!.eraseDups do
       let mut reported := false
-      for (next,e) in edges count frames p.code[src]! do
+      let row := rows.getD src []
+      let exits := match outgoing with
+        | some table => table[src]!
+        | none => searchEdges count paths.frames p.code[src]!
+      for (next,e) in exits do
         if next != dst then continue
-        let some proof := (e.alternatives goal []).find? (·.all (rows.getD src []).entails) | continue
+        let some proof := e.get.findSome? goal (Option.guard fun needs => needs.all row.entails)
+          | continue
         if !reported && proof != [goal] then
           reported := true
           result := result.push (transition p src dst "established" (inequality slot goal))

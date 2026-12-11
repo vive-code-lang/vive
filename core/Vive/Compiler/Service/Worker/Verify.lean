@@ -37,8 +37,8 @@ def actual (e : Engine α) (u : C.TranslationUnit) := e (C.Service.Body.Parser.t
 private def pair (g : Checked) (d : Driver α) (w : C.Service.Wrapper) (mode : Bool) (cfg : RunOptions) :=
   (source g cfg mode,target d w cfg fuel)
 
-def profiles (g : Checked) {d : Driver α} (stationary : StationaryReader d) (w : C.Service.Wrapper) (mode := true) : Profiles {} (pair g d w mode) [] :=
-  cases g mode {} (fun s x _ left =>
+def profiles (answers : Responses g) {d : Driver α} (stationary : StationaryReader d) (w : C.Service.Wrapper) (mode := true) : Profiles {} (pair g d w mode) [] :=
+  answers.cases mode {} (fun s x _ left =>
     choices stationary w.input fuel s fun t state sub right =>
       Profiles.single t (x,publish w d state) (fun cfg h => Prod.ext (left cfg (sub cfg h)) (congrArg (publish w d) (right cfg h)))) []
 
@@ -58,18 +58,19 @@ structure Certificate (c : Product p trusted opts) (e : Engine α) (model : Back
   launches : Profiles {} (pair c.graph (e model.defs) body model.observe) []
   agrees : ∀ cfg, Equal (pair c.graph (e model.defs) body model.observe cfg)
 
-def read (c : Product p trusted opts) (engine : Engine α) (model : Backend)
+def compare (c : Product p trusted opts) (engine : Engine α) (model : Backend)
+    (image : Wrapper.Image c.unit c.workers model.observe) (answers : Responses c.graph)
     (stationary : StationaryReader (engine model.defs)) : Result (Certificate c engine model) := do
-  let image ← Wrapper.read c.unit c.workers model.observe
-  let defs := model.defs
-  unless (C.Service.Body.find? defs image.body.call.symbol).isSome do throw "the emitted service entry is outside the C worker grammar"
-  let rows := profiles c.graph stationary image.body model.observe
+  unless (C.Service.Body.find? model.defs image.body.call.symbol).isSome do throw "the emitted service entry is outside the C worker grammar"
+  let rows := profiles answers stationary image.body model.observe
   let ok ← Certification.all (P := fun x => Equal x.2) each rows.values
   return ⟨image,rows,fun cfg => by
     obtain ⟨x,mem,eq⟩ := rows.complete cfg
     exact eq.symm ▸ ok.down x mem⟩
 
-def stock (c : Product p trusted opts) (model : Backend := backend c.unit) :=
-  read c C.Service.Body.Scheduling.stock model (sessionStationary (ticks := id) (how := true) (g := .label))
+def stock (c : Product p trusted opts) (model : Backend := backend c.unit) :
+    Result (Certificate c C.Service.Body.Scheduling.stock model) := do
+  let image ← Wrapper.read c.unit c.workers model.observe
+  compare c C.Service.Body.Scheduling.stock model image (responses c.graph) (sessionStationary (ticks := id) (how := true) (g := .label))
 
 end Vive.Compiler.Service.Worker

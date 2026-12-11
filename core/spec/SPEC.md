@@ -193,7 +193,10 @@ to the same imported module count once. Without a local declaration, a
 short call to `value` offered by two files is ambiguous in either import
 order. Write `import alpha as a` and call `a.value(x)?` to select one.
 A qualifier is one identifier, even when the imported module name has
-several parts. It belongs to the file that declares it. If `a.value` is
+several parts. It belongs to the file that declares it. For example,
+`import alpha` and `import tools as alpha` conflict even if `tools` is
+registered in the package and `alpha` is a file module. Give one of
+them a different alias. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`
 exports `value`. A direct path can supply a short type name if it
 resolves to one identity. An exact type name declared locally or in
@@ -219,7 +222,7 @@ definition. Package implementations use their package binding environment.
 
 #### Words and full products
 
-A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. A file or body can select `codes: Color` and use `::Blue` for that literal. When it selects several families, the member must be unambiguous after static substitution. Each importing module can use the authored rows to generate its own workers. An optional C macro, with a conventional or explicit name, exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. Write `Blue=7` or `Blue = 7` on the same row. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. A file or body can select `codes: Color` and use `::Blue` for that literal. When it selects several families, the member must be unambiguous after static substitution. Each importing module can use the authored rows to generate its own workers. An optional C macro, with a conventional or explicit name, exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
 
 An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For `static for i, name in Color`, the first member gives `i` the value 0. A reference to `Color::name` supplies that member’s assigned code. The Core checker sees both substituted values.
 
@@ -4562,9 +4565,13 @@ that identity. These private names have no fixed spelling in the host ABI.
 #### Reference execution options
 
 From `core/`, run `lake exe vive run FILE` to execute `main`. The
-[driver](../Vive/Compiler/Reference.lean) selects the service or positional
-entry according to the declared capabilities and result. The two paths
-have different options and observation formats.
+[driver](../Vive/Compiler/Reference.lean) selects the service entry
+for a `main` with protocol grants or an explicit `--observe`. Without
+grants, a `main` outside the single-word ABI selects the service only
+if it passes [service admission](../Vive/Compiler/Entry.lean). It must
+start with vacant slots and leave only words live on either exit.
+A `main` with live inputs or a floating result can therefore use the
+positional CLI. A native executable still takes no live inputs.
 
 | Entry | Reference policy | Options |
 | --- | --- | --- |

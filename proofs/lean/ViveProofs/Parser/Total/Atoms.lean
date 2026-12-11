@@ -31,7 +31,7 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
       intro n
       unfold Vive.Surface.dottedFields Vive.Surface.Parser.fieldLabel
       resolve After.repeatedEnd, term.last
-    have label : After base Vive.Surface.Parser.fieldLabel := by
+    have label : After base (Vive.Surface.Parser.fieldLabel Vive.Surface.Token.operandName) := by
       unfold Vive.Surface.Parser.fieldLabel
       resolve term.last
     unfold Vive.Surface.Parser.operandLabel

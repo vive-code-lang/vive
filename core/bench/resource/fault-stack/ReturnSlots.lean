@@ -35,12 +35,12 @@ def main (args : List String) : IO Unit := do
       throw <| IO.userError "source did not enter a callee"
     let (back, m) ← IO.ofExcept (resumeCaller p policy 64 entered [saved] memory)
     let .ret outcome := back.proc.code[back.pc]! | throw <| IO.userError "expected an ordinary return successor"
-    let some (Value.byteView data) := (back.slots[2]?).join | throw <| IO.userError "caller lost its view"
+    let some (Value.byteView ⟨.stored region,start,length⟩) := (back.slots[2]?).join | throw <| IO.userError "caller lost its stored view"
     let some (Value.opaque family token) := (back.slots[0]?).join | throw <| IO.userError "caller lost its file"
     let actualOwners := owners (back.slots[1]?.join)
     let releases := m.released.toList
-    unless family == "File" && token == 41 && (data.region, data.start, data.length) == (1,4,3) && m.hostReleased.isEmpty do
+    unless family == "File" && token == 41 && (region, start, length) == (1,4,3) && m.hostReleased.isEmpty do
       throw <| IO.userError "unpassed file or restored parent changed"
     unless outcome == expectedOk && actualOwners == expectedOwners && releases == expectedReleased do
       throw <| IO.userError s!"{procedure}/{mode}/{repr deny}: {outcome}, owners {repr actualOwners}, releases {repr releases}"
-    IO.println s!"{procedure}/{mode}/{repr deny}: {outcome}, {family}/{token}, parent {data.region}:{data.start}+{data.length}, returned {repr actualOwners}, released {repr releases}"
+    IO.println s!"{procedure}/{mode}/{repr deny}: {outcome}, {family}/{token}, parent {region}:{start}+{length}, returned {repr actualOwners}, released {repr releases}"

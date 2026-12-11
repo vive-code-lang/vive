@@ -66,6 +66,16 @@ def support (ds : List String) : Support :=
   let reg := Declarations.registry ds
   ⟨reg,references ds,Cleanup.parse reg ds⟩
 
+/-- Keep declaration boundaries while sharing lines across all three readers. -/
+private def readHeaders (ds : List String) : Support :=
+  let blocks := ds.map (·.splitOn "\n")
+  let reg := blocks.flatMap Declarations.readHeader
+  ⟨reg, blocks.flatMap referencesIn, blocks.flatMap (Cleanup.readHeader reg)⟩
+
+@[csimp] private theorem support_eq : support = readHeaders := by
+  funext ds
+  simp only [support,readHeaders,Declarations.registry,references,Cleanup.parse,List.flatMap_map,Function.comp_def]
+
 structure Code extends Support where
   signed : Bool
   worker : Worker

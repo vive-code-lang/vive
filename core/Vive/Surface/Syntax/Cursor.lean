@@ -69,8 +69,15 @@ def syntaxError (t : Token) (msg : String) : Parse α := parseError t "S_SYNTAX"
 def expect (spelling : String) : Parse Unit := do
   unless ← accept spelling do syntaxError (← peek) s!"expected {spelling}, found {(← peek).text}"
 
-def Parser.fieldLabel : Parse Token := do
-  let label ← take
+/-- A typed private place retains its hidden symbol in a declaration.
+    A label describes the callee and uses the fragment's original name. -/
+def Token.operandName (t : Token) : Token :=
+  match t.role with
+  | .spelling key => if Identifier.privateName t.text then {t with text := key,role := .ordinary} else t
+  | _ => t
+
+@[inline] def Parser.fieldLabel (spelling : Token → Token := id) : Parse Token := do
+  let label := spelling (← take)
   unless Identifier.valid label.text do syntaxError label "expected a field name"
   return label
 
@@ -101,7 +108,7 @@ def operandLabelAt (ts : Array Token) (pos : Nat) : Bool := Id.run do
 def Cursor.hasOperandLabel (s : Cursor) := operandLabelAt s.tokens s.pos
 
 def Parser.operandLabel : Parse (Token × Token) := do
-  let root ← fieldLabel
+  let root ← fieldLabel Token.operandName
   let key ← dottedFields fieldLabel root.text
   let colon ← peek
   expect ":"
@@ -261,6 +268,21 @@ def Cursor.indexesValue (c : Cursor) (stop : Nat) : Bool := Id.run do
     else if key.isColumn || c.isTable key none then return true
   return false
 
+/-- Joining a type's tokens must not turn separate words into one integer. -/
+def Parser.splitNumber? (ts : Array Token) (first stop : Nat) : Option Token :=
+  if first+1 < stop then
+    let next := ts[first+1]!
+    if ts[first]!.text.front.isDigit && (next.text.front.isAlphanum || next.text.front == '_') then
+      some next
+    else Parser.splitNumber? ts (first+1) stop
+  else none
+termination_by stop - first
+
+def Parser.checkNumerals (ts : Array Token) (first stop : Nat) : Parse Unit :=
+  match Parser.splitNumber? ts first stop with
+  | none => pure ()
+  | some t => syntaxError t "write one integer or separate terms with an operator"
+
 /-- Form a specialized callee from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
     operator for the expression reader. -/
@@ -275,6 +297,7 @@ def Parser.applicationName (root : Token) : Parse Token := do
   -- balanced angle pair. Only an indexed value competes with a type
   -- dimension. An empty () cannot be a comparison's right operand.
   if !c.tokens[pos+1]?.any (·.text == ")") && args.any (·.text == ",") && c.indexesValue pos then return root
+  Parser.checkNumerals c.tokens c.pos pos
   let words := args.map (·.callee.text)
   set {c with pos}
   let name := root.callee

@@ -149,13 +149,43 @@ theorem catalog_raw {header : Line} {schema : List String} {body : Array Line} (
     · exact fields
     · exact input _ hit
 
+private theorem assigned_words (xs : List String) (h : Written xs) :
+    Written (xs.foldr Vive.Source.Headers.assignmentWord []) := by
+  induction xs with
+  | nil => exact h
+  | cons x xs ih =>
+    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp h
+    have rest := ih tail
+    rw [List.foldr_cons]
+    cases right : xs.foldr Vive.Source.Headers.assignmentWord [] with
+    | nil => exact List.forall_mem_singleton.mpr head
+    | cons y ys =>
+      rw [right] at rest
+      simp only [Vive.Source.Headers.assignmentWord]
+      split
+      · obtain ⟨first,more⟩ := List.forall_mem_cons.mp rest
+        exact List.forall_mem_cons.mpr ⟨head.append first,more⟩
+      · exact List.forall_mem_cons.mpr ⟨head,rest⟩
+
+private theorem assigned_row (r : Line) (h : Written r.words) :
+    Written (Vive.Source.Headers.memberRow r).words := by
+  unfold Vive.Source.Headers.memberRow
+  split
+  · exact assigned_words r.words h
+  · exact h
+
 theorem declaration_raw {header : Line} {get : Bool → Array Line} (form : FormWritten style)
     (body : ∀ layout, Raw (get layout)) :
     Raw (Vive.Source.Headers.catalogDeclaration style header get).body := by
+  have mapped b : Raw ((get b).map Vive.Source.Headers.memberRow) := by
+    simp only [Raw,Array.toList_map,List.forall_mem_map]
+    exact fun r m => assigned_row r (body b r m)
   cases style with
-  | block => exact body false
-  | row opts first rest => simpa [Vive.Source.Headers.catalogDeclaration,Raw,FormWritten] using form
-  | layout opts schema => exact catalog_raw form (body true)
+  | block => exact mapped false
+  | row opts first rest =>
+    have h := assigned_row {header with content := .text (first :: rest)} form
+    simpa [Vive.Source.Headers.catalogDeclaration, Raw] using h
+  | layout opts schema => exact catalog_raw form (mapped true)
 
 theorem capture (input : Written lines.toList) (header : Written ws) :
     Raw (Vive.Surface.Frame.CodeLookup.capture path lines pos ws types).body := by

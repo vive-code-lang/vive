@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Optimize.Calls.Facts
 import Vive.Core.Reference.BankLifetime.Direct
 import Vive.Compiler.Correspondence.Scheduling.Plan
@@ -63,7 +64,7 @@ def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before af
   match before with
   | .ret _ | .jump _ | .step .choice .. | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.move ..) .. => before = after
   | .step (.reserve d _) .. => before = after ∧ (a.decl.slots[d]!.ty == Ty.owner) ∧ (b.decl.slots[d]!.ty == Ty.owner)
-  | .step (.bank .cleanup) .. => before = after ∧ Scheduling.bankLayout a.decl = Scheduling.bankLayout b.decl
+  | .step (.bank .cleanup) .. => before = after ∧ ValueInputs.bankLayout a.decl = ValueInputs.bankLayout b.decl
   | .step (.bank (.save k x)) y _ => k < a.decl.slots.length ∧ ((env.fixed = false ∧ Pair a (aliases b pc) k x y after) ∨ Kept (aliases b pc) k x y after)
   | .step (.bank (.restore d k)) _ n =>
     d < a.decl.slots.length ∧ k < a.decl.slots.length ∧ ((k ∉ full ∧ after = .jump n) ∨ before = after)
@@ -211,12 +212,11 @@ def checkBody (a b : CheckedProc) (scope : Scope) : Option (PLift (Body a b scop
     match found : solve scope.methods b with
     | some table =>
       let read := Frame.Homes.reader b
-      if points : ∀ i : Fin table.size, table[i.val].all (acceptsWith scope a b read i.val) then
+      if points : Certification.Every table (fun pc full => full.all (acceptsWith scope a b read pc)) then
         some ⟨layout,by
           intro pc held seen
           obtain ⟨full,hit,h⟩ := seen.facts found
-          obtain ⟨idx,val⟩ := Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp hit)
-          exact narrower (by simpa [val] using points ⟨pc,idx⟩) h⟩
+          exact narrower (points (Option.join_eq_some.mp hit)) h⟩
       else none
     | none => none
   else none

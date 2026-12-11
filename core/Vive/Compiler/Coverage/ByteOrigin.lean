@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Core.Check.Capabilities
-import Vive.Core.Reference.ByteOrigin.Check
+import Vive.Compiler.Coverage.StorageChecks
 import Vive.Core.Reference.Provider.Boundary
 
 namespace Vive.Compiler.Coverage
@@ -35,15 +35,16 @@ private def reentrant (graph : Checked) (checks : EntryChecks graph root) :=
     (checks.hosted.any Except.isOk || checks.frame.isOk) && Reference.ByteOrigin.receivers graph &&
     graph.procs.all fun q => q.decl.nativeLeaf.isNone || (Reference.Provider.certify graph.declarations graph q).isOk
 
-private def measure (g : Checked) : Certification.Result Bool :=
+private def measure (storage : StorageChecks g) : Certification.Result Bool := do
+  let loans ← storage.loans.get
   if g.procs.any (fun q => q.decl.slots.any (·.ty.isTypedView)) then
-    match Reference.ByteOrigin.certifyPhysical g with
-    | .ok _ => .ok true
-    | .error e => if (Reference.ByteOrigin.certify g).isOk then .ok false else .error e
-  else (Reference.ByteOrigin.certify g).map (fun _ => false)
+    match storage.views.get with
+    | .ok _ => return true
+    | .error e => if (Reference.ByteOrigin.withLoans g loans.down).isOk then return false else throw e
+  else (Reference.ByteOrigin.withLoans g loans.down).map (fun _ => false)
 
-private def status (graph : Checked) (root : String) (checks : EntryChecks graph root) : JsonOutput.Value :=
-  match measure graph, checks.tree with
+private def status (checks : EntryChecks graph root) (storage : StorageChecks graph) : JsonOutput.Value :=
+  match measure storage, checks.tree with
   | .ok physical, some (.ok t) =>
     let via := match t with | .ordinary _ => "ordinary" | .unwind _ => "unwind"
     accepted physical (graph.procs.any (·.decl.nativeLeaf.isSome)) (some via)
@@ -53,8 +54,8 @@ private def status (graph : Checked) (root : String) (checks : EntryChecks graph
     else if let some (.error e) := tree then unsupported graph e.procedure e.pc e.reason
     else unsupported graph root none "missing typed frame proof for byte descriptors"
 
-def byteOrigins (graph : Checked) (root : String) (checks : EntryChecks graph root) :=
+def byteOrigins (checks : EntryChecks graph root) (storage : StorageChecks graph) :=
   let present := graph.procs.any (fun q => q.decl.slots.any (fun s => s.ty.isWindow || s.ty == .host .text))
-  if present then [("byteOrigins",status graph root checks)] else []
+  if present then [("byteOrigins",status checks storage)] else []
 
 end Vive.Compiler.Coverage

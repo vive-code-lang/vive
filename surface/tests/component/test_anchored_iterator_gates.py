@@ -14,7 +14,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load, request
+from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.native import Diagnostic, export, load, request
 from surface.tools.json_wire import encode
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -206,24 +207,14 @@ pub run()->d.Count {
 '''
 
 
-class AnchoredIteratorGates(unittest.TestCase):
+class AnchoredIteratorGates(CoreTestCase):
     def setUp(self):
         temporary = TemporaryDirectory(prefix='vive-anchored-iterator-gates-')
-        self.addClassCleanup(temporary.cleanup)
+        self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         (self.root/'std').mkdir()
         shutil.copy2(FACADE, self.root/'std/deque.vive')
-        self.provider = self.build_provider(self.root)
-
-    def build_provider(self, directory):
-        admission = subprocess.run([TOOLS/'vive', 'check', CORE],
-                                   capture_output=True, text=True, timeout=120)
-        self.assertEqual(admission.returncode, 0, admission.stdout + admission.stderr)
-        snapshot = subprocess.run([TOOLS/'declarations', '--snapshot', CORE],
-                                  capture_output=True, text=True, timeout=120)
-        self.assertEqual(snapshot.returncode, 0, snapshot.stdout + snapshot.stderr)
-        return Provider.for_source(CORE, json.loads(snapshot.stdout)['interface'],
-                                   output_directory=directory)
+        self.library = self.provider(CORE, self.root)
 
     def variant(self, name, facade, member='deque.vive'):
         directory = self.root/name
@@ -235,7 +226,7 @@ class AnchoredIteratorGates(unittest.TestCase):
         directory = directory or self.root
         entry = directory/name
         entry.write_text(source)
-        return load(entry, self.provider, source=source, source_profile='control')
+        return load(entry, self.library, source=source, source_profile='control')
 
     def refused(self, label, source, code, fragment, directory=None):
         with self.subTest(gate=label):

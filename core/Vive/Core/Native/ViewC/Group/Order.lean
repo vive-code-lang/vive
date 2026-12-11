@@ -13,6 +13,7 @@ import Vive.Core.Native.ViewC.Group.Preheader
 import Vive.Core.Native.ViewC.Group.Relocate
 import Vive.C.Views.Counted.Shape
 import Vive.Core.Native.ViewC.Rules
+import Vive.C.Views.Tiling.Run
 
 /-! The loop dispatch computes a trip estimate from the same two
     operands that the source reads at the head of the loop. -/

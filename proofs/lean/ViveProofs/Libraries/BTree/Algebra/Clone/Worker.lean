@@ -70,7 +70,7 @@ theorem worker (t : Trees) (g : Layout p q key) (ok : Good t c) :
     · intro yes
       have same := is_.mp yes
       simp only [empty_,same,decide_true]
-      refine At.write (g.body.site 2) 11 0 rfl ?_
+      refine At.set (g.body.site 2) 0 rfl ?_
       exact copies t g true ok (fun _ => same)
     · intro no
       have ne : c.mode ≠ .done := fun eq => no (is_.mpr eq)

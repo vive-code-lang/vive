@@ -95,6 +95,15 @@ def exercise(work):
     relocated, release = sdk_package(work)
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    # An editor can launch the wheel without activating its Python environment.
+    policy = package / "policy.vive"
+    original = policy.read_text()
+    policy.write_text(original.replace("value != 0", "??test"))
+    query = [sys.executable, "-I", "-m", "vive", "holes", policy, "--project", package,
+             "--fill", "test", "value != 0"]
+    checked = json.loads(subprocess.check_output(query, env=dict(os.environ, PATH="")))
+    assert checked["admitted"] and checked["edits"][0]["newText"] == "value != 0"
+    policy.write_text(original)
     call = [sys.executable, "-I", "-m", "vive", "surface", "run", package, "--cache", work / "cache",
             "--entry", "packet.valid", "--inputs", "hex:01000000", "0"]
     env = dict(os.environ, VIVE_PACKAGE_CORE=str(work / "missing compiler"))
@@ -604,17 +613,22 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     # A dangling override gains a target, then switches to an older implementation.
     override = work / "std/bfloat16.vive"
     override.parent.mkdir(exist_ok=True)
+    branch = work / "variants/branch"
+    branch.mkdir(parents=True)
+    (override.parent / "branch").symlink_to(branch)
+    override.symlink_to("branch/../selected.vive")
+    selected = branch.parent / "selected.vive"
     truncate = work / "truncate.vive"
     upward = work / "upward.vive"
     upward.write_text("module std.bfloat16;\n"
                       "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]+1; dst[1]=src[3]; }\n")
-    override.symlink_to(truncate)
+    selected.symlink_to(truncate)
     run(build, "edited")
     truncate.write_text("module std.bfloat16;\n"
                         "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]; dst[1]=src[3]; }\n")
     run(build, "edited", "truncate")
-    override.unlink()
-    override.symlink_to(upward)
+    selected.unlink()
+    selected.symlink_to(upward)
     run(build, "edited")
     override.unlink()
     run(build, "edited")

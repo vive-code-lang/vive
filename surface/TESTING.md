@@ -10,15 +10,16 @@ Run commands from the repository root with Python 3.11+ and the pinned Core tool
 ./dev check surface --test component.test_module_edits --match private_dependency
 ```
 
-`--test` accepts dotted module, class or method names relative to `surface/tests/` and paths to test files. List several targets to share a build and a Python process. Omit `--match` to run all tests in the selection.
+`--test` accepts a group (`unit`, `component` or `retained_evidence`), a dotted module, class or method name relative to `surface/tests/`, or a path to a test group or file. List several targets to share a build. Use `--match` with a substring or quoted glob to narrow the selection.
 
 ```sh
 ./dev check surface --test unit.test_parser surface/tests/unit/test_declarations.py
+./dev check surface --test unit --match unfinished
 ```
 
-If all targets are unit tests, the driver builds only `surfaceCompiler` and needs no Python packages. Other runs also build the Core tools and install the [authoring requirements](authoring/requirements.txt) in `.research-cache/dev/surface/` on first use or when the requirements change. Delete this directory to recreate the environment. For a named target that reads release assets, [restore its group](../docs/artifacts/README.md#restore-evidence) first.
+The second command finds one parser test without loading component or evidence fixtures. Unit targets need only `surfaceCompiler` and Python's standard library. Other runs also build the Core tools and install the [authoring requirements](authoring/requirements.txt) in `.research-cache/dev/surface/` on first use or when the requirements change. Delete this directory to recreate the environment.
 
-To search all discovered names, use `./dev check surface --match private_dependency`. This form restores the `research` group before discovery. To run the full discovered suite, use `./dev check surface`. The full runner distributes suites across POSIX worker processes and reports tests run and skipped. Check the count so you know the selection exercised your case. Native replay scripts have their own entry points. [Discovery runner](../scripts/surface_tests.py) · [Cross-layer runners](tests/cross_layer/README.md)
+Omit `--test` to search all groups, or use `./dev check surface` to run everything. Discovery outside `unit` restores the `research` group. For individual targets that read release assets, [restore the inputs](../docs/artifacts/README.md#restore-evidence) first. The [runner](../scripts/surface_tests.py) distributes discovered modules across POSIX workers, keeps named tests together and exits unsuccessfully for an empty selection. [Native replays](tests/cross_layer/README.md) have their own entry points.
 
 <a id="full-flow-execution-contract"></a>
 

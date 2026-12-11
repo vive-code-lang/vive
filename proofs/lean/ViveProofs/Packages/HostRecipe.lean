@@ -119,7 +119,7 @@ private theorem read_iff (n : String) (b : Body) : read l entry n = .ok b ↔ El
       | some leaf => cases leaf <;> simp [src,h,Body.headerWorker]
     · exact local_iff _
   have fields : src.headerStores ∧ slots = .ok () ↔ Values l entry n := by
-    simp only [slots,visits,slot_iff,Values,src]
+    simp only [slots,Result.forM_ok_iff,slot_iff,Values,src]
   have state : stateless ↔ saves l.closed q = false ∧ (l.convention.flags.getD n 0 &&& 12 == 0) := by
     simp only [stateless,Bool.and_eq_true,Bool.not_eq_true']
   change (if allowed then

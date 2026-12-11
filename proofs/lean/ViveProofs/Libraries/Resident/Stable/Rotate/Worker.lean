@@ -72,9 +72,9 @@ theorem worker : ∃ fuel ys, Returns p pol fuel (Machine.frame q (args w data l
     have middle := Nat.lt_of_le_of_lt r high
     have low := Nat.lt_of_le_of_lt l middle
     refine Produces.start g.body (s := base w data lo mid hi Bank.empty) (n := 9) ?_ rfl
-    refine At.write (g.body.site 0) 6 lo.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 7 mid.toUInt64 rfl ?_
-    refine At.write (g.body.site 2) 8 hi.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) mid.toUInt64 rfl ?_
+    refine At.set (g.body.site 2) hi.toUInt64 rfl ?_
     refine testEq (g.body.site 3) rfl rfl low middle ?_ ?_
     · intro one; exact done g valid l r (.inl one.symm) rfl
     · intro _

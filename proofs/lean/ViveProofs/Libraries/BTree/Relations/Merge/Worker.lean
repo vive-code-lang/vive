@@ -42,7 +42,7 @@ theorem worker :
   obtain ⟨_,l,mid,first_,claim⟩ := Cursor.Open.start (pol:=pol) (m:=m) g.start_Job a 0 t.left
   have proof : Produces p pol (Machine.frame q (args t w 0 0 none)) m (spec t w m pol) := by
     refine Produces.start g.body (n:=12) (s:=base t w 0 0 Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 11 0 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     refine At.call g.start_ (g.body.site 1) (·.set 6 (l.map (path a 0))) first_ rfl
       (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     cases l with

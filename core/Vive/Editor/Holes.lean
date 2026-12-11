@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Editor.Holes.Match
 import Vive.Surface.Authoring.Sites
 
@@ -66,7 +67,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
   let p := input.checked
   let idx? := input.project?.bind (·.index? doc)
   let (peers,decls) ← bindings input doc idx?
-  let marks := Std.HashMap.ofList (holes.toList.map fun h => (h.marker,h))
+  let marks := Analysis.toMapArray holes fun h => (h.marker,h)
   let mut points := #[]
   let mut edges := []
   let mut unfinished := []
@@ -125,53 +126,65 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     rows := rows ++ rs
   return rows
 
+structure Sources where
+  texts : Std.HashMap String String := {}
+  project : Option Project := none
+  library? : Option System.FilePath := none
+
 /-- Both the CLI and completion use the same admitted overlay. -/
-private def checkDraft (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
+private def checkDraft (doc : Document) (sources : Sources)
     (draft : Draft) (cursor? : Option Hole := none) : IO (Array Reply) := do
-  let input ← Edits.load ⟨doc.path,(project.map (·.packages)).getD #[],
-    (texts.insert doc.path draft.source).toList⟩
+  let texts := sources.texts.insert doc.path draft.source
+  let input ← if let some project := sources.project then
+    Edits.ofProject (← project.refresh texts (some doc.path))
+  else do
+    let library? := sources.library?.filter fun _ => Surface.Preamble.present draft.source
+    let providers ← Surface.ModuleGraph.providerPaths library?.toList texts
+    Edits.ofFile doc.path texts.toList providers
   let some (_,checked) := input.docs.toList.find? (·.2.path == doc.path)
     | throw (IO.userError "file is outside the selected program")
   if draft.remaining.isEmpty then return #[]
   IO.ofExcept (report input checked draft.remaining cursor?)
 
-def query (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
+def query (doc : Document) (sources : Sources)
     (fills : List (String × String)) : IO Json := do
   let holes ← IO.ofExcept (discover doc)
   let draft ← IO.ofExcept (overlay doc holes fills)
-  let rows ← checkDraft doc texts project draft
+  let rows ← checkDraft doc sources draft
   let complete := draft.remaining.isEmpty
   return Json.mkObj [("status",toJson (if complete then "complete" else "incomplete")),
     ("admitted",toJson complete),("holes",toJson rows),("edits",toJson draft.edits)]
 
-def completion (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
+def completion (doc : Document) (sources : Sources)
     (holes : Array Hole) (h : Hole) : IO Json := do
   let draft ← IO.ofExcept (overlay doc holes [])
-  let rows ← checkDraft doc texts project draft (some h)
+  let rows ← checkDraft doc sources draft (some h)
   return .arr <| rows[0]!.options.toArray.map fun suggestion =>
     let edit : Lean.Lsp.TextEdit := {range := h.range,newText := suggestion.text}
     Json.mkObj [("label",toJson suggestion.text),("textEdit",toJson edit)]
 
 private structure Options where
   project : Array String := #[]
+  library? : Option System.FilePath := none
   fills : List (String × String) := []
 
 private def options (opts : Options) : List String → Option Options
-  | [] => some opts
+  | [] => if opts.library?.isNone || opts.project.isEmpty then some opts else none
   | "--fill" :: name :: text :: rest => options {opts with fills := (name,text) :: opts.fills} rest
   | "--project" :: path :: rest => options {opts with project := #[path] ++ opts.project} rest
+  | "--core-library" :: path :: rest => options {opts with library? := some path} rest
   | "--feature" :: name :: rest => options {opts with project := opts.project ++ #["--feature",name]} rest
   | _ => none
 
 def command (args : List String) : IO UInt32 := do
-  let usage := "viveLsp --holes FILE [--project DIR [--feature NAME]...] [--fill NAME EXPRESSION]..."
+  let usage := "vive holes FILE [--core-library FILE | --project DIR [--feature NAME]...] [--fill NAME EXPRESSION]..."
   let file :: flags := args | IO.eprintln usage; return 2
   let some opts := options {} flags | IO.eprintln usage; return 2
   try
     let path ← IO.FS.realPath file
     let doc := Document.parse path.toString (← IO.FS.readFile path)
     let project ← if opts.project.isEmpty then pure none else some <$> Project.load opts.project
-    IO.println (← query doc {} project opts.fills).compress
+    IO.println (← query doc {project,library? := opts.library?} opts.fills).compress
     return 0
   catch e =>
     IO.eprintln (Json.mkObj [("status","rejected"),("admitted",false),("reason",toJson e.toString)]).compress

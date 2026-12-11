@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Order
-import Vive.Core.Reference.Scheduler.Execution
+import Vive.Compiler.Correspondence.Alignment.Graph
+import Vive.Compiler.Correspondence.Link.Pairs
+import Vive.Core.Parallel.Site
+import Vive.Core.ValueInputs
 
 /-!
 For scheduler execution, a split is one dispatch. Visiting the three
@@ -12,10 +14,7 @@ pair of procedures; the numbering can differ across graphs.
 namespace Vive.Compiler.Correspondence.Scheduling
 open Core Analysis.Reachable
 
-/-- The bank interpreter reads these fields when updating or releasing
-    the physical slots of a frame. -/
-def bankLayout (d : Proc) : List (Nat × Ty × Bool) :=
-  d.slots.zipIdx.map fun (s,i) => (i, s.ty, ValueInputs.retained d i)
+open ValueInputs (bankLayout)
 
 abbrev Header (a b : CheckedProc) :=
   Link.SameFrame a.decl b.decl ∧ a.decl.name = b.decl.name ∧

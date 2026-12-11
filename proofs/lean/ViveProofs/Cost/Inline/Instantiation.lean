@@ -2,7 +2,6 @@
 import ViveProofs.Cost.Inline.Schema
 import Vive.Core.Check.DeclarationOrder
 import Vive.Core.Check.NominalGrowth
-import Vive.Core.Disposal.Specialization
 
 /-! When all inputs have well-founded layouts, so does every type assembled using the corresponding parametric nominal headers. -/
 namespace ViveProofs.Cost.Inline
@@ -61,7 +60,7 @@ theorem instantiate {rs : List Record} (assign : Assigned rs bs) (t : Ty)
 theorem layouts (all : ∀ name, Parametric rs name) : Layouts rs := by
   intro t
   have shape := instantiate (bs:=[]) (by simp [Assigned]) t (fun n _ => all n)
-  simpa only [Disposal.subst_empty] using shape
+  simpa only [Ty.subst_empty] using shape
 
 def Supplies (source target : List Record) := ∀ r ∈ source, Parametric target r.name
 

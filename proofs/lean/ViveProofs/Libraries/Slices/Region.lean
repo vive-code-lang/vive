@@ -32,7 +32,7 @@ theorem sub {v : View} (body : Body q code 1) (from_ : v.Origin item) (first : l
   refine Produces.start body (s := s) (n := 5) ?_ rfl
   refine Resident.testLE (body.site 0) first stop rfl rfl ?_ ?_
   · intro fits
-    refine At.compute (body.site 1) 4 (Library.word_sub fits) rfl ?_
+    refine At.bin (body.site 1) (Library.word_sub fits) rfl ?_
     refine projectFrom (body.site 2) first (k := hi-lo) (by omega) from_ rfl rfl rfl ?_ ?_
     · intro upper
       have found : bounds v lo hi = some (v.range lo (hi-lo)) := if_pos ⟨fits,by omega⟩

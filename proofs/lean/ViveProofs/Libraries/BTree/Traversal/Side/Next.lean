@@ -55,7 +55,7 @@ theorem worker (w : Layout p q) (v : Arena) (s : Tape) (r : UInt64) (k init : Na
     let b := Bank.empty
     refine Produces.start w.body (n:=7) (s:=state v s r init b) ?_ rfl
     refine At.advance (w.body.site 0) (ok:=true) (t:=open_ v s r init b) (after:=m) rfl ?_
-    refine At.write (w.body.site 1) 6 0 rfl ?_
+    refine At.set (w.body.site 1) 0 rfl ?_
     cases sel : visit v r k with
     | none =>
       have no := Current.spent ready sel
@@ -73,7 +73,7 @@ theorem worker (w : Layout p q) (v : Arena) (s : Tape) (r : UInt64) (k init : Na
       have inc_ : (v.slot i).toUInt64 + 1 = (handleAt v r k).toUInt64 := by simp [handleAt,sel,handle]
       refine At.call w.step (w.body.site 2) (fun b => ((b.set 4 out.path.slot).set 5 (reg out.used)).set 6 (reg (v.slot i)))
         done rfl (by exact Nat.le_refl 5) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
-      refine At.compute (w.body.site 3) 3 inc_ rfl (At.jump (w.body.site 4) ?_)
+      refine At.bin (w.body.site 3) inc_ rfl (At.jump (w.body.site 4) ?_)
       exact At.rebase (pack w v s here changed.toSame) rfl
   obtain ⟨n,_,_,_,proof,out,rfl,rfl,rfl,post⟩ := ran
   exact ⟨n,out,proof,post⟩

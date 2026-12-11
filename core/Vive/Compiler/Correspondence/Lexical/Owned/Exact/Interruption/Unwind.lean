@@ -44,7 +44,7 @@ theorem Explained.unwind (proof : Explained p ctx a events origin ks) (family : 
   ⟨cut,eq,cut.supplier eq,proof.paired family live eq,proof⟩
 
 theorem Unwind.execution (u : Unwind p ctx a events origin ks why) :
-    Provider.Execution g ctx.policy ctx.oracle a.frame [] a.mem a.host (.fault why) (ParallelReturn.unwind ks origin.mem) origin.host := by
+    Provider.Execution g ctx.policy ctx.oracle a.frame [] a.mem a.host (.fault why) (Machine.unwindStack ks origin.mem) origin.host := by
   have run := u.physical.ended
   rw [Origin.final,u.caused] at run
   exact Interrupted.fault_iff.mp run
@@ -56,7 +56,7 @@ theorem Observed.unwind (cut : Observed p ctx (a.expose p) events origin) (famil
 
 theorem unwind_iff (family : Family p g) (live : Active p ctx a) :
     Provider.Execution g ctx.policy ctx.oracle a.frame [] a.mem a.host (.fault why) n k ↔
-      ∃ events origin ks, Unwind p ctx a events origin ks why ∧ ParallelReturn.unwind ks origin.mem = n ∧ origin.host = k := by
+      ∃ events origin ks, Unwind p ctx a events origin ks why ∧ Machine.unwindStack ks origin.mem = n ∧ origin.host = k := by
   constructor
   · intro run
     obtain ⟨events,origin,ks,cut,eq,mem,host⟩ := (account_iff family live).mpr (Interrupted.fault_iff.mpr run)

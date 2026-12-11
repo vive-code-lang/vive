@@ -46,12 +46,12 @@ decreasing_by change d.n-(k+1) < d.n-k; omega
 private theorem start (s : Bank) : PC p pol q 5 (grant m d.n) (d.slots (fresh m d.n) s) (answer d pol m) := by
   have low := d.low
   have high : d.mid < d.n := d.high
-  refine At.write (g.body.site 5) 8 0 rfl ?_
+  refine At.set (g.body.site 5) 0 rfl ?_
   refine At.compute (g.body.site 6) 9 (show (0 : UInt64) = (d.mid-d.mid).toUInt64 by simp) rfl ?_
-  refine At.write (g.body.site 7) 10 0 rfl ?_
-  refine At.compute (g.body.site 8) 11 (sub_ (i:=d.mid) low) rfl ?_
-  refine At.compute (g.body.site 9) 12 (sub_ (j:=1) (i:=d.n) (by omega)) rfl ?_
-  refine At.compute (g.body.site 10) 13 (sub_ (Nat.le_of_lt high)) rfl ?_
+  refine At.set (g.body.site 7) 0 rfl ?_
+  refine At.bin (g.body.site 8) (sub_ (i:=d.mid) low) rfl ?_
+  refine At.bin (g.body.site 9) (sub_ (j:=1) (i:=d.n) (by omega)) rfl ?_
+  refine At.bin (g.body.site 10) (sub_ (Nat.le_of_lt high)) rfl ?_
   exact At.rebase (loop g d ok 0 (Nat.zero_le _) _ (.refl _) _ _ (Progress.initial d.pair)) rfl
 
 omit g ok in
@@ -72,10 +72,10 @@ theorem worker : ∃ fuel t after, Returns p pol fuel (Machine.frame q (d.params
     Result d pol m t after := by
   have ran : Produces p pol (Machine.frame q (d.params none)) m (answer d pol m) := by
     refine Produces.start g.body ?_ (inputs d)
-    refine At.write (g.body.site 0) 16 d.mid.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 17 d.n.toUInt64 rfl ?_
-    refine At.write (g.body.site 2) 18 (Runs.flag d.l).toUInt64 rfl ?_
-    refine At.write (g.body.site 3) 19 (Runs.flag d.r).toUInt64 rfl ?_
+    refine At.set (g.body.site 0) d.mid.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) d.n.toUInt64 rfl ?_
+    refine At.set (g.body.site 2) (Runs.flag d.l).toUInt64 rfl ?_
+    refine At.set (g.body.site 3) (Runs.flag d.r).toUInt64 rfl ?_
     refine allocate (g.body.site 4) rfl (Nat.lt_trans d.low d.high) d.fit ?_ ?_
     · intro yes; exact At.rebase (start g d yes) rfl
     · intro no; exact At.finish (g.body.site 39) (d.params none) rfl ⟨none,rfl,rfl,.no no⟩

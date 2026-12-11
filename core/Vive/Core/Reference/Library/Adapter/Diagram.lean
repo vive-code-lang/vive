@@ -18,6 +18,41 @@ structure Trail (T A : Type) where
   tests : List (T × Bool)
   deriving DecidableEq
 
+abbrev Trail.Answer (t : Trail T A) (q : T) := {b : Bool // (q,b) ∈ t.tests}
+
+/-- Find a recorded comparison. Even on an infeasible trail containing both
+    answers, prefer true. Each recorded test is compared at most once. -/
+def Trail.answer? [DecidableEq T] (t : Trail T A) (q : T) : Option (t.Answer q) :=
+  scan t.tests (fun _ h => h) none
+where
+  scan : (xs : List (T × Bool)) → xs ⊆ t.tests → Option (t.Answer q) → Option (t.Answer q)
+    | [], _, seen => seen
+    | (k,b)::xs, sub, seen =>
+      let next := scan xs (fun _ h => sub (List.mem_cons_of_mem _ h))
+      if eq : q = k then
+        let hit : t.Answer q := ⟨b,sub (by simp [eq])⟩
+        if b then some hit else next (some hit)
+      else next seen
+
+theorem Trail.answer?_eq [DecidableEq T] (t : Trail T A) (q : T) :
+    (t.answer? q).map Subtype.val =
+      if (q,true) ∈ t.tests then some true else if (q,false) ∈ t.tests then some false else none := by
+  have h (xs : List (T × Bool)) sub seen :
+      (answer?.scan t q xs sub seen).map Subtype.val =
+        if (q,true) ∈ xs then some true else if (q,false) ∈ xs then some false else seen.map Subtype.val := by
+    induction xs generalizing seen with
+    | nil => simp [answer?.scan]
+    | cons key xs ih =>
+      obtain ⟨k,b⟩ := key
+      by_cases eq : q = k
+      · subst k; cases b <;> simp [answer?.scan,ih]
+      · simp [answer?.scan,ih,eq]
+  exact h _ _ none
+
+/-- Different answers must belong to different tests. -/
+abbrev Trail.consistent (t : Trail T A) :=
+  t.tests.Pairwise fun x y => x.2 = y.2 ∨ x.1 ≠ y.1
+
 def Trail.cons (p : T) (b : Bool) (t : Trail T A) := {t with tests := (p,b)::t.tests}
 def trace (f : T → Bool) : Diagram T A → Trail T A
   | .leaf a => ⟨a,[]⟩
@@ -79,6 +114,15 @@ theorem agrees (d : Diagram T A) (f) (h : (t,b) ∈ (d.trace f).tests) : f t = b
     cases e : f p <;> simp [e,Trail.cons] at h
     · rcases h with ⟨rfl,rfl⟩ | h; exact e; exact ir h
     · rcases h with ⟨rfl,rfl⟩ | h; exact e; exact il h
+
+theorem trace_consistent (d : Diagram T A) (f) : (d.trace f).consistent := by
+  apply List.pairwise_of_forall_mem_list
+  rintro ⟨q,b⟩ i ⟨r,c⟩ j
+  by_cases eq : b = c
+  · exact .inl eq
+  right
+  rintro rfl
+  exact eq ((d.agrees f i).symm.trans (d.agrees f j))
 
 abbrev Leaf (d : Diagram T A) := {t // t ∈ d.leaves}
 def choose (d : Diagram T A) (f : T → Bool) : d.Leaf := ⟨d.trace f,d.covers f⟩

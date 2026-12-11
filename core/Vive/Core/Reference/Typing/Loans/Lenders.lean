@@ -24,7 +24,7 @@ theorem Lender.kind (h : Lender d dst i) : readType ((g.withProc d).ty i) := by
   obtain ⟨src,found,_,kind,_⟩ := h
   simpa [Env.ty,argument_slot found] using kind
 
-theorem lender_type {dst src : Ty} (read : readType dst) (match_ : lends dst src) : readType src := by
+theorem lender_type {dst src : Ty} (read : readType dst) (match_ : dst.acceptsLoanOrigin src) : readType src := by
   cases dst <;> first | contradiction | exact match_
 
 /-- A declared reference or slice either returns to the caller or

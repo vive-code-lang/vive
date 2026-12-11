@@ -87,9 +87,9 @@ abbrev Given {c : Contract} (b : Branch c) := Adapter.Sample (classify c) b
 abbrev symbols (b : Branch c) (x : Given b) := env x.val b.out
 abbrev world (b : Branch c) := Adapter.World.structured (symbols b)
 abbrev Fact (b : Branch c) (q : Question) := {reply : Bool // ∀ x : Given b, Question.test x.val q = reply}
-def ask (b : Branch c) (q : Question) : Option (Fact b q) :=
-  if h : (q,true) ∈ b.val.tests then some ⟨true,fun x => Diagram.test x.property h⟩
-  else if h : (q,false) ∈ b.val.tests then some ⟨false,fun x => Diagram.test x.property h⟩ else none
+def ask (b : Branch c) (q : Question) : Option (Fact b q) := do
+  let reply ← b.val.answer? q
+  return ⟨reply.val,fun x => Diagram.test x.property reply.property⟩
 
 theorem number (x : Given (c:=c) b) (n : Adapter.Number Scalar) :
     (world b x).number n = evaluate x.val (Formula.get n) := by cases n <;> rfl

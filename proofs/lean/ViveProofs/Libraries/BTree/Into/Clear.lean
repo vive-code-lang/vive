@@ -56,7 +56,7 @@ theorem worker (g : Layout p q) (fit : Fits v z) :
   let s := Bank.empty.set 0 (some v.object)
   apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=s) ?_ rfl
-  refine At.write (g.body.site 0) 3 0 rfl ?_
+  refine At.set (g.body.site 0) 0 rfl ?_
   refine At.call g.fresh (g.body.site 1) (·.set 1 empty_) ctor rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
   refine At.call g.consume (g.body.site 2) (fun b => (b.set 0 none).set 2 iter) into rfl
     (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_

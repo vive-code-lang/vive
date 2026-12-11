@@ -104,7 +104,7 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   let actuals := indices.toList.map fun i => (i,none)
   let op ← (Check.resolveCall ctx.src ctx.program.checked.methods (.indexed f.body slots) q.decl ts actuals).toOption
   if f.held.used then guard (!ctx.effects.faults.names.contains q.decl.name)
-  let (yes,no) ← (f.transfer ctx.src op).toOption
+  let (yes,no) ← (f.transfer op).toOption
   let mut yes := yes
   -- A callee may return a taken input in its original place.
   for (formal,i) in q.decl.args.zip indices.toList do
@@ -132,7 +132,51 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   return {text,details}
 
 private def payloads (ctx : Context) (f : Frame) : List Suggestion :=
-  (f.simple ctx.src).foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f))
+  f.simple.foldr (fun text rest => {text} :: rest) (ctx.peers.filterMap (call? ctx f))
+
+/-- Resolve each inverse once, using the same slot and layout checks as an
+    emitted scope action. Taken scalar clears follow lexical cleanup. -/
+private def closingAt (src : Core.Program) (body : Proc)
+    (actions : Source.LabelCleanup) (logical : Option Source.LogicalCall) : Result Closing := do
+  let operands := Thunk.mk fun _ => Check.OperandScope.ofProc body
+  let mut yes := #[]
+  let mut no := #[]
+  for (onSuccess,words) in actions do
+    let op ← Check.resolveDataOp src operands.get words
+    -- An unused local loan may already end before the suspended jump.
+    let op := match op with
+      | .drop i =>
+        if i ≥ operands.get.arguments && (operands.get.slot i).ty.isLoan then Op.endLoans [i] else op
+      | _ => op
+    if onSuccess then yes := yes.push op
+    no := no.push op
+  if let some frame := logical then
+    for n in frame.consumed do
+      let i ← operands.get.index n
+      let slot := operands.get.slots[i]!
+      unless slot.ty.isScalar do continue
+      unless body.liveOnExit true slot do yes := yes.push (.clear i)
+      unless body.liveOnExit false slot do no := no.push (.clear i)
+  return {yes, no}
+
+/-- Core keeps field partitions open between instructions. Rebuild
+    its plan in slot order to close the retained formals at each exit. -/
+private def Closing.restore (c : Closing) (src : Core.Program) (body : Proc)
+    (slots : Array Slot) : Result Closing := do
+  let mut builder : Check.PlaceOperands.Builder := {slots := #[]}
+  for slot in slots do
+    match slot.placeHome with
+    | none => builder := builder.push slot
+    | some (root,0) => builder := (← builder.expose src.records body root).1
+    | some _ => pure ()
+  let mut yes := c.yes
+  let mut no := c.no
+  for (slot,i) in body.args.zipIdx do
+    unless builder.plan.contains i do continue
+    let packs := (Check.PlaceOperands.parts builder.plan i true).toArray
+    if body.liveOnExit true slot then yes := yes ++ packs
+    if body.liveOnExit false slot then no := no ++ packs
+  return {yes, no}
 
 def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     (hole : Hole) (site : Compiler.Inspect.Site) : Result Reply := do
@@ -155,17 +199,24 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
   let mut options : List Suggestion := []
   if let some live := site.live then
     let slots := body.slots.toArray
+    -- Explicit lexical bindings follow projections in the label snapshot.
+    -- Prefer the binding when both refer to the same opened field.
+    let bySlot := Std.HashMap.ofList (aliases.map Prod.swap)
+    let shadowed := Std.HashSet.ofList (aliases.map Prod.fst)
     let available := body.slots.zipIdx.filterMap fun (s,i) => do
       guard (live[i]!.present == some true)
-      if let some (name,_) := aliases.find? (·.2 == s.name) then return (name,i)
+      if let some name := bySlot[s.name]? then return (name,i)
       let name := Surface.Frame.inputLabel labels s.name
-      guard ((labels.contains s.name || ctx.names.contains s.name) && (aliases.lookup name).isNone)
+      guard ((labels.contains s.name || ctx.names.contains s.name) && !shadowed.contains name)
       return (name,i)
     let places := Check.Places.ofSlots slots
+    let actions := (decl.labelCleanup?.bind (·.lookup hole.marker)).getD []
+    let closing ← closingAt ctx.src body actions logical
+    let closing ← if places.isSome then closing.restore ctx.src body slots else pure closing
     let f : Frame := {
-      worker := q, pc := site.pc, body, live, held := site.held.getD {}, slots, available, labels, places
+      src := ctx.src, worker := q, pc := site.pc, body, live, held := site.held.getD {}, slots, available, labels, places
       loans := Check.PlaceLoans.ofState places slots live
-      logical? := logical, exits := exit?, destinations := dests }
+      closing, exits := exit?, destinations := dests }
     if kind == .statement then
       for ok in [true,false] do
         let head := if logical.isNone then (if ok then "return ok" else "return err")

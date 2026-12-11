@@ -22,7 +22,7 @@ Read `profiles[].plan.offers` for the requested worker.
 | `laneOutput.offset`, `width` and `scale` | The first touched byte is 1 and the last is 5, so the writes span five bytes including the gap. Successive records start eight bytes apart. |
 | `guards` | The call needs all eight bytes of each window, including byte 7. The grouped path tests that the windows fit and that every lane can commit. If a test fails, scalar execution resumes at the original loop header for the uncommitted group. |
 
-Two [regression inputs](../tests/integration/typed_lanes/maps.py) show why the write order and window size both matter. For source bytes `1..33` and `reject = 19`, records 1–18 complete. Record 19 contains `00 13` at offsets 4–5 and still has its original byte at offset 1. With a 167-byte destination and no matching marker, 20 records fit. The last seven bytes could hold both fields, but the call refuses before writing either field because the window is short.
+Two [regression inputs](../tests/integration/typed_lanes/map_windows.py) show why the write order and window size both matter. For source bytes `1..33` and `reject = 19`, records 1–18 complete. Record 19 contains `00 13` at offsets 4–5 and still has its original byte at offset 1. With a 167-byte destination and no matching marker, 20 records fit. The last seven bytes could hold both fields, but the call refuses before writing either field because the window is short.
 
 ## From a checked graph to a schedule
 
@@ -85,14 +85,18 @@ index and the candidate’s guards. It does not inherit the scheduler’s
 branch decisions.
 
 Loop facts, entry checks and schedule validation share a slot array
-for each worker. Lane and affine candidates also use it during selection.
+for each worker. Lane, channel and affine candidates use it during
+selection. A helper selector index is tied to the worker that owns
+its input slots.
 The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
 the array lists exactly the slots from the checked declaration. The
 [proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses that equality when applying bounds from the loop header.
 The [affine checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
-uses it to recover the exact frame size. It still reconstructs the
-addresses of each proposed schedule from the original instructions.
+uses it to recover the exact frame size. During selection, a strip
+and adjacent fusions can share a leaf projection with no fixed inputs.
+Validation reconstructs the addresses of each proposed schedule from
+the original instructions.
 
 Lane maps and [stream folds](../Vive/Core/Optimize/Loops/StreamFold.lean)
 use the same [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean).
@@ -159,6 +163,13 @@ The borrow must refer to the original slice and ordinal at that
 instruction. A short input or destination takes the checked loop,
 which writes each complete difference before the first refused access.
 [Source](../tests/integration/ordered_loops/transfers.vive) · [Cases](../tests/integration/ordered_loops.py)
+
+From the repository root, run `./dev check loops --test core/tests/integration/ordered_loops.py`.
+The test replays the same copies, fills, appends, counted reads and strided
+operations in Reference and C. It checks partial writes on refusal and
+guards the native buffers. Additional native calls exercise typed slices
+such as `signed_zip`, a destination followed by a source, and multiple
+writable views.
 
 ### Fixed scalar arrays
 
@@ -322,7 +333,11 @@ visits the edge. It tries each reduction until one succeeds. If none
 succeeds and the edge leaves the goal unchanged, it tries the goal itself.
 [The traversal proof](../Vive/Core/Optimize/Elision/Alternatives.lean)
 shows this has the same result as visiting the full list in order, even
-when a failed attempt changes the search state.
+when a failed attempt changes the search state. For an access proved by
+this search, `vive opt inspect FILE ROOT --at PC` follows the first
+alternative that the recorded facts justify on each incoming edge.
+When a source selector matches several accesses, their traces reuse
+the same instruction effects.
 
 Suppose `src[j]` succeeded. That tells us the view contains at least
 one byte. It gives no upper bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
@@ -351,7 +366,10 @@ Suppose two paths check for at least 8 and 16 bytes before they
 join. A one-byte read at offset zero leaves at least seven bytes
 to spare on both paths. The solver proposes the stronger eight-byte
 bound and checks it on every incoming edge. Later reads can reuse
-that fact while the extent stays unchanged. Offset 8 still needs
+that fact while the extent stays unchanged. For inequalities of the form
+`terms + offset ≥ 0`, a smaller offset gives a stronger bound on the
+same terms. [`Row.entails_iff`](../Vive/Core/Optimize/Elision/Certificate.lean)
+states exactly when a row justifies a demand. Offset 8 still needs
 a check. Before the first possible loop header, every predecessor has
 a smaller instruction number. The search records a fact there only
 after checking its predecessors. Inside a cycle, a search can depend
@@ -407,6 +425,8 @@ can share one [difference solver](../Vive/Core/Difference/Plan.lean) replay.
 It retains answers at the requested instructions and releases the solver's
 intermediate states. Each loop still needs a proof at every incoming edge.
 
+The [entry arithmetic proofs](../Vive/Core/Optimize/Loops/EntrySpanProof.lean)
+cover exact subtraction, field bounds and the separation of row starts.
 A counted loop reading a field of `width` bytes at `i * stride` needs
 the last active field to fit. When `count ≤ source.len / stride` and
 `width ≤ stride`, every `i < count` satisfies
@@ -582,7 +602,7 @@ source order. If the read layouts differ, the caller can pick the
 loop once and check the span required by that arm.
 
 With just 67 bytes for 17 four-byte reads, the caller falls back to
-the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/maps.py).
+the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/map_masks.py).
 `alternating_width` changes the flag after each write, so it tests
 the flag on each iteration.
 
@@ -1124,7 +1144,9 @@ A refused access preserves the contributions of earlier elements.
 
 If the loop computes just one extremum and its accesses are already
 covered, the planner keeps the scalar loop when it can use the
-same width. The [selection proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+same width. The [lane evaluator](../Vive/Core/Optimize/Loops/Lanes/Evaluation.lean)
+models the selected value and prepares the field writes.
+The [selection proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
 covers comparison order and ties. The [fold proof](../Vive/Core/Optimize/Loops/Lanes/WordProof.lean)
 accounts for the initial value.
 Floating-point and signed comparisons have different ordering rules.
@@ -1222,7 +1244,7 @@ most negative integer and when another output is already live.
 For a 64-bit input, rounding first to binary64 can change the binary32
 result. The [runtime](../runtime/ieee_lanes.h) uses a direct packed
 conversion where available and a scalar conversion for wide values
-elsewhere. [Boundary cases](../tests/integration/typed_lanes/maps.py)
+elsewhere. [Boundary cases](../tests/integration/typed_lanes/map_arithmetic.py)
 
 For an unsigned 16-bit value, `min(x ((0 -% x) & 65535))` computes
 the magnitude of the signed interpretation. The native loop uses this
@@ -1377,6 +1399,12 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 | `lanes`, `channels`, `finiteFma` | Group independent operations, carry state between samples of each channel, or use a guarded FMA worker. |
 | `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
+
+The [cursor proof](../Vive/Core/Optimize/Loops/LapProof.lean) uses
+`Advance.atEdge` to describe every outcome leading to the next site
+on a copied lap. A refused byte load leaves its destination unchanged.
+If success reaches the same site, the destination may hold the loaded
+byte, so the planner cannot count on it staying unchanged.
 
 The [finite FMA planner](../Vive/Core/Optimize/FiniteFma.lean)
 decodes each shared eight-lane helper once. The first matching call
@@ -1917,7 +1945,7 @@ nonzero starting index uses the usual clipped prefix.
 
 In `tagged_rows` the loop starts at zero. Reading the tags after the
 two rows proves both extents. Each start is a multiple of 68, so distinct
-rows cannot overlap. The [entry proof](../Vive/Core/Optimize/Loops/EntrySpan.lean)
+rows cannot overlap. The [entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 uses facts from successful accesses on every incoming path. It checks
 that neither the ordinal multiplication nor the tag offset can wrap.
 For `tagged_sum`, two inputs feed a third row. The planner checks
@@ -2001,7 +2029,7 @@ Every skipped add is +0 + +0 under the admitted floating-point controls.
 A negative zero or any NaN enters the ordered updates, and a scalar
 replay starts from the original index and seeds.
 [Zero-prefix proof](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
-[seeded cases](../tests/integration/typed_lanes/maps.py)
+[seeded cases](../tests/integration/typed_lanes/map_arithmetic.py)
 
 Each stream may start at its own constant byte offset, including
 overlapping windows of one input. The largest offset in each view and
@@ -2041,7 +2069,7 @@ can preserve observable payloads.
 [lane order](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [masked NaN proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean),
 [register groups](../Vive/Core/Native/RepeatedLanes.lean),
-[reversed and short rows](../tests/integration/typed_lanes/maps.py)
+[reversed and short rows](../tests/integration/typed_lanes/map_arithmetic.py)
 
 ## What additional loop structure buys
 
@@ -2071,7 +2099,7 @@ From `core/`, check the selection and the observable behavior separately. The fi
 
 ```sh
 python3 tests/integration/loop_report.py
-python3 tests/integration/typed_lanes/maps.py
+python3 tests/integration/typed_lanes/map_windows.py
 ```
 
 When adding an offer kind, give it a public spelling and register it in
@@ -2082,6 +2110,27 @@ with the label, guards and lane outputs. The
 [text and JSON renderers](../Vive/Core/Optimize/Loops/Report.lean)
 combine that description with the selection and the region facts.
 
-For a new schedule, update its [report case](../tests/integration/loop_report.py). Add an input to the [map](../tests/integration/typed_lanes/maps.py), [word](../tests/integration/typed_lanes/words.py) or [Sobel](../tests/integration/typed_lanes/sobel.py) client where resuming at the wrong iteration would change a result or a byte in memory. From the repository root, `./dev check loops --test core/tests/integration/typed_lanes/check.py` runs all three. Select a single client by replacing `check.py` with its filename. Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
+For a new schedule, update its [report case](../tests/integration/loop_report.py). Choose an input where resuming at the wrong iteration would change a result or a byte in memory. Add it to the [word](../tests/integration/typed_lanes/words.py), [Sobel](../tests/integration/typed_lanes/sobel.py) or appropriate map client below.
+
+From the repository root, `./dev check loops --test core/tests/integration/typed_lanes/check.py` runs all six clients. Replace `check.py` with [`maps.py`](../tests/integration/typed_lanes/maps.py) for all four map clients or with a single filename to check just that behavior.
+
+| Behavior | Map client |
+| --- | --- |
+| Ordered reductions, counts and numeric conversions | [map_arithmetic.py](../tests/integration/typed_lanes/map_arithmetic.py) |
+| Floating-point flags, table lookups and loan overlap | [map_effects.py](../tests/integration/typed_lanes/map_effects.py) |
+| Predicates, masks and conditional writes | [map_masks.py](../tests/integration/typed_lanes/map_masks.py) |
+| Cell windows, record stores and planar rows | [map_windows.py](../tests/integration/typed_lanes/map_windows.py) |
+
+To check plan selection and execution on the modeled machine, run
+`./dev check loops --test core/tests/integration/loop_plans/Replay.lean`.
+The driver builds one [Lean executable](../tests/integration/loop_plans/Replay.lean)
+and runs six clients. Pass a single client path, such as
+`core/tests/integration/loop_plans/Reference.lean`, to isolate its cases.
+To supply a different packet, multiview or affine fixture, run
+`lake exe loopPlans maps FILE`, `lake exe loopPlans reference FILE` or
+`lake exe loopPlans affine FILE` in `core/`. The fixture must still
+satisfy the selected client’s expectations.
+
+Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 
 Measure the cost that matters to the change. The [range-planning harness](../../benchmarks/studies/core/range_planning/README.md) separates discovery, analysis, selection, rendering and complete Core export. Clang or rustc compilation has its own clock. The [native suite](../../benchmarks/README.md) measures execution of generated code. For original measurements and controls, see [loop unification](../../benchmarks/results/2026-11-03-unified-loops/README.md) and [typed maps and transfers](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md).

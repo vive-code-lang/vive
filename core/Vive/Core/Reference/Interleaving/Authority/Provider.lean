@@ -32,9 +32,8 @@ private theorem activity {w : World} {a : Activation}
 private theorem select {driver : Hosted.Driver σ} :
     Preserves plan id cfg (fun s : World × σ => s.1.protocols) (Hosted.select driver p cfg policy admit) := by
   rintro a d q ⟨w,h⟩ task ⟨next,h'⟩ cursor state valid ran
-  cases Hosted.select_step ran with
-  | refused site optional _ => exact state.active_step valid (Hosted.refusedFork (policy := policy) site optional)
-  | advanced _ event => exact activity state valid event
+  obtain ⟨_,event⟩ := (Hosted.select_step ran).activity
+  exact activity state valid event
 
 theorem Ready.hosted_step {driver : Hosted.Driver σ} {w : World × σ}
     (state : Ready plan id w.1.protocols d q t cursor) (valid : (model id).world w.1.protocols)

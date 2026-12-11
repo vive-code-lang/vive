@@ -18,6 +18,7 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
   let enclosing : Enclosing :=
     ⟨visible.toList.mergeSort,fun n => (s.binding? n).getD n,s.path,s.cursor.fieldNames,s.projections,s.types,s.shapes,s.localCalls⟩
   let ⟨lexical,captures,outer,localCalls,fields,projections⟩ ← enclosing.inputs shadow storage fun _ => freshLabel
+  let projections := projections.insertMany h.inputGroups.members
   let types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
   let types := captureTypes types captures
   let child : State := {
@@ -82,7 +83,10 @@ def read (run : Option String → Compile Forward) : Compile Token := do
   let env ← b.spec.mapM (Environment.resolve site · stem parent.calls.parameters)
   let ty? := (← b.selection?.mapM (fun e => nameType e.store)).join
   let h ← liftM (b.header parent.cursor.path site parent.calls parent.placeTypes parent.logical.get! ty? env worker)
-  let tokens ← if h.expression.isEmpty then syntaxP <| bracedBody t.text
+  let tokens ← if h.expression.isEmpty then do
+      let ts ← syntaxP <| bracedBody t.text
+      if h.inputGroups.widths.isEmpty then pure ts
+      else pure <| Logical.markedInputs (← liftM <| Logical.InputGroup.bind parent.cursor.path h ts true)
     else pure (← liftM <| h.expressionBody parent.cursor.path).tokens
   discard <| accept ";"
   let storage := b.selection?.elim [] (fun sel => (parent.path sel.store).splitOn ".")

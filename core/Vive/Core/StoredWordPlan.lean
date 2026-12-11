@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow.Solver
-import Vive.Core.CallFrame.Model
+import Vive.Core.CallFrame.Edges
 import Vive.Core.StoredWord.Transfer
 
 /-! Propagate inclusive unsigned bounds through the checked CFG. Both indexed
@@ -17,22 +17,15 @@ def merge (inputs : Array Nat) (pc dst : Nat) (old incoming : Frame) :=
   if dst ≤ pc then Frame.merge widen old incoming
   else if inputs[dst]? == some 1 then incoming else Frame.join old incoming
 
-@[inline] def outcomes (ins : Option Instr) (facts : α) (next : Op → Bool → α) : List (Nat × α) :=
-  match ins with
-  | some (.jump dst) => [(dst,facts)]
-  | some (.step op yes no) =>
-    (yes,next op true) :: (if CallFrame.canRefuse op then [(no,next op false)] else [])
-  | _ => []
-
 private def inputs (code : Array Instr) : Array Nat := Id.run do
   let mut counts := Array.replicate code.size 0
   for ins in code do
-    for (dst,_) in outcomes (some ins) () (fun _ _ => ()) do
+    for (dst,_) in CallFrame.outcomes (some ins) () (fun _ _ => ()) do
       counts := counts.modify dst (·+1)
   return counts
 
 def edges (p : CheckedProc) (pc : Nat) (facts : Frame) :=
-  outcomes p.code[pc]? facts (transfer facts)
+  CallFrame.outcomes p.code[pc]? facts (transfer facts)
 
 abbrev Flow := Nat → Frame → List (Nat × Frame)
 

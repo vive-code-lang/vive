@@ -89,7 +89,7 @@ def Query.Valid (x : Query) (p : Frame.Order.Program) (q : CheckedProc) :=
 
 private def check (p : Frame.Order.Program) (q : CheckedProc) (x : Query) (table : Sites p q) :
     Result (PLift (x.Valid p q)) := do
-  let l ← layout x p q
+  let l ← layout x table.checks
   let one := approach p q table l.val.pc _ (probe p q table l.val x.kind) q.code.size
   let all ← table.each l.val.pc _ one
   return ⟨l.val,l.property,all.down⟩

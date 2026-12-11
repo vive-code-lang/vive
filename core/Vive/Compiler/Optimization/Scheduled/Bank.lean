@@ -58,7 +58,7 @@ theorem sweep (path : Chain p policy names total a b) (live : Live p policy a.pr
   have h : r.size = ls.size := by simpa using ((congrArg List.length k₁).trans (width _ _))
   unfold Moves
   rw [one,two,mem]
-  exact .next path ⟨live.past.scheduled site₁ (Banks.accounted _ _ _),live.here.next site₂ (.head _),
+  exact .next path ⟨live.past.scheduled site₁ (Banks.accounted _ w.memory s _),live.here.next site₂ (.head _),
     eq.widen mark,h.trans live.width,k₁.trans (ids.trans k₂.symm)⟩
 
 end Vive.Compiler.Optimization.Scheduled

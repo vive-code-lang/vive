@@ -26,8 +26,8 @@ def Qualifier.after (q : Qualifier) (c : Char) : Qualifier :=
   else if c == ':' then if q == .colon then .code else .colon
   else if c.isWhitespace then q else .bare
 
-def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) :=
-  if q == .dot || q == .code then memberBinding? env name else env[name]?
+@[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool) :=
+  env[name]?.filter fun v => memberSpelling v || !(q == .dot || q == .code || label ())
 
 /-- A discarded column still occupies its position in the selected row. -/
 def columns (names values : Array String) : List (String × String) :=
@@ -88,7 +88,7 @@ def step (s : String) (env : Bindings) (i : String.Pos) (q : Qualifier) : Step :
   else if c.isAlpha || c == '_' then
     let stop := nameEnd s j
     let name := s.extract i stop
-    ⟨stop, (q.binding? env name).map (fun v => (name.length,v))⟩
+    ⟨stop, (q.binding? env name (fun _ => labelAt s stop)).map (fun v => (name.length,v))⟩
   else if c == '{' then
     let stop := nameEnd s j
     let name := s.extract j stop

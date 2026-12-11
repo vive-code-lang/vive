@@ -1,13 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Names
-import Vive.Core.Check.Declared
+import Vive.Core.Check.Records
+import Vive.Core.Result.Lists
+import Vive.Core.Typing.Records
 
 /-! Structural field typing and lookup after record layout ordering.
-    Variant tag counts belong to the syntax producing a record; the
-    declaration checker validates field types and unique names. -/
+    Checked fields and case tables satisfy the nominal typing rules. -/
 namespace Vive.Core
 
 open Result
+open Typing (CaseShape)
 
 namespace Check
 
@@ -69,6 +71,18 @@ theorem prefix_not_field (ok : checkField find r f = .ok ()) : f.ty ≠ .arrayPr
   obtain ⟨_,good,_⟩ := bind_ok ok
   intro eq; rw [eq] at good; contradiction
 
+private theorem host_record (hit : (do
+    let r ← requireRecord n (findDecl? rs Record.name n)
+    unless r.isHostView do throw err : Result Unit) = .ok ()) :
+    Typing.Found (findDecl? rs Record.name n) (·.isHostView = true) := by
+  obtain ⟨r,h,view⟩ := bind_ok hit
+  refine ⟨r,requireRecord_iff.mp h,?_⟩
+  split at view <;> first | assumption | contradiction
+
+theorem host_type (hit : checkHostKind (findDecl? rs Record.name) kind = .ok ()) : Typing.SlotType rs params (.host kind) := by
+  unfold checkHostKind at hit
+  split at hit <;> first | trivial | exact host_record hit
+
 theorem field_type (hit : checkField (findDecl? source Record.name) r f = .ok ()) : Typing.FieldType source r f := by
   unfold checkField at hit
   obtain ⟨_,_,hit⟩ := bind_ok hit
@@ -98,9 +112,6 @@ theorem field_type (hit : checkField (findDecl? source Record.name) r f = .ok ()
   simp only [if_neg anchor] at hit
   simp [anchor]
   exact (validType_iff _ _ _ _).mp hit
-
-def CaseShape (r : Record) :=
-  r.cases.isEmpty ∨ ((r.cases.map Prod.fst).Nodup ∧ (r.cases.map Prod.snd).sum = r.fields.length)
 
 theorem checkCases_iff (r : Record) : checkCases r = .ok () ↔ CaseShape r := by
   by_cases empty : r.cases.isEmpty
@@ -154,9 +165,6 @@ theorem CheckedRecords.nominal (scope : CheckedRecords source rs) (h : r ∈ rs)
   rw [← scope.lookup.nominal]
   obtain ⟨cases_,params,names,fields⟩ := layout (scope.record (scope.perm.mem_iff.mp h))
   exact ⟨params,names,(checkCases_iff r).mp cases_,fun f hf => field_type (fields f hf)⟩
-
-theorem declaration_lookup (done : checkDeclarations p locals concrete = .ok rs) : SameLookup p.records rs :=
-  (records_checked done).lookup
 
 end Check
 end Vive.Core

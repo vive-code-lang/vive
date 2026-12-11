@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Library
 import Vive.Frontend.Inputs
+import Vive.Surface.Package.Interface
 import ViveProofs.CoreSyntax.Import.Group
 import ViveProofs.CoreSyntax.Header.Names
 import ViveProofs.Text.Split
@@ -76,6 +77,32 @@ theorem bare_iff : (Line ["import",n] ∧ (Path n → Relative n)) ↔
     physical import grammar. -/
 theorem qualifier_iff : Vive.Source.qualifierError? a = none ↔ Name a := by
   simp [Vive.Source.qualifierError?,Name,Grammar.Lexical.name_iff]
+
+/-- The package binder accepts a grammatical qualifier only when
+    earlier uses select the same import. -/
+theorem bind_iff {prior next : Std.HashMap String String} :
+    Vive.Surface.Package.bindImport path site prior alias target = .ok next ↔
+    Name alias ∧ (prior[alias]? = none ∨ prior[alias]? = some target) ∧
+    prior.insert alias target = next := by
+  rw [← qualifier_iff]
+  unfold Vive.Surface.Package.bindImport
+  cases Vive.Source.qualifierError? alias with
+  | some err => simp [Vive.Surface.failAt,bind,Except.bind]
+  | none =>
+    cases old : prior[alias]? with
+    | none => simp [old,pure,Except.pure,bind,Except.bind]
+    | some name =>
+      by_cases same : name = target <;> simp [old,same,Vive.Surface.failAt,pure,Except.pure,bind,Except.bind]
+
+/-- Every preceding lookup survives a successful bind. -/
+theorem bound_lookup {prior next : Std.HashMap String String}
+    (h : Vive.Surface.Package.bindImport path site prior alias target = .ok next) :
+    next[key]? = some value ↔ prior[key]? = some value ∨ (key = alias ∧ target = value) := by
+  obtain ⟨_,valid,rfl⟩ := bind_iff.mp h
+  by_cases same : key = alias
+  · subst key
+    rcases valid with old | old <;> simp [old,Std.HashMap.getElem?_insert]
+  · simp [Std.HashMap.getElem?_insert,same,Ne.symm same]
 
 def Target (d : FileImport) :=
   match d.alias with

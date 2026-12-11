@@ -150,6 +150,20 @@ fn absent() -> out:Result<owner> = ??nothing
     assert list(options(absent)) == ["Empty()"]
     assert not query(path, wrap="Some(move item, ..)", nothing="Empty()")
 
+    path.write_text("""record Box data:owner count:word
+fn take_data(take box:Box) -> out:owner ! box
+  with move box as ..
+    return ??take
+""")
+    opened, = query(path)
+    assert opened["places"]["data"] == opened["places"]["box.data"]
+    assert list(options(opened)) == ["move data"]
+    assert not query(path, take="move data")
+    path.write_text(path.read_text().replace("return ??take", "??take"))
+    step, = query(path)
+    assert list(options(step)) == ["return move data", "fail"]
+    assert not query(path, take="fail")
+
     pair = "private record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)
     make = "fn make(x:&i16, y:i16) -> out:Pair = ??both\n"
@@ -160,6 +174,40 @@ fn absent() -> out:Result<owner> = ??nothing
     path.write_text("import pair.vive\n" + make)
     hole, = query(path)
     assert not options(hole)
+
+
+def scoped_exits(path):
+    path.write_text("""record Pair x y:word
+fn first(edit p:Pair) -> n:word
+  with edit p as ..
+    return ??field
+fn read(take a:owner, edit p:Pair) -> n:word ! a
+  drop(a)
+  return first(edit p)?
+""")
+    hole, = query(path)
+    assert "x" in options(hole)
+    assert not query(path, field="x")
+
+    path.write_text("""record Box data:owner count:word
+record Row box:Box
+fn size(edit data:owner) -> n:word = data.len
+fn read(edit row:Row) -> out:word
+  n = size(edit row.box.data)?
+  return ??answer
+""")
+    hole, = query(path)
+    assert "n" in options(hole)
+    assert not query(path, answer="n")
+
+    path.write_text("""fn size(take x:owner) -> n:word
+  using x
+  using loan := &x
+  return ??count
+""")
+    hole, = query(path)
+    assert "x.len" in options(hole)
+    assert not query(path, count="x.len")
 
 
 def large_draft(path):
@@ -254,6 +302,23 @@ fn choose(x:word) -> y:word = ??here
     assert all(c["textEdit"]["range"]["start"] == pos for c in choices)
 
 
+def provider(work):
+    library = work / "library.vive"
+    library.write_text("import leaf.vive\n")
+    leaf = dict(uri=(work / "leaf.vive").as_uri(), version=1, languageId="vive",
+                text="fn read(n:word) -> out:word = n\n")
+    doc = dict(uri=(work / "client.vive").as_uri(), version=1)
+    draft = "module client; domain N=0..0; read(n:N)->Result[N,N]; pub run(n:N)->Result[N,N] => read(??arg);"
+    pos = at(0, draft.index("??arg"))
+    results = session(doc, draft, [
+        message("textDocument/didOpen", dict(textDocument=leaf)),
+        message("textDocument/completion", dict(textDocument=doc, position=pos), 2),
+        message("vive/holes", dict(textDocument=doc, fills={"arg": "n"}), 3),
+    ], "--core-library", library)
+    assert any(choice["label"] == "n" for choice in results[2]["result"])
+    assert results[3]["result"]["admitted"]
+
+
 def project(work):
     shutil.copytree(HERE.parent / "packages/mixed", work)
     path = work / "policy.vive"
@@ -293,9 +358,11 @@ if __name__ == "__main__":
         split(path)
         calls(path)
         constructors(path)
+        scoped_exits(path)
         large_draft(path)
         local_places(path)
         scalar(path)
         cursor_completion(path)
+        provider(root)
         project(root / "packet")
     print("Hole completions, split duties, loan origins, grants, executable rejection and package overlays passed")

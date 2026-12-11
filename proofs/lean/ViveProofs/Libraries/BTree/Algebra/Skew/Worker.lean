@@ -41,7 +41,7 @@ theorem worker (t : Trees) (w : Bool) (g : Layout p q t.a.projection) (ok : Prep
       result t w i a j b hit := by
   have proof : Produces p pol (Machine.frame q (args t w i a none)) m (post t w i a m) := by
     refine Produces.start g.body (n:=10) (s:=bank t w i a Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 8 0 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     exact loop t w g i a ok Bank.empty
   obtain ⟨n,_,_,_,ran,j,b,hit,rfl,rfl,rfl,res⟩ := proof
   exact ⟨n,j,b,hit,ran,res⟩

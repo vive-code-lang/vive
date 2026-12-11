@@ -129,14 +129,20 @@ def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
     if let some (itemAt,snapshot) := item then homes := homes.set! itemAt snapshot
   return (homes,opened)
 
+private def freshWordOn (f : Provider.Formal) (success : Bool) : Bool :=
+  Provider.outputOn f success && f.ty == .word
+
+/-- Whether either edge carries temporary words that need a copy and release. -/
+def needsWordRelease (p : Provider.CallPlan) : Bool :=
+  p.copiedWord.isSome || p.formals.any fun f => freshWordOn f true || freshWordOn f false
+
 /-- Provider outputs the caller materializes on one edge: fresh scalar word
     outputs and the checked copied-word snapshot. Each is released only after
     its Surface payload has been copied, while the element reference already
     closed before any Surface continuation. -/
 private def materialized? (p : Provider.CallPlan) (formal : Provider.Formal) (index : Nat)
     (success : Bool) : Bool :=
-  (!formal.entry && formal.ty == .word && (if success then formal.ok else formal.err)) ||
-    (success && p.copiedWord == some index)
+  freshWordOn formal success || (success && p.copiedWord == some index)
 
 /-- A split provider may supply a scalar singleton without a Core slot.
     Project the other fields in order, then identify the temporary words
@@ -162,5 +168,26 @@ def providerArms (env : TypeEnv) (ty : Ty) (p : Provider.CallPlan)
       if materialized? p f i success then some homes[i]! else none
     return {tag,ordinal,label,fields,release}
   (project true "Ok" yes,project false "Err" no)
+
+/-- Forwarding a split result in place leaves no temporary on either exit. -/
+theorem releases_empty (p : Provider.CallPlan) (env : TypeEnv) (ty : Ty)
+    (homes : Array String) (yes no : String) (h : needsWordRelease p = false) :
+    (providerArms env ty p homes yes no).1.release = #[] ∧
+    (providerArms env ty p homes yes no).2.release = #[] := by
+  simp only [needsWordRelease, Bool.or_eq_false_iff, Array.any_eq_false] at h
+  have copied : p.copiedWord = none := by
+    cases e : p.copiedWord with
+    | none => rfl
+    | some i => simp [e] at h
+  have each (success : Bool) : p.formals.zipIdx.filterMap (fun (f,i) =>
+      if materialized? p f i success then some homes[i]! else none) = #[] := by
+    apply Array.eq_empty_iff_forall_not_mem.mpr
+    intro v member
+    obtain ⟨⟨f,i⟩,hf,selected⟩ := Array.mem_filterMap.mp member
+    have ⟨_,hi,eq⟩ := Array.mem_zipIdx hf
+    simp only [Nat.zero_add, Nat.sub_zero] at hi eq
+    have fresh := h.2 i hi
+    cases success <;> simp_all [materialized?]
+  exact ⟨each true,each false⟩
 
 end Vive.Surface.Ownership.Physical

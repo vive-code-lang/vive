@@ -1,44 +1,9 @@
 """The isolated profile checks marked ownership and preserves source behavior."""
 import json
-from pathlib import Path
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export, load, request
-
-HERE = Path(__file__).resolve().parents[1] / 'resources/failure-scope'
-PROVIDER = HERE.parent / 'stored-choice/lossless/provider.vive'
-
-
-def interface():
-    word = {'kind': 'word'}
-    owner = {'kind':'nominal', 'name':'HeldChoice', 'arguments':[]}
-    def f(name, ty, bits):
-        return dict(name=name, ty=ty, loanFrom=None, **dict(zip(('entry','ok','err'),bits)))
-    def p(name, formals):
-        return dict(name=name, params=[], keyParams=[], orderParams=[], formals=formals)
-    return dict(nominals=[dict(name='HeldChoice', params=[], resource=True,
-        hostOwned=False, constructible=False, fields=[], anchor=None)], procedures=[
-        p('make_choice', [f(n,word,(True,True,True)) for n in ('arm','tag','cleanup')] +
-          [f('owner',owner,(False,True,False)), f('code',word,(False,False,True))]),
-        p('take_choice', [f('owner',owner,(True,False,False)),
-          f('value',word,(False,True,False)), f('code',word,(False,False,True))]),
-        p('close_choice', [f('owner',owner,(True,False,False)),
-          f('done',word,(False,True,False)), f('code',word,(False,False,True))]),
-        p('fail_work', [f('code',word,(True,True,True)), f('result',word,(False,True,True))]),
-    ])
-
-
-def library(data=None):
-    return Provider(PROVIDER, interface() if data is None else data)
-
-
-def probe(source, provider, *, source_name='<source>', **features):
-    return load(source_name, provider, source=source, source_profile='control',
-                experimental_failure_scopes=True, isolated_failure_scopes=True, **features)
-
-
-def exports(program, entry):
-    return tuple(export(program, entry, calls=mode) for mode in ('inline', 'shared'))
+from surface.tests.fixtures.failure_scopes import HERE, PROVIDER, exports, interface, library, probe
+from surface.tests.native import Diagnostic, check, export, request
 
 
 def candidate(case):

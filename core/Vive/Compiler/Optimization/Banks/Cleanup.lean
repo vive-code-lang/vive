@@ -6,7 +6,7 @@ import Vive.Compiler.Optimization.Banks.Saved
 schedulers. Restored bank stacks belong to retained positions. -/
 namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
-open Correspondence.Scheduling (bankLayout)
+open ValueInputs (bankSlot bankLayout)
 
 structure Regular (ks : List Identity) (s : Slots) (marked : Mask) (out : Swept) : Prop where
   count : out.rows.length = ks.length
@@ -41,7 +41,7 @@ theorem regular (source : Empty ks full) :
   · exact ⟨by simp [unkept],rfl,noSaved _⟩
   intro rec prev _ mem
   obtain ⟨⟨slot,i⟩,_,rfl⟩ := List.mem_map.mp mem
-  simp only [flush]
+  simp only [flush,Sweep.step,bankSlot,restoreKey]
   split
   · exact ⟨by simpa using prev.count,prev.size,replaced source prev.empty (by assumption)⟩
   · split
@@ -64,19 +64,10 @@ theorem cleanup_tick (site : a.proc.code[pc]? = some (.step (.bank .cleanup) y n
   simp only [code,run]
   rfl
 
-private theorem clearing (d : Proc) (terms : List (Slot × Nat)) (s : Swept) :
-    ((terms.map (stamp d)).foldl (flush ks) s).slots = moveArgs s.slots (terms.filterMap (Provider.clearing d)) := by
-  induction terms generalizing s with
-  | nil => rfl
-  | cons h t ih =>
-    rw [List.map_cons,List.foldl_cons,ih,List.filterMap_cons]
-    simp only [flush,stamp,Provider.clearing,ValueInputs.clearedSlot?]
-    cases ValueInputs.retained d h.2 <;> cases (h.1.ty == Ty.word || h.1.ty == Ty.owner) <;> rfl
-
-theorem accounted (d : Proc) (mem : Memory) (s : Slots) :
+theorem accounted (d : Proc) (mem : Memory) (s : Slots) (ks : List Identity) :
     Provider.Observed d (.bank .cleanup) s true (cleaned d s mem ks).slots := by
-  have eq := clearing d d.slots.zipIdx (ks := ks) ⟨unkept ks,mem,s⟩
-  change (cleaned d s mem ks).slots = moveArgs s (Provider.cleanup d) at eq
+  have eq : (cleaned d s mem ks).slots = moveArgs s (Provider.cleanup d) :=
+    (Interleaving.Hosted.sweep_releases d (restoreKey ks) d.slots.zipIdx ⟨unkept ks, mem, s⟩).1
   rw [eq]
   exact .cleared
 

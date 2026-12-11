@@ -12,7 +12,7 @@ open Interleaving.CallTree (Boundary boundary Selection serial linear)
 
 abbrev Methods := Client Repeated.Linked
 
-structure Plan (src : Program) (p : Checked) (q : CheckedProc) where
+structure Entry (src : Program) (p : Checked) (q : CheckedProc) where
   methods : Methods src p
   linear_ : linear p q
   vacant : VacantLocals q q.decl.locals.length
@@ -21,6 +21,8 @@ structure Plan (src : Program) (p : Checked) (q : CheckedProc) where
   refused : Finish p q (create.next false unused) false input
   denied : Terminal (.alloc false) p q (create.next true tokenArgs) methods.release.method.name 1 false input
   fill : Loop (.alloc true) (boundary p) q (create.next true tokenArgs) 1
+
+structure Plan (src : Program) (p : Checked) (q : CheckedProc) extends Entry src p q where
   run_ : Visit .done p q fill.exit methods.submit.name runArgs 0
   declined : Terminal .done p q (run_.next false runArgs) methods.release.method.name 2 false input
   collect : Loop .idle (boundary p) q (run_.next true returned) 0
@@ -46,23 +48,29 @@ private def probe (phase : Phase) (graph : Checked) (q : CheckedProc) (pt : Poin
         if let some h := loop? phase graph q pt n ⟨l,i,counter,slot⟩ then return h
   none
 
+private def entry? (view : Boundary p) (q : CheckedProc) (f : Methods src p) (layout : Layout) :
+    Option (Entry src p q) := do
+  let create ← selectVisit? .idle view q (first q) f.fresh.method.name unused 0
+  if eq : linear p q ∧ VacantLocals q q.decl.locals.length ∧ create.call.pre.out = (first q).slots then
+    let proceed := create.next true tokenArgs
+    let release := f.release.method.name
+    let refused ← view.read fun graph => Transfer.finish? (reader graph .idle) q (create.next false unused) false input
+    let denied ← terminal? (.alloc false) view q proceed release 1 false input
+    let fill ← view.read fun graph => probe (.alloc true) graph q proceed 1 layout false
+    return ⟨f,eq.1,eq.2.1,create,eq.2.2,refused,denied,fill⟩
+  none
+
 def select? (src : Program) (p : Checked) (q : CheckedProc) (caller : Caller src p q := {}) :
     Option (Plan src p q) := do
   let f ← caller.client? Repeated.link?
   let layout ← locate q f.submit.name
   let view : Boundary p := ⟨boundary p,rfl⟩
-  let create ← selectVisit? .idle view q (first q) f.fresh.method.name unused 0
-  if eq : linear p q ∧ VacantLocals q q.decl.locals.length ∧ create.call.pre.out = (first q).slots then
-    let proceed := create.next true tokenArgs
-    let release := f.release.method.name
-    let refused ← Transfer.finish? (reader view.val .idle) q (create.next false unused) false input
-    let denied ← terminal? (.alloc false) view q proceed release 1 false input
-    let fill ← probe (.alloc true) view.val q proceed 1 layout false
-    let call ← selectVisit? .done view q fill.exit f.submit.name runArgs 0
-    let declined ← terminal? .done view q (call.next false runArgs) release 2 false input
-    let collect ← probe .idle view.val q (call.next true returned) 0 layout true
-    let done_ ← terminal? .done view q collect.exit release 3 true output
-    return ⟨f,eq.1,eq.2.1,create,eq.2.2,refused,denied,fill,call,declined,collect,done_⟩
-  none
+  let path ← entry? view q f layout
+  let release := path.methods.release.method.name
+  let call ← selectVisit? .done view q path.fill.exit path.methods.submit.name runArgs 0
+  let declined ← terminal? .done view q (call.next false runArgs) release 2 false input
+  let collect ← probe .idle view.val q (call.next true returned) 0 layout true
+  let done_ ← terminal? .done view q collect.exit release 3 true output
+  return ⟨path,call,declined,collect,done_⟩
 
 end Vive.Core.Reference.Library.TaskGroup.Checksum

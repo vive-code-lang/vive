@@ -164,11 +164,18 @@ implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaborat
 show that name, window and ordinal lookup agree with rebuilding the
 declaration from the current frame.
 
-After body checking, the [literal index](../Vive/Core/ByteLiterals.lean)
-shares a region across equal decoded byte sequences.
-[`intern_eq`](../Vive/Core/ByteLiterals/Order.lean) proves that the
-region numbers follow first occurrence in procedure and local-slot order,
-even when unequal sequences have the same hash.
+The [literal index](../Vive/Core/ByteLiterals.lean) serves two scopes.
+Within a procedure, `Locals.bind_eq` proves that equal decoded bytes
+reuse the first unlinked descriptor, including its source location.
+[`Builder.byte_binding`](../Vive/Core/Check/Elaboration/CallStages.lean)
+connects a quoted checker operand to the
+[source binding theorem](../../proofs/lean/ViveProofs/Compiler/ByteLiterals/Binding.lean)
+and preserves decoding errors.
+After checking, [`intern_eq`](../Vive/Core/ByteLiterals/Order.lean)
+proves that shared region numbers follow first occurrence in procedure
+and local-slot order. Each index stores one payload directly until
+a second distinct sequence needs a table. Table lookups compare whole
+byte sequences, even when the hashes agree.
 
 The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
 an omitted output contains its scalar type. A supplied place can keep
@@ -535,6 +542,15 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+A key operation can expand into several assignments and a library call.
+The [layout proof](../Vive/Compiler/Correspondence/Selection/Layout.lean)
+shows that the assignments form an ordered path from the original PC to
+the call, preserving both continuations. A second theorem checks that
+each row contains an instruction from its recorded source action.
+If a callee is absent, the
+[selection check](../Vive/Compiler/Correspondence/Selection/Expansion.lean)
+still requires its call site to be unreachable in the assembled graph.
+
 The [name resolution proofs](../Vive/Compiler/Correspondence/Framed/NameResolution.lean)
 connect lexical place lookups, closure captures and nested bindings to
 the Surface parser’s scope. The
@@ -719,7 +735,9 @@ one row. The scheduling check compares the actual worker actions and edges.
 
 For a service `main`, `serviceExecution` compares the public Reference reports
 before and after preparing the native workers. `serviceWorker` compares the
-Reference outcome with the parsed C worker. Check `pendingProfiles` for
+Reference outcome with the parsed C worker. The [schedule and creation checks](../Vive/Compiler/Service/Worker/Orders.lean)
+use the same verified caller. The [target reader](../Vive/Compiler/Service/Worker/Targets.lean)
+also checks that caller under each preprocessing profile. Check `pendingProfiles` for
 launches still pending at the [100,000-tick budget](../Vive/Compiler/Service/Launch.lean).
 The [Reference](../Vive/Compiler/Service/Trace.lean)
 and [parsed C](../Vive/Compiler/Service/Worker/Stationary.lean) readers
@@ -737,6 +755,14 @@ needs no new host input. Sending and receiving query `--channel-io-error`.
 Closing an endpoint needs no I/O decision. `launchProfiles` counts the
 resulting representatives. Each stands for every launch with the same
 answers along that execution.
+
+The label and effect comparisons share a [decision tree](../Vive/Compiler/Service/Answers.lean)
+for the stock Reference order. The tree records each launch decision
+and the public response at each leaf. All native targets use the
+same tree. A check that already knows a decision
+visits only the matching branch. The [ordinary process status](../Vive/Compiler/Service/Worker/Status.lean)
+comes from the same observed report. Faults and pending workers remain
+distinct in both modes.
 
 The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
 across all workers. With `--allocation-fails`, every bank is refused, so
@@ -766,10 +792,12 @@ it borrows. For a nested owner, [`Child.origin`](../Vive/C/Service/Body/Scheduli
 identifies the parallel scope whose right arm contains the child. That
 scope’s path is strictly shorter, so the ownership graph has no cycle.
 
-If every state in a nonempty frontier also appears among its productive successors, the
-[checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
-search depth can settle every order. A spinning worker remains active
-for the deadlock check.
+If a later productive layer contains every state from an earlier
+nonempty layer, the [checker](../Vive/C/Service/Body/Scheduling/Checker.lean)
+proves that no search depth can settle every order. It compares full
+worker states, including the heap. To catch longer cycles, the [reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
+retains one earlier layer for successively doubled intervals. A spinning
+worker remains active for the deadlock check.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
@@ -883,6 +911,14 @@ the checker can prove a borrow of the original place yields the same
 Reference value. See [`adjacent` and `delegated`](../tests/integration/checked_optimizer/snapshots.vive).
 Removing a borrow requires a readable path in the source frame, and
 ending a reference releases no owner.
+
+For private inline arrays, the [serial graph reader](../Vive/Compiler/Optimization/ScalarArray.lean)
+can check that a scalar slot holds the value of a particular array cell.
+It follows literal-index exchanges, loans and projections, keeping an
+equality at a join only if it holds on every incoming path. It also
+checks that omitted fills and writes leave fault cleanup unchanged.
+Try `./dev coverage core/tests/integration/typed_lanes/maps.vive paired_taps`.
+This check covers ordinary steps within a worker.
 
 The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the
 values of window bounds before either graph moves its arguments. A proposed

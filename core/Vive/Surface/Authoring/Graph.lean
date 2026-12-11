@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Surface.Authoring.Syntax
 import Vive.Surface.ModuleGraph.Providers
 import Vive.Surface.Driver.Wire
@@ -26,7 +27,7 @@ structure CapturedSources where
   lookups : Std.HashMap (String × String) LibraryLookup := {}
 
 def CapturedSources.ofGraph (g : ModuleGraph) : CapturedSources :=
-  ⟨g.capture, Std.HashMap.ofList (g.modules.toList.map fun u => (u.path,u.source)), importsJson g.modules[0]!.parsed, {}⟩
+  ⟨g.capture, Analysis.toMapArray g.modules fun u => (u.path,u.source), importsJson g.modules[0]!.parsed, {}⟩
 
 def CapturedSources.filesJson (s : CapturedSources) (lib : ModuleGraph.Libraries) : Json :=
   .arr <| s.capture.logicalFiles.map fun (logical,path) =>
@@ -38,7 +39,8 @@ def CapturedSources.filesJson (s : CapturedSources) (lib : ModuleGraph.Libraries
     else row
 
 def graphJson (g : ModuleGraph) (lib : ModuleGraph.Libraries) : Json :=
-  Json.mkObj [("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson lib),
+  let profile := if g.frames.isEmpty then "value" else "frame"
+  Json.mkObj [("profile",toJson profile),("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson lib),
               ("inferredProviders",toJson ((lib.providers g).map System.FilePath.toString)),
               ("capture",toJson g.capture)]
 

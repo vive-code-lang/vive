@@ -119,8 +119,8 @@ theorem finish (g : Layout p q key) (res : answer (t.holds w i j) yes) (l r : Na
     refine dropPath (g.body.site 27) t.a l a rfl ?_
     exact At.finish (g.body.site 28) (args t w l r (some yes)) rfl ⟨l,r,yes,rfl,rfl,rfl,res⟩
   cases yes
-  · exact At.write (g.body.site 25) 5 0 rfl done_
-  · exact At.write (g.body.site 23) 5 1 rfl (At.jump (g.body.site 24) done_)
+  · exact At.set (g.body.site 25) 0 rfl done_
+  · exact At.set (g.body.site 23) 1 rfl (At.jump (g.body.site 24) done_)
 
 theorem finishTrue (g : Layout p q key) (yes : t.holds w i j) (l r : Nat) (s : Bank) :
     PC p q pol m t w i j a b 23 (bank t w l r a b s) :=

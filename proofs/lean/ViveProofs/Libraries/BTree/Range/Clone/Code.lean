@@ -76,8 +76,8 @@ include g
 theorem deliver (r : Response v x s pol m (some t) mem) : PC p pol q m v x s 7 mem (assembled v x s t) := by
   let val := some (image v x t)
   let done_ := ((Bank.empty.set 0 (ref v.object)).set 1 (some (image v x s))).set 2 val
-  refine At.write (g.body.site 7) 9 (ticket v x false).toUInt64 rfl ?_
-  refine At.write (g.body.site 8) 10 (ticket v x true).toUInt64 rfl ?_
+  refine At.set (g.body.site 7) (ticket v x false).toUInt64 rfl ?_
+  refine At.set (g.body.site 8) (ticket v x true).toUInt64 rfl ?_
   refine At.advance (g.body.site 9) (ok:=true) (t:=(bank v x s).set 2 val) (after:=mem) rfl ?_
   refine At.advance (g.body.site 10) (ok:=true) (t:=done_) (after:=mem) rfl ?_
   exact At.finish (g.body.site 11) (args v x s (some t)) rfl ⟨some t,rfl,rfl,r⟩

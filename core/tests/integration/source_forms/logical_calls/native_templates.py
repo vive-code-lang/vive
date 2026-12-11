@@ -378,17 +378,20 @@ fn caller val n -> final used good
         (self.work / "flags.vive").write_text("codes Role = Busy=3 Ready=9 Last=63\n")
         fn = self.export("""import flags.vive
 static codes Summary =
+  static Busy := 1
   static bits := maskof(Role)
+  static low := maskof(Role, Busy: Busy)
   All=bits
+  Low=low
 fn caller -> whole selected total:word
-  static {Ready} := 0
-  static bits := maskof(Role Busy Ready: {Ready}, Busy: maskof(Role Ready), Last: 0 && maskof(Missing))
+  static Ready := 0
+  static bits := maskof(Role Busy Ready: Ready, Busy: maskof(Role Last), Last: 0 && maskof(Missing))
   sum := 0
   static for i in ..(maskof(Role Busy))
     sum +%= i
-  return Summary::All, bits, sum
+  return Summary::All, bits, sum + Summary::Low
 """, [])
-        assert observe(fn) == (2**63 + 520, 8, 28)
+        assert observe(fn) == (2**63 + 520, 8, 36)
         self.source.write_text("""codes Role = Wide=64
 fn caller -> :word
   static bits := maskof(Role, Wide: 0)
@@ -405,8 +408,9 @@ private fn exchange(edit data:mutbytes, x) -> previous
   before = data[0]
   data[0] = x
   return before
-fragment Latch(dst, input:expr)
-  dst = maskof(Signal, Read, Last: input != 0, # )
+fragment Latch(dst, input:expr) local Last
+  Last:word := input
+  dst = maskof(Signal Read Last: Last, # )
     Read: exchange(edit data, input +% 1)?)
 fn caller(edit data:mutbytes, Read) -> selected latched seen
   mask = maskof(Signal, Read: exchange(edit data, Read)?, /* ( */
@@ -427,7 +431,7 @@ fn caller(edit data:mutbytes, Read) -> selected latched seen
         file = self.source
         for text, reason in [
             (source.replace("Last=63", "Last=64").replace("Last: data[1]", "Last: 0"), "Signal::Last"),
-            (source.replace("Write: data[0]", "Missing: data[0]"), "caller.vive:14:5:"),
+            (source.replace("Write: data[0]", "Missing: data[0]"), "caller.vive:15:5:"),
         ]:
             file.write_text(text)
             self.assert_rejected([NATIVE, "export", file, "caller", "vive_caller"], reason)

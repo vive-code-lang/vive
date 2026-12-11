@@ -6,74 +6,6 @@ import Vive.Core.SSA.WordFacts
 
 namespace Vive.Core.Loops.EntrySpan
 
-/-- A word-sized remaining capacity is meaningful only after the source has
-    established operand order. The subtraction may overwrite the old length's
-    frame home. Its SSA definition still names the original length. -/
-theorem exact_subtraction {length start count : UInt64} (ordered : start ≤ length)
-    (fits : count ≤ length-start) : start.toNat + count.toNat ≤ length.toNat := by
-  have h := UInt64.le_iff_toNat_le.mp fits
-  rw [UInt64.toNat_sub_of_le length start ordered] at h
-  have := UInt64.le_iff_toNat_le.mp ordered
-  omega
-
-/-- A fitting field at an exact displacement witnesses the preceding bytes. -/
-theorem prefix_of_field {base offset extent : UInt64} {width bytes : Nat}
-    (fits : base.toNat + offset.toNat < 2^64)
-    (access : (base + offset).toNat + width ≤ extent.toNat)
-    (covered : bytes ≤ offset.toNat + width) :
-    base.toNat + bytes ≤ extent.toNat := by
-  rw [UInt64.toNat_add,Nat.mod_eq_of_lt fits] at access
-  omega
-
-/-- Exact row strides may differ. Their greatest common divisor bounds the
-    distance between any two distinct starts, even if an input aliases another. -/
-theorem stride_separation {a b s t : UInt64} {bytes : Nat}
-    (left : a.toNat * s.toNat < 2^64) (right : b.toNat * t.toNat < 2^64)
-    (width : bytes ≤ Nat.gcd s.toNat t.toNat) :
-    let x := (a * s).toNat
-    let y := (b * t).toNat
-    x = y ∨ x + bytes ≤ y ∨ y + bytes ≤ x := by
-  dsimp only
-  rw [UInt64.toNat_mul,UInt64.toNat_mul,Nat.mod_eq_of_lt left,Nat.mod_eq_of_lt right]
-  let g := Nat.gcd s.toNat t.toNat
-  have multiples {n step : Nat} (h : g ∣ step) : g ∣ n * step := Nat.dvd_mul_left_of_dvd h n
-  obtain ⟨i,hi⟩ := multiples (n := a.toNat) (Nat.gcd_dvd_left s.toNat t.toNat)
-  obtain ⟨j,hj⟩ := multiples (n := b.toNat) (Nat.gcd_dvd_right s.toNat t.toNat)
-  rw [hi,hj]
-  have apart {u v : Nat} (h : u < v) : g*u + bytes ≤ g*v := by
-    exact Nat.le_trans (Nat.add_le_add_left width _) (by
-      simpa only [Nat.mul_succ] using Nat.mul_le_mul_left g (Nat.succ_le_of_lt h))
-  rcases Nat.lt_trichotomy i j with h | h | h
-  · exact .inr (.inl (apart h))
-  · exact .inl (by rw [h])
-  · exact .inr (.inr (apart h))
-
-theorem field_in_window {first count stride phase width extent lap : Nat}
-    (preflight : first + count*stride ≤ extent) (member : lap < count)
-    (field : phase + width ≤ stride) :
-    first + lap*stride + phase + width ≤ extent := by
-  have bound := Nat.mul_le_mul_right stride (Nat.succ_le_of_lt member)
-  rw [Nat.succ_mul] at bound
-  omega
-
-theorem word_field_in_window {first count stride phase extent lap : UInt64} {width : Nat}
-    (preflight : first.toNat + count.toNat*stride.toNat ≤ extent.toNat)
-    (member : lap.toNat < count.toNat) (field : phase.toNat + width ≤ stride.toNat) :
-    (first + lap*stride + phase).toNat + width ≤ extent.toNat := by
-  have fit := field_in_window preflight member field
-  have lim := extent.toNat_lt
-  have product : lap.toNat*stride.toNat < 2^64 := by omega
-  have base : first.toNat + lap.toNat*stride.toNat < 2^64 := by omega
-  have offset : first.toNat + lap.toNat*stride.toNat + phase.toNat < 2^64 := by omega
-  simpa only [UInt64.toNat_add,UInt64.toNat_mul,Nat.mod_eq_of_lt product,
-    Nat.mod_eq_of_lt base,Nat.mod_eq_of_lt offset] using fit
-
-theorem divided_window {first room count stride extent : Nat}
-    (preflight : first + room ≤ extent) (fits : count ≤ room / stride) :
-    first + count*stride ≤ extent := by
-  have bound := Nat.le_trans (Nat.mul_le_mul_right stride fits) (Nat.div_mul_le_self room stride)
-  omega
-
 private inductive Goal where
   | order (lo hi : SSA.Value)
   | window (view : Nat) (base count scale : SSA.Value)
@@ -93,28 +25,26 @@ private def Goal.closed : Goal → Bool
   | .window _ (.literal 0) (.literal 0) _ => true
   | _ => false
 
-structure Edges where
-  predecessors : Array (List SSA.Edge)
-  effects : EffectCursor
-
+/-- An immediate entry check may need an edge's effects without
+    walking back through the worker's predecessors. -/
 structure Context (p : CheckedProc) where
-  edges : Thunk Edges
+  private predecessors : Thunk (Array (List SSA.Edge))
+  private effects : Thunk EffectCursor
   gaps : GapPlan.Plan p
   ranges : Thunk SSA.WordFacts.Context
 
-private def index (table : SlotTable p) (effects : EffectPlan) : Edges := Id.run do
-  let mut preds := Array.replicate p.code.size []
+private def index (p : CheckedProc) : Array (List SSA.Edge) :=
   let live := (p.graph.flow.get.toOption.map (·.live)).getD #[]
-  preds := preds.modify 0 (.entry :: ·)
-  for h : pc in [:p.code.size] do
-    unless live[pc]?.getD false do continue
-    for (dst,kind) in SSA.successors p.code[pc] do
-      preds := preds.modify dst (.from pc kind :: ·)
-  return ⟨preds,effects.atProc p table⟩
+  let roots : Array (List SSA.Edge) := (Array.replicate p.code.size []).modify 0 (.entry :: ·)
+  ProcFlow.foldLive p.code live roots fun rows ins pc =>
+    (SSA.successors ins).foldl (fun preds (dst,kind) => preds.modify dst (.from pc kind :: ·)) rows
 
 def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {})
     (table : Thunk (SlotTable p) := Thunk.mk fun _ => p.slotTable) : Context p :=
-  ⟨Thunk.mk fun _ => index table.get effects,gaps,Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]⟩
+  { predecessors := Thunk.mk fun _ => index p
+    effects := Thunk.mk fun _ => effects.atProc p table.get
+    ranges := Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]
+    gaps }
 
 private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
     Option Vive.Analysis.Difference.Value := do
@@ -181,13 +111,15 @@ mutual
     if g.mentions .vacant then return false
     if g.closed || (demand? p pc g).any c.gaps.proves then return true
     let key := (pc,g)
-    let m ← get
-    if let some old := m.answers[key]? then return old
-    if m.remaining == 0 then return false
-    -- A cyclic premise supplies no proof. Independent incoming edges must
-    -- each supply a finite derivation of the same requested fact.
-    set {m with answers := m.answers.insert key false, remaining := m.remaining-1}
-    let incoming := c.edges.get.predecessors[pc]!
+    -- Reserve an unseen goal as false so a cycle cannot prove itself.
+    -- A repeated query spends no work and can reuse a completed proof.
+    let prior ← modifyGet fun (m : Memo) =>
+      if m.remaining == 0 then (some (m.answers.getD key false),m)
+      else
+        let (old,answers) := m.answers.getThenInsertIfNew? key false
+        (old,{m with answers, remaining := if old.isSome then m.remaining else m.remaining - 1})
+    if let some old := prior then return old
+    let incoming := c.predecessors.get[pc]!
     let known ← if incoming.isEmpty then pure false else incoming.allM fun e => onEdge c pc e g
     if known then modify fun m => {m with answers := m.answers.insert key true}
     return known
@@ -200,7 +132,7 @@ mutual
     if g.closed then return true
     let .from pc kind := edge | return false
     if let .window view .. := g then
-      unless (c.edges.get.effects.onEdge p.code[pc]! kind).stableExtent view do return false
+      unless (c.effects.get.onEdge p.code[pc]! kind).stableExtent view do return false
     if let .step op .. := p.graph.sites[pc]!.instruction then
       if let .cmp cmp left right := op then
         if let some a := left.value? then

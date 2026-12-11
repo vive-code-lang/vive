@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, check, export, load
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.fixtures.collection_provider import provider
 
 
 HERE = Path(__file__).resolve().parents[1] / 'records/field-resources'

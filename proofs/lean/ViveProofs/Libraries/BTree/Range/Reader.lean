@@ -37,7 +37,7 @@ theorem worker (g : Layout p q b) (ok : Ready v x s) :
     let val := pair v x b
     apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=a) ?_ rfl
-    refine At.write (g.body.site 0) 3 (dir b) rfl ?_
+    refine At.set (g.body.site 0) (dir b) rfl ?_
     refine At.call g.target (g.body.site 1) (fun z => (z.set 1 (some (image v y out))).set 2 val) ran rfl
       (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
     cases useful x

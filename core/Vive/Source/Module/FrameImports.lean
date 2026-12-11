@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Reachable
 import Vive.Surface.ModuleGraph.Data
+import Vive.Surface.Frame.SharedRecords
 
 /-! Project the physical imports of a lexical module. Discovery,
     lowering and replay all use the same ordered declarations. -/
@@ -16,11 +17,17 @@ private def importHeaders (path : String) (u : ParsedModule) : Surface.Frame.Pen
 
 namespace FrameImports
 
-/-- Reverse the lexical edges so one walk finds every module whose
-    import chain supplies a physical declaration. -/
+/-- Reverse imports of namespaces without a frame. Units with frames
+    already start the reachability walk and need no edge back to them. -/
 def parents (graph : ModuleGraph) : Reachable.Imports :=
-  graph.modules.foldl (fun edges u => u.parsed.imports.foldl (fun edges dep =>
-    edges.alter dep.path.text fun xs => some (u.parsed.name.text :: xs.getD [])) edges) {}
+  graph.modules.foldl (fun edges u =>
+    let owner := u.parsed.name.text
+    if graph.frames.contains owner then edges else
+      u.parsed.imports.foldl (fun edges dep =>
+        edges.alter dep.path.text fun xs => some (owner :: xs.getD [])) edges) {}
+
+def lexicalData (m : ParsedModule) : Bool :=
+  m.declarations.all (·.value matches .domain .. | .record .. | .sum ..) && !Surface.Frame.hasPublicProduct m
 
 /-- These declarations are checked in the lexical graph. Reopening
     the file as a physical entry would require a nonexistent worker. -/
@@ -28,8 +35,7 @@ def valueData (graph : ModuleGraph) : Reachable.Paths :=
   let physical := Thunk.mk fun _ => Reachable.visit (parents graph) {} graph.frames.keys
   graph.modules.foldl (fun data u =>
     let n := u.parsed.name.text
-    if !graph.frames.contains n && u.parsed.declarations.all (·.value matches .domain .. | .record .. | .sum ..) &&
-        !physical.get.contains n then data.insert n
+    if !graph.frames.contains n && lexicalData u.parsed && !physical.get.contains n then data.insert n
     else data) {}
 
 def keep (data : Reachable.Paths) (d : Declaration) : Bool :=
@@ -41,7 +47,10 @@ end FrameImports
 
 def frameRoot (graph : ModuleGraph) : Surface.Frame.Pending :=
   let root := graph.modules[0]!
-  let frame := graph.frames.getD graph.root (importHeaders root.path root.parsed)
+  let frame := match graph.frames[graph.root]? with
+    | some frame => frame
+    | none => importHeaders root.path root.parsed
+  let frame := Surface.Frame.visibleProducts frame root.parsed
   if root.parsed.imports.isEmpty || !graph.checksValues then frame else
     let data := FrameImports.valueData graph
     if data.isEmpty then frame else

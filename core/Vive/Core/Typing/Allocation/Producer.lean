@@ -20,7 +20,7 @@ private theorem build_before (d : Proc) (code : Array Instr) (calls : SSA.Signat
   · simp [SSA.scopedReads,beforePromising,Proc.slots,Function.comp_def,ty,home]
   · simp [beforePromising,Proc.slots,List.map_toArray,Function.comp_def,live]
   apply Thunk.ext
-  unfold SSA.Builder.cleanup ValueInputs.cleanup ValueInputs.clearing
+  unfold SSA.Builder.cleanup ValueInputs.cleanup ValueInputs.clearing ValueInputs.bankSlot
   simp [beforePromising,Proc.slots,ValueInputs.retained,List.zipIdx_append,List.zipIdx_map,
     List.filterMap_map,Function.comp_def,ty]
 

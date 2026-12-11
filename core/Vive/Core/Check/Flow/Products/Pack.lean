@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.Flow.Products.Pairs
 
 /-! A successful source pack leaves the named parents live outside the

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Results.Actuals
 import Vive.Compiler.ValueABI.Results.Join
-import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.InstructionStep
 
 /-!
 # Resuming a value caller
@@ -49,11 +49,11 @@ to that caller with strictly less fuel. -/
 private theorem under_caller (run : exec g pol fuel f (localStack ++ [continuation]) m =
     .ok (.returned status slots,final)) :
     ∃ ok out j mid, j < fuel ∧ exec g pol fuel f localStack m = .ok (.returned ok out,mid) ∧
-      exec g pol j (ParallelReturn.resumeCaller continuation ok out) [] mid = .ok (.returned status slots,final) := by
+      exec g pol j (continuation.resume ok out) [] mid = .ok (.returned status slots,final) := by
   induction fuel generalizing f localStack m with
   | zero => cases run
   | succ fuel ih =>
-    have next := ParallelReturn.advance_with_caller g pol f localStack m continuation []
+    have next := Machine.advance_stack g pol f localStack m [continuation]
     cases step : advance g pol f localStack m with
     | error e => simp [exec,next,step,bind,Except.map,Except.bind] at run
     | ok r =>
@@ -61,14 +61,14 @@ private theorem under_caller (run : exec g pol fuel f (localStack ++ [continuati
       cases r with
       | stop reason after =>
         cases reason with
-        | fault _ => simp [exec,next,ParallelReturn.withCaller,Except.map,bind,Except.bind,pure,Except.pure] at run
+        | fault _ => simp [exec,next,Machine.stacked,Except.map,bind,Except.bind,pure,Except.pure] at run
         | returned b out =>
           refine ⟨b,out,fuel,after,Nat.lt_succ_self _,?_,?_⟩
           · simp [exec,step,bind,Except.bind,pure,Except.pure]
-          · simpa [exec,next,ParallelReturn.withCaller,Except.map,bind,Except.bind] using run
+          · simpa [exec,next,Machine.stacked,Except.map,bind,Except.bind] using run
       | next f' ks mem =>
         have later : exec g pol fuel f' (ks ++ [continuation]) mem = .ok (.returned status slots,final) := by
-          simpa [exec,next,ParallelReturn.withCaller,Except.map,bind,Except.bind] using run
+          simpa [exec,next,Machine.stacked,Except.map,bind,Except.bind] using run
         obtain ⟨b,out,j,mid,less,done,rest⟩ := ih later
         exact ⟨b,out,j,mid,Nat.lt_succ_of_lt less,by simpa [exec,step,bind,Except.bind] using done,rest⟩
 

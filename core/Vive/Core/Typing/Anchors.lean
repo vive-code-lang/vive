@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Substitution
-import Vive.Core.Typing.Rules
+import Vive.Core.Typing.Signature
+import Vive.Core.Typing.Origins
 
 /-! A storable specialization excludes scoped positions. A product
     with two anchors assigns its positions to named fields. -/

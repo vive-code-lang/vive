@@ -140,15 +140,13 @@ theorem Entry.called_refuses (entry : Entry proc) (k : Continuation)
     (frameSize : proc.decl.slots.length ≤ slots.size) (short : view.length < entry.fields.need) :
     ∃ steps ≤ entry.fields.count+1, ∀ fuel,
       exec p policy (steps+fuel) ⟨proc,0,slots⟩ (k::stack) mem =
-      exec p policy fuel { k.caller with
-        pc := k.no
-        slots := restoreArgs k.caller.slots k.args (restoreParents k.parents slots) } stack mem := by
+      exec p policy fuel (k.resume false slots) stack mem := by
   obtain ⟨steps,out,cost,same,run⟩ := entry.fields.checked.short (p := p) (policy := policy)
     (stack := k::stack) (mem := mem) seen trivial frameSize short
   have restored := (same.parents k.parents).restore arity k.caller.slots
   refine ⟨steps+1,by omega,?_⟩
   intro fuel
   rw [show steps+1+fuel = steps+(fuel+1) by omega,run]
-  simp [exec,advance,entry.refused,bind,Except.bind,pure,Except.pure,restored]
+  simp [exec,advance,entry.refused,bind,Except.bind,pure,Except.pure,Continuation.resume,restored]
 
 end Vive.Core.BytePrefix

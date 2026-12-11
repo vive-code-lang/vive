@@ -34,6 +34,9 @@ A plan can report several certificates with zero edges and visits.
 can rule out every requested width before the solver propagates any
 facts. The certificate count includes projections available for replay.
 A narrower request or a detailed `--at` report can still solve them.
+The solver checks every row of the incoming gap table before
+[keeping only its changes](../Vive/Core/Difference/Compression.lean).
+Looking up those changes recovers the exact row at each instruction.
 Extra projections can increase memory use. See the
 [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 
@@ -106,7 +109,9 @@ private, locally indexed tables.
 
 Use `--at` with a zero-based program counter (PC), `line:N`, a source location or an instruction fragment. As in [call inspection](../design/checked-declarations.md#inspect-a-call), `line:N` selects every instruction on line N of the worker's source file, counting from 1. If a line produces several instructions, use the PC to edit just one block.
 
-Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
+To select one worker, use `--proc` with its concrete symbol, linked name or name in the defining module, in that order of precedence. For example, [`calculate`](../tests/integration/tooling/middle.vive) calls `a.increment` through a module alias. Use `--proc increment` to inspect or edit the imported worker. If a name matches several workers, choose one of the reported symbols or a unique typed spelling such as `'copy<word>'`.
+
+When specialization assigns new symbols, the graph report pairs them with the original linked instances. The loop report can show several call contexts for the same worker. To inspect a helper with facts from its caller, keep the caller as the root.
 
 To see the packed operations in a [sum of absolute differences](../tests/integration/source_forms/packed_words.vive), select their shared prefix.
 

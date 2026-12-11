@@ -40,12 +40,12 @@ private theorem accepts (profile : Profile) (how : Starts) :
 
 /-- Refused mandatory starts need no source response. Defer the
     source option splits until the first ordinary quiescent outcome. -/
-private def afterResponse (g : Checked) (mode : Bool) {profile : Profile} {probe : Goal}
+private def afterResponse (answers : Responses g) (mode : Bool) {profile : Profile} {probe : Goal}
     (ok : ∀ out, (profile.goal defs main out how).Relaxes probe)
     (resume : Resume how defs main Worker.fuel profile.granularity probe domain goal)
     (smaller : Domain.Refines scope domain)
     (done : Continue scope (test g defs main mode profile (how := how)) goal) : Build scope goal :=
-  Worker.cases g mode scope fun part out sub seen =>
+  answers.cases mode scope fun part out sub seen =>
     match out with
     | .error msg => done part (.error msg,none) sub (fun cfg hit => by
       have ref : Worker.source g cfg mode = _ := seen cfg hit
@@ -60,10 +60,10 @@ private def afterResponse (g : Checked) (mode : Bool) {profile : Profile} {probe
           rw [test,ref]
           exact congrArg (Except.ok answer, ·) (fixed cfg hit))
 
-def samples (g : Checked) (defs : Definitions) (main : C.Service.Wrapper) (mode := true) (profile : Profile := {}) (how : Starts := true) :
+def samples (answers : Responses g) (defs : Definitions) (main : C.Service.Wrapper) (mode := true) (profile : Profile := {}) (how : Starts := true) :
     Profiles {} (test g defs main mode profile (how := how)) [] :=
   sharedPrefix how defs main Worker.fuel profile.granularity (prefixGoal how defs profile) {} (fun _ resume =>
-    afterResponse g mode (fun _ => accepts profile how) resume (fun _ h => h)
+    afterResponse answers mode (fun _ => accepts profile how) resume (fun _ h => h)
       (fun part value _ fixed => Profiles.single part value fixed)) []
 
 def maximum : List (Sample (α × Option Nat)) → Nat
@@ -114,34 +114,40 @@ private def checked (w : Wrapper.Image c.unit c.workers model.observe)
     obtain ⟨s,ran,witness⟩ := cost_ok success
     exact ⟨answer,val,s,ran,witness.mono (by simpa [h] using room mem)⟩⟩
 
+def check (answers : Responses c.graph) (w : Wrapper.Image c.unit c.workers model.observe) (profile : Profile) (how : Starts) :
+    Result (Certificate c model profile how) :=
+  checked w (samples answers model.defs w.body model.observe profile how)
+
 def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (profile : Profile := {}) (how : Starts := true) : Result (Certificate c model profile how) := do
   let w ← Wrapper.read c.unit c.workers model.observe
-  checked w (samples c.graph model.defs w.body model.observe profile how)
+  check (responses c.graph) w profile how
 
 /-- Response and history checks share every layer the strict probe
     accepts. Resume both at the frontier it rejected. A failed
     history cannot hide an order guarantee, or vice versa. -/
-private def combined (w : Wrapper.Image c.unit c.workers model.observe) (watch : Monitor) :
+private def combined (answers : Responses c.graph) (w : Wrapper.Image c.unit c.workers model.observe) (watch : Monitor) :
     Profiles {} (fun cfg => (test c.graph model.defs w.body model.observe .fine cfg .either,
       examine model.defs cfg w.body (watch.goal model.defs) Worker.fuel .effect .either)) [] :=
   let initial := Profile.fine.independent (fun _ => false)
   let probe := (initial.both watch).goal model.defs
   sharedPrefix .either model.defs w.body Worker.fuel .effect probe {} (fun domain resume =>
     resume domain (fun _ h => h) (watch.goal model.defs) (relaxRight (.refl _)) fun _ result smaller recorded =>
-      afterResponse c.graph model.observe (profile := .fine) (fun _ => relaxLeft (accepts .fine .either))
+      afterResponse answers model.observe (profile := .fine) (fun _ => relaxLeft (accepts .fine .either))
         resume smaller fun part value sub same =>
           Profiles.single part (value,result) (fun cfg ok => Prod.ext (same cfg ok) (recorded cfg (sub cfg ok)))) []
 
-def inspect (w : Wrapper.Image c.unit c.workers model.observe) (query : Inspection model.defs w.body α) :
+def inspect (w : Wrapper.Image c.unit c.workers model.observe) (query : Inspection model.defs w.body α)
+    (answers := responses c.graph) :
     Result (Certificate c model .fine .either) × α :=
   match query with
-  | .ready x => (checked w (samples c.graph model.defs w.body model.observe .fine .either),x)
+  | .ready x => (check answers w .fine .either,x)
   | .pending watch answer =>
-    let rows := combined w watch
+    let rows := combined answers w watch
     (checked w (rows.map Prod.fst),answer Worker.fuel (decideWithin (rows.map Prod.snd)))
 
-theorem inspect_history (w : Wrapper.Image c.unit c.workers model.observe) (query : Inspection model.defs w.body α) :
-    (inspect (c := c) (model := model) w query).2 = query.run Worker.fuel := by
+theorem inspect_history (w : Wrapper.Image c.unit c.workers model.observe) (query : Inspection model.defs w.body α)
+    (answers := responses c.graph) :
+    (inspect (c := c) (model := model) w query answers).2 = query.run Worker.fuel := by
   cases query with
   | ready => rfl
   | pending goal answer => exact congrArg (answer Worker.fuel) (Subsingleton.elim _ _)

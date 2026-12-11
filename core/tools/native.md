@@ -110,7 +110,7 @@ Include `vive_inspect.abi.h` in the caller and link `vive_inspect.o`. The entry 
 
 - Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs. The [incremental exporter](native_artifacts.py) removes retired exports for each requested source and prefix. Groups sharing an output directory need distinct C symbols.
 - Add `--interface FILE` for headers and a JSON manifest. Each item in `exports` names its declaration, files, providers and checked workers. Worker symbols describe generated C before Clang optimization. Source coordinates survive elimination of a separate worker definition.
-- `sources` lists the selected files and paths that could change the selection. For example, `import std.words` can resolve to the bundled module while the project's `std/words.vive` is absent. The [incremental exporter](native_artifacts.py) and [CMake staging command](../../python/README.md) watch the nearest existing directory for a missing import, so adding an override triggers a fresh export.
+- `sources` lists the selected files and paths that could change the selection. For example, `import std.words` can resolve to the bundled module while the project's `std/words.vive` is absent. The [incremental exporter](native_artifacts.py) checks whether the override has appeared, so unrelated files in the same directory can change without triggering an export. See the [CMake and Ninja guide](../../python/README.md#rebuild-on-edits-with-ninja) for tracking these paths in an external build.
 - Use `export-local --interface FILE` to emit internal-linkage definitions on stdout for inclusion in a caller. Each `--from` starts a source group with its own selection, grants and mapping. See [batch export checks](../bench/foreign/local_exports.py).
 - For static initializers, `nativeC tables FILE` emits each public literal or computed table in declaration order. Each tab-separated row contains the name, unsigned width in bits and checked decimal values.
 
@@ -155,7 +155,8 @@ archive. Set `VIVE_RUST_LIB_DIR` for both commands as above, or pass
 `--lib-dir DIR` to `export-many` and `-L DIR` to `rustc`.
 
 For incremental builds, pass the same `--library NAME` and library directory
-on each export. The builder rechecks the Vive sources, reuses unchanged C
+on each export. The builder checks a source group again when its inputs
+change, including imports and member mappings. It recompiles changed C
 workers and updates `libNAME.a` with exactly the requested entries.
 `export-many` keeps unchanged Rust files in place. Relink the Rust caller
 when the archive changes, even if the Rust signatures stay the same.
@@ -165,12 +166,23 @@ on standard output, use `export SOURCE PROCEDURE`.
 With `--members`, exports to the same library directory share the
 compiled layout probe. Every export still runs the probe with its target
 compiler and flags to generate the matching accessors and Rust library.
+Track `libvive_NAME_views.rlib` alongside `libNAME.a` when deciding
+whether to rebuild the caller. Equal files keep their timestamps.
 
-For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs).
+For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. Add `--interface FILE` to get the [same manifest as C exports](#generate-the-c-interface-from-a-module). Use its `sources` for build dependencies, including the Rust member mapping.
 
-- Add `--host super::Binding` immediately after `bind-rust` to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. For unlisted fields, the [host adapter](../Vive/HostView/Rust/Adapter.lean) calls trait accessors.
+<!-- vive:run -->
+```sh
+cd core
+f=tests/integration/checked_optimizer
+out=$(mktemp -d)
+.lake/build/bin/nativeC bind-rust --interface "$out/api.json" \
+  --host super::MemberHost --members "$f/members.txt" "$f/members.vive" "$out" inspect vive_inspect
+```
+
+- Add `--host super::Binding` before the source path to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. For unlisted fields, the [host adapter](../Vive/HostView/Rust/Adapter.lean) calls trait accessors.
 - A single-field root lending a vector of records can pass the slice directly. Rust selects a specialized C worker at compile time when the observed stride and offsets match. The linker can discard unused entries through function sections.
-- The [standalone builder](rust_host.py) and DefraDB's Cargo build use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt).
+- The [standalone builder](rust_host.py) and [DefraDB's Cargo build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs) use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt).
 
 ## Native instructions and module selection
 

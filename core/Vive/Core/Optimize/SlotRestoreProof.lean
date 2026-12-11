@@ -2,6 +2,7 @@
 import Vive.Analysis.Flow
 import Vive.Core.Optimize.SlotRestore
 import Vive.Core.Optimize.SlotRestore.Location
+import Vive.Core.Optimize.SlotRestore.ProjectionProof
 import Vive.Core.ReferenceHistory
 import Vive.Core.Reference.ElementLoan
 
@@ -137,14 +138,6 @@ private theorem captured (issued : Located ⟨elem,[]⟩ s original) :
   cases j <;> simp only [Holder.part] at read ⊢ <;>
     cases Option.some.inj (issued r read) <;> exact at_
 
-private theorem shared_origin {xs ys : Array (Option Holder)}
-    (shared_ : (xs.zipWith shared ys)[j]?.join = some h) : ys[j]?.join = some h := by
-  obtain ⟨v,hit,same⟩ := Option.bind_eq_some.mp shared_
-  obtain ⟨a,b,_,right,agree⟩ := Array.getElem?_zipWith_eq_some.mp hit
-  rw [right]
-  unfold shared at agree
-  split at agree <;> simp_all
-
 private def RestoreLoan (op : Op) (s t : Slots) :=
   ∀ {dst src edit x y}, op = .returnOctets dst src edit → Located ⟨src,[]⟩ s y → ViaLoan x y →
     ∃ z, Located ⟨src,[]⟩ t z ∧ ViaLoan x z
@@ -190,19 +183,18 @@ private theorem intersect {old new_} {s : Frame} (ok : join old new_ == old) (va
     have same := congrArg Vacancy.origins (Option.some.inj found)
     intro j h val placed src
     rw [←same] at placed
-    exact marks j h val (shared_origin placed) src
+    exact marks j h val (Analysis.FrameJoin.agree_right placed) src
 
 private theorem retained (old : Tracks v ⟨s,origin⟩)
     (keep : Unchanged op ok s t) (move : Relocation op s t) (return_ : RestoreLoan op s t) :
     Tracks (kept? op ok v) ⟨t,origin⟩ := by
   intro w hit
   obtain ⟨a,found,rest⟩ := Option.bind_eq_some.mp hit
-  obtain ⟨_,guarded,rest⟩ := Option.bind_eq_some.mp rest
   obtain ⟨_,there,eq⟩ := Option.bind_eq_some.mp rest
-  have held : stableIndex a.index op ok := by simpa [guard] using guarded
   cases eq
   obtain ⟨⟨pos,count,cells,read,holder,vacancy⟩,original,remember,marks⟩ := old a found
-  refine ⟨⟨pos,count,cells,(unchangedWord held keep).trans read,following there holder keep move,vacancy⟩,original,remember,?_⟩
+  obtain ⟨placed,key⟩ := indexed_after there holder keep move
+  refine ⟨⟨pos,count,cells,key.trans read,placed,vacancy⟩,original,remember,?_⟩
   intro j h val placed src
   simp only [project_eq,Array.getElem?_map] at placed
   cases old_ : a.origins[j]?.join with
@@ -267,38 +259,30 @@ private theorem foreign (old : Tracks v ⟨s,origin⟩) (kind : Foreign op) (kee
   · split <;> first | contradiction | exact pass
   · exact pass
 
-private theorem sent {q : CheckedProc} {pc : Nat}
-    (here : q.code[pc]? = some (.step op y n)) (possible : ok = true ∨ refuses op)
-    (valid : Tracks (next width op ok v) t) :
-    ∃ w, ((if ok then y else n),w) ∈ edges q width pc v ∧ Tracks w t := by
-  refine ⟨_,?_,valid⟩
-  cases ok <;> simp_all [edges]
-  split <;> simp
-
 private theorem travelled {s t : Frame} (old : Tracks v s) (ran : TakenStep q policy i s j t) :
     ∃ w, (j,w) ∈ edges q width i v ∧ Tracks w t := by
   obtain ⟨before,origin⟩ := s
   obtain ⟨after,remember⟩ := t
   obtain ⟨move,rfl⟩ := ran
   cases move with
-  | jump at_ => exact ⟨v,by simp [edges,at_],by simpa [Frame.advance,at_] using old⟩
+  | jump at_ => exact ⟨v,by simp [edges,CallFrame.outcomes,at_],by simpa [Frame.advance,at_] using old⟩
   | op at_ raw =>
     rw [at_]
-    exact sent at_ ((CallFrame.ordinary raw).imp_right fun r => by simp [refuses,r]) (issued old raw)
+    exact CallFrame.sent at_ (CallFrame.ordinary raw) (issued old raw)
   | denied at_ why =>
     rw [at_]
-    exact sent (ok := false) at_ (.inr (by simp [refuses,CallFrame.denied why]))
+    exact CallFrame.sent (ok := false) at_ (.inr (CallFrame.denied why))
       (foreign old (by cases why <;> rfl) (fun _ _ => rfl))
   | windowRefused at_ =>
     rw [at_]
-    exact sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
+    exact CallFrame.sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
   | scheduled at_ event =>
     rw [at_]
-    exact sent at_ ((CallFrame.scheduled event).imp_right fun r => by simp [refuses,r])
+    exact CallFrame.sent at_ (CallFrame.scheduled event)
       (foreign old (by cases event <;> rfl) (fun _ h => CallFrame.scheduled_frame event h))
   | call at_ ok _ =>
     rw [at_]
-    exact sent (ok := ok) at_ (.inr rfl) (foreign old rfl returns)
+    exact CallFrame.sent (ok := ok) at_ (.inr rfl) (foreign old rfl returns)
 
 private theorem selectFact (seen : Analysis.Visit (TakenStep p policy) ⟨start,none⟩ i ⟨s,origin⟩)
     (here : p.code[i]? = some (.step (.sput table idx elem) y n))

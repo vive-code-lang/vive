@@ -48,37 +48,51 @@ def Spine.read? (p : CheckedProc) (r : Region) : Option (Spine p) := do
     match back : p.code[latch]? with
     | some (.jump dest) =>
       if closes : dest = r.header then
-        let path ← Route.read p latch first r.members.size
+        let path ← Route.read p latch first r.size
         return ⟨r.header,first,finish,latch,index,limit,path.val,header,closes ▸ back,path.property⟩
       none
     | _ => none
   | _ => none
 
-private def preserves (p : CheckedProc) (index pc next : Nat) (delta : UInt64)
-    (pair : Nat × Bool) : Bool :=
-  pair.1 != next || (FixedGroups.edge? p pc index pair.2).any (fun e => e.target == next && e.delta == delta)
-
-/-- All outcomes that continue in this copy have the same modular increment.
-    This includes a refusal coalesced with success. -/
+/-- Every outcome that continues in this copy has the same modular
+    increment. A refusal that coalesces with success counts too. -/
 structure Advance (p : CheckedProc) (index pc next : Nat) where
   delta : UInt64
-  edges : (FixedGroups.targets p pc).all (preserves p index pc next delta) = true
+  atEdge : ∀ {ok}, (next,ok) ∈ FixedGroups.targets p pc →
+    FixedGroups.Describes p pc index ok next delta
+
+/-- A word update is independent of the selected outcome. When the slot
+    is untouched, the success write set bounds both outcomes. -/
+private theorem continuingChange {yes no next : Nat} {ok : Bool}
+    (change : FixedGroups.Change slot op (decide (yes = next)) delta)
+    (target : (if ok then yes else no) = next) : FixedGroups.Change slot op ok delta := by
+  by_cases h : yes = next
+  · simp [h] at change
+    cases change with
+    | update matched => exact .update matched
+    | unchanged known apart =>
+      have kept : Range.preservesSlot slot op := by simp [Range.preservesSlot,known,apart]
+      obtain ⟨_,writes,away⟩ := Range.preservesSlot_on_edge kept ok
+      exact .unchanged writes away
+  · have refused : ok = false := by cases ok <;> simp_all
+    simpa [h,refused] using change
 
 def Advance.read? (p : CheckedProc) (index pc next : Nat) : Option (Advance p index pc next) := do
-  let (_,ok) ← (FixedGroups.targets p pc).find? (·.1 == next)
-  let source ← FixedGroups.edge? p pc index ok
-  if edges : (FixedGroups.targets p pc).all (preserves p index pc next source.delta) = true then
-    return ⟨source.delta,edges⟩
-  none
-
-theorem Advance.atEdge (a : Advance p index pc next)
-    (member : (next,ok) ∈ FixedGroups.targets p pc) :
-    ∃ e : FixedGroups.Edge p pc index ok, e.target = next ∧ e.delta = a.delta := by
-  have good := List.all_eq_true.mp a.edges _ member
-  cases found : FixedGroups.edge? p pc index ok with
-  | none => simp [preserves,found] at good
-  | some e =>
-    exact ⟨e,by simpa [preserves,found] using good⟩
+  match source : p.code[pc]? with
+  | some (.jump dst) =>
+    if h : dst = next then
+      return ⟨0,fun _ => h ▸ .jump source⟩
+    none
+  | some (.step op yes no) =>
+    let success := decide (yes = next)
+    guard (success || no == next)
+    let delta ← FixedGroups.change? p pc index op yes no source success
+    return ⟨delta.val, by
+      intro ok member
+      have target : (if ok then yes else no) = next := by
+        cases ok <;> simpa [FixedGroups.targets,source,eq_comm] using member
+      exact target ▸ .step source (continuingChange delta.property target)⟩
+  | _ => none
 
 inductive Advances (p : CheckedProc) (index stop : Nat) : List Nat → UInt64 → Prop where
   | done : Advances p index stop [] 0
@@ -93,11 +107,38 @@ def Advances.read? (p : CheckedProc) (index stop : Nat) :
     let tail ← read? p index stop pcs
     return ⟨edge.delta + tail.val,.step edge tail.property⟩
 
+private def keptAt (p : CheckedProc) (slot pc next : Nat) :=
+  match p.code[pc]? with
+  | some (.step op yes no) =>
+    if yes == next then Range.preservesSlot slot op
+    else no != next || FixedGroups.untouched p pc slot false
+  | _ => true
+
 /-- Preservation only needs the outcomes that follow this original spine. -/
 def keeps (p : CheckedProc) (slot stop : Nat) : List Nat → Bool
   | [] => true
-  | pc :: pcs => (FixedGroups.targets p pc).all (fun (dst,ok) =>
-      dst != pcs.head?.getD stop || FixedGroups.untouched p pc slot ok) && keeps p slot stop pcs
+  | pc :: pcs => keptAt p slot pc (pcs.head?.getD stop) && keeps p slot stop pcs
+
+/-- The success write set covers refusal too when both edges continue. -/
+theorem keeps_cons (p : CheckedProc) (slot stop pc : Nat) (pcs : List Nat) :
+    keeps p slot stop (pc::pcs) =
+      ((FixedGroups.targets p pc).all (fun (dst,ok) =>
+        dst != pcs.head?.getD stop || FixedGroups.untouched p pc slot ok) && keeps p slot stop pcs) := by
+  rw [keeps]
+  congr 1
+  match source : p.code[pc]? with
+  | none | some (.jump _) | some (.ret _) | some .fault =>
+    simp [keptAt,FixedGroups.targets,FixedGroups.untouched,source]
+  | some (.step op yes no) =>
+    by_cases hit : yes = pcs.head?.getD stop
+    · have success : FixedGroups.untouched p pc slot true = Range.preservesSlot slot op := by
+        simp [FixedGroups.untouched,source,Range.preservesSlot]
+      cases h : Range.preservesSlot slot op
+      · simp [keptAt,FixedGroups.targets,source,hit,success,h]
+      · obtain ⟨_,writes,apart⟩ := Range.preservesSlot_on_edge h false
+        have refusal : FixedGroups.untouched p pc slot false := by simp [FixedGroups.untouched,source,writes,apart]
+        simp [keptAt,FixedGroups.targets,source,hit,success,h,refusal]
+    · simp [keptAt,FixedGroups.targets,source,hit]
 
 def keepsArg (p : CheckedProc) (stop : Nat) (pcs : List Nat) : Arg → Bool
   | .lit _ => true
@@ -171,7 +212,7 @@ private theorem Phases.before (path : Phases p slot stop start pcs phases finish
       have inside : rest[i]? = some pc := by simpa using located
       obtain ⟨phase,delta,atI,changes,sum⟩ := ih inside
       let continued : Advance p slot current ((rest.take i).head?.getD pc) :=
-        ⟨edge.delta,by rw [head_take (stop := stop) inside]; exact edge.edges⟩
+        ⟨edge.delta,by rw [head_take (stop := stop) inside]; exact fun member => edge.atEdge member⟩
       exact ⟨phase,_,by simpa using atI,.step continued changes,by simpa [continued,UInt64.add_assoc] using sum⟩
 
 structure Cursor (p : CheckedProc) (slot stop : Nat) (pcs : List Nat) where

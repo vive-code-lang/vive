@@ -92,11 +92,22 @@ def calculate (t : Token) (a b : String) (dst : Option String) (test := false)
   if let some ty ← floatPlace? a then
     let some (op,_) := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
     return ← floatArithmetic t.toSite ty op [a,b] dst
-  if let some ty := (← fixedPlace? a) <|> (← fixedPlace? b) <|> (← fixedDestination? dst) then
+  let types := (← read).source.environment.shapes
+  let left ← typeOf a
+  let right ← typeOf b
+  let operand := types.fixedOperation? t.text left right
+  if let some ty := operand <|> (← fixedDestination? dst) then
     let wrapping := (← read).source.body.logical.any (·.arithmetic == .wrapping)
     let some op := intOp wrapping t.text | throw s!"unknown integer operator '{t.text}'"
-    return ← receiveNumber t.toSite ty dst expected fun slot =>
-      discard <| typed t.toSite (some slot) ty op [a, b]
+    let checked := (Core.IntFn.parse? op).any (·.checked)
+    let compute := fun out x y => effect t.toSite op [out,x,y] (if checked then .propagate else .next)
+    return ← receiveNumber t.toSite ty dst expected fun slot => do
+      if (Surface.IntegerOp.shift? t.text).isSome then
+        let shift := if types.isWord ty then fun out x y => do
+          discard <| arithmetic t x y (some out) false
+        else compute
+        types.shift checked ty left right slot a b (fun label => temporary label) (integerInto t.toSite) shift
+      else compute slot a b
   arithmetic t a b dst test
 
 def minus (t : Token) (a : String) (dst expected : Option String) : Read String := do

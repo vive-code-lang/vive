@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider
 import ViveProofs.Lists
-import ViveProofs.Except
+import ViveProofs.Except.Checks
 
 /-! A stored sum may reorder constructors. It retains the instantiated
     Core payload within each constructor and uses one vacant result. -/
@@ -37,27 +37,6 @@ private theorem permutation (n : Nominal) (args : List Ty) (arms : List Arm) (di
     obtain ⟨rfl,shape⟩ := Prod.mk.inj eq
     exact ⟨fields,(Lists.lookup_iff unique).mpr member,shape⟩
 
-private theorem loop {step : Arm → Unit → Except String (ForInStep Unit)}
-    (each : ∀ a r, step a () = .ok r ↔ fits n args a ∧ r = .yield ()) (arms : List Arm) :
-    forIn arms () step = .ok () ↔ ∀ a ∈ arms, fits n args a := by
-  induction arms with
-  | nil => simp [pure,Except.pure]
-  | cons a rest ih =>
-    rw [List.forIn_cons,except_bind_ok_iff]
-    simp [each,and_assoc,exists_and_left,ih]
-
-private theorem checked {step : Arm → Unit → Except String (ForInStep Unit)}
-    (output : StoredVariant) (arms : Alternatives)
-    (each : ∀ a r, step a () = .ok r ↔ fits n args a ∧ r = .yield ()) :
-    (forIn arms () step >>= fun _ => pure output) = .ok v ↔
-      (∀ a ∈ arms.toList, fits n args a) ∧ v = output := by
-  rw [←Array.forIn_toList,except_bind_ok_iff]
-  constructor
-  · rintro ⟨⟨⟩,valid,ret⟩
-    exact ⟨(loop each _).mp valid,(Except.ok.inj ret).symm⟩
-  · rintro ⟨valid,rfl⟩
-    exact ⟨(),(loop each _).mpr valid,rfl⟩
-
 def vacant (p : Procedure) := p.formals.toArray.zipIdx.filter fun (f,_) => !f.entry
 
 def Output (f : Formal) (n : Nominal) (args : List Ty) :=
@@ -86,7 +65,8 @@ private theorem projected {arms : Alternatives} (distinct : (arms.toList.map Pro
     simp only [beq_iff_eq,Array.length_toList,projection,ty]
     by_cases len : n.alternatives.length = arms.size
     · simp only [ok,len,↓reduceIte,true_and]
-      apply checked
+      rw [←Array.forIn_toList]
+      apply except_forIn_result
       rintro ⟨tag,types⟩ move
       dsimp only [fits,Vive.Analysis.Associations.ofList]
       cases hit : n.alternatives.lookup tag with

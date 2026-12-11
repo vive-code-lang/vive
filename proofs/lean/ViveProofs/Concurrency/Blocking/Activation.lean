@@ -41,9 +41,8 @@ private theorem event (code : Body p a) (act : Hosted.Activity driver p cfg poli
 
 private theorem selected (code : Body p a) (ran : Hosted.select driver p cfg policy admit a (w,host) = .ok (t,v,after)) :
     Selected driver p cfg a w host t v after := by
-  cases Hosted.select_step ran with
-  | refused site optional _ => exact .inl ⟨rfl,_,Hosted.refusedFork (policy := policy) site optional⟩
-  | advanced _ act => exact event code act
+  obtain ⟨_,act⟩ := (Hosted.select_step ran).activity
+  exact event code act
 
 theorem active (model : Execution cert env s state) (map : Aligned who (.active a) state) (code : Body p a)
     (related : rel host state.resources) (allowed : OnCall (contract cert env rel) driver who i (.active a) w host)

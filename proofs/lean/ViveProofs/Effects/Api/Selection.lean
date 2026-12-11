@@ -36,7 +36,7 @@ private theorem single {i : Interface} (ok : i.selectApi (some x) = .ok (fs,ss))
     (n,f) ∈ fs ↔ Selected i (some x) n f := by
   unfold Interface.selectApi at ok
   simp only [Selected,scheme?]
-  dsimp only at ok
+  dsimp only [numericIndex,Vive.Analysis.toMapArray] at ok
   split at ok <;> rename_i h
   · simp only [h,if_pos]
     split at ok

@@ -22,34 +22,41 @@ inductive Orders (c : Product p trusted opts) (model : Backend := backend c.unit
   | fixed (checked : Certificate c (orderAt schedule.granularity id) model)
 
 private def compareWorkers (c : Product p trusted opts) (model : Backend) (schedule : Profile)
+    (w : Wrapper.Image c.unit c.workers model.observe) (answers : Responses c.graph)
     (alone : Certificate c (soloAt schedule.granularity) model → α)
     (joined : Certificate c (orderAt schedule.granularity id) model → α) : Result α := do
-  if let .ok solo := read c (soloAt schedule.granularity) model soloStationary then
+  if let .ok solo := compare c (soloAt schedule.granularity) model w answers soloStationary then
     return alone solo
-  let checked ← read c (orderAt schedule.granularity id) model sessionStationary
+  let checked ← compare c (orderAt schedule.granularity id) model w answers sessionStationary
   return joined checked
 
-private def successfulStarts (checked : Certificate c (orderAt schedule.granularity id) model) : Orders c model schedule :=
-  match Schedules.certify c model schedule with
+private def successfulStarts (answers : Responses c.graph) (checked : Certificate c (orderAt schedule.granularity id) model) : Orders c model schedule :=
+  match Schedules.check (c := c) (model := model) answers checked.toImage schedule true with
   | .ok all => .joined checked all
   | .error _ => .fixed checked
 
+def checkOrders (c : Product p trusted opts) (model : Backend) (schedule : Profile)
+    (answers : Responses c.graph) : Result (Orders c model schedule) := do
+  let w ← Wrapper.read c.unit c.workers model.observe
+  compareWorkers c model schedule w answers Orders.solo (successfulStarts answers)
+
 def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (schedule : Profile := {}) : Result (Orders c model schedule) :=
-  compareWorkers c model schedule Orders.solo successfulStarts
+  checkOrders c model schedule (responses c.graph)
 
 /-- Check both pthread creation and protocol histories at effect granularity. -/
 def checkEffects (c : Product p trusted opts) (model : Backend)
-    (w : Wrapper.Image c.unit c.workers model.observe) (checks : Schedules.Inspection model.defs w.body α) :
+    (w : Wrapper.Image c.unit c.workers model.observe) (checks : Schedules.Inspection model.defs w.body α)
+    (answers : Responses c.graph) :
     Result (Orders c model .fine × Creation c model .fine × α) :=
-  compareWorkers c model .fine (fun solo => (.solo solo,⟨.solo,solo⟩,checks.run fuel)) fun checked =>
-    let (all,history) := Schedules.inspect (c := c) (model := model) w checks
+  compareWorkers c model .fine w answers (fun solo => (.solo solo,⟨.solo,solo⟩,checks.run fuel)) fun checked =>
+    let (all,history) := Schedules.inspect (c := c) (model := model) w checks answers
     match all with
     | .ok proof => (.joined checked (Schedules.Independent.fixed proof),⟨.independent,proof⟩,history)
     | .error _ =>
-      let creation := match Outcomes.byAdmission c model .fine with
+      let creation := match Outcomes.byAdmission (c := c) (model := model) w .fine with
         | .ok variants => Creation.mk .admission variants
         | .error _ => Creation.mk .assumed ()
-      (successfulStarts checked,creation,history)
+      (successfulStarts answers checked,creation,history)
 
 namespace Orders
 

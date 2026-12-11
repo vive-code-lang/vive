@@ -43,9 +43,17 @@ open scoped Vive.Surface.Pass.Recursion in
 
 def parseWord (stops : List String) := collectWord stops (fun _ => symbolText)
 
+/-- Type operands concatenate tokens, but an integer must be a single token. -/
+@[inline] def typeOperand (reader : Parse String) : Parse String := do
+  let first := (← get).pos
+  let word ← reader
+  let c ← get
+  Parser.checkNumerals c.tokens first c.pos
+  return word
+
 /-- Read a type or operation name. A loan origin after `@` still
     selects the physical input, even in an otherwise nominal type. -/
-def declaredWord (stops : List String) := collectWord stops fun parts t =>
+def declaredWord (stops : List String) := typeOperand <| collectWord stops fun parts t =>
   match t.role with
   | .groupInput path => if parts.contains "@" then t.text else path
   | _ => symbolText t

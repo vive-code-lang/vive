@@ -20,7 +20,8 @@ private theorem represents (ok : ObjectShape.describes rs obj t) : representatio
     simp [representation]
   · obtain ⟨eq, child⟩ := Bool.and_eq_true_iff.mp ok
     cases eq_of_beq eq
-    rw [layout, representation]
+    dsimp only [layout]
+    rw [representation]
     simp [List.all_eq_true]
     exact .inr (represents child)
   · rename_i align fields name args
@@ -28,7 +29,8 @@ private theorem represents (ok : ObjectShape.describes rs obj t) : representatio
     · contradiction
     simp only [Bool.and_eq_true, Bool.not_eq_true'] at ok
     obtain ⟨⟨⟨⟨⟨_, owned⟩, cases_⟩, _⟩, size⟩, each⟩ := ok
-    simp only [layout, found, owned, Bool.false_eq_true, ↓reduceIte, cases_]
+    dsimp only [layout]
+    simp only [found, owned, Bool.false_eq_true, ↓reduceIte, cases_]
     rw [representation]
     simp only [size, ObjectShape.product_offsets, Nat.le_refl, decide_true, Bool.true_and]
     apply List.all_eq_true.mpr
@@ -125,14 +127,15 @@ theorem readObject_typed (ok : ObjectShape.describes rs obj ty) (read : readObje
 theorem readArray_typed (read : readObject (.array n (.scalar t)) bytes offset = some v) :
     Shaped rs (layout rs (.array n t)) v := by
   apply read_shape _ read
-  simp [layout,representation,List.all_eq_true]
+  dsimp only [layout]
+  simp [representation,List.all_eq_true]
 
 theorem readBuffer_typed (spec : ObjectShape.describes rs shape t)
     (read : readObject (.array n shape) bytes 0 = some (.record vs)) :
     Shaped rs (.buffer t) (.buffer cap vs.toArray) := by
   have item : Shaped rs (layout rs (.array n t)) (.record vs) :=
     readObject_typed (by simp [ObjectShape.describes,spec]) read
-  rw [layout] at item
+  dsimp only [layout] at item
   cases item with
   | product len fields =>
     apply Shaped.buffer
@@ -181,7 +184,7 @@ private theorem inline_zero (a : Asset) (fit : representation rs obj k)
     rw [← beq_iff_eq.mp fit] at held
     rw [ObjectShape.plain] at plain
     cases t <;> simp only [ObjectShape.bytePlain] at plain <;> try contradiction
-    all_goals simp only [layout,Layout.integer] at held
+    all_goals dsimp only [layout,Layout.integer] at held
     all_goals first | cases held; simp | split at held <;> cases held <;> simp
   · rw [ObjectShape.plain] at plain
     exact product_zero a held fun t mem _ value =>
@@ -226,7 +229,7 @@ theorem objects_sound (seen : Matches rs args a s)
     Handled rs args s m out e := by
   cases op <;> try contradiction
   case object op =>
-    cases op <;> simp only [objects] at check
+    cases op <;> dsimp only [objects] at check
     case lend dst _ _ _ =>
       split at check <;> cases check
       rename_i clean

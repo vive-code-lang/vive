@@ -90,13 +90,11 @@ private theorem active (ok : Aligned a) (ran : Scheduler.active p cfg policy a w
 
 private theorem select (ok : Aligned a) (ran : Hosted.select driver p cfg policy admit a (w,h) = .ok (t,v,n)) :
     Widths t := by
-  cases Hosted.select_step ran with
-  | refused => exact ok
-  | advanced _ event =>
-    cases event with
-    | ordinary took => exact active ok took
-    | waiting => exact ok
-    | returned => exact ⟨by simpa only [Provider.resume,restoreArgs_size,moveArgs_size] using ok.1,ok.2⟩
+  obtain ⟨_,event⟩ := (Hosted.select_step ran).activity
+  cases event with
+  | ordinary took => exact active ok took
+  | waiting => exact ok
+  | returned => exact ⟨by simpa only [Provider.resume,restoreArgs_size,moveArgs_size] using ok.1,ok.2⟩
 
 theorem Widths.step (width : Widths t) (ran : Hosted.step driver p cfg policy tick (w,h) t admit = .ok (u,v,n)) :
     Widths u := by

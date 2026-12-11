@@ -168,7 +168,7 @@ private def dottedStore : Compile StoreForm := do
     if (← peekAt i).text == "(" && (PackedLayout.parse? field.text true).isSome then
       return .indexed
   match (← peekAt i).text with
-  | "=" => return .field
+  | "=" | ":=" => return .field
   | "[" => return .indexed
   | op => return if (IntegerOp.parse? op).isSome && (← peekAt (i+1)).text == "=" then .field else .other
 
@@ -189,7 +189,9 @@ mutual
       let s ← get
       let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")
       let labels := (n.text,aliases) :: s.labelPlaces
-      set {s with pastLabel := true, labelPlaces := labels}
+      let cleanup := if s.closing.isEmpty then s.labelCleanup
+        else (n.text,s.closing.map (fun step => (step.onSuccess,step.words))) :: s.labelCleanup
+      set {s with pastLabel := true, labelPlaces := labels, labelCleanup := cleanup}
       mark n.toSite n.text
     else if logical.isSome && ["read","write"].contains t.text &&
         placeName next && (← peekAt 2).text == "[" then fieldSequence

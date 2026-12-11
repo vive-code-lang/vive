@@ -32,23 +32,6 @@ theorem protocol (s : Activations p scope a b)
             · exact ⟨.active (.at_ yes saved),rfl⟩
             · rfl
 
-/-- The cleanup loop tests the same type and retention flag at each
-    physical position. The slot names can have different spellings. -/
-private theorem mappedLoop {α β σ : Type} {xs ys : List α} {f g : α → β}
-    {left right : α → σ → Result (ForInStep σ)} {initial : σ}
-    (same : xs.map f = ys.map g)
-    (step : ∀ x y s, f x = g y → left x s = right y s) :
-    (forIn xs initial left : Result σ) = forIn ys initial right := by
-  induction xs generalizing ys initial with
-  | nil => cases ys <;> simp_all
-  | cons x xs ih =>
-    cases ys with
-    | nil => simp at same
-    | cons y ys =>
-      obtain ⟨h,t⟩ := List.cons.inj same
-      rw [List.forIn_cons,List.forIn_cons,step _ _ _ h]
-      simp only [ih t]
-
 theorem bank (s : Activations p scope a b)
     (yes : Site p scope a.frame.proc b.frame.proc i j)
     (no : Site p scope a.frame.proc b.frame.proc k l) :
@@ -64,14 +47,8 @@ theorem bank (s : Activations p scope a b)
       · simp only [↓reduceIte]
         cases op
         case cleanup =>
-          apply Results.same
-          · apply mappedLoop here.header.2.2.2
-            rintro ⟨u,h⟩ ⟨v,t⟩ state eq
-            simp only [Prod.mk.injEq] at eq
-            obtain ⟨rfl,ty,keep⟩ := eq
-            rw [ty,keep]
-          · intro state
-            exact ⟨.active (.at_ yes saved),rfl⟩
+          simp only [pure_bind,Scheduler.sweep,ValueInputs.foldBanks,here.header.2.2.2]
+          exact ⟨.active (.at_ yes saved),rfl⟩
         all_goals
           simp only [pure_bind]
           repeat' first | exact ⟨.active (.at_ yes saved),rfl⟩ | rfl | contradiction | split

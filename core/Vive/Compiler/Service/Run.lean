@@ -43,13 +43,13 @@ def observeStock (g : Checked) (invalid : String → α) (accept : CheckedProc �
   | .error why => invalid why
   | .ok (q,grants) => accept q (stock g.declineAssembly q grants cfg)
 
-def exploreStock (g : Checked) (invalid : String → α) (accept : CheckedProc → Result Stock → α) (s : Domain)
-    (done : Continue s (observeStock g invalid accept) f) : Build s f :=
+def exploreStock (both : Split F) (g : Checked) (invalid : String → α) (accept : CheckedProc → Result Stock → α) (s : Domain)
+    (done : Accept s (observeStock g invalid accept) F) : F s :=
   match found : entry g.declineAssembly with
   | .error why => done s (invalid why) (fun _ h => h) (fun _ _ => by simp only [observeStock,found])
   | .ok (q,grants) =>
     let start := initial g.declineAssembly q grants
-    trace g.declineAssembly 0 Worker.fuel start.1 start.2 s fun part raw sub seen =>
+    trace both g.declineAssembly 0 Worker.fuel start.1 start.2 s fun part raw sub seen =>
       done part (accept q raw) sub (fun cfg ok => by
         simp only [observeStock,found]
         exact congrArg (accept q) (seen cfg ok))
@@ -62,7 +62,7 @@ private theorem observed : run g cfg = observeStock g Except.error report cfg :=
   · exact reads (by assumption)
 
 def explore (g : Checked) (s : Domain) (done : Continue s (run g) f) : Build s f :=
-  exploreStock g Except.error report s fun part answer sub seen =>
+  exploreStock Profiles.collect g Except.error report s fun part answer sub seen =>
     done part answer sub (fun cfg ok => observed.trans (seen cfg ok))
 
 /-- A finite response table, including a concrete configuration for each row. -/

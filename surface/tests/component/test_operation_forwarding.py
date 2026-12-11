@@ -51,6 +51,8 @@ class OperationForwarding(unittest.TestCase):
                 path, library = self.prepare(directory, case)
                 with self.assertRaises(Diagnostic) as error: load(path, library)
                 self.assertEqual(error.exception.code, case['diagnostic'])
+                if case['id'] == 'missing-provider':
+                    self.assertEqual((error.exception.token.line, error.exception.token.column), (2, 1))
 
     def test_flat_unit_keeps_private_api_and_host_entry_closed(self):
         with tempfile.TemporaryDirectory() as directory:

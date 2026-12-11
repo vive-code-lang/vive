@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Disposal.Specialization
 import Vive.Core.Typing.Rules
 import ViveProofs.HostEntry.Regions
 
@@ -22,7 +21,7 @@ private theorem productLayout (forms : HostProducts rs) (declared : rs.find? (·
     (view : r.isHostView = true) :
     layout rs (.named n []) = .product (r.fields.map Field.ty) := by
   obtain ⟨owned, variant⟩ := forms r (List.mem_of_find?_eq_some declared) view
-  simp [layout, declared, owned, variant, Record.fieldsAt, Disposal.subst_empty, Function.comp_def]
+  simp [layout, declared, owned, variant, Record.fieldsAt, Ty.subst_empty, Function.comp_def]
 
 private theorem slotType_element {elem : Vive.HostView.Element}
     (ty : Typing.SlotType rs ps (.host (.slice elem))) : Typing.SlotType rs ps (.host elem.type) := by

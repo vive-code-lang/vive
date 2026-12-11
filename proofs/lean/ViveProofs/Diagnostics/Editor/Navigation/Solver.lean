@@ -15,7 +15,7 @@ open ViveProofs.Inference
 
 theorem mixed_admitted (source : Vive.Source.frameGraph graph provider = .ok (file,entry,some f)) :
     Frontend.admit (Vive.Source.valueCalls graph).1 provider = .ok f := by
-  unfold Vive.Source.frameGraph at source
+  unfold Vive.Source.frameGraph Vive.Source.lowerFrameValues at source
   dsimp only at source
   split at source
   · generalize eq : Vive.Source.valueCalls graph = pair at *

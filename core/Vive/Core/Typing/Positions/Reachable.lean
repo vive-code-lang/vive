@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Positions.Attribution
+import Vive.Core.Typing.Rules
 
 /-! At every reached site, a loan state installed on an owned position
     names the dependency declared in that slot. -/
