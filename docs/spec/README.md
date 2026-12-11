@@ -63,6 +63,8 @@ packed-word-window-wrong-view passed (negative)
 
 When a result differs, the harness names the fixture and shows the observed and expected values. A focused replay skips the paired readers, archived evidence and other clients. It leaves any existing conformance report untouched. For the full run, install C and Rust compilers for the selected host. The harness saves `conformance.json` in `VIVE_SPEC_RESULTS`.
 
+If the pinned Lake is outside your `PATH`, pass `--lake /path/to/lake` to `scripts/specs.py`. Nested checks use the selected Lake and Lean while native builds keep the host compiler and linker.
+
 ```sh
 export VIVE_SPEC_RESULTS=$(mktemp -d)
 make spec-conformance
