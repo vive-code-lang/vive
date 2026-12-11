@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.PlaceOperands.Plan
+import Vive.Core.DeferredIndex
 import Vive.Core.Requirements.Structural
 import Vive.Core.Aliases
 import Vive.Core.FieldProjection
@@ -22,14 +23,9 @@ abbrev direct (d : Proc) : DeclaredSlots d := ⟨_,rfl⟩
 def ofScope (scope : OperandScope) (same : scope = .ofProc d) : DeclaredSlots d :=
   ⟨scope.find?, by subst scope; funext n; rw [OperandScope.find?_eq,FieldProjection.declaredSlot?_eq]⟩
 
-/-- Capture the thunk once for the frame. Inlining the read here would
-    let the compiler rebuild the table for each name. -/
-@[noinline] private def read (memo : Thunk (DeclaredSlots d)) (name : String) :=
-  memo.get.val name
-
 def delayed (d : Proc) : DeclaredSlots d :=
-  let memo := Thunk.mk fun _ => ofScope (.ofProc d) rfl
-  ⟨read memo, memo.get.property⟩
+  let memo := deferredIndex fun _ => ofScope (.ofProc d) rfl
+  ⟨fun name => memo.get.val name, memo.get.property⟩
 
 theorem eq_direct (names : DeclaredSlots d) : names = direct d := Subtype.ext names.property
 
