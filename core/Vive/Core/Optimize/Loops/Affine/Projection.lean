@@ -7,6 +7,11 @@ import Vive.Core.StoredWordPlan
 
 namespace Vive.Core.Loops.Affine
 
+/-- Keep the ordinary successor path shared across all non-comparison operations. -/
+private def comparison? : Op → Option (Cmp × Arg × Arg)
+  | .cmp cmp a b => some (cmp,a,b)
+  | _ => none
+
 /-- Follow the ordinary path by CFG edges, including relocated blocks. Side
     exits are preserved by an ordered strip and must be discharged before
     reordering. A branch with two different continuing paths needs a piecewise
@@ -23,22 +28,24 @@ private def walk (p : CheckedProc) (loop : Loops.Region) (start stop : Nat)
     seen := seen.insert pc
     match p.code[pc]! with
     | .jump dst => pc := dst
-    | .step (.cmp cmp a b) yes no =>
-      let value := fun arg => match arg with
-        | .lit n => some n
-        | .reg i => (if stable i then known.lookup i else none).orElse fun _ => match p.graph.valueAt? pc i with
-          | some (.literal n) => some n
-          | some v =>
-            known.findSome? fun (home,n) =>
-              if p.graph.valueAt? anchor home == some v then some n else none
-          | _ => none
-      pc := if cmp.eval (← value a) (← value b) then yes else no
     | .step op yes no =>
-      guard (!op.canTakeFailure || yes == no || !loop.contains no)
-      sites := sites.push pc
-      pc := yes
+      if let some (cmp,a,b) := comparison? op then
+        pc := if cmp.eval (← valueAt? pc a) (← valueAt? pc b) then yes else no
+      else
+        guard (!op.canTakeFailure || yes == no || !loop.contains no)
+        sites := sites.push pc
+        pc := yes
     | _ => return ← none
   return sites
+where
+  valueAt? (pc : Nat) : Arg → Option UInt64
+    | .lit n => some n
+    | .reg i => (if stable i then known.lookup i else none).orElse fun _ => match p.graph.valueAt? pc i with
+      | some (.literal n) => some n
+      | some v =>
+        known.findSome? fun (home,n) =>
+          if p.graph.valueAt? anchor home == some v then some n else none
+      | _ => none
 
 private def counterTrip (region : Loops.Region) (f : Facts p) : Option Trip := do
   let t ← f.trip
