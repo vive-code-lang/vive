@@ -1880,7 +1880,8 @@ for each declared field. Use `(field, index)` for the zero-based position.
 Each copy is checked against the actual field type.
 
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
-3. Write `w{i}` to select `w0` through `w3` in order. For the next
+3. Write `w{i}` to select `w0` through `w3` in order. Use `1..4`
+to start at `w1`. The upper bound is always exclusive. For the next
 word in a ring, use `w{(i + 1) % 4}`. Without a name, `{(4 * i)}`
 supplies a constant byte offset. Start the calculation with `{(` and
 use literals, static bindings or a selected code family’s length.

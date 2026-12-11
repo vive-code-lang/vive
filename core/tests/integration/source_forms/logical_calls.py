@@ -1801,7 +1801,7 @@ fn caller stop -> seen count order
   static expand i, n in [2 3 1]
     v{i} = n
   static for {i} in [3]
-    count, order = digits(.(static for {i} in ..{i} => step(edit seen, v{i}, stop)?), {i})?
+    count, order = digits(.(static for {i} in 0..{i} => step(edit seen, v{i}, stop)?), {i})?
 """, [WORD])
     assert observe(fn, 0) == (231, 3, 231)
     assert observe(fn, 3) == (23, 88, 99)
@@ -5166,8 +5166,8 @@ fn caller(x) -> lo hi sum
 """, [WORD])
         assert observe(fn, 7) == (7, 8, 51)
     with tempfile.TemporaryDirectory() as directory:
-        fn = export(Path(directory), """static for i in ..3
-  fn add_{i}(x:word) -> y:word = x +% i
+        fn = export(Path(directory), """static for i, offset in 1..4
+  fn add_{i}(x:word) -> y:word = x +% offset
 codes Cycle = First Second Third
 places: word
 fn caller(x) -> sum last input
@@ -5177,12 +5177,12 @@ fn caller(x) -> sum last input
     static expand i in ..3
       value = f{(i - 1 + Cycle.len) % Cycle.len}(x)?
       total +%= value
-  static expand i in ..0
+  static expand i in 4..2
     total = {(1 / 0)}
   return total, value, x
 """, [WORD])
         for x in (0, 5, 2**64-1):
-            assert observe(fn, x) == ((3*x+3) % 2**64, (x+1) % 2**64, x)
+            assert observe(fn, x) == ((3*x+6) % 2**64, (x+2) % 2**64, x)
         bad = Path(directory) / "negative.vive"
         bad.write_text("fn negative() -> n:word = {(0 - 1)}\n")
         check = subprocess.run([CORE / ".lake/build/bin/vive", "check", bad], capture_output=True)

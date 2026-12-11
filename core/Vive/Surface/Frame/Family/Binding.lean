@@ -38,7 +38,7 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
   | some "[" => Template.bracketEnd ts start 0
   | some ".." => start + 2
-  | _ => start + 1
+  | _ => if ts[start+1]?.any (Family.explicitRange ts[start]!) then start + 3 else start + 1
 
 /-- Only nested braced binders shadow interpolation. Their table is
     selected in the outer scope, which still supplies bare names. -/

@@ -134,7 +134,8 @@ run_cmd
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "pairs" table 0 (by decide))
   let plain := #["static for x y in [", "  a 3, b 7,", "]"]
   discard <| IO.ofExcept (Parser.Family.Form.checkTable forms.down "grouped pairs" plain 0 (by decide))
-  discard <| IO.ofExcept (Grammar.recognize grammar "static-header" "counted rows" "static for i in ..3" .mixed)
+  for header in ["static for i in ..3", "static for pos, i in 2..5"] do
+    discard <| IO.ofExcept (Grammar.recognize grammar "static-header" "counted rows" header .mixed)
   let family := "codes Palette =
   Dark=7
 fragment Write_dark(value)
