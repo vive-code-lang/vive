@@ -96,7 +96,7 @@ def acquire (c : Catalog) (env : TypeEnv) (owners : Owners) (role d : Decl)
 
 /-- An operation edits the anchored resident and borrows its parent. A
     returned element reference closes before the copied word is published. -/
-private def operation? (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl)
+def operation? (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl)
     (fn : FunctionDecl) (sig : FunctionType) : Except String (Option CallPlan) := do
   let residents := sig.params.zipIdx.filterMap fun ((_,t),i) => do
     let .named n := t | none
