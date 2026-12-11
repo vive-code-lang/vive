@@ -293,7 +293,7 @@ packet=core/tests/integration/packages/mixed
 ./vive package inspect "$packet" --entry packet.valid
 ```
 
-The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
+The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. A frame shows local nominal types by name and imported types by their defining module. For example, `wire.Utf8Key@packet` is a key anchored to `packet`. Substitute your local import alias for `wire` when writing the call. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
 
 Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
 to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)

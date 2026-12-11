@@ -20,8 +20,7 @@ structure ValueCall where
 private def ValueCall.resolve (r : ValueCall) :
     Result (Surface.TypeEnv × Surface.Driver.ValueEntry × Surface.ProcedureLayout) := do
   let modules ← Surface.Package.signatureModules r.logical
-  let mut scope : Surface.Package.Scope := {}
-  for m in modules do scope := scope.add m (m.package == r.identity)
+  let scope := Surface.Package.signatureScope r.identity modules
   let missing := s!"{r.identity}:1:1: S_ENTRY: {r.entry} has no public value contract. Use run for a physical procedure."
   let some (qualifier,name) := Identifier.qualified r.entry | throw missing
   let some m := scope.modules[r.identity ++ "/" ++ qualifier]? | throw missing

@@ -78,9 +78,10 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "signature":
         header = images.header(root)
-        query = dict(identity=root.identity, logical=header.get("logical", {}), entry=args.entry,
-                     templates=header.get("templates", []),
-                     frames=signature_frames(root.identity, header, args.entry))
+        frames = signature_frames(root.identity, header, args.entry)
+        logical = logical_interfaces(images, packages) if frames else header.get("logical", {})
+        query = dict(identity=root.identity, logical=logical, entry=args.entry,
+                     templates=header.get("templates", []), frames=frames)
         return session.query("signature", query), None
     if args.action == "interface":
         header = images.header(root)
@@ -107,12 +108,16 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             query["byteFiles"] = data.files(sorted(refs))
         query["entryRanges"] = images.header(root).get("entryRanges", {}).get(entry, [])
         if args.surface:
-            logical = {key: api for p in packages for key, api in images.header(p).get("logical", {}).items()}
+            logical = logical_interfaces(images, packages)
             site = next((d["header"] for d in procedure_headers(root.identity, header)
                          if d["procedure"]["name"] == entry), None)
             query["valueCall"] = dict(identity=root.identity, entry=args.entry, logical=logical, site=site)
         return session.query(args.action, query), None
     return args.native.NativeBuild(session, args, project, data).run()
+
+
+def logical_interfaces(images, packages):
+    return {key: api for p in packages for key, api in images.header(p).get("logical", {}).items()}
 
 
 def procedure_headers(identity, header):
