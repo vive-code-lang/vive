@@ -4,13 +4,16 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import re
 import subprocess as sp
+import sys
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 BIN=CORE/'.lake/build/bin'
 MAX=(1<<64)-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import borrowed_export
 
 
 def checked_refusals(out):
@@ -65,10 +68,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--out',type=Path,required=True)
     out=parser.parse_args().out.resolve();out.mkdir(parents=True); source=HERE/'probe.vive'
     checked=sp.check_output([BIN/'vive','check',source],text=True);(out/'checked.stdout').write_text(checked)
-    unit=sp.check_output([BIN/'nativeC','export',source,'vector_trace','vive_retain'],text=True)
-    name=sp.check_output(['lean','--run',HERE.parent/'slice-match/query-only/Worker.lean',source,'vector_trace','decide'],text=True).strip()
-    pattern=rf'(static inline bool {name}\(const vv_ref_[0-9]+ \*restrict a0,[^\n]*\) \{{)'
-    observed,count=re.subn(pattern,r'\1\n  predicate_site(*a0);',unit);assert count==1,name
+    unit, observed = borrowed_export(CORE, source, "vector_trace", "vive_retain", "decide", "predicate_site")
     cc=os.getenv('CC','clang')
     for arm,code in [('pristine',unit),('observed',observed)]:
         sub=out/arm;sub.mkdir();(sub/'unit.c').write_text(code)

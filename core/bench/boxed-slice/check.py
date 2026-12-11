@@ -13,6 +13,9 @@ CORE=HERE.parents[1]
 SOURCE=HERE/'trace.vive'
 MASK=(1<<64)-1
 
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import borrowed_export
+
 
 def model(case, denied):
     n,spare,refill,base=case
@@ -84,14 +87,12 @@ def main(out,issuer):
     resolved={name:dict(path=str((bins/name).resolve()),device=(bins/name).stat().st_dev,inode=(bins/name).stat().st_ino) for name in ('vive','nativeC')}
     (out/'issuer.json').write_text(json.dumps(dict(head=head,tools=resolved),indent=2)+'\n')
     (out/'checked.stdout').write_bytes(sp.check_output([bins/'vive','check',SOURCE]))
-    unit=sp.check_output([bins/'nativeC','export',SOURCE,'boxed_round_trip','vive_boxed'],text=True)
-    (out/'pristine.c').write_text(unit)
-    sym=sp.check_output(['lean','--run',HERE.parent/'slice-match/query-only/Worker.lean',SOURCE,'boxed_round_trip','scan'],text=True).strip()
-    ty=re.search(r'typedef struct \{\n  vv_owner f0;\n\} (vv_type_\d+);',unit)[1]
-    header=f'\n#define DUTY_RECORD {ty}\n#include "observe.inc"\n'
-    unit=unit.replace('\nstatic inline bool vv_p_0(',header+'\nstatic inline bool vv_p_0(',1)
-    unit,n=re.subn(r'(static inline bool '+sym+r'\([^\n]+\) \{)',r'\1\n  observe_slice(*a1, (*a0).data, (*a0).len);',unit)
-    assert n==1
+    original, unit = borrowed_export(issuer, SOURCE, 'boxed_round_trip', 'vive_boxed', 'scan',
+                                     'observe_slice', args='a1, a0->data, a0->len')
+    (out/'pristine.c').write_text(original)
+    duty = re.search(r'typedef struct \{\n  vv_owner f0;\n\} (vv_type_\d+);', unit)
+    header = f'\n#define DUTY_RECORD {duty[1]}\n#include "observe.inc"\n'
+    unit = unit[:duty.end()] + header + unit[duty.end():]
     (out/'observed.c').write_text(unit)
     for name,extra in [('native',[]),('trace',['-DOBSERVE'])]:
         sp.run([os.environ['CC'],'-std=c11','-O2','-fsanitize=address,undefined','-fno-sanitize-recover=all',

@@ -5,14 +5,17 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import re
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 MASK = 2**64 - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import borrowed_export
 
 
 def values(text):
@@ -48,12 +51,7 @@ def run(exe, rows):
 def check(tmp, sanitize):
     source = HERE / "probe.vive"
     sp.run([BIN/"vive", "check", source], check=True)
-    unit = sp.check_output([BIN/"nativeC", "export", source, "retain_trace", "vive_retain"], text=True)
-    symbol = sp.check_output(["lean","--run",HERE.parent/"slice-match/query-only/Worker.lean",
-                              source,"retain_trace","decide"], text=True).strip()
-    signature = rf"(\b{symbol}\([^()\n]+\) \{{)"
-    observed, replacements = re.subn(signature,r"\1\n  predicate_site(a0);",unit)
-    assert replacements == 1
+    unit, observed = borrowed_export(CORE, source, "retain_trace", "vive_retain", "decide", "predicate_site")
     flags = ["-fsanitize=address,undefined","-fno-sanitize-recover=all"] if sanitize else []
     for name, code in (("pristine",unit),("observed",observed)):
         (tmp/"unit.c").write_text(code)
