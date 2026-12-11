@@ -20,9 +20,6 @@ private theorem context_ok (expected : Option Var) (next : Option Ty → Solve �
   | some v => exact Checks.before (typeOf_still _) ok
   | none => exact ok none
 
-@[local usage_steps] private theorem abort {k : α → Solve β} : Checks p (atSite s code msg >>= k) :=
-  ⟨fun bad => by cases bad⟩
-
 /-- Either argument reader leads to the same conversion steps. -/
 private theorem choose_after {yes no : Solve α} {next : α → Solve β} [Decidable test]
     (left : Checks p yes) (right : Checks p no) (post : ∀ v, Still (next v)) :
@@ -65,11 +62,11 @@ theorem generate_checks {args : Array Expr}
   cases found <;> dsimp only
   case alternative result i =>
     split
-    · exact abort
+    · exact Checks.reject
     pairs id with pv pp
   case record ty =>
     split
-    · exact abort
+    · exact Checks.reject
     pairs id with pv pp
   case conversion ty =>
     by_cases len : args.size = 1
@@ -79,9 +76,9 @@ theorem generate_checks {args : Array Expr}
     · rw [dif_neg len]; exact Checks.failed ..
   case template fn =>
     split
-    · exact abort
+    · exact Checks.reject
     split
-    · exact abort
+    · exact Checks.reject
     with_reducible apply Checks.before (fresh_still _)
     intro v
     with_reducible apply Checks.before (require_still _)
@@ -90,7 +87,7 @@ theorem generate_checks {args : Array Expr}
   case procedure fn =>
     unfold procedure
     split
-    · exact abort
+    · exact Checks.reject
     simp only [pure_bind]
     pairs MProd.fst with pv pp
   case unknown =>

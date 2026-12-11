@@ -45,14 +45,9 @@ abbrev check (st : Stmt) (capturing : Bool) :=
 abbrev Bodies (st : Stmt) :=
   ∀ xs, sizeOf xs < sizeOf st → Controls (ofBlock xs) (Elaboration.statements xs)
 
-theorem abort_statement {k : α → Solve β} : Checks p (atSite s code msg >>= k) false := by
-  constructor
-  intro _ _ _ ok
-  cases ok
-
 scoped macro "statement_step" : tactic => `(tactic|
   first
-    | with_reducible exact abort_statement
+    | with_reducible exact Checks.reject
     | with_reducible apply expr
     | with_reducible apply captures
     | with_reducible apply beforeMatch
