@@ -417,7 +417,9 @@ Keep the source and the rest of the command. Package commands stay the same.
 | `core/.lake/build/bin/vive coverage FILE f` | `./dev coverage FILE f` to build and run the proof tools |
 
 With the installed compiler, use `vive lsp` or `vive holes FILE`.
-In a built checkout use `./vive lsp` or `./vive holes FILE`.
+In a checkout, run `./dev build viveLsp` before `./vive lsp` or
+`./vive holes FILE`. The shortcut `./dev holes FILE` builds the server
+and runs the query.
 
 Standalone `--inputs` accepts an ordered list like `--inputs 2 true` or the
 original JSON array `--inputs '[2,true]'`. Use `-o` or `--output` for a build.

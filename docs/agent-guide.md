@@ -2049,7 +2049,7 @@ python3 scripts/check_agent_guide.py --extract "$D"
 
 `signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests changes and lists live places. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
 
-For `return ??prior` try `./vive holes meter.vive --fill prior old` (add `--project DIR` for packages). Fills check together in memory.
+For `??prior`, try `./dev holes meter.vive --fill prior old` (installed `vive holes`). Fills check together in memory. Packages take `--project DIR`.
 
 `./vive opt probe packet.vive checksum -- hex:00024f4b` compares native C to Reference. Check `match: true` **and** answer 154. Select `CC`. Wrap loans or refusal-only results in a scalar caller (§6).
 
