@@ -22,12 +22,12 @@ private fn decode_utf16 edit data val lossy -> text
   i = 0
   while i < n
     read_utf16_unit data i first else failed
-    i += 1
+    i++
     guard first >= 55296, 57343 >= first else basic
     guard first < 56320 else malformed
     read_utf16_unit data i second else malformed
     guard second >= 56320, 57343 >= second else unpaired
-    i += 1
+    i++
     value = first - 55296 << 10
     second -= 56320
     value = value + second + 65536

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteRanges.AddressWord.Extent
 import Vive.Core.ByteRanges.GuardChecks
-import Vive.Memory
+import Vive.Memory.Spans
 
 /-! Loan permissions, guard rows and reuse of previously checked host extents. -/
 namespace Vive.Core.ByteRanges.AddressWord

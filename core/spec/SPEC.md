@@ -474,6 +474,12 @@ Within one case, a type applies to the preceding untyped payload names. In `priv
 
 `inject result Displaced old` moves the payload into the result. `return result Displaced old` also takes the procedure's ordinary success exit. `case result Displaced old -> hit other` consumes the result and initializes the selected fields on a hit. A miss retains the result. `match result Inserted -> fresh | Displaced old -> replaced | Refused key -> declined` must name every alternative exactly once. `match call replace set key with …` supplies the fresh variant result and dispatches its cases directly. An optional `else label` before `with` handles ordinary call refusal. Without it, ordinary refusal propagates through `?`. Both spellings use the same checked type and payload duties.
 
+An inferred `match call` resolves its operands like an ordinary call.
+Case payload slots can determine type parameters. A discarded scalar
+result supplies no type evidence. In the [`classified` example](../tests/integration/place_values/values.vive),
+`"A["[offset,1]` supplies a one-byte window. An out-of-bounds offset
+refuses the call before either payload arm runs.
+
 A returned or expression match selects one arm after evaluating the scrutinee once. Every arm must establish the required result contract and live duties. An expression join preserves the incoming duties. Call-scoped references and windows are closed before the caller resumes. [Surface match rules](../../surface/spec/SPEC.md#s-outcome-016)
 
 A shared `ref<Replacement<K>>` can be the subject of the same `case` or
@@ -1412,6 +1418,8 @@ The checker inspects the resolved Vive callee and every formal reached by forwar
 A forwarding path may terminate at a trusted foreign leaf only when every selected occurrence is a by-value `word` retained on both ordinary exits. A consumed word or a floating formal does not qualify for this foreign rule. This preserves the original declaring-module grant; an ordinary forwarding helper grants no new authority.
 
 Creating a shared reference with `ref.local` or `ref.field` writes only its destination slot. A scalar input can therefore lend its value to a helper and remain read-only. The ordinary loan rules still apply. Reading with `ref.word` also writes only the destination. Borrowed `ref.eq` and `ref.cmp` conservatively include both operands and the result in their write footprint. Unrelated scalar inputs qualify when the complete checked forwarding closure preserves their slots on both ordinary exits. This grants no repeated-reference argument or foreign purity. The [logical callers](../tests/integration/source_forms/logical_calls/arguments.py) and [borrowed-read fixture](../bench/scalar-inputs/borrowed.vive) admit repeated and literal inputs. The [refusal-edge write control](examples/scalar-borrowed-write-refusal.vive) rejects a write to the selected scalar on the refusal edge.
+
+When a private worker takes the address of an incoming word, the worker receives that slot by address. Forwarding the word to such a worker also requires addressable storage. A literal or repeated read-only argument can supply a temporary slot. The public host signature stays the same. [Input placement](../bench/scalar-inputs/README.md)
 
 The checked footprint of `pack` and `unpack` includes the record slot and every field slot. A literal or repeated scalar input outside that footprint can remain certified across those operations and their checked forwarding closure. Moving or writing the selected scalar still prevents certification. Record movement grants no repeated-reference admission or whole-procedure purity. The [record-input fixture](../bench/scalar-inputs/inputs.vive) and [writeback controls](../bench/scalar-inputs/check.py) exercise this admission boundary.
 

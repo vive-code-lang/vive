@@ -32,7 +32,9 @@ private def block : Tokens → Option (Block × Tokens)
     return (.borrow (.name dst) (.name src) target,rest)
   | .name "return" :: .name "true" :: .symbol ";" :: ts => some (.ret true,ts)
   | .name "return" :: .name "false" :: .symbol ";" :: ts => some (.ret false,ts)
-  | ts => do
+  | ts => readOperation ts
+where
+  readOperation (ts : Tokens) : Option (Block × Tokens) := do
     if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
     if let some (c,tail) := Capacity.parse ts then return (.capacity c,tail)
     if let some code := relocation ts then return code

@@ -11,7 +11,7 @@ fn word_copy_within edit data:owner src dst count:word
     i = count
     back:
     guard i != 0 else done
-    i -= 1
+    i--
     a = src + i
     b = dst + i
     value = data[a]?
@@ -23,5 +23,5 @@ fn word_copy_within edit data:owner src dst count:word
     b = dst + i
     value = data[a]?
     data[b] = value
-    i += 1
+    i++
   done:

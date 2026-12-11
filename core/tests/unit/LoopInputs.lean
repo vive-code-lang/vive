@@ -91,6 +91,19 @@ private def quotientAndRemainder (divisor : Option UInt64) : Option UInt64 := do
 #guard quotientAndRemainder (some 0) == none
 #guard quotientAndRemainder none == none
 
+-- Both words survive the call. Only the first needs an address in the
+-- worker, and forwarding carries that distinction to its caller.
+#guard Id.run do
+  let root : Proc := {(default : Proc) with
+    name := "caller", args := [word "key",word "peer"]
+    yes := ["key","peer"], no := ["key","peer"]}
+  let leaf := {root with name := "leaf", locals := [{name := "ref",ty := .ref .word,live := false}]}
+  let calls := SSA.signatures [root,leaf]
+  let entry := CheckedProc.ofCode root #[.step (.call "leaf" [] [0,1] []) 1 2,.ret true,.ret false] (calls := calls)
+  let worker := CheckedProc.ofCode leaf #[.step (.borrow 2 0 ⟨false,[]⟩) 1 1,.step (.drop 2) 2 2,.ret true]
+  let graph : Checked := {records := [], procs := [entry,worker]}
+  return ScalarInputs.acceptsReadOnly graph entry 0 && (InputPlan.analyze graph).getD "caller" [] == [1]
+
 -- The index loaded from a local cell selects a byte in the incoming
 -- view. Both operations retain the view descriptor for the caller.
 #guard (ByteInputs.collect 0 [

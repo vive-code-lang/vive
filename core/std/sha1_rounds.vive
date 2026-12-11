@@ -69,6 +69,6 @@ fn compress_words(edit state ring:mutbytes)
   while round < 80
     static for A B C D E in [a b c d e, e a b c d, d e a b c, c d e a b, b c d e a]
       round .. A B C D E ?
-      round += 1
+      round++
   static for offset value in [0 a, 4 b, 8 c, 12 d, 16 e]
     invoke accumulate state offset value ?

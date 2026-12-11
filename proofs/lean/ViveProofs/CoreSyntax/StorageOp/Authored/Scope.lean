@@ -7,6 +7,8 @@ import ViveProofs.CoreSyntax.StorageOp.Scope
 namespace ViveProofs.CoreSyntax.StorageOp.Authored
 open Vive.Core (Slot Proc)
 
+def Labels (p : Proc) := ∀ addr ∈ p.labels, Visible addr.1
+
 def SlotNames (slots : List Slot) := ∀ s ∈ slots, Original s.name
 
 def Locals (p : Proc) := SlotNames p.locals

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
 
 /-! Frame effects of transferring actuals and restoring returned slots in order. -/
 namespace Vive.Core.Range

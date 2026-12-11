@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteRanges.AddressWord
 import Vive.Core.ByteRanges.Overlap
+import Vive.Memory.Events
 
 /-! Borrowed buffers at the 64-bit C boundary. The host supplies live storage
     for each nonempty view and each aligned writable result word. Address arithmetic

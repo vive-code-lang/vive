@@ -1,7 +1,7 @@
 import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.ByteRanges.View
 import Vive.Core.Parallel.Site
-import Vive.Memory
+import Vive.Memory.Spans
 
 /-! A synchronous call inherits a compatible set of byte loans from its caller.
     Other argument types may occur anywhere in the complete argument list. -/
@@ -41,20 +41,6 @@ private theorem repeated_reader {mode : Mode} {indices : List Nat} {i : Nat}
 private theorem actual_isByte {ty : Ty} {mode : Mode}
     (ok : (byteTy mode).acceptsCallArg ty = true) : ty.isByteView = true := by
   exact Ty.byteView_actual (by cases mode <;> rfl) ok
-
-/-- The argument builder preserves every actual slot, in order, once the
-    call resolver has checked its arity. This is independent of substitution. -/
-theorem callArguments_slots {indices : List Nat} {formals : List Slot} (bindings : List (String × Ty))
-    (arity : indices.length = formals.length) :
-    (callArguments indices formals bindings).map Prod.fst = indices := by
-  induction indices generalizing formals with
-  | nil => rfl
-  | cons i rest ih =>
-    cases formals with
-    | nil => simp at arity
-    | cons f fs =>
-      simp only [List.length_cons, Nat.succ.injEq] at arity
-      simpa [callArguments] using congrArg (List.cons i) (ih arity)
 
 /-- Every byte formal in a checked call reborrows its actual, and every two
     positional byte formals are compatible. Other formals can occur anywhere.

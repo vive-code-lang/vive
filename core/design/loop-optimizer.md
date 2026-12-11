@@ -37,6 +37,14 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) passes the same [selected frames](../Vive/Core/Optimize/Workers/Frame.lean) to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 | When do lane writes become visible? | Follow [batch selection](../Vive/Core/Native/LaneSchedule.lean) into the [group driver](../Vive/Core/Native/LoopLanes/Group.lean). For a staged group, [output emission](../Vive/Core/Native/LoopLanes/Output.lean) fills a temporary per lap. The driver publishes those fields and register results only after validation. |
 
+Each natural loop and its children occupy a contiguous interval of
+instruction ranks, even if the source places a body before its header.
+[Loop facts](../Vive/Core/Optimize/Loops/Facts.lean) use that interval
+to find memory accesses and comparisons already resolved in the worker.
+The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
+rank at or beyond each endpoint. Reports still show original instruction
+numbers.
+
 For a lane candidate, [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean)
 follows one iteration from the checked header and records its
 [terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
@@ -810,12 +818,16 @@ To check the scalar export, run
 `vive coverage FILE ENTRY --without loop-lowering`. The size profile
 also keeps the original branches.
 
-The [word bounds table](../Vive/Core/StoredWord/Frame.lean)
+The [word bounds table](../Vive/Core/StoredWord/Frame/Model.lean)
 shares unchanged slot ranges between instructions. When a word
-changes, the solver copies the path to one small block. A sole
-forward predecessor replaces its earlier contribution. At a join
-the solver skips equal ranges, including shared arrays of bounds.
-If any predecessor lacks a bound for a slot, so does the join.
+changes, the solver copies the path to one small block. If the
+[transfer](../Vive/Core/StoredWord/Transfer.lean) learns a bound for
+that slot, it writes the new bound directly. Other written slots
+lose their bounds. A sole forward predecessor replaces its earlier
+contribution. At a join the solver skips equal ranges, including
+shared arrays of bounds.
+The [merge proof](../Vive/Core/StoredWord/Frame.lean) shows that
+a slot keeps a bound only if both incoming paths supply one.
 Operations that can refuse contribute both exits.
 
 On a backward edge the solver widens a known upper bound only if
