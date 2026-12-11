@@ -108,14 +108,10 @@ theorem checked_summaries {p : Checked} {instances : List ProcInstance} {faulty 
     (accepted : Admitted p instances) (restrictions : p.callRestrictions instances .noFault = .ok faulty) :
     ∃ known, Analysis.Solution p faulty known := by
   obtain ⟨rows,ok⟩ := accepted
-  unfold Requirements.infer Requirements.needsInference at ok
-  simp only [enabled, Bool.true_or, if_true, Requirements.Context.forInference_eq, bind_assoc, pure_bind] at ok
-  obtain ⟨actual,restr,rest⟩ := Result.bind_ok ok
-  obtain rfl := Except.ok.inj (restrictions.symm.trans restr)
-  obtain ⟨workers,_,rest⟩ := Result.bind_ok rest
-  obtain ⟨bodies,prepared,finished⟩ := Result.bind_ok rest
-  obtain ⟨facts,closed⟩ := Requirements.solved finished
-  exact ⟨_,workers,bodies,facts,prepared,closed,rfl⟩
+  have active : Requirements.needsInference p := by simp [Requirements.needsInference, enabled]
+  obtain ⟨r⟩ := (Requirements.inference_iff active).mp ok
+  obtain rfl := Except.ok.inj (restrictions.symm.trans r.effects)
+  exact ⟨_,r.workers,r.bodies,r.facts,r.prepared,r.least.2.1,rfl⟩
 
 /-- Local disposal obligations contribute their actual parameters to the inferred row. -/
 theorem checked_local_argument {p : Checked} {proc : CheckedProc} {sites : List Analysis.Site}
