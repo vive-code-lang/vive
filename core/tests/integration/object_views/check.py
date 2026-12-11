@@ -178,17 +178,18 @@ fn duplicate(edit data:array<u8,5>)
             proof = json.loads(subprocess.check_output([VIVE, 'coverage', probe, 'duplicate']))
             assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
 
-    probe.write_text("""record Cursor at:word derive copy forget
+    for index in ('next(edit c.at)?', 'sqrt(f32(next(edit c.at)?)).bits'):
+        probe.write_text(f"""record Cursor at:word derive copy forget
 record Reader rows:slots<cell<word>> cursor:Cursor
 private fn next(edit n:word) -> i:word
   n += 1
   return 0
 fn read_one(edit r:Reader) -> value:word
   place c = r.cursor
-  return r.rows[c.at][next(edit c.at)?]
+  return r.rows[c.at][{index}]
 """)
-    proof = json.loads(subprocess.check_output([VIVE, 'coverage', probe, 'read_one']))
-    assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
+        proof = json.loads(subprocess.check_output([VIVE, 'coverage', probe, 'read_one']))
+        assert proof['exports'][0]['proofs']['sourceFramed']['status'] == 'proved'
 
 
 def main():

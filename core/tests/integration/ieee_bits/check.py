@@ -75,12 +75,12 @@ fn convert raw:word -> wide direct twice literal:word
 
 private fn replace(edit x:f32) -> value:f32
   x = 4
-  return 7
+  return 49
 
 fn composed(a b c:f32) -> fused separate root:word
   sum := a * b + c
   let x:f32 = 3
-  return fma(a, b, c).bits, sum.bits, sqrt(fma(x, replace(edit x)?, x)).bits
+  return fma(a, b, c).bits, sum.bits, sqrt(fma(x, sqrt(replace(edit x)?), x)).bits
 
 private fn identity<T>(item:T) -> value:T
   return item
