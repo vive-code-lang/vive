@@ -3061,6 +3061,14 @@ while <code>-7 / 2</code> gives −3 because division rounds toward zero. Shifti
 shifting −2⁶³ left by one overflow that domain. Ordinary shifts check the
 count before Core's masked shift operation. Rotations and modular counts
 lie outside these two operators. <a href="../tests/numeric/shifts/README.md">Nonnegative shift cases</a> · <a href="../tests/numeric/signed/shifts/CONTRACT.md">Signed shift contract</a></p>
+<p>To mask the count, use <code>&lt;&lt;%</code> or <code>&gt;&gt;%</code> with a data domain covering
+0 through 2⁶⁴ − 1. The count has the same independent typing rules
+as for <code>&lt;&lt;</code> and <code>&gt;&gt;</code>. Both operators shift by the low six bits of the
+count. Left shift discards bits above bit 63. Right shift fills the high
+bits with zeros. For example, with a full unsigned data domain, <code>4 &lt;&lt;% 66</code>
+is 16 and <code>16 &gt;&gt;% 66</code> is 4. For a narrower domain, convert the data to a
+full unsigned word before shifting and convert the result back to check
+its bounds. <a href="../tests/component/test_shifts.py">Value function cases</a></p>
 <p>The CRC-32 examples combine bitwise arithmetic and shifts with borrowed
 bytes, count loops and checked windows. The direct client reuses sixteen
 checksum and window expectations. Scripted provider refusals belong to

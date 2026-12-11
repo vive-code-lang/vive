@@ -89,6 +89,11 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 {"status":"trap"}
 ```
 
+For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
+use the low six bits of the count. For example, `4 <<% 66` gives 16.
+Use `<<` and `>>` to reject counts outside 0 through 63.
+Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-004)
+
 See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
 
 ## Read both exits of a procedure

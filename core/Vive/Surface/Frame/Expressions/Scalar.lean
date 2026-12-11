@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.Expressions.Emit
 import Vive.Surface.Frame.Observe
 import Vive.Surface.Frame.Conditions
+import Vive.Surface.IntegerOp
 
 /-! Scalar arithmetic, comparison and bit operations on evaluated operands. -/
 
@@ -223,46 +224,29 @@ private def checkProduct (s : Site) (x y : String) : Compile Unit := do
   emit s ["mulhi",high,x,y]
   emit s ["eq",high,"0","?"]
 
-private def wordArithmetic (t : Token) (op x y : String) (dest : Option String)
+private def wordArithmetic (s : Site) (op : IntegerOp) (x y : String) (dest : Option String)
     (test : Bool) : Compile String := do
-  let s := t.toSite
   -- Checked addition observes the sum before it can publish the assignment.
-  let out ← if test then conditionWord else resultPlace (if op == "+" then none else dest)
-  if let some cmp := comparison? op then
-    let (op,l,r) ← predicateOperands t.toSite cmp x y
-    Observe.choice t.text x y out 1 0
-    selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
-    return out
+  let out ← if test then conditionWord else resultPlace (if op == .add then none else dest)
   match op with
-  | "+" | "+%" =>
-    emit s ["add",out,x,y]
-    if op == "+" then
-      emit s ["le",x,out,"?"]
-      return ← assignSlot s dest out
-  | "-" | "-%" =>
-    if op == "-" then emit s ["le",y,x,"?"]
-    emit s ["sub",out,x,y]
-  | "*" | "*%" =>
-    if op == "*" then checkProduct s x y
-    emit s ["mul",out,x,y]
-  | "/" | "%" =>
+  | .div | .rem =>
     let other ← freshWord
-    let (q,r) := if op == "/" then (out,other) else (other,out)
-    emit s ["divmod",q,r,x,y,"?"]
-  | "<<%" | ">>%" => emit s [if op == "<<%" then "shl" else "shr",out,x,y]
-  | "<<" | ">>" =>
-    if let some count := y.toNat? then
-      if count >= 64 then emit s ["le",y,"63","?"]
-    else emit s ["le",y,"63","?"]
-    if op == "<<" then
+    let (q,r) := if op == .div then (out,other) else (other,out)
+    emit s [op.wordOpcode,q,r,x,y,"?"]
+    return out
+  | .sub => emit s ["le",y,x,"?"]
+  | .mul => checkProduct s x y
+  | .shiftL | .shiftR =>
+    unless y.toNat?.any (· < 64) do emit s ["le",y,"63","?"]
+    if op == .shiftL then
       let limit ← freshWord
       emit s ["shr",limit,toString wordMax,y]
       emit s ["le",x,limit,"?"]
-    emit s [if op == "<<" then "shl" else "shr",out,x,y]
-  | "&" => emit s ["and",out,x,y]
-  | "^" => emit s ["xor",out,x,y]
-  | "|" => emit s ["or",out,x,y]
-  | _ => problem t "unknown word operator"
+  | _ => pure ()
+  emit s [op.wordOpcode,out,x,y]
+  if op == .add then
+    emit s ["le",x,out,"?"]
+    return ← assignSlot s dest out
   return out
 
 def arithmetic (t : Token) (x y : String) (dest : Option String := none)
@@ -276,22 +260,20 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
       if (← get).ambientArithmetic then
         return ← ambient s ty operation [x,y] ty dest
       return ← floatResult s ty dest ("fp." ++ operation) [x,y]
-  let op := if (← get).logical.any (·.arithmetic.word == .wrapping) &&
-      ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
-  if !wordOnly && (comparison? op).isNone then
+  if let some cmp := comparison? t.text then
+    let out ← if test then conditionWord else resultPlace dest
+    let (op,l,r) ← predicateOperands s cmp x y
+    Observe.choice t.text x y out 1 0
+    selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
+    return out
+  let some parsed := IntegerOp.parse? t.text | problem t "expected an integer operator"
+  let op := if (← get).logical.any (·.arithmetic.word == .wrapping) then parsed.wrapping else parsed
+  if !wordOnly then
     if let some ty := (← integerType? x) <|> (← integerType? y) <|> (← dest.mapM integerType?).join then
-      let fn ← match op with
-        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul"
-        | "/" => pure "div" | "%" => pure "rem"
-        | "+%" => pure "wrap_add" | "-%" => pure "wrap_sub" | "*%" => pure "wrap_mul"
-        | "&" => pure "and" | "^" => pure "xor" | "|" => pure "or"
-        | "<<" => pure "shift_left" | ">>" => pure "shift_right"
-        | "<<%" => pure "shl" | ">>%" => pure "shr"
-        | _ => problem t "expected an integer operator"
-      let opcode := "int." ++ fn
+      let opcode := op.fixedOpcode
       return ← scalarResult s ty dest expected fun dst =>
         emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
-  Observe.calculate t x y (wordArithmetic t op x y dest test)
+  Observe.calculate t x y (wordArithmetic s op x y dest test)
 
 /-- The byte operation checks the entire field. Its implicit offset must
     still be an exact product in a wrapping arithmetic scope. -/
