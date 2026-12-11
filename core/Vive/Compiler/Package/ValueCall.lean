@@ -14,6 +14,7 @@ structure ValueCall where
   identity : String
   entry : String
   logical : Json
+  site : Option Source.Line := none
   deriving FromJson
 
 private def ValueCall.resolve (r : ValueCall) :
@@ -21,7 +22,7 @@ private def ValueCall.resolve (r : ValueCall) :
   let modules ← Surface.Package.signatureModules r.logical
   let mut scope : Surface.Package.Scope := {}
   for m in modules do scope := scope.add m (m.package == r.identity)
-  let missing := s!"{r.entry} has no public value contract. Use run for a physical procedure."
+  let missing := s!"{r.identity}:1:1: S_ENTRY: {r.entry} has no public value contract. Use run for a physical procedure."
   let some (qualifier,name) := Identifier.qualified r.entry | throw missing
   let some m := scope.modules[r.identity ++ "/" ++ qualifier]? | throw missing
   let some f := m.members[name]? | throw missing
@@ -29,7 +30,10 @@ private def ValueCall.resolve (r : ValueCall) :
   let types := (← Surface.Package.ImportedTypes.load scope).env
   let abi ← Surface.Package.memberABI types m f
   let ty := types.signatures[abi.layout.name]!
-  let fn : Surface.Driver.ValueEntry := ⟨m.path, {f.name with text := r.entry}, ty.params,ty.result⟩
+  let (path,site) := match r.site with
+    | some h => (h.file.getD m.path, {f.name with line := h.number, column := h.column})
+    | none => (m.path, f.name)
+  let fn : Surface.Driver.ValueEntry := ⟨path, {site with text := r.entry}, ty.params,ty.result⟩
   return (types, fn, abi.layout)
 
 /-- Split exits can share physical homes and use them in different orders.
@@ -45,11 +49,11 @@ private def returnedValue (layout : Surface.ProcedureLayout) (ok : Bool)
     return Int.ofNat word.toNat
   return (true,#[Int.ofNat edge.tag] ++ payload)
 
-def ValueCall.invoke (r : ValueCall) (p : Checked) (inputs : List String)
-    (ranges : List WordContract) (fuel := 100000) : Result Json := do
+def ValueCall.invoke (r : ValueCall) (units : List Unit) (inputs : List String)
+    (ranges : List WordContract) (bytes : BytePayloads := {}) (fuel := 100000) : Result Json := do
   let (types,fn,layout) ← r.resolve
-  let entry ← prepareHostEntry p layout.name
-  let values ← fn.bind types (← Surface.Driver.inputArray inputs)
+  let values ← fn.bind types (← Surface.Driver.inputResult fn.path fn.name.toSite (Surface.Driver.inputArray inputs))
+  let entry ← prepareHostEntry (← referenceProgram units bytes) layout.name
   let live := entry.proc.decl.args.filter (·.live)
   let args ← Surface.Driver.inputResult fn.path fn.name.toSite <|
     (live.zip values).mapM fun (s,text) => HostCall.Argument.prepare s text

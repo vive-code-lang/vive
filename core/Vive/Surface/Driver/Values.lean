@@ -23,8 +23,9 @@ private partial def appendInput (types : TypeEnv) (fn : ValueEntry) (name : Stri
     let .str text := value | reject "expects a view input"
     return inputs.push text
   if types.isRecord ty then
-    let .obj object := value | reject s!"expects a {ty.spelling} object"
     let fields := Layout.recordFields types ty
+    let .obj object := value |
+      reject ("expects an object with fields " ++ String.intercalate ", " (fields.toList.map (·.name)))
     let mut result := inputs
     for field in fields do
       let some v := field? value field.name | reject s!"needs field '{field.name}'"
@@ -32,10 +33,11 @@ private partial def appendInput (types : TypeEnv) (fn : ValueEntry) (name : Stri
     unless object.size == fields.size do reject "contains an unknown field"
     return result
   if types.isOutcome ty then
-    let .obj object := value | reject s!"expects a {ty.spelling} object"
+    let .obj object := value | reject "expects an object with tag and payload"
     let some tag := string? value "tag" | reject "expects an outcome tag"
-    let some arm := (Layout.arms types ty).find? (·.tag == tag) |
-      reject s!"has no alternative '{tag}' in {ty.spelling}"
+    let arms := Layout.arms types ty
+    let some arm := arms.find? (·.tag == tag) |
+      reject (s!"has no alternative '{tag}'. Expected one of " ++ String.intercalate ", " (arms.toList.map (·.tag)))
     let some (.arr payload) := field? value "payload" | reject "expects a payload array"
     unless object.size == 2 do reject "contains an unknown field"
     unless payload.size == arm.fields.size do reject s!"expects {tag} with a payload of length {arm.fields.size}"

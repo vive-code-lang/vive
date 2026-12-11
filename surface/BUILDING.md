@@ -126,7 +126,7 @@ Use `signature` to find the qualified name. This [package policy](../core/tests/
 {"status":"ok","value":true}
 ```
 
-Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. Use `run PROJECT` for a physical frame or to inspect the raw carriers.
+Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. A malformed value produces an `S_INPUT` diagnostic on stderr and exits 2. A packed header retains the implementation’s source location. Use `run PROJECT` for a physical frame or to inspect the raw carriers.
 
 ## Build a fixed-input executable
 

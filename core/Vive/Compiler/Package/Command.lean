@@ -270,7 +270,9 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
       let bytes ← readByteFiles r.byteFiles
       if let some call := r.valueCall then
-        IO.ofExcept do call.invoke (← referenceProgram units bytes) r.inputs r.entryRanges
+        match call.invoke units r.inputs r.entryRanges bytes with
+        | .ok result => pure result
+        | .error why => pure (Surface.Driver.failure (IO.userError why)).2
       else IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
     | "data-reads" => do
       let r : DataRequest ← read input

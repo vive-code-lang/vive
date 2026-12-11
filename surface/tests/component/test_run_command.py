@@ -45,6 +45,7 @@ class RunCommand(unittest.TestCase):
             command = [ROOT / 'vive']
             archive = root / 'packets.vpkg'
             subprocess.check_output([*command, 'package', 'pack', root, '--body', '*', '-o', archive])
+            lines = source.read_text().splitlines()
             source.unlink()
             raw = subprocess.check_output([*command, 'run', archive, '--entry', 'packets.make_result',
                                            '--inputs', '7', '1'])
@@ -53,6 +54,14 @@ class RunCommand(unittest.TestCase):
             out = subprocess.check_output([*command, 'surface', 'run', archive, '--entry',
                                            'packets.copy_result', '--inputs', json.dumps(value)])
             self.assertEqual(json.loads(out), dict(status='ok', value=value))
+            bad = subprocess.run([*command, 'surface', 'run', archive, '--entry',
+                                  'packets.copy_result', '--inputs', '{"tag":"Missing","payload":[]}'],
+                                 capture_output=True)
+            self.assertEqual(bad.returncode, 2)
+            d = json.loads(bad.stderr)['diagnostic']
+            self.assertEqual(d['code'], 'S_INPUT')
+            self.assertIn('Ok, Err', d['message'])
+            self.assertTrue(lines[d['line'] - 1][d['column'] - 1:].startswith('copy_result'))
 
     def test_compiler_failure_preserves_the_destination(self):
         with tempfile.TemporaryDirectory() as cwd:

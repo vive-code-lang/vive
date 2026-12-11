@@ -108,9 +108,16 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         query["entryRanges"] = images.header(root).get("entryRanges", {}).get(entry, [])
         if args.surface:
             logical = {key: api for p in packages for key, api in images.header(p).get("logical", {}).items()}
-            query["valueCall"] = dict(identity=root.identity, entry=args.entry, logical=logical)
+            site = next((d["header"] for d in procedure_headers(root.identity, header)
+                         if d["procedure"]["name"] == entry), None)
+            query["valueCall"] = dict(identity=root.identity, entry=args.entry, logical=logical, site=site)
         return session.query(args.action, query), None
     return args.native.NativeBuild(session, args, project, data).run()
+
+
+def procedure_headers(identity, header):
+    return (d for file in header["headers"] if file["file"].startswith(identity + "/")
+            for d in file["declarations"] if d["procedure"])
 
 
 def signature_frames(identity, header, entry):
@@ -125,8 +132,7 @@ def signature_frames(identity, header, entry):
                     and (not entry or s["name"] == entry)}
     if not selected:
         return []
-    return [d for file in header["headers"] if file["file"].startswith(identity + "/")
-            for d in file["declarations"] if d["procedure"] and d["procedure"]["name"] in selected]
+    return [d for d in procedure_headers(identity, header) if d["procedure"]["name"] in selected]
 
 
 def build_target(args, root, name, entry):
@@ -354,8 +360,11 @@ def main(args=None):
                 failures += code != 0
             return int(failures != 0)
         if ns.surface:
-            print(json.dumps(results[0], separators=(",", ":"), ensure_ascii=False))
-            return int(results[0]["status"] == "trap")
+            record = results[0]
+            code = {"ok": 0, "trap": 1, "rejected": 2, "tool-error": 3}[record["status"]]
+            print(json.dumps(record, separators=(",", ":"), ensure_ascii=False),
+                  file=sys.stderr if code >= 2 else sys.stdout)
+            return code
         print(json.dumps(results[0] if len(results) == 1 else {"targets": results}, indent=2))
         return 0
     except (ValueError, KeyError, OSError, sqlite3.Error) as e:
