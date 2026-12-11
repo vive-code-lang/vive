@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Bodies
 import Vive.Source.Module.Files
+import Vive.Source.Module.Frame
 import Vive.Source.ValueContracts
 
 /-! Translate standalone text or the prepared declarations of a captured

@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FileNames
 import Vive.Source.Reachable
-import Vive.Source.Module.Frame
+import Vive.Source.FrameSource
+import Vive.Surface.Frame.Family.Collection
+import Vive.Surface.Frame.Heads
+import Vive.Surface.Frame.Pending
 import Vive.Surface.ModuleGraph.Capture
 import Vive.ControlFlow.Forest
 

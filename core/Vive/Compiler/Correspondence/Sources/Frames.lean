@@ -5,6 +5,8 @@ import Vive.Compiler.Correspondence.FrameReader
 import Vive.Surface.Package.FramedText
 import Vive.Surface.Frame.Pending
 import Vive.Source.Comments
+import Vive.Source.Headers
+import Vive.Surface.Frame.Family.Arithmetic
 
 /-! Locate an authored frame or a generated helper in the retained
     declarations. Indented headers use the scope at their own row. -/
