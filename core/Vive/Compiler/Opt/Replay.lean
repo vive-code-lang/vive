@@ -1,5 +1,6 @@
 import Vive.Compiler.Load
 import Vive.Compiler.Opt.Request
+import Vive.Compiler.Opt.Selection
 import Vive.JsonInput
 
 namespace Vive.Compiler.Opt
@@ -245,12 +246,13 @@ def ProgramInput.capture (input : ProgramInput) (r : Request) (checked : Option 
 
 def Snapshot.resolveWorker (s : Snapshot) (r : Request) : Result Request := do
   if r.worker.isNone then return r
-  let (_,name,_) ← concreteWorker (← s.source) r
-  return {r with worker := some name}
+  let chosen ← Selection.resolve (← s.source) r.root r.worker
+  return {r with worker := some chosen.worker}
 
 def Snapshot.edit (s : Snapshot) (r : Request) (replacement : String) : Result Snapshot := do
-  let (graph,name,_) ← concreteWorker (← s.source) r
-  let p ← graph.procedure name
+  let chosen ← Selection.resolve (← s.source) r.root r.worker
+  let name := chosen.worker
+  let p ← chosen.graph.procedure name
   let some i := s.frames.findIdx? (·.name == name) | throw s!"unknown concrete worker {name}"
   let blocks := s.frames[i]!.blocks
   let some site := r.site | throw "select an instruction with --at"

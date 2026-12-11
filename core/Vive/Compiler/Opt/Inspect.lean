@@ -1,19 +1,13 @@
 import Vive.Compiler.Opt.Request
 import Vive.Core.Optimize.Pipeline
 import Vive.HostView.ABI
-import Vive.Core.SSA.Print
+import Vive.Compiler.Opt.Input
 import Vive.Compiler.Opt.Evidence
 import Vive.Compiler.Opt.Frontier
 
 namespace Vive.Compiler.Opt
 open Core Lean
 open Core.Optimizer
-
-private def selected (p : CheckedProc) (site : Option String) : Result (Option (List Nat)) := do
-  let some sel := site | return none
-  let pcs := selectSites p.code.size sel (matchesSource p sel)
-  if pcs.isEmpty then throw s!"no instruction matches {sel} in {p.decl.name}"
-  return some pcs
 
 private def accessSites (p : CheckedProc) (pcs : Option (List Nat)) : List (Access × GapPlan.Demand) :=
   (pcs.getD (List.range p.code.size)).filterMap fun pc => do
@@ -49,39 +43,6 @@ private def accessReports (w : Procedure) (trace : Optimizer.Inspection w.proc)
       facts := if pcs.isSome then (facts slot trace.differences q).eraseDups else []
       predecessors := preds[pc]!.eraseDups }
 
-/-- A shortest path to reachable strict arithmetic in the selected graph.
-    Reverse paths share their tails. Only the returned path is serialized. -/
-private def defaultFPPath (g : Checked) (root : String) : Result (List FPSite) := do
-  let workers := g.proceduresByName
-  let mut seen : Std.HashSet String := {root}
-  let mut queue : Array (String × List FPSite) := #[(root,[])]
-  for i in [:workers.size] do
-    let some (name,path) := queue[i]? | break
-    let p := workers[name]!
-    let lines := p.decl.body
-    let site := fun (pc : Option Nat) (operation : String) =>
-      let line := pc.bind fun k => lines[k]?
-      {procedure := p.decl.sourceName, location := (line.map (·.location)).getD p.decl.location,
-       operation, pc : FPSite}
-    if let some (.linked w) := p.decl.nativeLeaf then
-      if w.fp then return (site none "compiled dependency" :: path).reverse
-    if let some (callee,_) := p.decl.callback then
-      unless p.decl.foreignMode.establishesDefault || seen.contains callee do
-        seen := seen.insert callee
-        queue := queue.push (callee, site none "callback" :: path)
-    for (ins,pc) in ← p.reachable do
-      match ins with
-      | .step (.scalar _ op) .. =>
-        if op.arithmetic then
-          let words := (lines[pc]?.map (·.words)).getD []
-          return (site (some pc) (String.intercalate " " words) :: path).reverse
-      | .step (.call callee ..) .. =>
-        unless seen.contains callee do
-          seen := seen.insert callee
-          queue := queue.push (callee, site (some pc) "call" :: path)
-      | _ => pure ()
-  return []
-
 private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
   let p := w.proc
   let table : StoredWord.Plan p := w.storedWords.orElse fun _ => StoredWord.analyze p true
@@ -102,45 +63,34 @@ private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
 
 private def context : EffectContext := {isCallback := (HostView.ABI.direct none).isCallback}
 
-private def worker (graph : Checked) (name : String) (r : Request) (trace : Bool) : Result Procedure := do
-  let options := {r.options with observeBounds := if trace then some name else none}
-  let some w ← Optimizer.runWorker? graph r.root name r.policy options context
-    | throw s!"unknown reachable worker '{name}'"
+private def Selection.plan (s : Selection) (r : Request) (trace : Bool) : Result Procedure := do
+  let options := {r.options with observeBounds := if trace then some s.worker else none}
+  let some w ← Optimizer.runWorker? s.graph s.root s.worker r.policy options context
+    | throw s!"unknown reachable worker '{s.worker}'"
   return w
 
 /-- Reduction needs the same bounds decisions as inspection, without
     constructing predecessor histories, SSA text or JSON. -/
 def boundDecisions (source : Checked) (r : Request) : Result (List BoundDecision) := do
-  let (graph,name,_) ← concreteWorker source r
-  let w ← worker graph name r false
+  let s ← Selection.resolve source r.root r.worker
+  let w ← s.plan r false
   let sites := accessSites w.proc (← selected w.proc r.site)
   let slot := SSA.slotName w.proc.decl.slots.toArray
   return sites.map fun (_,q) => decision w slot q
 
-private def rewritten (graph : Checked) (name : String) (r : Request) (stage : RewriteStage) : Result CheckedProc := do
-  let input ← graph.procedure name
-  if stage == .input then return input
-  let retained := Optimizer.retainedInputs graph
-  rewriteThrough input retained (EffectPlan.build graph retained context) r.options stage
-
-def inspect (source : Checked) (r : Request) : Result Report := do
-  let (graph,name,instances) ← concreteWorker source r
-  let base := fun (p : CheckedProc) (pcs : Option (List Nat)) =>
-    let ssa := match pcs with
-      | some sites => p.graph.formatSites p.decl sites
-      | none => p.graph.format p.decl
-    {stage := r.stage, worker := name, instances, ssa : Report}
+def Selection.inspect (s : Selection) (r : Request) : Result Report := do
+  let base := s.report r.stage
   if let some stage := RewriteStage.parse? r.stage then
-    let p ← rewritten graph name r stage
-    let result := base p (← selected p r.site)
-    if r.json && stage == .input then
-      return {result with default_fp_path? := some (← defaultFPPath graph name)}
-    return result
-  if r.stage == "calls" then
-    let plan ← throughCalls graph r.root true r.options context
-    let p ← plan.called.graph.procedure name
+    if stage == .input then return ← s.input r.site r.json
+    let input ← s.graph.procedure s.worker
+    let retained := Optimizer.retainedInputs s.graph
+    let p ← rewriteThrough input retained (EffectPlan.build s.graph retained context) r.options stage
     return base p (← selected p r.site)
-  let w ← worker graph name r true
+  if r.stage == "calls" then
+    let plan ← throughCalls s.graph s.root true r.options context
+    let p ← plan.called.graph.procedure s.worker
+    return base p (← selected p r.site)
+  let w ← s.plan r true
   let some t := w.inspection | throw "missing optimizer inspection"
   if r.stage == "frontier" then
     let some sel := r.site | throw "frontier inspection requires --at PC|SOURCE"
@@ -155,8 +105,5 @@ def inspect (source : Checked) (r : Request) : Result Report := do
   let solver := Json.mkObj [("certificates",toJson (t.differences.certificates.length + t.differences.replayCount)),
     ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)]
   return {result with solver, accesses := accessReports w t pcs}
-
-def report (source : Checked) (r : Request) : Result Json :=
-  toJson <$> inspect source r
 
 end Vive.Compiler.Opt

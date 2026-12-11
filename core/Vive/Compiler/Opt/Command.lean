@@ -11,22 +11,28 @@ open Core Lean
 
 def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) FILE [ROOT] [--proc NAME] [--at PC|SOURCE] [--through STAGE] [--without PASS] [--emit ssa|bounds|c|reference] [--out FILE] [--keep proved|kept|mismatch] [--expect JSON] [--save-case FILE.vir] [--oracle EXECUTABLE] [--json] [-- INPUTS...]"
 
-private def render (p : Checked) (r : Request) : Result String := do
-  if r.emit == "c" || r.stage == "c" then return ← cSource p r
-  if r.emit == "reference" then
-    if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
-    return ← Compiler.reference p (r.root :: r.inputs)
-  let r := if r.emit == "bounds" then {r with stage := "bounds"} else r
-  let result ← inspect p r
-  return if r.json then (toJson result).pretty else result.text r.site.isSome r.options.differenceBounds
-
-private def observation (p : Checked) (r : Request) : IO String := do
-  if r.stage != "loops" || r.emit == "c" || r.emit == "reference" then return ← IO.ofExcept (render p r)
+private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO String := do
   let lines ← IO.mkRef #[]
   let request : LoopReport.Request := {root := r.root, instanceName := r.worker, json := r.json, trusted := r.trusted}
-  let status ← LoopReport.runChecked p request r.policy r.options (fun line => lines.modify (·.push line))
+  let status ← LoopReport.runChecked p request r.policy options (fun line => lines.modify (·.push line))
   unless status == 0 do throw (IO.userError "loop inspection failed")
   return String.intercalate "\n" (← lines.get).toList
+
+/-- Select the input once, then observe the requested pass settings independently. -/
+private def observation (p : Checked) (r : Request) : IO (Optimizer.Options → IO String) := do
+  if r.emit == "c" || r.stage == "c" then
+    return fun options => IO.ofExcept (cSource p {r with options})
+  if r.emit == "reference" then
+    let result ← IO.ofExcept do
+      if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
+      Compiler.reference p (r.root :: r.inputs)
+    return fun _ => pure result
+  if r.stage == "loops" then return loops p r
+  let r := if r.emit == "bounds" then {r with stage := "bounds"} else r
+  let selection ← IO.ofExcept (Selection.resolve p r.root r.worker)
+  return fun options => do
+    let result ← IO.ofExcept (selection.inspect {r with options})
+    return if r.json then (toJson result).pretty else result.text r.site.isSome options.differenceBounds
 
 private def diff (a b : String) := IO.FS.withTempFile fun left l =>
   IO.FS.withTempFile fun right r => do
@@ -130,12 +136,12 @@ def run (args : List String) : IO UInt32 := do
         result := result.setObjVal! "savedCase" (toJson out.toString)
       if let some out := r.output then IO.FS.writeFile out (result.pretty ++ "\n") else IO.println result.pretty
       return (if failure.isNone then 0 else 1 : UInt32)
-    else if mode == "compare" then do
-      unless flags.contains "--without" do
+    else do
+      if mode == "compare" && !flags.contains "--without" then
         throw (IO.userError "select an optional pass with --without")
-      let baseline ← observation p {r with options := {}}
-      diff baseline (← observation p r)
-    else observation p r
+      let observe ← observation p r
+      if mode == "compare" then diff (← observe {}) (← observe r.options)
+      else observe r.options
     if let some out := r.output then IO.FS.writeFile out (result ++ "\n") else IO.println result
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

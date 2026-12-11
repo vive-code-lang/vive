@@ -6,7 +6,7 @@ import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.Reference
 import Vive.Compiler.LoopReport.Profiles
-import Vive.Compiler.Opt.Inspect
+import Vive.Compiler.Opt.Input
 import Vive.Core.Declarations.Encoding
 import Vive.JsonInput
 import Vive.Compiler.Package.Signature
@@ -283,7 +283,8 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let r : RunRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
       let checked ← IO.ofExcept (link units)
-      IO.ofExcept (Opt.report checked {root := r.root, stage := "input", emit := "ssa", json := true})
+      let selected ← IO.ofExcept (Opt.Selection.resolve checked r.root)
+      pure (toJson (← IO.ofExcept selected.input))
     | "plan" => return ← discard (planRequest input output)
     | "loops" => do
       let paths : List String ← read input

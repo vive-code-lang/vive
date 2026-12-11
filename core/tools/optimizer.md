@@ -201,7 +201,9 @@ the same complete elements before returning failure.
 ./dev opt inspect benchmarks/studies/core/scoped_history/records/source/root_partial.vive root_partial --through loops --json
 ```
 
-`compare` shows how disabling a pass changes the result. Repeat
+`compare` shows how disabling a pass changes the result. For SSA and
+bounds reports, both runs start from the same [concrete worker selection](../Vive/Compiler/Opt/Selection.lean)
+and compute their own optimizer decisions. Repeat
 `--without` to disable several passes. You can select `borrows`,
 `constants`, `accesses`, `contexts`, `variants`, `difference-bounds`
 or any of the passes below. The [native exporter](native.md) takes
