@@ -80,12 +80,72 @@ theorem get_assign (env : Environment) (dst v : Value) (n : Option UInt64) :
       · simp [assign,hit,h]
     · simp [assign,hit,Std.TreeMap.getElem?_erase]
 
+/-- Test whether extending a tree left every old binding in place. Unchanged
+    branches share storage. Rotations can make this test inconclusive. -/
+private def preserved (a b : Node) : Bool :=
+  if a.size == b.size then @decide _ (sameNodes a b) else
+    match a,b with
+    | .leaf,_ => true
+    | .inner _ k v l r, .inner _ i w x y =>
+      k == i && v == w && preserved l x && preserved r y
+    | _,_ => false
+
+private abbrev lookup (a : Node) (k : Value) := Std.DTreeMap.Internal.Impl.Const.get? a k
+
+private theorem preserved_lookup (a b : Node) (ok : preserved a b)
+    (q : Value) (n : UInt64) (hit : lookup a q = some n) : lookup b q = some n := by
+  induction a generalizing b with
+  | leaf => cases hit
+  | inner s k v l r il ir =>
+    rw [preserved.eq_def] at ok
+    split at ok
+    · letI : DecidableEq Node := sameNodes
+      rwa [←of_decide_eq_true ok]
+    cases b with
+    | leaf => contradiction
+    | inner t i w x y =>
+      simp only [Bool.and_eq_true,beq_iff_eq] at ok
+      obtain ⟨⟨⟨rfl,rfl⟩,hl⟩,hr⟩ := ok
+      simp only [lookup,Std.DTreeMap.Internal.Impl.Const.get?] at hit ⊢
+      cases h : compare q k <;> simp only [h] at hit ⊢
+      · exact il x hl hit
+      · exact hit
+      · exact ir y hr hit
+
+private def common (a b : Environment) : Environment :=
+  a.foldl (fun out v n => if b[v]? == some n then out else out.erase v) a
+
+private theorem common_self (a b : Environment)
+    (all : ∀ (v : Value) (n : UInt64), a[v]? = some n → b[v]? = some n) : common a b = a := by
+  rw [common,Std.TreeMap.foldl_eq_foldl_toList]
+  generalize he : a.toList = xs
+  have ha : ∀ (x : Value × UInt64), x ∈ xs → b[x.1]? = some x.2 := by
+    rintro ⟨i,n⟩ h
+    exact all i n (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mp (he ▸ h))
+  clear he
+  induction xs with
+  | nil => rfl
+  | cons p xs ih =>
+    simp only [List.foldl_cons,ha p (.head _),beq_self_eq_true,if_true]
+    exact ih (fun x h => ha x (.tail _ h))
+
+private def commonShared (a b : Environment) :=
+  if a.size != b.size && preserved a.inner.inner b.inner.inner then a else common a b
+
+@[csimp] private theorem common_eq_shared : common = commonShared := by
+  funext a b
+  unfold commonShared
+  split
+  · rename_i ok
+    simp only [Bool.and_eq_true] at ok
+    exact common_self a b (preserved_lookup _ _ ok.2)
+  · rfl
+
 /-- On a tie keep the stored tree unless a binding disagrees. Equal maps
     with different shapes thus stabilize at exactly the stored snapshot. -/
 def meet (a b : Environment) : Environment :=
   let (small,large) := if a.size ≤ b.size then (a,b) else (b,a)
-  if small.isEmpty then small else
-    small.foldl (fun out v n => if large[v]? == some n then out else out.erase v) small
+  if small.isEmpty then small else common small large
 
 end Environment
 end Vive.Core.SSA
