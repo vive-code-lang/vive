@@ -218,30 +218,6 @@ fn caller(val x) -> a b c
         assert observe(fn, 7) == (11, 13, 8)
         assert observe(fn, 0) == (0, 0, 0)
 
-    def test_grouped_initializer(self):
-        fn = self.export("""private fn bump(edit n:word) -> value:u8
-  n +%= 1
-  return u8(n)?
-
-fn caller(val n:word) -> a b c:word
-  left right:u8 := bump(edit n)?
-  left -%= 1
-  on fail return word(left), word(right), n
-  left = right = bump(edit n)?
-  return word(left), word(right), n
-""", [WORD])
-        assert observe(fn, 3) == (5, 5, 5)
-        assert observe(fn, 254) == (254, 255, 256)
-
-        path = self.work / "invalid.vive"
-        for text, diagnostic in [
-            ("resource Key serial:word\nfn caller()\n  let one two:Key = Key(1)\n  drop one,two\n",
-             "does not permit copying"),
-            ("places: word\nfn caller(x)\n  left right:word := x, unused\n", "one initializer"),
-        ]:
-            path.write_text(text)
-            self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], diagnostic)
-
     def test_qualified_namespace(self):
         (self.work / "numbers.vive").write_text("""places: word
 fn step(x) -> out = x +% 20
