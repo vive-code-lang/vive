@@ -3,7 +3,7 @@ import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Operations
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Problem
 import Vive.Core.IR.Word
 
 /-! A bounded private header overlay, not body, mode, result or generic inference.
