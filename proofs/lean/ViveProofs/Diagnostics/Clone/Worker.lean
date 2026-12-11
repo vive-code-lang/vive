@@ -23,7 +23,7 @@ def bindings (d : Proc) (inst : ProcInstance) := d.params.zip inst.types
 
 def emitter (program : Checked) (named : List (ProcInstance × String))
     (keyName : Keys.Kind → Ty → String) (source : Proc) (inst : ProcInstance) : Emit :=
-  reifyInstruction program named keyName (ValueInputs.bodyScope source) (bindings source inst)
+  reifyInstruction (.build program named keyName) (ValueInputs.bodyScope source) (bindings source inst)
 
 def copied (d : Proc) := d.nativeLeaf.isSome || d.byteMap.isSome
 
@@ -43,11 +43,12 @@ def Output (program : Checked) (named : List (ProcInstance × String))
       Blocks source.decl.body (bindings source.decl inst) (emitter program named keyName source.decl inst) live (initial source.decl inst)
         0 out.locals out.labels out.body.toList
 
-theorem selected (done : KeyLower.clone program named nameAt inst symbol keyName = .ok out) :
+theorem selected (done : KeyLower.clone (.build program named keyName) nameAt inst symbol = .ok out) :
     ∃ q, program.findProc? inst.name = some q ∧ Output program named keyName q inst symbol out := by
   unfold KeyLower.clone at done
   obtain ⟨q,lookup,done⟩ := Result.bind_ok done
   have found : program.findProc? inst.name = some q := by
+    dsimp only at lookup
     unfold Checked.procedure at lookup
     cases h : program.findProc? inst.name <;> rw [h] at lookup <;> cases lookup; rfl
   refine ⟨q,found,?_⟩

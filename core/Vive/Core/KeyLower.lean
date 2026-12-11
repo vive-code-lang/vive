@@ -16,7 +16,7 @@ def ProcInstance.spelling (i : ProcInstance) : String :=
     lexical visibility of their source declarations. -/
 def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (checked : Checked)
     (entry : String) (otherRoots : List String) : Result Checked := do
-  let extras := otherRoots.filterMap fun n => (image.named.lookup ⟨n,[]⟩).map fun s => (⟨s,[]⟩ : ProcInstance)
+  let extras := otherRoots.filterMap fun n => (image.symbols.lookup ⟨n,[]⟩).map fun s => (⟨s,[]⟩ : ProcInstance)
   let reader := checked.instanceReader
   let used ← reader.instancesFrom (⟨entry,[]⟩ :: extras)
   let procs ← used.mapM (reader.procedure ·.name)
@@ -37,7 +37,7 @@ def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInsta
       let edit ← p.residentEdits.lookup inst.name
       -- The generated worker forwards its own type arguments to the callback.
       let callback ← (p.selectMethod {inst with name := edit.target}).toOption
-      let target ← named.lookup callback
+      let target ← image.symbols.lookup callback
       return (symbol, {edit with target})}
   -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
