@@ -198,10 +198,12 @@ obligations](../Vive/Core/Typing/Contracts.lean) and [fault dependencies](../Viv
 `contracts_terminate` covers rejection as well as success.
 
 The [plan solver](../Vive/Core/Preservation.lean) follows demanded inputs
-through calls and solves both exits together. Each dependency comes from a
-finite argument list. Requeuing removes a claim, and the worklist shrinks
-between removals. `CallFrame.infer_iff` says an input is preserved on an
-exit exactly when some closed plan justifies it. For each claim, the
+through calls and solves both exits together. As it discovers a formal, it
+records which callees receive it and which callers to revisit if a claim
+fails. Each dependency comes from a finite argument list. Requeuing removes
+a claim, and the worklist shrinks between removals. `CallFrame.infer_iff`
+says an input is preserved on an exit exactly when some closed plan
+justifies it. For each claim, the
 [control-flow traversal](../Vive/ControlFlow/Reachable.lean) can visit an
 instruction twice, once with the input held and once after a possible change.
 [`CallFrame.checks_iff`](../Vive/Core/CallFrame/Checks.lean) relates this
