@@ -502,8 +502,10 @@ families. For example, given `types Lane: *` and `codes LanePhase = Done`,
 `Phase::Done` selects `LanePhase::Done`. Selecting the same family by both
 names in one `codes:` list is a duplicate. The selected name applies to
 qualified members, name and mask queries, length expressions, patterns
-and static iteration within the procedure. Column schemas and literal
-array dimensions use the declared family name.
+and static iteration within the procedure. If a record and a code family
+both match a short name in a static loop, choose one explicitly or use
+its full name. Column schemas and literal array dimensions use the
+declared family name.
 
 A file may declare one `namespace types Lane`. Each subsequent `struct`,
 `record`, `variant`, `type`, `packed`, `resource`, `host` or `codes`
@@ -2141,8 +2143,8 @@ line. Element templates cannot nest. The expression supplies the entire
 list, one operand per row in selection order. Calls, constructors and
 tables apply their usual arity, type and loan rules. Each selected expression is evaluated in turn, and
 a refusal prevents later operands from running. An empty selection
-emits no operands. Braced binders in nested procedure selections
-shadow interpolation only through the closing delimiter.
+emits no operands. A nested selection's binders go out of scope at
+the closing delimiter.
 
 In a logical procedure body, `{(` begins a computed word. After static
 substitution the expression through the closing `}` must contain only
@@ -2172,13 +2174,18 @@ each selected member. The [field operations](../SYNTAX.md#visit-and-copy-record-
 use braced loop parameters to preserve names supplied by the caller.
 
 An inner static loop reads its selector in the enclosing scope.
-This also applies in declaration families, generated tables, code
-families and assembly fragments. In `static for {n} in ..{n}`,
+Its binders keep their names. Given `static n := 3`, the body of
+`static for n in ..n` receives 0, 1 and 2 in turn. This also applies
+in declaration families, generated tables, code families and assembly
+fragments. In `static for {n} in ..{n}`,
 the outer `{n}` supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. Dedenting restores the
 outer binding. A literal list can refer to outer parameters.
-A named static table resolves symbolic cells at each use. A forwarded
-list, grouped expression or projected path occupies one cell.
+A named static table resolves symbolic cells at each use. For a cell
+named `amount` inside `static amount := 3`, both a loop over the table
+and an inline operand selection receive 3. Outside that scope the same
+cell can refer to a runtime place named `amount`. A forwarded list,
+grouped expression or projected path occupies one cell.
 Code-family members keep their spelling even if an outer parameter
 has the same name.
 
@@ -2394,6 +2401,10 @@ no loan. A byte literal’s `.len` and `.stride` are constant in static
 expressions. For this marker, `static n := marker.len` binds 4 and
 `marker.stride` is 1. A call that uses `marker` as a view follows the
 ordinary rules for a literal argument.
+
+In a static expression, `Family.len` counts the members of a visible
+code family. The count is independent of their assigned integers.
+For `codes Level = First=8 Last=3`, `static n := Level.len` binds 2.
 
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
 

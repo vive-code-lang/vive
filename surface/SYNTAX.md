@@ -2053,8 +2053,8 @@ choose one with `types Lane: Packet` or use the full name.
 The same prefix selects code families in a logical body. With
 `codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
-If another opened prefix supplies `Phase`, select `types Lane: Phase`
-explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
+If two opened prefixes supply `Phase`, the diagnostic gives both names.
+Use `LanePhase` or select `types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
 ### Declare types under one public prefix
 
@@ -2251,10 +2251,14 @@ In `static for name backward in Utf8Splits`, the first copy binds
 `rsplit` and `1`. The table can come from an imported module.
 The names in its cells resolve where the loop uses them. Put each
 row on its own line or separate rows with commas.
+For a cell named `value`, an enclosing `static value := 3` supplies 3
+whether you visit the table in a block or use it for call arguments.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to
 `Wide`, then `static for width in sizes` visits the rows of `Wide`.
+An inner loop can reuse an outer name. After `static n := 3`,
+`static for n in ..n` binds 0, 1 and 2 in the loop. Afterward `n` is 3.
 You can use the same loops to generate procedures, assign codes
 and dispatch calls. [Worked example](../core/design/packages.md#share-a-private-helper-across-modules)
 
@@ -2291,7 +2295,8 @@ Use the result in names, loop limits and expressions.
 A quoted initializer names a byte literal without opening a loan.
 For example, after `static marker := "A\0é"`, `marker.len` is 4.
 Each use acts as if you wrote the literal there. Use `static n := marker.len`
-to make the byte count available as a static loop bound.
+to make the byte count available as a static loop bound. For a visible
+code family, `static n := Color.len` counts members in declaration order.
 
 ```vive
 fn dot_pairs x0 x1 x2 x3:word -> :word
