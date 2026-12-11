@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.WordPath
+import Vive.Core.IR.Program
 
 namespace Vive.Core.ByteScan
 
@@ -50,5 +50,16 @@ def testAt? (p : CheckedProc) (pc value : Nat) : Option (Test Arg × Nat × Nat)
   if left == .reg value then return (⟨cmp,right,true,true⟩,yes,no)
   if right == .reg value then return (⟨cmp,left,false,true⟩,yes,no)
   none
+
+/-- Orient a literal comparison so that the first successor is the
+    selected edge. The two successors must play distinct roles. -/
+def literalTest? (p : CheckedProc) (pc value : Nat) (select : Nat → Bool) :
+    Option (Test UInt64 × Nat × Nat) := do
+  let (test,yes,no) ← testAt? p pc value
+  let .lit key := test.bound | none
+  let onTrue := select yes
+  guard (onTrue != select no)
+  let (hit,miss) := if onTrue then (yes,no) else (no,yes)
+  return (⟨test.cmp,key,test.byteOnLeft,onTrue⟩,hit,miss)
 
 end Vive.Core.ByteScan
