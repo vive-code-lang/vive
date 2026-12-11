@@ -83,7 +83,7 @@ theorem consumes_expression (m) : Consumes (expression m) := by
 
 theorem consumes_statementFrom (tok) : Consumes (statementFrom tok) := by
   rw [statementFrom.eq_def]
-  simp only [Vive.Surface.Parser.matchArms,Vive.Surface.Parser.braces]
+  simp only [Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.matchArms,Vive.Surface.Parser.braces]
   split <;> consuming
 
 theorem consumes_statement : Consumes statement := by

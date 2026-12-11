@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import Vive.Surface.Lexer
 import Vive.Surface.Syntax.Lists
 
@@ -7,6 +8,20 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface
 
 open scoped Pass.Recursion
+
+/-- A plain replacement or a numeric update of a binding or single field. -/
+def Parser.assignmentOp (dotted : Bool) : Parse (Option Token) := do
+  if ← accept "=" then return none
+  let t ← peek
+  unless (IntegerOp.parse? t.text).isSome do
+    if dotted then parseError t "S_UNSUPPORTED" "dotted statement is outside field replacement"
+    else syntaxError t s!"expected =, found {t.text}"
+  discard take
+  expect "="
+  return some t
+
+@[inline] def Parser.updated (op : Option Token) (prior rhs : Expr) : Expr :=
+  op.elim rhs (fun t => .binary t prior rhs)
 
 def Parser.setMember (t : Token) : Parse Expr := do
   if t.text == "-" then
@@ -286,22 +301,27 @@ mutual
       if ← accept "." then
         let field ← identifier
         if (← peek).text == "." then parseError (← peek) "S_UNSUPPORTED" "field replacement accepts one declared field"
-        unless ← accept "=" do parseError (← peek) "S_UNSUPPORTED" "dotted statement is outside field replacement"
-        let e ← expression; expect ";"; return .assignField name field e
+        let op ← Parser.assignmentOp true
+        let e ← expression
+        expect ";"
+        return .assignField name field (Parser.updated op (.field (.name name) field) e)
       if (← peek).text == "(" then
         let names ← Parser.patternPayloads; expect ":="; let e ← expression; expect "else"
         return .patternBind name names e (← block)
       let ty ← if ← accept ":" then do
         let first ← peek; let annotation ← typeRef; pure <| some {first with text := annotation.spelling}
         else pure none
-      let binding ← accept ":="
-      unless binding do
-        if ty.isSome then syntaxError name "type annotation requires a binding"
-        expect "="
+      if ← accept ":=" then
+        let e ← expression
+        if ty.isNone then
+          if ← accept "else" then return .patternBind name #[] e (← block)
+        expect ";"
+        return .bind name ty e
+      if ty.isSome then syntaxError name "type annotation requires a binding"
+      let op ← Parser.assignmentOp false
       let e ← expression
-      if binding && ty.isNone then
-        if ← accept "else" then return .patternBind name #[] e (← block)
-      expect ";"; return if binding then .bind name ty e else .assign name e
+      expect ";"
+      return .assign name (Parser.updated op (.name name) e)
   partial_fixpoint
 end
 

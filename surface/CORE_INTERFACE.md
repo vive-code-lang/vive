@@ -36,6 +36,13 @@ Start with the caller. The source of its signature determines where to look when
 | A logical `fn` or a physical `proc` | A logical signature names arguments, modes, results and returned origins. A physical signature spells out the places live on each exit. Lowering resolves calls against the actual frame. | [Typed CPU programs](spec/SPEC.md#typed-cpu-programs) · [logical signatures](../core/Vive/Surface/Frame/Logical.lean) · [physical frames](spec/SPEC.md#physical-frame-procedures) |
 | A Surface body inside an existing Core `proc` | The Core header supplies the places. A value body `surface {` initializes a fresh word, and `surface -> place {` writes a retained word. Use `surface frame {` for explicit places and continuations. | [Value body adaptation](../core/Vive/Surface/Framed.lean) · [frame statements](../core/Vive/Surface/Frame/Statements.lean) · [worked frame](../core/tests/integration/source_forms/frame_places.vive) |
 
+For a call such as `first(data[lo..hi])`, the [value expression lowerer](../core/Vive/Surface/Lowering/Expressions.lean)
+evaluates the endpoints in order. Both ordinary and provider calls
+[check the window](../core/Vive/Surface/Lowering/Views.lean) before evaluating
+the next argument. The checks establish `lo ≤ hi ≤ data.len` in the parent’s
+units. To trace a scalar result, follow the [arithmetic operations](../core/Vive/Surface/Lowering/Arithmetic.lean)
+and [numeric domain checks](../core/Vive/Surface/Lowering/Numeric.lean).
+
 The file and package loaders pass declarations in memory with their source locations. To inspect a standalone translation as text, use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
 
 ## Follow a call across both languages

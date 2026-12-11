@@ -38,6 +38,9 @@ inductive Kind where
   | word | boolean | bytes | mutableBytes | words | composite | place
   deriving BEq, Inhabited, Repr
 
+/-- Copyable Surface values are transported in one or more word slots. -/
+def Kind.isWordValue (k : Kind) := k matches .word | .boolean | .composite
+
 structure Binding where
   name : String
   kind : Kind

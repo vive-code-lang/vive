@@ -58,11 +58,12 @@ theorem unchanged (clear : changesExtent fn w body = false) : Fixed fn w body :=
 /-- The last bound still names the binding that converted the
     original mutable root’s length to a declared numeric domain. -/
 def Sized (types : TypeEnv) (fn : CheckedFunction) (setup : Array Stmt) (p : Partition) :=
-  ∃ bind_ ann convert root member ty,
-    Stmt.bind bind_ ann (.call convert #[.field (.name root) member]) ∈ setup ∧
+  ∃ bind_ ann value root member ty,
+    Stmt.bind bind_ ann value ∈ setup ∧
+    (value = .field (.name root) member ∨ ∃ convert, value = .call convert #[.field (.name root) member]) ∧
     origin fn p.extent = some bind_.toSite.key ∧ member.text = "len" ∧
     ParentRoot fn root ∧ origin fn root = origin fn p.root ∧
-    (fn.exprs[convert.toSite.key]?).bind (·.call) = some (.convert ty) ∧ (types.domain ty).isSome ∧
+    (fn.exprs[value.site.key]?).bind (·.call) = some (.convert ty) ∧ (types.domain ty).isSome ∧
     Fixed fn bind_ setup
 
 private def declaration (k : Nat × Nat) : Stmt → Option (Token × Expr)
@@ -79,19 +80,25 @@ private theorem declares {setup : Array Stmt}
   split at one <;> cases one
   exact ⟨_,present,by simpa using ‹(_ == k) = true›⟩
 
+private theorem input_form (hit : extentInput? value = some arg) :
+    value = arg ∨ ∃ convert, value = .call convert #[arg] := by
+  unfold extentInput? at hit
+  split at hit
+  · rename_i convert args
+    exact .inr ⟨convert, by rw [(single_iff ..).mp hit]⟩
+  · exact .inl (Option.some.inj hit)
+
 theorem sized (ok : checkExtent types fn setup p = .ok ()) : Sized types fn setup p := by
   unfold checkExtent at ok
   repeat' first
     | (cases ok; done)
     | split at ok
     | simp only [pure_bind] at ok
-  rename_i _ k src _ witness hit _ convert args call _ root field one _ ty cast typed length
+  rename_i _ k src _ witness hit _ root field one length _ ty cast typed
   obtain ⟨name,value⟩ := witness
   obtain ⟨ann,mem,id⟩ := declares hit
-  change value = .call convert args at call
-  rw [call,(single_iff ..).mp one] at mem
   simp only [Bool.and_eq_true,beq_iff_eq,Bool.not_eq_true'] at typed length
-  exact ⟨name,ann,convert,root,field,ty,mem,id ▸ src,length.1.1,
+  exact ⟨name,ann,value,root,field,ty,mem,input_form one,id ▸ src,length.1.1,
     incoming_iff.mp length.1.2,length.2,cast,typed.1,unchanged typed.2⟩
 
 end ViveProofs.Scheduling.Scope.Windows
