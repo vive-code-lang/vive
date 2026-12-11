@@ -170,6 +170,71 @@ theorem takeNamed_order {live after : Live} {ls e p q}
     exact consume_order done
   · cases ok
 
+private theorem eq_named {id : DutyId} {key : Nat × Nat}
+    (same : id == .inl key) : id = .inl key := by
+  cases id with
+  | inl k =>
+    change (k == key) = true at same
+    rw [eq_of_beq same]
+  | inr _ => contradiction
+
+private theorem one_owed (xs : List Duty) (n : xs.countP (!·.retained) = 1) :
+    ∃ left d right, xs = left ++ d :: right ∧ xs.filter Duty.retained = left ++ right ∧
+      left.all Duty.retained ∧ d.retained = false := by
+  induction xs with
+  | nil => contradiction
+  | cons d xs ih =>
+    cases kept : d.retained
+    · simp [List.countP_cons,kept] at n
+      have all : xs.filter Duty.retained = xs :=
+        List.filter_eq_self.mpr n
+      exact ⟨[],d,xs,by simp [kept,all]⟩
+    · simp [List.countP_cons,kept] at n
+      obtain ⟨left,v,right,eq,rest,all,mode⟩ := ih n
+      exact ⟨d :: left,v,right,by simp [eq],by simp [kept,rest],by simp [kept,all],mode⟩
+
+/-- A successful move from a named binding removes exactly its
+    innermost owed duty. All earlier duties are borrowed. -/
+theorem takeNamed_exact {ls e p q} {stack : List Duty} {after : Live}
+    (ok : (takeNamed c ls (Live.ofStack c.types stack) e).run p = .ok (after,q)) :
+    ∃ t v left d right, e = .name t ∧ localAt? c ls t = some v ∧
+      d.identity = .inl v.token.toSite.key ∧ left.all Duty.retained ∧ d.retained = false ∧
+      stack = left ++ d :: right ∧ after.stack = left ++ right := by
+  unfold takeNamed at ok
+  split at ok
+  · rename_i t
+    rw [StateT.run_bind] at ok
+    obtain ⟨⟨d,plan⟩,found,done⟩ := Core.Result.bind_ok ok
+    change (do
+      let some duty := (localAt? c ls t).bind (fun v => (Live.ofStack c.types stack).named? v.token.toSite.key)
+        | problem c t.toSite _
+      return duty : CheckM Duty).run p = .ok (d,plan) at found
+    cases selected : localAt? c ls t with
+    | none => simp [selected] at found; cases found
+    | some v =>
+      rw [selected,Option.some_bind,Live.named?_eq] at found
+      split at found
+      · rename_i duty lookup
+        cases found
+        have same := List.find?_some lookup
+        let take := fun id : DutyId => if id == d.identity then some t.toSite else none
+        obtain ⟨front,rest,start,finish,size,chosen⟩ :=
+          consume_prefix c take none _ _ 1 _ _ done
+        rw [stack_ofStack] at start size
+        have count : 0 < stack.countP (fun x => (take x.identity).isSome) := by
+          apply List.countP_pos_iff.mpr
+          refine ⟨d,List.mem_of_find?_eq_some lookup,?_⟩
+          have hit : (d.identity == d.identity) = true := by simpa only [eq_named same] using same
+          simp [take,hit]
+        rw [Nat.min_eq_left count] at size
+        obtain ⟨left,moved,right,split,kept,borrows,owned⟩ := one_owed front size
+        have key := (chosen moved (by simp [split])).1
+        simp [take,owned,eq_named same] at key
+        exact ⟨t,v,left,moved,right ++ rest,rfl,selected,eq_named key,borrows,owned,
+          by simp [start,split],by simp [finish,kept]⟩
+      · cases found
+  · cases ok
+
 private theorem retained_of_same {xs ys : List Duty}
     (same : sameState xs ys) (borrowed : ys.all Duty.retained) : xs.all Duty.retained := by
   induction xs generalizing ys with
