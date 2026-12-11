@@ -2195,8 +2195,11 @@ Each copy is checked against the actual field type.
 
 For numbered names, `static for i in ..4` binds `i` to 0, 1, 2 and
 3. Write `w{i}` to select `w0` through `w3` in order. Use `1..4`
-to start at `w1`. The upper bound is always exclusive. For the next
-word in a ring, use `w{(i + 1) % 4}`. Without a name, `{(4 * i)}`
+to start at `w1`. The upper bound is always exclusive. Use a property
+or put a calculation in parentheses at either end, as in
+`static for i in 1..Color.len` or `static for j in ..(width / 2)`.
+For the next word in a ring, use `w{(i + 1) % 4}`.
+Without a name, `{(4 * i)}`
 supplies a constant byte offset. Start the calculation with `{(` and
 use literals, static bindings or a selected code family’s length.
 The [SHA-2 schedule](../core/std/sha2_rounds.vive)
@@ -2316,6 +2319,8 @@ The names in its cells resolve where the loop uses them. Put each
 row on its own line or separate rows with commas.
 For a cell named `value`, an enclosing `static value := 3` supplies 3
 whether you visit the table in a block or use it for call arguments.
+If a fragment takes `value` as a parameter, the same cell uses
+the argument supplied to that invocation.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to
@@ -2393,6 +2398,7 @@ its `.mask` or its unsigned columns. The compiler resolves these
 names before evaluating the expression. To use the spelling of a
 member in a template, write `static let op = nameof(Op, tag)`. If
 the tag belongs to `Op::Copy`, then `{op}` expands to `Copy`.
+A number bound to `len` leaves the property in `Opcode.len` unchanged.
 
 Test several values with `static if tag in Op::[Copy Add]`. The same
 condition accepts a whole family (`tag in Op::*`), a literal set or an

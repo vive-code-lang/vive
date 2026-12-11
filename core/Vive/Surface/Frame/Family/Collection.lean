@@ -8,11 +8,13 @@ import Vive.Analysis.ResultOrder
     through its direct imports. A definition retains its source
     body and the arithmetic mode in effect at its header. -/
 namespace Vive.Surface.Frame
-/-- A named selection ends with `in` and an identifier. A literal table ends in
-    a closing bracket or opens a multiline list. Ignore trailing trivia. -/
-def StaticBlock.byName (line : String) : Bool :=
+/-- Named selectors and computed ranges consult the declarations at
+    their use site. Literal tables may span several unindented rows. -/
+def StaticBlock.needsScope (line : String) : Bool :=
   match lexFrame "" line 1 with
-  | .ok ts => ts[ts.size-3]?.any (·.text == "in") && ts[ts.size-2]?.any (Identifier.valid ·.text)
+  | .ok ts =>
+    (ts[ts.size-3]?.any (·.text == "in") && ts[ts.size-2]?.any (Identifier.valid ·.text)) ||
+      (ts.findIdx? (·.text == "in")).any (fun i => Family.Range.computed ts (i+1))
   | .error _ => false
 
 namespace FragmentLocals
@@ -131,7 +133,7 @@ def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s :
   if hidden.contains (s.pos+1) then return {s with pos:=s.pos+1}
   let row := lines[s.pos]!.toSubstring
   -- Skip explicit tables, which can span several unindented header rows.
-  if FamilyDirective.selection row && !StaticBlock.byName lines[s.pos]! then
+  if FamilyDirective.selection row && !StaticBlock.needsScope lines[s.pos]! then
     let block ← StaticBlock.read path lines s.pos
     return {s with pos := block.body.stop}
   if FamilyDirective.defines row then

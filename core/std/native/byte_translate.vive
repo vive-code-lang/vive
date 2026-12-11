@@ -55,8 +55,7 @@ asm fragment Translate grid count n load key store value
   static if grid
     operand scratch rows src dst
   instructions .. low high:%zmm[4..6] first second third fourth bit6 bit7:%zmm[8..14]
-    static banks := if n == 4 then 0 else 4 * n
-    static for i in ..banks
+    static for i in ..(if n == 4 then 0 else 4 * n)
       vmovdqu64 64*{i}(%[table]), %zmm{i}
     static if n == 2
       mov $64, %eax
