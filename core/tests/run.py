@@ -86,6 +86,7 @@ CORRESPONDENCE = [
 ]
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
+INTEGERS = INTEGRATION / 'integers/check.py'
 OBJECT_VIEWS = INTEGRATION / 'object_views/check.py'
 FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
@@ -142,7 +143,10 @@ SUITES = {
         python('typed_modules/check.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore'),
         python('typed_modules/packages.py', 'vive', 'packageCore'),
         python('callable/check.py', 'vive', 'nativeC'), python('callable/packages.py', 'packageCore'),
-        python('integers/check.py', 'vive', 'nativeC', 'viveCoverage'),
+        python('integers/admission.py', 'vive', replay=INTEGERS),
+        python('integers/scalars.py', 'nativeC', REFERENCE_CASES, replay=INTEGERS),
+        python('integers/storage.py', 'nativeC', replay=INTEGERS),
+        python('integers/proofs.py', 'vive', 'viveCoverage', replay=INTEGERS),
         python('objects/check.py', 'vive', 'nativeC'),
         python('object_views/admission.py', 'vive', replay=OBJECT_VIEWS),
         python('object_views/execution.py', 'nativeC', 'vive', REFERENCE_CASES, replay=OBJECT_VIEWS),
@@ -217,6 +221,11 @@ def select(names, tests, match):
     return checks
 
 
+def use_built_reader(targets, env):
+    if REFERENCE_CASES in targets:
+        env.setdefault('VIVE_TEST_REFERENCE_CASES', str(CORE / '.lake/build/bin' / REFERENCE_CASES))
+
+
 def run_client(check):
     start = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='vive-check-') as scratch:
@@ -256,8 +265,7 @@ def main():
     if code:
         return code
     print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
-    if REFERENCE_CASES in targets:
-        os.environ['VIVE_TEST_REFERENCE_CASES'] = str(CORE / '.lake/build/bin' / REFERENCE_CASES)
+    use_built_reader(targets, os.environ)
     # Resolve the host compiler before lake env prepends its own toolchain.
     cc = os.environ.get('CC', 'cc')
     os.environ['CC'] = shutil.which(cc) or cc

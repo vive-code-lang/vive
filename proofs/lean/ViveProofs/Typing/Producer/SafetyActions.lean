@@ -26,22 +26,17 @@ theorem mapped_fault (m : ReadMap) (ins : Instr) (no : keyOperand? ins = none) (
   case call => simp [ReadMap.instruction,Allocation.map_call,Instr.faultArgsWith]
   all_goals rename_i x; cases x <;> rfl
 
-private theorem read_type {g : Env} (m : ReadMap) (typed : m.Typed g.slots) (i) : g.ty (m.slot i) = g.ty i := by
-  have ok := typed.places i
-  unfold Slot.typeAt? at ok
-  unfold Env.ty Env.slot
-  cases a : g.slots[m.slot i]? <;> cases b : g.slots[i]? <;> simp_all
-
 theorem remapped (m : ReadMap) (typed : m.Typed g.slots) (plain : keyOperand? (.step op y no) = none) :
     usedBy g (m.operation op) = usedBy g op := by
+  have sameType := Vive.Core.Typing.Allocation.view (g:=g) typed.places
   cases op <;> first | contradiction | rfl | skip
   case equalViews dst a b =>
     change usedBy g (.equalViews dst (m.slot a) (m.slot b)) = _
-    simp only [usedBy,read_type m typed]
+    simp only [usedBy,sameType]
   all_goals rename_i inner; cases inner <;> try rfl
   rename_i dst elem count
   change [(Duty.copy,g.ty (m.slot elem))] = [(.copy,g.ty elem)]
-  rw [read_type m typed]
+  rw [sameType]
 
 private theorem callee (src : Matches g s) (used : (g.findProc? name).isSome) :
     (s.findProc? name).map CheckedProc.decl = (g.findProc? name).map CheckedProc.decl := by

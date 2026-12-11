@@ -10,8 +10,6 @@ namespace Vive.Core.Check.Flow
 
 open Typing (operands restoresOctets)
 
-def inspectedRole (r : IR.Role) := r matches .read | .update | .address | .actual
-
 private theorem input (op : Op) : ∀ pair ∈ (operands op).1, inspectedRole pair.1 → pair.2 ∈ inspectionInputs op := by
   apply Operation.foldOperands_rel op
     (fun (ps : List (IR.Role × Nat) × List Nat) (xs : List Nat) => ∀ pair ∈ ps.1, inspectedRole pair.1 → pair.2 ∈ xs)

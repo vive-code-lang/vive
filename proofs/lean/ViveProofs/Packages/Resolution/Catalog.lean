@@ -95,19 +95,6 @@ private theorem joined [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β] {old adde
         · simp [List.lookup_cons,eq,beq_eq_false_iff_ne.mpr eq]
   · constructor <;> simp
 
-theorem change_key (raw : MethodTable) (name key : String) (row : ProcedureBindings) :
-    ((key,row)::raw.filter (·.1 != key)).lookup name = if name = key then some row else raw.lookup name := by
-  by_cases eq : name = key
-  · simp [eq]
-  simp only [List.lookup_cons,beq_eq_false_iff_ne.mpr eq,if_neg eq]
-  induction raw with
-  | nil => rfl
-  | cons p ps ih =>
-    obtain ⟨x,r⟩ := p
-    by_cases e : x = key
-    · simp [e,List.lookup_cons,beq_eq_false_iff_ne.mpr eq,ih]
-    · simp [e,List.lookup_cons,ih]
-
 private theorem issued (xs : MethodTable) (n key : String) (row : ProcedureBindings) :
     Published (xs++[(key,row)]) n item ↔ Published xs n item ∨ n = key ∧ Offered row item := by
   simp [Published,or_and_right,exists_or,and_assoc,exists_and_left]
@@ -126,11 +113,11 @@ private theorem insert (h : Catalog raw table) (key : String) (row : ProcedureBi
   intro old new
   have access (n) : get ((key,new) :: table.filter (·.1 != key)) n = if n = key then new else get table n := by
     unfold get
-    rw [change_key]
+    rw [MethodTable.lookup_replace]
     split <;> rfl
   constructor
   · intro n
-    rw [change_key,List.lookup_append]
+    rw [MethodTable.lookup_replace,List.lookup_append]
     have def_ := h.default_ n
     by_cases eq : n = key
     · subst n
@@ -177,14 +164,15 @@ def submitted (units : Images) : MethodTable := units.flatMap (·.methods)
 theorem merged (ran : mergeMethods units = .ok methods) : Catalog (submitted units) methods := by
   obtain ⟨_,loop,done⟩ := Result.bind_ok ran
   cases done
-  refine ProcedureScope.scan_prefix (prior := []) (fun prior t => Catalog (submitted prior) t) ?_ empty loop
+  refine ProcedureScope.scan_prefix (prior := []) (state := Methods.Rows.of [])
+    (fun prior t => Catalog (submitted prior) t.table) ?_ empty loop
   intro prior u before out h step
   obtain ⟨_,inner,step⟩ := Result.bind_ok step
   cases step
   refine ⟨_,rfl,?_⟩
   have append : submitted (prior ++ [u]) = submitted prior ++ u.methods := by simp [submitted]
   simp only [append]
-  refine ProcedureScope.scan_prefix Catalog ?_ h inner
+  refine ProcedureScope.scan_prefix (fun rows t => Catalog rows t.table) ?_ h inner
   intro rows pair t next old run
   obtain ⟨n,r⟩ := pair
   dsimp only at run
@@ -197,9 +185,10 @@ theorem merged (ran : mergeMethods units = .ok methods) : Catalog (submitted uni
   cases run
   refine ⟨_,rfl,insert old _ _ ?_ ?_ ?_ ?_⟩
   · exact eq_of_beq agreed
-  · cases e : t.lookup n <;> simp only [get,e,Option.getD_none,Option.getD_some] at ts ⊢ <;> exact joined ts
-  · cases e : t.lookup n <;> simp only [get,e,Option.getD_none,Option.getD_some] at rs ⊢ <;> exact joined rs
-  · cases e : t.lookup n <;> simp only [get,e,Option.getD_none,Option.getD_some] at fs ⊢ <;> exact joined fs
+  all_goals
+    cases e : t.table.lookup n <;>
+      simp only [Methods.Rows.lookup,get,e,Option.getD_none,Option.getD_some] at ts rs fs ⊢ <;>
+      first | exact joined ts | exact joined rs | exact joined fs
 
 theorem Catalog.before {table : MethodTable} (distinct : table.Unique) :
     Published table n b ↔ Offered (get table n) b := by

@@ -20,6 +20,8 @@ structure Boundary (s : Cursor) : Prop where
   question : (token s).text ≠ "?"
   infix_ : Infix.rank s = 0
 
+-- Keep digit decoding abstract when deriving the recursive literal rule.
+attribute [local irreducible] Integer in
 inductive Literal : Cursor → Expr → Cursor → Prop
   | number (raw : keyword s ∉ headWords) (digit : (token s).text.front.isDigit)
       (value : Integer (token s).text n) (whole : ¬(token s).isDecimal) (stop : Boundary (advance s)) :

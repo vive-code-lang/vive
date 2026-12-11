@@ -33,12 +33,6 @@ theorem hostName (ok : checkRecord p find r = .ok ()) (flag : r.isHostView) : r.
   have h := reject (r.isHostView && !r.params.isEmpty) attrs
   simpa [flag] using h
 
-private theorem perm (ok : checkRecords p = .ok rs) : rs.Perm p.records := by
-  unfold checkRecords at ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,sorted⟩ := bind_ok ok
-  exact Vive.Core.Check.orderRecords_perm sorted
-
 private theorem inspect {step : Record → α → Result (ForInStep α)}
     (next : ∀ r s u, step r s = .ok u → (Allocator r.allocator ∧ Disposer r.disposer) ∧ ∃ t, u = .yield t)
     (ok : forIn (rs : List Record) init step = .ok out) : ∀ r ∈ rs, Allocator r.allocator ∧ Disposer r.disposer := by
@@ -64,7 +58,7 @@ theorem providers (ok : checkDeclarations p locals mode = .ok rs) (member : r �
   unfold checkDeclarations at ok
   obtain ⟨sorted,sort,ok⟩ := bind_ok ok
   obtain ⟨_,scan,_⟩ := bind_ok ok
-  apply inspect (ok := scan) ?_ r ((perm sort).symm.subset member)
+  apply inspect (ok := scan) ?_ r ((Vive.Core.Check.checkRecords_perm sort).symm.subset member)
   intro s acc u h
   dsimp only at h
   constructor

@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! A tile's stop is clipped against the remaining dimension.
     Coordinates in a tile run in increasing order. -/

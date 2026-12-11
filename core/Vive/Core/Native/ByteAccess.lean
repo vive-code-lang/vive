@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Edges
 import Vive.Core.CByteIO
-import Vive.Core.Optimize.BitDemand
+import Vive.Core.IR.Word
+import Vive.Core.Optimize.BitDemand.Plan
 
 namespace Vive.Core.Native
 
@@ -32,7 +33,7 @@ namespace ByteAccess
 /-- The original operand retains its literal range proof. Counted lowering can
     supply a strength-reduced spelling for the same checked index. -/
 structure Index where
-  original : Arg
+  original : IR.Arg
   expression : String
   bounds : AccessBounds
 

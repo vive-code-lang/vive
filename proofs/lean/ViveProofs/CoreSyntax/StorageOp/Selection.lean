@@ -25,6 +25,12 @@ theorem First.member (h : First xs key name value) : value ∈ xs := by
 def FieldsNamed (rs : List Record) :=
   ∀ r ∈ rs, r.cases = [] → ∀ f ∈ r.fields, Header.Name f.name
 
+structure NominalNames (rs : List Record) : Prop where
+  fields : FieldsNamed rs
+  name : ∀ r ∈ rs, Header.Name r.name
+  cases : ∀ r ∈ rs, ∀ arm ∈ r.cases, Header.Name arm.1
+  host : ∀ r ∈ rs, r.isHostView → r.cases = []
+
 private theorem contains {xs : List α} {k : Nat} (h : (v,i) ∈ xs.zipIdx k) : v ∈ xs := by
   induction xs generalizing k with
   | nil => simp at h

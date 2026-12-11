@@ -1,12 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Lookup.Image
 import ViveProofs.Codes.Membership
+import ViveProofs.Text.UTF8
 
 namespace ViveProofs.Codes.Lookup
 
 open Vive.Surface.Frame (CodeGroup)
 
 def bytes (name : String) := name.toUTF8.data.toList
+
+theorem bytes_inj {x y : String} (same : bytes x = bytes y) : x = y := by
+  have array : x.toUTF8.data = y.toUTF8.data := Array.toList_inj.mp same
+  have full : x.toUTF8 = y.toUTF8 := congrArg ByteArray.mk array
+  simpa using congrArg String.fromUTF8? full
 
 /-- Select the lookup key of a member by name and tag. -/
 abbrev Keys := String → Nat → Option (List UInt8)

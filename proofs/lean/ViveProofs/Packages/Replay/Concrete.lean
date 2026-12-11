@@ -46,8 +46,8 @@ theorem marked {named : Names} (within : Within (named.map Prod.fst) reads) : ma
 
 theorem names {named : Names} (cover : Instances.Covers p roots (named.map Prod.fst)) (within : Within (named.map Prod.fst) reads) (nameAt : Nat → String)
     (key : Keys.Kind → Ty → String) :
-    named.mapM (fun (i,s) => KeyLower.clone p named nameAt i s key) =
-      named.mapM (fun (i,s) => KeyLower.clone q named nameAt i s key) := by
+    named.mapM (fun (i,s) => KeyLower.clone (.build p named key) nameAt i s) =
+      named.mapM (fun (i,s) => KeyLower.clone (.build q named key) nameAt i s) := by
   apply mapM_same
   rintro ⟨i,s⟩ member
   exact h.clone cover within (List.mem_map.mpr ⟨(i,s),member,rfl⟩)

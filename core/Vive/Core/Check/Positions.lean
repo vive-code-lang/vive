@@ -24,12 +24,30 @@ theorem Check.readOpening_source (ok : readOpening d s i = .ok u) : requireState
 def Check.newValue (d : Proc) (slot : Nat → Slot) (s : Live) (i : Nat) : Result Unit := do
   unless (slot i).canForget do requireState d s i false
 
+namespace Check.TransferScope
+
+/-- Resolve lenders and projections through one name table. Procedures
+    with no declared origins never build the table. -/
+abbrev resolveLoan (c : TransferScope) := declaredLoan c.decl
+
+private def indexedLoan (c : TransferScope) (ns : LoanOrigin String) :
+    Result (LoanOrigin Nat (Option Nat)) :=
+  ns.mapM (fun name => requireSlot name c.names.get.val[name]?) (fun _ => none)
+
+@[csimp] private theorem resolveLoan_eq : resolveLoan = indexedLoan := by
+  funext c ns
+  have same : (fun name => requireSlot name c.names.get.val[name]?) = slotIndex c.decl := by
+    funext name
+    rw [c.names.get.property,SlotNames.index_eq]
+  simp only [indexedLoan,same,resolveLoan,declaredLoan]
+
+end Check.TransferScope
+
 def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field : Option Nat := none)
     (otherSources : List Nat := []) : Result SlotState := do
-  let d := scope.decl
-  let slot := slotAt d dst
+  let slot := scope.slot dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
-  let origins ← declaredLoan d declared
+  let origins ← scope.resolveLoan declared
   let homes := WindowHomes.ofSlots scope.slot scope.program.records
   unless (src :: otherSources).all (homes.accepts slot.ty.isWindow s origins.roots) do
     throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" declared.roots}'"
@@ -115,7 +133,7 @@ def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (f
   let p := scope.program
   let d := scope.decl
   if let some named := (slot src).origins then
-    let origins ← declaredLoan d named
+    let origins ← scope.resolveLoan named
     let parent := origins.first
     if let .product _ second := origins then
       ScopedRecords.checkPair s[src]! parent second
@@ -142,7 +160,7 @@ def Check.actualRoots (d : Proc) (args : List Nat) (ns : LoanOrigin String) :
   if (formal.ty.scopedRoots? scope.program.records).isNone then
     return ← borrowState scope s actual parent (otherSources := origins.roots.tail)
   let some actualRoots := (scope.slot actual).origins | throw "scoped actual must name its view"
-  let actualOrigins ← declaredLoan scope.decl actualRoots
+  let actualOrigins ← scope.resolveLoan actualRoots
   if actualOrigins != origins then
     throw (if origins matches .product .. then "paired position belongs to a different ordered pair of views"
            else "scoped record belongs to a different view")

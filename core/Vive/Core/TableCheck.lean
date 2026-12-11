@@ -1,5 +1,5 @@
 import Vive.Core.TypeLayout
-import Vive.Core.Instantiation
+import Vive.Core.Instantiation.Reader
 import Vive.Core.Parallel.Site
 
 namespace Vive.Core

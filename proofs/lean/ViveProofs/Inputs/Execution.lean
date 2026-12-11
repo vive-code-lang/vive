@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Inputs.Flow
 import Vive.Core.ScalarForwarding
 import Vive.Core.ByteInputsProof
@@ -12,10 +13,8 @@ open Vive.Core Reference
 
 theorem Kind.primitive {k : Kind} (permit : k.permits p i (.step op y n)) (run : runOp policy s m op = .ok out) :
     out.slots[i]? = s[i]? := by
-  by_cases call_ : ∃ name ts args ws, op = .call name ts args ws
-  · obtain ⟨_,_,_,_,rfl⟩ := call_
-    contradiction
-  have non : ∀ name ts args ws, op ≠ .call name ts args ws := fun _ _ _ _ e => call_ ⟨_,_,_,_,e⟩
+  rcases Machine.call_or_primitive op with ⟨_,_,_,_,rfl⟩ | non
+  · contradiction
   cases k
   · rw [Kind.permits.eq_2 _ _ _ _ _ non] at permit
     exact Range.preservesSlot_sound run permit

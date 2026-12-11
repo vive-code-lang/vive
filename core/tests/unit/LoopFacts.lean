@@ -66,6 +66,15 @@ private def joinedOK : Bool := Id.run do
   let f := (Definitions.build p (.standalone p)).facts r guards.toList
   return guards == #[(2,0)] && f.guards == guards.toList && f.trip.any (·.step == 1)
 
+-- A comparison already resolved on the ordinary path needs no entry
+-- guard. Taking its second edge removes the byte read from the loop.
+#guard Id.run do
+  let p := joined 2
+  let info := discover p
+  let decisions := (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p #[none,none,some 1])).run' {}
+  let f := (Definitions.build p (.standalone p) info decisions).facts info.regions[0]!
+  return f.guards.isEmpty && f.trip.any (·.step == 1) && f.accesses.isEmpty
+
 -- The comparison sees the already decremented counter. One lap is mandatory.
 private def descending : CheckedProc := check #[
   .step (.byteLoad 5 4 (.reg 0) .u16le) 1 4, step 1 (.bin .sub 0 (.reg 0) (.lit 2)),

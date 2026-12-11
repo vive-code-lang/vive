@@ -31,7 +31,7 @@ inductive Binders (role : ModuleRole) (s : Cursor) : Array Token → Cursor → 
       Binders role s #[n] (advance u)
 
 def CanInfer (public_ : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl) :=
-  public_ = false ∧ role ≠ .interface ∧ bs = #[] ∧ ∀ p ∈ ps, p.mode = .value
+  public_ = false ∧ role ≠ .interface ∧ bs = #[] ∧ ∀ p ∈ ps, p.mode = .value ∨ p.type ≠ none
 
 inductive ResultContract (pub : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl)
     (s : Cursor) : Option TypeRef → Cursor → Prop
@@ -71,7 +71,8 @@ theorem binders_iff : Reads (typeParameters role) s bs t ↔ Binders role s bs t
     | single op src name cl => exact .inr ⟨op,src,_,_,name,cl,rfl,rfl⟩
 
 theorem result_iff : Reads (resultContract pub role bs ps) s res t ↔ ResultContract pub role bs ps s res t := by
-  simp [resultContract,Vive.Surface.Parser.opensBody,typeRef_iff,reads_ite,-Array.all_eq_true,Array.all_eq_true_iff_forall_mem,and_assoc,exists_and_left]
+  simp [resultContract,ParamDecl.permitsInferredReturn,Option.isSome_iff_ne_none,Vive.Surface.Parser.opensBody,
+    typeRef_iff,reads_ite,-Array.all_eq_true,Array.all_eq_true_iff_forall_mem,and_assoc,exists_and_left]
   constructor
   · rintro (⟨_,priv,src,empty,values,start,rfl,rfl⟩ | ⟨arrow,ty,ct,rfl⟩)
     · exact .inferred ⟨priv,src,empty,values⟩ start

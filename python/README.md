@@ -141,11 +141,15 @@ default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-on
 Use the dotted name for a [value module](../surface/std/README.md).
 `vive signature std.search --entry lower` shows a `Words` input,
 a `Value` key and an `Index` result. The Core query
-`vive signature std/search.vive --entry lower_bound` shows a `span`
+`vive signature std/search --entry lower_bound` shows a `span`
 and its physical exits. Both queries first look for `std/search.vive`
 in the working directory. Use the same spelling with `check`, `run`
 and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
 returns `{"status":"ok","result":1}` with the bundled library.
+
+In a [package Surface unit](../core/design/packages.md#select-standard-value-modules),
+select `"std.search"` in `std.modules` and keep `import std.search;`.
+The wheel supplies the value module and its checked provider.
 
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`

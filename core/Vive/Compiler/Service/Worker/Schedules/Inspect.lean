@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Service.Body.Scheduling.Starting.Execution
 import Vive.Compiler.Service.Worker.Schedules.Options
 
 /-!
@@ -16,6 +17,15 @@ open Runtime.Service (RunOptions)
 
 def Inspected (defs : Definitions) (main : C.Service.Wrapper) (want : Goal) :=
   ∀ cfg, ∃ k, Examined defs cfg main want k .effect .either
+
+open C.Service.Body.Scheduling in
+theorem Inspected.reached (h : Inspected defs main goal)
+    (run : Starting.run defs cfg main pick n = some s) : goal.always s := by
+  obtain ⟨_,ok⟩ := h cfg
+  obtain ⟨_,got,seen⟩ := ok.throughout (packed ∘ pick) n
+  rw [←Starting.encoded] at run
+  cases Option.some.inj (got.symm.trans run)
+  exact seen.invariant
 
 private def probes (defs : Definitions) (main : C.Service.Wrapper) (goal : Goal) (fuel : Nat) :
     Launch.Profiles {} (fun cfg => examine defs cfg main goal fuel .effect .either) [] :=

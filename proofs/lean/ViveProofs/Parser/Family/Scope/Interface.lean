@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module.Index
 import ViveProofs.Parser.Family.Scope.Resolution
 
 /-! The provider prepass and the frame interface apply the same

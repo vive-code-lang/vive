@@ -135,7 +135,7 @@ def Files.bindFileNames (files : Files) : Except String Files := do
         let site := s!"{file}:{decl.line}"
         if names.imports.contains alias then throw s!"{site}: duplicate import qualifier '{alias}'"
         let some provider := providers[dep]? | throw s!"{site}: named import requires a Surface module"
-        if !decl.name.endsWith ".vive" && provider.name != decl.name then
+        if !FileImport.isPath decl.name && provider.name != decl.name then
           throw s!"{site}: expected module '{decl.name}'"
         names := names.includeAs provider.exports (alias ++ ".")
         let path := relativeImport dep ((System.FilePath.mk file).parent.getD ".")

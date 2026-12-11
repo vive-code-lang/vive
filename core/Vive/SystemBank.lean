@@ -1,4 +1,3 @@
-import Std
 import Vive.System.Row
 
 /-! A bank follows its payload through moves. Its allocation identities are

@@ -84,20 +84,30 @@ def Names.resolve (ctx : Names) (t : Token) : Result Token := do
 private def Names.scopedName (ctx : Names) (parameters : Array Token) (t : Token) : Result Token :=
   if parameters.any (·.text == t.text) then pure t else ctx.resolve t
 
+/-- A self-qualified type can be local. An explicit alias still takes
+    precedence, and external types use the shared public registry. -/
+private def Names.typeToken (ctx : Names) (parameters : Array Token) (mode : ParamMode) (t : Token) :
+    Result Token := do
+  -- Canonicalizing bool to Bool here would capture it under [Bool].
+  if !parameters.isEmpty && (parameters.any (·.text == t.text) || ctx.owner.builtin t.text) then return t
+  if let some (q,name) := qualified t.text then
+    if q == ctx.owner.name && !ctx.owner.imports.contains q then
+      if let some d := ctx.owner.types[name]? then
+        return {t with text := memberName ctx.owner.package ctx.owner.name d.name.text}
+  match ctx.scope.namedToken ctx.owner mode t with
+  | .ok resolved => return resolved
+  | .error reason => failAt ctx.file t.toSite "S_TYPE" reason
+
 def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
-    (mode := ParamMode.value) : Result TypeRef := do
-  if parameters.isEmpty then return ← ctx.scope.resolveRef ctx.owner ref mode
-  ref.mapNamesM fun t => do
-    -- Canonicalizing bool to Bool here would capture it under [Bool].
-    if parameters.any (·.text == t.text) || ctx.owner.builtin t.text then return t
-    ctx.scope.namedToken ctx.owner mode t
+    (mode := ParamMode.value) : Result TypeRef :=
+  ref.mapNamesM (ctx.typeToken parameters mode)
 
 def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
   call := fun t => do
     if let some lane := Lanes.resolve? t (ctx.owner.imports.contains "lane") then return lane
     return {← ctx.scopedName parameters t with role := .spelling t.text}
   annotation := NameRewrite.localType
-    (fun t => if ctx.owner.builtin t.text then pure t else ctx.scopedName parameters t)
+    (fun t => if ctx.owner.builtin t.text then pure t else ctx.typeToken parameters .value t)
     (ctx.scopedRef parameters ·)
 }
 

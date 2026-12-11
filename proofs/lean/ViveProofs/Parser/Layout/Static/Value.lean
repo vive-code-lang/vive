@@ -23,13 +23,13 @@ private theorem term_iff (logical : s.logicalFrame = true) :
   · rintro ⟨_,u,raw,end_,_⟩; exact ⟨u,(parsed _).mp raw,end_⟩
   · rintro ⟨u,expr,end_⟩; exact ⟨_,u,(parsed _).mpr expr,end_,rfl⟩
 
-def Value (path : String) (ts : Array Token) (site : Site) (v : Int) :=
-  ∃ e, Term (input path ts site) e ∧ Evaluates path e v
+def Value (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Int) :=
+  ∃ e, Term (input path ts site) e ∧ Evaluates books path e v
 
-theorem value_iff : value path ts site = .ok v ↔ Value path ts site v := by
+theorem value_iff : value books path ts site = .ok v ↔ Value books path ts site v := by
   change (Pass.finish (expression <* expect "<eof>") (input path ts site) >>= _) = .ok v ↔ _
   simp only [bind_result,Prod.exists,exists_and_right,term_iff (s:=input path ts site) rfl,eval_iff,Value]
 
-theorem Value.fits (h : Value path ts site v) : Fits v := h.choose_spec.2.fits
+theorem Value.fits (h : Value books path ts site v) : Fits v := h.choose_spec.2.fits
 
 end ViveProofs.Parser.Layout.Static

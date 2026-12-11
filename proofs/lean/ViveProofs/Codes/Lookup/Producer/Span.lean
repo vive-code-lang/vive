@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Positions in a concatenation of variable-sized source groups.
     These formulas apply to entries within buckets and words

@@ -59,7 +59,4 @@ def closure (p : Checked) (root : String) : Table :=
 def audit (p : Checked) (root : String) (r : Reads) : Option (Certificate p root r) :=
   validate p root r (closure p root)
 
-def compiled (p : Checked) (root : String) (inputs : String → Array (Option UInt64)) :=
-  audit p root (selected (BitDemand.program p root inputs))
-
 end Vive.Core.BitDemand.Flow

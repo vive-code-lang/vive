@@ -189,6 +189,7 @@ def from? (r : Reader e p) (q : CheckedProc) (pc : Nat) (s : Template W V) (m : 
   walk r r.summarize? q q.code.size pc s m
 
 end Reader
+
 /-- Compare the observed return with a specification of the public slots.
     Private locals are intentionally outside the caller's contract. -/
 structure CheckedReturn (e : World I W V) (p : Checked) (q : CheckedProc)
@@ -202,12 +203,9 @@ structure CheckedReturn (e : World I W V) (p : Checked) (q : CheckedProc)
     (q : CheckedProc) (args out : Template W V) (ok : Bool) (guardOnly := false) (start final := 0) :
     Option (CheckedReturn e p q args out ok guardOnly start final) := do
   let answer ← r.summarize? q args start
-  if h : answer.ok = ok ∧ answer.final = final ∧ answer.out.toList.take out.size = out.toList ∧
-      (guardOnly = true → answer.guardOnly = true) then
-    return ⟨answer.cost,fun x => by
-      obtain ⟨s,ran,prefix_⟩ := answer.returns x
-      exact ⟨s,by rwa [h.1,h.2.1] at ran,(e x).truncate h.2.2.1 prefix_⟩,
-      fun g => answer.preflight (h.2.2.2 g)⟩
+  let complete ← answer.finish? ok out final
+  if h : guardOnly = true → answer.guardOnly = true then
+    return ⟨complete.cost,complete.runs,fun g => answer.preflight (h g)⟩
   none
 
 end Vive.Core.Reference.Library.Adapter

@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! The chart traverses a finite graph of token choices. Ordinary source
 gives each position one successor. A mixed source additionally offers a
