@@ -1,22 +1,32 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashSet
 
-/-- Compare short parameter and return lists directly. Larger scopes
+/-- Find a repeated name. Compare short lists directly. Larger scopes
     need only one hash-table operation per name. -/
-@[specialize] def Vive.allDistinct [BEq α] [Hashable α] (xs : List α) : Bool :=
+@[specialize] def Vive.duplicate? [BEq α] [Hashable α] (xs : List α) : Option α :=
   let n := xs.length
   if n ≤ 16 then direct xs else scan (.emptyWithCapacity n) xs
 where
-  @[specialize] direct : List α → Bool
-    | [] => true
-    | x :: xs => !xs.contains x && direct xs
-  @[specialize] scan (seen : Std.HashSet α) : List α → Bool
-    | [] => true
+  @[specialize] direct : List α → Option α
+    | [] => none
+    | x :: xs => if xs.contains x then some x else direct xs
+  @[specialize] scan (seen : Std.HashSet α) : List α → Option α
+    | [] => none
     | x :: xs =>
       let next := seen.containsThenInsert x
-      !next.1 && scan next.2 xs
+      if next.1 then some x else scan next.2 xs
+
+@[inline] def Vive.allDistinct [BEq α] [Hashable α] (xs : List α) : Bool :=
+  (duplicate? xs).isNone
 
 namespace Vive.Identifier
+
+/-- Resolve a slot index to its source name only when reporting a duplicate. -/
+@[inline] def distinct [BEq α] [Hashable α] [ToString α] (kind : String) (xs : List α)
+    (name : α → String := toString) : Except String Unit :=
+  match duplicate? xs with
+  | none => .ok ()
+  | some x => .error s!"duplicate {kind} '{name x}'"
 
 /-- A fragment's marked local names cannot be written as lexical tokens. -/
 def privatePrefix := "#`local_"

@@ -1,18 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Distinct
-import Vive.Core.Check.Parameters
-import Vive.Core.IR.Program
+import Vive.Core.IR.Lookup
 
 /-! Checked declarations have distinct names.
     A dependency-order permutation of that list preserves named lookup. -/
 
 namespace Vive.Core
-
-theorem Check.unique_iff {α : Type} [BEq α] [Hashable α] [LawfulBEq α] [LawfulHashable α]
-    (xs : List α) : Check.unique label xs = .ok () ↔ xs.Nodup := by
-  unfold Check.unique
-  rw [← allDistinct_iff]
-  cases allDistinct xs <;> simp [pure,Except.pure]
 
 variable {α : Type} {xs ys : List α} {name : α → String}
 
