@@ -207,8 +207,9 @@ theorem forwarding_indexed (p : Checked) :
     ScalarInputs.Forwarding.indexed p = ScalarInputs.Forwarding.direct p := by
   unfold ScalarInputs.Forwarding.indexed ScalarInputs.Forwarding.direct
   congr 1
-  funext name
-  exact indexed p name
+  · exact funext p.proceduresByName_eq
+  · apply Thunk.ext
+    exact Subtype.ext (p.methods.index _).property
 
 private def forwarded (procs : Std.HashMap String CheckedProc) (active : String → Nat → Bool) (key : Input) :=
   procs[key.1]?.toList.flatMap fun q =>
