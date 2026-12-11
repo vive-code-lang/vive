@@ -286,6 +286,8 @@ query `--entry db.round_trip`. Internal linker symbols are omitted.
 A query for `db.read_hit` shows `ref<db.Index<T>>` and `db.Hit<T>@map`.
 For place procedures, `signature`, `context` and the editor use the
 shortest visible type alias and keep the declared lender, here `map`.
+If only a dependency imports the type, these queries show its declaring
+module. Import that module to name the type in an annotation.
 
 An optional input has a `default` field with its exact decimal value as a
 string. The positional call example omits optional trailing inputs. Run

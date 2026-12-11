@@ -68,7 +68,7 @@ def scalarSignatureInfos (p : Program) (only : Option String := none) : Array Si
             (p.checked.types.signatures.get! d.name.text).effects.toList else []
           parameters
           success := [("result",result)]
-          calls := [("expression", name ++ "(" ++ args ++ ")")]
+          callTemplates := [("expression", name ++ "(" ++ args ++ ")")]
         }
   return infos
 

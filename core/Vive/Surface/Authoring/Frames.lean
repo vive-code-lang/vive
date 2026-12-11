@@ -3,7 +3,7 @@ import Vive.Core.Instantiation.Callees
 import Vive.Surface.Authoring.Definition
 import Vive.Surface.Authoring.Query
 import Vive.Surface.Driver.FrameInput
-import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Driver.AuthoredFrames
 
 namespace Vive.Surface.Authoring
 open Lean Driver.FrameRequest
@@ -161,7 +161,7 @@ def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Ex
     let scopes := Std.HashMap.ofList <| i.files.texts.map fun (file,_) =>
       (file,Thunk.mk fun _ => if file == path then .ok scope else i.files.callScope file)
     let documents := files.texts.map fun file src => Thunk.mk fun _ => frameDocument file src
-    ({labels,scopes,documents,types := Driver.sourceTypeNames scope} : FrameSources)
+    ({labels,scopes,documents,types := Driver.fileTypeNames i.files scope} : FrameSources)
   let mut members : Std.HashMap String FrameMember := {}
   for q in frames do
     let name := names.get! q.decl.name
