@@ -100,12 +100,6 @@ def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := 
   if d.header.words.head? == some "codes" then return (← codes.declare d).1
   return codes.includeTable d
 
-def Codes.qualified? (name : String) : Option (String × String) := do
-  guard (name.contains ':')
-  let [group,member] := name.splitOn "::" | none
-  guard (Identifier.valid group && (Identifier.valid member || member == "*"))
-  return (group,member)
-
 inductive CodeRead where
   | ordinal
   | mask

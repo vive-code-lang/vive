@@ -116,6 +116,12 @@ structure Codes where
   observe? : Option (String → Std.HashSet String → Std.HashSet String) := none
   deriving Inhabited
 
+def Codes.qualified? (name : String) : Option (String × String) := do
+  guard (name.contains ':')
+  let [group,member] := name.splitOn "::" | none
+  guard (Identifier.valid group && (Identifier.valid member || member == "*"))
+  return (group,member)
+
 def Codes.observe (codes : Codes) (name : String) (seen : Std.HashSet String) :=
   match codes.observe? with | some f => f name seen | none => seen
 
