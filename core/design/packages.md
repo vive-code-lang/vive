@@ -302,7 +302,8 @@ a packed copy, include the reachable bodies with `pack --body '*'`.
 Both `run` forms accept the same qualified names in the archive.
 If a checked body is missing, Reference names the procedure, its
 origin and the `--body` selection to use in the declaring package.
-A private worker can have a longer selector than its source name.
+For a private worker, use the full ID from the diagnostic or from
+`package calls`, including any source filename.
 
 The [command proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Pipeline.lean)
 covers both forms. Given the same request and byte payloads, reading certified
