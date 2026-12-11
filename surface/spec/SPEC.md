@@ -289,12 +289,14 @@ A static loop can declare `signature Pair{i}(edit row{i}:mutbytes, size{i}:word)
 
 A logical procedure or named signature can list its input groups directly after its name. In `fn grow edit cap val shift`, `cap` names the caller's edited place and `shift` names a detached value. A mode begins a new group. A type annotation, field selection or named splice completes a group. For example, `fn inspect ..Bounds row(first last) limit` takes the inputs of `Bounds`, the record `row` whose fields it selects, and an ordinary `limit`. A comma can end a group explicitly, including when an ordinary input follows untyped edited names. Grouped names before a type annotation share that type. Procedures with empty frames can use `()`. The reader normalizes both header forms before expanding named inputs, so they share the same type defaults, ownership on both exits and caller ABI.
 
-Both input spellings accept adjacent typed groups on either exit. After `->`,
-a type annotation applies to every name in its group. After `!`, each
-name denotes one failure place. In `-> low high:u8 count:word ! count code:u8 limit:word`,
-`low` and `high` are bytes. On refusal `count` keeps its declared type
-because only `code` has the `:u8` annotation. A comma can separate groups
-on success and individual places on refusal.
+Both exits accept groups of names sharing a type. After `->`, an annotation
+applies to every name in the group. After `!`, it applies to the last name
+and all earlier names without a declared type. In
+`-> low high:u8 count:word ! count tag code:u8`, `low`, `high`, `tag`
+and `code` are bytes. Both exits use the same word `count`. An explicit
+annotation on a shared place must match its type. Earlier names from
+named place declarations also keep their type. With `places: word`,
+use `! tag, code:u8` to give a fresh `tag` the module default.
 
 Parenthesized inputs can omit the comma after a type, default, field
 selection or signature splice. In `fn mix(x:u8 y z:word=1)`, `x` is
@@ -2862,7 +2864,7 @@ place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
             | "..", CORE-NAME, ":", CORE-NAME ;
-logical-error = CORE-NAME, [ ":", frame-word ] ;
+logical-error = CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
