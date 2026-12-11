@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Unit
 import Vive.Core.Methods.Rows
+import Vive.Analysis.Membership
 
 /-! An imported method can have several providers, one per concrete tuple,
-    receiver or family. Contributions agree on the default and on every
-    key they share. -/
+    receiver or family. Linking combines compatible providers. Publication
+    keeps only the keys absent from the imports. -/
 namespace Vive.Compiler.Package
 open Core
 
@@ -73,8 +74,7 @@ private def indexedTargets {α β : Type} [BEq α] [Hashable α] [LawfulBEq α] 
       rw [Bool.beq_comm (a := key)]
       cases n == key <;> simp
 
-/-- Only a binding contributed by this unit is published. Repeated method
-    declarations in a diamond keep one row for each selected receiver. -/
+/-- Repeated declarations must agree on the default and on each shared key. -/
 def mergeMethods (units : List Unit) : Result MethodTable := do
   let mut result := Methods.Rows.of []
   for u in units do
@@ -86,5 +86,27 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
       let families ← mergeTargets n old.families row.families
       result := result.insert n {old with targets, receivers, families}
   return result.table
+
+@[inline] def freshTargets [BEq α] [Hashable α] [LawfulBEq α] (prior rows : List (α × β)) : List (α × β) :=
+  Analysis.withMembers rows.length (prior.map Prod.fst) fun supplied =>
+    rows.filter fun (key,_) => !supplied key
+
+def freshImplementations (old : Option ProcedureBindings) (row : ProcedureBindings) : ProcedureBindings :=
+  match old with
+  | none => row
+  | some prior =>
+    {row with
+      targets := freshTargets prior.targets row.targets
+      receivers := freshTargets prior.receivers row.receivers
+      families := freshTargets prior.families row.families}
+
+/-- A new method can declare a default without offering any explicit targets. -/
+def publishMethods (methods deps : MethodTable) : MethodTable :=
+  if deps.isEmpty then methods else
+  let known := Analysis.Associations.ofList deps
+  methods.filterMap fun (name,row) =>
+    let old := known.lookup name
+    let r := freshImplementations old row
+    if old.isNone || !r.targets.isEmpty || !r.receivers.isEmpty || !r.families.isEmpty then some (name,r) else none
 
 end Vive.Compiler.Package
