@@ -67,17 +67,14 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
         let logical := Source.relativeImport (parent / name) dir
         links := links.push (logical,target)
         if ModuleGraph.standardLabel name then libraries := libraries.insert logical (name,some parent.toString)
-    let edges := i.files.dependencies.getD path []
-    if edges.isEmpty then continue
     -- Value modules have lexical imports above and inferred provider
     -- roots here. The latter have no authored file import to pair with.
     if i.files.surfaceModules.contains path then
-      for target in edges.reverse do
+      for target in (i.files.dependencies.getD path []).reverse do
         links := links.push (Source.relativeImport target dir,target)
       continue
     let owner := i.files.frames[path]?.bind (·.sourceModule)
-    let deps := Source.fileImports src (i.files.declaredModule? path)
-    for (dep,target) in Source.importBindings deps edges do
+    for (dep,target) in i.files.importsAt path src do
       let (name,requested) := Source.importPath path owner dep.name
       let logical := Source.relativeImport requested dir
       links := links.push (logical,target)
