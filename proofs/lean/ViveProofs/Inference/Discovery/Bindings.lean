@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeMap.Lemmas
 import ViveProofs.Inference.Discovery.Rules
 
 /-! Local aliases carry the same constraints as their initializers.
