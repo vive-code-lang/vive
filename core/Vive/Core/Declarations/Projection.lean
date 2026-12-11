@@ -199,7 +199,8 @@ def ofFiles (input : Vive.Source.Files) (callerOrigin : Option String := none) :
 def ofSource (sources : Vive.Source.Texts) (callerOrigin : Option String := none) : Result Interface :=
   ofFiles {texts := sources} callerOrigin
 
-private def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
+/-- Distinguish a checked source refusal from failure to read its files. -/
+def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
   let origin ← if within then some <$> IO.FS.realPath path else pure none
   let input ← Vive.Source.load (origin.getD path)
   return ofFiles input (origin.map (·.toString))

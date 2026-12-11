@@ -107,17 +107,23 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
   return json [("parseNs",toJson parses),("loadCheckNs",toJson checks),("lowerNs",toJson lowers),
     ("instructions",toJson instructions),("roots",toJson roots),("declarations",toJson declarations)]
 
+private def providerReply [ToJson α] (file : FilePath) : Except String α → IO Json
+  | .ok value => pure (toJson value)
+  | .error why => throw <| IO.userError (Provider.rejection file why).compress
+
 def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
   let path ← stringField r "path"
+  if op == "provider-interface" then
+    let file := FilePath.mk path
+    let within := (r.getObjValAs? Bool "within").toOption.getD false
+    return ← providerReply file (← Core.Declarations.queryFile file within)
   if op == "provider-snapshot" || op == "provider-sources" then
     let file := FilePath.mk path
     let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
-    match ← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk) with
-    | .ok envelope => return toJson envelope
-    | .error why => throw <| IO.userError (Provider.rejection file why).compress
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
