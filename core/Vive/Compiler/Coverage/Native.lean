@@ -168,7 +168,7 @@ private def describeSchedule (p q : Checked) (lemmas : List String) (ticks input
   let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
   withField v "callableComparison" (encode permit)
 
-private def scheduledGraph (p q : Checked) (root : String) (error : Reference.FrameOccupancy.Composition.Failure) : Value :=
+private def scheduledGraph (p q : Checked) (root : String) (error : Certification.Failure) : Value :=
   match Optimization.Banks.select p q root with
   | some c =>
     let exact := c.methods.fixed

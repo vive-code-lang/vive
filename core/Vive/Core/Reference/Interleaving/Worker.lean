@@ -217,7 +217,7 @@ theorem Worker.reply (c : Worker p q) (member : i ∈ c.points)
     (ok,i.row) ∈ c.replies.getD i.scope [] :=
   c.complete i member ok (by simp [result?,proc,Except.toOption,ret])
 
-abbrev Failure := FrameOccupancy.Composition.Failure
+abbrev Failure := Certification.Failure
 
 private def boundary (ins : Option Instr) : String :=
   match ins with

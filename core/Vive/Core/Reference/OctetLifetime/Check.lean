@@ -2,7 +2,6 @@
 import Vive.Core.Reference.OctetLifetime.Plan
 
 namespace Vive.Core.Reference.OctetLifetime
-open FrameOccupancy.Composition (Failure)
 
 private def reason (q : CheckedProc) (live : List Nat) : Instr → String
   | .ret _ => s!"outstanding octet loans on ordinary return: {live.map fun i => q.decl.slots[i]!.name}"
@@ -12,7 +11,7 @@ private def reason (q : CheckedProc) (live : List Nat) : Instr → String
   | .step .joinStart .. => "unresolved descriptors or outstanding loans across worker transfer"
   | _ => "unresolved descriptor, parent or live set of a temporary octet loan"
 
-def certify (p : Checked) : Except Failure (PLift (Covers p)) := do
+def certify (p : Checked) : Certification.Result (PLift (Covers p)) := do
   if plan : Covers p then return ⟨plan⟩
   for q in p.procs do
     let ids := table q

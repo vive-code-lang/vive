@@ -82,7 +82,7 @@ private def refusal? (q : CheckedProc) (n : Nat) (root may : Bool) :
 
 private def route (p : Checked) (steps : Nat) (root : Bool) (q : CheckedProc) (pc : Nat) (row : Shapes) :
     Except Failure (PLift (Route p root q pc row)) := do
-  let error := FrameOccupancy.Composition.Failure.mk q.decl.name (some pc)
+  let error := Certification.Failure.mk q.decl.name (some pc)
   match steps with
   | 0 => throw (error "cycle before first dispatch")
   | rest+1 =>
@@ -125,7 +125,7 @@ structure Certificate (p : Checked) (entry : String) where
 /-- Count the available instructions because a straight-line path can
     visit a site only once before entering a cycle. -/
 def certify (p : Checked) (name : String) : Except Failure (Certificate p name) := do
-  let error := FrameOccupancy.Composition.Failure.mk name none
+  let error := Certification.Failure.mk name none
   match found : Machine.findProc p name with
   | .error why => throw (error why)
   | .ok q =>
