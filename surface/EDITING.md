@@ -282,7 +282,13 @@ Imported procedures use selectors such as `helper.vive::step` to distinguish pri
 
 ## Checked callable requirements
 
-Compact signatures include `effects` when the checked contract requires them. A public `spawn` bound remains a caller obligation even when the current body never spawns. Private requirements can be inferred transitively. For pure and explicitly empty effects, the compact report omits the field and the canonical API records the annotation distinction.
+For value functions, `signature` and structured `context` include `effects` when the checked contract requires them. In the [effects fixture](tests/queries/package-signatures/effects-source.vive), both `run` and its private callee `relay` require `spawn`.
+
+```sh
+./vive context surface/tests/queries/package-signatures/effects-source.vive --entry run
+```
+
+A public `spawn` bound remains a caller obligation even when the current body never spawns. Private requirements can be inferred transitively. For pure and explicitly empty effects, the compact report omits the field and the canonical API records the annotation distinction.
 
 Use `./vive package signature ROOT --entry MODULE.MEMBER` for a public logical Surface contract in a source package or root `.vpkg`. The package is admitted before selection. The result includes numeric binders and import or call hints. See the [package signature example](README.md#find-how-to-call-a-procedure).
 
