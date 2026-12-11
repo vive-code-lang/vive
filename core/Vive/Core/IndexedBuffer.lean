@@ -141,26 +141,33 @@ theorem moveWithin_admitted {cells : Array (Option α)} {first stop dest : Nat}
       (first ≤ dest + i ∧ dest + i < stop) ∨ cells[dest + i]!.isNone = true) :
     (moveWithin cells first stop dest).isSome = true := by
   have admitted : admitsMove cells first stop dest = true := by
-    simp only [admitsMove, if_pos bounds, List.all_eq_true]
-    intro i inRange
-    have within := List.mem_range.mp inRange
-    rcases space i within with overlap | vacant
-    · simp [source i within, overlap]
-    · simp [source i within, vacant]
-  simp [moveWithin, admitted]
+    simp only [admitsMove,if_pos bounds,Bool.and_eq_true]
+    constructor
+    · rw [Array.all_iff_forall]
+      intro i hi inside
+      simpa [Nat.add_sub_of_le inside.1,getElem!_pos cells i hi] using source (i-first) (by omega)
+    · split <;> rw [Array.all_iff_forall] <;> intro i hi inside
+      all_goals
+        have h := space (i-dest) (by omega)
+        rw [Nat.add_sub_of_le (show dest ≤ i by omega),getElem!_pos cells i hi] at h
+        exact h.resolve_left (by omega)
+  simp [moveWithin,admitted]
 
-private theorem moveRun_perm (order : List Nat) (first dest : Nat) (cells : Array α) :
-    (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells).Perm cells := by
-  induction order generalizing cells with
-  | nil => exact Array.Perm.refl _
-  | cons offset rest ih =>
-    apply (ih (cells.swapIfInBounds (first + offset) (dest + offset))).trans
-    unfold Array.swapIfInBounds
-    split
-    · split
-      · apply Array.swap_perm
-      · exact Array.Perm.refl _
+private theorem swapIfInBounds_perm (xs : Array α) (i j : Nat) : (xs.swapIfInBounds i j).Perm xs := by
+  unfold Array.swapIfInBounds
+  split
+  · split
+    · exact Array.swap_perm ..
     · exact Array.Perm.refl _
+  · exact Array.Perm.refl _
+
+theorem Move.walk_perm (back : Bool) (first dest n : Nat) (cells : Array α) :
+    (Move.walk back first dest n cells).Perm cells := by
+  induction n generalizing cells first dest with
+  | zero => exact .refl _
+  | succ n ih =>
+    rw [Move.walk]
+    split <;> exact (ih _ _ _).trans (swapIfInBounds_perm ..)
 
 /-- Includes vacancies and opaque residents. No original occurrence can be
     created or destroyed by a successful range transfer. -/
@@ -169,7 +176,7 @@ theorem moveWithin_perm {cells moved : Array (Option α)} {first stop dest : Nat
   unfold moveWithin at ok
   split at ok
   · cases ok
-    apply moveRun_perm
+    apply Move.walk_perm
   · contradiction
 
 end Vive.Core.IndexedBuffer
