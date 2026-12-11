@@ -4298,14 +4298,19 @@ A match can appear alongside live resources, in a marked scope, inside an iterat
 <a id="s-record-005"></a>
 **S-RECORD-001 through S-RECORD-005 - Copyable products.** A record declaration gives the type its identity and names its fields in order. Construct a value by supplying all fields in that order. Nesting must be acyclic. Two declarations with identical layouts are distinct types. Every copy has its own logical field values. Every type reachable through a public record's fields must be public. A private record can be used inside its defining module and behind a wrapper that returns copies.
 
-In a braced module, records can use built-in integer and Boolean
-fields directly when an ordinary value function names such a record
-in a type or constructor and no declaration requires places.
+In a braced module without place declarations, a value record can
+use built-in integer and Boolean fields. Name the record in a value
+function, as a field of another value record or as a sum payload,
+as in `sum Range { Empty, Limits(Interval) }`. A constructor call
+also selects the value layout. If the same name is a local sum tag,
+`Ok` or `Err`, give the value an explicit record type.
+
 Adjacent field names share the type after the colon. In the
 [interval example](examples/value-record.vive), `lo hi:u8;` declares
 `lo:u8; hi:u8;` in that order. All names must be distinct across
 the record. Construct it with `Interval(lo, hi)` and read
 `limits.lo` and `limits.hi`.
+
 Place declarations such as `fn` retain the [typed layout](#vc-007).
 A library that declares a physical record with a `word`, `bool`
 or fixed-width field also keeps that layout when it adds an

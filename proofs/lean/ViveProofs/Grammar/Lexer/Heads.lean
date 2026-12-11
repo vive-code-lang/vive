@@ -23,7 +23,11 @@ def boundary (ts : Array Token) : Nat → Bool
 
 def ValueUse (ts : Array Token) (i : Nat) :=
   let j := keywordAt ts i
-  spelling ts (j+1) = "(" ∧ Vive.Surface.validName (spelling ts j) ∧ RecordUse ts (j+1) 0
+  let head := spelling ts j
+  let after := spelling ts (j+1)
+  (after = "(" ∧ Vive.Surface.validName head ∧ RecordUse ts false (j+1) 0) ∨
+    (head = "sum" ∧ Vive.Surface.validName after ∧ RecordUse ts true (j+2) 0) ∨
+    (head = "record" ∧ ¬RecordLabel ts after ∧ RecordUse ts false (j+2) 0)
 
 def ValueRecords (ts : Array Token) :=
   ∃ i, i+1 < ts.size ∧ boundary ts i ∧ ValueUse ts i
@@ -95,8 +99,9 @@ theorem hasValueRecord_iff : hasValueRecord ts ↔ ValueRecords ts := by
   unfold hasValueRecord ValueRecords
   apply hasDeclarationHead_iff
   intro i _
-  change ((_ == "(" && _ && Vive.Surface.Frame.usesRecord ts (Vive.Surface.Frame.recordNames ts (hasValueTypes ts)) _ 0) = true) ↔ _
-  simp [ValueUse,head_eq,←spelling_bang,spelling,usesRecord_iff,and_assoc]
+  simp only [Thunk.get,Vive.Surface.startsSum,Bool.or_eq_true,Bool.and_eq_true,
+    Bool.not_eq_true',←Bool.not_eq_true,beq_iff_eq,usesRecord_iff,recordNames_iff]
+  simp [ValueUse,head_eq,←spelling_bang,spelling,and_assoc,or_assoc]
 
 theorem hasPlaceHead_iff : hasPlaceHead ts places ↔ Fallback ts places := by
   unfold hasPlaceHead Fallback
