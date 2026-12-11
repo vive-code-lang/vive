@@ -2,6 +2,7 @@
 import Vive.Core.Check.Visible
 import Vive.Core.Check.ProcedureNames
 import Vive.Core.SSA.Identity
+import Vive.Core.Typing.Rules
 import ViveProofs.Typing.Allocation
 
 /-! Masks on the graph emitted by ordinary admission are those of
