@@ -7,12 +7,6 @@ open Scheduler (Activation Task World)
 
 def editable (d : Proc) (i : Nat) := d.slots[i]?.any (·.ty.isExclusiveView)
 
-/-- A typed view counts objects. All other descriptors count bytes. -/
-def width (rs : List Record) (d : Proc) (i : Nat) : Nat :=
-  match d.slots[i]!.ty with
-  | .view _ t => ((ObjectShape.ofType rs t).toOption.map (·.layout.size)).getD 0
-  | _ => 1
-
 def retires (f : CheckedProc) := f.code.toList.filterMap fun
   | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => some i
   | _ => none
