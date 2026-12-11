@@ -78,7 +78,7 @@ theorem targets_calls {p : Checked} {x : ProcInstance} (hit : p.findProc? x.name
   exact selection _
 
 theorem located_calls {p : Checked} {x : ProcInstance} (hit : p.findProc? x.name = some q) (read_ : q.callSites = .ok raw) :
-    p.methodCallees x = (targets p x).mapError (fun e => s!"{q.decl.location}: {e}") := by
+    p.methodCallees x = (targets p x).mapError (p.methodError q x.types) := by
   simp only [targets,requests,Checked.procedure,hit,Option.elim,bind,Except.bind,CheckedProc.calleesAt,read_,
     pure,Except.pure,Checked.methodCallees]
 

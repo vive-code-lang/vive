@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import Vive.Surface.Elaboration.Application
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Shape
 import Vive.Core.ByteLayout
-import Vive.Surface.Host
+import Vive.Surface.Host.Path
 import Vive.Surface.Host.Indices
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Elaboration
 
@@ -11,7 +13,7 @@ def boolTy := Ty.named "Bool"
 
 def bindOutcomeFields (tag : Token) (names : Array Token) (v : Ty) : Solve Unit := do
   let env := (← get).env
-  let some (_,fields) := (env.alternatives v).find? (fun arm => arm.1 == tag.text)
+  let some (_,fields) := (env.matchCases v).find? (fun arm => arm.1 == tag.text)
     | atSite tag.toSite "S_MATCH" s!"unknown alternative {tag.text} for {v}"
   if fields.size != names.size then atSite tag.toSite "S_MATCH" s!"{tag.text} requires {fields.size} payload bindings"
   for (t,ty) in names.zip fields do
@@ -72,8 +74,8 @@ def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Solve (Opti
 /-- One cheap scan chooses one ground nominal identity before any arm is checked.
     Numeric literals and nested matches cannot manufacture that identity. -/
 def matchResultAnchor (keyword : Token) (inputTy : Ty)
-    (arms : Array (Token × Array Token × Token × Expr)) : Solve Ty := do
-  let alternatives := (← get).env.alternatives inputTy
+    (arms : Array (Token × Array Token × Token × Expr)) : Solve (Option Ty) := do
+  let alternatives := (← get).env.matchCases inputTy
   let mut chosen : Option Ty := none
   for (tag,names,_,arm) in arms do
     let some (_,fields) := alternatives.find? (fun candidate => candidate.1 == tag.text)
@@ -87,18 +89,18 @@ def matchResultAnchor (keyword : Token) (inputTy : Ty)
       chosen ← match chosen with
         | none => pure (some ty)
         | some prior => some <$> combine arm.site prior ty
-  let some ty := chosen
-    | atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
-  return ty
+  if chosen.isNone && (conditionType? keyword).isNone then
+    atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
+  return chosen
 
-def projected (e : Expr) (v : Var) : Solve Var := do
+/-- A raw read takes its domain from numeric constraints. The conversion
+    belongs to this site even when a later use determines its type. -/
+def projected (e : Expr) (expected : Option Var) (v : Var) : Solve Var := do
   let ty ← known e.site v
   if ty == .rawWord then
-    if let .field root field := e then
-      if field.text == "len" then
-        if let some (v,_) := (← get).exprs[root.site.key]? then
-          if (← typeOf v).any (· matches .view _) then atSite e.site "S_VIEW" "view lengths require an immediate explicit domain conversion"
-    atSite e.site "S_UNSUPPORTED" "word projections require an immediate explicit domain conversion"
+    let dest ← match expected with | some i => pure i | none => fresh
+    require (.numeric e.site dest)
+    return ← note e.site dest (some .convert)
   if ty matches .host _ | .hostSlice _ | .view _ | .text then atSite e.site "S_UNSUPPORTED" "host/view descriptors are not ordinary Source values"
   return v
 
@@ -222,8 +224,8 @@ mutual
         discard <| place a; discard <| place b
         return ← note t.toSite (← fresh (some boolTy))
     let x ← expression a
-    if t.text == "<<" || t.text == ">>" then
-      require (.numeric a.site x)
+    if let some op := IntegerOp.shift? t.text then
+      require (if op.wraps then .wrapping a.site x else .numeric a.site x)
       unless ← physical b (overflow := "S_UNSUPPORTED") do require (.numeric b.site (← expression b))
       return ← note t.toSite x
     let y ← expression b
@@ -243,10 +245,11 @@ mutual
     -- Payload fields remain scalar/record; only the result may be tagged.
     let copyable := Ownership.copyableMatchField q.env
     let inputType : Solve Ty := do
-      let input ← expression value
+      let target ← match conditionType? keyword with | some ty => some <$> fresh (some ty) | none => pure none
+      let input ← expression value target
       let inputTy ← known value.site input "match requires an exact outcome contract"
-      let alternatives := q.env.alternatives inputTy
-      unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
+      let alternatives := q.env.matchCases inputTy
+      unless !alternatives.isEmpty &&
           alternatives.all (fun arm => arm.2.all copyable) do
         atSite value.site "S_UNSUPPORTED" "match values require an outcome with copyable payloads"
       return inputTy
@@ -258,14 +261,18 @@ mutual
         pure (result,← inputType)
       else do
         let inputTy ← inputType
-        let resultTy ← matchResultAnchor keyword inputTy arms
-        unless Ownership.copyableMatchResult q.env resultTy do
-          atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value"
-        let result ← match expected with
-          | some cell => specify keyword.toSite cell resultTy; pure cell
-          | none => fresh (some resultTy)
+        let anchor ← matchResultAnchor keyword inputTy arms
+        let result ← match expected with | some cell => pure cell | none => fresh anchor
+        if let some ty := anchor then
+          unless Ownership.copyableMatchResult q.env ty do
+            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value"
+          if expected.isSome then specify keyword.toSite result ty
+        else
+          -- A conditional binds no payload names. Both scalar arms can
+          -- share a cell whose type comes from the surrounding expression.
+          require (.scalar keyword.toSite result)
         pure (result,inputTy)
-    let alternatives := q.env.alternatives inputTy
+    let alternatives := q.env.matchCases inputTy
     let mut seen : Std.HashSet String := {}
     for (tag,_,_,_) in arms do
       if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"
@@ -304,8 +311,8 @@ mutual
     | .binary t a b => binaryExpr t a b
     | .call t args =>
       Calls.generate t args expected (fun a _mem context => expression a context) (fun a _mem => place a)
-    | .field root member => projected e (← place (.field root member))
-    | .index root s pos => projected e (← place (.index root s pos))
+    | .field root member => projected e expected (← place (.field root member))
+    | .index root s pos => projected e expected (← place (.index root s pos))
     | .matchValue keyword value arms => matchExpr keyword value arms expected
     | .window _ s .. => atSite s "S_VIEW" "windows are call-local view arguments"
     | .propagate t a =>

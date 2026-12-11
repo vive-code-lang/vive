@@ -9,11 +9,16 @@ namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site Expr)
 
 private def borrowCell (site : Site) (step : Subscript) (place index : String)
-    (target : Option String := none) : Read String := do
+    (target : Option String := none) : Read (String × Option String) := do
   let loan ← result target ("ref<" ++ step.element ++ ">")
-  let get_ := Surface.Frame.residentBorrow step.kind
-  effect site get_ [loan, place, index] .propagate
-  return loan
+  if step.kind == "mutslice" then
+    let view ← temporary ("slice<" ++ step.element ++ ">")
+    effect site "slice.view" [view,place] .propagate
+    let ready ← checkpoint site
+    effect site "slice.get" [loan,view,index] .propagate
+    return (loan,some ready)
+  effect site (Surface.Frame.residentBorrow step.kind) [loan,place,index] .propagate
+  return (loan,none)
 
 /-- Copy the selected cell. A slice of byte views lends the descriptor
     itself, whereas a storage element needs a short-lived reference. -/
@@ -28,7 +33,7 @@ def publishCell (site : Site) (step : Subscript) (place index dst : String) (bor
     effect site "slice.get" [dst,place,index] .propagate
     return key
   | _,_ =>
-    let loan ← borrowCell site step place index
+    let (loan,_) ← borrowCell site step place index
     let key ← checkpoint site
     effect site "dup" [dst,loan]
     effect site "drop" [loan]
@@ -68,6 +73,7 @@ private structure Loaded (args : List PathArg) where
 private structure Lent where
   place : String
   loans : List String
+  ready? : Option String := none
 
 private def Lent.release (x : Lent) (site : Site) : Read Unit := do
   for loan in x.loans do effect site "drop" [loan]
@@ -79,7 +85,7 @@ private inductive Access where
 private def projectView (site : Site) (write : Bool) (ty root index : String) (fields : List String) : Read Lent := do
   let child ← temporary ((if write then "mutview<" else "view<") ++ ty ++ ">")
   projectMember site child root index fields
-  return ⟨child,[child]⟩
+  return ⟨child,[child],none⟩
 
 private def lendField (site : Site) (ty root : String) (fields : List String)
     (target : Option String := none) : Read String := do
@@ -89,11 +95,11 @@ private def lendField (site : Site) (ty root : String) (fields : List String)
 
 private def lendResident (site fieldSite : Site) (step : Subscript) (root i : String)
     (target : Option String) : Read Lent := do
-  let loan ← borrowCell site step root i (if step.fields.isEmpty then target else none)
-  if step.fields.isEmpty then return ⟨loan,[loan]⟩
+  let (loan,ready?) ← borrowCell site step root i (if step.fields.isEmpty then target else none)
+  if step.fields.isEmpty then return ⟨loan,[loan],ready?⟩
   let memberTy ← liftM ((← read).source.environment.shapes.project step.element step.fields)
   let member ← lendField fieldSite memberTy loan step.fields target
-  return ⟨member,[member,loan]⟩
+  return ⟨member,[member,loan],ready?⟩
 
 private def lend (op : Access) (site : Site) (step : Subscript) (ty root i : String) : Read Lent :=
   match op with
@@ -106,34 +112,40 @@ private def viewAction (site : Site) (write : Bool) (dst root i : String) : Read
   else effect site "view.read" [dst,root,i] .propagate
   return key
 
-private def Access.finish (op : Access) (site : Site) (step : Subscript) (ty root i : String) : Read String := do
+private def Access.finish (op : Access) (site : Site) (step : Subscript) (ty root i : String) : Read (String × Option String) := do
   match op with
   | .view write dst =>
-    if step.fields.isEmpty then return ← viewAction site write dst root i
+    if step.fields.isEmpty then return (← viewAction site write dst root i,none)
     let child ← projectView site write ty root i step.fields
     let key ← viewAction site write dst child.place "0"
     child.release site
-    return key
+    return (key,none)
   | .resident dst =>
-    let loan ← borrowCell site step root i
+    let (loan,ready?) ← borrowCell site step root i
     let key ← checkpoint site
     if step.fields.isEmpty then effect site "dup" [dst,loan]
     else effect site "read.place" ([dst,loan] ++ step.fields)
     effect site "drop" [loan]
-    return key
+    return (key,ready?)
+
+/-- Opening an exclusive child follows index evaluation and precedes
+    the cell loan. The coordinate is consumed by the loan. -/
+private def acquired (c : Windows.Coordinate) (ready? : Option String) :=
+  {c with ready := ready?.getD c.ready, copied := ready?.getD c.copied}
 
 private def walk (site : Site) (ty : String) (op : Access) (root : String) :
     List Subscript → (args : List PathArg) → Read (Loaded args)
   | [step],[arg] => do
     let v ← arg.position
-    let key ← op.finish site step ty root v.val.saved
-    return ⟨[v.val],by rw [List.map_singleton,List.map_singleton,v.property],key⟩
+    let (key,ready?) ← op.finish site step ty root v.val.saved
+    return ⟨[acquired v.val ready?],by simp only [List.map_singleton,acquired,v.property],key⟩
   | step::next::steps,arg::args => do
     let v ← arg.position
     let loan ← lend op site step next.element root v.val.saved
     let rest ← walk site ty op loan.place (next::steps) args
     loan.release site
-    return ⟨v.val::rest.coordinates,by simp only [List.map_cons,v.property,rest.written],rest.ready⟩
+    return ⟨acquired v.val loan.ready? :: rest.coordinates,by
+      simp only [List.map_cons,acquired,v.property,rest.written],rest.ready⟩
   | _,_ => throw "missing indexed subscript"
 
 def writeView (site : Site) (p : Selected) (item : String) (coords : List Windows.Coordinate) : Read Unit := do
@@ -143,9 +155,9 @@ def Selected.view (p : Selected) := p.steps[0]?.any (·.kind == "view")
 
 private def receiver (site : Site) (p : Selected) : Read Lent := do
   let root :: fields := p.root.splitOn "." | throw "missing indexed receiver"
-  if p.view || fields.isEmpty then return ⟨p.root,[]⟩
+  if p.view || fields.isEmpty then return ⟨p.root,[],none⟩
   let src ← lendField site (← typeOf p.root).get! root fields
-  return ⟨src,[src]⟩
+  return ⟨src,[src],none⟩
 
 /-- The caller decides whether the last field is a place operand or
     the origin of a new reference. Earlier projections lend each successive
@@ -166,7 +178,7 @@ private def residentPath (site : Site) (p : Selected) (inputs : Array Input)
 
 def loanPath (site : Site) (p : Selected) (inputs : Array Input) : Read SequencePlace :=
   residentPath site p inputs fun step place i => do
-    let loan ← borrowCell site step place i
+    let (loan,_) ← borrowCell site step place i
     return ".".intercalate (loan :: step.fields)
 
 def borrowPath (marker site : Site) (p : Selected) (inputs : Array Input)

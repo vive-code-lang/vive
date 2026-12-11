@@ -10,7 +10,6 @@ open Interleaving (hit)
 variable {p q : Checked} {a b : Context} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
 variable {pc i j y n k d : Nat} {held : Standard.Local} {ls rs : Rows} {flag : Bool} {x : Arg}
 variable {full : Mask}
-private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
 
 def denied (cfg : Runtime.Service.RunOptions) (k : Identity) (fresh := true) :=
   !cfg.allocation || cfg.deny == some (k.bank,k.next) || (fresh && decide (k.next ≥ 2^64-1))

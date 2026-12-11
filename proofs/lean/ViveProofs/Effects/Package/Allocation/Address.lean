@@ -14,7 +14,7 @@ open Vive.Source (Formal)
 
 /-- The complete output formal at a physical position in the issued frame. -/
 def Actual (s : Slots) (carrier : String) (l : Lane) :=
-  s.formals[l.index]? = some ⟨l.name, some carrier, false, false, none⟩
+  s.formals[l.index]? = some ⟨l.name, some carrier, false, .place, none⟩
 
 def Retained (s t : Slots) :=
   ∀ (i : Nat) (f : Formal), s.formals[i]? = some f → t.formals[i]? = some f

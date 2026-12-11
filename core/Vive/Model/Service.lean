@@ -1,4 +1,4 @@
-import Vive.Std.Model
+import Vive.Model.Scheduler.Grants
 import Vive.Model.Certificate
 
 /-! Safety of a service running on the scheduler model with all protocol grants. -/
@@ -10,9 +10,6 @@ open Vive.Standard (Ctx Op Cut Local Event)
 
 abbrev Checked := Model.Certificate Standard.rules
 
-private def entryCtx (n : Nat) : Ctx :=
-  ((List.replicate n .vacant, .both), some .root, some (.live .fresh))
-
 def Closed (t : Ctx) : Prop := System.Kind.owner ∉ t.1.1 ∧ t.1.2 = {} ∧
   t.2.1 = some .observed ∧ t.2.2 = some .settled
 
@@ -20,13 +17,8 @@ structure Executable (p : Checked) where
   mainId : Nat
   decl : Proc Ctx Op Cut
   lookup : p.core[mainId]? = some decl
-  fresh : decl.entry = entryCtx decl.entry.1.1.length
+  fresh : decl.entry = (Scheduler.fullGrants decl.entry.1.1.length).entry
   terminal : ∀ b, Closed (pick decl.exits b)
-
-private theorem initialized (n id : Nat) : (Standard.model 1 Standard.ticket id).rep
-    (Standard.territory n) (entryCtx n) (Standard.initial n id) Standard.shared := by
-  exact ⟨⟨System.initial_rep n, ⟨rfl,fun _ h => h,fun _ _ => rfl,by simp [Standard.initial]⟩⟩,
-    Frame.Rep.held True.intro, Frame.Rep.held ⟨rfl,rfl,rfl,rfl⟩⟩
 
 /-- The image returned by parsing a Standard executable runs without faults on
     every finite schedule. Either declared exit represents a closed service. -/
@@ -37,10 +29,9 @@ theorem executable_safe {p : Checked} (e : Executable p) (id : Nat) (turns : Lis
         (.active e.mainId 0 (Standard.initial n id)) Standard.shared turns = some (s,g) ∧
       m.world g ∧ ∀ b x, s.result? = some (b,x) →
         m.rep (Standard.territory n) (pick e.decl.exits b) x g ∧ Standard.Closed Standard.ticket id x g := by
-  have world : (Standard.model 1 Standard.ticket id).world Standard.shared :=
-    ⟨⟨True.intro,Channel.initial_valid _ _⟩,Publish.empty_valid _,⟨by decide,Or.inl rfl⟩⟩
+  let grants := Scheduler.fullGrants e.decl.entry.1.1.length
   obtain ⟨s,g,ran,_,ok,returns⟩ := Language.checked_run (Standard.laws 1 Standard.ticket id)
-    p.admitted e.lookup (e.fresh ▸ initialized _ id) world turns
+    p.admitted e.lookup (e.fresh ▸ Scheduler.initialized grants id) (Scheduler.validWorld grants id) turns
   refine ⟨s,g,ran,ok,?_⟩
   intro b x out
   obtain ⟨released,closed,observed,settled⟩ := e.terminal b

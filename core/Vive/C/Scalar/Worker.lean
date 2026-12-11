@@ -4,19 +4,18 @@ import Vive.C.Scalar.Worker.Labels
 import Vive.C.Scalar.Worker.Statements
 
 /-!
-# Scalar C workers
+# Reading C workers
 
-The function returns a bool. Integer parameters are passed by value or
-by restricted pointer. Uninitialized local declarations precede the
-entry jump. Every labeled block ends with a jump or return. One step
-executes a complete C block, including any nested automatic storage.
+The declaration and block readers determine the worker profile.
+All profiles use the same header, entry jump, name checks and helper
+collection. Scalar workers can also project copied control labels.
 -/
 
 namespace Vive.C.Scalar
 
 namespace Parser
 
-private def blocks (readBlock : Tokens → Option (B × Tokens)) : Nat → Tokens → Option (List (String × B))
+private def blocks (readBlock : TokenReader B) : Nat → Tokens → Option (List (String × B))
   | _,[.symbol "}"] => some []
   | n+1,.name label :: .symbol ":" :: tail => do
     guard (Lexer.identifier label)
@@ -24,14 +23,7 @@ private def blocks (readBlock : Tokens → Option (B × Tokens)) : Nat → Token
     return (label,b) :: (← blocks readBlock n rest)
   | _,_ => none
 
-def labelledBlocks (read : Tokens → Option (B × Tokens)) (ts : Tokens) := blocks read ts.length ts
-
-/-- The typed declaration grammar for a worker. A mixed worker can
-    reuse the same lexer, entry and labeled block reader. -/
-structure Declarations (V : Type) where
-  signature : Tokens → Option (String × List V × Tokens)
-  locals : Tokens → List V × Tokens
-  name : V → String
+def labelledBlocks (read : TokenReader B) (ts : Tokens) := blocks read ts.length ts
 
 private def scalarDecls : Declarations Variable := ⟨boolSignature .restricted,localDecls,Variable.name⟩
 
@@ -77,24 +69,24 @@ def readFunction (decls : Declarations V) (entries : List V → Tokens → Optio
 
 /-- Read a prologue against the declared parameters before the entry
     jump. The returned worker and prologue come from one definition. -/
-def parseWorkerParts (decls : Declarations V) (pre : Prologue V P) (readBlock : Tokens → Option (B × Tokens))
+def parseWorkerParts (decls : Declarations V) (pre : Prologue V P) (readBlock : TokenReader B)
     (text : String) (lex := Lexer.functionTokens) : Option (Worker B V × P) :=
   readWith pre decls (fun _ ts => (labelledBlocks readBlock ts).map ([],·)) text id lex
 
 /-- The statement grammar can resolve identifiers in the original
     parameter and local declaration order. -/
-def parseWorkerIn (decls : Declarations V) (readBlock : List V → Tokens → Option (B × Tokens))
+def parseWorkerIn (decls : Declarations V) (readBlock : List V → TokenReader B)
     (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
   readFunction decls (fun vars ts => (labelledBlocks (readBlock vars) ts).map ([],·)) text expand lex
 
-def parseWorkerAs (decls : Declarations V) (readBlock : Tokens → Option (B × Tokens))
+def parseWorkerAs (decls : Declarations V) (readBlock : TokenReader B)
     (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
   parseWorkerIn decls (fun _ => readBlock) text expand lex
 
 /-- Parse the complete definition, including its signature, prologue
     and labels. The ordinary scalar profile has one fallthrough-free
     function with uniquely named variables and control labels. -/
-def parseWorkerWith (readBlock : Tokens → Option (B × Tokens)) (text : String) (expand : Tokens → Tokens := id) :
+def parseWorkerWith (readBlock : TokenReader B) (text : String) (expand : Tokens → Tokens := id) :
     Option (Worker B) :=
   parseWorkerAs scalarDecls readBlock text expand
 
@@ -161,28 +153,6 @@ theorem helper_references (read : parseWorker text = some w) :
   exact readFunction_references raw
 
 end Parser
-
-inductive Status where
-  | running (state : Exit)
-  | returned (ok : Bool) (store : Store)
-  | undefined
-
-def Worker.step (w : Worker) (addr : Address) (state : Exit) (helpers : Helpers := .specified) : Status :=
-  match w.fetch state.label with
-  | none | some (.call _) => .undefined
-  | some (.ret ok) => .returned ok state.store
-  | some (.transfer b) =>
-    match b.exec addr state.store helpers with
-    | none => .undefined
-    | some out => .running out
-
-def Worker.run (w : Worker) (addr : Address) (fuel : Nat) (state : Exit) (helpers : Helpers := .specified) : Status :=
-  match fuel with
-  | 0 => .running state
-  | n+1 =>
-    match w.step addr state helpers with
-    | .running out => w.run addr n out helpers
-    | other => other
 
 def runWorker (text : String) (addr : Address) (fuel : Nat) (store : Store) (helpers : Helpers := .specified)
     (read := Parser.parseWorker) : Status :=

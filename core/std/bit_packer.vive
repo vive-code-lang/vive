@@ -2,7 +2,7 @@
 
 # The accumulator owns up to 31 pending low bits and the index of the next
 # whole output word. Finishing or cancelling consumes it.
-resource LEBitWriter next:word cache:word held:word
+resource LEBitWriter next cache held:word
 
 places: word
 
@@ -17,7 +17,7 @@ fn begin start -> writer
 fn position edit writer -> pos
   with edit writer as ..
     guard held <= 31
-    n = 0xffffffffffffffff -% held >> 3
+    n = word.max -% held >> 3
     guard next <= n
     n = (next <<% 3) +% held
     return n

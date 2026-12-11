@@ -50,19 +50,38 @@ private theorem content (h : Header.Contents raw ws) : signs raw = signs ws := b
 private theorem typed_words (h : Header.TypedEntry mode ws fs) : signs ws = [] := by
   induction h with
   | done => rfl
-  | value _ ih => rw [skipped (by decide),ih]
+  | marked key _ ih => cases key <;> rw [skipped (by decide),ih]
   | share _ name _ ih =>
     have off := (name.1.unmarked name.2).1
     simpa [signs,matching,off] using ih
-  | @typed w _ _ _ _ colon slot _ ih =>
-    obtain ⟨n,t,v,known,src,_⟩ := Header.typed_source colon slot
-    have spelling : w.toList = n.toList ++ (Header.vacancy v ++ ':' :: t.toList ++
-        (if w.endsWith "," then "," else "").toList) := by
-      have eq := congrArg String.toList (Header.withoutComma_append w)
-      change w.toList = (Header.withoutComma w).toList ++ (if w.endsWith "," then "," else "").toList at eq
-      simpa only [src,List.append_assoc] using eq
-    have off := (known.unmarked spelling).1
-    simpa [signs,matching,off] using ih
+  | typed colon slot sep _ ih =>
+    obtain ⟨_,_,_,known,src,_⟩ := Header.typed_source colon slot
+    have off := (known.unmarked (src.trans (List.append_assoc ..))).1
+    have comma : ¬",".startsWith "@" := fun on => by have hit := marker.mp on; contradiction
+    cases sep <;> simpa [signs,matching,Header.comma,off,comma] using ih
+
+private theorem unmarked_join (ws : List String) (no : signs ws = []) :
+    (ws.flatMap String.toList).head? ≠ some '@' := by
+  induction ws with
+  | nil => simp
+  | cons w ws ih =>
+    have off : ¬w.startsWith "@" := fun on => by simp [signs,matching,on] at no
+    have more : signs ws = [] := by simpa [signs,matching,off] using no
+    simp only [List.flatMap_cons]
+    cases e : w.toList with
+    | nil => exact ih more
+    | cons c cs => exact fun mark => off (marker.mpr (by simpa only [e] using mark))
+
+private theorem typed_original (h : Header.GroupedEntry ws fs) : signs ws = [] := by
+  have no := typed_words h.slots
+  clear h
+  induction ws with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [List.flatMap_cons,signs,matching,List.filter_append,List.append_eq_nil_iff] at no
+    have off := unmarked_join _ no.1
+    rw [Header.Commas.restore] at off
+    rw [skipped off,ih no.2]
 
 private theorem entry (h : (c : Segments).Entry args) :
     (∀ f ∈ args, Schemas.Groups.WellFormed f) ∧ identities args = signs c.entry := by
@@ -72,8 +91,8 @@ private theorem entry (h : (c : Segments).Entry args) :
     constructor
     · intro f mem
       obtain ⟨arg,here,rfl⟩ := List.mem_map.mp mem
-      exact Schemas.Groups.valid_typed params arg here
-    · rw [typed_words params]
+      exact Schemas.Groups.valid_typed params.slots arg here
+    · rw [typed_original params]
       simp [identities,List.filterMap_map,Function.comp_def]
   · obtain ⟨_,raw,params⟩ := h
     exact ⟨Schemas.Groups.valid_entry params,(incoming_words params).trans (content raw).symm⟩

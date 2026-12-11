@@ -92,9 +92,13 @@ private theorem nested {P : α → Prop} {act : Result α} (done : ∃ t, act = 
 
 private theorem accepted {units : Images} (ok : Compatible (submitted units)) :
     ∃ out, mergeMethods units = .ok out ∧ Uses (submitted units) out := by
+  have finish {run : Result Methods.Rows} (h : ∃ t, run = .ok t ∧ Uses (submitted units) t.table) :
+      ∃ out, (run >>= fun r => pure r.table) = .ok out ∧ Uses (submitted units) out := by
+    obtain ⟨t,done,valid⟩ := h
+    rw [done]
+    exact ⟨_,rfl,valid⟩
   unfold mergeMethods
-  simp only [bind_pure]
-  refine yields (by simp [Uses]) ?_
+  refine finish (yields (by intro n r m; cases m) ?_)
   intro u inside before inv
   refine nested (yields inv ?_)
   rintro ⟨n,row⟩ issued prev inv
@@ -107,7 +111,7 @@ private theorem accepted {units : Images} (ok : Compatible (submitted units)) :
   obtain ⟨_,ys,rs⟩ := records (ok.receivers n) (fun k v => a.offers (.receiver k v)) (fun k v => b.offers (.receiver k v)) n
   obtain ⟨_,zs,fs⟩ := records (ok.families n) (fun k v => a.offers (.family k v)) (fun k v => b.offers (.family k v)) n
   dsimp only
-  simp only [flag,beq_self_eq_true,if_true,pure_bind,xs,ys,zs,bind,Except.bind]
+  simp only [Methods.Rows.lookup,flag,beq_self_eq_true,if_true,pure_bind,xs,ys,zs,bind,Except.bind]
   refine ⟨_,rfl,extend inv ⟨b.source,?_⟩⟩
   intro item hit
   cases item <;> first | exact ts _ _ hit | exact rs _ _ hit | exact fs _ _ hit
@@ -116,11 +120,11 @@ theorem merge_iff (units : Images) : (∃ table, mergeMethods units = .ok table)
   ⟨fun ⟨_,done⟩ => (merged done).compatible,fun ok => (accepted ok).imp fun _ h => h.1⟩
 
 private def reply (r : ProcInstance) (ready : Option ProcInstance) : Result ProcInstance :=
-  ready.elim (.error s!"no implementation for '{r.name}<{String.intercalate "," (r.types.map Ty.spelling)}>'") .ok
+  ready.elim (.error s!"no implementation for '{r.spelling}'") .ok
 
 private theorem response (t : MethodTable) (r : ProcInstance) :
     t.select r = reply r (t.select r).toOption := by
-  unfold MethodTable.select
+  unfold MethodTable.select ProcedureBindings.choose
   cases t.lookup r.name
   · rfl
   rename_i row

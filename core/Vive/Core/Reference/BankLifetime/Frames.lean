@@ -3,6 +3,7 @@ import Vive.Core.Reference.BankLifetime.Evolution
 import Vive.Core.Reference.FrameOccupancy.Moving
 
 namespace Vive.Core.Reference.BankLifetime
+open Scheduler (epoch)
 open System (Row Word)
 
 variable {ss us : Slots} {rs ts : Array Row} {i j : Nat} {v u : Option Value} {r t : Row}

@@ -1,0 +1,301 @@
+"""Reads and writes through packed layouts and byte tables."""
+import ctypes as c
+import unittest
+
+from caller import BYTE, CORE, Caller, WORD, observe
+
+
+class Packed(Caller):
+    def test_byte_table_window(self):
+        class Bytes(c.Structure):
+            _fields_ = [("data", BYTE), ("len", c.c_size_t)]
+
+        fn = self.export("""places: word
+private fn tick(edit visits, n) -> value
+  visits += 1
+  return n
+private fn width(part:bytes, extra) -> n = part.len + extra
+fn caller(rows:bytes[], row size) -> used steps value
+  visits := 0
+  on fail return 0, visits, 0
+  part := rows[tick(edit visits, row)?][..tick(edit visits, size)?]
+  tail := width(rows[tick(edit visits, row)?][size..], tick(edit visits, 1)?)?
+  if try width(rows[row][..size + 1], 0, more)
+    first := rows[row][..size][tick(edit visits, 0)?]
+    return more + rows[row][..size].len, visits, first
+  return part.len, visits, tail
+""", [c.POINTER(Bytes), c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 3)(42, 17, 91)
+        rows = (Bytes * 2)(Bytes(data, 3), Bytes(None, 0))
+        assert observe(fn, rows, 2, 0, 1) == (3, 5, 42)
+        assert observe(fn, rows, 2, 0, 3) == (3, 4, 1)
+        assert observe(fn, rows, 2, 1, 0) == (0, 4, 1)
+        # Row lookup, prefix fit and byte access refuse at distinct points.
+        assert observe(fn, rows, 2, 2, 1) == (0, 1, 0)
+        assert observe(fn, rows, 2, 0, 4) == (0, 2, 0)
+        assert observe(fn, rows, 2, 0, 0) == (0, 5, 0)
+        self.check_framed()
+
+        fn = self.export("""places: word
+private fn tick(edit visits, tag) -> zero
+  visits = visits * 10 + tag
+  return 0
+private fn width(part:bytes, extra) -> n = part.len + extra
+fn caller(rows:bytes[], src:bytes, use at size) -> used steps value
+  visits := 0
+  on fail return 0, visits, 0
+  n := width((if use then src[at..] else rows[at])[..size], tick(edit visits, 1)?)?
+  part := (if use then src[at..] else rows[at])[..n]
+  x := part[tick(edit visits, 2)?]
+  return part.len, visits, x
+""", [c.POINTER(Bytes), c.c_size_t, BYTE, c.c_size_t, WORD, WORD, WORD])
+        assert observe(fn, rows, 2, data, 3, 1, 2, 1) == (1, 12, 91)
+        assert observe(fn, rows, 2, None, 0, 0, 0, 3) == (3, 12, 42)
+        assert observe(fn, rows, 2, data, 3, 0, 2, 1) == (0, 0, 0)
+        assert observe(fn, rows, 2, data, 3, 1, 2, 2) == (0, 1, 0)
+        assert observe(fn, rows, 2, data, 3, 0, 1, 0) == (0, 12, 0)
+        self.check_framed()
+
+    def test_byte_table_lengths(self):
+        fn = self.export("""places: word
+fn caller(left right:bytes, n index side) -> first last size
+  on fail return 0 0 0
+  if side then head = left[1,n]
+  else head = right[1,n]
+  width = n
+  next := right[..width]
+  let rows:bytes[] = [head next]
+  item := rows[index]
+  width += 1
+  longer := left[..width]
+  let tails:bytes[] = [longer next]
+  part := tails[index]
+  return item[0], part[part.len - 1], part.len
+""", [BYTE, c.c_size_t, BYTE, c.c_size_t, WORD, WORD, WORD])
+        left = (c.c_uint8 * 4)(1, 2, 3, 4)
+        right = (c.c_uint8 * 4)(5, 6, 7, 8)
+        for side in (0, 1):
+            for n in (1, 2, 3):
+                args = left, 4, right, 4, n
+                assert observe(fn, *args, 0, side) == (2 if side else 6, left[n], n + 1)
+                assert observe(fn, *args, 1, side) == (5, right[n - 1], n)
+            assert observe(fn, left, 3, right, 4, 3, 0, side) == (0, 0, 0)
+
+        fn = self.export("""places: word
+private fn pair(data:bytes, side) -> bytes@data
+  if side then return data[1,2]
+  return data[..2]
+private fn prefix(data:bytes, side) -> :bytes@data
+  if side then return data[..3]
+  return data[..2]
+fn caller(data:bytes, side index) -> first last size
+  on fail return ..0
+  let pairs:bytes[] = [pair(data,side)? pair(data,0)?]
+  let parts:bytes[] = [prefix(data,side)? pair(data,0)?]
+  item := pairs[index]
+  part := parts[index]
+  return item[0], part[part.len - 1], part.len
+""", [BYTE, c.c_size_t, WORD, WORD])
+        assert observe(fn, left, 2, 0, 0) == (1, 2, 2)
+        assert observe(fn, left, 3, 1, 0) == (2, 3, 3)
+        assert observe(fn, left, 3, 1, 1) == (1, 2, 2)
+        assert observe(fn, left, 2, 1, 1) == (0, 0, 0)
+        self.check_framed()
+
+    def test_filtered_layout(self):
+        (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
+        fn = self.export("""import byte_layouts.vive
+defaults word wrapping
+
+private choose(edit count:word, width:word) =>
+  count++
+  width
+
+fn caller width -> calls, filtered, plain
+  count a b = ..0
+  expand LECellWhere(choose(edit count, width)?, cell, width, _, (width <= 4))
+    a = width
+  expand LECell(choose(edit count, width)?, cell, width, _)
+    b = width
+  return count a b
+""", [WORD])
+        self.check_framed()
+        assert observe(fn, 4) == (2, 4, 4)
+        assert observe(fn, 8) == (2, 0, 8)
+        assert observe(fn, 3) == (2, 0, 0)
+
+    def test_named_scalar_layout(self):
+        (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
+        source = """import byte_layouts.vive
+type Samples = BE24
+packed Header Samples:u8[0]
+struct Counter Samples:array<word,1>
+arithmetic wrapping
+
+private fn flip(edit dst:mutbytes<u24be>)
+  dst[0] ^= 1
+
+fn caller(edit data:mutbytes, i sample:word) -> byte cell marker:word
+  data.Samples[i] = sample
+  flip(edit data.BE24[i,1])?
+  let ctr:Counter = ..0
+  ctr.Samples[0] = data.Header.Samples
+  return data.u24be[i], data.Samples[i], ctr.Samples[0]
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 6)(0x70, 0xaa, 0xbb)
+        assert observe(fn, data, 6, 1, 0x123456) == (0xaabb12, 0x123457, 0x70)
+        out = [WORD(999) for _ in range(3)]
+        for length, index in [(5, 1), (6, (1 << 64) // 3 + 1)]:
+            assert not fn(data, length, index, 0, *(c.byref(v) for v in out))
+            assert bytes(data) == bytes.fromhex("70 aa bb 12 34 57")
+            assert all(v.value == 999 for v in out)
+        self.check_framed()
+
+    def test_scalar_octets(self):
+        (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
+        fn = self.export("""import byte_layouts.vive
+struct Row data:u8[7]
+places: word
+arithmetic wrapping
+
+private fn first(src:BE24) => src[0]
+private fn flip(edit dst:mutbytes<u24be>, value)
+  dst[0] = value ^ 1
+private fn next(edit cursor) -> index
+  index = cursor
+  cursor += 1
+
+fn caller(edit data:mutview<u8>, i) -> count size progress
+  let row:Row = ..0
+  flip(edit row.data.BE24, first(data.BE24)?)?
+  data.BE24[0] = first(row.data.BE24)?
+  cells := data.BE24
+  extent = cells.bytes.len
+  cursor = i
+  stride = data.BE24[next(edit cursor)?,1].stride
+  return row.data.BE24.len, extent, stride + cursor
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 7).from_buffer_copy(bytes.fromhex("01 23 45 67 89 ab cd"))
+        assert observe(fn, data, 7, 1) == (2, 7, 5)
+        assert bytes(data) == bytes.fromhex("01 23 44 67 89 ab cd")
+        out = [WORD(99) for _ in range(3)]
+        assert not fn(data, 7, 2, *(c.byref(v) for v in out))
+        assert bytes(data) == bytes.fromhex("01 23 45 67 89 ab cd")
+        assert all(v.value == 99 for v in out)
+        self.check_framed()
+
+        self.source.write_text("""import byte_layouts.vive
+private fn head(src:BE24) -> value:word = src[0]
+fn caller(src:&buffer<u8>, i:word) -> count stride sample:word
+  raw = head(src.BE24[i,1])?
+  return src.BE24.len, src.BE24.stride, raw
+""")
+        self.check_framed()
+
+    def test_named_packed_layout(self):
+        (self.work / "wire_layout.vive").write_text(
+            "packed Packet words:u32le Stamp:u16be[3]\npacked Stamp low:u16be[1]\n")
+        source = """import wire_layout.vive
+places: word
+arithmetic wrapping
+private fn next(edit index) -> pos
+  pos = index
+  index += 1
+private fn read_stamp(stamp:Stamp) -> bits = stamp.low
+fn caller(edit data:mutbytes<Packet>, i payload) -> bytes value visits
+  cursor := i
+  data.words[next(edit cursor)?] = payload
+  data.Stamp = data.Stamp.low ^ 0x0101
+  stamp := read_stamp(data.bytes.Stamp[..])?
+  return data.len, data.words[i], stamp + cursor
+"""
+        fn = self.export(source, [BYTE, c.c_size_t, WORD, WORD])
+        data = (c.c_uint8 * 5)()
+        assert observe(fn, data, 5, 0, 0x12345678) == (5, 0x13345678, 0x5635)
+        assert bytes(data) == b"\x78\x56\x34\x13\x01"
+        out = [WORD(999) for _ in range(3)]
+        assert not fn(data, 4, 0, 0x04030201, *(c.byref(v) for v in out))
+        assert bytes(data) == b"\x01\x02\x03\x04\x01"
+        assert not fn(data, 5, 1 << 62, 0, *(c.byref(v) for v in out))
+        assert bytes(data) == b"\x01\x02\x03\x04\x01"
+        assert all(v.value == 999 for v in out)
+        self.check_framed()
+
+    def test_packed_floats(self):
+        (self.work / "byte_layouts.vive").write_text((CORE / "std/byte_layouts.vive").read_text())
+        fn = self.export("""import byte_layouts.vive
+places: word
+struct Record f32le:array<word,2>
+private fn next(edit i) -> at
+  at = i
+  i +%= 1
+fn caller(edit data:mutbytes, order raw wide) -> a b c
+  i := 1
+  data.f32(order)[next(edit i)?] = f32.from_bits(raw)?
+  first := data.f32(order)[1]
+  data.f64be[5] = f64.from_bits(wide)
+  read data[5] f64be(second)
+  write data[1] f32le(first)
+  let fields:Record = ..0
+  fields.f32le[1] = i
+  seen = fields.f32le[1]
+  for x in data.LEF32
+    seen ^= x.bits
+  again := data.f32le[1]
+  return again.bits, second.bits, seen
+""", [BYTE, c.c_size_t, WORD, WORD, WORD])
+        data = (c.c_uint8 * 13)()
+        for order, small, wide in [(0, 0x7fa00102, 0x8000000000000000), (3, 0x80000000, 0xfff0000000000042)]:
+            expected = b"\0" + small.to_bytes(4, "little") + wide.to_bytes(8, "big")
+            seen = 2
+            for offset in (0, 4, 8):
+                seen ^= int.from_bytes(expected[offset:offset + 4], "little")
+            assert observe(fn, data, 13, order, small, wide) == (small, wide, seen)
+            assert bytes(data) == expected
+        # A short second field preserves the first, written big endian at byte one.
+        data[:] = [0x66] * 13
+        outputs = [WORD(4), WORD(5), WORD(6)]
+        assert not fn(data, 12, 1, 0x3f800000, 7, *(c.byref(x) for x in outputs))
+        assert bytes(data) == b"\x66\x3f\x80\0\0" + b"\x66" * 8
+        assert [x.value for x in outputs] == [4, 5, 6]
+        self.check_framed()
+
+    def test_endian_selector(self):
+        fn = self.export("""type Octets = slice<u8>
+fn caller(src:Octets, endian:word) -> offset field total:word
+  read src[0] u8(start)
+  value = src.u16(endian)[start]
+  sum := 0
+  for item in src.u16be
+    sum = sum +% item
+  return start, value, sum
+""", [BYTE, c.c_size_t, WORD])
+        data = (c.c_uint8 * 5)(1, 2, 3, 4, 255)
+        assert observe(fn, data, 5, 0) == (1, 0x0302, 0x0406)
+        assert observe(fn, data, 5, 1) == (1, 0x0203, 0x0406)
+        assert not fn(data, 2, 0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        self.check_framed()
+
+    def test_nested_access_order(self):
+        fn = self.export("""private fn next(edit n:word) -> i:word
+  n += 1
+  return 0
+fn caller(first count endian:word) -> accepted visits value:word
+  let row:array<u8,8> = ..0
+  write row[0] u32be(0x10203040)
+  n := 0
+  on fail return 0, n, 0
+  row[first,count].u16le[next(edit n)?] += 1
+  row.u32(endian)[4] = row.u32be[0]
+  return 1, n, row.u32be[4]
+""", [WORD, WORD, WORD])
+        assert observe(fn, 1, 6, 1) == (1, 1, 0x10213040)
+        assert observe(fn, 1, 6, 0) == (1, 1, 0x40302110)
+        assert observe(fn, 1, 8, 1) == (0, 0, 0)
+        assert observe(fn, 1, 1, 1) == (0, 1, 0)
+        self.check_framed()
+
+
+if __name__ == "__main__":
+    unittest.main()

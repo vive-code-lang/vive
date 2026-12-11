@@ -23,7 +23,7 @@ fn storage<T> ?cells:slots<T> ?meta:owner cap ?mask -> cells meta mask
 # a shift of two buys more room before the next whole-table relocation.
 # Each limit is derived from the three metadata words per resident.
 fn capacity_grow edit cap val shift
-  max_slots = 0xffffffffffffffff / 3
+  max_slots = word.max / 3
   guard cap <= (max_slots >> shift)
   cap <<= shift
   cap .= max(4)

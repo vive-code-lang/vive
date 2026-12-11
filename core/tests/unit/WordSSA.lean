@@ -1,6 +1,7 @@
 import Vive.Core.SSA.Build
 import Vive.Core.SSA.Arguments
 import Vive.Core.SSA.Retained
+import Vive.Core.SSA.Coalescing
 import Vive.Core.SSA.ArrayLength
 import Vive.Core.SSA.Dependencies
 
@@ -114,6 +115,31 @@ private def callWindow : Bool := Id.run do
   let equal := SSA.Substitution.simplify seed (rows.push (column 3 x x))
   return different.resolve (p 1) == p 0 && equal[p 1]? == some x &&
     equal[result]? == some x && equal[p 2]? == some x
+
+-- Resolving a stored result changes which value is common. Merge columns
+-- with the same incoming values only when their exceptional edges agree.
+#guard Id.run do
+  let edges : List SSA.Edge := [.from 4 .success, .from 4 .refusal, .from 4 .preflight]
+  let p := SSA.Value.param 5
+  let column := fun i vs => SSA.Parameter.pack (p i) edges 3 (edges.zip vs)
+  let x := SSA.Value.input 0
+  let y := SSA.Value.input 1
+  let result := SSA.Value.result 4 0 false
+  let seed := ({} : SSA.Substitution).insert result x
+  let rows := #[column 0 [x,result,y], column 1 [x,x,y], column 2 [x,y,x]]
+  let aliases := SSA.Substitution.simplify seed rows
+  return aliases.resolve (p 1) == p 0 && aliases.resolve (p 2) == p 2
+
+-- A refused return keeps its full copy chain. The unobserved cycle
+-- disappears, leaving both branches of the comparison at the return.
+#guard Id.run do
+  let args := ["out","mid","x","a","b"].map (slot ·)
+  let decl : Proc := {(default : Proc) with args, no := ["out"]}
+  let code := #[step 0 (.set 1 (.reg 2)),step 1 (.set 0 (.reg 1)),
+    .step (.cmp .eq (.reg 2) (.lit 0)) 3 4,step 3 (.set 3 (.reg 4)),step 4 (.set 4 (.reg 3)),.ret false]
+  let some body := SSA.coalesce decl code | return false
+  return (body[0]! matches .step (.set 1 (.reg 2)) ..) &&
+    (body[1]! matches .step (.set 0 (.reg 1)) ..) && (body[2]! matches .jump 5)
 
 -- Each call rejoins at the next instruction. The intervening calls
 -- leave the other slots alone even if this call took its refusal edge.

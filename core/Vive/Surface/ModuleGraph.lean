@@ -20,15 +20,54 @@ partial def overlayPath (path : FilePath) : IO FilePath := do
   if p == path then return path
   return (← overlayPath p) / n
 
-/-- Project files and overlays take precedence over the compiler's library. -/
-def bundledFile (label : String) (project : FilePath) (files : Std.HashMap String String) :
-    IO (Option FilePath) := do
-  unless label.startsWith "std/" && label.endsWith ".vive" do return none
-  if (label.splitOn "/").contains ".." || files.contains label ||
-      files.contains project.toString || (← project.pathExists) then return none
-  let path := (← IO.appPath).parent.getD "." / "../../.." / label
-  if ← path.pathExists then return some (← IO.FS.realPath path)
+structure Libraries where
+  core : FilePath
+  surface : FilePath
+
+/-- An interpreter or a private build can supply a checkout-style library tree.
+    Otherwise find the bundled sources beside the compiler installation. -/
+def libraries : IO Libraries := do
+  if let some dir ← IO.getEnv "VIVE_LIBRARY_ROOT" then
+    let root ← IO.FS.realPath dir
+    return ⟨root / "core",root / "surface"⟩
+  let build := ((← IO.appDir).parent.getD ".").parent.getD "."
+  let core := build.parent.getD "."
+  let root := if build.fileName == some ".lake" then core.parent.getD "." else core
+  return ⟨core,root / "surface"⟩
+
+def standardLabel (label : String) : Bool :=
+  label.startsWith "std/" && label.endsWith ".vive" && !(label.splitOn "/").contains ".."
+
+def Libraries.paths (lib : Libraries) (label : String) (lexical : Bool) : List FilePath :=
+  if lexical then [lib.surface / label,lib.core / label] else [lib.core / label]
+
+/-- Project files and overlays take precedence. A value import looks for
+    the module with the matching dotted name before trying the Core library. -/
+def bundledFile (label : String) (project : FilePath) (files : Std.HashMap String String)
+    (lexical := false) : IO (Option FilePath) := do
+  unless standardLabel label do return none
+  if files.contains label || files.contains project.toString || (← project.pathExists) then return none
+  for path in (← libraries).paths label lexical do
+    if ← path.pathExists then return some (← IO.FS.realPath path)
   return none
+
+def entryLabel (name : String) : String :=
+  if name.startsWith "std." && !name.endsWith ".vive" &&
+      (name.splitOn ".").all (Identifier.valid · true) then name.replace "." "/" ++ ".vive"
+  else name
+
+/-- A direct command can name a standard module exactly as a caller imports
+    it. Dotted names use lexical lookup, and file paths use Core lookup. -/
+def entryPath (path : FilePath) (files : Std.HashMap String String := {})
+    (project : Option FilePath := none) : IO FilePath := do
+  let name := path.toString
+  let label := entryLabel name
+  unless standardLabel label do return path
+  let lexical := label != name
+  let dir ← project.elim IO.currentDir pure
+  if lexical && (files.contains name || (← (dir / path).pathExists)) then return path
+  let target := dir / label
+  return (← bundledFile label target files lexical).getD (FilePath.mk label)
 
 /-- The lexical reader keeps the source selected for the parser and
     any independently read disk contents used for freshness checks. -/
@@ -39,9 +78,10 @@ def filesystem (entry : FilePath) (source : Option String) (files : Std.HashMap 
   let resolve := fun atFile (site : Site) label => do
     let logical := root / label
     let actual ← overlayPath logical
-    if let some std ← bundledFile label actual files then return std.toString
     unless root.components.isPrefixOf actual.components do
       throwThe String s!"{atFile}:{site.line}:{site.column}: S_IMPORT: module path escapes the entry directory"
+    unless files.contains logical.toString do
+      if let some std ← bundledFile label actual files true then return std.toString
     return actual.toString
   let read := fun atFile site label actual => do
     let supplied := files[label]? <|> files[(root / label).toString]? <|> files[actual]?
@@ -66,32 +106,23 @@ def load (path : FilePath) (source : Option String := none) (files : Std.HashMap
   let graph ← IO.ofExcept (← (Traversal.collect reader (entry.fileName.getD entry.toString)).run)
   return {graph with requested}
 
-def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩
-
-open scoped Traversal in
-/-- Replay the same graph and admission rules using the canonical inputs captured on the host. -/
-def restore (c : ModuleCapture) (documents : Std.HashMap String String) : Except String ModuleGraph :=
-  Traversal.collect (Traversal.captured c documents) c.entry
-
 /-- Recheck bytes and link destinations for the disk-backed portion of the capture. -/
 def unchanged (g : ModuleGraph) : IO Bool := do
   if g.disk.isEmpty then return true
   let rootFile := g.modules[0]!
-  let dir := (FilePath.mk rootFile.path).parent.getD "."
+  let reader := filesystem rootFile.path none {} false none
   try
     let mut seen : Std.HashSet String := {}
     for (label,path) in g.logicalFiles do
       let some original := g.disk[path]? | continue
-      let logical := if label == rootFile.label then g.requested.getD (dir/label) else dir/label
-      unless (← IO.FS.realPath logical).toString == path do return false
+      let current ← if label == rootFile.label then
+        pure (← IO.FS.realPath (g.requested.getD rootFile.path)).toString
+      else IO.ofExcept (← (reader.resolve rootFile.label rootFile.parsed.name.toSite label).run)
+      unless current == path do return false
       unless seen.contains path do
         unless String.fromUTF8? (← Source.readRegularFile path) == some original do return false
         seen := seen.insert path
     return true
   catch _ => return false
-
-def single (file text : String) (parsed : ParsedModule) : ModuleGraph :=
-  let label := (FilePath.mk file).fileName.getD file
-  {root := parsed.name.text, modules := #[⟨file,label,text,parsed⟩], logicalFiles := #[(label,file)]}
 
 end Vive.Surface.ModuleGraph

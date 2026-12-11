@@ -28,9 +28,9 @@ def target():
     raise RuntimeError(f"unsupported Vive wheel host: {sys.platform}/{arch}")
 
 
-def compiler(flags, link):
+def compiler(flags, link, dev):
     sys.path.insert(0, str(ROOT))
-    from benchmarks.build import lake_for
+    from scripts.lean_tools import lake_for
     lake = lake_for(CORE, None)
     lean = Path(subprocess.check_output([lake, "env", "lean", "--print-prefix"],
                                         cwd=CORE, text=True).strip())
@@ -47,12 +47,14 @@ def compiler(flags, link):
             # Prefer Lean's static GMP, libuv and C++ libraries to optional
             # system packages. libc and the loader come from the host together.
             link = [f"-L{lean / 'lib'}", f"-fuse-ld={lean / 'bin/ld.lld'}", *link]
-    # Keep size-optimized objects separate from the ordinary developer build.
+    # Local wheels link the same objects as the checkout's tools. Release
+    # wheels keep their size-optimized objects in a separate Lake build.
+    build = ".lake/build" if dev else ".lake/wheel"
+    compile_flags = [] if dev else ["-Os", "-ffunction-sections", "-fdata-sections", *flags]
     # Lean 4.19 treats even Lean.Data.Json as use of the elaborator. Only
     # PythonMain's C startup needs the runtime form. All module initializers
     # still run, and no Lean interpreter or elaborator is invoked by this CLI.
-    compile_flags = ['-Os', '-ffunction-sections', '-fdata-sections', *flags]
-    config = ('buildDir = ".lake/wheel"\n'
+    config = (f'buildDir = "{build}"\n'
               f'moreLeancArgs = {json.dumps(compile_flags)}\n'
               + (CORE / "lakefile.toml").read_text() +
               '\n[[lean_exe]]\nname = "compiler"\nroot = "PythonMain"\n'
@@ -62,7 +64,7 @@ def compiler(flags, link):
         recipe = Path(tmp) / "wheel.toml"
         recipe.write_text(config)
         subprocess.run([lake, "-f", recipe, "build", "compiler"], cwd=CORE, env=env, check=True)
-    return CORE / ".lake/wheel/bin/compiler", lean
+    return CORE / build / "bin/compiler", lean
 
 
 def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
@@ -72,7 +74,7 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
     dev = (config_settings or {}).get("dev") == "true"
     version = f"{base}.dev0+g{revision}.wip{uuid.uuid4().hex}" if dev else f"{base}+g{revision}"
     host, flags, link = target()
-    binary, lean = compiler(flags, link)
+    binary, lean = compiler(flags, link, dev)
     tag = "py3-none-" + host
     name = spec["name"].replace("-", "_")
     filename = f"{name}-{version}-{tag}.whl"
@@ -85,9 +87,12 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
         w.write(HERE / "vive/Vive.cmake", "vive/Vive.cmake")
         w.write(binary, "vive/libexec/vive/bin/compiler")
         w.writestr("vive/revision", revision + "\n")
+        for path in sorted((ROOT / "surface/std").glob("*.vive")):
+            w.write(path, "vive/surface/std/" + path.name)
+        w.write(ROOT / "surface/std/vive.toml", "vive/surface/std/vive.toml")
         for pattern in ("runtime/*.[ch]", "std/*.vive", "std/native/*.vive", "std/vive.toml",
                         "packages/*/vive.toml", "packages/*/**/*.vive", "packages/*/**/*.h",
-                        "tools/packages/*.py", "tools/native_build_inputs.py"):
+                        "tools/__init__.py", "tools/packages/*.py", "tools/native_build_inputs.py"):
             for path in sorted(CORE.glob(pattern)):
                 w.write(path, "vive/" + str(path.relative_to(CORE)))
         for path in ("LICENSE", "NOTICE"):

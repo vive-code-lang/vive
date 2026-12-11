@@ -49,7 +49,6 @@ theorem installed (ok : Files.bindFileNames start = .ok out) : Installed start o
   simp only [Files.bindFileNames,pure_bind] at ok
   split at ok
   · cases ok; exact .refl _
-  obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨_,iteration,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
   refine forIn_inv iteration (Installed start) (.refl _) ?_

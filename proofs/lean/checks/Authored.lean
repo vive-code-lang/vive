@@ -5,7 +5,24 @@ import ViveProofs.Libraries.Resident.Cached.Capture
 
 open ViveProofs.Libraries.Authored
 
+private def libraries : List String :=
+  ["byte_io", "byte_plane", "vector_transfer", "fixed_rows", "deque_iter_mut", "deque_mut_slices",
+   "slice_split_predicate", "slice_search_by", "binary16", "bfloat16", "bfloat16_bits",
+   "ieee_order", "int_float", "float_int", "slice_join", "vector_extend_within", "slice_clone",
+   "compaction", "vector_retain", "slice_fill", "utf16_unit", "utf8_scalar", "byte_buffer",
+   "slice_chunk_by", "slice_split_inclusive", "slice_match", "slice_compare", "slice_search",
+   "structural_keys", "slice_natural_order", "stable_sort"]
+
+private def checkLibrary (family : String) : IO Unit := do
+  let src ← Vive.Source.load ("../../core/std/"++family++".vive")
+  let lib ← IO.ofExcept (discover src)
+  let requests := Requests.withTypes lib fun e =>
+    let ty := if e.val.proc.sourceName == "vector_extend_copy_within" then Vive.Core.Ty.word else .owner
+    e.val.proc.params.map (fun _ => ty)
+  discard <| IO.ofExcept (certifyModule lib requests)
+
 run_cmd
+  let jobs ← libraries.mapM fun family => IO.asTask (checkLibrary family)
   let src ← Vive.Source.load "../../core/std/sparse_clear.vive"
   let lib ← IO.ofExcept (discover src)
   let req ← IO.ofExcept (lib.query "sparse_clear" [.owner])
@@ -29,14 +46,6 @@ run_cmd
     let req ← IO.ofExcept (lib.query name [.word])
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
     discard <| IO.ofExcept (model.certify req)
-
-  for family in ["byte_io","byte_plane","vector_transfer","fixed_rows","deque_iter_mut","deque_mut_slices","slice_split_predicate","slice_search_by","binary16","bfloat16","bfloat16_bits","ieee_order","int_float","float_int","slice_join","vector_extend_within","slice_clone","compaction","vector_retain","slice_fill","utf16_unit","utf8_scalar","byte_buffer","slice_chunk_by","slice_split_inclusive","slice_match","slice_compare","slice_search","structural_keys","slice_natural_order","stable_sort"] do
-    let src ← Vive.Source.load ("../../core/std/"++family++".vive")
-    let lib ← IO.ofExcept (discover src)
-    let requests := Requests.withTypes lib fun e =>
-      let ty := if e.val.proc.sourceName == "vector_extend_copy_within" then Vive.Core.Ty.word else .owner
-      e.val.proc.params.map (fun _ => ty)
-    discard <| IO.ofExcept (certifyModule lib requests)
 
   let src ← Vive.Source.load "../../core/bench/slice-bound-sort/owners.vive"
   let client ← IO.ofExcept (discover src)
@@ -79,10 +88,9 @@ run_cmd
     let lib ← IO.ofExcept (discover src)
     let req ← IO.ofExcept (lib.query name types)
     let some model := chooseRule lib.rules req | throwError "missing model for {name}"
-    discard <| IO.ofExcept (model.certify req)
+    let checked ← IO.ofExcept (model.certify req)
     if name == "btree_init" then
-      let s ← IO.ofExcept (select req)
-      let cert ← IO.ofExcept (Closed.certify s)
+      let cert ← IO.ofExcept (Closed.certify checked.selected)
       let m : Vive.Core.Reference.Memory := {owners:=41,held:=7,attempts:=5,released := #[2]}
       let some out := cert.evaluate? {denyAttempt:=some 7} m #[none,some (.word 0)]
         | throwError "failed to decode B-tree creation"
@@ -90,8 +98,7 @@ run_cmd
       unless after.owners=43 && after.held=7 && after.released = #[2,42,41] && after.attempts=8 do
         throwError "incorrect B-tree allocation rollback"
     if name == "slice_iter_nth_back" then
-      let s ← IO.ofExcept (select req)
-      let c ← IO.ofExcept (Closed.certify s)
+      let c ← IO.ofExcept (Closed.certify checked.selected)
       let xs := (Array.range 4).map fun id => Vive.Core.Reference.Value.buffer 1 #[.owner id #[17]]
       let args := #[some (Vive.Core.Reference.Value.slice xs 1 4),some (.record [.word 0,.word 3]),some (.word 1),none]
       let some out := c.evaluate? {} {} args | throwError "failed to decode the nested slice"
@@ -150,3 +157,5 @@ run_cmd
   let src ← Vive.Source.load "../../core/std/list_into_iter.vive"
   let lib ← IO.ofExcept (discover src)
   discard <| IO.ofExcept (certifyModule lib (Requests.withTypes lib (fun _ => [nested])))
+
+  for job in jobs do IO.ofExcept job.get

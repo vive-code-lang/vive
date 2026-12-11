@@ -1,3 +1,4 @@
+import Vive.Core.Check.CallTyping.Arguments
 import Vive.Compiler.Load
 import Vive.Language
 import Vive.Core.Check
@@ -20,7 +21,7 @@ theorem checked_fork_edge {r : Rules T Op Cut} {p : Program T Op Cut} {f left ri
     (bl br : Bool) :
     ∃ u, r.join k (pick left.exits bl) (pick right.exits br) = some u ∧
       edge r f u (pick (yes, no) (bl && br)) = true := by
-  simp only [checkBlock, split, hl, hr, Option.any_some, Bool.and_eq_true] at ok
+  simp [checkBlock, split, hl, hr] at ok
   have hit := both_selected (both_selected ok.2 bl) br
   cases joined : r.join k (pick left.exits bl) (pick right.exits br) with
   | none => simp [joined] at hit
@@ -72,7 +73,7 @@ theorem preserving_outcomes_injective {left : Bool → α} {right : Bool → β}
     to both workers. Checking their argument lists separately would miss it. -/
 theorem other_arm_absent {d : Core.Proc} {left right : List (Nat × Core.Ty)}
     {i : Nat} {name : String} {params : List Core.Ty}
-    (admitted : Core.checkCallArgs d ((left ++ right).map Prod.fst) (left ++ right) = .ok ())
+    (admitted : Core.checkCallArgs (.ofProc d) ((left ++ right).map Prod.fst) (left ++ right) = .ok ())
     (owned : (i, .named name params) ∈ left) {other : Core.Ty} : (i, other) ∉ right := by
   intro repeated
   have once := (Core.checkCallArgs_named rfl admitted (List.mem_append_left right owned)).2
@@ -110,7 +111,7 @@ def main (args : List String) : IO Unit := do
 
   let some cancel := p.procs.find? (·.decl.name == "read_cancel") | throw (IO.userError "missing cancel")
   let ty := cancel.decl.args[0]!.ty
-  let single := checkCallArgs cancel.decl [0] [(0, ty)]
-  let repeated := checkCallArgs cancel.decl [0, 0] [(0, ty), (0, ty)]
+  let single := checkCallArgs (.ofProc cancel.decl) [0] [(0, ty)]
+  let repeated := checkCallArgs (.ofProc cancel.decl) [0, 0] [(0, ty), (0, ty)]
   unless single.isOk && !repeated.isOk do throw (IO.userError "unexpected nominal sharing")
   IO.println s!"one arm {repr single}, same handle in both {repr repeated}"

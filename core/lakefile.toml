@@ -74,6 +74,20 @@ name = "surfaceProofs"
 srcDir = "tests/integration"
 root = "tooling.SourceTyping"
 
+# Compile the large replay clients against the same objects as viveCoverage.
+# The work happens in imported modules. Skip optimizing the fixture drivers.
+[[lean_exe]]
+name = "renderedIntegers"
+srcDir = "tests/integration"
+root = "integers.Rendered"
+moreLeancArgs = ["-O0"]
+
+[[lean_exe]]
+name = "surfacePrograms"
+srcDir = "tests/integration"
+root = "tooling.SurfacePrograms"
+moreLeancArgs = ["-O0"]
+
 # Standalone proof-model controls used by their respective benchmark suites.
 [[lean_exe]]
 name = "kernelC"
@@ -95,9 +109,16 @@ name = "hostC"
 srcDir = "bench"
 root = "host.HostMain"
 
+# Lean 4.19 selects full compiler startup even for Lean.Data.Json. The six
+# overrides use PythonMain's runtime startup for commands that need only Lean's data and file APIs.
 [[lean_exe]]
 name = "vive"
 root = "FrontendMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
+
+[[lean_exe]]
+name = "viveEdit"
+root = "EditMain"
 
 [[lean_exe]]
 name = "viveCoverage"
@@ -106,15 +127,18 @@ root = "CoverageMain"
 [[lean_exe]]
 name = "nativeC"
 root = "NativeMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "nativeOwn"
 root = "HostOwnMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "declarations"
 srcDir = "tools"
 root = "CompiledDeclarations"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "wordNarrowReference"
@@ -135,6 +159,7 @@ root = "BufferReference"
 [[lean_exe]]
 name = "packageCore"
 root = "PackageMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "surfaceFrontendClock"
@@ -144,12 +169,27 @@ root = "FrontendClock"
 [[lean_exe]]
 name = "surfaceCompiler"
 root = "SurfaceMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_lib]]
 name = "CoreUnits"
 srcDir = "tests"
 roots = ["unit"]
 globs = ["unit.+"]
+
+# The runner builds +<client>:deps together, then executes each client afresh.
+[[lean_lib]]
+name = "CoreClients"
+globs = ["tests.integration.+", "std.tests.+"]
+
+[[lean_lib]]
+name = "CoreExampleChecks"
+roots = [
+  "bench.declarations.Visibility",
+  "bench.concurrency.«network-effects».Cases",
+  "bench.optimizer.«fixed-byte-bounds».Reference",
+  "examples.«check-service»", "examples.«check-interleaving»",
+]
 
 [[lean_exe]]
 name = "viveLsp"

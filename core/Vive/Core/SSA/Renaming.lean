@@ -371,20 +371,17 @@ def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runS
       if (v matches .param ..) || v.home?.any (· != i) then
         homeUses := homeUses.push (pc,i,v)
   let parameters ← names.parameters.get
-  let first := aliases parameters.val
+  let first := parameters.simplify
   for (pc,i,v) in homeUses do
-    let value := if first.isEmpty then v else first.resolve v
+    let value := first.table.resolveParameter v
     if let some other := value.home? then
       if i != other then discard <| names.read chain pc other
   let allParams ← names.parameters.get
-  let a := if allParams.val.size == parameters.val.size then first else aliases allParams.val
-  have generated : ∃ p : Parameters cfg, aliases p.1 = a := by
-    unfold a
-    split <;> first | exact ⟨parameters,rfl⟩ | exact ⟨allParams,rfl⟩
+  let a := if allParams.val.size == parameters.val.size then first else allParams.simplify
   let raw ← names.values.get
-  let values := raw.rename a generated
+  let values := raw.rename a
   let ps := allParams.batch
-  let params := if a.isEmpty then ps else ps.rename a.contains a.resolve
+  let params := if a.table.isEmpty then ps else ps.rename a.table.contains a.table.resolveParameter
   return (values,params)
 
 end Vive.Core.SSA.Builder

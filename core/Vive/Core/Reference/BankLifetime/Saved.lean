@@ -49,7 +49,7 @@ theorem restoredSlots (ran : Scheduler.runBank cfg a w (.restore i k) y n = .ok 
     simp only [restored,Option.pure_def,if_true] at ran
     split at ran <;> try contradiction
     cases ran
-    exact ⟨by simp [Scheduler.physical,System.putWord],Fixed.trans prior (word _ _)⟩
+    exact ⟨by simp [System.putWord],Fixed.trans prior (word _ _)⟩
 
 theorem restored (ran : Scheduler.runBank cfg a w (.restore i k) y n = .ok (.active b,z)) :
     b.banks.size = a.banks.size ∧ Later a b := by

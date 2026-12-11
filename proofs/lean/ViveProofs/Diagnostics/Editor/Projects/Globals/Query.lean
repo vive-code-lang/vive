@@ -24,8 +24,11 @@ structure Reference (idx : Index) (pos : Pos) (key : String) where
   global_ : Navigation.latest pos key idx.locals.toList = none
 
 theorem Reference.found (ref : Reference i pos k) (hit : i.globals[k]? = some s) : ∃ range, i.resolve? pos = some (s,range) := by
-  have selected : (i.scope pos)[(i.doc.before (i.doc.stop ref.token)).1]? = some s := by
-    rw [ref.spelling,Navigation.scope,ref.global_,hit];rfl
+  let word := (i.doc.before (i.doc.stop ref.token)).1
+  have selected : i.tokenScope pos ref.token word ((i.scope pos)[·]?) word = some s := by
+    unfold word
+    rw [ref.spelling]
+    exact Navigation.token_global i pos k ref.global_ hit
   exact ⟨_,(Navigation.resolve_iff i pos).mpr ⟨_,ref.picked,.inr ⟨ref.checked,ref.plain,.inl (Navigation.retained i _ selected),rfl⟩⟩⟩
 
 theorem Reference.target {f : OpenFile} (ref : Reference f.index pos k) (site : focus f.index k = some loc) :

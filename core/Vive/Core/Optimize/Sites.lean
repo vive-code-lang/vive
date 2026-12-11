@@ -87,9 +87,10 @@ theorem gathered {xs : List α} {edit : (x : α) → x ∈ xs → σ → Id (For
   cases run
   exact loop' view safe
 
-theorem coalesce (ok : SSA.coalesce q code = some out) : SourcePC code out := by
+theorem coalesce (ok : SSA.coalesce decl code = some out) : SourcePC code out := by
   unfold SSA.coalesce at ok
   dsimp only [Id.run,bind,pure,Id.instMonad] at ok
+  split at ok <;> try contradiction
   split at ok <;> try contradiction
   simp only [Std.Range.forIn'_eq_forIn'_range'] at ok
   generalize scan : forIn' (m := Id) (_ : List Nat) _ _ = state at ok
@@ -98,7 +99,7 @@ theorem coalesce (ok : SSA.coalesce q code = some out) : SourcePC code out := by
     dsimp only
     repeat' first | exact .refl _ | exact jump | split)
   split at ok <;> try contradiction
-  cases Option.some.inj ok
+  split at ok <;> cases Option.some.inj ok <;> try exact old
   apply old.trans
   apply loop' id
   intro i h s

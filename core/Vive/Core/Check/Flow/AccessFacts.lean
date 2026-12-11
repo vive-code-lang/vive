@@ -138,7 +138,7 @@ theorem primitive (one : simple op) :
     cases series
   all_goals try contradiction
   all_goals simp only [probes,Operation.traverse,ScalarOp.traverse,Option.mapM,runBind,runPure,runSlot,runArg,true_and,Query]
-  all_goals dsimp only [transfer]
+  all_goals dsimp only [transfer,requireExclusive,requireFresh,requireAvailable]
   case' clear | protocol.recvWord => split
   all_goals simp only [bind_assoc,ensures_bind,ensures_pure,ensures_throw,HostView.Operation.reads,HostView.Operation.destination,ScalarOp.inputs,List.filterMap,List.forM]
   all_goals intros

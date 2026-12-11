@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.EraseDups
 import Vive.Compiler.Package.Imports
 import Vive.Core.Check.Decoration
 import Vive.Core.Methods.Names
@@ -11,17 +12,6 @@ open Core
 
 def procedureNames (units : List Unit) :=
   ((units.flatMap (·.members)).map (·.signature.name)).eraseDups
-
-private theorem erase_snoc (xs : List String) (n : String) :
-    (xs ++ [n]).eraseDups = (if n ∈ xs.eraseDups then xs.eraseDups else xs.eraseDups ++ [n]) := by
-  have aux (ds acc : List String) :
-      List.eraseDups.loop (ds ++ [n]) acc =
-        (if n ∈ List.eraseDups.loop ds acc then List.eraseDups.loop ds acc
-          else List.eraseDups.loop ds acc ++ [n]) := by
-    induction ds generalizing acc with
-    | nil => by_cases eq : n ∈ acc <;> simp [List.eraseDups.loop, eq]
-    | cons k ds ih => by_cases eq : k ∈ acc <;> simp [List.eraseDups.loop, eq, ih]
-  exact aux xs []
 
 /-- For one advertised key, retain the first member's metadata and
     the first supplied body and effect summary, independently. -/
@@ -113,7 +103,7 @@ private theorem Seen.add (old : Seen prior state) (ok : Keyed v m.signature.name
   constructor
   · have inserted := old.dir.insert ok
     by_cases used : m.signature.name ∈ state.snd.toList <;> simpa [used,Array.push_toList] using inserted
-  · simp only [List.map_append,List.map_cons,List.map_nil,erase_snoc,←old.order]
+  · simp only [List.map_append,List.map_cons,List.map_nil,eraseDups_snoc,←old.order]
     by_cases used : m.signature.name ∈ state.snd.toList <;> simp [used,Array.push_toList]
   · intro n
     rw [Std.HashMap.getElem?_insert,retained_snoc,←old.contents]
@@ -226,11 +216,12 @@ theorem link_unique (linked : link units = .ok graph) : (graph.procs.map (·.dec
 theorem mergeMethods_unique (done : mergeMethods units = .ok table) : table.Unique := by
   obtain ⟨state,loop,last⟩ := Result.bind_ok done
   cases Except.ok.inj last
-  refine ProcedureScope.scan_prefix (prior := []) (state := []) (fun _ table => MethodTable.Unique table) ?_ .nil loop
+  refine ProcedureScope.scan_prefix (prior := []) (state := Methods.Rows.of [])
+    (fun _ s => MethodTable.Unique s.table) ?_ .nil loop
   intro prior u before out inv step
   obtain ⟨_,inner,step⟩ := Result.bind_ok step
   cases step
-  refine ⟨_,rfl,ProcedureScope.scan_prefix (prior := []) (fun _ table => MethodTable.Unique table) ?_ inv inner⟩
+  refine ⟨_,rfl,ProcedureScope.scan_prefix (prior := []) (fun _ s => MethodTable.Unique s.table) ?_ inv inner⟩
   intro prev row current next unique hit
   obtain ⟨k,bindings⟩ := row
   dsimp only at hit

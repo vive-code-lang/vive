@@ -1,5 +1,7 @@
 import Vive.Compiler.Load
+import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Opt.Request
+import Vive.Compiler.Opt.Selection
 import Vive.JsonInput
 
 namespace Vive.Compiler.Opt
@@ -106,10 +108,9 @@ private def frameOf (p : CheckedProc) : Frame :=
   ⟨p.decl.name,slots,p.code.mapIdx (blockOf p n)⟩
 
 private def wordsOf (text : String) : Result (List String) := do
-  let parsed ← Source.parse ("proc fragment in dummy:word ok dummy err dummy\n" ++ text ++ "\nend")
-  let [d] := parsed.declarations.toList | throw "expected one instruction"
-  let [line] := d.body.toList | throw "expected one instruction"
-  return line.words
+  let rows := ((text.splitOn "\n").map Source.instructionTokens).filter (!·.isEmpty)
+  let [words] := rows | throw "expected one instruction"
+  return words
 
 private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
   let n := names p.decl
@@ -173,36 +174,49 @@ private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=
     issued.pairedFrom.any fun (left,_) =>
       saved == {issued with origins := [left], pairedFrom := none}
 
-def Snapshot.admit (s : Snapshot) : Result Checked := do
-  let source ← s.source
-  let graph ← source.reachable s.root
-  unless s.frames.map (·.name) == graph.procs.toArray.map (·.decl.name) do
+/-- The checked module images and the frames they issue before any block edits. -/
+structure Snapshot.Linked where
+  entry : Root
+  frames : Array Frame
+
+def Snapshot.link (s : Snapshot) : Result Snapshot.Linked := do
+  let program ← s.source
+  let concrete ← program.reachableNamed s.root
+  let entry : Root := {program, name := s.root, concrete := Thunk.pure (.ok concrete)}
+  return ⟨entry,concrete.1.procs.toArray.map frameOf⟩
+
+deriving instance DecidableEq for ResidentCall
+
+def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Result Root := do
+  let (graph,_) ← linked.entry.concrete.get
+  unless frames.map (·.name) == linked.frames.map (·.name) do
     throw "concrete closure disagrees with the linked declarations; use opt refresh after editing a module"
   let mut edits : Std.HashMap String Proc := {}
-  for (f,p) in s.frames.toList.zip graph.procs do
-    let original := frameOf p
+  for f in frames, p in graph.procs, original in linked.frames do
     unless original.slots.length == f.slots.length && (original.slots.zip f.slots).all (fun (a,b) => a.agrees b) do throw s!"{f.name}: frame disagrees with its linked declaration"
     if original.blocks != f.blocks then edits := edits.insert f.name (← f.declaration original p)
-  if edits.isEmpty then return source
-  let procs ← graph.procs.mapM fun p => do
+  if edits.isEmpty then return linked.entry
+  let procs ← (graph.procs.zip linked.frames.toList).mapM fun (p,frame) => do
     if let some changed := edits[p.decl.name]? then return changed
     if !p.decl.stagedResults.isEmpty || !p.decl.valueInputs.isEmpty then
-      let frame := frameOf p
       return ← frame.declaration frame p
     return p.decl
   let result ← Core.check {records := graph.records,procs}
-  unless reprStr graph.residentEdits == reprStr result.residentEdits do
+  unless graph.residentEdits = result.residentEdits do
     throw "resident call admission depends on linked declarations; edit the module and use opt refresh"
   for p in graph.procs do
     unless edits.contains p.decl.name do
       let other ← result.procedure p.decl.name
-      unless reprStr p.code == reprStr other.code do
+      unless p.code = other.code do
         throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
-  return result
+  return {program := result, name := linked.entry.name}
 
-def Snapshot.refresh (s : Snapshot) : Result Snapshot := do
-  let graph ← (← s.source).reachable s.root
-  return {s with frames := graph.procs.toArray.map frameOf}
+/-- A saved graph uses concrete symbols, even for requests that name
+    the original generic worker. Resolve that name before applying edits. -/
+def Snapshot.Linked.resolveWorker (linked : Snapshot.Linked) (r : Request) : Result Request := do
+  if r.worker.isNone then return r
+  let chosen ← linked.entry.select r.worker
+  return {r with worker := some chosen.worker}
 
 /-- Keep the exact loaded module images until the probe finishes so a failing
     case can capture them even if the on-disk sources changed during compilation. -/
@@ -210,9 +224,12 @@ inductive ProgramInput where
   | files (images : Source.Files)
   | snapshot (graph : Snapshot)
 
-def ProgramInput.admit : ProgramInput → Result Checked
-  | .files images => Compiler.fromFiles images
-  | .snapshot s => s.admit
+def ProgramInput.admit (input : ProgramInput) (r : Request) : Result (Request × Root) := do
+  match input with
+  | .files images => return (r, {program := ← Compiler.fromFiles images, name := r.root})
+  | .snapshot s =>
+    let linked ← s.link
+    return (← linked.resolveWorker r, ← linked.admit s.frames)
 
 private def captureFiles (files : Source.Files) (source : Checked) (root : String) : Result Snapshot := do
   let frames := (← source.reachable root).procs.toArray.map frameOf
@@ -233,22 +250,17 @@ def ProgramInput.capture (input : ProgramInput) (r : Request) (checked : Option 
   if (s.probe?.map (·.toProbeInput)).getD {} == r.toProbeInput then return s
   return s.withProbe r.toProbeInput
 
-def Snapshot.resolveWorker (s : Snapshot) (r : Request) : Result Request := do
-  if r.worker.isNone then return r
-  let (_,name,_) ← concreteWorker (← s.source) r
-  return {r with worker := some name}
-
-def Snapshot.edit (s : Snapshot) (r : Request) (replacement : String) : Result Snapshot := do
-  let (graph,name,_) ← concreteWorker (← s.source) r
-  let p ← graph.procedure name
+def Snapshot.edit (s : Snapshot) (linked : Snapshot.Linked) (r : Request) (replacement : String) : Result Snapshot := do
+  let chosen ← linked.entry.select r.worker
+  let name := chosen.worker
+  let p ← chosen.graph.procedure name
   let some i := s.frames.findIdx? (·.name == name) | throw s!"unknown concrete worker {name}"
   let blocks := s.frames[i]!.blocks
   let some site := r.site | throw "select an instruction with --at"
-  let selected := fun (pc : Nat) =>
-    if let some index := site.toNat? then index == pc else
-      let b := blocks[pc]!
-      (b.instruction.splitOn site).length > 1 || b.template.any (fun n => selectedSite p n r.site)
-  let [pc] := (List.range blocks.size).filter selected
+  let selected := selectSites p.decl.origin site blocks.size
+    (fun pc => blocks[pc]!.template.bind (p.decl.body[·]?))
+    (fun pc => some blocks[pc]!.instruction)
+  let [pc] := selected
     | throw "edit needs exactly one saved block; use --at PC or a unique source selector"
   return {s with frames := s.frames.modify i fun f => {f with blocks := f.blocks.modify pc fun b => {b with instruction := replacement}}}
 

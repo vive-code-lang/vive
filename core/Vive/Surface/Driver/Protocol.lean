@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Lexer
 import Vive.Surface.Driver.Wire
 import ViveSourceIO
 

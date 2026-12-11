@@ -19,8 +19,8 @@ def Frame (d f : Proc) (bs : Substitution) (pair : Actual × Slot) :=
 def Access (d f : Proc) (ts : List Ty) (xs : List Actual) :=
   let ws := projections xs
   let bs := f.params.zip ts
-  if ws.isEmpty then checkCallArgs d (indices xs) (callArguments (indices xs) f.args bs) = .ok ()
-  else checkWindowArgs d (rows bs xs f.args) = .ok () ∧ checkPositionWindows f ws = .ok ()
+  if ws.isEmpty then checkCallArgs (.ofProc d) (indices xs) (callArguments (indices xs) f.args bs) = .ok ()
+  else checkWindowArgs (.ofProc d) (rows bs xs f.args) = .ok () ∧ checkPositionWindows f ws = .ok ()
 
 structure Checks (p : Program) (d f : Proc) (ts : List Ty) (xs : List Actual) : Prop where
   size : ts.length = f.params.length
@@ -58,9 +58,9 @@ private theorem choose (ok : callTarget p ms requested types = .ok (f,ts)) :
     rw [←(findDecl?_member at_).2] at read selection
     exact .concrete selection read (List.isEmpty_iff.mp closed)
 
-private theorem one (ok : checkFrameArg d original f bs i w arg = .ok ()) :
+private theorem one (ok : checkFrameArg (.ofProc d) original f bs i w arg = .ok ()) :
     Frame d f bs ((i,w),arg) ∧ (w.isSome → arg.ty.isByteView) := by
-  simp only [checkFrameArg,Ordinals.direct,pure_bind] at ok
+  simp only [checkFrameArg,Caller.ofProc,pure_bind] at ok
   split at ok <;> try contradiction
   rename_i win
   refine ⟨?_,fun h => by simpa [h] using win⟩
@@ -79,7 +79,7 @@ private theorem one (ok : checkFrameArg d original f bs i w arg = .ok ()) :
     · exact .inl same
     · exact .inr ⟨owner,owner ▸ left,owner ▸ right⟩
 
-private theorem arguments (ok : checkFrameArgs d requested target bs xs fs = .ok ()) (positions : Order i xs) :
+private theorem arguments (ok : checkFrameArgs (.ofProc d) requested target bs xs fs = .ok ()) (positions : Order i xs) :
     Sequence i xs fs ∧ ∀ a ∈ xs.zip fs, Frame d target bs a := by
   induction positions generalizing fs with
   | nil => cases fs <;> first | contradiction | exact ⟨.nil,by simp⟩
@@ -94,7 +94,7 @@ private theorem arguments (ok : checkFrameArgs d requested target bs xs fs = .ok
       exact ⟨.cons (fun v h => ⟨at_ v h,byte (by change w = some v at h; simp [h])⟩) seq,
         List.forall_mem_cons.mpr ⟨here,holds⟩⟩
 
-theorem resolved (ok : resolveCall p ms d req ts xs = .ok op) (positions : Order 0 xs) :
+theorem resolved (ok : resolveCall p ms (.ofProc d) req ts xs = .ok op) (positions : Order 0 xs) :
     Requirements.checkArguments p.records req (req.params.zip ts) = .ok () ∧
     ∃ f us, Destination p ms req ts f us ∧ op = .call f.name us (indices xs) (projections xs) ∧
       Sequence 0 xs f.args ∧ Checks p d f us xs := by

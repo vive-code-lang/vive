@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Compiler.Correspondence.Framed.Returns
 import Vive.Compiler.Correspondence.Framed.Owners
+import Vive.Surface.Frame.CallRole
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -55,9 +56,10 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
       effect site "move" [src, temp]
       return Publication.mk dst temp true
     | .scalar e =>
-      let temp ← temporary
+      let ty := ((← typeOf dst) <|> sig.resultType dst).getD "word"
+      let temp ← temporary ty
       let src ← valueInto e temp
-      return Publication.mk dst src false
+      return Publication.mk dst src (ty != "word")
   publish site saved
   finish site ok
 
@@ -71,18 +73,17 @@ private def localPlace (x : Local) : Read Unit := do
   let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
   match x.initial with
   | none => discard <| introduce x.token.text (ty.getD "word")
-  | some (.list items) =>
-    let some ty := ty.filter (ctx.calls.storageType? · == some (.slice .bytes))
-      | throw "expected a local byte descriptor table"
-    let rows ← items.mapM fun e => do
-      let e := Surface.Frame.Callables.byteRow e (← declaredType? e)
-      if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
-    let home ← temporary
-    effect x.token.toSite "set" [home,toString rows.length]
-    let dst ← localStorage x.token.text ty
-    effect x.token.toSite "slice.table" ([dst,home] ++ rows)
-    nameLocal x.token.text dst false
-  | some (.value input) =>
+  | some input =>
+    if let some (ty,items) := ctx.calls.descriptorTable? ty input then
+      let rows ← items.mapM fun e => do
+        let e := Surface.Frame.Callables.byteRow e (← declaredType? e)
+        if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
+      let home ← temporary
+      effect x.token.toSite "set" [home,toString rows.length]
+      let dst ← localStorage x.token.text ty
+      effect x.token.toSite "slice.table" ([dst,home] ++ rows)
+      nameLocal x.token.text dst false
+      return
     let e ← resultOperand input
     if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
       if ← applyCall? e (some [.binding x.token.text true]) then return
@@ -143,12 +144,13 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   match target with
   | .index (.call t #[order]) _ offset =>
     if origin.update.isSome then throw "packed order is not an update place"
+    let (src,fmt) ← orderedField t
     let endian ← hold order (← wordInput order) (mayWrite offset || mayWrite e)
-    let fmt := Surface.Frame.PackedLayout.access? (.call t #[order])
-    let (i, v) ← packedPair offset e (fmt.bind (·.precision))
+    let (i,v) ← packedPair offset e fmt.precision
     consumes [endian]
-    packed site t.text endian.saved fun base fmt =>
-      effect site "bytes.write" [base, i, fmt, v] .propagate
+    withPackedSource src true fun base op =>
+      packedOrder site fmt endian.saved fun layout =>
+        effect site op [base,i,layout,v] .propagate
   | .index base at_ offset =>
     let (base, width) ← byteAccess base
     let (base,close) ← match base with
@@ -216,10 +218,14 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
       effect n.toSite "clear" [src]
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
-  let slots ← names.reverse.mapM (fun n => ensure n.text "word")
+  let names := names.reverse
+  let existing ← names.findSomeM? fun n => nameType n.text
+  let ty ← existing.elim (valueType v) pure
+  let slots ← names.mapM fun n => ensure n.text ty
   let simple := v matches .name _ | .literal .. | .boolean ..
-  let rhs ← if simple then word v else do valueInto v (← temporary)
-  for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
+  let rhs ← if ty == "word" && simple then word v else do valueInto v (← temporary ty)
+  for (n, dst) in names.zip slots do effect n.toSite (if ty == "word" then "set" else "dup") [dst, rhs]
+  if ty != "word" then effect v.site "clear" [rhs]
 
 private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
   let e ← resultOperand e
@@ -255,7 +261,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .usingPlace item failureOnly fresh =>
     let token := item.token
     if item.ty?.isSome then localPlace item
-    else if let some (.value e) := item.initial then Framed.assign token fresh e
+    else if let some e := item.initial then Framed.assign token fresh e
     let owner ← name token.text
     if failureOnly then handler site (effect token.toSite "drop" [owner])
     else register token.toSite ["drop",owner]

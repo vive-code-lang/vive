@@ -10,7 +10,7 @@ import Vive.Compiler.Correspondence.Lexical.Restoration
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
-theorem restored (inside : i < saved.size) (once : outs.Nodup) (seen : i ∈ outs) :
+theorem restored {saved returned : Slots} (inside : i < saved.size) (once : outs.Nodup) (seen : i ∈ outs) :
     (restoreArgs saved (ins++outs) returned)[i]? = some returned[ins.length+outs.idxOf i]! := by
   induction outs generalizing ins with
   | nil => cases seen

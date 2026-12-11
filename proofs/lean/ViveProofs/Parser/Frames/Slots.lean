@@ -41,7 +41,7 @@ private theorem places_live (h : Series (fun s => IsName (token s)) Place s name
       intro end_
       simp only [IsName,←Grammar.Lexical.name_iff,symbolText,end_] at named
       have no : Vive.Identifier.valid "<eof>" true = false := by decide +kernel
-      have plain : ¬"<eof>".startsWith "`" := by rw [Text.startsWith_iff]; simp
+      have plain : "<eof>".front ≠ '`' := by decide +kernel
       simp [plain,no] at named)
     unfold Place at slot
     split at slot <;> rw [slot.2] at ih

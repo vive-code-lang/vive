@@ -43,7 +43,7 @@ fn front<T> ..Reader -> item:&T
 fn back<T> ..Reader -> item:&T
   len_ref deq index?
   guard index
-  index -= 1
+  index--
   get .. ?
 
 # Convert either direction to left/right counts. A full ring only needs a new
@@ -229,7 +229,7 @@ fn truncate<T> deq, length
     remove:
     slots.take cells pos item ?
     drop item
-    left -= 1
+    left--
     guard left != 0 else done
     expand RingAdvance pos
     goto remove
@@ -249,7 +249,7 @@ fn resize_words edit deq:Deque<word>, target value
     write:
     item = value
     slots.put cells pos item else no_slot
-    need -= 1
+    need--
     guard need != 0 else pack
     expand RingAdvance pos
     goto write
@@ -320,7 +320,7 @@ resource DequeFilterVisit<T> scan:DequeFilter<T>
 fn filter<T> take deq -> scan ! deq
   unpack deq ..
   mask = cells.capacity
-  mask -= 1
+  mask--
   left = cells.len
   write = read = head
   pack scan ..
@@ -340,7 +340,7 @@ fn keep_current<T> edit ..scan
     slots.move cells read cells write ?
   static for field in [read, write]
     expand RingAdvance field
-  left -= 1
+  left--
 
 fn next<T> take scan -> visit, item ! scan
   with edit scan as ..
@@ -348,7 +348,7 @@ fn next<T> take scan -> visit, item ! scan
     guard left
     slots.take cells read item ?
     expand RingAdvance read
-    left -= 1
+    left--
   pack visit scan
 
 # A mutable visit accepts the original or a separately produced replacement.
@@ -372,7 +372,7 @@ fn close<T> take scan -> deq ! scan
         slots.move cells read cells write ?
         expand RingAdvance read
         expand RingAdvance write
-        left -= 1
+        left--
     pack deq ..
 
 # One exclusive range owns all removed positions, even if the caller stops early.
@@ -431,7 +431,7 @@ fn finish_empty<T> take drain -> deq ! drain
         slots.move cells source cells dest else move
         source += step
         dest += step
-        count -= 1
+        count--
     pack deq ..
 
 # A caller with mandatory elements explicitly settles each remaining original

@@ -3,6 +3,7 @@ import Vive.Core.Check.Flow.Access
 import Vive.Core.Typing.Anchors
 import Vive.Core.Typing.Positions.Effects
 import Vive.Core.Check.Names
+import Vive.Core.Loans.Shared
 
 /-! Exclusive view writes require immediate source availability.
     Storable values and the members of an opened product or variant

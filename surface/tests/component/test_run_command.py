@@ -1,0 +1,96 @@
+"""Reference execution and publication of fixed-input programs."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+SUM = ROOT / 'surface/spec/examples/sum.vive'
+
+
+class RunCommand(unittest.TestCase):
+    def test_malformed_argument_points_to_its_position(self):
+        source = ROOT / 'surface/tests/records/outcomes/public/packets.vive'
+        bad = subprocess.run([ROOT / 'vive', 'run', source, '--entry', 'make_result',
+                              '--inputs', '7', 'True'], capture_output=True)
+        self.assertEqual(bad.returncode, 2)
+        d = json.loads(bad.stderr)['diagnostic']
+        self.assertEqual(d['code'], 'S_INPUT')
+        self.assertIn('argument 2', d['message'])
+
+    def test_invalid_argument_list_does_not_call_a_zero_input_entry(self):
+        for text in ('module zero; pub z() -> Bool { return true; }',
+                     'proc z(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):
+            call = dict(operation='run', path='zero.vive', source=text, entry='z', observationOnly=True)
+            requests = [dict(call, inputs=7), dict(call, operation='emit-core', inputs=None), call]
+            out = subprocess.check_output([ROOT / 'vive', 'serve'],
+                                          input=''.join(json.dumps(r) + '\n' for r in requests), text=True)
+            invalid, null, good = map(json.loads, out.splitlines())
+            for reply in (invalid, null):
+                self.assertEqual(reply['error']['diagnostic']['code'], 'S_INPUT')
+            self.assertEqual(good['result']['observation']['status'], 'ok')
+
+    def test_reference_with_no_scratch_directory(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            env = dict(os.environ, TMPDIR=str(Path(cwd) / 'missing'))
+            for source, entry, inputs, value in (
+                (SUM, 'sum_to', ['11'], 66),
+                (ROOT / 'examples/stdlib/search.vive', 'run', ['span:1,3,6', '3'],
+                 {'tag': 'Bounds', 'payload': [1, 2]}),
+            ):
+                out = subprocess.check_output(
+                    [ROOT / 'vive', 'run', source, '--entry', entry, '--inputs', *inputs],
+                    cwd=cwd, env=env)
+                self.assertEqual(json.loads(out), dict(status='ok', value=value))
+
+    def test_run_can_still_emit_the_bound_source_map(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            maps = []
+            for op in ('emit-core', 'run'):
+                path = Path(cwd) / (op + '.json')
+                subprocess.check_output([ROOT / 'vive', op, SUM, '--entry', 'sum_to',
+                                         '--inputs', '10', '--map', path])
+                maps.append(json.loads(path.read_text()))
+            self.assertTrue(maps[0]['mappings'])
+            self.assertEqual(*maps)
+
+    def test_package_values_roundtrip_without_sources(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            root = Path(cwd)
+            source = root / 'packets.vive'
+            source.write_bytes((ROOT / 'surface/tests/records/outcomes/public/packets.vive').read_bytes())
+            (root / 'vive.toml').write_text('[package]\nname="values"\nversion="1"\n'
+                                           '[[module]]\nname="packets"\nsurface=["packets.vive"]\n')
+            command = [ROOT / 'vive']
+            archive = root / 'packets.vpkg'
+            subprocess.check_output([*command, 'package', 'pack', root, '--body', '*', '-o', archive])
+            lines = source.read_text().splitlines()
+            source.unlink()
+            raw = subprocess.check_output([*command, 'run', archive, '--entry', 'packets.make_result',
+                                           '--inputs', '7', '1'])
+            self.assertEqual(json.loads(raw), dict(status='ok', result=[0, 7, 1]))
+            value = {'tag': 'Ok', 'payload': [{'left': 7, 'ready': True}]}
+            out = subprocess.check_output([*command, 'surface', 'run', archive, '--entry',
+                                           'packets.copy_result', '--inputs', json.dumps(value)])
+            self.assertEqual(json.loads(out), dict(status='ok', value=value))
+            bad = subprocess.run([*command, 'surface', 'run', archive, '--entry',
+                                  'packets.copy_result', '--inputs', '{"tag":"Missing","payload":[]}'],
+                                 capture_output=True)
+            self.assertEqual(bad.returncode, 2)
+            d = json.loads(bad.stderr)['diagnostic']
+            self.assertEqual(d['code'], 'S_INPUT')
+            self.assertIn('Ok, Err', d['message'])
+            self.assertTrue(lines[d['line'] - 1][d['column'] - 1:].startswith('copy_result'))
+
+    def test_compiler_failure_preserves_the_destination(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            target = Path(cwd) / 'program'
+            target.write_bytes(b'previous build')
+            result = subprocess.run(
+                [ROOT / 'vive', 'build', SUM, '--entry', 'sum_to', '--inputs', '10', '-o', target],
+                env=dict(os.environ, CC=str(Path(cwd) / 'missing')), capture_output=True)
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertEqual(target.read_bytes(), b'previous build')
+            self.assertEqual(list(Path(cwd).iterdir()), [target])

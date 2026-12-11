@@ -43,7 +43,7 @@ private theorem shared_key {path : Routes cfg} (layout : Layout cfg) (src : Supp
     Redirect path p.value q.value := by
   obtain ⟨i,l,from_⟩ := supplied (path:=path) layout src norm
   obtain ⟨j,r,to_⟩ := supplied (path:=path) layout dst norm
-  have pc : p.block = q.block := by simpa only [column_pc] using congrArg Prod.fst same
+  have pc : p.block = q.block := by simpa only [column_pc] using congrArg Parameter.Column.block same
   rw [←pc] at r to_
   rw [←same] at to_
   have col : Names path p.block i (.param p.block j) :=
@@ -62,12 +62,8 @@ theorem justified {path : Routes cfg} (layout : Layout cfg) (ps : Parameters cfg
   | merge x y f _ same ih => exact shared_key layout (ps.property _ x) (ps.property _ y) f ih same
 
 theorem normalized_key {path : Routes cfg} (layout : Layout cfg) (ps : Parameters cfg) (v : Value) :
-    Redirect path v (normalized ps.val v) := by
-  unfold normalized
-  dsimp only
-  split
-  · exact fun x => x
-  exact justified layout ps ((simplify {} ps.val).resolve v)
+    Redirect path v (normalized ps.val v) :=
+  justified layout ps ((simplify {} ps.val).resolveParameter v)
 
 theorem renamed {path : Routes cfg} (layout : Layout cfg) (origin : Origins cfg vs)
     (found : vs[pc]![i]? = some v) : Names path pc i v := by

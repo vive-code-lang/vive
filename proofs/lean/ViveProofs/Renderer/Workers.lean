@@ -25,7 +25,7 @@ variable {pc : Nat} {m : Memory} {cert : ScalarC.Workers.Certificate q w}
 theorem positions_iff (q : CheckedProc) (w : Worker) (reachable : q.reachableMask = .ok bits) :
     pc ∈ ScalarC.Workers.positions q w ↔ ProcFlow.Visited q.code pc ∧ (w.fetch (Vive.C.label pc)).isSome := by
   obtain ⟨width,hit⟩ := q.reachableMask_exact reachable
-  simp only [ScalarC.Workers.positions,reachable,Except.toOption,Option.all_some,List.mem_filter,
+  simp only [ScalarC.Workers.positions,Worker.LabelIndex.exact,reachable,Except.toOption,Option.all_some,List.mem_filter,
     List.mem_range,Bool.and_eq_true]
   rw [←hit pc]
   by_cases h : pc < bits.size

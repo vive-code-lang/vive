@@ -60,8 +60,8 @@ theorem fields_iff (scope : TypeScope) : readFields scope.resolve raw ws = .ok (
   constructor
   · rintro ⟨xs,ys,read,⟨⟩,distinct_,rfl,rfl⟩
     obtain ⟨_,_,ok,rfl,rfl⟩ := collected scope read
-    exact ⟨ok,Resolved.distinct_iff.mp distinct_⟩
+    exact ⟨ok,Vive.Identifier.distinct_iff.mp distinct_⟩
   · rintro ⟨ok,unique⟩
-    exact ⟨fs,rs,collect ok #[] #[],(),Resolved.distinct_iff.mpr unique,rfl,rfl⟩
+    exact ⟨fs,rs,collect ok #[] #[],(),Vive.Identifier.distinct_iff.mpr unique,rfl,rfl⟩
 
 end ViveProofs.CoreSyntax.Physical.Nominal

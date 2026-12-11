@@ -7,11 +7,14 @@ open Vive.Core SSA
 
 private theorem defaulted (p : Parameter) (e : Edge) (f : SSA.Value → SSA.Value) :
     (p.rename f).overrides.getD e (f p.common) = f (p.overrides.getD e p.common) := by
-  simp only [Parameter.rename,Std.HashMap.getD_eq_getD_getElem?,Overrides.filter,Overrides.map]
+  simp only [Parameter.rename,Std.HashMap.getD_eq_getD_getElem?]
+  by_cases empty : p.overrides.isEmpty
+  · simp [empty,Std.HashMap.getElem?_of_isEmpty empty]
+  simp only [if_neg empty,Overrides.filterMap]
   cases p.overrides[e]? with
   | none => rfl
   | some v =>
-    by_cases same : f v = f p.common <;> simp [Option.filter,same]
+    by_cases same : f v = f p.common <;> simp [same]
 
 private theorem named (es : List Edge) (vs : List SSA.Value) (f : SSA.Value → SSA.Value) :
     es.zip (vs.map f) = (es.zip vs).map (fun r => (r.1,f r.2)) := by

@@ -297,6 +297,14 @@ structure HeapPrefix (s : Machine Standard.Local Standard.Cut) (issued : List Sy
   once : ((rows s).flatMap System.Row.tracked).Nodup
   separate : System.ForkSafe (heapTree s)
 
+/-- The typed tree accounts for every identity issued before or during this prefix. -/
+theorem HeapPrefix.of_typed {id : Nat} (typed : Typed Standard.rules (Standard.model cap tk id) p d g exits s)
+    (births : (System.born (rows s)).Perm issued) : HeapPrefix s issued := by
+  have custody := typed_custody typed
+  have unique := custody.names.nodup_iff.mpr custody.unique
+  exact ⟨(System.global_accounted custody.good).trans births,
+    System.global_nodup custody.good unique, System.forkSafe_of_banks _ unique⟩
+
 theorem HeapPrefix.issued_once (hp : HeapPrefix s issued) : issued.Nodup :=
   hp.tracked.nodup_iff.mp hp.once
 
@@ -326,23 +334,12 @@ theorem executable_safe_history {p : Model.Service.Checked} (e : Model.Service.E
     ∃ s g, run (Standard.runtime 1 Standard.ticket) p.image start Standard.shared turns = some (s,g) ∧
       model.world g ∧ HeapPrefix s issued ∧ ∀ b x, s.result? = some (b,x) →
         model.rep (Standard.territory n) (pick e.decl.exits b) x g ∧ Returned id issued x g := by
-  let n := e.decl.entry.1.1.length
-  let expected : Standard.Ctx :=
-    ((List.replicate n .vacant, .both), some .root, some (.live .fresh))
-  have fresh : e.decl.entry = expected := e.fresh
-  have init : (Standard.model 1 Standard.ticket id).rep (Standard.territory n)
-      expected (Standard.initial n id) Standard.shared :=
-    ⟨⟨System.initial_rep n, ⟨rfl, fun _ h => h, fun _ _ => rfl, by simp [Standard.initial]⟩⟩,
-      Frame.Rep.held True.intro, Frame.Rep.held ⟨rfl,rfl,rfl,rfl⟩⟩
-  have world : (Standard.model 1 Standard.ticket id).world Standard.shared :=
-    ⟨⟨True.intro,Channel.initial_valid _ _⟩,Publish.empty_valid _,⟨by decide,Or.inl rfl⟩⟩
+  let grants := Model.Scheduler.fullGrants e.decl.entry.1.1.length
   obtain ⟨s,g,ran,typed,good,fin⟩ := checked_run (Standard.laws 1 Standard.ticket id)
-    p.admitted e.lookup (fresh ▸ init) world turns
-  have custody := typed_custody typed
-  have unique := custody.names.nodup_iff.mpr custody.unique
+    p.admitted e.lookup (e.fresh ▸ Model.Scheduler.initialized grants id)
+    (Model.Scheduler.validWorld grants id) turns
   have actual := initial_history ran
-  refine ⟨s,g,ran,good,⟨(System.global_accounted custody.good).trans actual,
-    System.global_nodup custody.good unique, System.forkSafe_of_banks _ unique⟩,?_⟩
+  refine ⟨s,g,ran,good,HeapPrefix.of_typed typed actual,?_⟩
   intro b x out
   obtain ⟨released,closed,observed,settled⟩ := e.terminal b
   have rep := fin b x out

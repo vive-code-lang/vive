@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Normalize
-import Vive.Surface.Declarations.Headers
+import Vive.Surface.Syntax.Lists
 
 /-! Place names, parameter groups and named frame states of logical
     signatures. The default table supplies omitted type annotations. -/
@@ -12,12 +12,22 @@ def symbol : Parse String := do
   unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
   return t.text
 
+abbrev PlaceTable := Std.HashMap String Parameter
+
 inductive HeaderPart where
-  | places | roles | inputs | results | suffix
+  | places | roles | inputs
+  | results (known : PlaceTable)
+  | suffix (known : PlaceTable)
+
+/-- Only an exit inherits a place introduced by the current input list. -/
+def HeaderPart.declaredType? (part : HeaderPart) (name : String) : Option String :=
+  match part with
+  | .results known | .suffix known => known[name]?.map Parameter.ty
+  | _ => none
 
 def parameterMode : HeaderPart → Parse String
   | .places | .roles => pure ""
-  | .results | .suffix => do discard <| Surface.accept "?"; return ""
+  | .results _ | .suffix _ => do discard <| Surface.accept "?"; return ""
   | .inputs => do
     if ← Surface.accept "?" then return "out"
     let next := (← Surface.peekAt 1).text
@@ -43,7 +53,7 @@ def inheritedOpening (part : HeaderPart) (defaults : PlaceTypes) (mode : String)
   if (part matches .inputs) && ty.isNone && mode != "out" then defaults.inputOpenings[n]? else none
 
 def parameter (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) : Parse Parameter := do
-  let some t := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
+  let some t := ty <|> part.declaredType? n <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
   let opening? := inheritedOpening part defaults mode ty n
   return {name := n, ty := t, mode := inputMode part defaults mode ty n, opening?}
 
@@ -132,7 +142,7 @@ def resultInitializer (s : Cursor) :=
   (Direct.afterDefault? s.tokens s.pos).any (["<eof>","!","="].contains ·)
 
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
-  unless (part matches .inputs) || ((part matches .suffix) && resultInitializer (← get)) do return ps
+  unless (part matches .inputs) || ((part matches .suffix _) && resultInitializer (← get)) do return ps
   unless ← Surface.accept "=" do return ps
   let site ← Surface.peek
   let v ← Parser.signedNumber

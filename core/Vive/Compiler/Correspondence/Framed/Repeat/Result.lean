@@ -48,18 +48,23 @@ theorem Selected.reply {f : Machine.Frame} {call : Call g} (site : Selected f.pr
     (r : Resolved w s f.proc x) (now : Indexed.Current g f m) :
     ∃ n v, Reply g policy f ks m x call n v := by
   obtain ⟨_,fits⟩ := now.slots
-  obtain ⟨word,live⟩ := site.usable (fits.realizes.size_eq.trans now.width)
+  obtain ⟨word,live,typed⟩ := site.usable (fits.realizes.size_eq.trans now.width)
   obtain ⟨_,qty,shape⟩ := fits.operand word
   cases shape with
   | @word n =>
     obtain ⟨v,seed⟩ := fits.live live
+    have kind : Library.BufferRepeat.Seed call.worker.cert.val v := by
+      intro selected
+      obtain ⟨_,read,shape⟩ := fits.operand (typed selected)
+      cases shape with
+      | @word value => exact ⟨value,Except.ok.inj (seed.symm.trans read)⟩
     refine ⟨n,v,qty,seed,now.width.symm ▸ r.inside,?_⟩
     generalize req : Reference.request policy m n.toNat = a
     obtain ⟨ok,after⟩ := a
     let dst := f.slots[x.dest]!
     have passed : (x.args.map fun i => f.slots[i]!).toArray = Library.BufferRepeat.args dst n v := by
       simp [Places.args,Library.BufferRepeat.args,source_slot qty,source_slot seed,dst]
-    have worker := call.worker.cert.down.returns (p:=g) (v:=v) (dst:=dst) req
+    have worker := call.worker.cert.property.returns (p:=g) (dst:=dst) kind req
     have span := Span.invoke (ks:=ks) call.worker site.instruction passed worker (Nat.le_refl 3)
     have out : restoreArgs (moveArgs f.slots x.args) x.args (Library.BufferRepeat.args (result dst ok n v) n v) =
         x.replace f.slots ok n v := by

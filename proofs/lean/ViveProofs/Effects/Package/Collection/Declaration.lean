@@ -65,10 +65,9 @@ private theorem scheme (m : Interface) (k v) (absent : ¬m.schemes.contains k) :
 
 theorem imported (read : Interface.collectImport path m i = .ok out) : Extends m [] out := by
   unfold Interface.collectImport at read
-  repeat' first
-    | split at read
-    | contradiction
-    | (cases read; exact untouched rfl rfl (fun _ => rfl) id)
+  obtain ⟨_,_,ok⟩ := bind_ok read
+  cases Except.ok.inj ok
+  exact untouched rfl rfl (fun _ => rfl) id
 
 theorem declaration (read : Interface.collectDeclaration u path body text state d = .ok out) :
     Shape body d ∧ Extends state.1 (entry? body d).toList out.1 (if nominal d.value then [d] else []) := by

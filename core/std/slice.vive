@@ -2,9 +2,7 @@ import owned_vector.vive
 
 places: word
 
-places item:&T@data
-places data:T[]
-places view:T[]@data
+places item:&T@data data:T[] view:T[]@data
 
 arithmetic wrapping
 
@@ -39,7 +37,7 @@ fn first<T> edit data -> item
 fn last<T> edit data -> item
   last = data.len
   # For an empty slice the wrapped index takes the ordinary missing exit.
-  last -= 1
+  last--
   slice.get item data last ?
 
 fn split_at<T> edit data, mid -> left right:T[]
@@ -55,7 +53,7 @@ fn split_at<T> edit data, mid -> left right:T[]
 fn split_first<T> edit data -> first:&T, rest:T[]
   if try slice.get(first, data, 0)
     n = data.len
-    n -= 1
+    n--
     if try slice.open(rest, data, 1, n) return
     drop(first)
   fail
@@ -63,7 +61,7 @@ fn split_first<T> edit data -> first:&T, rest:T[]
 fn split_last<T> edit data -> last:&T, rest:T[]
   n = data.len
   guard n != 0 else empty
-  n -= 1
+  n--
   slice.get last data n else empty
   if try slice.open(rest, data, 0, n) return
   drop(last)

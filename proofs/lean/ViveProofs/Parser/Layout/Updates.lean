@@ -60,7 +60,7 @@ private theorem scanned (made : scan path ts i copied out = .ok result)
         split <;> simp [both,-Array.toList_extract,h.extract,here]
     · split at made
       · apply scanned made h
-        simp [Emission.updated,Emission.ordinary_sites,prior,-Array.toList_extract,h.extract,here]
+        simp [prior,-Array.toList_extract,h.extract,here]
       · split at made
         · split at made
           · contradiction

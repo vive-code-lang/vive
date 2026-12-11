@@ -10,11 +10,6 @@ open Core
 def fieldKey (record member : Nat) := s!"field_{record}_{member}"
 def strideKey (record : Nat) := s!"stride_{record}"
 
-def field (schema : List Record) (record member : String) : String := Id.run do
-  let i := schema.findIdx (·.name == record)
-  let j := schema[i]!.fields.findIdx (·.name == member)
-  return fieldKey i j
-
 def stride (schema : List Record) (name : String) := strideKey (schema.findIdx (·.name == name))
 
 def ctype : Kind → String
@@ -43,9 +38,10 @@ def declarations (schema : List Record) : List String :=
    "static inline vv_host_slice vv_host_slice_of(vv_slice raw, const struct vv_host_api *api) {",
    "  return (vv_host_slice){raw.data, raw.len, api};", "}"]
 
-def readField (schema : List Record) (src record member : String) (ty : Ty) : String :=
+def readField (schema : List Record) (src record : String) (index : Nat) (ty : Ty) : String :=
   let api := src ++ ".api"
-  let call := api ++ "->" ++ field schema record member ++ "(" ++ src ++ ".data)"
+  let key := fieldKey (schema.findIdx (·.name == record)) index
+  let call := api ++ "->" ++ key ++ "(" ++ src ++ ".data)"
   match ty with
   | .host (.record _) => "(vv_host_ref){" ++ call ++ ", " ++ api ++ "}"
   | .host (.slice _) => "vv_host_slice_of(" ++ call ++ ", " ++ api ++ ")"

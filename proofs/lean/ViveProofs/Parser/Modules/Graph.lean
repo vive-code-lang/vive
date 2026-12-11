@@ -73,7 +73,8 @@ inductive Document (label text file : String) : ParsedModule → Option Pending 
       Document label text file m.values (companion on m)
 
 theorem readGraphUnit_iff : readGraphUnit label text file = .ok (m,p) ↔ Document label text file m p := by
-  unfold readGraphUnit
+  unfold readGraphUnit Vive.Surface.readModuleFile
+  simp only [show (Vive.Surface.ModuleRole.source == .source) = true from rfl,Bool.true_or,Bool.true_and,↓reduceIte]
   constructor
   · split
     · rename_i yes

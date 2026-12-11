@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Linked
+import ViveProofs.Concurrency.Entry
 import ViveProofs.Concurrency.Locking.Service
 
 /-! # Lock counts for recursive tasks
@@ -21,17 +22,9 @@ def certify (p : Checked) (name : String) : Result (Plan p name) := do
   return ⟨worker,locks⟩
 
 def Verified (files : Vive.Source.Files) (name : String) :=
-  ∃ program p deps, Vive.Compiler.fromFiles files = .ok program ∧
-    program.prepareRoots name = .ok (p,deps) ∧ Nonempty (Plan p name)
+  ForEntry files name fun p => Nonempty (Plan p name)
 
 def certifyFiles (files : Vive.Source.Files) (name : String) : Result (PLift (Verified files name)) :=
-  match loaded : Vive.Compiler.fromFiles files with
-  | .error why => .error why
-  | .ok program =>
-    match roots : program.prepareRoots name with
-    | .error why => .error why
-    | .ok (p,deps) => do
-      let plan ← certify p name
-      return ⟨program,p,deps,loaded,roots,⟨plan⟩⟩
+  certifyEntry files name fun p => certify p name
 
 end ViveProofs.Concurrency.Locking

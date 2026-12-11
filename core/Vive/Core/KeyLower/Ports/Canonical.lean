@@ -1,10 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower.Ports.Expansion
 import Vive.Core.Check.Declared.Working.Published
+import Vive.Core.Check.Contract
+import Vive.Core.Check.Visibility
 
 /-! A reissued byte map has the same public argument layout as its original checked declaration. -/
-namespace Vive.Core.KeyLower.Ports
+namespace Vive.Core.KeyLower
 open Result
+
+theorem public_ports (h : Admission.Preserved d q) : ports q = ports d := by unfold Admission.Preserved at h; rw [h]; rfl
+
+theorem declared_ports (rs : List Record) (d : Proc) : ports (Admission.declaredContract rs d) = ports d := by
+  unfold Admission.declaredContract
+  split <;> try rfl
+  simp only [ports,Admission.contract,Admission.uses,List.map_map,Function.comp_def]
+  rfl
+
+namespace Ports
 
 open Check Admission
 
@@ -63,4 +75,5 @@ theorem accepted (done : Vive.Core.check src = .ok p) (mem : q ∈ p.procs) : Ca
   rw [eq]
   exact declared (bound before (same.symm ▸ hit))
 
-end Vive.Core.KeyLower.Ports
+end Ports
+end Vive.Core.KeyLower

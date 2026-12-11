@@ -14,13 +14,13 @@ open Ebnf.StorageCall.Children (renamed)
 theorem lowerLine {source : Line} (shape : source.words = "call" :: target :: args)
     (ok : ExclusiveSlices.lowerLine rs scope ids edits n caller spans source = .ok out) :
     ∃ name ts callee, nameArg target = .ok (name,ts) ∧ scope.resolveCall caller.layoutSite name = .ok callee ∧
-      ((ids.lookup callee.name = none ∧ out = source) ∨ ∃ key, ids.lookup callee.name = some key ∧
+      ((ids[callee.name]? = none ∧ out = source) ∨ ∃ key, ids[callee.name]? = some key ∧
         Nonempty (Sent (ExclusiveSlices.lowerLine.get spans) n.root (renamed target key) caller callee source out)) := by
   simp [ExclusiveSlices.lowerLine,ExclusiveSlices.lowerLine.lowerCall,shape] at ok
   obtain ⟨⟨key,types⟩,given,ok⟩ := Result.bind_ok ok
   obtain ⟨callee,sel,ok⟩ := Result.bind_ok ok
   refine ⟨key,types,callee,given,sel,?_⟩
-  cases h : ids.lookup callee.name with
+  cases h : ids[callee.name]? with
   | none => rw [h] at ok; exact .inl ⟨rfl,(Except.ok.inj ok).symm⟩
   | some k => rw [h] at ok; exact .inr ⟨k,rfl,forwarded ok⟩
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Shape
 import Vive.Surface.Layout.Values
 
 namespace Vive.Surface.Layout
@@ -32,10 +32,13 @@ def fieldsAt (env : TypeEnv) (start : Nat) (fields : Array (String × Ty)) : Arr
 
 def recordFields (env : TypeEnv) (ty : Ty) := fieldsAt env 0 (env.fields ty)
 
-def arms (env : TypeEnv) (ty : Ty) : Array Arm :=
-  (env.alternatives ty).mapIdx fun i (tag, payload) =>
+def caseLayouts (env : TypeEnv) (cases : Array (String × Array Ty)) : Array Arm :=
+  cases.mapIdx fun i (tag, payload) =>
     let fields := fieldsAt env 1 (payload.mapIdx fun n t => (toString n,t))
     ⟨tag,i,fields,fields.foldl (fun n f => n + f.width) 0⟩
+
+def arms (env : TypeEnv) (ty : Ty) : Array Arm :=
+  caseLayouts env (env.alternatives ty)
 
 /-- Copyable records cross package or authored calls as groups of Core words.
     A nominal owner has its own provider ABI, even when declared as a product. -/

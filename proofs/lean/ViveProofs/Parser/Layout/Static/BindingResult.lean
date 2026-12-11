@@ -187,6 +187,9 @@ private theorem initializerResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.initializer books path ts site) := by
   unfold Frame.StaticWord.initializer
   split
+  · split <;> first | trivial | exact Result.syntaxError _ _
+  unfold Frame.StaticWord.computed
+  split
   · apply (namedResult _ _ _ (h.part _ _)).bind
     intro n _
     apply (located _).bind
@@ -196,9 +199,10 @@ private theorem initializerResult (books path site) (h : Plain ts) :
   · exact (namedResult _ _ _ h).bind (by intros; trivial)
 
 theorem bindingResult (books path ts i) : Result path (Frame.StaticWord.read books path ts i) := by
-  let s : Cursor := {path,tokens:=ts,pos:=i+2}
-  have head : After s binder := by
-    change After s (Frame.Family.parameter true >>= fun key => expect "=" >>= fun _ => pure key)
+  let mark := Frame.FamilyDirective.bindingHead ts i
+  let s : Cursor := {path,tokens:=ts,pos:=mark.1}
+  have head : After s (Frame.Family.parameter true <* expect mark.2) := by
+    change After s (Frame.Family.parameter true >>= fun key => expect mark.2 >>= fun _ => pure key)
     unfold Frame.Family.parameter
     resolve After.expect
   unfold Frame.StaticWord.read

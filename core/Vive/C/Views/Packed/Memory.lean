@@ -16,6 +16,11 @@ def locals (outer : Scalar.Lookup) (i : UInt64) (v : Option UInt64) : Scalar.Loo
   | .temp 1 => v.map integer
   | p => outer p
 
+def arg (t : Packed) (get : Scalar.Lookup) (offset : UInt64) : Option (Option UInt64) :=
+  match t.action with
+  | .load _ => some none
+  | .store x => (value (locals get offset none) x).map some
+
 def failure (check : Option (Scalar.Expr × String)) (get : Scalar.Lookup) : Option (Option String) :=
   match check with
   | none => some none

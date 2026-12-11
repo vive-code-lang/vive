@@ -93,8 +93,20 @@ theorem represent (ok : ∀ n ∈ names ts, (Ty.var n).subst env ∈ values n) :
   have known := hit k (name_iff.mpr ⟨_,h,_,here⟩)
   rw [Ty.subst,known]; rfl
 
+theorem ground_iff (t : Ty) (w : Bool) : isGround t ↔ variables t w = [] := by
+  induction t using Ty.rec (motive_2 := fun ts =>
+    (∀ t ∈ ts, isGround t) ↔ (ts.flatMap fun t => variables t true) = []) generalizing w
+  case nil => simp
+  case cons x xs one rest => simp only [List.forall_mem_cons,List.flatMap_cons,List.append_eq_nil_iff,one true,rest]
+  case named n ts ih =>
+    rw [isGround, Ty.anyTerm.eq_def]
+    simpa [isGround, variables, Ty.anyTerms_eq, List.any_eq_false] using ih
+  all_goals rw [isGround, Ty.anyTerm.eq_def]
+  all_goals simp [Ty.inner?, variables]
+  all_goals rename_i ih; simpa [isGround] using ih true
+
 theorem ground (ok : isGround t) : t.subst env = t := by
-  have empty : parameters t = [] := by simp [parameters,List.isEmpty_iff.mp ok]
+  have empty : parameters t = [] := by simp [parameters,(ground_iff t false).mp ok]
   exact (subst_eq (b := []) (by simp [empty])).trans (Ty.subst_empty t)
 
 def unique [BEq α] [Hashable α] (xs : List α) := (Std.HashSet.ofList xs).toList
@@ -106,7 +118,7 @@ def unique [BEq α] [Hashable α] (xs : List α) := (Std.HashSet.ofList xs).toLi
 def expanding (t : Ty) := (variables t).any Prod.snd
 
 theorem growth_of (other : ¬∃ n, t = Ty.var n) (exists_ : ¬isGround t) : expanding t := by
-  have nonempty : variables t ≠ [] := by simpa [isGround,List.isEmpty_iff] using exists_
+  have nonempty : variables t ≠ [] := fun empty => exists_ ((ground_iff t false).mpr empty)
   cases h : variables t with
   | nil => contradiction
   | cons v rest =>

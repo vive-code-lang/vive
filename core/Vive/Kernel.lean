@@ -1,4 +1,4 @@
-import Vive.Memory
+import Vive.Memory.Events
 
 namespace Vive.Kernel
 

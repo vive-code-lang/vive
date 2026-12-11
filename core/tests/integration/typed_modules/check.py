@@ -13,6 +13,15 @@ SOURCE = HERE / 'store.vive'
 
 
 def lexical_imports(work):
+    util = work / 'util'
+    util.mkdir()
+    (util / 'steps.vive').write_text("""module util /* qualifier */ . steps;
+pub fn next(x:word) -> y:word = x +% 1;
+""")
+    caller = work / 'step.vive'
+    caller.write_text("import util.steps as s\nfn increment(x:word) -> y:word = s.next(x)?\n")
+    run_native_and_reference(work, caller, 'increment', [(4, 5)])
+
     app = HERE / 'consumer.vive'
     observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
     assert json.loads(observed) == {'status':'ok','result':126}
@@ -28,6 +37,39 @@ def lexical_imports(work):
     restored = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
                                         'run', '--emit', 'reference', '--', '83'])
     assert json.loads(restored) == {'status':'ok','result':83}
+
+
+def value_imports(work):
+    for name, increment in [('alpha', 2), ('beta', 7)]:
+        (work / f'{name}.vive').write_text(f"""module {name};
+domain Word = 0..18446744073709551615;
+pub value(x:Word) -> Word {{ return x +% {increment}; }}
+hidden(x:Word) -> Word {{ return x; }}
+""")
+    (work / 'bridge.vive').write_text('imports alpha\n')
+    app = work / 'caller.vive'
+    app.write_text("""imports bridge
+import alpha
+import beta as right
+fn mixed(x:word) -> answer:word = value(x)? +% alpha.value(x)? *% 10 +% right.value(x)?
+""")
+    output = work / 'moved' / 'caller.vive'
+    output.parent.mkdir()
+    subprocess.run([CORE.parent / 'surface/vive', 'emit-core-export', app,
+                    '--entry', 'mixed', '--output', output], check=True)
+    run_native_and_reference(work, output, 'mixed', [(3, 65)])
+    app.write_text('import std.utf8\n'
+                   'fn valid(x:word) -> result:word = utf8.valid("é")? +% x\n')
+    run_native_and_reference(work, app, 'valid', [(4, 5)])
+
+    for alias, provider in [('left', 'alpha'), ('right', 'beta')]:
+        app.write_text(f"""import alpha as left
+import beta as right
+fn mixed(x:word) -> word = {alias}.hidden(x)?
+""")
+        refused = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert refused.returncode == 1 and f"'{alias}.hidden' is private" in refused.stderr, refused.stderr
+        assert f"{provider}.vive:" in refused.stderr, refused.stderr
 
 
 def imported_marker_names(work):
@@ -146,6 +188,7 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory).resolve()
         lexical_imports(work)
+        value_imports(work)
         imported_marker_names(work)
         ordinary(work)
         iteration(work)

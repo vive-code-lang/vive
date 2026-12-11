@@ -49,7 +49,7 @@ def itemStep (path : String) (role : ModuleRole) (mixed scalarRecords : Bool)
 
 def readItems (path : String) (role : ModuleRole) (mixed : Bool) (initial : Frame.Pending) :
     Parse (Array Decl × Frame.Pending) := do
-  let scalarRecords := (← get).tokens.any (fun t => ["domain","sum"].contains t.text)
+  let scalarRecords := mixed && Frame.hasValueTypes (← get).tokens
   let (decls,places,_) ← collect (·.text != "<eof>") (initial,{"Bool"}) (itemStep path role mixed scalarRecords)
   return (decls,places)
 
@@ -89,15 +89,23 @@ def readModuleParts (path source : String) (file : Option String := none) (role 
     return {values := {name := (Site.atPosition 1 1).token name,imports := #[],declarations := #[]},places}
   parseParts path (← lexFrame path source 1) role file true
 
-/-- Classify and parse a captured file from the same token stream. -/
-def readGraphUnit (label source file : String) : Except String (ParsedModule × Option Frame.Pending) := do
+/-- Classify and parse a file from one token stream. Standalone frames
+    carry the source module name. In a package the manifest assigns it. -/
+def readModuleFile (label source file : String) (role : ModuleRole) :
+    Except String (ParsedModule × Option Frame.Pending) := do
   if Frame.explicitModule source then
-    let p ← readModuleParts label source (some file)
+    let p ← readModuleParts label source (some file) role
     return (p.values,some p.places)
-  let ts ← valueTokens label source true
-  let typed := Frame.typedHeads ts
-  let p ← parseParts label ts .source (some file) typed
-  let frame := {p.places with sourceModule := some p.values.name.text}
+  -- A manifest selects typed declarations only under a named module header.
+  let standalone := role == .source
+  let places := standalone || (Preamble.name? source false).isSome
+  let ts ← valueTokens label source places
+  let typed := places && Frame.typedHeads ts
+  let p ← parseParts label ts role (some file) typed
+  let frame := if standalone then {p.places with sourceModule := some p.values.name.text} else p.places
   return (p.values,if typed then some frame else none)
+
+def readGraphUnit (label source file : String) : Except String (ParsedModule × Option Frame.Pending) :=
+  readModuleFile label source file .source
 
 end Vive.Surface

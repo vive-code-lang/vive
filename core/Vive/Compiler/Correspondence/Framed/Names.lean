@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.Parser
 
 /-! The lexical environment of a framed call. An opened field is a
     distinct place. A nested binding can shadow an enclosing declaration. -/

@@ -42,6 +42,14 @@ class ViewModuleLengths(unittest.TestCase):
                 'pub size(input:lib.Bytes)->lib.N {return lib.size(input);}')
             load(source)
 
+    def test_view_and_import_alias_can_share_a_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = self.tree(Path(directory))
+            source.write_text("module client; import library as lib; "
+                              "pub size(view lib:Bytes)->lib.N { return lib.N(lib.len); }")
+            text, _ = export(load(source), "size")
+            self.assertIn("bytes.len ", text)
+
     def test_import_qualified_values_remain_refused(self):
         with tempfile.TemporaryDirectory() as directory, self.assertRaises(Diagnostic):
             source=self.tree(Path(directory))

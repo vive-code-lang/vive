@@ -1,67 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Codec.Template
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Refinements
-import Vive.Core.Declarations.Projection
+import Vive.Core.Declarations.Checked
+import Vive.Core.DeferredIndex
 import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package
 open Lean Core
 open Surface.Package (Templates)
 
-/-- The body determines which instruction rows are literal. -/
-private instance : ToJson (Source.AssemblyText.Literals body) := ⟨fun _ => .null⟩
-private instance : FromJson (Source.AssemblyText.Literals body) := ⟨fun _ => .ok ⟨_,rfl⟩⟩
-
-private instance : ToJson Surface.Frame.TemplateFormal where
-  toJson f := match f.input with
-    | .text => .str f.key
-    | .capture ty => .str (f.key ++ ":" ++ ty.elim "expr" Subtype.val)
-    | .fallback src => Json.mkObj [("key", .str f.key), ("default", .str src)]
-
-private instance : FromJson Surface.Frame.TemplateFormal where
-  fromJson? json := do
-    if json matches .obj .. then
-      return ⟨← json.getObjValAs? String "key", .fallback (← json.getObjValAs? String "default")⟩
-    match (← json.getStr?).splitOn ":" with
-    | [key] => return ⟨key,.text⟩
-    | [key,ty] =>
-      let some input := Surface.Frame.TemplateInput.annotated? ty | throw "invalid fragment input type"
-      return ⟨key,input⟩
-    | _ => throw "invalid template parameter"
-
-/-- The original string form stands for a braced local. -/
-private instance : ToJson Surface.Frame.FragmentLocal where
-  toJson key :=
-    if String.front key == '{' then .str (Surface.Frame.Family.unbraced key)
-    else Json.mkObj [("bare",.str key)]
-
-private instance : FromJson Surface.Frame.FragmentLocal where
-  fromJson?
-    | .str key => .ok ("{" ++ key ++ "}")
-    | j => j.getObjValAs? String "bare"
-
-private instance : ToJson (Std.HashSet String) where
-  toJson s := toJson s.toList
-private instance : FromJson (Std.HashSet String) where
-  fromJson? j := Std.HashSet.ofList <$> fromJson? j
-deriving instance ToJson, FromJson for Surface.Site, Surface.TokenRole, Surface.Token
-deriving instance ToJson, FromJson for Surface.Expr, Surface.Stmt
-deriving instance ToJson, FromJson for Surface.Frame.PlaceNames, Surface.Frame.PlaceBinding
-deriving instance ToJson, FromJson for Surface.Frame.Logical.Parameter
-
-private instance : ToJson Surface.Frame.PublishedInputs where
-  toJson ps := toJson ps.val
-
-private instance : FromJson Surface.Frame.PublishedInputs where
-  fromJson? j := do Surface.Frame.PublishedInputs.check (← fromJson? j)
-
-deriving instance ToJson, FromJson for Surface.Frame.DeclarationFamily
-
 structure SourceRequest where
   identity : String
   directory : String
   sources : List String
+  standardValues : Option (List String) := none
   templates : Option (List String) := none
   templateImports : Option Templates := none
   logicalModules : Option (List Surface.Package.ModuleSpec) := none
@@ -115,6 +69,19 @@ private structure PhysicalSources where
   lexical : Std.HashMap String Source.FrameInterface
   templates : Templates
 
+private def outsideSource (identity path : String) : IO PUnit := do
+  let lib ← Surface.ModuleGraph.libraries
+  let moduleIn := fun (base : System.FilePath) =>
+    let dir := (base / "std").toString ++ "/"
+    if path.startsWith dir && path.endsWith ".vive" then some ((path.drop dir.length).dropRight ".vive".length)
+    else none
+  let reason := s!"{path}: source lies outside package '{identity}'."
+  if let some name := moduleIn lib.surface then
+    throw (IO.userError s!"{reason} In vive.toml, list the caller in the surface field of a named [[module]] and select \"std.{name}\" in std.modules under [dependencies].")
+  if let some name := moduleIn lib.core then
+    throw (IO.userError s!"{reason} Remove the file import and select \"{name}\" in std.modules under [dependencies] in vive.toml.")
+  throw (IO.userError s!"{reason} Declare the dependency in vive.toml.")
+
 private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String))
     (root : System.FilePath) (choices : Source.Implementations) (dependencies : Surface.Frame.Callables)
     (prepared : Surface.Package.Prepared) (templates : Surface.Frame.DeclarationFamilies) (retainReaderTypes : Bool) : IO PhysicalSources := do
@@ -132,7 +99,8 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let mut supplied := (overlay.getD {}).toList
   for (disk,text) in prepared.coreText do
     supplied := ((← Surface.ModuleGraph.overlayPath (root / disk)).toString,text) :: supplied
-  let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
+  let providers := (r.standardValues.getD []).filterMap Surface.ModuleGraph.providerFile?
+  let roots := r.sources ++ providers.filter (!r.sources.contains ·) ++ prepared.coreText.toList.map Prod.fst
   let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut codes : Surface.Frame.Codes := {}
@@ -189,8 +157,10 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
     {d with header := site d.header,body := d.body.map site}
   let rows ← IO.ofExcept (files.mapModules (some origin) fun src result => pure (src,result))
   for ((path,src),result) in rows do
-    unless path.startsWith dir do
-      throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
+    unless path.startsWith dir do outsideSource r.identity path
+    if let some capture := files.surfaceCaptures[path]? then
+      for (_,target) in capture.logicalFiles do
+        unless target.startsWith dir do outsideSource r.identity target
     if !wanted.isEmpty && wanted.contains path then
       let definitions ← IO.ofExcept (Surface.Frame.declarationFamilies path src)
       let groups := (files.frameImports.getD path {}).ownInputs.map fun _ d =>
@@ -390,7 +360,7 @@ abbrev OpenTables := List String → IO (List Member)
     needs to reconstruct SSA to prove its entry and return ranges. -/
 private def checkModuleContracts (image : Unit) (deps : List Unit)
     (surface : Std.HashSet String) (contracts : Refinement.Contracts) : Result _root_.Unit := do
-  let sigs := Thunk.mk fun _ =>
+  let sigs := deferredIndex fun _ =>
     SSA.signatures ((image.members ++ deps.flatMap (·.members)).map (·.signature))
   for m in image.members do
     let some body := m.body | continue

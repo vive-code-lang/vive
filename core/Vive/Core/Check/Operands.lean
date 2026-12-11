@@ -54,6 +54,26 @@ theorem fromNames_eq {slots : Array Slot} {d : Proc} (names : SlotNames slots) (
 def index (scope : OperandScope) (name : String) : Result Nat :=
   requireSlot name scope.names[name]?
 
+def contains (scope : OperandScope) (name : String) : Bool :=
+  scope.names.contains name
+
+theorem index_eq (d : Proc) (name : String) :
+    (ofProc d).index name = slotIndex d name :=
+  SlotNames.index_eq d name
+
+theorem index_iff (d : Proc) (name : String) (i : Nat) :
+    (ofProc d).index name = .ok i ↔ slotIndex d name = .ok i := by
+  rw [index_eq]
+
+theorem located (d : Proc) (found : (ofProc d).index name = .ok i) : ∃ slot, d.slots[i]? = some slot ∧ slot.name = name := by
+  rw [index_eq,slotIndex_names,List.findIdx?_map] at found
+  change requireSlot name (d.slots.findIdx? (fun s => s.name == name)) = .ok i at found
+  cases hit : d.slots.findIdx? (fun s => s.name == name) <;> rw [hit] at found
+  · contradiction
+  cases Except.ok.inj found
+  obtain ⟨bound,named,_⟩ := List.findIdx?_eq_some_iff_getElem.mp hit
+  exact ⟨_,getElem?_pos d.slots _ bound,eq_of_beq named⟩
+
 def slot (scope : OperandScope) (i : Nat) := scope.slots[i]!
 
 def typed (scope : OperandScope) (name : String) (ty : Ty) : Result Nat := do
@@ -79,34 +99,14 @@ def ref (scope : OperandScope) (name : String) (ty : Ty) := scope.loan name (.re
 
 end Check.OperandScope
 
-/-- Resolve one complete list of instruction tokens in its lexical scope. -/
-abbrev Check.OpReader := Program → OperandScope → List String → Result Op
-
 def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
   let slot := d.slot i
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"
   return elem
 
 /-- Check a single slot against the permission of a call formal. -/
-def Check.checkCallType (d : Proc) (i : Nat) (formal : Ty) (read : Ordinals d := .direct d) : Result Unit :=
-  let slot := read.val i
+def Check.checkCallType (d : Caller) (i : Nat) (formal : Ty) : Result Unit :=
+  let slot := d.slot i
   if formal.acceptsCallArg slot.ty then .ok () else .error (typeMismatch slot formal)
-
-def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty) : Result Unit :=
-  if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
-  else checkCallType d i formal
-
-/-- The concrete invocation checker grants only the formal's permission, and
-    an owning or exclusive whole-view formal cannot share a repeated actual. -/
-theorem checkCallArg_admitted {d : Proc} {indices : List Nat} {i : Nat} {formal : Ty}
-    (ok : checkCallArg d indices i formal = .ok ()) :
-    (formal.requiresUniqueActual && indices.count i > 1) = false ∧
-    formal.acceptsCallArg d.slots[i]!.ty = true := by
-  simp only [checkCallArg, checkCallType, Ordinals.direct, slotAt_eq] at ok
-  split at ok
-  · cases ok
-  · split at ok
-    · simp_all [slotAt_eq]
-    · cases ok
 
 end Vive.Core

@@ -14,7 +14,7 @@ open Inference.Package.Intervals (archive_implies_iff)
 open Vive.Surface.Package (Interface)
 
 def Language (path : String) (src : ParsedModule) :=
-  ∀ decl fn b, src.declarations = #[decl] → Inference.Package.Contract decl fn b → Profile path src (plan path decl fn b)
+  ∀ decl fn b, src.declarations = #[decl] → Inference.Package.Contract decl fn b → Profile path src (plan {} path decl fn b)
 
 def Admitted (path : String) (src : ParsedModule) (d : NumericDomain) :=
   ∃ decl fn b, src.declarations = #[decl] ∧ Inference.Package.Contract decl fn b ∧ At path src decl fn b d

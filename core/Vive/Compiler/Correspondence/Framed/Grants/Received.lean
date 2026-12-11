@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Grants.Requests
 import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Agreement
 import Vive.Compiler.Correspondence.PostedActions
@@ -38,14 +40,14 @@ def received (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : 
     Result (Received e i p q stop slot path) := do
   let some ⟨r,seen⟩ := (i.grant?.bind Grant.producer?).attach | throw "missing grant result"
   let some (_,fields) := producer? (parent e) | throw "missing grant producer"
-  let ⟨a,first⟩ ← Capture.checked (Capture.lookup p.script i.first)
-  let ⟨b,last⟩ ← Capture.checked (Capture.lookup p.script i.ready)
-  let ⟨call,hit⟩ ← Capture.checked (Invocation.between p.script r.first r.last)
-  let ⟨proc,found⟩ ← Capture.checked (p.script.scope.resolve p.script.frame.origin call.name)
+  let ⟨a,first⟩ ← Result.attach (Capture.lookup p.script i.first)
+  let ⟨b,last⟩ ← Result.attach (Capture.lookup p.script i.ready)
+  let ⟨call,hit⟩ ← Result.attach (Invocation.between p.script r.first r.last)
+  let ⟨proc,found⟩ ← Result.attach (p.script.scope.resolve p.script.frame.origin call.name)
   let some ⟨f,formal⟩ := proc.args[r.position]?.attach | throw "missing grant result formal"
   let some ⟨owner,supplies⟩ := call.args[r.position]?.attach | throw "missing grant result place"
-  let ⟨arg,key⟩ ← Capture.checked (Capture.operand p.script r.place)
-  let ⟨dest,route⟩ ← Capture.checked (FieldLoan.locate p owner (storedFields p r fields))
+  let ⟨arg,key⟩ ← Result.attach (Capture.operand p.script r.place)
+  let ⟨dest,route⟩ ← Result.attach (FieldLoan.locate p owner (storedFields p r fields))
   if ok : producer? (parent e) = some (r.target,fields) ∧
       (a ≤ call.pc ∧ call.pc < b ∧ b ≤ stop) ∧ (f.live = false ∧ f.name ∈ proc.yes) ∧
       arg = .reg owner ∧ dest = (slot,path) then
@@ -82,12 +84,22 @@ theorem Received.delivered (r : Received e i p worker.proc stop slot path)
   rw [Custody.read_select,rest.retained r.kept] at got
   rwa [Custody.read_select]
 
+/-- A spelling or column read opens its own literal window. A declared
+    procedure called nameof supplies a producer receipt instead. -/
+def literalSource (e : Surface.Expr) (grant : Grant) : Bool :=
+  match (Surface.Frame.fieldPath e).1 with
+  | .index (.name _) .. | .index (.field (.name _) _) .. => grant.indices.isEmpty
+  | .call {text := "nameof",..} _ => grant.producer?.isNone
+  | _ => false
+
 /-- A complete indexed member ends with a projection. A nested cut
     instead uses the opening just before its outer coordinates. -/
 def openingForm (e : Surface.Expr) (i : NamedInput) (op : Op) :=
   match fullMember? e i, op with
   | some fields, .object (.project _ _ _ pr) => pr.path == fields
   | none, .host (.get ..) => (parent e matches .index ..)
+  | none, .openWindow _ =>
+    Surface.Frame.clipped (parent e) || i.grant?.any (literalSource (parent e))
   | none, .object (.view _ _ _ _ ⟨_,.toBytes⟩) =>
     Surface.Frame.clipped (parent e) || (parent e matches .field ..)
   | none, _ => Surface.Frame.clipped (parent e)

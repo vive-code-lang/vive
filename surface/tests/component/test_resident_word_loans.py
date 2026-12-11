@@ -156,7 +156,7 @@ pub run(cap:Count,item:Value,index:Count,replacement:Value)->Result[Value,Empty]
             'Ok(cell) => { saved=Value(cell.value); inside:=maybe(saved)?; }'),
             message='propagation can abandon')
 
-    def test_genuine_catalog_corruption_and_immediate_scalar_conversion_fences(self):
+    def test_genuine_catalog_corruption_is_rejected(self):
         self.checked()
         for change in ('mutable-parent', 'missing-origin', 'wrong-origin', 'alternative-origin',
                        'not-fresh', 'failure-output', 'wrong-element', 'parent-not-retained'):
@@ -179,7 +179,9 @@ pub run(cap:Count,item:Value,index:Count,replacement:Value)->Result[Value,Empty]
             with self.subTest(corruption=change), self.assertRaises(Diagnostic) as caught:
                 self.checked(library=library)
             self.assertEqual(caught.exception.code, 'S_LIBRARY')
-        for replacement in ('saved=cell.value;', 'direct:Value:=cell.value; saved=direct;'):
-            with self.subTest(projection=replacement):
-                self.refused(self.replace_one(self.source, 'saved=Value(cell.value);', replacement),
-                             code='S_UNSUPPORTED', message='immediate explicit domain conversion')
+
+    def test_typed_resident_reads_preserve_the_loan_and_domain_guards(self):
+        direct = self.replace_one(self.source, 'saved=Value(cell.value);', 'saved=cell.value;')
+        direct = self.replace_one(direct, 'checked:=Small(cell.value);', 'checked:Small:=cell.value;')
+        self.assertEqual(export(self.checked(direct), 'run')[0], export(self.checked(), 'run')[0])
+        self.refused(direct.replace('checked:Small:=', 'checked:='), code='S_INFERENCE')

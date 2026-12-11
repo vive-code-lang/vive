@@ -53,11 +53,11 @@ private next_capacity edit cap
   if !cap
     cap = 4
     return
-  guard cap < 9223372036854775808
+  guard cap < word.msb_mask
   if cap <= 4611686018427387904
     cap += cap
     return
-  cap = 9223372036854775808
+  cap = word.msb_mask
 
 # The low run moves into empty extension slots. The high run can overlap
 # itself when the extension is small; both runs consist of occupied slots.
@@ -133,7 +133,7 @@ private reserve_policy<T> deq, additional exact
     guard len <= required
     cap = cells.capacity
     if required > cap
-      guard required <= 9223372036854775808
+      guard required <= word.msb_mask
       if !exact
         next = cap
         round:

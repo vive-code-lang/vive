@@ -12,14 +12,14 @@ open Vive.Source
     token or repeat. Slot names such as val:word remain whole tokens. -/
 inductive Entry : List String → List Field → Prop
   | nil : Entry [] []
-  | ordinary (plain : token ≠ "val") (head : EntryItem token false item)
+  | ordinary (plain : token ≠ "val") (head : EntryItem token .place item)
       (tail : Entry tokens items) : Entry (token :: tokens) (item :: items)
-  | value (plain : token ≠ "val") (head : EntryItem token true item)
+  | value (plain : token ≠ "val") (head : EntryItem token .value item)
       (tail : Entry tokens items) : Entry ("val" :: token :: tokens) (item :: items)
 
 private theorem ordinary_step (plain : token ≠ "val") :
     Signature.fields (token :: rest) = (do
-      return (← Signature.field token false) :: (← Signature.fields rest)) :=
+      return (← Signature.field token .place) :: (← Signature.fields rest)) :=
   Signature.fields.eq_5 _ _ (by simp [plain]) (by simp [plain]) (by simp [plain])
 
 theorem Entry.read (h : Entry tokens items) : Signature.fields tokens = .ok items := by
@@ -63,7 +63,7 @@ inductive Frame : List String → Signature → Prop
       (success : ExitClause yes ok) (failure : ExitClause no err) :
       Frame ("in" :: (raw ++ "ok" :: (yes ++ "err" :: no))) {entry := items, ok, err}
   | grouped (noClose : ")" ∉ raw) (noErr : "err" ∉ yes)
-      (places : TypedEntry none raw formals)
+      (places : GroupedEntry raw formals)
       (success : ExitClause yes ok) (failure : ExitClause no err) :
       Frame ("(" :: (raw ++ ")" :: "ok" :: (yes ++ "err" :: no))) {entry := formals.map Field.slot, ok, err}
 
@@ -77,7 +77,7 @@ theorem Frame.read (h : Frame words f) : Signature.parse words = .ok f := by
   | @grouped raw yes formals ok no err noClose noErr places success failure =>
     have a := splitClause_iff.mpr (show Split ")" (raw ++ ")" :: "ok" :: (yes ++ "err" :: no)) raw _ from ⟨rfl,noClose⟩)
     have b := splitClause_iff.mpr (show Split "err" (yes ++ "err" :: no) yes no from ⟨rfl,noErr⟩)
-    simp [Signature.parse, Signature.readEntry, a, b, places.read,
+    simp [Signature.parse, Signature.readEntry, a, b, grouped_iff.mpr places,
       exit_iff.mpr success, exit_iff.mpr failure, bind, Except.bind, pure, Except.pure]
 
 theorem signature_iff : Signature.parse words = .ok f ↔ Frame words f := by
@@ -98,11 +98,11 @@ theorem signature_iff : Signature.parse words = .ok f ↔ Frame words f := by
     · simp only [bind_iff,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq] at done
       obtain ⟨_,slots,rfl,rfl⟩ := done
       obtain ⟨rfl,first⟩ := splitClause_iff.mp cut
-      exact .grouped first last (typedFields_iff.mp slots) (exit_iff.mp ok) (exit_iff.mp err)
+      exact .grouped first last (grouped_iff.mp slots) (exit_iff.mp ok) (exit_iff.mp err)
     · contradiction
   · contradiction
 
-theorem EntryItem.slot (h : EntryItem token value (.slot f)) : Name f.name ∧ f.byValue = value := by
+theorem EntryItem.slot (h : EntryItem token value (.slot f)) : Name f.name ∧ f.mode = value := by
   generalize e : Field.slot f = item at h
   cases h with
   | capability _ | group _ => cases e
@@ -111,7 +111,7 @@ theorem EntryItem.slot (h : EntryItem token value (.slot f)) : Name f.name ∧ f
     unfold Header.typed at e
     split at e <;> cases e <;> exact ⟨valid,rfl⟩
 
-theorem EntryItem.value (h : EntryItem token true item) :
+theorem EntryItem.value (h : EntryItem token .value item) :
     ∃ f, item = .slot f ∧ f.byValue = true := by
   cases h with
   | bare _ => exact ⟨_,rfl,rfl⟩
@@ -130,12 +130,12 @@ theorem Entry.names (h : Entry tokens items) (member : Field.slot f ∈ items) :
 theorem TypedEntry.names (h : TypedEntry mode words slots) (member : f ∈ slots) : Name f.name := by
   induction h with
   | done => cases member
-  | value _ ih => exact ih member
+  | marked _ _ ih => exact ih member
   | share _ name _ ih =>
     rcases List.mem_cons.mp member with rfl | after
     · exact name.1
     · exact ih after
-  | typed _ slot _ ih =>
+  | typed _ slot _ _ ih =>
     rcases List.mem_cons.mp member with rfl | after
     · exact slot.slot.1
     · exact ih after
@@ -145,6 +145,6 @@ theorem Frame.names (h : Frame words sig) (member : f ∈ sig.formals) : Name f.
   cases field <;> cases result
   cases h with
   | frame _ _ _ entry => exact entry.names here
-  | grouped _ _ entry => exact entry.names (by simpa using here)
+  | grouped _ _ entry => exact entry.slots.names (by simpa using here)
 
 end ViveProofs.CoreSyntax.Header

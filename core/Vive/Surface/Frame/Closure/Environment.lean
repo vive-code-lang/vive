@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Emit
 
 /-! An implementing closure owns a nominal environment. Library callers see
     the usual static method contract. Its worker exposes the fields to the
@@ -12,6 +13,21 @@ structure Capture where
   ty : String
   mode : CallMode
   deriving Inhabited
+
+private def captureName (i : Nat) (used : String → Bool) : String := Id.run do
+  let mut n := "_capture" ++ toString i
+  while used n do n := n ++ "_"
+  return n
+
+/-- A fragment's private lexical spelling can be a worker parameter, but
+    a nominal environment needs identifier-shaped field names. Preserve
+    the public captures and give each private one its own ordinal. -/
+def receiverFields (captures : List Capture) : List Capture :=
+  if !captures.any (privateName ·.name) then captures
+  else
+    let used := Std.HashSet.ofList (captures.map Capture.name)
+    captures.zipIdx.map fun (c,i) =>
+      if privateName c.name then {c with name := captureName i used.contains} else c
 
 structure Environment where
   constructor : String
@@ -48,9 +64,8 @@ def header (e : Environment) (site : Source.Line) (name : String) : Logical.Head
   let m := f.logical.get!
   let logical := {m with edits := rest m.edits, consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
-  let readonly := formals.zipIdx.filterMap fun (a,i) => if e.call.mode a == .read then some i else none
   let frame : Source.Signature := {
-    entry := formals.map Source.Field.slot, requiredReadOnly := readonly, logical := some logical
+    entry := formals.map Source.Field.slot, logical := some logical
     ok := {f.ok with fields := rest f.ok.fields}
     err := {f.err with fields := rest f.err.fields}}
   let param := fun (a : Source.Formal) =>
@@ -74,12 +89,7 @@ private def adapter (e : Environment) (site : Source.Line) (target : String) (ca
     let fields := captures.map fun c => self.name ++ "." ++ c.name
     body := #[emit (["call",target] ++ args ++ fields ++ ["?"]),emit ["return","ok"]]
   else
-    let mut slots := #[]
-    for (_,i) in captures.zipIdx do
-      let mut n := "_capture" ++ toString i
-      while n == self.name || args.contains n do n := n ++ "_"
-      slots := slots.push n
-    let fields := slots.toList
+    let fields := captures.zipIdx.map fun (_,i) => captureName i (fun n => n == self.name || args.contains n)
     unless fields.isEmpty do
       body := body.push <| emit ("locals" :: fields.zipWith (fun n c => n ++ ":" ++ c.ty) captures)
     body := body.push (emit (["unpack",self.name] ++ fields))
@@ -108,8 +118,9 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
       emit t.toSite ["dup",copy,c.actual]
       pure copy
     fields := fields.push field
-  let record := ["private","mobile","record",e.receiver] ++ captures.map fun c => c.name ++ ":" ++ c.ty
-  let adapter := e.adapter site target captures
+  let stored := receiverFields captures
+  let record := ["private","mobile","record",e.receiver] ++ stored.map fun c => c.name ++ ":" ++ c.ty
+  let adapter := e.adapter site target stored
   let bind := Interface.binding site e.method e.arguments adapter.procedure.get!.name
   let key := e.call.memberKey e.constructor
   modify fun s => {s with
@@ -122,18 +133,16 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
 end Environment
 
 def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
-  let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
+  let fields := captures.map fun x => Source.Field.slot {
+    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else .place }
   let exit := fun (e : Source.Exit) (ok : Bool) =>
     let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
     let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
     if e.inheritEntry && retained.length == fields.length then e
     else ⟨false,e.tokens sig.entry ++ retained⟩
-  let readonly := captures.zipIdx.filterMap fun (x,i) =>
-    if x.mode == .read then some (sig.formals.length+i) else none
   let logical := sig.logical.map fun m => {m with
     edits := m.edits ++ (captures.filter (·.mode == .edit)).map (·.name)
     consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
-  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false,
-            requiredReadOnly := sig.requiredReadOnly ++ readonly, logical}
+  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 
 end Vive.Surface.Frame.Closure

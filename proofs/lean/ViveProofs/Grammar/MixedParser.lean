@@ -1,37 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Module
+import Vive.Source.Module.Reader
+import ViveProofs.Grammar.ParserTokens
 
 /-! In an explicit frame module or a braced module with typed places, the
     parser receives the mixed lexer's full array of located tokens. The
     subsequent graph builder retains the original source text. -/
 namespace ViveProofs.Grammar
 open Vive Vive.Surface
-
-private theorem explicit_tokens (path : String) (file : Option String) :
-    ∃ parse : Array Token → Except String (String × Frame.Pending), ∀ text,
-      Frame.readModule path text file = (lexMixed path text 1 >>= parse) := by
-  refine ⟨?_, ?_⟩
-  rotate_left
-  intro text
-  unfold Frame.readModule
-  exact rfl
-
-/-- Classification fixes which mixed parser runs. Its input is exactly
-    the array from the production lexer, including the end marker. -/
-theorem parts_use_tokens (path : String) (file : Option String) (role : ModuleRole) :
-    ∃ parse : Bool → Array Token → Except String ModuleParts, ∀ text,
-      readModuleParts path text file role =
-        (lexMixed path text 1 >>= parse (Frame.explicitModule text)) := by
-  obtain ⟨frame, h⟩ := explicit_tokens path file
-  refine ⟨fun explicit => if explicit then ?_ else ?_, ?_⟩
-  rotate_right
-  intro text
-  unfold readModuleParts
-  cases classify : Frame.explicitModule text
-  · simp only [classify, Bool.false_eq_true, ↓reduceIte, pure_bind, lexFrame]
-    exact rfl
-  · simp only [classify, ↓reduceIte, h, bind_assoc]
-    exact rfl
 
 private theorem source_after_frame (file : Option String) :
     ∃ lower : Frame.Pending → Except String Source.Module, ∀ text,
@@ -40,9 +15,7 @@ private theorem source_after_frame (file : Option String) :
   refine ⟨?_, ?_⟩
   rotate_left
   intro text classified
-  simp only [Source.parse, classified, ↓reduceIte]
-  change ((Source.frameWithValues (file.getD "<source>") text file >>= fun r => pure (r.1,r.2.1)) >>= _) = _
-  simp only [bind_assoc, pure_bind, bind_pure]
+  simp only [Source.parse, classified, ↓reduceIte, bind_pure]
   congr 1
   funext result
   generalize result.2.1 = pending

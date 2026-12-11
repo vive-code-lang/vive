@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Compiler.Correspondence.Arithmetic
 import Vive.Compiler.Correspondence.Sound
 import Vive.Compiler.Correspondence.Link
@@ -29,57 +30,12 @@ def formals (c : Source) : Result (List Link.Place) := do
     return {a with byValue := c.frame?.elim a.byValue fun f => f.formals[i]?.any (·.byValue)}
   return args ++ [⟨.word,false,true,false,false,none,none,none⟩]
 
-structure State where
-  vars : Std.HashMap String Symbol
-  actions : Array Action := #[]
-
-abbrev Build := StateT State (Except String)
-
-def name (n : String) : Build Symbol := do
-  let some s := (← get).vars[n]? | throw s!"unknown expression input '{n}'"
-  return s
-
-private def push (a : Action) : Build Nat := do
-  let t := (← get).actions.size + 1
-  modify fun st => {st with actions := st.actions.push a}
-  return t
-
 /-- Narrow unsigned inputs and explicit conversions enforce their nominal
     bounds. An omitted dynamic check needs a separate bounds proof. -/
 def rangeCheck (types : Surface.TypeEnv) (ty : Surface.Ty) (x : Symbol) : Build Unit := do
   let some domain := types.domain ty | return
   if domain.lower > 0 then discard <| push (.test .le (.word domain.lower.toNat.toUInt64) x)
   if domain.upper < 2^64-1 then discard <| push (.test .le x (.word domain.upper.toNat.toUInt64))
-
-def binary (framed wrapping : Bool) (token : String) (a b : Symbol) : Build Symbol := do
-  if token == "/" || token == "%" then
-    return .value (← push (.divide a b)) (if token == "/" then 0 else 1)
-  let bitwise : Option IR.Bin := match token with
-    | "&" => some .band | "|" => some .bor | "^" => some .xor
-    | "<<" | "<<%" => some .shl | ">>" | ">>%" => some .shr
-    | _ => none
-  if let some op := bitwise then
-    if !wrapping && (token == "<<" || token == ">>") then
-      let small : Bool := match b with | .word count => count < 64 | _ => false
-      unless small do discard <| push (.test .le b (.word 63))
-      if token == "<<" then
-        let limit ← push (.binary .shr (.word (UInt64.ofNat (2^64-1))) b)
-        discard <| push (.test .le a (.value limit 0))
-    return .value (← push (.binary op a b)) 0
-  let (op,wrap) ← match token with
-    | "+" => pure (Arithmetic.add, wrapping) | "+%" => pure (Arithmetic.add, true)
-    | "-" => pure (Arithmetic.sub, wrapping) | "-%" => pure (Arithmetic.sub, true)
-    | "*" => pure (Arithmetic.mul, wrapping) | "*%" => pure (Arithmetic.mul, true)
-    | _ => throw s!"unsupported word operator '{token}'"
-  let t := (← get).actions.size + 1
-  let body := if framed && !wrap && op == Arithmetic.mul then Arithmetic.frameProduct a b t
-    else op.stages wrap a b t
-  modify fun st => {st with actions := st.actions ++ body.actions.toArray}
-  return body.result
-
-def operationMeaning (token : String) (wrapping : Bool) (a b : Symbol) (framed := true) : Result Meaning := do
-  let (answer,state) ← (binary framed wrapping token a b).run {vars := {}}
-  return ⟨state.actions.toList,answer⟩
 
 private def applyCall (c : Source) (n : String) (args : Array Surface.Expr)
     (values : List Symbol) : Build Symbol := do
@@ -130,9 +86,13 @@ def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
     let x ← expr c a
     let y ← expr c b
     binary c.frame?.isSome c.wrapping op.text x y
-  | .propagate _ (.index (.name v) _ index) | .index (.name v) _ index =>
+  | .propagate _ (.index (.name v) site index) | .index (.name v) site index =>
     let i ← expr c index
-    return .value (← push (.load (← name v.text) i)) 0
+    let word := Symbol.value (← push (.load (← name v.text) i)) 0
+    if let some ty := (c.fn.exprs[site.key]?).bind Surface.ExprInfo.conversion? then
+      unless unsigned c.types ty do throw "expected an unsigned word conversion"
+      rangeCheck c.types ty word
+    return word
   | .propagate _ (.call token args) | .call token args =>
     let mut values := []
     for arg in args do

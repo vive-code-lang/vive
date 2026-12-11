@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.LoopReport.Recipes
 import Vive.Core.Native.WorkerSelection
+import Vive.Core.Optimize.Loops.Report
 
 /-! Project a selected worker and its alternatives for package and standalone inspection. -/
 namespace Vive.Compiler.LoopReport
@@ -16,9 +17,8 @@ structure WorkerView where
   arithmetic : Optimizer.ArithmeticRegion.Assessment
   intervalStores : List Ty := []
 
-def workerViews (plan : Native.SelectedWorkers) (goal : Goal) : List WorkerView :=
-  plan.workers.flatMap fun w =>
-    (w.loopSelections goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.arithmetic,w.layout.runStores⟩
+def workerViews (w : Native.WorkerPlan) (goal : Goal) : List WorkerView :=
+  (w.loopSelections goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.arithmetic,w.layout.runStores⟩
 
 private def accessFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
   let windows := w.loops.entryBounds
@@ -84,9 +84,8 @@ def WorkerView.write (v : WorkerView) (origin : String) (write : String → IO U
 
 /-- Inspect the selected frames of one lowered package unit. -/
 def packageProfiles (plan : Native.SelectedWorkers) : List JsonOutput.Value :=
+  let workers := plan.workers.filter fun w => !w.loops.info.regions.isEmpty
   ([.speed, .size] : List Goal).flatMap fun goal =>
-    (workerViews plan goal).filterMap fun v =>
-      if v.worker.loops.info.regions.isEmpty then none
-      else some (v.json (some v.worker.proc.decl.sourceName))
+    workers.flatMap fun w => (workerViews w goal).map (·.json (some w.proc.decl.sourceName))
 
 end Vive.Compiler.LoopReport

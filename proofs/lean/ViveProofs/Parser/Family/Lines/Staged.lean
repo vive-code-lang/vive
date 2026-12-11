@@ -6,53 +6,32 @@ import ViveProofs.Parser.Family.Fragment.Children
     and static table columns cannot introduce line breaks into its operands. -/
 namespace ViveProofs.Parser.Family.Lines
 open Vive.Surface.Frame (rowTemplate)
-open Vive.Surface.Frame.FamilyAssembly (Directive Pick bound selectionTokens)
+open Vive.Surface.Frame.FamilyAssembly (Pick)
+open Vive.Surface.Frame.FamilyDirective (Action operands)
 open Vive.Surface.Frame.DeclarationFamily (Use)
 
-private theorem bounded (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
-    Stream {path,tokens := bound env (rowTemplate ts) start} := by
-  apply Projection.whole
-  rw [bound,Array.toList_mapIdx]
-  intro x mem
-  obtain ⟨i,hi,rfl⟩ := List.mem_mapIdx.mp mem
-  have clean := Projection.rejoined (scanned_iff.mpr s) _ (List.getElem_mem hi)
-  split
-  · exact clean
-  · dsimp only
-    split
-    · exact Projection.substituted_text clean h
-    · rw [Std.HashMap.getD_eq_getD_getElem?]
-      cases hit : env[(rowTemplate ts).toList[i].text]? with
-      | none => exact clean
-      | some v => exact h _ _ hit
-
-private theorem supplied {nm : String} (s : Staged.Supply src env nm codes) (h : Projection.Available src) : Projection.Books codes := by
-  unfold Staged.Supply at s
-  split at s
-  · exact h _ s
-  · rw [s]
-    exact Projection.init
-
-private theorem selector (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
-    Stream {path,tokens := selectionTokens env (rowTemplate ts) start} := by
-  unfold selectionTokens
-  split
-  · exact Projection.whole (Projection.rejoined (scanned_iff.mpr s))
-  · exact bounded s h start
-
-def DirectiveValues : Directive → Prop
+def DirectiveValues : Action → Prop
   | .binding _ v => Single v
   | .rows f _ => ∀ vs ∈ f.rows.toList, Written vs.toList
 
 private theorem conditional (b : Bool) (test : Option Bool) :
-    DirectiveValues (.rows (Vive.Surface.Frame.FamilyAssembly.whenEnabled b) test) := by
-  cases b <;> simp [DirectiveValues,Vive.Surface.Frame.FamilyAssembly.whenEnabled,Written]
+    DirectiveValues (.rows (Vive.Surface.Frame.FamilyDirective.whenEnabled b) test) := by
+  cases b <;> simp [DirectiveValues,Vive.Surface.Frame.FamilyDirective.whenEnabled,Written]
 
 theorem directiveValues (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
-  obtain ⟨_,scan,start⟩ := read
+  obtain ⟨ts,scan,start⟩ := read
   unfold Staged.Starts at start
   split at start
-  · obtain ⟨_,_,_,_,_,_,⟨_,v,_,_,_,assigned⟩,rfl⟩ := start
+  · obtain ⟨_,t,text,_,value,rfl⟩ := start
+    change Single text
+    unfold Layout.Static.Initializer at value
+    split at value
+    · rename_i literal
+      simp only [Bool.and_eq_true,beq_iff_eq] at literal
+      have live : 0 < (operands env (rowTemplate ts) t.pos).size := by rw [literal.1]; decide
+      rw [value.1,getElem!_pos (operands env (rowTemplate ts) t.pos) 0 live]
+      exact Projection.operand scan h (Array.getElem_mem live)
+    obtain ⟨v,_,assigned⟩ := value
     cases assigned with
     | word _ value =>
       cases v with
@@ -64,8 +43,8 @@ theorem directiveValues (read : Staged.Request path line n env books previous d)
     exact conditional _ _
   · obtain ⟨_,b,_,rfl⟩ := start
     exact conditional _ _
-  · obtain ⟨_,_,_,_,_,_,ready,⟨_,spec,_,_⟩,rfl⟩ := start
-    exact Projection.named_header spec (supplied ready available) (selector scan h _)
+  · obtain ⟨_,sel,rfl⟩ := start
+    exact Projection.loopValues sel scan available h
   · contradiction
 
 private def Ready {u : Use} (rows : Except String (List (Pick u))) :=

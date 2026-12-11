@@ -12,7 +12,6 @@ open Vive.Surface.Operations (Action)
 open Vive.Surface.Operations.Reader (terminal)
 open Grammar (Rule Rules Supplies)
 open Grammar.Rule (literal ref optional many)
-open Declarations (parensShape)
 local infixr:60 " ⋅ " => Rule.seq
 
 def Provider (t : Token) := ∃ name, t.text.splitOn "." = ["core",name]

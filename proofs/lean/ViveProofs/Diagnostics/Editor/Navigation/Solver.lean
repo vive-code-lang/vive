@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Navigation.Supply
-import ViveProofs.Diagnostics.Editor.Lexical.Loaded
+import ViveProofs.Diagnostics.Editor.Navigation.Admission
 import ViveProofs.Inference.Origins.Lexical
 
 /-! The direct editor frontend validates the loaded module graph and derives each checked use from its own lexical scope. -/
@@ -12,29 +12,6 @@ open Vive.Editor
 
 open Vive.Surface (ModuleGraph Frontend CheckedFunction)
 open ViveProofs.Inference
-
-theorem documents (load_ : Returned (ModuleGraph.load path original tab standalone saved) u graph v) :
-    Effects.Link.Documents graph := by
-  obtain ⟨h⟩ := Lexical.loaded load_
-  refine ⟨h.closure.names,?_⟩
-  intro u hit
-  obtain ⟨i⟩ := h.closure.sources u hit
-  exact ⟨_,ViveProofs.Parser.Modules.readGraphUnit_iff.mp i.parsed⟩
-
-theorem of_graph (run : Returned (Vive.Surface.Program.ofGraph g opts) u prog v) :
-    ∃ catalog, Frontend.admit g catalog opts.toOptions = .ok prog.toFrontend := by
-  unfold Vive.Surface.Program.ofGraph at run
-  obtain ⟨_,_,_,run⟩ := Returned.then_.mp run
-  dsimp only at run
-  split at run <;> obtain ⟨cat,_,_,run⟩ := Returned.then_.mp run
-  all_goals
-    obtain ⟨f,ok,run⟩ := Returned.before.mp run
-    obtain ⟨_,_,_,run⟩ := Returned.then_.mp run
-    split at run
-    · cases (Returned.given.mp run).1
-      exact ⟨cat,ok⟩
-    · obtain ⟨_,bad,_⟩ := Returned.before.mp run
-      cases bad
 
 theorem mixed_admitted (source : Vive.Source.frameGraph graph = .ok (file,entry,some f)) :
     Frontend.admit (Vive.Source.valueCalls graph).1 = .ok f := by
@@ -72,7 +49,7 @@ theorem lexical_definition (seen : Observed input out x) (msg : x.message = .req
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
     (graph : Returned (load d tab) u g t) (idx : Returned (surface d g provider) t file.index v)
     (tracked : (file.index.uses[picked.source.area.start]?).isSome) :
-    ∃ prog fn, Returned (Vive.Surface.Program.ofGraph g {provider}) t prog v ∧ owned prog fn ∧
+    ∃ prog fn, Returned (Vive.Surface.Program.ofGraph g {providers := provider.toList}) t prog v ∧ owned prog fn ∧
       ∃ b : Bound d fn picked.source.area.start sym, b.source ∧
         Returned (State.answer out rid (toJson (d.atToken b.token))) x.received () x.sent := by
   obtain ⟨prog,fn,admit_,owner,b,sent⟩ := scalar_definition seen msg who picked idx tracked

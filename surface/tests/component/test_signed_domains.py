@@ -1,10 +1,10 @@
-"""Frozen signed contracts; Core/native execution belongs to the independent gate."""
+"""Check signed scalar results against the independent mathematical histories."""
 import json
 from pathlib import Path
 import unittest
-from surface.tests.native import Diagnostic, bind_inputs, check, export, load
+from surface.tests.native import Diagnostic, check, export, load
 from surface.tools.json_wire import encode
-from surface.tools.native_driver import observe
+from surface.tools.native_frontend import request
 
 HERE = Path(__file__).resolve().parents[1] / 'numeric/signed'
 
@@ -33,16 +33,11 @@ class SignedDomains(unittest.TestCase):
                     self.assertIn('return ok', core)
 
     def test_exact_cli_values_encode_without_reinterpreting_unsigned(self):
-        checked = check(self.source)
         for case in self.packet['cases']:
-            core, _ = bind_inputs(checked, case['entry'], case['semantic_inputs'])
-            self.assertIn('proc main', core)
-            physical = [int(w) for w in case['expected']['physical_words']]
-            text = json.dumps(dict(status='ok', rows=[dict(word=w) for w in physical])) if physical else '{"status":"err"}'
-            result_type = checked.functions[case['entry']]['result']
-            bounds = checked.observation['domains'].get(result_type)
-            self.assertEqual(observe(text, result_type, tuple(map(int, bounds)) if bounds else None),
-                             case['expected']['cli']['json'])
+            with self.subTest(case=case['id']):
+                result = request('run', path=HERE / 'source.vive', entry=case['entry'],
+                                 inputs=case['semantic_inputs'])
+                self.assertEqual(result['observation'], case['expected']['cli']['json'])
 
     def test_independent_boundary_refusals(self):
         controls = json.loads((HERE / 'NEGATIVES.json').read_text())

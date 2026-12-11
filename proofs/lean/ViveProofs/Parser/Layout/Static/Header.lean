@@ -3,15 +3,15 @@ import Vive.Surface.Frame.Logical.Static
 import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Layout.Static.Binding
 
-/-! Bindings and conditions read the same word expression through
-    the end of the line. A nonzero word selects the indented body. -/
+/-! A binding supplies one token through its enclosing block.
+    A nonzero word condition selects the indented body. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 open Vive.Surface.Frame.Logical.Static (Directive read)
 
 def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : Nat) (kind : Directive) (first : Nat) :=
-  if ts[i+1]!.text = "let" then
-    ∃ key digits, Binding (Thunk.pure (.ok codes.codes)) path ts i key digits first ∧ kind = .family ⟨#[key],#[#[digits]]⟩
+  if Frame.FamilyDirective.operation ts i = "let" then
+    ∃ key text, Binding (Thunk.pure (.ok codes.codes)) path ts i key text first ∧ kind = .family ⟨#[key],#[#[text]]⟩
   else if ts[i+1]!.text = "if" then
     ∃ n, LineValue (Thunk.pure (.ok codes.codes)) path ts ts[i]!.toSite (i+2) n first ∧ kind = .condition (some (n != 0))
   else if ts[i+1]!.text = "else" then
@@ -21,12 +21,12 @@ def Header (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
 
 theorem header_iff : read codes path ts i = .ok (kind,first) ↔ Header codes path ts i kind first := by
   unfold Frame.Logical.Static.read Header
-  by_cases bind_ : ts[i+1]!.text = "let"
+  by_cases bind_ : Frame.FamilyDirective.operation ts i = "let"
   · simp only [beq_iff_eq,bind_,↓reduceIte,bind_result,Prod.exists,binding_iff,pure,Except.pure,
       Except.ok.injEq,Prod.mk.injEq]
     constructor
-    · rintro ⟨key,digits,_,b,rfl,rfl⟩; exact ⟨key,digits,b,rfl⟩
-    · rintro ⟨key,digits,b,rfl⟩; exact ⟨key,digits,_,b,rfl,rfl⟩
+    · rintro ⟨key,text,_,b,rfl,rfl⟩; exact ⟨key,text,b,rfl⟩
+    · rintro ⟨key,text,b,rfl⟩; exact ⟨key,text,_,b,rfl,rfl⟩
   simp only [if_neg (mt beq_iff_eq.mp bind_),if_neg bind_,pure_bind]
   by_cases cond : ts[i+1]!.text = "if"
   · simp only [beq_iff_eq,cond,↓reduceIte,bind_result,Prod.exists,atLine_iff,pure,Except.pure,
@@ -59,7 +59,7 @@ theorem Header.progress (h : Header codes path ts i kind first) : i < first := b
   · obtain ⟨_,t,got,_,rfl⟩ := h
     exact Nat.lt_of_lt_of_le (show i < i+5 by omega) got.span.2
 
-theorem Header.family (h : Header codes path ts i (.family f) first) (loop : ts[i+1]!.text ≠ "let") :
+theorem Header.family (h : Header codes path ts i (.family f) first) (loop : Frame.FamilyDirective.operation ts i ≠ "let") :
     ∃ t, Family.Header (some codes) {path,tokens:=ts,pos:=i} f t (ts[i+1]!.text == "expand") ∧ first = t.pos := by
   rw [Header,if_neg loop] at h
   split at h

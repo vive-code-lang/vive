@@ -7,7 +7,7 @@ import ViveProofs.CoreSyntax.StorageOp.Guards
     and paired division results at the production resolver. -/
 namespace ViveProofs.CoreSyntax.StorageOp.WordOp
 open Vive.Core
-open Check (resolveOp resolveOrdinaryOp)
+open Check (resolveOp)
 open Header (bind_iff)
 open SystemOp (typed_iff word_iff)
 
@@ -22,13 +22,11 @@ theorem primitive_tagged (h : Primitive s ws op) : Tagged wordOps ws := by
   prove_tagged Primitive via Primitive.match_1 with h on ws
 
 theorem primitive_form_on (names : NamesOn s ws) : Primitive s ws op → Form ws := by
-  form_cases Primitive via Primitive.match_1 on ws as h
+  form_cases Primitive via Primitive.match_1 in wordOps on ws as h
   all_goals simp only [Args.two,Args.three,Args.four] at h
   all_goals repeat' rcases h with ⟨_,h⟩
-  all_goals repeat' apply And.intro
-  all_goals try rfl
-  all_goals expose_names names
-  all_goals solve_by_elim [Named.typed,Named.word,Width.valid]
+  all_goals lexical_operands names
+  all_goals apply Width.valid <;> assumption
 
 theorem primitive_form (names : Names s) : Primitive s ws op → Form ws :=
   primitive_form_on (names.on _)

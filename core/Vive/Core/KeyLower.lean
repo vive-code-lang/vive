@@ -12,9 +12,10 @@ open KeyLower (keyOperand? concreteInstances sourceGraph?)
     lexical visibility of their source declarations. -/
 def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (checked : Checked)
     (entry : String) (otherRoots : List String) : Result Checked := do
-  let extras := otherRoots.filterMap fun n => (image.named.lookup ⟨n,[]⟩).map fun s => (⟨s,[]⟩ : ProcInstance)
-  let used ← checked.instancesFrom (⟨entry,[]⟩ :: extras)
-  let procs ← used.mapM (checked.procedure ·.name)
+  let extras := otherRoots.filterMap fun n => (image.symbols.lookup ⟨n,[]⟩).map fun s => (⟨s,[]⟩ : ProcInstance)
+  let reader := checked.instanceReader
+  let used ← reader.instancesFrom (⟨entry,[]⟩ :: extras)
+  let procs ← used.mapM (reader.procedure ·.name)
   let procs := if image.privateNames.isEmpty then procs else procs.map fun proc =>
     if image.privateNames.contains proc.decl.name then {proc with decl := {proc.decl with isPrivate := true}} else proc
   return {checked with procs}
@@ -32,7 +33,7 @@ def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInsta
       let edit ← p.residentEdits.lookup inst.name
       -- The generated worker forwards its own type arguments to the callback.
       let callback ← (p.selectMethod {inst with name := edit.target}).toOption
-      let target ← named.lookup callback
+      let target ← image.symbols.lookup callback
       return (symbol, {edit with target})}
   -- Borrowed key operations can run while an unrelated resource is unsettled.
   -- Each checked expansion must preserve that non-faulting effect.
@@ -83,11 +84,12 @@ def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (Pro
 /-- All native roots in a link share one concrete instantiation and method resolution. -/
 def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checked × List (ProcInstance × String)) := do
   let entry :: rest := roots | return ({p with procs := []},[])
+  let reader := p.instanceReader
   for name in roots do
-    let d ← p.procedure name
+    let d ← reader.procedure name
     unless d.decl.params.isEmpty do throw s!"'{name}' requires concrete type arguments"
-  let all ← p.instancesFrom (roots.map fun n => ⟨n,[]⟩)
-  if let some graph ← sourceGraph? p all then return (graph,[])
+  let all ← reader.instancesFrom (roots.map fun n => ⟨n,[]⟩)
+  if let some graph ← KeyLower.sourceGraphWith p reader.procedure (KeyLower.reusableBody p) all then return (graph,[])
   KeyLower.lowerInstances p entry all false rest
 
 /-- A source graph keeps its own names. Specialization assigns private symbols

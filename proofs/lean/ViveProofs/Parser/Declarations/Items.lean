@@ -8,10 +8,15 @@ names and carry their own production. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Token Cursor Decl DeclValue ModuleRole)
-open Vive.Surface.Parser (valueItem located framedFunction)
+open Vive.Surface.Parser (valueItem located framedFunction entries claimNames)
 open Grammar (Rule Rules Supplies)
 open Grammar.Rule (ref literal optional)
 local infixr:60 " ⋅ " => Rule.seq
+
+def namesOf (d : Decl) := (entries d.name d.value).toList.map (·.text)
+
+theorem claimNames_iff : Reads (claimNames seen names) s used t ↔
+    Claims seen (names.toList.map (·.text)) used ∧ s = t := claimBy_iff
 
 inductive Visibility (s : Cursor) : Bool → Cursor → Prop
   | public_ (kw : (token s).text = "pub") : Visibility s true (advance s)
@@ -134,7 +139,7 @@ theorem Body.syntax (h : Body parserBodies path .source pub start s out t) (ordi
   cases h with
   | frame _ read => exact (frame_special read ordinary.unframed).elim
   | implementation pkg _ => cases pkg
-  | nominal kw n read => exact read.syntax kw n vis ok plain
+  | nominal kw n read => exact read.syntax kw.1 n vis ok plain
   | projection priv read =>
     subst pub
     cases vis

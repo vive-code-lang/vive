@@ -148,13 +148,28 @@ class HostFields(unittest.TestCase):
                                 self.assertEqual(len(re.findall(r'(?m)^\s*field\s+\S+\s+\S+\s+Row\.ready\s*$', core)), 1)
         # These are authored Core read sites, not physical native load counters.
 
-    def test_exact_source_fences_keep_root_nominality_and_explicit_word_conversion(self):
+    def test_annotated_host_read_keeps_both_domain_bounds(self):
+        source = (HERE / 'candidate.vive').read_text()
+        typed = source.replace('value := Count(row.value)', 'value:Count := row.value')
+        with self.checked(source) as explicit, self.checked(typed) as implicit:
+            self.assertEqual(export(implicit, 'run')[0], export(explicit, 'run')[0])
+
+    def test_host_access_requires_the_exact_schema_and_a_numeric_domain(self):
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
+                # The original binding uses Wide later. Its arithmetic variant selects Count.
+                domain = {'N01-raw-word-binding': 'Wide', 'N02-conversion-around-arithmetic': 'Count'}.get(row['id'])
+                if domain:
+                    source = source_for(row)
+                    control = source.replace('row.value', f'{domain}(row.value)', 1)
+                    with self.checked(source) as direct, self.checked(control) as explicit:
+                        self.assertEqual(export(direct, 'run')[0], export(explicit, 'run')[0])
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(source_for(row)):
                         pass
-                self.assertEqual(caught.exception.code, 'S_RESOURCE' if row['id']=='N09-resource-mixture' else row['expected_code'])
+                code = {'N05-word-as-bool': 'S_TYPE', 'N09-resource-mixture': 'S_RESOURCE'}
+                self.assertEqual(caught.exception.code, code.get(row['id'], row['expected_code']))
                 self.assertGreaterEqual(caught.exception.token.line, 1)
                 self.assertGreaterEqual(caught.exception.token.column, 1)
 

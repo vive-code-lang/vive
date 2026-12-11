@@ -14,7 +14,7 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode)
 
-private def payload (input g : Checked) (q : CheckedProc) (types : TypeProof g q.decl.name) (units : Products)
+private def payload (input g : Checked) (q : CheckedProc) (types : Typing.CheckResult g q.decl.name) (units : Products)
     (product : C.Export) : Value :=
   let fallback := fun () => renderedExport input g q types {units with external := Thunk.pure (.ok product)}
   if q.decl.args.all (·.ty == .word) then
@@ -48,11 +48,11 @@ def grantReport (input graph : Checked) (q : CheckedProc) (inspect : C.Export �
     | .ok p => some (qualified names (inspect p.product))
     | .error e => some (withField (unsupported graph q.decl.name none e) "requiredGrants" (encode names))
 
-def grantedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
+def grantedExport (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) : Option Value :=
   grantReport input graph q (payload input graph q types units)
 
-def publicReports (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
+def publicReports (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) : List (String × Value) :=
   match renderedExport input graph q types units with
   | none => []

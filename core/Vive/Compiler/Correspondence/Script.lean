@@ -27,6 +27,26 @@ structure ReadUse where
   stop : Nat
   deriving Inhabited
 
+structure Lifetime where
+  source : Arg
+  saved : Arg
+  start : Nat
+  stop : Nat
+
+namespace Lifetime
+
+/-- Reading a projected value directly or issuing a reference to it. -/
+inductive Access where
+  | field
+  | loan
+  deriving DecidableEq, Repr
+
+inductive Mode where
+  | value
+  | selected (kind : Access) (path : Core.PlacePath)
+
+end Lifetime
+
 abbrev Route := Surface.Frame.BooleanContext Nat
 
 /-- Lexical short circuit. An unneeded operand is skipped. -/
@@ -66,6 +86,11 @@ structure Script where
   predicates : List Predicate := []
   counts : List Surface.Frame.CountLoop := []
   literals : Std.HashMap String Vive.Source.Declaration := {}
+  /-- Lexical exclusive children in the order of their lowered bounds. -/
+  children : List String := []
+
+def Script.childBounds? (s : Script) (d : Proc) (name : String) : Option ChildWindow := do
+  d.childWindows[← s.children.idxOf? name]?
 
 def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with
