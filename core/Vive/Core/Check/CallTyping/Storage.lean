@@ -47,7 +47,7 @@ theorem preserved_actual {b : Builder} (ok : PlaceOperands.actual rs d l b.toBui
 theorem Preserves.materialized (w : Materialization.Frame b args) : Preserves b args.builder :=
   ⟨⟨w.arity,(Homes.materialized (plan := {}) (rs := []) (origin := "") w.slots).pref⟩,w.calls⟩
 
-inductive Issued (p : Program) (s : ProcedureScope) (ms : MethodTable) (d visible : Proc) (frame : Homes.Frame) : Op → Prop
+inductive Issued (p : Program) (s : ProcedureScope) (ms : MethodLookup) (d visible : Proc) (frame : Homes.Frame) : Op → Prop
   | mk (read : s.resolveCall d.layoutSite n = .ok f) (positions : Order 0 xs)
       (bounds : ∀ a ∈ xs, Bounds (Homes.cells caller) a)
       (origin : caller.origin = visible.origin) (params : caller.params = visible.params)
@@ -58,7 +58,7 @@ theorem Issued.extend (h : Issued p s ms d v base op) (pref : base <+: more) : I
   obtain ⟨read,seq,bounds,origin,params,retained,resolved⟩ := h
   exact .mk read seq bounds origin params (retained.trans pref) resolved
 
-def Table (p : Program) (s : ProcedureScope) (ms : MethodTable) (d v : Proc) (frame : Homes.Frame)
+def Table (p : Program) (s : ProcedureScope) (ms : MethodLookup) (d v : Proc) (frame : Homes.Frame)
     (t : Std.TreeMap Nat (Op × Continuation)) :=
   ∀ (pc : Nat) op c, t[pc]? = some (op,c) → Issued p s ms d v frame op
 
@@ -75,7 +75,7 @@ theorem Table.put (tab : Table p s ms d v frame t) (new_ : Issued p s ms d v fra
   · cases hit; exact new_
   exact tab _ _ _ hit
 
-def Ready (p : Program) (s : ProcedureScope) (ms : MethodTable) (d v : Proc) (b : Builder) :=
+def Ready (p : Program) (s : ProcedureScope) (ms : MethodLookup) (d v : Proc) (b : Builder) :=
   At v b ∧ Table p s ms d v (Homes.frame b.slots) b.calls
 
 theorem Ready.move (ok : Ready p s ms d v b) (kept : Preserves b c) : Ready p s ms d v c := by

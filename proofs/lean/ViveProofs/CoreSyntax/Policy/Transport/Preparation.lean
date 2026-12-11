@@ -40,7 +40,7 @@ private theorem recorded (seen : Recorded (stream b) i src op edge) :
     exact ⟨row,normalized _ _ hit call_,same⟩
   · simpa [Body.callAt,stream,Nat.add_sub_cancel_left] using plan
 
-def Offset (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+def Offset (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (matches_ : MatchResults) (pc i : Nat) :=
   ∃ b starts j, prepareLines p scope methods d matches_.names = .ok (b,starts) ∧
     Span starts b.lines.size pc j ∧ i = b.initializers.size + j

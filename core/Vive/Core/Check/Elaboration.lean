@@ -30,7 +30,7 @@ def needsPreparation (d : Proc) (results : MatchResults) :=
 
 /-- Elaborate the operands of one instruction against the declarations
     and the temporaries established so far. -/
-def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
+def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d visible : Proc)
     (matchResults : Std.HashSet String) (b : Builder) (pc : Nat) (line : Line)
     (frames : Frames visible d := .ofProc visible d) : Result Builder := do
   if let some invocation ← line.content.call? then
@@ -52,7 +52,7 @@ def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   return current
 
 /-- Record the start of each emitted span for resolving its labels. -/
-def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (matchResults : Std.HashSet String) : Result (Builder × Array Nat) :=
   let visible := ValueInputs.bodyScope d
   let initial := Builder.initial visible
@@ -82,7 +82,7 @@ def Builder.validate (b : Builder) (p : Program) (d : Proc) (out : PlaceOperands
   if let some problem := b.conflict? d then throw problem
   checkIssued p out.decl out.added
 
-def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+def prepare (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (matchResults : MatchResults) : Result Body := do
   unless needsPreparation d matchResults do return {decl := d}
   let (b,starts) ← prepareLines p scope methods d matchResults.names
