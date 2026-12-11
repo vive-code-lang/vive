@@ -4,6 +4,7 @@ import Vive.Core.Optimize.Sites
 import Vive.Analysis.Flow
 import Vive.Analysis.WordFacts
 import Vive.Core.SSA.Arguments
+import Vive.Core.SSA.Retained
 import Vive.Core.SSA.WordFacts
 import Vive.Core.Optimize.CallIndex
 import Vive.Core.Instantiation.Callees

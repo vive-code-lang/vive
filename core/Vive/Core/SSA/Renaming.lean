@@ -77,11 +77,9 @@ private def parent? (cfg : CFG) (pc : Nat) : Option {prev // Follows cfg pc prev
     if same : a = b ∧ a < pc then some ⟨a,.inr ⟨x,y,by simpa only [same.1] using h⟩⟩ else none
   | _ => none
 
-/-- Only joins need a parameter plan. -/
-private def incomingOrder (es : List Edge) : List Edge × Nat :=
-  match es with
-  | _::_::_ => (es.reverse,es.length)
-  | _ => default
+/-- The edge order is shared by all parameters of this block. -/
+private abbrev EdgeOrder (cfg : CFG) (pc : Nat) :=
+  {plan : List Edge × Nat // plan = (cfg.predecessors[pc]!.reverse,cfg.predecessors[pc]!.length)}
 
 /-- Many refusals can release the same earlier loans. Remember one name
     per slot at the last refusal that preserved it. Keep these extra
@@ -112,20 +110,14 @@ private structure Renaming (s : Type) where
   parameters : ST.Ref s (Parameters cfg)
   recent : ST.Ref s (Array (Option (Recent cfg)))
   parameterReads : ST.Ref s (Array Nat)
-  edges : Array (List Edge × Nat)
-  order : edges = cfg.predecessors.map incomingOrder
+  edges : ST.Ref s (Std.DHashMap Nat (EdgeOrder cfg))
 
-private theorem Renaming.plan (r : Renaming s) (pc : Nat) (rows : List (Edge × Value))
-    (order : r.cfg.predecessors[pc]! = a::b::rest)
-    (read : rows.map Prod.fst = r.cfg.predecessors[pc]!.reverse) :
-    r.edges[pc]! = (rows.map Prod.fst,rows.length) := by
-  have length : r.cfg.predecessors[pc]!.length = rows.length := by simpa using (congrArg List.length read).symm
-  have plan : r.edges[pc]! = incomingOrder r.cfg.predecessors[pc]! := by
-    rw [r.order]
-    simp only [getElem!_def,Array.getElem?_map]
-    cases r.cfg.predecessors[pc]? <;> rfl
-  rw [plan,read,←length,order]
-  rfl
+private def Renaming.edgeOrder (r : Renaming s) (pc : Nat) : ST s (EdgeOrder r.cfg pc) := do
+  if let some plan := (← r.edges.get).get? pc then return plan
+  let incoming := r.cfg.predecessors[pc]!
+  let plan : EdgeOrder r.cfg pc := ⟨(incoming.reverse,incoming.length),rfl⟩
+  r.edges.modify (·.insert pc plan)
+  return plan
 
 private abbrev Link (cfg : CFG) (first : Edge) (slot : Nat) :=
   {e : Edge // ∀ v, Incoming cfg e slot v → Incoming cfg first slot v}
@@ -265,8 +257,38 @@ private def close (e : Edge) (es : List Edge) (value : InputName cfg e slot)
     if let .param owner _ := v.val then r.parameterReads.modify (·.modify owner (· + 1))
   return value
 
-/-- Memoize demanded bindings in place. Install a join's provisional name
-    before following its backedges. Single predecessors forward directly. -/
+@[inline] private def Renaming.record (r : Renaming s) (pc slot : Nat) (v : Name r.cfg pc slot) :
+    ST s (Name r.cfg pc slot) := do
+  r.values.modify (·.record pc slot v)
+  return v
+
+/-- Install the parameter before following backedges. Only a common
+    incoming value needs to replace the provisional binding. -/
+@[inline] private def Renaming.join (r : Renaming s) (pc slot : Nat)
+    (order : r.cfg.predecessors[pc]! = a :: b :: rest)
+    (fromEdge : (e : Edge) → ST s (InputName r.cfg e slot)) : ST s (Name r.cfg pc slot) := do
+  let key := Value.param pc slot
+  let provisional ← r.record pc slot ⟨key,.parameter⟩
+  let before := (← r.parameterReads.get)[pc]!
+  let incoming ← rows fromEdge (a::b::rest)
+  have next : incoming.val.map Prod.fst = r.cfg.predecessors[pc]!.reverse := by rw [order]; exact incoming.property.1
+  let result := key.commonBy? Prod.snd incoming.val
+  -- A recursive lookup can use the provisional name before this
+  -- join resolves. Keep its substitution in that case. Counting
+  -- reads per block also covers nested queries of other slots.
+  if result.isNone || before != (← r.parameterReads.get)[pc]! then
+    let ⟨plan,agrees⟩ ← r.edgeOrder pc
+    have packed : Supplied r.cfg (Parameter.pack key plan.1 plan.2 incoming.val) := by
+      have length : r.cfg.predecessors[pc]!.length = incoming.val.length := by
+        simpa using (congrArg List.length next).symm
+      rw [agrees,←next,length]
+      exact .pack _ _ _ next incoming.property.2
+    r.parameters.modify (·.push key plan incoming.val packed)
+  match common : result with
+  | some v => r.record pc slot ⟨v,.common _ next incoming.property.2 common⟩
+  | none => return provisional
+
+/-- Resolve reaching definitions and memoize only demanded homes and joins. -/
 private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc slot : Nat) : ST s (Name r.cfg pc slot) := do
   if hold : r.cfg.fixedInputs[slot]! then return ⟨.input slot,.fixed hold⟩
   if let some v := ← r.find pc slot then return v
@@ -313,51 +335,31 @@ private partial def Renaming.read (r : Renaming s) (chain : Current r.cfg) (pc s
     if let some hit := Recent.refused? slot first value then
       r.recent.modify (·.set! slot (some hit))
     return value
-  let v : Name r.cfg pc slot ← match hit : r.cfg.previous pc slot with
-    | some (_, .value v) => pure ⟨v,.write hit⟩
-    | some (atPC, .copy src) => do
-      let v ← Renaming.read r chain atPC src
-      pure ⟨v.val,.copied hit v.property⟩
-    | none =>
-      if head != pc then do
-        let v ← Renaming.read r chain head slot
-        pure ⟨v.val,.head hit v.property⟩
-      else match order : r.cfg.predecessors[pc]! with
-        | [] => pure ⟨.vacant,.orphan order⟩
-        | [_] => do
-          let origin := chain.origin pc slot order
-          let v ← fromEdge origin.val
-          pure ⟨v.val,origin.property _ v.property⟩
-        | a::b::rest => do
-          if let some prior := ((← r.chains.get).get? pc).bind (·.earlier? slot) then
-            let v ← Renaming.read r chain prior.val slot
-            pure ⟨v.val,prior.property _ v.property⟩
-          else
-            let key := Value.param pc slot
-            r.values.modify (·.record pc slot ⟨key,.parameter⟩)
-            let before := (← r.parameterReads.get)[pc]!
-            let incoming ← rows fromEdge (a::b::rest)
-            have next : incoming.1.map Prod.fst = r.cfg.predecessors[pc]!.reverse := by rw [order]; exact incoming.2.1
-            let result := key.commonBy? Prod.snd incoming.val
-            -- A recursive lookup can use the provisional name before this
-            -- join resolves. Keep its substitution in that case. Counting
-            -- reads per block also covers nested queries of other slots.
-            if result.isNone || before != (← r.parameterReads.get)[pc]! then
-              let plan := r.edges[pc]!
-              have packed : Supplied r.cfg (Parameter.pack key plan.1 plan.2 incoming.val) := by
-                rw [show plan = _ from r.plan pc _ order next]
-                exact .pack _ _ _ next incoming.2.2
-              r.parameters.modify (·.push key plan incoming.val packed)
-            match common : result with
-            | some v => pure ⟨v,.common _ next incoming.2.2 common⟩
-            | none => pure ⟨key,.parameter⟩
-  r.values.modify (·.record pc slot v)
-  return v
+  match hit : r.cfg.previous pc slot with
+  | some (_, .value v) => r.record pc slot ⟨v,.write hit⟩
+  | some (atPC, .copy src) =>
+    let v ← Renaming.read r chain atPC src
+    r.record pc slot ⟨v.val,.copied hit v.property⟩
+  | none =>
+    if head != pc then
+      let v ← Renaming.read r chain head slot
+      return ← r.record pc slot ⟨v.val,.head hit v.property⟩
+    match order : r.cfg.predecessors[pc]! with
+    | [] => r.record pc slot ⟨.vacant,.orphan order⟩
+    | [_] =>
+      let origin := chain.origin pc slot order
+      let v ← fromEdge origin.val
+      r.record pc slot ⟨v.val,origin.property _ v.property⟩
+    | _::_::_ =>
+      if let some prior := ((← r.chains.get).get? pc).bind (·.earlier? slot) then
+        let v ← Renaming.read r chain prior.val slot
+        return ← r.record pc slot ⟨v.val,prior.property _ v.property⟩
+      r.join pc slot order fromEdge
 
 def nameValues (cfg : CFG) (size : Nat) : Renamed cfg × Parameter.Batch := runST fun s => do
   let effects := cfg.effects
   let names : Renaming s := ⟨cfg, ← ST.mkRef {}, ← ST.mkRef (Stored.empty size), ← ST.mkRef Parameters.empty,
-    ← ST.mkRef (Array.replicate cfg.entry.size none), ← ST.mkRef (Array.replicate size 0), cfg.predecessors.map incomingOrder,rfl⟩
+    ← ST.mkRef (Array.replicate cfg.entry.size none), ← ST.mkRef (Array.replicate size 0), ← ST.mkRef {}⟩
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]

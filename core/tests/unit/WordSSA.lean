@@ -1,5 +1,6 @@
 import Vive.Core.SSA.Build
 import Vive.Core.SSA.Arguments
+import Vive.Core.SSA.Retained
 import Vive.Core.SSA.ArrayLength
 
 open Vive.Core
@@ -105,8 +106,13 @@ private def callWindow : Bool := Id.run do
     SSA.Parameter.pack (p i) [.entry, .from 4 .success] 2 [(.entry,a), (.from 4 .success,b)]
   let rows := #[column 0 x (p 2), column 1 x (p 3), column 2 (p 3) (p 3)]
   let different := SSA.Substitution.simplify {} (rows.push (column 3 x (.input 1)))
-  let equal := SSA.Substitution.simplify {} (rows.push (column 3 x x))
-  return different.resolve (p 1) == p 0 && equal.resolve (p 1) == x
+  -- A retained call result and a parameter both reach the final input
+  -- through earlier aliases. Both paths must end there in the table.
+  let result := SSA.Value.result 4 0 true
+  let seed := ({} : SSA.Substitution).insert result (p 1)
+  let equal := SSA.Substitution.simplify seed (rows.push (column 3 x x))
+  return different.resolve (p 1) == p 0 && equal[p 1]? == some x &&
+    equal[result]? == some x && equal[p 2]? == some x
 
 -- Each call rejoins at the next instruction. The intervening calls
 -- leave the other slots alone even if this call took its refusal edge.
