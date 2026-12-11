@@ -39,14 +39,14 @@ private def siteJson (s : Site) := Json.mkObj [("line", toJson s.line), ("column
 
 private def tokenJson (t : Token) := (siteJson t.toSite).setObjVal! "name" (toJson t.text)
 
-private def dutyJson (model : Model) (d : Duty) : Json :=
+private def dutyJson (types : TypeEnv) (d : Duty) : Json :=
   Json.mkObj [("binding", tokenJson d.source), ("nominal", toJson d.ty.spelling),
-    ("finalizer", toJson model.finalizers[d.ty.spelling]?), ("retained", toJson d.retained),
+    ("finalizer", toJson (types.finalizer? d.ty)), ("retained", toJson d.retained),
     ("policy", toJson (d.policy.map fun p => match p with | .keep => "keep" | .replace => "replace"))]
 
 /-- The entire bounded live duty stack, not a subset that can hide an obligation. -/
 def explain (path caller : String) (r : RefusalSite) (actual : Site) (call : Token) (formal : String)
-    (finalizer : Provider.CallPlan) (model : Model) (live : List Duty) (chosen held : Duty) : Option Json := do
+    (finalizer : Provider.CallPlan) (types : TypeEnv) (live : List Duty) (chosen held : Duty) : Option Json := do
   guard (actual.ordinal == 0 && call.ordinal == 0)
   guard (live.length ≤ 8 && live.all (fun d => d.operand.isNone && d.source.ordinal == 0))
   guard (finalizer.stored.isNone && finalizer.resident.isNone && finalizer.copiedWord.isNone)
@@ -61,9 +61,9 @@ def explain (path caller : String) (r : RefusalSite) (actual : Site) (call : Tok
     ("transition", "blocked-finalizer-transfer"), ("source", toJson path), ("caller", toJson caller),
     ("actual", siteJson actual), ("call", tokenJson call), ("sourceFormal", toJson formal),
     ("provider", toJson finalizer.callee), ("coreFormal", toJson slot.name),
-    ("chosen", dutyJson model chosen), ("held", dutyJson model held), ("edge", edge)]
+    ("chosen", dutyJson types chosen), ("held", dutyJson types held), ("edge", edge)]
   return Json.mkObj [("kind", "owner-refusal-evidence/1"), ("summary", summary),
-    ("liveDuties", toJson (live.map (dutyJson model))), ("syntheticCleanup", toJson false)]
+    ("liveDuties", toJson (live.map (dutyJson types))), ("syntheticCleanup", toJson false)]
 
 end RefusalEvidence
 end Vive.Surface.Ownership
