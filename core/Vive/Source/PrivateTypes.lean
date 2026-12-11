@@ -75,27 +75,21 @@ private def inputs (defaults : Frame.PlaceTypes) : Parse (Token × Array Paramet
   return (name,params)
 
 private def selected (path text : String) (line : Nat) (signatures : Frame.Logical.Signatures)
-    (defaults : Frame.PlaceTypes) (collectTyped : Bool) : Except String (Option Header) := do
-  -- Valid declarations outside the grouped monomorphic profile retain their
-  -- ordinary path. Typed eligible nodes are kept as possible graph anchors.
-  let ordinary := Frame.Logical.header path (some path) line text signatures defaults
-  if ordinary.isOk && !collectTyped then return none
+    (defaults : Frame.PlaceTypes) : Except String (Option Header) := do
   let tokens := (← Frame.Logical.prepareHeader path (← lexFrame path text line)).tokens
   let start := Frame.Logical.argumentStart tokens
   if tokens[start]?.any (fun t => [":","%"].contains t.text) || tokens[start+1]?.any (·.text == "%") then
     return none
   let tokens ← Frame.Logical.InputGroup.expand path signatures defaults tokens
+  let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types) {path,tokens}).map Prod.fst
   let .ok ((name,params),_) := Pass.finish (inputs defaults) {path,tokens}
-    | return ← ordinary.map fun _ => none
+    | return ← (read defaults).map fun _ => none
   let holes := params.any (·.annotation.isNone)
-  if !holes && !collectTyped then return none
   let mut temporary := defaults
   for p in params do
     if p.annotation.isNone then temporary := {temporary with named := temporary.named.insert p.token.text "word"}
   -- Placeholders expose only the authored frame; missing solver cells stay open.
-  let checked ← match ordinary with
-    | .ok h => pure h
-    | .error _ => Frame.Logical.header path (some path) line text signatures temporary
+  let checked ← read temporary
   unless checked.expression.isEmpty do
     if !holes then return none
     failAt path name.toSite "S_UNSUPPORTED" "inferred private helpers require a separate body"
@@ -114,7 +108,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
-private def headers (path : String) (spans : Comments.Spans) (groups : Frame.InputScope) (collectTyped := false) :
+private def headers (path : String) (spans : Comments.Spans) (groups : Frame.InputScope) :
     Except String (Array Header × Std.HashSet String × Std.HashSet String) := do
   let mut out := #[]
   let mut names := {}
@@ -141,7 +135,7 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
     else if Bodies.isSignatureDeclaration text.toSubstring then
       scope ← Frame.Logical.scopedSignature scope path (← lexFrame path text line)
     else if Bodies.privateHead text.toSubstring then
-      if let some h ← selected path text line scope.signatures scope.defaults collectTyped then out := out.push h
+      if let some h ← selected path text line scope.signatures scope.defaults then out := out.push h
   return (out,names,ambiguous)
 
 private def readCall : Parse (Token × Array Token) := do
@@ -349,12 +343,11 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     Imports/foreign declarations, inline bodies, nested/compound operations and
     parenthesized control heads require explicit private types in this profile. -/
 def infer (path source : String) (groups : Frame.InputScope := {}) : Except String (Std.HashMap Nat Frame.PlaceTypes) := do
-  -- Preserve the original typed/default fast path. Only a file with actual
-  -- holes needs the second collection of possible typed component anchors.
+  -- The ordinary reader requests inference only for an incomplete header.
+  -- Collect its possible typed anchors in the same lexical pass.
   let spans := Comments.spans source
-  let (holes,_,_) ← headers path spans groups
-  if holes.isEmpty then return {}
-  let (hs,names,ambiguous) ← headers path spans groups true
+  let (hs,names,ambiguous) ← headers path spans groups
+  unless hs.any (fun h => h.inputs.any fun i => h.params[i]!.annotation.isNone) do return {}
   let mut byName : Std.HashMap String Nat := {}
   let mut byLine : Std.HashMap Nat Nat := {}
   for i in [:hs.size] do
