@@ -127,21 +127,22 @@ def capture (g : Env) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) (ok : Bo
 def callWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
   (args.zip d.args).filterMap fun (i,s) => (capture g d args i s ok).map (i,·)
 
-/-- In the call batch, use one exact exit membership query in place of the
-    scalar test in each capture. -/
-private def maskedWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :
+/-- Share the exit mask and both frames' lender lookups across captures. -/
+private def preparedWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :
     {xs // xs = callWrites g d args ok} := by
   let mask := indexedMembers args.length (if ok then d.yes else d.no)
-  unfold callWrites capture Proc.liveOnExit
-  rw [← mask.property]
+  let names := g.rootReader
+  let actual := formalReader d args
+  unfold callWrites capture issued Proc.liveOnExit
+  rw [← mask.property, ← names.property, ← actual.property]
   exact ⟨_,rfl⟩
 
 private def exitWrites (g : Env) (d : Proc) (args : List Nat) (ok : Bool) :=
-  (maskedWrites g d args ok).val
+  (preparedWrites g d args ok).val
 
 @[csimp] private theorem callWrites_eq : callWrites = exitWrites := by
   funext g d args ok
-  exact (maskedWrites g d args ok).property.symm
+  exact (preparedWrites g d args ok).property.symm
 
 def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) : Prop :=
   Holds f i s.live ∧
@@ -154,6 +155,19 @@ def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slo
     else g.roots i = some src ∧ (s.live → f[i]? = some (.loan src))
 
 instance : Decidable (Formal g f q args i s) := by unfold Formal; infer_instance
+
+/-- Pass both readers to the batch so each argument reuses the same ordinals. -/
+private def decideFormals (g : Env) (f : Frame) (q : Proc) (args : List Nat)
+    (names : {read // read = g.roots}) (actual : {read // read = formalRoots q args}) :
+    Decidable (∀ pair ∈ args.zip q.args, Formal g f q args pair.1 pair.2) := by
+  let roots := deferredIndex fun _ => SlotState.loanRoots f args
+  letI := decideAvailable f ⟨fun i => roots.get.contains i⟩ rfl
+  letI : ∀ i s, Decidable (Formal g f q args i s) := by
+    intro i s
+    unfold Formal From
+    rw [← names.property, ← actual.property]
+    infer_instance
+  infer_instance
 
 abbrev placeOverlap := Check.overlaps
 
@@ -393,12 +407,7 @@ instance : Decidable (Obligations g f op) := by
   unfold Obligations
   split
   · rename_i name ts args windows
-    let roots := deferredIndex fun _ => SlotState.loanRoots f args
-    letI := decideAvailable f ⟨fun i => roots.get.contains i⟩ rfl
-    letI : ∀ q i s, Decidable (Formal g f q args i s) := by
-      intro q i s
-      unfold Formal
-      infer_instance
+    letI := fun q => decideFormals g f q args g.rootReader (formalReader q args)
     infer_instance
   · rename_i ids
     generalize result g f (.endLoans ids) true = after
