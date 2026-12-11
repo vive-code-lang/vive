@@ -13,6 +13,7 @@ open Vive.Compiler
 
 structure Meaning where
   origins : Std.HashMap String String
+  sourceNames : Std.HashMap String String
   bodies : Std.HashMap String Expression.Source
   services : Lexical.Services.Declarations
 
@@ -42,13 +43,15 @@ def Text.read (t : Text) : Result Meaning := do
     pure (some (Vive.Surface.Provider.Catalog.ofInterface (← Package.declarations deps))) else pure none
   let ⟨required,src,checked,members⟩ ← inputs.declarations catalogue (← Package.dependencyCalls deps)
   let some p := checked.pipeline | throw "package contains no value declarations"
-  let frames := members.frames p (required.symbol inputs.consumer src.targets)
+  let symbol := required.symbol inputs.consumer src.targets
+  let frames := members.frames p symbol
+  let names := Vive.Surface.Package.sourceLabels inputs p symbol src.privateNames
   let ids := Std.HashMap.ofList (frames.toList.map fun (n,l) => (l.name,n))
   let values := valueDeclarations p frames (fun key => some (ids.getD key key))
   let library ← services (← raw t inputs members) deps
   let paths := Vive.Surface.Package.SourcePaths.ofFiles inputs.localSources
   let origins := values.map fun _ s => t.origin ((paths.path? s.fn.path).getD s.fn.path)
-  return ⟨origins,values,library⟩
+  return ⟨origins,names,values,library⟩
 
 namespace Meaning
 
