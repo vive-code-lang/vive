@@ -64,4 +64,17 @@ private def Record.armFields (r : Record) (args : List Ty) (tag : Nat) : List (F
   cases args <;> simp [armFields,caseFields,fieldsAt,Ty.subst_empty,caseRange_eq,
     List.map_drop,List.map_take]
 
+/-- Payload types for every tag, in declaration order. -/
+def Record.payloadTypes (r : Record) (args : List Ty) : List (List Ty) :=
+  (r.casesAt args).map fun (_,fields) => fields.map (·.1.ty)
+
+@[simp] theorem Record.payloadTypes_length (r : Record) (args : List Ty) :
+    (r.payloadTypes args).length = r.cases.length := by
+  simp [payloadTypes,casesAt]
+
+theorem Record.payloadTypes_at (r : Record) (args : List Ty) (tag : Nat) :
+    (r.payloadTypes args)[tag]? = (r.cases[tag]?).map (fun _ => (r.caseFields args tag).map (·.1.ty)) := by
+  simp only [payloadTypes,casesAt,List.getElem?_map,List.getElem?_zipIdx]
+  cases r.cases[tag]? <;> simp
+
 end Vive.Core
