@@ -152,15 +152,20 @@ def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
     (sig : Surface.Driver.SignatureInfo) : Symbol :=
   {doc.symbolAt name ts .function "" with target := sig.name}.signature sig
 
-def Index.headers (idx : Index) (docs : Std.HashMap String Document) : Index := Id.run do
+def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : Source.FileNames) : Index := Id.run do
   let mut idx := idx
   for (target,c) in idx.calls.toList do
     let some doc := docs[c.origin.file.getD "<source>"]? | continue
     let sig := Surface.Driver.frameSignatureInfo idx.calls target c
-    let name := doc.frameName target c
+    -- Keep imported spellings for lookup and the provider's member for
+    -- reference identity. Generated members can share an authored name.
+    let key := match Identifier.qualified target with
+      | some (alias,member) => if names.imports.contains alias then member else target
+      | none => target
+    let name := doc.frameName key c
     let point := (Surface.Site.atPosition sig.line sig.column).token ""
     let ts := (doc.findProcedure name sig.line sig.column).getD (point,point)
-    idx := idx.add target (doc.frameSymbol name ts sig)
+    idx := idx.add target {doc.frameSymbol name ts sig with target := key}
   return idx
 
 /-- Retain only changes of procedure namespace. A bare directive closes the
@@ -277,11 +282,11 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let input ← Source.loadRoots [doc.path] files.toList (frames := frames)
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
-  let named := (input.names[doc.path]?).any (fun ns => !ns.imports.isEmpty)
-  let locals := if (graph.isSome || named) && values.isNone then fileModules doc input docs graph.isSome else #[]
+  let names := input.names.getD doc.path {}
+  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then fileModules doc input docs graph.isSome else #[]
   let idx : Index := {doc,locals,files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
   let calls ← IO.ofExcept (input.callScope doc.path)
-  let idx := {idx with calls}.headers docs
+  let idx := {idx with calls}.headers docs names
   let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}

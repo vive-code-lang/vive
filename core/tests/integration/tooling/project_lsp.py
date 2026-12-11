@@ -171,10 +171,12 @@ def main(project):
         stream = [
             message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
             ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
-            message("shutdown", id=3), message("exit"),
+            ask(3, "references", "arithmetic", 1, 7, context={"includeDeclaration": False}),
+            message("shutdown", id=4), message("exit"),
         ]
         for values in both_modes(stream):
             assert [r["range"]["start"] for r in values[2]] == sites, values[2]
+            assert [r["range"]["start"] for r in values[3]] == [sites[-1]], values[3]
 
     check_imports([at(1, 7), at(1, 21), at(3, 9)])
     manifest.write_text(manifest.read_text().replace('surface = ["middle.vive"]', 'core = ["middle.vive"]'))
