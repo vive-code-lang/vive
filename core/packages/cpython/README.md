@@ -129,7 +129,23 @@ target_compile_features(objects PRIVATE c_std_11)
 
 ### Migrate an existing module
 
-To move functions first, compile `module.h` with `-DVIVE_PY_ATTACH`.
+To move just the example’s functions into an existing module, copy its
+[manifest](../../../python/examples/cpython/vive.toml) to `functions.toml`
+in the same directory. Replace the whole `[[exports]]` section with
+the functions and callbacks.
+
+```toml
+[[exports]]
+procedures = "PyFunctions::* PyCallbacks::*"
+```
+
+Run `python -m vive.stage python/examples/cpython/functions.toml staged`.
+Add the staged workers and `module.h` to your host build as above and
+compile `module.h` with `-DVIVE_PY_ATTACH`. The full example also exports
+workers that require Vive’s class and global registries. Attachment omits
+those registries, so linking all the original workers can leave
+`vive_cpython_project` and `vive_cpython_global` undefined.
+
 Call `int vive_cpython_register_objects(PyObject *module)` in the existing
 initializer. Use C linkage in C++. A negative return propagates a Python
 exception. This mode installs just `PyFunctions` using
